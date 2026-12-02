@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-11-30 |
 | **Product version** | 1.7.1 (`pyproject.toml`); browser extension 1.4.5 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->3568<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->3570<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -53,7 +53,7 @@ text is never promoted into the map.
 | 2 | Product purpose and execution modes | 161–216 |
 | 2.1 | ↳ Problem and product boundary | 163–183 |
 | 2.2 | ↳ Execution modes | 184–216 |
-| 3 | User-visible capabilities | 217–1469 |
+| 3 | User-visible capabilities | 217–1471 |
 | 3.1 | ↳ Track collection | 219–251 |
 | 3.2 | ↳ Link classification and exports | 252–270 |
 | 3.3 | ↳ Track statuses | 271–281 |
@@ -61,58 +61,58 @@ text is never promoted into the map.
 | 3.5 | ↳ Downloads and local-file matching | 460–602 |
 | 3.6 | ↳ Store purchase assistance | 603–742 |
 | 3.7 | ↳ Local library, analysis and audio export | 743–952 |
-| 3.8 | ↳ Qt Quick desktop | 953–1469 |
-| 4 | System context and data flow | 1470–1516 |
-| 4.1 | ↳ Context diagram | 1472–1498 |
-| 4.2 | ↳ Collection-to-library flow | 1499–1516 |
-| 5 | Repository layout and component ownership | 1517–1610 |
-| 5.1 | ↳ Entry, orchestration, and models | 1519–1530 |
-| 5.2 | ↳ Network and external-system adapters | 1531–1563 |
-| 5.3 | ↳ Persistence, local media, and UI | 1564–1610 |
-| 6 | Runtime architecture and environments | 1611–1819 |
-| 6.1 | ↳ Runtime and dependencies | 1613–1641 |
-| 6.2 | ↳ Concurrency and lifecycle | 1642–1766 |
-| 6.3 | ↳ Local paths and environment variables | 1767–1819 |
-| 7 | Data model and persistence | 1820–1994 |
-| 7.1 | ↳ Domain objects and identity | 1822–1836 |
-| 7.2 | ↳ SQLite schema and invariants | 1837–1900 |
-| 7.3 | ↳ Crate persistence and deletion | 1901–1933 |
-| 7.4 | ↳ Configuration and credential stores | 1934–1994 |
-| 8 | Public interfaces and contracts | 1995–2089 |
-| 8.1 | ↳ CLI arguments and exit behavior | 1997–2057 |
-| 8.2 | ↳ JSON and CSV summary input | 2058–2075 |
-| 8.3 | ↳ URL-opening contract | 2076–2089 |
-| 9 | Authentication and authorization | 2090–2170 |
-| 9.1 | ↳ SoundCloud authentication | 2092–2135 |
-| 9.2 | ↳ Gate action consent | 2136–2170 |
-| 10 | External integrations | 2171–2799 |
-| 10.1 | ↳ SoundCloud API and media | 2173–2194 |
-| 10.2 | ↳ Link hubs and download gates | 2195–2353 |
-| 10.2 · block | ↳ ↳ Hypeddit | 2203–2309 |
-| 10.2 · block | ↳ ↳ ToneDen | 2311–2336 |
-| 10.2 · block | ↳ ↳ Other resolvers | 2338–2346 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 2348–2353 |
-| 10.3 | ↳ Browsers and clipboard | 2354–2729 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 2730–2799 |
-| 11 | Security requirements and threat model | 2800–3042 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 2802–2820 |
-| 11.2 | ↳ Secret and personal-data handling | 2821–2839 |
-| 11.3 | ↳ File and mutation safety | 2840–2867 |
-| 11.4 | ↳ Browser-extension trust boundary | 2868–3042 |
-| 12 | Privacy, lifecycle, and retention | 3043–3156 |
-| 12.1 | ↳ Data stored locally | 3045–3101 |
-| 12.2 | ↳ Data sent to third parties | 3102–3137 |
-| 12.3 | ↳ User-controlled deletion | 3138–3156 |
-| 13 | Failure behavior and current limitations | 3157–3333 |
-| 13.1 | ↳ Error isolation and reporting | 3159–3186 |
-| 13.2 | ↳ Confirmed limitations | 3187–3333 |
-| 14 | Verification, CI, and release | 3334–3529 |
-| 14.1 | ↳ Offline and live test suites | 3336–3393 |
-| 14.2 | ↳ Continuous integration and publishing | 3394–3512 |
-| 14.3 | ↳ Specification-map verification | 3513–3529 |
-| 15 | References | 3530–3568 |
-| 15.1 | ↳ Primary implementation evidence | 3532–3553 |
-| 15.2 | ↳ User and historical documentation | 3554–3568 |
+| 3.8 | ↳ Qt Quick desktop | 953–1471 |
+| 4 | System context and data flow | 1472–1518 |
+| 4.1 | ↳ Context diagram | 1474–1500 |
+| 4.2 | ↳ Collection-to-library flow | 1501–1518 |
+| 5 | Repository layout and component ownership | 1519–1612 |
+| 5.1 | ↳ Entry, orchestration, and models | 1521–1532 |
+| 5.2 | ↳ Network and external-system adapters | 1533–1565 |
+| 5.3 | ↳ Persistence, local media, and UI | 1566–1612 |
+| 6 | Runtime architecture and environments | 1613–1821 |
+| 6.1 | ↳ Runtime and dependencies | 1615–1643 |
+| 6.2 | ↳ Concurrency and lifecycle | 1644–1768 |
+| 6.3 | ↳ Local paths and environment variables | 1769–1821 |
+| 7 | Data model and persistence | 1822–1996 |
+| 7.1 | ↳ Domain objects and identity | 1824–1838 |
+| 7.2 | ↳ SQLite schema and invariants | 1839–1902 |
+| 7.3 | ↳ Crate persistence and deletion | 1903–1935 |
+| 7.4 | ↳ Configuration and credential stores | 1936–1996 |
+| 8 | Public interfaces and contracts | 1997–2091 |
+| 8.1 | ↳ CLI arguments and exit behavior | 1999–2059 |
+| 8.2 | ↳ JSON and CSV summary input | 2060–2077 |
+| 8.3 | ↳ URL-opening contract | 2078–2091 |
+| 9 | Authentication and authorization | 2092–2172 |
+| 9.1 | ↳ SoundCloud authentication | 2094–2137 |
+| 9.2 | ↳ Gate action consent | 2138–2172 |
+| 10 | External integrations | 2173–2801 |
+| 10.1 | ↳ SoundCloud API and media | 2175–2196 |
+| 10.2 | ↳ Link hubs and download gates | 2197–2355 |
+| 10.2 · block | ↳ ↳ Hypeddit | 2205–2311 |
+| 10.2 · block | ↳ ↳ ToneDen | 2313–2338 |
+| 10.2 · block | ↳ ↳ Other resolvers | 2340–2348 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 2350–2355 |
+| 10.3 | ↳ Browsers and clipboard | 2356–2731 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 2732–2801 |
+| 11 | Security requirements and threat model | 2802–3044 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 2804–2822 |
+| 11.2 | ↳ Secret and personal-data handling | 2823–2841 |
+| 11.3 | ↳ File and mutation safety | 2842–2869 |
+| 11.4 | ↳ Browser-extension trust boundary | 2870–3044 |
+| 12 | Privacy, lifecycle, and retention | 3045–3158 |
+| 12.1 | ↳ Data stored locally | 3047–3103 |
+| 12.2 | ↳ Data sent to third parties | 3104–3139 |
+| 12.3 | ↳ User-controlled deletion | 3140–3158 |
+| 13 | Failure behavior and current limitations | 3159–3335 |
+| 13.1 | ↳ Error isolation and reporting | 3161–3188 |
+| 13.2 | ↳ Confirmed limitations | 3189–3335 |
+| 14 | Verification, CI, and release | 3336–3531 |
+| 14.1 | ↳ Offline and live test suites | 3338–3395 |
+| 14.2 | ↳ Continuous integration and publishing | 3396–3514 |
+| 14.3 | ↳ Specification-map verification | 3515–3531 |
+| 15 | References | 3532–3570 |
+| 15.1 | ↳ Primary implementation evidence | 3534–3555 |
+| 15.2 | ↳ User and historical documentation | 3556–3570 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -1445,9 +1445,11 @@ recipe targets Windows 10 1809 (build 17763, `MinVersion=10.0.17763`, the oldest
 Windows Qt 6.11–6.12 support) and Windows 11 on x64, creates Start-menu/optional desktop shortcuts and
 does not delete application data on uninstall. It sets `ChangesAssociations=yes`,
 so install and uninstall end with a shell notification that makes Explorer
-refresh cached icons; an upgrade that changes the app icon updates existing shortcuts. An installer mutex prevents
-replacement while desktop/helper processes hold it; it is not a cross-process
-single-instance or data lock (the desktop takes its own, §6.2). Platform acceptance status belongs in the desktop
+refresh cached icons; an upgrade that changes the app icon updates existing shortcuts. An installer mutex held by the desktop
+prevents replacement while it runs; it is not a cross-process
+single-instance or data lock (the desktop takes its own, §6.2). The browser keeps the extension host running
+and restarts it within seconds, so install and uninstall first rename the running `dj-digger-host.exe` aside,
+end this user's host and analysis-helper processes, and copy the new host last; the extension reconnects to it. Platform acceptance status belongs in the desktop
 implementation record, not an inference from the presence of these build recipes.
 
 macOS packaging builds separate native arm64 and x86_64 test DMGs on macOS 15
