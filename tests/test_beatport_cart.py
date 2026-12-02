@@ -18,6 +18,7 @@ from test_cart import track
 from dj_digger import cart_models
 from dj_digger.gui.backend import result_status
 from dj_digger.services import purchases as cart
+from dj_digger.store_match import match_release_product
 from dj_digger.stores import bandcamp as bandcamp_adapter
 from dj_digger.stores import beatport
 
@@ -54,6 +55,15 @@ class Loc:
 
     async def get_attribute(self, name, timeout=None):
         return self.elements[0].get(name)
+
+    async def inner_text(self):
+        return self.elements[0].get_text(" ", strip=True)
+
+    async def input_value(self, timeout=None):
+        return self.page.shop.filled_price or self.elements[0].get("value", "")
+
+    async def fill(self, value, timeout=None):
+        self.page.shop.filled_price = value
 
     async def click(self, timeout=None, force=False):
         self.page.shop.clicked.append(self.elements[0].get("aria-label"))
@@ -169,7 +179,9 @@ def quick_and_private(monkeypatch):
 def resolve(shop, url, title="Signal"):
     page = FakePage(shop)
     item = asyncio.run(
-        bandcamp_adapter._resolve_cart_item_async(page, track(title), "beatport", url, asyncio.Event())
+        bandcamp_adapter._resolve_cart_item_async(
+            page, track(title, artist="Test Artist"), "beatport", url, asyncio.Event()
+        )
     )
     return page, item
 
@@ -202,7 +214,7 @@ def test_release_link_resolves_the_exact_track_from_the_page_code():
     # the rows state their mix, so a remix is told apart from the original
     page = FakePage(Shop(), RELEASE)
     products = asyncio.run(bandcamp_adapter._page_products_async(page, "beatport"))
-    chosen = bandcamp_adapter.match_product(track("Signal (Rido Remix)"), products)
+    chosen = match_release_product(track("Signal (Rido Remix)", artist="Test Artist"), products)
     assert (chosen.product_id, str(chosen.price)) == ("100002", "1.79")
 
 
@@ -367,3 +379,55 @@ def test_results_log_tells_the_beatport_cart_from_the_playlist():
     assert shown("already_in_cart") == "already in Beatport cart"
     assert shown("playlist_ready") == "to playlist"
     assert shown("failed") == "failed"
+
+
+@pytest.mark.parametrize("disconnect_at", ("dispatch", "verification"))
+def test_disconnect_after_add_is_uncertain_and_reconciliation_only_reads(monkeypatch, disconnect_at):
+    from dj_digger.automation_errors import AutomationError
+    from dj_digger.webext.link import ExtensionMissing
+
+    shop = Shop()
+    page, item = resolve(shop, TRACK)
+    page.context = SimpleNamespace(browser_instance="original-browser")
+    session = cart.CartBrowserSession()
+    attempts = []
+    original_click = Loc.click
+
+    async def click(locator, *args, **kwargs):
+        await original_click(locator, *args, **kwargs)
+        if disconnect_at == "dispatch":
+            raise ExtensionMissing("lost the reply after the click landed")
+
+    async def verify(*args):
+        raise AutomationError("lost the browser during verification")
+
+    async def pages(_count):
+        return [page]
+
+    monkeypatch.setattr(Loc, "click", click)
+    monkeypatch.setattr(beatport, "verify_click_async", verify)
+    monkeypatch.setattr(session, "_work_pages", pages)
+
+    async def check():
+        result, unverified = await session._execute_item(
+            "beatport", item, page, asyncio.Event(), on_click=lambda *args: attempts.append(args)
+        )
+        assert (result.code, result.add_attempted, unverified) == ("cart_unverified", True, 1)
+        assert len(shop.clicked) == 1 and shop.in_cart
+        assert len(attempts) == 1 and attempts[0][1] == cart.CartScope("original-browser", "111")
+
+        page.context.browser_instance = "other-browser"
+        assert await session.reconcile(attempts, asyncio.Event()) == ()
+        page.context.browser_instance = "original-browser"
+        wrong_scope = [(item, cart.CartScope("original-browser", "222"))]
+        assert await session.reconcile(wrong_scope, asyncio.Event()) == ()
+        shop.in_cart = False
+        assert await session.reconcile(attempts, asyncio.Event()) == ()
+        shop.logged_in = False
+        assert await session.reconcile(attempts, asyncio.Event()) == ()
+        shop.logged_in, shop.in_cart = True, True
+        results = await session.reconcile(attempts, asyncio.Event())
+        assert [(r.status, r.add_attempted) for r in results] == [("already_in_cart", True)]
+        assert len(shop.clicked) == 1
+
+    asyncio.run(check())

@@ -8,25 +8,31 @@ one of that id (spec section 3.6).
 
 import asyncio
 import contextlib
+import json
 import re
 import time
+from collections.abc import Callable
 from decimal import Decimal
 from typing import Any
 from urllib.parse import urljoin, urlparse
 
 from ..cart_models import (
     VERIFY_STAGES,
+    AddIdentityConflict,
+    AddPriceConflict,
     AlreadyPurchased,
     CartItem,
     CartUnverified,
     NotLoggedIn,
+    PriceConflict,
     StoreProduct,
     StoreStructureError,
+    UnsafeMatch,
     VerifyOutcome,
 )
-from ..store_match import _normalise
+from ..store_match import _conflicting_products, _normalise, _same_track_url
 from ..store_parse import _currency_from_text, _decimal, beatport_title
-from ..store_urls import _beatport_track_id
+from ..store_urls import _beatport_track_id, _direct_beatport_track_url, is_store_url
 from ..webext.page import ACTION_TIMEOUT_MS
 from . import bandcamp
 
@@ -68,7 +74,7 @@ def parse_add_label(label: str) -> tuple[str, str, Decimal, str] | None:
 
 
 def _on_track_page(page: Any, product_id: str) -> bool:
-    return "/track/" in urlparse(page.url).path and _beatport_track_id(page.url) == product_id
+    return bool(_direct_beatport_track_url(page.url) and _beatport_track_id(page.url) == product_id)
 
 
 async def _label(buttons: Any) -> str:
@@ -90,9 +96,9 @@ async def add_control_async(page: Any, product_id: str) -> tuple[Any, str] | Non
     """The add button of exactly this product with its label, None when the page has none."""
 
     if _on_track_page(page, product_id):
-        buttons = page.locator(MAIN_ADD)
-        label = await _label(buttons)
-        return (buttons.first, label) if label else None
+        button = await bandcamp._only_visible_async(page.locator(MAIN_ADD))
+        label = await _label(button) if button is not None else ""
+        return (button, label) if label else None
     rows = page.locator(ROWS)
     for index in range(min(await rows.count(), MAX_ROWS)):
         row = rows.nth(index)
@@ -105,13 +111,19 @@ async def add_control_async(page: Any, product_id: str) -> tuple[Any, str] | Non
     return None
 
 
-def _product(label: str, url: str, product_id: str) -> StoreProduct | None:
+def _product(
+    label: str, url: str, product_id: str, *, release_member: bool = False, own_track: bool = False
+) -> StoreProduct | None:
     parsed = parse_add_label(label)
-    if parsed is None or not product_id.isdigit():
+    match = ADD_LABEL.fullmatch(label.strip())
+    if parsed is None or match is None or not _direct_beatport_track_url(url):
         return None
     title, artist, price, currency = parsed
     url = urlparse(url)._replace(query="", fragment="").geturl()
-    return StoreProduct("beatport", url, product_id, title, artist, price, currency)
+    return StoreProduct(
+        "beatport", url, product_id, title, artist, price, currency, match[2] or "",
+        release_member, own_track,
+    )
 
 
 async def with_labels_async(page: Any, products: list[StoreProduct]) -> list[StoreProduct]:
@@ -126,18 +138,33 @@ async def with_labels_async(page: Any, products: list[StoreProduct]) -> list[Sto
     try:
         pid = _beatport_track_id(page.url)
         if _on_track_page(page, pid):
-            found.append(_product(await _label(page.locator(MAIN_ADD)), page.url, pid))
-        rows = page.locator(ROWS)
-        for index in range(min(await rows.count(), MAX_ROWS)):
-            row = rows.nth(index)
-            tracks = await _row_tracks(page, row)
-            if tracks:
-                found.append(_product(await _label(row.locator(ADD)), *tracks[0]))
+            found.append(_product(await _label(page.locator(MAIN_ADD)), page.url, pid, own_track=True))
+        else:
+            rows = page.locator(ROWS)
+            for index in range(min(await rows.count(), MAX_ROWS)):
+                row = rows.nth(index)
+                tracks = set(await _row_tracks(page, row))
+                if len(tracks) != 1:
+                    continue
+                releases = await row.locator('a[href*="/release/"]').all_texts_and_attrs(
+                    ["href"], text=False, limit=10
+                )
+                release_urls = {urljoin(page.url, a["attrs"].get("href") or "") for a in releases}
+                member = urlparse(page.url).path.startswith("/release/") and bool(release_urls) and all(
+                    is_store_url(url, "beatport") and _same_track_url(page.url, url)
+                    for url in release_urls
+                )
+                found.append(_product(await _label(row.locator(ADD)), *tracks.pop(), release_member=member))
     except Exception:
         pass  # the anchors alone still identify; the quote then reports the missing price
     for product in found:
         if product is not None:
             earlier = by_id.get(product.product_id)
+            if earlier and (earlier.release_member or earlier.own_track):
+                if not _same_track_url(earlier.url, product.url) or _conflicting_products(earlier, product):
+                    raise UnsafeMatch("Beatport track page or release row disagrees with product identity or offer")
+            if product.own_track and earlier and not earlier.own_track:
+                earlier = None
             by_id[product.product_id] = product.merged_over(earlier) if earlier else product
     return list(by_id.values())
 
@@ -227,7 +254,9 @@ async def settled_count_async(page: Any) -> int | None:
     return seen
 
 
-async def add_to_cart_async(page: Any, item: CartItem, cancel: asyncio.Event) -> None:
+async def add_to_cart_async(
+    page: Any, item: CartItem, cancel: asyncio.Event, *, on_click: Callable[[], None] | None = None
+) -> None:
     """Click the control of this product, after its label still matches the preflight snapshot."""
 
     found = None
@@ -239,17 +268,42 @@ async def add_to_cart_async(page: Any, item: CartItem, cancel: asyncio.Event) ->
         return bool(found and (parse_add_label(found[1]) or IN_CART_LABEL.fullmatch(found[1].strip())))
 
     await bandcamp._poll_async(rendered, CONTROL_WAIT_SECONDS)
-    parsed = parse_add_label(found[1]) if found else None
-    if found is None or parsed is None:
+    product = _product(found[1], page.url, item.product_id) if found else None
+    if found is None or product is None:
         raise StoreStructureError("Beatport add-to-cart control changed or is unavailable")
-    title, _artist, price, currency = parsed
-    if (price, currency) != (item.price, item.currency) or _normalise(title) != _normalise(
-        item.product_title
+    if (
+        _normalise(product.title) != _normalise(item.product_title)
+        or (item.quoted_price is not None and (
+            _normalise(product.artist) != _normalise(item.product_artist)
+            or _normalise(product.mix) != _normalise(item.product_mix)
+        ))
     ):
-        raise StoreStructureError("Beatport add-to-cart control no longer matches the preflight")
-    bandcamp._async_cancelled(cancel)
+        raise AddIdentityConflict("Beatport add-to-cart control no longer matches the preflight")
+    if (product.price, product.currency) != (item.price, item.currency):
+        raise AddPriceConflict("Beatport add-to-cart control no longer matches the preflight")
+    if not is_store_url(page.url, "beatport") or not _same_track_url(item.product_url, page.url):
+        raise StoreStructureError("Beatport product page changed before the cart click")
     try:
-        await found[0].click(timeout=ACTION_TIMEOUT_MS)
+        published = bandcamp._track_product(
+            page, item.product_url, bandcamp.products_from_html(await page.content(), page.url, "beatport"),
+            "beatport",
+        )
+        if not published.own_track or _conflicting_products(published, product):
+            raise UnsafeMatch("Beatport current track and add control disagree")
+        bandcamp._current_track_product(page, item, [product.merged_over(published)])
+    except PriceConflict as exc:
+        raise AddPriceConflict("Beatport add-to-cart control no longer matches the preflight") from exc
+    except UnsafeMatch as exc:
+        raise AddIdentityConflict("Beatport add-to-cart control no longer matches the preflight") from exc
+    label = json.dumps(found[1], ensure_ascii=False)
+    button = await bandcamp._only_visible_async(page.locator(f"{MAIN_ADD}[aria-label={label}]"))
+    if button is None:
+        raise StoreStructureError("Beatport add-to-cart control changed before the cart click")
+    bandcamp._async_cancelled(cancel)
+    if on_click is not None:
+        on_click()
+    try:
+        await button.click(timeout=ACTION_TIMEOUT_MS)
     except Exception as exc:
         raise CartUnverified("beatport cart click could not be verified") from exc
 

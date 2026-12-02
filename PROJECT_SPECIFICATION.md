@@ -5,9 +5,9 @@
 | **Status** | Accepted — describes shipped behavior |
 | **Version** | 1.2.0 |
 | **Owner** | Filip Białogrecki |
-| **Last updated** | 2026-11-26 |
+| **Last updated** | 2026-11-30 |
 | **Product version** | 1.7.1 (`pyproject.toml`); browser extension 1.4.5 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->2959<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->3568<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -53,66 +53,66 @@ text is never promoted into the map.
 | 2 | Product purpose and execution modes | 161–216 |
 | 2.1 | ↳ Problem and product boundary | 163–183 |
 | 2.2 | ↳ Execution modes | 184–216 |
-| 3 | User-visible capabilities | 217–1301 |
+| 3 | User-visible capabilities | 217–1469 |
 | 3.1 | ↳ Track collection | 219–251 |
 | 3.2 | ↳ Link classification and exports | 252–270 |
 | 3.3 | ↳ Track statuses | 271–281 |
-| 3.4 | ↳ Audio preview | 282–458 |
-| 3.5 | ↳ Downloads and local-file matching | 459–520 |
-| 3.6 | ↳ Store purchase assistance | 521–644 |
-| 3.7 | ↳ Local library, analysis and audio export | 645–852 |
-| 3.8 | ↳ Qt Quick desktop | 853–1301 |
-| 4 | System context and data flow | 1302–1348 |
-| 4.1 | ↳ Context diagram | 1304–1330 |
-| 4.2 | ↳ Collection-to-library flow | 1331–1348 |
-| 5 | Repository layout and component ownership | 1349–1438 |
-| 5.1 | ↳ Entry, orchestration, and models | 1351–1362 |
-| 5.2 | ↳ Network and external-system adapters | 1363–1395 |
-| 5.3 | ↳ Persistence, local media, and UI | 1396–1438 |
-| 6 | Runtime architecture and environments | 1439–1586 |
-| 6.1 | ↳ Runtime and dependencies | 1441–1469 |
-| 6.2 | ↳ Concurrency and lifecycle | 1470–1549 |
-| 6.3 | ↳ Local paths and environment variables | 1550–1586 |
-| 7 | Data model and persistence | 1587–1726 |
-| 7.1 | ↳ Domain objects and identity | 1589–1603 |
-| 7.2 | ↳ SQLite schema and invariants | 1604–1667 |
-| 7.3 | ↳ Crate persistence and deletion | 1668–1690 |
-| 7.4 | ↳ Configuration and credential stores | 1691–1726 |
-| 8 | Public interfaces and contracts | 1727–1793 |
-| 8.1 | ↳ CLI arguments and exit behavior | 1729–1761 |
-| 8.2 | ↳ JSON and CSV summary input | 1762–1779 |
-| 8.3 | ↳ URL-opening contract | 1780–1793 |
-| 9 | Authentication and authorization | 1794–1872 |
-| 9.1 | ↳ SoundCloud authentication | 1796–1837 |
-| 9.2 | ↳ Gate action consent | 1838–1872 |
-| 10 | External integrations | 1873–2324 |
-| 10.1 | ↳ SoundCloud API and media | 1875–1886 |
-| 10.2 | ↳ Link hubs and download gates | 1887–2033 |
-| 10.2 · block | ↳ ↳ Hypeddit | 1895–1990 |
-| 10.2 · block | ↳ ↳ ToneDen | 1992–2016 |
-| 10.2 · block | ↳ ↳ Other resolvers | 2018–2026 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 2028–2033 |
-| 10.3 | ↳ Browsers and clipboard | 2034–2269 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 2270–2324 |
-| 11 | Security requirements and threat model | 2325–2544 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 2327–2345 |
-| 11.2 | ↳ Secret and personal-data handling | 2346–2361 |
-| 11.3 | ↳ File and mutation safety | 2362–2383 |
-| 11.4 | ↳ Browser-extension trust boundary | 2384–2544 |
-| 12 | Privacy, lifecycle, and retention | 2545–2613 |
-| 12.1 | ↳ Data stored locally | 2547–2571 |
-| 12.2 | ↳ Data sent to third parties | 2572–2596 |
-| 12.3 | ↳ User-controlled deletion | 2597–2613 |
-| 13 | Failure behavior and current limitations | 2614–2730 |
-| 13.1 | ↳ Error isolation and reporting | 2616–2637 |
-| 13.2 | ↳ Confirmed limitations | 2638–2730 |
-| 14 | Verification, CI, and release | 2731–2920 |
-| 14.1 | ↳ Offline and live test suites | 2733–2784 |
-| 14.2 | ↳ Continuous integration and publishing | 2785–2903 |
-| 14.3 | ↳ Specification-map verification | 2904–2920 |
-| 15 | References | 2921–2959 |
-| 15.1 | ↳ Primary implementation evidence | 2923–2944 |
-| 15.2 | ↳ User and historical documentation | 2945–2959 |
+| 3.4 | ↳ Audio preview | 282–459 |
+| 3.5 | ↳ Downloads and local-file matching | 460–602 |
+| 3.6 | ↳ Store purchase assistance | 603–742 |
+| 3.7 | ↳ Local library, analysis and audio export | 743–952 |
+| 3.8 | ↳ Qt Quick desktop | 953–1469 |
+| 4 | System context and data flow | 1470–1516 |
+| 4.1 | ↳ Context diagram | 1472–1498 |
+| 4.2 | ↳ Collection-to-library flow | 1499–1516 |
+| 5 | Repository layout and component ownership | 1517–1610 |
+| 5.1 | ↳ Entry, orchestration, and models | 1519–1530 |
+| 5.2 | ↳ Network and external-system adapters | 1531–1563 |
+| 5.3 | ↳ Persistence, local media, and UI | 1564–1610 |
+| 6 | Runtime architecture and environments | 1611–1819 |
+| 6.1 | ↳ Runtime and dependencies | 1613–1641 |
+| 6.2 | ↳ Concurrency and lifecycle | 1642–1766 |
+| 6.3 | ↳ Local paths and environment variables | 1767–1819 |
+| 7 | Data model and persistence | 1820–1994 |
+| 7.1 | ↳ Domain objects and identity | 1822–1836 |
+| 7.2 | ↳ SQLite schema and invariants | 1837–1900 |
+| 7.3 | ↳ Crate persistence and deletion | 1901–1933 |
+| 7.4 | ↳ Configuration and credential stores | 1934–1994 |
+| 8 | Public interfaces and contracts | 1995–2089 |
+| 8.1 | ↳ CLI arguments and exit behavior | 1997–2057 |
+| 8.2 | ↳ JSON and CSV summary input | 2058–2075 |
+| 8.3 | ↳ URL-opening contract | 2076–2089 |
+| 9 | Authentication and authorization | 2090–2170 |
+| 9.1 | ↳ SoundCloud authentication | 2092–2135 |
+| 9.2 | ↳ Gate action consent | 2136–2170 |
+| 10 | External integrations | 2171–2799 |
+| 10.1 | ↳ SoundCloud API and media | 2173–2194 |
+| 10.2 | ↳ Link hubs and download gates | 2195–2353 |
+| 10.2 · block | ↳ ↳ Hypeddit | 2203–2309 |
+| 10.2 · block | ↳ ↳ ToneDen | 2311–2336 |
+| 10.2 · block | ↳ ↳ Other resolvers | 2338–2346 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 2348–2353 |
+| 10.3 | ↳ Browsers and clipboard | 2354–2729 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 2730–2799 |
+| 11 | Security requirements and threat model | 2800–3042 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 2802–2820 |
+| 11.2 | ↳ Secret and personal-data handling | 2821–2839 |
+| 11.3 | ↳ File and mutation safety | 2840–2867 |
+| 11.4 | ↳ Browser-extension trust boundary | 2868–3042 |
+| 12 | Privacy, lifecycle, and retention | 3043–3156 |
+| 12.1 | ↳ Data stored locally | 3045–3101 |
+| 12.2 | ↳ Data sent to third parties | 3102–3137 |
+| 12.3 | ↳ User-controlled deletion | 3138–3156 |
+| 13 | Failure behavior and current limitations | 3157–3333 |
+| 13.1 | ↳ Error isolation and reporting | 3159–3186 |
+| 13.2 | ↳ Confirmed limitations | 3187–3333 |
+| 14 | Verification, CI, and release | 3334–3529 |
+| 14.1 | ↳ Offline and live test suites | 3336–3393 |
+| 14.2 | ↳ Continuous integration and publishing | 3394–3512 |
+| 14.3 | ↳ Specification-map verification | 3513–3529 |
+| 15 | References | 3530–3568 |
+| 15.1 | ↳ Primary implementation evidence | 3532–3553 |
+| 15.2 | ↳ User and historical documentation | 3554–3568 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -441,10 +441,10 @@ to 1 MiB and 10,000 media segments and must describe a complete track.
 Encryption, master playlists, byte ranges and discontinuities are rejected.
 A transfer failure surfaces as an error. Closing stops further requests.
 
-The next visible track is prepared during the last 20 seconds of playback. A
-filter change discards preparation that no longer matches the next row. Tracks
-advance automatically at end of stream. Playback follows the selected playlist
-occurrence, so repeated track IDs advance past their own row instead of looping
+The next track in the saved order is prepared near the end of playback if it
+is still in the backend's playlist or folder rows. Tracks advance automatically
+at end of stream. Playback follows the selected playlist occurrence, so
+repeated track IDs advance past their own row instead of looping
 back to the first occurrence. Missing `miniaudio`, an unavailable
 audio device, a backend that refuses to start or stop an open device, bad media,
 or a missing track ID produces a user-visible degraded state rather than
@@ -453,8 +453,9 @@ rebuilt on the next attempt rather than disabling playback for the session.
 Decoder EOF and failures become generation-tagged playback events inside the
 audio callback once the queued lookahead has played out, so neither escapes
 through CFFI and the end of a track is never cut. Events from a generator made
-stale by stop, seek, unload, or a new load are ignored. At the end of the visible
-list the final track stays loaded; pressing play again starts it from the beginning.
+stale by stop, seek, unload, or a new load are ignored. Without an eligible
+successor the final track stays loaded, and pressing play again starts it from
+the beginning.
 
 ### 3.5 Downloads and local-file matching
 
@@ -503,6 +504,87 @@ default button is Open in browser when any row needs a person, else Retry these.
 the Settings or sign-in step a prerequisite asks for skips only those rows, which then
 appear in the results with that reason; Stop download ends the whole download.
 
+Download or add to carts (selection menu and Tracks; Ctrl+A first selects every
+visible row) takes the selection once, in view order, and runs one job with one
+cumulative report; more than ten tracks ask first. Like Download, it takes the
+playlist's source, title and crate generation with the selection, before the
+first-run Settings step can let another view open; the folder is the base folder
+saved in that step plus the original playlist's title. A track marked owned, one with a
+local file, or one marked Skip gets no download, copy or cart call. A track with a
+download route goes through the Download workflow above, with its Settings and
+sign-in steps, the gate-consent switch and Gates need you; only a gate's sign-in,
+CAPTCHA or manual step goes to the browser pass, and gates beyond one browser batch
+are not started. A hub that expands to no download, or a track with only a Bandcamp
+or Beatport link, goes on to the store step. A track with a download route and a store
+link reaches the store step only when its gate page itself answered 404 or 410 and the
+user picks Add tracks with a gone gate to the store carts; Close or Enter declines.
+Every other gate outcome (refused, cancelled, browser lost, timed out, or possibly
+already sent to the gate) is only reported. The store step reloads the tracks from the
+saved playlist, reads their statuses and local files again, and runs one cart pass
+(§3.6) that opens no cart tab and never reconnects the extension by itself; the status
+bar shows the phase and done/total counts. A track then in a cart counts as opened
+(§3.3). The report lists each selected track once, with its reason, in one of six
+sections, each in selection order: Done (downloaded or in a store cart), Skipped
+(owned, marked Skip, or no route), Not downloaded, Not added to a cart, Held for
+review, nothing sent, and Outcome unknown (an Add sent but not confirmed, or a gate
+the run cannot prove stopped before a write or whose hold it could not release,
+whatever error the gate reported). Held is decided first. An unknown gate row says only
+that it was not confirmed, cancelled or not finished and that the gate may have been used,
+never the gate's own error or transport detail. One line counts downloaded, in the store carts and each other
+section. Its buttons are Resume (Connect browser and resume when the extension went
+away), Add tracks with a gone gate to the store carts, Open failed pages in the browser
+and Show carts; only Show carts is preselected, so Enter starts no new work (with the
+footer focused, as when the report opens, Enter does nothing). Open failed pages in the
+browser, with its page count, appears only while the run still has eligible failed gate
+or product pages, at most eight distinct pages per click (§10.3, §11.4); held, unknown,
+skipped and successful targets never qualify. A click sends that batch once from a
+worker thread and shows the report again with the outcome and its numbers: opened in
+one new tab group; opened as separate tabs because the browser did not group them;
+opened k of n, the rest kept; nothing opened because the extension is not connected,
+is connected but the browser withholds its site access (a separate note points to the
+browser's extension settings; nothing reconnects or requests permissions), is too old
+(`unknown_cmd`) or has no normal, non-private window in front (`no_window`), the batch
+kept; or delivery unknown (timeout, disconnect, malformed reply), and the
+whole batch is never offered again. A batch refused by local validation is not offered
+again either. While more pages remain, a note says how many. Opening pages changes no
+row, hold, track status or cart, and never reconnects, resumes, retries or falls back to
+the system browser. The report opens no SoundCloud page and has no Finish in browser,
+Open links not added or Soundiiz step. Resume first checks read-only whether
+an unconfirmed Add is in the cart of the same browser and store account, then reruns
+only downloads and cart items that provably never started. An unconfirmed Add is
+never sent again; a store product already added or pending in this desktop session
+is reported as a duplicate, not added for another track. A product ID or identity
+change and a price or currency change before Add read apart in the report and are
+never resumed. Cancel ends the job without a report or another call; finished work
+stays.
+
+Before a gate request that might send data, and before any approved Add, the job
+writes a hold for the track and for the gate's host and path (query left out) or the
+store and product ID to `acquire-holds.sqlite3` (§6.3, §12.1). A gate whose request
+resolves to another address is held under that address too before it is sent.
+The browser pass also binds the validated same-provider address it landed on,
+including after a reload, before using its controls. A failed bind or invalid
+landing blocks those controls. A possible browser submission with an unresolved
+outcome ends that row without a second hidden or attended pass. A
+hold ends only on proof: the file arrived, no download was offered, the gate was not
+started, the gate page answered 404 or 410, the request provably stopped before
+sending anything, the item is verified in the cart (or already was), or no Add was
+clicked. A cancelled or lost reply after a possible send, an unconfirmed Add, a
+failed release or a crash keeps it. The combined service retains uncertainty
+for an unfinished gate row when a send may have happened or its hold could not
+be released. A browser transport failure after binding remains an unconfirmed
+gate outcome. A gate whose outcome is uncertain is unavailable to Resume, the
+gone-gate cart option and manual page opening. In later runs, including after
+a restart, a held track, and any track sharing its gate address or store product, is reported as
+"held, nothing sent" and counted as held for review. It is never resumed, and the
+report explains what to check and how to clear holds. A same-session unconfirmed Add
+can still be resolved by Resume's read-only cart check, which ends its hold when the
+product is found. The job sends nothing that may mutate when the file cannot be
+opened, is not a private regular file (§12.1), fails its schema or integrity
+check, or already holds 256 tracks; those rows report the reason. Download and Add to
+store carts do not read holds, and marking a track owned or Skip makes the job leave
+it alone without ending its hold.
+
 The local scanner recursively indexes configured directories for MP3, WAV, FLAC,
 AIFF, M4A, AAC, OGG, and ALAC files, following symbolic links, and caches the path,
 modification time and normalized filename stem in SQLite in batches of
@@ -550,6 +632,15 @@ Beatport playlist.
 
 Two asynchronous page workers preflight a batch. They resolve an exact product,
 check individual availability and price, and verify current cart membership. The
+Bandcamp or Beatport release preflight applies the local `cart_version`
+preference (Preferences → Gates and carts, §3.8) only to an unversioned source with an exact, nonempty normalized
+artist and title and a unique, explicit Original and Extended track on the
+linked release. A proven lone Original or Extended track is eligible with
+either setting. Other remix versions do not enter that choice. Direct track
+links pin the track. An explicit request on a release, including square-bracket
+version suffixes, requires the complete qualifier, matching artist credit, and
+release membership. A possible Original/Extended pair with missing or
+conflicting evidence does not fall through to a looser cart match. The
 desktop adds the plan without a review screen (a cart is not a purchase; the cart
 tab is the review). A Bandcamp name-your-price item goes in at its verified
 minimum, or at the price the artist suggests when the `nyp_price` setting says
@@ -573,8 +664,9 @@ browser and is waited out; only then is the tab brought to the front), or no exa
 page code makes the item a playlist entry that keeps an exact track URL when there
 is one, with artist/title metadata otherwise.
 
-Before each mutation the page is reloaded and product identity and price are
-compared with the preflight snapshot. Ambiguous matches, version mismatch,
+Before each mutation the exact track page is reloaded and its identity and
+quote are compared with the preflight snapshot. The Add step checks the current
+product and offer again before clicking. Ambiguous matches, version mismatch,
 changed price or product identity, unavailable controls, external redirects, or
 failed cart verification skip or fail the affected item. An add is not retried
 when its verification is uncertain. Beatport's header hydrates showing "0 items" and
@@ -633,9 +725,15 @@ the separator. Featured performers and remixers named in the cleaned metadata
 are also sent as Soundiiz artists to improve catalog matching. Exact Beatport
 URLs are written to the local file when
 known and replace that track's stored Beatport release link in the current
-playlist; release and label URLs are never persisted as exact matches. Other
+playlist. Release and label URLs are never persisted as exact matches. A release
+choice based on the cart preference falls back using the source and does not
+turn into a stored direct link. Other
 rows use the cleaned `artist - title`. Match review, transfer approval, payment,
 and checkout remain manual.
+
+The combined Download or add to carts job (§3.5) uses the same preflight,
+revalidation, verification and circuit breakers, but its carts appear only through
+Show carts, and an unverified Add stays in its report as not confirmed.
 
 Cart results translate internal statuses into readable labels while preserving
 machine-readable status/reason codes. Unknown statuses remain explicitly unknown.
@@ -750,10 +848,12 @@ bit/44.1 kHz with an XDJ-AERO). Decks that play exactly the same files (the
 same MP3, AAC and PCM rates, bit depths, lossless codecs and MPEG-2 AAC rule;
 file systems may differ) share one box, `decks.DECK_GROUPS`, ten groups laid
 out two to a row; ticking one chooses all its decks, and a group starts ticked
-when any of its decks was chosen before. At least one group is required. The review shows the resulting format. The chosen decks are remembered as
-`export_decks` in the shared configuration and saved in the plan, so resumed
-plans and their reports keep them; before a choice is saved, and for plans saved
-before this, the set is CDJ-350, 850/850-K, 2000, 2000NXS, 2000NXS2, 3000 and
+when any of its decks was chosen before. At least one group is required. The
+review shows the resulting format. The validated deck choice is saved in the
+plan and remembered as `export_decks` through the serialized preferences writer.
+If that write fails, the review and export still use the validated choice.
+Resumed plans and their reports keep the plan's decks; before a choice is saved,
+and for plans saved before this, the set is CDJ-350, 850/850-K, 2000, 2000NXS, 2000NXS2, 3000 and
 3000X. Exports copy every selected audio
 file to a unique new folder, including unchanged files. An unselected folder view
 covers all matching pages; recursion is explicit. Export audio… in the sidebar menu
@@ -1000,11 +1100,16 @@ is, except while typing in a text field or inside a modal dialog: while a track
 is loaded it only pauses or resumes that track, whatever is selected; with nothing
 loaded (at startup or after Stop) it starts the selected track. Enter in the track
 list starts the selected track (double click too). The transport Play button
-follows Space, and its icon/label show Pause exactly while the loaded track plays. The read-only folder explorer starts with the system Downloads and
-Music locations from `QStandardPaths`, plus previously saved additional folders.
-The home directory is not a default root. “Add folder…” (also Ctrl+O) validates,
-saves, and opens a chosen directory using `pinned_directories`; duplicates are
-shown only once. Each root has a native Qt `TreeView` backed by the shared `gui/directories.py` `DirectoryModel`/`QFileSystemModel`
+follows Space, and its icon/label show Pause exactly while the loaded track plays. The read-only folder explorer lists the saved folders of `pinned_directories` first, in their
+saved order, then the system Downloads and Music locations from `QStandardPaths` that are not
+among them. The home directory is not a default root. “Add folder…” (also Ctrl+O) validates,
+saves, and opens a chosen directory using `pinned_directories`. Roots are compared by their
+expanded, absolute and lexically normalized path (case-insensitive on Windows), and each is
+shown once, at the place of its first shown spelling. A saved folder that is the Downloads or
+Music location keeps that place and is shown as that location, named Downloads or Music
+without a root pin mark; when both locations are one folder it is Downloads, and Music stays
+Music when there is no Downloads location. Empty entries, dot-named, hidden
+(`hidden_directories`) and natively hidden folders are not roots. Each root has a native Qt `TreeView` backed by the shared `gui/directories.py` `DirectoryModel`/`QFileSystemModel`
 through `MusicFolders`, a filter proxy that lists only folders holding audio (the formats and partial-file rule of the folder page) in them or below them.
 Two worker threads check each folder breadth-first, skipping dot entries and symbolic links and giving up as "no music" after 20000 entries;
 a folder shows once its check finds audio, folders without music of their own are checked again every 30 s, and roots and the folders above them always show.
@@ -1014,10 +1119,25 @@ never folds, its subfolders. Right-clicking a root or tree row, the Menu key, or
 not open the folder) opens a menu acting on that folder, whatever view is loaded: Open, Analyze folder (its immediate audio files,
 §3.7), Rescan (checks it and the folders below it for music again, each keeping its place until its answer arrives, and reloads
 it when it is the open folder), Show in file manager (§8.3), Copy path, Pin folder or, for a pinned folder, Unpin folder (which
-takes a pinned root off the list), and Hide folder. A hidden folder, root or not, is saved in `hidden_directories` and leaves the
+takes a pinned root off the list, or returns a pinned Downloads or Music root to its default place), and Hide folder. A hidden folder, root or not, is saved in `hidden_directories` and leaves the
 tree with everything below it; the Folders section menu lists the hidden folders under Hidden folders, and choosing one shows it
 again (Settings → Preferences → Hidden folders still edits the list, one per line). Folders dropped on the Folders section from a
 file manager are added as Add folder… adds them.
+
+Mounted devices (§7.4, §11.3) follow the roots, after Downloads and Music, each named after its label with a drive
+icon and "Device" in its accessible name. A local device with a missing or ambiguous ID still has a device row,
+with the visible "Device" status and Copy path. Browsing and pinning require a unique usable ID.
+A device pin keeps its saved slot. While its device is missing, swapped
+or unidentifiable it stays there greyed with a pin mark, the visible and accessible status "Not connected", and
+the saved path as tooltip and description; a root on a protected mount without a device is shown the same way.
+Such a row takes focus and arrow moves, but click, Enter and Right do nothing and its menu holds only Copy path
+and, for a pin, Unpin folder. A live device folder with the same path is a separate row. Device rows, live device
+pins and other roots on a recognised device carry their route token in every request (open, page, unfold, Analyze, Rescan,
+Show in file manager, Pin, Unpin and Hide); only the folder opened through that route is highlighted. Their trees are never
+read in advance: a root or subfolder shows a chevron until its listing arrives, and its chevron or Right asks for
+one level and unfolds it on arrival. A path pin on a recognised device adds Pin to this device to its menu, which
+binds it in place. Every sidebar update rebuilds the rows; a root's unfolding and keyboard focus follow its key.
+A menu whose route disappears closes, and a late trigger of it sends nothing.
 
 The sidebar has a filter field and a vertical splitter between Playlists and Folders. Each pane has a
 fixed header and an independent scrolling body. They start at equal height. Dragging saves their proportion
@@ -1032,12 +1152,18 @@ title and the number of active tracks (§7.2); a playlist still importing shows 
 list and Enter opens the current playlist, as a click does. The playlist menu acts on that playlist: Open, Refresh (SoundCloud
 playlists: shows the playlist and imports it again), Rename… (a SoundCloud playlist keeps the new title over SoundCloud's on
 refresh, §7.3), Restore removed tracks, Duplicate… (local playlists: a new local playlist with the same active ordered members), Export audio… (local playlists:
-the audio export of §3.7 for its active local file members; disabled while an operation runs or when no local file members are present) and Delete playlist…. Drag a single row sideways, or drag any row in a selection, onto a sidebar playlist to add the tracks in displayed order. A vertical drag from an unselected row selects a range. Drag and Send to use the same local save and optional SoundCloud sync. Dated recommendation snapshots are read-only.
+the audio export of §3.7 for its active local file members; disabled while an operation runs or when no local file members are present), Sync with SoundCloud… (owned SoundCloud playlists, §10.3) and Delete playlist…. Drag a single row sideways, or drag any row in a selection, onto a sidebar playlist to add the tracks in displayed order. A vertical drag from an unselected row selects a range. Drag and Send to use the same local save and optional SoundCloud sync. Dated recommendation snapshots are read-only.
+
+At interactive startup the desktop shows the saved sidebar and can open its cached playlists immediately.
+Once ready, it silently checks linked SoundCloud playlists, including saved private share links.
+Local playlists, dated snapshots, profiles, likes and single-track imports stay out of this pass.
+The sidebar reflects changed saved results. An open table, its filters and its selection stay on the
+loaded snapshot until the user reopens or manually refreshes it.
 
 Root rows and tree rows share one 28 px row style: a 20 px chevron slot (empty, but keeping its place, without visible
 subfolders, so names line up), a folder icon, 16 px indentation per level, a hover surface and the accent selection background.
 Root rows take keyboard focus (Right unfolds, Left folds, Up and Down move on); tree rows use the tree's own arrow keys. Pinned
-folders carry a pin icon, and the row of the loaded folder shows that folder's file count. Tree rows are named after their full
+folders carry a pin icon, except a pinned Downloads or Music root row, and the row of the loaded folder shows that folder's file count. Tree rows are named after their full
 path (`directory-<path>`), which is also their accessible description. The splitter between the sidebar and the tracks is a thin
 line, lit on hover or drag; a double click restores the 220 px default width. Native hidden directories
 and dot-prefixed directories are excluded, including on Windows. Qt background
@@ -1074,7 +1200,7 @@ source order, before NEW tracks are promoted or removed tracks hidden. Older
 playlists use their existing ordered data. Filters retain the original numbers.
 Tracks omitted by SoundCloud are absent from the stored order.
 
-Tracks holds Select all and Invert selection at every window width, alongside Select none and status undo.
+Tracks holds Select all and Invert selection at every window width, alongside Select none, status undo and Download or add to carts for the selection (§3.5), which the selection menu also lists after Add to store carts.
 Bulk open, download and cart commands show the number of tracks visible after filtering. The two link export choices show their selected or visible track count.
 Playback holds transport, seeking and volume. View controls sidebar, fullscreen, columns, layout reset and compact rows.
 The desktop checks the public GitHub Releases API for a newer stable version once
@@ -1101,7 +1227,11 @@ Other installations show manual
 instructions. Active operations and playback block update handoff.
 
 Settings opens Preferences, also available through Shift+S or Ctrl+,. Appearance, playback, downloads, gates and carts,
-folders, account and browser controls are grouped in the preferences dialog. Help retains shortcuts, messages, diagnostics,
+folders, account and browser controls are grouped in the preferences dialog: a narrow list of its sections on the left, the
+controls of the chosen one in a panel on the right. Up/Down switch sections in the list, Tab and Shift+Tab move between the
+list and the panel (also out of the one-entry-per-line editors), and Enter in the list moves into the panel; the panel scrolls
+the focused control fully into view, and values edited in one section are kept while another is shown.
+Other dialogs keep their foldable sections. Help retains shortcuts, messages, diagnostics,
 data/log folders, update checking and About. Account changes use the existing sign-in, sign-out and connection flows. Space is the shortcut of the Play / pause action. Single-key shortcuts (add, refresh, open, download, got/skip/reset, undo, remove, search, hide handled, seek, percentage jumps, next/previous, stop, volume, mute, sidebar) and Shift+S for Preferences are listed in a generated Help dialog; they are suppressed while text fields or modal dialogs have focus. Actions that need a selection are disabled without one;
 whole-view variants (open all visible, download all visible, cart for all
 visible) are separate explicit commands, and opening more than ten links or
@@ -1186,8 +1316,14 @@ confirmation; cart retry/manual completion and Soundiiz metadata transfer are
 explicit choices. There is no store login: the browser's own sessions are used, and
 neither store has a login: the Beatport cart needs the browser signed in to Beatport, else its path is the Soundiiz playlist. Settings shows an
 empty Email field while the reserved placeholder is configured, so saving never
-requires clearing it. Preferences groups appearance, playback, downloads, gates and carts, browser/account actions and a folded
-"Library folders (advanced)" section with the scan, pinned and hidden folder lists; most
+requires clearing it. Preferences lists Appearance, Playback, Accounts and browser, Downloads, Gates and carts,
+"Library folders (advanced)" with the scan, pinned and hidden folder lists, and
+Diagnostics with the Log level choice (§8.1). It opens on Appearance; after an account action it returns to Accounts and
+browser with the entered values. A rejected save reopens with the message above the panel, on the section of the field to
+correct, scrolled to that field with the keyboard focus in it; Cancel or Escape saves nothing. A long signed-in account name
+wraps inside its Sign out button. Gates and carts ends with
+"Track version to add to the cart", Extended Mix (default) or Original Mix, saved as
+`cart_version` (§3.6, §7.4); a value outside those two is rejected with that label. Most
 fields carry a one-line plain-language hint. Its Browser automation row is read-only text with the state
 of the extension: browser name and extension version with "connected", "missing
 site access", "out of date: reload it", or "not connected". A saved Open links in browser
@@ -1253,6 +1389,38 @@ for every played track and publishes its result immediately, including while pau
 cancel obsolete generation work; only the identical loaded object can receive
 the result. A failed attempt to prepare another track does not cancel the
 waveform of the track still loaded.
+
+Physical media keys delivered to the active Qt window control an active preview
+session. Play and Pause are separate, idempotent commands. Play/Pause toggles the
+current preview. Next and Previous use the order captured from the visible table
+when playback starts, just like the desktop buttons and shortcuts. The adjacent
+track must still be in the backend's playlist or folder rows. Later table search,
+filter, and sort changes leave that order intact and can hide its adjacent track.
+During preparation of the first track only Stop is accepted. Without a session,
+the media keys pass through Qt,
+even with the window focused. Ordinary playback shortcuts remain available.
+
+On Linux, a responsive session bus and QtDBus let the desktop expose the preview
+as `org.mpris.MediaPlayer2.dj_digger` at `/org/mpris/MediaPlayer2`. A registered
+session owns system transport input while the OS routes commands to it. Qt's
+foreground handling resumes if registration is refused or ownership is lost.
+During handover, the bridge pairs at most one matching delivery of a command
+from each path within 200 ms in the same session. Successive commands from the
+same path still submit individually.
+The player exports playback status and supported transport capabilities. Its
+wire interface uses fixed rate and volume, position zero, and no-op seeking,
+remote volume and rate changes, opening URIs, raising, and quitting.
+
+On Windows the desktop takes the System Media Transport Controls of its own top-level window
+(`ISystemMediaTransportControlsInterop::GetForWindow` through pywinrt's `winrt.windows.media.interop`). On
+macOS it registers `MPRemoteCommandCenter` play, pause, toggle, stop, next and previous handlers and sets
+`MPNowPlayingInfoCenter` playback state (pyobjc `MediaPlayer`). Each adapter registers when a preview session
+starts. On every change it updates playback status and enables only the commands the session accepts. On session
+end it removes its handlers and marks the system session closed (Windows), or stopped with Now Playing
+information cleared (macOS). While an adapter holds the current session, Qt's foreground handling yields to it,
+so one press delivered both ways runs once; the 200 ms handover pairing matches only identical command names. A
+missing binding or a failing system call logs one warning without user data, and Qt's foreground handling then
+stays in charge for the rest of the run.
 
 The Qt owner thread only receives detached values through signals. A dedicated
 asyncio backend thread owns service orchestration, with blocking work delegated
@@ -1375,9 +1543,8 @@ playback time and are not stored in the crate record.
   channel (`Listener`, `Connection`, `Session`, `ExtensionMissing`,
   `ExtensionError`); `host.py` is the `dj-digger-host` Native Messaging relay;
   `register.py` writes the host manifests (and Windows registry keys) and copies
-  the extension to `data_dir()/browser-extension/`; `page.py` is the only
-  consumer of the link and exposes blocking (`ExtensionContext`) and asyncio
-  (`AsyncExtensionContext`) pages, locators and downloads with the method names
+  the extension to `data_dir()/browser-extension/`; `page.py` exposes blocking
+  (`ExtensionContext`) and asyncio (`AsyncExtensionContext`) pages, locators and downloads with the method names
   and waiting semantics the gate, login and cart code uses. `webext/extension/`
   is the MV3 extension shipped as package data: `manifest.json`,
   `allowlist.json` (the single source of hosts and forbidden paths),
@@ -1385,7 +1552,8 @@ playback time and are not stored in the crate record.
   `soundcloud.js` (the "Import to DJ digger" content script on soundcloud.com),
   `welcome.*` (status and host permissions) and `selftest.*` (manual `dom.js`
   check). `auth.py`, `gates/browser.py`, `services/purchases.py` and
-  `stores/bandcamp.py` and `stores/beatport.py` use `webext.page`; no other module talks to a browser.
+  `stores/bandcamp.py` and `stores/beatport.py` use `webext.page`; desktop player, import
+  and playlist operations also use the link directly (§10.3).
 - `stores/bandcamp.py` owns Bandcamp selectors and the shared page steps; `stores/beatport.py`
   owns Beatport's add control, header counter and cart-page checks.
   `services/purchases.py` owns batch approval, preflight, mutation and manual
@@ -1407,7 +1575,10 @@ playback time and are not stored in the crate record.
   purchases are services; none imports Qt. Operation admission and
   settlement live in `services/operations.py`, independently of execution.
   `DownloadWorkflow` owns the common single/batch attempt, eight-thread HTTP
-  pool, browser completion and approved prerequisite retry. Its request holds
+  pool, browser completion and approved prerequisite retry. `services/acquire.py`
+  owns the combined run's routing, ordered dispositions, gone-gate and resume
+  eligibility, and the session ledger of store Adds; `services/acquire_holds.py` owns
+  the private durable hold file. The desktop drives both. Its request holds
   source/generation, destination and timeout; keyed events carry the operation
   ID. Terminal outcomes distinguish downloaded, published-but-unrecorded (with
   its path), failed, cancelled, and waiting for user input. Batch summaries count
@@ -1416,8 +1587,9 @@ playback time and are not stored in the crate record.
 - `paths.py` owns data/config/cache directories, platform-specific log paths, and shared playlist download destinations. `config.py` owns preferences;
   `private_json.py` owns atomic JSON writes (private 0600 by default; 0644 for
   user-facing exports, with optional file and directory fsync); `clipboard.py` owns clipboard
-  subprocesses. `diagnostics.py` redacts credential fields and URL queries.
-  `logging_setup.py` owns private rotating logs and native-fault output rebinding;
+  subprocesses. `diagnostics.py` redacts credential fields, URL queries and email
+  addresses. `logging_setup.py` owns private daily log segments, shared retention,
+  and native-fault output rebinding;
   `analysis_report.py` owns the streamed last-analysis diagnostic file.
 - `player.py` owns buffering, decoding, byte-offset MP3 seeking and device
   lifecycle; `beats.py` owns the kick level analysis, the track's learned kick and the bounded level history; `hls_audio.py` owns HLS buffering and feeds MP3 to miniaudio or fragmented MP4 AAC to FFmpeg. `media.py` owns
@@ -1450,7 +1622,7 @@ The package requires Python 3.12 or newer and is built with Hatchling. Runtime
 dependencies are `requests`, `beautifulsoup4`, `rich`, `miniaudio`, NumPy 2.x
 and `keyring`. The `analyze` extra supplies `librosa` for analysis workers.
 Local media inspection, playback, conversion and analysis use FFmpeg tools.
-Remote fragmented MP4 AAC previews and their waveforms also require FFmpeg. The `gui` extra adds PySide6 6.x (minimum 6.10). Desktop build tooling is isolated
+Remote fragmented MP4 AAC previews and their waveforms also require FFmpeg. The `gui` extra adds PySide6 6.x (minimum 6.10) and the system media-control bindings: `winrt-Windows.Media` and `winrt-Windows.Media.Interop` 4.x on Windows, and `pyobjc-framework-MediaPlayer` on macOS. Desktop build tooling is isolated
 in the `desktop-build` dependency group. The `dev` extra adds
 `pytest` and `ruff`. There is no runtime JavaScript build, database
 server, container image, or infrastructure-as-code layer in the repository.
@@ -1484,6 +1656,23 @@ their original sequence, including repeated-key undo and cursor advance. A
 queued mark captures the playlist view generation before waiting and is dropped
 if that view changes. Sidebar loads have a separate request generation so a
 slower previous selection cannot replace the latest selected playlist.
+
+The desktop's mount metadata refresh runs independently of playlist startup.
+Linux mount-table events, macOS changes in `/Volumes`, Windows device-change
+messages and desktop activation request the same coalesced refresh. Two
+bounded inventory slots let a new event overtake one stalled read. The inventory
+publishes before bound-directory checks. Up to four directory checks or device
+actions run independently across mounts, at most one per mount instance.
+Discovery waits up to five seconds and guards wait up to two seconds. A late
+result cannot replace a newer request. Shutdown does not join a stalled call.
+While the sidebar awaits inventory, its native folder tree is suspended. An
+explicit ordinary folder action can proceed after an independent off-thread
+check confirms a system mount and a safe directory. Saved device pins still
+require their matching mount and action token. Qt folder bindings read loaded
+indexes, and model revision notifications run after native model changes.
+Managed folder trees receive only the direct children of a requested folder,
+off the UI thread. Detached pins and unopened device rows start no tree scan.
+
 Another process writing the same database is not reconciled. Desktop startup and
 the CLI handlers for dig, open, auth and browser take an exclusive `InstanceLock` on
 `data_dir()/instance.lock`, which the operating system releases after a crash, so
@@ -1493,7 +1682,10 @@ another dj-digger answers on it (§6.3). A second desktop prints "Another dj-dig
 instance is using this data directory" and exits with status 1; a CLI command in
 that situation exits with status 2. CLI argument parsing, including help and
 version output, finishes before lock acquisition. The desktop runtime-test entry
-(`--runtime-test`) takes no lock.
+(`--runtime-test`) takes no lock. The default diagnostic log directory has its own
+OS lock for segment selection, ordinary writes and retention, even when sessions
+use different data directories. Open segments are protected from pruning until
+their writers close them or exit.
 
 `OperationCoordinator` admits one main operation (dig/refresh, download, local
 copy, cart or bulk opening) and one independent scan, with no task queue or
@@ -1505,6 +1697,13 @@ Dialog callbacks retain the originating cancellation event.
 Single-link opening, export, playback
 and prefetch run independently of the main slot.
 
+The startup playlist pass runs once, with one playlist read at a time. It groups known aliases
+under the saved provider identity. A manual refresh waits for an active read before running the usual
+full collection. A successful manual refresh satisfies its queued source. Cancelling or refusing the
+manual job, or returning a partial playlist, leaves the source queued for startup. Both paths wait
+for a startup rate limit outside the collection lock. Cancel interrupts the manual wait and
+shutdown interrupts the startup wait.
+
 Digging, hub expansion, hydration, downloads, and scanning check cancellation
 between requests, pages, chunks or files. A cancelled dig is not persisted.
 Workers receive copies of track inputs; collection and file services persist
@@ -1514,6 +1713,24 @@ from recreating a deleted/recreated playlist. Playback requests and prefetch
 have separate counters, including repeated A→B→A requests. Byte progress is
 coalesced to the latest value per track/operation; terminal outcomes are delivered
 individually. Painting retains the existing throttling and stable cursor.
+
+The desktop publishes media session changes independently of the audio ticks.
+First-track preparation opens the session, and pause retains it. Automatic next
+keeps the same session across tracks. Stop releases it before unloading. Failed
+or cancelled initial preparation, decoder failure, end of playback without a
+successor, and shutdown also release it. System Next and Previous report a
+queued decoder failure and end the preview. A failure published by the outgoing
+decoder before adoption is reported once, releases the session, and discards
+the prepared successor. Callbacks from older generations cannot end the new
+preview. After terminal EOF, the retained preview
+can be replayed with the normal player controls. The Qt bridge and backend
+reject commands carrying an expired session epoch. Linux MPRIS registration
+runs off the Qt thread, requests the name without queuing or replacing another
+owner, and uses a dedicated connection with asynchronous name release.
+Registration denial, a QtDBus registration exception, or loss of ownership
+allows a new attempt on the next preview session. Windows SMTC and macOS MediaPlayer registration run on the
+Qt thread at session start. Their button and command callbacks may arrive on an OS thread and reach the bridge
+only through a queued Qt signal that carries the session epoch and command.
 
 Hub expansion and download batches use eight threads. Hypeddit HTTP flows allow
 two concurrent requests per host; nested gates release the host limit before
@@ -1555,6 +1772,9 @@ Defaults follow XDG paths:
 - config: `$XDG_CONFIG_HOME/dj-digger` or `~/.config/dj-digger`;
 - cache: `$XDG_CACHE_HOME/dj-digger` or `~/.cache/dj-digger`.
 
+Download or add to carts keeps its holds in `data_dir()/acquire-holds.sqlite3`
+(§3.5), beside the library database `digger.db`.
+
 The extension channel adds `config_dir()/webext.json` (the shared key, §7.4),
 `data_dir()/instance.lock`, the extension copy `data_dir()/browser-extension/`
 and, on Windows, host manifests in `data_dir()/native-messaging/`. The socket is
@@ -1573,8 +1793,21 @@ socket that refuses the connection is a crash leftover and is unlinked (§13.2).
 Logs and the last analysis report use `$XDG_STATE_HOME/dj-digger` (default
 `~/.local/state/dj-digger`) on Linux, `%LOCALAPPDATA%/dj-digger/Logs` on Windows
 (fallback `~/AppData/Local/dj-digger/Logs`), and `~/Library/Logs/dj-digger` on macOS.
-Existing data/config/cache paths are unchanged. `--log-file` overrides only the
-diagnostic log destination, not report storage.
+Default logs and their coordination file `.dj-digger-log.lock` live in the
+`daily/` subdirectory. Segments are named `dj-digger-YYYY-MM-DD.log` and
+`dj-digger-YYYY-MM-DD.N.log` (positive segment number). Each default segment
+starts with a provenance line bound to its name, device and inode. The default
+writer creates segments exclusively. When a regular file, symlink or other
+unowned object occupies a candidate name, it selects another segment number.
+Report storage uses the platform default directory.
+
+`--log-file` accepts ordinary files at their exact paths, including dated names
+inside `daily/`. An explicit destination that denotes the daily coordination
+file or a verified default segment is a conflict. File logging is unavailable
+for that invocation and the application continues. Explicit dated files directly
+inside `daily/` share the directory lock with default logging while opening and
+writing, including during explicit rotation. Lock contention is bounded and can
+make logging unavailable or drop a record without altering another writer's file.
 
 `SOUNDCLOUD_OAUTH_TOKEN` overrides stored SoundCloud credentials.
 `XDG_RUNTIME_DIR` locates the extension socket. `WSL_DISTRO_NAME` participates in WSL detection. `DJ_DIGGER_URL` is an
@@ -1674,13 +1907,23 @@ are reconstructed. Stream URLs are not part of `Track` and are not persisted.
 
 The source string is the crate primary key. A limited collection can be exported at its requested
 length. A partial result cannot overwrite an existing saved collection, including when a
-provider playlist ID resolves to a previously saved URL. A first partial import is marked
-as such. Paginated imports use the remaining page marker and unconsumed tracks to distinguish
+provider playlist ID resolves to a previously saved URL. Inconsistent playlist membership and
+omitted hydration mark a playlist result partial even without an explicit track limit. A partial
+manual refresh retains the open cached table. A first partial import is marked as such.
+Paginated imports use the remaining page marker and unconsumed tracks to distinguish
 a limit from the true end of the collection. At the limit, a missing pagination field leaves the result partial. Full import saves a complete record;
 refresh, track removal and metadata updates read the current record in a short
 transaction and change their own fields. Later removed keys and unrelated NEW
 metadata survive link updates. Each deletion changes a session generation;
 results carrying the previous generation cannot update a recreated crate.
+Startup refresh also compares the original raw record and alias inside the write transaction.
+It revalidates the pinned account on the SQLite thread and shares a guard with local credential
+changes and client replacement through commit.
+It preserves cached track metadata, DJ marks, local additions, removals and renamed titles.
+It saves only confirmed, non-empty membership with complete metadata for every new member.
+The repository's guarded membership compare-and-swap can atomically forget selected SoundCloud
+membership keys: it drops only that crate's matching local additions and removed/NEW markers,
+without changing the crate generation, global track state or files.
 Listing orders the database query by update time but returns records sorted by
 case-folded title. Deleting a crate deletes its database row and does not delete
 track states, credentials, downloads, or source media. Scan decisions use the revision
@@ -1699,10 +1942,35 @@ dropped, every deck when none remain), and `default_artwork`, the path of a
 picture for the record label of tracks without artwork (empty for none; Settings
 requires an existing file, read up to 16 MiB). The optional `artwork_crop` is a fraction from 0 to 1 along the longer side, default 0.5. The private playlist_sync preference records auto, ask or off; an empty value prompts on first use. The Settings preview supports dragging and arrow keys. The same crop applies to all default cover renditions. Config also stores `nyp_price`, `minimum` (default) or `suggested`: the
 price a Bandcamp name-your-price item goes into the cart at (§3.6; any other value
-reads as `minimum`).
+reads as `minimum`). The local `cart_version` preference is `extended` (default)
+or `original`; the cart batch reads it at preflight startup. Unsupported or
+missing values read as `extended`. `log_level` is the desktop's file-log level, one of the CLI's
+`--log-level` choices (`CRITICAL`, `ERROR`, `WARNING`, `INFO`, `DEBUG`); any other
+value reads as `INFO`. `AppConfig.save()` reports whether the private write
+succeeded. Desktop preference saves, including the deck choice from Export audio,
+and the closing volume save go through one serialized writer
+(`AccountService.store_preferences`), which applies only the supplied preference
+fields to the current configuration. A failed save leaves memory and the running
+log as they were. A failed Preferences save shows "Could not save preferences".
+An explicit save writes the supplied values even when they equal the loaded
+defaults, and applies any supplied log level to the running logger.
 The default email uses the reserved `.invalid` domain. A first missing config is
 created and marks the launch as first-run. `onboarded` is true once the desktop's
 Welcome steps were finished or skipped (§3.8); only `true` is read as true.
+
+`pinned_directories` keeps the saved spellings and order. The
+`pinned_volumes` mapping uses that exact spelling as its key. A binding stores
+`volume` (a platform-qualified Linux filesystem UUID, macOS VolumeUUID or
+Windows volume GUID) and `path` (a relative slash-separated directory, with
+`.` for the mount root). It is created only by an explicit pin or folder
+selection on an eligible volume. Existing list-only pins stay path-based.
+A new device pin requires a unique usable ID. At the same saved spelling an
+explicit pin may replace its binding in place. A duplicate binding keeps its
+existing slot. An unavailable or invalid binding stays detached at its saved
+position. A matching volume at a new mount point changes the effective path
+in memory. Unpin and edits to the saved list prune bindings in the same
+private atomic write. Saving an unchanged pin field preserves its text and
+bindings. Editing that field preserves the bindings of retained exact entries.
 
 `auth.json` stores the username and user ID of the verified SoundCloud login and
 `"keyring": true`; the OAuth token itself is in the system keyring (Secret Service,
@@ -1729,21 +1997,49 @@ them by hand.
 ### 8.1 CLI arguments and exit behavior
 
 Shared flags are `--version`, `--log-level`, and `--log-file`.
-Timestamped file logging is enabled by default after the data-directory instance
-lock is acquired. INFO records startup version/platform and operation summaries
-(a download batch's start and end counts, each row's site, track label and outcome;
-WARNING for a failed row with its failure group, and for a lost browser link during a
-gate batch; never a query string, an email, a name or a token);
-DEBUG additionally includes dependency diagnostics. `--log-file` overrides the
-default path. Logs use UTF-8 and rotate at 2 MiB, retaining four backups plus the
-active file. Records are capped at 16000 characters; POSIX file permissions are
-0600 and symlink log destinations are refused where O_NOFOLLOW is available.
-Credential redaction covers URLs, quoted secret fields and authentication/cookie
-headers. Native-fault output is rebound after rotation; direct native fault dumps
-bypass formatter/rotation and can exceed the ordinary record/file limit.
-Unhandled exceptions and local operation errors include tracebacks; warning
-and error notifications are also logged. Logging setup failure reports a warning
-without preventing application startup; later write failures do not stop the application. Dig adds
+Timestamped file logging starts after the data-directory instance lock is acquired.
+INFO records the app version and platform at startup, session uptime at shutdown,
+and timed boundaries for CLI commands, desktop operations, playback, downloads,
+browser gates and cart batches. Each line carries a run ID. Desktop operations
+(including collection and SoundCloud playlist sync) use the existing operation ID,
+shared by their download, gate and cart batches. Playback uses a run-local ID
+that survives pause and resume. A replay or a restart after a decoder failure
+gets a new ID. A pending terminal event settles the preceding playback before
+the restart. The desktop times window initialization and backend service startup
+separately. Each phase records a startup ID, readiness or a controlled exception
+class on failure, and elapsed time. Boundary events use fixed outcomes and exception class names, and batch counts
+describe partial results. Existing per-track diagnostics may include track labels.
+Warning and error notifications are also logged. The CLI uses `--log-level`
+(default `INFO`) and ignores the saved desktop level. The desktop reads `log_level`
+from config.json after taking the instance lock and before window startup,
+without creating the file, so a first run stays a first run; a missing or invalid
+value means `INFO`, and the desktop has no log-level flag. A successful
+Preferences save applies a changed level to the open run in place (same
+handler, run ID and file), even when the waiting dialog is cancelled; saves
+are serialized, so the applied level matches the last saved one. The file
+handler receives `dj_digger` records on the application logger and dependency
+records on the root logger. From the first logging configuration, the application
+logger keeps propagation disabled and retains one null handler through close,
+reconfiguration and file-open failure. Root handlers and Python's stderr fallback
+never receive application records after this setup. The level bounds `dj_digger`
+records, including children with their own explicit levels. DEBUG adds dependency diagnostics and lowers the root
+threshold, which is restored when DEBUG is left or logging closes; other levels
+write no dependency records. Closing detaches both routes and logs one stop record. The standard-library `http.cookiejar` logger is suppressed because
+it can include raw cookie values in its diagnostics.
+
+Default logs use UTF-8 and rotate at local midnight on the next record or when
+Diagnostics is opened, and at 2 MiB per segment. Clock reversal does not return a
+running session to an older segment. Retention is 14 calendar days and 32 MiB
+aggregate for ordinary default logs (§12.1). Accepted explicit `--log-file` paths
+are kept as supplied, with 2 MiB rotation and four backups (§6.3). Records are capped at 16000
+characters. POSIX log files use 0600 and symlink log destinations are refused.
+Formatting redacts URL queries, email addresses and credential fields, including
+authorization and cookie headers in DEBUG records and tracebacks. A default
+segment is opened and bound for native-fault output before the previous one
+closes. Direct native fault dumps bypass formatting, rotation and ordinary size
+limits.
+Logging errors do not stop the application.
+Dig adds
 `--format {json,csv,none}`, `--output`, `--limit`, `--timeout` (20 seconds by
 default). Open adds
 `--category`, `--skip`, `--limit`, `--no-open`, and a summary path.
@@ -1834,6 +2130,8 @@ validated against the exact HTTPS API host before sending, with automatic
 redirects disabled. Login changes apply to subsequent requests without closing
 sessions under active transfers. Logout deletes the keyring entry and `auth.json`; it does not sign the
 browser out of SoundCloud or delete an environment variable.
+Desktop credential changes and client replacement run off the UI and backend event threads.
+Sign out clears the credential and replaces the client together, ordered against startup playlist commits.
 
 ### 9.2 Gate action consent
 
@@ -1878,6 +2176,16 @@ API traffic uses `https://api-v2.soundcloud.com`. A rotating 32-character
 `client_id` is discovered from SoundCloud JavaScript bundles reachable from the
 discover page. The client uses GET retries with backoff for rate limits and
 transient 5xx failures, a page size of 200, and a hydration cap of 50 IDs.
+
+The startup playlist pass resolves each saved source, checks the playlist ID and any known owner,
+and hydrates only IDs missing from its cached copy. An unusable canonical URL can fall back to
+another saved URL for the same provider ID, with the verified result saved to the canonical record.
+Unusable legacy responses leave the ID available for another legacy source that can confirm it.
+The pass uses full saved URLs, including private share links, for all these lookups.
+The serial startup client shares a monotonic cooldown across playlist, hydration and client-ID
+discovery requests. A 429 honors Retry-After in seconds or as an HTTP date, with a 30-second fallback,
+and retries the affected playlist once. Manual collection waits for that deadline even after the
+startup queue has finished.
 
 Playback refetches media metadata and authorizes progressive transcoding URLs.
 Artist downloads may use a direct URL or `/tracks/{id}/download`. The client ID
@@ -1933,7 +2241,15 @@ a block or a failure, or 15 seconds pass, because the extension attributes a fil
 to the tab that had just fetched it. A row whose step only a person can finish
 (a provider still asking for a login, a CAPTCHA, a placeholder email, a name
 the profile lacks, a page without known controls, a download the browser
-holds back) is deferred. Offscreen, a row deferred by an error instead (a control that did not appear in time) first gets one more offscreen document of its own and is deferred only if that fails too. When the hidden pass ends with deferred rows, nothing is
+holds back) can be deferred before any possible submission. A pre-submission
+error in the offscreen pass can get one more offscreen document of its own.
+The driver records the possibility of a submission immediately before each
+control that can send data or start the file. An ambiguous control failure
+after that point ends the row as `GateEffectUnknown` in both hidden and
+attended passes. Standalone
+Download retains its manual handoff for a recognized sign-in, CAPTCHA, or
+browser file prompt. The combined action keeps any unresolved row after a
+possible dispatch for review, including these handoffs. When the hidden pass ends with deferred rows, nothing is
 shown until the caller agrees: the desktop asks "Gates need you" with each row's
 reason and the buttons Open in browser / Skip these / Stop download (which cancels the whole download, which then asks nothing more); skipped rows fail as manual
 actions with their reason (a caller without that question, such as a single-gate
@@ -1959,6 +2275,8 @@ to a person: the batch stops there, and every row not yet settled, the ones the 
 deferred or failed after the loss included, fails as `GateBrowserLost` (failure group
 `browser`, which Download results words as "the browser was closed or the extension
 restarted", Retry first, Connect browser and retry offered when no extension is connected).
+If a control may already have sent a request, loss instead reports an unconfirmed
+gate action.
 A gate page the browser could not load in a visible window (a network error, a navigation it reports
 failed) fails as `GateBrowserPageFailed` (group `navigation`, "the browser could not open the gate
 page", Retry first), never as a gone or changed gate.
@@ -1973,8 +2291,9 @@ application accepts it only for a download announced for an owned tab, requires 
 regular, non-symlink file within the size limit, copies it and asks the extension
 to delete the browser's file and history entry. A download the browser holds
 back, a "where to save" prompt (a filename still missing after five seconds) or a
-file it flags as unsafe, is never accepted: hidden, the row is deferred to the
-shown window; shown, it fails as a manual action with "nothing was kept". A
+file it flags as unsafe, is never accepted automatically. Standalone Download
+can defer it from a hidden pass to a visible window. The combined action
+reports it for review without reopening the gate. A
 download the browser reports as interrupted is a download failure. Without a
 connected extension every row is unavailable with an instruction to connect the
 browser. Closing one tab does not
@@ -2008,10 +2327,11 @@ opens ToneDen's sign-in
 ToneDen's callback. Offscreen that sign-in is an inactive, muted tab of the user's last
 focused window without an opener, so the page never hears back: once the tab is back on
 a ToneDen page other than the sign-in start it is closed after two seconds and the gate
-frame is reloaded, after which ToneDen knows the fan. A sign-in still away after twenty
-seconds defers the row ("<provider host> wants you to sign in") to the "Gates need you"
-question; a third sign-in in one gate, a gate without a known action (for example an
-email-only gate) or a step that does not clear within fifteen seconds defers it too.
+frame is reloaded, after which ToneDen knows the fan. The reload requires an
+observed return from the provider. The reloaded page must pass the same address
+checks before more controls run. Standalone Download can ask "Gates need you"
+when the provider still requires sign-in after twenty seconds. An unresolved
+ToneDen step after a possible submission ends the row in the combined action.
 ToneDen's own buttons are the only ones pressed.
 
 <!-- spec-map-block: Other resolvers -->
@@ -2049,10 +2369,9 @@ frozen builds a console executable beside the GUI) and exchanges four-byte
 length-prefixed JSON frames over its stdin and stdout. The host relays them
 unchanged to the application's `multiprocessing.connection` socket (§6.3), and
 consumes the local `{event: "desktop.launch"}` command itself. It
-authenticates both ways with the HMAC challenge keyed by `webext.json`, and only
-`send_bytes`/`recv_bytes` with JSON are used, never the pickling `send`/`recv`
-(a test greps the package for them). The host exits when the browser closes its
-stdin, retries the application every second, replays the extension's cached
+authenticates both ways with the HMAC challenge keyed by `webext.json`. Only byte
+frames with JSON are used, never the pickling connection API. The host exits when
+the browser closes its stdin, retries the application every second, replays the extension's cached
 `hello` to each new application connection and refuses application frames above
 1 MB. Requests are `{id, cmd, args}`, replies `{id, ok, result}` or `{id, ok,
 error: {code, message}}`, events `{event, ...}`. The extension's first frame is
@@ -2062,6 +2381,39 @@ in the browser's extension settings (`permissions.onAdded`/`onRemoved`), the ext
 `{event: "permissions", granted}`; the application updates that connection's `hello` with it (it
 never reaches a session), so the Settings and Connect browser status show "missing site access"
 without a reload.
+
+On Linux `AF_UNIX`, one application-side writer per connection serializes a FIFO
+of up to 32 queued frames plus one active frame. Each frame has two seconds from
+enqueue to complete emission, separate from the reply deadline. The writer emits
+the same multiprocessing byte framing (a four-byte signed big-endian size at
+the current limit) using per-call nonwaiting sends on an owned duplicate descriptor.
+The shared descriptor's blocking mode, authentication, 1 MiB outbound limit and
+inbound frame limit are unchanged. The reader does not wait for writes: player
+replays, desktop responses and commands submitted from reply callbacks enqueue
+without waiting for a slot. The reply future is settled before its reply callback;
+requests are eligible for reply bookkeeping only after complete emission.
+
+Internal guarded Linux dispatch rechecks session, protocol, browser instance,
+pinned capability, site access and cancellation at each nonwaiting send. A fresh
+`hello` or a change to the granted state supersedes earlier guarded pins; permission
+withdrawal followed by regrant does not preserve old approval. The check is
+ordered against state processed by the application, not the browser's real-time
+state. The playlist-removal adapter also rechecks the approved view and
+the in-process credential and client identity there. It uses no keyring or disk
+lookup inside the emission gate; normal provider and account verification are
+separate. No readiness, queue or reply wait holds connection state or credential
+locks. A refusal before a first write emits neither a command nor a cancel.
+If invalidation follows a partial write, the connection is shut down: a prefix
+may have reached the peer, but no tail or following frame is sent. A full frame
+already emitted cannot be recalled by cancellation. Failed or uncertain
+dispatches are not retried by the transport or treated as successful replies.
+
+Outbox saturation, emission deadline or socket error ends the Linux connection.
+Close shuts down the socket to wake authentication, read and write waits,
+ends its sessions and fails queued and outstanding requests without requiring
+the peer to read or disconnect. macOS Unix sockets and Windows named pipes keep
+the existing synchronous byte transport; they do not offer the bounded removal
+dispatch path, so removal is offered only over the Linux transport.
 
 The toolbar button opens the extension's player panel (`popup.html`, the manifest's
 `action`). The desktop, never the CLI, sends `{cmd: "player.state", args}` without an
@@ -2125,6 +2477,32 @@ page's path for a tile click.
 The control reports import admission, startup timeout, a busy desktop, or the
 need to install or update dj-digger.
 
+The same script decorates the footer seek bar with the hero's already drawn waveform. It adds one
+`canvas.djd-wave` (`aria-hidden`, `pointer-events: none`) inside
+`.playControls .playbackTimeline__progressWrapper[role=progressbar]`; the native bar, its click,
+drag, keyboard, focus and times stay unchanged, and the canvas is removed whenever a condition
+fails. The footer sound is `a.playbackSoundBadge__titleLink`. Two hero shapes count:
+- Classic layout (stations, `/discover/sets/track-stations:<id>`): a unique `.fullHero` whose
+  `a.fullHero__titleTextText` path equals the footer sound, with a unique
+  `.fullHero__waveform .waveform.loaded.playing`. Its first non-comments `canvas.sceneLayer` is
+  copied with `drawImage`. After Next the hero keeps its seed and loses `.playing`, so the copy
+  goes.
+- New track layout: one visible same-origin `iframe.webiIframe` at `/n` + the top path, which
+  equals the footer sound. Its one rendered `[role=slider]` holds an `svg` with
+  `clipPath[id^="waveform-progress-"]`; the previous page stays mounted under `display: none`
+  after an SPA change, so hidden sliders are skipped. The slider's `aria-valuemax` in milliseconds must match the
+  footer's in seconds within 1 s. The first layer's `rect` geometry is redrawn in the bar's
+  colour.
+
+A source element first seen under another URL never counts, because an SPA change leaves the
+previous slider mounted for about half a second. The copy shows only while the hero is out of
+view: classic, above the header or below the footer; new layout, outside the iframe. A static-position bar,
+a classic track page without `a.fullHero__titleTextText`, or any other shape keeps the native
+bar. Ticks come from the top-document observer, scroll events (capture) on the top window and on
+the iframe document, an observer on that document, and a 100 ms recheck while the copy is
+shown, because `pushState` changes no DOM. Nothing is fetched or sent and no permission or
+manifest entry is involved.
+
 Playback and gate commands use `{event: "player.command", op, ...}`.
 `link.py` validates `prev`, `toggle`, `next`, `cancel`, `seek {fraction}` (0–1)
 and `gates {choice: "open"|"skip"}`, then dispatches them on the desktop backend
@@ -2172,7 +2550,8 @@ the browser's extension settings": gates fail their rows with exactly that, cart
 open Connect browser, whose Check connection shows it. A command times out after 15 seconds
 (navigation 30); commands that wait for an element wait inside the extension for
 their own timeout and the application allows two seconds more. Commands for one
-tab run in order; cancelling sends `cancel`, which stops the wait in the extension.
+tab run in order; cancelling a sent request sends a best-effort `cancel`, which
+stops its wait in the extension if still running.
 A top-frame navigation that fails as superseded (Chromium `net::ERR_ABORTED`; Firefox
 `Error code` 2152398850 `NS_BINDING_ABORTED`, 2152398859 `NS_BINDING_REDIRECTED` or 2147500036
 `NS_ERROR_ABORT`) is reported only if no next navigation loads within three seconds; the tab is
@@ -2203,6 +2582,22 @@ tabs and sends `tab.removed {tabId}` for each owned tab it closed, then
 events. The adapter keeps its `windowId`, ignores events for other windows and
 tabs, and on `window.removed` closes its pages and fires its `close` callbacks.
 Events are delivered to every session of a connection and filtered there.
+
+For an explicit manual handoff from a combined acquisition report, the desktop
+adapter sends `tabs.handoff {urls}` on the most recently active compatible
+connection. It uses one command without
+opening a work session. The extension validates the entire batch of one to eight
+distinct public initial destinations (§11.4), then uses the last focused normal,
+non-private user window if it belongs to the user. If that window is unavailable
+or is a work window or a temporary session host, it replies `no_window`.
+It creates inactive tabs sequentially and stops at the first creation failure.
+It tries to put all created tabs, including a singleton, in one unnamed group
+when the browser supports grouping. The reply `{opened, grouped}` describes
+the confirmed prefix and whether it was grouped. Tabs are user-owned from
+creation and survive work-session or desktop disconnection cleanup. An older
+extension replies `unknown_cmd`. Missing connection, `unknown_cmd` and
+`no_window` confirm zero creation. After an unconfirmed dispatch, the safe
+consumption boundary is the entire submitted batch for the life of the report.
 
 `webext.page` gives the sync and asyncio flavours the methods and semantics the
 code was written for: element waits in actions and reads, immediate `count` and
@@ -2261,11 +2656,76 @@ before writing. Files stay local. Cancelling or failing remote sync preserves th
 Ask mode and playlist creation confirm the account, browser, destination and visibility (private by default for creation). Only connections advertising `playlistWrite` are offered, and the
 chosen connection stays pinned for the operation. Automatic sync uses the most recently active eligible connection. `playlist.writeTrack`
 opens an isolated-world form interaction in a temporary SoundCloud track tab with a fixed sequence of
-operations. It checks the canonical track and signed-in profile, requires the precise playlist link, avoids
+operations. Its opener is the track toolbar's add-to-playlist button, or on the new track layout (one visible
+same-origin `iframe.webiIframe` whose document is at `/n` + the track path) that document's one rendered
+`button[aria-label="Dodaj do playlisty"]`, or, when no such label exists (any other language), its one rendered
+labelled `button[type=button]` whose svg is the single plus path `M12 3.75V12M12 12V20.25M12 12H3.75M12 12H20.25`
+(read live 2026-12-02); zero or several candidates refuse without a click. Both open the same top-document modal.
+Row state is the selected class with a non-contradicting `aria-pressed`, never a label: selected is
+`sc-button-selected` with `aria-pressed` absent or `true`, free is neither with `aria-pressed` absent or `false`. It checks the canonical track and signed-in profile, requires the precise playlist link, avoids
 the selected remove toggle and closes its tab. Generic DOM access on SoundCloud remains disabled. The desktop
 checks track IDs, ownership, capacity (500), membership and the post-write server result. It never automatically
 repeats an uncertain creation. Partial results report confirmed counts and offer to open the user's playlist
 library in the same browser. Editing the local copy is independent of the one-time publication.
+Skip, file deletion and Restore removed tracks never change SoundCloud. Local Remove on an owned SoundCloud
+playlist (plain link, or the owner's private share link once its playlist ID is known) follows the same sync
+setting for those of its SoundCloud tracks that the last server list holds: Off keeps it local; Ask adds an
+"Also remove on SoundCloud" choice (default on) to the Remove dialog; Automatic names it there as a note. The
+local removal commits first; then each track goes through the removal path below without its own dialog, one at
+a time, on the most recently active removal-capable connection, and the first failure stops the rest. Without
+such a connection (Windows and macOS, §13.2) the dialog says to remove them on SoundCloud by hand.
+
+Intent the server already agrees with is settled whenever a full server list of a SoundCloud playlist is
+stored (a pull, a confirmed write or removal): a local SoundCloud addition the list now holds is cleared, as is
+a removal marker for a track the list no longer holds unless it hides a local addition. A later change on
+SoundCloud therefore shows here. What is still owed is derived, not queued: local SoundCloud additions the list
+lacks, and removed tracks it still holds. Sync with SoundCloud… (playlist menu, owned sets) first pulls the set,
+then lists both sides (up to 30 names each) with "Add them on SoundCloud" (default) and, only with a
+removal-capable connection, "Remove them on SoundCloud" (default off; otherwise the manual note). It pushes
+additions through the writeTrack path and removals through the removal path. Nothing is pushed in the
+background, and intent recorded before this behaviour shipped goes out only through this dialog or a new edit.
+A separate track-menu entry, Remove from SoundCloud playlist…, appears only for one SoundCloud
+track in a verified owned playlist view. Before any browser session it confirms the signed-in
+account, ownership, that the server list holds the track exactly once (other changes there are allowed)
+and the hydrated track, then asks with
+the track, playlist, account and browser named. Only connections on the bounded Linux transport
+whose processed `hello` advertises `playlistRemove` are offered; the chosen browser instance and
+authorization epoch stay pinned. After confirmation it rereads account and membership, then sends
+one `playlist.removeTrack` (exactly `track`, `account`, `destination`). Cancelling, a foreign or
+changed playlist, a changed view, account or browser sends no state-changing command. The extension
+opens the track page in a muted inactive tab, injects `playlist-write.js` once and steps forward
+only: the track toolbar's More, the opener in the dropdown that More alone owns (on the new track layout,
+which has no More, the writeTrack opener above instead), then one click on
+the uniquely linked destination row when it shows the selected state above, and a read-only check that the
+same row shows the free state. Any ambiguity or contradiction is never clicked; nothing is clicked again
+after the row. The desktop then requires an independent API read without the track (other tracks may have
+changed meanwhile) before a conditional local commit that forgets only that track's markers. The browser
+gets the playlist's plain permalink as `destination`, never a private share token. A lost reply,
+an unchanged server list or a lost local race reports an unconfirmed or "Removed on SoundCloud;
+refresh this playlist" result and is never retried.
+
+Quick add on soundcloud.com (`soundcloud.js`, top frame) works in the user's own tab with SoundCloud's own
+add-to-playlist panel. The first use is the normal panel. When the user's trusted click there turns a row of one
+of the signed-in account's own playlists from the free state into the selected state (as above; labels are
+never read, so any interface language works), that playlist becomes the page's quick target, kept in memory until
+the page reloads. A later trusted click on another track's add-to-playlist button (classic
+`button.sc-button-addtoset`, or the new layout's "+" in the page iframe, found as in `playlist.writeTrack`) still opens the panel, hidden for at
+most 4 s while the script waits for the target's one row. A row in the free state gets one click; once the row
+shows the selected state the panel closes and a notice says `Dodano do „<title>”` with `Zmień`. A row already
+selected gets no click and the notice says `Już jest w „<title>”`. `Zmień` opens the panel again and, only for an
+add this page made whose row still shows the selected state, clicks that row once to undo it, leaving the panel
+open for the user's choice. A different signed-in account, a missing or duplicated row, an unknown row state,
+an unconfirmed click or the timeout shows the normal panel without a notice; nothing is clicked twice. Page
+clicks and the extension's own temporary write tabs (untrusted events) never start or record a quick add.
+
+After a confirmed add or removal in that panel the content script sends `playlist-changed` with the plain set
+URL. The worker forwards `{event: "playlist.changed", url}` only while a desktop is connected and never launches
+one; the desktop accepts only `https://soundcloud.com/<user>/sets/<name>`. The hint is page-forgeable and only
+pulls: 5 s after the first hint, and at most once per 60 s per playlist (hints arriving meanwhile join the
+waiting pull), a saved set containing that URL is refreshed through the startup pass's compare-and-swap path,
+which keeps local removals and additions. Only the sidebar is redrawn; an open playlist shows the new tracks
+when it is opened again. It is skipped while the startup pass is still due or running, and changes made outside
+such a page wait for the next startup pass or a manual Refresh.
 
 ### 10.4 Bandcamp and Beatport carts, Beatport playlists
 
@@ -2292,33 +2752,48 @@ the `Add track` button of the exact product, never `Choose a cart for this item`
 not fill a password, choose payment details, or invoke checkout, and the extension
 itself refuses checkout navigation and payment-like clicks (§11.4).
 
-Beatport identity requires its numeric track ID; the canonical track slug is an
-additional exact title/version signal when a release-row label omits its remix.
+Beatport identity requires its numeric track ID. A slug change on the canonical
+host is accepted when the track ID stays the same. The slug cannot prove a
+title or version for a release match.
+The Original/Extended choice uses explicit mix data and membership in the
+linked release, established by the track's release ID or its release-row link.
+A slug or bare recommendation alone cannot establish a version for that choice.
 Direct track URLs are sanitized and read on their own page by the ID in the link,
 while release links are revalidated on the selected track page by ID and title/version.
+When server-rendered data and the Add label both provide identity, price or
+currency, their values must agree.
 The Beatport cart is `/cart`, which redirects to `/cart/cart/<id>` when signed in and
 to the home page when not (treated as not logged in); its rows and the recommendations
 are both `tracks-list-item`, and only a row with a "Move to cart" control counts as
 in the cart. Accepted Beatport hosts,
 including the retired `pro.beatport.com`, are canonicalized to
 `https://www.beatport.com` while preserving the path and safe query; this
-canonical host is also persisted when a playlist is prepared. Bandcamp prefers a numeric ID
-but may instead use the canonical track URL, exact trailing title/version, price,
-and a visible removable row scoped to the side cart. Public page data, structured
-metadata, and accessible DOM controls are merged by canonical product path so a
-historical download-action URL cannot hide the current title or price. Storefront
+canonical host is also persisted when a playlist is prepared. Bandcamp checks
+the canonical track URL and requires a numeric ID before filling or adding.
+Both actions are scoped to the same track purchase form, which must carry that
+ID and an item type of track. The adapter checks the current offer and refuses
+ambiguous purchase controls. After filling an editable price, it reads the
+current value and adds only if it equals the approved amount. For the Original/Extended
+choice, the linked album's track list supplies per-track artist, title, track
+path and ID, and the selected track page confirms the recording. Public page data, structured
+metadata, and accessible DOM controls are merged by canonical product path.
+Bandcamp excludes explicitly typed album and discography offers before checking
+for conflicting tracks that share a URL. Conflicting populated title, artist,
+or offer fields block automation. Storefront
 side carts are not treated as the complete cross-seller cart: checks for an
 existing item and the final visible result use Bandcamp's global cart page.
 Storefront
 homepages, name-your-price items without a positive declared value, and exact
 track absence are business-level unavailability and do not trip the structural
-circuit breaker. If a source moved or does not contain an exact match, the adapter
-may fill Bandcamp's visible autocomplete and inspect exact track results plus at
+circuit breaker. A moved direct track link is skipped. For unpinned sources
+without an exact match, the adapter may fill Bandcamp's visible autocomplete
+and inspect exact track results plus at
 most three returned album pages. It never enters the full results page because
 that surface may present a CAPTCHA. Search result URLs are revalidated and exact
-title/version matching still applies. An exact track offered only through a full
-album is reported as album-only; the album is never silently substituted for the
-requested track. Redirects outside the store boundary are never automated.
+title/version matching still applies. Autocomplete never applies the version
+preference. Bandcamp only opens Buy Digital Track for cart preparation. An exact
+track offered only through a full album is reported as album-only.
+Redirects outside the store boundary are never automated.
 
 ---
 
@@ -2355,11 +2830,20 @@ Browser preferences cannot name arbitrary commands. Subprocess calls use
 argument arrays and `shell=False`; the PowerShell URL boundary is described in
 §8.3. Test fixtures and offline tests substitute temporary XDG/config/database
 paths so they do not read user credentials, crates, or music folders. CLI log
-formatters redact URL queries and credential fields. Desktop messages render external
+formatters redact URL queries (including relative HTTP request targets), email
+addresses, and credential fields such as quoted or byte-valued authentication
+and cookie headers. The application suppresses stdlib cookie-jar logging at the
+source. Desktop messages render external
 text literally; unexpected crashes omit local-variable dumps and custom provider
 Rich representations. Worker descriptions never include token arguments.
 
 ### 11.3 File and mutation safety
+
+Managed folder actions verify the current mount instance and directory
+off-thread and refuse detached or stale action tokens. Bound directories
+must remain within a single mount and contain no symlink or Windows reparse
+components. Device folder listings and export selection stay on that mount.
+Losing a mount invalidates its tree data and withdraws its open folder view.
 
 Download filenames are reduced to basenames, invalid platform characters are
 replaced, Windows reserved names are prefixed, and final names are selected under
@@ -2391,8 +2875,20 @@ Python caller, enforces its own limits, whatever the application sends:
   and the manifest's `host_permissions`. Only `https`, default port, no credentials:
   `hypeddit.com` and `hypd.it` (also `www.`), `toneden.io` (also `www.`), `bandcamp.com` and `beatport.com`
   with their subdomains, and the SoundCloud sign-in page. The generic automation commands
-  cannot read or click any SoundCloud page. A separate playlist command (§10.3) drives
-  only the signed-in account’s Add to playlist form in its own tab.
+  cannot read or click any SoundCloud page. Two separate playlist commands (§10.3) drive
+  only the signed-in account’s Add to playlist form in their own tab: `playlist.writeTrack`
+  never clicks a selected row, and `playlist.removeTrack` clicks only the one verified
+  selected row of the requested owned playlist, once.
+- **Manual destinations.** `tabs.handoff` adds a public-route check to the
+  existing navigation policy. The desktop and extension share
+  `handoff-routes.json`. Routes are Hypeddit `/track/<id>` at hypeddit.com,
+  ToneDen `/<artist>/post/<slug>`, Bandcamp artist `/track/<slug>` or
+  `/album/<slug>`, and Beatport `/track/<slug>/<id>` or
+  `/release/<slug>/<id>` at www.beatport.com, with an optional locale prefix.
+  URLs must be HTTPS and at most 512 characters, with no explicit port,
+  credentials, query or fragment. Short links, OAuth, downloads, checkout and
+  payment routes are excluded. This validates the initial destination. The
+  user's tabs and their subsequent navigation are outside automation control.
 - **Offscreen frames (Chromium).** The hidden gate pass runs in iframes of
   `offscreen.html` (permission `offscreen`; reason `IFRAME_SCRIPTING`), one per
   virtual tab. A virtual window and tab have negative ids (from -2: -1 is the
@@ -2509,9 +3005,11 @@ Python caller, enforces its own limits, whatever the application sends:
   else falls back to empty), kept in `storage.session` as `djdPlayer` (set to `null` on
   `app-offline` and when the native port drops, which also clears the badge and hides
   the menu) and read by the panel; it is never sent to the network.
-- **SoundCloud import button.** The static `soundcloud.js` runs in the top frame's
+- **SoundCloud import button and footer waveform.** The static `soundcloud.js` runs in the top frame's
   isolated world on `https://soundcloud.com/*`. It reads the page URL and class
-  names for headers, or the one artwork link owned by the tile. Only a
+  names for headers, or the one artwork link owned by the tile. For the footer waveform it
+  reads only the hero, the footer player and the new layout's same-origin page iframe, all
+  locally; nothing leaves the page. Only a
   browser-trusted click in the unchanged page and owner scope sends the import.
   The background verifies the extension's sender ID, tab, top frame and exact
   SoundCloud origin. It matches a header's canonical playlist URL to the sender
@@ -2549,7 +3047,16 @@ Python caller, enforces its own limits, whatever the application sends:
 The application stores crate track metadata and source URLs, status decisions,
 local media paths and filename-derived cache values, timestamps, configuration,
 credentials, the extension channel key (`webext.json`), a cached public SoundCloud
-client ID, the copy of the extension and the browser host manifests (§10.3). No
+client ID, the copy of the extension and the browser host manifests (§10.3).
+Device pin IDs and relative paths are kept in private `config.json` (§7.4).
+Discovered device labels and mount inventories are session metadata and are
+excluded from discovery logs and diagnostics.
+`acquire-holds.sqlite3` (§3.5) is created with mode 0600 in a 0700 directory when it
+creates one, and is refused unless it is a regular file (on POSIX also owned by the
+user, with no group or other access). It holds at most 256 tracks, each as a SHA-256 digest of the track key,
+the kind (gate or cart), a random token and up to four SHA-256 digests of a gate
+host and path or a store and product ID. It stores no URL, query, title, label,
+account, cookie or token, and has no job history. Holds have no expiry. No
 browser profile is kept: sessions live in the user's own browser. A requested Beatport transfer also writes a plain-text playlist in the
 configured crate download folder. Cart diagnostics (a screenshot, a redacted
 page copy, and a small JSON note per unverified click or structural failure,
@@ -2559,10 +3066,33 @@ memory only, and so are SoundCloud artwork pictures (at most 64). The waveform
 envelope of every played track, which the application computes from the audio
 itself, remote or local, is kept in the library database (`waveforms`, 1024
 peaks each).
-Diagnostics are local only: five rotating log files and one latest analysis
-report. Report writing is streamed one file at a time. No automatic upload occurs. Log/report paths and filenames may identify
-local media, but credential-like values are redacted. Users can open the log
-directory from the application to inspect or remove diagnostic files.
+Logs and the latest analysis report stay local. Ordinary default logs share a
+32 MiB budget across sessions. Retention only counts or prunes regular files with
+valid dated segment names and matching per-file provenance in `daily/`. The
+handler verifies ownership again before appending to or removing a segment.
+Inactive owned segments expire when their date is at least 14 days old, then the
+oldest inactive owned segments are removed as needed for the budget. An old active
+segment stays until a later pruning pass can remove it. Explicit files, unmarked
+older logs, copied files with a different identity, and other foreign files stay
+outside retention even when their names match a default segment. An accepted
+explicit `--log-file` rotates only that file and its four numbered backups.
+
+On POSIX, retention holds the verified segment open and atomically moves the
+candidate into a unique private `.retention-*` directory inside `daily/`. It
+unlinks the staged entry only when its identity matches the held descriptor and
+the provenance still verifies. Otherwise it tries an atomic no-replace restore.
+If the original name is occupied, the restore is unsupported or fails, or the
+process exits during the move, a staged entry can remain in the private
+directory for manual recovery. Retention leaves those recovery directories
+alone and excludes them from the log budget. On Windows, retention requires an
+exclusive handle opened without following a reparse point. It verifies and marks
+the opened file for deletion through that handle. Failed exclusive opens and
+unsuccessful delete requests leave the files in place.
+
+Direct fault dumps can exceed the ordinary log budget. The analysis report is
+streamed one file at a time. Log and report paths and filenames may identify local
+media. Users can inspect the verified current log in Diagnostics and open its
+folder from the desktop.
 
 There is no implemented expiry or automatic retention period for the database,
 configuration, credentials, downloads, or cache. Crate deletion
@@ -2583,10 +3113,21 @@ artist, position, small cover, colours, job label and gate count stay in the bro
 storage. A SoundCloud set, track or profile link the user imports from the panel, the context menu
 or the "Import to DJ digger" button on soundcloud.com
 goes to the local application for collection. Dated recommendations use the public page's ordered IDs.
+The Linux MPRIS session on the local session bus exposes the app identity, playback
+status, capabilities and an ephemeral track identifier. The Windows SMTC session exposes playback status,
+enabled buttons and the music media type. The macOS Now Playing entry carries the title `DJ Digger`, the
+playback rate and the playback state. None sends a track title, artist, artwork, path, URL, length or current
+position. A `playlist.changed` hint carries only the plain URL of one of the user's own SoundCloud playlists to
+the already running local application.
 Find in sends the selected artist and title to the chosen search provider when the browser opens. Soundiiz receives no request
 until the user chooses the Beatport playlist result; the application then sends
 the playlist title plus accepted track titles and artists to its public import
 endpoint and opens the temporary review URL returned by Soundiiz.
+
+The startup pass sends saved linked playlist URLs, including private share links, to SoundCloud only.
+It pins the current token in an isolated client for read-only requests. It stops on session change
+and leaves saved credentials and account state alone. Link hubs are resolved through manual collection
+or download flows.
 
 Desktop update checks request the latest public release from GitHub. After user
 confirmation, a supported Linux uv installation checks PyPI for the selected
@@ -2603,7 +3144,9 @@ An active `SOUNDCLOUD_OAUTH_TOKEN` takes precedence and is reported separately.
 removes the host manifests and registry keys; the extension is removed by the user
 in the browser. A `spotify.json` left by a release before 1.0, and the
 `soundcloud-browser/` and `store-browser/` profiles left by releases before 1.4, are
-not read or deleted by the application. The repository provides
+not read or deleted by the application. Holds of Download or add to carts are
+cleared only by quitting the desktop and deleting `acquire-holds.sqlite3` from the data
+folder; the desktop has no command for it. The repository provides
 no command that deletes all database state, configuration, client-ID cache,
 downloads, generated Beatport playlists, or indexed
 source media in bulk. Explicit selected-file deletion is available in the local
@@ -2618,6 +3161,9 @@ explorer, with confirmation; it does not provide a recycle-bin or undo operation
 The CLI translates known file/value/runtime errors into logged messages and exit
 code 2. The desktop catches worker failures, returns messages to the UI thread, and
 keeps existing rows available after failed refresh or background operations.
+Startup playlist failures are isolated per playlist. Refused, offline, partial or empty
+results leave the cached copy usable. Startup refresh diagnostics record the failure type and HTTP
+status at debug level, with no playlist URLs, credentials or exception tracebacks.
 Link-hub failures are warnings and do not sink a crate. Invalid summary structure
 fails loudly before any URL is opened.
 
@@ -2633,10 +3179,67 @@ per-track details remain in the result screen. The cart lifecycle, bounded
 navigation status, redacted product URL, per-track result, and aggregate counts
 are written to the configured log; browser queries, credentials, obvious secret
 fields, and raw console text are omitted. Audio callback failures are delivered
-as player events instead of escaping through Python-CFFI.
+as player events instead of escaping through Python-CFFI. Diagnostics shows the
+current log path and a bounded tail from the handler's verified file, with a
+fixed error code and a count of dropped records when applicable. Filtering by
+log level or losing a write can leave a boundary without a matching end record.
 
 ### 13.2 Confirmed limitations
 
+- The operating system decides which player receives system media commands: the desktop environment among
+  Linux MPRIS players, Windows among SMTC sessions, and macOS for the Now Playing app. Without a registered
+  system session, foreground controls depend on Qt receiving the media key event. While a system session is
+  registered Qt defers to it, so a key the OS routes to another player does nothing in DJ Digger even when its
+  window is focused. The Windows and macOS adapters are covered only by adapter tests with fake platform
+  modules; their routing, threading and frozen-build packaging are unverified on real systems.
+
+- SoundCloud playlist writes and removal read row state from the selected class and `aria-pressed`, not labels;
+  other interface languages are covered only by offline reconstructions (English stands in), not a live page.
+  On the new track layout (seen signed in on 2026-12-02) the opener is the page iframe's "+" (Polish label,
+  else the single plus-icon button),
+  whose dialog was inspected live without a click; adding and removing there are verified
+  only offline. The dialog lists playlists in pages of 10 and its filter searches only the
+  loaded rows, so a destination it has not loaded is never found and the write is refused. Its DOM
+  contract comes from separate anonymised fragments and offline reconstructions; the
+  signed-in More → dialog → deselect transition, and its behaviour in an inactive
+  tab, are not verified against a live account. It runs only over the Linux
+  transport; macOS and Windows connections are never offered, so there a local Remove and Sync with
+  SoundCloud… leave SoundCloud removals to the user. Their pipe writes have no bounded send yet
+  (`docs/soundcloud-playlist-removal-a1-transport.md`).
+
+- A SoundCloud page's `playlist.changed` hint names the plain permalink, so it pulls a set saved only under a
+  private share link only at the next startup pass, a manual Refresh or Sync with SoundCloud….
+
+- The footer waveform copies only the two hero shapes captured signed in on 2026-12-02.
+  These are the classic station hero and the new track layout's SVG slider. It is checked on
+  SoundCloud-shaped offline pages, and once live on 2026-12-02 in the owner's signed-in Chromium
+  with the unpacked build (Polish UI): a station and two tracks with an SPA change between them.
+  The classic track page, other locales and other accounts' layouts are unverified.
+  A static bar keeps the native look.
+
+- Volume identity is limited to the IDs reported by the platform. Reported
+  duplicate IDs are refused. A clone mounted alone with the original ID can
+  appear to be the original. Recognised local devices with ambiguous or
+  unidentified IDs are shown for reference. Network and system mounts are
+  excluded from the device list. macOS native events cover `/Volumes`; desktop
+  activation refreshes other mount locations. Device guards check immediately
+  before an action, and a mount can still change during an ongoing operation.
+
+- A Download or add to carts hold from an earlier desktop session cannot be resolved
+  by the app: the original browser and account proof is gone, so the track stays
+  report-only until the hold file is deleted. Holds compare gate addresses without
+  queries and product IDs without leading zeros, so different gates or products can
+  collide and be held together. An unconfirmed Add stays unresolved when the
+  extension restarted or the cart cannot be read for the same account.
+
+- Default log writes can drop records if the directory lock remains busy for
+  250 ms or the budget is full and active segments cannot be reclaimed.
+  Concurrent sessions specifying the same explicit `--log-file` may interfere
+  with each other's rotation. Native fault dumps write directly to the open
+  file, bypassing formatting and rotation. POSIX staging protects against
+  replacement at the original name. It relies on other processes leaving the
+  private staging directory alone, since POSIX has no portable unlink by file
+  descriptor and a same-user or privileged process can modify that directory.
 - Public SoundCloud collection depends on an undocumented API v2 contract and a
   client ID discovered from current web assets.
 - Browser-cookie auto-detection reads Firefox stores only; the extension reads the
@@ -2738,6 +3341,12 @@ folders to a temporary directory. Network interactions in offline tests use fake
 sessions or repository fixtures; the default requests transport is blocked by
 an autouse fixture. Player tests do not require a real output
 device.
+
+The media transport tests exercise the Qt event path offscreen, the backend with
+synthetic playback, and Linux MPRIS calls and signals with `gdbus` in a private
+`dbus-run-session`. Adapter tests in `tests/test_gui_media_keys_platforms.py` drive the Windows SMTC and macOS
+MediaPlayer adapters through fake `winrt` and `MediaPlayer` modules. These checks do not establish physical key
+routing on a desktop or the behaviour of the real platform APIs.
 
 Commands implemented by repository configuration are:
 

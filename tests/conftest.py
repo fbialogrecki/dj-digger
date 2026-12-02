@@ -1,10 +1,11 @@
 import json
+import logging
 from pathlib import Path
 from typing import Any
 
 import pytest
 
-from dj_digger import auth, config, db
+from dj_digger import auth, config, db, volumes
 from dj_digger.models import Track
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -88,14 +89,25 @@ def isolate_user_data(tmp_path, monkeypatch):
     monkeypatch.setattr('dj_digger.logging_setup.log_dir', lambda: tmp_path / 'logs')
     monkeypatch.setattr(config, "default_config_path", lambda: config_path)
     monkeypatch.setattr(db, "default_db_path", lambda: tmp_path / "digger.db")
+    # Desktop tests opt into synthetic mount snapshots instead of probing this host.
+    monkeypatch.setattr(volumes, "discover_mounts", lambda anchors: (volumes.Mount(
+        str(tmp_path), "fixture", system=True
+    ),))
+    monkeypatch.setattr(volumes, "watch_mounts", lambda stop, changed: None)
     monkeypatch.setattr(auth, "CONFIG_DIR", tmp_path / "auth")
     monkeypatch.setattr(auth, "AUTH_FILE", tmp_path / "auth" / "auth.json")
     memory = MemoryKeyring()
     monkeypatch.setattr(auth, "_keyring", lambda: memory)
     monkeypatch.setattr(auth, "_keyring_cache", None)
     monkeypatch.setattr(auth, "_migration_tried", False)
+    # Each test gets its own application routes so root log capture in other tests still works.
+    logger = logging.getLogger("dj_digger")
+    level = logger.level
+    monkeypatch.setattr(logger, "handlers", logger.handlers.copy())
+    monkeypatch.setattr(logger, "propagate", logger.propagate)
     yield
     close_logging()
+    logger.setLevel(level)
     for instance in list(db._DATABASES):
         instance.close()
     db._INSTANCES.clear()

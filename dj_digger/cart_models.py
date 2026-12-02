@@ -27,12 +27,24 @@ class UnsafeMatch(RuntimeError):
     """The candidates are too ambiguous to mutate a cart safely."""
 
 
+class PriceConflict(UnsafeMatch):
+    """An offer changed while the product identity still matched."""
+
+
 class NotLoggedIn(ProductUnavailable, AutomationError):
     """The store shows the cart only to a signed-in account; Beatport falls back to the playlist."""
 
 
 class StoreStructureError(AutomationError):
     """A store page no longer exposes the bounded identity/control contract."""
+
+
+class AddIdentityConflict(StoreStructureError):
+    """The final Add control no longer proves the approved product."""
+
+
+class AddPriceConflict(StoreStructureError):
+    """The final Add control no longer proves the approved price."""
 
 
 class BrowserNavigationError(AutomationError):
@@ -68,6 +80,9 @@ class StoreProduct:
     artist: str = ""
     price: Decimal | None = None
     currency: str = ""
+    mix: str = ""
+    release_member: bool = False
+    own_track: bool = False
 
     def merged_over(self, earlier: "StoreProduct") -> "StoreProduct":
         """This product, with *earlier* filling in whatever it does not say itself."""
@@ -80,6 +95,9 @@ class StoreProduct:
             self.artist or earlier.artist,
             self.price if self.price is not None else earlier.price,
             self.currency or earlier.currency,
+            self.mix or earlier.mix,
+            self.release_member or earlier.release_member,
+            self.own_track or earlier.own_track,
         )
 
 
@@ -104,6 +122,11 @@ class CartItem:
     minimum_price: Decimal | None = None
     price_step: Decimal | None = None
     price_editable: bool = False
+    product_artist: str = ""
+    product_mix: str = ""
+    require_own_track: bool = False
+    quoted_price: Decimal | None = None
+    listed_price: Decimal | None = None
 
 
 CartStatus = Literal[
@@ -121,6 +144,7 @@ CartResultCode = Literal[
     "unavailable",
     "unsafe_match",
     "price_changed",
+    "price_conflict",
     "store_structure",
     "user_action_timeout",
     "browser_failure",
@@ -130,6 +154,10 @@ CartResultCode = Literal[
     "cart_view_incomplete",
     "cart_view_failed",
     "not_selected",
+    "not_started",
+    "duplicate_product",
+    "ledger_full",
+    "pending_review",
     "playlist_ready",
     "manual_verified",
     "manual_unverified",
@@ -171,14 +199,18 @@ class CartResult:
     reason: str = ""
     code: CartResultCode = ""
     url: str = ""
+    add_attempted: bool = False
+    duplicate_of: str = ""
+    conflict: Literal["", "identity", "price"] = ""
 
     @property
     def retryable(self) -> bool:
-        return self.code in {
+        return not self.add_attempted and self.code in {
             "price_changed",
             "user_action_timeout",
             "browser_failure",
             "cancelled",
+            "not_started",
         }
 
 
@@ -219,6 +251,7 @@ class CartBatchOutcome:
     # Items whose click could not be verified and which the manual mode did
     # not settle; the result screen offers to finish them in the browser.
     manual_candidates: tuple[CartItem, ...] = ()
+    browser_missing: bool = False
 
     @property
     def beatport_playlist_ready(self) -> bool:

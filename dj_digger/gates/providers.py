@@ -20,6 +20,7 @@ from ..config import AppConfig
 from ..gate_models import (
     GateAuthenticationRequired,
     GateCaptchaRequired,
+    GateGone,
     GateManualActionRequired,
     GateProfileRequired,
     GateProtocolChanged,
@@ -28,6 +29,8 @@ from ..gate_models import (
     GateUnavailable,
     HypedditInspection,
     HypedditManifest,
+    gate_page_observer,
+    mark_gate_write,
 )
 from ..http import REQUEST_HEADERS, UnsafeRedirect, follow_redirects, is_fetchable
 from ..links import SHOP_CATEGORIES, host_of, is_hypeddit_url, redact_url, store_for_url
@@ -382,14 +385,19 @@ def resolve_hypeddit_download_url(
     if inspection.kind == "challenge":
         raise GateCaptchaRequired("Hypeddit CAPTCHA requires browser completion")
     for nested in inspection.nested_gates:
-        resolved = resolve_hypeddit_download_url(
-            nested,
-            session,
-            timeout=timeout,
-            config=config,
-            _visited=frozenset(visited),
-            cancel=cancel,
-        )
+        if observe := gate_page_observer.get():
+            observe(nested)
+        try:
+            resolved = resolve_hypeddit_download_url(
+                nested,
+                session,
+                timeout=timeout,
+                config=config,
+                _visited=frozenset(visited),
+                cancel=cancel,
+            )
+        except GateGone as exc:
+            raise GateUnavailable("a nested Hypeddit gate is unavailable") from exc
         if resolved:
             return resolved
     if inspection.kind == "hub":
@@ -416,10 +424,14 @@ def _fetch_hypeddit_inspection(
         raise GateProtocolChanged(str(exc)) from exc
     except requests.RequestException as exc:
         raise GateUnavailable("Hypeddit page could not be reached") from exc
-    if response.status_code != 200:
-        raise GateUnavailable(f"Hypeddit page returned HTTP {response.status_code}")
     if not is_hypeddit_url(landed):
         raise GateProtocolChanged("Hypeddit redirected outside its canonical hosts")
+    if response.status_code in GONE_STATUSES:
+        raise GateGone(GATE_GONE)
+    if response.status_code != 200:
+        raise GateUnavailable(f"Hypeddit page returned HTTP {response.status_code}")
+    if observe := gate_page_observer.get():
+        observe(landed)
     inspection = inspect_hypeddit_html(landed, response.text)
     if inspection.kind == "challenge" and inspection.manifest is not None:
         raise GateCaptchaRequired("Hypeddit CAPTCHA requires browser completion")
@@ -592,14 +604,26 @@ def _post_download(
                           profile="email" in _select_steps(manifest, config))
         return _unlock_payload(manifest, config, skipped, social)
 
+    def dispatch(payload):
+        def guard():
+            check_gate_action(config, cancel, social=social,
+                              profile="email" in _select_steps(manifest, config))
+            if payload["email"] and payload["email"] != config.user_email:
+                raise GateProfileRequired("The gate profile changed before submission")
+
+        return _post_unlock(
+            session, payload, ajax_headers, timeout, gate_url=url, guard=guard,
+            alias="https://hypeddit.com/gate/download/id/" + urllib.parse.quote(manifest.file_id, safe=""),
+        )
+
     payload = current_payload()
     try:
         _ping_telemetry(session, manifest, ajax_headers, url, timeout)
         payload = current_payload()
-        result = _post_unlock(session, payload, ajax_headers, timeout)
+        result = dispatch(payload)
         if _refused(result) and skipped and payload["is_skippable"] != "1":
             LOGGER.debug("Hypeddit refused %s; retrying as a skipped gate", redact_url(url))
-            result = _post_unlock(session, {**current_payload(), "is_skippable": "1"}, ajax_headers, timeout)
+            result = dispatch({**current_payload(), "is_skippable": "1"})
     except requests.RequestException as exc:
         raise GateRejected("Hypeddit download request failed") from exc
     if isinstance(result, dict) and _reply_requests_captcha(result):
@@ -613,8 +637,10 @@ def _post_download(
 
 
 def _post_unlock(
-    session: requests.Session, payload: dict[str, Any], headers: dict[str, str], timeout: float
+    session: requests.Session, payload: dict[str, Any], headers: dict[str, str], timeout: float,
+    *, gate_url: str | None = None, alias: str | None = None, guard: Callable[[], None] | None = None,
 ) -> Any:
+    mark_gate_write(gate_url, alias=alias, guard=guard)
     download = session.post(
         "https://hypeddit.com/gate/download/ul",
         data=payload,
@@ -660,7 +686,7 @@ def resolve_toneden_download_url(
         _log_gate_failure("ToneDen", url, exc)
         return None
     if response.status_code in GONE_STATUSES:
-        raise GateUnavailable(GATE_GONE)
+        raise GateGone(GATE_GONE)
     try:
         unlock = response.json()["post"]["unlock"]
     except (ValueError, KeyError, TypeError):
@@ -681,13 +707,13 @@ def gate_page_gone(url: str, session: requests.Session, timeout: float = 10.0) -
     if not is_fetchable(url):
         return False
     try:
-        response, _landed = follow_redirects(
+        response, landed = follow_redirects(
             session, url, timeout=timeout, headers=REQUEST_HEADERS, stream=True
         )
     except (UnsafeRedirect, requests.RequestException):
         return False
     response.close()
-    return response.status_code in GONE_STATUSES
+    return host_of(landed) == host_of(url) and response.status_code in GONE_STATUSES
 
 
 DROPLOUD_RE = re.compile(
@@ -749,9 +775,11 @@ def resolve_gaterush_download_url(
             if getattr(config, "gate_social_actions", True):
                 check_gate_action(config, cancel, social=True)
                 comment = config.random_comment()
+                mark_gate_write(url, guard=lambda: check_gate_action(config, cancel, social=True))
                 session.post(f"https://gaterush.me/save-comment/{slug}", data={"commentText": comment, "_csrf": csrf}, headers=ajax_headers, timeout=timeout)
             check_gate_action(config, cancel, profile=True)
             email = config.user_email
+            mark_gate_write(url, guard=lambda: check_gate_action(config, cancel, profile=True))
             session.post(f"https://gaterush.me/save-email/{slug}", data={"email": email, "_csrf": csrf}, headers=ajax_headers, timeout=timeout)
 
             steps_m = re.findall(r'id["\']:\s*["\']([^"\']+)["\']', text)

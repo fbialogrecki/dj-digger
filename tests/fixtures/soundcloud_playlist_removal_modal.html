@@ -1,0 +1,50 @@
+<!doctype html>
+<meta charset="utf-8">
+<!-- t_3c0ed6e4, attachments 61–63 and comments 91, 95, 97 (2026-12-01).
+     User excerpts: Polish selected/unselected buttons (61) and profile anchor (63).
+     Tooltip/dropdown IDs redacted as supplied; fictional account/set paths and
+     labels; no avatar, music, icons, counters or private badges. Browser unknown.
+     Reconstructed: document/header/anchor contents, modal/list/form wrappers and
+     playlist title anchor (class/link shape from comment 91 and shipped selector).
+     The two observed controls are templates for separate states of the SAME row;
+     no observed transition or same-track capture is implied.
+     The track More template reconstructs the relationship from comment 97
+     (anonymous public Chromium, only More was pressed); its English button is
+     reconstructed. The Polish opener template quotes attachment 62, observed in
+     playlist More only; its wrapper is synthetic and for negatives only. -->
+<header>
+  <a href="/konto-testowe" class="header__userNavButton header__userNavUsernameButton" data-test-id="user-nav-btn" tabindex="0" aria-describedby="tooltip-REDACTED" aria-haspopup="true" role="button" aria-owns="dropdown-button-REDACTED">Test account</a>
+</header>
+<div class="addToPlaylistTabs">
+  <ul>
+    <li class="addToPlaylistList__item">
+      <div class="addToPlaylistItem">
+        <a class="addToPlaylistItem__titleLink" href="/konto-testowe/sets/test-set">Test set</a>
+        <form class="addToPlaylistItem__actions"></form>
+      </div>
+    </li>
+  </ul>
+</div>
+<template id="unselected">
+  <button type="submit" class="addToPlaylistButton sc-button-secondary  sc-button sc-button-medium sc-button-responsive" tabindex="0" aria-describedby="tooltip-REDACTED" title="" aria-label=""><span class="sc-button-label">Dodaj do playlisty</span></button>
+</template>
+<template id="selected">
+  <button type="submit" class="addToPlaylistButton sc-button-secondary  sc-button sc-button-medium sc-button-responsive sc-button-selected" tabindex="0" aria-describedby="tooltip-REDACTED" title="Usuń" aria-label="Usuń"><span class="sc-button-label">Dodano</span></button>
+</template>
+<template id="track-more">
+  <div class="listenEngagement__actions">
+    <button type="button" class="sc-button-more sc-button-selected" aria-haspopup="true" aria-owns="track-dropdown">More</button>
+  </div>
+  <div id="track-dropdown">
+    <div class="moreActions">
+      <button type="button" class="sc-button-addtoset moreActions__button">Add to Playlist</button>
+    </div>
+  </div>
+</template>
+<template id="foreign-playlist-more">
+  <div id="playlist-dropdown">
+    <div class="moreActions">
+      <button type="button" class="sc-button-addtoset sc-button moreActions__button sc-button-medium sc-button-tertiary" tabindex="0" aria-describedby="tooltip-REDACTED" title="Dodaj do playlisty" aria-label="Dodaj do playlisty"><!-- decorative icon omitted --><span class="sc-button-label">Dodaj do playlisty</span></button>
+    </div>
+  </div>
+</template>

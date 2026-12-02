@@ -192,6 +192,13 @@ ApplicationWindow {
     // The sidebar filter, lower case; playlists and folders whose names hold it stay listed.
     readonly property string sidebarQuery: sidebarFilter.text.trim().toLowerCase()
     function sidebarMatch(name) { return !sidebarQuery || String(name).toLowerCase().indexOf(sidebarQuery) >= 0 }
+    // Folder rows are rebuilt on every sidebar update (a device plugged in or out): unfolding and the
+    // keyboard focus follow each row's key, not its delegate.
+    property var expandedFolders: ({})
+    property string folderFocusKey: ""
+    // Focus a rebuilt row left behind falls back to the folders pane (or the window).
+    function folderFocusDropped() { return !activeFocusItem || activeFocusItem === contentItem || activeFocusItem === foldersScroll }
+    onActiveFocusItemChanged: if (!folderFocusDropped() && !String(activeFocusItem.objectName).startsWith("root-")) folderFocusKey = ""
     // Keyboard moves inside the sidebar keep the focused row in view.
     function revealInSidebar(item, flick) {
         let y = item.mapToItem(flick.contentItem, 0, 0).y
@@ -577,7 +584,12 @@ ApplicationWindow {
             if (["note", "path", "copy", "section", "connections"].indexOf(f.kind) < 0) values[f.name] = f.value
             if (f.kind === "section" && f.collapsed === true && !f.expanded) collapsed[f.name] = true
         }
+        dialog.categories = q.categories === true; dialog.focusName = q.focus || ""
         dialog.values = values; dialog.collapsed = collapsed; dialog.fields = q.fields
+        // Categories open on the field to correct, else the section an account action came back to, else the first.
+        let sections = q.fields.filter(f => f.kind === "section"), index = q.fields.findIndex(f => f.name === dialog.focusName)
+        dialog.category = !dialog.categories ? "" : index >= 0 ? dialog.fieldSection(index)
+            : (sections.find(f => f.expanded) ?? sections[0] ?? {name: ""}).name
         dialog.okText = q.ok || ""; dialog.cancelText = q.cancel || ""; dialog.info = !!q.info
         dialog.open()
     }
@@ -646,6 +658,8 @@ ApplicationWindow {
     Action { id: analyzeAction; text: qsTr("Analyze BPM / key"); enabled: root.hasSelection && !desktop.busy && root.selectionLocal; onTriggered: desktop.action("analyze") }
     Action { id: editAction; text: qsTr("Edit BPM / key…"); shortcut: "E"; enabled: desktop.model.counts.selected === 1 && root.selectionLocal; onTriggered: desktop.action("edit") }
     Action { id: cartAction; text: qsTr("Add to store carts…"); shortcut: "C"; enabled: root.hasSelection && !desktop.busy && root.selectionRemote; onTriggered: desktop.action("cart") }
+    // One job for the selection: download what has a download, else add it to the store carts (Ctrl+A selects all).
+    Action { id: acquireAction; text: qsTr("Download or add to carts"); enabled: root.hasSelection && !desktop.busy && root.selectionRemote; onTriggered: desktop.action("acquire") }
     Action { id: removeAction; text: qsTr("Remove from playlist…"); shortcut: "X"; enabled: root.hasSelection && root.removableView; onTriggered: desktop.action("remove") }
     // Space always belongs to playback: it pauses or resumes the loaded track, whatever is selected;
     // only with nothing loaded does it start the selected track. Enter starts the selected track.
@@ -731,6 +745,7 @@ ApplicationWindow {
             Action { text: qsTr("Invert selection"); shortcut: "Ctrl+I"; enabled: root.hasRows; onTriggered: desktop.model.invertSelection() }
             Action { text: qsTr("Undo status change"); shortcut: "Ctrl+Z"; onTriggered: desktop.action("undo") }
             AppSeparator {}
+            AppMenuItem { action: acquireAction }
             Action { text: qsTr("Open saved links for all visible tracks (%1)").arg(desktop.model.counts.visible); shortcut: "Shift+O"; enabled: root.hasRows && !desktop.busy && !desktop.view.local && desktop.model.selectionKinds.visibleFiles === 0; onTriggered: desktop.action("open", true) }
             Action { text: qsTr("Download all visible (%1)").arg(desktop.model.counts.visible); shortcut: "Shift+D"; enabled: root.hasRows && !desktop.busy && !desktop.view.local && desktop.model.selectionKinds.visibleFiles === 0; onTriggered: desktop.action("download", true) }
             Action { text: qsTr("Add all visible to store carts (%1)…").arg(desktop.model.counts.visible); shortcut: "Shift+C"; enabled: root.hasRows && !desktop.busy && !desktop.view.local && desktop.model.selectionKinds.visibleFiles === 0; onTriggered: desktop.action("cart", true) }
@@ -1426,33 +1441,79 @@ ApplicationWindow {
                                             id: folderRoot
                                             required property var modelData
                                             width: parent.width
+                                            // Device rows, live device pins and pins on a device carry a route token: their tree
+                                            // is read only on request, one level at a time. Detached pins and roots on a missing
+                                            // device are never read at all.
+                                            readonly property string token: modelData.token || ""
+                                            readonly property string rowState: modelData.state || ""
+                                            readonly property bool inactive: rowState === "detached" || rowState === "unavailable"
+                                            readonly property bool managed: token !== "" && !inactive
+                                            // Every sidebar update rebuilds these rows; the key carries a row's unfolding and focus over.
+                                            readonly property string key: modelData.key || modelData.kind + ":" + modelData.path
+                                            property int branches: 0
+                                            property bool awaiting: false
                                             property bool expanded: false
+                                            readonly property var treeModel: managed ? (branches, desktop.directoryModelFor(token)) : desktop.directoryModel
+                                            readonly property bool loaded: !managed || (branches, desktop.directoryLoaded(modelData.path, token))
                                             readonly property bool expandable: {
+                                                if (inactive) return false
+                                                // An unread device folder may have subfolders until its listing says otherwise.
+                                                if (managed) return !loaded || (branches, desktop.directoryHasChildren(modelData.path, token))
                                                 // Refresh after Qt's background directory enumeration.
                                                 const revision = desktop.directoryModel.revision
                                                 return desktop.directoryHasChildren(modelData.path)
                                             }
                                             readonly property string name: modelData.kind === "downloads" ? qsTr("Downloads")
                                                 : modelData.kind === "music" ? qsTr("Music")
+                                                : modelData.kind === "device" && modelData.name ? modelData.name
                                                 : modelData.path.split(/[\\/]/).filter(p => p).pop() || modelData.path
                                             visible: {
+                                                if (root.sidebarMatch(name)) return true
+                                                if (inactive) return false
+                                                if (managed) return (branches, desktop.folderMatches(desktop.directoryIndex(modelData.path, token), root.sidebarQuery))
                                                 const revision = desktop.directoryModel.revision
-                                                return root.sidebarMatch(name) || !!root.sidebarQuery && desktop.folderMatches(desktop.directoryIndex(modelData.path), root.sidebarQuery)
+                                                return desktop.folderMatches(desktop.directoryIndex(modelData.path), root.sidebarQuery)
                                             }
+                                            Component.onCompleted: {
+                                                expanded = !!root.expandedFolders[key] && loaded && expandable
+                                                if (root.folderFocusKey === key && root.folderFocusDropped())
+                                                    Qt.callLater(() => rootItem.forceActiveFocus(Qt.TabFocusReason))
+                                            }
+                                            onExpandedChanged: root.expandedFolders[key] = expanded
                                             onExpandableChanged: if (!expandable) expanded = false
+                                            function unfold() {
+                                                if (!loaded) { awaiting = true; desktop.expandDirectory(modelData.path, token) }
+                                                else if (expandable) expanded = true
+                                            }
+                                            Connections {
+                                                target: desktop
+                                                enabled: folderRoot.managed
+                                                function onDirectoryBranchLoaded(path, token) {
+                                                    if (token !== folderRoot.token) return
+                                                    folderRoot.branches++
+                                                    if (path === folderRoot.modelData.path) {
+                                                        if (folderRoot.awaiting) folderRoot.expanded = folderRoot.expandable
+                                                        folderRoot.awaiting = false
+                                                    } else directoryTree.branchLoaded(path)
+                                                }
+                                            }
                                             // The name opens the folder; one whose music is all in folders below also unfolds them.
                                             function open() {
-                                                desktop.openFolder(modelData.path, 0)
-                                                if (expandable && desktop.folderNeedsExpand(modelData.path)) expanded = true
+                                                if (inactive) return
+                                                desktop.openFolder(modelData.path, 0, token)
+                                                if (!managed && expandable && desktop.folderNeedsExpand(modelData.path)) expanded = true
                                             }
                                             ItemDelegate {
                                                 id: rootItem
-                                                objectName: "root-" + (folderRoot.modelData.kind === "custom" ? folderRoot.modelData.path : folderRoot.modelData.kind)
+                                                objectName: "root-" + (folderRoot.modelData.kind === "custom" ? folderRoot.modelData.path
+                                                    : folderRoot.modelData.kind === "device" ? "device-" + folderRoot.modelData.path : folderRoot.modelData.kind)
                                                 property bool held: false
                                                 width: parent.width; height: 28
                                                 padding: 0; leftPadding: 6; rightPadding: 8
                                                 focusPolicy: Qt.StrongFocus
-                                                highlighted: root.folderView && desktop.samePath(desktop.folder.path, folderRoot.modelData.path)
+                                                // The same path can be a detached pin and a live foreign device: only the opened route lights.
+                                                highlighted: !folderRoot.inactive && root.folderView && desktop.samePath(desktop.folder.path, folderRoot.modelData.path)
+                                                    && (desktop.folder.token || "") === folderRoot.token
                                                 background: Rectangle {
                                                     color: rootItem.highlighted ? root.selection : rootItem.hovered ? root.hoverSurface : "transparent"
                                                 }
@@ -1471,51 +1532,81 @@ ApplicationWindow {
                                                             rotation: folderRoot.expanded ? 90 : 0
                                                             focusPolicy: Qt.NoFocus
                                                             Accessible.name: text + " " + folderRoot.name
-                                                            onClicked: folderRoot.expanded = !folderRoot.expanded
+                                                            onClicked: if (folderRoot.expanded) folderRoot.expanded = false; else folderRoot.unfold()
                                                         }
                                                     }
-                                                    FolderIcon { selected: rootItem.highlighted }
+                                                    FolderIcon {
+                                                        objectName: "rootIcon"
+                                                        source: folderRoot.modelData.kind === "device" ? "icons/drive.svg" : "icons/folder.svg"
+                                                        selected: rootItem.highlighted
+                                                        color: folderRoot.inactive ? root.disabledFg : selected ? root.selectionText : root.muted
+                                                    }
                                                     Label {
                                                         Layout.fillWidth: true; text: folderRoot.name
                                                         textFormat: Text.PlainText; elide: Text.ElideMiddle
-                                                        color: rootItem.highlighted ? root.selectionText : root.fg
+                                                        color: folderRoot.inactive ? root.disabledFg : rootItem.highlighted ? root.selectionText : root.fg
+                                                    }
+                                                    Label {
+                                                        objectName: "rootStatus"
+                                                        visible: folderRoot.inactive; text: rootItem.status
+                                                        textFormat: Text.PlainText; font.pixelSize: root.fontSmall; color: root.muted
                                                     }
                                                     FolderCount { visible: rootItem.highlighted }
-                                                    PinMark { visible: folderRoot.modelData.kind === "custom"; selected: rootItem.highlighted }
+                                                    PinMark {
+                                                        visible: folderRoot.modelData.kind === "custom"; selected: rootItem.highlighted
+                                                        color: folderRoot.inactive ? root.disabledFg : selected ? root.selectionText : root.muted
+                                                    }
                                                 }
-                                                ToolTip.visible: hovered; ToolTip.delay: root.tipDelay; ToolTip.text: folderRoot.modelData.path
-                                                Accessible.name: folderRoot.name
+                                                readonly property string status: folderRoot.modelData.kind === "device" ? qsTr("Device")
+                                                    : folderRoot.inactive ? qsTr("Not connected") : ""
+                                                ToolTip.visible: hovered; ToolTip.delay: root.tipDelay
+                                                ToolTip.text: folderRoot.modelData.path + (folderRoot.inactive ? " — " + status : "")
+                                                Accessible.name: folderRoot.name + (status ? ", " + status : "")
                                                 Accessible.description: folderRoot.modelData.path
-                                                onActiveFocusChanged: if (activeFocus) root.revealInSidebar(rootItem, foldersScroll.contentItem)
+                                                onActiveFocusChanged: if (activeFocus) { root.folderFocusKey = folderRoot.key; root.revealInSidebar(rootItem, foldersScroll.contentItem) }
                                                 onPressed: held = false
                                                 onClicked: {
                                                     if (held) held = false
                                                     else folderRoot.open()
                                                 }
-                                                onPressAndHold: { held = true; root.folderMenuAt(folderRoot.modelData.path) }
+                                                onPressAndHold: { held = true; root.folderMenuAt(folderRoot.modelData.path, folderRoot.modelData) }
                                                 Keys.onReturnPressed: folderRoot.open()
                                                 Keys.onEnterPressed: folderRoot.open()
-                                                Keys.onRightPressed: if (folderRoot.expandable) folderRoot.expanded = true
+                                                Keys.onRightPressed: folderRoot.unfold()
                                                 Keys.onLeftPressed: folderRoot.expanded = false
                                                 // A keyboard move, so the focus ring shows on the row it reaches.
                                                 Keys.onDownPressed: nextItemInFocusChain(true).forceActiveFocus(Qt.TabFocusReason)
                                                 Keys.onUpPressed: nextItemInFocusChain(false).forceActiveFocus(Qt.TabFocusReason)
-                                                Keys.onMenuPressed: root.folderMenuAt(folderRoot.modelData.path)
-                                                TapHandler { acceptedButtons: Qt.RightButton; onTapped: root.folderMenuAt(folderRoot.modelData.path) }
+                                                Keys.onMenuPressed: root.folderMenuAt(folderRoot.modelData.path, folderRoot.modelData)
+                                                TapHandler { acceptedButtons: Qt.RightButton; onTapped: root.folderMenuAt(folderRoot.modelData.path, folderRoot.modelData) }
                                             }
                                             TreeView {
                                                 id: directoryTree
-                                                objectName: "directoryTree-" + (folderRoot.modelData.kind === "custom" ? folderRoot.modelData.path : folderRoot.modelData.kind)
+                                                objectName: "directoryTree-" + (folderRoot.modelData.kind === "custom" ? folderRoot.modelData.path
+                                                    : folderRoot.modelData.kind === "device" ? "device-" + folderRoot.modelData.path : folderRoot.modelData.kind)
                                                 width: parent.width
                                                 // As tall as its rows: the Folders pane scrolls, never the tree inside it.
                                                 height: visible ? contentHeight : 0
-                                                visible: folderRoot.expanded && folderRoot.expandable
+                                                visible: folderRoot.expanded && folderRoot.expandable && !!model
                                                 interactive: false; activeFocusOnTab: true
-                                                clip: true; model: desktop.directoryModel
-                                                rootIndex: desktop.directoryIndex(folderRoot.modelData.path)
+                                                clip: true; model: folderRoot.treeModel
+                                                rootIndex: folderRoot.managed ? (folderRoot.branches, desktop.directoryIndex(folderRoot.modelData.path, folderRoot.token))
+                                                    : (desktop.directoryModel.revision, desktop.directoryIndex(folderRoot.modelData.path))
                                                 editTriggers: TableView.NoEditTriggers
                                                 selectionBehavior: TableView.SelectRows
-                                                selectionModel: ItemSelectionModel { model: desktop.directoryModel }
+                                                selectionModel: ItemSelectionModel { model: directoryTree.model }
+                                                // Unfold requested branches when their children become available.
+                                                property var requested: ({})
+                                                function request(path) {
+                                                    requested[path] = true
+                                                    desktop.expandDirectory(path, folderRoot.token)
+                                                }
+                                                function branchLoaded(path) {
+                                                    if (!requested[path]) return
+                                                    delete requested[path]
+                                                    const row = rowAtIndex(desktop.directoryIndex(path, folderRoot.token))
+                                                    if (row >= 0) expand(row)
+                                                }
                                                 columnWidthProvider: column => column === 0 ? width : 0
                                                 // The sidebar filter hides folders whose names (and those below, as far as read) miss it.
                                                 rowHeightProvider: row => !root.sidebarQuery || desktop.folderMatches(index(row, 0), root.sidebarQuery) ? 28 : 0
@@ -1531,6 +1622,8 @@ ApplicationWindow {
                                                     // Highlight follows the loaded view, not the tree's own selection,
                                                     // so opening a playlist clears the folder highlight.
                                                     highlighted: root.folderView && desktop.samePath(desktop.folder.path, filePath)
+                                                        && (desktop.folder.token || "") === folderRoot.token
+                                                    readonly property bool loaded: !folderRoot.managed || (folderRoot.branches, desktop.directoryLoaded(filePath, folderRoot.token))
                                                     // Children sit one step right of the root row's chevron and share its icon.
                                                     leftMargin: 24; indentation: 16; spacing: 4
                                                     indicator: Item {
@@ -1540,6 +1633,20 @@ ApplicationWindow {
                                                         ColorImage {
                                                             anchors.centerIn: parent; width: 10; height: 10; sourceSize: Qt.size(10, 10)
                                                             source: "icons/chevron.svg"; rotation: directoryDelegate.expanded ? 90 : 0
+                                                            color: directoryDelegate.highlighted ? root.selectionText : root.muted
+                                                        }
+                                                    }
+                                                    // An unread device folder may have subfolders: in the indicator's place (which the
+                                                    // delegate hides without children) a chevron asks for its listing.
+                                                    Item {
+                                                        objectName: "pendingIndicator"
+                                                        visible: !directoryDelegate.loaded
+                                                        x: directoryDelegate.leftMargin + directoryDelegate.depth * directoryDelegate.indentation
+                                                        width: 16; height: 28
+                                                        TapHandler { gesturePolicy: TapHandler.WithinBounds; onTapped: directoryTree.request(directoryDelegate.filePath) }
+                                                        ColorImage {
+                                                            anchors.centerIn: parent; width: 10; height: 10; sourceSize: Qt.size(10, 10)
+                                                            source: "icons/chevron.svg"
                                                             color: directoryDelegate.highlighted ? root.selectionText : root.muted
                                                         }
                                                     }
@@ -1559,14 +1666,19 @@ ApplicationWindow {
                                                         }
                                                     }
                                                     palette.windowText: highlighted ? root.selectionText : root.fg
-                                                    onExpandedChanged: if (expanded) Qt.callLater(() => { if (expanded) desktop.expandDirectory(filePath) })
+                                                    onExpandedChanged: if (expanded && !folderRoot.managed) Qt.callLater(() => { if (expanded) desktop.expandDirectory(filePath) })
+                                                    onHasChildrenChanged: if (!folderRoot.managed && hasChildren && directoryTree.requested[filePath])
+                                                        Qt.callLater(directoryTree.branchLoaded, filePath)
                                                     Accessible.name: fileName
                                                     Accessible.description: filePath
                                                     // The chevron unfolds (TreeViewDelegate handles it); the name opens, and a folder
                                                     // whose music is all in folders below also unfolds them.
                                                     function open() {
-                                                        desktop.openFolder(filePath, 0)
-                                                        if (!expanded && desktop.folderNeedsExpand(filePath)) directoryTree.expand(row)
+                                                        desktop.openFolder(filePath, 0, folderRoot.token)
+                                                        if (!expanded && desktop.folderNeedsExpand(filePath, folderRoot.token)) {
+                                                            if (hasChildren) directoryTree.expand(row)
+                                                            else directoryTree.request(filePath)
+                                                        }
                                                     }
                                                     onPressed: held = false
                                                     onClicked: {
@@ -1575,13 +1687,18 @@ ApplicationWindow {
                                                         if (held) held = false
                                                         else open()
                                                     }
-                                                    onPressAndHold: { held = true; root.folderMenuAt(filePath) }
-                                                    TapHandler { acceptedButtons: Qt.RightButton; onTapped: root.folderMenuAt(directoryDelegate.filePath) }
+                                                    onPressAndHold: { held = true; root.folderMenuAt(filePath, null, folderRoot.token) }
+                                                    TapHandler { acceptedButtons: Qt.RightButton; onTapped: root.folderMenuAt(directoryDelegate.filePath, null, folderRoot.token) }
                                                 }
                                                 function currentDelegate() { return currentRow >= 0 ? itemAtCell(Qt.point(0, currentRow)) : null }
                                                 Keys.onReturnPressed: if (currentDelegate()) currentDelegate().open()
                                                 Keys.onEnterPressed: if (currentDelegate()) currentDelegate().open()
-                                                Keys.onMenuPressed: if (currentDelegate()) root.folderMenuAt(currentDelegate().filePath)
+                                                Keys.onRightPressed: event => {
+                                                    const item = currentDelegate()
+                                                    if (item && !item.loaded) request(item.filePath)
+                                                    else event.accepted = false
+                                                }
+                                                Keys.onMenuPressed: if (currentDelegate()) root.folderMenuAt(currentDelegate().filePath, null, folderRoot.token)
                                             }
                                         }
                                     }
@@ -1604,9 +1721,9 @@ ApplicationWindow {
                 RowLayout {
                     visible: root.folderView && desktop.folder.total > 250
                     Layout.leftMargin: 6; Layout.rightMargin: 6; spacing: 0
-                    FlatButton { icon.source: "icons/chevron.svg"; icon.width: 10; icon.height: 10; icon.color: enabled ? root.muted : root.disabledFg; rotation: 180; implicitWidth: 24; implicitHeight: 24; text: qsTr("Previous page"); enabled: desktop.folder.offset > 0; onClicked: desktop.openFolder(desktop.folder.path, Math.max(0, desktop.folder.offset-250)) }
+                    FlatButton { icon.source: "icons/chevron.svg"; icon.width: 10; icon.height: 10; icon.color: enabled ? root.muted : root.disabledFg; rotation: 180; implicitWidth: 24; implicitHeight: 24; text: qsTr("Previous page"); enabled: desktop.folder.offset > 0; onClicked: desktop.openFolder(desktop.folder.path, Math.max(0, desktop.folder.offset-250), desktop.folder.token || "") }
                     Label { Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; color: root.muted; font.pixelSize: root.fontCaption; text: (desktop.folder.offset + 1) + "–" + Math.min(desktop.folder.offset + 250, desktop.folder.total) + " / " + desktop.folder.total }
-                    FlatButton { icon.source: "icons/chevron.svg"; icon.width: 10; icon.height: 10; icon.color: enabled ? root.muted : root.disabledFg; implicitWidth: 24; implicitHeight: 24; text: qsTr("Next page"); enabled: desktop.folder.offset + 250 < desktop.folder.total; onClicked: desktop.openFolder(desktop.folder.path, desktop.folder.offset+250) }
+                    FlatButton { icon.source: "icons/chevron.svg"; icon.width: 10; icon.height: 10; icon.color: enabled ? root.muted : root.disabledFg; implicitWidth: 24; implicitHeight: 24; text: qsTr("Next page"); enabled: desktop.folder.offset + 250 < desktop.folder.total; onClicked: desktop.openFolder(desktop.folder.path, desktop.folder.offset+250, desktop.folder.token || "") }
                 }
             }
             ColumnLayout {
@@ -2827,30 +2944,54 @@ ApplicationWindow {
         Label { id: dragLabel; anchors.centerIn: parent; text: desktop.model.counts.selected === 1 ? qsTr("1 track") : qsTr("%n tracks", "", desktop.model.counts.selected); color: root.fg; font.pixelSize: root.fontCaption }
     }
     // The sidebar menus act on the row they were opened on, not on the view that is loaded.
-    function folderMenuAt(path) { folderMenu.path = path; folderMenu.pinned = desktop.isPinned(path); folderMenu.popup() }
+    // A root row passes its own row; a tree row passes the route token of the root it lies under.
+    function folderMenuAt(path, row, token) {
+        folderMenu.path = path
+        folderMenu.token = row ? row.token || "" : token || ""
+        folderMenu.inactive = !!row && (row.state === "detached" || row.state === "unavailable")
+        // A pin row is unpinned through its own route; a pinned tree row through the pin it is.
+        folderMenu.pinToken = row ? (row.pin ? row.token || "" : "") : desktop.pinnedFolderToken(path)
+        folderMenu.pinned = row && row.kind === "device" && folderMenu.inactive
+            ? false : (!!row && !!row.pin || desktop.isPinned(path))
+        folderMenu.canBind = !!row && row.canBind === true
+        folderMenu.popup()
+    }
     AppMenu {
         id: folderMenu
         objectName: "folderMenu"
         property string path
+        property string token
+        property string pinToken
         property bool pinned: false
-        AppMenuItem { text: qsTr("Open"); onTriggered: desktop.openFolder(folderMenu.path, 0) }
-        AppMenuItem { text: qsTr("Analyze folder"); enabled: !desktop.busy; onTriggered: desktop.folderAction("analyze_folder", folderMenu.path) }
+        property bool inactive: false
+        property bool canBind: false
+        // A device lost or swapped since the menu opened retires its tokens; nothing is sent for it.
+        function live() {
+            return (!token || desktop.directoryRouteCurrent(token)) && (!pinToken || desktop.directoryRouteCurrent(pinToken))
+        }
+        Connections { target: desktop; function onDirectoryRoutesChanged() { if (folderMenu.visible && !folderMenu.live()) folderMenu.close() } }
+        AppMenuItem { objectName: "folderOpen"; text: qsTr("Open"); visible: !folderMenu.inactive; onTriggered: if (folderMenu.live()) desktop.openFolder(folderMenu.path, 0, folderMenu.token) }
+        AppMenuItem { text: qsTr("Analyze folder"); visible: !folderMenu.inactive; enabled: !desktop.busy; onTriggered: if (folderMenu.live()) desktop.folderAction("analyze_folder", folderMenu.path, folderMenu.token) }
         AppMenuItem {
-            text: qsTr("Rescan")
+            text: qsTr("Rescan"); visible: !folderMenu.inactive
             onTriggered: {
-                desktop.rescanFolder(folderMenu.path)
-                if (root.folderView && desktop.samePath(desktop.folder.path, folderMenu.path)) desktop.openFolder(desktop.folder.path, desktop.folder.offset)
+                if (!folderMenu.live()) return
+                desktop.rescanFolder(folderMenu.path, folderMenu.token)
+                // A device folder's rescan reloads the open folder itself.
+                if (!folderMenu.token && root.folderView && desktop.samePath(desktop.folder.path, folderMenu.path)) desktop.openFolder(desktop.folder.path, desktop.folder.offset)
             }
         }
-        AppSeparator {}
-        AppMenuItem { text: qsTr("Show in file manager"); onTriggered: desktop.showFolder(folderMenu.path) }
-        AppMenuItem { text: qsTr("Copy path"); onTriggered: root.copied(desktop.copyText(folderMenu.path)) }
+        AppSeparator { visible: !folderMenu.inactive }
+        AppMenuItem { text: qsTr("Show in file manager"); visible: !folderMenu.inactive; onTriggered: if (folderMenu.live()) desktop.showFolder(folderMenu.path, folderMenu.token) }
+        AppMenuItem { objectName: "folderCopyPath"; text: qsTr("Copy path"); onTriggered: root.copied(desktop.copyText(folderMenu.path)) }
         AppSeparator {}
         // A pinned folder is a root of its own; unpinning takes it off the list.
-        AppMenuItem { text: qsTr("Pin folder"); visible: !folderMenu.pinned; onTriggered: desktop.folderAction("pin", folderMenu.path) }
-        AppMenuItem { text: qsTr("Unpin folder"); visible: folderMenu.pinned; onTriggered: desktop.folderAction("unpin", folderMenu.path) }
+        AppMenuItem { objectName: "folderPin"; text: qsTr("Pin folder"); visible: !folderMenu.pinned && !folderMenu.inactive; onTriggered: if (folderMenu.live()) desktop.folderAction("pin", folderMenu.path, folderMenu.token) }
+        AppMenuItem { objectName: "folderUnpin"; text: qsTr("Unpin folder"); visible: folderMenu.pinned; onTriggered: if (folderMenu.live()) desktop.folderAction("unpin", folderMenu.path, folderMenu.pinToken) }
         // Brought back from the Folders menu, Hidden folders.
-        AppMenuItem { text: qsTr("Hide folder"); onTriggered: desktop.folderAction("hide_folder", folderMenu.path) }
+        AppMenuItem { objectName: "folderHide"; text: qsTr("Hide folder"); visible: !folderMenu.inactive; onTriggered: if (folderMenu.live()) desktop.folderAction("hide_folder", folderMenu.path, folderMenu.token) }
+        // A pin saved by path alone, on a device that can be recognised again after a remount.
+        AppMenuItem { objectName: "folderBind"; text: qsTr("Pin to this device"); visible: folderMenu.canBind; onTriggered: if (folderMenu.live()) desktop.folderAction("pin", folderMenu.path, folderMenu.token) }
     }
     property var selectedPlaylists: []
     readonly property var deleteSources: playlistList.activeFocus ? selectedPlaylists : (desktop.view.source ? [desktop.view.source] : [])
@@ -2906,6 +3047,8 @@ ApplicationWindow {
                   : desktop.busy ? qsTr("wait for the current task") : ""
             onTriggered: desktop.playlistAction("export", playlistMenu.source)
         }
+        // Owned SoundCloud sets: review what this copy and SoundCloud still differ in, then push the ticked side.
+        AppMenuItem { text: qsTr("Sync with SoundCloud…"); visible: playlistMenu.playlistEntry?.owned === true; enabled: !desktop.busy && !playlistMenu.pending; onTriggered: desktop.playlistAction("sync_soundcloud", playlistMenu.source) }
         AppSeparator {}
         AppMenuItem { text: root.selectedPlaylists.length > 1 ? qsTr("Delete playlists…") : qsTr("Delete playlist…"); enabled: !playlistMenu.pending; onTriggered: desktop.deletePlaylists(root.selectedPlaylists) }
     }
@@ -3000,6 +3143,15 @@ ApplicationWindow {
             visible: desktop.model.selectionKinds.soundcloud && contextMenu.selected === 1
             onTriggered: desktop.trackLink("SoundCloud")
         }
+        AppMenuItem {
+            // Changes the playlist on SoundCloud; Skip, Remove and Restore removed tracks stay local.
+            objectName: "removeFromSoundCloud"; text: qsTr("Remove from SoundCloud playlist…"); destructive: true
+            visible: !contextMenu.local && desktop.model.selectionKinds.soundcloud
+                     && (desktop.playlists.find(p => p.source === desktop.view.source) || {}).owned === true
+            enabled: contextMenu.selected === 1 && !desktop.busy
+            reason: contextMenu.selected > 1 ? qsTr("select one track") : contextMenu.busyReason
+            onTriggered: desktop.action("remove_from_soundcloud")
+        }
         AppMenu {
             id: searchProviderMenu
             title: qsTr("Find in")
@@ -3039,6 +3191,7 @@ ApplicationWindow {
         }
         AppSeparator { visible: !contextMenu.local }
         AppMenuItem { objectName: "cart"; action: cartAction; visible: root.selectionRemote; reason: contextMenu.busyReason }
+        AppMenuItem { objectName: "acquire"; action: acquireAction; visible: root.selectionRemote; reason: contextMenu.busyReason }
         AppSeparator {}
         AppMenuItem {
             objectName: "remove"; action: removeAction; visible: root.removableView; destructive: true
@@ -3104,6 +3257,34 @@ ApplicationWindow {
         property var fields: []
         property var values: ({})
         property var collapsed: ({})
+        // Preferences: the sections listed at the side, one shown at a time; every row stays alive, so drafts survive.
+        property bool categories: false
+        property string category: ""
+        property string focusName: ""
+        onCategoryChanged: {
+            categoryList.currentIndex = categoryList.model.findIndex(f => f.name === category)
+            dialogScroll.contentItem.contentY = 0
+        }
+        // After a rejected save: scroll to the field and focus its control once the panel is laid out.
+        function focusField() {
+            let item = fieldRepeater.itemAt(fields.findIndex(f => f.name === focusName))
+            if (!item) { if (categories) categoryList.forceActiveFocus(Qt.TabFocusReason); return }
+            let flick = dialogScroll.contentItem
+            flick.contentY = Math.max(0, Math.min(item.y, item.y + item.height - dialogScroll.height))
+            let control = item.nextItemInFocusChain(true)
+            if (control) control.forceActiveFocus(Qt.TabFocusReason)
+        }
+        // Focus moved with Tab or Shift+Tab (or a click) is scrolled fully into view, only as far as needed.
+        function reveal(item) {
+            let inside = item
+            while (inside && inside !== dialogColumn) inside = inside.parent
+            if (!categories || !inside) return
+            // The ScrollView's own height: its Flickable takes a new height only after heightChanged.
+            let flick = dialogScroll.contentItem, view = dialogScroll.height, top = item.mapToItem(dialogColumn, 0, 0).y
+            if (top < flick.contentY || item.height > view) flick.contentY = Math.max(0, top)
+            else if (top + item.height > flick.contentY + view) flick.contentY = top + item.height - view
+        }
+        Connections { target: root; function onActiveFocusItemChanged() { if (dialog.opened) dialog.reveal(root.activeFocusItem) } }
         function setValue(name, value) {
             let edited = Object.assign({}, values)
             edited[name] = value
@@ -3120,7 +3301,7 @@ ApplicationWindow {
             return ""
         }
         // Wider when its footer buttons need it, so none is pushed outside.
-        anchors.centerIn: parent; width: Math.min(Math.max(650, footer.implicitWidth), root.width - 50)
+        anchors.centerIn: parent; width: Math.min(Math.max(categories ? 860 : 650, footer.implicitWidth), root.width - 50)
         height: Math.min(root.height - 50, implicitHeight)
         standardButtons: info ? Dialog.Ok : choiceField ? Dialog.Cancel : Dialog.Ok | Dialog.Cancel
         onOkTextChanged: { let ok = standardButton(Dialog.Ok); if (ok) ok.text = okText || qsTr("OK") }
@@ -3135,7 +3316,7 @@ ApplicationWindow {
             if (cancel) cancel.text = cancelText || qsTr("Cancel")
         }
         // Again once settled: a change of standardButtons recreates the buttons after this point.
-        onOpened: { dressButtons(); Qt.callLater(dressButtons) }
+        onOpened: { dressButtons(); Qt.callLater(dressButtons); if (categories) Qt.callLater(focusField) }
         footer: DialogButtonBox {
             visible: count > 0
             alignment: Qt.AlignRight; spacing: 8
@@ -3156,24 +3337,72 @@ ApplicationWindow {
                 }
             }
         }
-        contentItem: ScrollView {
+        contentItem: RowLayout {
+          spacing: 12
+          ListView {
+            id: categoryList
+            objectName: "preferenceCategories"
+            visible: dialog.categories
+            Layout.preferredWidth: 180; Layout.fillHeight: true
+            clip: true; activeFocusOnTab: true; boundsBehavior: Flickable.StopAtBounds
+            model: dialog.categories ? dialog.fields.filter(f => f.kind === "section") : []
+            onCurrentIndexChanged: if (currentIndex >= 0 && model[currentIndex]) dialog.category = model[currentIndex].name
+            // Enter goes into the panel; it does not save from the list.
+            Keys.onReturnPressed: nextItemInFocusChain(true).forceActiveFocus(Qt.TabFocusReason)
+            Keys.onEnterPressed: nextItemInFocusChain(true).forceActiveFocus(Qt.TabFocusReason)
+            Accessible.role: Accessible.List; Accessible.name: dialog.title
+            delegate: ItemDelegate {
+                id: categoryItem
+                required property var modelData
+                required property int index
+                objectName: "category-" + modelData.name
+                width: ListView.view.width
+                highlighted: modelData.name === dialog.category
+                focusPolicy: Qt.NoFocus
+                text: modelData.label; Accessible.name: text
+                onClicked: categoryList.currentIndex = index
+                contentItem: Label {
+                    text: categoryItem.text; textFormat: Text.PlainText; wrapMode: Text.Wrap
+                    font.bold: categoryItem.highlighted; color: categoryItem.highlighted ? root.selectionText : root.fg
+                }
+                background: Rectangle {
+                    color: categoryItem.highlighted ? root.selection : "transparent"; radius: 3
+                    border.width: categoryItem.highlighted && categoryList.activeFocus ? 2 : 0; border.color: root.fg
+                }
+            }
+          }
+          ColumnLayout {
+            Layout.fillWidth: true; Layout.fillHeight: true; spacing: 8
+            // With categories the message stays above the panel, in view while the panel scrolls to the field.
+            Label {
+                objectName: "panelError"
+                Layout.fillWidth: true; visible: dialog.categories && dialog.error.length > 0
+                text: dialog.error; textFormat: Text.PlainText; wrapMode: Text.WordWrap; color: root.danger; font.bold: true
+                Accessible.name: text; Accessible.role: Accessible.AlertMessage
+            }
+          ScrollView {
             id: dialogScroll
+            Layout.fillWidth: true; Layout.fillHeight: true
+            // The panel shrinking (a message above, a smaller window) keeps the focus in view.
+            onHeightChanged: if (dialog.opened) dialog.reveal(root.activeFocusItem)
             clip: true
             // Enter submits unless a multi-line editor has focus.
             Keys.onReturnPressed: event => { if (root.activeFocusItem && "textDocument" in root.activeFocusItem) event.accepted = false; else dialog.accept() }
             Keys.onEnterPressed: event => { if (root.activeFocusItem && "textDocument" in root.activeFocusItem) event.accepted = false; else dialog.accept() }
-            implicitHeight: Math.min(root.height - 160, dialogColumn.implicitHeight + 8)
+            // One height for every category, so the dialog does not jump while switching.
+            implicitHeight: Math.min(root.height - 160, dialog.categories ? 560 : dialogColumn.implicitHeight + 8)
             ColumnLayout {
                 id: dialogColumn
-                width: dialog.availableWidth - 8
+                width: dialogScroll.width - 8
                 spacing: 8
                 Label {
-                    Layout.fillWidth: true; visible: dialog.error.length > 0
+                    Layout.fillWidth: true; visible: !dialog.categories && dialog.error.length > 0
                     text: dialog.error; textFormat: Text.PlainText; wrapMode: Text.WordWrap; color: root.danger; font.bold: true
                     Accessible.name: text
                 }
                 Label { Layout.fillWidth: true; text: dialog.body; textFormat: Text.PlainText; wrapMode: Text.Wrap; visible: text.length > 0 }
                 Repeater {
+                    id: fieldRepeater
                     model: dialog.fields
                     ColumnLayout {
                         id: fieldItem
@@ -3181,18 +3410,22 @@ ApplicationWindow {
                         required property int index
                         Layout.fillWidth: true; spacing: 2
                         objectName: "field-" + modelData.name
-                        visible: modelData.kind === "section" || (modelData.kind !== "buttons" && !dialog.collapsed[dialog.fieldSection(index)]
-                            && (!modelData.requires || dialog.values[modelData.requires] === true))
+                        // Rows are placed at the next polish, after a scroll to the focus: follow them.
+                        onYChanged: if (dialog.opened) dialog.reveal(root.activeFocusItem)
+                        onHeightChanged: if (dialog.opened) dialog.reveal(root.activeFocusItem)
+                        visible: (!dialog.categories || dialog.fieldSection(index) === dialog.category)
+                            && (modelData.kind === "section" || (modelData.kind !== "buttons" && (dialog.categories || !dialog.collapsed[dialog.fieldSection(index)])
+                            && (!modelData.requires || dialog.values[modelData.requires] === true)))
                         // A section header; one that starts folded can be opened and folded again.
                         Label {
-                            visible: fieldItem.modelData.kind === "section" && fieldItem.modelData.collapsed !== true && text.length > 0
+                            visible: fieldItem.modelData.kind === "section" && (fieldItem.modelData.collapsed !== true || dialog.categories) && text.length > 0
                             Layout.fillWidth: true; Layout.topMargin: fieldItem.index > 0 ? 8 : 0
                             text: fieldItem.modelData.label; textFormat: Text.PlainText; font.bold: true; color: root.fg
                             Accessible.role: Accessible.Heading
                         }
                         Button {
                             objectName: "section-" + fieldItem.modelData.name
-                            visible: fieldItem.modelData.kind === "section" && fieldItem.modelData.collapsed === true
+                            visible: fieldItem.modelData.kind === "section" && fieldItem.modelData.collapsed === true && !dialog.categories
                             Layout.topMargin: fieldItem.index > 0 ? 8 : 0
                             flat: true; font.bold: true; leftPadding: 0
                             text: (dialog.collapsed[fieldItem.modelData.name] ? "▸ " : "▾ ") + fieldItem.modelData.label
@@ -3203,7 +3436,7 @@ ApplicationWindow {
                                 dialog.collapsed = folded
                             }
                         }
-                        Label { text: modelData.label; textFormat: Text.PlainText; color: root.muted; visible: text.length > 0 && (modelData.kind !== "crop" || !!dialog.values.default_artwork) && ["bool", "section", "buttons"].indexOf(modelData.kind) < 0 }
+                        Label { Layout.fillWidth: true; wrapMode: Text.Wrap; text: modelData.label; textFormat: Text.PlainText; color: root.muted; visible: text.length > 0 && (modelData.kind !== "crop" || !!dialog.values.default_artwork) && ["bool", "section", "buttons"].indexOf(modelData.kind) < 0 }
                         RowLayout {
                             Layout.fillWidth: true
                             visible: ["text", "folder", "file", "savefile", "image", "number"].indexOf(fieldItem.modelData.kind) >= 0
@@ -3348,6 +3581,9 @@ ApplicationWindow {
                                     font.family: Qt.application.font.family
                                     // Only the person's edits are answers, not the text set when the dialog opens.
                                     onTextChanged: if (!readOnly && activeFocus) dialog.values[fieldItem.modelData.name] = text
+                                    // In Preferences Tab leaves the list editor (one entry per line) instead of typing a tab.
+                                    Keys.onTabPressed: event => { if (dialog.categories) nextItemInFocusChain(true).forceActiveFocus(Qt.TabFocusReason); else event.accepted = false }
+                                    Keys.onBacktabPressed: event => { if (dialog.categories) nextItemInFocusChain(false).forceActiveFocus(Qt.BacktabFocusReason); else event.accepted = false }
                                     Accessible.name: fieldItem.modelData.label
                                 }
                             }
@@ -3355,7 +3591,7 @@ ApplicationWindow {
                         // Several ticks under one label, in two columns where the dialog is wide enough.
                         GridLayout {
                             visible: fieldItem.modelData.kind === "checks"; Layout.fillWidth: true
-                            columns: dialog.availableWidth >= 520 ? 2 : 1; columnSpacing: 12; rowSpacing: 0
+                            columns: dialogColumn.width >= 512 ? 2 : 1; columnSpacing: 12; rowSpacing: 0
                             Repeater {
                                 model: fieldItem.modelData.kind === "checks" ? fieldItem.modelData.options : []
                                 CheckBox {
@@ -3392,13 +3628,15 @@ ApplicationWindow {
                                 component ConnectionButton: Button {
                                     id: connectionButton
                                     contentItem: Label {
-                                        text: connectionButton.text; textFormat: Text.PlainText
+                                        text: connectionButton.text; textFormat: Text.PlainText; wrapMode: Text.Wrap
                                         horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
                                         color: connectionButton.enabled ? root.fg : root.disabledFg
                                     }
                                 }
                                 ConnectionButton {
                                     objectName: "soundCloudConnection"
+                                    // A long account name wraps inside the button instead of pushing it past the panel.
+                                    Layout.maximumWidth: parent.width
                                     readonly property bool signedIn: !!desktop.account.signedIn
                                     text: !signedIn ? qsTr("Sign in to SoundCloud…")
                                         : desktop.account.name ? qsTr("Signed in as %1 — Sign out…").arg(desktop.account.name) : qsTr("Signed in — Sign out…")
@@ -3425,6 +3663,8 @@ ApplicationWindow {
                     }
                 }
             }
+          }
+          }
         }
     }
     DoubleValidator { id: numberValidator; bottom: 0; top: 999; notation: DoubleValidator.StandardNotation; locale: "C" }

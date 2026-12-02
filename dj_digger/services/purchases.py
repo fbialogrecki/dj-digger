@@ -2,12 +2,16 @@
 
 import asyncio
 import contextlib
+import json
 import logging
+import re
+import time
 from collections import defaultdict
-from collections.abc import AsyncIterator, Iterable
-from dataclasses import dataclass
+from collections.abc import AsyncIterator, Callable, Iterable
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
+from urllib.parse import urljoin, urlparse
 
 from dj_digger.automation_errors import AutomationError
 
@@ -16,6 +20,8 @@ from ..cart_models import (
     MANUAL_AFTER_UNVERIFIED,
     MANUAL_TABS_MAX,
     VERIFY_BUDGET_SECONDS,
+    AddIdentityConflict,
+    AddPriceConflict,
     AlreadyPurchased,
     ApprovalCallback,
     CartBatchOutcome,
@@ -38,6 +44,7 @@ from ..cart_models import (
     UserActionTimeout,
     _display_text,
 )
+from ..config import CART_VERSIONS, AppConfig
 from ..links import redact_url
 from ..store_urls import (
     _direct_beatport_track_url,
@@ -123,27 +130,63 @@ def _preflight_failure(
     return CartResult(request.track.key, label, store, status, str(exc), code, shown_url)
 
 
-def _execution_failure(
-    store: str, item: CartItem, exc: Exception, clicked: bool
-) -> CartResult:
-    """The result for an item whose cart step raised: once clicked, its state is uncertain."""
-
+def _execution_failure(store: str, item: CartItem, exc: Exception) -> CartResult:
     if isinstance(exc, CartCancelled):
-        if clicked:
-            return _failed(item, "cart state is uncertain", "cart_unverified")
         return _cancelled_result(item)
     if isinstance(exc, UnsafeRedirect):
         return _failed(item, str(exc), "unsafe_redirect")
+    if isinstance(exc, ExtensionMissing):
+        return _failed(item, str(exc), "browser_failure")
     if isinstance(exc, AutomationError):
-        return _failed(item, str(exc), "cart_unverified" if clicked else "store_structure")
+        return _failed(item, str(exc), "store_structure")
     LOGGER.error(
         "Unexpected cart execution error: store=%s track=%r error=%s",
         store,
         item.track_label,
         type(exc).__name__,
     )
-    code = "cart_unverified" if clicked else "browser_failure"
-    return _failed(item, "unexpected store interaction failure", code)
+    return _failed(item, "unexpected store interaction failure", "browser_failure")
+
+
+@dataclass(frozen=True)
+class CartScope:
+    """In-memory browser instance and store account/cart proof for reconciliation."""
+
+    instance: str = field(repr=False)
+    account: str = field(repr=False)
+
+
+async def _cart_scope(page: Any, store: str, *, product_page: bool = False) -> CartScope | None:
+    instance = getattr(getattr(page, "context", None), "browser_instance", None)
+    path = urlparse(page.url).path
+    if not isinstance(instance, str) or not instance or not canonical_store_url(page.url, store):
+        return None
+    if store == "beatport":
+        if product_page:
+            href = await page.locator(beatport.CART_LINK).first.get_attribute("href")
+            cart_url = urljoin(page.url, href or "")
+            if not canonical_store_url(cart_url, store):
+                return None
+            path = urlparse(cart_url).path
+        match = re.fullmatch(r"/cart/cart/([0-9]+)/?", path)
+        return CartScope(instance, match[1]) if match else None
+    if store != "bandcamp" or (
+        not product_page and not bandcamp._same_track_url(page.url, bandcamp.BANDCAMP_CART_URL)
+    ):
+        return None
+    try:
+        blob = await page.locator("#pagedata[data-blob]").first.get_attribute("data-blob")
+        if not blob or len(blob) > bandcamp.MAX_HTML_BYTES:
+            return None
+        fan = json.loads(blob)["identities"]["fan"]
+        fan_id = str(fan["id"])
+    except (KeyError, TypeError, ValueError):
+        return None
+    return CartScope(instance, fan_id) if re.fullmatch(r"[1-9][0-9]*", fan_id) else None
+
+
+ClickObserver = Callable[[CartItem, CartScope | None], None]
+ResultObserver = Callable[[CartResult], None]
 
 
 class _StructureFailures:
@@ -219,13 +262,16 @@ def _merge_manual(
     ] + settled
 
 
-def _log_batch_summary(outcome: CartBatchOutcome) -> None:
+def _log_batch_summary(outcome: CartBatchOutcome, op: str, phase: str, elapsed: float) -> None:
     counts: dict[str, int] = defaultdict(int)
     for result in outcome.results:
         counts[result.status] += 1
     LOGGER.info(
-        "Cart batch finished: added=%d already=%d playlist=%d skipped=%d "
+        "Cart batch ended: op=%s outcome=%s elapsed=%.3fs added=%d already=%d playlist=%d skipped=%d "
         "failed=%d carts=%s",
+        op,
+        "cancelled" if outcome.cancelled else phase,
+        elapsed,
         counts["added"],
         counts["already_in_cart"],
         counts["playlist_ready"],
@@ -267,8 +313,9 @@ class CartBrowserSession:
     cookie copying.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, config: AppConfig | None = None) -> None:
         self._context: Any = None
+        self._config = config
         self._owned_pages: list[Any] = []
         self._cart_stores: tuple[str, ...] = ()
         self._lock = asyncio.Lock()
@@ -458,7 +505,8 @@ class CartBrowserSession:
         )
 
     async def _execute_item(
-        self, store: str, item: CartItem, page: Any, cancel: asyncio.Event
+        self, store: str, item: CartItem, page: Any, cancel: asyncio.Event,
+        *, on_click: ClickObserver | None = None,
     ) -> tuple[CartResult, int]:
         """Revalidate, check the cart, click and verify one item.
 
@@ -466,29 +514,45 @@ class CartBrowserSession:
         """
 
         clicked = False
-        unverified = 0
+        scope = None
+
+        def mark_clicked():
+            nonlocal clicked
+            if on_click is not None:
+                on_click(item, scope)
+            clicked = True
+
         try:
             current = await bandcamp._revalidated(
                 page, item, cancel, "product identity or price changed after preflight"
             )
             if isinstance(current, CartResult):
-                return current, unverified
+                return current, 0
             if await bandcamp._cart_contains_async(page, current, cancel):
-                return CartResult(item.track_key, item.track_label, store, "already_in_cart"), unverified
+                return CartResult(item.track_key, item.track_label, store, "already_in_cart"), 0
+            if on_click is not None:
+                with contextlib.suppress(Exception):
+                    scope = await _cart_scope(page, store)
             ready = await bandcamp._revalidated(
-                page, item, cancel, "product identity or price changed after cart inspection"
+                page, current, cancel, "product identity or price changed after cart inspection"
             )
             if isinstance(ready, CartResult):
-                return ready, unverified
+                return ready, 0
             if store == "beatport":
                 # the counter and the add control are right only once the account's cart has loaded
                 count_before = await beatport.settled_count_async(page)
                 if await beatport._in_cart_here(page, ready.product_id):
-                    return CartResult(item.track_key, item.track_label, store, "already_in_cart"), unverified
+                    return CartResult(item.track_key, item.track_label, store, "already_in_cart"), 0
             else:
                 count_before = await bandcamp._bandcamp_cart_count_async(page)
-            await bandcamp._add_to_cart_async(page, ready, cancel)
-            clicked = True
+            if scope is not None:
+                # An account change between cart inspection and Add invalidates the
+                # identity evidence, even when the original browser is still open.
+                previous_scope, scope = scope, None
+                with contextlib.suppress(Exception):
+                    if await _cart_scope(page, store, product_page=True) == previous_scope:
+                        scope = previous_scope
+            await bandcamp._add_to_cart_async(page, ready, cancel, on_click=mark_clicked)
             outcome = await asyncio.wait_for(
                 (
                     bandcamp._verify_bandcamp_click_async
@@ -498,23 +562,25 @@ class CartBrowserSession:
                 timeout=VERIFY_BUDGET_SECONDS,
             )
             if outcome.verified:
-                return CartResult(item.track_key, item.track_label, store, "added"), unverified
-            unverified += 1
-            await bandcamp.save_cart_diagnostics(page, store, item.product_url, "cart_unverified")
-            return _failed(
-                item,
+                return CartResult(item.track_key, item.track_label, store, "added", add_attempted=clicked), 0
+            raise CartUnverified(
                 f"cart click was not verified (gave up at the {outcome.stage} "
-                f"stage after {outcome.elapsed:.0f}s); it was not retried",
-                "cart_unverified",
-            ), unverified
+                f"stage after {outcome.elapsed:.0f}s); it was not retried"
+            )
         except AlreadyPurchased as exc:
-            return CartResult(item.track_key, item.track_label, store, "skipped", str(exc), "unavailable"), unverified
-        except CartUnverified as exc:
-            unverified += 1
-            await bandcamp.save_cart_diagnostics(page, store, item.product_url, "cart_unverified")
-            return _failed(item, str(exc), "cart_unverified"), unverified
+            # Beatport explicitly rejected the Add because the account owns it.
+            return CartResult(item.track_key, item.track_label, store, "skipped", str(exc), "unavailable",
+                              add_attempted=clicked), 0
         except Exception as exc:
-            return _execution_failure(store, item, exc, clicked), unverified
+            if not clicked:
+                failure = _execution_failure(store, item, exc)
+                if on_click is not None and isinstance(exc, (AddIdentityConflict, AddPriceConflict)):
+                    failure = replace(failure, conflict="price" if isinstance(exc, AddPriceConflict) else "identity")
+                return failure, 0
+            with contextlib.suppress(Exception):
+                await bandcamp.save_cart_diagnostics(page, store, item.product_url, "cart_unverified")
+            reason = str(exc) if isinstance(exc, CartUnverified) else "cart state is uncertain after Add"
+            return replace(_failed(item, reason, "cart_unverified"), add_attempted=True), 1
 
     async def _execute_store(
         self,
@@ -525,31 +591,42 @@ class CartBrowserSession:
         progress: ProgressCallback | None,
         progress_state: list[int],
         total: int,
+        *,
+        on_click: ClickObserver | None = None,
+        on_result: ResultObserver | None = None,
     ) -> list[CartResult]:
         results: list[CartResult] = []
         unverified = 0
         for index, item in enumerate(items):
             if cancel.is_set():
-                results.extend(
-                    _cancelled_result(pending) for pending in items[index:]
-                )
+                pending_results = [_cancelled_result(pending) for pending in items[index:]]
+                results.extend(pending_results)
+                if on_result is not None:
+                    for result in pending_results:
+                        on_result(result)
                 break
             if unverified >= MANUAL_AFTER_UNVERIFIED:
                 # Two clicks this store would not confirm: stop clicking. The
                 # rest go to the person at the window (see _finish_manually).
-                results.extend(
+                pending_results = [
                     _failed(
                         pending,
                         "left for manual completion after repeated unverified clicks",
                         "cart_unverified",
                     )
                     for pending in items[index:]
-                )
+                ]
+                results.extend(pending_results)
+                if on_result is not None:
+                    for result in pending_results:
+                        on_result(result)
                 break
             try:
-                result, missed = await self._execute_item(store, item, page, cancel)
+                result, missed = await self._execute_item(store, item, page, cancel, on_click=on_click)
                 unverified += missed
                 results.append(result)
+                if on_result is not None:
+                    on_result(result)
             finally:
                 if results and results[-1].track_key == item.track_key:
                     bandcamp._log_cart_result("execution", results[-1])
@@ -698,6 +775,10 @@ class CartBrowserSession:
         cancel: asyncio.Event,
         progress: ProgressCallback | None,
         manual: ManualCallback | None,
+        *,
+        on_click: ClickObserver | None,
+        on_result: ResultObserver | None,
+        show_carts: bool,
     ) -> CartBatchOutcome:
         """Add the approved items, hand the uncertain ones over, then show the carts."""
 
@@ -711,7 +792,7 @@ class CartBrowserSession:
         progress_state = [0]
         all_results = list(approved.results)
         tasks = [
-            self._execute_store(
+            asyncio.create_task(self._execute_store(
                 store,
                 items,
                 store_pages[store],
@@ -719,22 +800,35 @@ class CartBrowserSession:
                 progress,
                 progress_state,
                 len(approved.items),
-            )
+                on_click=on_click,
+                on_result=on_result,
+            ))
             for store, items in by_store.items()
         ]
-        for store_results in await asyncio.gather(*tasks):
-            all_results.extend(store_results)
+        try:
+            for store_results in await asyncio.gather(*tasks):
+                all_results.extend(store_results)
+        finally:
+            # A worker failure must settle its siblings before the caller seals
+            # approved items with missing results as uncertain.
+            pending = [task for task in tasks if not task.done()]
+            for task in pending:
+                task.cancel()
+            if pending:
+                await asyncio.gather(*pending, return_exceptions=True)
         successful, uncertain = _partition_outcomes(approved, all_results)
         if uncertain and manual is not None and not cancel.is_set():
             settled = await self._finish_manually(uncertain, manual, cancel, progress)
             all_results = _merge_manual(all_results, settled, successful, uncertain)
-        opened, warnings = await self._open_final_carts(successful, uncertain)
-        all_results.extend(warnings)
+        if show_carts:
+            opened, warnings = await self._open_final_carts(successful, uncertain)
+            all_results.extend(warnings)
+        else:
+            opened = tuple(dict.fromkeys((*successful, *uncertain)))
+            self._cart_stores = tuple(dict.fromkeys((*self._cart_stores, *opened)))
         bandcamp._emit_progress(progress, CartProgress("ready", len(approved.items), len(approved.items)))
         candidates = tuple(item for items in uncertain.values() for item in items)
-        outcome = CartBatchOutcome(tuple(all_results), opened, cancel.is_set(), candidates)
-        _log_batch_summary(outcome)
-        return outcome
+        return CartBatchOutcome(tuple(all_results), opened, cancel.is_set(), candidates)
 
     async def run_batch(
         self,
@@ -745,23 +839,100 @@ class CartBrowserSession:
         progress: ProgressCallback | None = None,
         manual: ManualCallback | None = None,
         nyp_price: str = "minimum",
+        cart_version: str | None = None,
+        op: str = "",
+        on_click: ClickObserver | None = None,
+        on_result: ResultObserver | None = None,
+        show_carts: bool = True,
     ) -> CartBatchOutcome:
         request_list = tuple(requests)
-        bandcamp.NYP_PRICE.set(nyp_price)  # this task's context: its preflight workers inherit it
+        started = time.monotonic()
+        LOGGER.info("Cart batch started: tracks=%d op=%s", len(request_list), op)
+        if cart_version is None and self._config is not None:
+            cart_version = self._config.cart_version
+        nyp_token = bandcamp.NYP_PRICE.set(nyp_price)
+        version_token = bandcamp.CART_VERSION.set(
+            cart_version if cart_version in CART_VERSIONS else CART_VERSIONS[0]
+        )
+        phase = "preflight-only"
+        try:
+            async with self._batch():
+                bandcamp._emit_progress(progress, CartProgress("starting", 0, len(request_list)))
+                pages = await self._work_pages(2)
+                context = self._context
+                plan = await self._preflight_batch(list(request_list), pages, cancel, progress)
+                if isinstance(plan, CartBatchOutcome):
+                    outcome = plan
+                else:
+                    bandcamp._emit_progress(progress, CartProgress("approval", 0, len(plan.items)))
+                    approved = await approve(plan)
+                    if approved is None or cancel.is_set():
+                        outcome = CartBatchOutcome(plan.results, cancelled=True)
+                    else:
+                        LOGGER.info("Cart plan approved: items=%d", len(approved.items))
+                        phase = "finished"
+                        outcome = await self._execute_approved(
+                            approved, pages, cancel, progress, manual,
+                            on_click=on_click, on_result=on_result, show_carts=show_carts,
+                        )
+                if getattr(context, "lost", None) is not None:
+                    outcome = replace(outcome, browser_missing=True)
+        except BaseException as exc:
+            LOGGER.info("Cart batch ended: op=%s outcome=%s type=%s elapsed=%.3fs", op,
+                        "cancelled" if isinstance(exc, (CartCancelled, asyncio.CancelledError)) else "raised",
+                        type(exc).__name__, time.monotonic() - started)
+            raise
+        finally:
+            bandcamp.CART_VERSION.reset(version_token)
+            bandcamp.NYP_PRICE.reset(nyp_token)
+        _log_batch_summary(outcome, op, phase, time.monotonic() - started)
+        return outcome
+
+    async def reconcile(
+        self, items: Iterable[tuple[CartItem, CartScope | None]], cancel: asyncio.Event
+    ) -> tuple[CartResult, ...]:
+        """Return positive membership in the same browser and account, using only reads."""
+        results = []
         async with self._batch():
-            LOGGER.info("Cart batch started: tracks=%d", len(request_list))
-            bandcamp._emit_progress(progress, CartProgress("starting", 0, len(request_list)))
-            pages = await self._work_pages(2)
-            plan = await self._preflight_batch(list(request_list), pages, cancel, progress)
-            if isinstance(plan, CartBatchOutcome):
-                return plan
-            bandcamp._emit_progress(progress, CartProgress("approval", 0, len(plan.items)))
-            approved = await approve(plan)
-            if approved is None or cancel.is_set():
-                LOGGER.info("Cart batch approval cancelled")
-                return CartBatchOutcome(plan.results, cancelled=True)
-            LOGGER.info("Cart plan approved: items=%d", len(approved.items))
-            return await self._execute_approved(approved, pages, cancel, progress, manual)
+            page = None
+            for item, expected in items:
+                if cancel.is_set():
+                    break
+                if expected is None:
+                    continue
+                if page is None:
+                    page, = await self._work_pages(1)
+                if getattr(getattr(page, "context", None), "browser_instance", None) != expected.instance:
+                    continue
+                try:
+                    if item.store == "beatport":
+                        await beatport.open_cart(page)
+                    elif item.store == "bandcamp":
+                        # The normal navigation helper may click the cookie banner.
+                        await page.goto(item.product_url, timeout=webpage.GOTO_TIMEOUT_MS)
+                        product = bandcamp._track_product(
+                            page, item.product_url,
+                            bandcamp.products_from_html(await page.content(), page.url, item.store),
+                            item.store,
+                        )
+                        if not item.product_id or product.product_id != item.product_id:
+                            continue
+                        await page.goto(bandcamp.BANDCAMP_CART_URL, timeout=webpage.GOTO_TIMEOUT_MS)
+                    else:
+                        continue
+                    if await _cart_scope(page, item.store) != expected:
+                        continue
+                    if item.store == "beatport":
+                        found = await beatport.cart_contains_async(page, item, navigate=False)
+                    else:
+                        found = await bandcamp._bandcamp_cart_contains_async(page, item, open_menu=False)
+                    if found and await _cart_scope(page, item.store) == expected:
+                        results.append(CartResult(item.track_key, item.track_label, item.store,
+                                                  "already_in_cart", add_attempted=True))
+                except Exception:
+                    # Absence, access loss and unreadable cart data prove nothing.
+                    continue
+        return tuple(results)
 
     async def _stage_manual_page(self, context: Any, item: CartItem) -> Any:
         """A visible tab on the product, Buy control expanded and the price filled in."""
@@ -769,9 +940,8 @@ class CartBrowserSession:
         page = await context.new_page()
         try:
             await bandcamp._navigate_async(page, item.product_url, item.store)
-            if item.store == "bandcamp":
-                await bandcamp._dismiss_bandcamp_cookie_banner(page)
-                price_input = await bandcamp._expand_buy_async(page, force=True)
+            if item.store == "bandcamp" and bandcamp._same_track_url(item.product_url, page.url):
+                price_input = await bandcamp._expand_buy_async(page, item.product_id, force=True)
                 if price_input is not None:
                     await price_input.fill(format(item.price, "f"), timeout=webpage.ACTION_TIMEOUT_MS)
         except Exception as exc:

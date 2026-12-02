@@ -1,5 +1,7 @@
 """Gate outcomes and inspection data, without HTTP or browser dependencies."""
 
+from collections.abc import Callable
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -42,6 +44,37 @@ class GateDownloadError(GateError):
 
 class GateUnavailable(GateError):
     """The provider or the requested gate is unavailable."""
+
+
+class GateGone(GateUnavailable):
+    """A read of the gate or its provider returned HTTP 404 or 410."""
+
+
+class GateEffectUnknown(GateError):
+    """A gate request may have submitted data before the attempt stopped."""
+
+
+# Only the combined download workflow opts into recording possible writes.
+gate_write_possible: ContextVar[bool | None] = ContextVar("gate_write_possible", default=None)
+gate_write_observer: ContextVar[Callable[[str | None], None] | None] = ContextVar(
+    "gate_write_observer", default=None,
+)
+gate_page_observer: ContextVar[Callable[[str], None] | None] = ContextVar(
+    "gate_page_observer", default=None,
+)
+
+
+def mark_gate_write(
+    url: str | None = None, *, alias: str | None = None, guard: Callable[[], None] | None = None,
+) -> None:
+    if observe := gate_write_observer.get():
+        observe(url)
+        if alias is not None:
+            observe(alias)
+        if guard is not None:
+            guard()
+    if gate_write_possible.get() is False:
+        gate_write_possible.set(True)
 
 
 class GateBrowserLost(GateError):

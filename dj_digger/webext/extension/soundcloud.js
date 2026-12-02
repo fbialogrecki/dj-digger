@@ -1,6 +1,8 @@
 // soundcloud.js - the manifest's one static content script, on https://soundcloud.com/* top frames only.
 // Add "Import to DJ digger" to playlist headers and tiles with their own playlist
 // permalink. Only a trusted click hands a link to the background for import.
+// Also decorates the footer seek bar with the hero's waveform (djdWave); it reads the top document and the
+// new layout's same-origin page iframe, and sends nothing anywhere. Quick add reuses SoundCloud's own panel.
 "use strict";
 const DJD_LABEL = "Import to DJ digger";
 // icons/icon-32.png (a test keeps them equal): with no web_accessible_resources the page cannot load the file
@@ -36,6 +38,119 @@ function djdTileAnchor(tile) {
     (link) => link.closest(DJD_TILE) === tile && !link.closest(DJD_ROW),
   );
   return links.length === 1 ? links[0] : null;
+}
+
+// Footer waveform: the hero's own, already drawn waveform behind the footer seek bar while the hero is scrolled
+// away and both name the same sound. Every unverified shape keeps the plain native bar (2026-12-02 captures).
+const djdFirstSeen = new WeakMap();
+function djdPath(href) {
+  try {
+    const u = new URL(href);
+    return u.origin === "https://soundcloud.com" ? u.pathname : null;
+  } catch {
+    return null;
+  }
+}
+function djdOne(root, selector) {
+  const all = root.querySelectorAll(selector);
+  return all.length === 1 ? all[0] : null;
+}
+// An SPA change leaves the previous hero mounted for a while: a source first seen under another path never counts.
+function djdFresh(element) {
+  if (!djdFirstSeen.has(element)) djdFirstSeen.set(element, location.pathname);
+  return djdFirstSeen.get(element) === location.pathname;
+}
+function djdWaveSource(watch) {
+  const controls = djdOne(document, ".playControls");
+  const bar = controls && djdOne(controls, ".playbackTimeline__progressWrapper[role=progressbar]");
+  const sound = djdPath(controls && djdOne(controls, "a.playbackSoundBadge__titleLink")?.href);
+  const hero = document.querySelector(".fullHero");
+  if (hero) {
+    // Classic layout (stations): the hero keeps its seed after Next, so only its playing waveform counts.
+    const wave = djdOne(document, ".fullHero .fullHero__waveform .waveform");
+    if (!wave || !djdFresh(wave) || !bar || !sound || djdOne(document, ".fullHero") !== hero ||
+        djdPath(djdOne(hero, "a.fullHero__titleTextText")?.href) !== sound || !wave.matches(".loaded.playing")) return null;
+    const canvas = wave.querySelector(":scope > .waveform__scene > canvas.sceneLayer:not(.waveformCommentsNode)");
+    if (!canvas?.width || !canvas.height) return null;
+    const r = wave.getBoundingClientRect();
+    const top = document.querySelector("header.header")?.getBoundingClientRect().bottom ?? 0;
+    return { bar, away: r.bottom <= top || r.top >= controls.getBoundingClientRect().top,
+      draw: (g, w, h) => g.drawImage(canvas, 0, 0, w, h) };
+  }
+  // New track-page layout: the page itself is one visible same-origin iframe at /n/<user>/<track>.
+  const frames = [...document.querySelectorAll("iframe.webiIframe")].filter((f) => f.getClientRects().length);
+  let doc = null;
+  try {
+    doc = frames.length === 1 ? frames[0].contentDocument : null;
+  } catch {
+    return null;
+  }
+  if (!doc) return null;
+  watch(doc);
+  // After an SPA change the previous page stays mounted under display: none, so only a rendered slider counts.
+  const sliders = [...doc.querySelectorAll("[role=slider]")].filter((s) => s.getClientRects().length &&
+    s.querySelector(':scope > svg > defs > clipPath[id^="waveform-progress-"]'));
+  const slider = sliders.length === 1 ? sliders[0] : null;
+  if (!slider || !djdFresh(slider) || !bar || location.pathname !== sound ||
+      doc.location.pathname !== "/n" + location.pathname) return null;
+  // The slider counts milliseconds, the footer whole seconds.
+  if (!(Math.abs(slider.getAttribute("aria-valuemax") / 1000 - bar.getAttribute("aria-valuemax")) <= 1)) return null;
+  const svg = slider.querySelector(":scope > svg"), box = svg.viewBox.baseVal;
+  const rects = [...(svg.querySelector("g > g > rect")?.parentElement.children ?? [])].filter((e) => e.localName === "rect");
+  if (!box?.width || !box.height || rects.length < 2) return null;
+  const r = slider.getBoundingClientRect();
+  return { bar, away: r.bottom <= 0 || r.top >= frames[0].clientHeight, draw: (g, w, h) => {
+    for (const rect of rects) {
+      const v = (a) => rect[a].baseVal.value;
+      g.fillRect(v("x") * w / box.width, v("y") * h / box.height, Math.max(1, v("width") * w / box.width), v("height") * h / box.height);
+    }
+  } };
+}
+
+// Quick add (t_f3728804). After the user adds a track in SoundCloud's own add-to-playlist panel, a later trusted
+// click on another track's add-to-playlist button adds it to that same playlist and shows a notice with "Zmień".
+// Row state is read language-neutrally; anything unclear leaves SoundCloud's normal panel open.
+const DJD_OPENER = "button.sc-button-addtoset";
+const DJD_PLUS = 'button[aria-label="Dodaj do playlisty"]';
+const DJD_PLUS_ICON = "M12 3.75V12M12 12V20.25M12 12H3.75M12 12H20.25";
+// The new layout's "+" in its page frame: the observed Polish label, else (any language) the one visible
+// labelled button drawn only as the observed plus icon (2026-12-02). Zero or several → null.
+function djdPlus(doc) {
+  if (doc === document || doc.location.pathname !== "/n" + location.pathname) return null;
+  const shown = (e) => e.getClientRects().length > 0;
+  const labelled = [...doc.querySelectorAll(DJD_PLUS)];
+  const plus = labelled.length ? labelled.filter(shown) :
+    [...doc.querySelectorAll('button[type="button"][aria-label]')].filter((b) => {
+      const paths = b.querySelectorAll("svg path");
+      return shown(b) && b.getAttribute("aria-label").trim() && paths.length === 1 && paths[0].getAttribute("d") === DJD_PLUS_ICON;
+    });
+  return plus.length === 1 ? plus[0] : null;
+}
+function djdAccount() {
+  return djdOne(document, "a.header__userNavUsernameButton")?.href ?? null;
+}
+// The one visible panel and its one row for `destination`, or a reason to wait (null) or to give up (false).
+function djdPanelRow(destination) {
+  const panel = djdOne(document, ".addToPlaylistTabs");
+  if (!panel?.getClientRects().length) return null;
+  const links = [...panel.querySelectorAll("li.addToPlaylistList__item a.addToPlaylistItem__titleLink")]
+    .filter((a) => a.href === destination);
+  if (links.length > 1) return false;
+  const buttons = links[0]?.closest("li.addToPlaylistList__item").querySelectorAll("button.addToPlaylistButton");
+  return buttons?.length === 1 ? { panel, link: links[0], button: buttons[0] } : null;
+}
+// Language-neutral and two-valued: the selected class and an aria-pressed that does not contradict it.
+function djdRowState(button) {
+  const selected = button.classList.contains("sc-button-selected"), pressed = button.getAttribute("aria-pressed");
+  if (button.disabled) return null;
+  if (selected && (pressed === null || pressed === "true")) return "added";
+  if (!selected && (pressed === null || pressed === "false")) return "free";
+  return null;
+}
+// A playlist of the signed-in account, as the panel links it.
+function djdOwnSet(href, account) {
+  const set = djdTarget(href);
+  return set && account && set.startsWith(account + "/sets/") && set === href ? set : null;
 }
 
 if (globalThis.document && window.top === window) {
@@ -117,10 +232,160 @@ if (globalThis.document && window.top === window) {
         () => djdTileAnchor(tile) === anchor && djdTarget(anchor.getAttribute("href")) === url, location.pathname);
     }
   }
+  // A confirmed membership change in the panel: the app, if it is already running, pulls that playlist again.
+  function changed(destination) {
+    api.runtime.sendMessage({ op: "playlist-changed", url: destination }).catch(() => {});
+  }
+  // Quick add: `last` comes only from the user's own confirmed click in the panel and lives as long as this page.
+  let last = null, auto = null, note = null;
+  const hide = Object.assign(document.createElement("style"), {
+    textContent: ".modal:has(.addToPlaylistTabs){opacity:0!important;pointer-events:none!important}" });
+  function reveal() {
+    hide.remove();
+    clearInterval(auto?.timer);
+    auto = null;
+  }
+  function closePanel() {
+    djdOne(document, ".addToPlaylistTabs")?.closest(".modal")?.querySelector("button.modal__closeButton")?.click();
+  }
+  function notice(text, change) {
+    note?.remove();
+    note = document.createElement("div");
+    note.className = "djd-notice";
+    note.setAttribute("role", "status");
+    note.style.cssText = "position:fixed;left:50%;bottom:64px;transform:translateX(-50%);z-index:2147483647;" +
+      "display:flex;gap:12px;align-items:center;padding:8px 12px;border-radius:4px;background:#333;color:#fff;" +
+      "font:14px/1.4 sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.4)";
+    const button = Object.assign(document.createElement("button"), { type: "button", textContent: "Zmień" });
+    button.style.cssText = "font:inherit;color:inherit;background:none;border:1px solid currentColor;border-radius:3px;padding:2px 8px;cursor:pointer";
+    button.addEventListener("click", (e) => {
+      if (!e.isTrusted) return;
+      note.remove();
+      change();
+    });
+    note.append(Object.assign(document.createElement("span"), { textContent: text }), button);
+    document.body.append(note);
+    const shown = note;
+    setTimeout(() => shown.remove(), 8000);
+  }
+  // Open the same panel again; undo only an add this page made and the row still shows as made.
+  function change(opener, destination, undo) {
+    if (!opener.isConnected) return;
+    opener.click();
+    if (!undo) return;
+    const until = Date.now() + 4000;
+    const timer = setInterval(() => {
+      const row = djdPanelRow(destination);
+      if (row === false || Date.now() > until) return clearInterval(timer);
+      if (!row) return;
+      clearInterval(timer);
+      if (djdRowState(row.button) !== "added") return;
+      row.button.click();
+      follow(destination, "free", () => changed(destination));
+    }, 100);
+  }
+  function quick(opener) {
+    const account = djdAccount();
+    if (!last || auto || account !== last.account) return;
+    const { destination, title } = last;
+    document.head.append(hide);
+    auto = { clicked: false, until: Date.now() + 4000 };
+    auto.timer = setInterval(() => {
+      const row = djdPanelRow(destination);
+      if (row === false || Date.now() > auto.until || djdAccount() !== account) return reveal();
+      if (!row) return;
+      const state = djdRowState(row.button);
+      if (!auto.clicked && state === "free") {
+        auto.clicked = true;
+        row.button.click();
+      } else if (state === "added") {
+        const made = auto.clicked;
+        closePanel();
+        reveal();
+        if (made) changed(destination);
+        notice(made ? `Dodano do „${title}”` : `Już jest w „${title}”`, () => change(opener, destination, made));
+      } else if (!auto.clicked) {
+        reveal();
+      }
+    }, 100);
+  }
+  // Wait up to 4 s for the row of `destination` to show `state`; SoundCloud may redraw the row meanwhile.
+  function follow(destination, state, done) {
+    const until = Date.now() + 4000;
+    const timer = setInterval(() => {
+      const row = djdPanelRow(destination);
+      if (row === false || Date.now() > until) return clearInterval(timer);
+      if (!row || djdRowState(row.button) !== state) return;
+      clearInterval(timer);
+      done();
+    }, 100);
+  }
+  // The user's own click on a row: an add becomes the next quick target; either change is a hint for the app.
+  function remember(button) {
+    const account = djdAccount(), link = button.closest("li.addToPlaylistList__item")?.querySelector("a.addToPlaylistItem__titleLink");
+    const destination = djdOwnSet(link?.href, account), before = djdRowState(button);
+    if (!destination || !before) return;
+    const title = (link.title || link.textContent).trim().slice(0, 200);
+    follow(destination, before === "free" ? "added" : "free", () => {
+      if (djdAccount() !== account) return;
+      if (before === "free") last = { account, destination, title };
+      changed(destination);
+    });
+  }
+  function clicked(e) {
+    if (!e.isTrusted) return; // our own clicks, and the page's, never start or record anything
+    const row = e.target.closest?.(".addToPlaylistTabs button.addToPlaylistButton");
+    if (row) return void remember(row);
+    const button = e.target.closest?.("button");
+    const opener = button?.matches(DJD_OPENER) ? button : button && button === djdPlus(button.ownerDocument) ? button : null;
+    if (opener && !opener.closest(".addToPlaylistTabs")) quick(opener);
+  }
+  document.addEventListener("click", clicked, true);
+  let art = null, poll = 0;
+  const watched = new WeakSet();
+  function watch(doc) {
+    if (watched.has(doc)) return;
+    watched.add(doc);
+    doc.addEventListener("scroll", schedule, { capture: true, passive: true });
+    doc.addEventListener("click", clicked, true);
+    new MutationObserver(schedule).observe(doc, { childList: true, subtree: true, attributeFilter: ["aria-valuemax"] });
+  }
+  function wave() {
+    const source = djdWaveSource(watch);
+    if (!source || !source.away || getComputedStyle(source.bar).position === "static") {
+      art?.remove();
+      art = null;
+      clearInterval(poll);
+      return;
+    }
+    if (art?.parentElement !== source.bar) {
+      art?.remove();
+      clearInterval(poll);
+      // pushState changes no DOM: recheck while the art is up, so a route change drops it within 100 ms.
+      poll = setInterval(schedule, 100);
+      art = document.createElement("canvas");
+      art.className = "djd-wave";
+      art.setAttribute("aria-hidden", "true");
+      art.style.cssText = "position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:.4";
+      source.bar.prepend(art);
+    }
+    const w = Math.round(source.bar.clientWidth * devicePixelRatio), h = Math.round(source.bar.clientHeight * devicePixelRatio);
+    if (art.width !== w || art.height !== h) Object.assign(art, { width: w, height: h });
+    const g = art.getContext("2d");
+    g.clearRect(0, 0, w, h);
+    g.fillStyle = getComputedStyle(source.bar).color;
+    source.draw(g, w, h);
+  }
   // SoundCloud is a single-page app: one observer, at most one scan a frame, each one idempotent.
   let queued = false;
-  new MutationObserver(() => {
-    if (!queued) queued = !!requestAnimationFrame(scan);
-  }).observe(document.body, { childList: true, attributes: true, attributeFilter: ["class", "href"], subtree: true });
+  function schedule() {
+    if (!queued) queued = !!requestAnimationFrame(() => {
+      scan();
+      wave();
+    });
+  }
+  new MutationObserver(schedule).observe(document.body, { childList: true, attributes: true, attributeFilter: ["class", "href", "aria-valuemax"], subtree: true });
+  addEventListener("scroll", schedule, { capture: true, passive: true });
   scan();
+  wave();
 }

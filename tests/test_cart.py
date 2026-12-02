@@ -1,4 +1,5 @@
 import asyncio
+import contextlib
 import html
 import json
 import logging
@@ -268,7 +269,7 @@ def test_bandcamp_price_is_decimal_and_cross_checked_on_the_track_page():
 
 
 def test_bandcamp_conflicting_visible_and_structured_prices_are_refused():
-    with pytest.raises(automation_errors.AutomationError, match="price"):
+    with pytest.raises(cart_models.UnsafeMatch, match="price"):
         store_parse.products_from_html(
             bandcamp_html(structured_price="1.20"),
             "https://right.bandcamp.com/track/signal",
@@ -342,7 +343,7 @@ def test_beatport_release_can_resolve_semantic_track_links_before_visiting_the_t
     ]
 
 
-def test_beatport_release_uses_the_track_slug_to_keep_the_exact_remix():
+def test_beatport_release_slug_does_not_identify_an_exact_remix():
     products = store_parse.products_from_html(
         """
         <a href="/track/signal-original-mix/986" aria-label="Signal">Signal</a>
@@ -352,9 +353,8 @@ def test_beatport_release_uses_the_track_slug_to_keep_the_exact_remix():
         "beatport",
     )
 
-    chosen = store_match.match_product(track("Signal (Rido Remix)"), products)
-
-    assert chosen.product_id == "987"
+    with pytest.raises(cart_models.UnsafeMatch, match="version"):
+        store_match.match_release_product(track("Signal (Rido Remix)"), products)
 
 
 def test_store_security_challenge_is_a_technical_failure_not_missing_product():
@@ -1270,6 +1270,7 @@ def test_beatport_release_resolution_keeps_the_exact_track_and_checks_the_cart(
         "Artist",
         Decimal("2.49"),
         "EUR",
+        release_member=True,
     )
 
     class Page:
@@ -1281,8 +1282,8 @@ def test_beatport_release_resolution_keeps_the_exact_track_and_checks_the_cart(
         _page.url = url
         return 200
 
-    async def products(*_args):
-        return [product]
+    async def products(_page, *_args):
+        return [replace(product, own_track=True)] if "/track/" in _page.url else [product]
 
     async def quote(*_args):
         return cart_models.PriceQuote("EUR", Decimal("2.49"), Decimal("2.49"))
@@ -1315,13 +1316,16 @@ def test_beatport_release_rejects_a_different_mix_on_the_target_page(monkeypatch
         "beatport",
         "https://www.beatport.com/track/signal-rido-remix/987",
         "987",
-        "Signal",
+        "Signal (Rido Remix)",
+        "Artist",
+        release_member=True,
     )
     changed_product = replace(
         release_product,
         title="Signal (Original Mix)",
         price=Decimal("2.49"),
         currency="EUR",
+        own_track=True,
     )
 
     class Page:
@@ -1442,139 +1446,6 @@ def test_async_bandcamp_membership_requires_a_visible_removable_row(
     )
 
 
-def test_bandcamp_quote_defaults_to_minimum_and_only_marks_a_real_field_editable(
-    monkeypatch,
-):
-    class Region:
-        async def inner_text(self):
-            return "Buy Digital Track £1 GBP"
-
-    class Control:
-        clicks = 0
-
-        def locator(self, _selector):
-            return Region()
-
-        async def click(self, **_kwargs):
-            self.clicks += 1
-
-    class Page:
-        def get_by_role(self, *_args, **_kwargs):
-            return object()
-
-        def get_by_text(self, *_args, **_kwargs):
-            return object()
-
-        def locator(self, _selector):
-            return object()
-
-        async def evaluate(self, _script):
-            return Decimal("1.50")
-
-    control = Control()
-
-    async def first(*_locators):
-        return control
-
-    async def no_input(_locator):
-        return None
-
-    monkeypatch.setattr(bandcamp_adapter, "_first_visible_async", first)
-    monkeypatch.setattr(bandcamp_adapter, "_only_visible_async", no_input)
-    candidate = replace(product("Signal"), price=Decimal("1.00"), currency="GBP")
-
-    quote = asyncio.run(bandcamp_adapter._bandcamp_quote_async(Page(), candidate))
-
-    assert quote.selected == Decimal("1.00")
-    assert not quote.editable
-    assert control.clicks == 1
-
-
-def test_bandcamp_name_your_price_uses_the_positive_field_default(monkeypatch):
-    class Region:
-        async def inner_text(self):
-            return "Buy Digital Track £0 or more GBP"
-
-    class Control:
-        def locator(self, _selector):
-            return Region()
-
-    class PriceInput:
-        async def get_attribute(self, name):
-            return {"min": "0", "step": "0.50"}[name]
-
-        async def input_value(self):
-            return "2.00"
-
-    class Page:
-        def get_by_role(self, *_args, **_kwargs):
-            return object()
-
-        def get_by_text(self, *_args, **_kwargs):
-            return object()
-
-        def locator(self, _selector):
-            return object()
-
-        async def evaluate(self, _script):
-            return None
-
-    async def first(*_locators):
-        return Control()
-
-    async def price_input(_locator):
-        return PriceInput()
-
-    monkeypatch.setattr(bandcamp_adapter, "_first_visible_async", first)
-    monkeypatch.setattr(bandcamp_adapter, "_only_visible_async", price_input)
-    candidate = replace(product("Signal"), price=Decimal("0"), currency="GBP")
-
-    quote = asyncio.run(bandcamp_adapter._bandcamp_quote_async(Page(), candidate))
-
-    assert quote.minimum == Decimal("0")
-    assert quote.selected == Decimal("2.00")
-    assert quote.editable
-
-
-def test_raised_bandcamp_price_is_never_ignored_when_the_field_disappears(
-    monkeypatch,
-):
-    item = replace(
-        resolved_item("bandcamp"),
-        price=Decimal("2.00"),
-        minimum_price=Decimal("1.00"),
-        price_editable=True,
-    )
-
-    class Control:
-        async def click(self, **_kwargs):
-            pass
-
-    class Page:
-        url = item.product_url
-
-        def locator(self, _selector):
-            return object()
-
-        def get_by_role(self, *_args, **_kwargs):
-            return object()
-
-        def get_by_text(self, *_args, **_kwargs):
-            return object()
-
-    async def no_input(_locator):
-        return None
-
-    async def buy(*_locators):
-        return Control()
-
-    monkeypatch.setattr(bandcamp_adapter, "_only_visible_async", no_input)
-    monkeypatch.setattr(bandcamp_adapter, "_first_visible_async", buy)
-
-    with pytest.raises(cart_models.StoreStructureError, match="editable price field"):
-        asyncio.run(bandcamp_adapter._add_to_cart_async(Page(), item, asyncio.Event()))
-
-
 def test_beatport_and_bandcamp_are_added_serially_per_store_without_a_playlist(monkeypatch):
     bandcamp = resolved_item("bandcamp")
     beatport = resolved_item("beatport", price="2.49", currency="EUR")
@@ -1591,7 +1462,7 @@ def test_beatport_and_bandcamp_are_added_serially_per_store_without_a_playlist(m
     async def approve(candidate):
         return candidate
 
-    async def execute(store, items, *_args):
+    async def execute(store, items, *_args, **_kwargs):
         executed.append((store, items))
         return [cart_models.CartResult("10", items[0].track_label, store, "added")]
 
@@ -1653,7 +1524,7 @@ def test_unverified_bandcamp_click_is_kept_open_for_manual_inspection(monkeypatc
     async def approve(candidate):
         return candidate
 
-    async def execute(*_args):
+    async def execute(*_args, **_kwargs):
         return [
             cart_models.CartResult(
                 item.track_key,
@@ -1785,7 +1656,7 @@ def test_final_cart_view_failure_keeps_verified_results(monkeypatch):
     async def approve(candidate):
         return candidate
 
-    async def execute(store, items, *_args):
+    async def execute(store, items, *_args, **_kwargs):
         return [cart_models.CartResult(item.track_key, item.track_label, store, "added")]
 
     async def no_window():
@@ -1932,7 +1803,8 @@ def test_second_unverified_click_switches_the_store_to_manual_mode(monkeypatch):
     async def count(_page):
         return None
 
-    async def add(_page, item, _cancel):
+    async def add(_page, item, _cancel, *, on_click):
+        on_click()
         clicks.append(item.product_id)
 
     async def verify(_page, _item, _before):
@@ -2033,8 +1905,9 @@ def test_cancel_after_a_cart_click_finishes_verification_instead_of_clicking_aga
     async def contains(_page, _candidate, _cancel, **_kwargs):
         return False
 
-    async def add(_page, _candidate, _cancel):
+    async def add(_page, _candidate, _cancel, *, on_click):
         nonlocal clicks
+        on_click()
         clicks += 1
         cancel.set()
 
@@ -2145,3 +2018,33 @@ def test_a_cancelled_verification_stage_does_not_overlap_the_next_one(monkeypatc
     assert outcome.verified and outcome.stage == "sidecart"
     assert overlapped == [False], "the sidecart command waited for the cancelled stage's reply"
     assert len(ext.cancels) == 1
+
+
+@pytest.mark.parametrize("phase", ["preflight-only", "cancelled", "raised", "finished"])
+def test_cart_batch_logs_one_correlated_result(monkeypatch, caplog, phase):
+    from unittest.mock import AsyncMock
+
+    session = cart.CartBrowserSession()
+    partial = cart_models.CartBatchOutcome((
+        cart_models.CartResult("id", "private title", "bandcamp", "failed", "private cause"),
+    ))
+    monkeypatch.setattr(session, "_work_pages", AsyncMock(return_value=[]))
+    preflight = AsyncMock(return_value=partial if phase == "preflight-only" else cart_models.CartPlan())
+    monkeypatch.setattr(session, "_preflight_batch", preflight)
+    monkeypatch.setattr(session, "_execute_approved", AsyncMock(return_value=partial))
+    if phase == "raised":
+        preflight.side_effect = ValueError("private failure")
+    approve = AsyncMock(return_value=None if phase == "cancelled" else cart_models.CartPlan())
+    with caplog.at_level(logging.INFO, logger="dj_digger"), (
+        pytest.raises(ValueError) if phase == "raised" else contextlib.nullcontext()
+    ):
+        asyncio.run(session.run_batch([], asyncio.Event(), approve=approve, op="abcd1234"))
+    starts = [r.getMessage() for r in caplog.records if "Cart batch started:" in r.getMessage()]
+    ends = [r.getMessage() for r in caplog.records if "Cart batch ended:" in r.getMessage()]
+    assert len(starts) == len(ends) == 1 and "op=abcd1234" in starts[0]
+    assert f"op=abcd1234 outcome={phase}" in ends[0] and "elapsed=" in ends[0]
+    assert "private" not in ends[0]
+    if phase == "raised":
+        assert "type=ValueError" in ends[0]
+    if phase in {"preflight-only", "finished"}:
+        assert "failed=1" in ends[0]

@@ -16,7 +16,11 @@ import os
 import re
 import threading
 from collections.abc import Callable, Sequence
+from contextlib import closing
+from datetime import UTC, datetime
+from email.utils import parsedate_to_datetime
 from itertools import batched
+from math import isfinite
 from pathlib import Path
 from typing import Any, Self
 from urllib.parse import urlparse
@@ -106,7 +110,21 @@ def split_user_collection(url: str) -> tuple[str | None, str]:
     return None, url
 
 
+def _retry_after(value: str) -> float | None:
+    try:
+        if value.isascii() and value.isdecimal():
+            seconds = float(value)
+        else:
+            when = parsedate_to_datetime(value)
+            seconds = (when.replace(tzinfo=when.tzinfo or UTC) - datetime.now(UTC)).total_seconds()
+    except (ValueError, TypeError, OverflowError):
+        return None
+    return max(0., seconds) if isfinite(seconds) else None
+
+
 class SoundCloudClient:
+    _refresh_statuses = (401, 403)
+
     def __init__(
         self,
         session: requests.Session | None = None,
@@ -159,14 +177,16 @@ class SoundCloudClient:
 
         LOGGER.debug("Discovering client_id from SoundCloud JS bundles")
         try:
-            page = self._session.get(DISCOVER_URL, timeout=self._timeout).text
+            with closing(self._get_response(DISCOVER_URL, timeout=self._timeout)) as response:
+                page = response.text
         except requests.RequestException as exc:
             raise SoundCloudError(f"Could not reach soundcloud.com: {log_safe_text(exc)}") from exc
 
         # Later bundles carry the API config, so search from the back.
         for asset in sorted(set(ASSET_RE.findall(page)), reverse=True):
             try:
-                bundle = self._session.get(asset, timeout=self._timeout).text
+                with closing(self._get_response(asset, timeout=self._timeout)) as response:
+                    bundle = response.text
             except requests.RequestException:
                 continue
             match = CLIENT_ID_RE.search(bundle)
@@ -193,13 +213,26 @@ class SoundCloudClient:
         # A token SoundCloud refused is not sent again; a new login replaces the client.
         return None if token and token == self._rejected_token else token
 
+    def credential_dispatch_identity(self):
+        """Memory-only parts of oauth_token, read under the credential guard."""
+        return os.environ.get("SOUNDCLOUD_OAUTH_TOKEN", "").strip(), self._oauth_token, self._rejected_token
+
     def _reject_token(self, token: str) -> None:
-        if token == self._rejected_token:
-            return
-        self._rejected_token = token
+        with auth.credential_guard():
+            if token == self._rejected_token:
+                return
+            self._rejected_token = token
         LOGGER.warning("SoundCloud rejected the saved login; continuing without it. Sign in again to refresh it.")
         if self._on_token_rejected is not None:
             self._on_token_rejected()
+
+    def _get_response(self, url, **kwargs):
+        response = self._session.get(url, **kwargs)
+        if response.status_code == 429:
+            with closing(response):
+                raise SoundCloudError("SoundCloud rate limited the request", status_code=429,
+                                      retry_after=_retry_after(response.headers.get("Retry-After", "").strip()))
+        return response
 
     def _request(self, url: str, params: dict[str, Any] | None = None) -> Any:
         """GET with one automatic retry against a freshly discovered client_id."""
@@ -216,12 +249,12 @@ class SoundCloudClient:
             if token:
                 kwargs["headers"] = {"Authorization": f"OAuth {token}"}
             try:
-                response = self._session.get(url, **kwargs)
+                response = self._get_response(url, **kwargs)
             except requests.RequestException as exc:
                 raise SoundCloudError(f"Request to {url} failed: {log_safe_text(exc)}") from exc
 
             try:
-                if response.status_code in (401, 403) and not refreshed:
+                if response.status_code in self._refresh_statuses and not refreshed:
                     refreshed = True
                     LOGGER.info("client_id rejected (%s), refreshing", response.status_code)
                     self._client_id = self._discover_client_id(force=True)
@@ -351,7 +384,7 @@ class SoundCloudClient:
         if not download_url:
             if gate_url:
                 if gates.gate_page_gone(gate_url, session, self._timeout):
-                    raise gate_models.GateUnavailable(gates.GATE_GONE)
+                    raise gate_models.GateGone(gates.GATE_GONE)
                 # Only Hypeddit and ToneDen gates go on to the browser extension (their resolvers
                 # say so); say whose gate this was.
                 host = (urlparse(gate_url).hostname or "this site").removeprefix("www.")
@@ -569,13 +602,17 @@ class SoundCloudClient:
         )
 
     def _collect_playlist(self, url, payload, limit, on_progress, cancel, on_tracks) -> Crate:
+        stubs = payload["tracks"]
         track_ids = [
             item["id"]
-            for item in payload["tracks"]
-            if isinstance(item, dict) and isinstance(item.get("id"), int)
+            for item in stubs
+            if isinstance(item, dict) and type(item.get("id")) is int and item["id"] > 0
         ]
-        declared = payload.get("track_count") or len(track_ids)
-        partial = len(track_ids) < declared or (limit is not None and limit < len(track_ids))
+        declared = payload.get("track_count")
+        if type(declared) is not int or declared < 0:
+            declared = len(stubs)
+        partial = (len(track_ids) != len(stubs) or len(track_ids) != declared or bool(payload.get("next_href"))
+                   or (limit is not None and limit < len(track_ids)))
         if limit is not None:
             track_ids = track_ids[:limit]
         title = payload.get("title") or url
@@ -588,7 +625,7 @@ class SoundCloudClient:
             tracks=tracks,
             title=title,
             declared_count=declared,
-            partial=partial or (limit is not None and len(tracks) < declared),
+            partial=partial or len(tracks) < len(track_ids),
             provider_id=payload.get("id"),
             owner_id=(payload.get("user_id") or (payload.get("user") or {}).get("id"))
             if payload.get("kind") == "playlist" else None,

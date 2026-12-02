@@ -979,6 +979,30 @@
       <source>Delete playlists…</source>
       <translation>Supprimer les playlists…</translation>
     </message>
+    <message>
+      <source>Download or add to carts</source>
+      <translation>Télécharger ou ajouter aux paniers</translation>
+    </message>
+    <message>
+      <source>Not connected</source>
+      <translation>Non connecté</translation>
+    </message>
+    <message>
+      <source>Device</source>
+      <translation>Appareil</translation>
+    </message>
+    <message>
+      <source>Pin to this device</source>
+      <translation>Épingler sur cet appareil</translation>
+    </message>
+    <message>
+      <source>Remove from SoundCloud playlist…</source>
+      <translation>Retirer de la playlist SoundCloud…</translation>
+    </message>
+    <message>
+      <source>Sync with SoundCloud…</source>
+      <translation>Synchroniser avec SoundCloud…</translation>
+    </message>
   </context>
   <context>
     <name>Bridge</name>
@@ -1061,6 +1085,22 @@
     <message>
       <source>The price the artist suggests</source>
       <translation>Le prix suggéré par l'artiste</translation>
+    </message>
+    <message>
+      <source>Track version to add to the cart</source>
+      <translation>Version du morceau à ajouter au panier</translation>
+    </message>
+    <message>
+      <source>Used when a track names no version and its release has both an Original Mix and an Extended Mix.</source>
+      <translation>S'applique aux morceaux sans version indiquée lorsque leur sortie propose à la fois un Original Mix et un Extended Mix.</translation>
+    </message>
+    <message>
+      <source>Extended Mix</source>
+      <translation>Extended Mix</translation>
+    </message>
+    <message>
+      <source>Original Mix</source>
+      <translation>Original Mix</translation>
     </message>
     <message>
       <source>Default cover (tracks without artwork)</source>
@@ -1165,6 +1205,14 @@
     <message>
       <source>Diagnostics</source>
       <translation>Diagnostic</translation>
+    </message>
+    <message>
+      <source>Log level</source>
+      <translation>Niveau de journalisation</translation>
+    </message>
+    <message>
+      <source>Could not save preferences</source>
+      <translation>Impossible d'enregistrer les préférences</translation>
     </message>
     <message>
       <source>BPM</source>
@@ -2161,6 +2209,254 @@
     <message>
       <source>The update to {0} did not finish. Running version {1}.</source>
       <translation>La mise à jour vers {0} n’a pas abouti. La version {1} est en cours d’exécution.</translation>
+    </message>
+    <message>
+      <source>Download or add to carts</source>
+      <translation>Télécharger ou ajouter aux paniers</translation>
+    </message>
+    <message>
+      <source>Download or add {0} tracks to the store carts?</source>
+      <translation>Télécharger ou ajouter {0} morceaux aux paniers des boutiques ?</translation>
+    </message>
+    <message>
+      <source>Continue</source>
+      <translation>Continuer</translation>
+    </message>
+    <message>
+      <source>Downloading or adding to carts</source>
+      <translation>Téléchargement ou ajout aux paniers</translation>
+    </message>
+    <message>
+      <source>Adding to store carts: {0} of {1}</source>
+      <translation>Ajout aux paniers des boutiques : {0} sur {1}</translation>
+    </message>
+    <message>
+      <source>Download and cart results</source>
+      <translation>Résultats du téléchargement et du panier</translation>
+    </message>
+    <message>
+      <source>Downloaded: {0}. In the store carts: {1}. Skipped: {2}. Not downloaded: {3}. Not added to a cart: {4}. Held: {5}. Unknown: {6}.</source>
+      <translation>Téléchargés : {0}. Dans les paniers des boutiques : {1}. Passés : {2}. Non téléchargés : {3}. Non ajoutés à un panier : {4}. Retenus : {5}. Inconnus : {6}.</translation>
+    </message>
+    <message>
+      <source>Open failed pages in the browser ({0})</source>
+      <translation>Ouvrir les pages en échec dans le navigateur ({0})</translation>
+    </message>
+    <message>
+      <source>Failed pages left to open: {0}. Each click opens the next {1}.</source>
+      <translation>Pages en échec restant à ouvrir : {0}. Chaque clic ouvre les {1} suivantes.</translation>
+    </message>
+    <message>
+      <source>Opening failed pages in the browser</source>
+      <translation>Ouverture des pages en échec dans le navigateur</translation>
+    </message>
+    <message>
+      <source>Done</source>
+      <translation>Terminé</translation>
+    </message>
+    <message>
+      <source>Skipped</source>
+      <translation>Passés</translation>
+    </message>
+    <message>
+      <source>Not downloaded</source>
+      <translation>Non téléchargés</translation>
+    </message>
+    <message>
+      <source>Not added to a cart</source>
+      <translation>Non ajoutés à un panier</translation>
+    </message>
+    <message>
+      <source>Held for review, nothing sent</source>
+      <translation>Retenus pour vérification, rien envoyé</translation>
+    </message>
+    <message>
+      <source>Outcome unknown: check the gate or cart yourself</source>
+      <translation>Résultat inconnu : vérifiez vous-même le gate ou le panier</translation>
+    </message>
+    <message>
+      <source>Pages opened in your browser: {0}, in one new tab group.</source>
+      <translation>Pages ouvertes dans votre navigateur : {0}, dans un nouveau groupe d’onglets.</translation>
+    </message>
+    <message>
+      <source>Pages opened in your browser: {0}, as separate tabs; this browser did not group them.</source>
+      <translation>Pages ouvertes dans votre navigateur : {0}, en onglets séparés ; ce navigateur ne les a pas groupées.</translation>
+    </message>
+    <message>
+      <source>Pages opened in your browser: {0} of {1}. The browser stopped before the rest; they stay here.</source>
+      <translation>Pages ouvertes dans votre navigateur : {0} sur {1}. Le navigateur s’est arrêté avant le reste ; le reste reste ici.</translation>
+    </message>
+    <message>
+      <source>Pages opened: none of {0}. The browser extension is not connected; connect it, then try again.</source>
+      <translation>Pages ouvertes : aucune sur {0}. L’extension du navigateur n’est pas connectée ; connectez-la, puis réessayez.</translation>
+    </message>
+    <message>
+      <source>Pages opened: none of {0}. The browser extension is connected, but the browser withholds its site access; review that in the browser's extension settings, then try again.</source>
+      <translation>Pages ouvertes : aucune sur {0}. L’extension du navigateur est connectée, mais le navigateur lui refuse l’accès aux sites ; vérifiez-le dans les paramètres des extensions du navigateur, puis réessayez.</translation>
+    </message>
+    <message>
+      <source>Pages opened: none of {0}. The browser extension is too old for this; update it, then try again.</source>
+      <translation>Pages ouvertes : aucune sur {0}. L’extension du navigateur est trop ancienne pour cela ; mettez-la à jour, puis réessayez.</translation>
+    </message>
+    <message>
+      <source>Pages opened: none of {0}. Bring a normal, non-private browser window to the front, then try again.</source>
+      <translation>Pages ouvertes : aucune sur {0}. Mettez au premier plan une fenêtre de navigateur normale, non privée, puis réessayez.</translation>
+    </message>
+    <message>
+      <source>Pages opened: unknown, of {0}. The browser did not confirm; check it yourself. These pages are not offered again.</source>
+      <translation>Pages ouvertes : inconnu, sur {0}. Le navigateur n’a pas confirmé ; vérifiez-le vous-même. Ces pages ne sont plus proposées.</translation>
+    </message>
+    <message>
+      <source>Pages opened: none of {0}. They did not pass the safety check and are not offered again.</source>
+      <translation>Pages ouvertes : aucune sur {0}. Elles n’ont pas passé le contrôle de sécurité et ne sont plus proposées.</translation>
+    </message>
+    <message>
+      <source>This action never sends a held track again, even after a restart, because an earlier attempt may have reached the gate or store. Check it there yourself; Download and Add to store carts still work for it. To clear every hold, quit dj-digger and delete acquire-holds.sqlite3 in the data folder.</source>
+      <translation>Cette action ne renvoie jamais un morceau retenu, même après un redémarrage, car une tentative précédente a pu atteindre le gate ou la boutique. Vérifiez-le là-bas vous-même ; Télécharger et Ajouter aux paniers des boutiques restent disponibles pour lui. Pour lever toutes les retenues, quittez dj-digger et supprimez acquire-holds.sqlite3 dans le dossier des données.</translation>
+    </message>
+    <message>
+      <source>Connect browser and resume</source>
+      <translation>Connecter le navigateur et reprendre</translation>
+    </message>
+    <message>
+      <source>Add tracks with a gone gate to the store carts</source>
+      <translation>Ajouter aux paniers des boutiques les morceaux dont le gate a disparu</translation>
+    </message>
+    <message>
+      <source>The folder or its device is unavailable</source>
+      <translation>Le dossier ou son appareil est indisponible</translation>
+    </message>
+    <message>
+      <source>Replaced the saved device binding for this folder</source>
+      <translation>L’appareil enregistré pour ce dossier a été remplacé</translation>
+    </message>
+    <message>
+      <source>Remove from SoundCloud</source>
+      <translation>Retirer de SoundCloud</translation>
+    </message>
+    <message>
+      <source>Removing from SoundCloud</source>
+      <translation>Retrait de SoundCloud</translation>
+    </message>
+    <message>
+      <source>Track</source>
+      <translation>Morceau</translation>
+    </message>
+    <message>
+      <source>Track removed from SoundCloud</source>
+      <translation>Morceau retiré de la playlist SoundCloud</translation>
+    </message>
+    <message>
+      <source>Removed on SoundCloud; refresh this playlist</source>
+      <translation>Retiré sur SoundCloud ; actualisez cette playlist</translation>
+    </message>
+    <message>
+      <source>Could not confirm the removal on SoundCloud</source>
+      <translation>Impossible de confirmer le retrait sur SoundCloud</translation>
+    </message>
+    <message>
+      <source>No connected browser supports SoundCloud playlist removal</source>
+      <translation>Aucun navigateur connecté ne permet de retirer des playlists SoundCloud</translation>
+    </message>
+    <message>
+      <source>SoundCloud playlist changed before removal</source>
+      <translation>La playlist SoundCloud a changé avant le retrait</translation>
+    </message>
+    <message>
+      <source>Select one track from a verified owned SoundCloud playlist</source>
+      <translation>Sélectionnez un morceau d’une playlist SoundCloud vérifiée qui vous appartient</translation>
+    </message>
+    <message>
+      <source>Refresh the playlist to verify its SoundCloud membership</source>
+      <translation>Actualisez la playlist pour vérifier son contenu sur SoundCloud</translation>
+    </message>
+    <message>
+      <source>SoundCloud could not confirm the selected track</source>
+      <translation>SoundCloud n’a pas pu confirmer le morceau sélectionné</translation>
+    </message>
+    <message>
+      <source>SoundCloud browser connection changed</source>
+      <translation>La connexion du navigateur pour SoundCloud a changé</translation>
+    </message>
+    <message>
+      <source>Choose a connected SoundCloud browser</source>
+      <translation>Choisissez un navigateur connecté pour SoundCloud</translation>
+    </message>
+    <message>
+      <source>The playlist view changed; select the track again</source>
+      <translation>La vue de la playlist a changé ; sélectionnez de nouveau le morceau</translation>
+    </message>
+    <message>
+      <source>Sign in to SoundCloud first</source>
+      <translation>Connectez-vous d’abord à SoundCloud</translation>
+    </message>
+    <message>
+      <source>SoundCloud</source>
+      <translation>SoundCloud</translation>
+    </message>
+    <message>
+      <source>Sync</source>
+      <translation>Synchroniser</translation>
+    </message>
+    <message>
+      <source>Sync with SoundCloud</source>
+      <translation>Synchroniser avec SoundCloud</translation>
+    </message>
+    <message>
+      <source>SoundCloud sync requires a playlist owned by the signed-in account.</source>
+      <translation>La synchronisation SoundCloud nécessite une playlist appartenant au compte connecté.</translation>
+    </message>
+    <message>
+      <source>This playlist already matches SoundCloud</source>
+      <translation>Cette playlist correspond déjà à SoundCloud</translation>
+    </message>
+    <message>
+      <source>Added here, missing on SoundCloud: {0}</source>
+      <translation>Ajoutés ici, absents de SoundCloud : {0}</translation>
+    </message>
+    <message>
+      <source>Add them on SoundCloud</source>
+      <translation>Les ajouter sur SoundCloud</translation>
+    </message>
+    <message>
+      <source>Keep them only in DJ Digger for now</source>
+      <translation>Les garder seulement dans DJ Digger pour l’instant</translation>
+    </message>
+    <message>
+      <source>Removed here, still on SoundCloud: {0}</source>
+      <translation>Retirés ici, encore sur SoundCloud : {0}</translation>
+    </message>
+    <message>
+      <source>Keep them on SoundCloud for now</source>
+      <translation>Les garder sur SoundCloud pour l’instant</translation>
+    </message>
+    <message>
+      <source>Remove them on SoundCloud</source>
+      <translation>Les retirer de SoundCloud</translation>
+    </message>
+    <message>
+      <source>Also remove on SoundCloud</source>
+      <translation>Retirer aussi de SoundCloud</translation>
+    </message>
+    <message>
+      <source>Keep on SoundCloud</source>
+      <translation>Garder sur SoundCloud</translation>
+    </message>
+    <message>
+      <source>Also removed on SoundCloud</source>
+      <translation>Sera aussi retiré de SoundCloud</translation>
+    </message>
+    <message>
+      <source>Remove them on SoundCloud yourself: DJ Digger cannot remove tracks from SoundCloud playlists over this system’s browser connection yet.</source>
+      <translation>Retirez-les vous-même sur SoundCloud : DJ Digger ne peut pas encore retirer de titres des playlists SoundCloud via la connexion au navigateur de ce système.</translation>
+    </message>
+    <message>
+      <source>Removed in DJ Digger. SoundCloud removal failed: {0}</source>
+      <translation>Retiré dans DJ Digger. Le retrait sur SoundCloud a échoué : {0}</translation>
+    </message>
+    <message>
+      <source>Removed from SoundCloud: {0}</source>
+      <translation>Retirés de SoundCloud : {0}</translation>
     </message>
   </context>
   <context>

@@ -14,7 +14,7 @@ import tempfile
 import time
 from contextlib import closing
 from pathlib import Path
-from threading import Event, Lock
+from threading import Event, RLock
 from typing import Any
 
 import requests
@@ -39,7 +39,8 @@ KEYRING_ENTRY = "soundcloud-oauth-token"
 # once per change of the file, so a keyring that asked to be unlocked and was refused is not
 # asked again for every API request.
 _keyring_cache: tuple[Any, str | None] | None = None
-_keyring_lock = Lock()
+_credentials_lock = RLock()
+_credential_revision = 0
 _migration_tried = False
 
 
@@ -49,6 +50,16 @@ class SoundCloudAuthError(RuntimeError):
 
 class SoundCloudAuthCancelled(SoundCloudAuthError):
     """The user cancelled an in-progress SoundCloud login."""
+
+
+def credential_guard():
+    """Serialize local SoundCloud credential changes with account-bound commits."""
+    return _credentials_lock
+
+
+def credential_revision() -> int:
+    """In-process login revision; callers hold credential_guard()."""
+    return _credential_revision
 
 
 def get_stored_token() -> str | None:
@@ -102,17 +113,16 @@ def _read_auth_file() -> dict[str, Any]:
 
 def _keyring_token() -> str | None:
     global _keyring_cache
-    with _keyring_lock:
-        identity = _file_identity()
-        if _keyring_cache is None or _keyring_cache[0] != identity:
-            try:
-                token = _keyring_call("get_password")
-            except Exception as exc:
-                # Only the type: a backend's message may quote what it was handed.
-                LOGGER.warning("Could not read the SoundCloud login from the system keyring (%s)", type(exc).__name__)
-                token = None
-            _keyring_cache = (identity, token)
-        return _keyring_cache[1]
+    identity = _file_identity()
+    if _keyring_cache is None or _keyring_cache[0] != identity:
+        try:
+            token = _keyring_call("get_password")
+        except Exception as exc:
+            # Only the type: a backend's message may quote what it was handed.
+            LOGGER.warning("Could not read the SoundCloud login from the system keyring (%s)", type(exc).__name__)
+            token = None
+        _keyring_cache = (identity, token)
+    return _keyring_cache[1]
 
 
 def get_stored_auth_info() -> dict[str, Any]:
@@ -121,42 +131,45 @@ def get_stored_auth_info() -> dict[str, Any]:
     The token lives in the system keyring when ``auth.json`` says so; a token still in the
     file (older versions, or a machine without a keyring) is moved there on first read.
     """
-    data = _read_auth_file()
-    token = data.get("oauth_token")
     global _migration_tried
-    if isinstance(token, str) and token.strip() and not _migration_tried:
-        # Once per process: a keyring that refuses the write would otherwise be retried per request.
-        _migration_tried = True
-        if _keyring() is not None:
-            save_token(token, str(data.get("username") or ""), data.get("user_id"))
-            data = _read_auth_file()
-    if data.get("keyring"):
-        data["oauth_token"] = _keyring_token()
-    return data
+    with _credentials_lock:
+        data = _read_auth_file()
+        token = data.get("oauth_token")
+        if isinstance(token, str) and token.strip() and not _migration_tried:
+            # Once per process: a keyring that refuses the write would otherwise be retried per request.
+            _migration_tried = True
+            if _keyring() is not None:
+                save_token(token, str(data.get("username") or ""), data.get("user_id"))
+                data = _read_auth_file()
+        if data.get("keyring"):
+            data["oauth_token"] = _keyring_token()
+        return data
 
 
 def save_token(token: str, username: str = "", user_id: int | None = None) -> None:
     """Save SoundCloud authentication: the token in the system keyring when there is one,
     else in the owner-only ``auth.json``; the name and ID always in ``auth.json``."""
 
-    global _keyring_cache
+    global _keyring_cache, _credential_revision
     token = token.strip()
-    try:
-        _keyring_call("set_password", token)
-        in_keyring = True
-    except Exception as exc:
-        LOGGER.info("System keyring unavailable (%s); keeping the SoundCloud login in auth.json", type(exc).__name__)
-        in_keyring = False
     record = {"username": username, "user_id": user_id}
-    with _keyring_lock:
+    with _credentials_lock:
+        _credential_revision += 1
+        try:
+            _keyring_call("set_password", token)
+            in_keyring = True
+        except Exception as exc:
+            LOGGER.info("System keyring unavailable (%s); keeping the SoundCloud login in auth.json", type(exc).__name__)
+            in_keyring = False
         write_private_json(AUTH_FILE, {"keyring": True, **record} if in_keyring else {"oauth_token": token, **record})
         _keyring_cache = (_file_identity(), token) if in_keyring else None
 
 
 def clear_token() -> None:
     """Delete saved authentication info, from the keyring and from ``auth.json``."""
-    global _keyring_cache
-    with _keyring_lock:
+    global _keyring_cache, _credential_revision
+    with _credentials_lock:
+        _credential_revision += 1
         _keyring_cache = None
         info = _read_auth_file()
         backend = _keyring()

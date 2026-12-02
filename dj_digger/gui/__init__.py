@@ -1,23 +1,40 @@
 """Optional desktop entry point. Importing this module does not import Qt."""
 
+import logging
+import time
+from contextlib import contextmanager
+from uuid import uuid4
+
+LOGGER = logging.getLogger(__name__)
+
+
+@contextmanager
+def desktop_startup(phase):
+    startup, started = uuid4().hex[:8], time.monotonic()
+    LOGGER.info('Desktop startup started: startup=%s phase=%s', startup, phase)
+    try:
+        yield
+    except BaseException as exc:
+        LOGGER.info('Desktop startup ended: startup=%s phase=%s outcome=failed type=%s elapsed=%.3fs',
+                    startup, phase, type(exc).__name__, time.monotonic() - started)
+        raise
+    else:
+        LOGGER.info('Desktop startup ended: startup=%s phase=%s outcome=ready elapsed=%.3fs',
+                    startup, phase, time.monotonic() - started)
+
 
 def main():
     import os
+    import signal
     import sys
     from functools import partial
     from pathlib import Path
 
-    try:
-        from PySide6.QtCore import QLocale, QTimer, QUrl
-        from PySide6.QtGui import QGuiApplication, QIcon
-        from PySide6.QtQml import QQmlApplicationEngine
-        from PySide6.QtQuickControls2 import QQuickStyle
-    except ImportError:
-        print('Install the desktop extra: pip install "dj-digger[gui,analyze]"', file=sys.stderr)
-        return 1
+    from ..bundled import hold
+    from ..config import saved_log_level
+    from ..instance import InstanceLock
     from ..logging_setup import close_logging, configure_logging
-    from .backend import Backend
-    from .bridge import LANGUAGES, Bridge
+    from ..paths import data_dir
 
     # Libraries sometimes write diagnostics directly when pythonw has no streams.
     for name in ('stdout', 'stderr'):
@@ -28,72 +45,87 @@ def main():
         run(sys.argv[sys.argv.index('--runtime-test') + 1])
         return 0
     # The CLI takes the same lock: one process owns the data directory and the extension socket.
-    from ..instance import InstanceLock
-    from ..paths import data_dir
     try:
         lock = InstanceLock(data_dir() / 'instance.lock')
     except RuntimeError as exc:
         print(exc, file=sys.stderr)
         return 1
-    QQuickStyle.setStyle('Basic')
-    app = QGuiApplication(sys.argv)
-    app.setApplicationName('dj-digger')
-    app.setOrganizationName('dj-digger')
-    # Wayland app_id: without it the compositor sees the interpreter ("python3")
-    # and cannot pair the window with dj-digger.desktop for its name and icon.
-    app.setDesktopFileName('dj-digger')
-    # The executable icon covers shortcuts only; the title bar and taskbar take the window icon.
-    app.setWindowIcon(QIcon(str(Path(__file__).parent / 'qml' / 'icons' / 'app.png')))
-    from ..bundled import hold
-    install_guard = hold()
-    configure_logging('INFO')
-    engine = QQmlApplicationEngine()
-    # CI smoke uses isolated HOME/XDG and never opens sockets or registers browsers.
-    interactive = '--smoke-test' not in sys.argv
-    bridge = Bridge(engine, backend_factory=partial(Backend, connect_browser=interactive, check_updates=interactive))
-    engine.rootContext().setContextProperty('desktop', bridge)
-    language = QLocale.system().name()[:2]
-    engine.rootContext().setContextProperty('systemLanguage', language if language in LANGUAGES else 'en')
-    bridge.closed.connect(lambda: app.exit(0))
-    app.setQuitOnLastWindowClosed(False)
-    engine.load(QUrl.fromLocalFile(str(Path(__file__).parent / 'qml' / 'Main.qml')))
-    if not engine.rootObjects():
-        bridge.backend.close()
-        bridge.backend.thread.join(timeout=5)
-        import shiboken6
-        shiboken6.delete(engine)
-        close_logging()
-        lock.close()
-        if install_guard:
-            import ctypes
-            ctypes.windll.kernel32.CloseHandle(ctypes.c_void_p(install_guard))
-        return 1
-    # Ctrl+C in the terminal: Python only runs its signal handler between
-    # bytecodes, and app.exec() is C++, so a timer hands control back every
-    # 200 ms and the handler closes the window the same way the title-bar
-    # button does - settings saved, workers cancelled, three-second deadline.
-    import signal
-    window = engine.rootObjects()[0]
-    for name in ('SIGINT', 'SIGTERM'):
-        if hasattr(signal, name):
-            signal.signal(getattr(signal, name), lambda *_: window.close())
-    keepalive = QTimer()
-    keepalive.timeout.connect(lambda: None)
-    keepalive.start(200)
-    # CI smoke uses isolated HOME/XDG and never starts network/media operations.
-    if '--smoke-test' in sys.argv:
-        QTimer.singleShot(1000, window.close)
+
+    engine = bridge = install_guard = None
     try:
+        configure_logging(saved_log_level())
+        try:
+            with desktop_startup('window'):
+                from PySide6.QtCore import QLocale, QTimer, QUrl
+                from PySide6.QtGui import QGuiApplication, QIcon
+                from PySide6.QtQml import QQmlApplicationEngine
+                from PySide6.QtQuickControls2 import QQuickStyle
+
+                from .backend import Backend
+                from .bridge import LANGUAGES, Bridge
+
+                QQuickStyle.setStyle('Basic')
+                app = QGuiApplication(sys.argv)
+                app.setApplicationName('dj-digger')
+                app.setOrganizationName('dj-digger')
+                # Wayland uses the desktop file name to pair the window with its application icon.
+                app.setDesktopFileName('dj-digger')
+                app.setWindowIcon(QIcon(str(Path(__file__).parent / 'qml' / 'icons' / 'app.png')))
+                install_guard = hold()
+                engine = QQmlApplicationEngine()
+                # CI smoke runs without browser registration, sockets or update checks.
+                interactive = '--smoke-test' not in sys.argv
+                bridge = Bridge(engine, backend_factory=partial(Backend, connect_browser=interactive,
+                                                                 check_updates=interactive, refresh_playlists=interactive,
+                                                                 watch_volumes=interactive),
+                                watch_native=interactive)
+                engine.rootContext().setContextProperty('desktop', bridge)
+                language = QLocale.system().name()[:2]
+                engine.rootContext().setContextProperty('systemLanguage', language if language in LANGUAGES else 'en')
+                bridge.closed.connect(lambda: app.exit(0))
+                app.setQuitOnLastWindowClosed(False)
+                engine.load(QUrl.fromLocalFile(str(Path(__file__).parent / 'qml' / 'Main.qml')))
+                if not (roots := engine.rootObjects()):
+                    raise RuntimeError('QML did not create a window')
+                window = roots[0]
+                if interactive:
+                    from .media_keys import MediaKeys, system_controls
+
+                    window._media_keys = MediaKeys(window, bridge, system_controls(bridge, window))
+                # A timer returns control to Python so terminal signals can close the window normally.
+                for name in ('SIGINT', 'SIGTERM'):
+                    if hasattr(signal, name):
+                        signal.signal(getattr(signal, name), lambda *_: window.close())
+                keepalive = QTimer()
+                keepalive.timeout.connect(lambda: None)
+                keepalive.start(200)
+                if not interactive:
+                    QTimer.singleShot(1000, window.close)
+        except Exception as exc:
+            if bridge is not None:
+                bridge.stop_media()
+                bridge.stop_volume_events()
+                bridge.backend.close()
+            if isinstance(exc, ImportError):
+                print('Install the desktop extra: pip install "dj-digger[gui,analyze]"', file=sys.stderr)
+            else:
+                print(f'Desktop initialization failed ({type(exc).__name__})', file=sys.stderr)
+            return 1
         result = app.exec()
     finally:
-        bridge.backend.thread.join(timeout=5)
-        import shiboken6
-        shiboken6.delete(engine)
-        close_logging()
-        lock.close()
-        if install_guard:
-            import ctypes
-            ctypes.windll.kernel32.CloseHandle(ctypes.c_void_p(install_guard))
+        try:
+            if bridge is not None:
+                bridge.stop_media()
+                bridge.backend.thread.join(timeout=5)
+            if engine is not None:
+                import shiboken6
+                shiboken6.delete(engine)
+        finally:
+            close_logging()
+            lock.close()
+            if install_guard:
+                import ctypes
+                ctypes.windll.kernel32.CloseHandle(ctypes.c_void_p(install_guard))
     if bridge.backend.pending_update:
         from .updates import launch_update
         launch_update(*bridge.backend.pending_update)

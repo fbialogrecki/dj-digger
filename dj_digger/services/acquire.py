@@ -1,0 +1,623 @@
+"""Selection and evidence for the combined download/cart worker.
+
+Keep one AcquireLedger per desktop session and one AcquireRun per selection.
+Point each launch at the same private SQLite holds file. Holds that survive
+relaunch are report-only without the original session's browser/account proof.
+Take the selection once, run DownloadWorkflow(acquire=True) with download_items()
+and record_download as its event sink (or fan out for UI progress), then call
+seal_gates() in finally. Build the DownloadRequest from the run's source,
+generation and directory. Pass freshly loaded rows for the original keys and
+a current status lookup to run_cart(). Only an affirmative answer can set
+allow_gone=True. On explicit Resume, call reconcile(), then use resume=True
+for the download and cart phases. The ordered dispositions are the cumulative
+report. Forward only phase and counts from progress to the UI. Show carts
+explicitly with the cart session's focus_carts(). Never wrap these phases in
+a browser reconnect/retry loop.
+"""
+
+from asyncio import Event
+from collections.abc import Callable, Iterable
+from copy import deepcopy
+from dataclasses import dataclass, replace
+from pathlib import Path
+from typing import Literal
+
+from ..automation_errors import AutomationError
+from ..cart_models import (
+    MANUAL_TABS_MAX,
+    CartItem,
+    CartPlan,
+    CartRequest,
+    CartResult,
+    CartResultCode,
+    ProgressCallback,
+)
+from ..diagnostics import log_safe_text
+from ..links import categorise
+from ..models import GOT, SKIP, Track
+from ..paths import data_dir
+from ..rows import Row
+from ..store_urls import canonical_store_url
+from ..webext.handoff import handoff_key
+from ..webext.link import ExtensionMissing
+from .acquire_holds import (
+    LEDGER_LIMIT,
+    AcquireHolds,
+    Hold,
+    HoldUnavailable,
+    digest,
+    gate_target,
+    product_target,
+)
+from .downloads import DownloadEvent, acquisition_download_link, downloadable
+from .purchases import CartBrowserSession, CartScope
+
+StoreKey = tuple[str, str]
+Role = Literal["owned", "skip", "gate_only", "store_only", "both", "neither"]
+DispositionKind = Literal[
+    "owned", "skip", "neither", "gate_ready", "gate_running", "gate_report",
+    "downloaded", "gate_not_started", "gone", "no_download", "store_ready",
+    "store_not_started", "store_report", "cart_uncertain", "in_cart", "duplicate",
+]
+
+def cart_requests(rows: Iterable[Row]) -> list[CartRequest]:
+    """Build the same Bandcamp/Beatport requests used by the standalone Cart action."""
+    return [
+        CartRequest(row.track, tuple((r.category, r.link_url) for r in row.records
+                                     if r.category in {"bandcamp", "beatport"}))
+        for row in rows
+    ]
+
+
+def route(row: Row, status: str) -> Role:
+    if status == SKIP:
+        return "skip"
+    if status == GOT or row.track.local_path:
+        return "owned"
+    gate = downloadable(row.track, acquisition_download_link(row.track, row.records))
+    store = bool(cart_requests((row,))[0].links)
+    if gate:
+        return "both" if store else "gate_only"
+    return "store_only" if store else "neither"
+
+
+def after_gate(event: DownloadEvent) -> DispositionKind:
+    if event.kind == "downloaded":
+        return "downloaded"
+    if event.kind == "no_download":
+        return "no_download"
+    if event.kind == "not_started":
+        return "gate_not_started"
+    if event.kind == "failed" and event.group == "gone":
+        return "gone"
+    return "gate_report"
+
+
+def after_cart(result: CartResult) -> DispositionKind:
+    if result.status in {"added", "already_in_cart"}:
+        return "in_cart"
+    if result.code == "cart_unverified":
+        return "cart_uncertain"
+    if result.code == "duplicate_product":
+        return "duplicate"
+    if result.code == "price_changed" or result.conflict:
+        return "store_report"
+    if result.retryable:
+        return "store_not_started"
+    return "store_report"
+
+
+@dataclass(frozen=True)
+class Disposition:
+    kind: DispositionKind
+    download: DownloadEvent | None = None
+    cart: CartResult | None = None
+    # This run cannot rule out a gate effect or clear its reservation.
+    unproven: bool = False
+
+
+@dataclass
+class _Attempt:
+    item: CartItem
+    hold: Hold
+    scope: CartScope | None = None
+    dispatched: bool = False
+    result: CartResult | None = None
+
+    @property
+    def unresolved(self) -> bool:
+        return self.result is None or self.result.code == "cart_unverified"
+
+
+def _identity(item: CartItem) -> StoreKey:
+    return item.store, item.product_id.lstrip("0")
+
+
+def _store_page_aliases(store: str, url: str) -> set[str]:
+    canonical = canonical_store_url(url, store)
+    key = handoff_key(canonical.partition("?")[0]) if canonical else None
+    if not key:
+        return set()
+    aliases = {digest("page", key)}
+    if store == "beatport" and "/track/" in key:
+        aliases.add(product_target(store, key.rsplit("/", 1)[-1]))
+    return aliases
+
+
+def _item_result(item: CartItem, code: CartResultCode, reason: str, *, attempted=False) -> CartResult:
+    return CartResult(item.track_key, item.track_label, item.store, "skipped", reason, code,
+                      add_attempted=attempted)
+
+
+class AcquireLedger:
+    """Bounded session history. Unresolved or completed products are never evicted."""
+
+    def __init__(self, path: Path | None = None):
+        self._attempts: dict[StoreKey, _Attempt] = {}
+        self._handoff_blocked: set[str] = set()
+        self.holds = AcquireHolds(path if path is not None else data_dir() / "acquire-holds.sqlite3")
+
+    def release(self, hold: Hold) -> bool:
+        try:
+            return self.holds.release(hold)
+        except HoldUnavailable:
+            # A failed release keeps the durable fence in place.
+            return False
+
+    @property
+    def full(self) -> bool:
+        return len(self._attempts) >= LEDGER_LIMIT
+
+    def unresolved_for(self, key: str) -> CartResult | None:
+        for attempt in self._attempts.values():
+            if attempt.item.track_key == key and attempt.unresolved:
+                return attempt.result or _item_result(
+                    attempt.item, "cart_unverified", "approved Add has no result",
+                    attempted=attempt.dispatched,
+                )
+        return None
+
+
+def unique_products(plan: CartPlan, ledger: AcquireLedger) -> CartPlan:
+    """Keep the first preflight-proven store/product identity, including across runs."""
+    seen = {key: entry.item for key, entry in ledger._attempts.items()}
+    items, results = [], list(plan.results)
+    for item in plan.items:
+        key = _identity(item)
+        if (not key[1] or not item.product_id.isascii() or not item.product_id.isdecimal()
+                or not canonical_store_url(item.product_url, item.store)):
+            results.append(_item_result(item, "unsafe_match", "no proven store product identity"))
+        elif earlier := seen.get(key):
+            label = log_safe_text(earlier.track_label)[:120]
+            duplicate = _item_result(item, "duplicate_product", f"same store product as {label}")
+            results.append(replace(duplicate, duplicate_of=earlier.track_key))
+        else:
+            seen[key] = item
+            items.append(item)
+    if len(seen) > LEDGER_LIMIT:
+        results.extend(_item_result(item, "ledger_full", "session cart limit reached") for item in items)
+        items.clear()
+    return CartPlan(tuple(items), tuple(results))
+
+
+def replayable(run: "AcquireRun") -> tuple[str, ...]:
+    """Keys eligible for explicit same-session Resume, in the original order."""
+    return tuple(key for key in run.keys
+                 if run.dispositions[key].kind in {"gate_not_started", "store_not_started"})
+
+
+class AcquireRun:
+    def __init__(
+        self, rows: Iterable[Row], *, order: Iterable[str], source: str,
+        generation: str, directory: Path, status: Callable[[str], str], ledger: AcquireLedger,
+    ):
+        self.source, self.generation, self.directory = source, generation, directory
+        self.ledger = ledger
+        self.rows = {row.track.key: deepcopy(row) for row in rows}
+        # A selection can include keys omitted by a filtered order.
+        self.keys = tuple(key for key in dict.fromkeys((*order, *self.rows)) if key in self.rows)
+        self.roles = {key: route(self.rows[key], status(key)) for key in self.keys}
+        self.dispositions: dict[str, Disposition] = {}
+        self.cart_warnings: list[CartResult] = []
+        self.cart_stores: tuple[str, ...] = ()
+        self.browser_missing = False
+        self._gate_links: dict[str, str | None] = {}
+        self._gate_holds: dict[str, Hold] = {}
+        self._gate_safe: set[str] = set()
+        self._gate_handoff_excluded: set[str] = set()
+        self._gate_pages: dict[str, set[str | None]] = {}
+        self._gate_aliases: dict[str, set[str]] = {}
+        self._handoff: dict[str, tuple[str, set[str]]] = {}
+        self._handoff_used: set[str] = set()
+        try:
+            held, self._held_aliases = ledger.holds.snapshot()
+        except HoldUnavailable as exc:
+            held = {}
+            self._held_aliases = set()
+            blocked = str(exc)
+        else:
+            blocked = ""
+        self._handoff_available = not blocked
+        for key, role in self.roles.items():
+            previous = ledger.unresolved_for(key)
+            track_key = digest("track", key)
+            if track_key in held:
+                row = self.rows[key]
+                self._held_aliases.add(track_key)
+                if url := acquisition_download_link(row.track, row.records):
+                    self._held_aliases.add(gate_target(url))
+                for store, url in cart_requests((row,))[0].links:
+                    self._held_aliases.update(_store_page_aliases(store, url))
+            if role in {"owned", "skip"}:
+                self.dispositions[key] = Disposition(role)
+            elif previous is not None:
+                self._record_cart(previous)
+            elif kind := held.get(digest("track", key)):
+                self._blocked(key, kind, "Previous attempt is held for review")
+            elif blocked and role != "neither":
+                self._blocked(key, "cart" if role == "store_only" else "gate", blocked)
+            elif role in {"gate_only", "both"}:
+                self.dispositions[key] = Disposition("gate_ready")
+            elif role == "store_only":
+                self.dispositions[key] = Disposition("store_ready")
+            else:
+                self.dispositions[key] = Disposition(role)
+
+    def handoff_urls(self) -> tuple[tuple[str, ...], int]:
+        """Next distinct public pages in selection order, and total still available."""
+        if not self._handoff_available:
+            return (), 0
+        urls = {}
+        for key in self.keys:
+            target = self._handoff.get(key)
+            if target is None or self.dispositions[key].kind not in {"gate_report", "store_report"}:
+                continue
+            url, aliases = target
+            if self._held_aliases.isdisjoint(aliases) and self.ledger._handoff_blocked.isdisjoint(aliases):
+                page = handoff_key(url)
+                if page not in self._handoff_used:
+                    urls.setdefault(page, url)
+        return tuple(urls.values())[:MANUAL_TABS_MAX], len(urls)
+
+    def handoff_consume(self, urls: Iterable[str]) -> None:
+        """Remove the confirmed prefix, or the entire submitted batch if delivery is unknown."""
+        self._handoff_used.update(page for url in urls if (page := handoff_key(url)))
+
+    def _remember_gate(self, key: str, url: str) -> None:
+        self._gate_aliases.setdefault(key, {digest("track", key)}).add(gate_target(url))
+
+    def _blocked(self, key: str, kind: str, message: str) -> None:
+        if kind == "gate":
+            self.dispositions[key] = Disposition(
+                "gate_report", download=DownloadEvent("", "failed", key=key, message=message),
+            )
+        else:
+            self._record_cart(CartResult(key, self.rows[key].track.label, "", "skipped",
+                                         message, "pending_review"))
+
+    def download_items(self, *, resume: bool = False) -> list[tuple[Track, str | None]]:
+        """Admit the initial or explicitly resumed download pass once."""
+        items = []
+        for key in self.keys:
+            if self.dispositions[key].kind != ("gate_not_started" if resume else "gate_ready"):
+                continue
+            row = deepcopy(self.rows[key])
+            url = acquisition_download_link(row.track, row.records)
+            items.append((row.track, url))
+        entries = [(track.key, "gate", gate_target(url)) for track, url in items if url]
+        if entries:
+            try:
+                claimed = self.ledger.holds.reserve(entries)
+            except HoldUnavailable as exc:
+                for track, _ in items:
+                    self._blocked(track.key, "gate", str(exc))
+                return []
+            for (key, _, _), hold in zip(entries, claimed, strict=True):
+                if hold is None:
+                    self._blocked(key, "gate", "Previous gate attempt is held for review")
+                else:
+                    self._gate_holds[key] = hold
+        admitted = []
+        for track, url in items:
+            if url and track.key not in self._gate_holds:
+                continue
+            self._gate_links[track.key] = url
+            self._gate_handoff_excluded.discard(track.key)
+            self._gate_pages.pop(track.key, None)
+            if url:
+                self._remember_gate(track.key, url)
+            self.dispositions[track.key] = Disposition("gate_running")
+            admitted.append((track, url))
+        return admitted
+
+    def record_download(self, event: DownloadEvent) -> None:
+        row = self.dispositions.get(event.key)
+        if row is None or row.kind != "gate_running":
+            return
+        if event.kind == "metadata":
+            track = replace(self.rows[event.key].track, **event.fields)
+            url = acquisition_download_link(track, categorise(track))
+            if url != self._gate_links[event.key]:
+                self._gate_handoff_excluded.add(event.key)
+            self._gate_links[event.key] = url
+            if url:
+                self._remember_gate(event.key, url)
+        elif event.kind == "gate_page":
+            self._gate_pages.setdefault(event.key, set()).add(event.fields["page"])
+            self._gate_aliases.setdefault(event.key, {digest("track", event.key)}).add(event.fields["target"])
+        elif event.kind == "gate_no_write":
+            self._gate_safe.add(event.key)
+            self.dispositions[event.key] = replace(row, unproven=False)
+        elif event.kind == "gate_write":
+            url = event.fields.get("url")
+            hold = self._gate_holds.get(event.key)
+            self._gate_handoff_excluded.add(event.key)
+            if hold is None or not url:
+                raise HoldUnavailable("The gate has no durable reservation")
+            self._remember_gate(event.key, url)
+            self.ledger.holds.bind(hold, gate_target(url))
+            self._gate_safe.discard(event.key)
+            self.dispositions[event.key] = replace(row, unproven=True)
+        elif event.kind in {
+            "downloaded", "no_download", "not_started", "failed", "cancelled", "unrecorded",
+        }:
+            possible = row.unproven or event.group == "gate_effect_unknown"
+            safe = event.key in self._gate_safe
+            had_hold = event.key in self._gate_holds
+            released = False
+            if event.kind == "downloaded" or (not possible and (
+                event.kind in {"no_download", "not_started"}
+                or (event.kind == "failed" and event.group == "gone")
+                or (safe and event.kind in {"cancelled", "failed"})
+            )):
+                released = self._release_gate(event.key)
+            unproven = event.kind != "downloaded" and (possible or (had_hold and not released))
+            self.dispositions[event.key] = Disposition(
+                "gate_report" if unproven else after_gate(event),
+                download=replace(event, label=log_safe_text(event.label), message=log_safe_text(event.message)),
+                unproven=unproven,
+            )
+            url = self._gate_links[event.key]
+            aliases = self._gate_aliases.get(event.key, set())
+            page = handoff_key(url) if url else None
+            if (safe and released and event.key not in self._gate_handoff_excluded
+                    and event.kind == "failed"
+                    and event.group in {"auth", "captcha", "manual", "protocol"}
+                    and page and self._gate_pages.get(event.key) == {page}):
+                self._handoff[event.key] = (url, aliases)
+            elif unproven or event.kind in {"downloaded", "unrecorded"}:
+                self.ledger._handoff_blocked.update(aliases)
+
+    def _release_gate(self, key: str) -> bool:
+        self._gate_safe.discard(key)
+        hold = self._gate_holds.pop(key, None)
+        return hold is not None and self.ledger.release(hold)
+
+    def seal_gates(self) -> None:
+        """A provisional or missing gate outcome has no proof of safe replay."""
+        for key, disposition in self.dispositions.items():
+            if disposition.kind == "gate_running":
+                had_hold = key in self._gate_holds
+                released = not disposition.unproven and key in self._gate_safe and self._release_gate(key)
+                self.dispositions[key] = replace(
+                    disposition, kind="gate_report",
+                    unproven=disposition.unproven or (had_hold and not released),
+                )
+                self.ledger._handoff_blocked.update(self._gate_aliases.get(key, ()))
+
+    def _record_cart(self, result: CartResult) -> None:
+        if result.conflict == "identity":
+            result = replace(result, code="unsafe_match", reason="Store product ID or identity changed before Add")
+        elif result.conflict == "price":
+            result = replace(result, code="price_conflict", reason="Store price or currency changed before Add")
+        elif result.code == "price_changed":
+            result = replace(result, code="price_conflict")
+        result = replace(result, reason=log_safe_text(result.reason),
+                         track_label=log_safe_text(result.track_label), url="")
+        if not result.track_key:
+            self.cart_warnings.append(result)
+        elif result.track_key in self.rows:
+            self.dispositions[result.track_key] = replace(
+                self.dispositions.get(result.track_key, Disposition("store_report")),
+                kind=after_cart(result),
+                cart=result,
+            )
+            if result.status in {"added", "already_in_cart"} or result.add_attempted:
+                self.cart_stores = tuple(dict.fromkeys((*self.cart_stores, result.store)))
+
+    def _cart_requests(self, rows, status, *, allow_gone, resume):
+        eligible = {"store_ready", "no_download"}
+        if resume:
+            eligible.add("store_not_started")
+        if allow_gone:
+            eligible.add("gone")
+        requests = []
+        for key in self.keys:
+            kind = self.dispositions[key].kind
+            if kind not in eligible:
+                continue
+            row = rows.get(key)
+            if row is None:
+                self.dispositions[key] = replace(self.dispositions[key], kind="store_report")
+                continue
+            role = route(row, status(key))
+            if role in {"owned", "skip"}:
+                self.dispositions[key] = replace(self.dispositions[key], kind=role)
+                continue
+            if previous := self.ledger.unresolved_for(key):
+                self._record_cart(previous)
+                continue
+            request, = cart_requests((row,))
+            if not request.links:
+                continue
+            url = acquisition_download_link(row.track, row.records)
+            gate_still_gone = (
+                self.dispositions[key].download is not None
+                and after_gate(self.dispositions[key].download) == "gone"
+                and not downloadable(row.track, None)
+                and url == self._gate_links.get(key)
+            )
+            if role != "store_only" and not gate_still_gone:
+                continue
+            requests.append(request)
+        return requests
+
+    async def run_cart(
+        self, session: CartBrowserSession, rows: Iterable[Row], cancel: Event, *,
+        status: Callable[[str], str], allow_gone: bool = False, resume: bool = False,
+        progress: ProgressCallback | None = None, nyp_price: str = "minimum", op: str = "",
+    ) -> None:
+        """Run one store pass with preflight, exact revalidation and no implicit reconnect."""
+        self.browser_missing = False
+        current = {row.track.key: deepcopy(row) for row in rows if row.track.key in self.rows}
+        requests = self._cart_requests(current, status, allow_gone=allow_gone, resume=resume)
+        if cancel.is_set() or not requests:
+            return
+        try:
+            if self.ledger.full:
+                raise HoldUnavailable("Session cart limit reached")
+            self.ledger.holds.ensure_room()
+        except HoldUnavailable as exc:
+            for request in requests:
+                self._record_cart(CartResult(request.track.key, request.track.label, "", "skipped",
+                                             str(exc), "ledger_full"))
+            return
+
+        approved = False
+        reservations: dict[tuple[str, str], _Attempt] = {}
+        reported = set()
+        request_links = {request.track.key: request.links for request in requests}
+        request_aliases: dict[tuple[str, str], set[str]] = {}
+
+        def handoff_aliases(item):
+            aliases = {digest("track", item.track_key), product_target(item.store, item.product_id)}
+            for store, url in (*request_links[item.track_key], (item.store, item.source_url),
+                               (item.store, item.product_url)):
+                aliases.update(_store_page_aliases(store, url))
+            return aliases
+
+        async def approve(plan):
+            nonlocal approved
+            approved = True
+            ready = []
+            for item in plan.items:
+                if item.already_in_cart:
+                    self.ledger._handoff_blocked.update(handoff_aliases(item))
+                role = route(current[item.track_key], status(item.track_key))
+                if role in {"owned", "skip"}:
+                    self.dispositions[item.track_key] = replace(self.dispositions[item.track_key], kind=role)
+                    reported.add(item.track_key)
+                elif previous := self.ledger.unresolved_for(item.track_key):
+                    self._record_cart(previous)
+                    reported.add(item.track_key)
+                else:
+                    ready.append(item)
+            plan = unique_products(CartPlan(tuple(ready), plan.results), self.ledger)
+            admitted = []
+            results = list(plan.results)
+            if plan.items:
+                entries = [(item.track_key, "cart", product_target(item.store, item.product_id))
+                           for item in plan.items]
+                try:
+                    claimed = self.ledger.holds.reserve(entries)
+                except HoldUnavailable as exc:
+                    results.extend(_item_result(item, "ledger_full", str(exc)) for item in plan.items)
+                else:
+                    for item, hold in zip(plan.items, claimed, strict=True):
+                        if hold is None:
+                            self.ledger._handoff_blocked.update(handoff_aliases(item))
+                            results.append(_item_result(item, "pending_review",
+                                                        "Previous cart or gate attempt is held for review"))
+                            continue
+                        attempt = _Attempt(replace(item, source_url=""), hold)
+                        self.ledger._attempts[_identity(item)] = attempt
+                        reservations[item.track_key, item.store] = attempt
+                        request_aliases[item.track_key, item.store] = handoff_aliases(item)
+                        admitted.append(item)
+            plan = CartPlan(tuple(admitted), tuple(results))
+            for result in plan.results:
+                self._record_cart(result)
+                reported.add(result.track_key)
+            return plan
+
+        def on_click(item, scope):
+            attempt = reservations[item.track_key, item.store]
+            attempt.scope = scope
+            attempt.dispatched = True
+
+        def on_result(result):
+            target = result.track_key, result.store
+            attempt = reservations[target]
+            if attempt.dispatched and not result.add_attempted:
+                result = replace(result, add_attempted=True)
+            if result.code == "cart_unverified" and not result.add_attempted:
+                result = replace(result, code="not_started")
+            attempt.result = result
+            success = result.status in {"added", "already_in_cart"}
+            untouched = not attempt.dispatched and not result.add_attempted
+            released = (success or untouched) and self.ledger.release(attempt.hold)
+            item = attempt.item
+            aliases = request_aliases[target]
+            if success or not released:
+                self.ledger._handoff_blocked.update(aliases)
+            elif (result.status == "failed" and not result.conflict
+                    and result.code == "store_structure"
+                    and handoff_key(item.product_url)):
+                self._handoff[item.track_key] = (item.product_url, aliases)
+            if not attempt.dispatched and not result.add_attempted and result.status != "already_in_cart":
+                del self.ledger._attempts[_identity(attempt.item)]
+            self._record_cart(result)
+            reported.add(result.track_key)
+
+        try:
+            outcome = await session.run_batch(
+                requests, cancel, approve=approve, on_click=on_click, on_result=on_result,
+                show_carts=False, progress=progress, nyp_price=nyp_price, op=op,
+            )
+            self.browser_missing = outcome.browser_missing
+            for result in outcome.results:
+                if not result.track_key or result.track_key not in reported:
+                    self._record_cart(result)
+                    reported.add(result.track_key)
+        except ExtensionMissing:
+            self.browser_missing = True
+        except AutomationError:
+            pass
+        finally:
+            for attempt in reservations.values():
+                if attempt.result is None:
+                    item = attempt.item
+                    self.ledger._handoff_blocked.update(request_aliases[item.track_key, item.store])
+                    attempt.result = _item_result(
+                        attempt.item, "cart_unverified", "approved Add has no result",
+                        attempted=attempt.dispatched,
+                    )
+                    self._record_cart(attempt.result)
+                    reported.add(attempt.item.track_key)
+            for request in requests:
+                if request.track.key not in reported:
+                    code = "browser_failure" if approved else "not_started"
+                    self._record_cart(CartResult(request.track.key, request.track.label, "", "failed",
+                                                 "store phase stopped before Add", code))
+
+    async def reconcile(self, session: CartBrowserSession, cancel: Event) -> None:
+        """Resolve current unknowns read-only; absence leaves the original result intact."""
+        attempts = {
+            (a.item.track_key, a.item.store): a for a in self.ledger._attempts.values()
+            if a.item.track_key in self.rows and a.unresolved and a.scope is not None
+            and self.dispositions[a.item.track_key].kind == "cart_uncertain"
+        }
+        if not attempts:
+            return
+        try:
+            results = await session.reconcile(((a.item, a.scope) for a in attempts.values()), cancel)
+        except ExtensionMissing:
+            self.browser_missing = True
+            return
+        except AutomationError:
+            return
+        for result in results:
+            attempt = attempts[result.track_key, result.store]
+            attempt.result = result
+            self.ledger.release(attempt.hold)
+            self._record_cart(result)

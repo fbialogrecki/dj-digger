@@ -218,4 +218,99 @@ def test_a_gate_batch_logs_start_outcome_and_end_without_secrets(tmp_path, monke
     failed = [r for r in caplog.records if r.levelno == logging.WARNING]
     assert any('hypeddit.com 2: failed in the browser [browser]' in r.getMessage() for r in failed)
     assert 'Download batch ended: 1 downloaded, 1 failed' in text
+    boundaries = [r.getMessage() for r in caplog.records if 'batch started:' in r.getMessage()
+                  or 'batch ended:' in r.getMessage()]
+    assert len(boundaries) == 4 and all(f'op={handle.id[:8]}' in line for line in boundaries)
+    assert all('elapsed=' in line for line in boundaries if 'batch ended:' in line)
     assert 'example.com' not in text and 's3cret' not in text and 'email=' not in text
+
+
+def test_acquisition_distinguishes_resolved_hub_gone_and_possible_write(tmp_path, monkeypatch):
+    from dj_digger.gate_models import GateGone, mark_gate_write
+    from dj_digger.services import downloads
+
+    events, called = [], []
+    known_gate = "https://toneden.io/artist/post/track"
+    unknown_hub = "https://unknown.example/wrapper"
+    store = "https://artist.bandcamp.com/track/track"
+    items = []
+    for i, url in enumerate((unknown_hub, known_gate, known_gate, unknown_hub), 1):
+        items.append((Track(id=i, title=str(i), permalink_url=f"https://soundcloud.com/a/{i}",
+                            purchase_url=url), url))
+
+    def expand(tracks, **options):
+        track, = tracks
+        if track.key != "1":
+            return 0
+        track.purchase_url = store
+        return 1
+
+    class Client:
+        def download_track(self, track, directory, **kwargs):
+            called.append(track.key)
+            if track.key == "3":
+                mark_gate_write()
+            raise GateGone("the gate page no longer exists")
+
+    with ApplicationServices(state=TrackState(tmp_path / "library.db")) as services:
+        handle = services.operations.start("Downloading")
+        monkeypatch.setattr(downloads.collection, "expand_link_hubs", expand)
+        workflow = DownloadWorkflow(
+            services.downloads, DownloadRequest("crate", "gen", tmp_path, 20),
+            handle, client=Client, config=services.config, emit=events.append,
+            prerequisites=lambda *args: [], acquire=True,
+        )
+        workflow.run_batch(items)
+        services.operations.finish(handle)
+
+    outcomes = {e.key: (e.kind, e.group) for e in events if e.kind in {"failed", "no_download", "waiting"}}
+    assert outcomes == {
+        "1": ("no_download", ""),
+        "2": ("failed", "gone"),
+        "3": ("failed", "gate_effect_unknown"),
+        "4": ("failed", "protocol"),
+    }
+    assert sorted(called) == ["2", "3", "4"]
+
+
+def test_combined_browser_limit_marks_only_unsubmitted_rows_not_started(tmp_path, monkeypatch):
+    from dj_digger.gate_models import GateCaptchaRequired, mark_gate_write
+    from dj_digger.services import downloads
+
+    events = []
+    gate = "https://hypeddit.com/artist/track"
+    items = [(track, gate) for track in tracks()]
+
+    with ApplicationServices(state=TrackState(tmp_path / "library.db")) as services:
+        class Client:
+            def download_track(self, track, *args, **kwargs):
+                if track.key == "2":
+                    mark_gate_write()
+                raise GateCaptchaRequired("CAPTCHA")
+
+        monkeypatch.setattr(downloads, "BROWSER_BATCH_MAX", 0)
+        handle = services.operations.start("Downloading")
+        workflow = DownloadWorkflow(
+            services.downloads, DownloadRequest("", "gen", tmp_path, 20),
+            handle, client=Client, config=services.config, emit=events.append,
+            prerequisites=lambda *args: [], acquire=True,
+        )
+        workflow.run_batch(items)
+        services.operations.finish(handle)
+
+    assert {(e.key, e.kind, e.group) for e in events if e.kind in {"not_started", "failed", "waiting"}} == {
+        ("1", "not_started", ""),
+        ("2", "failed", "gate_effect_unknown"),
+    }
+
+
+def test_combined_denial_and_protocol_change_do_not_start_a_browser_fallback():
+    from dj_digger.gate_models import GateProtocolChanged, GateRejected, GateSocialActionsDisabled
+    from dj_digger.services.downloads import _BatchProgress
+
+    progress = _BatchProgress(total=3)
+    for error in (GateSocialActionsDisabled, GateRejected, GateProtocolChanged):
+        assert progress.record(tracks()[0], "https://hypeddit.com/artist/track", "failed", error("stopped"),
+                               False, retry_prerequisites=True, acquire=True) == "failed"
+    assert progress.failed == 3
+    assert not progress.browser_items

@@ -249,7 +249,7 @@ def test_qml_menu_bar(app, tmp_path, monkeypatch):
         bridge.table.select(0)
         tracks = 'menuBar.menuAt(1)'
         assert {'Select all', 'Invert selection', 'Open saved links for all visible tracks (2)',
-                'Download all visible (2)', 'Add all visible to store carts (2)…'} <= set(texts(tracks))
+                'Download all visible (2)', 'Add all visible to store carts (2)…', 'Download or add to carts'} <= set(texts(tracks))
         export = f'{tracks}.menuAt({tracks}.count - 1)'
         assert texts(export) == ['Selected tracks (1)…', 'All visible tracks (2)…']
         bridge.table.filter('no match', {})

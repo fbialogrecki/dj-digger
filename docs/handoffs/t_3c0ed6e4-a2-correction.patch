@@ -1,0 +1,94 @@
+diff --git a/dj_digger/webext/extension/playlist-write.js b/dj_digger/webext/extension/playlist-write.js
+--- a/dj_digger/webext/extension/playlist-write.js
++++ b/dj_digger/webext/extension/playlist-write.js
+@@ -80,9 +80,12 @@
+   if (surface === "more-opener") {
+     const more = unique(document, ".listenEngagement__actions button.sc-button-more");
+     if (!enabled(more) || !more.matches('.sc-button-selected[aria-haspopup="true"]')) return false;
+-    const id = more.getAttribute("aria-owns");
+-    if (!id || /\s/.test(id)) return false;
+-    const dropdown = unique(document, `#${CSS.escape(id)}`);
++    const ids = more.getAttribute("aria-owns")?.match(/[^\t\n\f\r ]+/g);
++    if (ids?.length !== 1) return false;
++    const id = CSS.escape(ids[0]);
++    // Even a hidden element outside the track toolbar can claim the same ID.
++    if (unique(document, `[aria-owns~="${id}"]`) !== more) return false;
++    const dropdown = unique(document, `#${id}`);
+     if (!dropdown || dropdown.contains(more)) return false;
+     const menu = unique(dropdown, ".moreActions");
+     const opener = menu && unique(menu, "button.sc-button-addtoset.moreActions__button");
+@@ -107,8 +110,9 @@
+   const actions = unique(row, ".addToPlaylistItem__actions");
+   const button = unique(row, "button.addToPlaylistButton");
+   if (!enabled(button) || !actions?.contains(button) || !button.matches('[type="submit"].sc-button-selected')) return false;
+-  const title = button.getAttribute("title");
+-  // The selected marker is locale-independent; both observed name attributes
+-  // agree and are nonempty only on the selected control.
+-  return !!title?.trim() && button.getAttribute("aria-label") === title;
++  const label = unique(button, ".sc-button-label");
++  const pressed = button.getAttribute("aria-pressed");
++  // Only the captured Polish selected state is evidence; refuse unverified locales.
++  return visible(label) && label.innerText === "Dodano" && button.title === "Usuń" &&
++    button.getAttribute("aria-label") === "Usuń" && (pressed === null || pressed === "true");
+ };
+diff --git a/tests/test_webext_soundcloud_chromium.py b/tests/test_webext_soundcloud_chromium.py
+--- a/tests/test_webext_soundcloud_chromium.py
++++ b/tests/test_webext_soundcloud_chromium.py
+@@ -111,6 +111,31 @@
+     classify(expected=eligible)
+ 
+ 
++@pytest.mark.parametrize("change,eligible", [
++    pytest.param("label.textContent = 'Dodaj do playlisty'", False, id="visible-add-label"),
++    pytest.param("button.title = label.textContent = 'Dodaj do playlisty'; "
++                 "button.setAttribute('aria-label', button.title)", False, id="all-labels-say-add"),
++    pytest.param("button.title = 'Remove'; label.textContent = 'Added'; "
++                 "button.setAttribute('aria-label', button.title)", False, id="synthetic-unverified-locale"),
++    pytest.param("label.remove()", False, id="missing-label"),
++    pytest.param("label.textContent = ' '", False, id="empty-label"),
++    pytest.param("label.style.visibility = 'hidden'", False, id="hidden-label"),
++    pytest.param("button.append(label.cloneNode(true))", False, id="duplicate-label"),
++    pytest.param("button.setAttribute('aria-pressed', 'false')", False, id="aria-unpressed"),
++    pytest.param("button.setAttribute('aria-pressed', 'mixed')", False, id="aria-mixed"),
++    pytest.param("button.setAttribute('aria-pressed', '')", False, id="aria-pressed-empty"),
++    pytest.param("button.setAttribute('aria-pressed', 'true')", True, id="aria-pressed-compatible"),
++])
++def test_row_requires_evidence_backed_selected_labels(prepare, change, eligible):
++    page, classify = prepare()
++    page.evaluate(f"""(() => {{
++        const button = $('button.addToPlaylistButton');
++        const label = button.querySelector('.sc-button-label');
++        {change};
++    }})()""")
++    classify(expected=eligible)
++
++
+ @pytest.mark.parametrize("change", [
+     "$('.addToPlaylistTabs').remove()",
+     "$('.addToPlaylistTabs').style.opacity = '0'",
+@@ -192,6 +217,25 @@
+     classify(surface="more-opener", expected=False)
+ 
+ 
++def test_more_opener_requires_one_aria_owns_claim_on_exact_id(prepare):
++    page, classify = prepare()
++    page.evaluate("""(() => {
++        $('.addToPlaylistTabs').remove();
++        insert('track-more');
++        const other = $('.sc-button-more').cloneNode(true);
++        document.body.append(other); // Controller outside the track toolbar.
++    })()""")
++    classify(surface="more-opener", expected=False)
++    page.evaluate("document.body.lastElementChild.hidden = true")
++    page.evaluate("document.body.lastElementChild.setAttribute('aria-owns', 'other-id\\ttrack-dropdown\\nthird-id')")
++    classify(surface="more-opener", expected=False)
++    page.evaluate("document.body.lastElementChild.setAttribute('aria-owns', 'track-dropdown-extra other-id')")
++    page.evaluate("document.body.lastElementChild.setAttribute('aria-controls', 'track-dropdown')")
++    classify(surface="more-opener")  # Substrings and aria-controls do not claim ownership.
++    page.evaluate("$('.listenEngagement__actions button').setAttribute('aria-owns', ' \\ttrack-dropdown\\n ')")
++    classify(surface="more-opener")  # A single ID token can be surrounded by ASCII whitespace.
++
++
+ def test_playlist_more_is_not_track_opener_even_with_matching_button(prepare):
+     page, classify = prepare(url=DESTINATION)
+     page.evaluate("insert('track-more')")  # synthetic matching ancestor and aria-owns on the wrong page

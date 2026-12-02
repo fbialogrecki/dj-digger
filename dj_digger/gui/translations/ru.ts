@@ -983,6 +983,30 @@
       <source>Delete playlists…</source>
       <translation>Удалить плейлисты…</translation>
     </message>
+    <message>
+      <source>Download or add to carts</source>
+      <translation>Скачать или добавить в корзины</translation>
+    </message>
+    <message>
+      <source>Not connected</source>
+      <translation>Не подключено</translation>
+    </message>
+    <message>
+      <source>Device</source>
+      <translation>Устройство</translation>
+    </message>
+    <message>
+      <source>Pin to this device</source>
+      <translation>Закрепить за этим устройством</translation>
+    </message>
+    <message>
+      <source>Remove from SoundCloud playlist…</source>
+      <translation>Удалить из плейлиста SoundCloud…</translation>
+    </message>
+    <message>
+      <source>Sync with SoundCloud…</source>
+      <translation>Синхронизировать с SoundCloud…</translation>
+    </message>
   </context>
   <context>
     <name>Bridge</name>
@@ -1065,6 +1089,22 @@
     <message>
       <source>The price the artist suggests</source>
       <translation>Цена, предложенная артистом</translation>
+    </message>
+    <message>
+      <source>Track version to add to the cart</source>
+      <translation>Версия трека для корзины</translation>
+    </message>
+    <message>
+      <source>Used when a track names no version and its release has both an Original Mix and an Extended Mix.</source>
+      <translation>Для трека без указанной версии, если в его релизе есть и Original Mix, и Extended Mix.</translation>
+    </message>
+    <message>
+      <source>Extended Mix</source>
+      <translation>Extended Mix</translation>
+    </message>
+    <message>
+      <source>Original Mix</source>
+      <translation>Original Mix</translation>
     </message>
     <message>
       <source>Default cover (tracks without artwork)</source>
@@ -1169,6 +1209,14 @@
     <message>
       <source>Diagnostics</source>
       <translation>Диагностика</translation>
+    </message>
+    <message>
+      <source>Log level</source>
+      <translation>Уровень журналирования</translation>
+    </message>
+    <message>
+      <source>Could not save preferences</source>
+      <translation>Не удалось сохранить настройки</translation>
     </message>
     <message>
       <source>BPM</source>
@@ -2165,6 +2213,254 @@
     <message>
       <source>The update to {0} did not finish. Running version {1}.</source>
       <translation>Обновление до {0} не завершено. Запущена версия {1}.</translation>
+    </message>
+    <message>
+      <source>Download or add to carts</source>
+      <translation>Скачать или добавить в корзины</translation>
+    </message>
+    <message>
+      <source>Download or add {0} tracks to the store carts?</source>
+      <translation>Скачать или добавить в корзины магазинов треки ({0})?</translation>
+    </message>
+    <message>
+      <source>Continue</source>
+      <translation>Продолжить</translation>
+    </message>
+    <message>
+      <source>Downloading or adding to carts</source>
+      <translation>Скачивание или добавление в корзины</translation>
+    </message>
+    <message>
+      <source>Adding to store carts: {0} of {1}</source>
+      <translation>Добавление в корзины магазинов: {0} из {1}</translation>
+    </message>
+    <message>
+      <source>Download and cart results</source>
+      <translation>Результаты скачивания и корзины</translation>
+    </message>
+    <message>
+      <source>Downloaded: {0}. In the store carts: {1}. Skipped: {2}. Not downloaded: {3}. Not added to a cart: {4}. Held: {5}. Unknown: {6}.</source>
+      <translation>Скачано: {0}. В корзинах магазинов: {1}. Пропущено: {2}. Не скачано: {3}. Не добавлено в корзину: {4}. Задержано: {5}. Неизвестно: {6}.</translation>
+    </message>
+    <message>
+      <source>Open failed pages in the browser ({0})</source>
+      <translation>Открыть неудавшиеся страницы в браузере ({0})</translation>
+    </message>
+    <message>
+      <source>Failed pages left to open: {0}. Each click opens the next {1}.</source>
+      <translation>Осталось открыть неудавшихся страниц: {0}. Каждое нажатие открывает следующие {1}.</translation>
+    </message>
+    <message>
+      <source>Opening failed pages in the browser</source>
+      <translation>Открытие неудавшихся страниц в браузере</translation>
+    </message>
+    <message>
+      <source>Done</source>
+      <translation>Готово</translation>
+    </message>
+    <message>
+      <source>Skipped</source>
+      <translation>Пропущено</translation>
+    </message>
+    <message>
+      <source>Not downloaded</source>
+      <translation>Не скачано</translation>
+    </message>
+    <message>
+      <source>Not added to a cart</source>
+      <translation>Не добавлено в корзину</translation>
+    </message>
+    <message>
+      <source>Held for review, nothing sent</source>
+      <translation>Задержано для проверки, ничего не отправлено</translation>
+    </message>
+    <message>
+      <source>Outcome unknown: check the gate or cart yourself</source>
+      <translation>Результат неизвестен: проверьте гейт или корзину сами</translation>
+    </message>
+    <message>
+      <source>Pages opened in your browser: {0}, in one new tab group.</source>
+      <translation>Открыто страниц в браузере: {0}, в одной новой группе вкладок.</translation>
+    </message>
+    <message>
+      <source>Pages opened in your browser: {0}, as separate tabs; this browser did not group them.</source>
+      <translation>Открыто страниц в браузере: {0}, отдельными вкладками; этот браузер их не сгруппировал.</translation>
+    </message>
+    <message>
+      <source>Pages opened in your browser: {0} of {1}. The browser stopped before the rest; they stay here.</source>
+      <translation>Открыто страниц в браузере: {0} из {1}. Браузер остановился раньше; остальные остаются здесь.</translation>
+    </message>
+    <message>
+      <source>Pages opened: none of {0}. The browser extension is not connected; connect it, then try again.</source>
+      <translation>Открыто страниц: ни одной из {0}. Расширение браузера не подключено; подключите его и попробуйте снова.</translation>
+    </message>
+    <message>
+      <source>Pages opened: none of {0}. The browser extension is connected, but the browser withholds its site access; review that in the browser's extension settings, then try again.</source>
+      <translation>Открыто страниц: ни одной из {0}. Расширение браузера подключено, но браузер не даёт ему доступа к сайтам; проверьте это в настройках расширений браузера и попробуйте снова.</translation>
+    </message>
+    <message>
+      <source>Pages opened: none of {0}. The browser extension is too old for this; update it, then try again.</source>
+      <translation>Открыто страниц: ни одной из {0}. Расширение браузера для этого слишком старое; обновите его и попробуйте снова.</translation>
+    </message>
+    <message>
+      <source>Pages opened: none of {0}. Bring a normal, non-private browser window to the front, then try again.</source>
+      <translation>Открыто страниц: ни одной из {0}. Выведите на передний план обычное, не приватное окно браузера и попробуйте снова.</translation>
+    </message>
+    <message>
+      <source>Pages opened: unknown, of {0}. The browser did not confirm; check it yourself. These pages are not offered again.</source>
+      <translation>Открыто страниц: неизвестно, из {0}. Браузер не подтвердил; проверьте его сами. Эти страницы больше не предлагаются.</translation>
+    </message>
+    <message>
+      <source>Pages opened: none of {0}. They did not pass the safety check and are not offered again.</source>
+      <translation>Открыто страниц: ни одной из {0}. Они не прошли проверку безопасности и больше не предлагаются.</translation>
+    </message>
+    <message>
+      <source>This action never sends a held track again, even after a restart, because an earlier attempt may have reached the gate or store. Check it there yourself; Download and Add to store carts still work for it. To clear every hold, quit dj-digger and delete acquire-holds.sqlite3 in the data folder.</source>
+      <translation>Это действие никогда не отправляет задержанный трек повторно, даже после перезапуска, потому что прежняя попытка могла уже дойти до гейта или магазина. Проверьте это там сами; «Скачать» и «Добавить в корзины магазинов» для него по-прежнему работают. Чтобы снять все задержки, закройте dj-digger и удалите acquire-holds.sqlite3 из папки данных.</translation>
+    </message>
+    <message>
+      <source>Connect browser and resume</source>
+      <translation>Подключить браузер и продолжить</translation>
+    </message>
+    <message>
+      <source>Add tracks with a gone gate to the store carts</source>
+      <translation>Добавить в корзины магазинов треки с исчезнувшим гейтом</translation>
+    </message>
+    <message>
+      <source>The folder or its device is unavailable</source>
+      <translation>Папка или её устройство недоступны</translation>
+    </message>
+    <message>
+      <source>Replaced the saved device binding for this folder</source>
+      <translation>Сохранённая привязка папки к устройству заменена</translation>
+    </message>
+    <message>
+      <source>Remove from SoundCloud</source>
+      <translation>Удалить из SoundCloud</translation>
+    </message>
+    <message>
+      <source>Removing from SoundCloud</source>
+      <translation>Удаление из SoundCloud</translation>
+    </message>
+    <message>
+      <source>Track</source>
+      <translation>Трек</translation>
+    </message>
+    <message>
+      <source>Track removed from SoundCloud</source>
+      <translation>Трек удалён из плейлиста SoundCloud</translation>
+    </message>
+    <message>
+      <source>Removed on SoundCloud; refresh this playlist</source>
+      <translation>Удалено в SoundCloud; обновите этот плейлист</translation>
+    </message>
+    <message>
+      <source>Could not confirm the removal on SoundCloud</source>
+      <translation>Не удалось подтвердить удаление в SoundCloud</translation>
+    </message>
+    <message>
+      <source>No connected browser supports SoundCloud playlist removal</source>
+      <translation>Ни один подключённый браузер не поддерживает удаление из плейлистов SoundCloud</translation>
+    </message>
+    <message>
+      <source>SoundCloud playlist changed before removal</source>
+      <translation>Плейлист SoundCloud изменился до удаления</translation>
+    </message>
+    <message>
+      <source>Select one track from a verified owned SoundCloud playlist</source>
+      <translation>Выберите один трек из проверенного собственного плейлиста SoundCloud</translation>
+    </message>
+    <message>
+      <source>Refresh the playlist to verify its SoundCloud membership</source>
+      <translation>Обновите плейлист, чтобы проверить его состав в SoundCloud</translation>
+    </message>
+    <message>
+      <source>SoundCloud could not confirm the selected track</source>
+      <translation>SoundCloud не подтвердил выбранный трек</translation>
+    </message>
+    <message>
+      <source>SoundCloud browser connection changed</source>
+      <translation>Подключение браузера для SoundCloud изменилось</translation>
+    </message>
+    <message>
+      <source>Choose a connected SoundCloud browser</source>
+      <translation>Выберите подключённый браузер для SoundCloud</translation>
+    </message>
+    <message>
+      <source>The playlist view changed; select the track again</source>
+      <translation>Вид плейлиста изменился; выберите трек снова</translation>
+    </message>
+    <message>
+      <source>Sign in to SoundCloud first</source>
+      <translation>Сначала войдите в SoundCloud</translation>
+    </message>
+    <message>
+      <source>SoundCloud</source>
+      <translation>SoundCloud</translation>
+    </message>
+    <message>
+      <source>Sync</source>
+      <translation>Синхронизировать</translation>
+    </message>
+    <message>
+      <source>Sync with SoundCloud</source>
+      <translation>Синхронизация с SoundCloud</translation>
+    </message>
+    <message>
+      <source>SoundCloud sync requires a playlist owned by the signed-in account.</source>
+      <translation>Для синхронизации с SoundCloud нужен плейлист вошедшего аккаунта.</translation>
+    </message>
+    <message>
+      <source>This playlist already matches SoundCloud</source>
+      <translation>Этот плейлист уже совпадает с SoundCloud</translation>
+    </message>
+    <message>
+      <source>Added here, missing on SoundCloud: {0}</source>
+      <translation>Добавлены здесь, нет на SoundCloud: {0}</translation>
+    </message>
+    <message>
+      <source>Add them on SoundCloud</source>
+      <translation>Добавить их на SoundCloud</translation>
+    </message>
+    <message>
+      <source>Keep them only in DJ Digger for now</source>
+      <translation>Пока оставить их только в DJ Digger</translation>
+    </message>
+    <message>
+      <source>Removed here, still on SoundCloud: {0}</source>
+      <translation>Удалены здесь, ещё на SoundCloud: {0}</translation>
+    </message>
+    <message>
+      <source>Keep them on SoundCloud for now</source>
+      <translation>Пока оставить их на SoundCloud</translation>
+    </message>
+    <message>
+      <source>Remove them on SoundCloud</source>
+      <translation>Удалить их на SoundCloud</translation>
+    </message>
+    <message>
+      <source>Also remove on SoundCloud</source>
+      <translation>Удалить и на SoundCloud</translation>
+    </message>
+    <message>
+      <source>Keep on SoundCloud</source>
+      <translation>Оставить на SoundCloud</translation>
+    </message>
+    <message>
+      <source>Also removed on SoundCloud</source>
+      <translation>Будет удалён и на SoundCloud</translation>
+    </message>
+    <message>
+      <source>Remove them on SoundCloud yourself: DJ Digger cannot remove tracks from SoundCloud playlists over this system’s browser connection yet.</source>
+      <translation>Удалите их на SoundCloud сами: DJ Digger пока не умеет удалять треки из плейлистов SoundCloud через подключение к браузеру в этой системе.</translation>
+    </message>
+    <message>
+      <source>Removed in DJ Digger. SoundCloud removal failed: {0}</source>
+      <translation>Удалено в DJ Digger. Не удалось удалить на SoundCloud: {0}</translation>
+    </message>
+    <message>
+      <source>Removed from SoundCloud: {0}</source>
+      <translation>Удалено с SoundCloud: {0}</translation>
     </message>
   </context>
   <context>

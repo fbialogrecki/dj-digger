@@ -1,6 +1,7 @@
 """Persist completed file effects independently of the lifetime of the view."""
 
 import logging
+import time
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from copy import deepcopy
@@ -15,7 +16,9 @@ from ..diagnostics import log_safe_text
 from ..files import copy_local_file
 from ..gates.providers import can_resolve
 from ..models import Cancelled, LinkRecord, Track, check_cancelled
+from ..webext.handoff import handoff_key
 from . import collection
+from .acquire_holds import HoldUnavailable, gate_target
 
 LOGGER = logging.getLogger(__name__)
 
@@ -42,6 +45,12 @@ def find_gate_url(records: list[LinkRecord]) -> str | None:
         if record.category not in DIRECT_STORE_CATEGORIES:
             return record.link_url
     return None
+
+
+def acquisition_download_link(track: Track, records: list[LinkRecord]) -> str | None:
+    """Keep unexpanded purchase links in the download phase, even beside a store."""
+
+    return find_gate_url(records) or next(iter(links_module.hub_links(track)), None)
 
 
 class MetadataStore(Protocol):
@@ -91,7 +100,7 @@ class DownloadService:
         self.record(key, path)
         return path
 
-    def finish_gates(self, items, directory, cancel, *, config, status=None, attend=None):
+    def finish_gates(self, items, directory, cancel, *, config, status=None, attend=None, bind=None):
         from ..gates.browser import download_hypeddit_batch_in_browser
 
         result = download_hypeddit_batch_in_browser(
@@ -102,6 +111,7 @@ class DownloadService:
             config=config,
             status=status,
             attend=attend,
+            bind=bind,
         )
         completed, failures = [], list(result.failures)
         # Settle every published file even if one library write fails.
@@ -132,7 +142,9 @@ FAILURE_GROUPS = (
     ("captcha", (gate_models.GateCaptchaRequired,)),
     ("consent", (gate_models.GateSocialActionsDisabled,)),
     ("manual", (gate_models.GateManualActionRequired,)),
+    ("gone", (gate_models.GateGone,)),
     ("protocol", (gate_models.GateProtocolChanged, gate_models.GateUnavailable)),
+    ("gate_effect_unknown", (gate_models.GateEffectUnknown,)),
     ("browser", (gate_models.GateBrowserLost,)),
     ("navigation", (gate_models.GateBrowserPageFailed,)),
     ("rejected", (gate_models.GateRejected,)),
@@ -168,8 +180,8 @@ def _log_outcome(track: Track, url: str | None, status: str, error: Exception | 
     if error is None:
         LOGGER.info("Download %s %s: %s", site, label, status)
     else:
-        LOGGER.warning("Download %s %s: %s [%s] %s", site, label, status, _gate_failure_group(error),
-                       log_safe_text(error)[:200])
+        LOGGER.warning("Download %s %s: %s [%s] type=%s", site, label, status, _gate_failure_group(error),
+                       type(error).__name__)
 
 
 @dataclass
@@ -199,17 +211,18 @@ class _BatchProgress:
         changed: bool,
         *,
         retry_prerequisites: bool,
+        acquire: bool = False,
     ) -> str:
         """Sort one finished pool item into the bag.
 
-        Returns what its track should show now: "downloaded", "failed", or
-        "waiting" for everything that is going on to a wizard, the browser
-        or another run.
+        A prerequisite/browser handoff is provisional. A resolved hub and a
+        deferred browser item each have their own terminal event for this pass.
         """
 
         self.hubs_changed = self.hubs_changed or changed
-        if outcome == "hub":
+        if outcome == "no_download":
             self.total -= 1
+            return "no_download"
         elif outcome == "cancelled":
             self.cancelled += 1
             return "cancelled"
@@ -220,12 +233,19 @@ class _BatchProgress:
             self.profile_items.append((track, gate_url))
         elif retry_prerequisites and isinstance(result, soundcloud.SoundCloudLoginRequired):
             self.auth_items.append((track, gate_url))
-        elif isinstance(result, gate_models.BROWSER_REQUIRED_ERRORS) and _finished_in_browser(gate_url):
+        elif isinstance(result, gate_models.BROWSER_REQUIRED_ERRORS) and _finished_in_browser(gate_url) and (
+            not acquire or isinstance(result, (
+                gate_models.GateAuthenticationRequired,
+                gate_models.GateCaptchaRequired,
+                gate_models.GateManualActionRequired,
+            ))
+        ):
             if len(self.browser_items) < BROWSER_BATCH_MAX:
                 self.browser_items.append((track, gate_url))
                 self.browser_reasons[track.key] = str(result)
             else:
                 self.deferred += 1
+                return "not_started"
         else:
             self.failed += 1
             if isinstance(result, Exception):
@@ -262,7 +282,12 @@ class DownloadEvent:
         "unrecorded",
         "cancelled",
         "waiting",
+        "no_download",
+        "not_started",
         "metadata",
+        "gate_page",
+        "gate_write",
+        "gate_no_write",
         "hubs",
         "status",
         "browser_started",
@@ -290,7 +315,8 @@ class DownloadWorkflow:
     typed user answers and returns only approved pending items.
     """
 
-    def __init__(self, service, request, handle, *, client, config, emit, prerequisites, attend=None):
+    def __init__(self, service, request, handle, *, client, config, emit, prerequisites,
+                 attend=None, acquire: bool = False):
         self.service = service
         self.attend = attend
         self.request = request
@@ -299,6 +325,7 @@ class DownloadWorkflow:
         self.config = config
         self.emit = emit
         self.prerequisites = prerequisites
+        self.acquire = acquire
 
     def send(self, kind, **values):
         if "message" in values:
@@ -314,7 +341,9 @@ class DownloadWorkflow:
             self.send("failed", **values)
 
     def normalise(self, track, url):
-        if not self.request.source or not _is_hypeddit(url):
+        if not self.request.source or not (
+            links_module.hub_links(track) if self.acquire else _is_hypeddit(url)
+        ):
             return url, False
         changed = bool(
             collection.expand_link_hubs(
@@ -335,7 +364,8 @@ class DownloadWorkflow:
                 self.request.source, self.request.generation, {track.key: fields}
             )
             self.send("metadata", key=track.key, fields=fields)
-        return find_gate_url(links_module.categorise(track)), changed
+        records = links_module.categorise(track)
+        return (acquisition_download_link(track, records) if self.acquire else find_gate_url(records)), changed
 
     def fetch(self, track, url):
         def on_progress(downloaded, total):
@@ -355,47 +385,84 @@ class DownloadWorkflow:
     def attempt(self, item):
         track, url = item
         changed = False
+        token = gate_models.gate_write_possible.set(False) if self.acquire else None
+        observation = gate_models.gate_write_observer.set(
+            lambda actual: self.send("gate_write", key=track.key, fields={"url": actual or url})
+        ) if self.acquire else None
+        page = gate_models.gate_page_observer.set(
+            lambda actual: self.send("gate_page", key=track.key, fields={
+                "page": handoff_key(actual), "target": gate_target(actual),
+            })
+        ) if self.acquire else None
         try:
             check_cancelled(self.handle.cancel)
             url, changed = self.normalise(track, url)
+            check_cancelled(self.handle.cancel)
             if not downloadable(track, url):
-                return track, url, "hub", None, changed
+                if changed:
+                    return track, url, "no_download", None, changed
+                raise gate_models.GateUnavailable("no proven download route after link inspection")
             return track, url, "downloaded", self.fetch(track, url), changed
         except Cancelled:
             return track, url, "cancelled", None, changed
         except Exception as exc:
+            if self.acquire:
+                if gate_models.gate_write_possible.get():
+                    exc = gate_models.GateEffectUnknown(str(exc))
+                elif isinstance(exc, gate_models.GateGone) and not (
+                    url and (links_module.store_for_url(url) == "gate" or can_resolve(url))
+                ):
+                    exc = gate_models.GateUnavailable(str(exc))
             return track, url, "failed", exc, changed
+        finally:
+            if token is not None:
+                try:
+                    if not gate_models.gate_write_possible.get():
+                        self.send("gate_no_write", key=track.key)
+                finally:
+                    gate_models.gate_page_observer.reset(page)
+                    gate_models.gate_write_observer.reset(observation)
+                    gate_models.gate_write_possible.reset(token)
 
     def run_batch(self, items, allow_retry=True):
         items = [item for item in items if downloadable(*item)]
         progress = _BatchProgress(total=len(items))
-        LOGGER.info("Download batch started: %d tracks", len(items))
-        # Exiting the pool waits for actual thread completion, including cancel.
-        with ThreadPoolExecutor(max_workers=8) as pool:
-            futures = [pool.submit(self.attempt, item) for item in items]
-            for future in as_completed(futures):
-                track, url, outcome, result, changed = future.result()
-                verdict = progress.record(
-                    track, url, outcome, result, changed, retry_prerequisites=allow_retry
-                )
-                if verdict != "waiting":
-                    _log_outcome(track, url, verdict, result if verdict == "failed" else None)
-                if verdict == "downloaded":
-                    self.send("downloaded", key=track.key, path=Path(result))
-                elif verdict == "failed":
-                    self.failed(track, result, label=track.label)
-                else:
-                    self.send(verdict, key=track.key)
-        if progress.hubs_changed:
-            self.send("hubs")
-        if progress.browser_items:
-            self.browser_pass(progress)
-        if progress.deferred:
-            self.send("deferred", count=progress.deferred)
+        started, op = time.monotonic(), self.handle.id[:8]
+        LOGGER.info("Download batch started: %d tracks op=%s", len(items), op)
+        try:
+            # Exiting the pool waits for actual thread completion, including cancel.
+            with ThreadPoolExecutor(max_workers=8) as pool:
+                futures = [pool.submit(self.attempt, item) for item in items]
+                for future in as_completed(futures):
+                    track, url, outcome, result, changed = future.result()
+                    verdict = progress.record(
+                        track, url, outcome, result, changed, retry_prerequisites=allow_retry,
+                        acquire=self.acquire,
+                    )
+                    if verdict not in {"waiting", "not_started", "no_download"}:
+                        _log_outcome(track, url, verdict, result if verdict == "failed" else None)
+                    if verdict == "downloaded":
+                        self.send("downloaded", key=track.key, path=Path(result))
+                    elif verdict == "failed":
+                        self.failed(track, result, label=track.label)
+                    else:
+                        kind = verdict if self.acquire or verdict not in {"no_download", "not_started"} else "waiting"
+                        self.send(kind, key=track.key)
+            if progress.hubs_changed:
+                self.send("hubs")
+            if progress.browser_items:
+                self.browser_pass(progress)
+            if progress.deferred:
+                self.send("deferred", count=progress.deferred)
+        except BaseException as exc:
+            LOGGER.info("Download batch ended: outcome=%s type=%s op=%s elapsed=%.3fs",
+                        "cancelled" if isinstance(exc, Cancelled) else "raised",
+                        type(exc).__name__, op, time.monotonic() - started)
+            raise
         pending = len(progress.profile_items) + len(progress.auth_items)
         LOGGER.info("Download batch ended: %d downloaded, %d failed, %d cancelled, %d left for another run, "
-                    "%d waiting for settings or sign-in, of %d", progress.completed, progress.failed,
-                    progress.cancelled, progress.deferred, pending, progress.total)
+                    "%d waiting for settings or sign-in, of %d op=%s elapsed=%.3fs", progress.completed, progress.failed,
+                    progress.cancelled, progress.deferred, pending, progress.total, op, time.monotonic() - started)
         self.send(
             "summary",
             summary=DownloadSummary(
@@ -431,33 +498,66 @@ class DownloadWorkflow:
     def browser_pass(self, progress):
         tracks = {track.key: track for track, _url in progress.browser_items}
         urls = {track.key: url for track, url in progress.browser_items}
-        LOGGER.info("Browser gate batch started: %d gates", len(tracks))
-        self.send("browser_started", count=len(tracks))
+        started, op = time.monotonic(), self.handle.id[:8]
+        LOGGER.info("Browser gate batch started: %d gates op=%s", len(tracks), op)
+        result = None
+        entered = False
+
+        def bind(key, url):
+            self.send("gate_write", key=key, fields={"url": url})
+
         try:
+            self.send("browser_started", count=len(tracks))
             check_cancelled(self.handle.cancel)
+            if self.acquire:
+                for key, url in urls.items():
+                    # Navigating or giving the page to the user can submit data.
+                    try:
+                        bind(key, url)
+                    except HoldUnavailable as exc:
+                        self.failed(tracks[key], exc, label=tracks[key].label)
+                        progress.failed += 1
+                        progress.failure_groups["other"] += 1
+                        tracks.pop(key)
+                if not tracks:
+                    result = FileBatchResult()
+                    return
+            entered = True
             result = self.service.finish_gates(
-                progress.browser_items,
+                [item for item in progress.browser_items if item[0].key in tracks],
                 self.request.directory,
                 self.handle.cancel,
                 config=self.config,
                 status=lambda message: self.send("status", message=message),
                 attend=self.attend,
+                **({"bind": bind} if self.acquire else {}),
             )
         except Cancelled:
             result = FileBatchResult(cancelled=True)
         except Exception as exc:
-            result = FileBatchResult(
-                failures=tuple((key, gate_models.GateUnavailable(str(exc))) for key in tracks)
+            error = (
+                gate_models.GateEffectUnknown("The browser did not confirm the gate outcome")
+                if self.acquire and entered else gate_models.GateUnavailable(str(exc))
             )
+            result = FileBatchResult(failures=tuple((key, error) for key in tracks))
+        except BaseException as exc:
+            LOGGER.info("Browser gate batch ended: outcome=raised type=%s op=%s elapsed=%.3fs",
+                        type(exc).__name__, op, time.monotonic() - started)
+            raise
         finally:
+            if result is not None:
+                LOGGER.info("Browser gate batch ended: %d downloaded, %d failed%s op=%s elapsed=%.3fs",
+                            len(result.completed), len(result.failures), ", cancelled" if result.cancelled else "",
+                            op, time.monotonic() - started)
             self.send("browser_finished")
-        LOGGER.info("Browser gate batch ended: %d downloaded, %d failed%s", len(result.completed),
-                    len(result.failures), ", cancelled" if result.cancelled else "")
         for complete in result.completed:
             _log_outcome(tracks[complete.key], urls[complete.key], "downloaded in the browser")
             progress.completed += 1
             self.send("downloaded", key=complete.key, path=complete.path)
         for key, exc in result.failures:
+            if self.acquire and isinstance(exc, gate_models.GateGone):
+                # A browser attempt does not prove that it stopped before submitting.
+                exc = gate_models.GateEffectUnknown("The browser did not confirm the gate outcome")
             _log_outcome(tracks[key], urls[key], "failed in the browser", exc)
             progress.failed += 1
             progress.failure_groups[_gate_failure_group(exc)] += 1

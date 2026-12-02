@@ -12,6 +12,7 @@ import getpass
 import logging
 import os
 import sys
+import time
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -29,9 +30,9 @@ from . import __version__, links, soundcloud
 from . import auth as auth_module
 from . import browser as browser_module
 from .automation_errors import AutomationError
-from .config import AppConfig
+from .config import LOG_LEVELS, AppConfig
 from .diagnostics import log_safe_text
-from .logging_setup import configure_logging
+from .logging_setup import close_logging, configure_logging
 from .models import Crate, LinkRecord
 from .services import collection as dig_module
 from .services.runtime import ApplicationServices
@@ -40,7 +41,6 @@ from .webext import page as webpage
 
 SUBCOMMANDS = {"dig", "open", "auth", "browser"}
 HELP_FLAGS = {"-h", "--help", "-v", "--version"}
-LOG_LEVELS = ["CRITICAL", "ERROR", "WARNING", "INFO", "DEBUG"]
 
 LOGGER = logging.getLogger("dj_digger")
 
@@ -62,7 +62,7 @@ def _add_shared_arguments(parser: argparse.ArgumentParser) -> None:
         "--log-file",
         metavar="PATH",
         help=(
-            "Override the default local rotating log file (five files, up to 2 MiB each)"
+            "Override daily local logs with this file (2 MiB with four backups)"
         ),
     )
 
@@ -489,30 +489,39 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parse_cli_args(argv)
 
     lock = None
+    started = None
+    exit_status = 0
+    failure = ""
     try:
         from .instance import InstanceLock
         from .paths import data_dir
         lock = InstanceLock(data_dir() / "instance.lock")
         args.log_file = configure_logging(args.log_level, args.log_file)
-        if args.command == "dig":
-            return handle_dig(args)
-        if args.command == "open":
-            return handle_open(args)
-        if args.command == "auth":
-            return handle_auth(args)
-        if args.command == "browser":
-            return handle_browser(args)
+        started = time.monotonic()
+        LOGGER.info("Command started: %s", args.command)
+        handler = {"dig": handle_dig, "open": handle_open, "auth": handle_auth, "browser": handle_browser}
+        exit_status = handler[args.command](args)
     except dig_module.TargetNotFound as exc:
-        raise SystemExit(str(exc)) from exc
+        exit_status, failure = "SystemExit", type(exc).__name__
+        raise SystemExit(log_safe_text(exc)) from exc
     except (FileNotFoundError, ValueError, RuntimeError) as exc:
+        exit_status, failure = 2, type(exc).__name__
         LOGGER.exception("Command failed")
         Console(stderr=True).print(log_safe_text(exc), markup=False)
-        return 2
     except KeyboardInterrupt:
+        exit_status, failure = 130, "KeyboardInterrupt"
         LOGGER.info("Interrupted.")
-        return 130
+    except BaseException as exc:
+        exit_status = type(exc).__name__
+        raise
     finally:
         if lock is not None:
-            lock.close()
+            try:
+                if started is not None:
+                    LOGGER.info("Command ended: %s exit=%s%s elapsed=%.3fs", args.command, exit_status,
+                                f" type={failure}" if failure else "", time.monotonic() - started)
+                close_logging()
+            finally:
+                lock.close()
 
-    return 0
+    return exit_status

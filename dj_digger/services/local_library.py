@@ -197,17 +197,21 @@ class LocalLibrary:
         track.local_path = str(selected_path)
         return track
 
-    def page(self, folder: Path, offset=0, *, cancel=None):
+    def page(self, folder: Path, offset=0, *, cancel=None, access=None):
         """Read direct entries only. Permission errors never mark records deleted.
 
         Sorting names uses O(directory entries) memory, but probing/rows are paged.
         No recursion, hashing or decoding is triggered by opening a directory.
         """
         names, directories, failures = [], [], []
+        if access:
+            access.directory(folder)
         with os.scandir(folder) as entries:
             for entry in entries:
                 check_cancelled(cancel)
                 try:
+                    if access and not access.entry(entry):
+                        continue
                     if entry.is_dir(follow_symlinks=False):
                         directories.append(entry.name)
                     elif _is_audio_entry(entry):
@@ -215,9 +219,11 @@ class LocalLibrary:
                 except OSError as exc:
                     failures.append(f'{entry.name}: {exc}')
         check_cancelled(cancel)
+        if access:
+            access.directory(folder)
         folder = folder.resolve(strict=True)
         folder_stat = folder.stat()
-        if not failures and self.db.observe_root(str(folder), folder_stat.st_dev, folder_stat.st_ino):
+        if not access and not failures and self.db.observe_root(str(folder), folder_stat.st_dev, folder_stat.st_ino):
             self.db.mark_directory_missing(str(folder), {str(folder / name) for name in names}, folder_stat.st_dev)
         names.sort(key=str.casefold)
         directories.sort(key=str.casefold)
@@ -246,15 +252,19 @@ class LocalLibrary:
                 tracks.append(track)
         return tracks, directories, len(names), failures
 
-    def selection(self, folder: Path, *, recursive=False, cancel=None):
+    def selection(self, folder: Path, *, recursive=False, cancel=None, access=None):
         """Frozen complete selection, independent of the currently displayed page."""
         result, seen = [], set()
         pending = [folder]
         while pending:
             current = pending.pop()
+            if access:
+                access.directory(current)
             with os.scandir(current) as entries:
                 for entry in entries:
                     check_cancelled(cancel)
+                    if access and not access.entry(entry):
+                        continue
                     if recursive and entry.is_dir(follow_symlinks=False) and not entry.name.startswith('.dj-digger-'):
                         pending.append(Path(entry.path))
                     elif _is_audio_entry(entry):

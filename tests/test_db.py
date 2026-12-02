@@ -405,8 +405,9 @@ def test_imported_playlist_retains_ordered_local_additions_across_refresh(tmp_pa
     [header] = library.headers()
     assert (header.count, header.media_count) == (4, 1)
     record = CollectionService(lambda: db).remember(Crate(source, [songs[2]], 'Again'))
-    assert [t.key for t in record.active_tracks] == ['3', local.key, '2']
-    assert library.headers()[0].count == 3
+    # The server had confirmed the additions of 1 and 2, so dropping them on SoundCloud now shows here too.
+    assert [t.key for t in record.active_tracks] == ['3', local.key]
+    assert library.headers()[0].count == 2
     with pytest.raises(ValueError):
         db.save_local_playlist('sc-snapshot:weekly:2026-11-20', None, [songs[0]])
     db.close()

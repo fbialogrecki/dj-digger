@@ -14,8 +14,9 @@ from bs4 import BeautifulSoup
 
 from dj_digger.automation_errors import AutomationError
 
-from .cart_models import SecurityChallengeBlocked, StoreProduct
-from .store_urls import _beatport_track_id, is_store_url
+from .cart_models import SecurityChallengeBlocked, StoreProduct, UnsafeMatch
+from .store_match import _conflicting_products, _normalise, _same_track_url
+from .store_urls import _beatport_track_id, _direct_beatport_track_url, is_store_url
 
 MAX_HTML_BYTES = 2_000_000
 
@@ -116,6 +117,9 @@ def _structured_products(soup: BeautifulSoup, store: str) -> list[StoreProduct]:
                 if not product_id.isdigit():
                     continue
             else:
+                # Bandcamp album and discography offers can reuse the track page URL.
+                if _property_value(item, "item_type") in {"a", "b"} and not _property_value(item, "track_id"):
+                    continue
                 product_id = _property_value(item, "track_id", "item_id")
             title = str(item.get("name") or "").strip()
             if not product_id.isdigit() or not title:
@@ -167,12 +171,22 @@ def products_from_html(html: str, page_url: str, store: str) -> list[StoreProduc
     for product in _structured_products(soup, store):
         earlier = by_id.get(product.product_id)
         if earlier is not None:
-            product = product.merged_over(earlier)
+            if store == "bandcamp" and (
+                not _same_track_url(earlier.url, product.url) or _conflicting_products(earlier, product)
+            ):
+                raise UnsafeMatch("Bandcamp track data disagrees with structured metadata")
+            product = (
+                earlier.merged_over(product)
+                if earlier.release_member or earlier.own_track
+                else product.merged_over(earlier)
+            )
         by_id[product.product_id] = product
 
     if store == "beatport":
         for product_id, product in _beatport_data_products(soup, page_url).items():
             earlier = by_id.get(product_id)
+            if earlier and (product.own_track or product.release_member) and _conflicting_products(earlier, product):
+                raise UnsafeMatch("Beatport track data disagrees with structured metadata")
             by_id[product_id] = product.merged_over(earlier) if earlier else product
         for product_id, product in _beatport_anchor_products(soup, page_url).items():
             by_id.setdefault(product_id, product)
@@ -181,7 +195,7 @@ def products_from_html(html: str, page_url: str, store: str) -> list[StoreProduc
     if store == "bandcamp" and "/track/" in urlparse(page_url).path and tralbum_minimum is not None:
         current = next((item for item in products if urlparse(item.url).path == urlparse(page_url).path), None)
         if current is not None and current.price is not None and current.price != tralbum_minimum:
-            raise AutomationError("Bandcamp price metadata disagrees with the product page")
+            raise UnsafeMatch("Bandcamp price metadata disagrees with the product page")
     return products
 
 
@@ -199,13 +213,31 @@ def _bandcamp_tralbum_products(
     except (TypeError, ValueError) as exc:
         raise AutomationError("Bandcamp product metadata is invalid") from exc
     current = tralbum.get("current") or {}
-    artist = str(current.get("artist") or "")
+    artist = _artist_name(current.get("artist"))
+    is_release = urlparse(page_url).path.startswith("/album/")
+    current_id = str(current.get("id") or current.get("track_id") or "")
     for item in tralbum.get("trackinfo") or []:
         product_id = str(item.get("track_id") or item.get("id") or "")
         url = urljoin(page_url, str(item.get("title_link") or ""))
         title = str(item.get("title") or "").strip()
-        if product_id.isdigit() and title and is_store_url(url, "bandcamp") and "/track/" in urlparse(url).path:
-            by_id[product_id] = StoreProduct("bandcamp", url, product_id, title, artist)
+        if product_id.isdigit() and title and is_store_url(url, "bandcamp") and urlparse(url).path.startswith("/track/"):
+            own = product_id == current_id and _same_track_url(url, page_url)
+            track_artist = _artist_name(item.get("artist"))
+            product = StoreProduct(
+                "bandcamp", url, product_id, str(current.get("title") or title) if own else title,
+                (artist or track_artist) if own else (track_artist or artist),
+                release_member=is_release and bool(track_artist)
+                and urlparse(url).hostname == urlparse(page_url).hostname,
+                own_track=own,
+            )
+            earlier = by_id.get(product_id)
+            if is_release and earlier and (
+                not _same_track_url(earlier.url, url)
+                or _normalise(earlier.title) != _normalise(title)
+                or _normalise(earlier.artist) != _normalise(product.artist)
+            ):
+                raise UnsafeMatch("Bandcamp release has conflicting tracks for one product ID")
+            by_id[product_id] = product
     return by_id, _decimal(current.get("minimum_price"))
 
 
@@ -231,7 +263,9 @@ def _beatport_data_products(soup: Any, page_url: str) -> dict[str, StoreProduct]
     except ValueError:
         return {}
 
-    def product(url: str, product_id: str, node: dict, name: Any) -> StoreProduct | None:
+    release_page = re.fullmatch(r"/release/[^/]+/([0-9]+)/?", urlparse(page_url).path)
+
+    def product(url: str, product_id: str, node: dict, name: Any, *, own=False) -> StoreProduct | None:
         price = node.get("price")
         if not (isinstance(price, dict) and isinstance(name, str) and name and product_id.isdigit()):
             return None
@@ -239,9 +273,16 @@ def _beatport_data_products(soup: Any, page_url: str) -> dict[str, StoreProduct]
             str(a.get("name")) for a in node.get("artists") or [] if isinstance(a, dict) and a.get("name")
         )
         currency = str(price.get("code") or price.get("currency") or "").upper()
+        release = node.get("release")
+        mix = node.get("mix_name")
+        mix = mix.strip() if isinstance(mix, str) else ""
         return StoreProduct(
-            "beatport", url, product_id, beatport_title(name, node.get("mix_name")), artists,
-            _decimal(price.get("value")), currency,
+            "beatport", url, product_id, beatport_title(name, mix), artists,
+            _decimal(price.get("value")), currency, mix,
+            release_member=bool(
+                release_page and isinstance(release, dict) and str(release.get("id")) == release_page[1]
+            ),
+            own_track=own,
         )
 
     by_id: dict[str, StoreProduct] = {}
@@ -261,12 +302,25 @@ def _beatport_data_products(soup: Any, page_url: str) -> dict[str, StoreProduct]
             url = f"https://www.beatport.com/track/{slug}/{node['id']}"
             found = product(url, str(node["id"]), node, node.get("name")) if is_store_url(url, "beatport") else None
             if found is not None:
-                by_id[found.product_id] = found
-    page_id = _beatport_track_id(page_url) if "/track/" in urlparse(page_url).path else ""
+                earlier = by_id.get(found.product_id)
+                if found.release_member and earlier and earlier.release_member and (
+                    not _same_track_url(earlier.url, found.url)
+                    or _conflicting_products(earlier, found)
+                ):
+                    raise UnsafeMatch("Beatport release has conflicting tracks for one product ID")
+                if not earlier or found.release_member or not earlier.release_member:
+                    by_id[found.product_id] = found
+    page_id = _beatport_track_id(page_url) if _direct_beatport_track_url(page_url) else ""
     own = ((data or {}).get("props") or {}).get("pageProps", {}).get("track") if isinstance(data, dict) else None
+    if page_id:
+        by_id.pop(page_id, None)  # recommendations have no authority over this track's identity
     if page_id and isinstance(own, dict):
+        if own.get("id") is not None and str(own["id"]) != page_id:
+            raise UnsafeMatch("Beatport track metadata disagrees with the URL's product ID")
+        if str(own.get("id")) != page_id:
+            return by_id
         url = urlparse(page_url)._replace(query="", fragment="").geturl()
-        found = product(url, page_id, own, own.get("name") or details.get(page_id))
+        found = product(url, page_id, own, own.get("name") or details.get(page_id), own=True)
         if found is not None:
             by_id[page_id] = found
     return by_id

@@ -145,6 +145,19 @@ def test_nyp_price_is_minimum_unless_a_known_choice_was_saved(tmp_path):
     path.write_text('{"nyp_price": "everything"}')
     assert AppConfig(path).nyp_price == "minimum"
 
+
+def test_cart_version_round_trips_and_invalid_values_read_as_extended(tmp_path):
+    path = tmp_path / "config.json"
+    config = AppConfig(path)
+    assert config.cart_version == "extended"
+    for version in ("original", "extended"):
+        config.cart_version = version
+        assert config.save()
+        assert AppConfig(path).cart_version == version
+    path.write_text('{"cart_version": "remix"}')
+    assert AppConfig(path).cart_version == "extended"
+
+
 def test_playlist_sync_requires_a_recognized_explicit_choice(tmp_path):
     path = tmp_path / 'config.json'
     cfg = AppConfig(path)

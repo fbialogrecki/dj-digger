@@ -1,0 +1,40 @@
+{
+  "accepted": [
+    "https://hypeddit.com/track/gate_1",
+    "https://www.hypeddit.com/track/gate_1/",
+    "https://toneden.io/test-artist/post/a-track",
+    "https://www.toneden.io/test-artist/post/a-track/",
+    "https://my-band.bandcamp.com/track/a-track",
+    "https://my-band.bandcamp.com/album/a-release",
+    "https://www.beatport.com/track/a-track/12",
+    "https://www.beatport.com/en-us/release/a-release/00012/"
+  ],
+  "refused": [
+    "http://hypeddit.com/track/a",
+    "https://hypeddit.com:443/track/a",
+    "https://artist:secret@hypeddit.com/track/a",
+    "https://@hypeddit.com/track/a",
+    "https://hypeddit.com/track/a?email=private",
+    "https://hypeddit.com/track/a?",
+    "https://hypeddit.com/track/a#",
+    "https://hypeddit.com/track/a#token",
+    "https://hypeddit.com/track/%61",
+    "https://hypeddit.com/track/a\n",
+    "https://hypeddit.com/other/../track/a",
+    "https://hypd.it/track/a",
+    "https://hypeddit.com/spotify_callback",
+    "https://hypeddit.com/gate/download/ul",
+    "https://toneden.io/auth/spotify",
+    "https://toneden.io/artist/post/a/download",
+    "https://toneden.io/api/v1/attachments/12/download",
+    "https://bandcamp.com/track/a",
+    "https://artist.bandcamp.com/cart/checkout",
+    "https://www.beatport.com/de/payment",
+    "https://www.beatport.com/release/no-id",
+    "https://www.beatport.com/release/a-release/000",
+    "https://beatport.com/track/a-track/12",
+    "https://soundcloud.com/signin",
+    "https://hypeddit.com.invalid/track/a",
+    "https://example.test/track/a"
+  ]
+}

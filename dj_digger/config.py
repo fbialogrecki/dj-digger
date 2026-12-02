@@ -14,6 +14,7 @@ from pathlib import Path
 from .decks import DECK_NAMES, DEFAULT_DECKS
 from .paths import config_dir
 from .private_json import write_private_json
+from .volumes import valid_binding
 
 LOGGER = logging.getLogger(__name__)
 
@@ -38,21 +39,27 @@ PERSISTED_FIELDS = (
     "download_directory",
     "gate_social_actions",
     "pinned_directories",
+    "pinned_volumes",
     "hidden_directories",
     "volume",
     "export_decks",
     "default_artwork",
     "artwork_crop",
     "nyp_price",
+    "cart_version",
     "onboarded",
     "playlist_sync",
     "check_updates",
     "last_update_check",
     "available_update_version",
+    "log_level",
 )
 # What a Bandcamp "name your price" item goes into the cart at: its minimum, or the price the
 # artist suggests (owner's decision 2026-10-07: minimum unless changed in Settings).
 NYP_PRICES = ("minimum", "suggested")
+CART_VERSIONS = ("extended", "original")
+# The CLI's --log-level choices and the desktop's saved Diagnostics level.
+LOG_LEVELS = ["CRITICAL", "ERROR", "WARNING", "INFO", "DEBUG"]
 PLAYLIST_SYNC_MODES = {"ask": "Ask every time", "auto": "Sync automatically", "off": "Keep additions in DJ Digger only"}
 
 def is_real_email(value: str) -> bool:
@@ -62,6 +69,15 @@ def is_real_email(value: str) -> bool:
 
 def default_config_path() -> Path:
     return config_dir() / "config.json"
+
+
+def saved_log_level(path: Path | None = None) -> str:
+    """The desktop's saved level, read without creating config.json so first run stays first run."""
+    try:
+        value = json.loads(Path(path or default_config_path()).read_text(encoding="utf-8")).get("log_level")
+    except (OSError, ValueError, AttributeError):
+        return "INFO"
+    return value if value in LOG_LEVELS else "INFO"
 
 
 class AppConfig:
@@ -92,6 +108,7 @@ class AppConfig:
         # rather than a line in somebody else's source.
         self.gate_social_actions: bool = True
         self.pinned_directories: list[str] = []
+        self.pinned_volumes: dict[str, dict | None] = {}
         # Folders the desktop's folder tree leaves out, chosen from its context menu.
         self.hidden_directories: list[str] = []
         # Playback level shared by every player; mute is not kept.
@@ -102,6 +119,7 @@ class AppConfig:
         self.default_artwork: str = ""
         self.artwork_crop = 0.5
         self.nyp_price: str = NYP_PRICES[0]
+        self.cart_version: str = CART_VERSIONS[0]
         # True when there was no config file to read, i.e. this is the first
         # launch. The desktop uses it to ask for the settings before anything needs
         # them - gates submit the name and email without asking again.
@@ -110,6 +128,7 @@ class AppConfig:
         self.check_updates = True
         self.last_update_check = 0
         self.available_update_version = ""
+        self.log_level = "INFO"  # desktop file-log level; the CLI uses --log-level
         # The desktop's Welcome steps were finished or skipped; they are not shown again.
         self.onboarded: bool = False
         self.load()
@@ -139,6 +158,16 @@ class AppConfig:
                 if "gate_social_actions" in raw:
                     self.gate_social_actions = bool(raw["gate_social_actions"])
                 self.pinned_directories = [str(value) for value in raw.get('pinned_directories', []) if isinstance(value, str)] if isinstance(raw.get('pinned_directories'), list) else []
+                bindings = raw.get('pinned_volumes', {})
+                if isinstance(bindings, dict):
+                    self.pinned_volumes = {
+                        key: {field: bindings[key][field] for field in ('volume', 'path')}
+                        if valid_binding(bindings[key]) else None
+                        for key in self.pinned_directories if key in bindings
+                    }
+                else:
+                    # A corrupt binding table cannot tell us which paths were device pins.
+                    self.pinned_volumes = dict.fromkeys(self.pinned_directories)
                 self.hidden_directories = [str(value) for value in raw.get('hidden_directories', []) if isinstance(value, str)] if isinstance(raw.get('hidden_directories'), list) else []
                 if isinstance(raw.get("volume"), (int, float)) and not isinstance(raw.get("volume"), bool):
                     self.volume = max(0.0, min(1.0, float(raw["volume"])))
@@ -151,6 +180,8 @@ class AppConfig:
                     self.artwork_crop = crop
                 if raw.get("nyp_price") in NYP_PRICES:
                     self.nyp_price = raw["nyp_price"]
+                cart_version = raw.get("cart_version")
+                self.cart_version = cart_version if cart_version in CART_VERSIONS else CART_VERSIONS[0]
                 mode = raw.get("playlist_sync")
                 if isinstance(mode, str) and mode in PLAYLIST_SYNC_MODES:
                     self.playlist_sync = mode
@@ -160,19 +191,23 @@ class AppConfig:
                 if isinstance(raw.get("available_update_version"), str):
                     self.available_update_version = raw["available_update_version"]
                 self.onboarded = raw.get("onboarded") is True
+                if raw.get("log_level") in LOG_LEVELS:
+                    self.log_level = raw["log_level"]
         except FileNotFoundError:
             self.first_run = True
             self.save()
         except (OSError, ValueError) as exc:
             LOGGER.warning("Could not load config from %s: %s", self.path, exc)
 
-    def save(self) -> None:
+    def save(self) -> bool:
         payload = {name: getattr(self, name) for name in PERSISTED_FIELDS}
         try:
             # The 0600 write is deliberate: the profile email lives here.
             write_private_json(self.path, payload, ensure_ascii=False)
         except OSError as exc:
             LOGGER.warning("Could not save config to %s: %s", self.path, exc)
+            return False
+        return True
 
     def random_comment(self) -> str:
         pool = self.custom_comments or DEFAULT_COMMENTS

@@ -3,9 +3,10 @@
 class SoundCloudError(RuntimeError):
     """Raised when SoundCloud cannot be reached or gives us nothing usable."""
 
-    def __init__(self, message, *, status_code=None):
+    def __init__(self, message, *, status_code=None, retry_after=None):
         super().__init__(message)
         self.status_code = status_code
+        self.retry_after = retry_after
 
 
 class SoundCloudLoginRequired(SoundCloudError):

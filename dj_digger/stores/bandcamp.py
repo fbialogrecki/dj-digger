@@ -21,12 +21,15 @@ from dj_digger.diagnostics import log_safe_text
 from ..cart_models import (
     CART_DIAGNOSTICS_KEEP,
     VERIFY_STAGES,
+    AddIdentityConflict,
+    AddPriceConflict,
     BrowserNavigationError,
     CartCancelled,
     CartItem,
     CartProgress,
     CartResult,
     CartUnverified,
+    PriceConflict,
     PriceQuote,
     ProductUnavailable,
     ProgressCallback,
@@ -38,10 +41,20 @@ from ..cart_models import (
     VerifyOutcome,
     _display_text,
 )
+from ..config import CART_VERSIONS
 from ..links import redact_url
 from ..models import Track
 from ..paths import data_dir
-from ..store_match import _normalise, _same_product, match_product
+from ..store_match import (
+    _conflicting_products,
+    _normalise,
+    _release_choice,
+    _same_product,
+    _same_track_target,
+    _same_track_url,
+    _track_title,
+    match_release_product,
+)
 from ..store_parse import (
     MAX_HTML_BYTES,
     _currency_from_text,
@@ -62,6 +75,7 @@ LOGGER = logging.getLogger(__name__)
 # The cart batch's name-your-price choice (config.nyp_price); set by CartBrowserSession.run_batch for
 # the tasks it starts, so every quote of that batch reads it without another parameter.
 NYP_PRICE: ContextVar[str] = ContextVar("nyp_price", default="minimum")
+CART_VERSION: ContextVar[str] = ContextVar("cart_version", default=CART_VERSIONS[0])
 NAVIGATION_TIMEOUT_MS = 30_000
 # A Cloudflare-style "Just a moment..." check usually clears itself in the user's own browser
 # within a few seconds; only one that outlasts this needs a person.
@@ -261,6 +275,7 @@ async def _bandcamp_dom_products(page: Any) -> list[StoreProduct]:
                 str(data.get("artist") or ""),
                 minimum,
                 currency,
+                own_track=product_id.isdigit(),
             )
 
     try:
@@ -353,12 +368,20 @@ async def _resolve_bandcamp_product_async(
     page: Any, track: Track, source_url: str, cancel: asyncio.Event
 ) -> StoreProduct:
     status = await _navigate_async(page, source_url, "bandcamp")
+    source = canonical_store_url(source_url, "bandcamp")
+    if source and urlparse(source).path.startswith("/track/"):
+        if status in {404, 410} or not _same_track_url(source, page.url):
+            raise ProductUnavailable("linked Bandcamp track is no longer available at its exact URL")
+        return _track_product(page, source, await _page_products_async(page, "bandcamp", cancel), "bandcamp")
     unavailable: ProductUnavailable | None = None
     if status not in {404, 410}:
         try:
-            return match_product(
-                track, await _page_products_async(page, "bandcamp", cancel)
-            )
+            products = await _page_products_async(page, "bandcamp", cancel)
+            if source and urlparse(source).path.startswith("/album/") and urlparse(page.url).path.startswith("/album/"):
+                chosen = _release_choice(track, products, CART_VERSION.get(), source, page.url)
+                if chosen is not None:
+                    return chosen
+            return match_release_product(track, products)
         except ProductUnavailable as exc:
             unavailable = exc
     else:
@@ -368,7 +391,7 @@ async def _resolve_bandcamp_product_async(
         page, track, cancel
     )
     try:
-        chosen = match_product(track, search_tracks)
+        chosen = match_release_product(track, search_tracks, require_release_member=False) if search_tracks else None
     except ProductUnavailable:
         chosen = None
     if chosen is not None:
@@ -385,7 +408,7 @@ async def _resolve_bandcamp_product_async(
         if status in {404, 410}:
             continue
         try:
-            chosen = match_product(
+            chosen = match_release_product(
                 track, await _page_products_async(page, "bandcamp", cancel)
             )
         except ProductUnavailable:
@@ -426,6 +449,8 @@ async def _page_products_async(
         except AutomationError as exc:
             last_error = exc
             products = []
+        except UnsafeMatch:
+            raise
         except Exception as exc:
             last_error = StoreStructureError(f"could not inspect {store} product page")
             last_error.__cause__ = exc
@@ -435,12 +460,21 @@ async def _page_products_async(
             by_identity: dict[tuple[str, str], StoreProduct] = {}
             for product in products:
                 identity = (urlparse(product.url).hostname or "", urlparse(product.url).path)
+                if identity in by_identity and by_identity[identity].product_id != product.product_id:
+                    raise UnsafeMatch("Bandcamp product IDs disagree for one track URL")
                 by_identity[identity] = product
             for product in dom_products:
                 identity = (urlparse(product.url).hostname or "", urlparse(product.url).path)
                 earlier = by_identity.get(identity)
+                if product.own_track and earlier and (
+                    (earlier.product_id and product.product_id != earlier.product_id)
+                    or _conflicting_products(earlier, product)
+                ):
+                    raise UnsafeMatch("Bandcamp current track disagrees with page metadata")
                 by_identity[identity] = (
-                    product if earlier is None else product.merged_over(earlier)
+                    product if earlier is None
+                    else earlier.merged_over(product) if earlier.release_member or earlier.own_track
+                    else product.merged_over(earlier)
                 )
             products = list(by_identity.values())
         if store == "beatport":
@@ -467,7 +501,7 @@ async def _page_products_async(
         await asyncio.sleep(0.2)
 
 
-BUY_CONTROL = re.compile(r"^buy digital (?:track|album)$", re.IGNORECASE)
+BUY_CONTROL = re.compile(r"^buy digital track$", re.IGNORECASE)
 PRICE_INPUT = 'input#userPrice, input[name="userPrice"]'
 
 
@@ -477,25 +511,32 @@ async def _buy_control_async(page: Any) -> Any | None:
     )
 
 
-async def _price_input_async(page: Any) -> Any | None:
-    return await _only_visible_async(page.locator(PRICE_INPUT))
+def _track_form(page: Any, product_id: str) -> Any:
+    if not re.fullmatch(r"[0-9]+", product_id):
+        raise StoreStructureError("Bandcamp track purchase form requires a verified track ID")
+    return page.locator(
+        '#download-panel-vm form#fan_email:has(input[type="hidden"][name="item_type"][value="track"])'
+        f':has(input[type="hidden"][name="item_id"][value="{product_id}"])'
+        ':not(:has(input[name="item_type"]:not([value="track"])))'
+        f':not(:has(input[name="item_id"]:not([value="{product_id}"])))'
+    )
 
 
-async def _expand_buy_async(page: Any, *, force: bool) -> Any | None:
+async def _expand_buy_async(page: Any, product_id: str, *, force: bool) -> Any | None:
     """The price field, opening the Buy dialog first when it is not shown yet.
 
     None when the dialog has no price field; StoreStructureError when there
     is no Buy control to open it with.
     """
 
-    price_input = await _price_input_async(page)
-    if price_input is not None:
-        return price_input
     control = await _buy_control_async(page)
     if control is None:
         raise StoreStructureError("Bandcamp purchase control changed or is unavailable")
-    await control.click(timeout=ACTION_TIMEOUT_MS, force=force)
-    return await _price_input_async(page)
+    form = await _only_visible_async(_track_form(page, product_id))
+    if form is None:
+        await control.click(timeout=ACTION_TIMEOUT_MS, force=force)
+        form = await _only_visible_async(_track_form(page, product_id))
+    return await _only_visible_async(form.locator(PRICE_INPUT)) if form is not None else None
 
 
 async def _price_field_values(
@@ -513,30 +554,46 @@ async def _price_field_values(
         raise StoreStructureError("Bandcamp price field could not be inspected") from exc
 
 
+async def _check_form_offer(form: Any, item: CartItem, price_input: Any | None) -> None:
+    amounts = await _visible_async(form.locator(".nyp-summary-price"))
+    currencies = await _visible_async(form.locator(".nyp-summary .symbol"))
+    if len(amounts) > 1 or len(currencies) > 1:
+        raise StoreStructureError("Bandcamp track form offer is ambiguous")
+    if amounts:
+        number = re.search(r"\d+(?:[.,]\d+)?", await amounts[0].inner_text())
+        if number is None or _decimal(number[0].replace(",", ".")) != item.minimum_price:
+            raise AddPriceConflict("Bandcamp track form price changed before the cart click")
+    if currencies and _currency_from_text(await currencies[0].inner_text()) != item.currency:
+        raise AddPriceConflict("Bandcamp track form currency changed before the cart click")
+    if price_input is not None:
+        minimum, _value, _step = await _price_field_values(price_input)
+        if minimum is not None and minimum != item.minimum_price:
+            raise AddPriceConflict("Bandcamp track form minimum changed before the cart click")
+
+
 async def _bandcamp_quote_async(page: Any, product: StoreProduct) -> PriceQuote:
     minimum = product.price or Decimal(0)
     control = await _buy_control_async(page)
     if control is None:
-        album_only = re.compile(r"^buy the full digital album$", re.IGNORECASE)
+        album_only = re.compile(r"^buy (?:the full )?digital album$", re.IGNORECASE)
         if await _first_visible_async(
-            page.get_by_role("link", name=album_only),
+            *_role_pair(page, album_only),
             page.get_by_text(album_only, exact=True),
         ):
             raise ProductUnavailable(
                 "exact Bandcamp track is sold only as part of a full album"
             )
-    control_text = ""
-    if control is not None:
-        try:
-            region = control.locator("xpath=ancestor::h4[1]")
-            control_text = await region.inner_text()
-        except Exception:
-            try:
-                control_text = await control.inner_text()
-            except Exception:
-                pass
+        raise StoreStructureError("Bandcamp track purchase control is unavailable")
     try:
-        price_input = await _expand_buy_async(page, force=True)
+        region = control.locator("xpath=ancestor::h4[1]")
+        control_text = await region.inner_text()
+    except Exception:
+        try:
+            control_text = await control.inner_text()
+        except Exception:
+            control_text = ""
+    try:
+        price_input = await _expand_buy_async(page, product.product_id, force=True)
     except Exception:
         price_input = None
 
@@ -625,7 +682,9 @@ SIDECART_ROWS = "#sidecartContents #item_list .item, #item_list .item"
 SIDECART_REMOVE = "a.delete"
 
 
-async def _bandcamp_cart_contains_async(page: Any, item: CartItem) -> bool:
+async def _bandcamp_cart_contains_async(
+    page: Any, item: CartItem, *, open_menu: bool = True
+) -> bool:
     async def contains_row() -> bool:
         remove_name = re.compile(r"^(remove|x)$", re.IGNORECASE)
         expected = urlparse(item.product_url)
@@ -661,7 +720,7 @@ async def _bandcamp_cart_contains_async(page: Any, item: CartItem) -> bool:
     if await contains_row():
         return True
 
-    if not await _open_bandcamp_cart_async(page):
+    if open_menu and not await _open_bandcamp_cart_async(page):
         return False
     return await _poll_async(contains_row, 3.0)
 
@@ -754,40 +813,71 @@ async def _cart_contains_async(
         raise StoreStructureError(f"could not verify the {item.store} cart") from exc
 
 
+def _track_product(
+    page: Any, url: str, products: list[StoreProduct], store: str
+) -> StoreProduct:
+    if (
+        not is_store_url(page.url, store)
+        or not urlparse(url).path.startswith("/track/")
+        or not _same_track_target(url, page.url, store)
+    ):
+        raise UnsafeMatch(f"{store} did not load the exact track URL")
+    candidates = [
+        p for p in products if p.store == store and is_store_url(p.url, store) and _same_track_url(page.url, p.url)
+    ]
+    if len(candidates) != 1:
+        raise UnsafeMatch(f"{store} track identity is missing or ambiguous on its page")
+    if store == "beatport" and candidates[0].product_id != _beatport_track_id(url):
+        raise UnsafeMatch("Beatport track ID disagrees with its exact URL")
+    product = candidates[0]
+    return replace(product, url=urlparse(product.url)._replace(query="", fragment="").geturl())
+
+
 async def _resolve_cart_item_async(
     page: Any, track: Track, store: str, source_url: str, cancel: asyncio.Event
 ) -> CartItem:
     _async_cancelled(cancel)
+    require_own_track = False
     if store == "bandcamp":
         chosen = await _resolve_bandcamp_product_async(
             page, track, source_url, cancel
         )
+        require_own_track = chosen.release_member
     else:
         await _navigate_async(page, source_url, store)
         products = await _page_products_async(page, store, cancel)
         # A direct track link is exact by its id; otherwise the track is matched in the page code.
         direct = _direct_beatport_track_url(source_url) if store == "beatport" else None
         if direct is None:
-            chosen = match_product(track, products)
-        else:
-            chosen = next(
-                (p for p in products if p.product_id == _beatport_track_id(direct)), None
+            source = canonical_store_url(source_url, store)
+            preferred = (
+                _release_choice(track, products, CART_VERSION.get(), source, page.url)
+                if source and urlparse(source).path.startswith("/release/") and urlparse(page.url).path.startswith("/release/")
+                else None
             )
-            if chosen is None:
-                raise ProductUnavailable("linked Beatport track is not on its page")
-    if urlparse(page.url).path != urlparse(chosen.url).path:
-        await _navigate_async(page, chosen.url, store)
-        products = await _page_products_async(page, store, cancel)
-        if store == "beatport":
-            # The track page lists recommendations with look-alike titles: only the id counts.
-            verified = next((p for p in products if p.product_id == chosen.product_id), None)
-            if verified is None or _normalise(verified.title) != _normalise(chosen.title):
-                raise UnsafeMatch("beatport track title or version changed after release lookup")
+            chosen = preferred or match_release_product(track, products)
+            require_own_track = chosen.release_member
         else:
-            verified = match_product(track, products)
-            if chosen.product_id and verified.product_id != chosen.product_id:
-                raise UnsafeMatch(f"{store} track identity changed after release lookup")
+            chosen = _track_product(page, direct, products, store)
+    if not _same_track_url(page.url, chosen.url):
+        await _navigate_async(page, chosen.url, store)
+        if not _same_track_target(chosen.url, page.url, store):
+            raise UnsafeMatch(f"{store} did not load the exact track URL")
+        verified = _track_product(page, chosen.url, await _page_products_async(page, store, cancel), store)
+        if (
+            not _same_product(chosen, verified)
+            or _normalise(_track_title(chosen.title, chosen.artist))
+            != _normalise(_track_title(verified.title, verified.artist))
+            or (chosen.mix and _normalise(chosen.mix) != _normalise(verified.mix))
+            or (chosen.artist and _normalise(chosen.artist) != _normalise(verified.artist))
+            or (require_own_track and not verified.own_track)
+            or (chosen.price is not None and chosen.price != verified.price)
+            or (chosen.currency and chosen.currency != verified.currency)
+        ):
+            raise UnsafeMatch(f"{store} track identity, artist, title or version changed after release lookup")
         chosen = verified
+    if not is_store_url(page.url, store) or not urlparse(page.url).path.startswith("/track/"):
+        raise UnsafeMatch(f"{store} did not load an exact track page")
     quote = await _quote_async(page, store, chosen)
     unresolved = CartItem(
         track.key,
@@ -803,6 +893,11 @@ async def _resolve_cart_item_async(
         quote.minimum,
         quote.step,
         quote.editable,
+        product_artist=chosen.artist,
+        product_mix=chosen.mix,
+        require_own_track=require_own_track,
+        quoted_price=quote.selected,
+        listed_price=chosen.price,
     )
     return replace(unresolved, already_in_cart=await _cart_contains_async(
         page, unresolved, cancel
@@ -814,10 +909,10 @@ async def _refresh_item_async(
 ) -> CartItem:
     _async_cancelled(cancel)
     await _navigate_async(page, expected.product_url, expected.store)
+    if not _same_track_target(expected.product_url, page.url, expected.store):
+        raise UnsafeMatch(f"{expected.store} did not reload the exact track URL")
     products = await _page_products_async(page, expected.store, cancel)
-    product = next((candidate for candidate in products if _same_product(expected, candidate)), None)
-    if product is None:
-        raise StoreStructureError(f"{expected.store} product can no longer be verified")
+    product = _current_track_product(page, expected, products)
     quote = await _quote_async(page, expected.store, product)
     return replace(
         expected,
@@ -828,7 +923,25 @@ async def _refresh_item_async(
         minimum_price=quote.minimum,
         price_step=quote.step,
         price_editable=quote.editable,
+        quoted_price=quote.selected,
     )
+
+
+def _current_track_product(page: Any, expected: CartItem, products: list[StoreProduct]) -> StoreProduct:
+    product = _track_product(page, expected.product_url, products, expected.store)
+    if (
+        not _same_product(expected, product)
+        or _normalise(expected.product_title) != _normalise(product.title)
+        or _normalise(expected.product_artist) != _normalise(product.artist)
+        or _normalise(expected.product_mix) != _normalise(product.mix)
+        or (expected.require_own_track and not product.own_track)
+    ):
+        raise UnsafeMatch(f"{expected.store} product identity or listed price changed after preflight")
+    if (expected.listed_price is not None and expected.listed_price != product.price) or (
+        product.currency and expected.currency != product.currency
+    ):
+        raise PriceConflict(f"{expected.store} product identity or listed price changed after preflight")
+    return product
 
 
 def _same_async_snapshot(expected: CartItem, current: CartItem) -> bool:
@@ -839,6 +952,7 @@ def _same_async_snapshot(expected: CartItem, current: CartItem) -> bool:
         and _normalise(expected.product_title) == _normalise(current.product_title)
         and expected.minimum_price == current_minimum
         and expected.currency == current.currency
+        and expected.quoted_price == current.quoted_price
         and expected.price >= (current_minimum or Decimal(0))
     )
 
@@ -848,40 +962,70 @@ async def _revalidated(
 ) -> CartItem | CartResult:
     """The item as the page shows it now, or the skip result when it no longer matches."""
 
-    current = await _refresh_item_async(page, item, cancel)
-    if _same_async_snapshot(item, current):
-        return current
+    try:
+        current = await _refresh_item_async(page, item, cancel)
+    except PriceConflict:
+        conflict = "price"
+    except UnsafeMatch:
+        conflict = "identity"
+    else:
+        if _same_async_snapshot(item, current):
+            return current
+        conflict = "price"
     return CartResult(
-        item.track_key, item.track_label, item.store, "skipped", reason, "price_changed"
+        item.track_key, item.track_label, item.store, "skipped", reason, "price_changed", conflict=conflict
     )
 
 
-async def _add_to_cart_async(page: Any, item: CartItem, cancel: asyncio.Event) -> None:
+async def _add_to_cart_async(
+    page: Any, item: CartItem, cancel: asyncio.Event, *, on_click: Callable[[], None] | None = None
+) -> None:
     _async_cancelled(cancel)
-    if not is_store_url(page.url, item.store) or urlparse(page.url).path != urlparse(
-        item.product_url
-    ).path:
+    if not is_store_url(page.url, item.store) or not _same_track_url(item.product_url, page.url):
         raise StoreStructureError(f"{item.store} product page changed before the cart click")
     if item.store == "beatport":
         from . import beatport
 
-        return await beatport.add_to_cart_async(page, item, cancel)
+        return await beatport.add_to_cart_async(page, item, cancel, on_click=on_click)
     if item.store != "bandcamp":
         raise StoreStructureError(f"{item.store} carts are not automated")
-    price_input = await _expand_buy_async(page, force=False)
+    try:
+        _current_track_product(page, item, await _page_products_async(page, item.store, cancel))
+    except PriceConflict as exc:
+        raise AddPriceConflict("Bandcamp track no longer matches the preflight") from exc
+    except UnsafeMatch as exc:
+        raise AddIdentityConflict("Bandcamp track no longer matches the preflight") from exc
+    await _expand_buy_async(page, item.product_id, force=False)
+    form = await _only_visible_async(_track_form(page, item.product_id))
+    if form is None:
+        raise AddIdentityConflict("Bandcamp exact track purchase form is missing or ambiguous")
+    add_button = await _only_visible_async(form.locator('button[data-bind="click: addToCart"]'))
+    if add_button is None or (await add_button.inner_text()).strip().casefold() != "add to cart":
+        raise StoreStructureError("Bandcamp track form add-to-cart control changed or is unavailable")
+    prices = await _visible_async(form.locator(PRICE_INPUT))
+    if len(prices) > 1:
+        raise StoreStructureError("Bandcamp track form price input is ambiguous")
+    price_input = prices[0] if prices else None
+    await _check_form_offer(form, item, price_input)
     if price_input is not None:
         await price_input.fill(format(item.price, "f"), timeout=ACTION_TIMEOUT_MS)
-    elif item.price_editable and item.price > (item.minimum_price or Decimal(0)):
+        await _check_form_offer(form, item, price_input)
+    elif item.price > (item.minimum_price or Decimal(0)):
         raise StoreStructureError(
             "Bandcamp no longer exposes the editable price field"
         )
-    add_button = await _first_visible_async(
-        page.get_by_role("button", name=re.compile(r"^add to cart$", re.IGNORECASE)),
-        page.get_by_text(re.compile(r"^add to cart$", re.IGNORECASE), exact=True),
-    )
-    if add_button is None:
-        raise StoreStructureError(f"{item.store} add-to-cart control changed or is unavailable")
+    if price_input is not None:
+        try:
+            entered = _decimal(await price_input.input_value(timeout=ACTION_TIMEOUT_MS))
+        except Exception as exc:
+            raise StoreStructureError("Bandcamp track form approved amount could not be read back") from exc
+        if entered != item.price:
+            raise AddPriceConflict("Bandcamp track form did not retain the approved amount")
+    if not is_store_url(page.url, item.store) or not _same_track_url(item.product_url, page.url):
+        raise StoreStructureError(f"{item.store} product page changed before the cart click")
     _async_cancelled(cancel)
+    if on_click is not None:
+        on_click()
     try:
         await add_button.click(timeout=ACTION_TIMEOUT_MS)
     except Exception as exc:

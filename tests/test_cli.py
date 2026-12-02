@@ -408,3 +408,52 @@ def test_cli_limited_alias_exports_slice_and_keeps_full_library(tmp_path, monkey
     exported = json.loads((tmp_path / 'slice.json').read_text())
     assert [item['title'] for group in exported.values() for item in group] == ['1']
     assert library.load(original) == before and library.load(alias) is None
+
+
+@pytest.mark.parametrize(('outcome', 'line'), [
+    (None, 'exit=0'),
+    (ValueError('dj.person@example.com'), 'exit=2 type=ValueError'),
+    (KeyboardInterrupt(), 'exit=130 type=KeyboardInterrupt'),
+    (TargetNotFound('dj.person@example.com'), 'exit=SystemExit type=TargetNotFound'),
+    (LookupError('private'), 'exit=LookupError'),
+])
+def test_command_boundaries_survive_each_exit(tmp_path, monkeypatch, capsys, outcome, line):
+    from dj_digger.logging_setup import current_log_path
+
+    path = tmp_path / 'cli.log'
+    def command(args):
+        if outcome is not None:
+            raise outcome
+        return 0
+
+    monkeypatch.setattr(cli, 'handle_dig', command)
+    args = ['dig', '--log-file', str(path)]
+    if isinstance(outcome, (TargetNotFound, LookupError)):
+        with pytest.raises(SystemExit if isinstance(outcome, TargetNotFound) else LookupError):
+            cli.main(args)
+    else:
+        assert cli.main(args) == (0 if outcome is None else 2 if isinstance(outcome, ValueError) else 130)
+    content = path.read_text()
+    assert 'Command started: dig' in content and f'Command ended: dig {line} elapsed=' in content
+    assert 'Stopping dj-digger; uptime=' in content
+    assert 'dj.person@example.com' not in content + capsys.readouterr().err
+    assert current_log_path() is None
+
+
+@pytest.mark.parametrize(('saved', 'flags', 'shown'), [('DEBUG', [], False), ('ERROR', ['--log-level', 'DEBUG'], True)])
+def test_cli_logging_ignores_the_desktop_level(tmp_path, monkeypatch, saved, flags, shown):
+    from dj_digger import config
+
+    config.default_config_path().write_text(json.dumps({'log_level': saved}))
+    def command(args):
+        logging.getLogger('dj_digger.dig').debug('app-debug')
+        logging.getLogger('urllib3.connectionpool').debug('dependency-debug')
+        return 0
+
+    monkeypatch.setattr(cli, 'handle_dig', command)
+    path = tmp_path / 'cli.log'
+    assert cli.main(['dig', *flags, '--log-file', str(path)]) == 0
+    content = path.read_text()
+    assert 'Command started: dig' in content
+    assert ('app-debug' in content, 'dependency-debug' in content) == (shown, shown)
+    assert json.loads(config.default_config_path().read_text())['log_level'] == saved

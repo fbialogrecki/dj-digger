@@ -11,10 +11,24 @@ from urllib.parse import urlparse
 from .cart_models import CartItem, ProductUnavailable, StoreProduct, UnsafeMatch
 from .links import store_for_url
 from .models import Track
-from .store_urls import _direct_beatport_track_url, canonical_store_url
+from .store_urls import (
+    _beatport_track_id,
+    _direct_beatport_track_url,
+    canonical_store_url,
+    is_store_url,
+)
 
 VERSION_PHRASES = (
     "original mix",
+    "original version",
+    "extended mix",
+    "extended version",
+    "club mix",
+    "club version",
+    "radio mix",
+    "radio version",
+    "live mix",
+    "live version",
     "instrumental",
     "bootleg",
     "remix",
@@ -39,6 +53,21 @@ PROMO_PREFIX = re.compile(
     re.IGNORECASE,
 )
 
+MIX_SUFFIX = re.compile(
+    r"^(.*?)\s*(?:\(\s*(original|extended)(?:\s+(?:mix|version))?\s*\)"
+    r"|\[\s*(original|extended)(?:\s+(?:mix|version))?\s*\]"
+    r"|\s+[-–—]\s+(original|extended)(?:\s+(?:mix|version))?"
+    r"|\s+(original|extended)\s+(?:mix|version))$",
+    re.IGNORECASE,
+)
+
+
+def _mix_title(title: str) -> tuple[str, str]:
+    match = MIX_SUFFIX.fullmatch(title.strip())
+    if match:
+        return match[1].strip(), next(group.casefold() for group in match.groups()[1:] if group)
+    return title, ""
+
 
 def _normalise(value: str) -> str:
     value = unicodedata.normalize("NFKC", value or "").casefold()
@@ -53,7 +82,7 @@ def _without_nonversion_context(title: str) -> str:
         r"\[([^\]]+)\]",
         lambda match: (
             match.group(0)
-            if any(phrase in _normalise(match.group(1)) for phrase in VERSION_PHRASES)
+            if _mix_title(match.group(0))[1] or _version_tokens(match.group(1))
             else " "
         ),
         title or "",
@@ -78,16 +107,23 @@ def _title_variants(title: str, artist: str = "") -> set[str]:
             left, right = cleaned.split(separator, 1)
             if _artist_tokens(left) & _artist_tokens(artist):
                 variants.add(_normalise(right))
+    base, mix = _mix_title(cleaned)
+    if mix:
+        variants.add(f"{_normalise(base)} {mix} mix")
+        left, separator, right = base.partition(" - ")
+        if separator and _normalise(left) == _normalise(artist):
+            variants.add(f"{_normalise(right)} {mix} mix")
     return {variant for variant in variants if variant}
 
 
 def _version_tokens(title: str) -> frozenset[str]:
     normalised = _normalise(title)
+    _, mix = _mix_title(title)
     return frozenset(
         phrase
         for phrase in VERSION_PHRASES
         if re.search(rf"\b{re.escape(phrase)}\b", normalised)
-    )
+    ) | (frozenset({f"{mix} mix"}) if mix else frozenset())
 
 
 def _without_version_context(title: str) -> str:
@@ -135,17 +171,149 @@ def _artists_compatible(source: str, candidate: str) -> bool:
 
 def _product_title_variants(product: StoreProduct) -> set[str]:
     variants = _title_variants(product.title, product.artist)
-    if product.store == "beatport" and not _version_tokens(product.title):
-        parts = [part for part in urlparse(product.url).path.split("/") if part]
-        if len(parts) >= 3 and parts[0] == "track":
-            variants.update(_title_variants(parts[1].replace("-", " ")))
+    if product.store == "beatport" and _normalise(product.mix) in {
+        "original", "original mix", "original version",
+    }:
+        base, _mix = _mix_title(product.title)
+        variants.add(f"{_normalise(base)} original mix")
     return variants
+
+
+def _release_choice(
+    track: Track, products: list[StoreProduct], preferred: str, source_url: str, page_url: str
+) -> StoreProduct | None:
+    """Resolve an open choice only with two explicit, distinct release tracks."""
+
+    title = PROMO_TAG.sub(" ", track.title).strip()
+    if _explicit_version(title):
+        return None
+    target, artist = _normalise(title), _normalise(track.artist)
+    hints = _title_variants(track.title, track.artist) | {_trailing_title(track.title)[0]}
+    linked_release = _same_track_url(source_url, page_url)
+    host = urlparse(page_url).hostname
+    families: dict[str, list[StoreProduct | None]] = {"original": [], "extended": []}
+    bare = False
+    explicit_original = False
+    for product in products:
+        base, kind = _mix_title(product.title)
+        if product.mix:
+            mix = _normalise(product.mix)
+            kind = next(
+                (name for name in ("original", "extended") if mix in {name, f"{name} mix", f"{name} version"}),
+                "",
+            )
+            if not kind:
+                continue
+        left, sep, right = base.partition(" - ")
+        if sep and _normalise(left) == _normalise(product.artist):
+            base = right
+        path = urlparse(product.url).path
+        # A slug can expose ambiguity but cannot establish a mix.
+        slug = path.split("/")[2] if path.startswith("/track/") else ""
+        slug_base, slug_kind = _mix_title(slug.replace("-", " "))
+        if not kind and not _version_tokens(product.title) and slug_kind and _normalise(slug_base) in hints:
+            families[slug_kind].append(None)
+            continue
+        normalized_base = _normalise(base)
+        if not normalized_base or (
+            normalized_base not in hints and _trailing_title(base)[0] not in hints
+        ):
+            continue
+        if not kind:
+            bare = True
+            continue
+        explicit_original |= kind == "original"
+        valid = (
+            product.release_member
+            and linked_release
+            and product.product_id.isdigit()
+            and artist
+            and normalized_base == target
+            and not title.endswith(("]", ")"))
+            and _normalise(product.artist) == artist
+            and is_store_url(product.url, product.store)
+            and path.startswith("/track/")
+            and urlparse(product.url).hostname == host
+        )
+        families[kind].append(product if valid else None)
+    originals, extended = families["original"], families["extended"]
+    if not originals and not extended:
+        return None
+    if not bare and len(originals) <= 1 and len(extended) <= 1:
+        if len(originals + extended) == 1 and (lone := (originals + extended)[0]):
+            return lone
+        if originals and extended:
+            original, full = originals[0], extended[0]
+            if original and full and original.product_id != full.product_id and not _same_track_url(original.url, full.url):
+                return full if preferred == "extended" else original
+    if not extended and originals == [None] and not explicit_original:
+        # A bare original-like slug does not prove there is a mix choice.
+        return None
+    raise UnsafeMatch("release does not prove a unique Original and Extended for this artist and title")
+
+
+def _explicit_version(title: str) -> bool:
+    return bool(_version_tokens(title) or re.search(r"\b(?:mix|version)\s*[\])]\s*$", title, re.I))
+
+
+def _track_title(title: str, artist: str) -> str:
+    parts = re.split(r"\s+[-–—|]\s+", title, maxsplit=1)
+    return parts[1] if len(parts) == 2 and artist and _normalise(parts[0]) == _normalise(artist) else title
+
+
+def _explicit_title(title: str, artist: str, mix: str = "") -> str:
+    title = _track_title(PROMO_TAG.sub(" ", title).strip(), artist)
+    base, kind = _mix_title(title)
+    if kind:
+        return f"{_normalise(base)} {kind} mix"
+    if _normalise(mix) in {"original", "original mix", "original version"}:
+        return f"{_normalise(title)} original mix"
+    return _normalise(title)
+
+
+def match_release_product(
+    track: Track, products: list[StoreProduct], *, require_release_member: bool = True
+) -> StoreProduct:
+    """An explicit version requires the full qualifier and the same artist credit."""
+
+    if not _explicit_version(PROMO_TAG.sub(" ", track.title)):
+        return match_product(track, products)
+    title = _explicit_title(track.title, track.artist)
+    artist = _normalise(track.artist)
+    matches = [
+        product for product in products
+        if (product.release_member or not require_release_member)
+        and artist and _normalise(product.artist) == artist
+        and _explicit_title(product.title, product.artist, product.mix) == title
+    ]
+    if len(matches) != 1:
+        raise UnsafeMatch("release does not prove the requested version and artist credit")
+    return matches[0]
+
+
+def _conflicting_products(left: StoreProduct, right: StoreProduct) -> bool:
+    """Populated product fields must agree before either source can fill a gap."""
+
+    titles = (_track_title(left.title, left.artist), _track_title(right.title, right.artist))
+    return (
+        any(
+            a and b and _normalise(a) != _normalise(b)
+            for a, b in (titles, (left.artist, right.artist), (left.mix, right.mix), (left.currency, right.currency))
+        )
+        or (left.price is not None and right.price is not None and left.price != right.price)
+    )
 
 
 def _exact_by_title(track: Track, products: list[StoreProduct]) -> StoreProduct | None:
     """The one product a title variant matches outright; artists break a tie."""
 
     targets = _title_variants(track.title, track.artist)
+    source = PROMO_TAG.sub(" ", track.title).strip()
+    _, mix = _mix_title(source)
+    if mix:
+        targets = {title for title in targets if title.endswith(f" {mix} mix")}
+    elif versions := _version_tokens(source):
+        targets = {title for title in targets if versions <= _version_tokens(title)}
     exact = [
         product
         for product in products
@@ -232,11 +400,31 @@ def _product_url(product: CartItem | StoreProduct) -> str:
 def _same_product(
     expected: CartItem | StoreProduct, product: CartItem | StoreProduct
 ) -> bool:
-    """Same product by id when both carry one, by canonical path otherwise."""
+    """Keep the verified track URL and any previously known product ID."""
 
-    if expected.product_id and product.product_id:
-        return expected.product_id == product.product_id
-    return urlparse(_product_url(expected)).path == urlparse(_product_url(product)).path
+    return _same_track_target(_product_url(expected), _product_url(product), expected.store) and (
+        not expected.product_id or expected.product_id == product.product_id
+    )
+
+
+def _same_track_url(expected: str, current: str) -> bool:
+    left, right = urlparse(expected), urlparse(current)
+    return (left.hostname, left.path, left.params) == (right.hostname, right.path, right.params)
+
+
+def _same_track_target(expected: str, current: str, store: str) -> bool:
+    if _same_track_url(expected, current):
+        return True
+    return (
+        store == "beatport"
+        and all(
+            is_store_url(url, store)
+            and urlparse(url).hostname == "www.beatport.com"
+            and _direct_beatport_track_url(url)
+            for url in (expected, current)
+        )
+        and _beatport_track_id(expected) == _beatport_track_id(current)
+    )
 
 
 def _remember_exact_beatport_links(

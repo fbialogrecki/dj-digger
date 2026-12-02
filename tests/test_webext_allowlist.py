@@ -13,6 +13,7 @@ from urllib.parse import urlparse
 import pytest
 
 from dj_digger import links, store_urls
+from dj_digger.webext.handoff import handoff_key
 
 EXTENSION = Path(__file__).parents[1] / "dj_digger" / "webext" / "extension"
 ALLOWLIST = json.loads((EXTENSION / "allowlist.json").read_text(encoding="utf-8"))
@@ -227,13 +228,17 @@ def test_no_remote_code_and_one_input_channel(path):
     if path.name == "background.js":
         assert 'sender.url !== api.runtime.getURL("popup.html")' in source
         assert "sender.id !== api.runtime.id" in source
-        # soundcloud.js is heard only from a soundcloud.com top frame, and only for an import
+        # soundcloud.js is heard only from a soundcloud.com top frame, for an import or a pull-only playlist hint
+        # that reaches only an already connected app
         assert 'sender.frameId === 0 && parse(sender.url)?.origin === "https://soundcloud.com"' in source
         assert 'const target = m.op === "import" ? importTarget(m.url) : null;' in source
+        assert ('if (desktop && set?.kind === "set" && set.url === m.url) send({ event: "playlist.changed", url: set.url });'
+                in source)
         assert 'target?.url === importTarget(sender.url)?.url' in source
         assert 'm.tilePage === parse(sender.url).pathname' in source
     if path.name == "soundcloud.js":
-        assert source.count("sendMessage(") == 1 and 'sendMessage({ op: "import", url,' in source
+        assert source.count("sendMessage(") == 2 and 'sendMessage({ op: "import", url,' in source
+        assert 'sendMessage({ op: "playlist-changed", url: destination })' in source
         assert 'if (!e.isTrusted) return;' in source
     # plan F13: the context menu is the background's, and only the popup reads the active tab (activeTab)
     assert ("contextMenus." in source) == (path.name == "background.js")
@@ -295,3 +300,10 @@ def test_background_keeps_one_work_window_per_session():
         ["node", str(harness), str(EXTENSION)], capture_output=True, text=True, timeout=60
     )
     assert result.returncode == 0, result.stderr
+
+
+def test_handoff_url_rules_match_fixtures_shared_with_background_harness():
+    cases = json.loads((Path(__file__).parent / "fixtures" / "handoff_urls.json").read_text())
+    assert all(handoff_key(url) for url in cases["accepted"])
+    assert not any(handoff_key(url) for url in cases["refused"])
+    assert not handoff_key("https://hypeddit.com/track/" + "x" * 512)

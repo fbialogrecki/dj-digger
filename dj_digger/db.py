@@ -5,7 +5,7 @@ import sqlite3
 import threading
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from dataclasses import asdict
 from datetime import UTC, datetime
 from functools import wraps
@@ -19,6 +19,7 @@ from .paths import data_dir
 from .schema import open_database
 
 _DATABASES = WeakSet()
+_ALIAS_UNCHECKED = object()
 
 # One Database per file for the whole process. Before this, library._db() built a
 # fresh one on every call, and each one opened its own connection, re-ran every
@@ -168,14 +169,24 @@ class Database:
             return dict(self._generations)
 
     @owned
-    def remember_collection(self, incoming: dict, generation: str | None = None):
+    def remember_collection(self, incoming: dict, generation: str | None = None, *, unchanged=None,
+                            session_guard=nullcontext, forget_keys=(), expected_alias=_ALIAS_UNCHECKED):
         """Refresh current collection fields, retaining unrelated local decisions."""
+        if forget_keys and (unchanged is None or generation is None or incoming.get('partial')
+                            or not incoming.get('provider_id') or expected_alias is _ALIAS_UNCHECKED):
+            raise ValueError('Forgetting membership requires a guarded playlist compare-and-swap')
         source = incoming["source"]
-        with self.connection(write=True) as conn:
+        with session_guard() as check_session, self.connection(write=True) as conn:
+            if forget_keys and not callable(check_session):
+                raise ValueError('Forgetting membership requires a pinned account')
             provider_id = incoming.get('provider_id')
             if provider_id:
                 alias = conn.execute('SELECT source FROM playlist_aliases WHERE provider_id=?', (str(provider_id),)).fetchone()
+                if expected_alias is not _ALIAS_UNCHECKED and (alias['source'] if alias else None) != expected_alias:
+                    return None
                 if alias is not None:
+                    if unchanged is not None and alias['source'] != source:
+                        return None
                     source = alias['source']
                     incoming = dict(incoming, source=source)
             if isinstance(generation, dict):
@@ -184,6 +195,8 @@ class Database:
             elif generation is not None and self.crate_generation(source) != generation:
                 return None
             current = self.load_crate(source)
+            if unchanged is not None and current != unchanged:
+                return None
             if current is not None and incoming.get("partial"):
                 # Return the requested slice for export while retaining the saved collection.
                 return dict(incoming, removed_track_keys=current.get("removed_track_keys", []))
@@ -207,14 +220,32 @@ class Database:
                 if "preserve_order" in incoming:
                     current["preserve_order"] = incoming["preserve_order"]
                 current["refreshed_at"] = datetime.now(UTC).isoformat(timespec="seconds")
+                if provider_id or current.get("provider_id"):
+                    # Intent the server list already agrees with: an addition it now holds, or a removal of a track
+                    # it no longer holds. Clearing it lets a later SoundCloud-side change show here.
+                    server = {key(track) for track in incoming["tracks"]}
+                    conn.executemany('DELETE FROM local_playlist_soundcloud_items WHERE source=? AND track_key=?',
+                                     [(source, k) for k in server])
+                    items = {row[0] for row in conn.execute(
+                        'SELECT track_key FROM local_playlist_soundcloud_items WHERE source=?', (source,))}
+                    current["removed_track_keys"] = [k for k in current.get("removed_track_keys", ())
+                                                     if not (k.isdecimal() and k not in server and k not in items)]
             if provider_id:
                 if incoming.get('owner_id') is not None or current.get('provider_id') != provider_id:
                     current['owner_id'] = incoming.get('owner_id')
                 current['provider_id'] = provider_id
+            if forget_keys:
+                conn.executemany('DELETE FROM local_playlist_soundcloud_items WHERE source=? AND track_key=?',
+                                 [(source, key) for key in forget_keys])
+                for field in ('removed_track_keys', 'new_track_keys'):
+                    current[field] = [key for key in current.get(field, ()) if key not in forget_keys]
             self.save_crate(current)
-            if provider_id:
+            if provider_id and not forget_keys:
                 conn.execute('INSERT OR REPLACE INTO playlist_aliases VALUES(?,?)', (str(provider_id), source))
-            return self.load_local_playlist(source)
+            result = self.load_local_playlist(source)
+            if check_session is not None:
+                check_session()
+            return result
 
     @owned
     def remember_snapshot(self, record, generations):
@@ -612,17 +643,21 @@ class Database:
                                       FROM local_playlist_soundcloud_items p LEFT JOIN track_local_files f ON f.key=p.track_key
                                       WHERE p.source=?
                                       ORDER BY position''', (source, source)).fetchall()
+            tracks = record.setdefault('tracks', [])
+            keys = [track_key(track) for track in tracks]
+            # A matched local file of a SoundCloud track, as the desktop shows it.
+            files = {}
+            for start in range(0, len(keys), 500):
+                chunk = keys[start:start + 500]
+                files.update(conn.execute(f'SELECT key, path FROM track_local_files WHERE key IN ({",".join("?" * len(chunk))})',
+                                          chunk).fetchall())
+            for key, track in zip(keys, tracks):
+                if key in files:
+                    track['local_path'] = files[key]
             if members:
                 from .services.local_library import media_track
                 media = self.media_many(row['media_id'] for row in members if row['media_id'] is not None)
-                tracks = record.setdefault('tracks', [])
-                added_paths = {row['track_key']: row['path'] for row in members if row['path']}
-                provider_keys = set()
-                for track in tracks:
-                    key = track_key(track)
-                    provider_keys.add(key)
-                    if key in added_paths:
-                        track['local_path'] = added_paths[key]
+                provider_keys = set(keys)
                 for member in members:
                     if member['media_id'] is not None:
                         track = media_track(self, media[member['media_id']])
@@ -637,6 +672,13 @@ class Database:
                           for track in record.get('tracks') or ()]
                 return CrateRecord.from_json(record, tracks=tracks)
             return record
+
+    @owned
+    def soundcloud_additions(self, source):
+        """SoundCloud tracks added here to ``source``, in order, as stored track dicts."""
+        with self.connection() as conn:
+            return [json.loads(row[0]) for row in conn.execute(
+                'SELECT track_json FROM local_playlist_soundcloud_items WHERE source=? ORDER BY position', (source,))]
 
     @owned
     def local_playlist_media(self, source):
@@ -796,6 +838,11 @@ class Database:
         with self.connection(write=True) as conn:
             if self.load_crate(source) is not None and generations.get(source, 'initial') == self.crate_generation(source):
                 conn.execute('INSERT OR IGNORE INTO playlist_aliases VALUES(?,?)', (str(provider_id), source))
+
+    @owned
+    def playlist_aliases(self):
+        with self.connection() as conn:
+            return dict(conn.execute('SELECT provider_id, source FROM playlist_aliases'))
 
     @owned
     def unaliased_playlists(self):

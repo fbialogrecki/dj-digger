@@ -18,6 +18,10 @@ dj-digger 1.7.x supports these playlist workflows:
 
 Double-click a row or press `Enter` to play the selected track. When a local file is available, the player uses it. Otherwise it streams an available SoundCloud preview in memory. A region or account restriction can prevent playback even when the track page opens. Click the waveform to seek, use `[` and `]` for ten-second jumps, and press `Space` to pause or resume.
 
+During a preview session, media Play and Pause control the current preview even if a different row is selected. The media keys, player buttons, and keyboard shortcuts for Next and Previous follow the table order captured when playback starts. The adjacent track must still be in the loaded playlist or folder rows. A later search, filter, or sort leaves the saved order intact, so playback can step to a row that the table now hides. Stop cancels preparation or ends the preview. Media keys leave an idle window alone.
+
+On Linux with QtDBus, an MPRIS-aware desktop can route media controls to a playing or paused preview while DJ Digger is in the background or minimized. The desktop chooses among open players. If DJ Digger cannot own the MPRIS name, it handles media keys delivered to its active window by Qt. On Windows, DJ Digger joins the System Media Transport Controls of its window, and on macOS it joins Now Playing and the remote command center, both while a preview session lasts. Windows or macOS then decides which open player receives a media key, including when DJ Digger is in the background. The system session shows the app name only, not the track. When the session ends, DJ Digger removes its handlers and marks the system session closed (Windows) or stopped (macOS). If the platform bindings are missing or a system call fails, DJ Digger falls back to the foreground path.
+
 | Action | Result |
 | --- | --- |
 | Play a new track | The status becomes **Played**. It stays in the **Unhandled** filter. |
@@ -28,6 +32,10 @@ Double-click a row or press `Enter` to play the selected track. When a local fil
 Use the search field, store filters and status filter to narrow the table. A right-click or **More actions** opens commands for the selection. Bulk commands under **Tracks** show how many visible tracks they cover. **Help → Keyboard shortcuts** lists the controls for the running version.
 
 Columns fit the filtered tracks, including rows outside the viewport. Drag a divider to keep a custom width across moves and restarts. Choose **Reset column widths** in the header menu to restore automatic sizing.
+
+### Media key verification
+
+Offline tests cover the foreground Qt event path, the playback session lifecycle, and the Linux MPRIS interface on a private D-Bus session. Adapter tests drive the Windows SMTC and macOS MediaPlayer adapters through fake platform modules. They prove the session lifecycle, the command mapping, and that a press seen by both the system and Qt runs once, but they cannot show how the operating system routes keys. Physical key, headset, and lock-screen routing have yet to be verified on Linux, Windows, and macOS.
 
 ## Downloads and gates
 
@@ -103,7 +111,7 @@ The command names and data directories stay the same. Recognized 1.0 databases g
 
 ## Diagnostics and verification
 
-Use **Help** in the desktop to open the log folder. The default location is `$XDG_STATE_HOME/dj-digger` (usually `~/.local/state/dj-digger`) on Linux, `~/Library/Logs/dj-digger` on macOS and `%LOCALAPPDATA%\dj-digger\Logs` on Windows. Logs rotate at 2 MiB and stay on your computer. The most recent per-file analysis report is `last-analysis.jsonl` in that directory. For a specific CLI run, pass `--log-level DEBUG --log-file PATH`.
+Use **Help** in the desktop to open the log folder. The default location is `$XDG_STATE_HOME/dj-digger` (usually `~/.local/state/dj-digger`) on Linux, `~/Library/Logs/dj-digger` on macOS and `%LOCALAPPDATA%\dj-digger\Logs` on Windows. Default logs stay on your computer in the `daily/` subdirectory, in dated 2 MiB segments with 14 days of retention and a 32 MiB shared limit. Diagnostics opens the current segment, including after midnight. Native fault dumps write directly to the open log and can exceed these limits. The most recent per-file analysis report is `last-analysis.jsonl` in that directory. In the desktop, **Settings → Preferences → Diagnostics → Log level** sets the log level for the current and later sessions (DEBUG adds dependency details); the CLI keeps its own `--log-level`. For a specific CLI run, pass `--log-level DEBUG --log-file PATH` to write to that path with four rotating backups. Ordinary explicit files can also live in `daily/`, including files with dated names. Default rotation skips a name taken by an explicit or other unowned file. Choosing the daily coordination file or an application-owned segment makes file logging unavailable for the run.
 
 From a checkout, run the default offline checks with:
 

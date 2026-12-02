@@ -6,7 +6,7 @@ The app owns one :class:`Listener`; each ``dj-digger-host`` relay is one
 the connection it started on (a dropped connection ends the session, it never
 moves to another browser).
 
-Only ``send_bytes``/``recv_bytes`` plus JSON are used on the sockets. The
+Only byte frames plus JSON are used on the sockets. The
 pickling ``send``/``recv`` would turn a leaked authkey into code execution, and
 a test greps this package for them.
 
@@ -23,7 +23,7 @@ Typical use by an adapter::
     event = session.next_event(timeout=0.1)           # sync event dispatch
 
 Cancelling the ``Future`` (what ``asyncio.wait_for`` does to a wrapped future)
-automatically sends ``{"cmd": "cancel", "args": {"id": n}}``; the extension
+sends ``{"cmd": "cancel", "args": {"id": n}}`` for a sent request; the extension
 still answers the cancelled command, see ``on_reply``.
 """
 
@@ -37,12 +37,19 @@ import os
 import queue
 import re
 import secrets
+import select
 import socket
 import stat
+import struct
+import sys
 import threading
 import time
+from collections import deque
 from concurrent.futures import Future, InvalidStateError
+from contextlib import nullcontext
+from dataclasses import dataclass
 from datetime import date
+from multiprocessing import AuthenticationError
 from multiprocessing import connection as mpc
 from pathlib import Path
 from typing import Any, Callable
@@ -58,6 +65,9 @@ HELLO_TIMEOUT = 3.0
 DEFAULT_TIMEOUT = 15.0
 MAX_TO_BROWSER = 1024 * 1024  # Native Messaging host -> browser limit
 MAX_FROM_BROWSER = 64 * 1024 * 1024 + 4096  # browser -> host limit, plus slack
+OUTBOX_LIMIT = 32  # queued frames per Linux connection, plus one active frame
+SEND_TIMEOUT = 2.0  # Linux enqueue through final byte; response timeout is separate
+SEND_PAUSE = 0.02  # recheck state even if the peer never reads again
 RESTARTED = "browser extension restarted"
 SITE_ACCESS = "Allow dj-digger site access in the browser's extension settings"
 SOCKET_PATH_LIMIT = 100  # sun_path is 104 bytes on macOS, 108 on Linux
@@ -111,6 +121,10 @@ def import_request(frame: dict) -> dict | None:
 
 class ExtensionMissing(AutomationError):
     """No extension connected, or none said hello in time (or protocol mismatch)."""
+
+
+class DispatchCancelled(AutomationError):
+    """Cancellation was observed at admission; no command bytes were written."""
 
 
 class ExtensionError(AutomationError):
@@ -224,15 +238,20 @@ class Session:
             self._deliver(error)
 
     def submit(self, cmd: str, args: dict | None = None,
-               on_reply: Callable[[dict], None] | None = None) -> tuple[int, Future]:
+               on_reply: Callable[[dict], None] | None = None, *,
+               required_hello: dict[str, object] | None = None,
+               cancel_before_send: threading.Event | None = None,
+               hello_epoch: int | None = None, dispatch_guard=None, check_view=None) -> tuple[int, Future]:
         if self.error is not None:
             raise self.error
-        return self.connection.submit(cmd, args, on_reply)
+        return self.connection.submit(cmd, args, on_reply, required_hello=required_hello,
+                                      cancel_before_send=cancel_before_send, hello_epoch=hello_epoch,
+                                      dispatch_guard=dispatch_guard, check_view=check_view, _session=self)
 
     def request(self, cmd: str, args: dict | None = None, timeout: float = DEFAULT_TIMEOUT) -> Any:
         if self.error is not None:
             raise self.error
-        return self.connection.request(cmd, args, timeout)
+        return self.connection.request(cmd, args, timeout, _session=self)
 
     def cancel(self, request_id: int) -> None:
         self.connection.cancel(request_id)
@@ -259,10 +278,25 @@ class Session:
         self.close()
 
 
+@dataclass
+class _Outgoing:
+    wire: bytes
+    deadline: float
+    instance_epoch: int
+    sent: Future
+    request: tuple[int, Future, Callable | None] | None
+    session: Session | None
+    hello_epoch: int | None
+    required_hello: dict | None
+    cancel: threading.Event | None
+    dispatch_guard: Callable | None
+    check_view: Callable | None
+
+
 class Connection:
     """One ``dj-digger-host`` relay, i.e. one browser with the extension."""
 
-    def __init__(self, listener: Listener, raw: mpc.Connection, authkey: bytes):
+    def __init__(self, listener: Listener, raw: mpc.Connection, authkey: bytes, *, family: str):
         self.id = next(listener._ids)
         self.hello: dict | None = None
         self.instance: str | None = None
@@ -272,10 +306,32 @@ class Connection:
         self._raw = raw
         self._authkey = authkey
         self._send_lock = threading.Lock()
+        # Linux takes credentials -> state -> pending/session bookkeeping. The
+        # legacy writer takes send -> state; it never uses the Linux outbox.
+        self._state_lock = threading.Lock()
         self._lock = threading.Lock()
         self._request_ids = itertools.count(1)
         self._pending: dict[int, tuple[Future, Callable | None]] = {}
         self._sessions: list[Session] = []
+        self._hello_epoch = self._instance_epoch = 0
+        self._linux_socket = None
+        self._reader = self._writer = None
+        if sys.platform == "linux" and family == "AF_UNIX":
+            # Normalize the Python socket's timeout *before* sharing the fd.
+            # fromfd() would apply a process-wide default timeout to the
+            # shared open file description, changing the reader's O_NONBLOCK.
+            writer = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            try:
+                writer.setblocking(True)
+                os.dup2(raw.fileno(), writer.fileno(), inheritable=False)
+            except BaseException:
+                writer.close()
+                raise
+            self._linux_socket = writer
+            self._outbox: deque[_Outgoing] = deque()
+            self._active_send: _Outgoing | None = None
+            self._outbox_ready = threading.Condition(self._state_lock)
+            self._stopped = threading.Event()
 
     # -- public ---------------------------------------------------------
 
@@ -283,8 +339,16 @@ class Connection:
     def compatible(self) -> bool:
         return self.hello is not None and self.hello.get("protocol") == PROTOCOL
 
+    @property
+    def bounded_transport(self) -> bool:
+        return self._linux_socket is not None
+
+    def hello_snapshot(self) -> tuple[dict | None, int]:
+        with self._state_lock:
+            return (None if self.closed else self.hello), self._hello_epoch
+
     def session(self) -> Session:
-        with self._lock:
+        with (self._state_lock if self.bounded_transport else nullcontext()), self._lock:
             if self.closed:
                 raise AutomationError(RESTARTED)
             session = Session(self)
@@ -292,22 +356,40 @@ class Connection:
         return session
 
     def submit(self, cmd: str, args: dict | None = None,
-               on_reply: Callable[[dict], None] | None = None) -> tuple[int, Future]:
+               on_reply: Callable[[dict], None] | None = None, *,
+               required_hello: dict[str, object] | None = None,
+               cancel_before_send: threading.Event | None = None,
+               hello_epoch: int | None = None, dispatch_guard=None, check_view=None,
+               _session: Session | None = None) -> tuple[int, Future]:
         """Send a command; return ``(id, future)``.
 
         ``on_reply(frame)`` runs on the reader thread for the answer even when
         the future was cancelled meanwhile, so an adapter can keep a tab busy
         until the extension has really finished the cancelled command.
+        Linux waits for bounded emission except on the reader, which only queues.
+        Guarded Linux writes recheck admission on each nonwaiting attempt.
         """
 
         request_id = next(self._request_ids)
         future: Future = Future()
+        frame = {"id": request_id, "cmd": cmd, "args": args or {}}
+        if self.bounded_transport:
+            future.add_done_callback(lambda f: f.cancelled() and self.cancel(request_id))
+            self._send_frame(frame, required_hello=required_hello, cancel_before_send=cancel_before_send,
+                             request=(request_id, future, on_reply), session=_session, hello_epoch=hello_epoch,
+                             dispatch_guard=dispatch_guard, check_view=check_view)
+            return request_id, future
+        if hello_epoch is not None or dispatch_guard is not None or check_view is not None:
+            raise ExtensionMissing("bounded browser transport is unavailable")
         with self._lock:
             if self.closed:
                 raise AutomationError(RESTARTED)
             self._pending[request_id] = (future, on_reply)
         try:
-            self._send({"id": request_id, "cmd": cmd, "args": args or {}})
+            if required_hello is None and cancel_before_send is None:
+                self._send(frame)
+            else:
+                self._send_frame(frame, required_hello=required_hello, cancel_before_send=cancel_before_send)
         except BaseException:
             with self._lock:
                 self._pending.pop(request_id, None)
@@ -315,10 +397,11 @@ class Connection:
         future.add_done_callback(lambda f: f.cancelled() and self.cancel(request_id))
         return request_id, future
 
-    def request(self, cmd: str, args: dict | None = None, timeout: float = DEFAULT_TIMEOUT) -> Any:
+    def request(self, cmd: str, args: dict | None = None, timeout: float = DEFAULT_TIMEOUT,
+                *, _session: Session | None = None) -> Any:
         """Blocking call. On timeout the command is cancelled in the extension."""
 
-        _, future = self.submit(cmd, args)
+        _, future = self.submit(cmd, args, _session=_session)
         try:
             return future.result(timeout)
         except TimeoutError:
@@ -327,11 +410,22 @@ class Connection:
 
     def cancel(self, request_id: int) -> None:
         try:
-            self._send({"cmd": "cancel", "args": {"id": request_id}})
+            frame = {"cmd": "cancel", "args": {"id": request_id}}
+            if self.bounded_transport:
+                with self._state_lock, self._lock:
+                    if request_id not in self._pending:
+                        return  # the frame has not been sent, or the reply already arrived
+                    epoch = self._instance_epoch
+                self._send_frame(frame, wait=False, instance_epoch=epoch)
+            else:
+                self._send(frame)
         except AutomationError:
             pass  # connection already gone; nothing left to cancel
 
     def close(self) -> None:
+        if self.bounded_transport:
+            self._close_linux()
+            return
         try:
             self._raw.close()
         except OSError:
@@ -341,60 +435,256 @@ class Connection:
     # -- internals ------------------------------------------------------
 
     def _send(self, frame: dict) -> None:
+        self._send_frame(frame)
+
+    def _send_frame(self, frame: dict, *, required_hello: dict[str, object] | None = None,
+                    cancel_before_send: threading.Event | None = None, wait: bool = True,
+                    request=None, session=None, hello_epoch=None, dispatch_guard=None, check_view=None,
+                    instance_epoch=None) -> None:
         data = json.dumps(frame, separators=(",", ":")).encode("utf-8")
         if len(data) > MAX_TO_BROWSER:
             raise AutomationError("browser extension command is too large")
+        if self.bounded_transport:
+            sent = self._enqueue_linux(data, required_hello, cancel_before_send, request, session,
+                                       hello_epoch, dispatch_guard, check_view, instance_epoch)
+            if wait and threading.current_thread() not in (self._reader, self._writer):
+                sent.result()
+            return
         try:
-            with self._send_lock:
+            with self._send_lock, (nullcontext() if required_hello is None else self._state_lock):
+                if required_hello is not None:
+                    self._check_hello(required_hello)
+                if cancel_before_send is not None and cancel_before_send.is_set():
+                    raise DispatchCancelled("cancelled before the command was sent")
                 self._raw.send_bytes(data)
         except (OSError, ValueError) as exc:
             raise AutomationError(RESTARTED) from exc
+
+    def _check_hello(self, required: dict, epoch: int | None = None) -> None:
+        hello = self.hello or {}
+        if (self.closed or not self.compatible or (epoch is not None and epoch != self._hello_epoch)
+                or any(key not in hello or type(hello[key]) is not type(value) or hello[key] != value
+                       for key, value in required.items())):
+            raise ExtensionMissing("browser connection changed before the command was sent")
+
+    def _enqueue_linux(self, data, required, cancel, request, session, epoch, guard, check_view, instance_epoch):
+        wire = struct.pack("!i", len(data)) + data  # multiprocessing Unix byte framing (<= 1 MiB)
+        if required is not None or epoch is not None:
+            required = dict(required or {})
+        with self._outbox_ready:
+            if self.closed or (instance_epoch is not None and instance_epoch != self._instance_epoch):
+                raise AutomationError(RESTARTED)
+            if required is not None:
+                self._check_hello(required, epoch)
+                epoch = self._hello_epoch
+            if len(self._outbox) < OUTBOX_LIMIT:
+                job = _Outgoing(wire, time.monotonic() + SEND_TIMEOUT, self._instance_epoch, Future(), request,
+                                session, epoch, required, cancel, guard, check_view)
+                self._outbox.append(job)
+                self._outbox_ready.notify()
+                return job.sent
+            closing = self._begin_close_linux()
+        self._finish_close_linux(*closing)  # overload is terminal, also on the reader
+        raise AutomationError(RESTARTED)
+
+    def _write_linux(self) -> None:
+        sock = self._linux_socket
+        assert sock is not None
+        try:
+            writable = select.poll()
+            writable.register(sock, select.POLLOUT)
+            while True:
+                with self._outbox_ready:
+                    self._outbox_ready.wait_for(lambda: self.closed or self._outbox)
+                    if self.closed:
+                        break
+                    job = self._active_send = self._outbox.popleft()
+                self._write_job(job, writable)
+                del job
+        finally:
+            self.close()
+            self._stopped.wait()  # do not dispose the fd before close's shutdown
+            sock.close()
+
+    def _write_job(self, job: _Outgoing, writable) -> None:
+        view = memoryview(job.wire)
+        offset = 0
+        failure = None
+        fatal = False
+        try:
+            while offset < len(view):
+                remaining = job.deadline - time.monotonic()
+                if self.closed:
+                    raise AutomationError(RESTARTED)
+                if remaining <= 0:
+                    fatal = True
+                    raise AutomationError(RESTARTED)
+                if offset == 0 and job.cancel is not None and job.cancel.is_set():
+                    raise DispatchCancelled("cancelled before the command was sent")
+                count = self._emit(job, view[offset:])
+                if count:
+                    offset += count
+                elif count == 0:
+                    # Check invalidation even if the socket never becomes writable.
+                    writable.poll(int(min(SEND_PAUSE, remaining) * 1000) + 1)
+                else:
+                    self._stopped.wait(min(SEND_PAUSE, remaining))  # credentials busy
+        except Exception as exc:
+            failure = exc
+            if fatal or offset or isinstance(exc, OSError):
+                # Never put another frame (including cancel) behind a partial one.
+                failure = AutomationError(RESTARTED)
+                self.close()
+        with self._state_lock:
+            if self._active_send is job:
+                self._active_send = None
+        self._settle_send(job, failure)
+
+    @staticmethod
+    def _settle_send(job: _Outgoing, error: BaseException | None) -> None:
+        _settle(job.sent, error=error)
+        if error is not None and job.request is not None:
+            _settle(job.request[1], error=error)
+
+    def _emit(self, job: _Outgoing, data: memoryview) -> int | None:
+        with (job.dispatch_guard() if job.dispatch_guard else nullcontext(True)) as ready:
+            if not ready:
+                return None
+            with self._state_lock, self._lock:
+                if self.closed or (job.session is not None and job.session not in self._sessions):
+                    raise AutomationError(RESTARTED)
+                if job.required_hello is not None:
+                    self._check_hello(job.required_hello, job.hello_epoch)
+                if job.instance_epoch != self._instance_epoch:
+                    raise AutomationError(RESTARTED)
+                if job.check_view is not None:
+                    job.check_view()
+                if ((job.cancel is not None and job.cancel.is_set())
+                        or (job.request is not None and job.request[1].cancelled())):
+                    raise DispatchCancelled("cancelled before the command was sent")
+                if time.monotonic() >= job.deadline:
+                    return None  # timeout is handled by the writer outside the locks
+                try:
+                    count = self._send_nowait(data)
+                except BlockingIOError:
+                    return 0
+                if count == 0:
+                    raise OSError("browser socket closed during send")
+                if count == len(data):
+                    self._active_send = None
+                    if job.request is not None:
+                        rid, future, callback = job.request
+                        self._pending[rid] = (future, callback)  # eligible only after the whole frame
+                return count
+
+    def _send_nowait(self, data: memoryview) -> int:
+        sock = self._linux_socket
+        assert sock is not None
+        return socket.socket.send(sock, data, socket.MSG_DONTWAIT | socket.MSG_NOSIGNAL)
 
     def _drop_session(self, session: Session) -> None:
         with self._lock:
             if session in self._sessions:
                 self._sessions.remove(session)
 
-    def _end_sessions(self) -> None:
-        with self._lock:
-            sessions, self._sessions = self._sessions, []
-            pending, self._pending = self._pending, {}
+    def _detach_sessions(self):  # _lock held
+        sessions, self._sessions = self._sessions, []
+        pending, self._pending = self._pending, {}
+        return sessions, pending
+
+    @staticmethod
+    def _settle_sessions(sessions, pending) -> None:
         for session in sessions:
-            session._end(AutomationError(RESTARTED))
+            try:
+                session._end(AutomationError(RESTARTED))
+            except Exception:
+                LOGGER.exception("webext session callback failed during close")
         for future, _ in pending.values():
             _settle(future, error=AutomationError(RESTARTED))
 
     def _shutdown(self) -> None:
-        with self._lock:
+        with self._state_lock, self._lock:
             already, self.closed = self.closed, True
+            detached = self._detach_sessions()
         if not already:
             self._listener._forget(self)
-        self._end_sessions()
+        self._settle_sessions(*detached)
+
+    def _begin_close_linux(self):  # _state_lock held; the caller owns shutdown
+        with self._lock:
+            self.closed = True
+            detached = self._detach_sessions()
+        queued, self._outbox = self._outbox, deque()
+        if self._active_send is not None:
+            queued.appendleft(self._active_send)
+            self._active_send = None
+        self._outbox_ready.notify_all()
+        return queued, detached
+
+    def _finish_close_linux(self, queued, detached) -> None:
+        sock = self._linux_socket
+        assert sock is not None
+        try:
+            sock.shutdown(socket.SHUT_RDWR)
+        except OSError:
+            pass
+        finally:
+            self._stopped.set()
+        self._listener._forget(self)
+        for job in queued:
+            self._settle_send(job, AutomationError(RESTARTED))
+        self._settle_sessions(*detached)
+
+    def _close_linux(self) -> None:
+        with self._outbox_ready:
+            if self.closed:
+                return
+            closing = self._begin_close_linux()
+        self._finish_close_linux(*closing)
 
     def start(self) -> None:
-        threading.Thread(target=self._run, name=f"webext-conn-{self.id}", daemon=True).start()
+        self._reader = threading.Thread(target=self._run, name=f"webext-conn-{self.id}", daemon=True)
+        if self.bounded_transport:
+            self._listener._adopt(self)  # include authenticating connections in listener shutdown
+            self._writer = threading.Thread(target=self._write_linux, name=f"webext-write-{self.id}", daemon=True)
+        try:
+            if self._writer is not None:
+                self._writer.start()
+            self._reader.start()
+        except RuntimeError:
+            self.close()
+            sock = self._linux_socket
+            if sock is not None:
+                self._raw.close()
+                if self._writer is None or self._writer.ident is None:
+                    sock.close()
+            raise
 
     def _run(self) -> None:
         try:
             # The handshake runs here, not in Listener.accept(), so a client that
             # connects and goes silent only parks its own thread. These two are
             # what accept()/Client() call; they exchange HMAC challenges.
-            mpc.deliver_challenge(self._raw, self._authkey)
-            mpc.answer_challenge(self._raw, self._authkey)
-        except (mpc.AuthenticationError, EOFError, OSError):
-            LOGGER.debug("webext connection %s failed authentication", self.id)
-            self.close()
-            return
-        self._listener._adopt(self)
-        try:
-            while True:
+            try:
+                mpc.deliver_challenge(self._raw, self._authkey)
+                mpc.answer_challenge(self._raw, self._authkey)
+            except (AuthenticationError, EOFError, OSError):
+                LOGGER.debug("webext connection %s failed authentication", self.id)
+                return
+            if not self.bounded_transport:
+                self._listener._adopt(self)
+            while not self.closed:
                 self._handle(self._raw.recv_bytes(MAX_FROM_BROWSER))
         except (EOFError, OSError):
             pass
         finally:
             self.close()
+            if self.bounded_transport:
+                self._raw.close()
 
     def _handle(self, data: bytes) -> None:
+        if self.closed:
+            return
         try:
             frame = json.loads(data)
         except ValueError:
@@ -404,24 +694,37 @@ class Connection:
         self.last_active = time.perf_counter()
         if "id" in frame:
             with self._lock:
-                entry = self._pending.pop(frame["id"], None) if isinstance(frame["id"], int) else None
+                entry = self._pending.pop(frame["id"], None) if type(frame["id"]) is int else None
             if entry is not None:
                 self._reply(frame, *entry)
         elif frame.get("event") == "hello":
             self._hello(frame)
         elif frame.get("event") == "permissions":
-            with self._listener._cond:
-                if self.hello is not None and isinstance(frame.get("granted"), bool):
+            with self._state_lock, self._listener._cond:
+                if (not self.closed and self.hello is not None and isinstance(frame.get("granted"), bool)
+                        and self.hello.get("permissions") is not frame["granted"]):
+                    self._hello_epoch += 1
                     self.hello = {**self.hello, "permissions": frame["granted"]}
+                    self._listener._cond.notify_all()
         elif frame.get("event") == "player.command":
             self._listener._player_command(frame)
+        elif frame.get("event") == "playlist.changed":
+            url, callback = frame.get("url"), self._listener.on_playlist_changed
+            if (self.compatible and callback is not None and isinstance(url, str)
+                    and re.fullmatch(r"https://soundcloud\.com/[\w-]+/sets/[\w-]+", url, re.ASCII)):
+                try:
+                    callback(url)
+                except Exception:
+                    LOGGER.exception("webext playlist hint failed")
         elif frame.get("event") in ("import.request", "activate.request"):
             op = frame["event"].removesuffix(".request")
             request = import_request(frame) if op == "import" else {"request": desktop_request_id(frame)}
             callback = self._listener.on_desktop_request
+            epoch = self._instance_epoch
             if self.compatible and request and request["request"] and callback is not None:
                 def reply(code):
-                    self._send_quietly({"event": op + ".result", "request": request["request"], "code": code})
+                    self._send_quietly({"event": op + ".result", "request": request["request"], "code": code},
+                                       instance_epoch=epoch)
                 try:
                     callback(dict(request, op=op), reply)
                 except Exception:
@@ -436,13 +739,15 @@ class Connection:
                 session._deliver(frame)
 
     def _reply(self, frame: dict, future: Future, on_reply: Callable | None) -> None:
-        if frame.get("ok"):
+        if frame.get("ok") is True:
             _settle(future, result=frame.get("result"))
-        else:
+        elif frame.get("ok") is False:
             error = frame.get("error")
             error = error if isinstance(error, dict) else {}
             _settle(future, error=ExtensionError(str(error.get("code", "error")),
                                                  str(error.get("message", "browser extension error"))))
+        else:
+            _settle(future, error=AutomationError("invalid browser extension response"))
         if on_reply is not None:
             try:
                 on_reply(frame)
@@ -451,19 +756,26 @@ class Connection:
 
     def _hello(self, frame: dict) -> None:
         instance = frame.get("instance")
-        with self._listener._cond:
-            restarted = self.hello is not None and instance != self.instance
+        detached = None
+        with self._state_lock, self._listener._cond:
+            if self.closed:
+                return
+            if self.hello is not None and instance != self.instance:
+                self._instance_epoch += 1
+                with self._lock:
+                    detached = self._detach_sessions()
+            self._hello_epoch += 1  # a fresh hello supersedes all previous guarded pins
             self.hello, self.instance = frame, instance
             self._listener._cond.notify_all()
             player = self._listener._player if self.compatible else None
-        if restarted:
-            self._end_sessions()
+        if detached is not None:
+            self._settle_sessions(*detached)
         if player is not None:
             self._send_quietly(player)
 
-    def _send_quietly(self, frame: dict) -> None:
+    def _send_quietly(self, frame: dict, *, instance_epoch: int | None = None) -> None:
         try:
-            self._send(frame)
+            self._send_frame(frame, wait=False, instance_epoch=instance_epoch)
         except AutomationError:
             pass  # the reader thread sees the dead connection
 
@@ -486,6 +798,8 @@ class Listener:
         self._player: dict | None = None
         self.on_player_command: Callable[[dict], None] | None = None
         self.on_desktop_request: Callable[[dict, Callable[[str], None]], None] | None = None
+        # A SoundCloud page saw the user change one of their own playlists (a pull hint, never a write).
+        self.on_playlist_changed: Callable[[str], None] | None = None
         self._import_instance = secrets.token_hex(16)
 
     def start(self) -> None:
@@ -511,7 +825,7 @@ class Listener:
                 os.chmod(self.address, 0o600)
             except OSError:
                 pass
-        self._thread = threading.Thread(target=self._accept_loop, name="webext-accept", daemon=True)
+        self._thread = threading.Thread(target=self._accept_loop, args=(family,), name="webext-accept", daemon=True)
         self._thread.start()
 
     def close(self) -> None:
@@ -520,7 +834,12 @@ class Listener:
             return
         self._closing = True
         try:  # closing a listening socket does not wake accept() on Linux
-            mpc.Client(self.address).close()
+            if sys.platform == "linux" and not self.address.startswith(PIPE_PREFIX):
+                with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as wake:
+                    wake.setblocking(False)
+                    wake.connect(self.address)  # a full backlog already wakes accept
+            else:
+                mpc.Client(self.address).close()
         except OSError:
             pass
         if self._thread is not None:
@@ -594,7 +913,9 @@ class Listener:
 
     # -- internals ------------------------------------------------------
 
-    def _accept_loop(self) -> None:
+    def _accept_loop(self, family: str) -> None:
+        authkey = self._authkey
+        assert authkey is not None
         while not self._closing:
             listener = self._listener
             try:
@@ -608,7 +929,16 @@ class Listener:
                 if raw is not None:
                     raw.close()
                 return
-            Connection(self, raw, self._authkey).start()
+            try:
+                conn = Connection(self, raw, authkey, family=family)
+            except OSError:
+                raw.close()
+                LOGGER.warning("Could not acquire the webext socket for writing")
+                continue
+            try:
+                conn.start()
+            except RuntimeError:
+                LOGGER.warning("Could not start a webext connection thread")
 
     def _player_command(self, frame: dict) -> None:
         """``{"event": "player.command", op, ...}`` from the toolbar panel or the context menu; on

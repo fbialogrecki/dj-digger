@@ -5,9 +5,10 @@ import logging
 from contextlib import contextmanager
 from threading import Condition, Thread
 
+from .. import auth
 from ..config import AppConfig
 from ..diagnostics import log_safe_text
-from ..models import Cancelled
+from ..models import Cancelled, check_cancelled
 from ..state import TrackState
 from .downloads import DownloadService
 from .operations import OperationCoordinator
@@ -116,7 +117,7 @@ class ApplicationServices:
         if self._cart is None:
             from dj_digger.services.purchases import CartBrowserSession
 
-            self._cart = CartBrowserSession()
+            self._cart = CartBrowserSession(self.config)
         return self._cart
 
     def connect_browser(self):
@@ -168,6 +169,44 @@ class ApplicationServices:
         self.retire_client(SoundCloudClient(config=self.config, on_token_rejected=self._token_rejected))
         return True
 
+    def sign_out(self):
+        with auth.credential_guard():
+            auth.clear_token()
+            self.adopt_login(None)
+
+    @contextmanager
+    def guard_soundcloud_session(self, client, token, cancel):
+        """Keep application credential and client transitions outside the commit."""
+        with auth.credential_guard():
+            def check():
+                check_cancelled(cancel)
+                if self._client is not client or client.oauth_token != token:
+                    raise Cancelled()
+
+            check()
+            yield check
+
+    def pin_soundcloud_dispatch(self, client):
+        """Pin a session already validated by guard_soundcloud_session."""
+        lock = auth.credential_guard()
+        with lock:
+            pinned = auth.credential_revision(), client.credential_dispatch_identity()
+
+        @contextmanager
+        def attempt():
+            if not lock.acquire(blocking=False):
+                yield False
+                return
+            try:
+                if self._client is not client or pinned != (auth.credential_revision(),
+                                                             client.credential_dispatch_identity()):
+                    raise Cancelled()
+                yield True
+            finally:
+                lock.release()
+
+        return attempt
+
     async def io(self, function, *args, **kwargs):
         """Await actual thread completion even if the awaiting coroutine is cancelled."""
 
@@ -191,7 +230,7 @@ class ApplicationServices:
         return task.result()
 
     def retire_client(self, new_client):
-        with self._condition:
+        with auth.credential_guard(), self._condition:
             if self._client is not None:
                 self._retired.append(self._client)
             self._client = new_client
@@ -216,8 +255,7 @@ class ApplicationServices:
         self._closed = True
         if self._player is not None:
             if self._config is not None and self._player.level != self._config.volume:
-                self._config.volume = self._player.level
-                self._config.save()
+                self.accounts.store_preferences({'volume': self._player.level})
             self._close_resource(self._player)
         from ..local_audio import close_all
         close_all()

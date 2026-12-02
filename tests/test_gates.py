@@ -1482,15 +1482,15 @@ def test_other_provider_logins_are_still_deferred_offscreen(tmp_path, monkeypatc
     assert gate_browser.GATE_CONNECT_BUTTON not in [sel for _kind, sel in launches[0][1].made[0].clicked]
 
 
-def test_a_step_that_times_out_offscreen_gets_one_more_offscreen_go_before_anyone_is_asked(tmp_path, monkeypatch):
+def test_a_read_that_times_out_before_any_submission_gets_one_more_offscreen_go(tmp_path, monkeypatch):
     timed_out = []
 
     class Page(_GatePage):
-        def click(self, selector, slide):
-            if selector == gate_browser.GATE_NEXT_BUTTON and not timed_out:
+        def count(self, selector, slide):
+            if selector == gate_browser.GATE_CURRENT_SLIDE and not timed_out:
                 timed_out.append(selector)
-                raise TimeoutError("timeout 15000ms waiting for .button-next:visible")
-            super().click(selector, slide)
+                raise TimeoutError("could not read the first step")
+            return super().count(selector, slide)
 
     launches = _gate_browser(monkeypatch, lambda ctx: Page(ctx, steps=("yt", "dw")), offscreen=True)
     asked = []
@@ -1501,6 +1501,7 @@ def test_a_step_that_times_out_offscreen_gets_one_more_offscreen_go_before_anyon
 
     assert timed_out and asked == []
     assert [hidden for hidden, _context in launches] == [True, True], "no window, two offscreen goes"
+    assert [selector for _, selector in launches[0][1].made[0].clicked] == [gate_browser.GATE_START_BUTTON]
     assert result.failures == () and [key for key, _path in result.completed] == ["7"]
 
 

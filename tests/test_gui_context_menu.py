@@ -70,7 +70,7 @@ def test_menu_entries_follow_the_view_and_name_counts(window):
     bridge.table.selectAll()
     qml(win, 'contextMenu.open()')
     settle(win)
-    assert shown(win) == ['play', 'open', 'reset', 'copy', 'copyLink', 'cart', 'remove']
+    assert shown(win) == ['play', 'open', 'reset', 'copy', 'copyLink', 'cart', 'acquire', 'remove']
     # Translations may already be installed by another test, so labels are checked by what they carry.
     assert '3' in qml(win, entry(win, 'remove') + '.text')
     assert qml(win, entry(win, 'remove') + '.destructive') is True
@@ -174,6 +174,34 @@ def test_send_to_and_find_in_follow_the_current_selection(window):
     assert not qml(win, entry(win, 'openSoundCloud') + '.visible')
     qml(win, 'sendToMenu.itemAt(1).triggered()')
     assert ('add_to_playlist', dict(source='local-playlist:1', keys=['a', 'b'], generation=3)) in bridge.backend.calls
+
+
+def test_remove_from_soundcloud_is_separate_and_only_in_an_owned_playlist(window):
+    win, bridge = window
+    rows = [dict(row('a', 'Alpha'), url='https://soundcloud.com/x/a'), dict(row('b', 'Beta'), url='https://soundcloud.com/x/b')]
+    bridge.receive('sidebar', dict(items=[dict(source='https://soundcloud.com/me/sets/mine', title='Mine', count=2, owned=True),
+                                          dict(source='https://soundcloud.com/other/sets/x', title='Other', count=2)]))
+    bridge.receive('view', dict(title='Other', source='https://soundcloud.com/other/sets/x', local=False, generation=1, rows=rows))
+    bridge.table.select(0)
+    qml(win, 'contextMenu.open()')
+    settle(win)
+    assert 'removeFromSoundCloud' not in shown(win)
+    qml(win, 'contextMenu.close()')
+    bridge.receive('view', dict(title='Mine', source='https://soundcloud.com/me/sets/mine', local=False, generation=2, rows=rows))
+    bridge.table.select(0)
+    qml(win, 'contextMenu.open()')
+    settle(win)
+    item = entry(win, 'removeFromSoundCloud')
+    assert 'removeFromSoundCloud' in shown(win)
+    assert qml(win, f'{item}.destructive') is True and qml(win, f'{item}.enabled') is True
+    bridge.table.selectAll()
+    assert qml(win, f'{item}.enabled') is False and qml(win, f'{item}.reason')
+    bridge.table.select(0)
+    qml(win, f'{item}.triggered()')
+    calls = [c for c in bridge.backend.calls if c[0] == 'remove_from_soundcloud']
+    assert len(calls) == 1 and calls[0][1]['keys'] == ['a'] and calls[0][1]['generation'] == 2
+    assert not [c for c in bridge.backend.calls if c[0] in ('mark', 'remove', 'restore', 'delete_files')]
+    qml(win, 'contextMenu.close()')
 
 
 def test_nothing_animates_or_ticks_at_idle(window):

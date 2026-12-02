@@ -292,8 +292,10 @@ def test_only_current_account_playlists_are_remote_destinations(backend, monkeyp
     (5, 1, 'mine', True), (None, 1, 'mine', False), (5, 2, 'mine', True),
     (5, 1, 'unrelated', True), (5, 1, 'unrelated', False),
 ])
-def test_legacy_remote_destination_verified_before_confirmation(backend, monkeypatch, stored_id, actual_owner, slug, confirm):  # noqa: F811
+def test_legacy_remote_destination_verified_before_confirmation(backend, monkeypatch, caplog, stored_id, actual_owner, slug, confirm):  # noqa: F811
     import asyncio
+    import logging
+    import re
     from unittest.mock import Mock
 
     from dj_digger import auth
@@ -330,6 +332,7 @@ def test_legacy_remote_destination_verified_before_confirmation(backend, monkeyp
     get.assert_not_called()
     resolve.assert_not_called()
 
+    caplog.set_level(logging.INFO, logger='dj_digger')
     result = asyncio.run_coroutine_threadsafe(worker.add_to_soundcloud_playlist(source, [track], confirm=confirm), worker.loop)
     if actual_owner != 1 or slug != 'mine':
         with pytest.raises(ValueError, match='confirm the playlist and its owner'):
@@ -346,6 +349,11 @@ def test_legacy_remote_destination_verified_before_confirmation(backend, monkeyp
     older.session.assert_not_called()
     session.submit.assert_not_called()  # A confirmed duplicate or rejected ownership never writes.
     session.close.assert_called_once()
+    boundaries = [r.getMessage() for r in caplog.records if 'name=SoundCloud playlist sync' in r.getMessage()]
+    assert len(boundaries) == 2
+    op = re.search(r'op=([0-9a-f]{8})', boundaries[0])[1]
+    assert boundaries[1].startswith(f'Operation ended: op={op} name=SoundCloud playlist sync')
+    assert 'elapsed=' in boundaries[1] and 'soundcloud.com' not in '\n'.join(boundaries)
 
 
 def test_folder_menu_pins_unpins_and_unhides_the_folder_it_names(backend, tmp_path):  # noqa: F811
@@ -477,7 +485,7 @@ def test_qml_sidebar_sections_filter_keyboard_menus_and_track_drop(app, tmp_path
         QTest.mouseClick(window, Qt.LeftButton, pos=center(mine))
         QTest.mouseClick(window, Qt.LeftButton, Qt.ControlModifier, center(other))
         assert qml('root.selectedPlaylists.join("|")') == f'{local}|{remote}'
-        qml(f'root.playlistMenuAt("{local}"); playlistMenu.itemAt(7).triggered(); playlistMenu.close()')
+        qml(f'root.playlistMenuAt("{local}"); playlistMenu.itemAt(8).triggered(); playlistMenu.close()')
         assert bridge.backend.calls[-1] == ('delete_playlist', {'sources': [local, remote]})
         # A long press opens the menu without opening the playlist.
         calls = len(bridge.backend.calls)
@@ -493,6 +501,8 @@ def test_qml_sidebar_sections_filter_keyboard_menus_and_track_drop(app, tmp_path
         assert qml('playlistMenu.itemAt(1).visible') and not qml('playlistMenu.itemAt(4).visible')
         # Only a local playlist's files can be exported from here.
         assert qml('playlistMenu.itemAt(5).text') == 'Export audio…' and not qml('playlistMenu.itemAt(5).visible')
+        # Sync with SoundCloud… only for a set the signed-in account owns, which this one is not.
+        assert qml('playlistMenu.itemAt(6).text') == 'Sync with SoundCloud…' and not qml('playlistMenu.itemAt(6).visible')
         qml('playlistMenu.itemAt(1).triggered(); playlistMenu.close()')
         assert bridge.backend.calls[-1] == ('refresh', {'source': remote})
         qml(f'root.playlistMenuAt("{remote}"); playlistMenu.itemAt(2).triggered(); playlistMenu.close()')

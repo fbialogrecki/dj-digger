@@ -4,10 +4,12 @@ import threading
 from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 
-from PySide6.QtCore import Property, QDir, QModelIndex, QSortFilterProxyModel, QTimer, Signal
+from PySide6.QtCore import Property, QDir, QModelIndex, QSortFilterProxyModel, Qt, QTimer, Signal
+from PySide6.QtGui import QStandardItem, QStandardItemModel
 from PySide6.QtWidgets import QFileSystemModel
 
 from ..services.local_library import _is_audio_entry
+from ..volumes import within
 
 # A folder with no audio among this many entries below it is treated as having none.
 SCAN_LIMIT = 20000
@@ -19,6 +21,7 @@ class DirectoryModel(QFileSystemModel):
     def __init__(self, parent=None):
         super().__init__(parent)
         self._revision = 0
+        self.protected = ()
         self.setReadOnly(True)
         self.setFilter(QDir.Filter.Dirs | QDir.Filter.NoDotAndDotDot)
         # Windows dot directories need name filtering in addition to Hidden attributes.
@@ -36,21 +39,85 @@ class DirectoryModel(QFileSystemModel):
 
     def hasChildren(self, parent=QModelIndex()):
         if parent.isValid():
+            if self.is_protected(self.filePath(parent)):
+                return False
             if self.canFetchMore(parent):
                 self.fetchMore(parent)  # QFileSystemModel enumerates in its own thread.
             return self.rowCount(parent) > 0
         return super().hasChildren(parent)
 
+    def is_protected(self, path):
+        return any(within(path, root) for root in self.protected)
+
+    def canFetchMore(self, parent):
+        return not self.is_protected(self.filePath(parent)) and super().canFetchMore(parent)
+
+
+class VolumeDirectoryModel(QStandardItemModel):
+    """Value-only tree. A requested node receives one list of direct children."""
+    PATH = Qt.ItemDataRole.UserRole + 1
+
+    def __init__(self, path, parent=None):
+        super().__init__(parent)
+        self.nodes = {}
+        self.loaded = set()
+        self.appendRow(self.item_for(path))
+
+    def roleNames(self):
+        return {Qt.ItemDataRole.DisplayRole: b'fileName', self.PATH: b'filePath'}
+
+    def item_for(self, path):
+        item = QStandardItem(os.path.basename(path) or path)
+        item.setData(path, self.PATH)
+        self.nodes[path] = item
+        return item
+
+    def index_for(self, path):
+        item = self.nodes.get(path)
+        return item.index() if item else QModelIndex()
+
+    def replace_children(self, path, children):
+        parent = self.nodes.get(path)
+        if parent is None:
+            return False
+        wanted = set(children)
+        # Keep indexes and expansion state for surviving children.
+        for row in range(parent.rowCount() - 1, -1, -1):
+            old = parent.child(row).data(self.PATH)
+            if old not in wanted:
+                for key in list(self.nodes):
+                    if within(key, old):
+                        self.nodes.pop(key)
+                        self.loaded.discard(key)
+                parent.removeRow(row)
+        for row, child in enumerate(children):
+            if child not in self.nodes:
+                parent.insertRow(row, self.item_for(child))
+        self.loaded.add(path)
+        return True
+
+    def matches(self, index, text):
+        pending = [index]
+        text = text.casefold()
+        while pending:
+            current = pending.pop()
+            if text in (self.data(current) or '').casefold():
+                return True
+            pending.extend(self.index(row, 0, current) for row in range(self.rowCount(current)))
+        return False
+
 
 NONE, NESTED, OWN = 'none', 'nested', 'own'
 
 
-def has_audio(path, stop):
+def has_audio(path, stop, protected=()):
     """OWN when ``path`` holds an audio file itself, NESTED when only a visible folder
     below it does, else NONE; the folder itself is read whole before any below it."""
     pending, seen = deque([path]), 0
     while pending and not stop.is_set():
         current = pending.popleft()
+        if any(within(current, root) for root in protected):
+            continue
         try:
             with os.scandir(current) as entries:
                 for entry in entries:
@@ -75,7 +142,7 @@ class MusicFolders(QSortFilterProxyModel):
     above them always show, so every root keeps its place in the tree, unless hidden.
     """
     changed = Signal()
-    _found = Signal(str, str)
+    _found = Signal(str, str, int)
 
     def __init__(self, source, parent=None):
         super().__init__(parent)
@@ -85,9 +152,12 @@ class MusicFolders(QSortFilterProxyModel):
         self._roots = set()
         self._hidden = set()
         self._revision = 0
+        self._epoch = 0
         self._stop = threading.Event()
         self._pool = ThreadPoolExecutor(2, thread_name_prefix='music-folders')
         self._found.connect(self._remember)
+        # A native row signal can arrive inside index creation or proxy refiltering.
+        self._notify = QTimer(self, singleShot=True, timeout=self._publish_revision)
         # Results arrive one by one; the tree is filtered again once they settle.
         self._settle = QTimer(self, singleShot=True, interval=100, timeout=self._refilter)
         # ponytail: folders without music of their own are checked again every 30 s, so a download
@@ -114,6 +184,18 @@ class MusicFolders(QSortFilterProxyModel):
         self._hidden = {self._identity(path) for path in paths}
         self._refilter()
 
+    def set_protected(self, paths):
+        source = self.sourceModel()
+        protected = tuple(paths)
+        if protected == source.protected:
+            return
+        source.protected = protected
+        self._epoch += 1
+        self._pending.clear()
+        self._audio = {path: found for path, found in self._audio.items()
+                       if not any(within(path, root) or within(root, path) for root in protected)}
+        self._refilter()
+
     def is_hidden(self, path):
         return self._identity(path) in self._hidden
 
@@ -125,21 +207,28 @@ class MusicFolders(QSortFilterProxyModel):
         index = self.sourceModel().index(row, 0, parent)
         path = self.sourceModel().filePath(index)
         identity = self._identity(path)
-        if identity in self._hidden:
+        if identity in self._hidden or self.sourceModel().is_protected(identity):
             return False
-        if any(root == identity or root.startswith(identity.rstrip(os.sep) + os.sep) for root in self._roots):
+        if any(within(root, identity) for root in self._roots):
             return True
+        if not any(within(identity, root) for root in self._roots):
+            return False
         if identity not in self._audio:
             self._scan(identity, path)
             return False
         return self._audio[identity] != NONE
 
     def _scan(self, identity, path):
-        if identity not in self._pending and not self._stop.is_set():
+        source = self.sourceModel()
+        if identity not in self._pending and not self._stop.is_set() and not source.is_protected(identity):
             self._pending.add(identity)
-            self._pool.submit(lambda: self._stop.is_set() or self._found.emit(identity, has_audio(path, self._stop)))
+            epoch, protected = self._epoch, source.protected
+            self._pool.submit(lambda: self._stop.is_set() or epoch != self._epoch
+                              or self._found.emit(identity, has_audio(path, self._stop, protected), epoch))
 
-    def _remember(self, identity, found):
+    def _remember(self, identity, found, epoch):
+        if epoch != self._epoch:
+            return
         self._pending.discard(identity)
         if self._audio.get(identity) != found:
             self._audio[identity] = found
@@ -147,7 +236,7 @@ class MusicFolders(QSortFilterProxyModel):
 
     def _check_empty(self):
         for identity, found in list(self._audio.items()):
-            if found != OWN:
+            if found != OWN and any(within(identity, root) for root in self._roots):
                 self._scan(identity, identity)
 
     def _refilter(self):
@@ -156,6 +245,10 @@ class MusicFolders(QSortFilterProxyModel):
         self._source_changed()
 
     def _source_changed(self, *args):
+        if not self._stop.is_set():
+            self._notify.start()
+
+    def _publish_revision(self):
         self._revision += 1
         self.changed.emit()
 
@@ -184,5 +277,7 @@ class MusicFolders(QSortFilterProxyModel):
 
     def stop(self):
         self._stop.set()
+        self._notify.stop()
+        self._settle.stop()
         self._recheck.stop()
         self._pool.shutdown(wait=False, cancel_futures=True)

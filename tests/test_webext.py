@@ -12,13 +12,14 @@ import tempfile
 import threading
 import time
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from multiprocessing import connection as mpc
 from pathlib import Path
 
 import pytest
 
 from dj_digger.automation_errors import AutomationError
-from dj_digger.webext import host, link, register
+from dj_digger.webext import host, link, page, register
 
 POSIX = os.name != "nt"
 ROOT = Path(__file__).resolve().parents[1]
@@ -242,6 +243,33 @@ def test_request_response_round_trip(listener, address):
     client.close()
 
 
+def test_guarded_send_does_not_hold_state_for_reply_or_callback(listener, address):
+    with connect(address, {**HELLO, 'permissions': True}) as client, listener.session(2) as session:
+        callback_done = threading.Event()
+        followup = []
+
+        def on_reply(_frame):
+            followup.append(session.submit('ordinary'))
+            callback_done.set()
+
+        rid, future = session.submit('guarded', on_reply=on_reply,
+                                     required_hello={'instance': HELLO['instance'], 'permissions': True})
+        assert recv(client) == {'id': rid, 'cmd': 'guarded', 'args': {}}
+        # A processed permission change cannot prevent an already-sent reply or
+        # change the semantics of an ordinary request from its callback.
+        client.send_bytes(b'{"event":"permissions","granted":false}')
+        with listener._cond:
+            assert listener._cond.wait_for(lambda: session.connection.hello['permissions'] is False, 3)
+        assert not future.done()
+        client.send_bytes(json.dumps({'id': rid, 'ok': True, 'result': 'answered'}).encode())
+        assert future.result(3) == 'answered' and callback_done.wait(3)
+        ordinary_id, ordinary_reply = followup[0]
+        assert recv(client) == {'id': ordinary_id, 'cmd': 'ordinary', 'args': {}}
+        client.send_bytes(json.dumps({'id': ordinary_id, 'ok': True, 'result': 'also answered'}).encode())
+        assert ordinary_reply.result(3) == 'also answered'
+        assert not session.connection._pending and not client.poll(0)
+
+
 def test_error_reply_raises_extension_error(listener, address):
     client = connect(address)
     session = listener.session(2)
@@ -262,6 +290,76 @@ def test_timeout_cancels_the_command(listener, address):
     sent = recv(client)
     cancel = recv(client)
     assert cancel == {"cmd": "cancel", "args": {"id": sent["id"]}}
+
+
+HANDOFF_URLS = ("https://hypeddit.com/track/gate", "https://test.bandcamp.com/track/track")
+
+
+@pytest.mark.parametrize(("reply", "expected"), [
+    ({"ok": True, "result": {"opened": 1, "grouped": True}}, (1, True)),
+    ({"ok": True, "result": {"opened": 0, "grouped": False}}, (0, False)),
+    ({"ok": False, "error": {"code": "unknown_cmd"}}, "unknown_cmd"),
+    ({"ok": False, "error": {"code": "no_window"}}, "no_window"),
+    ({"ok": False, "error": {"code": "internal"}}, "internal"),
+    ({"ok": True, "result": {"opened": True, "grouped": True}}, None),
+    ({"ok": True, "result": {"opened": 0, "grouped": True}}, None),
+    ({"ok": True, "result": {"opened": 3, "grouped": False}}, None),
+    ({"ok": True, "result": {"opened": 1, "grouped": 1}}, None),
+    ({"ok": 1, "result": {"opened": 1, "grouped": True}}, None),
+    ({"error": {"code": "unknown_cmd"}}, None),
+])
+def test_handoff_uses_one_listener_command_and_checks_confirmation(listener, address, reply, expected):
+    with connect(address) as client, ThreadPoolExecutor() as pool:
+        future = pool.submit(page.hand_off, HANDOFF_URLS, listener=listener)
+        request = recv(client)
+        assert request == {"id": request["id"], "cmd": "tabs.handoff", "args": {"urls": list(HANDOFF_URLS)}}
+        client.send_bytes(json.dumps({"id": request["id"], **reply}).encode())
+        if isinstance(expected, tuple):
+            assert future.result(3) == page.HandoffResult(*expected)
+        elif isinstance(expected, str):
+            with pytest.raises(link.ExtensionError) as exc:
+                future.result(3)
+            assert exc.value.code == expected
+        else:
+            with pytest.raises(AutomationError, match="confirm|invalid") as exc:
+                future.result(3)
+            assert not isinstance(exc.value, link.ExtensionError)
+        assert not client.poll(0.05)
+
+
+@pytest.mark.parametrize("disconnect", [False, True])
+def test_handoff_timeout_or_disconnect_has_no_replay(listener, address, monkeypatch, disconnect):
+    monkeypatch.setattr(page, "DEFAULT_TIMEOUT", 0.2)
+    with connect(address) as client, ThreadPoolExecutor() as pool:
+        future = pool.submit(page.hand_off, HANDOFF_URLS, listener=listener)
+        request = recv(client)
+        assert request["cmd"] == "tabs.handoff"
+        if disconnect:
+            client.close()
+        with pytest.raises(AutomationError, match="in time|restarted"):
+            future.result(3)
+        if not disconnect:
+            assert recv(client) == {"cmd": "cancel", "args": {"id": request["id"]}}
+            assert not client.poll(0.05)
+
+
+def test_handoff_missing_connection_and_invalid_input_are_pre_dispatch(listener, address):
+    with pytest.raises(link.ExtensionMissing):
+        page.hand_off(HANDOFF_URLS, listener=listener)
+    with connect(address) as client:
+        with pytest.raises(ValueError, match="public pages"):
+            page.hand_off((HANDOFF_URLS[0], HANDOFF_URLS[1] + "?secret=private"), listener=listener)
+        assert not client.poll(0.05)
+
+
+def test_handoff_withheld_site_access_is_a_connected_pre_dispatch_refusal(listener, address):
+    with connect(address, {**HELLO, "permissions": False}) as client:
+        with pytest.raises(link.ExtensionMissing) as exc:
+            page.hand_off(HANDOFF_URLS, listener=listener)
+        assert str(exc.value) == link.SITE_ACCESS
+        connection, = listener.connections()
+        assert connection.compatible and connection.hello["permissions"] is False
+        assert not client.poll(0.1)
 
 
 def test_cancelled_future_sends_cancel_and_late_reply_reaches_on_reply(listener, address):
@@ -378,6 +476,21 @@ def test_playlist_import_replies_only_to_the_requesting_connection(listener, add
     assert not second.poll(0.05)
     first.close()
     second.close()
+
+
+def test_playlist_change_hint_passes_only_a_plain_set_url(listener, address):
+    seen = []
+    listener.on_playlist_changed = seen.append
+    client = connect(address)
+    for url in ("https://soundcloud.com/a/sets/b/s-SECRET", "http://soundcloud.com/a/sets/b", "https://soundcloud.com/a",
+                ["x"], "https://soundcloud.com/a/sets/b?x=1", "https://soundcloud.com/a/sets/b"):
+        client.send_bytes(json.dumps({"event": "playlist.changed", "url": url}).encode())
+    client.send_bytes(json.dumps({"event": "playlist.changed", "url": "https://soundcloud.com/c/sets/d"}).encode())
+    deadline = time.monotonic() + 3
+    while len(seen) < 2 and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert seen == ["https://soundcloud.com/a/sets/b", "https://soundcloud.com/c/sets/d"]
+    client.close()
 
 
 def test_player_state_goes_to_every_compatible_browser_and_to_later_hellos(listener, address):
@@ -571,6 +684,9 @@ def test_listener_creates_a_private_socket_directory(tmp_path, monkeypatch):
 def test_webext_sources_never_use_the_pickling_connection_api():
     for path in (ROOT / "dj_digger" / "webext").glob("*.py"):
         text = path.read_text(encoding="utf-8")
+        if path.name == "link.py":
+            # Only the explicit native socket method, never an mpc Connection method.
+            text = text.replace("socket.socket.send(sock, data, socket.MSG_DONTWAIT | socket.MSG_NOSIGNAL)", "")
         assert ".send(" not in text and ".recv(" not in text, path
 
 

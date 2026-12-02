@@ -167,6 +167,98 @@ def test_added_folder_is_opened_and_saved_without_duplicates(backend, tmp_path):
     assert worker.services.config.pinned_directories == [str(folder)]
 
 
+def test_pinned_folders_lead_sidebar_roots_after_add_folder_and_restart(app, tmp_path, monkeypatch):
+    from PySide6.QtCore import QUrl
+    from PySide6.QtTest import QTest
+
+    from dj_digger.gui.bridge import Bridge
+
+    for name in ('XDG_DATA_HOME', 'XDG_CONFIG_HOME', 'XDG_CACHE_HOME', 'XDG_STATE_HOME'):
+        monkeypatch.setenv(name, str(tmp_path / name))
+    home = tmp_path.resolve() / 'home'
+    for name in ('Downloads', 'Music', 'B', 'A'):
+        (home / name).mkdir(parents=True)
+
+    def services():
+        return ApplicationServices(state=TrackState(tmp_path / 'test.sqlite'), config=AppConfig(tmp_path / 'config.json'))
+
+    def start():
+        sent = []
+        bridge = Bridge(None, backend_factory=lambda emit: Backend(lambda kind, value: (sent.append(kind), emit(kind, value)), services),
+                        home_path=home)
+        wait(bridge, lambda: 'sidebar' in sent)
+        return bridge
+
+    def wait(bridge, done):
+        deadline = time.monotonic() + 10
+        while not done() and time.monotonic() < deadline:
+            QTest.qWait(10)
+        assert done()
+
+    def stop(bridge):
+        bridge.backend.close()
+        bridge.backend.thread.join(timeout=10)
+        assert not bridge.backend.thread.is_alive()
+
+    def root(name, kind='custom'):
+        return dict(path=str(home / name), kind=kind)
+
+    defaults = [root('Downloads', 'downloads'), root('Music', 'music')]
+    bridge = start()
+    try:
+        assert bridge.directoryRoots == defaults
+        # Added folders come first in the order they were saved, before both defaults.
+        steps = (('B', [root('B'), *defaults]), ('A', [root('B'), root('A'), *defaults]),
+                 # Pinning Music moves it, once and still as Music, to its saved place.
+                 ('Music', [root('B'), root('A'), root('Music', 'music'), root('Downloads', 'downloads')]))
+        for name, expected in steps:
+            bridge.addFolder(QUrl.fromLocalFile(str(home / name)).toString())
+            wait(bridge, lambda: bridge.directoryRoots == expected)
+    finally:
+        stop(bridge)
+    assert AppConfig(tmp_path / 'config.json').pinned_directories == [str(home / name) for name in ('B', 'A', 'Music')]
+    # A restart reads the saved list from config and shows the same roots from the startup sidebar.
+    bridge = start()
+    try:
+        wait(bridge, lambda: bridge.directoryRoots == expected)
+    finally:
+        stop(bridge)
+
+
+def test_pinned_default_folders_keep_their_kind(app, tmp_path):
+    from dj_digger.gui.bridge import Bridge
+
+    class PassiveBackend:
+        def __init__(self, emit):
+            pass
+
+        def submit(self, *args):
+            pass
+
+    home = tmp_path / 'home'
+    downloads, music, sets = home / 'Downloads', home / 'Music', home / 'Sets'
+    for folder in (downloads, music, sets, home / '.hidden'):
+        folder.mkdir(parents=True)
+    bridge = Bridge(None, backend_factory=PassiveBackend, home_path=home)
+
+    def roots(pinned, hidden=()):
+        bridge.receive('sidebar', {'items': [], 'pinned': pinned, 'hidden': list(hidden)})
+        return [(Path(root['path']), root['kind']) for root in bridge.directoryRoots]
+
+    # Spellings of one folder are one root; the first accepted one keeps the place and the default's kind.
+    assert roots(['', str(sets), str(music) + os.sep, str(sets / '..' / 'Music'), str(home / '.hidden')]) == [
+        (sets, 'custom'), (music, 'music'), (downloads, 'downloads')]
+    # A hidden folder stays out whether pinned or default.
+    assert roots([str(music), str(sets)], hidden=[str(music)]) == [(sets, 'custom'), (downloads, 'downloads')]
+    # Downloads wins when Downloads and Music are one folder.
+    bridge._default_roots = [str(music), str(music)]
+    assert roots([]) == roots([str(music)]) == [(music, 'downloads')]
+    # Without a Downloads location, Music is still Music.
+    bridge._default_roots = ['', str(music)]
+    assert roots([str(sets)]) == [(sets, 'custom'), (music, 'music')]
+    assert roots([str(music), str(sets)]) == [(music, 'music'), (sets, 'custom')]
+
+
 def test_stale_folder_results_do_not_replace_new_view(backend, tmp_path):
     worker, events = backend
     entered, release = threading.Event(), threading.Event()
@@ -199,18 +291,78 @@ def test_shutdown_dismisses_pending_confirmation(backend):
     assert question['id'] not in worker.questions
 
 
-def test_gui_starts_and_closes_without_real_user_state(tmp_path):
+@pytest.mark.parametrize('failure', [None, 'window', 'services'])
+def test_gui_startup_boundaries_with_temporary_state(tmp_path, failure):
+    import re
+
     env = dict(os.environ, HOME=str(tmp_path), USERPROFILE=str(tmp_path),
                LOCALAPPDATA=str(tmp_path / 'local'), APPDATA=str(tmp_path / 'roaming'),
                QT_QPA_PLATFORM='offscreen')
     for name in ('XDG_DATA_HOME', 'XDG_CONFIG_HOME', 'XDG_CACHE_HOME', 'XDG_STATE_HOME'):
         env[name] = str(tmp_path / name)
-    command = [sys.executable, '-c', 'from dj_digger.gui import main; raise SystemExit(main())', '--smoke-test']
+    source = """
+import sys
+from functools import partial
+from dj_digger.gui import main
+
+def fail(*args, **kwargs):
+    raise ValueError('SYNTHETIC_PRIVATE_STARTUP_DETAIL')
+
+if sys.argv[1] == 'window':
+    from PySide6 import QtQml
+    QtQml.QQmlApplicationEngine = fail
+elif sys.argv[1] == 'services':
+    from dj_digger.gui import backend
+    backend.Backend = partial(backend.Backend, services_factory=fail)
+raise SystemExit(main())
+"""
+    command = [sys.executable, '-c', source, failure or 'success', '--smoke-test']
     result = subprocess.run(command, env=env, text=True, capture_output=True, timeout=20)
-    assert result.returncode == 0, result.stderr
+    assert result.returncode == (1 if failure == 'window' else 0), result.stderr
     for error in ('TypeError', 'ReferenceError', 'failed to load'):
         assert error not in result.stderr, result.stderr
-    assert json.loads((Path(env['XDG_CONFIG_HOME']) / 'dj-digger/gui.json').read_text())['theme'] == 'system'
+    if failure is None:
+        assert json.loads((Path(env['XDG_CONFIG_HOME']) / 'dj-digger/gui.json').read_text())['theme'] == 'system'
+    log_dir = tmp_path / 'local/dj-digger/Logs' if sys.platform == 'win32' else (
+        tmp_path / 'Library/Logs/dj-digger' if sys.platform == 'darwin' else Path(env['XDG_STATE_HOME']) / 'dj-digger')
+    log = ''.join(path.read_text(encoding='utf-8') for path in (log_dir / 'daily').glob('*.log'))
+    assert 'SYNTHETIC_PRIVATE_STARTUP_DETAIL' not in log + result.stderr
+    phases = ['window'] if failure == 'window' else ['window', 'services']
+    for phase in phases:
+        lines = [line for line in log.splitlines() if 'Desktop startup ' in line and f'phase={phase}' in line]
+        start, end = lines
+        run, startup = re.search(r'run=([a-f0-9]{8}).*started: startup=([a-f0-9]{8})', start).groups()
+        outcome = 'failed type=ValueError' if failure == phase else 'ready'
+        assert f'run={run}' in end and f'ended: startup={startup} phase={phase} outcome={outcome} elapsed=' in end
+    assert 'Stopping dj-digger; uptime=' in log
+
+
+@pytest.mark.parametrize('saved', [None, 'WARNING'])
+def test_fresh_gui_startup_uses_the_saved_log_level(tmp_path, saved):
+    env = dict(os.environ, HOME=str(tmp_path), USERPROFILE=str(tmp_path),
+               LOCALAPPDATA=str(tmp_path / 'local'), APPDATA=str(tmp_path / 'roaming'),
+               QT_QPA_PLATFORM='offscreen')
+    for name in ('XDG_DATA_HOME', 'XDG_CONFIG_HOME', 'XDG_CACHE_HOME', 'XDG_STATE_HOME'):
+        env[name] = str(tmp_path / name)
+    config = Path(env['XDG_CONFIG_HOME']) / 'dj-digger/config.json'
+    if saved:
+        config.parent.mkdir(parents=True)
+        config.write_text(json.dumps({'log_level': saved, 'onboarded': True}))
+    source = """
+import logging, sys
+from dj_digger.gui import main
+code = main()
+logging.getLogger('urllib3.connectionpool').warning('dependency-after-exit')
+raise SystemExit(code)
+"""
+    result = subprocess.run([sys.executable, '-c', source, '--smoke-test'], env=env, text=True, capture_output=True, timeout=20)
+    assert result.returncode == 0, result.stderr
+    log_dir = tmp_path / 'local/dj-digger/Logs' if sys.platform == 'win32' else (
+        tmp_path / 'Library/Logs/dj-digger' if sys.platform == 'darwin' else Path(env['XDG_STATE_HOME']) / 'dj-digger')
+    log = ''.join(path.read_text(encoding='utf-8') for path in (log_dir / 'daily').glob('*.log'))
+    assert ('Starting dj-digger' in log, 'Desktop startup ended' in log, 'Stopping dj-digger' in log) == ((not saved,) * 3)
+    assert 'dependency' not in log
+    assert json.loads(config.read_text())['log_level'] == (saved or 'INFO')
 
 
 def test_finished_progress_emits_redraw_even_if_row_data_is_unchanged(app):
@@ -439,6 +591,204 @@ def test_form_reopens_with_entered_values_until_valid(backend, tmp_path):
     wait_event(events, 'dismiss')
     wait_event(events, 'sidebar')
     assert worker.services.config.user_email == 'dj@example.com'
+
+
+def settings_answer(worker, events, tmp_path, **changes):
+    worker.submit('settings', {})
+    question = wait_event(events, 'question')
+    answer = {f['name']: f['value'] for f in question['fields']}
+    worker.answer(question['id'], dict(answer, download_directory=str(tmp_path), **changes))
+    return question
+
+
+def test_settings_save_and_apply_every_log_level_in_the_same_run(backend, tmp_path):
+    import logging
+
+    from dj_digger.config import LOG_LEVELS
+    from dj_digger.logging_setup import DiagnosticHandler, configure_logging
+    worker, events = backend
+    path = configure_logging('INFO', str(tmp_path / 'desktop.log'))
+    handler = next(h for h in logging.getLogger().handlers if isinstance(h, DiagnosticHandler))
+    previous = 'INFO'
+    for level in [*LOG_LEVELS, 'INFO']:
+        question = settings_answer(worker, events, tmp_path, log_level=level)
+        names = [f['name'] for f in question['fields']]
+        assert names[names.index('log_level') - 1] == 'section_diagnostics'
+        choice = question['fields'][names.index('log_level')]
+        assert (choice['kind'], choice['label'], choice['value']) == ('choice', 'Log level', previous)
+        assert choice['options'] == [[name, name] for name in LOG_LEVELS]
+        wait_event(events, 'sidebar')
+        assert json.loads((tmp_path / 'config.json').read_text())['log_level'] == worker.services.config.log_level == level
+        assert handler.level == getattr(logging, level)
+        previous = level
+    assert path.read_text().count('Starting dj-digger') == 1
+    assert next(h for h in logging.getLogger().handlers if isinstance(h, DiagnosticHandler)) is handler
+
+
+@pytest.mark.parametrize('fail_export', [False, True], ids=['saved', 'write-failed'])
+def test_export_decks_interleave_with_a_preferences_log_level_save(backend, tmp_path, monkeypatch, fail_export):
+    import logging
+    import wave
+
+    from dj_digger import config as config_module
+    from dj_digger import export
+    from dj_digger.decks import DECK_GROUPS, Profile
+    from dj_digger.logging_setup import DiagnosticHandler, configure_logging
+    from dj_digger.models import Track
+    from dj_digger.rows import Row
+
+    worker, events = backend
+    config, accounts = worker.services.config, worker.services.accounts
+    old_decks = list(config.export_decks)
+    assert run_in(worker, worker.io(accounts.save_preferences, {'export_decks': old_decks})).result(timeout=10)
+    configure_logging('INFO', str(tmp_path / 'desktop.log'))
+    handler = next(h for h in logging.getLogger('dj_digger').handlers if isinstance(h, DiagnosticHandler))
+    track_path = tmp_path / 'fixture.wav'
+    with wave.open(str(track_path), 'wb') as audio:
+        audio.setparams((2, 2, 44100, 0, 'NONE', 'not compressed'))
+        audio.writeframes(b'\0' * 1764)
+    track = Track('Fixture audio', '', id=1, local_path=str(track_path))
+    worker.rows = [Row(0, track, [])]
+    monkeypatch.setattr(export, 'probe', lambda *_args: dict(Profile('wav', bits=16, rate=44100).media(), duration=.01))
+
+    group = next(i for i, group in enumerate(DECK_GROUPS) if 'XDJ-AERO' in group)
+    decks = list(DECK_GROUPS[group])
+    prefs_writing, release, export_saving = (threading.Event() for _ in range(3))
+    write, save = config_module.write_private_json, accounts.save_preferences
+
+    def controlled_write(path, payload, **kwargs):
+        if path == config.path:
+            if payload['export_decks'] == old_decks and payload['log_level'] == 'DEBUG':
+                prefs_writing.set()
+                assert release.wait(10)
+            if fail_export and payload['export_decks'] == decks:
+                raise OSError('fixture write refused')
+        return write(path, payload, **kwargs)
+
+    def capture_patch(values):
+        if 'export_decks' in values:
+            assert values == {'export_decks': decks}
+            assert threading.current_thread() is not worker.thread
+            export_saving.set()
+        return save(values)
+
+    monkeypatch.setattr(config_module, 'write_private_json', controlled_write)
+    monkeypatch.setattr(accounts, 'save_preferences', capture_patch)
+    exporting = run_in(worker, worker.dispatch('export', {'keys': [track.key], 'generation': worker.generation}))
+    form = wait_event(events, 'question')
+    assert form['title'] == 'Export audio'
+    settings_answer(worker, events, tmp_path, log_level='DEBUG')
+    try:
+        assert prefs_writing.wait(10)
+        worker.answer(form['id'], dict(decks=[str(group)], format='auto', folder=str(tmp_path), mode='copy'))
+        assert export_saving.wait(10)
+        saved = json.loads(config.path.read_text())
+        assert saved['export_decks'] == config.export_decks == old_decks
+        assert saved['log_level'] == config.log_level == 'INFO' and handler.level == logging.INFO
+    finally:
+        release.set()
+
+    review = wait_event(events, 'question')
+    assert review['title'] == 'Review export'
+    lines = review['fields'][0]['value'].splitlines()
+    assert [line.split(':', 1)[0] for line in lines if line.endswith(': compatible')] == decks
+    saved = json.loads(config.path.read_text())
+    assert saved['export_decks'] == config.export_decks == (old_decks if fail_export else decks)
+    assert saved['log_level'] == config.log_level == 'DEBUG' and handler.level == logging.DEBUG
+    worker.answer(review['id'], None)
+    exporting.result(timeout=10)
+
+
+def test_settings_reject_an_unknown_log_level(backend, tmp_path):
+    worker, events = backend
+    settings_answer(worker, events, tmp_path, log_level='TRACE')
+    retry = wait_event(events, 'question')
+    assert retry['error'] == 'Log level'
+    assert worker.services.config.log_level == 'INFO'
+
+
+def test_cart_version_setting_defaults_saves_reloads_and_reaches_the_cart_batch(backend, tmp_path, monkeypatch):
+    from dj_digger.cart_models import CartBatchOutcome
+    from dj_digger.stores import bandcamp
+    worker, events = backend
+    question = settings_answer(worker, events, tmp_path, cart_version='original')
+    names = [f['name'] for f in question['fields']]
+    choice = question['fields'][names.index('cart_version')]
+    assert names.index('section_gates') < names.index('cart_version') < names.index('section_folders')
+    assert (choice['kind'], choice['value']) == ('choice', 'extended')
+    assert choice['options'] == [['extended', 'Extended Mix'], ['original', 'Original Mix']]
+    wait_event(events, 'sidebar')
+    assert json.loads((tmp_path / 'config.json').read_text())['cart_version'] == 'original'
+    assert AppConfig(tmp_path / 'config.json').cart_version == 'original'
+    worker.submit('settings', {})
+    reopened = wait_event(events, 'question')
+    assert next(f for f in reopened['fields'] if f['name'] == 'cart_version')['value'] == 'original'
+    worker.answer(reopened['id'], None)
+    settings_answer(worker, events, tmp_path, cart_version='remix')
+    retry = wait_event(events, 'question')
+    assert retry['error'] == 'Track version to add to the cart'
+    worker.answer(retry['id'], None)
+    assert worker.services.config.cart_version == 'original'
+
+    # The real session reads the saved choice per batch; only its browser steps are faked.
+    session, seen = worker.services.cart, []
+    async def pages(count=2):
+        return []
+    async def preflight(requests, pages, cancel, progress):
+        seen.append(bandcamp.CART_VERSION.get())
+        return CartBatchOutcome(())
+    monkeypatch.setattr(session, '_work_pages', pages)
+    monkeypatch.setattr(session, '_preflight_batch', preflight)
+    worker.rows = online_rows(1)
+    worker.submit('cart', {'keys': ['1'], 'generation': 0})
+    worker.answer(wait_event(events, 'question')['id'], None)
+    assert seen == ['original']
+
+
+def test_a_failed_settings_save_has_no_partial_effect(backend, tmp_path, monkeypatch):
+    import logging
+
+    from dj_digger.logging_setup import DiagnosticHandler, configure_logging
+    worker, events = backend
+    configure_logging('INFO', str(tmp_path / 'desktop.log'))
+    handler = next(h for h in logging.getLogger().handlers if isinstance(h, DiagnosticHandler))
+    worker.services.config.first_run = True
+    saved = (tmp_path / 'config.json').read_text()
+    def refuse(*args, **kwargs):
+        raise OSError('read-only')
+    monkeypatch.setattr('dj_digger.config.write_private_json', refuse)
+    settings_answer(worker, events, tmp_path, log_level='DEBUG', user_name='Changed')
+    assert next_of(events, 'error', 'presentation')[1] == {'text': 'Could not save preferences'}
+    config = worker.services.config
+    assert (config.log_level, config.user_name, config.first_run) == ('INFO', 'Music Listener', True)
+    assert (tmp_path / 'config.json').read_text() == saved
+    assert handler.level == logging.INFO
+
+
+def test_a_cancelled_settings_save_still_lands_and_applies(backend, tmp_path, monkeypatch):
+    import logging
+    import threading
+
+    from dj_digger import config as config_module
+    from dj_digger.logging_setup import DiagnosticHandler, configure_logging
+    worker, _ = backend
+    configure_logging('INFO', str(tmp_path / 'desktop.log'))
+    handler = next(h for h in logging.getLogger().handlers if isinstance(h, DiagnosticHandler))
+    entered, release, real = threading.Event(), threading.Event(), config_module.write_private_json
+    def slow(*args, **kwargs):
+        entered.set()
+        release.wait(10)
+        return real(*args, **kwargs)
+    monkeypatch.setattr(config_module, 'write_private_json', slow)
+    future = run_in(worker, worker.io(worker.services.accounts.save_preferences, {'log_level': 'DEBUG'}))
+    assert entered.wait(10)
+    future.cancel()
+    release.set()
+    deadline = time.monotonic() + 10
+    while worker.services.config.log_level != 'DEBUG' and time.monotonic() < deadline:
+        time.sleep(.01)
+    assert json.loads((tmp_path / 'config.json').read_text())['log_level'] == 'DEBUG'
+    assert handler.level == logging.DEBUG
 
 
 def test_settings_show_placeholder_email_as_empty(backend, tmp_path):
@@ -1157,11 +1507,13 @@ def test_play_loading_is_announced_before_preparation_and_cleared_by_the_current
     first_play = asyncio.run_coroutine_threadsafe(worker.action_play({'generation': 0, 'keys': [first.key]}), worker.loop)
     try:
         assert wait_event(events, 'playLoading') == {'key': first.key}
+        assert wait_event(events, 'media') == dict(epoch=1, track=0, playing=False, next=False, previous=False)
         second_play = asyncio.run_coroutine_threadsafe(worker.action_play({'generation': 0, 'keys': [second.key]}), worker.loop)
         assert wait_event(events, 'playLoading') == {'key': second.key}
         with pytest.raises(ValueError, match='Second'):
             second_play.result(timeout=2)
         assert wait_event(events, 'playLoading') == {}
+        assert wait_event(events, 'media') == {}
     finally:
         release.set()
     with pytest.raises(ValueError, match='First'):
@@ -1693,7 +2045,8 @@ def test_qml_folder_roots_leaves_and_one_sided_waveform(app, tmp_path, monkeypat
         assert not errors
         bridge.receive('sidebar', {'items': [], 'pinned': [str(home / 'Sets'), str(home / 'Music'),
                                                          str(home / 'Music' / '.hidden')]})
-        assert [item['path'] for item in bridge.directoryRoots] == [str(home / name) for name in ('Downloads', 'Music', 'Sets')]
+        assert bridge.directoryRoots == [dict(path=str(home / 'Sets'), kind='custom'), dict(path=str(home / 'Music'), kind='music'),
+                                         dict(path=str(home / 'Downloads'), kind='downloads')]
     finally:
         shiboken6.delete(engine)
 
@@ -2039,7 +2392,8 @@ def test_cart_runs_without_review_and_offers_the_links_it_could_not_add(backend)
     worker.services.opening.open_one = lambda url, *args: opened.append(url)
 
     class Cart:
-        async def run_batch(self, requests, cancel, *, approve, nyp_price, manual=None):
+        async def run_batch(self, requests, cancel, *, approve, nyp_price, op, manual=None):
+            assert op == worker.services.operations.visible.id[:8]
             seen.append(([r.track.key for r in requests], nyp_price, manual))
             first, second = requests
             return CartBatchOutcome((
@@ -2107,3 +2461,144 @@ def test_folder_tags_arrive_before_the_last_probe_and_stop_on_navigation(backend
     worker.submit('folder', {'path': str(new)})
     assert wait_event(events, 'view')['title'] == str(new)
     assert stopped.wait(2)
+
+
+def test_diagnostics_dialog_follows_midnight_and_refuses_replaced_log(backend, monkeypatch, tmp_path):
+    import logging
+    from datetime import date
+
+    from dj_digger import logging_setup as setup
+
+    day = [date(2026, 1, 20)]
+    monkeypatch.setattr(setup, '_today', lambda: day[0])
+    first = setup.configure_logging('INFO')
+    worker, events = backend
+    day[0] = date(2026, 1, 21)
+    worker.submit('logs', {})
+    question = wait_event(events, 'question')
+    second = first.with_name('dj-digger-2026-01-21.log')
+    assert question['title'] == 'Diagnostics' and question['body'] == str(second)
+    assert setup.current_log_path() == second and second.exists()
+    worker.answer(question['id'], {})
+
+    if os.name != 'nt':
+        second.rename(second.with_suffix('.saved'))
+        target = tmp_path / 'foreign.txt'
+        target.write_text('FOREIGN CONTENT')
+        second.symlink_to(target)
+        worker.submit('logs', {})
+        question = wait_event(events, 'question')
+        assert question['fields'][0]['value'] == 'File logging status: open (dropped=0)'
+        worker.answer(question['id'], {})
+        logging.getLogger('dj_digger').info('same-day recovery after replacement')
+        assert setup.current_log_path() == second.with_name('dj-digger-2026-01-21.1.log')
+        assert target.read_text() == 'FOREIGN CONTENT'
+
+
+def test_job_logs_correlated_return_failure_and_cancellation(backend, caplog):
+    import asyncio
+    import logging
+
+    from dj_digger.models import Cancelled
+
+    worker, _ = backend
+    ids = []
+    async def run():
+        async def work(handle):
+            ids.append(handle.id[:8])
+            if failure is not None:
+                raise failure
+
+        for failure in (None, ValueError('private@example.com /private/music.mp3'), Cancelled()):
+            try:
+                await worker.job('Test task', work, operation='SoundCloud playlist sync')
+            except (ValueError, Cancelled):
+                pass
+
+    with caplog.at_level(logging.INFO, logger='dj_digger'):
+        asyncio.run_coroutine_threadsafe(run(), worker.loop).result(timeout=5)
+    boundaries = [r.getMessage() for r in caplog.records if r.getMessage().startswith('Operation ')]
+    assert len(boundaries) == 6
+    for index, result in enumerate(('returned', 'raised type=ValueError', 'cancelled type=Cancelled')):
+        op = f'op={ids[index]} name=SoundCloud playlist sync lane=main'
+        assert boundaries[index * 2] == f'Operation started: {op}'
+        assert boundaries[index * 2 + 1].startswith(f'Operation ended: {op} outcome={result} elapsed=')
+    assert 'private' not in '\n'.join(boundaries)
+
+
+def test_playback_logs_replacements_replay_failure_and_stop_once(backend, monkeypatch, caplog):
+    import asyncio
+    import logging
+    import re
+    from types import SimpleNamespace
+
+    from dj_digger.models import Track
+    from dj_digger.player import PlaybackEvent
+    from dj_digger.rows import Row
+    from dj_digger.services.playback import Stream
+
+    worker, _ = backend
+    player = worker.services.player
+    first = Track('Track A private', '', local_path='/private/a.mp3', local_id='a')
+    second = Track('Track B private', '', local_path='/private/b.mp3', local_id='b')
+    broken = Track('Broken private', '', local_path='/private/broken.mp3', local_id='c')
+    worker.rows = [Row(i, track, []) for i, track in enumerate((first, second, broken))]
+    device = SimpleNamespace(start=lambda _: None)
+
+    async def prepare(track):
+        if track.key == broken.key:
+            raise ValueError(track.local_path)
+        return SimpleNamespace(source=None, stream=Stream('synthetic.mp3', duration=100))
+
+    async def noop(*args):
+        pass
+
+    def decoder_error():
+        raise OSError('private decoder failure')
+        yield
+
+    monkeypatch.setattr(player, '_miniaudio', object())
+    monkeypatch.setattr(player, '_device_for', lambda *args: device)
+    monkeypatch.setattr(player, '_open_stream', lambda *_: iter(()))
+    monkeypatch.setattr(worker, 'prepare_track', prepare)
+    monkeypatch.setattr(worker, 'load_waveform', noop)
+    monkeypatch.setattr(worker, 'load_artwork', noop)
+    monkeypatch.setattr(worker, 'publish_now_playing', lambda: None)
+
+    async def run():
+        worker.ticker = worker.loop.create_future()
+        try:
+            for track in (first, second, first):
+                await worker.action_play({'generation': 0, 'keys': [track.key]})
+            await worker.action_transport({'operation': 'toggle'})
+            await worker.action_transport({'operation': 'toggle'})
+            generation = player._generation
+            with pytest.raises(StopIteration):
+                player._generator.send(1)
+            with monkeypatch.context() as m:
+                m.setattr(player, '_open_stream', lambda *_: decoder_error())
+                await worker.action_play({'generation': 0, 'keys': [first.key]})
+            with pytest.raises(StopIteration):
+                player._generator.send(1)
+            assert not player.playing and not player.ended
+            await worker.action_transport({'operation': 'toggle'})
+            player._events.put(PlaybackEvent('error', generation, 'late error'))
+            assert player.take_event() is None
+            with pytest.raises(ValueError):
+                await worker.action_play({'generation': 0, 'keys': [broken.key]})
+            await worker.action_transport({'operation': 'stop'})
+        finally:
+            worker.ticker.set_result(None)
+
+    with caplog.at_level(logging.INFO, logger='dj_digger'):
+        asyncio.run_coroutine_threadsafe(run(), worker.loop).result(timeout=5)
+    events = [r.getMessage() for r in caplog.records if r.getMessage().startswith('Playback ')]
+    assert 'private' not in '\n'.join(events)
+    starts = [line for line in events if line.startswith('Playback started:')]
+    ends = [line for line in events if line.startswith('Playback ended:')]
+    assert [re.search(r'play=(\d+)', line)[1] for line in starts] == ['1', '2', '3', '4', '5']
+    assert [re.search(r'play=(\d+) reason=(\w+)', line).groups() for line in ends] == [
+        ('1', 'replaced'), ('2', 'replaced'), ('3', 'finished'), ('4', 'error'), ('5', 'stopped')]
+    assert 'replay=1' in starts[3]
+    assert events.index(ends[3]) < events.index(starts[4])
+    assert any(line.startswith('Playback start failed: play=6 type=ValueError elapsed=') for line in events)

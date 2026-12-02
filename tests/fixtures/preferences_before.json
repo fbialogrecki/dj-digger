@@ -1,0 +1,290 @@
+{
+ "source": "Preferences payload captured from the real Backend/Bridge/Main.qml (Shift+S) on a synthetic config before the category layout; browser options are machine-dependent and omitted.",
+ "title": "Preferences",
+ "ok": "Save",
+ "fields": [
+  {
+   "name": "section_appearance",
+   "kind": "section",
+   "label": "Appearance",
+   "hint": false,
+   "options": [],
+   "collapsed": true
+  },
+  {
+   "name": "language",
+   "kind": "choice",
+   "label": "Language",
+   "hint": false,
+   "options": [
+    "de",
+    "en",
+    "es",
+    "fr",
+    "it",
+    "pl",
+    "ru"
+   ]
+  },
+  {
+   "name": "theme",
+   "kind": "choice",
+   "label": "Theme",
+   "hint": false,
+   "options": [
+    "system",
+    "dark",
+    "light",
+    "contrast"
+   ]
+  },
+  {
+   "name": "colors",
+   "kind": "choice",
+   "label": "Colours",
+   "hint": false,
+   "options": [
+    "magenta-blue",
+    "crimson-ice",
+    "rose-mint",
+    "purple-orange",
+    "violet-gold",
+    "indigo-lime",
+    "cyan-magenta",
+    "blue-orange",
+    "sky-lemon",
+    "teal-coral",
+    "green-yellow",
+    "emerald-pink",
+    "jade-raspberry",
+    "lime-violet",
+    "acid-ultraviolet",
+    "gold-chrome",
+    "amber-teal",
+    "copper-cyan"
+   ]
+  },
+  {
+   "name": "keyNotation",
+   "kind": "choice",
+   "label": "Key notation",
+   "hint": false,
+   "options": [
+    "camelot",
+    "classic"
+   ]
+  },
+  {
+   "name": "vinyl",
+   "kind": "bool",
+   "label": "Vinyl artwork",
+   "hint": false,
+   "options": []
+  },
+  {
+   "name": "animations",
+   "kind": "bool",
+   "label": "Animations",
+   "hint": false,
+   "options": []
+  },
+  {
+   "name": "section_player",
+   "kind": "section",
+   "label": "Playback",
+   "hint": false,
+   "options": [],
+   "collapsed": true
+  },
+  {
+   "name": "check_updates",
+   "kind": "bool",
+   "label": "Check for desktop updates daily",
+   "hint": false,
+   "options": []
+  },
+  {
+   "name": "default_artwork",
+   "kind": "image",
+   "label": "Default cover (tracks without artwork)",
+   "hint": false,
+   "options": []
+  },
+  {
+   "name": "artwork_crop",
+   "kind": "crop",
+   "label": "Drag to position the cover",
+   "hint": false,
+   "options": []
+  },
+  {
+   "name": "previewThirty",
+   "kind": "bool",
+   "label": "Start previews at 30 %",
+   "hint": false,
+   "options": []
+  },
+  {
+   "name": "section_browser",
+   "kind": "section",
+   "label": "Accounts and browser",
+   "hint": false,
+   "options": [],
+   "collapsed": true
+  },
+  {
+   "name": "playlist_sync",
+   "kind": "choice",
+   "label": "SoundCloud playlist sync",
+   "hint": false,
+   "options": [
+    "",
+    "ask",
+    "auto",
+    "off"
+   ]
+  },
+  {
+   "name": "connections",
+   "kind": "connections",
+   "label": "",
+   "hint": false,
+   "options": []
+  },
+  {
+   "name": "browser_status",
+   "kind": "note",
+   "label": "Browser automation",
+   "hint": false,
+   "options": []
+  },
+  {
+   "name": "browser",
+   "kind": "choice",
+   "label": "Open links in",
+   "hint": true,
+   "options": null
+  },
+  {
+   "name": "section_downloads",
+   "kind": "section",
+   "label": "Downloads",
+   "hint": false,
+   "options": [],
+   "collapsed": true
+  },
+  {
+   "name": "download_directory",
+   "kind": "folder",
+   "label": "Download folder",
+   "hint": true,
+   "options": []
+  },
+  {
+   "name": "section_gates",
+   "kind": "section",
+   "label": "Gates and carts",
+   "hint": true,
+   "options": [],
+   "collapsed": true
+  },
+  {
+   "name": "user_name",
+   "kind": "text",
+   "label": "Name",
+   "hint": false,
+   "options": []
+  },
+  {
+   "name": "user_email",
+   "kind": "text",
+   "label": "Email",
+   "hint": true,
+   "options": []
+  },
+  {
+   "name": "gate_social_actions",
+   "kind": "bool",
+   "label": "Allow social actions",
+   "hint": true,
+   "options": []
+  },
+  {
+   "name": "custom_comments",
+   "kind": "multiline",
+   "label": "Gate comments (one per line)",
+   "hint": true,
+   "options": []
+  },
+  {
+   "name": "nyp_price",
+   "kind": "choice",
+   "label": "Bandcamp name-your-price items go into the cart at",
+   "hint": true,
+   "options": [
+    "minimum",
+    "suggested"
+   ]
+  },
+  {
+   "name": "cart_version",
+   "kind": "choice",
+   "label": "Track version to add to the cart",
+   "hint": true,
+   "options": [
+    "extended",
+    "original"
+   ]
+  },
+  {
+   "name": "section_folders",
+   "kind": "section",
+   "label": "Library folders (advanced)",
+   "hint": false,
+   "options": [],
+   "collapsed": true
+  },
+  {
+   "name": "scan_directories",
+   "kind": "multiline",
+   "label": "Scan folders (one per line)",
+   "hint": true,
+   "options": []
+  },
+  {
+   "name": "pinned_directories",
+   "kind": "multiline",
+   "label": "Pinned folders (one per line)",
+   "hint": true,
+   "options": []
+  },
+  {
+   "name": "hidden_directories",
+   "kind": "multiline",
+   "label": "Hidden folders (one per line)",
+   "hint": true,
+   "options": []
+  },
+  {
+   "name": "section_diagnostics",
+   "kind": "section",
+   "label": "Diagnostics",
+   "hint": false,
+   "options": [],
+   "collapsed": true
+  },
+  {
+   "name": "log_level",
+   "kind": "choice",
+   "label": "Log level",
+   "hint": false,
+   "options": [
+    "CRITICAL",
+    "ERROR",
+    "WARNING",
+    "INFO",
+    "DEBUG"
+   ]
+  }
+ ]
+}

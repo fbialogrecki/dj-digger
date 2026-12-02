@@ -40,6 +40,10 @@ analyze = ["librosa>=0.11,<2"]
 dev = ["pytest>=7.0", "ruff>=0.6"]
 gui = [
     "pyside6>=6.10,<7",
+    # System media controls: SMTC of the window on Windows, MediaPlayer on macOS.
+    "winrt-Windows.Media.Interop>=4,<5; sys_platform == 'win32'",
+    "winrt-Windows.Media>=4!10.0.28000.2705; sys_platform == 'win32'",
+    "pyobjc-framework-MediaPlayer>=10; sys_platform == 'darwin'",
 ]
 
 [project.scripts]

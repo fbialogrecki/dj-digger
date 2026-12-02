@@ -67,7 +67,8 @@ function element(tag, className = "", href) {
 
 function testSoundCloudTiles() {
   const body = element("body");
-  const document = { body, querySelectorAll: (selector) => body.querySelectorAll(selector), createElement: element };
+  const document = { body, querySelectorAll: (selector) => body.querySelectorAll(selector),
+    querySelector: (selector) => body.querySelector(selector), createElement: element, addEventListener() {} };
   const window = {};
   window.top = window;
   const location = new URL("https://soundcloud.com/discover");
@@ -103,7 +104,9 @@ function testSoundCloudTiles() {
   const actions = element("div", "sc-button-group");
   header.append(actions);
   body.append(header);
-  const sandbox = { URL, window, location, document, browser, MutationObserver, setTimeout() {},
+  // no footer or hero here: the waveform decoration only listens and stays away
+  const sandbox = { URL, window, location, document, browser, MutationObserver, setTimeout() {}, addEventListener() {},
+    setInterval() {}, clearInterval() {},
     requestAnimationFrame: (callback) => frames.push(callback) };
   vm.runInNewContext(read("soundcloud.js"), sandbox);
   const button = (card) => card.querySelector(":scope > .djd-import");
@@ -239,7 +242,9 @@ function fakeBrowser({ offscreen = true, failOffscreen = false } = {}) {
         user.created.push(id);
         return { id, tabs: [newTab(id)] };
       },
-      getLastFocused: async () => (wins.has(user.window) ? { id: user.window } : Promise.reject(new Error("no window"))),
+      getLastFocused: async () => (wins.has(user.window)
+        ? { id: user.window, type: user.type ?? "normal", incognito: user.incognito ?? false }
+        : Promise.reject(new Error("no window"))),
       get: async (id) => (wins.has(id) ? { id } : Promise.reject(new Error("no window"))),
       update: async (id, props) => {
         calls.push(["windows.update", id, JSON.parse(JSON.stringify(props))]);
@@ -299,7 +304,7 @@ async function start(fake = fakeBrowser(), desktopTimeout = 20000) {
       return timer;
     },
     crypto: { randomUUID: ((n) => () => (n++ ? `nonce-${n}` : "instance"))(0) }, navigator: { userAgent: "Chrome/121.0" },
-    fetch: async () => ({ json: async () => JSON.parse(read("allowlist.json")) }),
+    fetch: async (url) => ({ json: async () => JSON.parse(read(url)) }),
   };
   sandbox.globalThis = sandbox;
   vm.createContext(sandbox);
@@ -350,7 +355,7 @@ async function testPlaylistWrite() {
   })[s] };
   const add = element("add", () => { calls.selected = true; }, {
     classList: { contains: (c) => c === "sc-button-selected" && calls.selected },
-    getAttribute: (n) => n === "title" ? (calls.title ?? "") : null,
+    getAttribute: (n) => n === "title" ? (calls.title ?? "") : n === "aria-pressed" ? (calls.pressed ?? null) : null,
   });
   const row = { querySelector: (s) => ({
     "a.addToPlaylistItem__titleLink": { href: calls.link }, "button.addToPlaylistButton": add,
@@ -414,8 +419,14 @@ async function testPlaylistWrite() {
   calls.link = account + "/sets/other";
   assert.equal(step(isolated.soundcloudPlaylistStep, request, "add"), null);
   calls.link = destination;
-  calls.title = "Remove";
+  calls.title = "Remove"; // any language's labels: the state alone decides
+  calls.pressed = "true"; // unselected but pressed contradicts itself
   assert.equal(step(isolated.soundcloudPlaylistStep, request, "add"), null);
+  calls.selected = true;
+  calls.pressed = "false"; // selected but unpressed, too
+  assert.equal(step(isolated.soundcloudPlaylistStep, request, "add"), null);
+  calls.selected = false;
+  calls.pressed = null;
   calls.title = "";
   assert.deepEqual(clicked.splice(0), []);
 
@@ -475,8 +486,213 @@ async function testPlaylistWrite() {
   assert.ok(!reconnected.posted.some(reply => reply.id === 200));
 }
 
+// The production worker drives the removal phases; real DOM behaviour is in test_webext_soundcloud_chromium.py.
+async function testPlaylistRemove() {
+  const x = await start();
+  x.user.window = 80;
+  x.wins.add(80);
+  x.newTab(80);
+  assert.equal(x.events("hello")[0].playlistRemove, true);
+  const account = "https://soundcloud.com/owner";
+  const track = "https://soundcloud.com/artist/track";
+  const destination = account + "/sets/playlist";
+  const request = { track, account, destination };
+  const log = [];
+  let script = {};
+  x.api.scripting.executeScript = async ({ target, func, files, args }) => {
+    assert.equal(x.tabs.get(target.tabId).active, false);
+    assert.equal(x.tabs.get(target.tabId).muted, true);
+    if (files) {
+      assert.equal(JSON.stringify(files), '["playlist-write.js"]');
+      log.push("inject");
+      return [{}];
+    }
+    const [r, phase] = args;
+    assert.equal(JSON.stringify(r), JSON.stringify(request));
+    log.push(phase);
+    // The thunk must only call the injected step function.
+    const answer = (script[phase] ?? []).shift() ?? null;
+    return [{ result: vm.runInNewContext(`(${func.toString()})(r, p)`, {
+      r, p: phase, soundcloudPlaylistRemoveStep: () => answer,
+    }) }];
+  };
+  const remove = (args, waitMs) => x.call("playlist.removeTrack", args, waitMs);
+  const reset = (s) => { log.length = 0; script = s; };
+
+  reset({ more: [{ next: "menu" }], menu: [null, { next: "row" }], row: [{ next: "confirm" }],
+    confirm: [null, { destination }] });
+  assert.deepEqual((await remove(request)).result, { destination });
+  assert.deepEqual(log, ["inject", "more", "menu", "menu", "row", "confirm", "confirm"]);
+  assert.equal(x.tabs.size, 1);
+
+  for (const args of [{ ...request, track: track + "?in=x" }, { ...request, destination: destination + "/s-PRIVATE" },
+    { ...request, destination: "https://soundcloud.com/other/sets/list" }, { ...request, extra: 1 },
+    { track, account }, null]) {
+    reset({});
+    const reply = await remove(args);
+    assert.equal(reply.error.code, "refused");
+    assert.ok(!JSON.stringify(reply).includes("s-PRIVATE"));
+    assert.deepEqual(log, []);
+  }
+
+  // A refusal before the row click is a refusal; after it, nothing is clicked again and the answer is uncertain.
+  reset({ more: [{ error: "The browser is signed in to a different SoundCloud account" }] });
+  assert.equal((await remove(request)).error.code, "refused");
+  assert.deepEqual(log, ["inject", "more"]);
+  reset({ more: [{ next: "menu" }], menu: [{ next: "row" }], row: [{ next: "confirm" }],
+    confirm: [{ error: "SoundCloud account changed" }] });
+  assert.equal((await remove(request)).error.code, "unconfirmed");
+  assert.deepEqual(log, ["inject", "more", "menu", "row", "confirm"]);
+
+  // An unconfirmed toggle times out in the read-only phase; the row is never clicked twice.
+  const now = Date.now;
+  let skew = 0;
+  x.api.scripting.executeScript = ((run) => async (call) => {
+    if (call.args?.[1] === "confirm") skew += 5000;
+    return run(call);
+  })(x.api.scripting.executeScript);
+  Date.now = () => now() + skew;
+  reset({ more: [{ next: "menu" }], menu: [{ next: "row" }], row: [{ next: "confirm" }] });
+  try {
+    assert.equal((await remove(request, 6000)).error.code, "unconfirmed");
+  } finally {
+    Date.now = now;
+  }
+  assert.equal(log.filter(phase => phase === "row").length, 1);
+  assert.ok(log.slice(log.indexOf("row") + 1).every(phase => phase === "confirm"));
+  assert.equal(x.tabs.size, 1);
+
+  // Losing the app after the click is uncertain, not retried.
+  reset({ more: [{ next: "menu" }], menu: [{ next: "row" }], row: [{ next: "confirm" }] });
+  const run = x.api.scripting.executeScript;
+  x.api.scripting.executeScript = async (call) => {
+    const result = await run(call);
+    if (call.args?.[1] === "row") x.port.onMessage.fire({ event: "app-offline" });
+    return result;
+  };
+  assert.equal((await remove(request)).error.code, "unconfirmed");
+  assert.deepEqual(log, ["inject", "more", "menu", "row"]);
+  x.api.scripting.executeScript = run;
+
+  // Shares the playlist-operation lock with writeTrack.
+  let release;
+  const getTab = x.api.tabs.get;
+  x.api.tabs.get = async (id) => {
+    await new Promise(resolve => { release = resolve; });
+    return getTab(id);
+  };
+  reset({});
+  x.port.onMessage.fire({ id: 900, cmd: "playlist.removeTrack", args: request });
+  for (let i = 0; !release && i < 50; i++) await tick();
+  assert.equal((await x.call("playlist.writeTrack", request)).error.code, "busy");
+  assert.equal((await remove(request)).error.code, "busy");
+  x.api.tabs.get = getTab;
+  x.port.onMessage.fire({ event: "app-offline" });
+  release();
+  for (let i = 0; x.tabs.size > 1 && i < 50; i++) await tick();
+  assert.equal(x.tabs.size, 1);
+}
+
+async function testHandoff() {
+  const x = await start();
+  const { accepted, refused } = JSON.parse(fs.readFileSync(path.join(__dirname, "../fixtures/handoff_urls.json"), "utf8"));
+  const first = accepted[0];
+  const second = accepted[4];
+  const third = accepted[6];
+  const create = x.api.tabs.create;
+  const creates = [];
+  const groups = [];
+  let failAt;
+  x.api.tabs.create = async (args) => {
+    creates.push(JSON.parse(JSON.stringify(args)));
+    if (args.url === failAt) throw new Error("create failed");
+    return create(args);
+  };
+  const handoff = (urls) => x.call("tabs.handoff", { urls });
+  assert.equal((await handoff([first])).error.code, "no_window");
+  const bg = (await x.call("window.open", { background: true })).result.windowId;
+  x.user.window = x.user.created.at(-1);
+  assert.equal((await handoff([first])).error.code, "no_window"); // session-owned temporary host
+  const createWindow = x.api.windows.create;
+  let finishOpen;
+  x.api.windows.create = async (args) => {
+    const window = await createWindow(args);
+    x.user.window = window.id;
+    await new Promise((resolve) => { finishOpen = resolve; });
+    return window;
+  };
+  const opening = x.call("window.open", { visible: true });
+  await tick();
+  assert.equal((await handoff([first])).error.code, "no_window");
+  finishOpen();
+  const work = (await opening).result.windowId;
+  assert.equal((await handoff([first])).error.code, "no_window");
+  const removeTab = x.api.tabs.remove;
+  let finishClose;
+  x.api.tabs.remove = async (id) => {
+    await new Promise((resolve) => { finishClose = resolve; });
+    return removeTab(id);
+  };
+  const closing = x.call("window.close", { windowId: work });
+  await tick();
+  assert.equal((await handoff([first])).error.code, "no_window");
+  finishClose();
+  await closing;
+  x.api.tabs.remove = removeTab;
+  x.user.window = 80;
+  x.wins.add(80);
+  x.newTab(80);
+  x.user.incognito = true;
+  assert.equal((await handoff([first])).error.code, "no_window");
+  x.user.incognito = false;
+  x.user.type = "popup";
+  assert.equal((await handoff([first])).error.code, "no_window");
+  x.user.type = "normal";
+  assert.deepEqual(creates, []);
+
+  for (const url of [...refused, first + "x".repeat(512), 123]) {
+    const reply = await handoff([first, url]);
+    assert.equal(reply.error.code, "refused", JSON.stringify(url));
+    assert.equal(reply.error.message, "invalid or duplicate public page");
+  }
+  for (const invalid of [[], first, [...accepted, "https://hypeddit.com/track/ninth"]]) {
+    assert.equal((await handoff(invalid)).error.code, "bad_args");
+  }
+  for (const duplicate of [[first, accepted[1]], [second, second],
+    [third, "https://www.beatport.com/en-us/track/other-slug/00012/"]]) {
+    assert.equal((await handoff(duplicate)).error.code, "refused");
+  }
+  assert.deepEqual(creates, []);
+  for (const url of accepted) assert.deepEqual((await handoff([url])).result, { opened: 1, grouped: false }, url);
+
+  x.api.tabs.group = async (args) => groups.push(JSON.parse(JSON.stringify(args)));
+  assert.deepEqual((await handoff([first])).result, { opened: 1, grouped: true });
+  const singleton = [...x.tabs.values()].at(-1);
+  assert.deepEqual(creates.at(-1), { windowId: 80, url: first, active: false });
+  assert.deepEqual(groups.pop(), { tabIds: [singleton.id], createProperties: { windowId: 80 } });
+  assert.deepEqual((await handoff([first, second])).result, { opened: 2, grouped: true });
+  const lastTwo = [...x.tabs.values()].slice(-2).map((tab) => tab.id);
+  assert.deepEqual(groups.pop(), { tabIds: lastTwo, createProperties: { windowId: 80 } });
+
+  failAt = second;
+  assert.deepEqual((await handoff([first, second, third])).result, { opened: 1, grouped: true });
+  assert.deepEqual(creates.slice(-2).map((args) => args.url), [first, second]);
+  assert.deepEqual((await handoff([second, third])).result, { opened: 0, grouped: false });
+  failAt = undefined;
+  x.api.tabs.group = async () => { throw new Error("grouping unavailable"); };
+  assert.deepEqual((await handoff([first, second])).result, { opened: 2, grouped: false });
+  const userTabs = [...x.tabs.values()].filter((tab) => tab.windowId === 80).map((tab) => tab.id);
+  assert.equal((await x.call("tab.info", { tabId: singleton.id })).error.code, "not_owned");
+  await x.call("window.close", { windowId: bg });
+  x.port.onMessage.fire({ event: "app-offline" });
+  await tick();
+  assert.ok(userTabs.every((id) => x.tabs.has(id)));
+}
+
 (async () => {
   await testPlaylistWrite();
+  await testPlaylistRemove();
+  await testHandoff();
   // two sessions, two windows; neither opening closes the other
   let x = await start();
   const a = (await x.call("window.open", { visible: false })).result.windowId;
@@ -1074,8 +1290,20 @@ async function testPlaylistWrite() {
     [{ op: "next" }, {}], [{ op: "launch" }, {}], [{ op: "page", url: SET }, {}], [{ op: "gates", choice: "open" }, {}]]) {
     assert.equal(await content(m, sender), "unanswered", JSON.stringify([m, sender]));
   }
+  // A page's playlist hint: only a plain set, only from a SoundCloud top frame, only to a running app, no reply.
+  const hints = () => x.events("playlist.changed");
+  for (const [m, sender] of [[{ op: "playlist-changed", url: SET + "/s-SECRET" }, {}],
+    [{ op: "playlist-changed", url: "https://soundcloud.com/some-dj" }, {}], [{ op: "playlist-changed", url: SET + "?x=1" }, {}],
+    [{ op: "playlist-changed", url: SET }, { frameId: 2 }], [{ op: "playlist-changed", url: SET }, { url: "https://evil.example/" }]]) {
+    await content(m, sender);
+  }
+  assert.equal(hints().length, 0);
+  assert.equal(await content({ op: "playlist-changed", url: SET }, {}), "unanswered");
+  assert.deepEqual(hints(), [{ event: "playlist.changed", url: SET }]);
   x.port.onMessage.fire({ event: "app-offline" });
   await tick();
+  await content({ op: "playlist-changed", url: SET }, {});
+  assert.equal(hints().length, 1); // no app: dropped, and nothing is launched for it
   assert.equal(x.session.djdPlayer, null);
   assert.equal(x.ui.badge, ""); // the app is gone: no count, no menu
   assert.equal(x.ui.menus["djd-dig-link"].visible || x.ui.menus["djd-dig-page"].visible, false);

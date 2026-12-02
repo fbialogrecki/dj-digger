@@ -1,0 +1,6 @@
+{
+  "hypeddit": "https://(?:www\\.)?hypeddit\\.com/track/[A-Za-z0-9_-]+/?",
+  "toneden": "https://(?:www\\.)?toneden\\.io/[A-Za-z0-9_-]+/post/[A-Za-z0-9_-]+/?",
+  "bandcamp": "https://[a-z0-9]+(?:-[a-z0-9]+)*\\.bandcamp\\.com/(?:track|album)/[A-Za-z0-9_-]+/?",
+  "beatport": "https://www\\.beatport\\.com/(?:[a-z]{2}(?:-[a-z]{2})?/)?(?:track|release)/[A-Za-z0-9_-]+/[0-9]*[1-9][0-9]*/?"
+}

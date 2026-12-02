@@ -18,6 +18,7 @@ from dj_digger.gate_models import (
     GateBrowserLost,
     GateBrowserPageFailed,
     GateDownloadError,
+    GateEffectUnknown,
     GateError,
     GateManualActionRequired,
     GateProfileRequired,
@@ -99,6 +100,7 @@ StatusCallback = Callable[[str], None]
 # Asked before anything is shown: the deferred rows and why, True when the person wants them opened
 # in a browser window (plan Z2). Without one the window opens as before (one-off and CLI callers).
 AttendCallback = Callable[[dict[str, str]], bool]
+BindCallback = Callable[[str, str], None]
 # ToneDen's gate page (www.toneden.io/<artist>/post/<slug>, a React app read on 2026-10-08). Its big
 # button (the post's own text) opens the unlock step: one button per action (follow and repost on
 # SoundCloud, follow or save on Spotify), pending while it shows .gate-first-init, done with
@@ -131,6 +133,10 @@ class _NeedsPerson(GateManualActionRequired):
     """A step the driver cannot finish alone: a login, a CAPTCHA, an unknown page."""
 
 
+class _KnownManualStep(_NeedsPerson):
+    """A visible sign-in or CAPTCHA, with no lost click reply."""
+
+
 @dataclass(frozen=True)
 class _Slide:
     """The current step slide, with what it was when it was looked at.
@@ -155,6 +161,8 @@ def _drive_gate_steps(
     email: str | None,
     name: str | None,
     attended: bool,
+    on_write: Callable[[], None],
+    check_page: Callable[[], None],
     config=None,
     turn: "_DownloadTurn | None" = None,
     key: str = "",
@@ -172,6 +180,7 @@ def _drive_gate_steps(
     """
 
     def guard(*, profile=False):
+        check_page()
         if is_cancelled(cancel):
             raise GateManualActionRequired(CANCELLED)
         if config is not None:
@@ -180,13 +189,13 @@ def _drive_gate_steps(
     if not social:
         return False
     guard()
-    try:
-        start = page.locator(GATE_START_BUTTON).first
-        if start.is_visible():
-            start.click(timeout=15_000)
-        slide = _current_slide(page)
-    except Exception:
+    if not hasattr(page, "locator"):
         return False
+    start = page.locator(GATE_START_BUTTON).first
+    if start.is_visible():
+        guard()
+        start.click(timeout=15_000)  # Reveals the slides. The actual download is a separate control.
+    slide = _current_slide(page)
     if slide is None:
         return False
     for _ in range(MAX_GATE_STEPS):
@@ -195,18 +204,21 @@ def _drive_gate_steps(
         guard()
         kind = slide.kind
         if kind == DIRECT_STEP:
-            if not (yield from _click_gate_download(page, turn=turn, key=key, cancel=cancel)):
+            if not (yield from _click_gate_download(
+                page, turn=turn, key=key, cancel=cancel, guard=guard, on_write=on_write,
+            )):
                 raise _NeedsPerson("the gate's download button is not where it was")
             return True
         if kind in GATE_CONNECT_STEPS:
             if getattr(context, "offscreen", False) and kind != "sp":
                 # a provider login is a popup window; offscreen, only Spotify's opens (as a background tab)
                 raise _NeedsPerson("the gate wants a provider login (Connect)")
-            yield from _connect_provider(context, page, slide.locator, cancel, status, attended=attended)
+            yield from _connect_provider(context, page, slide.locator, cancel, status,
+                                         attended=attended, on_write=on_write)
         elif kind == "email":
-            _share_email(slide.locator, email, name, guard=guard, config=config)
+            _share_email(slide.locator, email, name, guard=guard, config=config, on_write=on_write)
         elif kind in CLICK_THROUGH_STEPS:
-            _click_through(context, page, slide.locator, guard=guard, config=config)
+            _click_through(context, page, slide.locator, guard=guard, config=config, on_write=on_write)
         else:
             raise _NeedsPerson(f"the gate's {kind or 'next'} step is not one this program knows")
         slide = _next_slide(page, slide, cancel)
@@ -238,12 +250,12 @@ def _next_slide(page: Any, slide: _Slide, cancel: Any) -> _Slide:
         if current is not None and current.group != slide.group:
             return current
         if slide.kind == "email" and page.locator(GATE_CAPTCHA).first.is_visible():
-            raise _NeedsPerson("the gate wants a CAPTCHA solved")
+            raise _KnownManualStep("the gate wants a CAPTCHA solved")
         page.wait_for_timeout(250)
     raise _NeedsPerson(f"the {_step_name(slide.kind)} step did not clear")
 
 
-def _click_through(context: Any, page: Any, slide: Any, *, guard=lambda: None, config=None) -> None:
+def _click_through(context: Any, page: Any, slide: Any, *, guard, config, on_write) -> None:
     """Fill the slide's comment if it has one, tick its follow/like links, closing the pages they
     open, then Next."""
 
@@ -257,10 +269,13 @@ def _click_through(context: Any, page: Any, slide: Any, *, guard=lambda: None, c
         if not actions.count():
             break
         guard()
+        on_write()
         actions.first.click(**_CLICK)
         _close_popups(context, page, before, wait=True)
+    next_button = slide.locator(GATE_NEXT_BUTTON).first
     guard()
-    slide.locator(GATE_NEXT_BUTTON).first.click(**_CLICK)
+    on_write()
+    next_button.click(**_CLICK)
     _close_popups(context, page, before, wait=False)
 
 
@@ -279,7 +294,7 @@ def _close_popups(context: Any, page: Any, before: list[Any], *, wait: bool) -> 
         page.wait_for_timeout(250)
 
 
-def _share_email(slide: Any, email: str | None, name: str | None, *, guard=lambda **_: None, config=None) -> None:
+def _share_email(slide: Any, email: str | None, name: str | None, *, guard, config, on_write) -> None:
     guard()
     if config is not None:
         email, name = _gate_email(config), _gate_name(config)
@@ -290,10 +305,12 @@ def _share_email(slide: Any, email: str | None, name: str | None, *, guard=lambd
             raise _NeedsPerson("the gate wants a name and the profile has none")
         slide.locator(GATE_NAME_INPUT).first.fill(name)
     slide.locator(GATE_EMAIL_INPUT).first.fill(email)
+    submit = slide.locator(GATE_EMAIL_SUBMIT).first
     guard(profile=True)
     if config is not None and (email, name) != (_gate_email(config), _gate_name(config)):
         raise GateProfileRequired("The gate profile changed before submission")
-    slide.locator(GATE_EMAIL_SUBMIT).first.click(**_CLICK)
+    on_write()
+    submit.click(**_CLICK)
 
 
 def _connect_provider(
@@ -304,9 +321,12 @@ def _connect_provider(
     status: StatusCallback | None,
     *,
     attended: bool,
+    on_write: Callable[[], None],
 ) -> Generator[None, None, None]:
     before = list(context.pages)
-    slide.locator(GATE_CONNECT_BUTTON).first.click(**_CLICK)
+    connect = slide.locator(GATE_CONNECT_BUTTON).first
+    on_write()
+    connect.click(**_CLICK)
     yield from _wait_for_provider(context, page, before, cancel, status, attended=attended)
 
 
@@ -338,7 +358,7 @@ def _wait_for_provider(
     attended: bool,
     home: Callable[[str], bool] = is_hypeddit_url,
     site: str = "Hypeddit",
-) -> Generator[None, None, None]:
+) -> Generator[None, None, bool]:
     """Wait until the provider popup (or the tab itself) is back ``home`` at the gate's site.
 
     Hypeddit's callback page tells the gate through the browser's storage the
@@ -353,6 +373,7 @@ def _wait_for_provider(
     told = ""
     where = "the provider"
     seen = False
+    returned = False
     came_home: dict[int, float] = {}
     while _now() < deadline:
         if is_cancelled(cancel):
@@ -363,13 +384,14 @@ def _wait_for_provider(
             if not home(str(popup.url)):
                 came_home.pop(id(popup), None)
                 continue
+            returned = True
             if _now() - came_home.setdefault(id(popup), _now()) >= CALLBACK_LINGER_SECONDS:
                 with suppress(Exception):
                     popup.close()
         popups = [popup for popup in popups if not _page_closed(popup)]
         off_host = not home(str(page.url))
         if not popups and not off_host and (seen or _now() - started >= POPUP_GRACE_SECONDS):
-            return
+            return returned
         where = host_of(str(popups[0].url if popups else page.url)) or "the provider"
         message = f"Complete {where} in the browser window, then return to {site}"
         if attended and status is not None and message != told:
@@ -379,7 +401,7 @@ def _wait_for_provider(
         yield  # Let other gates advance while this provider needs the person.
     if attended:
         raise GateManualActionRequired("provider step was not completed in time")
-    raise _NeedsPerson(f"{where} wants you to sign in")
+    raise _KnownManualStep(f"{where} wants you to sign in")
 
 
 def _page_closed(page: Any) -> bool:
@@ -417,29 +439,27 @@ class _DownloadTurn:
 
 
 def _click_gate_download(
-    page: Any, *, turn: _DownloadTurn | None = None, key: str = "", cancel: Any = None
+    page: Any, *, turn: _DownloadTurn | None, key: str, cancel: Any, guard, on_write,
 ) -> Generator[None, None, bool]:
     """Press the gate's Download once it is this row's turn; False if there is no button."""
 
-    try:
-        button = page.locator(HYPEDDIT_DOWNLOAD_BUTTON).first
-        if not button.is_visible():
-            return False
-    except Exception as exc:
-        LOGGER.debug("Gate download button not found: %s", type(exc).__name__)
+    button = page.locator(HYPEDDIT_DOWNLOAD_BUTTON).first
+    if not button.is_visible():
         return False
     if turn is not None:
         yield from turn.acquire(key, page, cancel)
     try:
+        guard()
         page.context.clear_cookies(name=GATE_DOWNLOAD_COOKIE)
         page.announce_download()
+        guard()
+        on_write()
         button.click(**_CLICK)
         return True
-    except Exception as exc:
-        LOGGER.debug("Gate download button not clicked: %s", type(exc).__name__)
+    except BaseException:
         if turn is not None:
             turn.release(key)
-        return False
+        raise
 
 
 def _toneden_home(url: str) -> bool:
@@ -472,6 +492,9 @@ def _drive_toneden_steps(
     *,
     social: bool,
     attended: bool,
+    on_write: Callable[[], None],
+    check_page: Callable[[], None],
+    bind_page: Callable[[], None],
     config=None,
 ) -> Generator[None, None, bool]:
     """Unlock a ToneDen gate the way a fan does, then open its file (see TONEDEN_GATE_BUTTON).
@@ -482,6 +505,7 @@ def _drive_toneden_steps(
     """
 
     def guard():
+        check_page()
         if is_cancelled(cancel):
             raise GateManualActionRequired(CANCELLED)
         if config is not None:
@@ -492,16 +516,15 @@ def _drive_toneden_steps(
 
     if not social:
         return False
-    guard()
     sign_ins = 0
-    for turn in range(MAX_GATE_STEPS):
+    for _ in range(MAX_GATE_STEPS):
         before = list(context.pages)
-        try:  # the start view's button opens the unlock step; an open gate's opens the file
-            page.locator(TONEDEN_GATE_BUTTON).first.click(**_CLICK)
-        except Exception:
-            if turn:
-                raise
+        button = page.locator(TONEDEN_GATE_BUTTON).first
+        if not button.is_visible():
             return False
+        guard()
+        on_write()
+        button.click(**_CLICK)  # Opens the unlock step or, for an unlocked gate, the file.
         if _popup_or(context, page, before, cancel, locked, "the gate's download did not start"):
             return True  # the file's tab: the watch takes its download
         pending = page.locator(TONEDEN_PENDING_STEP)
@@ -515,16 +538,20 @@ def _drive_toneden_steps(
 
         guard()
         before = list(context.pages)
+        on_write()
         pending.first.click(**_CLICK)
         if not _popup_or(context, page, before, cancel, cleared, "the gate's step did not clear"):
             continue  # a fan ToneDen knows: the page made the request itself
         sign_ins += 1
         if sign_ins > TONEDEN_SIGN_INS:
             raise _NeedsPerson("ToneDen did not unlock the gate after the sign-in")
-        yield from _wait_for_provider(
+        if not (yield from _wait_for_provider(
             context, page, before, cancel, status, attended=attended, home=_toneden_home, site="ToneDen"
-        )
+        )):
+            raise _NeedsPerson("ToneDen did not confirm the provider step")
+        guard()
         page.reload(wait_until="domcontentloaded", timeout=30_000)
+        bind_page()
     raise _NeedsPerson("the gate did not reach its download")
 
 
@@ -583,6 +610,16 @@ def _gate_site(url: str) -> str | None:
     return "Hypeddit" if is_hypeddit_url(url) else "ToneDen" if is_toneden_url(url) else None
 
 
+def _valid_gate_landing(url: str, site: str | None) -> bool:
+    if site is None or not is_fetchable(url) or _gate_site(url) != site:
+        return False
+    parts = urllib.parse.urlsplit(url)
+    try:
+        return parts.port in (None, 443 if parts.scheme == "https" else 80)
+    except ValueError:
+        return False
+
+
 def _screen_batch(
     items: list[tuple[Any, str]], cancel: Any
 ) -> tuple[dict[str, tuple[Any, str]], dict[str, GateError], bool]:
@@ -595,7 +632,7 @@ def _screen_batch(
     failures = {
         key: GateProtocolChanged("Refusing an unsafe gate browser URL")
         for key, (_track, url) in keyed.items()
-        if _gate_site(url) is None or not is_fetchable(url)
+        if not _valid_gate_landing(url, _gate_site(url))
     }
     pending = {key: value for key, value in keyed.items() if key not in failures}
     return pending, failures, False
@@ -619,8 +656,11 @@ class _TabWatch:
         cancel: Any,
         failures: dict[str, GateError],
         config=None,
+        *,
+        bind: BindCallback | None = None,
     ) -> None:
         self.config = config
+        self.bind = bind
         self.pending = pending
         self.scope = set(pending)  # the rows of the running pass (offscreen: one gate at a time)
         self.directory = directory
@@ -629,6 +669,7 @@ class _TabWatch:
         self.completed: dict[str, Path] = {}
         self.deferred: dict[str, str] = {}
         self.unsure: set[str] = set()  # deferred by an error rather than by a step that wants a person
+        self.dispatched: set[str] = set()
         self.tabs: dict[str, Any] = {}  # each row's own tab; its popups are only owned
         self.turn = _DownloadTurn()
         # Set by each pass: whether it runs offscreen, who is at the window, and where to tell them.
@@ -647,6 +688,19 @@ class _TabWatch:
     def label(self, key: str) -> str:
         track, _url = self.pending[key]
         return str(getattr(track, "label", None) or key)
+
+    def unconfirmed(self, key: str, reason: str) -> None:
+        self.deferred.pop(key, None)
+        self.unsure.discard(key)
+        if key not in self.completed:
+            self.failures.setdefault(key, GateEffectUnknown(f"{reason}; a gate action may already have been sent"))
+
+    def take_deferred(self) -> dict[str, str]:
+        if self.bind is not None:
+            for key in self.dispatched & self.deferred.keys():
+                self.unconfirmed(key, self.deferred[key])
+        reasons, self.deferred = self.deferred, {}
+        return reasons
 
     def save(self, key: str, download: Any) -> None:
         self.turn.release(key)
@@ -678,6 +732,9 @@ class _TabWatch:
             if reason == "save_as_dialog"
             else "the browser flagged the download as unsafe"
         )
+        if self.bind is not None:
+            self.unconfirmed(key, f"{why}; nothing was kept")
+            return
         if not self.attended:
             self.deferred[key] = why
             return
@@ -690,8 +747,10 @@ class _TabWatch:
         if self.settled(key) or is_cancelled(self.cancel):
             return
         error = str(item.get("error") or "") if isinstance(item, dict) else ""
+        if not re.fullmatch(r"[A-Z_]{1,60}", error):
+            error = "interrupted"
         self.failures[key] = GateDownloadError(
-            f"the browser could not finish the download: {error or 'interrupted'}"
+            f"the browser could not finish the download: {error}"
         )
 
     def watch(self, page: Any, key: str) -> None:
@@ -717,7 +776,10 @@ class _TabWatch:
     def fail_unsettled(self, reason: str) -> None:
         for key in self.scope:
             if not self.settled(key):
-                self.failures[key] = GateManualActionRequired(reason)
+                if key in self.dispatched:
+                    self.unconfirmed(key, reason)
+                else:
+                    self.failures[key] = GateManualActionRequired(reason)
 
     def fail_deferred(self, reason: str) -> None:
         for key in self.deferred:
@@ -766,13 +828,13 @@ def _goto_gate(page: Any, key: str, watch: _TabWatch) -> None:
     site = _gate_site(url)
     try:
         page.goto(url, wait_until="domcontentloaded", timeout=30_000)
-        if _gate_site(str(page.url)) != site:
+        if not _valid_gate_landing(str(page.url), site):
             watch.failures[key] = GateProtocolChanged(f"{site} redirected outside its canonical hosts")
-    except Exception as exc:
+    except Exception:
         if watch.offscreen:  # nothing was seen of the page: a real window gets to try
-            watch.deferred[key] = f"the hidden browser could not open the gate: {exc}"
+            watch.deferred[key] = "the hidden browser could not open the gate"
         else:
-            watch.failures[key] = GateBrowserPageFailed(f"{site} did not load in the browser: {exc}")
+            watch.failures[key] = GateBrowserPageFailed(f"{site} did not load in the browser")
 
 
 def _close_settled_tabs(context: Any, watch: _TabWatch) -> None:
@@ -802,36 +864,77 @@ def _drive_tab(
 ) -> Generator[None, None, bool]:
     """Drive one tab's steps. True when the batch was cancelled meanwhile.
 
-    What the driver cannot finish is deferred to a window when nobody is at
-    this one, and left to the person - with a word about what stopped - when
-    somebody is.
+    An unconfirmed dispatch ends the row. A safe deferral can try again
+    before a person, with a fresh landing check.
     """
 
     _track, url = watch.pending[key]
+    site = _gate_site(url)
+    landing = None
+
+    def bind_page():
+        nonlocal landing
+        actual = str(page.url)
+        if not _valid_gate_landing(actual, site):
+            raise GateProtocolChanged(f"{site} redirected outside its canonical hosts")
+        if watch.bind is not None and actual != landing:
+            try:
+                watch.bind(key, actual)
+            except Cancelled:
+                raise
+            except Exception:
+                raise GateUnavailable("The browser gate address is held or could not be reserved") from None
+        landing = actual
+
+    def check_page():
+        if str(page.url) != landing:
+            raise GateProtocolChanged("The gate page changed before a browser action")
+
+    def on_write():
+        check_page()
+        if is_cancelled(watch.cancel):
+            raise GateManualActionRequired(CANCELLED)
+        watch.dispatched.add(key)
+
     try:
-        if is_toneden_url(url):
+        if site == "Hypeddit" and _on_hot_or_not(page):
+            # The first visit after a download sometimes goes to the poll instead.
+            if is_cancelled(watch.cancel):
+                return True
+            page.goto(url, wait_until="domcontentloaded", timeout=30_000)
+            if watch.settled(key):
+                return False
+            if _on_hot_or_not(page):
+                raise _NeedsPerson("Hypeddit returned to its poll instead of the gate")
+        bind_page()
+        if site == "ToneDen":
             steps = _drive_toneden_steps(
                 context, page, watch.cancel, status, social=social, attended=attended, config=watch.config,
+                on_write=on_write, check_page=check_page, bind_page=bind_page,
             )
         else:
-            if _on_hot_or_not(page):
-                # The first visit to a gate after a download in this profile is
-                # sent to Hypeddit's hot-or-not poll instead; the next visit gets
-                # the gate (seen on a hidden pass, 2026-09-02).
-                page.goto(url, wait_until="domcontentloaded", timeout=30_000)
             steps = _drive_gate_steps(
                 context, page, watch.cancel, status, social=social, email=email, name=name,
                 attended=attended, config=watch.config, turn=watch.turn, key=key,
+                on_write=on_write, check_page=check_page,
             )
         if not (yield from steps) and not attended:
             raise _NeedsPerson("the gate page has no step controls this program knows")
     except (GateSocialActionsDisabled, GateProfileRequired) as exc:
-        watch.failures[key] = exc
+        if key not in watch.completed:
+            watch.failures.setdefault(key, exc)
     except Exception as exc:
-        if str(exc) == CANCELLED:
+        watch.turn.release(key)
+        if isinstance(exc, Cancelled) or is_cancelled(watch.cancel) or (
+            isinstance(exc, GateManualActionRequired) and str(exc) == CANCELLED
+        ):
             return True
-        reason = str(exc) or type(exc).__name__
-        if attended:
+        reason = str(exc) if isinstance(exc, _NeedsPerson) else "The browser did not confirm the gate step"
+        if key in watch.dispatched and (watch.bind is not None or not isinstance(exc, _KnownManualStep)):
+            watch.unconfirmed(key, reason)
+        elif isinstance(exc, (GateProtocolChanged, GateUnavailable)):
+            watch.failures[key] = exc
+        elif attended:
             if status is not None:
                 status(f"{watch.label(key)}: {reason}; finish it in the browser window")
         else:
@@ -899,7 +1002,10 @@ def _settle_wait(context: Any, watch: _TabWatch, time_limit: float | None) -> st
         open_keys = {watch._owners[id(page)] for page in open_pages}
         for key in watch.scope:
             if not watch.settled(key) and key not in open_keys:
-                watch.failures[key] = GateManualActionRequired(_TAB_CLOSED)
+                if key in watch.dispatched:
+                    watch.unconfirmed(key, _TAB_CLOSED)
+                else:
+                    watch.failures[key] = GateManualActionRequired(_TAB_CLOSED)
         if not open_pages or watch.done():
             break
         try:
@@ -1009,9 +1115,9 @@ def _window_batch(
     )
     if not watch.deferred or cancelled:
         return cancelled
-    reasons, watch.deferred = watch.deferred, {}
-    if not _attended(watch, reasons, attend):
-        return False
+    reasons = watch.take_deferred()
+    if not reasons or not _attended(watch, reasons, attend) or is_cancelled(watch.cancel):
+        return is_cancelled(watch.cancel)
     if status is not None:
         status(_needs_you(reasons))
     _close_settled_tabs(context, watch)
@@ -1062,14 +1168,13 @@ def _browser_batch(
                         return True
                 # An error (a timeout on a slow page) gets a second offscreen go before a person is
                 # asked; a login or a CAPTCHA does not.
-                if not (retry and key in watch.unsure):
+                if not (retry and key in watch.unsure and key not in watch.dispatched):
                     break
                 watch.unsure.discard(key)
                 del watch.deferred[key]
-            reasons.update(watch.deferred)
-            watch.deferred = {}
-        if not reasons or not _attended(watch, reasons, attend):
-            return False
+            reasons.update(watch.take_deferred())
+        if not reasons or not _attended(watch, reasons, attend) or is_cancelled(watch.cancel):
+            return is_cancelled(watch.cancel)
         if status is not None:
             status(_needs_you(reasons))
         with webpage.session(visible=True) as shown:  # the offscreen ones are closed, their tabs gone
@@ -1091,7 +1196,10 @@ def _browser_batch(
     watch.deferred.clear()
     for key in pending:
         if key not in watch.completed and key not in watch.failures:
-            watch.failures[key] = error
+            if key in watch.dispatched:
+                watch.unconfirmed(key, "The browser lost its connection after a gate action")
+            else:
+                watch.failures[key] = error
     return False
 
 
@@ -1123,15 +1231,14 @@ def download_hypeddit_batch_in_browser(
     config: Any | None = None,
     time_limit: float | None = None,
     attend: AttendCallback | None = None,
+    bind: BindCallback | None = None,
 ) -> HypedditBrowserBatchResult:
     """Finish every manual Hypeddit or ToneDen gate through the browser extension, hidden first.
 
-    Each gate opens as a tab of one work window, not shown, and has its steps
-    walked (see ``_drive_gate_steps``). Rows that stop at something only a
-    person can do - a provider asking for a login, a CAPTCHA, an email the
-    profile lacks, a download the browser holds back - keep their tab, reloaded
-    in place, while the window is shown and the same driver carries on around
-    the person; every other tab is closed. Without a ``time_limit`` (seconds)
+    Each gate opens hidden and has its steps walked once. A safe deferral
+    may open in a visible window. With ``bind``, the address must be reserved
+    before controls and a potentially submitted row never goes to a second
+    pass. Without a ``time_limit`` (seconds)
     that window stays as long as a tab stays open. With ``attend`` nothing is
     shown until it answers True for those rows; when it answers False they fail
     with their reason instead (plan Z2).
@@ -1144,7 +1251,7 @@ def download_hypeddit_batch_in_browser(
         )
 
     email, name = _gate_email(config), _gate_name(config)
-    watch = _TabWatch(pending, directory, cancel, failures, config_or_default(config))
+    watch = _TabWatch(pending, directory, cancel, failures, config_or_default(config), bind=bind)
     if not _BATCH_LOCK.acquire(blocking=False):
         error = GateUnavailable("Another browser gate batch is already running")
         watch.failures.update({key: error for key in pending})

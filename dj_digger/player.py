@@ -388,6 +388,14 @@ class PlaybackEvent:
     message: str = ""
 
 
+class PendingPlaybackError(RuntimeError):
+    """A decoder failure rejected a replacement before it took ownership."""
+
+    def __init__(self, event: PlaybackEvent) -> None:
+        super().__init__(event.message)
+        self.event = event
+
+
 class Player:
     """Play, pause, seek and volume over an MP3 streamed straight from SoundCloud."""
 
@@ -403,6 +411,7 @@ class Player:
         self._playing = False
         self._ended = False
         self._generation = 0
+        self._event_lock = threading.RLock()
         self._events: SimpleQueue[PlaybackEvent] = SimpleQueue()
         self._volume = 0.8
         self._muted = False
@@ -441,16 +450,21 @@ class Player:
     def playing(self) -> bool:
         return self._playing
 
+    @property
+    def ended(self) -> bool:
+        return self._ended
+
     def take_event(self) -> PlaybackEvent | None:
         """Return the next terminal event for the current playback generation."""
 
-        while True:
-            try:
-                event = self._events.get_nowait()
-            except Empty:
-                return None
-            if event.generation == self._generation:
-                return event
+        with self._event_lock:
+            while True:
+                try:
+                    event = self._events.get_nowait()
+                except Empty:
+                    return None
+                if event.generation == self._generation:
+                    return event
 
     @property
     def duration(self) -> float:
@@ -474,11 +488,12 @@ class Player:
         stream: Stream,
         session,
         source=None,
+        reject_pending_error: bool = False,
     ) -> Loaded:
-        """``source`` is a stream someone opened ahead of time, already filling."""
+        """Adopt a prepared source. On PendingPlaybackError it stays with the caller."""
 
         self._miniaudio = self._miniaudio or _import_miniaudio()
-        self.stop()
+        self._stop(reject_pending_error)
         self._session = session
         self._source = source
         self._loaded = Loaded(track=track, stream=stream)
@@ -565,14 +580,16 @@ class Player:
                 ended = exc
             count = min(frames * CHANNELS, len(queued))
             if not count and ended is not None:
-                if generation == self._generation:
-                    self._playing = False
+                finished = isinstance(ended, StopIteration)
+                event = PlaybackEvent("finished" if finished else "error", generation, "" if finished else str(ended))
+                with self._event_lock:
+                    if generation != self._generation:
+                        return
                     self._generator = None
-                    if isinstance(ended, StopIteration):
-                        self._ended = True
-                        self._events.put(PlaybackEvent("finished", generation))
-                    else:
-                        self._events.put(PlaybackEvent("error", generation, str(ended)))
+                    self._ended = finished
+                    self._events.put(event)
+                    # A restart of a stopped decoder must see its terminal event first.
+                    self._playing = False
                 return
             out = queued[:count]
             del queued[:count]
@@ -624,11 +641,13 @@ class Player:
         self._device = None
         self._playing = False
 
-    def play(self) -> None:
+    def play(self) -> bool:
+        """Start playback and report whether this restarted an ended track."""
         if self._loaded is None:
-            return
+            return False
         device = self._device_for(SAMPLE_RATE, CHANNELS)
-        if self._ended:
+        replay = self._ended
+        if replay:
             # At the end of the list, pressing play means replay this track rather
             # than asking an exhausted decoder to seek to its own end again.
             self._drop_generator()
@@ -642,7 +661,8 @@ class Player:
             # keeps the existing generator and only a seek reopens it.
             self._offset = self.position
             self._frames = 0
-            self._generation += 1
+            with self._event_lock:
+                self._generation += 1
             # A new decoder must not replay levels from before a seek.
             self._kicks.seeked()
             self._generator = self._feed(
@@ -670,21 +690,32 @@ class Player:
             LOGGER.debug("Could not start the audio device: %s", exc)
             self._drop_device()
             raise PlaybackUnavailable("The audio device would not start - try again") from exc
+        return replay
 
     def pause(self) -> None:
         if self._playing:
             self._stop_device()
         self._playing = False
 
-    def toggle(self) -> None:
-        self.pause() if self._playing else self.play()
+    def toggle(self) -> bool:
+        if self._playing:
+            self.pause()
+            return False
+        return self.play()
 
     def stop(self) -> None:
+        self._stop()
+
+    def _stop(self, reject_pending_error: bool = False) -> None:
         # Invalidate a callback before asking the device to stop. A late EOF from
-        # the old generator must not advance whatever is loaded next. The device
-        # goes too: stopping only pauses it, and what it had queued of this track
-        # would play at the start of the next one.
-        self._generation += 1
+        # the old generator must not advance whatever is loaded next.
+        with self._event_lock:
+            if reject_pending_error:
+                event = self.take_event()
+                if event and event.kind == "error":
+                    raise PendingPlaybackError(event)
+            self._generation += 1
+        # Closing the device can wait for a callback that still needs the lock.
         self._drop_device()
         self._close_source()
         self._playing = False
@@ -698,8 +729,9 @@ class Player:
         # Half a second short of the end: seeking to the exact end delivers an
         # immediate end-of-stream and the track reads as finished.
         target = max(0.0, min(max(0.0, self.duration - 0.5), seconds))
-        was_playing = self._playing
-        self._generation += 1
+        with self._event_lock:
+            was_playing = self._playing
+            self._generation += 1
         # A fresh device, not a stopped one: stopping only pauses the output, and
         # the audio it had queued from the old position played before the new one.
         self._drop_device()

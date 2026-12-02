@@ -42,6 +42,8 @@ from typing import Any, NamedTuple
 from urllib.parse import urlparse
 
 from ..automation_errors import AutomationError
+from ..cart_models import MANUAL_TABS_MAX
+from .handoff import handoff_key
 from .link import DEFAULT_TIMEOUT, ExtensionError, Listener, Session
 
 LOGGER = logging.getLogger(__name__)
@@ -506,6 +508,7 @@ class _Context:
 
     def __init__(self, session: Session):
         self._session = session
+        self.browser_instance = session.connection.instance
         self._pages: dict[int, _Page] = {}
         self._listeners: dict[str, list[Callable]] = {}
         self._downloads: dict[int, _Page] = {}  # announced by download.created, not yet done
@@ -696,6 +699,30 @@ def _listener_for(listener: Listener | None) -> Listener:
             listener.start()  # may refuse (another app owns the socket): then keep none
             _default_listener = listener
         return _default_listener
+
+
+class HandoffResult(NamedTuple):
+    opened: int
+    grouped: bool
+
+
+def hand_off(urls: tuple[str, ...], *, listener: Listener | None = None) -> HandoffResult:
+    """Open a batch once through the active extension. Call off the UI thread.
+
+    ExtensionMissing, unknown_cmd and no_window confirm zero delivery.
+    After dispatch, an unconfirmed reply must never trigger a replay.
+    """
+    keys = {handoff_key(url) for url in urls}
+    if not 1 <= len(urls) <= MANUAL_TABS_MAX or None in keys or len(keys) != len(urls):
+        raise ValueError("expected one to eight distinct public pages")
+    connection = _listener_for(listener).connection()
+    result = connection.request("tabs.handoff", {"urls": urls}, timeout=DEFAULT_TIMEOUT)
+    if isinstance(result, dict):
+        opened, grouped = result.get("opened"), result.get("grouped")
+        if (type(opened) is int and 0 <= opened <= len(urls) and type(grouped) is bool
+                and (opened or not grouped)):
+            return HandoffResult(opened, grouped)
+    raise AutomationError("browser extension did not confirm tab delivery")
 
 
 @_sync(*_CONTEXT_OPS)

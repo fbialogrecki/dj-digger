@@ -1,0 +1,390 @@
+diff --git a/dj_digger/webext/extension/playlist-write.js b/dj_digger/webext/extension/playlist-write.js
+--- a/dj_digger/webext/extension/playlist-write.js
++++ b/dj_digger/webext/extension/playlist-write.js
+@@ -56,3 +56,63 @@
+   button.click();
+   return { next: "added" };
+ }
++
++// Offline-verifiable preflight only. Not dispatched by the extension and never
++// opens a menu, returns a DOM node, or changes membership.
++const classifySoundCloudPlaylistRemoval = function (request, surface = "row") {
++  const { track, account, destination } = request ?? {};
++  if (window !== window.top || typeof track !== "string" || track.length > 512 || location.href !== track) return false;
++  const trackPath = /^https:\/\/soundcloud\.com\/([\w-]+)\/([\w-]+)$/.exec(track);
++  const reserved = /^(discover|feed|stream|you|search|upload|charts|settings|messages|notifications|pages|signin|logout|people|tags|terms-of-use|pro|mobile|jobs|imprint)$/i;
++  if (!trackPath || reserved.test(trackPath[1]) ||
++      /^(sets|tracks|albums|popular-tracks|reposts|likes|followers|following|comments|spotlight)$/.test(trackPath[2])) return false;
++
++  const unique = (root, selector) => {
++    const matches = root.querySelectorAll(selector);
++    return matches.length === 1 ? matches[0] : null;
++  };
++  const visible = (el) => !!el && !el.closest('[hidden], [inert], [aria-hidden="true"]') &&
++    !!el.checkVisibility?.({ checkOpacity: true, checkVisibilityCSS: true, contentVisibilityAuto: true }) &&
++    [...el.getClientRects()].some(rect => rect.width > 0 && rect.height > 0);
++  const enabled = (el) => visible(el) && !el.matches(":disabled") &&
++    !el.closest('[aria-disabled="true"]') && getComputedStyle(el).pointerEvents !== "none";
++
++  if (surface === "more-opener") {
++    const more = unique(document, ".listenEngagement__actions button.sc-button-more");
++    if (!enabled(more) || !more.matches('.sc-button-selected[aria-haspopup="true"]')) return false;
++    const ids = more.getAttribute("aria-owns")?.match(/[^\t\n\f\r ]+/g);
++    if (ids?.length !== 1) return false;
++    const id = CSS.escape(ids[0]);
++    // Even a hidden element outside the track toolbar can claim the same ID.
++    if (unique(document, `[aria-owns~="${id}"]`) !== more) return false;
++    const dropdown = unique(document, `#${id}`);
++    if (!dropdown || dropdown.contains(more)) return false;
++    const menu = unique(dropdown, ".moreActions");
++    const opener = menu && unique(menu, "button.sc-button-addtoset.moreActions__button");
++    return enabled(opener) && !opener.closest(".listenEngagement__actions");
++  }
++  if (surface !== "row" || typeof account !== "string" || typeof destination !== "string" ||
++      account.length > 512 || destination.length > 512) return false;
++  const profile = /^https:\/\/soundcloud\.com\/([\w-]+)$/.exec(account);
++  const set = /^https:\/\/soundcloud\.com\/([\w-]+)\/sets\/[\w-]+$/.exec(destination);
++  if (!profile || reserved.test(profile[1]) || set?.[1] !== profile[1]) return false;
++  const owner = unique(document, "a.header__userNavUsernameButton");
++  const modal = unique(document, ".addToPlaylistTabs");
++  if (!visible(owner) || owner.href !== account || !visible(modal)) return false;
++
++  const titleSelector = "a.addToPlaylistItem__titleLink";
++  const links = [...modal.querySelectorAll(titleSelector)].filter(link => link.href === destination);
++  if (links.length !== 1 || !visible(links[0])) return false;
++  const rowSelector = "li.addToPlaylistList__item";
++  const row = links[0].closest(rowSelector);
++  if (!row || !modal.contains(row) || row.parentElement.closest(rowSelector) || row.querySelector(rowSelector) ||
++      unique(row, titleSelector) !== links[0]) return false;
++  const actions = unique(row, ".addToPlaylistItem__actions");
++  const button = unique(row, "button.addToPlaylistButton");
++  if (!enabled(button) || !actions?.contains(button) || !button.matches('[type="submit"].sc-button-selected')) return false;
++  const label = unique(button, ".sc-button-label");
++  const pressed = button.getAttribute("aria-pressed");
++  // Only the captured Polish selected state is evidence; refuse unverified locales.
++  return visible(label) && label.innerText === "Dodano" && button.title === "Usuń" &&
++    button.getAttribute("aria-label") === "Usuń" && (pressed === null || pressed === "true");
++};
+diff --git a/tests/js/background_harness.js b/tests/js/background_harness.js
+--- a/tests/js/background_harness.js
++++ b/tests/js/background_harness.js
+@@ -385,6 +385,14 @@
+   x.api.scripting.executeScript = injected;
+   const write = (args) => x.call("playlist.writeTrack", args);
+ 
++  assert.equal(Object.hasOwn(x.events("hello")[0], "playlistRemove"), false);
++  const createTab = x.api.tabs.create;
++  x.api.tabs.create = async () => assert.fail("unregistered removal opened a tab");
++  assert.equal((await x.call("playlist.removeTrack", request)).error.code, "unknown_cmd");
++  x.api.tabs.create = createTab;
++  assert.deepEqual(phases, []);
++  assert.deepEqual(clicked, []);
++
+   calls.selected = true;
+   assert.deepEqual((await write(request)).result, { destination });
+   assert.deepEqual(clicked.splice(0), ["open"]); // selected is Remove, even for a retry
+diff --git a/tests/fixtures/soundcloud_playlist_removal_modal.html b/tests/fixtures/soundcloud_playlist_removal_modal.html
+new file mode 100644
+--- /dev/null
++++ b/tests/fixtures/soundcloud_playlist_removal_modal.html
+@@ -0,0 +1,50 @@
++<!doctype html>
++<meta charset="utf-8">
++<!-- t_3c0ed6e4, attachments 61–63 and comments 91, 95, 97 (2026-12-01).
++     User excerpts: Polish selected/unselected buttons (61) and profile anchor (63).
++     Tooltip/dropdown IDs redacted as supplied; fictional account/set paths and
++     labels; no avatar, music, icons, counters or private badges. Browser unknown.
++     Reconstructed: document/header/anchor contents, modal/list/form wrappers and
++     playlist title anchor (class/link shape from comment 91 and shipped selector).
++     The two observed controls are templates for separate states of the SAME row;
++     no observed transition or same-track capture is implied.
++     The track More template reconstructs the relationship from comment 97
++     (anonymous public Chromium, only More was pressed); its English button is
++     reconstructed. The Polish opener template quotes attachment 62, observed in
++     playlist More only; its wrapper is synthetic and for negatives only. -->
++<header>
++  <a href="/konto-testowe" class="header__userNavButton header__userNavUsernameButton" data-test-id="user-nav-btn" tabindex="0" aria-describedby="tooltip-REDACTED" aria-haspopup="true" role="button" aria-owns="dropdown-button-REDACTED">Test account</a>
++</header>
++<div class="addToPlaylistTabs">
++  <ul>
++    <li class="addToPlaylistList__item">
++      <div class="addToPlaylistItem">
++        <a class="addToPlaylistItem__titleLink" href="/konto-testowe/sets/test-set">Test set</a>
++        <form class="addToPlaylistItem__actions"></form>
++      </div>
++    </li>
++  </ul>
++</div>
++<template id="unselected">
++  <button type="submit" class="addToPlaylistButton sc-button-secondary  sc-button sc-button-medium sc-button-responsive" tabindex="0" aria-describedby="tooltip-REDACTED" title="" aria-label=""><span class="sc-button-label">Dodaj do playlisty</span></button>
++</template>
++<template id="selected">
++  <button type="submit" class="addToPlaylistButton sc-button-secondary  sc-button sc-button-medium sc-button-responsive sc-button-selected" tabindex="0" aria-describedby="tooltip-REDACTED" title="Usuń" aria-label="Usuń"><span class="sc-button-label">Dodano</span></button>
++</template>
++<template id="track-more">
++  <div class="listenEngagement__actions">
++    <button type="button" class="sc-button-more sc-button-selected" aria-haspopup="true" aria-owns="track-dropdown">More</button>
++  </div>
++  <div id="track-dropdown">
++    <div class="moreActions">
++      <button type="button" class="sc-button-addtoset moreActions__button">Add to Playlist</button>
++    </div>
++  </div>
++</template>
++<template id="foreign-playlist-more">
++  <div id="playlist-dropdown">
++    <div class="moreActions">
++      <button type="button" class="sc-button-addtoset sc-button moreActions__button sc-button-medium sc-button-tertiary" tabindex="0" aria-describedby="tooltip-REDACTED" title="Dodaj do playlisty" aria-label="Dodaj do playlisty"><!-- decorative icon omitted --><span class="sc-button-label">Dodaj do playlisty</span></button>
++    </div>
++  </div>
++</template>
+diff --git a/tests/test_webext_soundcloud_chromium.py b/tests/test_webext_soundcloud_chromium.py
+new file mode 100644
+--- /dev/null
++++ b/tests/test_webext_soundcloud_chromium.py
+@@ -0,0 +1,245 @@
++"""Exercise the unregistered SoundCloud classifier with real offline Chromium DOM."""
++
++import base64
++import json
++import os
++import select
++
++import pytest
++from test_bandcamp_chromium import EXTENSION, ChromiumPage
++from test_bandcamp_chromium import chromium as chromium
++
++TRACK = "https://soundcloud.com/test-artist/test-track"
++ACCOUNT = "https://soundcloud.com/konto-testowe"
++DESTINATION = f"{ACCOUNT}/sets/test-set"
++REQUEST = {"track": TRACK, "account": ACCOUNT, "destination": DESTINATION}
++
++
++def load_fixture(page, url, html):
++    """Fulfill only the fixture navigation in CDP; no request is sent to the origin."""
++    page.command("Page.enable")
++    page.command("Network.setBlockedURLs", urls=[])
++    page.command("Fetch.enable", patterns=[{"urlPattern": "*"}])
++
++    def send(method, **params):
++        page.command_id += 1
++        page.browser.stdin.write(json.dumps({
++            "id": page.command_id, "sessionId": page.session, "method": method, "params": params,
++        }).encode() + b"\0")
++
++    send("Page.navigate", url=url)
++    fulfilled = False
++    while True:
++        if b"\0" not in page.pending:
++            assert select.select([page.browser.stdout], [], [], 10)[0], "Chromium did not load the offline fixture"
++            chunk = os.read(page.browser.stdout.fileno(), 65536)
++            assert chunk, "Chromium exited during offline fixture navigation"
++            page.pending += chunk
++            continue
++        frame, page.pending = page.pending.split(b"\0", 1)
++        event = json.loads(frame)
++        assert "error" not in event, event
++        if event.get("method") == "Fetch.requestPaused":
++            params = event["params"]
++            if not fulfilled and params["request"]["url"] == url and params["resourceType"] == "Document":
++                send("Fetch.fulfillRequest", requestId=params["requestId"], responseCode=200, responseHeaders=[
++                    {"name": "Content-Type", "value": "text/html; charset=utf-8"},
++                    {"name": "Content-Security-Policy", "value": "default-src 'none'; style-src 'unsafe-inline'"},
++                ], body=base64.b64encode(html).decode())
++                fulfilled = True
++            else:
++                send("Fetch.failRequest", requestId=params["requestId"], errorReason="BlockedByClient")
++        elif fulfilled and event.get("method") == "Page.loadEventFired":
++            break
++    page.command("Network.setBlockedURLs", urls=["*"])
++    page.command("Fetch.disable")
++    assert page.evaluate("location.href") == url
++
++
++@pytest.fixture(scope="module")
++def source():
++    return (EXTENSION / "playlist-write.js").read_text()
++
++
++@pytest.fixture
++def prepare(chromium, pytestconfig, source):
++    html = (pytestconfig.rootpath / "tests/fixtures/soundcloud_playlist_removal_modal.html").read_bytes()
++
++    def start(url=TRACK, state="selected"):
++        page = ChromiumPage(chromium, "", url)
++        load_fixture(page, url, html)
++        page.evaluate(f"""
++            globalThis.$ = selector => document.querySelector(selector);
++            globalThis.insert = (name, container = document.body) =>
++                container.append(document.getElementById(name).content.cloneNode(true));
++            insert({json.dumps(state)}, $('.addToPlaylistItem__actions'));
++            globalThis.clicks = [];
++            document.addEventListener('click', event => {{
++                clicks.push(event.target.className);
++                event.preventDefault();
++            }}, true);
++        """)
++        isolated = page.command("Page.createIsolatedWorld", frameId=page.frame,
++                                worldName="playlist-removal-test")["executionContextId"]
++
++        def evaluate_isolated(expression):
++            reply = page.command("Runtime.evaluate", contextId=isolated, returnByValue=True, expression=expression)
++            assert "exceptionDetails" not in reply, reply.get("exceptionDetails")
++            return reply["result"]["value"]
++
++        def classify(request=REQUEST, surface="row", expected=True):
++            before = page.evaluate("document.body.innerHTML")
++            function = evaluate_isolated(f"""(() => {{
++                {source}
++                return typeof classifySoundCloudPlaylistRemoval === 'function'
++                    ? classifySoundCloudPlaylistRemoval.toString() : '';
++            }})()""")
++            assert function, "production classifier is missing"
++            result = evaluate_isolated(f"({function})({json.dumps(request)}, {json.dumps(surface)})")
++            assert page.evaluate("clicks") == []
++            assert page.evaluate("document.body.innerHTML") == before
++            assert result is expected
++
++        return page, classify
++
++    return start
++
++
++@pytest.mark.parametrize("state,eligible", [("selected", True), ("unselected", False)])
++def test_observed_row_controls(prepare, state, eligible):
++    _, classify = prepare(state=state)
++    classify(expected=eligible)
++
++
++@pytest.mark.parametrize("change,eligible", [
++    pytest.param("label.textContent = 'Dodaj do playlisty'", False, id="visible-add-label"),
++    pytest.param("button.title = label.textContent = 'Dodaj do playlisty'; "
++                 "button.setAttribute('aria-label', button.title)", False, id="all-labels-say-add"),
++    pytest.param("button.title = 'Remove'; label.textContent = 'Added'; "
++                 "button.setAttribute('aria-label', button.title)", False, id="synthetic-unverified-locale"),
++    pytest.param("label.remove()", False, id="missing-label"),
++    pytest.param("label.textContent = ' '", False, id="empty-label"),
++    pytest.param("label.style.visibility = 'hidden'", False, id="hidden-label"),
++    pytest.param("button.append(label.cloneNode(true))", False, id="duplicate-label"),
++    pytest.param("button.setAttribute('aria-pressed', 'false')", False, id="aria-unpressed"),
++    pytest.param("button.setAttribute('aria-pressed', 'mixed')", False, id="aria-mixed"),
++    pytest.param("button.setAttribute('aria-pressed', '')", False, id="aria-pressed-empty"),
++    pytest.param("button.setAttribute('aria-pressed', 'true')", True, id="aria-pressed-compatible"),
++])
++def test_row_requires_evidence_backed_selected_labels(prepare, change, eligible):
++    page, classify = prepare()
++    page.evaluate(f"""(() => {{
++        const button = $('button.addToPlaylistButton');
++        const label = button.querySelector('.sc-button-label');
++        {change};
++    }})()""")
++    classify(expected=eligible)
++
++
++@pytest.mark.parametrize("change", [
++    "$('.addToPlaylistTabs').remove()",
++    "$('.addToPlaylistTabs').style.opacity = '0'",
++    "document.body.append($('.addToPlaylistTabs').cloneNode(true))",
++    "$('.header__userNavUsernameButton').href = '/someone-else'",
++    "$('header').hidden = true",
++    "$('header').append($('.header__userNavUsernameButton').cloneNode(true))",
++    "$('.addToPlaylistItem__titleLink').href += '?secret=fictional'",
++    "$('.addToPlaylistItem__titleLink').href = '/someone-else/sets/test-set'",
++    "$('ul').append($('li').cloneNode(true))",
++    "$('li').append($('.addToPlaylistItem__titleLink').cloneNode(true))",
++    "$('li').append($('.addToPlaylistButton').cloneNode(true))",
++    "$('li').append($('.addToPlaylistButton'))",
++    "$('.addToPlaylistButton').disabled = true",
++    "$('.addToPlaylistButton').setAttribute('aria-disabled', 'true')",
++    "$('.addToPlaylistItem__actions').inert = true",
++    "$('.addToPlaylistButton').style.visibility = 'hidden'",
++    "$('.addToPlaylistButton').style.pointerEvents = 'none'",
++    "$('.addToPlaylistButton').setAttribute('title', '')",
++], ids=[
++    "no-modal", "hidden-modal", "two-modals", "other-account", "hidden-account", "two-accounts",
++    "query-in-title-link", "foreign-title-link", "two-rows", "two-titles", "two-buttons", "outside-actions",
++    "disabled", "aria-disabled", "inert", "css-hidden", "non-interactive", "contradictory-selected",
++])
++def test_row_refuses_dom_changes(prepare, change):
++    page, classify = prepare()
++    page.evaluate(f"void ({change})")
++    classify(expected=False)
++
++
++def test_row_ignores_other_playlist_and_unrelated_button(prepare):
++    page, classify = prepare()
++    page.evaluate("""(() => {
++        const decoy = $('li').cloneNode(true);
++        decoy.querySelector('a').href = '/konto-testowe/sets/other';
++        $('ul').prepend(decoy);
++        document.body.prepend($('.addToPlaylistButton').cloneNode(true));
++    })()""")
++    classify()
++    page.evaluate("$('.addToPlaylistButton.sc-button-selected').remove()")  # unrelated button
++    page.evaluate("$('li:nth-child(2) button').classList.remove('sc-button-selected')")
++    classify(expected=False)  # there's a selected row, but for the other playlist
++
++
++def test_row_refuses_mismatched_canonical_identity(prepare):
++    page, classify = prepare()
++    for request in (
++        {**REQUEST, "track": TRACK + "-other"},
++        {**REQUEST, "account": ACCOUNT + "-other"},
++        {**REQUEST, "destination": DESTINATION + "-other"},
++        {**REQUEST, "destination": "https://soundcloud.com/someone-else/sets/test-set"},
++        None,
++    ):
++        classify(request, expected=False)
++    page.evaluate("history.replaceState(null, '', '?in=fixture')")
++    classify(expected=False)
++    classify({**REQUEST, "track": TRACK + "?in=fixture"}, expected=False)
++
++
++def test_more_opener_uses_only_unique_owned_track_dropdown(prepare):
++    page, classify = prepare()
++    page.evaluate("$('.addToPlaylistTabs').remove(); insert('foreign-playlist-more')")
++    classify(surface="more-opener", expected=False)
++    page.evaluate("insert('track-more')")
++    classify(surface="more-opener")  # unrelated playlist option does not make the owned menu ambiguous
++    page.evaluate("$('#track-dropdown').append($('#playlist-dropdown .moreActions').cloneNode(true))")
++    classify(surface="more-opener", expected=False)
++    page.evaluate("$('#track-dropdown > .moreActions:last-child').remove()")
++    page.evaluate("$('#track-dropdown').id = 'unrelated-id'")
++    classify(surface="more-opener", expected=False)  # never look globally for Add to Playlist
++    page.evaluate("$('#unrelated-id').id = 'track-dropdown'")
++    page.evaluate("$('#track-dropdown button').disabled = true")
++    classify(surface="more-opener", expected=False)
++    page.evaluate("$('#track-dropdown button').disabled = false")
++    page.evaluate("document.body.append($('#track-dropdown').cloneNode(true))")
++    classify(surface="more-opener", expected=False)
++    page.evaluate("document.querySelectorAll('#track-dropdown')[1].remove()")
++    page.evaluate("$('.listenEngagement__actions').append($('.sc-button-more').cloneNode(true))")
++    classify(surface="more-opener", expected=False)
++
++
++def test_more_opener_requires_one_aria_owns_claim_on_exact_id(prepare):
++    page, classify = prepare()
++    page.evaluate("""(() => {
++        $('.addToPlaylistTabs').remove();
++        insert('track-more');
++        const other = $('.sc-button-more').cloneNode(true);
++        document.body.append(other); // Controller outside the track toolbar.
++    })()""")
++    classify(surface="more-opener", expected=False)
++    page.evaluate("document.body.lastElementChild.hidden = true")
++    page.evaluate("document.body.lastElementChild.setAttribute('aria-owns', 'other-id\\ttrack-dropdown\\nthird-id')")
++    classify(surface="more-opener", expected=False)
++    page.evaluate("document.body.lastElementChild.setAttribute('aria-owns', 'track-dropdown-extra other-id')")
++    page.evaluate("document.body.lastElementChild.setAttribute('aria-controls', 'track-dropdown')")
++    classify(surface="more-opener")  # Substrings and aria-controls do not claim ownership.
++    page.evaluate("$('.listenEngagement__actions button').setAttribute('aria-owns', ' \\ttrack-dropdown\\n ')")
++    classify(surface="more-opener")  # A single ID token can be surrounded by ASCII whitespace.
++
++
++def test_playlist_more_is_not_track_opener_even_with_matching_button(prepare):
++    page, classify = prepare(url=DESTINATION)
++    page.evaluate("insert('track-more')")  # synthetic matching ancestor and aria-owns on the wrong page
++    page.evaluate("$('#track-dropdown').remove(); insert('foreign-playlist-more')")
++    page.evaluate("$('.sc-button-more').setAttribute('aria-owns', 'playlist-dropdown')")
++    classify({**REQUEST, "track": DESTINATION}, surface="more-opener", expected=False)
++    classify({**REQUEST, "track": DESTINATION}, expected=False)

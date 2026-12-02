@@ -171,3 +171,42 @@ def test_summary_track_id_must_match_its_canonical_permalink():
     with pytest.raises(ValueError, match='selected track'):
         write_tracks(client, session, OWNER, [song(1)], Mock(), {}, None, title='Mine', progress=Mock())
     session.submit.assert_not_called()
+
+
+def test_pushed_addition_follows_a_later_soundcloud_removal_and_agreed_removals_clear(tmp_path):
+    from dj_digger.crate_models import CrateRecord
+    from dj_digger.models import Crate
+    from dj_digger.services.soundcloud_playlists import pending_sync
+
+    members = [1, 3]
+    client = Mock(oauth_token='session')
+    client._get.side_effect = lambda path: ME if path == '/me' else dict(
+        id=11, kind='playlist', user_id=OWNER[0], permalink_url=DEST, title='My set',
+        tracks=[dict(id=i) for i in members], track_count=len(members))
+    client.hydrate_tracks.side_effect = lambda ids, cancel: [song(i) for i in ids]
+
+    def submit(command, args):
+        members.append(int(args['track'].rsplit('-', 1)[1]))
+        f = Future()
+        f.set_result(dict(destination=DEST))
+        return 1, f
+
+    db = Database(tmp_path / 'sync.db')
+    try:
+        def server(ids):  # what a pull or a confirmed write stores
+            incoming = CrateRecord.from_crate(Crate(DEST, [song(i) for i in ids], 'My set')).to_json()
+            db.remember_provider_playlist(11, dict(incoming, owner_id=7), db.snapshot_generations())
+
+        server([1, 3])
+        db.save_local_playlist(DEST, None, [song(2)])
+        db.set_removed_tracks(DEST, db.crate_generation(DEST), ['3'], True)
+        adds, removes = pending_sync(db, DEST)
+        assert [t.id for t in adds] == [2] and [t.id for t in removes] == [3]
+        write_tracks(client, SimpleNamespace(error=None, submit=submit), OWNER, adds, db, db.snapshot_generations(),
+                     None, identifier=11, progress=lambda *args: None)
+        assert members == [1, 3, 2] and pending_sync(db, DEST)[0] == []  # the confirmed addition is settled
+        server([1])  # later on SoundCloud: 2 and 3 removed there
+        assert [t.id for t in db.load_local_playlist(DEST, as_record=True).active_tracks] == [1]
+        assert db.load_crate(DEST)['removed_track_keys'] == [] and pending_sync(db, DEST) == ([], [])
+    finally:
+        db.close()

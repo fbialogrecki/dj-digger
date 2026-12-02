@@ -4,7 +4,6 @@ import json
 import logging
 import os
 import re
-import stat
 import threading
 import time
 from collections import defaultdict, deque
@@ -13,9 +12,10 @@ from copy import deepcopy
 from dataclasses import replace
 from datetime import date
 from pathlib import Path
+from time import monotonic
 from uuid import uuid4
 
-from .. import links
+from .. import links, volumes
 from ..analysis import key_names
 from ..cart_models import CartCancelled
 from ..config import PLAYLIST_SYNC_MODES
@@ -27,7 +27,11 @@ from ..services.local_library import LocalLibrary, media_tracks
 from ..services.opening import soundcloud_track_url
 from ..services.operations import OperationBusy
 from ..services.runtime import ApplicationServices
+from ..services.soundcloud_playlists import SavedSetClient, refresh_saved_group, saved_set_sources
 from ..soundcloud import is_soundcloud_url
+from ..soundcloud_errors import SoundCloudError
+from . import desktop_startup
+from .volume_folders import VolumeFolders, binding_key
 
 LOGGER = logging.getLogger(__name__)
 # Opening or downloading more tracks than this asks first.
@@ -38,6 +42,12 @@ BROWSER_START_TIMEOUT = 20.0
 BROWSER_DEBOUNCE = .2
 # While a track plays, its position alone goes to the panel this rarely; the panel runs its own clock.
 BROWSER_POSITION_EVERY = 5.0
+# A SoundCloud page saw the user change a playlist: pull it after this much quiet, at most once per gap.
+CHANGED_QUIET = 5.0
+CHANGED_GAP = 60.0
+SYNC_LISTED = 30  # track names listed per side in Sync with SoundCloud
+SOUNDCLOUD_REMOVAL_MANUAL = ('Remove them on SoundCloud yourself: DJ Digger cannot remove tracks from SoundCloud '
+                             'playlists over this system’s browser connection yet.')
 # SoundCloud links the browser extension may hand over for an import (backend.import_target).
 IMPORT_HOSTS = frozenset({'soundcloud.com', 'www.soundcloud.com', 'm.soundcloud.com'})
 PROFILE_TABS = frozenset({'sets', 'tracks', 'albums', 'popular-tracks', 'reposts'})
@@ -63,7 +73,8 @@ class Dismissed(Cancelled):
 
 
 class Backend:
-    def __init__(self, emit, services_factory=ApplicationServices, connect_browser=False, check_updates=False):
+    def __init__(self, emit, services_factory=ApplicationServices, connect_browser=False, check_updates=False,
+                 refresh_playlists=False, watch_volumes=False):
         self.emit = emit
         self.factory = services_factory
         # Only the desktop, holding the instance lock, opens the extension channel.
@@ -82,12 +93,21 @@ class Backend:
         self.rows = []
         self.record = None
         self.folder = None
+        self.folder_request = None
+        self.folder_open_ticket = 0
+        self.volumes = VolumeFolders(self, watch_volumes)
         self.offset = 0
         self.generation = 0
         self.folder_cancel = threading.Event()
         self.folder_probe_lock = asyncio.Lock()
         self.play_generation = 0
+        self.play_seq = 0
+        self.play_stopped = 0
+        self.playback = None
+        self.play_loading = False
         self.play_order = []
+        self.media_epoch = 0
+        self.media = {}
         self.prepared = None
         self.prefetch_task = None
         self.prefetch_attempt = ''
@@ -97,6 +117,13 @@ class Backend:
         # The playlist being imported, listed in the sidebar before it is saved.
         self.importing = None
         self.saved_playlists = []
+        self.sidebar_payload = None
+        self.refresh_claimed = set() if refresh_playlists else None
+        self.refresh_started = False
+        self.refresh_cancel = threading.Event()
+        self.refresh_deadline = 0.0
+        self.refresh_lock = asyncio.Lock()
+        self.changed_due = {}  # playlist URL -> earliest next pull after a page hint
         self.playlist_owner = None
         self.playlist_sync_lock = asyncio.Lock()
         self.mark_lock = asyncio.Lock()
@@ -125,6 +152,8 @@ class Backend:
         self.browser_ready = not connect_browser
         self.browser_imports = {}
         self.gates_waiting = None
+        # Store Adds of this desktop session that a combined run must never repeat (services/acquire.py).
+        self.acquire_ledger = None
         self.thread.start()
 
     def _run(self):
@@ -142,6 +171,8 @@ class Backend:
         if kind in {'error', 'message'} and 'text' in detached:
             detached['text'] = log_safe_text(detached['text'])
         self.emit(kind, detached)
+        if kind in ('view', 'rows') and self.media:
+            self.publish_media()
         if kind in ('busy', 'importProgress') and not self.loop.is_closed():
             # Also sent from worker threads: the panel's copy is kept on the loop.
             self.loop.call_soon_threadsafe(self.note_job, kind, detached)
@@ -164,13 +195,16 @@ class Backend:
                 future.set_result(deepcopy(values))
         self.loop.call_soon_threadsafe(deliver)
 
-    async def ask(self, title, body='', fields=(), cancel=None, ok='', error='', dismiss='', opened=None):
+    async def ask(self, title, body='', fields=(), cancel=None, ok='', error='', dismiss='', opened=None,
+                  categories=False, focus=''):
         """``dismiss`` names the Cancel button; answering with it raises Cancelled, or Dismissed for a
-        dialog of no running job (no ``cancel``). ``opened`` is told the question's id once it is asked."""
+        dialog of no running job (no ``cancel``). ``opened`` is told the question's id once it is asked.
+        ``categories`` lists the sections at the side and shows one at a time; ``focus`` names the field to open with focus."""
         ident = uuid4().hex
         future = self.loop.create_future()
         self.questions[ident] = future
-        self.send('question', dict(id=ident, title=title, body=body, fields=list(fields), ok=ok, error=error, cancel=dismiss))
+        self.send('question', dict(id=ident, title=title, body=body, fields=list(fields), ok=ok, error=error, cancel=dismiss,
+                                   categories=categories, focus=focus))
         if opened:
             opened(ident)
         try:
@@ -187,18 +221,18 @@ class Backend:
             self.questions.pop(ident, None)
             self.send('dismiss', {'id': ident})
 
-    async def form(self, title, body, fields, validate, cancel=None, ok='', dismiss=''):
-        """Re-open the same dialog with the entered values until validation passes."""
-        error = ''
+    async def form(self, title, body, fields, validate, cancel=None, ok='', dismiss='', categories=False):
+        """Re-open the same dialog with the entered values until validation passes; a FieldError's field gets the focus."""
+        error = focus = ''
         shown = {f['name'] for f in fields if f['kind'] in DISPLAY_KINDS}
         while True:
-            answer = await self.ask(title, body, fields, cancel, ok, error, dismiss)
+            answer = await self.ask(title, body, fields, cancel, ok, error, dismiss, categories=categories, focus=focus)
             # Read-only rows and section headers are not answers.
             answer = {name: value for name, value in answer.items() if name not in shown}
             try:
                 return validate(answer)
             except ValueError as exc:
-                error = str(exc)
+                error, focus = str(exc), getattr(exc, 'field', '')
                 fields = [f if f['name'] in shown else dict(f, value=answer.get(f['name'], f['value'])) for f in fields]
 
     async def io(self, function, *args, **kwargs):
@@ -207,46 +241,8 @@ class Backend:
     async def dispatch(self, action, values):
         try:
             if action == 'start':
-                self.services = self.factory()
-                # Construct lazy resources in their owning orchestration thread.
-                self.services.state
-                self.services.config
-                self.services.library
-                self.services.downloads
-                self.services.accounts
-                self.services.opening
-                self.services.on_token_rejected = lambda: self.submit('login_expired')
-                if self.connect_browser_link:
-                    try:
-                        await self.io(self.services.connect_browser)
-                        # The panel's commands arrive checked on a connection thread and take the window's path.
-                        self.services.browser_link.on_player_command = lambda command: self.submit('remote', command)
-                    except Exception as exc:
-                        LOGGER.warning('Browser extension channel unavailable: %s', log_safe_text(exc))
-                self.local = LocalLibrary(self.services.state.db)
-                from ..export import recover
-                messages = await self.io(recover, self.services.state.db)
-                await self.sidebar()
-                if messages:
-                    self.send('message', {'text': '\n'.join(messages)})
-                config = self.services.config
-                # The window asks for Welcome (action_welcome) once it is up: first start, or nothing imported yet.
-                await self.refresh_default_art()
-                self.send('ready', {'volume': config.volume,
-                                    'welcome': not config.onboarded and (config.first_run or not self.saved_playlists)})
-                if self.connect_browser_link and getattr(self.services, 'browser_link', None) is not None:
-                    self.services.browser_link.on_desktop_request = lambda request, reply: self.submit(
-                        'remote', dict(request, reply=reply))
-                    self.browser_ready = True
-                    self.publish_browser()
-                await self.action_account({})
-                from .. import __version__
-                from .updates import newer_stable, update_result
-                available = config.available_update_version
-                self.send('updateAvailable', {'version': available if newer_stable(available, __version__) else ''})
-                if outcome := await self.io(update_result, __version__):
-                    self.send(*outcome)
-                self.plan_update_check()
+                with desktop_startup('services'):
+                    await self.start_services()
                 return
             if not hasattr(self, 'services'):
                 return
@@ -266,29 +262,248 @@ class Backend:
             pass  # a dialog closed, nothing was running: no "Cancelled"
         except (Cancelled, CartCancelled, asyncio.CancelledError):
             self.send('message', {'text': 'Cancelled'})
+        except volumes.VolumeUnavailable as exc:
+            self.send('error', {'text': str(exc)})
         except Exception as exc:
-            LOGGER.exception('Desktop action failed: %s', action)
+            if action != 'start':
+                LOGGER.exception('Desktop action failed: %s', action)
             self.send('error', {'text': log_safe_text(exc)})
 
-    async def sidebar(self):
+    async def start_services(self):
+        self.services = self.factory()
+        # Construct lazy resources in their owning orchestration thread.
+        self.services.state
+        self.services.config
+        self.services.library
+        self.services.downloads
+        self.services.accounts
+        self.services.opening
+        self.services.on_token_rejected = lambda: self.submit('login_expired')
+        if self.connect_browser_link:
+            try:
+                await self.io(self.services.connect_browser)
+                # The panel's commands arrive checked on a connection thread and take the window's path.
+                self.services.browser_link.on_player_command = lambda command: self.submit('remote', command)
+            except Exception as exc:
+                LOGGER.warning('Browser extension channel unavailable: %s', log_safe_text(exc))
+        self.local = LocalLibrary(self.services.state.db)
+        from ..export import recover
+        messages = await self.io(recover, self.services.state.db)
+        await self.sidebar()
+        self.volumes.start()
+        if messages:
+            self.send('message', {'text': '\n'.join(messages)})
+        config = self.services.config
+        # The window asks for Welcome (action_welcome) once it is up: first start, or nothing imported yet.
+        await self.refresh_default_art()
+        self.send('ready', {'volume': config.volume,
+                            'welcome': not config.onboarded and (config.first_run or not self.saved_playlists)})
+        if self.refresh_claimed is not None:
+            self._start('refresh_saved_playlists', {})
+        if self.connect_browser_link and getattr(self.services, 'browser_link', None) is not None:
+            self.services.browser_link.on_desktop_request = lambda request, reply: self.submit(
+                'remote', dict(request, reply=reply))
+            self.services.browser_link.on_playlist_changed = lambda url: self.submit('playlist_changed', {'url': url})
+            self.browser_ready = True
+            self.publish_browser()
+        await self.action_account({})
+        from .. import __version__
+        from .updates import newer_stable, update_result
+        available = config.available_update_version
+        self.send('updateAvailable', {'version': available if newer_stable(available, __version__) else ''})
+        if outcome := await self.io(update_result, __version__):
+            self.send(*outcome)
+        self.plan_update_check()
+
+    async def sidebar(self, *, quiet=False):
         headers, self.playlist_owner = await self.io(lambda: (self.services.library.headers(), self.soundcloud_account()[2]))
         self.saved_playlists = [
             dict(title=h.title, source=h.source, count=h.count, mediaCount=h.media_count,
                  owned=bool(self.playlist_owner and h.owner_id == self.playlist_owner and h.provider_id
-                            and import_target(h.source) == ('set', h.source)),
+                            and soundcloud_set_source(h.source)),
                  verifyOwner=bool(self.playlist_owner and h.owner_id in (None, self.playlist_owner)
                                   and (not h.owner_id or not h.provider_id)
                                   and import_target(h.source) == ('set', h.source)))
             for h in headers
         ]
-        self.send_sidebar()
+        self.send_sidebar(quiet=quiet)
 
-    def send_sidebar(self):
-        pending = [self.importing] if self.importing else []
-        self.send('sidebar', {'items': pending + [item for item in self.saved_playlists
-                                                  if not pending or item['source'] != pending[0]['source']],
-                              'pinned': list(self.services.config.pinned_directories),
-                              'hidden': list(self.services.config.hidden_directories)})
+    def send_sidebar(self, *, quiet=False):
+        pending = [dict(self.importing)] if self.importing else []
+        config = vars(self.services.config).copy()
+        values = {'items': pending + [item for item in self.saved_playlists
+                                     if not pending or item['source'] != pending[0]['source']],
+                  'pinned': list(config['pinned_directories']),
+                  'hidden': list(config['hidden_directories']),
+                  **self.volumes.sidebar(config['pinned_directories'], config['pinned_volumes'])}
+        if not quiet or values != self.sidebar_payload:
+            self.sidebar_payload = values
+            self.send('sidebar', values)
+            self.withdraw_stale_folder()
+
+    async def action_refresh_volumes(self, values):
+        await self.volumes.refresh()
+
+    def withdraw_stale_folder(self):
+        if not self.folder_request:
+            return
+        try:
+            self.volumes.route(self.folder_request)
+        except volumes.VolumeUnavailable:
+            self.new_view()
+            if self.folder is not None:
+                self.clear_folder_view()
+
+    def clear_folder_view(self):
+        self.folder, self.rows = None, []
+        self.send('folder', dict(path='', offset=0, total=0, directories=[]))
+        self.send('view', dict(generation=self.generation, title='', rows=[], local=False))
+
+    async def action_refresh_saved_playlists(self, values):
+        if self.refresh_claimed is None or self.refresh_started:
+            return
+        self.refresh_started = True
+        changed = False
+        try:
+            db = self.services.state.db
+            generations = db.snapshot_generations()
+            headers = await self.io(self.services.library.headers)
+            aliases = await self.io(db.playlist_aliases)
+            groups = saved_set_sources(headers, aliases)
+            if not groups:
+                return
+            client = self.services.client
+            token = await self.io(lambda: client.oauth_token)
+
+            def check():
+                check_cancelled(self.refresh_cancel)
+                if self.services.client is not client or client.oauth_token != token:
+                    raise Cancelled()
+
+            def session_guard():
+                return self.services.guard_soundcloud_session(client, token, self.refresh_cancel)
+
+            confirmed = set()
+            with SavedSetClient(client, token, check) as reader:
+                for position, (identity, group) in enumerate(groups.items(), 1):
+                    for attempt in range(2):
+                        await self.wait_for_refresh_cooldown(self.refresh_cancel)
+                        try:
+                            async with self.refresh_lock:
+                                if not self.refresh_claimed.isdisjoint(group):
+                                    break
+                                changed |= await self.io(refresh_saved_group, reader, db, group, identity, groups,
+                                                         confirmed, generations, session_guard)
+                        except Cancelled:
+                            raise
+                        except Exception as exc:
+                            status = exc.status_code if isinstance(exc, SoundCloudError) else None
+                            LOGGER.debug('Saved playlist refresh failed: item=%d type=%s status=%s',
+                                         position, type(exc).__name__, status)
+                            if status == 429:
+                                delay = exc.retry_after if exc.retry_after is not None else 30
+                                self.refresh_deadline = max(self.refresh_deadline, monotonic() + delay)
+                                if attempt == 0:
+                                    continue
+                        break
+        except Cancelled:
+            pass
+        except Exception as exc:
+            LOGGER.debug('Saved playlist refresh stopped: type=%s', type(exc).__name__)
+        finally:
+            self.refresh_claimed = None
+            if changed and not self.closing:
+                try:
+                    await self.sidebar(quiet=True)
+                except Exception as exc:
+                    LOGGER.debug('Saved playlist sidebar refresh failed: type=%s', type(exc).__name__)
+
+    async def action_playlist_changed(self, values):
+        """The extension saw the user change one of their playlists on a SoundCloud page. The hint is page-forgeable,
+        so it only pulls that saved set through the startup compare-and-swap path; it never writes to SoundCloud."""
+        url = values.get('url')
+        if not isinstance(url, str) or url in self.changed_due and self.changed_due[url] is None:
+            return  # a pull for it is already waiting and will see this change too
+        delay = max(CHANGED_QUIET, (self.changed_due.get(url) or 0) - monotonic())
+        self.changed_due[url] = None
+        try:
+            await self.io(self.refresh_cancel.wait, delay)  # close sets it, so a waiting hint never holds up exit
+        finally:
+            self.changed_due[url] = monotonic() + CHANGED_GAP
+        if self.closing or self.refresh_cancel.is_set() or self.refresh_claimed is not None:
+            return  # the startup pass is still to run or running, and reads every saved set
+        await self.pull_saved_set(url)
+
+    async def pull_saved_set(self, url):
+        """Read one saved SoundCloud set again through the startup pass's compare-and-swap path (read-only)."""
+        try:
+            db = self.services.state.db
+            generations = db.snapshot_generations()
+            headers = await self.io(self.services.library.headers)
+            groups = saved_set_sources(headers, await self.io(db.playlist_aliases))
+            matching = [(identity, group) for identity, group in groups.items() if url in group]
+            if not matching:
+                return
+            client = self.services.client
+            token = await self.io(lambda: client.oauth_token)
+
+            def check():
+                check_cancelled(self.refresh_cancel)
+                if self.services.client is not client or client.oauth_token != token:
+                    raise Cancelled()
+
+            def session_guard():
+                return self.services.guard_soundcloud_session(client, token, self.refresh_cancel)
+
+            changed = False
+            with SavedSetClient(client, token, check) as reader:
+                for identity, group in matching:
+                    await self.wait_for_refresh_cooldown(self.refresh_cancel)
+                    async with self.refresh_lock:
+                        changed |= await self.io(refresh_saved_group, reader, db, group, identity, groups, set(),
+                                                 generations, session_guard)
+        except Cancelled:
+            return
+        except Exception as exc:
+            status = exc.status_code if isinstance(exc, SoundCloudError) else None
+            LOGGER.debug('Changed playlist pull failed: type=%s status=%s', type(exc).__name__, status)
+            if status == 429:
+                delay = exc.retry_after if exc.retry_after is not None else 30
+                self.refresh_deadline = max(self.refresh_deadline, monotonic() + delay)
+            return
+        if changed and not self.closing:
+            await self.sidebar(quiet=True)
+
+    async def wait_for_refresh_cooldown(self, cancel):
+        while (delay := self.refresh_deadline - monotonic()) > 0:
+            await self.io(cancel.wait, min(delay, threading.TIMEOUT_MAX))
+            check_cancelled(cancel)
+        check_cancelled(cancel)
+
+    @asynccontextmanager
+    async def manual_collection_slot(self, cancel):
+        if self.refresh_claimed is None:
+            await self.wait_for_refresh_cooldown(cancel)
+            yield
+            return
+        while True:
+            await self.wait_for_refresh_cooldown(cancel)
+            # Keep the lock reservation in order while allowing Cancel to leave the queue.
+            reservation = self.loop.create_task(self.refresh_lock.acquire())
+            try:
+                while not reservation.done():
+                    check_cancelled(cancel)
+                    await asyncio.wait((reservation,), timeout=.1)
+                check_cancelled(cancel)
+                # The read ahead of us may have received a 429 before releasing the lock.
+                if self.refresh_deadline <= monotonic():
+                    yield
+                    return
+            finally:
+                if reservation.done() and not reservation.cancelled():
+                    self.refresh_lock.release()
+                else:
+                    reservation.cancel()
 
     async def publish(self, tracks, title, generation):
         from ..rows import Row
@@ -323,8 +538,19 @@ class Backend:
 
     async def refresh_rows(self):
         generation = self.generation
-        rows = deepcopy(self.rows)
-        fresh = await self.io(self.services.library.load, self.record.source) if self.record else None
+        rows = await self.reloaded(self.rows, self.record)
+        if generation == self.generation:
+            self.rows = rows
+            self.send('rows', {'generation': generation, 'rows': [self.row_value(r) for r in rows]}, copy=False)
+            player = self.services.player
+            # Analysis or an edit may have given the playing track its BPM or key.
+            if player.loaded and (row := next((r for r in rows if r.track.key == player.loaded.track.key), None)):
+                self.publish_now_playing(row.track)
+
+    async def reloaded(self, rows, record):
+        """Copies of ``rows`` with the saved metadata of ``record`` and their current local files."""
+        rows = deepcopy(rows)
+        fresh = await self.io(self.services.library.load, record.source) if record else None
         by_key = {track.key: track for track in fresh.active_tracks} if fresh else {}
         for row in rows:
             if row.track.key in by_key:
@@ -337,13 +563,7 @@ class Backend:
                 row.track = local.get(row.track.local_id, row.track)
             elif path := self.services.state.local_file(row.track.key):
                 row.track.local_path = path
-        if generation == self.generation:
-            self.rows = rows
-            self.send('rows', {'generation': generation, 'rows': [self.row_value(r) for r in rows]}, copy=False)
-            player = self.services.player
-            # Analysis or an edit may have given the playing track its BPM or key.
-            if player.loaded and (row := next((r for r in rows if r.track.key == player.loaded.track.key), None)):
-                self.publish_now_playing(row.track)
+        return rows
 
     def targets(self, values):
         if values.get('generation') != self.generation:
@@ -352,6 +572,8 @@ class Backend:
         return deepcopy([row for row in self.rows if row.track.key in keys])
 
     def new_view(self):
+        self.folder_request = None
+        self.folder_open_ticket += 1
         self.folder_cancel.set()
         self.folder_cancel = threading.Event()
         self.generation += 1
@@ -366,13 +588,24 @@ class Backend:
         await self.publish(record.active_tracks, record.title, generation)
 
     async def action_folder(self, values):
+        self.folder_open_ticket += 1
+        ticket = self.folder_open_ticket
+        requested = {'path': volumes.absolute(values['path']), 'token': values.get('token', '')}
+        access = await self.volumes.guard(requested)
+        if ticket != self.folder_open_ticket:
+            return
+        previous = self.folder_request
         self.new_view()
+        if self.folder and previous and previous.get('token') and previous != requested:
+            self.clear_folder_view()
+        self.folder_request = requested
         generation = self.generation
-        folder = Path(values['path']).expanduser()
+        folder = Path(requested['path'])
         offset = max(0, int(values.get('offset', 0)))
         cancel = self.folder_cancel
         try:
-            tracks, directories, total, failures = await self.io(self.local.page, folder, offset, cancel=cancel)
+            tracks, directories, total, failures = await self.folder_io(
+                self.local.page, folder, offset, access=access, cancel=cancel)
         except Cancelled:
             if cancel.is_set():
                 return
@@ -381,7 +614,7 @@ class Backend:
             return
         self.record, self.folder, self.offset = None, folder, offset
         await self.publish(tracks, str(folder), generation)
-        self.send('folder', dict(path=str(folder), offset=offset, total=total,
+        self.send('folder', dict(path=str(folder), token=requested['token'], offset=offset, total=total,
                                 directories=[str(folder / name) for name in directories[:1000]]))
         # Metadata hydration uses private copies and cannot overwrite a later view. Only files
         # never probed are inspected; an indexed file already carries its tags and duration.
@@ -410,10 +643,17 @@ class Backend:
                     if original.duration:
                         continue
                     try:
-                        track = await self.io(self.local.register, Path(original.local_path), inspect=True, cancel=cancel)
+                        def inspect():
+                            path = Path(original.local_path)
+                            if access:
+                                access.directory(path.parent)
+                            return self.local.register(path, inspect=True, cancel=cancel)
+                        track = await self.io(inspect)
                     except Cancelled:
                         return
                     except (OSError, ValueError, RuntimeError) as exc:
+                        if access:
+                            return
                         LOGGER.info('Metadata unavailable: %s', log_safe_text(exc))
                         continue
                     if generation != self.generation or cancel.is_set():
@@ -441,13 +681,27 @@ class Backend:
                     timer.cancel()
                 flush()
 
-    async def job(self, name, work, lane='main'):
+    async def job(self, name, work, lane='main', *, operation=None):
         handle = self.services.operations.start(name, lane=lane)
         self.send('busy', {'value': True, 'text': name})
+        started, op = time.monotonic(), handle.id[:8]
+        operation = operation or name
+        LOGGER.info('Operation started: op=%s name=%s lane=%s', op, operation, lane)
+        outcome, failure = 'returned', ''
         try:
             return await work(handle)
+        except (Cancelled, CartCancelled, asyncio.CancelledError) as exc:
+            outcome, failure = 'cancelled', f' type={type(exc).__name__}'
+            raise
+        except BaseException as exc:
+            outcome, failure = 'raised', f' type={type(exc).__name__}'
+            raise
         finally:
+            if outcome == 'returned' and handle.cancel.is_set():
+                outcome = 'cancelled'
             self.services.operations.finish(handle)
+            LOGGER.info('Operation ended: op=%s name=%s lane=%s outcome=%s%s elapsed=%.3fs',
+                        op, operation, lane, outcome, failure, time.monotonic() - started)
             self.send('busy', {'value': self.services.operations.visible is not None, 'text': ''})
 
     async def action_dig(self, values):
@@ -494,10 +748,14 @@ class Backend:
             try:
                 if adding:
                     await self.sidebar()
-                result = await self.io(self.services.collection.collect, target, DigOptions(),
-                                       self.services.state.db.snapshot_generations(), 'none', None,
-                                       handle.cancel, progress, arrived, **snapshot)
-                if result.record and generation == self.generation:
+                async with self.manual_collection_slot(handle.cancel):
+                    result = await self.io(self.services.collection.collect, target, DigOptions(),
+                                           self.services.state.db.snapshot_generations(), 'none', None,
+                                           handle.cancel, progress, arrived, **snapshot)
+                    if (self.refresh_claimed is not None and result.record and not result.record.partial
+                            and not handle.cancel.is_set()):
+                        self.refresh_claimed.update((target, result.record.source))
+                if result.record and (adding or not result.record.partial) and generation == self.generation:
                     self.record, self.folder = result.record, None
                     self.new_view()
                     await self.publish(result.record.active_tracks, result.record.title, self.generation)
@@ -511,7 +769,7 @@ class Backend:
                 self.send('importProgress', {})
                 await self.sidebar()
 
-        await self.job('Collecting tracks', work)
+        await self.job('Collecting tracks', work, operation=None if adding else 'Collection sync')
 
     def show_import(self, crate, generation):
         """The tracks of an import so far, shown under its provisional sidebar entry; not saved yet."""
@@ -536,7 +794,7 @@ class Backend:
         if self.record and self.record.source == source:
             await self.action_dig({'target': source})
         elif self.folder:
-            await self.action_folder({'path': str(self.folder), 'offset': self.offset})
+            await self.action_folder(dict(self.folder_request or {'path': str(self.folder)}, offset=self.offset))
 
     async def action_mark(self, values):
         rows = self.targets(values)
@@ -609,15 +867,98 @@ class Backend:
         if not raw:
             raise ValueError('Refresh the playlist to verify its SoundCloud identity')
         identifier = raw.get('provider_id')
-        if (import_target(source) != ('set', source)
+        # A private share link is synced only once its playlist ID is known, so the write lands on that playlist.
+        if (not soundcloud_set_source(source) or import_target(source) != ('set', source) and identifier is None
                 or identifier is not None and (type(identifier) is not int or identifier <= 0)):
             raise ValueError('Refresh the playlist to verify its SoundCloud identity')
         await self.write_soundcloud_tracks(tracks, title=raw['title'], identifier=identifier, source=source, confirm=confirm)
         if self.record and self.record.source == source:
             await self.action_load({'source': source})
 
+    async def action_remove_from_soundcloud(self, values):
+        """Remove one track from the owned SoundCloud playlist in view, after explicit confirmation."""
+        from ..services.soundcloud_playlists import (
+            prepare_track_removal,
+            removal_browser,
+            remove_track,
+        )
+
+        generation, record = self.generation, self.record
+        rows = self.targets(values)
+        if (record is None or self.folder is not None or len(values.get('keys', ())) != 1 or len(rows) != 1
+                or not soundcloud_playlist_track(rows[0].track) or record.partial
+                or type(record.provider_id) is not int or record.provider_id <= 0
+                or type(record.owner_id) is not int or record.owner_id <= 0 or record.owner_id != self.playlist_owner
+                or not soundcloud_set_source(record.source)):
+            raise ValueError('Select one track from a verified owned SoundCloud playlist')
+        source, track = record.source, rows[0].track
+
+        async def work(handle):
+            link = self.services.browser_link
+            choices = {str(i): (c, browser) for i, c in enumerate(link.connections() if link else ())
+                       if (browser := removal_browser(c)) is not None}
+            if not choices:
+                raise ValueError('No connected browser supports SoundCloud playlist removal')
+            key = next(iter(choices))
+            if len(choices) > 1:
+                options = [[k, '{0} ({1})', browser[1], str(i)]
+                           for i, (k, (_, browser)) in enumerate(choices.items(), 1)]
+                answer = await self.ask('Choose the SoundCloud browser', '',
+                                        [field('browser', 'Browser', key, 'choice', options)], handle.cancel)
+                key = answer.get('browser')
+                if key not in choices:
+                    raise ValueError('Choose a connected SoundCloud browser')
+            connection, browser = choices[key]
+
+            def same_view():
+                return generation == self.generation and self.record is record
+
+            def check_view():
+                if not same_view():
+                    raise ValueError('The playlist view changed; select the track again')
+                if self.services.browser_link is not link:
+                    raise ValueError('SoundCloud browser connection changed')
+
+            client, db = self.services.client, self.services.state.db
+            token = await self.io(lambda: client.oauth_token)
+            if not token:
+                raise ValueError('Sign in to SoundCloud first')
+
+            def session_guard():
+                return self.services.guard_soundcloud_session(client, token, handle.cancel)
+
+            def prepare():
+                with session_guard():
+                    pass
+                plan = prepare_track_removal(client, db, source, record.owner_id, track, handle.cancel)
+                with session_guard():
+                    return plan, self.services.pin_soundcloud_dispatch(client)
+
+            plan, dispatch_guard = await self.io(prepare)
+            check_view()
+            if removal_browser(connection) != browser:
+                raise ValueError('SoundCloud browser connection changed')
+            await self.ask('Remove from SoundCloud', '', [field('track', 'Track', plan.track_label, 'note'),
+                           field('playlist', 'Playlist', plan.title, 'path'),
+                           field('account', 'SoundCloud account', plan.owner[1], 'path'),
+                           field('browser', 'Browser', browser[1], 'note')], handle.cancel,
+                           ok='Remove from SoundCloud')
+            await self.io(remove_track, client, connection, browser, plan, db, session_guard=session_guard,
+                          dispatch_guard=dispatch_guard, check_view=check_view, cancel=handle.cancel)
+            await self.sidebar()
+            if same_view():
+                await self.action_load({'source': source})
+            self.send('message', {'text': 'Track removed from SoundCloud'})
+
+        await self.job('Removing from SoundCloud', work)
+
     async def write_soundcloud_tracks(self, tracks, *, title, sharing='private', identifier=None, source=None, confirm=True):
-        from ..services.soundcloud_playlists import account_profile, playlist_detail, write_tracks
+        from ..services.soundcloud_playlists import (
+            account_profile,
+            playlist_detail,
+            set_destination,
+            write_tracks,
+        )
 
         async def work(handle):
             link = self.services.browser_link
@@ -644,7 +985,7 @@ class Backend:
                     if owner[0] != self.playlist_owner:
                         raise ValueError('SoundCloud account or browser connection changed')
                     data, _ = await self.io(playlist_detail, client, owner, identifier, source)
-                    if data['permalink_url'] != source:
+                    if not set_destination(source, data['permalink_url']):
                         raise ValueError('SoundCloud could not confirm the playlist and its owner')
                     destination_id, destination_title = data['id'], data['title']
                 if confirm or not source:
@@ -683,94 +1024,18 @@ class Backend:
             finally:
                 session.close()
 
-        await self.job('Saving on SoundCloud', work)
+        await self.job('Saving on SoundCloud', work, operation='SoundCloud playlist sync' if source else None)
 
     async def action_download(self, values):
-        from ..services.downloads import DownloadRequest, DownloadWorkflow
-        rows = self.targets(values)
+        rows, record = self.targets(values), self.record
         if not rows:
             return
-        if self.services.config.first_run:
-            # Asked once: Skip keeps the defaults and the download goes ahead.
-            self.services.config.first_run = False
-            if not await self.skippable(self.action_settings({})):
-                self.send('message', {'text': 'Downloading to {0}; change the folder in Settings',
-                                      'args': [self.services.config.download_directory]})
-        source = self.record.source if self.record else ''
-        directory = playlist_download_directory(self.services.config.download_directory,
-                                                self.record.title if self.record else '')
-        request = DownloadRequest(source, self.services.state.db.crate_generation(source),
-                                  directory, 20)
-        labels = {row.track.key: row.track.label for row in rows}
+        request = await self.download_request(record)
         async def work(handle):
             if len(rows) > CONFIRM_ABOVE:
                 await self.ask('Download', '', [dict(field('count', '', 'Download {0} tracks?', 'note'), args=[len(rows)])],
                                handle.cancel, ok='Download')
-            def prerequisites(profile, auth):
-                async def configure():
-                    # Each step can be skipped on its own; its rows then end in the results with why.
-                    ready = []
-                    for items, step, group in ((profile, lambda: self.action_settings({}), 'profile'),
-                                               (auth, lambda: self.authenticate(handle.cancel), 'login')):
-                        if items and await self.skippable(step(), handle.cancel):
-                            ready += items
-                        else:
-                            for track, _url in items:
-                                failed[track.key] = (group, '')
-                                put(track.key, -1)
-                    check_cancelled(handle.cancel)
-                    return ready
-                return asyncio.run_coroutine_threadsafe(configure(), self.loop).result()
-            def attend(reasons):
-                # Nothing of the browser is shown unless the person asks for it here (plan Z2).
-                async def question():
-                    gates = '\n'.join(labels.get(key, key) + ': ' + reason for key, reason in reasons.items())
-                    def waiting(ident):
-                        # The browser panel shows how many and may answer this question (action_remote).
-                        self.gates_waiting = (ident, len(reasons))
-                        self.publish_browser()
-                    try:
-                        answer = await self.ask('Gates need you', 'These gates want something only you can do, '
-                                                'such as a login or a CAPTCHA.',
-                                                [field('gates', '', gates, 'log'),
-                                                 field('next', '', 'open', 'buttons',
-                                                       [['open', 'Open in browser'], ['skip', 'Skip these']])],
-                                                handle.cancel, dismiss='Stop download', opened=waiting)
-                    except Cancelled:
-                        # Stop download ends the whole download, not just this question.
-                        self.services.operations.cancel(handle)
-                        raise
-                    finally:
-                        self.gates_waiting = None
-                        self.publish_browser()
-                    return answer['next'] == 'open'
-                return asyncio.run_coroutine_threadsafe(question(), self.loop).result()
-            put, flushing = self.progress_batch(values)
-            failed, waiting, settled, browser = {}, set(), set(), [False]
-            def emit(event):
-                if event.kind == 'progress':
-                    put(event.key, event.progress)
-                elif event.kind == 'waiting':
-                    waiting.add(event.key)
-                    put(event.key, .5)  # handed on: the browser pass, a wizard or the next run
-                elif event.kind == 'downloaded':
-                    settled.add(event.key)
-                    put(event.key, 1.0)
-                elif event.kind in {'failed', 'unrecorded', 'cancelled'}:
-                    settled.add(event.key)
-                    put(event.key, -1)
-                    if event.kind != 'cancelled':
-                        failed[event.key] = (event.group, event.message)
-                elif event.kind == 'browser_started':
-                    browser[0] = True
-                    self.send('busy', {'value': True, 'text': 'Downloading gates in the background'})
-                elif event.kind == 'browser_finished':
-                    self.send('busy', {'value': True, 'text': 'Downloading'})
-                elif event.kind == 'status':
-                    self.send('message', {'text': event.message})
-            workflow = DownloadWorkflow(self.services.downloads, request, handle,
-                                        client=lambda: self.services.client, config=self.services.config,
-                                        emit=emit, prerequisites=prerequisites, attend=attend)
+            workflow, flushing, failed, waiting, settled, browser = self.download_workflow(handle, request, rows, values)
             remote = await self.settle_local(rows, request.directory, handle.cancel)
             while remote:
                 async with flushing():
@@ -785,6 +1050,98 @@ class Backend:
             await self.refresh_rows()
         self.services.client
         await self.job('Downloading', work)
+
+    async def download_request(self, record):
+        """The folder and crate generation of ``record``, the playlist the selection was taken from (§3.5).
+        Taken before first-run Settings may switch the view; the folder Settings chose still applies."""
+        from ..services.downloads import DownloadRequest
+        source = record.source if record else ''
+        generation = self.services.state.db.crate_generation(source)
+        if self.services.config.first_run:
+            # Asked once: Skip keeps the defaults and the download goes ahead.
+            self.services.config.first_run = False
+            if not await self.skippable(self.action_settings({})):
+                self.send('message', {'text': 'Downloading to {0}; change the folder in Settings',
+                                      'args': [self.services.config.download_directory]})
+        directory = playlist_download_directory(self.services.config.download_directory,
+                                                record.title if record else '')
+        return DownloadRequest(source, generation, directory, 20)
+
+    def download_workflow(self, handle, request, rows, values, *, acquire=False, observe=None):
+        """The download workflow with its prerequisite and gate prompts and per-row progress.
+        ``observe`` also sees every event, on the thread that sent it."""
+        from ..services.downloads import DownloadWorkflow
+        labels = {row.track.key: row.track.label for row in rows}
+        def prerequisites(profile, auth):
+            async def configure():
+                # Each step can be skipped on its own; its rows then end in the results with why.
+                ready = []
+                for items, step, group in ((profile, lambda: self.action_settings({}), 'profile'),
+                                           (auth, lambda: self.authenticate(handle.cancel), 'login')):
+                    if items and await self.skippable(step(), handle.cancel):
+                        ready += items
+                    else:
+                        for track, _url in items:
+                            failed[track.key] = (group, '')
+                            put(track.key, -1)
+                check_cancelled(handle.cancel)
+                return ready
+            return asyncio.run_coroutine_threadsafe(configure(), self.loop).result()
+        def attend(reasons):
+            # Nothing of the browser is shown unless the person asks for it here (plan Z2).
+            async def question():
+                gates = '\n'.join(labels.get(key, key) + ': ' + reason for key, reason in reasons.items())
+                def waiting(ident):
+                    # The browser panel shows how many and may answer this question (action_remote).
+                    self.gates_waiting = (ident, len(reasons))
+                    self.publish_browser()
+                try:
+                    answer = await self.ask('Gates need you', 'These gates want something only you can do, '
+                                            'such as a login or a CAPTCHA.',
+                                            [field('gates', '', gates, 'log'),
+                                             field('next', '', 'open', 'buttons',
+                                                   [['open', 'Open in browser'], ['skip', 'Skip these']])],
+                                            handle.cancel, dismiss='Stop download', opened=waiting)
+                except Cancelled:
+                    # Stop download ends the whole download, not just this question.
+                    self.services.operations.cancel(handle)
+                    raise
+                finally:
+                    self.gates_waiting = None
+                    self.publish_browser()
+                return answer['next'] == 'open'
+            return asyncio.run_coroutine_threadsafe(question(), self.loop).result()
+        put, flushing = self.progress_batch(values)
+        failed, waiting, settled, browser = {}, set(), set(), [False]
+        def emit(event):
+            if event.kind == 'progress':
+                put(event.key, event.progress)
+            elif event.kind == 'waiting':
+                waiting.add(event.key)
+                put(event.key, .5)  # handed on: the browser pass, a wizard or the next run
+            elif event.kind == 'downloaded':
+                settled.add(event.key)
+                put(event.key, 1.0)
+            elif event.kind in {'no_download', 'not_started'}:
+                put(event.key, .5)  # only a combined run sends these: on to the store step or a resume
+            elif event.kind in {'failed', 'unrecorded', 'cancelled'}:
+                settled.add(event.key)
+                put(event.key, -1)
+                if event.kind != 'cancelled':
+                    failed[event.key] = (event.group, event.message)
+            elif event.kind == 'browser_started':
+                browser[0] = True
+                self.send('busy', {'value': True, 'text': 'Downloading gates in the background'})
+            elif event.kind == 'browser_finished':
+                self.send('busy', {'value': True, 'text': 'Downloading'})
+            elif event.kind == 'status':
+                self.send('message', {'text': event.message})
+            if observe is not None:
+                observe(event)
+        workflow = DownloadWorkflow(self.services.downloads, request, handle,
+                                    client=lambda: self.services.client, config=self.services.config,
+                                    emit=emit, prerequisites=prerequisites, attend=attend, acquire=acquire)
+        return workflow, flushing, failed, waiting, settled, browser
 
     async def download_results(self, remote, failed, left, browser_used, cancel):
         """What a gate batch could not get, and what to do about it (plan Z3): the items to run again."""
@@ -870,6 +1227,8 @@ class Backend:
 
     async def action_analyze(self, values):
         tracks = [r.track for r in self.targets(values) if r.track.local_id]
+        if self.folder_request:
+            await self.volumes.guard(self.folder_request)
         paths = tuple(Path(t.local_path) for t in tracks)
         await self.analyze_paths(paths)
 
@@ -907,7 +1266,9 @@ class Backend:
         if len(rows) != 1 or not rows[0].track.local_id:
             return
         track = rows[0].track
+        request = self.folder_request
         self.new_view()
+        self.folder_request = request
         await self.publish([r.track for r in self.rows], self.record.title if self.record else str(self.folder or ''), self.generation)
         from ..services.local_library import media_analysis_values
         record = await self.io(self.services.state.db.media, track.local_id)
@@ -945,6 +1306,8 @@ class Backend:
             return
         track, value = rows[0].track, str(values.get('value', ''))
         if values.get('field') == 'title':
+            if self.folder_request:
+                await self.volumes.guard(self.folder_request)
             await self.io(self.local.rename, track, value)
         elif values.get('field') == 'artist':
             await self.update_manual(track.local_id, artist=value.strip())
@@ -969,17 +1332,18 @@ class Backend:
                 raise ValueError('Only local playlists can be exported')
             tracks = [m['path'] for m in await self.io(self.services.state.db.local_playlist_media, source)]
             folder = None
+            request = None
         else:
             tracks = [r.track.local_path for r in self.targets(values) if r.track.local_path]
             folder = self.folder
+            request = self.folder_request
         if not tracks and folder is None:
             return
-        config = self.services.config
-        answer = await self.export_form(config)
-        config.export_decks = answer['decks']
-        await self.io(config.save)
+        answer = await self.export_form(self.services.config)
+        await self.io(self.services.accounts.save_preferences, {'export_decks': answer['decks']})
         async def work(handle):
-            paths = await self.export_paths(tracks, folder, values, answer, handle.cancel)
+            access = await self.volumes.guard(request) if request else None
+            paths = await self.export_paths(tracks, folder, values, answer, handle.cancel, access=access)
             # A replacement plan only falls back to this folder when the sources share no root.
             destination = (Path(answer['folder']).expanduser() if answer['folder']
                            else paths[0].parent if paths else Path())
@@ -993,6 +1357,8 @@ class Backend:
             def protected():
                 with LEASE_LOCK:
                     return tuple(LEASES)
+            if request:
+                await self.volumes.guard(request)
             report = await self.io(execute, plan, self.services.state.db, cancel=handle.cancel, protected=protected)
             await self.io(self.services.state.reload_file_paths)
             if plan.mode == 'replace':
@@ -1027,11 +1393,12 @@ class Backend:
              field('mode', 'Mode', 'copy', 'choice', [['copy', 'Copy'], ['replace', 'Replace originals']]),
              field('recursive', 'Include subfolders', False, 'bool')], validate, ok='Export')
 
-    async def export_paths(self, tracks, folder, values, answer, cancel):
+    async def export_paths(self, tracks, folder, values, answer, cancel, *, access=None):
         """The chosen files, or the whole folder view narrowed by its search and hide filters."""
         paths = tuple(Path(path) for path in tracks)
         if folder and not values.get('selected'):
-            paths = await self.io(self.local.selection, folder, recursive=answer['recursive'], cancel=cancel)
+            paths = await self.folder_io(self.local.selection, folder, access=access,
+                                         recursive=answer['recursive'], cancel=cancel)
             if values.get('search') or values.get('statuses'):
                 from ..playlist import filter_rows
                 from ..rows import Row
@@ -1095,8 +1462,7 @@ class Backend:
             await self.action_load({'source': source})
 
         remote_tracks = [track for track in tracks if soundcloud_playlist_track(track)]
-        route = import_target(source)
-        if not remote_tracks or not route or route[0] != 'set':
+        if not remote_tracks or not soundcloud_set_source(source):
             return
         async with self.playlist_sync_lock:
             config = self.services.config
@@ -1152,13 +1518,140 @@ class Backend:
         record = self.record
         if record is None or record.source.startswith('sc-snapshot:') or not rows:
             return
-        generation = self.services.state.db.crate_generation(record.source)
-        await self.ask('Remove from playlist', '\n'.join(r.track.label for r in rows), ok='Remove')
+        db = self.services.state.db
+        generation = db.crate_generation(record.source)
+        mode = self.services.config.playlist_sync
+        remote = await self.io(self.removal_sync_candidates, record, rows) if mode in ('ask', 'auto') else []
+        fields, available = [], bool(remote) and self.removal_available()
+        if remote and not available:
+            fields.append(field('soundcloud', 'SoundCloud', SOUNDCLOUD_REMOVAL_MANUAL, 'note'))
+        elif remote and mode == 'ask':
+            fields.append(field('soundcloud', 'SoundCloud', 'remove', 'choice',
+                                [['remove', 'Also remove on SoundCloud'], ['keep', 'Keep on SoundCloud']]))
+        elif remote:
+            fields.append(field('soundcloud', 'SoundCloud', 'Also removed on SoundCloud', 'note'))
+        answer = await self.ask('Remove from playlist', '\n'.join(r.track.label for r in rows), fields, ok='Remove')
         await self.io(self.services.library.remove_tracks, record.source, generation,
                       [r.track.key for r in rows], removed=True)
         await self.sidebar()
         if self.record is record:
             await self.action_load({'source': record.source})
+        if available and (mode == 'auto' or (answer or {}).get('soundcloud') == 'remove'):
+            try:
+                await self.push_soundcloud_removals(record.source, remote)
+            except Cancelled:
+                return  # The local removal is committed; Sync with SoundCloud offers the rest.
+            except Exception as exc:
+                self.send('error', {'text': 'Removed in DJ Digger. SoundCloud removal failed: {0}',
+                                    'args': [log_safe_text(exc)]})
+
+    def removal_sync_candidates(self, record, rows):
+        """Tracks of an owned SoundCloud set that its last server list still holds (blocking: reads SQLite)."""
+        if (record.partial or type(record.provider_id) is not int or record.provider_id <= 0
+                or not self.playlist_owner or record.owner_id != self.playlist_owner
+                or not soundcloud_set_source(record.source)):
+            return []
+        raw = self.services.state.db.load_crate(record.source) or {}
+        server = {str(item.get('id')) for item in raw.get('tracks', ())}
+        return [r.track for r in rows if soundcloud_playlist_track(r.track) and r.track.key in server]
+
+    def removal_available(self):
+        from ..services.soundcloud_playlists import removal_browser
+        link = self.services.browser_link
+        return any(removal_browser(c) is not None for c in (link.connections() if link else ()))
+
+    async def push_soundcloud_removals(self, source, tracks):
+        """Remove tracks already removed here from the owned SoundCloud set, one verified track at a time. The
+        user approved it in the dialog that offered it; a failure stops, and Sync with SoundCloud offers the rest."""
+        from ..services.soundcloud_playlists import (
+            prepare_track_removal,
+            removal_browser,
+            remove_track,
+        )
+
+        owner_id = self.playlist_owner
+
+        async def work(handle):
+            link = self.services.browser_link
+            choices = [(c, b) for c in (link.connections() if link else ()) if (b := removal_browser(c)) is not None]
+            if not choices:
+                raise ValueError('No connected browser supports SoundCloud playlist removal')
+            connection, browser = max(choices, key=lambda choice: choice[0].last_active)
+
+            def check_view():
+                if self.services.browser_link is not link:
+                    raise ValueError('SoundCloud browser connection changed')
+
+            client, db = self.services.client, self.services.state.db
+            token = await self.io(lambda: client.oauth_token)
+            if not token:
+                raise ValueError('Sign in to SoundCloud first')
+
+            def session_guard():
+                return self.services.guard_soundcloud_session(client, token, handle.cancel)
+
+            done = 0
+            try:
+                for track in tracks:
+                    def prepare(track=track):
+                        with session_guard():
+                            pass
+                        plan = prepare_track_removal(client, db, source, owner_id, track, handle.cancel, pending=True)
+                        with session_guard():
+                            return plan, self.services.pin_soundcloud_dispatch(client)
+
+                    plan, dispatch_guard = await self.io(prepare)
+                    await self.io(remove_track, client, connection, browser, plan, db, session_guard=session_guard,
+                                  dispatch_guard=dispatch_guard, check_view=check_view, cancel=handle.cancel)
+                    done += 1
+            finally:
+                if done:
+                    await self.sidebar()
+                    if self.record and self.record.source == source:
+                        await self.action_load({'source': source})
+            self.send('message', {'text': 'Removed from SoundCloud: {0}', 'args': [done]})
+
+        await self.job('Removing from SoundCloud', work)
+
+    async def action_sync_soundcloud(self, values):
+        """Show what an owned SoundCloud set and this copy still differ in, then push what the user keeps ticked.
+        SoundCloud-side changes come in first; local edits never go out without this dialog or the edit's own."""
+        from ..services.soundcloud_playlists import pending_sync
+
+        source = values.get('source')
+        entry = next((item for item in self.saved_playlists if item['source'] == source), {})
+        if not entry.get('owned'):
+            raise ValueError('SoundCloud sync requires a playlist owned by the signed-in account.')
+        if self.refresh_claimed is None:
+            await self.pull_saved_set(source)
+        adds, removes = await self.io(pending_sync, self.services.state.db, source)
+        if not adds and not removes:
+            self.send('message', {'text': 'This playlist already matches SoundCloud'})
+            return
+        available = bool(removes) and self.removal_available()
+
+        def listing(tracks):
+            labels = [track.label for track in tracks[:SYNC_LISTED]]
+            return '\n'.join(labels + (['…'] if len(tracks) > SYNC_LISTED else []))
+
+        fields = []
+        if adds:
+            fields += [dict(field('adds_count', '', 'Added here, missing on SoundCloud: {0}', 'note'), args=[len(adds)]),
+                       field('adds_list', '', listing(adds), 'note'),
+                       field('adds', 'SoundCloud', 'add', 'choice',
+                             [['add', 'Add them on SoundCloud'], ['keep', 'Keep them only in DJ Digger for now']])]
+        if removes:
+            fields += [dict(field('removes_count', '', 'Removed here, still on SoundCloud: {0}', 'note'),
+                            args=[len(removes)]),
+                       field('removes_list', '', listing(removes), 'note')]
+            fields.append(field('removes', 'SoundCloud', 'keep', 'choice',
+                                [['keep', 'Keep them on SoundCloud for now'], ['remove', 'Remove them on SoundCloud']])
+                          if available else field('removes', 'SoundCloud', SOUNDCLOUD_REMOVAL_MANUAL, 'note'))
+        answer = await self.ask('Sync with SoundCloud', entry.get('title', ''), fields, ok='Sync')
+        if adds and answer.get('adds') == 'add':
+            await self.add_to_soundcloud_playlist(source, adds, confirm=False)
+        if available and answer.get('removes') == 'remove':
+            await self.push_soundcloud_removals(source, removes)
 
     async def action_delete_playlist(self, values):
         selected = set(values.get('sources') or [values.get('source')])
@@ -1217,7 +1710,9 @@ class Backend:
 
     async def action_settings(self, values):
         config = self.services.config
-        from ..config import is_real_email
+        shown_pins = list(config.pinned_directories)
+        pin_text = '\n'.join(shown_pins)
+        from ..config import CART_VERSIONS, LOG_LEVELS, is_real_email
         connection_actions = ('login', 'logout', 'connect_browser', 'disconnect_browsers')
         presentation_names = {'language', 'theme', 'colors', 'keyNotation', 'vinyl', 'animations', 'previewThirty'}
         appearance = [item for item in values.get('appearance', []) if item['name'] in presentation_names]
@@ -1226,18 +1721,31 @@ class Backend:
             if answer.get('_connectionAction') in connection_actions:
                 return answer
             if 'playlist_sync' in answer and answer['playlist_sync'] not in ('', *PLAYLIST_SYNC_MODES):
-                raise ValueError('SoundCloud playlist sync')
+                raise FieldError('SoundCloud playlist sync', 'playlist_sync')
+            if 'log_level' in answer and answer['log_level'] not in LOG_LEVELS:
+                raise FieldError('Log level', 'log_level')
+            if 'cart_version' in answer and answer['cart_version'] not in CART_VERSIONS:
+                raise FieldError('Track version to add to the cart', 'cart_version')
             if answer['user_email'] and not is_real_email(answer['user_email']):
-                raise ValueError('Enter a valid email')
+                raise FieldError('Enter a valid email', 'user_email')
             if not answer['download_directory'].strip():
-                raise ValueError('Specify a download folder')
+                raise FieldError('Specify a download folder', 'download_directory')
             answer['default_artwork'] = answer['default_artwork'].strip()
             if answer['default_artwork'] and not Path(answer['default_artwork']).expanduser().is_file():
-                raise ValueError('The default cover is not a file')
+                raise FieldError('The default cover is not a file', 'default_artwork')
             crop = answer.get('artwork_crop', .5)
             answer['artwork_crop'] = crop if type(crop) in (float, int) and 0 <= crop <= 1 else .5
-            for name in ('scan_directories', 'pinned_directories', 'hidden_directories', 'custom_comments'):
+            for name in ('scan_directories', 'hidden_directories', 'custom_comments'):
                 answer[name] = [line.strip() for line in answer[name].splitlines() if line.strip()]
+            if answer.get('pinned_directories') == pin_text:
+                answer.pop('pinned_directories')
+            elif 'pinned_directories' in answer:
+                edited = [line if line in shown_pins else line.strip()
+                          for line in answer['pinned_directories'].splitlines() if line.strip()]
+                if any(pin not in shown_pins and any(volumes.within(volumes.absolute(pin), root)
+                           for root in self.volumes.protected) for pin in edited):
+                    raise FieldError('Use Add folder to pin a folder on a device', 'pinned_directories')
+                answer['pinned_directories'] = edited
             return answer
         browsers = [[value, label] for value, label in choices]
         if config.browser and not any(config.browser == value for value, _ in choices):
@@ -1276,18 +1784,23 @@ class Backend:
             field('nyp_price', 'Bandcamp name-your-price items go into the cart at', config.nyp_price, 'choice',
                   [['minimum', 'The minimum price'], ['suggested', 'The price the artist suggests']],
                   hint='Nothing is bought: you pay in the store yourself.'),
+            field('cart_version', 'Track version to add to the cart', config.cart_version, 'choice',
+                  [['extended', 'Extended Mix'], ['original', 'Original Mix']],
+                  hint='Used when a track names no version and its release has both an Original Mix and an Extended Mix.'),
             section('section_folders', 'Library folders (advanced)', collapsed=True),
             field('scan_directories', 'Scan folders (one per line)', '\n'.join(config.scan_directories), 'multiline',
                   hint='Where dj-digger looks for music you already have.'),
-            field('pinned_directories', 'Pinned folders (one per line)', '\n'.join(config.pinned_directories), 'multiline',
+            field('pinned_directories', 'Pinned folders (one per line)', pin_text, 'multiline',
                   hint='Listed under Folders in the sidebar.'),
             field('hidden_directories', 'Hidden folders (one per line)', '\n'.join(config.hidden_directories), 'multiline',
-                  hint='Left out of the folder tree.')]
+                  hint='Left out of the folder tree.'),
+            section('section_diagnostics', 'Diagnostics', collapsed=True),
+            field('log_level', 'Log level', config.log_level, 'choice', [[name, name] for name in LOG_LEVELS])]
         await self.action_account({})
         while True:
             status, status_args = self.browser_status()
             browser_status.update(value=status, args=status_args)
-            answer = await self.form('Preferences', '', fields, validate, ok='Save')
+            answer = await self.form('Preferences', '', fields, validate, ok='Save', categories=True)
             operation = answer.get('_connectionAction')
             if operation not in connection_actions:
                 break
@@ -1302,7 +1815,22 @@ class Backend:
         service_preferences = {item['name']: answer[item['name']] for item in fields
                                if item['name'] not in presentation_names and item['name'] in answer and item['kind'] not in DISPLAY_KINDS}
         changed_cover = (config.default_artwork, config.artwork_crop) != (service_preferences.get('default_artwork'), service_preferences.get('artwork_crop'))
-        await self.io(self.services.accounts.save_preferences, service_preferences)
+        # The worker saves, then updates memory and the log level, even if this await is cancelled.
+        accounts = self.services.accounts
+        if 'pinned_directories' in service_preferences:
+            edited = service_preferences.pop('pinned_directories')
+
+            def change(current):
+                current_pins = current.pinned_directories
+                kept = [pin for pin in edited if pin in current_pins or pin not in shown_pins]
+                added = [pin for pin in current_pins if pin not in shown_pins]
+                return {**service_preferences, 'pinned_directories': list(dict.fromkeys([*kept, *added]))}
+
+            saved = await self.io(accounts.change_preferences, change)
+        else:
+            saved = await self.io(accounts.save_preferences, service_preferences)
+        if not saved:
+            raise OSError('Could not save preferences')
         if changed_cover:
             await self.refresh_default_art()
             if loaded := self.services.player.loaded:
@@ -1335,7 +1863,7 @@ class Backend:
         if result.error:
             raise ValueError(result.error)
         if result.token:
-            self.services.adopt_login(result.token)
+            await self.io(self.services.adopt_login, result.token)
             await self.action_account({})
         else:
             raise Cancelled()
@@ -1359,11 +1887,9 @@ class Backend:
         await self.action_login({})
 
     async def action_logout(self, values):
-        from ..auth import clear_token
         await self.ask('Sign out', 'Remove the stored SoundCloud session from this computer. Your browser stays '
                        'signed in to SoundCloud; sign out there too if you want to.', ok='Sign out')
-        await self.io(clear_token)
-        self.services.adopt_login(None)
+        await self.io(self.services.sign_out)
         await self.action_account({})
         if os.environ.get('SOUNDCLOUD_OAUTH_TOKEN', '').strip():
             self.send('message', {'text': 'Saved login removed. SOUNDCLOUD_OAUTH_TOKEN is still active.'})
@@ -1486,6 +2012,116 @@ class Backend:
         async with self.player_lock:
             return await self.io(function, *args)
 
+    def playback_requested(self, source, requested=None):
+        self.play_seq += 1
+        LOGGER.info('Playback requested: play=%d source=%s', self.play_seq, source)
+        return self.play_seq, time.monotonic() if requested is None else requested
+
+    def playback_started(self, attempt, source, *, replay=False):
+        play, requested = attempt
+        if self.closing or play <= self.play_stopped:
+            return
+        now = time.monotonic()
+        self.playback = play, now
+        LOGGER.info('Playback started: play=%d source=%s prepare=%.3fs%s',
+                    play, source, now - requested, ' replay=1' if replay else '')
+        return True
+
+    def playback_ended(self, reason, failure=''):
+        if self.playback is not None:
+            play, started = self.playback
+            self.playback = None
+            LOGGER.info('Playback ended: play=%d reason=%s%s elapsed=%.3fs',
+                        play, reason, failure, time.monotonic() - started)
+
+    def handle_playback_event(self, event):
+        if event:
+            self.playback_ended(event.kind)
+            if event.kind == 'error':
+                if self.play_loading:
+                    self.play_generation += 1
+                    self.play_loading = False
+                    self.send('playLoading', {})
+                self.send('error', {'text': event.message})
+        return event
+
+    def publish_media(self):
+        state = {}
+        if not self.closing and (self.play_loading or self.playback is not None):
+            if not self.media:
+                self.media_epoch += 1
+            player = self.services.player
+            track = self.playback[0] if self.playback is not None else 0
+            state = dict(epoch=self.media_epoch, track=track, playing=bool(track and player.playing),
+                         next=bool(track and self.step_target(1)),
+                         previous=bool(track and self.step_target(-1)))
+        if state != self.media:
+            self.media = state
+            self.send('media', state)
+
+    async def action_media(self, values):
+        epoch, command = values['epoch'], values['command']
+        if self.closing or epoch != self.media.get('epoch') or not media_allows(self.media, command):
+            return
+        if command in ('previous', 'next'):
+            player = self.services.player
+            async with self.player_lock:
+                if self.closing or epoch != self.media.get('epoch') or self.playback is None:
+                    return
+                playing = player.playing
+                if player.ended:
+                    return
+                # The callback queues a decoder error before dropping the playing flag.
+                if not playing and self.handle_playback_event(player.take_event()):
+                    self.publish_media()
+                    await self.io(player.stop)
+                    return
+            await self.action_step({'direction': -1 if command == 'previous' else 1})
+        else:
+            await self.action_transport({'operation': command, 'epoch': epoch})
+
+    async def toggle_playback(self, want=None, epoch=None):
+        player = self.services.player
+        async with self.player_lock:
+            if epoch is not None and (self.closing or epoch != self.media.get('epoch')
+                                      or self.playback is None or player.ended):
+                return
+            if not player.loaded:
+                return
+            if player.playing:
+                if want is not True:
+                    await self.io(player.pause)
+                return
+            if want is False:
+                return
+            if epoch is not None and player.ended:
+                return  # let the ticker settle EOF and automatic next
+            # Once stopped, the decoder's event is queued. Read it before play creates a generation.
+            event = self.handle_playback_event(player.take_event())
+            if event and event.kind == 'error':
+                if epoch is not None:
+                    self.publish_media()
+                    await self.io(player.stop)
+                    return
+            if player.ended:
+                self.playback_ended('finished')
+            if self.playback is None:
+                self.publish_media()
+            source = 'local' if player.loaded.track.local_path else 'soundcloud'
+            requested = time.monotonic()
+            attempt = self.playback_requested(source, requested) if self.playback is None else None
+            try:
+                replay = await self.io(player.play)
+            except BaseException as exc:
+                if attempt is None:
+                    self.playback_ended('finished' if player.ended else 'error', f' type={type(exc).__name__}')
+                else:
+                    LOGGER.info('Playback start failed: play=%d type=%s elapsed=%.3fs',
+                                attempt[0], type(exc).__name__, time.monotonic() - requested)
+                raise
+            if attempt is not None:
+                self.playback_started(attempt, source, replay=replay)
+
     async def action_play(self, values):
         rows = self.targets(values)
         if not rows:
@@ -1494,24 +2130,42 @@ class Backend:
         self.play_order = values.get('order', [r.track.key for r in self.rows])
         player = self.services.player
         if player.loaded and player.loaded.track.key == track.key:
-            await self.player_call(player.toggle)
+            try:
+                await self.toggle_playback()
+            finally:
+                self.publish_media()
             return
         self.play_generation += 1
         generation = self.play_generation
+        self.play_loading = True
         self.send('playLoading', {'key': track.key})
+        self.publish_media()
+        source = 'local' if track.local_path else 'soundcloud'
+        attempt = self.playback_requested(source)
         try:
-            if not await self.prepare_and_play(track, generation):
+            if not await self.prepare_and_play(track, generation, attempt, source):
+                LOGGER.info('Playback start superseded: play=%d elapsed=%.3fs',
+                            attempt[0], time.monotonic() - attempt[1])
                 return
+        except BaseException as exc:
+            if self.playback is None or self.playback[0] != attempt[0]:
+                LOGGER.info('Playback start failed: play=%d type=%s elapsed=%.3fs',
+                            attempt[0], type(exc).__name__, time.monotonic() - attempt[1])
+            raise
         finally:
             if generation == self.play_generation:
+                self.play_loading = False
                 self.send('playLoading', {})
+                self.publish_media()
         # Heard once, a track is no longer new.
         if await self.io(self.services.state.mark_played, track.key):
             self.send_statuses([track.key])
         if not hasattr(self, 'ticker') or self.ticker.done():
             self.ticker = self.loop.create_task(self.tick())
 
-    async def prepare_and_play(self, track, generation):
+    async def prepare_and_play(self, track, generation, attempt, source_kind):
+        from ..player import PendingPlaybackError
+
         player = self.services.player
         self.prefetch_attempt = ''
         if self.prepared is not None and self.prepared.key == track.key:
@@ -1528,11 +2182,28 @@ class Backend:
             async with self.player_lock:
                 if generation != self.play_generation or self.closing:
                     return
+                event = self.handle_playback_event(player.take_event())
+                if event and event.kind == 'error':
+                    self.publish_media()
+                    await self.io(player.stop)
+                    return
                 self.waveform_cancel.set()
                 self.waveform_cancel = waveform_cancel = threading.Event()
                 source = prepared.source
-                loaded = await self.io(player.load, track, prepared.stream, None if track.local_path else self.services.client.session,
-                              source)
+                reason = 'finished' if player.ended else 'replaced'
+                session = None if track.local_path else self.services.client.session
+                try:
+                    loaded = await self.io(
+                        player.load, track, prepared.stream, session, source,
+                        True,  # Reject a pending outgoing decoder error.
+                    )
+                except PendingPlaybackError as exc:
+                    self.handle_playback_event(exc.event)
+                    self.publish_media()
+                    await self.io(player.stop)
+                    return
+                finally:
+                    self.playback_ended(reason)
                 prepared.source = None
                 if generation != self.play_generation or self.closing:
                     return
@@ -1542,6 +2213,8 @@ class Backend:
                     self.tasks.add(task)
                     task.add_done_callback(self.tasks.discard)
                 await self.io(player.play)
+                if not self.playback_started(attempt, source_kind):
+                    return
                 self.publish_audio()
                 self.publish_now_playing()
         finally:
@@ -1817,7 +2490,10 @@ class Backend:
                     if kicks != sent_kicks:
                         sent_kicks = kicks
                         self.send('kicks', kicks)
-                event = p.take_event()
+                event = self.handle_playback_event(p.take_event())
+                if event and event.kind == 'error':
+                    self.publish_media()
+                    await self.io(p.stop)
             if (snapshot['playing'] and snapshot['duration'] - snapshot['position'] < 15
                     and self.prepared is None and (self.prefetch_task is None or self.prefetch_task.done())
                     and p.loaded.track.key in self.play_order):
@@ -1829,21 +2505,25 @@ class Backend:
                         self.prefetch_task = self.loop.create_task(self.prefetch(deepcopy(track), self.play_generation))
                         self.tasks.add(self.prefetch_task)
                         self.prefetch_task.add_done_callback(self.tasks.discard)
-            if event:
-                if event.kind == 'error':
-                    self.send('error', {'text': log_safe_text(event.message)})
-                    await self.player_call(p.stop)
-                else:
-                    await self.action_step({'direction': 1})
+            if event and event.kind != 'error':
+                if not self.play_loading:
+                    await self.dispatch('step', {'direction': 1})
+                self.publish_media()
             await asyncio.sleep(.025 if snapshot['playing'] else .5)
 
-    async def action_step(self, values):
+    def step_target(self, direction):
         player = self.services.player
         if not player.loaded or player.loaded.track.key not in self.play_order:
             return
-        index = self.play_order.index(player.loaded.track.key) + int(values.get('direction', 1))
+        index = self.play_order.index(player.loaded.track.key) + direction
         if 0 <= index < len(self.play_order):
-            await self.action_play(dict(keys=[self.play_order[index]], generation=self.generation, order=self.play_order))
+            key = self.play_order[index]
+            if any(row.track.key == key for row in self.rows):
+                return key
+
+    async def action_step(self, values):
+        if key := self.step_target(int(values.get('direction', 1))):
+            await self.action_play(dict(keys=[key], generation=self.generation, order=self.play_order))
 
     async def action_transport(self, values):
         player = self.services.player
@@ -1851,15 +2531,23 @@ class Backend:
         if operation == 'stop':
             self.waveform_cancel.set()
             self.play_generation += 1
+            self.play_stopped = self.play_seq
+            self.play_loading = False
             self.send('playLoading', {})
-            await self.player_call(player.unload)
+            self.playback_ended('stopped')
+            self.publish_media()
+            async with self.player_lock:
+                await self.io(player.unload)
             if self.prepared is not None:
                 old, self.prepared = self.prepared, None
                 await self.io(old.close)
             self.send('audio', {})
             self.publish_browser()
-        elif operation == 'toggle':
-            await self.player_call(player.toggle)
+        elif operation in ('toggle', 'play', 'pause'):
+            try:
+                await self.toggle_playback({'play': True, 'pause': False}.get(operation), values.get('epoch'))
+            finally:
+                self.publish_media()
             self.publish_audio()
         elif operation in ('seek', 'nudge'):
             await self.apply_seek(operation, float(values['value']))
@@ -1896,33 +2584,38 @@ class Backend:
             self.seeking = False
 
     async def action_logs(self, values):
-        from ..logging_setup import current_log_path, read_log_tail
-        path = current_log_path()
-        text = await self.io(read_log_tail, path) if path else 'File logging unavailable'
+        from ..logging_setup import diagnostics_snapshot
+        path, status, tail = await self.io(diagnostics_snapshot)
+        text = '\n'.join(filter(None, (status, tail)))
         await self.ask('Diagnostics', str(path or ''), [field('log', '', text, 'log')], ok='Close')
 
     async def action_analyze_folder(self, values):
         # The sidebar names the folder it was asked about; the menu bar means the open one.
-        folder = Path(values['path']) if values.get('path') else self.folder
+        folder = Path(volumes.absolute(values['path'])) if values.get('path') else self.folder
         if folder is None:
             return
-        paths = await self.io(self.local.selection, folder)
+        request = values if values.get('path') else self.folder_request or {'path': str(folder)}
+        access = await self.volumes.guard(request)
+        paths = await self.folder_io(self.local.selection, folder, access=access)
         await self.analyze_paths(paths)
 
     async def action_delete_files(self, values):
         if self.folder is None:
             raise ValueError('Open the folder to delete files')
+        request = self.folder_request or {'path': str(self.folder)}
+        await self.volumes.guard(request)
         files = await self.io(self.local.delete_targets, [row.track for row in self.targets(values)])
         if not files:
             return
         async def work(handle):
             await self.ask('Permanently delete files', '', [field('files', '', '\n'.join(str(p) for _, p, _ in files), 'log')], handle.cancel, ok='Delete')
+            await self.volumes.guard(request)
             try:
                 await self.io(self.local.delete_many, files, handle.cancel)
             finally:
                 await self.io(self.services.state.reload_file_paths)
             if self.folder:
-                await self.action_folder({'path': str(self.folder), 'offset': self.offset})
+                await self.action_folder(dict(request, offset=self.offset))
         await self.job('Deleting files', work)
 
     async def action_summary(self, values):
@@ -1950,44 +2643,108 @@ class Backend:
         self.send('view', {'generation': generation, 'title': Path(answer['path']).name, 'local': False,
                           'rows': [self.row_value(r) for r in self.rows]}, copy=False)
 
-    async def pin(self, path):
-        folders = list(dict.fromkeys([*self.services.config.pinned_directories, str(path)]))
-        await self.io(self.services.accounts.save_preferences, {'pinned_directories': folders})
-        await self.sidebar()
+    async def folder_io(self, operation, *args, access, **kwargs):
+        if access is None:
+            return await self.io(operation, *args, **kwargs)
+        try:
+            return await self.io(operation, *args, access=access, **kwargs)
+        except OSError:
+            raise volumes.VolumeUnavailable() from None
+
+    async def change_folders(self, change):
+        if not await self.io(self.services.accounts.change_preferences, change):
+            raise OSError('Could not save preferences')
+        self.send_sidebar()
+
+    async def pin(self, path, values, *, selected=False):
+        binding = await self.volumes.pin_target(path, values, selected=selected)
+        replaced = False
+
+        def change(config):
+            nonlocal replaced
+            pins, bindings = config.pinned_directories, config.pinned_volumes
+            if binding is not None and binding in bindings.values():
+                return {}
+            matching = next((pin for pin in pins if self.same_folder(path, pin)), path)
+            if matching in bindings and binding is None:
+                raise volumes.VolumeUnavailable()
+            replaced = matching in bindings
+            return dict(pinned_directories=[*pins, *([] if matching in pins else [matching])],
+                        pinned_volumes={**bindings, **({matching: binding} if binding is not None else {})})
+
+        await self.change_folders(change)
+        if binding:
+            await self.volumes.refresh(wait=True)
+        if replaced:
+            self.send('message', {'text': 'Replaced the saved device binding for this folder'})
+        return binding
+
+    @staticmethod
+    def same_folder(first, second):
+        return os.path.normcase(volumes.absolute(first)) == os.path.normcase(volumes.absolute(second))
 
     async def action_hide_folder(self, values):
         """Leave a folder out of the folder tree; Settings lists it to bring it back."""
-        path = str(Path(values['path']).expanduser().absolute())
-        folders = list(dict.fromkeys([*self.services.config.hidden_directories, path]))
-        await self.io(self.services.accounts.save_preferences, {'hidden_directories': folders})
-        await self.sidebar()
+        await self.volumes.guard(values)
+        path = volumes.absolute(values['path'])
+        await self.change_folders(lambda config: {
+            'hidden_directories': list(dict.fromkeys([*config.hidden_directories, path]))
+        })
 
     async def action_pin(self, values):
-        folder = values.get('path') or self.folder
-        if folder:
-            await self.pin(Path(folder).expanduser().absolute())
+        request = values if values.get('path') else self.folder_request
+        if request:
+            await self.pin(volumes.absolute(request['path']), request)
 
     async def action_unpin(self, values):
-        await self.forget_folder('pinned_directories', values['path'])
+        if token := values.get('token'):
+            route = self.volumes.routes.get(token)
+            if route is None or not route.pin or not self.same_folder(values['path'], route.path or route.pin):
+                raise volumes.VolumeUnavailable()
+            def remove(config):
+                if binding_key(config.pinned_volumes.get(route.pin)) != route.binding:
+                    raise volumes.VolumeUnavailable()
+                return {'pinned_directories': [pin for pin in config.pinned_directories if pin != route.pin]}
+
+            await self.change_folders(remove)
+        else:
+            await self.forget_folder('pinned_directories', values['path'])
 
     async def action_unhide_folder(self, values):
         await self.forget_folder('hidden_directories', values['path'])
 
     async def forget_folder(self, preference, path):
         """Take a folder off a saved folder list, however its path was spelled there."""
-        same = lambda value: os.path.normcase(os.path.normpath(os.path.expanduser(value)))  # noqa: E731
-        kept = [folder for folder in getattr(self.services.config, preference) if same(folder) != same(path)]
-        await self.io(self.services.accounts.save_preferences, {preference: kept})
-        await self.sidebar()
+        await self.change_folders(lambda config: {
+            preference: [folder for folder in getattr(config, preference)
+                         if (preference == 'pinned_directories' and folder in config.pinned_volumes)
+                         or not self.same_folder(folder, path)]
+        })
 
     async def action_add_folder(self, values):
-        path = await self.io(Path(values['path']).expanduser().resolve, strict=True)
-        if not await self.io(path.is_dir):
-            raise ValueError('Select a folder')
-        if path.name.startswith('.') or getattr(await self.io(path.stat), 'st_file_attributes', 0) & stat.FILE_ATTRIBUTE_HIDDEN:
+        path = volumes.absolute(values['path'])
+        if Path(path).name.startswith('.'):
             raise ValueError('Select a visible folder')
-        await self.pin(path)
-        await self.action_folder({'path': str(path)})
+        binding = await self.pin(path, values, selected=True)
+        token = next((key for key, route in self.volumes.routes.items()
+                      if route.pin and route.mount and self.same_folder(route.path, path)), '')
+        if binding and not token:
+            raise volumes.VolumeUnavailable()
+        await self.action_folder(dict(path=path, token=token))
+
+    async def action_folder_children(self, values):
+        children = await self.volumes.guard(values, volumes.directory_children)
+        if children is not None:
+            self.send('folderChildren', dict(path=values['path'], token=values['token'], children=children))
+
+    async def action_folder_reveal(self, values):
+        await self.volumes.guard(values)
+        self.send('folderReveal', {'path': values['path'], 'token': values.get('token', '')})
+
+    async def action_folder_rescan(self, values):
+        await self.action_folder_children(values)
+        if self.folder and self.same_folder(str(self.folder), values['path']):
+            await self.action_folder(dict(values, offset=self.offset))
 
     async def action_restore(self, values):
         if source := values.get('source'):
@@ -2066,7 +2823,7 @@ class Backend:
             def batch(requests):
                 # manual=None: an uncertain click is offered below, never opened in a window unasked (Z1)
                 return self.with_extension(lambda: session.run_batch(requests, handle.cancel, approve=approve,
-                                                                     nyp_price=self.services.config.nyp_price),
+                                                                     nyp_price=self.services.config.nyp_price, op=handle.id[:8]),
                                            handle.cancel)
             def mark_in_cart(results):
                 # A track now in a store's cart was acted on, as an opened link is (§3.3).
@@ -2133,6 +2890,162 @@ class Backend:
                 outcome = await batch([request for request in retry if request.links])
             await self.refresh_rows()
         await self.job('Adding to store carts', work)
+
+    async def action_acquire(self, values):
+        """Download or add to the carts each selected track, in one job with one cumulative report (§3.5)."""
+        from ..services.acquire import AcquireLedger, AcquireRun, replayable
+        rows, record = self.targets(values), self.record
+        if not rows:
+            return
+        request = await self.download_request(record)
+        session, state = self.services.cart, self.services.state
+        self.acquire_ledger = self.acquire_ledger or AcquireLedger(state.db.path.with_name('acquire-holds.sqlite3'))
+        run = AcquireRun(rows, order=values.get('order', ()), source=request.source, generation=request.generation,
+                         directory=request.directory, status=state.get, ledger=self.acquire_ledger)
+        marked = set()
+        async def work(handle):
+            if len(rows) > CONFIRM_ABOVE:
+                await self.ask('Download or add to carts', '',
+                               [dict(field('count', '', 'Download or add {0} tracks to the store carts?', 'note'),
+                                     args=[len(rows)])], handle.cancel, ok='Continue')
+            workflow, flushing, failed, *_ = self.download_workflow(handle, request, rows, values, acquire=True,
+                                                                     observe=run.record_download)
+            async def gates(resume):
+                items = run.download_items(resume=resume)
+                if not items:
+                    return
+                self.send('busy', {'value': True, 'text': 'Downloading'})
+                try:
+                    async with flushing():
+                        await self.io(workflow.run_batch, items)
+                finally:
+                    run.seal_gates()
+                check_cancelled(handle.cancel)
+            def progress(update):
+                self.send('busy', {'value': True, 'text': 'Adding to store carts: {0} of {1}',
+                                   'args': [update.completed, update.total]})
+            def mark_in_cart():
+                # A track now in a store's cart was acted on, as an opened link is (§3.3).
+                for key in run.keys:
+                    if run.dispositions[key].kind == 'in_cart' and key not in marked:
+                        state.mark_opened(key)
+                        marked.add(key)
+            async def carts(resume=False, allow_gone=False):
+                fresh = await self.reloaded(list(run.rows.values()), record)
+                self.send('busy', {'value': True, 'text': 'Adding to store carts'})
+                await run.run_cart(session, fresh, handle.cancel, status=state.get, allow_gone=allow_gone,
+                                   resume=resume, progress=progress, nyp_price=self.services.config.nyp_price,
+                                   op=handle.id[:8])
+                await self.io(mark_in_cart)
+                check_cancelled(handle.cancel)
+            try:
+                await gates(False)
+                await carts()
+                notice = None
+                while True:
+                    answer = await self.acquire_report(run, failed, replayable(run), handle.cancel, notice)
+                    notice = None
+                    if answer == 'handoff':
+                        notice = await self.acquire_handoff(run)
+                        continue
+                    if answer == 'focus':
+                        await session.focus_carts()
+                        continue
+                    if answer == 'gone':
+                        await carts(allow_gone=True)
+                        continue
+                    if answer == 'connect' and not await self.skippable(self.connect_browser(handle.cancel), handle.cancel):
+                        continue
+                    if answer not in {'resume', 'connect'}:
+                        break
+                    self.send('busy', {'value': True, 'text': 'Downloading'})
+                    await run.reconcile(session, handle.cancel)
+                    check_cancelled(handle.cancel)
+                    await gates(True)
+                    await carts(resume=True)
+            finally:
+                await self.refresh_rows()
+        self.services.client
+        await self.job('Downloading or adding to carts', work)
+
+    async def acquire_report(self, run, failed, resumable, cancel, notice=None):
+        """The combined run's one report, one section per outcome in the selection's order; the chosen
+        next step or None for Close. ``notice`` is the last handoff's outcome as (template, args)."""
+        store = {key for key, row in run.rows.items() if any(r.category in {'bandcamp', 'beatport'} for r in row.records)}
+        kinds = [run.dispositions[key].kind for key in run.keys]
+        sections = {name: [] for name, _ in ACQUIRE_SECTIONS}
+        for key in run.keys:
+            disposition, failure = run.dispositions[key], failed.get(key)
+            sections[acquire_section(disposition, failure)].append(
+                run.rows[key].track.label + ': ' + acquire_reason(disposition, failure))
+        options = []
+        if resumable or 'cart_uncertain' in kinds:
+            options.append(['connect' if run.browser_missing else 'resume',
+                            'Connect browser and resume' if run.browser_missing else 'Resume'])
+        if any(run.dispositions[key].kind == 'gone' and key in store for key in run.keys):
+            options.append(['gone', 'Add tracks with a gone gate to the store carts'])
+        urls, left = run.handoff_urls()
+        if urls:
+            options.append(['handoff', 'Open failed pages in the browser ({0})', len(urls)])
+        if run.cart_stores:
+            options.append(['focus', 'Show carts'])
+        downloaded = kinds.count('downloaded')
+        counts = [dict(field('summary', '', 'Downloaded: {0}. In the store carts: {1}. Skipped: {2}. Not downloaded: {3}. '
+                             'Not added to a cart: {4}. Held: {5}. Unknown: {6}.', 'note'),
+                       args=[downloaded, len(sections['done']) - downloaded,
+                             *(len(sections[name]) for name, _ in ACQUIRE_SECTIONS[1:])])]
+        if notice:
+            counts.insert(0, dict(field('handoff_result', '', notice[0], 'note'), args=notice[1]))
+        if left > len(urls):
+            counts.append(dict(field('handoff_more', '', 'Failed pages left to open: {0}. Each click opens the next {1}.',
+                                     'note'), args=[left, len(urls)]))
+        if sections['held']:
+            counts.append(field('held', '', 'This action never sends a held track again, even after a restart, because '
+                                'an earlier attempt may have reached the gate or store. Check it there yourself; Download '
+                                'and Add to store carts still work for it. To clear every hold, quit dj-digger and delete '
+                                'acquire-holds.sqlite3 in the data folder.', 'note'))
+        logs = [field('results_' + name, label, '\n'.join(sections[name]), 'log')
+                for name, label in ACQUIRE_SECTIONS if sections[name]]
+        # Nothing runs while the report waits, and Enter never starts more work: only Show carts is preselected.
+        self.send('busy', {'value': False, 'text': ''})
+        try:
+            answer = await self.ask('Download and cart results', '',
+                                    [*counts, *logs,
+                                     field('next', '', 'focus' if run.cart_stores else '', 'buttons', options)],
+                                    cancel, dismiss='Close')
+        except Cancelled:
+            if self.closing or is_cancelled(cancel):
+                raise
+            return None
+        return answer.get('next') if answer.get('next') in {option[0] for option in options} else None
+
+    async def acquire_handoff(self, run):
+        """Hand the report's next failed pages to the browser once, off the UI thread; the outcome as a note.
+        Tabs change no row, hold or status, and nothing here retries, reconnects or falls back (§3.5)."""
+        from ..automation_errors import AutomationError
+        from ..webext import link, page
+        from ..webext.link import ExtensionError, ExtensionMissing
+        urls, _left = run.handoff_urls()
+        self.send('busy', {'value': True, 'text': 'Opening failed pages in the browser'})
+        try:
+            result = await self.io(page.hand_off, urls)
+        except ValueError:
+            run.handoff_consume(urls)  # refused locally before anything was sent: never offered again
+            return HANDOFF_NOTES['refused'], [len(urls)]
+        except AutomationError as exc:
+            if isinstance(exc, ExtensionMissing):
+                code = 'site_access' if str(exc) == link.SITE_ACCESS else 'missing'
+            else:
+                code = exc.code if isinstance(exc, ExtensionError) else ''
+            if code not in {'site_access', 'missing', 'unknown_cmd', 'no_window'}:
+                # Sent, but delivery is unknown: the whole batch is spent so no page can open twice.
+                run.handoff_consume(urls)
+                code = 'unconfirmed'
+            return HANDOFF_NOTES[code], [len(urls)]
+        run.handoff_consume(urls[:result.opened])
+        if result.opened < len(urls):
+            return HANDOFF_NOTES['partial'], [result.opened, len(urls)]
+        return HANDOFF_NOTES['grouped' if result.grouped else 'ungrouped'], [result.opened]
 
     def browser_status(self):
         """The extension's state as a translatable template and its arguments."""
@@ -2302,8 +3215,11 @@ class Backend:
         self.loop.call_soon_threadsafe(lambda: self.loop.create_task(self._close()))
 
     async def _close(self):
+        self.refresh_cancel.set()
         self.folder_cancel.set()
         self.closing = True
+        self.publish_media()
+        self.volumes.close()
         if self.update_timer:
             self.update_timer.cancel()
         self.waveform_cancel.set()
@@ -2316,6 +3232,8 @@ class Backend:
         await asyncio.gather(*tuple(self.tasks), return_exceptions=True)
         if hasattr(self, 'ticker'):
             await self.ticker
+        async with self.player_lock:
+            self.playback_ended('shutdown')
         if self.prepared is not None:
             await self.io(self.prepared.close)
             self.prepared = None
@@ -2324,6 +3242,14 @@ class Backend:
                 await self.services._cart.close()
             self.services.stop()
         self.loop.stop()
+
+
+def media_allows(state, command):
+    if command == 'stop':
+        return bool(state)
+    if command in ('next', 'previous'):
+        return bool(state.get(command))
+    return command in ('toggle', 'play', 'pause') and bool(state.get('track'))
 
 
 def export_notice(report):
@@ -2347,6 +3273,86 @@ def result_status(result):
     return 'to playlist' if result.status == 'playlist_ready' else result.status
 
 
+# The combined run's report line for each disposition (services/acquire.py).
+ACQUIRE_REASONS = {
+    'owned': 'already owned', 'skip': 'marked Skip', 'neither': 'no download and no Bandcamp or Beatport link',
+    'downloaded': 'downloaded', 'gate_not_started': 'download not started; Resume runs it',
+    'gone': 'the gate is gone; nothing was added to a cart', 'no_download': 'no download offered',
+    'store_ready': 'not added to a cart', 'store_not_started': 'cart step not started; Resume runs it',
+    'cart_uncertain': 'Add to cart sent but not confirmed; check the cart, it is never sent again',
+}
+
+
+# The report's sections, in order; every row is in exactly one (acquire_section).
+ACQUIRE_SECTIONS = (
+    ('done', 'Done'), ('skipped', 'Skipped'), ('download_failed', 'Not downloaded'),
+    ('cart_failed', 'Not added to a cart'), ('held', 'Held for review, nothing sent'),
+    ('unknown', 'Outcome unknown: check the gate or cart yourself'),
+)
+# What one click on Open failed pages in the browser did; site_access, missing, unknown_cmd and no_window opened nothing.
+HANDOFF_NOTES = {
+    'grouped': 'Pages opened in your browser: {0}, in one new tab group.',
+    'ungrouped': 'Pages opened in your browser: {0}, as separate tabs; this browser did not group them.',
+    'partial': 'Pages opened in your browser: {0} of {1}. The browser stopped before the rest; they stay here.',
+    'missing': 'Pages opened: none of {0}. The browser extension is not connected; connect it, then try again.',
+    'site_access': 'Pages opened: none of {0}. The browser extension is connected, but the browser withholds its site '
+                   'access; review that in the browser\'s extension settings, then try again.',
+    'unknown_cmd': 'Pages opened: none of {0}. The browser extension is too old for this; update it, then try again.',
+    'no_window': 'Pages opened: none of {0}. Bring a normal, non-private browser window to the front, then try again.',
+    'unconfirmed': 'Pages opened: unknown, of {0}. The browser did not confirm; check it yourself. '
+                   'These pages are not offered again.',
+    'refused': 'Pages opened: none of {0}. They did not pass the safety check and are not offered again.',
+}
+
+
+def acquire_section(disposition, failure=None):
+    """The report section of one combined-run row; a row without proof of its outcome is unknown."""
+    kind, event = disposition.kind, disposition.download
+    if acquire_held(disposition):
+        return 'held'
+    if disposition.unproven:
+        return 'unknown'
+    if kind in {'downloaded', 'in_cart'}:
+        return 'done'
+    if kind in {'owned', 'skip', 'neither'}:
+        return 'skipped'
+    if kind in {'store_ready', 'store_not_started', 'store_report', 'duplicate'}:
+        return 'cart_failed'
+    if kind in {'gone', 'no_download', 'gate_not_started'} or kind == 'gate_report' and (
+            event.kind in {'failed', 'cancelled'} if event else bool(failure)):
+        return 'download_failed'
+    return 'unknown'
+
+
+def acquire_held(disposition):
+    """Nothing was sent because a durable hold, or a hold store that cannot be trusted, fenced the row."""
+    cart, event = disposition.cart, disposition.download
+    # The run itself writes a blocked gate row; every workflow event carries its operation ID.
+    return bool(cart and cart.code in {'pending_review', 'ledger_full'}) or bool(
+        disposition.kind == 'gate_report' and event and not event.operation_id)
+
+
+def acquire_reason(disposition, failure=None):
+    """Plain words for one combined-run row, from its gate or cart evidence."""
+    if acquire_held(disposition):
+        return 'held, nothing sent: ' + (disposition.cart.reason if disposition.cart else disposition.download.message)
+    if disposition.unproven:
+        # The gate's own error may say gone or changed, or carry transport detail; neither is proven here.
+        event = disposition.download
+        return (('cancelled' if event.kind == 'cancelled' else 'not confirmed') if event else 'not finished') + \
+            '; the gate may have been used. Check it there; this action does not send it again'
+    if (cart := disposition.cart) and disposition.kind in {'in_cart', 'store_report', 'duplicate'}:
+        status = 'not added:' if cart.status == 'skipped' else result_status(cart)
+        return ' '.join(filter(None, (status, cart.reason)))
+    if disposition.kind == 'gate_report':
+        event = disposition.download
+        if event and event.kind == 'cancelled':
+            return 'cancelled'
+        group, message = (event.group, event.message) if event else failure or ('', '')
+        return failure_reason(group, message)[0] if group or message else 'not finished; the gate may have been used'
+    return ACQUIRE_REASONS.get(disposition.kind, disposition.kind)
+
+
 def field(name, label, value='', kind='text', options=(), hint=''):
     """A form row. ``hint`` is a line of plain-language help shown under it. Kinds besides inputs:
     ``note`` / ``path`` / ``copy`` read-only text (the last two with a Copy button), ``section`` a
@@ -2360,6 +3366,13 @@ def playlist_sync_field(mode):
     if not mode:
         options.insert(0, ('', 'Choose on first addition'))
     return field('playlist_sync', 'SoundCloud playlist sync', mode, 'choice', options)
+
+
+def soundcloud_set_source(source):
+    """A SoundCloud playlist link: plain, or the owner's private share link of it (``/s-<token>``)."""
+    plain, _, token = source.rpartition('/s-')
+    return (import_target(source) == ('set', source)
+            or bool(plain) and import_target(plain) == ('set', plain) and bool(re.fullmatch(r'[\w-]+', token, re.ASCII)))
 
 
 def soundcloud_playlist_track(track):
@@ -2476,6 +3489,13 @@ def soundcloud_link(name):
             raise ValueError('Paste a link from soundcloud.com')
         return answer
     return validate
+
+
+class FieldError(ValueError):
+    """A validation message that names the form field to correct."""
+    def __init__(self, message, field):
+        super().__init__(message)
+        self.field = field
 
 
 def required(name):

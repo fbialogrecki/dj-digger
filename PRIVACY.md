@@ -62,11 +62,22 @@ like any link you click, and sends nothing with it.
   digger" sends the clean `https://soundcloud.com/...` playlist address and
   the date of your click to the desktop app. Selecting Import or "Open dj-digger"
   can start the registered desktop app on your computer.
+- **The SoundCloud player on the page you are viewing**: to draw the track's waveform behind the
+  footer seek bar once you scroll past it, the bundled soundcloud.com script compares the footer
+  player's track link with the page's own waveform and copies that already drawn waveform. This
+  stays on the page; nothing is stored or sent, not even to the desktop app.
+- **Quick add on soundcloud.com**: after you add a track to one of your playlists in SoundCloud's own
+  panel, the script remembers that playlist's address and name in the open page only (until it reloads)
+  and adds the next track you add the same way to it, with a "Zmień" option to choose again. When you
+  change a playlist in that panel and the desktop app is already running, the extension tells the app
+  that playlist's address so the app can re-read it; it never starts the app for this.
 - **SoundCloud playlist edits**: adding tracks to an imported playlist saves them locally first. You can enable automatic syncing of SoundCloud tracks to playlists you own, ask before each addition, or keep additions local. Change the setting under Preferences → Accounts and browser. Local audio files stay on your computer. For a remote edit, the extension
   opens a temporary SoundCloud track tab and checks that the signed-in browser
   account matches the app's account. It operates SoundCloud's Add to playlist
   form for the chosen track and playlist or uses the name and visibility you
-  selected to create a playlist. The tab closes after the operation.
+  selected to create a playlist. If you choose Remove from SoundCloud playlist…
+  in the desktop and confirm the named track and playlist, it uses the same form
+  to deselect that one playlist for that track. The tab closes after the operation.
 - **SoundCloud playback in your browser**: while the toolbar is open and the desktop is paused or disconnected, it checks audible top-level soundcloud.com tabs for the current track title, artist, and artwork. It prefers your current playing tab, then the most recently active playing tab. This information stays in the popup, is never sent to the desktop, and creates no listening history.
 - **Player state from the app** (track title, artist, position, a small cover
   picture, colours, the running job and how many gates need you): shown in the

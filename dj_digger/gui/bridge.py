@@ -2,14 +2,18 @@
 import json
 import logging
 import os
+import sys
 import threading
 from pathlib import Path
+from time import monotonic
 
 from PySide6.QtCore import (
     Property,
+    QAbstractNativeEventFilter,
     QLibraryInfo,
     QModelIndex,
     QObject,
+    QPersistentModelIndex,
     QStandardPaths,
     Qt,
     QTimer,
@@ -22,12 +26,28 @@ from PySide6.QtGui import QGuiApplication
 from .. import __version__
 from ..paths import config_dir
 from ..private_json import write_private_json
-from .backend import Backend
-from .directories import DirectoryModel, MusicFolders
+from ..volumes import absolute, within
+from .backend import Backend, media_allows
+from .directories import DirectoryModel, MusicFolders, VolumeDirectoryModel
 from .model import TrackModel
 
 # Catalogs in translations/; English is the source language and needs none.
 LANGUAGES = ('de', 'es', 'fr', 'it', 'pl', 'ru')
+MEDIA_HANDOVER_SECONDS = 0.2
+
+
+class WindowsVolumeEvents(QAbstractNativeEventFilter):
+    def __init__(self, changed):
+        super().__init__()
+        self.changed = changed
+
+    def nativeEventFilter(self, event_type, message):
+        if bytes(event_type) in {b'windows_generic_MSG', b'windows_dispatcher_MSG'}:
+            from ctypes.wintypes import MSG
+
+            if MSG.from_address(int(message)).message == 0x0219:  # WM_DEVICECHANGE
+                self.changed()
+        return False, 0
 
 
 def reveal_in_file_manager(path):
@@ -52,6 +72,7 @@ class Bridge(QObject):
     changed = Signal()
     audioChanged = Signal()
     playLoadingChanged = Signal()
+    media_changed = Signal()
     playingChanged = Signal()
     playlistsChanged = Signal()
     waveformChanged = Signal()
@@ -61,6 +82,8 @@ class Bridge(QObject):
     mutedChanged = Signal()
     importChanged = Signal()
     rootsChanged = Signal()
+    directoryRoutesChanged = Signal()
+    directoryBranchLoaded = Signal(str, str)
     accountChanged = Signal()
     updateVersionChanged = Signal()
     presentationChanged = Signal('QVariantMap')
@@ -69,7 +92,7 @@ class Bridge(QObject):
     notice = Signal(str, str)
     closed = Signal()
 
-    def __init__(self, engine, *, backend_factory=Backend, home_path=None):
+    def __init__(self, engine, *, backend_factory=Backend, home_path=None, watch_native=False):
         super().__init__()
         self.engine = engine
         self.table = TrackModel(self)
@@ -77,6 +100,17 @@ class Bridge(QObject):
         self._sidebar = []
         self._pinned = []
         self._hidden = []
+        self._bound = {}
+        self._legacy = {}
+        self._devices = []
+        self._volume_models = {}
+        self._native_root_visibility = {}
+        self._native_root_indexes = {}
+        self._root_tokens = {}
+        self._all_tokens = set()
+        self._mounts_pending = watch_native
+        self._native_filter = None
+        self._watch_native = watch_native
         self._level = 'info'
         self._default_roots = [
             str(Path(home_path) / name) if home_path is not None else
@@ -91,6 +125,9 @@ class Bridge(QObject):
         self._refresh_roots()
         self._folder = dict(path='', offset=0, total=0, directories=[])
         self._audio = {}
+        self.media = {}
+        self.media_closing = False
+        self._media_inputs = {}
         self._loading_track_key = ''
         self._waveform = []
         self._waveform_key = ''
@@ -113,6 +150,12 @@ class Bridge(QObject):
         self.event.connect(self.receive)
         self.backend = backend_factory(self.event.emit)
         self.backend.submit('start')
+        if watch_native:
+            app = QGuiApplication.instance()
+            app.applicationStateChanged.connect(self._application_state)
+            if sys.platform == 'win32':
+                self._native_filter = WindowsVolumeEvents(self.refreshVolumes)
+                app.installNativeEventFilter(self._native_filter)
 
     version = Property(str, lambda self: __version__, constant=True)
     updateVersion = Property(str, lambda self: self._update_version, notify=updateVersionChanged)
@@ -155,24 +198,102 @@ class Bridge(QObject):
     message = Property(str, lambda self: self._message, notify=changed)
 
     def _refresh_roots(self):
+        def identity(path):
+            return os.path.normcase(absolute(path))
+        # A pinned Downloads or Music keeps its own kind; Downloads wins when both are one folder.
+        kinds = {}
+        for kind, path in zip(('downloads', 'music'), self._default_roots):
+            if path:
+                kinds.setdefault(identity(path), kind)
         roots = []
         seen = set()
-        for index, path in enumerate([*self._default_roots, *self._pinned]):
+        def append(path, info=None, kind=None):
             if not path:
-                continue
-            path = str(Path(path).expanduser().absolute())
-            identity = os.path.normcase(os.path.normpath(path))
-            if identity in seen or Path(path).name.startswith('.') or self._folders.is_hidden(path):
-                continue
-            model_index = self._directories.setRootPath(path)
-            if self._directories.fileInfo(model_index).isHidden():
-                continue
-            seen.add(identity)
-            roots.append(dict(path=path, kind=('downloads', 'music')[index] if index < 2 else 'custom'))
+                return
+            path = absolute(path)
+            key = identity(path)
+            if key in seen or Path(path).name.startswith('.') or self._folders.is_hidden(path):
+                return
+            if info is None and not self._mounts_pending:
+                cached = self._native_root_indexes.get(key)
+                if cached is None or not cached.isValid() or identity(self._directories.filePath(QModelIndex(cached))) != key:
+                    model_index = self._directories.setRootPath(path)
+                    if model_index.isValid() and identity(self._directories.filePath(model_index)) == key:
+                        self._native_root_indexes[key] = QPersistentModelIndex(model_index)
+                        self._native_root_visibility[key] = not self._directories.fileInfo(model_index).isHidden()
+                    else:
+                        self._native_root_indexes.pop(key, None)
+                        self._native_root_visibility[key] = True
+                if not self._native_root_visibility[key]:
+                    return
+            if kind == 'device' or not info or info.get('state') != 'unavailable':
+                seen.add(key)
+            roots.append(dict(path=path, kind=kind or kinds.get(key, 'custom'), **(info or {})))
+
+        def managed(path):
+            matches = [device for device in self._devices if device.get('browsable', True)
+                       and within(absolute(path), device['path'])]
+            device = max(matches, key=lambda row: len(row['path']), default=None)
+            if device and not any(within(absolute(path), root) and within(root, device['path'])
+                                  and root != device['path'] for root in self._directories.protected):
+                return dict(key=f"path:{path}", token=device['token'], state='legacy')
+            if self._directories.is_protected(absolute(path)):
+                return dict(key=f"path:{path}", state='unavailable')
+            return None
+
+        for pin in self._pinned:
+            if pin in self._bound:
+                link = self._bound[pin]
+                stable = dict(key=f'pin:{pin}', token=link['token'], pin=pin)
+                if link['path'] is None:
+                    roots.append(dict(path=pin, kind='custom', state='detached', **stable))
+                else:
+                    append(link['path'], dict(state='bound', **stable))
+            elif pin:
+                info = managed(pin)
+                if pin in self._legacy:
+                    info = dict(key=f'pin:{pin}', token=self._legacy[pin], pin=pin, state='legacy', canBind=True)
+                elif info:
+                    info = dict(info, pin=pin)
+                append(pin, info)
+        for path in self._default_roots:
+            if path:
+                append(path, managed(path))
+        for device in self._devices:
+            append(device['path'], dict(key=f"device:{device['token']}", token=device['token'],
+                                       name=device['name'],
+                                       state='device' if device.get('browsable', True) else 'unavailable'),
+                   kind='device')
+
+        self._folders.set_roots([root['path'] for root in roots
+                                if not root.get('state') and not self._mounts_pending])
         if roots != self._roots:
             self._roots = roots
-            self._folders.set_roots([root['path'] for root in roots])
             self.rootsChanged.emit()
+
+    def _update_directory_routes(self, values):
+        self._bound = values.get('bound', {})
+        self._legacy = values.get('legacy', {})
+        self._devices = values.get('volumes', [])
+        pending = values.get('mountsPending', False)
+        if pending:
+            self._mounts_pending = True
+        tokens = {row['token']: row['path'] for row in [*self._devices, *self._bound.values()]
+                  if row['path'] and row.get('browsable', True)}
+        tokens.update({token: absolute(path) for path, token in self._legacy.items()})
+        invalid = self._root_tokens.keys() - tokens.keys()
+        all_tokens = {*tokens, *(row['token'] for row in [*self._devices, *self._bound.values()])}
+        removed = self._all_tokens - all_tokens
+        self._root_tokens = tokens
+        self._all_tokens = all_tokens
+        for token in invalid:
+            if model := self._volume_models.pop(token, None):
+                model.clear()
+                model.deleteLater()
+        self._folders.set_protected(values.get('protected', [device['path'] for device in self._devices]))
+        self._mounts_pending = pending
+        if removed:
+            self.directoryRoutesChanged.emit()
 
     @Slot(str, object)
     def receive(self, kind, values):
@@ -195,13 +316,37 @@ class Bridge(QObject):
             self._sidebar = values['items']
             self._pinned = values.get('pinned', [])
             self._hidden = values.get('hidden', [])
+            self._update_directory_routes(values)
             self._folders.set_hidden(self._hidden)
             self._refresh_roots()
             self.playlistsChanged.emit()
+        elif kind == 'folderChildren':
+            token, path = values['token'], values['path']
+            if self._route_contains(token, path):
+                if token not in self._volume_models:
+                    self._volume_models[token] = VolumeDirectoryModel(self._root_tokens[token], self)
+                model = self._volume_models[token]
+                if not model.index_for(path).isValid():
+                    model.appendRow(model.item_for(path))
+                if model.replace_children(path, values['children']):
+                    self.directoryBranchLoaded.emit(path, token)
+            return
+        elif kind == 'folderReveal':
+            path, token = values['path'], values.get('token')
+            allowed = (self._route_contains(token, path) if token
+                       else not self._directories.is_protected(absolute(path)))
+            if allowed:
+                self._show_folder(path)
+            return
         elif kind == 'folder':
             self._folder = values
         elif kind == 'playLoading':
             self._set_play_loading(values.get('key', ''))
+            return
+        elif kind == 'media':
+            if not self.media_closing:
+                self.media = values
+                self.media_changed.emit()
             return
         elif kind == 'audio':
             before = (self._audio.get('key', ''), bool(self._audio.get('playing')))
@@ -263,6 +408,8 @@ class Bridge(QObject):
             self._busy = values['value']
             if values['text']:
                 self._message, self._level = self.tr(values['text']), 'info'
+                if 'args' in values:
+                    self._message = self._message.format(*values['args'])
                 self._busy_message = self._message
             elif not self._busy and self._level == 'info' and self._message == self._busy_message:
                 # The operation label goes when it ends; a result it reported stays.
@@ -377,31 +524,109 @@ class Bridge(QObject):
     def deletePlaylists(self, sources):
         self.backend.submit('delete_playlist', {'sources': sources})
 
+    def _route_contains(self, token, path):
+        return token in self._root_tokens and within(absolute(path), self._root_tokens[token])
+
+    @Slot(str, result=bool)
+    def directoryRouteCurrent(self, token):
+        return token in self._all_tokens
+
+    @Slot()
+    def refreshVolumes(self):
+        self.backend.submit('refresh_volumes')
+
+    def _application_state(self, state):
+        if state == Qt.ApplicationState.ApplicationActive:
+            self.refreshVolumes()
+
+    def stop_volume_events(self):
+        if not self._watch_native:
+            return
+        self._watch_native = False
+        app = QGuiApplication.instance()
+        app.applicationStateChanged.disconnect(self._application_state)
+        if self._native_filter is not None:
+            app.removeNativeEventFilter(self._native_filter)
+            self._native_filter = None
+
+    @Slot(str, result=QObject)
+    def directoryModelFor(self, token):
+        return self._volume_models.get(token) if token else self._folders
+
+    @Slot(str, str, result=bool)
+    def directoryLoaded(self, path, token):
+        model = self._volume_models.get(token)
+        return model is not None and path in model.loaded
+
+    def _loaded_native_index(self, path):
+        path = os.path.normcase(absolute(path))
+        if self._mounts_pending or self._directories.is_protected(path):
+            return QModelIndex()
+        model = self._directories
+        root = max((p for p, index in self._native_root_indexes.items()
+                    if index.isValid() and within(path, p)), key=len, default=None)
+        if root is None:
+            return QModelIndex()
+        index = QModelIndex(self._native_root_indexes[root])
+        if os.path.normcase(model.filePath(index)) != root:
+            return QModelIndex()
+        # The path overload of QFileSystemModel.index can populate the model and emit signals.
+        # Use only existing rows, including when a QML binding reevaluates during a model change.
+        if path != root:
+            for name in os.path.relpath(path, root).split(os.sep):
+                for row in range(model.rowCount(index)):
+                    child = model.index(row, 0, index)
+                    if os.path.normcase(model.fileName(child)) == name:
+                        index = child
+                        break
+                else:
+                    return QModelIndex()
+        return index
+
     @Slot(str)
-    def expandDirectory(self, path):
-        index = self._directories.index(path)
+    @Slot(str, str)
+    def expandDirectory(self, path, token=''):
+        if token:
+            if self._route_contains(token, path):
+                self.backend.submit('folder_children', dict(path=self.localPath(path), token=token))
+            return
+        index = self._loaded_native_index(path)
         if index.isValid() and self._directories.canFetchMore(index):
             self._directories.fetchMore(index)
 
     @Slot(str, result=QModelIndex)
-    def directoryIndex(self, path):
-        return self._folders.mapFromSource(self._directories.index(path))
+    @Slot(str, str, result=QModelIndex)
+    def directoryIndex(self, path, token=''):
+        if token:
+            model = self._volume_models.get(token)
+            return model.index_for(path) if model else QModelIndex()
+        return self._folders.mapFromSource(self._loaded_native_index(path))
 
     @Slot(str, result=bool)
-    def directoryHasChildren(self, path):
-        index = self.directoryIndex(path)
-        return index.isValid() and self._folders.hasChildren(index)
+    @Slot(str, str, result=bool)
+    def directoryHasChildren(self, path, token=''):
+        index = self.directoryIndex(path, token)
+        if token:
+            model = self._volume_models.get(token)
+            return model is not None and index.isValid() and model.rowCount(index) > 0
+        return index.isValid() and self._folders.rowCount(index) > 0
 
     @Slot(str, result=bool)
-    def folderNeedsExpand(self, path):
+    @Slot(str, str, result=bool)
+    def folderNeedsExpand(self, path, token=''):
         """True for a folder whose music is all in folders below it: a click opens it in the tree."""
         from .directories import NESTED
-        return self._folders.music(self.localPath(path)) == NESTED
+        return (not token and not self._mounts_pending and not self._directories.is_protected(absolute(path))
+                and self._folders.music(self.localPath(path)) == NESTED)
 
     @Slot(str, str)
-    def folderAction(self, name, path):
+    @Slot(str, str, str)
+    def folderAction(self, name, path, token=''):
         """A sidebar folder menu action (pin, unpin, hide_folder, unhide_folder, analyze_folder) on that folder."""
-        self.backend.submit(name, {'path': self.localPath(path)})
+        values = {'path': self.localPath(path)}
+        if token:
+            values['token'] = token
+        self.backend.submit(name, values)
 
     @Slot(str, str)
     def playlistAction(self, name, source):
@@ -415,22 +640,54 @@ class Bridge(QObject):
 
     @Slot(str, result=bool)
     def isPinned(self, path):
-        return any(self.samePath(path, pinned) for pinned in self._pinned)
+        for pin in self._pinned:
+            effective = self._bound[pin]['path'] if pin in self._bound else pin
+            if effective and self.samePath(absolute(path), absolute(effective)):
+                return True
+        return False
+
+    @Slot(str, result=str)
+    def pinnedFolderToken(self, path):
+        """Capture the live pin identity when opening a menu on a tree child."""
+        path = absolute(path)
+        for pin in self._pinned:
+            link = self._bound.get(pin)
+            if link and link['path'] and self.samePath(path, link['path']):
+                return link['token']
+            if pin in self._legacy and self.samePath(path, absolute(pin)):
+                return self._legacy[pin]
+        return ''
 
     @Slot(str)
-    def rescanFolder(self, path):
-        self._folders.rescan(self.localPath(path))
+    @Slot(str, str)
+    def rescanFolder(self, path, token=''):
+        if token:
+            self.folderAction('folder_rescan', path, token)
+        elif not self._mounts_pending and not self._directories.is_protected(absolute(path)):
+            self._folders.rescan(self.localPath(path))
 
     @Slot(str)
-    def showFolder(self, path):
+    @Slot(str, str)
+    def showFolder(self, path, token=''):
         """Open a sidebar folder itself in the file manager."""
+        if token or self._mounts_pending or self._directories.is_protected(absolute(path)):
+            self.folderAction('folder_reveal', path, token)
+        else:
+            self._show_folder(self.localPath(path))
+
+    @staticmethod
+    def _show_folder(path):
         from PySide6.QtCore import QUrl
         from PySide6.QtGui import QDesktopServices
-        QDesktopServices.openUrl(QUrl.fromLocalFile(self.localPath(path)))
+        QDesktopServices.openUrl(QUrl.fromLocalFile(path))
 
     @Slot(QModelIndex, str, result=bool)
     def folderMatches(self, index, text):
         """The sidebar filter keeps a folder whose name holds the text, or one holding such a folder among those read so far."""
+        if not index.isValid():
+            return not text
+        if isinstance(index.model(), VolumeDirectoryModel):
+            return index.model().matches(index, text)
         return self._folders.matches(index, text)
 
     @Slot(str)
@@ -471,10 +728,12 @@ class Bridge(QObject):
         return bool(first) and bool(second) and normalize(first) == normalize(second)
 
     @Slot(str, int)
-    def openFolder(self, path, offset=0):
-        from PySide6.QtCore import QUrl
-        url = QUrl(path)
-        self.backend.submit('folder', {'path': url.toLocalFile() if url.isLocalFile() else path, 'offset': offset})
+    @Slot(str, int, str)
+    def openFolder(self, path, offset=0, token=''):
+        values = {'path': self.localPath(path), 'offset': offset}
+        if token:
+            values['token'] = token
+        self.backend.submit('folder', values)
 
     # The copy slots return how many lines they copied, so the window confirms only a real copy.
     @Slot(result=int)
@@ -522,6 +781,21 @@ class Bridge(QObject):
     @Slot(str, float)
     def transport(self, operation, value=0):
         self.backend.submit('transport', dict(operation=operation, value=value))
+
+    def media_command(self, epoch, command, *, source=None):
+        if (not self.media_closing and epoch == self.media.get('epoch')
+                and media_allows(self.media, command)):
+            if source is not None:
+                now = monotonic()
+                previous = self._media_inputs.pop(command, None)
+                # ponytail: Qt and MPRIS share no press ID. Pair one nearby echo until routing can supply an ID.
+                if (previous and previous[0] == epoch and previous[1] != source
+                        and now - previous[2] <= MEDIA_HANDOVER_SECONDS):
+                    return True
+                self._media_inputs[command] = (epoch, source, now)
+            self.backend.submit('media', dict(epoch=epoch, command=command))
+            return True
+        return False
 
     @Slot('QVariantList', bool)
     def browserLook(self, colors, dark):
@@ -572,6 +846,8 @@ class Bridge(QObject):
     def close(self):
         if self._close_timer is not None:
             return
+        self.stop_media()
+        self.stop_volume_events()
         self._folders.stop()
         def deadline():
             logging.getLogger(__name__).warning('Desktop shutdown exceeded the existing three-second grace')
@@ -592,3 +868,8 @@ class Bridge(QObject):
                     await self.backend._close()
             self.backend.loop.create_task(save_and_close())
         self.backend.loop.call_soon_threadsafe(shutdown)
+
+    def stop_media(self):
+        self.media_closing = True
+        self.media = {}
+        self.media_changed.emit()

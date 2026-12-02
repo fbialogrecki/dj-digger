@@ -28,6 +28,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // ---------------------------------------------------------------- allowlist (allowlist.json)
 
 let allow;
+let handoffRoutes;
 const parse = (url) => {
   try {
     return new URL(url);
@@ -92,11 +93,28 @@ function navigable(url) {
   return u.href;
 }
 
+function handoffKey(url) {
+  if (typeof url !== "string" || url.length > 512) return null;
+  for (const [group, pattern] of handoffRoutes) {
+    if (!pattern.test(url)) continue;
+    const { hostname, pathname } = parse(url);
+    const parts = pathname.replace(/\/$/, "").split("/");
+    if (group === "beatport") {
+      const [kind, , number] = parts.slice(-3);
+      return `${hostname}/${kind}/${number.replace(/^0+/, "")}`;
+    }
+    return (group === "bandcamp" ? hostname : hostname.replace(/^www\./, "")) + parts.join("/");
+  }
+  return null;
+}
+
 // ---------------------------------------------------------------- registry of owned tabs
 
 // One work window per session; several sessions (cart, gate batch, sign-in) run at once, each in its
 // own window, and a command only ever touches the window and tabs of its own windowId.
 const windows = new Map(); // windowId -> {visible, spare}; spare = blank tab reused by the first tab.new
+let openingWorkWindows = 0;
+const closingWorkWindows = new Set();
 // Background sessions (carts, plan F10/Z1): a virtual window whose tabs are inactive tabs of the
 // person's own last focused window ({background: true, host}); nothing new appears on screen, and
 // closing the session closes only its tabs, never the person's window.
@@ -139,6 +157,8 @@ function workWindow(windowId) {
 async function dropWindow(windowId) {
   const w = windows.get(windowId);
   if (!w) return; // not ours, or already dropped: never touch it
+  const host = w.offscreen || (w.background && !w.ownsHost) ? null : (w.background ? w.host : windowId);
+  if (host !== null) closingWorkWindows.add(host);
   windows.delete(windowId);
   const ids = [...owned].filter(([, v]) => v.windowId === windowId).map(([id]) => id);
   for (const id of ids) {
@@ -155,9 +175,12 @@ async function dropWindow(windowId) {
     if (![...windows.values()].some((x) => x.offscreen)) await closeOffscreen();
     return;
   }
-  await Promise.all(ids.map((id) => api.tabs.remove(id).catch(() => {})));
-  if (w.background && !w.ownsHost) return; // the person's window stays
-  await api.windows.remove(w.background ? w.host : windowId).catch(() => {}); // already gone is fine
+  try {
+    await Promise.all(ids.map((id) => api.tabs.remove(id).catch(() => {})));
+    if (host !== null) await api.windows.remove(host).catch(() => {}); // already gone is fine
+  } finally {
+    closingWorkWindows.delete(host);
+  }
 }
 function need(tabId) {
   if (!owned.has(tabId)) throw new Err("not_owned", "tab is not owned by dj-digger");
@@ -433,7 +456,7 @@ async function hello() {
   if (port !== native) return;
   helloSent = send({
     event: "hello", browser: info.name, version: manifest.version, browserVersion: info.version,
-    protocol: PROTOCOL, instance: INSTANCE, permissions, playlistWrite: true,
+    protocol: PROTOCOL, instance: INSTANCE, permissions, playlistWrite: true, playlistRemove: true,
   });
   advanceDesktopAction();
 }
@@ -661,6 +684,12 @@ const isPlaylist = (target) => target?.kind === "set" || target?.kind === "syste
 api.runtime.onMessage.addListener((m, sender, reply) => {
   if (sender.id !== api.runtime.id || !m || typeof m !== "object") return;
   if (fromSoundCloud(sender)) {
+    if (m.op === "playlist-changed") {
+      // A page-forgeable hint: only a running app hears it, and it only pulls that saved playlist.
+      const set = importTarget(m.url);
+      if (desktop && set?.kind === "set" && set.url === m.url) send({ event: "playlist.changed", url: set.url });
+      return;
+    }
     const target = m.op === "import" ? importTarget(m.url) : null;
     const matchesPage = m.tilePage === undefined ? target?.url === importTarget(sender.url)?.url :
       typeof m.tilePage === "string" && m.tilePage.length <= 512 && m.tilePage === parse(sender.url).pathname;
@@ -749,6 +778,8 @@ function onMessage(m) {
   const ac = new AbortController();
   running.set(m.id, ac);
   const job = async () => {
+    const opensWindow = m.cmd === "window.open";
+    if (opensWindow) openingWorkWindows++;
     try {
       await ready;
       if (ac.signal.aborted || native !== port) throw new Err("cancelled", "command cancelled");
@@ -758,6 +789,7 @@ function onMessage(m) {
     } catch (e) {
       if (native === port) send({ id: m.id, ok: false, error: { code: e.code ?? "internal", message: redactMessage(e.message) } });
     } finally {
+      if (opensWindow) openingWorkWindows--;
       if (running.get(m.id) === ac) running.delete(m.id);
     }
   };
@@ -950,8 +982,104 @@ async function writePlaylistTrack(a, { signal }) {
   }
 }
 
+// One click on the exact selected row of an owned playlist, then a read-only check of the same row.
+// The desktop verifies membership with the API afterwards; nothing here repeats a click.
+async function removePlaylistTrack(a, { signal }) {
+  const track = importTarget(a?.track);
+  const owner = importTarget(a?.account);
+  const set = importTarget(a?.destination);
+  if (owner?.kind !== "profile" || owner.url !== a.account || track?.kind !== "track" || track.url !== a.track ||
+      set?.kind !== "set" || set.url !== a.destination || !a.destination.startsWith(a.account + "/sets/") ||
+      Object.keys(a).length !== 3)
+    throw new Err("refused", "Invalid SoundCloud playlist request");
+  if (playlistWriteActive) throw new Err("busy", "SoundCloud playlist operation in progress");
+  playlistWriteActive = true;
+  let tab;
+  let clicked = false;
+  const native = port;
+  const unconfirmed = () => new Err("unconfirmed", "Could not confirm the removal. Check the playlist on SoundCloud.");
+  const deadline = Date.now() + 20000;
+  const current = () => !signal.aborted && native && native === port && Date.now() < deadline;
+  try {
+    if (!current()) throw unconfirmed();
+    tab = await api.tabs.create({ url: a.track, active: false });
+    if (!current()) throw unconfirmed();
+    await mute(tab.id);
+    let phase = "more";
+    let injected = false;
+    while (current()) {
+      const page = await api.tabs.get(tab.id);
+      if (!current()) break;
+      if (page.status === "complete" && page.url === a.track) {
+        if (!injected) {
+          await api.scripting.executeScript({ target: { tabId: tab.id }, files: ["playlist-write.js"] });
+          injected = true;
+          if (!current()) break;
+        }
+        const [frame] = await api.scripting.executeScript({
+          target: { tabId: tab.id }, func: (r, p) => soundcloudPlaylistRemoveStep(r, p), args: [a, phase],
+        });
+        const state = frame?.result;
+        if (phase === "row" && state?.next === "confirm") clicked = true;
+        if (!current()) break;
+        if (state?.error) throw clicked ? unconfirmed() : new Err("refused", state.error);
+        if (phase === "confirm" && state?.destination === a.destination) return { destination: a.destination };
+        if (state?.next) phase = state.next;
+      } else if (page.url && page.url !== "about:blank" && page.url !== a.track) {
+        throw clicked ? unconfirmed() : new Err("refused", "SoundCloud track navigation changed");
+      }
+      await sleep(150);
+    }
+    throw unconfirmed();
+  } catch (error) {
+    throw error instanceof Err ? error : unconfirmed();
+  } finally {
+    if (tab) await api.tabs.remove(tab.id).catch(() => {});
+    playlistWriteActive = false;
+  }
+}
+
 const commands = {
+  async "tabs.handoff"({ urls }, { signal }) {
+    if (!Array.isArray(urls) || !urls.length || urls.length > 8) {
+      throw new Err("bad_args", "expected one to eight public pages");
+    }
+    const keys = urls.map(handoffKey);
+    if (keys.includes(null) || new Set(keys).size !== urls.length) {
+      throw new Err("refused", "invalid or duplicate public page");
+    }
+    const targets = urls.map(navigable);
+    const win = await api.windows.getLastFocused({ windowTypes: ["normal"] }).catch(() => null);
+    if (!win || !Number.isInteger(win.id) || win.type !== "normal" || win.incognito !== false ||
+        openingWorkWindows || closingWorkWindows.has(win.id) || windows.has(win.id) ||
+        [...windows.values()].some((w) => w.ownsHost && w.host === win.id)) {
+      throw new Err("no_window", "no normal user window is available");
+    }
+    const tabIds = [];
+    for (const url of targets) {
+      if (signal.aborted) break;
+      let tab;
+      try {
+        tab = await api.tabs.create({ windowId: win.id, url, active: false });
+      } catch {
+        break;
+      }
+      if (!Number.isInteger(tab?.id) || tab.id < 0) throw new Err("unconfirmed", "tab creation was not confirmed");
+      tabIds.push(tab.id);
+    }
+    let grouped = false;
+    if (tabIds.length && !signal.aborted && typeof api.tabs.group === "function") {
+      try {
+        await api.tabs.group({ tabIds, createProperties: { windowId: win.id } });
+        grouped = true;
+      } catch {
+        // The tabs already belong to the user and stay open.
+      }
+    }
+    return { opened: tabIds.length, grouped };
+  },
   "playlist.writeTrack": writePlaylistTrack,
+  "playlist.removeTrack": removePlaylistTrack,
   "playlist.review": async () => {
     await api.tabs.create({ url: "https://soundcloud.com/you/sets", active: true });
     return true;
@@ -1273,6 +1401,8 @@ on(api.downloads.onChanged, async (delta) => {
 
 const ready = (async () => {
   allow = await (await fetch(api.runtime.getURL("allowlist.json"))).json();
+  const routes = await (await fetch(api.runtime.getURL("handoff-routes.json"))).json();
+  handoffRoutes = Object.entries(routes).map(([group, pattern]) => [group, new RegExp(`^(?:${pattern})(?![\\s\\S])`)]);
   await restore();
   api.alarms.create("djd-reconnect", { periodInMinutes: 0.5 });
   connect();
