@@ -202,6 +202,10 @@ class Database:
                 return dict(incoming, removed_track_keys=current.get("removed_track_keys", []))
             if current is None:
                 current = incoming
+            elif forget_keys:
+                # One confirmed removal: the last server list less that track, not a fresh full read, so it neither
+                # restamps the refresh nor settles other tracks' intent against that older list.
+                current["tracks"] = incoming["tracks"]
             else:
                 def key(track):
                     return track_key(track)

@@ -13,6 +13,7 @@ graphify-out/
 !tests/fixtures/bandcamp/*.html
 !tests/fixtures/hypeddit/*.html
 !tests/fixtures/beatport/*.html
+!tests/fixtures/soundcloud_seek/player.html
 
 __pycache__/
 *.py[cod]

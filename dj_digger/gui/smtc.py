@@ -22,19 +22,18 @@ class Smtc(SessionControls):
         self.controls = self.token = None
         super().__init__(bridge)
 
-    def register(self):
+    def register(self, epoch):
         if self.controls is None:
             # A Win32 app has no CoreWindow; SMTC is reached through its own top-level HWND.
             self.controls = get_for_window(int(self.window.winId()))
-        self.token = self.controls.add_button_pressed(self._pressed)
+        # A WinRT pool thread may call it late: read the plain value there and hand only that, with the
+        # epoch of this registration, to the Qt thread.
+        self.token = self.controls.add_button_pressed(
+            lambda sender, args: self.press(epoch, BUTTONS.get(args.button)))
         updater = self.controls.display_updater
         updater.type = MediaPlaybackType.MUSIC  # No title: the session carries no track data.
         updater.update()
         self.controls.is_enabled = True
-
-    def _pressed(self, sender, args):
-        # A WinRT pool thread: read the plain value here and hand only that to the Qt thread.
-        self.press(BUTTONS.get(args.button))
 
     def update(self, state):
         controls = self.controls

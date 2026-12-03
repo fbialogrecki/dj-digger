@@ -41,8 +41,10 @@ class MediaKeys(QObject):
 class SessionControls(QObject):
     """An OS media session held exactly while the bridge has a transport session.
 
-    Subclasses implement register(), update(state) and unregister(); OS callbacks call press()
-    from any thread. A failing OS call drops the adapter for good, so the Qt path takes over.
+    Subclasses implement register(epoch), update(state) and unregister(); OS callbacks call
+    press(epoch, command) from any thread with the epoch their registration was made for, so a late
+    callback cannot act on a later session. A failing OS call drops the adapter for good, so the Qt
+    path takes over.
     """
     pressed = Signal(int, str)
 
@@ -58,9 +60,9 @@ class SessionControls(QObject):
     def owns(self, epoch):
         return not self.failed and bool(epoch) and epoch == self.epoch
 
-    def press(self, command):
+    def press(self, epoch, command):
         if command:
-            self.pressed.emit(self.epoch, command)
+            self.pressed.emit(epoch, command)
 
     @Slot(int, str)
     def _deliver(self, epoch, command):
@@ -75,9 +77,12 @@ class SessionControls(QObject):
         epoch = state.get('epoch', 0)
         try:
             if epoch:
-                if not self.epoch:
-                    self.register()
-                self.epoch = epoch
+                if epoch != self.epoch:
+                    if self.epoch:  # A new session without an intervening end: drop the old one's callbacks.
+                        self.epoch = 0
+                        self.unregister()
+                    self.register(epoch)
+                    self.epoch = epoch
                 self.update(state)
             elif self.epoch:
                 self.epoch = 0

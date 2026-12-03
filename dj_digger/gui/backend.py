@@ -424,18 +424,22 @@ class Backend:
         url = values.get('url')
         if not isinstance(url, str) or url in self.changed_due and self.changed_due[url] is None:
             return  # a pull for it is already waiting and will see this change too
-        delay = max(CHANGED_QUIET, (self.changed_due.get(url) or 0) - monotonic())
+        due = monotonic() + max(CHANGED_QUIET, (self.changed_due.get(url) or 0) - monotonic())
         self.changed_due[url] = None
         try:
-            await self.io(self.refresh_cancel.wait, delay)  # close sets it, so a waiting hint never holds up exit
+            await self.wait_on_loop(lambda: due)
         finally:
-            self.changed_due[url] = monotonic() + CHANGED_GAP
+            gap_over = self.changed_due[url] = monotonic() + CHANGED_GAP
+            # Forget the entry once its gap is over, so hints never pile up; a newer wait or gap keeps its own.
+            self.loop.call_later(CHANGED_GAP, lambda: self.changed_due.get(url) == gap_over and self.changed_due.pop(url))
         if self.closing or self.refresh_cancel.is_set() or self.refresh_claimed is not None:
             return  # the startup pass is still to run or running, and reads every saved set
         await self.pull_saved_set(url)
 
-    async def pull_saved_set(self, url):
-        """Read one saved SoundCloud set again through the startup pass's compare-and-swap path (read-only)."""
+    async def pull_saved_set(self, url, *, accept_empty=False):
+        """Read one saved SoundCloud set again through the startup pass's compare-and-swap path (read-only).
+        True only when SoundCloud confirmed the stored copy: a failed, skipped or lost read keeps the copy unchecked."""
+        confirmed = set()
         try:
             db = self.services.state.db
             generations = db.snapshot_generations()
@@ -443,7 +447,7 @@ class Backend:
             groups = saved_set_sources(headers, await self.io(db.playlist_aliases))
             matching = [(identity, group) for identity, group in groups.items() if url in group]
             if not matching:
-                return
+                return False
             client = self.services.client
             token = await self.io(lambda: client.oauth_token)
 
@@ -458,21 +462,34 @@ class Backend:
             changed = False
             with SavedSetClient(client, token, check) as reader:
                 for identity, group in matching:
-                    await self.wait_for_refresh_cooldown(self.refresh_cancel)
-                    async with self.refresh_lock:
-                        changed |= await self.io(refresh_saved_group, reader, db, group, identity, groups, set(),
-                                                 generations, session_guard)
+                    while True:
+                        await self.wait_on_loop(lambda: self.refresh_deadline)
+                        check_cancelled(self.refresh_cancel)
+                        async with self.refresh_lock:
+                            # A read queued ahead of this one may have met a 429 and set a new pause meanwhile.
+                            if self.refresh_deadline <= monotonic():
+                                changed |= await self.io(refresh_saved_group, reader, db, group, identity, groups,
+                                                         confirmed, generations, session_guard,
+                                                         accept_empty=accept_empty)
+                                break
         except Cancelled:
-            return
+            return False
         except Exception as exc:
             status = exc.status_code if isinstance(exc, SoundCloudError) else None
             LOGGER.debug('Changed playlist pull failed: type=%s status=%s', type(exc).__name__, status)
             if status == 429:
                 delay = exc.retry_after if exc.retry_after is not None else 30
                 self.refresh_deadline = max(self.refresh_deadline, monotonic() + delay)
-            return
+            return False
         if changed and not self.closing:
             await self.sidebar(quiet=True)
+        # The read refreshes the group's canonical record; another saved copy of the same set stays unchecked.
+        return bool(confirmed) and any(group[0] == url for _, group in matching)
+
+    async def wait_on_loop(self, until):
+        """Wait on the event loop, holding no worker thread, until monotonic() reaches until() or close starts."""
+        while not self.refresh_cancel.is_set() and (delay := until() - monotonic()) > 0:
+            await asyncio.sleep(min(delay, .1))  # short steps notice close and a deadline that moved
 
     async def wait_for_refresh_cooldown(self, cancel):
         while (delay := self.refresh_deadline - monotonic()) > 0:
@@ -1622,8 +1639,11 @@ class Backend:
         entry = next((item for item in self.saved_playlists if item['source'] == source), {})
         if not entry.get('owned'):
             raise ValueError('SoundCloud sync requires a playlist owned by the signed-in account.')
-        if self.refresh_claimed is None:
-            await self.pull_saved_set(source)
+        # Only a confirmed read may say the sides match or propose a write; a cached copy never stands in for it.
+        if self.refresh_claimed is not None:
+            raise ValueError('SoundCloud playlist operation in progress')  # the startup pass reads it shortly
+        if not await self.pull_saved_set(source, accept_empty=True):
+            raise ValueError('SoundCloud could not confirm all playlist members')
         adds, removes = await self.io(pending_sync, self.services.state.db, source)
         if not adds and not removes:
             self.send('message', {'text': 'This playlist already matches SoundCloud'})

@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-11-30 |
 | **Product version** | 1.7.1 (`pyproject.toml`); browser extension 1.4.5 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->3570<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->3593<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -53,7 +53,7 @@ text is never promoted into the map.
 | 2 | Product purpose and execution modes | 161–216 |
 | 2.1 | ↳ Problem and product boundary | 163–183 |
 | 2.2 | ↳ Execution modes | 184–216 |
-| 3 | User-visible capabilities | 217–1471 |
+| 3 | User-visible capabilities | 217–1476 |
 | 3.1 | ↳ Track collection | 219–251 |
 | 3.2 | ↳ Link classification and exports | 252–270 |
 | 3.3 | ↳ Track statuses | 271–281 |
@@ -61,58 +61,58 @@ text is never promoted into the map.
 | 3.5 | ↳ Downloads and local-file matching | 460–602 |
 | 3.6 | ↳ Store purchase assistance | 603–742 |
 | 3.7 | ↳ Local library, analysis and audio export | 743–952 |
-| 3.8 | ↳ Qt Quick desktop | 953–1471 |
-| 4 | System context and data flow | 1472–1518 |
-| 4.1 | ↳ Context diagram | 1474–1500 |
-| 4.2 | ↳ Collection-to-library flow | 1501–1518 |
-| 5 | Repository layout and component ownership | 1519–1612 |
-| 5.1 | ↳ Entry, orchestration, and models | 1521–1532 |
-| 5.2 | ↳ Network and external-system adapters | 1533–1565 |
-| 5.3 | ↳ Persistence, local media, and UI | 1566–1612 |
-| 6 | Runtime architecture and environments | 1613–1821 |
-| 6.1 | ↳ Runtime and dependencies | 1615–1643 |
-| 6.2 | ↳ Concurrency and lifecycle | 1644–1768 |
-| 6.3 | ↳ Local paths and environment variables | 1769–1821 |
-| 7 | Data model and persistence | 1822–1996 |
-| 7.1 | ↳ Domain objects and identity | 1824–1838 |
-| 7.2 | ↳ SQLite schema and invariants | 1839–1902 |
-| 7.3 | ↳ Crate persistence and deletion | 1903–1935 |
-| 7.4 | ↳ Configuration and credential stores | 1936–1996 |
-| 8 | Public interfaces and contracts | 1997–2091 |
-| 8.1 | ↳ CLI arguments and exit behavior | 1999–2059 |
-| 8.2 | ↳ JSON and CSV summary input | 2060–2077 |
-| 8.3 | ↳ URL-opening contract | 2078–2091 |
-| 9 | Authentication and authorization | 2092–2172 |
-| 9.1 | ↳ SoundCloud authentication | 2094–2137 |
-| 9.2 | ↳ Gate action consent | 2138–2172 |
-| 10 | External integrations | 2173–2801 |
-| 10.1 | ↳ SoundCloud API and media | 2175–2196 |
-| 10.2 | ↳ Link hubs and download gates | 2197–2355 |
-| 10.2 · block | ↳ ↳ Hypeddit | 2205–2311 |
-| 10.2 · block | ↳ ↳ ToneDen | 2313–2338 |
-| 10.2 · block | ↳ ↳ Other resolvers | 2340–2348 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 2350–2355 |
-| 10.3 | ↳ Browsers and clipboard | 2356–2731 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 2732–2801 |
-| 11 | Security requirements and threat model | 2802–3044 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 2804–2822 |
-| 11.2 | ↳ Secret and personal-data handling | 2823–2841 |
-| 11.3 | ↳ File and mutation safety | 2842–2869 |
-| 11.4 | ↳ Browser-extension trust boundary | 2870–3044 |
-| 12 | Privacy, lifecycle, and retention | 3045–3158 |
-| 12.1 | ↳ Data stored locally | 3047–3103 |
-| 12.2 | ↳ Data sent to third parties | 3104–3139 |
-| 12.3 | ↳ User-controlled deletion | 3140–3158 |
-| 13 | Failure behavior and current limitations | 3159–3335 |
-| 13.1 | ↳ Error isolation and reporting | 3161–3188 |
-| 13.2 | ↳ Confirmed limitations | 3189–3335 |
-| 14 | Verification, CI, and release | 3336–3531 |
-| 14.1 | ↳ Offline and live test suites | 3338–3395 |
-| 14.2 | ↳ Continuous integration and publishing | 3396–3514 |
-| 14.3 | ↳ Specification-map verification | 3515–3531 |
-| 15 | References | 3532–3570 |
-| 15.1 | ↳ Primary implementation evidence | 3534–3555 |
-| 15.2 | ↳ User and historical documentation | 3556–3570 |
+| 3.8 | ↳ Qt Quick desktop | 953–1476 |
+| 4 | System context and data flow | 1477–1523 |
+| 4.1 | ↳ Context diagram | 1479–1505 |
+| 4.2 | ↳ Collection-to-library flow | 1506–1523 |
+| 5 | Repository layout and component ownership | 1524–1617 |
+| 5.1 | ↳ Entry, orchestration, and models | 1526–1537 |
+| 5.2 | ↳ Network and external-system adapters | 1538–1570 |
+| 5.3 | ↳ Persistence, local media, and UI | 1571–1617 |
+| 6 | Runtime architecture and environments | 1618–1826 |
+| 6.1 | ↳ Runtime and dependencies | 1620–1648 |
+| 6.2 | ↳ Concurrency and lifecycle | 1649–1773 |
+| 6.3 | ↳ Local paths and environment variables | 1774–1826 |
+| 7 | Data model and persistence | 1827–2001 |
+| 7.1 | ↳ Domain objects and identity | 1829–1843 |
+| 7.2 | ↳ SQLite schema and invariants | 1844–1907 |
+| 7.3 | ↳ Crate persistence and deletion | 1908–1940 |
+| 7.4 | ↳ Configuration and credential stores | 1941–2001 |
+| 8 | Public interfaces and contracts | 2002–2096 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2004–2064 |
+| 8.2 | ↳ JSON and CSV summary input | 2065–2082 |
+| 8.3 | ↳ URL-opening contract | 2083–2096 |
+| 9 | Authentication and authorization | 2097–2177 |
+| 9.1 | ↳ SoundCloud authentication | 2099–2142 |
+| 9.2 | ↳ Gate action consent | 2143–2177 |
+| 10 | External integrations | 2178–2824 |
+| 10.1 | ↳ SoundCloud API and media | 2180–2201 |
+| 10.2 | ↳ Link hubs and download gates | 2202–2360 |
+| 10.2 · block | ↳ ↳ Hypeddit | 2210–2316 |
+| 10.2 · block | ↳ ↳ ToneDen | 2318–2343 |
+| 10.2 · block | ↳ ↳ Other resolvers | 2345–2353 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 2355–2360 |
+| 10.3 | ↳ Browsers and clipboard | 2361–2754 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 2755–2824 |
+| 11 | Security requirements and threat model | 2825–3067 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 2827–2845 |
+| 11.2 | ↳ Secret and personal-data handling | 2846–2864 |
+| 11.3 | ↳ File and mutation safety | 2865–2892 |
+| 11.4 | ↳ Browser-extension trust boundary | 2893–3067 |
+| 12 | Privacy, lifecycle, and retention | 3068–3181 |
+| 12.1 | ↳ Data stored locally | 3070–3126 |
+| 12.2 | ↳ Data sent to third parties | 3127–3162 |
+| 12.3 | ↳ User-controlled deletion | 3163–3181 |
+| 13 | Failure behavior and current limitations | 3182–3358 |
+| 13.1 | ↳ Error isolation and reporting | 3184–3211 |
+| 13.2 | ↳ Confirmed limitations | 3212–3358 |
+| 14 | Verification, CI, and release | 3359–3554 |
+| 14.1 | ↳ Offline and live test suites | 3361–3418 |
+| 14.2 | ↳ Continuous integration and publishing | 3419–3537 |
+| 14.3 | ↳ Specification-map verification | 3538–3554 |
+| 15 | References | 3555–3593 |
+| 15.1 | ↳ Primary implementation evidence | 3557–3578 |
+| 15.2 | ↳ User and historical documentation | 3579–3593 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -1415,7 +1415,9 @@ On Windows the desktop takes the System Media Transport Controls of its own top-
 (`ISystemMediaTransportControlsInterop::GetForWindow` through pywinrt's `winrt.windows.media.interop`). On
 macOS it registers `MPRemoteCommandCenter` play, pause, toggle, stop, next and previous handlers and sets
 `MPNowPlayingInfoCenter` playback state (pyobjc `MediaPlayer`). Each adapter registers when a preview session
-starts. On every change it updates playback status and enables only the commands the session accepts. On session
+starts, and re-registers when the session epoch changes even without an intervening end. Each registered callback
+carries the epoch it was registered for, so a late callback from an earlier session does nothing (on macOS it
+reports the command failed). On every change it updates playback status and enables only the commands the session accepts. On session
 end it removes its handlers and marks the system session closed (Windows), or stopped with Now Playing
 information cleared (macOS). While an adapter holds the current session, Qt's foreground handling yields to it,
 so one press delivered both ways runs once; the 200 ms handover pairing matches only identical command names. A
@@ -1449,7 +1451,10 @@ refresh cached icons; an upgrade that changes the app icon updates existing shor
 prevents replacement while it runs; it is not a cross-process
 single-instance or data lock (the desktop takes its own, §6.2). The browser keeps the extension host running
 and restarts it within seconds, so install and uninstall first rename the running `dj-digger-host.exe` aside,
-end this user's host and analysis-helper processes, and copy the new host last; the extension reconnects to it. Platform acceptance status belongs in the desktop
+end the host and analysis-helper processes started from the installation folder (a same-named process from another
+folder keeps running; none running is not an error), and copy the new host last; the extension reconnects to it.
+A failed rename or a process still running stops setup before any file changes and puts the host back. The parked
+copy is deleted only after a successful install, and a cancelled or failed install renames it back. Platform acceptance status belongs in the desktop
 implementation record, not an inference from the presence of these build recipes.
 
 macOS packaging builds separate native arm64 and x86_64 test DMGs on macOS 15
@@ -1732,7 +1737,7 @@ owner, and uses a dedicated connection with asynchronous name release.
 Registration denial, a QtDBus registration exception, or loss of ownership
 allows a new attempt on the next preview session. Windows SMTC and macOS MediaPlayer registration run on the
 Qt thread at session start. Their button and command callbacks may arrive on an OS thread and reach the bridge
-only through a queued Qt signal that carries the session epoch and command.
+only through a queued Qt signal that carries the epoch of their own registration and the command.
 
 Hub expansion and download batches use eight threads. Hypeddit HTTP flows allow
 two concurrent requests per host; nested gates release the host limit before
@@ -2493,7 +2498,7 @@ fails. The footer sound is `a.playbackSoundBadge__titleLink`. Two hero shapes co
   equals the footer sound. Its one rendered `[role=slider]` holds an `svg` with
   `clipPath[id^="waveform-progress-"]`; the previous page stays mounted under `display: none`
   after an SPA change, so hidden sliders are skipped. The slider's `aria-valuemax` in milliseconds must match the
-  footer's in seconds within 1 s. The first layer's `rect` geometry is redrawn in the bar's
+  footer's in seconds within 1 s; a missing, non-numeric or non-positive value on either side keeps the native bar. The first layer's `rect` geometry is redrawn in the bar's
   colour.
 
 A source element first seen under another URL never counts, because an SPA change leaves the
@@ -2502,7 +2507,8 @@ view: classic, above the header or below the footer; new layout, outside the ifr
 a classic track page without `a.fullHero__titleTextText`, or any other shape keeps the native
 bar. Ticks come from the top-document observer, scroll events (capture) on the top window and on
 the iframe document, an observer on that document, and a 100 ms recheck while the copy is
-shown, because `pushState` changes no DOM. Nothing is fetched or sent and no permission or
+shown, because `pushState` changes no DOM. The recheck redraws only the copy; it reruns the import-button scan
+only when the URL changed since its previous tick. Nothing is fetched or sent and no permission or
 manifest entry is involved.
 
 Playback and gate commands use `{event: "player.command", op, ...}`.
@@ -2678,10 +2684,16 @@ a time, on the most recently active removal-capable connection, and the first fa
 such a connection (Windows and macOS, §13.2) the dialog says to remove them on SoundCloud by hand.
 
 Intent the server already agrees with is settled whenever a full server list of a SoundCloud playlist is
-stored (a pull, a confirmed write or removal): a local SoundCloud addition the list now holds is cleared, as is
-a removal marker for a track the list no longer holds unless it hides a local addition. A later change on
-SoundCloud therefore shows here. What is still owed is derived, not queued: local SoundCloud additions the list
-lacks, and removed tracks it still holds. Sync with SoundCloud… (playlist menu, owned sets) first pulls the set,
+stored (a pull or a confirmed write): a local SoundCloud addition the list now holds is cleared, as is
+a removal marker for a track the list no longer holds unless it hides a local addition. A confirmed single-track
+removal is not such a read: it stores the last list less that track and forgets only that track's markers. A
+later change on SoundCloud therefore shows here. What is still owed is derived, not queued: local SoundCloud
+additions the list lacks, and removed tracks it still holds. Sync with SoundCloud… (playlist menu, owned sets)
+first pulls the set; only a pull that confirms the stored copy (unchanged, or replaced by the server list, which
+here may be a confirmed empty list) lets it report "This playlist already matches SoundCloud" or offer a push.
+While the startup pass is still due or running it reports "SoundCloud playlist operation in progress"; a failed,
+skipped or lost read, or one that refreshed another saved copy of the same set, reports "SoundCloud could not
+confirm all playlist members" and keeps the local copy. It
 then lists both sides (up to 30 names each) with "Add them on SoundCloud" (default) and, only with a
 removal-capable connection, "Remove them on SoundCloud" (default off; otherwise the manual note). It pushes
 additions through the writeTrack path and removals through the removal path. Nothing is pushed in the
@@ -2714,18 +2726,29 @@ the page reloads. A later trusted click on another track's add-to-playlist butto
 `button.sc-button-addtoset`, or the new layout's "+" in the page iframe, found as in `playlist.writeTrack`) still opens the panel, hidden for at
 most 4 s while the script waits for the target's one row. A row in the free state gets one click; once the row
 shows the selected state the panel closes and a notice says `Dodano do „<title>”` with `Zmień`. A row already
-selected gets no click and the notice says `Już jest w „<title>”`. `Zmień` opens the panel again and, only for an
-add this page made whose row still shows the selected state, clicks that row once to undo it, leaving the panel
-open for the user's choice. A different signed-in account, a missing or duplicated row, an unknown row state,
-an unconfirmed click or the timeout shows the normal panel without a notice; nothing is clicked twice. Page
+selected gets no click and the notice says `Już jest w „<title>”`. `Zmień` only opens the panel again and writes
+nothing. For an add this page made (never for `Już jest`), and only when `Zmień` is the user's one trusted click since
+the notice appeared (an earlier one may still be opening another panel), it arms a move: the panel's DOM never
+names its track, so the first visible panel element within 4 s is taken as that track's, under the same account and page URL as the
+add. Any other trusted click (for example another track's add button or More menu, which then starts no quick add),
+another panel element, account or URL disarms it, as do closing the panel and a click on the source row (the
+user's own SoundCloud toggle). Only when the user's own first row click in that panel adds the track to another of
+the account's playlists and that row shows the selected state does the script click the source row once to undo
+the page's add, and `Przeniesiono do „<title>”` follows its confirmed free state. If the removal cannot be clicked or
+confirmed the new playlist stays, nothing is retried, and the notice says `Dodano do „<title>”; nie potwierdzono
+usunięcia z „<source>”`. A different signed-in account, a missing or duplicated row, an unknown row state,
+an unconfirmed click, any other trusted click during the hidden wait (which then starts no quick add of its own) or
+the timeout shows the normal panel without a notice; nothing is clicked twice. Page
 clicks and the extension's own temporary write tabs (untrusted events) never start or record a quick add.
 
 After a confirmed add or removal in that panel the content script sends `playlist-changed` with the plain set
 URL. The worker forwards `{event: "playlist.changed", url}` only while a desktop is connected and never launches
 one; the desktop accepts only `https://soundcloud.com/<user>/sets/<name>`. The hint is page-forgeable and only
 pulls: 5 s after the first hint, and at most once per 60 s per playlist (hints arriving meanwhile join the
-waiting pull), a saved set containing that URL is refreshed through the startup pass's compare-and-swap path,
-which keeps local removals and additions. Only the sidebar is redrawn; an open playlist shows the new tracks
+waiting pull; the entry is forgotten once its 60 s pass), a saved set containing that URL is refreshed through
+the startup pass's compare-and-swap path, which keeps local removals and additions. These waits, and the wait
+for a Retry-After pause, run on the backend event loop without holding a worker thread; a pull that gets the
+read lock during a pause set by the read ahead of it waits again before any request. Only the sidebar is redrawn; an open playlist shows the new tracks
 when it is opened again. It is skipped while the startup pass is still due or running, and changes made outside
 such a page wait for the next startup pass or a manual Refresh.
 

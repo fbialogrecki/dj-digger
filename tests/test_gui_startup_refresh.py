@@ -1423,8 +1423,12 @@ def test_a_waiting_page_hint_never_holds_up_close(library, monkeypatch):
 def pending_api(paths, before=(4, 3, 1, 2), after=(4, 3, 2)):
     """SoundCloud for a pushed removal: track 4 was added there meanwhile, which must not block it."""
     def get(startup, url, request):
-        assert not startup
         path = url.removeprefix(soundcloud.API_ROOT)
+        if startup:  # Sync's pull, through the startup pass's read-only client
+            if path == '/tracks':
+                return metadata(request['params']['ids'])
+            assert path == '/resolve' and request['params']['url'] == REMOVAL_A
+            return playlist(1, before, permalink_url=REMOVAL_A)
         paths.append(path)
         if path == '/playlists/1':
             return removal_api(path, request, members=after if paths.count(path) > 2 else before)
@@ -1507,3 +1511,238 @@ def test_owned_private_share_link_removes_through_its_plain_permalink(removal_li
         future.result(5)
         assert [row['id'] for row in db.load_crate(private)['tracks']] == [3, 2]
         assert 'error' not in {kind for kind, _ in emitted}
+
+
+def test_confirmed_removal_settles_only_its_track_and_keeps_another_pending_addition(removal_library, removal_peer):
+    """B (2) is in the last server list and was also added here; SoundCloud dropped it meanwhile. The commit of the
+    removal of A (1) is not a fresh full read, so B's addition must stay owed, also after the next refresh."""
+    db, start, rows = removal_library.db, removal_library.start, removal_library.rows
+    assert db.save_local_playlist(REMOVAL_A, None, [track(2)], preserve_duplicates=True) == (1, 0)
+    paths, pulls = [], []
+    api = pending_api(paths, before=REMOVAL_MEMBERS, after=(3,))
+
+    def get(startup, url, request):
+        if not startup:
+            return api(startup, url, request)
+        pulls.append(request['params']['url'])  # the next refresh, with the startup pass's read-only client
+        return playlist(1, (3,), permalink_url=REMOVAL_A)
+
+    def state():
+        raw = db.load_crate(REMOVAL_A)
+        return ([row['id'] for row in raw['tracks']], raw['removed_track_keys'], raw['new_track_keys'],
+                [row[2] for row in rows().overlay_a], [t.id for t in soundcloud_playlists.pending_sync(db, REMOVAL_A)[0]])
+
+    with start(get, enabled=False) as (backend, wait, _, emitted):
+        backend.submit('load', {'source': REMOVAL_A})
+        future = begin_removal(backend, removal_peer, wait('view'))
+        backend.answer(wait('question')['id'], {})
+        rid = removal_request(removal_peer)
+        removal_peer.send(dict(id=rid, ok=True, result={'destination': REMOVAL_A}))
+        future.result(5)
+        # A's markers are gone; B is still in the stored list, so it is not owed yet, but its addition is kept.
+        assert state() == ([3, 2], ['97'], ['2', '98'], ['97', '98', '2'], [98])
+        asyncio.run_coroutine_threadsafe(backend.pull_saved_set(REMOVAL_A), backend.loop).result(5)
+        assert pulls == [REMOVAL_A]
+        assert state() == ([3], ['97'], ['2', '98'], ['97', '98', '2'], [98, 2])
+        assert 'error' not in {kind for kind, _ in emitted}
+
+
+@pytest.fixture
+def owned_set(library):
+    """One saved set owned by the signed-in account; nothing is owed in its cached copy."""
+    db, seed, start = library
+    auth.save_token('FIXTURE-SYNC', 'artist', 7)
+    seed(SOURCES[0], 1)
+    db.link_playlist_alias(1, SOURCES[0], db.snapshot_generations())
+    return db, seed, start
+
+
+def sync(backend, source=SOURCES[0]):
+    return asyncio.run_coroutine_threadsafe(backend.action_sync_soundcloud({'source': source}), backend.loop)
+
+
+def test_sync_during_the_startup_read_reports_not_checked(owned_set):
+    db, _, start = owned_set
+    entered, release = threading.Event(), threading.Event()
+
+    def get(startup, url, request):
+        entered.set()
+        assert release.wait(5)
+        return playlist(1)
+
+    with start(get) as (backend, _, settle, emitted):
+        try:
+            assert entered.wait(5)
+            with pytest.raises(ValueError, match='SoundCloud playlist operation in progress'):
+                sync(backend).result(5)
+        finally:
+            release.set()
+        settle()
+    assert not {kind for kind, _ in emitted} & {'question', 'message'}
+
+
+def test_sync_after_an_api_error_reports_not_checked_and_keeps_the_copy(owned_set):
+    db, _, start = owned_set
+    before = db.load_crate(SOURCES[0])
+    with start(lambda *_: FakeResponse(500), enabled=False) as (backend, _, _, emitted):
+        with pytest.raises(ValueError, match='SoundCloud could not confirm all playlist members'):
+            sync(backend).result(5)
+        assert db.load_crate(SOURCES[0]) == before
+    assert not {kind for kind, _ in emitted} & {'question', 'message'}
+
+
+def test_sync_derives_its_dialog_from_a_confirmed_empty_playlist(owned_set):
+    db, _, start = owned_set
+    db.save_local_playlist(SOURCES[0], None, [track(98)])
+    assert db.set_removed_tracks(SOURCES[0], db.crate_generation(SOURCES[0]), ['1'], True)
+    with start(lambda *_: playlist(1, ()), enabled=False) as (backend, wait, _, emitted):
+        future = sync(backend)
+        question = wait('question')
+        fields = {f['name']: f for f in question['fields']}
+        # SoundCloud holds nothing: 98 is owed there, and 1 is removed on both sides, so nothing is to remove.
+        assert fields['adds_count']['args'] == [1] and fields['adds_list']['value'] == 'Cached 98'
+        assert 'removes_count' not in fields
+        backend.answer(question['id'], {'adds': 'keep'})
+        future.result(5)
+        saved = db.load_crate(SOURCES[0])
+        assert saved['tracks'] == [] and saved['removed_track_keys'] == []
+    assert 'error' not in {kind for kind, _ in emitted}
+
+
+@pytest.mark.parametrize('private', [False, True])
+def test_sync_reports_a_match_only_after_a_confirmed_unchanged_read(owned_set, private):
+    db, seed, start = owned_set
+    source = SOURCES[0]
+    if private:
+        db.delete_crate(source)
+        source += '/s-FIXTURE'
+        seed(source, 1)
+    reads = []
+
+    def get(startup, url, request):
+        assert startup and url == f'{soundcloud.API_ROOT}/resolve'
+        reads.append(request['params']['url'])
+        return playlist(1, permalink_url=SOURCES[0])
+
+    with start(get, enabled=False) as (backend, wait, _, emitted):
+        assert sync(backend, source).result(5) is None
+        assert wait('message') == {'text': 'This playlist already matches SoundCloud'}
+    assert reads == [source]
+    assert 'error' not in {kind for kind, _ in emitted}
+
+
+def until(condition, timeout=5):
+    deadline = desktop.time.monotonic() + timeout
+    while not condition():
+        assert desktop.time.monotonic() < deadline, 'condition not reached'
+        desktop.time.sleep(.01)
+
+
+def set_reader(seen):
+    def get(startup, url, request):
+        assert startup
+        seen.append(source := request['params']['url'])
+        return playlist(SOURCES.index(source) + 1)
+    return get
+
+
+def test_waiting_page_hints_hold_no_worker_thread(library, monkeypatch):
+    _, seed, start = library
+    for i, source in enumerate(SOURCES[:3], 1):
+        seed(source, i)
+    monkeypatch.setattr(desktop, 'CHANGED_QUIET', 60)
+    with start(set_reader([]), enabled=False) as (backend, _, settle, _):
+        settle()
+        calls = []
+        io = backend.io
+
+        async def observe(function, *args, **kwargs):
+            calls.append(function)
+            return await io(function, *args, **kwargs)
+
+        monkeypatch.setattr(backend, 'io', observe)
+        for source in SOURCES[:3]:
+            backend.submit('playlist_changed', {'url': source})
+        until(lambda: backend.changed_due == dict.fromkeys(SOURCES[:3]))
+        assert backend.refresh_cancel.wait not in calls  # each waiting hint used to occupy a pool thread
+
+
+def test_page_hint_entries_expire_and_unsaved_sets_are_never_read(library, monkeypatch):
+    _, seed, start = library
+    seed(SOURCES[0], 1)
+    monkeypatch.setattr(desktop, 'CHANGED_QUIET', 0.01)
+    monkeypatch.setattr(desktop, 'CHANGED_GAP', 0.05)
+    reads = []
+    with start(set_reader(reads), enabled=False) as (backend, _, settle, _):
+        for source in SOURCES[:3]:
+            backend.submit('playlist_changed', {'url': source})
+        settle()
+        until(lambda: not backend.changed_due)
+    assert reads == [SOURCES[0]]
+
+
+def test_a_pull_queued_behind_a_429_waits_out_the_new_pause(library, monkeypatch):
+    _, seed, start = library
+    seed(SOURCES[0], 1)
+    seed(SOURCES[1], 2)
+    entered, release = threading.Event(), threading.Event()
+    lock_events = queue.Queue()
+    reads = []
+    now = 0.
+
+    class ObservedLock(asyncio.Lock):
+        async def acquire(self):
+            lock_events.put('acquire')
+            return await super().acquire()
+
+        def release(self):
+            lock_events.put('release')
+            super().release()
+
+    def get(startup, url, request):
+        source = request['params']['url']
+        reads.append((source, now))
+        if source == SOURCES[0]:
+            entered.set()
+            assert release.wait(5)
+            return FakeResponse(429, headers={'Retry-After': '7'})
+        return playlist(2)
+
+    def next_lock_event():
+        return lock_events.get(timeout=5)
+
+    monkeypatch.setattr(desktop, 'monotonic', lambda: now)
+    with start(get, enabled=False) as (backend, _, settle, _):
+        settle()
+        backend.refresh_lock = ObservedLock()
+        try:
+            first = asyncio.run_coroutine_threadsafe(backend.pull_saved_set(SOURCES[0]), backend.loop)
+            assert next_lock_event() == 'acquire' and entered.wait(5)
+            second = asyncio.run_coroutine_threadsafe(backend.pull_saved_set(SOURCES[1]), backend.loop)
+            assert next_lock_event() == 'acquire'  # queued behind the read in flight
+        finally:
+            release.set()
+        assert first.result(5) is False
+        assert [next_lock_event(), next_lock_event()] == ['release', 'release']
+        assert reads == [(SOURCES[0], 0)]  # the second read gave the lock back without a request
+        assert backend.refresh_deadline == 7 and not second.done()
+        now = 7.
+        assert second.result(5) is True
+        assert reads == [(SOURCES[0], 0), (SOURCES[1], 7)]
+
+
+def test_sync_of_a_duplicate_record_never_borrows_the_canonical_read(owned_set):
+    db, seed, start = owned_set
+    duplicate = seed(f'{PROFILE}/sets/duplicate', 1, alias=False)['source']  # same SoundCloud ID, not the alias
+    reads = []
+
+    def get(startup, url, request):
+        reads.append(request['params']['url'])
+        return playlist(1, permalink_url=SOURCES[0])
+
+    with start(get, enabled=False) as (backend, _, _, emitted):
+        assert next(item for item in backend.saved_playlists if item['source'] == duplicate)['owned']
+        with pytest.raises(ValueError, match='SoundCloud could not confirm all playlist members'):
+            sync(backend, duplicate).result(5)
+    assert reads == [SOURCES[0]]  # only the canonical record was read and refreshed
+    assert not {kind for kind, _ in emitted} & {'question', 'message'}

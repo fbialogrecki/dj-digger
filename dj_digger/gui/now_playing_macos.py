@@ -25,17 +25,17 @@ class NowPlaying(SessionControls):
         self.targets = []
         super().__init__(bridge)
 
-    def register(self):
+    def register(self, epoch):
         center = MPRemoteCommandCenter.sharedCommandCenter()
         for name, command in COMMANDS.items():
             remote = getattr(center, name)()
-            self.targets.append((remote, remote.addTargetWithHandler_(self._handler(command))))
+            self.targets.append((remote, remote.addTargetWithHandler_(self._handler(epoch, command))))
 
-    def _handler(self, command):
+    def _handler(self, epoch, command):
         def handle(event):
-            if not self.owns(self.epoch):
+            if not self.owns(epoch):
                 return MPRemoteCommandHandlerStatusCommandFailed
-            self.press(command)
+            self.press(epoch, command)
             return MPRemoteCommandHandlerStatusSuccess
         return handle
 

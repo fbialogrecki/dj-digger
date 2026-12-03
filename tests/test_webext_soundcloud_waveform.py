@@ -362,3 +362,51 @@ def test_new_layout_waveform_never_outlives_an_spa_change(chromium):
     assert page.expect(None)
     page.native_seek()
     assert browser.requests == [TRACK, FRAME]
+
+
+def calls(page, seconds, action="0"):
+    """How often the content script's named functions ran over `seconds` after `action` (V8 precise coverage)."""
+    page.browser.command("Profiler.enable", page.session)
+    page.browser.command("Profiler.startPreciseCoverage", page.session, callCount=True, detailed=False)
+    page.browser.command("Profiler.takePreciseCoverage", page.session)  # counting starts here
+    page.js(action)
+    time.sleep(seconds)
+    scripts = page.browser.command("Profiler.takePreciseCoverage", page.session)["result"]
+    page.browser.command("Profiler.stopPreciseCoverage", page.session)
+    [script] = [s for s in scripts if s["url"].endswith("/soundcloud.js")]
+    return {f["functionName"]: f["ranges"][0]["count"] for f in script["functions"] if f["functionName"]}
+
+
+def shown_track(chromium):
+    browser, extension = chromium
+    if not extension:
+        pytest.skip("needs the extension")
+    page = Page(browser, TRACK)
+    page.wait("!!document.getElementById('__WEBI_IFRAME_PRELOADED__').contentDocument?.querySelector('[role=slider]')")
+    scroll_track(page, 400)
+    assert page.expect("A")
+    return page
+
+
+def test_freshness_recheck_does_not_rescan_the_import_buttons(chromium):
+    page = shown_track(chromium)
+    counts = calls(page, .6)  # the copy is up and nothing changes: only the 100 ms recheck runs
+    assert counts.get("wave", 0) >= 4 and counts.get("scan", 0) == 0, counts
+    counts = calls(page, .4, "hostPlayer.navigate('b')")  # pushState changes no DOM: the recheck alone sees it
+    assert counts.get("scan", 0) >= 1, counts  # a changed route still rescans the import buttons
+    assert page.expect(None)  # and A's copy is gone
+
+
+@pytest.mark.parametrize("ms, s", [(None, None), ("0", "0"), ("-200000", "-200"), ("x", "x"), (None, "200"),
+                                   ("200000", None)])
+def test_new_layout_needs_a_known_positive_duration(chromium, ms, s):
+    page = shown_track(chromium)
+    set_max = """(([ms, s]) => {
+      const slider = document.getElementById('__WEBI_IFRAME_PRELOADED__').contentDocument.querySelector('[role=slider]');
+      const bar = document.querySelector('.playbackTimeline__progressWrapper');
+      for (const [e, v] of [[slider, ms], [bar, s]]) v === null ? e.removeAttribute('aria-valuemax') : e.setAttribute('aria-valuemax', v);
+      return true; })"""
+    page.js(f"{set_max}({json.dumps([ms, s])})")
+    assert page.expect(None)
+    page.js(f"{set_max}(['200000', '200'])")  # the same elements with a valid duration decorate again
+    assert page.expect("A")

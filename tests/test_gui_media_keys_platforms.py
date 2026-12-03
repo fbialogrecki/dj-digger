@@ -411,3 +411,54 @@ def test_failing_status_update_mid_session_releases_smtc(bridge, qt_window, monk
     assert press_qt(qt_window, Qt.Key_MediaTogglePlayPause)
     assert bridge.backend.calls == [('media', dict(epoch=1, command='toggle'))]
     qt_window.removeEventFilter(keys)
+
+
+# --- A callback is bound to the session that registered it, not to whichever session is current ---
+
+@pytest.mark.parametrize('direct', [False, True], ids=['via-no-session', 'epoch-change-only'])
+def test_smtc_stale_handler_cannot_drive_the_next_session(bridge, qt_window, monkeypatch, direct):
+    from dj_digger.gui.media_keys import system_controls
+
+    controls = Controls()
+    install_winrt(monkeypatch, lambda hwnd: controls)
+    native = system_controls(bridge, qt_window, 'win32')
+    calls = bridge.backend.calls
+    bridge.receive('media', media(1))
+    (old,) = controls.handlers.values()
+    if not direct:
+        bridge.receive('media', {})
+    bridge.receive('media', media(2))
+    assert native.owns(2) and len(controls.handlers) == 1
+
+    pause = types.SimpleNamespace(button=Button.PAUSE)
+    old(controls, pause)
+    from_os_thread(lambda: old(controls, pause))
+    spin()
+    assert calls == []
+    controls.fire(Button.PAUSE)
+    spin()
+    assert calls == [('media', dict(epoch=2, command='pause'))]
+
+
+@pytest.mark.parametrize('direct', [False, True], ids=['via-no-session', 'epoch-change-only'])
+def test_now_playing_stale_handler_cannot_drive_the_next_session(bridge, qt_window, monkeypatch, direct):
+    from dj_digger.gui.media_keys import system_controls
+
+    center, _ = install_media_player(monkeypatch)
+    native = system_controls(bridge, qt_window, 'darwin')
+    calls = bridge.backend.calls
+    toggle = center.commands['togglePlayPauseCommand']
+    bridge.receive('media', media(1))
+    ((_, old),) = toggle.handlers
+    if not direct:
+        bridge.receive('media', {})
+    bridge.receive('media', media(2))
+    assert native.owns(2) and len(toggle.handlers) == 1
+
+    assert old(object()) == 200  # MPRemoteCommandHandlerStatusCommandFailed
+    assert from_os_thread(lambda: old(object())) == 200
+    spin()
+    assert calls == []
+    assert toggle.fire() == [0]
+    spin()
+    assert calls == [('media', dict(epoch=2, command='toggle'))]

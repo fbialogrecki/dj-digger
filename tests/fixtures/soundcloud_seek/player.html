@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Offline seek contract</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'">
+<style>
+  body { margin: 0; min-height: 300vh; }
+  #source { display: block; width: 320px; height: 64px; }
+  footer { position: fixed; bottom: 0; left: 0; right: 0; display: flex; align-items: center; gap: 1em; padding: 1em; background: white; }
+  input { width: 55vw; }
+</style>
+<main><section id="owner" data-track="A"><canvas id="source" width="64" height="16"></canvas></section></main>
+<footer data-track="A"><output id="elapsed">0:00</output><input id="seek" type="range" aria-label="Playback position" min="0" max="200" step="1" value="0"><output id="duration">3:20</output></footer>
+<script>
+  // Host fixture only. Asymmetric ink patches identify a bitmap; they are not audio peaks.
+  const source = document.querySelector('#source'), owner = source.parentElement;
+  const seek = document.querySelector('#seek'), footer = seek.parentElement;
+  const stamp = track => {
+    const ctx = source.getContext('2d');
+    ctx.clearRect(0, 0, source.width, source.height);
+    ctx.fillRect(track === 'A' ? 8 : 48, 4, 8, 8);
+  };
+  const clock = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  function time() {
+    document.querySelector('#elapsed').textContent = clock(Number(seek.value));
+    document.querySelector('#duration').textContent = clock(Number(seek.max));
+  }
+  seek.addEventListener('input', time);
+  stamp('A');
+  // These actions belong to the simulated host, never to the extension.
+  window.hostPlayer = {
+    next() {
+      footer.dataset.track = owner.dataset.track = 'B'; // same canvas, still painted with A
+      seek.max = '240'; seek.value = '0'; time();
+    },
+    repaint() { stamp('B'); },
+    station() {
+      history.pushState(null, '', '/stations/track/fixture/b');
+      document.querySelector('main').replaceChildren(); // persistent footer, no source
+    },
+  };
+</script></html>

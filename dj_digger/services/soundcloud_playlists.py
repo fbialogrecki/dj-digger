@@ -99,7 +99,9 @@ class SavedSetClient(soundcloud.SoundCloudClient):
                 logger.removeFilter(other_threads)
 
 
-def refresh_saved_group(client, db, group, identity, groups, confirmed, generations, session_guard):
+def refresh_saved_group(client, db, group, identity, groups, confirmed, generations, session_guard, *,
+                        accept_empty=False):
+    """Read one saved set again; ``confirmed`` gains its ID only when the stored copy now matches SoundCloud."""
     source = group[0]
     before = db.load_crate(source)
     if before is None or generations.get(source, 'initial') != db.crate_generation(source):
@@ -110,7 +112,7 @@ def refresh_saved_group(client, db, group, identity, groups, confirmed, generati
             continue
         try:
             outcome = _refresh_saved_set(client, db, before, candidate, identity, groups, confirmed,
-                                         generations, session_guard)
+                                         generations, session_guard, accept_empty)
         except SoundCloudError as exc:
             if exc.status_code == 429 or lookup == group[-1]:
                 raise
@@ -120,7 +122,8 @@ def refresh_saved_group(client, db, group, identity, groups, confirmed, generati
     return False
 
 
-def _refresh_saved_set(client, db, before, candidate, identity, groups, confirmed, generations, session_guard):
+def _refresh_saved_set(client, db, before, candidate, identity, groups, confirmed, generations, session_guard,
+                      accept_empty):
     data = client.resolve(candidate['source'])
     identifier = data.get('id')
     user = data.get('user')
@@ -135,8 +138,8 @@ def _refresh_saved_set(client, db, before, candidate, identity, groups, confirme
             return None
     if identifier in confirmed or (identifier != identity and identifier in groups):
         return False
-    if not (ids := _member_ids(data)):
-        # A confirmed empty set also retains the copy, as with a manual refresh.
+    if not (ids := _member_ids(data)) and not (accept_empty and ids == []):
+        # A confirmed empty set also retains the copy, as with a manual refresh; only Sync takes it.
         return None
     stored = defaultdict(deque)
     for track in before['tracks']:
@@ -260,7 +263,6 @@ class TrackRemoval:
     track_url: str
     track_label: str
     title: str
-    members: list[int]
     destination: str = ''
 
 
@@ -304,8 +306,7 @@ def prepare_track_removal(client, db, source, owner_id, track, cancel, *, pendin
             or not isinstance(title, str) or not title.strip()):
         raise ValueError('Refresh the playlist to verify its SoundCloud membership')
     check_cancelled(cancel)
-    return TrackRemoval(before, generation, alias, owner, track.id, url, verified.label, title, members,
-                        data['permalink_url'])
+    return TrackRemoval(before, generation, alias, owner, track.id, url, verified.label, title, data['permalink_url'])
 
 
 def remove_track(client, connection, browser, plan, db, *, session_guard, dispatch_guard, check_view, cancel):

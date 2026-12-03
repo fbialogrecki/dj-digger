@@ -28,14 +28,14 @@ ChangesAssociations=yes
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "polish"; MessagesFile: "compiler:Languages\Polish.isl"
+[CustomMessages]
+HostNotStopped=The dj-digger browser-extension host in this folder could not be moved aside or stopped. Close the browser and try again.
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 [Files]
 Source: "..\..\dist\dj-digger\*"; DestDir: "{app}"; Excludes: "\dj-digger-host.exe"; Flags: ignoreversion recursesubdirs createallsubdirs
 ; Last: until it exists the browser cannot start a host that would lock the libraries being replaced.
 Source: "..\..\dist\dj-digger\dj-digger-host.exe"; DestDir: "{app}"; Flags: ignoreversion
-[InstallDelete]
-Type: files; Name: "{app}\dj-digger-host.exe.*.old"
 [UninstallDelete]
 Type: files; Name: "{app}\dj-digger-host.exe.*.old"
 [Icons]
@@ -48,30 +48,99 @@ Filename: "{app}\dj-digger-gui.exe"; Description: "{cm:LaunchProgram,dj-digger}"
 [Code]
 // The browser keeps the extension host running and restarts it about a second after it exits, and the
 // host locks its executable and the shared libraries. Moving the running file aside (allowed on Windows)
-// stops the restart; then the hosts are ended. The extension reconnects once the new host is copied.
-procedure StopBrowserHost;
+// stops the restart; then this folder's hosts are ended. The extension reconnects once the new host is
+// copied. The parked copy is deleted only after a successful install and put back after a failed one.
 var
-  Host: String;
+  HostPath, ParkedHost: String;
+  Installed: Boolean;
+
+function ParkHost: Boolean;
+begin
+  Result := True;
+  HostPath := ExpandConstant('{app}\dj-digger-host.exe');
+  if FileExists(HostPath) then
+  begin
+    ParkedHost := HostPath + '.' + GetDateTimeString('yyyymmddhhnnss', '-', ':') + '.old';
+    Result := RenameFile(HostPath, ParkedHost);
+    if not Result then
+      ParkedHost := '';
+  end;
+end;
+
+procedure RestoreHost;
+begin
+  if ParkedHost <> '' then
+    if not FileExists(HostPath) then
+      if RenameFile(ParkedHost, HostPath) then
+        ParkedHost := '';
+end;
+
+// Ends the host and analysis helpers started from this folder only: a same-named process of another
+// installation keeps running. None running is success; any of them still alive afterwards is failure.
+// shortcut: paths compare as text (case-insensitive), so a process started through an 8.3 alias of this
+// folder is not matched; its locked libraries then fail [Files], which rolls back and restores the host.
+function StopFolderProcesses: Boolean;
+var
+  Dir, Script: String;
   ResultCode: Integer;
 begin
-  Host := ExpandConstant('{app}\dj-digger-host.exe');
-  if FileExists(Host) then
-    RenameFile(Host, Host + '.' + GetDateTimeString('yyyymmddhhnnss', '-', ':') + '.old');
-  // Per-user: ends only this user's hosts; another installation's host simply reconnects.
-  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM dj-digger-host.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-  // Analysis helpers outlive nothing legitimate here: a running desktop holds AppMutex and stops setup earlier.
-  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM dj-digger-analysis.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-  Sleep(1000);
+  Dir := ExpandConstant('{app}');
+  StringChangeEx(Dir, '''', '''''', True);
+  Script := '$ErrorActionPreference = ''Stop''; $d = ''' + Dir + ''';' +
+    ' $p = @(Get-CimInstance Win32_Process | Where-Object { (@(''dj-digger-host.exe'', ''dj-digger-analysis.exe'') -contains $_.Name)' +
+    ' -and $_.ExecutablePath -and ((Split-Path -Parent $_.ExecutablePath) -eq $d) });' +
+    ' foreach ($x in $p) { Stop-Process -Id $x.ProcessId -Force -ErrorAction SilentlyContinue };' +
+    ' foreach ($x in $p) { Wait-Process -Id $x.ProcessId -Timeout 10 -ErrorAction SilentlyContinue };' +
+    ' if ($p | Where-Object { Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue }) { exit 1 }; exit 0';
+  Result := Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
+    '-NoProfile -NonInteractive -Command "' + Script + '"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  if Result then
+    Result := ResultCode = 0;
+end;
+
+function StopBrowserHost: Boolean;
+begin
+  Result := True;
+  if not DirExists(ExpandConstant('{app}')) then
+    exit;  // A clean install: nothing of ours can be running there.
+  Result := ParkHost;
+  if Result then
+    Result := StopFolderProcesses;
+  if not Result then
+    RestoreHost;
+end;
+
+// Runs before any file is changed; a non-empty result stops Setup with that message.
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+begin
+  Result := '';
+  if not StopBrowserHost then
+    Result := CustomMessage('HostNotStopped');
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
-  if CurStep = ssInstall then
-    StopBrowserHost;
+  if (CurStep = ssPostInstall) and FileExists(ExpandConstant('{app}\dj-digger-host.exe')) then
+  begin
+    Installed := True;
+    DelTree(ExpandConstant('{app}\dj-digger-host.exe.*.old'), False, True, False);
+    ParkedHost := '';
+  end;
+end;
+
+// Always called; after a cancelled or failed install the previous host gets its name back.
+procedure DeinitializeSetup;
+begin
+  if not Installed then
+    RestoreHost;
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   if CurUninstallStep = usUninstall then
-    StopBrowserHost;
+    if not StopBrowserHost then
+    begin
+      SuppressibleMsgBox(CustomMessage('HostNotStopped'), mbError, MB_OK, IDOK);
+      Abort;
+    end;
 end;
