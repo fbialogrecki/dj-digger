@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.8.1 — 2026-12-03
+
+### Fixed
+
+- After an in-app update on Windows the desktop no longer reports the previous version and says the update did not finish. Setup now removes the old version's package metadata, which the app read first.
+- The in-app update on Windows saves the installer's log as `setup.log` in the update download folder.
+
 ## 1.8.0 — 2026-12-03
 
 ### Added

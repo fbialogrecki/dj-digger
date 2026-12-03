@@ -6,7 +6,7 @@
 | **Version** | 1.3.0 |
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-03 |
-| **Product version** | 1.8.0 (`pyproject.toml`); browser extension 1.5.0 (`dj_digger/webext/extension/manifest.json`) |
+| **Product version** | 1.8.1 (`pyproject.toml`); browser extension 1.5.0 (`dj_digger/webext/extension/manifest.json`) |
 | **Document lines** | <!-- SPEC TOTAL LINES -->3713<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
