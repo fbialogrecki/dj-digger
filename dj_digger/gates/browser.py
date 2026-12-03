@@ -156,7 +156,10 @@ DROPLOUD_EMAIL_SUBMIT = "form.ds-gate-pane button[type=submit]"
 DROPLOUD_OPEN = "section.ds-gate-card button.ds-gate-wide.ds-solid"  # the reveal, and the Download
 DROPLOUD_CONNECT = "button.ds-sc-btn"
 DROPLOUD_COMMENT = "#dltg-sc-comment"
-DROPLOUD_HONOR_OPEN = "li.ds-honor-row:not(.is-open):not(.is-done):not(.is-blocked) .ds-honor-act button"
+# A link row is marked opened by its name link (target=_blank), whose click handler records it on the
+# page, the link itself not being followed. Its Open button calls window.open, which the browser refuses
+# for a click without a user gesture: the row then reads "Didn't open" (is-blocked), read 2026-12-03.
+DROPLOUD_HONOR_OPEN = "li.ds-honor-row:not(.is-open):not(.is-done):not([data-honor-skipped]) .ds-honor-n a[target=_blank]"
 DROPLOUD_HONOR_BLOCKED = "li.ds-honor-row.is-blocked:not([data-honor-skipped])"
 DROPLOUD_HONOR_DONE = "button[data-honor-go]"
 DROPLOUD_SKIP = "button.dtr-dlfollow-skip"
@@ -463,7 +466,9 @@ def _wait_for_provider(
         yield  # Let other gates advance while this provider needs the person.
     if attended:
         raise GateManualActionRequired("provider step was not completed in time")
-    raise _KnownManualStep(f"{where} wants you to sign in")
+    # Only the host is known (the extension reports no path of a provider page), and the same host serves
+    # the sign-in and the "allow this app" page a signed-in fan sees the first time.
+    raise _KnownManualStep(f"{where} wants you to sign in or to allow {site}")
 
 
 def _page_closed(page: Any) -> bool:
@@ -781,7 +786,7 @@ def _drive_droploud_steps(
             )
             seconds = DROPLOUD_SETTLE_SECONDS
         elif links or page.locator(DROPLOUD_HONOR_DONE).count():
-            _click_each(context, page, DROPLOUD_HONOR_OPEN, guard=guard, on_write=on_write, wait=True)
+            _click_each(context, page, DROPLOUD_HONOR_OPEN, guard=guard, on_write=on_write, wait=False)
             if page.locator(DROPLOUD_HONOR_BLOCKED).count():
                 raise _NeedsPerson("the gate's link did not open")
             guard()
@@ -1081,7 +1086,8 @@ def _goto_gate(page: Any, key: str, watch: _TabWatch) -> None:
         page.goto(url, wait_until="domcontentloaded", timeout=30_000)
         if not _valid_gate_landing(str(page.url), site):
             watch.failures[key] = GateProtocolChanged(f"{site} redirected outside its canonical hosts")
-    except Exception:
+    except Exception as exc:
+        LOGGER.info("Gate %s page did not open: %s %s", site, type(exc).__name__, log_safe_text(exc)[:200])
         if watch.offscreen:  # nothing was seen of the page: a real window gets to try
             watch.deferred[key] = "the hidden browser could not open the gate"
         else:
@@ -1191,6 +1197,8 @@ def _drive_tab(
         ):
             return True
         reason = str(exc) if isinstance(exc, _NeedsPerson) else "The browser did not confirm the gate step"
+        if not isinstance(exc, _NeedsPerson):  # what the generic reason stands for, for the log alone
+            LOGGER.info("Gate %s step stopped: %s %s", site, type(exc).__name__, log_safe_text(exc)[:200])
         if key in watch.dispatched and (watch.bind is not None or not isinstance(exc, _KnownManualStep)):
             watch.unconfirmed(key, reason)
         elif isinstance(exc, (GateProtocolChanged, GateUnavailable)):

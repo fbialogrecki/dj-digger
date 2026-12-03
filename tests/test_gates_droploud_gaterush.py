@@ -444,7 +444,7 @@ def test_a_gaterush_step_the_gate_lets_you_skip_is_skipped_without_sending_anyth
 
 
 @pytest.mark.parametrize("factory, reason", [
-    (lambda ctx: _GateRushPage(ctx, signed_in=False), "soundcloud.com wants you to sign in"),
+    (lambda ctx: _GateRushPage(ctx, signed_in=False), "soundcloud.com wants you to sign in or to allow GateRush"),
     (lambda ctx: _GateRushPage(ctx, collect_name=True), "the gate wants a name and the profile has none"),
 ])
 def test_a_gaterush_step_nobody_can_finish_alone_is_asked_about_not_shown(tmp_path, monkeypatch, factory, reason):
@@ -505,7 +505,10 @@ class _DroploudPage(_SitePage):
             gate_browser.DROPLOUD_CONSENT: step == "email" and not self.consent,
             gate_browser.DROPLOUD_EMAIL_SUBMIT: step == "email",
             gate_browser.DROPLOUD_CONNECT: step == "soundcloud",
-            gate_browser.DROPLOUD_HONOR_OPEN: step == "instagram" and self.honor == "todo",
+            # the name link of a row not yet opened ("Didn't open" rows included); an Open button: todo only
+            gate_browser.DROPLOUD_HONOR_OPEN: step == "instagram" and self.honor in (
+                ("todo", "blocked") if ".ds-honor-n " in gate_browser.DROPLOUD_HONOR_OPEN else ("todo",)),
+            gate_browser.DROPLOUD_HONOR_BLOCKED: step == "instagram" and self.honor == "blocked",
             gate_browser.DROPLOUD_HONOR_DONE: step == "instagram",
             gate_browser.DROPLOUD_OPEN: step in ("reveal", "done"),
         }.get(selector, False))
@@ -520,9 +523,11 @@ class _DroploudPage(_SitePage):
                 self.index += 1
         elif selector == gate_browser.DROPLOUD_CONNECT:
             self._open(f"https://api.droploud.com/api/soundcloud/connect?track_id={_DL_ID}&session_id=s")
+        elif selector == gate_browser.DROPLOUD_HONOR_OPEN and ".ds-honor-n " in selector:
+            self.honor = "open"  # the page records it; the extension does not follow a target=_blank link
         elif selector == gate_browser.DROPLOUD_HONOR_OPEN:
-            self._open(_INSTAGRAM)
-            self.honor = "open"
+            # the Open button's window.open: refused by the browser for a click without a user gesture
+            self.honor = "blocked"
         elif selector == gate_browser.DROPLOUD_HONOR_DONE:
             assert self.honor == "open", "I've done it stays aria-disabled until the link was opened"
             self.posted.append(("instagram",))
@@ -550,6 +555,18 @@ def test_a_droploud_gate_finishes_in_a_hidden_window_not_an_offscreen_frame(tmp_
     assert all(popup.closed for popup in page.popups), "the connect popup and the profile were closed"
     [(key, path)] = result.completed
     assert key == "7" and path.read_bytes() == b"RIFF-dl" and result.failures == ()
+
+
+def test_a_droploud_link_step_is_marked_opened_by_its_name_link_not_a_refused_popup(tmp_path, monkeypatch):
+    """The owner's Droploud rows ended "the gate's link did not open": the Open button's window.open is
+    refused without a user gesture, so the row read "Didn't open". Its name link records the visit."""
+    launches, asked, result = _batch(monkeypatch, tmp_path, lambda ctx: _DroploudPage(ctx, steps=("instagram",)),
+                                     _DL_GATE)
+
+    [page] = launches[0][1].made
+    assert asked == [] and page.posted == [("instagram",)] and page.popups == []
+    assert gate_browser.DROPLOUD_HONOR_OPEN in page.clicked and gate_browser.DROPLOUD_HONOR_BLOCKED not in page.clicked
+    assert [key for key, _path in result.completed] == ["7"] and result.failures == ()
 
 
 def test_a_droploud_gate_without_an_email_step_is_opened_by_its_own_button(tmp_path, monkeypatch):

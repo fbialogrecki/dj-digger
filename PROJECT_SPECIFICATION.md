@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-03 |
 | **Product version** | 1.8.1 (`pyproject.toml`); browser extension 1.5.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->3723<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->3730<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -85,34 +85,34 @@ text is never promoted into the map.
 | 9 | Authentication and authorization | 2121–2201 |
 | 9.1 | ↳ SoundCloud authentication | 2123–2166 |
 | 9.2 | ↳ Gate action consent | 2167–2201 |
-| 10 | External integrations | 2202–2934 |
+| 10 | External integrations | 2202–2941 |
 | 10.1 | ↳ SoundCloud API and media | 2204–2225 |
-| 10.2 | ↳ Link hubs and download gates | 2226–2437 |
+| 10.2 | ↳ Link hubs and download gates | 2226–2444 |
 | 10.2 · block | ↳ ↳ Hypeddit | 2240–2353 |
-| 10.2 · block | ↳ ↳ ToneDen | 2355–2418 |
-| 10.2 · block | ↳ ↳ Other resolvers | 2420–2429 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 2431–2437 |
-| 10.3 | ↳ Browsers and clipboard | 2438–2864 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 2865–2934 |
-| 11 | Security requirements and threat model | 2935–3182 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 2937–2955 |
-| 11.2 | ↳ Secret and personal-data handling | 2956–2974 |
-| 11.3 | ↳ File and mutation safety | 2975–3002 |
-| 11.4 | ↳ Browser-extension trust boundary | 3003–3182 |
-| 12 | Privacy, lifecycle, and retention | 3183–3298 |
-| 12.1 | ↳ Data stored locally | 3185–3241 |
-| 12.2 | ↳ Data sent to third parties | 3242–3279 |
-| 12.3 | ↳ User-controlled deletion | 3280–3298 |
-| 13 | Failure behavior and current limitations | 3299–3488 |
-| 13.1 | ↳ Error isolation and reporting | 3301–3328 |
-| 13.2 | ↳ Confirmed limitations | 3329–3488 |
-| 14 | Verification, CI, and release | 3489–3684 |
-| 14.1 | ↳ Offline and live test suites | 3491–3548 |
-| 14.2 | ↳ Continuous integration and publishing | 3549–3667 |
-| 14.3 | ↳ Specification-map verification | 3668–3684 |
-| 15 | References | 3685–3723 |
-| 15.1 | ↳ Primary implementation evidence | 3687–3708 |
-| 15.2 | ↳ User and historical documentation | 3709–3723 |
+| 10.2 · block | ↳ ↳ ToneDen | 2355–2425 |
+| 10.2 · block | ↳ ↳ Other resolvers | 2427–2436 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 2438–2444 |
+| 10.3 | ↳ Browsers and clipboard | 2445–2871 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 2872–2941 |
+| 11 | Security requirements and threat model | 2942–3189 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 2944–2962 |
+| 11.2 | ↳ Secret and personal-data handling | 2963–2981 |
+| 11.3 | ↳ File and mutation safety | 2982–3009 |
+| 11.4 | ↳ Browser-extension trust boundary | 3010–3189 |
+| 12 | Privacy, lifecycle, and retention | 3190–3305 |
+| 12.1 | ↳ Data stored locally | 3192–3248 |
+| 12.2 | ↳ Data sent to third parties | 3249–3286 |
+| 12.3 | ↳ User-controlled deletion | 3287–3305 |
+| 13 | Failure behavior and current limitations | 3306–3495 |
+| 13.1 | ↳ Error isolation and reporting | 3308–3335 |
+| 13.2 | ↳ Confirmed limitations | 3336–3495 |
+| 14 | Verification, CI, and release | 3496–3691 |
+| 14.1 | ↳ Offline and live test suites | 3498–3555 |
+| 14.2 | ↳ Continuous integration and publishing | 3556–3674 |
+| 14.3 | ↳ Specification-map verification | 3675–3691 |
+| 15 | References | 3692–3730 |
+| 15.1 | ↳ Primary implementation evidence | 3694–3715 |
+| 15.2 | ↳ User and historical documentation | 3716–3730 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -2408,12 +2408,19 @@ opens GateRush's popup, and Instagram/Spotify account buttons are clicked to ope
 to confirm, their pages closed unread; `#download.ready` is the file. The Droploud driver
 reads the card title `#dltg-card-t`: the email form gets the email and its consent box, a
 gate without one is opened by its own button, SoundCloud's Connect opens Droploud's popup
-and the driver waits up to thirty seconds for the server's SoundCloud actions, link steps'
-Open buttons are clicked (pages closed unread) and then "I've done it", a Droploud follow
+and the driver waits up to thirty seconds for the server's SoundCloud actions, each link
+step row's name link (`.ds-honor-n a[target=_blank]`) is clicked, which the page records as
+opened while the extension does not follow the link (the row's Open button calls `window.open`,
+which the browser refuses for a click without a user gesture, leaving the row "Didn't open"),
+and then "I've done it", a Droploud follow
 is skipped, and "Download unlocked" has the file. "Repost the track" (a repost Droploud
 asks the fan to make on soundcloud.com) is left to a person. Social controls and Connect
 are pressed only while `gate_social_actions` holds, rechecked before each, and a sign-in
-still waiting at the provider defers the row like a ToneDen one. A plain `http` gate link is
+still waiting at the provider defers the row like a ToneDen one. A provider wait that runs out
+names the provider's host only ("<host> wants you to sign in or to allow <site>"): the extension
+reports no path of a page outside the allowlist, and the same host serves the sign-in and the
+OAuth consent page ("allow this app") that a signed-in fan sees, which nothing in dj-digger ever
+presses. A plain `http` gate link is
 opened over `https`.
 
 <!-- spec-map-block: Other resolvers -->

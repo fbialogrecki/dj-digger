@@ -1109,7 +1109,7 @@ def test_a_provider_that_wants_a_login_moves_the_gate_to_a_window(tmp_path, monk
     assert page.history[0][-1][1] == gate_browser.GATE_CONNECT_BUTTON
     assert page.visited == ["https://hypeddit.com/track/seven"] * 2, "reloaded in place"
     assert messages[0] == (
-        "Opening the browser window for 1 gate: accounts.spotify.com wants you to sign in"
+        "Opening the browser window for 1 gate: accounts.spotify.com wants you to sign in or to allow Hypeddit"
     )
     assert "Complete accounts.spotify.com in the browser window" in messages[1]
     assert [selector for _kind, selector in page.clicked] == _WALKED, (
@@ -1428,7 +1428,7 @@ def test_a_spotify_login_nobody_is_signed_in_to_is_finished_in_a_new_visible_win
     assert gate_browser.GATE_CONNECT_BUTTON in [sel for _kind, sel in tab.clicked]
     assert result.failures == () and not result.cancelled
     assert sorted(key for key, _path in result.completed) == ["1", "2", "3"]
-    assert messages[0] == "Opening the browser window for 1 gate: accounts.spotify.com wants you to sign in"
+    assert messages[0] == "Opening the browser window for 1 gate: accounts.spotify.com wants you to sign in or to allow Hypeddit"
 
 
 def test_a_spotify_connect_signed_in_finishes_offscreen_without_a_window(tmp_path, monkeypatch):
@@ -1517,7 +1517,7 @@ def test_deferred_rows_wait_for_the_person_and_skipping_opens_nothing(tmp_path, 
         attend=lambda reasons: asked.append(reasons) or False,
     )
 
-    assert asked == [{"7": "accounts.spotify.com wants you to sign in"}]
+    assert asked == [{"7": "accounts.spotify.com wants you to sign in or to allow Hypeddit"}]
     assert [hidden for hidden, _context in launches] == [True], "no window without the person's yes"
     [(key, error)] = result.failures
     assert key == "7" and isinstance(error, gate_browser.GateManualActionRequired)
@@ -1693,7 +1693,7 @@ def test_a_toneden_sign_in_nobody_is_signed_in_for_is_asked_about_not_shown(tmp_
         [(_track(), _TD_GATE)], tmp_path, None, config=_DJ, attend=lambda reasons: asked.append(reasons) or False,
     )
 
-    assert asked == [{"7": "soundcloud.com wants you to sign in"}]
+    assert asked == [{"7": "soundcloud.com wants you to sign in or to allow ToneDen"}]
     assert [hidden for hidden, _context in launches] == [True], "no window without the person's yes"
     [page] = launches[0][1].made
     assert page.tabs[0].url == _TD_CONNECT, "the provider's page was waited out, never touched"
