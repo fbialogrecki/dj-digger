@@ -97,6 +97,10 @@ def test_profile_import_reports_every_set_with_progress(tmp_path):
     ('captcha', 'Hypeddit CAPTCHA (after: the hidden browser timed out)', 'needs a CAPTCHA solved (Hypeddit CAPTCHA)', True),
     ('browser', "Allow dj-digger site access in the browser's extension settings",
      "the extension has no site access (Allow dj-digger site access in the browser's extension settings)", False),
+    ('browser', 'Update the dj-digger browser extension to 1.5.0 or newer: version 1.4.5 cannot open Droploud gates'
+     ' (after: Droploud step "soundcloud" requires browser completion)',
+     'the browser extension is out of date (Update the dj-digger browser extension to 1.5.0 or newer: '
+     'version 1.4.5 cannot open Droploud gates)', False),
     ('navigation', 'Hypeddit did not load in the browser: Error code 2152398850',
      'the browser could not open the gate page (Hypeddit did not load in the browser: Error code 2152398850)', False),
 ])

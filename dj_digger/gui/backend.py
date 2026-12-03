@@ -3431,6 +3431,8 @@ def failure_reason(group, message):
         phrase, human = 'the gate is gone', True
     elif 'site access' in lowered:
         phrase, human = 'the extension has no site access', False
+    elif 'update the dj-digger browser extension' in lowered:
+        phrase, human = 'the browser extension is out of date', False
     elif 'timed out' in lowered or 'timeout' in lowered:
         phrase, human = 'timed out', False
     else:

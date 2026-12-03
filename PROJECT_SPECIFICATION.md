@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-03 |
 | **Product version** | 1.8.1 (`pyproject.toml`); browser extension 1.5.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->3718<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->3723<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -85,34 +85,34 @@ text is never promoted into the map.
 | 9 | Authentication and authorization | 2121–2201 |
 | 9.1 | ↳ SoundCloud authentication | 2123–2166 |
 | 9.2 | ↳ Gate action consent | 2167–2201 |
-| 10 | External integrations | 2202–2929 |
+| 10 | External integrations | 2202–2934 |
 | 10.1 | ↳ SoundCloud API and media | 2204–2225 |
-| 10.2 | ↳ Link hubs and download gates | 2226–2432 |
+| 10.2 | ↳ Link hubs and download gates | 2226–2437 |
 | 10.2 · block | ↳ ↳ Hypeddit | 2240–2353 |
-| 10.2 · block | ↳ ↳ ToneDen | 2355–2413 |
-| 10.2 · block | ↳ ↳ Other resolvers | 2415–2424 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 2426–2432 |
-| 10.3 | ↳ Browsers and clipboard | 2433–2859 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 2860–2929 |
-| 11 | Security requirements and threat model | 2930–3177 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 2932–2950 |
-| 11.2 | ↳ Secret and personal-data handling | 2951–2969 |
-| 11.3 | ↳ File and mutation safety | 2970–2997 |
-| 11.4 | ↳ Browser-extension trust boundary | 2998–3177 |
-| 12 | Privacy, lifecycle, and retention | 3178–3293 |
-| 12.1 | ↳ Data stored locally | 3180–3236 |
-| 12.2 | ↳ Data sent to third parties | 3237–3274 |
-| 12.3 | ↳ User-controlled deletion | 3275–3293 |
-| 13 | Failure behavior and current limitations | 3294–3483 |
-| 13.1 | ↳ Error isolation and reporting | 3296–3323 |
-| 13.2 | ↳ Confirmed limitations | 3324–3483 |
-| 14 | Verification, CI, and release | 3484–3679 |
-| 14.1 | ↳ Offline and live test suites | 3486–3543 |
-| 14.2 | ↳ Continuous integration and publishing | 3544–3662 |
-| 14.3 | ↳ Specification-map verification | 3663–3679 |
-| 15 | References | 3680–3718 |
-| 15.1 | ↳ Primary implementation evidence | 3682–3703 |
-| 15.2 | ↳ User and historical documentation | 3704–3718 |
+| 10.2 · block | ↳ ↳ ToneDen | 2355–2418 |
+| 10.2 · block | ↳ ↳ Other resolvers | 2420–2429 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 2431–2437 |
+| 10.3 | ↳ Browsers and clipboard | 2438–2864 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 2865–2934 |
+| 11 | Security requirements and threat model | 2935–3182 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 2937–2955 |
+| 11.2 | ↳ Secret and personal-data handling | 2956–2974 |
+| 11.3 | ↳ File and mutation safety | 2975–3002 |
+| 11.4 | ↳ Browser-extension trust boundary | 3003–3182 |
+| 12 | Privacy, lifecycle, and retention | 3183–3298 |
+| 12.1 | ↳ Data stored locally | 3185–3241 |
+| 12.2 | ↳ Data sent to third parties | 3242–3279 |
+| 12.3 | ↳ User-controlled deletion | 3280–3298 |
+| 13 | Failure behavior and current limitations | 3299–3488 |
+| 13.1 | ↳ Error isolation and reporting | 3301–3328 |
+| 13.2 | ↳ Confirmed limitations | 3329–3488 |
+| 14 | Verification, CI, and release | 3489–3684 |
+| 14.1 | ↳ Offline and live test suites | 3491–3548 |
+| 14.2 | ↳ Continuous integration and publishing | 3549–3667 |
+| 14.3 | ↳ Specification-map verification | 3668–3684 |
+| 15 | References | 3685–3723 |
+| 15.1 | ↳ Primary implementation evidence | 3687–3708 |
+| 15.2 | ↳ User and historical documentation | 3709–3723 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -497,7 +497,7 @@ handed on and never started (more gates than one browser batch takes), ends in a
 "Download results" screen listing each with a plain reason from its failure group
 (needs a sign-in on the gate site, a CAPTCHA solved, a step only you can do, the gate
 refused or is gone, the browser was closed or the extension restarted, the browser could not
-open the gate page, the extension has no site access, timed out, the
+open the gate page, the extension has no site access, the browser extension is out of date, timed out, the
 download failed, needs a SoundCloud sign-in or your name and email, not started) followed
 in brackets by one part of the original message: the error itself, or, when its words only repeat
 the reason, what happened before it (`after: …`), never both nested; the list uses the UI font, so
@@ -2396,7 +2396,12 @@ while social actions are allowed, each with the page's CSRF token, then reads
 `/download/<slug>` without following its redirect, which must pass the same checks. Neither
 resolver returns "nothing found". Both sites refuse framing, so their browser rows skip the
 offscreen frames: after the framed rows they run in one hidden work window (shown, with the
-same tabs, for what it deferred). The GateRush driver walks `#stepStage` one step at a time
+same tabs, for what it deferred). Only extension 1.5.0 or newer may open them (its allowlist
+gained both hosts): before anything opens, the batch reads the `version` of the connected
+extension's hello, and when it is older each Droploud or GateRush row fails at once as
+`GateBrowserLost` "Update the dj-digger browser extension to 1.5.0 or newer: version <v> cannot
+open <site> gates" (logged once per batch), instead of as a page that did not load; the other
+rows go on. The GateRush driver walks `#stepStage` one step at a time
 by `#progress`: a skippable step is skipped, the email form gets the profile's email and
 real name, SoundCloud's Connect (after `#commentInput` gets a configured comment when shown)
 opens GateRush's popup, and Instagram/Spotify account buttons are clicked to open and then

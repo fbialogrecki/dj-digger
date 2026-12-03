@@ -120,6 +120,9 @@ TONEDEN_SIGN_INS = 2
 # The gates an offscreen frame can host. Droploud (frame-ancestors 'none', X-Frame-Options DENY) and
 # GateRush (SAMEORIGIN) refuse to be framed, so they always run in the hidden work window.
 FRAMED_SITES = frozenset({"Hypeddit", "ToneDen"})
+# Gate sites the extension's allowlist gained after its first release. An older extension refuses to
+# open them ("host is not allowlisted"), which would read as a page that did not load.
+SITES_SINCE_EXTENSION = {"Droploud": (1, 5, 0), "GateRush": (1, 5, 0)}
 # GateRush's gate page (gaterush.me/<slug>, /js/gate-liquid.js read 2026-12-02): one step at a time in
 # #stepStage, #progress's aria-valuenow counts the finished ones, #download turns .ready at the end.
 # Email: #nameInput (when the gate collects names) and #emailInput, then the step's [data-go]. SoundCloud:
@@ -1406,6 +1409,7 @@ def _browser_batch(
     """
 
     try:
+        pending = _without_sites_the_extension_lacks(watch, pending)
         framed = {key: row for key, row in pending.items() if _gate_site(row[1]) in FRAMED_SITES}
         if _framed_batch(watch, framed, pending, status, social=social, email=email, name=name,
                          time_limit=time_limit, attend=attend):
@@ -1439,6 +1443,32 @@ def _browser_batch(
             else:
                 watch.failures[key] = error
     return False
+
+
+def _without_sites_the_extension_lacks(
+    watch: _TabWatch, pending: dict[str, tuple[Any, str]],
+) -> dict[str, tuple[Any, str]]:
+    """``pending`` less the rows whose gate site the connected extension is too old to open; those
+    fail at once, saying which version to update to, and nothing is opened for them."""
+
+    needed = {key: SITES_SINCE_EXTENSION[site] for key, (_track, url) in pending.items()
+              if (site := _gate_site(url)) in SITES_SINCE_EXTENSION}
+    if not needed:
+        return pending
+    version = webpage.extension_version()
+    have = tuple(int(part) for part in re.findall(r"\d+", version)[:3])
+    old = {key for key, since in needed.items() if have < since}
+    if old:
+        LOGGER.warning("Gate batch: browser extension %s is too old for %d gate(s): %s",
+                       log_safe_text(version)[:20] or "unknown", len(old),
+                       ", ".join(sorted({str(_gate_site(pending[key][1])) for key in old})))
+    for key in old:
+        site = _gate_site(pending[key][1])
+        watch.failures[key] = GateBrowserLost(
+            f"Update the dj-digger browser extension to {'.'.join(map(str, needed[key]))} or newer: "
+            f"version {log_safe_text(version)[:20] or 'unknown'} cannot open {site} gates"
+        )
+    return {key: row for key, row in pending.items() if key not in old}
 
 
 def _framed_batch(

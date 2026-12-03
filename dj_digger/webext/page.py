@@ -891,6 +891,13 @@ class AsyncExtensionContext(_Context):
         self._finish()
 
 
+def extension_version(listener: Listener | None = None) -> str:
+    """The version (manifest ``version`` in its hello) of the extension a new session would use;
+    raises ``ExtensionMissing`` like ``session``."""
+
+    return str(_listener_for(listener).connection().hello.get("version") or "")
+
+
 @contextmanager
 def session(
     visible: bool = False, listener: Listener | None = None, *, offscreen: bool = False,

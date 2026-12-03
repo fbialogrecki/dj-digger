@@ -589,3 +589,34 @@ def test_a_plain_http_gaterush_link_is_opened_over_https(tmp_path, monkeypatch):
 
     [page] = launches[0][1].made
     assert page.url == _GR_GATE and [key for key, _path in result.completed] == ["7"]
+
+
+def test_an_extension_too_old_for_droploud_and_gaterush_fails_those_rows_with_its_update_not_a_page_error(
+    tmp_path, monkeypatch,
+):
+    """Extension 1.4.5 refuses droploud.com and gaterush.me ("host is not allowlisted"); a desktop at 1.8.0
+    failed every such row in under a second as "the browser could not open the gate page"."""
+    from test_gates import _GATE
+
+    from dj_digger.webext.page import PageError
+
+    class OldExtensionPage(_GatePage):
+        def goto(self, url, **kwargs):
+            if "hypeddit.com" not in url:  # 1.4.5's allowlist: Hypeddit, ToneDen and the stores only
+                raise PageError("refused", "host is not allowlisted")
+            return super().goto(url, **kwargs)
+
+    launches = _gate_browser(monkeypatch, OldExtensionPage, offscreen=True, extension="1.4.5")
+    one, two, three = _tracks(1, 2, 3)
+
+    result = gate_browser.download_hypeddit_batch_in_browser(
+        [(one, _DL_GATE), (two, _GR_GATE), (three, _GATE)], tmp_path, None, config=_PROFILE,
+    )
+
+    failures = dict(result.failures)
+    assert sorted(failures) == ["1", "2"] and all(type(e) is gate_models.GateBrowserLost for e in failures.values())
+    assert str(failures["1"]) == ("Update the dj-digger browser extension to 1.5.0 or newer: "
+                                  "version 1.4.5 cannot open Droploud gates")
+    assert str(failures["2"]).endswith("cannot open GateRush gates")
+    assert [ctx.asked_offscreen for _hidden, ctx in launches] == [True], "no window for the refused rows"
+    assert [key for key, _path in result.completed] == ["3"], "the Hypeddit row still runs"
