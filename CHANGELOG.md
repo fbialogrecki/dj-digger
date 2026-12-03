@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.8.2 — 2026-12-03
+
+### Fixed
+
+- Droploud gates whose link step stopped with "the gate's link did not open" now get through it. The browser refused the window that the Open button tries to open, so dj-digger now marks the step with the row's own link instead.
+- With a browser extension older than 1.5.0, Droploud and GateRush rows now say that the extension is out of date, instead of reporting that the gate page did not open.
+- When SoundCloud's sign-in or "allow GateRush" page waits for you, the message now names both.
+
+### Changed
+
+- The log now records why a gate step failed, e.g. a missing name or a provider sign-in, not only the kind of error.
+
 ## 1.8.1 — 2026-12-03
 
 ### Fixed
