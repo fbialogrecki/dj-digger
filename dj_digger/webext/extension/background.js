@@ -1338,6 +1338,9 @@ const note = (d, url) => {
 };
 const responses = { urls: manifest.host_permissions };
 on(api.webRequest.onResponseStarted, (d) => note(d, d.url), responses);
+// A file a frame of an own tab navigates to, on any host: Droploud hands its file (R2, outside
+// host_permissions) to a hidden iframe with no referrer, which neither webRequest nor the referrer sees.
+on(api.webNavigation.onBeforeNavigate, (d) => note(d, d.url));
 on(api.webRequest.onBeforeRedirect, (d) => {
   note(d, d.url);
   note(d, d.redirectUrl);

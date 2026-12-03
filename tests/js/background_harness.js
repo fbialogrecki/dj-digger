@@ -881,6 +881,18 @@ async function testHandoff() {
   x.e["downloads.onCreated"].fire({ id: 9, url: "https://cdn.example/h.mp3", referrer: "https://bandcamp.com/", danger: "safe" });
   await tick();
   assert.equal(x.events("download.created").length, 1);
+  // a file a frame of the own tab navigated to is that tab's, with no referrer and off host_permissions
+  // (Droploud hands an R2 link to a hidden no-referrer iframe); the same URL navigated by a tab that is
+  // not ours stays unattributed
+  const R2 = "https://pub-0123.r2.dev/tracks/waterfall.wav?X-Amz-Signature=s";
+  x.tabs.get(gate).url = "https://droploud.com/track/678f3aa8-8167-4b63-90a3-111f3a27fd8d";
+  x.e["webNavigation.onBeforeNavigate"].fire({ tabId: 4242, frameId: 0, url: "https://pub-0123.r2.dev/other.wav" });
+  x.e["webNavigation.onBeforeNavigate"].fire({ tabId: gate, frameId: 3, url: R2 });
+  await tick();
+  x.e["downloads.onCreated"].fire({ id: 10, url: R2, referrer: "", danger: "safe" });
+  x.e["downloads.onCreated"].fire({ id: 11, url: "https://pub-0123.r2.dev/other.wav", referrer: "", danger: "safe" });
+  await tick();
+  assert.deepEqual(x.events("download.created").map((m) => [m.downloadId, m.tabId]), [[7, gate], [10, gate]]);
   // ---- offscreen sessions (plan F4b): virtual window and tabs backed by frames of the offscreen document
   const GATE = "https://hypeddit.com/1rjvpc";
   const connectFrame = (x, tabId, url, extra = {}) => {

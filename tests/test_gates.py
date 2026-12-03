@@ -16,7 +16,6 @@ from dj_digger.gates import providers as gates
 from dj_digger.gates.hubs import inspect_link_page
 from dj_digger.gates.providers import (
     resolve_gate_download_url,
-    resolve_gaterush_download_url,
     resolve_hypeddit_download_url,
     resolve_toneden_download_url,
 )
@@ -116,19 +115,6 @@ def test_resolve_gate_download_url_routing():
         config=StubConfig("dj@example.com"),
     ) == "https://hypeddit.com/download/file.wav"
     assert resolve_gate_download_url("https://example.com/other", session) is None
-
-
-def test_resolve_droploud_gate():
-    session = MagicMock(spec=requests.Session)
-    resp = MagicMock()
-    resp.status_code = 200
-    resp.json.return_value = {"stream_url": "/api/stream/4b0a4c1d-a3da-474d-8099-b63f3b0abe67"}
-    session.get.return_value = resp
-
-    url = "https://droploud.com/gate/4b0a4c1d-a3da-474d-8099-b63f3b0abe67"
-    result = resolve_gate_download_url(url, session)
-    assert result == "https://api.droploud.com/api/stream/4b0a4c1d-a3da-474d-8099-b63f3b0abe67"
-
 
 
 class StubConfig:
@@ -298,21 +284,6 @@ def test_makeba_marks_desktop_social_steps_complete_without_pathway_posts():
     assert payload["wrndk"] == "fixture-wrndk"
     assert _posted_to(session, "/setGatePathway") == []
     assert _posted_to(session, "/setGatePathwayOr") == []
-
-
-def test_gaterush_never_submits_a_placeholder_email():
-    session = MagicMock(spec=requests.Session)
-
-    with pytest.raises(RuntimeError, match="real email") as caught:
-        resolve_gaterush_download_url(
-            "https://gaterush.me/a-gate",
-            session,
-            config=StubConfig("dj-digger@example.invalid"),
-        )
-
-    assert type(caught.value).__name__ == "GateProfileRequired"
-    session.get.assert_not_called()
-    session.post.assert_not_called()
 
 
 def test_spotify_step_is_a_click_through_marker():
@@ -2056,24 +2027,6 @@ def test_social_steps_stop_before_any_post_when_they_were_refused():
     session.post.assert_not_called()
 
 
-def test_gaterush_posts_no_comment_when_social_actions_are_refused():
-    session = MagicMock(spec=requests.Session)
-    resp = MagicMock()
-    resp.status_code = 200
-    resp.text = 'var download_url = "https://s3.amazonaws.com/bucket/track.wav";'
-    session.get.return_value = resp
-
-    resolve_gaterush_download_url(
-        "https://gaterush.me/someslug",
-        session,
-        config=StubConfig("dj@example.com", gate_social_actions=False),
-    )
-
-    assert _posted_to(session, "/save-comment/someslug") == []
-    # The address is what the download is actually for, so it still goes.
-    assert _posted_to(session, "/save-email/someslug")
-
-
 def _soup(page):
     return BeautifulSoup(page, "html.parser")
 
@@ -2391,3 +2344,132 @@ def test_a_page_the_browser_could_not_load_is_a_browser_failure_not_a_gone_gate(
     failure = watch.failures['1']
     assert isinstance(failure, gate_models.GateBrowserPageFailed)
     assert _gate_failure_group(failure) == 'navigation'
+
+
+def _name_gate_session(*, verified="T", unlocked=True, page=None):
+    """The trimmed name gate, answering /verifyEmailAddress and the unlock the way Hypeddit does."""
+
+    session = MagicMock(spec=requests.Session)
+    session.get.return_value = MagicMock(status_code=200, text=page or fixture_html("hypeddit_name_gate.html"))
+
+    def post(url, **kwargs):
+        response = MagicMock(status_code=200)
+        if url.endswith("/verifyEmailAddress"):
+            response.json.return_value = {"status": verified, "eventID": "fixture-event"}
+        elif url.endswith("/gate/download/ul"):
+            response.json.return_value = (
+                {"download_status": True, "URL": "https://hypeddit.com/download/fixture-name.wav"}
+                if unlocked else {"download_status": False}
+            )
+        else:
+            response.json.return_value = {}
+        return response
+
+    session.post.side_effect = post
+    return session
+
+
+def _named(name="DJ Seven"):
+    config = StubConfig("dj@example.com")
+    config.user_name = name
+    return config
+
+
+def test_a_gate_asking_for_a_name_is_read_from_its_email_slide():
+    manifest = gates.inspect_hypeddit_html(
+        "https://hypeddit.com/fixture/name", fixture_html("hypeddit_name_gate.html")
+    ).manifest
+
+    assert (manifest.wants_name, manifest.fan_gate_id, manifest.file_id) == (True, "1000001", "fixnam")
+    assert not manifest.email_captcha
+    assert not gates.inspect_hypeddit_html(
+        "https://hypeddit.com/corruptedmind/makeba", fixture_html("hypeddit_makeba.html")
+    ).manifest.wants_name
+
+
+def test_a_name_gate_gets_the_email_and_name_verified_before_the_unlock():
+    """verify-email-ul.js posts these five fields before the page's own /gate/download/ul."""
+
+    session = _name_gate_session()
+
+    result = resolve_hypeddit_download_url(
+        "https://hypeddit.com/fixture/name", session, config=_named()
+    )
+
+    assert result == "https://hypeddit.com/download/fixture-name.wav"
+    assert [call.args[0].rsplit("/", 1)[-1] for call in session.post.call_args_list] == [
+        "ge", "verifyEmailAddress", "ul",
+    ]
+    assert _posted_to(session, "/verifyEmailAddress") == [{
+        "validateEmailAddress": "dj@example.com",
+        "fan_gate_id": "1000001",
+        "email_name": "DJ Seven",
+        "adcode": "",
+        "hypesource": "",
+    }]
+    verify = session.post.call_args_list[1].kwargs["headers"]
+    assert verify["X-CSRF-TOKEN"] == "fixture-csrf-token" and verify["X-Requested-With"] == "XMLHttpRequest"
+    unlock = _posted_to(session, "/gate/download/ul")[0]
+    assert unlock["email"] == "dj@example.com" and unlock["skip_gate_steps[]"] == ["sc", "ig", "sp"]
+
+
+def test_a_name_gate_without_a_real_name_sends_no_name_and_goes_to_the_browser():
+    session = _name_gate_session(unlocked=False)
+
+    with pytest.raises(gate_models.GateRejected):
+        resolve_hypeddit_download_url(
+            "https://hypeddit.com/fixture/name", session, config=_named(DEFAULT_NAME)
+        )
+
+    assert _posted_to(session, "/verifyEmailAddress") == []
+
+
+def test_a_refused_email_check_is_rejected_before_any_unlock():
+    session = _name_gate_session(verified="F")
+
+    with pytest.raises(gate_models.GateRejected, match="email"):
+        resolve_hypeddit_download_url("https://hypeddit.com/fixture/name", session, config=_named())
+
+    assert _posted_to(session, "/gate/download/ul") == []
+
+
+def test_a_name_gate_past_its_email_attempts_wants_the_captcha_in_a_browser():
+    page = fixture_html("hypeddit_name_gate.html").replace('data-attempts=""', 'data-attempts="over"')
+    session = _name_gate_session(page=page)
+
+    with pytest.raises(gate_models.GateCaptchaRequired):
+        resolve_hypeddit_download_url("https://hypeddit.com/fixture/name", session, config=_named())
+
+    session.post.assert_not_called()
+
+
+def test_a_name_changed_before_the_email_check_is_not_sent():
+    config = _named()
+    session = _name_gate_session()
+    writes = []
+
+    def observe(url):
+        writes.append(url)
+        config.user_name = "Someone Else"
+
+    token = gate_models.gate_write_observer.set(observe)
+    try:
+        with pytest.raises(gate_models.GateProfileRequired):
+            resolve_hypeddit_download_url("https://hypeddit.com/fixture/name", session, config=config)
+    finally:
+        gate_models.gate_write_observer.reset(token)
+
+    assert writes and _posted_to(session, "/verifyEmailAddress") == []
+
+
+def test_social_actions_turned_off_before_the_email_check_send_no_name():
+    config = _named()
+    session = _name_gate_session()
+    token = gate_models.gate_write_observer.set(lambda url: setattr(config, "gate_social_actions", False))
+    try:
+        with pytest.raises(gate_models.GateSocialActionsDisabled):
+            resolve_hypeddit_download_url("https://hypeddit.com/fixture/name", session, config=config)
+    finally:
+        gate_models.gate_write_observer.reset(token)
+
+    assert _posted_to(session, "/verifyEmailAddress") == []

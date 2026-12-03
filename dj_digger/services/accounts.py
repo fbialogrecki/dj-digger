@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 from threading import Event, Lock
 
 from .. import auth, browser
-from ..config import DEFAULT_EMAIL
+from ..config import DEFAULT_EMAIL, DEFAULT_NAME
 from ..diagnostics import log_safe_text
 from ..logging_setup import set_log_level
 from ..webext.link import ExtensionMissing
@@ -63,6 +63,8 @@ class AccountService:
             values = change(pending)
             if 'user_email' in values and not str(values['user_email']).strip():
                 values = {**values, 'user_email': DEFAULT_EMAIL}
+            if 'user_name' in values:
+                values = {**values, 'user_name': str(values['user_name']).strip() or DEFAULT_NAME}
             if 'pinned_directories' in values:
                 bindings = values.get('pinned_volumes', pending.pinned_volumes)
                 values = {**values, 'pinned_volumes': {

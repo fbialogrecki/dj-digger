@@ -7,7 +7,11 @@
     "https://my-band.bandcamp.com/track/a-track",
     "https://my-band.bandcamp.com/album/a-release",
     "https://www.beatport.com/track/a-track/12",
-    "https://www.beatport.com/en-us/release/a-release/00012/"
+    "https://www.beatport.com/en-us/release/a-release/00012/",
+    "https://droploud.com/track/678f3aa8-8167-4b63-90a3-111f3a27fd8d",
+    "https://www.droploud.com/track/678f3aa8-8167-4b63-90a3-111f3a27fd8d/",
+    "https://gaterush.me/9w9HQB",
+    "https://www.gaterush.me/_pgDAZ/"
   ],
   "refused": [
     "http://hypeddit.com/track/a",
@@ -27,6 +31,13 @@
     "https://toneden.io/auth/spotify",
     "https://toneden.io/artist/post/a/download",
     "https://toneden.io/api/v1/attachments/12/download",
+    "https://droploud.com/track/not-a-track-id",
+    "https://droploud.com/cart",
+    "https://api.droploud.com/api/soundcloud/connect",
+    "https://gaterush.me/charts",
+    "https://gaterush.me/login",
+    "https://gaterush.me/download/9w9HQB",
+    "https://gaterush.me/auth/soundcloud?slug=9w9HQB",
     "https://bandcamp.com/track/a",
     "https://artist.bandcamp.com/cart/checkout",
     "https://www.beatport.com/de/payment",

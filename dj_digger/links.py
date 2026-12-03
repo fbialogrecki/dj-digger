@@ -205,6 +205,18 @@ def gate_name(url: str) -> str:
     return next((name for domain, name in GATE_NAMES.items() if host_matches(host, domain)), "gate")
 
 
+# The gates the browser extension finishes, on their own hosts only (host_of strips one www.).
+BROWSER_GATE_HOSTS = ("hypeddit.com", "hypd.it", "toneden.io", "droploud.com", "gaterush.me")
+
+
+def browser_gate_site(url: str) -> str | None:
+    """Whose gate the browser extension finishes at this URL (Hypeddit, ToneDen, Droploud,
+    GateRush), or None."""
+
+    host = host_of(url)
+    return GATE_NAMES[host] if is_openable(url) and host in BROWSER_GATE_HOSTS else None
+
+
 def host_matches(host: str, domain: str) -> bool:
     """Match on domain boundaries, so evil-bandcamp.com.attacker.net does not."""
 

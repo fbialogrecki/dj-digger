@@ -18,7 +18,7 @@ from uuid import uuid4
 from .. import links, volumes
 from ..analysis import key_names
 from ..cart_models import CartCancelled
-from ..config import PLAYLIST_SYNC_MODES
+from ..config import PLAYLIST_SYNC_MODES, real_name
 from ..diagnostics import log_safe_text
 from ..models import GOT, NEW, SKIP, Cancelled, Crate, check_cancelled, is_cancelled
 from ..paths import playlist_download_directory
@@ -296,8 +296,10 @@ class Backend:
         config = self.services.config
         # The window asks for Welcome (action_welcome) once it is up: first start, or nothing imported yet.
         await self.refresh_default_art()
-        self.send('ready', {'volume': config.volume,
-                            'welcome': not config.onboarded and (config.first_run or not self.saved_playlists)})
+        welcome = not config.onboarded and (config.first_run or not self.saved_playlists)
+        # An install from before Welcome asked (or that kept the placeholder) is asked once for the name gates submit.
+        self.send('ready', {'volume': config.volume, 'welcome': welcome,
+                            'askName': not welcome and not config.name_asked and not real_name(config.user_name)})
         if self.refresh_claimed is not None:
             self._start('refresh_saved_playlists', {})
         if self.connect_browser_link and getattr(self.services, 'browser_link', None) is not None:
@@ -1794,7 +1796,7 @@ class Backend:
                     'Gates are free downloads you get for a follow, a like or your email; dj-digger fills them in for you. '
                     'Gates may submit your name and email. Social actions may follow, like, repost or comment, '
                     'and connect Spotify, Deezer or Apple Music, on the accounts logged in to your browser.', collapsed=True),
-            field('user_name', 'Name', config.user_name),
+            field('user_name', 'Name', real_name(config.user_name)),
             field('user_email', 'Email', config.user_email if config.has_real_email() else '',
                   hint='Some gates ask for one before the download.'),
             field('gate_social_actions', 'Allow social actions', config.gate_social_actions, 'bool',
@@ -3191,23 +3193,7 @@ class Backend:
         if await self.skippable(profile()):
             # In the background: the next steps do not wait for it; its summary follows when done.
             self._start('profile', answer)
-        def basics(answer):
-            from ..config import is_real_email
-            if answer['user_email'] and not is_real_email(answer['user_email']):
-                raise ValueError('Enter a valid email')
-            if not answer['download_directory'].strip():
-                raise ValueError('Specify a download folder')
-            return answer
-        async def settings():
-            await self.io(self.services.accounts.save_preferences, await self.form(
-                'Downloads and gates', 'Where downloads go, and the name and email that gates (free downloads for a '
-                'follow, a like or your email) may submit. Everything else is in Settings.',
-                [field('download_directory', 'Download folder', config.download_directory, 'folder',
-                       hint='Each playlist gets its own folder inside it.'),
-                 field('user_name', 'Name', config.user_name),
-                 field('user_email', 'Email', config.user_email if config.has_real_email() else '',
-                       hint='Some gates ask for one before the download.')], basics, ok='Save and continue', dismiss='Skip'))
-        await self.skippable(settings())
+        await self.skippable(self.gate_profile())
         if not self.connected_browser():
             async def browser():
                 await self.ask('Connect your browser', 'SoundCloud sign-in, gates and carts need the dj-digger extension in '
@@ -3216,7 +3202,34 @@ class Backend:
                 await self.connect_browser()
             await self.skippable(browser())
         config.first_run = False
-        await self.io(self.services.accounts.save_preferences, {'onboarded': True})
+        await self.io(self.services.accounts.save_preferences, {'onboarded': True, 'name_asked': True})
+
+    async def gate_profile(self):
+        """Welcome's step for the download folder and the name and email gates submit; Skip raises Cancelled."""
+        from ..config import is_real_email
+        config = self.services.config
+        def basics(answer):
+            if answer['user_email'] and not is_real_email(answer['user_email']):
+                raise ValueError('Enter a valid email')
+            if not answer['download_directory'].strip():
+                raise ValueError('Specify a download folder')
+            return answer
+        await self.io(self.services.accounts.save_preferences, await self.form(
+            'Downloads and gates', 'Where downloads go, and the name and email that gates (free downloads for a '
+            'follow, a like or your email) may submit. Everything else is in Settings.',
+            [field('download_directory', 'Download folder', config.download_directory, 'folder',
+                   hint='Each playlist gets its own folder inside it.'),
+             field('user_name', 'Name', real_name(config.user_name)),
+             field('user_email', 'Email', config.user_email if config.has_real_email() else '',
+                   hint='Some gates ask for one before the download.')], basics, ok='Save and continue', dismiss='Skip'))
+
+    async def action_gate_name(self, values):
+        """Once, at start, while the name is still the placeholder (``askName``): saved or skipped, never again."""
+        config = self.services.config
+        if config.name_asked or real_name(config.user_name):
+            return
+        await self.skippable(self.gate_profile())
+        await self.io(self.services.accounts.save_preferences, {'name_asked': True})
 
     async def action_disconnect_browsers(self, values):
         from ..webext import register

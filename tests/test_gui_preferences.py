@@ -177,7 +177,7 @@ def ui(app, tmp_path, monkeypatch):
     # The path a fresh desktop process reads from XDG_CONFIG_HOME, so one config serves both.
     config = tmp_path / 'xdg-config' / 'dj-digger' / 'config.json'
     config.parent.mkdir(parents=True)
-    config.write_text(json.dumps(dict(onboarded=True, scan_directories=[str(tmp_path / 'isolated-scan-root')],
+    config.write_text(json.dumps(dict(onboarded=True, name_asked=True, scan_directories=[str(tmp_path / 'isolated-scan-root')],
                                       download_directory=str(tmp_path / 'downloads'))))
     monkeypatch.setattr('dj_digger.config.default_config_path', lambda: config)
     (tmp_path / 'home').mkdir()

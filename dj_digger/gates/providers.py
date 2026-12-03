@@ -10,13 +10,14 @@ import logging
 import re
 import threading
 import urllib.parse
+import uuid
 from collections.abc import Callable
 from typing import Any
 
 import requests
 from bs4 import BeautifulSoup
 
-from ..config import AppConfig
+from ..config import AppConfig, real_name
 from ..gate_models import (
     GateAuthenticationRequired,
     GateCaptchaRequired,
@@ -294,6 +295,7 @@ def _parse_manifest(text: str, soup: BeautifulSoup) -> HypedditManifest | None:
     script = soup.find("script", id="gate_ul_preview_js")
     hypesource = str(script.get("data-hypesource") or "") if script else ""
     adcode = str(script.get("data-adcode") or "") if script else ""
+    captchalog = soup.find("script", id="captchalog")
     return HypedditManifest(
         csrf=csrf,
         file_id=(
@@ -314,6 +316,9 @@ def _parse_manifest(text: str, soup: BeautifulSoup) -> HypedditManifest | None:
         is_mobile=_first(fields, "is_mobile"),
         hypesource=hypesource or _first(fields, "hypesource"),
         adcode=adcode or _first(fields, "adcode"),
+        wants_name="email_name" in fields,
+        fan_gate_id=_first(fields, "fan_gate_id"),
+        email_captcha=bool(captchalog) and captchalog.get("data-attempts") == "over",
     )
 
 
@@ -455,6 +460,9 @@ def _unlock_hypeddit(
             "Hypeddit requires a real email; set it in Settings before downloading"
         )
 
+    if _verifies_email(manifest, steps, config) and manifest.email_captcha:
+        raise GateCaptchaRequired("Hypeddit wants a CAPTCHA before it takes the email")
+
     social_steps = [step for step in steps if step not in {"email", DIRECT_STEP}]
     social = bool(getattr(config, "gate_social_actions", True))
     if social_steps and not social:
@@ -466,6 +474,57 @@ def _unlock_hypeddit(
     return _post_download(
         session, manifest, config, skipped, social, headers, url, timeout, cancel
     )
+
+
+def _verifies_email(manifest: HypedditManifest, steps: list[str], config: Any) -> bool:
+    """A gate whose email slide asks for a name checks email and name first; without a real
+    name nothing is sent, the unlock is refused and the browser pass leaves the name to a person."""
+    return manifest.wants_name and "email" in steps and bool(real_name(getattr(config, "user_name", "")))
+
+
+def _verify_email(
+    session: requests.Session,
+    manifest: HypedditManifest,
+    config: Any,
+    headers: dict[str, str],
+    url: str,
+    timeout: float,
+    social: bool,
+    cancel=None,
+) -> None:
+    """The email slide's own /verifyEmailAddress, as verify-email-ul.js posts it."""
+
+    email, name = config.user_email, real_name(config.user_name)
+
+    def guard():
+        check_gate_action(config, cancel, social=social, profile=True)
+        if (config.user_email, real_name(config.user_name)) != (email, name):
+            raise GateProfileRequired("The gate profile changed before submission")
+
+    guard()
+    mark_gate_write(url, guard=guard)
+    reply = session.post(
+        "https://hypeddit.com/verifyEmailAddress",
+        data={
+            "validateEmailAddress": email,
+            "fan_gate_id": manifest.fan_gate_id,
+            "email_name": name,
+            "adcode": manifest.adcode,
+            "hypesource": manifest.hypesource,
+        },
+        headers=headers,
+        timeout=timeout,
+    )
+    if reply.status_code != 200:
+        raise GateRejected(f"Hypeddit email check returned HTTP {reply.status_code}")
+    try:
+        result = reply.json()
+    except ValueError as exc:
+        raise GateProtocolChanged("Hypeddit returned an unreadable email check reply") from exc
+    if isinstance(result, dict) and _reply_requests_captcha(result):
+        raise GateCaptchaRequired("Hypeddit CAPTCHA requires browser completion")
+    if not isinstance(result, dict) or result.get("status") != "T":
+        raise GateRejected("Hypeddit did not accept the email")
 
 
 def _step_cost(step: str, config: Any) -> int:
@@ -619,6 +678,8 @@ def _post_download(
     payload = current_payload()
     try:
         _ping_telemetry(session, manifest, ajax_headers, url, timeout)
+        if _verifies_email(manifest, _select_steps(manifest, config), config):
+            _verify_email(session, manifest, config, ajax_headers, url, timeout, social, cancel)
         payload = current_payload()
         result = dispatch(payload)
         if _refused(result) and skipped and payload["is_skippable"] != "1":
@@ -719,85 +780,203 @@ def gate_page_gone(url: str, session: requests.Session, timeout: float = 10.0) -
 DROPLOUD_RE = re.compile(
     r"https?://(?:www\.)?droploud\.com/(?:track|gate)/([a-f0-9\-]{36}|[a-zA-Z0-9_\-]+)", re.I
 )
+DROPLOUD_API = "https://api.droploud.com/api"
+# A Droploud track page (Next.js, read 2026-12-02) carries its gate in the RSC payload pushed to
+# self.__next_f: {"gateData": {"steps": [{"id", "type", ...}], ...}, "trackId": <uuid>, "v2": true}.
+_NEXT_FLIGHT_RE = re.compile(r'self\.__next_f\.push\(\[1,("(?:[^"\\]|\\.)*")\]\)')
+_UUID_RE = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+
+
+def _fetch_gate_page(url: str, session: requests.Session, timeout: float, site: str) -> str:
+    """The gate's own page, every redirect checked and the landing kept on the gate's site."""
+
+    try:
+        response, landed = follow_redirects(
+            session, url, headers={**REQUEST_HEADERS, "Referer": url}, timeout=timeout
+        )
+    except UnsafeRedirect as exc:
+        raise GateProtocolChanged(str(exc)) from exc
+    except requests.RequestException as exc:
+        raise GateUnavailable(f"{site} page could not be reached") from exc
+    if host_of(landed) != host_of(url):
+        raise GateProtocolChanged(f"{site} redirected outside its own site")
+    if response.status_code in GONE_STATUSES:
+        raise GateGone(GATE_GONE)
+    if response.status_code != 200:
+        raise GateUnavailable(f"{site} page returned HTTP {response.status_code}")
+    if observe := gate_page_observer.get():
+        observe(landed)
+    return response.text
+
+
+def _droploud_gate(text: str) -> tuple[str, list[dict]]:
+    try:
+        flight = "".join(json.loads(m.group(1)) for m in _NEXT_FLIGHT_RE.finditer(text))
+        start = flight.index('{"gateData":')
+        found, _end = json.JSONDecoder().raw_decode(flight, start)
+        track_id, steps = found["trackId"], found["gateData"]["steps"]
+    except (ValueError, KeyError, TypeError) as exc:
+        raise GateProtocolChanged("Droploud page has no gate data") from exc
+    if not (isinstance(track_id, str) and _UUID_RE.fullmatch(track_id) and isinstance(steps, list)
+            and all(isinstance(step, dict) for step in steps)):
+        raise GateProtocolChanged("Droploud gate data is not what it was")
+    return track_id, steps
 
 
 def resolve_droploud_download_url(
-    url: str, session: requests.Session, timeout: float = 10.0, config: Any | None = None
+    url: str, session: requests.Session, timeout: float = 10.0, config: Any | None = None, cancel=None
 ) -> str | None:
-    """Resolve direct audio stream/download URL from Droploud track gate."""
-    match = DROPLOUD_RE.search(url)
-    if not match:
+    """A Droploud gate with only an email step, over HTTP; any other step is the browser's.
+
+    Droploud's server checks its SoundCloud (and Spotify) steps through an account the fan
+    connected in its own OAuth popup (live 2026-12-02: the download answers 403 "SoundCloud
+    follow step not completed" after the step itself was posted), so such a gate goes to the
+    browser extension before anything is sent.
+    """
+    if not DROPLOUD_RE.search(url):
         return None
-    track_id = match.group(1)
-    api_url = f"https://api.droploud.com/api/tracks/{track_id}"
+    track_id, steps = _droploud_gate(_fetch_gate_page(url, session, timeout, "Droploud"))
+    kinds = [str(step.get("type") or "") for step in steps]
+    if any(kind.startswith(("soundcloud_", "spotify_")) for kind in kinds):
+        raise GateAuthenticationRequired(
+            "Droploud checks its SoundCloud steps through a SoundCloud account connected in the browser"
+        )
+    if other := next((kind for kind in kinds if kind != "email"), None):
+        raise GateManualActionRequired(f"Droploud step {other!r} requires browser completion")
+    config = _identity_for(config)
+    if kinds and not config.has_real_email():
+        raise GateProfileRequired("Droploud requires a real email; set it in Settings before downloading")
+
+    email = config.user_email
+
+    def guard():
+        check_gate_action(config, cancel, profile=bool(kinds))
+        if kinds and config.user_email != email:
+            raise GateProfileRequired("The gate profile changed before submission")
+
+    session_id = str(uuid.uuid4())  # the page's own is a random UUID kept in sessionStorage
+    headers = {**REQUEST_HEADERS, "Accept": "application/json", "Origin": "https://droploud.com", "Referer": url}
+    api = f"{DROPLOUD_API}/gate/{track_id}"
     try:
-        resp = session.get(api_url, headers=REQUEST_HEADERS, timeout=timeout)
-        if resp.status_code == 200:
-            data = resp.json()
-            if isinstance(data, dict) and data.get("stream_url"):
-                stream_path = data["stream_url"]
-                if stream_path.startswith(("http://", "https://")):
-                    return stream_path
-                return f"https://api.droploud.com{stream_path}"
+        if kinds:
+            guard()
+            mark_gate_write(url, guard=guard)
+            reply = session.post(
+                f"{api}/step", json={"session_id": session_id, "step": "email", "value": email, "consent": True},
+                headers=headers, timeout=timeout,
+            )
+            if reply.status_code != 200:
+                raise GateRejected(f"Droploud refused the email step (HTTP {reply.status_code})")
+        guard()
+        mark_gate_write(url, guard=guard)
+        reply = session.post(f"{api}/download", json={"session_id": session_id}, headers=headers, timeout=timeout)
     except requests.RequestException as exc:
-        _log_gate_failure("Droploud", url, exc)
-    return None
+        raise GateRejected("Droploud download request failed") from exc
+    if reply.status_code != 200:
+        raise GateRejected(f"Droploud did not unlock the download (HTTP {reply.status_code})")
+    try:
+        body = reply.json()
+    except ValueError as exc:
+        raise GateProtocolChanged("Droploud returned an unreadable download reply") from exc
+    cleaned = _clean_url(body.get("download_url")) if isinstance(body, dict) else None
+    if not cleaned or not is_fetchable(cleaned):
+        raise GateProtocolChanged("Droploud returned an unsafe download URL")
+    return cleaned
 
 
 GATERUSH_RE = re.compile(r"https?://(?:www\.)?gaterush\.me/([a-zA-Z0-9_-]+)", re.I)
+# The steps of a GateRush gate (gaterush.me/<slug>, read 2026-12-02): window.__GATE__ = {slug, ...,
+# steps: [{id: "email"|"soundcloud"|"instagram"|"spotify", allowSkip, data}]}. A step that allows
+# skipping is one the server does not wait for; gate-liquid.js posts the others:
+# email -> /save-email (name too when data.collectName), instagram/spotify -> /gate-step {stepId}.
+_GATERUSH_STEPS_RE = re.compile(r"window\.__GATE__\s*=\s*\{.*?\bsteps:\s*", re.S)
+GATERUSH_CLICK_THROUGH = frozenset({"instagram", "spotify"})
+
+
+def _gaterush_steps(text: str) -> list[dict]:
+    match = _GATERUSH_STEPS_RE.search(text)
+    try:
+        steps, _end = json.JSONDecoder().raw_decode(text, match.end()) if match else (None, 0)
+    except ValueError:
+        steps = None
+    if not isinstance(steps, list) or not all(isinstance(step, dict) for step in steps):
+        raise GateProtocolChanged("GateRush page has no gate steps")
+    return steps
 
 
 def resolve_gaterush_download_url(
     url: str, session: requests.Session, timeout: float = 10.0, config: Any | None = None, cancel=None
 ) -> str | None:
-    """Resolve direct audio download URL from GateRush fan gate link."""
-    config = _identity_for(config)
-    if not config.has_real_email():
-        raise GateProfileRequired(
-            "GateRush requires a real email; set it in Settings before downloading"
-        )
+    """A GateRush gate whose required steps HTTP can post; a SoundCloud step is the browser's.
 
+    GateRush records its SoundCloud step only in the callback of its own OAuth popup
+    (/auth/soundcloud): /gate-step answers 400 for it and /download 403 (seen 2026-12-02), so a
+    gate that requires one goes to the browser extension before anything is sent.
+    """
     match = GATERUSH_RE.search(url)
     if not match:
         return None
     slug = match.group(1)
+    text = _fetch_gate_page(url, session, timeout, "GateRush")
+    required = [step for step in _gaterush_steps(text) if not step.get("allowSkip")]
+    ids = [str(step.get("id") or "") for step in required]
+    if "soundcloud" in ids:
+        raise GateAuthenticationRequired(
+            "GateRush checks its SoundCloud step through a SoundCloud account connected in the browser"
+        )
+    if other := next((step for step in ids if step != "email" and step not in GATERUSH_CLICK_THROUGH), None):
+        raise GateManualActionRequired(f"GateRush step {other!r} requires browser completion")
+    config = _identity_for(config)
+    email_step = next((step for step in required if step.get("id") == "email"), None)
+    wants_name = bool(email_step and (email_step.get("data") or {}).get("collectName"))
+    if email_step and not config.has_real_email():
+        raise GateProfileRequired("GateRush requires a real email; set it in Settings before downloading")
+    if wants_name and not real_name(getattr(config, "user_name", "")):
+        raise GateManualActionRequired("the gate wants a name and the profile has none")
+    social = [step for step in ids if step in GATERUSH_CLICK_THROUGH]
+    if social and not getattr(config, "gate_social_actions", True):
+        raise GateSocialActionsDisabled("This GateRush gate requires social steps, but they are disabled")
+
+    csrf_tag = BeautifulSoup(text, "html.parser").find("meta", attrs={"name": "csrf-token"})
+    csrf = str(csrf_tag.get("content") or "") if csrf_tag else ""
+    headers = {**REQUEST_HEADERS, "Referer": url}
+    form_headers = {**headers, "X-CSRF-Token": csrf, "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8"}
+    email, name = config.user_email, real_name(getattr(config, "user_name", ""))
+
+    def profile_guard():
+        check_gate_action(config, cancel, profile=True)
+        if (config.user_email, real_name(getattr(config, "user_name", ""))) != (email, name):
+            raise GateProfileRequired("The gate profile changed before submission")
+
+    def post(path, data, guard):
+        guard()
+        mark_gate_write(url, guard=guard)
+        reply = session.post(f"https://gaterush.me/{path}/{slug}", data=data, headers=form_headers, timeout=timeout)
+        if reply.status_code != 200:
+            raise GateRejected(f"GateRush refused a step (HTTP {reply.status_code})")
+
     try:
-        headers = {**REQUEST_HEADERS, "Referer": url}
-        resp = session.get(url, headers=headers, timeout=timeout)
-        if resp.status_code == 200:
-            text = resp.text
-            csrf_m = re.search(r'name="_csrf"\s+value="([^"]+)"', text) or re.search(r'csrf-token.*content="([^"]+)"', text)
-            csrf = csrf_m.group(1) if csrf_m else ""
-            ajax_headers = {**headers, "X-CSRF-Token": csrf, "X-Requested-With": "XMLHttpRequest", "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8"}
-
-            # The email is what the download is for; the comment is posted in
-            # your name, so it goes only when you have said it may.
-            if getattr(config, "gate_social_actions", True):
-                check_gate_action(config, cancel, social=True)
-                comment = config.random_comment()
-                mark_gate_write(url, guard=lambda: check_gate_action(config, cancel, social=True))
-                session.post(f"https://gaterush.me/save-comment/{slug}", data={"commentText": comment, "_csrf": csrf}, headers=ajax_headers, timeout=timeout)
-            check_gate_action(config, cancel, profile=True)
-            email = config.user_email
-            mark_gate_write(url, guard=lambda: check_gate_action(config, cancel, profile=True))
-            session.post(f"https://gaterush.me/save-email/{slug}", data={"email": email, "_csrf": csrf}, headers=ajax_headers, timeout=timeout)
-
-            steps_m = re.findall(r'id["\']:\s*["\']([^"\']+)["\']', text)
-            # The scraped ids are unioned with the six stock providers because
-            # the regex misses steps rendered client-side; GateRush ignores a
-            # stepId the gate did not declare, so over-posting is harmless.
-            for st in set(steps_m) | {"instagram", "spotify", "youtube", "soundcloud", "email", "tiktok"}:
-                check_gate_action(config, cancel, profile=True)
-                session.post(f"https://gaterush.me/gate-step/{slug}", data={"stepId": st, "_csrf": csrf}, headers=ajax_headers, timeout=timeout)
-
-            dl_resp = session.get(f"https://gaterush.me/download/{slug}", headers=headers, allow_redirects=False, timeout=timeout)
-            if dl_resp.status_code in (301, 302) and dl_resp.headers.get("Location"):
-                return dl_resp.headers["Location"]
-            elif dl_resp.status_code == 200:
-                return f"https://gaterush.me/download/{slug}"
+        for step in ids:
+            if step == "email":
+                post("save-email", {**({"name": name} if wants_name else {}), "email": email, "_csrf": csrf},
+                     profile_guard)
+            else:
+                post("gate-step", {"stepId": step, "_csrf": csrf},
+                     lambda: check_gate_action(config, cancel, social=True))
+        check_gate_action(config, cancel)
+        download = session.get(
+            f"https://gaterush.me/download/{slug}", headers=headers, allow_redirects=False, timeout=timeout
+        )
     except requests.RequestException as exc:
-        _log_gate_failure("GateRush", url, exc)
-    return None
+        raise GateRejected("GateRush download request failed") from exc
+    if download.status_code in (301, 302, 303, 307, 308):
+        target = _clean_url(urllib.parse.urljoin(url, download.headers.get("Location") or ""))
+        if not target or not is_fetchable(target):
+            raise GateProtocolChanged("GateRush returned an unsafe download URL")
+        return target
+    if download.status_code == 200:
+        return f"https://gaterush.me/download/{slug}"
+    raise GateRejected(f"GateRush did not unlock the download (HTTP {download.status_code})")
 
 
 def resolve_mediafire_download_url(
@@ -888,7 +1067,7 @@ def resolve_gate_download_url(
 
     host = (urllib.parse.urlparse(url).hostname or "").lower()
     resolver = _RESOLVERS.get(host)
-    if resolver in (resolve_hypeddit_download_url, resolve_gaterush_download_url):
+    if resolver in (resolve_hypeddit_download_url, resolve_droploud_download_url, resolve_gaterush_download_url):
         return resolver(url, session, timeout, config, cancel=cancel)
     if resolver is not None:
         return resolver(url, session, timeout, config)

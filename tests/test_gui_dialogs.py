@@ -13,6 +13,7 @@ from dj_digger.soundcloud_errors import SoundCloudError
 pytest.importorskip('PySide6')
 from test_gui import (  # noqa: E402,F401
     FakeLink,
+    app,
     backend,
     extension,
     next_of,
@@ -157,9 +158,14 @@ def test_welcome_imports_the_profile_in_the_background_then_asks_the_basics(exte
 def test_welcome_skipped_everywhere_is_not_shown_again(extension, tmp_path):
     worker, events, *_ = extension
     worker.submit('welcome', {})
-    asked = answer_titles(events, worker, {'Welcome to dj-digger': None, 'Downloads and gates': None, 'Connect your browser': None},
+    prefilled = []
+    asked = answer_titles(events, worker, {'Welcome to dj-digger': None, 'Connect your browser': None,
+                                           'Downloads and gates': lambda q: prefilled.extend(
+                                               f['value'] for f in q['fields'] if f['name'] == 'user_name')},
                           lambda: worker.services.config.onboarded)
     assert asked == ['Welcome to dj-digger', 'Downloads and gates', 'Connect your browser']
+    assert prefilled == [''], 'the placeholder name is not offered as an answer'
+    assert worker.services.config.name_asked, 'Welcome asked for the name: the start does not ask again'
     welcome = []
     worker.submit('welcome', {})
     worker.submit('logs', {})  # a later action; Welcome would have asked before it
@@ -202,6 +208,69 @@ def test_ready_asks_for_welcome_only_until_done(tmp_path, monkeypatch):
         worker.close()
         worker.thread.join(timeout=10)
     assert flags == [True, False]
+
+
+@pytest.mark.parametrize('name', [None, 'Digger'])
+def test_an_install_still_named_music_listener_is_asked_once_at_start(tmp_path, monkeypatch, name):
+    """Saved or skipped, the name is asked for once; the browser pass then fills #email_name from the same config."""
+    import queue
+    import time
+
+    from dj_digger.config import DEFAULT_NAME, AppConfig
+    from dj_digger.gates import browser as gate_browser
+    from dj_digger.gui.backend import Backend
+    from dj_digger.services.runtime import ApplicationServices
+    from dj_digger.state import TrackState
+    for variable in ('XDG_DATA_HOME', 'XDG_CONFIG_HOME', 'XDG_CACHE_HOME', 'XDG_STATE_HOME'):
+        monkeypatch.setenv(variable, str(tmp_path / variable))
+    path = tmp_path / 'config.json'
+    path.write_text(json.dumps({'onboarded': True, 'user_name': DEFAULT_NAME}))
+    asked = []
+    for _ in range(2):
+        config = AppConfig(path)
+        events = queue.Queue()
+        worker = Backend(lambda kind, value: events.put((kind, value)),
+                         lambda: ApplicationServices(state=TrackState(tmp_path / 'test.sqlite'), config=config))
+        worker.submit('start')
+        ready = wait_event(events, 'ready')
+        asked.append(ready.get('askName'))
+        if ready.get('askName'):
+            worker.submit('gate_name', {})
+            question = wait_event(events, 'question')
+            values = {f['name']: f['value'] for f in question['fields']}
+            assert question['title'] == 'Downloads and gates' and values['user_name'] == ''
+            worker.answer(question['id'], None if name is None else dict(values, user_name=name))
+            deadline = time.monotonic() + 10
+            while not config.name_asked:
+                assert time.monotonic() < deadline
+                time.sleep(.05)
+            assert gate_browser._gate_name(worker.services.config) == name
+        worker.close()
+        worker.thread.join(timeout=10)
+    assert asked == [True, False]
+    saved = json.loads(path.read_text())
+    assert saved['name_asked'] is True and saved['user_name'] == (name or DEFAULT_NAME)
+
+
+@pytest.mark.parametrize('ready, asked', [({'welcome': True, 'askName': False}, ('welcome',)),
+                                          ({'welcome': False, 'askName': True}, ('gate_name',)),
+                                          ({'welcome': False, 'askName': False}, None)])
+def test_the_window_asks_for_welcome_or_the_name_once_it_is_up(app, tmp_path, ready, asked):
+    from PySide6.QtQml import QQmlApplicationEngine
+
+    from dj_digger.gui.bridge import Bridge
+
+    class PassiveBackend:
+        def __init__(self, emit):
+            self.calls = []
+
+        def submit(self, *args):
+            self.calls.append(args)
+
+    engine = QQmlApplicationEngine()
+    bridge = Bridge(engine, backend_factory=PassiveBackend, home_path=tmp_path)
+    bridge.receive('ready', ready)
+    assert bridge.backend.calls[1:] == ([asked] if asked else [])
 
 
 def test_connect_browser_says_so_while_the_extension_is_missing_then_names_the_browser(extension):
@@ -276,7 +345,7 @@ def test_settings_keep_a_browser_this_computer_lacks_and_fold_the_folder_lists(b
     worker.submit('settings', {})
     question = wait_event(events, 'question')
     fields = {f['name']: f for f in question['fields']}
-    assert fields['browser']['value'] == 'netsurf'
+    assert fields['browser']['value'] == 'netsurf' and fields['user_name']['value'] == ''
     assert fields['browser']['options'][-1] == ['netsurf', '{0} (not available on this computer)', 'netsurf']
     assert fields['section_folders']['collapsed'] is True and fields['gate_social_actions']['hint']
     names = [f['name'] for f in question['fields']]

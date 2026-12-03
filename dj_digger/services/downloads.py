@@ -159,7 +159,7 @@ def _is_hypeddit(url: str | None) -> bool:
 def _finished_in_browser(url: str | None) -> bool:
     """A gate the browser extension can carry on with when the HTTP flow cannot."""
 
-    return _is_hypeddit(url) or bool(url) and links_module.is_toneden_url(url)
+    return bool(url) and links_module.browser_gate_site(url) is not None
 
 
 def downloadable(track: Track, gate_url: str | None) -> bool:
