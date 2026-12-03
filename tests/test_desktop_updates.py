@@ -55,8 +55,11 @@ def test_installer_verified_before_native_handoff(os, arch, suffix, tmp_path, mo
     assert not list((tmp_path / 'updates').iterdir())
     asset['digest'] = 'sha256:' + hashlib.sha256(data).hexdigest()
     native = updates.installer(name, updates.installer_asset('1.8.0', name, [asset]), None)
-    assert Path(native[-1]).read_bytes() == data
-    assert native[:-1] == (['/usr/bin/open'] if os == 'darwin' else [])
+    if os == 'darwin':
+        assert native[0] == '/usr/bin/open'
+    else:
+        assert native[1] == f"/LOG={tmp_path / 'updates' / 'setup.log'}"
+    assert Path(native[1 if os == 'darwin' else 0]).read_bytes() == data
     with pytest.raises(ValueError, match='matching installer'):
         updates.installer_asset('1.8.0', name, [{**asset, 'browser_download_url': 'https://other.test/a'}])
 

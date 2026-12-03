@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-03 |
 | **Product version** | 1.8.0 (`pyproject.toml`); browser extension 1.5.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->3711<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->3713<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -53,7 +53,7 @@ text is never promoted into the map.
 | 2 | Product purpose and execution modes | 161–216 |
 | 2.1 | ↳ Problem and product boundary | 163–183 |
 | 2.2 | ↳ Execution modes | 184–216 |
-| 3 | User-visible capabilities | 217–1492 |
+| 3 | User-visible capabilities | 217–1494 |
 | 3.1 | ↳ Track collection | 219–251 |
 | 3.2 | ↳ Link classification and exports | 252–273 |
 | 3.3 | ↳ Track statuses | 274–284 |
@@ -61,58 +61,58 @@ text is never promoted into the map.
 | 3.5 | ↳ Downloads and local-file matching | 463–610 |
 | 3.6 | ↳ Store purchase assistance | 611–750 |
 | 3.7 | ↳ Local library, analysis and audio export | 751–960 |
-| 3.8 | ↳ Qt Quick desktop | 961–1492 |
-| 4 | System context and data flow | 1493–1539 |
-| 4.1 | ↳ Context diagram | 1495–1521 |
-| 4.2 | ↳ Collection-to-library flow | 1522–1539 |
-| 5 | Repository layout and component ownership | 1540–1633 |
-| 5.1 | ↳ Entry, orchestration, and models | 1542–1553 |
-| 5.2 | ↳ Network and external-system adapters | 1554–1586 |
-| 5.3 | ↳ Persistence, local media, and UI | 1587–1633 |
-| 6 | Runtime architecture and environments | 1634–1842 |
-| 6.1 | ↳ Runtime and dependencies | 1636–1664 |
-| 6.2 | ↳ Concurrency and lifecycle | 1665–1789 |
-| 6.3 | ↳ Local paths and environment variables | 1790–1842 |
-| 7 | Data model and persistence | 1843–2018 |
-| 7.1 | ↳ Domain objects and identity | 1845–1859 |
-| 7.2 | ↳ SQLite schema and invariants | 1860–1923 |
-| 7.3 | ↳ Crate persistence and deletion | 1924–1956 |
-| 7.4 | ↳ Configuration and credential stores | 1957–2018 |
-| 8 | Public interfaces and contracts | 2019–2113 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2021–2081 |
-| 8.2 | ↳ JSON and CSV summary input | 2082–2099 |
-| 8.3 | ↳ URL-opening contract | 2100–2113 |
-| 9 | Authentication and authorization | 2114–2194 |
-| 9.1 | ↳ SoundCloud authentication | 2116–2159 |
-| 9.2 | ↳ Gate action consent | 2160–2194 |
-| 10 | External integrations | 2195–2922 |
-| 10.1 | ↳ SoundCloud API and media | 2197–2218 |
-| 10.2 | ↳ Link hubs and download gates | 2219–2425 |
-| 10.2 · block | ↳ ↳ Hypeddit | 2233–2346 |
-| 10.2 · block | ↳ ↳ ToneDen | 2348–2406 |
-| 10.2 · block | ↳ ↳ Other resolvers | 2408–2417 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 2419–2425 |
-| 10.3 | ↳ Browsers and clipboard | 2426–2852 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 2853–2922 |
-| 11 | Security requirements and threat model | 2923–3170 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 2925–2943 |
-| 11.2 | ↳ Secret and personal-data handling | 2944–2962 |
-| 11.3 | ↳ File and mutation safety | 2963–2990 |
-| 11.4 | ↳ Browser-extension trust boundary | 2991–3170 |
-| 12 | Privacy, lifecycle, and retention | 3171–3286 |
-| 12.1 | ↳ Data stored locally | 3173–3229 |
-| 12.2 | ↳ Data sent to third parties | 3230–3267 |
-| 12.3 | ↳ User-controlled deletion | 3268–3286 |
-| 13 | Failure behavior and current limitations | 3287–3476 |
-| 13.1 | ↳ Error isolation and reporting | 3289–3316 |
-| 13.2 | ↳ Confirmed limitations | 3317–3476 |
-| 14 | Verification, CI, and release | 3477–3672 |
-| 14.1 | ↳ Offline and live test suites | 3479–3536 |
-| 14.2 | ↳ Continuous integration and publishing | 3537–3655 |
-| 14.3 | ↳ Specification-map verification | 3656–3672 |
-| 15 | References | 3673–3711 |
-| 15.1 | ↳ Primary implementation evidence | 3675–3696 |
-| 15.2 | ↳ User and historical documentation | 3697–3711 |
+| 3.8 | ↳ Qt Quick desktop | 961–1494 |
+| 4 | System context and data flow | 1495–1541 |
+| 4.1 | ↳ Context diagram | 1497–1523 |
+| 4.2 | ↳ Collection-to-library flow | 1524–1541 |
+| 5 | Repository layout and component ownership | 1542–1635 |
+| 5.1 | ↳ Entry, orchestration, and models | 1544–1555 |
+| 5.2 | ↳ Network and external-system adapters | 1556–1588 |
+| 5.3 | ↳ Persistence, local media, and UI | 1589–1635 |
+| 6 | Runtime architecture and environments | 1636–1844 |
+| 6.1 | ↳ Runtime and dependencies | 1638–1666 |
+| 6.2 | ↳ Concurrency and lifecycle | 1667–1791 |
+| 6.3 | ↳ Local paths and environment variables | 1792–1844 |
+| 7 | Data model and persistence | 1845–2020 |
+| 7.1 | ↳ Domain objects and identity | 1847–1861 |
+| 7.2 | ↳ SQLite schema and invariants | 1862–1925 |
+| 7.3 | ↳ Crate persistence and deletion | 1926–1958 |
+| 7.4 | ↳ Configuration and credential stores | 1959–2020 |
+| 8 | Public interfaces and contracts | 2021–2115 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2023–2083 |
+| 8.2 | ↳ JSON and CSV summary input | 2084–2101 |
+| 8.3 | ↳ URL-opening contract | 2102–2115 |
+| 9 | Authentication and authorization | 2116–2196 |
+| 9.1 | ↳ SoundCloud authentication | 2118–2161 |
+| 9.2 | ↳ Gate action consent | 2162–2196 |
+| 10 | External integrations | 2197–2924 |
+| 10.1 | ↳ SoundCloud API and media | 2199–2220 |
+| 10.2 | ↳ Link hubs and download gates | 2221–2427 |
+| 10.2 · block | ↳ ↳ Hypeddit | 2235–2348 |
+| 10.2 · block | ↳ ↳ ToneDen | 2350–2408 |
+| 10.2 · block | ↳ ↳ Other resolvers | 2410–2419 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 2421–2427 |
+| 10.3 | ↳ Browsers and clipboard | 2428–2854 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 2855–2924 |
+| 11 | Security requirements and threat model | 2925–3172 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 2927–2945 |
+| 11.2 | ↳ Secret and personal-data handling | 2946–2964 |
+| 11.3 | ↳ File and mutation safety | 2965–2992 |
+| 11.4 | ↳ Browser-extension trust boundary | 2993–3172 |
+| 12 | Privacy, lifecycle, and retention | 3173–3288 |
+| 12.1 | ↳ Data stored locally | 3175–3231 |
+| 12.2 | ↳ Data sent to third parties | 3232–3269 |
+| 12.3 | ↳ User-controlled deletion | 3270–3288 |
+| 13 | Failure behavior and current limitations | 3289–3478 |
+| 13.1 | ↳ Error isolation and reporting | 3291–3318 |
+| 13.2 | ↳ Confirmed limitations | 3319–3478 |
+| 14 | Verification, CI, and release | 3479–3674 |
+| 14.1 | ↳ Offline and live test suites | 3481–3538 |
+| 14.2 | ↳ Continuous integration and publishing | 3539–3657 |
+| 14.3 | ↳ Specification-map verification | 3658–3674 |
+| 15 | References | 3675–3713 |
+| 15.1 | ↳ Primary implementation evidence | 3677–3698 |
+| 15.2 | ↳ User and historical documentation | 3699–3713 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -1225,7 +1225,8 @@ the running Python environment and retains its GUI/analysis extras when upgradin
 to the displayed version after confirming a non-yanked wheel is published on PyPI.
 The uv installation reopens after a successful or failed upgrade. A packaged Windows x64 or macOS arm64/Intel app downloads
 its exact release asset, verifies the published SHA-256 and size, closes the app
-and opens the native installer or disk image. The interactive Windows installer
+and opens the native installer or disk image; the Windows installer writes its log to `setup.log` in the
+update download folder. The interactive Windows installer
 offers to launch the installed app on its completion page. Silent installs and
 cancelled wizards skip that launch. The old desktop releases its data-directory
 lock and Windows app mutex before invoking Setup. At the next desktop startup
@@ -1470,7 +1471,8 @@ and restarts it within seconds, so install and uninstall first rename the runnin
 end the host and analysis-helper processes started from the installation folder (a same-named process from another
 folder keeps running; none running is not an error), and copy the new host last; the extension reconnects to it.
 A failed rename or a process still running stops setup before any file changes and puts the host back. The parked
-copy is deleted only after a successful install, and a cancelled or failed install renames it back. Platform acceptance status belongs in the desktop
+copy is deleted only after a successful install, and a cancelled or failed install renames it back. Setup first deletes
+the installed `dj_sc_digger-*.dist-info` metadata, which would otherwise let an upgraded app report the old version. Platform acceptance status belongs in the desktop
 implementation record, not an inference from the presence of these build recipes.
 
 macOS packaging builds separate native arm64 and x86_64 test DMGs on macOS 15

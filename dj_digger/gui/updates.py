@@ -168,4 +168,6 @@ def installer(name, asset, cancel):
         os.replace(temporary, output)
     finally:
         temporary.unlink(missing_ok=True)
-    return ['/usr/bin/open', str(output)] if sys.platform == 'darwin' else [str(output)]
+    if sys.platform == 'darwin':
+        return ['/usr/bin/open', str(output)]
+    return [str(output), f'/LOG={directory / "setup.log"}']

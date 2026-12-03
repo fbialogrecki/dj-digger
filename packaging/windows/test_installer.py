@@ -128,6 +128,11 @@ def main():
             assert_ready(start_host(host_path, env, processes))
             smoke()
 
+            # An older release's metadata sorts first; the upgrade must remove it or the app reports that version.
+            stale = destination / '_internal/dj_sc_digger-0.0.1.dist-info'
+            stale.mkdir()
+            (stale / 'METADATA').write_text('Metadata-Version: 2.1\nName: dj-sc-digger\nVersion: 0.0.1\n', encoding='utf-8')
+
             # Upgrade while the browser runs the host and keeps restarting it.
             host = start_host(host_path, env, processes)
             assert_ready(host)
@@ -140,6 +145,8 @@ def main():
             assert browser.refused, 'no restart attempt fell between parking the old host and copying the new'
             assert_installed()
             assert filecmp.cmp(host_path, BUNDLED_HOST, shallow=False)
+            assert not stale.exists()
+            assert len(list((destination / '_internal').glob('dj_sc_digger-*.dist-info'))) == 1
             assert_ready(start_host(host_path, env, processes))
             smoke()
 

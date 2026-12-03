@@ -32,6 +32,9 @@ Name: "polish"; MessagesFile: "compiler:Languages\Polish.isl"
 HostNotStopped=The dj-digger browser-extension host in this folder could not be moved aside or stopped. Close the browser and try again.
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
+[InstallDelete]
+; An upgrade over a folder keeps the old metadata, from which the app would read the old version.
+Type: filesandordirs; Name: "{app}\_internal\dj_sc_digger-*.dist-info"
 [Files]
 Source: "..\..\dist\dj-digger\*"; DestDir: "{app}"; Excludes: "\dj-digger-host.exe"; Flags: ignoreversion recursesubdirs createallsubdirs
 ; Last: until it exists the browser cannot start a host that would lock the libraries being replaced.
