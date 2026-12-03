@@ -42,6 +42,9 @@ try:
             path, status, _ = setup.diagnostics_snapshot()
             print(path.name if path else '', status, sep='|')
             continue
+        elif action == 'dropped':
+            print(setup._current_handler().dropped)
+            continue
         elif action == 'hold':
             with setup._current_handler().locked_directory():
                 print('held')
@@ -99,9 +102,10 @@ def test_sessions_share_size_rotation_and_midnight(tmp_path):
         segments = {path: path.read_bytes() for path in logs.glob('*.log')}
         assert len(segments) > 2 and all(len(data) <= 400 for data in segments.values())
         contents = b''.join(segments.values())
-        for tag in ('a', 'b'):
-            for index in range(40):
-                assert contents.count(f'burst-{tag}-{index};'.encode()) == 1
+        # A record that waits over the lock's 0.25 s is dropped and counted, never lost silently.
+        for tag, child in (('a', first), ('b', second)):
+            counts = [contents.count(f'burst-{tag}-{index};'.encode()) for index in range(40)]
+            assert set(counts) <= {0, 1} and counts.count(0) == int(exchange(child, 'dropped'))
 
         for child, marker in ((first, 'first-new-day'), (second, 'second-new-day')):
             assert exchange(child, 'day 2026-01-02') == 'ok'
