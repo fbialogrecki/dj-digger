@@ -70,6 +70,10 @@ button.play:hover:not(:disabled), button.play:active:not(:disabled) {
 button.play:disabled { background: var(--hover); color: var(--disabled); }
 
 [hidden] { display: none !important; }
+/* The record is the button to the app: no hover fill, its own corners for the focus ring. */
+button.tile, button.tile:hover:not(:disabled), button.tile:active:not(:disabled) { display: block; background: none; border-radius: 12px; }
+button.tile:active:not(:disabled) { transform: scale(.98); }
+button.tile:disabled { cursor: default; }
 
 /* Seek bar: the desktop's position, run on by the panel's own clock between the app's updates. */
 .seek { display: grid; gap: 2px; margin-top: -6px; }

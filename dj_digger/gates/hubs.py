@@ -195,7 +195,13 @@ def inspect_link_page(
     for pair in found:
         unique.setdefault(pair[0], pair)
     keep_original, recognized = _classify_link_page(soup, hypeddit, bool(unique))
+    if hypeddit is None and "smartlink" in (store_for_url(url), store_for_url(landed)):
+        # A smart link's "Download" is the iTunes or Beatport button, never a free file.
+        keep_original, recognized = False, bool(unique)
     gate_urls = hypeddit.nested_gates if hypeddit else ()
+    if hypeddit and hypeddit.kind in {"gate", "hybrid", "challenge"} and store_for_url(url) == "smartlink":
+        # A short link straight to a Hypeddit gate: the gate is the route, the smart link never is.
+        gate_urls = (*gate_urls, landed)
     return LinkPageInspection(
         tuple(unique.values()), gate_urls, keep_original, recognized
     )

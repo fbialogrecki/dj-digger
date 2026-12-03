@@ -94,8 +94,9 @@ let coverObject = "";
 let dragging = false; // the seek bar is in the person's hand: the clock leaves it alone
 let offer = null;
 let pageUrl = "";
-let waiting = false;
+let waiting = ""; // the op of the click the background is still answering
 let result = "";
+let known = false; // storage is read: until then the app's state is unknown, so Open is not flashed
 const actionStatus = {
   accepted: "Importing in dj-digger…", sent: "Sent to dj-digger", busy: "dj-digger is busy. Try again.",
   update: "Update dj-digger to use this action.", "launch-failed": "Could not start dj-digger.",
@@ -127,15 +128,21 @@ function render(s) {
   $("gatesText").textContent = needs === 1 ? "1 gate needs you" : `${needs} gates need you`;
   $("install").hidden = !missing;
   const done = result === "accepted" || result === "sent";
-  $("import").hidden = missing;
-  $("launchButton").textContent = s ? "Show dj-digger" : "Open dj-digger";
-  $("launchButton").disabled = waiting;
+  // Open only while the app is gone; once it runs, the record is the way to it.
+  $("launchButton").hidden = !known || !!s;
+  $("launchButton").disabled = !!waiting;
+  const go = s ? "Show dj-digger" : "Open dj-digger";
+  $("record").setAttribute("aria-label", go);
+  $("record").title = go;
+  $("record").disabled = !!waiting || missing;
   $("importButton").textContent = offer === "profile" ? "Import all playlists of this profile" : "Import this playlist into dj-digger";
   $("importButton").hidden = !offer || done;
-  $("importButton").disabled = waiting;
-  const note = waiting ? (s ? "Sending to dj-digger…" : "Opening dj-digger…") : actionStatus[result] ?? "";
+  $("importButton").disabled = !!waiting;
+  // Showing a running app says nothing while it waits: a card would shrink the record under the pointer.
+  const note = !waiting ? actionStatus[result] ?? "" : !s ? "Opening dj-digger…" : waiting === "import" ? "Sending to dj-digger…" : "";
   $("importDone").textContent = note;
   $("importDone").hidden = !note;
+  $("import").hidden = missing || ["launchButton", "importButton", "importDone"].every((id) => $(id).hidden);
   const job = s?.jobs;
   $("job").hidden = !job?.busy;
   if (job?.busy) {
@@ -221,15 +228,17 @@ async function refreshTabs() {
   } finally { readingTabs = false; }
 }
 async function act(request) {
-  waiting = true;
+  waiting = request.op;
   result = "";
   render(state);
   const answer = await ask(request);
-  waiting = false;
+  waiting = "";
   result = answer?.code ?? "timeout";
+  if (result === "opened") window.close(); // the app's window is in front; "attention" stays to say where it is
   render(state);
 }
-$("launchButton").addEventListener("click", () => act({ op: "launch" }));
+// The background turns "launch" into showing the running app (activate.request) or starting it first.
+for (const id of ["launchButton", "record"]) $(id).addEventListener("click", () => act({ op: "launch" }));
 $("importButton").addEventListener("click", () => act({ op: "import", url: pageUrl }));
 $("art").addEventListener("load", () => $("art").classList.add("ready"));
 $("art").addEventListener("error", () => {
@@ -262,6 +271,7 @@ api.storage.session.onChanged.addListener((changes) => {
 render(null);
 api.storage.session.get(["djdPlayer", "djdStatus"]).then(({ djdPlayer, djdStatus }) => {
   missing = !!djdStatus?.missing;
+  known = true;
   render(djdPlayer);
   refreshTabs();
 });

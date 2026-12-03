@@ -67,7 +67,7 @@ def library(tmp_path, monkeypatch):
         return db.load_crate(source)
 
     @contextmanager
-    def start(get, *, enabled=True):
+    def start(get, *, enabled=True, put=None):
         events = queue.Queue()
         emitted = []
 
@@ -78,7 +78,11 @@ def library(tmp_path, monkeypatch):
         def session(*, max_retries=5):
             def request(url, **kwargs):
                 return get(max_retries == 0, url, kwargs)
-            return SimpleNamespace(get=request, close=lambda: None)
+
+            def write(url, **kwargs):
+                assert put is not None and max_retries, 'unexpected SoundCloud write'
+                return put(url, kwargs)
+            return SimpleNamespace(get=request, put=write, close=lambda: None)
 
         monkeypatch.setattr(soundcloud, 'create_requests_session', session)
         backend = desktop.Backend(emit, lambda: ApplicationServices(state=state, config=AppConfig()),
@@ -846,12 +850,22 @@ REMOVAL_A, REMOVAL_B = SOURCES[:2]
 REMOVAL_MEMBERS = (3, 1, 2)
 REMOVAL_ARGS = dict(track=f'{PROFILE}/track-1', account=PROFILE, destination=REMOVAL_A)
 UNCERTAIN = 'Could not confirm the removal on SoundCloud'
+# Remove's SoundCloud half up to the browser command: its own reads, the refused API attempt, the fallback's rereads.
+FALLBACK_READS = ['/me', '/tracks', '/playlists/1', '/me', '/playlists/1', '/playlists/1', '/me', '/playlists/1']
 
 
-def begin_removal(backend, peer, view, **selection):
-    backend.services.browser_link = peer.listener
-    return asyncio.run_coroutine_threadsafe(backend.action_remove_from_soundcloud(
-        {'generation': view['generation'], 'keys': ['1'], **selection}), backend.loop)
+def begin_removal(backend, peer, source=REMOVAL_A):
+    """The SoundCloud half of Remove once its local half committed (``removal_library.mark``), as Remove runs it.
+    The fixture's SoundCloud refuses the API write, so these exercise the browser-extension fallback."""
+    backend.services.browser_link = peer.listener if peer else None  # None: the API path needs no browser
+    return asyncio.run_coroutine_threadsafe(backend.push_soundcloud_removals(source, [track(1)]), backend.loop)
+
+
+def refused(url, request):
+    assert url == soundcloud.API_ROOT + '/playlists/1'
+    assert request['json'] == {'playlist': {'tracks': [3, 2]}}
+    assert request['headers'] == {'Authorization': 'OAuth FIXTURE-REMOVAL'} and request['allow_redirects'] is False
+    return FakeResponse(403)
 
 
 def removal_request(peer):
@@ -862,8 +876,11 @@ def removal_request(peer):
 
 
 @pytest.fixture
-def removal_library(library, tmp_path):
+def removal_library(library, tmp_path, monkeypatch):
     db, seed, start = library
+    opened = []
+    # A test never starts a real browser; this one stays closed unless a test opens it.
+    monkeypatch.setattr('dj_digger.browser.open_url', lambda url, browser: opened.append(url) and False)
     auth.save_token('FIXTURE-REMOVAL', 'artist', 7)
     file = tmp_path / 'track-1.wav'
     file.write_bytes(b'local audio fixture')
@@ -892,7 +909,14 @@ def removal_library(library, tmp_path):
                 aliases=db.playlist_aliases(), generations=db.snapshot_generations(), contents=file.read_bytes(),
             )
 
-    return SimpleNamespace(db=db, start=start, rows=rows)
+    def mark(source=REMOVAL_A):
+        """Remove's local half for track 1, before the backend starts and snapshots generations."""
+        assert db.set_removed_tracks(source, db.crate_generation(source), ['1'], True) is not None
+
+    def start_refusing(get, **kwargs):
+        return start(get, **{'put': refused, **kwargs})
+
+    return SimpleNamespace(db=db, start=start_refusing, rows=rows, mark=mark, opened=opened)
 
 
 def removal_api(path, request, *, members=REMOVAL_MEMBERS, account=None, track_fields=None, **playlist_fields):
@@ -911,12 +935,22 @@ def removal_api(path, request, *, members=REMOVAL_MEMBERS, account=None, track_f
 @pytest.mark.parametrize('winner', ['remove', 'startup', 'unconfirmed', 'unchanged-postcheck'])
 def test_removal_races_startup_refresh_in_both_commit_orders(removal_library, removal_peer, monkeypatch, winner):
     db, start, rows = removal_library.db, removal_library.start, removal_library.rows
+    removal_library.mark()
     old = rows()
     settled = [row for row in old.overlay_a if row[2] != '1']
-    startup_record = committed = removal_view = None
+    startup_record = committed = None
     refresh_entered, release_refresh, postcheck_entered, release_postcheck = (threading.Event() for _ in range(4))
+    gate_entered, release_gate = threading.Event(), threading.Event()
     requests_seen, cas_results = [], []
     remember = db.remember_collection
+    cooldown = desktop.Backend.wait_for_refresh_cooldown
+
+    async def gated(self, cancel):
+        # Hold the startup pass before it takes the read lock, which the API write attempt takes too.
+        if not gate_entered.is_set():
+            gate_entered.set()
+            await self.io(release_gate.wait, 5)
+        await cooldown(self, cancel)
 
     def observe(*args, **kwargs):
         result = remember(*args, **kwargs)
@@ -938,31 +972,27 @@ def test_removal_races_startup_refresh_in_both_commit_orders(removal_library, re
             assert release_refresh.wait(5)
             return playlist(1, (*REMOVAL_MEMBERS, 99), title='Different stale server title')
         requests_seen.append(path)
-        if path == '/playlists/1' and requests_seen.count(path) == 3:
+        if path == '/playlists/1' and requests_seen.count(path) == 5:
             postcheck_entered.set()
             assert release_postcheck.wait(5)
             if winner != 'unchanged-postcheck':
                 return removal_api(path, request, members=(3, 2))
         return removal_api(path, request)
 
+    monkeypatch.setattr(desktop.Backend, 'wait_for_refresh_cooldown', gated)
     monkeypatch.setattr(db, 'remember_collection', observe)
     with start(get) as (backend, wait, settle, emitted):
         try:
-            assert refresh_entered.wait(5)
+            assert gate_entered.wait(5)
             backend.submit('load', {'source': REMOVAL_A})
             view = wait('view')
-            future = begin_removal(backend, removal_peer, view)
-            question = wait('question')
-            assert question['ok'] == 'Remove from SoundCloud'
-            assert {f['name']: f['value'] for f in question['fields']} == {
-                'track': 'Verified track', 'playlist': 'Server playlist title', 'account': PROFILE,
-                'browser': 'Fixture browser',
-            }
-            assert requests_seen == ['/me', '/tracks', '/playlists/1']
-            assert not removal_peer.sessions and not removal_peer.socket.poll(0)
-            backend.answer(question['id'], {})
+            future = begin_removal(backend, removal_peer)
             rid = removal_request(removal_peer)
-            assert requests_seen == ['/me', '/tracks', '/playlists/1', '/me', '/playlists/1']
+            assert requests_seen == ['/me', '/tracks', '/playlists/1', '/me', '/playlists/1', '/playlists/1',
+                                     '/me', '/playlists/1']
+            # The refused API attempt released the read lock; the startup read starts while the browser works.
+            release_gate.set()
+            assert refresh_entered.wait(5)
             if winner == 'unconfirmed':
                 removal_peer.send(dict(id=rid, ok=False, error={'code': 'unconfirmed'}))
             else:
@@ -993,42 +1023,41 @@ def test_removal_races_startup_refresh_in_both_commit_orders(removal_library, re
         finally:
             release_postcheck.set()
             release_refresh.set()
+            release_gate.set()
         settle()
         assert not removal_peer.socket.poll(0) and not removal_peer.connection._sessions
         saved = db.load_crate(REMOVAL_A)
         current = rows()
         assert saved['title'] == 'Local rename 1' and saved['renamed']
-        assert saved['removed_track_keys'] == ['97'] and saved['tracks'][0]['description'] == 'Cached metadata'
+        assert saved['tracks'][0]['description'] == 'Cached metadata'
         assert (vars(current) | {'a': old.a, 'overlay_a': old.overlay_a}) == vars(old)
         assert 'startup hydrate 99' in requests_seen
         messages = [value['text'] for kind, value in emitted if kind == 'message']
-        views = [value for kind, value in emitted if kind == 'view']
         assert 'error' not in {kind for kind, _ in emitted}
         if winner == 'remove':
             assert cas_results[0][0] and cas_results[0][1] is not None and cas_results[1:] == [(False, None)]
             assert current == committed and [row['id'] for row in saved['tracks']] == [3, 2]
-            assert current.overlay_a == settled
+            assert saved['removed_track_keys'] == ['97'] and current.overlay_a == settled
             assert saved['new_track_keys'] == ['2', '98']
-            assert views == [view, removal_view] and messages == ['Track removed from SoundCloud']
+            assert messages == ['Removed from SoundCloud: {0}']
         else:
             assert cas_results[0][0] is False and cas_results[0][1] is not None
             assert cas_results[1:] == ([(True, None)] if winner == 'startup' else [])
             assert [row['id'] for row in saved['tracks']] == [3, 1, 2, 99]
-            assert current.overlay_a == settled
-            assert views == [view] and not messages and backend.generation == view['generation']
+            assert saved['removed_track_keys'] == ['97', '1'] and current.overlay_a == settled
+            assert not messages and backend.generation == view['generation']
 
 
 @pytest.mark.parametrize('case', [
-    'no-capability', 'invalid-capability', 'no-permissions', 'stale-view', 'no-selection', 'multiple-selection',
-    'foreign', 'unknown-owner', 'missing-id', 'partial', 'local', 'snapshot', 'private-link', 'alias', 'overlay-only',
-    'duplicate-target', 'server-duplicate', 'server-missing', 'partial-server', 'foreign-server', 'destination',
-    'wrong-me', 'wrong-track',
+    'foreign', 'unknown-owner', 'missing-id', 'partial', 'private-link', 'alias', 'not-removed', 'duplicate-target',
+    'server-duplicate', 'partial-server', 'foreign-server', 'destination', 'wrong-me', 'wrong-track',
 ])
-def test_removal_refuses_before_prompt_or_session(removal_library, removal_peer, case):
+def test_removal_refuses_before_any_write(removal_library, removal_peer, case):
     db, start, rows = removal_library.db, removal_library.start, removal_library.rows
+    if case != 'not-removed':
+        removal_library.mark()
     raw = db.load_crate(REMOVAL_A)
-    source = {'local': 'local-playlist:test', 'snapshot': 'sc-snapshot:test',
-              'private-link': REMOVAL_A + '/s-FIXTURE'}.get(case, REMOVAL_A)
+    source = REMOVAL_A + '/s-FIXTURE' if case == 'private-link' else REMOVAL_A
     if case == 'alias':
         db.delete_crate(REMOVAL_A)
         db.link_playlist_alias(1, REMOVAL_B, db.snapshot_generations())
@@ -1039,9 +1068,6 @@ def test_removal_refuses_before_prompt_or_session(removal_library, removal_peer,
                 'partial': {'partial': True}}.get(case, {}), source=source)
     db.save_crate(raw)
     before = rows(), db.load_crate(source)
-    if case in ('no-capability', 'invalid-capability', 'no-permissions'):
-        removal_peer.update(**{'no-capability': {'playlistRemove': None}, 'invalid-capability': {'playlistRemove': 1},
-                               'no-permissions': {'permissions': False}}[case])
     seen = []
 
     def get(startup, url, request):
@@ -1050,23 +1076,18 @@ def test_removal_refuses_before_prompt_or_session(removal_library, removal_peer,
         seen.append(path)
         fields = {'partial-server': {'next_href': 'https://fixture.invalid/unread'}, 'foreign-server': {'user_id': 8},
                   'destination': {'permalink_url': REMOVAL_B}, 'server-duplicate': {'members': (3, 1, 2, 1)},
-                  'server-missing': {'members': (3, 2)},
                   'wrong-me': {'account': {'id': 8, 'permalink_url': PROFILE}},
                   'wrong-track': {'track_fields': {'permalink_url': f'{PROFILE}/wrong-track'}}}.get(case, {})
         assert fields, 'local refusal should precede API reads'
         return removal_api(path, request, **fields)
 
-    with start(get, enabled=False) as (backend, wait, _, emitted):
+    with start(get, enabled=False, put=None) as (backend, wait, _, emitted):
         backend.submit('load', {'source': source})
-        view = wait('view')
-        if case in ('unknown-owner', 'missing-id'):
-            assert next(item for item in backend.saved_playlists if item['source'] == source)['verifyOwner']
-        selection = {'stale-view': {'generation': view['generation'] - 1}, 'no-selection': {'keys': []},
-                     'multiple-selection': {'keys': ['1', '2']}, 'overlay-only': {'keys': ['98']}}.get(case, {})
-        with pytest.raises(Cancelled if case == 'stale-view' else ValueError):
-            begin_removal(backend, removal_peer, view, **selection).result(5)
+        wait('view')
+        with pytest.raises(ValueError):
+            begin_removal(backend, removal_peer, source).result(5)
         expected_reads = {'wrong-me': ['/me'], 'wrong-track': ['/me', '/tracks']}
-        for server_case in ('server-duplicate', 'server-missing', 'partial-server', 'foreign-server', 'destination'):
+        for server_case in ('server-duplicate', 'partial-server', 'foreign-server', 'destination'):
             expected_reads[server_case] = ['/me', '/tracks', '/playlists/1']
         assert seen == expected_reads.get(case, [])
         assert (rows(), db.load_crate(source)) == before
@@ -1075,7 +1096,8 @@ def test_removal_refuses_before_prompt_or_session(removal_library, removal_peer,
 
 
 @pytest.mark.parametrize('expected_last', [True, False])
-def test_removal_rejects_conflicting_track_rows_before_consent(removal_library, removal_peer, expected_last):
+def test_removal_rejects_conflicting_track_rows_before_any_write(removal_library, removal_peer, expected_last):
+    removal_library.mark()
     old = removal_library.rows()
     expected = dict(id=1, title='Verified track', permalink_url=REMOVAL_ARGS['track'])
     other = dict(expected, permalink_url=f'{PROFILE}/another-track')
@@ -1091,10 +1113,11 @@ def test_removal_rejects_conflicting_track_rows_before_consent(removal_library, 
             return FakeResponse(payload=payload)
         return removal_api(path, request)
 
-    with removal_library.start(get, enabled=False) as (backend, wait, _, emitted):
+    with removal_library.start(get, enabled=False, put=None) as (backend, wait, _, emitted):
         backend.submit('load', {'source': REMOVAL_A})
+        wait('view')
         with pytest.raises(ValueError, match='could not confirm the selected track'):
-            begin_removal(backend, removal_peer, wait('view')).result(5)
+            begin_removal(backend, removal_peer).result(5)
         assert seen == ['/me', '/tracks']
         assert removal_library.rows() == old
         assert not removal_peer.sessions and not removal_peer.socket.poll(0)
@@ -1103,8 +1126,9 @@ def test_removal_rejects_conflicting_track_rows_before_consent(removal_library, 
         assert backend.services.client.hydrate_tracks([1])[0].permalink_url == payload[-1]['permalink_url']
 
 
-@pytest.mark.parametrize('change', ['capability', 'permissions', 'cancel', 'account', 'view'])
+@pytest.mark.parametrize('change', ['capability', 'permissions', 'cancel', 'account'])
 def test_removal_refuses_change_processed_while_waiting_to_write(removal_library, removal_peer, monkeypatch, change):
+    removal_library.mark()
     old = removal_library.rows()
     connection = removal_peer.connection
     waiting, resume = threading.Event(), threading.Event()
@@ -1126,11 +1150,10 @@ def test_removal_refuses_change_processed_while_waiting_to_write(removal_library
     monkeypatch.setattr(connection, '_send_nowait', observe)
     with removal_library.start(get, enabled=False) as (backend, wait, _, emitted):
         backend.submit('load', {'source': REMOVAL_A})
-        task = begin_removal(backend, removal_peer, wait('view'))
-        question = wait('question')
+        wait('view')
+        task = begin_removal(backend, removal_peer)
         try:
-            backend.answer(question['id'], {})
-            assert waiting.wait(1) and len(removal_peer.sessions) == 1
+            assert waiting.wait(5) and len(removal_peer.sessions) == 1
             if change == 'capability':
                 removal_peer.update(playlistRemove=None)
             elif change == 'permissions':
@@ -1151,9 +1174,6 @@ def test_removal_refuses_change_processed_while_waiting_to_write(removal_library
                     auth.save_token('FIXTURE-REMOVAL', 'artist', 7)
                 finally:
                     lock.release()
-            else:
-                backend.submit('load', {'source': REMOVAL_B})
-                assert wait('view')['source'] == REMOVAL_B
             assert not removal_peer.socket.poll(0)
         finally:
             resume.set()
@@ -1161,34 +1181,31 @@ def test_removal_refuses_change_processed_while_waiting_to_write(removal_library
             with pytest.raises(Cancelled):
                 task.result(5)
         else:
-            with pytest.raises(ValueError, match=UNCERTAIN if change == 'view' else 'browser connection changed'):
+            with pytest.raises(ValueError, match='browser connection changed'):
                 task.result(5)
         assert not removal_peer.socket.poll(0) and not connection._sessions and not connection._pending
         assert removal_library.rows() == old
-        assert paths == ['/me', '/tracks', '/playlists/1', '/me', '/playlists/1']
-        assert [kind for kind, _ in emitted if kind in ('view', 'message')] == (
-            ['view', 'view'] if change == 'view' else ['view'])
+        assert paths == FALLBACK_READS
+        assert [kind for kind, _ in emitted if kind in ('view', 'message')] == ['view']
 
 
 def test_removal_write_error_after_admission_is_uncertain_even_with_cancel(removal_library, removal_peer, monkeypatch):
+    removal_library.mark()
     old = removal_library.rows()
     connection = removal_peer.connection
     with removal_library.start(lambda _, url, request: removal_api(url.removeprefix(soundcloud.API_ROOT), request),
                                enabled=False) as (backend, wait, _, emitted):
         backend.submit('load', {'source': REMOVAL_A})
-        task = begin_removal(backend, removal_peer, wait('view'))
-        question = wait('question')
-        handle = backend.services.operations.visible
-        assert handle is not None
+        wait('view')
         attempted = []
 
         def fail_write(data):
             attempted.append(json.loads(data[4:].tobytes())['cmd'])
-            handle.cancel.set()
+            backend.services.operations.visible.cancel.set()
             raise OSError('fixture write error')
 
         monkeypatch.setattr(connection, '_send_nowait', fail_write)
-        backend.answer(question['id'], {})
+        task = begin_removal(backend, removal_peer)
         with pytest.raises(ValueError, match=UNCERTAIN):
             task.result(5)
         assert attempted == ['playlist.removeTrack']
@@ -1197,12 +1214,15 @@ def test_removal_write_error_after_admission_is_uncertain_even_with_cancel(remov
         assert [kind for kind, _ in emitted if kind in ('view', 'message')] == ['view']
 
 
-@pytest.mark.parametrize('change', ['dismiss', 'cancel', 'client', 'token', 'capability', 'restart', 'close', 'view',
-                                    'account', 'title', 'members', 'destination'])
-def test_removal_revalidates_approval_before_opening_a_session(removal_library, removal_peer, monkeypatch, change):
+@pytest.mark.parametrize('change', ['cancel', 'client', 'capability', 'close', 'account', 'title', 'members',
+                                    'destination'])
+def test_fallback_revalidates_after_the_refused_write(removal_library, removal_peer, monkeypatch, change):
+    """What changes while SoundCloud refuses the API write is checked again before the browser gets a command."""
+    removal_library.mark()
     old = removal_library.rows()
     requests_seen = []
     changed = threading.Event()
+    backend = None
 
     def get(startup, url, request):
         assert not startup
@@ -1213,40 +1233,35 @@ def test_removal_revalidates_approval_before_opening_a_session(removal_library, 
                   'destination': {'permalink_url': REMOVAL_B}}.get(change, {}) if changed.is_set() else {}
         return removal_api(path, request, **fields)
 
-    with removal_library.start(get, enabled=False) as (backend, wait, _, emitted):
-        backend.submit('load', {'source': REMOVAL_A})
-        view = wait('view')
-        future = begin_removal(backend, removal_peer, view)
-        question = wait('question')
-        assert not removal_peer.sessions and not removal_peer.socket.poll(0)
+    def put(url, request):
+        requests_seen.append('PUT')
         if change == 'cancel':
-            backend.submit('cancel')
+            backend.services.operations.visible.cancel.set()
         elif change == 'client':
             backend.services.adopt_login('FIXTURE-REMOVAL')
-        elif change == 'token':
-            monkeypatch.setenv('SOUNDCLOUD_OAUTH_TOKEN', 'FIXTURE-OTHER')
         elif change == 'capability':
             removal_peer.update(playlistRemove=None)
-        elif change == 'restart':
-            removal_peer.update(instance='new-instance')
         elif change == 'close':
             removal_peer.connection.close()
-        elif change == 'view':
-            backend.submit('load', {'source': REMOVAL_B})
-            assert wait('view')['source'] == REMOVAL_B
         changed.set()
-        if change != 'cancel':
-            backend.answer(question['id'], None if change == 'dismiss' else {})
-        with pytest.raises(Cancelled if change in ('dismiss', 'cancel', 'client', 'token') else ValueError):
-            future.result(5)
-        suffix = {'account': ['/me'], **dict.fromkeys(('title', 'members', 'destination'), ['/me', '/playlists/1'])}
-        assert requests_seen == ['/me', '/tracks', '/playlists/1', *suffix.get(change, [])]
+        return refused(url, request)
+
+    with removal_library.start(get, enabled=False, put=put) as (started, wait, _, emitted):
+        backend = started
+        backend.submit('load', {'source': REMOVAL_A})
+        wait('view')
+        with pytest.raises(Cancelled if change in ('cancel', 'client') else ValueError):
+            begin_removal(backend, removal_peer).result(5)
+        before_fallback = ['/me', '/tracks', '/playlists/1', '/me', '/playlists/1', 'PUT', '/playlists/1']
+        suffix = {'cancel': [], 'client': [], 'capability': [], 'close': [], 'members': [], 'account': ['/me']}
+        assert requests_seen == before_fallback + suffix.get(change, ['/me', '/playlists/1'])
         assert removal_library.rows() == old and not removal_peer.sessions
         if change != 'close':
             assert not removal_peer.socket.poll(0)
-        assert not [kind for kind, _ in emitted if kind == 'message']
-        assert [value['source'] for kind, value in emitted if kind == 'view'] == (
-            [REMOVAL_A, REMOVAL_B] if change == 'view' else [REMOVAL_A])
+        assert [value['text'] for kind, value in emitted if kind == 'message'] == (
+            ['Opening your browser to change the SoundCloud playlist…'] if change == 'close' else [])
+        # A connected browser is never started again; one whose connection just closed is (and stays closed here).
+        assert removal_library.opened == (['https://soundcloud.com'] if change == 'close' else [])
 
 
 @pytest.mark.parametrize('outcome', ['wrong-reply', 'concurrent-change', 'still-listed', 'disconnect', 'timeout',
@@ -1254,6 +1269,7 @@ def test_removal_revalidates_approval_before_opening_a_session(removal_library, 
 def test_dispatched_removal_never_retries_or_commits_without_confirmation(
         removal_library, removal_peer, monkeypatch, outcome):
     db, rows = removal_library.db, removal_library.rows
+    removal_library.mark()
     old = rows()
     postcheck = threading.Event()
     release = threading.Event()
@@ -1263,7 +1279,7 @@ def test_dispatched_removal_never_retries_or_commits_without_confirmation(
         assert not startup
         path = url.removeprefix(soundcloud.API_ROOT)
         paths.append(path)
-        if path == '/playlists/1' and paths.count(path) == 3:
+        if path == '/playlists/1' and paths.count(path) == 5:
             postcheck.set()
             if outcome in ('cancel-postcheck', 'switch-view'):
                 assert release.wait(5)
@@ -1274,13 +1290,11 @@ def test_dispatched_removal_never_retries_or_commits_without_confirmation(
     with removal_library.start(get, enabled=False) as (backend, wait, _, emitted):
         try:
             backend.submit('load', {'source': REMOVAL_A})
-            view = wait('view')
-            future = begin_removal(backend, removal_peer, view)
-            question = wait('question')
+            wait('view')
             if outcome == 'timeout':
                 ticks = iter((0, 26))
                 monkeypatch.setattr(soundcloud_playlists, 'monotonic', lambda: next(ticks))
-            backend.answer(question['id'], {})
+            future = begin_removal(backend, removal_peer)
             rid = removal_request(removal_peer)
             if outcome == 'disconnect':
                 removal_peer.socket.close()
@@ -1314,11 +1328,11 @@ def test_dispatched_removal_never_retries_or_commits_without_confirmation(
         if outcome != 'disconnect':
             assert not removal_peer.socket.poll(0)
         expected_postcheck = outcome in ('concurrent-change', 'still-listed', 'cancel-postcheck', 'switch-view')
-        assert paths.count('/playlists/1') == 2 + expected_postcheck
+        assert paths.count('/playlists/1') == 4 + expected_postcheck
         messages = [value['text'] for kind, value in emitted if kind == 'message']
         views = [value['source'] for kind, value in emitted if kind == 'view']
         if outcome in ('switch-view', 'concurrent-change'):
-            assert messages == ['Track removed from SoundCloud']
+            assert messages == ['Removed from SoundCloud: {0}']
             assert views == ([REMOVAL_A, REMOVAL_B] if outcome == 'switch-view' else [REMOVAL_A, REMOVAL_A])
             assert [row['id'] for row in db.load_crate(REMOVAL_A)['tracks']] == [3, 2]
             current = rows()
@@ -1420,59 +1434,226 @@ def test_a_waiting_page_hint_never_holds_up_close(library, monkeypatch):
     assert desktop.monotonic() - started < 5  # the context manager closed and joined the backend thread
 
 
-def pending_api(paths, before=(4, 3, 1, 2), after=(4, 3, 2)):
-    """SoundCloud for a pushed removal: track 4 was added there meanwhile, which must not block it."""
-    def get(startup, url, request):
+class SetServer:
+    """api-v2 for the owned set A: reads answer ``members``; an accepted whole-list save replaces them.
+    ``after_put`` is someone else's change landing right after our write."""
+
+    def __init__(self, members=REMOVAL_MEMBERS, *, status=200, fail=None, after_put=None):
+        self.members, self.status, self.fail, self.after_put = tuple(members), status, fail, after_put
+        self.paths, self.puts = [], []
+
+    def get(self, startup, url, request):
         path = url.removeprefix(soundcloud.API_ROOT)
         if startup:  # Sync's pull, through the startup pass's read-only client
             if path == '/tracks':
                 return metadata(request['params']['ids'])
             assert path == '/resolve' and request['params']['url'] == REMOVAL_A
-            return playlist(1, before, permalink_url=REMOVAL_A)
-        paths.append(path)
-        if path == '/playlists/1':
-            return removal_api(path, request, members=after if paths.count(path) > 2 else before)
-        return removal_api(path, request)
-    return get
+            return playlist(1, self.members, permalink_url=REMOVAL_A)
+        self.paths.append(path)
+        return removal_api(path, request, members=self.members)
+
+    def put(self, url, request):
+        assert url == soundcloud.API_ROOT + '/playlists/1' and request['allow_redirects'] is False
+        assert request['headers'] == {'Authorization': 'OAuth FIXTURE-REMOVAL'}
+        assert set(request['params']) == {'client_id'}
+        self.paths.append('PUT')
+        self.puts.append(request['json']['playlist']['tracks'])
+        if self.fail:
+            raise self.fail
+        if 200 <= self.status < 300:
+            self.members = tuple(self.puts[-1])
+            if self.after_put:
+                self.after_put(self)
+        return FakeResponse(self.status)
 
 
-@pytest.mark.parametrize('mode', ['auto', 'ask-remove', 'ask-keep', 'off', 'no-browser'])
-def test_local_remove_follows_the_sync_setting_to_soundcloud(removal_library, removal_peer, mode):
+API_REMOVAL = ['/me', '/tracks', '/playlists/1', '/me', '/playlists/1', 'PUT', '/playlists/1']
+
+
+@pytest.mark.parametrize('mode', ['auto', 'ask', 'off', ''])
+def test_one_remove_takes_the_track_out_here_and_on_soundcloud(removal_library, mode):
+    """The sync setting governs additions only: Remove on an owned set always changes SoundCloud too, through its
+    API and without the browser."""
     db, start = removal_library.db, removal_library.start
-    paths = []
-    with start(pending_api(paths), enabled=False) as (backend, wait, settle, emitted):
-        backend.services.config.playlist_sync = mode.split('-')[0] if mode != 'no-browser' else 'auto'
-        backend.services.browser_link = None if mode == 'no-browser' else removal_peer.listener
+    server = SetServer()
+    with start(server.get, enabled=False, put=server.put) as (backend, wait, settle, emitted):
+        backend.services.config.playlist_sync = mode
+        backend.services.browser_link = None
         backend.submit('load', {'source': REMOVAL_A})
         view = wait('view')
         backend.submit('remove', {'generation': view['generation'], 'keys': ['1']})
         question = wait('question')
-        offer = {f['name']: f['value'] for f in question['fields']}
-        assert offer == {'auto': {'soundcloud': 'Also removed on SoundCloud'},
-                         'ask': {'soundcloud': 'remove'}, 'off': {},
-                         'no': {'soundcloud': desktop.SOUNDCLOUD_REMOVAL_MANUAL}}[mode.split('-')[0]]
-        backend.answer(question['id'], {'ask-keep': {'soundcloud': 'keep'}, 'ask-remove': {'soundcloud': 'remove'}}.get(mode, {}))
-        if mode in ('auto', 'ask-remove'):
-            rid = removal_request(removal_peer)
-            removal_peer.send(dict(id=rid, ok=True, result={'destination': REMOVAL_A}))
-            assert wait('message') == {'text': 'Removed from SoundCloud: {0}', 'args': [1]}
+        assert question['title'] == 'Remove from playlist' and question['ok'] == 'Remove'
+        assert {f['name']: f['value'] for f in question['fields']} == {'soundcloud': 'Also removed on SoundCloud'}
+        backend.answer(question['id'], {})
+        assert wait('message') == {'text': 'Removed from SoundCloud: {0}', 'args': [1]}
         settle()
         saved = db.load_crate(REMOVAL_A)
-        if mode in ('auto', 'ask-remove'):
-            assert paths == ['/me', '/tracks', '/playlists/1', '/me', '/playlists/1', '/playlists/1']
-            assert [row['id'] for row in saved['tracks']] == [3, 2] and saved['removed_track_keys'] == ['97']
-        else:
-            assert not paths and not removal_peer.socket.poll(0)
-            assert [row['id'] for row in saved['tracks']] == [3, 1, 2] and saved['removed_track_keys'] == ['97', '1']
-            assert soundcloud_playlists.pending_sync(db, REMOVAL_A)[1][0].id == 1  # offered again by Sync
+        assert server.paths == API_REMOVAL and server.puts == [[3, 2]] and server.members == (3, 2)
+        assert [row['id'] for row in saved['tracks']] == [3, 2] and saved['removed_track_keys'] == ['97']
+        assert soundcloud_playlists.pending_sync(db, REMOVAL_A)[1] == []
+        assert not removal_library.opened
         assert 'error' not in {kind for kind, _ in emitted}
+
+
+@pytest.mark.parametrize('kind', ['foreign', 'local'])
+def test_remove_elsewhere_stays_local_and_says_so(removal_library, kind):
+    db, start = removal_library.db, removal_library.start
+    source = REMOVAL_A
+    if kind == 'foreign':
+        raw = db.load_crate(REMOVAL_A)
+        db.save_crate(dict(raw, owner_id=9))
+    else:
+        source = 'local-playlist:fixture'
+        db.save_local_playlist(source, 'Mine', [track(1)])
+    server = SetServer()
+    with start(server.get, enabled=False, put=None) as (backend, wait, settle, emitted):
+        backend.services.browser_link = None
+        backend.submit('load', {'source': source})
+        view = wait('view')
+        backend.submit('remove', {'generation': view['generation'], 'keys': ['1']})
+        question = wait('question')
+        assert {f['name']: f['value'] for f in question['fields']} == {'soundcloud': 'Removed only in DJ Digger'}
+        backend.answer(question['id'], {})
+        assert wait('view')['generation'] > view['generation']
+        settle()
+        assert '1' in db.load_crate(source)['removed_track_keys']
+        assert server.paths == []
+        assert not [kind for kind, _ in emitted if kind in ('message', 'error')]
+
+
+def test_remove_of_a_track_already_gone_on_soundcloud_writes_nothing(removal_library):
+    db, start = removal_library.db, removal_library.start
+    removal_library.mark()
+    server = SetServer((3, 2))  # removed on the phone meanwhile
+    with start(server.get, enabled=False, put=None) as (backend, wait, settle, emitted):
+        begin_removal(backend, None).result(5)
+        assert server.paths == ['/me', '/tracks', '/playlists/1', '/me', '/playlists/1']
+        saved = db.load_crate(REMOVAL_A)
+        assert [row['id'] for row in saved['tracks']] == [3, 2] and saved['removed_track_keys'] == ['97']
+        assert 'error' not in {kind for kind, _ in emitted}
+
+
+def test_a_track_vanishing_around_the_write_is_reported_not_restored(removal_library):
+    """B (2) is in the last server list and was also added here; SoundCloud dropped it right after our write. The
+    commit of the removal of A (1) is not a fresh full read, so B's addition must stay owed, also after the next
+    refresh; the drop is reported, and nothing writes 2 back."""
+    db, start, rows = removal_library.db, removal_library.start, removal_library.rows
+    assert db.save_local_playlist(REMOVAL_A, None, [track(2)], preserve_duplicates=True) == (1, 0)
+    removal_library.mark()
+    server = SetServer(after_put=lambda s: setattr(s, 'members', (3,)))
+    pulls = []
+
+    def get(startup, url, request):
+        if not startup:
+            return server.get(startup, url, request)
+        pulls.append(request['params']['url'])  # the next refresh, with the startup pass's read-only client
+        return playlist(1, (3,), permalink_url=REMOVAL_A)
+
+    def state():
+        raw = db.load_crate(REMOVAL_A)
+        return ([row['id'] for row in raw['tracks']], raw['removed_track_keys'], raw['new_track_keys'],
+                [row[2] for row in rows().overlay_a], [t.id for t in soundcloud_playlists.pending_sync(db, REMOVAL_A)[0]])
+
+    with start(get, enabled=False, put=server.put) as (backend, wait, _, emitted):
+        begin_removal(backend, None).result(5)
+        assert server.puts == [[3, 2]]
+        assert wait('error') == {'text': 'SoundCloud no longer lists {0} other tracks of this playlist. Check it on '
+                                         'SoundCloud.', 'args': [1]}
+        # A's markers are gone; B is still in the stored list, so it is not owed yet, but its addition is kept.
+        assert state() == ([3, 2], ['97'], ['2', '98'], ['97', '98', '2'], [98])
+        asyncio.run_coroutine_threadsafe(backend.pull_saved_set(REMOVAL_A), backend.loop).result(5)
+        assert pulls == [REMOVAL_A]
+        assert state() == ([3], ['97'], ['2', '98'], ['97', '98', '2'], [98, 2])
+        assert server.puts == [[3, 2]]
+
+
+def test_a_refused_api_write_falls_back_to_the_connected_browser(removal_library, removal_peer):
+    db, start = removal_library.db, removal_library.start
+    removal_library.mark()
+    server = SetServer(status=403)
+    with start(server.get, enabled=False, put=server.put) as (backend, wait, _, emitted):
+        future = begin_removal(backend, removal_peer)
+        rid = removal_request(removal_peer)
+        assert server.paths == API_REMOVAL + ['/me', '/playlists/1']
+        server.members = (3, 2)  # what the extension's click did
+        removal_peer.send(dict(id=rid, ok=True, result={'destination': REMOVAL_A}))
+        future.result(5)
+        assert server.puts == [[3, 2]] and [row['id'] for row in db.load_crate(REMOVAL_A)['tracks']] == [3, 2]
+        assert not removal_library.opened and 'error' not in {kind for kind, _ in emitted}
+
+
+def test_the_fallback_starts_the_closed_browser_first(removal_library, removal_peer, monkeypatch):
+    db, start = removal_library.db, removal_library.start
+    removal_library.mark()
+    server = SetServer(status=403)
+    listener, opened = removal_peer.listener, []
+
+    class Closed:
+        """The extension's browser is not running until ``open_url`` starts it."""
+        awake = False
+
+        def connections(self):
+            return listener.connections() if self.awake else []
+
+        def __getattr__(self, name):
+            return getattr(listener, name)
+
+    closed = Closed()
+
+    def open_url(url, browser):
+        opened.append((url, browser))
+        closed.awake = True
+        return True
+
+    monkeypatch.setattr('dj_digger.browser.open_url', open_url)
+    with start(server.get, enabled=False, put=server.put) as (backend, wait, _, emitted):
+        backend.services.browser_link = closed
+        future = asyncio.run_coroutine_threadsafe(backend.push_soundcloud_removals(REMOVAL_A, [track(1)]), backend.loop)
+        rid = removal_request(removal_peer)
+        assert opened == [('https://soundcloud.com', backend.services.config.browser)]
+        assert {'text': 'Opening your browser to change the SoundCloud playlist…'} in [
+            value for kind, value in emitted if kind == 'message']
+        server.members = (3, 2)
+        removal_peer.send(dict(id=rid, ok=True, result={'destination': REMOVAL_A}))
+        future.result(5)
+        assert [row['id'] for row in db.load_crate(REMOVAL_A)['tracks']] == [3, 2]
+
+
+@pytest.mark.parametrize('failure', ['timeout', 'server-error', 'rate-limit'])
+def test_an_uncertain_api_write_is_reported_without_retry_or_fallback(removal_library, failure):
+    start, rows = removal_library.start, removal_library.rows
+    removal_library.mark()
+    old = rows()
+    server = SetServer(fail=requests.ReadTimeout('fixture') if failure == 'timeout' else None,
+                       status={'server-error': 503, 'rate-limit': 429}.get(failure, 200))
+    with start(server.get, enabled=False, put=server.put) as (backend, wait, _, emitted):
+        with pytest.raises((ValueError, SoundCloudError)) as error:
+            begin_removal(backend, None).result(5)
+        if failure == 'rate-limit':
+            assert error.value.status_code == 429
+        else:
+            assert str(error.value) == soundcloud_playlists.UNCERTAIN_WRITE
+        assert server.paths == (API_REMOVAL if failure == 'server-error' else API_REMOVAL[:-1])
+        assert server.puts == [[3, 2]] and rows() == old
+        assert not removal_library.opened
+
+
+def test_non_linux_never_wakes_a_browser_that_cannot_remove(removal_library, removal_peer, monkeypatch):
+    removal_library.mark()
+    server = SetServer(status=403)
+    with removal_library.start(server.get, enabled=False, put=server.put) as (backend, wait, _, emitted):
+        monkeypatch.setattr(sys, 'platform', 'win32')
+        with pytest.raises(ValueError, match='remove the track on SoundCloud yourself'):
+            begin_removal(backend, removal_peer).result(5)
+        assert server.puts == [[3, 2]] and not removal_peer.sessions and not removal_library.opened
 
 
 def test_sync_dialog_lists_both_sides_and_pushes_only_the_ticked_one(removal_library, removal_peer):
     db, start = removal_library.db, removal_library.start
     db.set_removed_tracks(REMOVAL_A, db.crate_generation(REMOVAL_A), ['1'], True)
-    paths = []
-    with start(pending_api(paths), enabled=False) as (backend, wait, settle, emitted):
+    server = SetServer((4, 3, 1, 2))  # 4 was added on SoundCloud meanwhile, which must not block the removal
+    with start(server.get, enabled=False, put=server.put) as (backend, wait, settle, emitted):
         backend.services.browser_link = removal_peer.listener
         settle()
         backend.submit('sync_soundcloud', {'source': REMOVAL_A})
@@ -1483,67 +1664,33 @@ def test_sync_dialog_lists_both_sides_and_pushes_only_the_ticked_one(removal_lib
         assert fields['removes_count']['args'] == [1] and fields['removes_list']['value'] == 'Cached 1'
         assert fields['adds']['value'] == 'add' and fields['removes']['value'] == 'keep'  # removal is opt-in
         backend.answer(question['id'], {'adds': 'keep', 'removes': 'remove'})
-        rid = removal_request(removal_peer)
-        removal_peer.send(dict(id=rid, ok=True, result={'destination': REMOVAL_A}))
         assert wait('message') == {'text': 'Removed from SoundCloud: {0}', 'args': [1]}
         settle()
+        assert server.puts == [[4, 3, 2]] and not removal_peer.sessions
         adds, removes = soundcloud_playlists.pending_sync(db, REMOVAL_A)
         assert [t.id for t in adds] == [98] and removes == []
         assert 'error' not in {kind for kind, _ in emitted}
 
 
-def test_owned_private_share_link_removes_through_its_plain_permalink(removal_library, removal_peer):
+def test_owned_private_share_link_falls_back_through_its_plain_permalink(removal_library, removal_peer):
     db, start = removal_library.db, removal_library.start
     private = REMOVAL_A + '/s-FIXTURE'
     raw = db.load_crate(REMOVAL_A)
     db.delete_crate(REMOVAL_A)
     db.save_crate(dict(raw, source=private))
     db.link_playlist_alias(1, private, db.snapshot_generations())
-    paths = []
-    with start(pending_api(paths, before=REMOVAL_MEMBERS, after=(3, 2)), enabled=False) as (backend, wait, _, emitted):
+    removal_library.mark(private)
+    server = SetServer(status=403)
+    with start(server.get, enabled=False, put=server.put) as (backend, wait, _, emitted):
         backend.submit('load', {'source': private})
-        view = wait('view')
+        wait('view')
         assert next(item for item in backend.saved_playlists if item['source'] == private)['owned']
-        future = begin_removal(backend, removal_peer, view)
-        backend.answer(wait('question')['id'], {})
+        future = begin_removal(backend, removal_peer, private)
         rid = removal_request(removal_peer)  # destination is the plain permalink, never the share token
+        server.members = (3, 2)
         removal_peer.send(dict(id=rid, ok=True, result={'destination': REMOVAL_A}))
         future.result(5)
         assert [row['id'] for row in db.load_crate(private)['tracks']] == [3, 2]
-        assert 'error' not in {kind for kind, _ in emitted}
-
-
-def test_confirmed_removal_settles_only_its_track_and_keeps_another_pending_addition(removal_library, removal_peer):
-    """B (2) is in the last server list and was also added here; SoundCloud dropped it meanwhile. The commit of the
-    removal of A (1) is not a fresh full read, so B's addition must stay owed, also after the next refresh."""
-    db, start, rows = removal_library.db, removal_library.start, removal_library.rows
-    assert db.save_local_playlist(REMOVAL_A, None, [track(2)], preserve_duplicates=True) == (1, 0)
-    paths, pulls = [], []
-    api = pending_api(paths, before=REMOVAL_MEMBERS, after=(3,))
-
-    def get(startup, url, request):
-        if not startup:
-            return api(startup, url, request)
-        pulls.append(request['params']['url'])  # the next refresh, with the startup pass's read-only client
-        return playlist(1, (3,), permalink_url=REMOVAL_A)
-
-    def state():
-        raw = db.load_crate(REMOVAL_A)
-        return ([row['id'] for row in raw['tracks']], raw['removed_track_keys'], raw['new_track_keys'],
-                [row[2] for row in rows().overlay_a], [t.id for t in soundcloud_playlists.pending_sync(db, REMOVAL_A)[0]])
-
-    with start(get, enabled=False) as (backend, wait, _, emitted):
-        backend.submit('load', {'source': REMOVAL_A})
-        future = begin_removal(backend, removal_peer, wait('view'))
-        backend.answer(wait('question')['id'], {})
-        rid = removal_request(removal_peer)
-        removal_peer.send(dict(id=rid, ok=True, result={'destination': REMOVAL_A}))
-        future.result(5)
-        # A's markers are gone; B is still in the stored list, so it is not owed yet, but its addition is kept.
-        assert state() == ([3, 2], ['97'], ['2', '98'], ['97', '98', '2'], [98])
-        asyncio.run_coroutine_threadsafe(backend.pull_saved_set(REMOVAL_A), backend.loop).result(5)
-        assert pulls == [REMOVAL_A]
-        assert state() == ([3], ['97'], ['2', '98'], ['97', '98', '2'], [98, 2])
         assert 'error' not in {kind for kind, _ in emitted}
 
 

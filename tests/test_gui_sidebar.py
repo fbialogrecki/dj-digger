@@ -348,12 +348,81 @@ def test_legacy_remote_destination_verified_before_confirmation(backend, monkeyp
             resolve.assert_called_once_with(source)
     older.session.assert_not_called()
     session.submit.assert_not_called()  # A confirmed duplicate or rejected ownership never writes.
-    session.close.assert_called_once()
+    browser.session.assert_not_called()  # an existing playlist goes through the API; the browser only if refused
     boundaries = [r.getMessage() for r in caplog.records if 'name=SoundCloud playlist sync' in r.getMessage()]
     assert len(boundaries) == 2
     op = re.search(r'op=([0-9a-f]{8})', boundaries[0])[1]
     assert boundaries[1].startswith(f'Operation ended: op={op} name=SoundCloud playlist sync')
     assert 'elapsed=' in boundaries[1] and 'soundcloud.com' not in '\n'.join(boundaries)
+
+
+@pytest.mark.parametrize('status', [200, 403])
+def test_adding_to_an_owned_playlist_uses_the_api_and_the_browser_only_when_refused(backend, monkeypatch, status):  # noqa: F811
+    """Send to an owned set writes through SoundCloud's API; only a refusal starts the closed browser."""
+    import asyncio
+    from concurrent.futures import Future
+    from unittest.mock import Mock
+
+    from dj_digger import auth
+    from dj_digger.crate_models import CrateRecord
+    from dj_digger.models import Track
+
+    worker, events = backend
+    profile = 'https://soundcloud.com/owner'
+    source = profile + '/sets/mine'
+    known = {3: Track('Old', profile + '/old', id=3), 4: Track('New', profile + '/new', id=4)}
+    db = worker.services.state.db
+    db.save_crate(CrateRecord(source, 'Saved title', [known[3]], provider_id=5, owner_id=1).to_json())
+    auth.save_token('fixture-account', 'owner', 1)
+    client = worker.services.client
+    members, puts, opened = [3], [], []
+
+    def detail():
+        return dict(kind='playlist', id=5, user_id=1, permalink_url=source, title='Current title',
+                    tracks=[{'id': i} for i in members], track_count=len(members))
+
+    def put(identifier, tracks):
+        assert identifier == 5
+        puts.append(list(tracks))
+        if status == 200:
+            members[:] = tracks
+        return status
+
+    monkeypatch.setattr(client, '_get', lambda path, **params: {'id': 1, 'permalink_url': profile} if path == '/me' else detail())
+    monkeypatch.setattr(client, 'resolve', lambda url: detail())
+    monkeypatch.setattr(client, 'hydrate_tracks', lambda ids, cancel=None: [known[i] for i in ids])
+    monkeypatch.setattr(client, 'put_playlist_tracks', put)
+    browser = Mock(compatible=True, last_active=1, hello=dict(browser='chrome', permissions=True, playlistWrite=True))
+    session = browser.session.return_value
+    session.error = None
+
+    def submit(command, args):
+        assert command == 'playlist.writeTrack' and args['destination'] == source
+        members.append(4)  # what the extension's click did
+        reply = Future()
+        reply.set_result({'destination': source})
+        return 1, reply
+
+    session.submit.side_effect = submit
+    link = Mock()
+    link.connections.side_effect = lambda: [browser] if opened else []
+
+    def open_url(url, choice):
+        opened.append(url)
+        return True
+
+    monkeypatch.setattr('dj_digger.browser.open_url', open_url)
+    monkeypatch.setattr(worker.services, 'browser_link', link)
+    worker.submit('account')
+    wait_event(events, 'sidebar')
+    asyncio.run_coroutine_threadsafe(worker.add_to_soundcloud_playlist(source, [known[4]], confirm=False),
+                                     worker.loop).result(timeout=5)
+    assert puts == [[3, 4]] and members == [3, 4]
+    assert [t['id'] for t in db.load_crate(source)['tracks']] == [3, 4]
+    if status == 200:
+        assert opened == [] and not browser.session.called
+    else:
+        assert opened == ['https://soundcloud.com'] and session.submit.call_count == 1
 
 
 def test_folder_menu_pins_unpins_and_unhides_the_folder_it_names(backend, tmp_path):  # noqa: F811

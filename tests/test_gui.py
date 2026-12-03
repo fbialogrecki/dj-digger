@@ -1342,6 +1342,25 @@ def test_a_gate_reads_and_filters_as_its_site(app):
     assert dict(name='Hypeddit', label='Hypeddit', count=1) in model.store_counts()
 
 
+def test_a_hub_shows_only_when_nothing_better_is_there(app):
+    """A smart link reads as Hub, and only on a row with no store, gate or SoundCloud file."""
+    model = TrackModel()
+    model.replace([{**row('a', 'Alpha'), 'stores': 'beatport, smartlink'},
+                   {**row('b', 'Beta'), 'stores': 'gate, smartlink, streaming', 'storeNames': 'Hypeddit, smartlink, streaming'},
+                   {**row('c', 'Gamma'), 'stores': 'soundcloud, smartlink'},
+                   {**row('d', 'Delta'), 'stores': 'smartlink, streaming'},
+                   {**row('e', 'Epsilon'), 'stores': 'smartlink'}])
+    cells = [model.data(model.index(i, 9)) for i in range(5)]
+    assert cells == ['Beatport', 'Hypeddit, Streaming', 'SoundCloud', 'Hub, Streaming', 'Hub']
+    # The categories role stays aligned with the names, so badge colours follow their store.
+    assert [model.data(model.index(i, 9), Qt.UserRole + 6) for i in range(5)] == \
+        ['beatport', 'gate, streaming', 'soundcloud', 'smartlink, streaming', 'smartlink']
+    assert {s['name']: (s['label'], s['count']) for s in model.store_counts()}['smartlink'] == ('Hub', 2)
+    model.filter('', {'stores': ['smartlink']})
+    assert [r['key'] for r in model.visible] == ['d', 'e']
+    assert sorted(model.columnTexts(9)) == ['Hub', 'Hub, Streaming']
+
+
 def keyed(key, title, key_signature, bpm=120):
     from dj_digger.analysis import key_names
     classic, camelot = key_names(key_signature) or ('', '')

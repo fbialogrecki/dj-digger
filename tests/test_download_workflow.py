@@ -318,3 +318,42 @@ def test_combined_denial_and_protocol_change_do_not_start_a_browser_fallback():
                                False, retry_prerequisites=True, acquire=True) == "failed"
     assert progress.failed == 3
     assert not progress.browser_items
+
+
+def test_a_smart_link_is_never_a_gate_or_a_download_route(tmp_path):
+    """distrokid, bfan.link, armada.lnk.to ... list shops and streaming, never a file."""
+
+    from dj_digger.links import categorise
+    from dj_digger.rows import Row
+    from dj_digger.services.acquire import route
+    from dj_digger.services.downloads import acquisition_download_link, find_gate_url
+
+    def track(**fields):
+        return Track(id=1, title="t", permalink_url="https://soundcloud.com/a/t", **fields)
+
+    for hub in ("https://distrokid.com/hyperfollow/a/b", "https://exodus.bfan.link/x",
+                "https://armada.lnk.to/FeelTheVibe", "https://li.sten.to/sindex"):
+        only_hub = track(purchase_url=hub)
+        assert find_gate_url(categorise(only_hub)) is None, hub
+        assert acquisition_download_link(only_hub, categorise(only_hub)) is None, hub
+        assert route(Row(0, only_hub, categorise(only_hub)), "new") == "neither", hub
+        with_store = track(purchase_url=hub, extra_links=[("https://a.bandcamp.com/track/t", "Buy")])
+        assert route(Row(0, with_store, categorise(with_store)), "new") == "store_only", hub
+
+    # An unknown host may still hand over a file, and a gate beside a hub is still the gate.
+    unknown = track(purchase_url="https://files.example/t.mp3")
+    assert find_gate_url(categorise(unknown)) == "https://files.example/t.mp3"
+    gate = track(purchase_url="https://orcd.co/x", extra_links=[("https://hypeddit.com/a/t", "Free")])
+    assert find_gate_url(categorise(gate)) == "https://hypeddit.com/a/t"
+
+    events = []
+    with ApplicationServices(state=TrackState(tmp_path / "library.db")) as services:
+        handle = services.operations.start("Downloading")
+        only_hub = track(purchase_url="https://csr.lnk.to/Lover")
+        DownloadWorkflow(
+            services.downloads, DownloadRequest("crate", "gen", tmp_path, 20), handle,
+            client=lambda: None, config=services.config, emit=events.append,
+            prerequisites=lambda *args: [],
+        ).run_batch([(only_hub, find_gate_url(categorise(only_hub)))])
+        services.operations.finish(handle)
+    assert not [e for e in events if e.kind == "failed"]

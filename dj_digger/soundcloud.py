@@ -289,6 +289,24 @@ class SoundCloudClient:
     def _get(self, path: str, **params: Any) -> Any:
         return self._request(f"{API_ROOT}{path}", params)
 
+    def put_playlist_tracks(self, playlist_id: int, track_ids: list[int]) -> int:
+        """Replace a playlist's track list the way SoundCloud's web client saves it, and return the HTTP status.
+
+        Sent once: no client-ID refresh, anonymous retry, redirect or status retry, so a write is never repeated.
+        A transport error propagates; the caller treats it as an uncertain write."""
+        if type(playlist_id) is not int or playlist_id <= 0 or not all(type(i) is int and i > 0 for i in track_ids):
+            raise ValueError("Refusing an invalid SoundCloud playlist write")
+        token = self.oauth_token
+        if not token:
+            raise SoundCloudLoginRequired("Sign in to SoundCloud first")
+        # API_ROOT is the exact HTTPS API host; the path holds only the integer ID.
+        response = self._session.put(
+            f"{API_ROOT}/playlists/{playlist_id}", params={"client_id": self.client_id},
+            json={"playlist": {"tracks": list(track_ids)}}, headers={"Authorization": f"OAuth {token}"},
+            timeout=self._timeout, allow_redirects=False)
+        with closing(response):
+            return response.status_code
+
     @property
     def session(self) -> requests.Session:
         """For plain downloads, e.g. an audio stream, that are not API calls."""

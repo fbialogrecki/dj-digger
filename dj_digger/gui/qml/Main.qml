@@ -3143,15 +3143,6 @@ ApplicationWindow {
             visible: desktop.model.selectionKinds.soundcloud && contextMenu.selected === 1
             onTriggered: desktop.trackLink("SoundCloud")
         }
-        AppMenuItem {
-            // Changes the playlist on SoundCloud; Skip, Remove and Restore removed tracks stay local.
-            objectName: "removeFromSoundCloud"; text: qsTr("Remove from SoundCloud playlist…"); destructive: true
-            visible: !contextMenu.local && desktop.model.selectionKinds.soundcloud
-                     && (desktop.playlists.find(p => p.source === desktop.view.source) || {}).owned === true
-            enabled: contextMenu.selected === 1 && !desktop.busy
-            reason: contextMenu.selected > 1 ? qsTr("select one track") : contextMenu.busyReason
-            onTriggered: desktop.action("remove_from_soundcloud")
-        }
         AppMenu {
             id: searchProviderMenu
             title: qsTr("Find in")

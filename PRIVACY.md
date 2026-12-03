@@ -19,7 +19,8 @@ The extension exchanges data only with:
    data never leaves your computer through the extension.
 2. **The website you are completing a step on**, in a tab the extension opened
    for the app, exactly as if you used that website yourself: Hypeddit
-   (hypeddit.com, hypd.it), ToneDen (toneden.io), Bandcamp (bandcamp.com),
+   (hypeddit.com, hypd.it), ToneDen (toneden.io), Droploud (droploud.com),
+   GateRush (gaterush.me), Bandcamp (bandcamp.com),
    Beatport (beatport.com) and SoundCloud (soundcloud.com for sign-in and the
    playlist form described below). SoundCloud playlist headers and tiles on the
    pages you open also get an "Import to DJ digger" button when their playlist
@@ -29,7 +30,9 @@ The toolbar can request a small public track thumbnail from SoundCloud’s artwo
 any other website. When the desktop app is not installed, the status page and the
 toolbar panel show a Download button; it only opens the app's releases page on
 GitHub (https://github.com/fbialogrecki/dj-digger/releases/latest) in a new tab,
-like any link you click, and sends nothing with it.
+like any link you click, and sends nothing with it. The welcome page also links to
+the project website (https://djdigger.app), which has its own privacy notice and
+consent-based analytics; opening it is like any link you click.
 
 ## What data is handled, and why
 
@@ -41,14 +44,15 @@ like any link you click, and sends nothing with it.
   folder).
 - **Your SoundCloud sign-in cookie** (`oauth_token`): read only when you sign the
   desktop app in to SoundCloud, and handed to the app, which stores it locally and
-  uses it with SoundCloud's own API. No other cookie is read. The extension also
+  uses it with SoundCloud's own API (reading, and the changes to your own playlists
+  that you make in the app). No other cookie is read. The extension also
   deletes one Hypeddit cookie (`filedownloading`) between gate downloads, because
   while it is set Hypeddit refuses the next download.
 - **Your name, e-mail address and comment texts** that you entered in the
   desktop app's Settings: filled into a download gate's form when the gate asks
-  for them, and so sent to that gate's site (Hypeddit or ToneDen), which may pass
+  for them, and so sent to that gate's site (Hypeddit, ToneDen, Droploud or GateRush), which may pass
   them to the artist as the gate's terms say. Follow, like, repost and comment
-  steps, and connecting Spotify, Deezer or Apple Music to a gate, are done on the
+  steps, and connecting SoundCloud, Spotify, Deezer or Apple Music to a gate, are done on the
   accounts signed in to your browser only while "Allow social actions" is on in
   the app; turn it off to do those steps yourself.
 - **Downloads started by its own gate tabs**: the file location is given to the

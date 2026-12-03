@@ -187,6 +187,72 @@ def playlist_detail(client, owner, identifier=None, url=None):
     return data, ids
 
 
+UNCERTAIN_WRITE = 'SoundCloud did not confirm the change; check the playlist on SoundCloud'
+
+
+class WriteRefused(ValueError):
+    """SoundCloud refused the PUT and a fresh read shows the playlist unchanged: the browser may try instead."""
+
+
+def api_write_track(client, owner, identifier, track_id, *, add, destination=None, check=lambda: None):
+    """Add or remove exactly one track through the API, as SoundCloud's own add-to-playlist panel does:
+    GET the whole list, PUT it with that one track changed, GET again. Never retried.
+
+    Returns ``(written, missing)``: False when the list already had the wanted state, and the IDs of other
+    tracks the pre-write read held that the read after the write lacks (someone else removed them meanwhile,
+    or a change we could not see was lost; the caller reports them)."""
+    from collections import Counter
+
+    data, before = playlist_detail(client, owner, identifier)
+    if destination is not None and data['permalink_url'] != destination:
+        raise ValueError('SoundCloud playlist changed before removal')
+    count = before.count(track_id)
+    if (count > 0) == add:
+        return False, []
+    if not add and count > 1:
+        raise ValueError('Refresh the playlist to verify its SoundCloud membership')
+    if len(before) + add > 500:
+        raise ValueError('This would exceed SoundCloud’s 500-track limit')
+    tracks = [*before, track_id] if add else [i for i in before if i != track_id]
+    check()  # nothing but this check between the read and the write keeps the lost-update window short
+    try:
+        status = client.put_playlist_tracks(identifier, tracks)
+    except Exception:
+        raise ValueError(UNCERTAIN_WRITE) from None
+    if status == 429:
+        raise SoundCloudError('SoundCloud rate limited the request', status_code=429)
+    try:
+        _, after = playlist_detail(client, owner, identifier)
+    except Exception:
+        raise ValueError(UNCERTAIN_WRITE) from None
+    if 400 <= status < 500 and after == before:
+        raise WriteRefused('SoundCloud refused the change')
+    if not 200 <= status < 300 or after.count(track_id) != add:
+        raise ValueError(UNCERTAIN_WRITE)
+    missing = Counter(tracks) - Counter(after)
+    missing.pop(track_id, None)
+    return True, list(missing.elements())
+
+
+def api_remove_track(client, plan, db, *, session_guard, check):
+    """Remove the track ``plan`` verified through the API and commit only that track's local markers.
+    Returns the IDs of other tracks SoundCloud stopped listing meanwhile."""
+    before = plan.before
+    source, identifier = before['source'], before['provider_id']
+    if (account_profile(client) != plan.owner or db.crate_generation(source) != plan.generation
+            or db.load_crate(source) != before or db.playlist_aliases().get(str(identifier)) != plan.alias):
+        raise ValueError('SoundCloud playlist changed before removal')
+    _, missing = api_write_track(client, plan.owner, identifier, plan.track_id, add=False,
+                                 destination=plan.destination, check=check)
+    # Already absent counts as done: the server list no longer holds it either way.
+    incoming = dict(before, tracks=[row for row in before['tracks'] if row['id'] != plan.track_id])
+    saved = db.remember_collection(incoming, plan.generation, unchanged=before, session_guard=session_guard,
+                                   forget_keys=[str(plan.track_id)], expected_alias=plan.alias)
+    if saved is None:
+        raise ValueError('Removed on SoundCloud; refresh this playlist')
+    return missing
+
+
 def _write(session, args, cancel):
     _, future = session.submit('playlist.writeTrack', args)
     return _wait_for_write(future, lambda: check_cancelled(cancel))
@@ -266,10 +332,8 @@ class TrackRemoval:
     destination: str = ''
 
 
-def prepare_track_removal(client, db, source, owner_id, track, cancel, *, pending=False):
-    """Read and verify everything the user is asked to approve. No browser session.
-
-    ``pending``: the track was already removed here and SoundCloud still lists it."""
+def prepare_track_removal(client, db, source, owner_id, track, cancel):
+    """Read and verify a track already removed here from an owned set, before any write. No browser session."""
     check_cancelled(cancel)
     generation = db.crate_generation(source)
     before = db.load_crate(source)
@@ -279,7 +343,7 @@ def prepare_track_removal(client, db, source, owner_id, track, cancel, *, pendin
             or type(identifier) is not int or identifier <= 0
             or type(owner_id) is not int or owner_id <= 0 or type(before.get('owner_id')) is not int
             or before['owner_id'] != owner_id or not url or track.local_id or type(track.id) is not int or track.id <= 0
-            or (track.key in before.get('removed_track_keys', ())) != pending):
+            or track.key not in before.get('removed_track_keys', ())):
         raise ValueError('Select one track from a verified owned SoundCloud playlist')
     alias = db.playlist_aliases().get(str(identifier))
     if alias not in (None, source):
@@ -301,8 +365,9 @@ def prepare_track_removal(client, db, source, owner_id, track, cancel, *, pendin
     verified = Track.from_api(hydrated[0])
     data, ordered = playlist_detail(client, owner, identifier)
     title = data.get('title')
-    # Other tracks may have changed on SoundCloud meanwhile; only the target's single membership matters.
-    if (not set_destination(source, data['permalink_url']) or ordered.count(track.id) != 1
+    # Other tracks may have changed on SoundCloud meanwhile; only the target's membership matters, and a track
+    # already gone there needs no write.
+    if (not set_destination(source, data['permalink_url']) or ordered.count(track.id) > 1
             or not isinstance(title, str) or not title.strip()):
         raise ValueError('Refresh the playlist to verify its SoundCloud membership')
     check_cancelled(cancel)
@@ -397,13 +462,17 @@ def remove_track(client, connection, browser, plan, db, *, session_guard, dispat
         raise ValueError('Removed on SoundCloud; refresh this playlist')
 
 
-def write_tracks(client, session, owner, tracks, db, generations, cancel, *, identifier=None, title='', sharing='private', progress):
+def write_tracks(client, session, owner, tracks, db, generations, cancel, *, identifier=None, title='', sharing='private',
+                 progress, lost=None):
+    """Add tracks one at a time and store the confirmed server list. ``session`` None writes an existing playlist
+    through the API (``api_write_track``); IDs of other tracks SoundCloud stopped listing meanwhile go to ``lost``."""
     account_id, profile = owner
     token = client.oauth_token
+    assert session is not None or identifier, 'only an existing playlist is written through the API'
 
     def check():
         check_cancelled(cancel)
-        if client.oauth_token != token or session.error:
+        if client.oauth_token != token or session is not None and session.error:
             raise ValueError('SoundCloud account or browser connection changed')
 
     unique = {}
@@ -430,6 +499,13 @@ def write_tracks(client, session, owner, tracks, db, generations, cancel, *, ide
     added = skipped = 0
     for track_id, url in unique.items():
         check()
+        if session is None:
+            written, missing = api_write_track(client, owner, identifier, track_id, add=True, check=check)
+            if lost is not None:
+                lost.extend(missing)
+            added, skipped = added + written, skipped + (not written)
+            progress(added, skipped, len(unique))
+            continue
         if identifier:
             data, members = playlist_detail(client, owner, identifier)
         if track_id in members:
@@ -454,6 +530,8 @@ def write_tracks(client, session, owner, tracks, db, generations, cancel, *, ide
         progress(added, skipped, len(unique))
     # Bring the server-confirmed playlist into the sidebar, retaining the local copy separately.
     check()
+    if session is None:
+        data, members = playlist_detail(client, owner, identifier)
     hydrated = {t.id: t for t in client.hydrate_tracks(list(dict.fromkeys(members)), cancel=cancel)}
     if any(i not in hydrated for i in members):
         raise ValueError('SoundCloud saved the changes but the local view could not be refreshed')

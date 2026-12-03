@@ -164,7 +164,7 @@ def test_manifest_permissions_and_entry_points():
     assert MANIFEST["content_scripts"] == [{"matches": ["https://soundcloud.com/*"], "js": ["soundcloud.js"]}]
     assert set(MANIFEST["content_scripts"][0]["matches"]) <= set(MANIFEST["host_permissions"])
     assert "optional_permissions" not in MANIFEST
-    assert MANIFEST["version"] == "1.4.5"
+    assert MANIFEST["version"] == "1.5.0"
     assert MANIFEST["name"] == "dj-digger"
     assert MANIFEST["minimum_chrome_version"] == "121"
     assert MANIFEST["browser_specific_settings"]["gecko"] == {
@@ -199,9 +199,10 @@ def test_native_host_name_is_pinned():
 
 def test_a_missing_app_is_offered_from_its_latest_release_only():
     latest = "https://github.com/fbialogrecki/dj-digger/releases/latest"
-    for name in ("popup.js", "welcome.html"):
+    # The welcome page also links the product website; nothing else.
+    for name, expected in (("popup.js", {latest}), ("welcome.html", {latest, "https://djdigger.app/"})):
         source = (EXTENSION / name).read_text(encoding="utf-8")
-        assert set(re.findall(r"https://[^\s\"<>)]+", source)) == {latest}, name
+        assert set(re.findall(r"https://[^\s\"<>)]+", source)) == expected, name
 
 
 def test_forbidden_paths_cover_checkout_for_both_stores():
@@ -318,6 +319,15 @@ def test_background_keeps_one_work_window_per_session():
     result = subprocess.run(
         ["node", str(harness), str(EXTENSION)], capture_output=True, text=True, timeout=60
     )
+    assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
+def test_popup_offers_open_only_without_the_app_and_its_record_shows_the_app():
+    """The real popup.js on a stub DOM: Open hides while the app runs, the record button asks it to show."""
+
+    harness = Path(__file__).parent / "js" / "popup_harness.js"
+    result = subprocess.run(["node", str(harness), str(EXTENSION)], capture_output=True, text=True, timeout=60)
     assert result.returncode == 0, result.stderr
 
 

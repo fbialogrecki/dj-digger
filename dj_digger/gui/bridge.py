@@ -444,9 +444,11 @@ class Bridge(QObject):
             if self._close_timer is None and self.engine is not None and (windows := self.engine.rootObjects()):
                 window = windows[0]
                 state = window.windowStates()
-                if state & Qt.WindowMinimized:
-                    window.setWindowStates(state & ~Qt.WindowMinimized)
-                window.show()
+                # show() would be showNormal(): the person's F11 full screen stays, anything else maximizes.
+                if state & Qt.WindowFullScreen:
+                    window.showFullScreen()
+                else:
+                    window.showMaximized()  # also lifts a minimized window
                 window.raise_()
                 window.requestActivate()
                 def report():

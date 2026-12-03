@@ -14,10 +14,13 @@ async function render() {
       : s.missing
         ? "dj-digger desktop app not installed (or out of date)"
         : `not connected${s.error ? ` (${s.error})` : ""}. Is dj-digger installed and has it been started once?`;
+  $("linkRow").dataset.state = !s ? "wait" : s.connected ? "ok" : "bad";
+  document.body.classList.toggle("linked", !!s?.connected); // the record plays while the app is linked
   $("install").hidden = !s?.missing;
   const granted = await api.permissions.contains({ origins });
   $("access").textContent = granted ? "granted" : "missing";
-  $("grant").hidden = granted;
+  $("accessRow").dataset.state = granted ? "ok" : "bad";
+  $("grantBox").hidden = granted;
 }
 
 $("grant").addEventListener("click", async () => {

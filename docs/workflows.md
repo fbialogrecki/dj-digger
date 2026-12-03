@@ -6,7 +6,7 @@ Press `A` in the desktop app to import a SoundCloud link. The command is **Impor
 
 During import, tracks appear in playlist order. The playlist is saved when collection succeeds. Refresh a saved SoundCloud playlist to bring new tracks to the top with a **NEW** marker. A refresh preserves your decisions and the tracks you removed locally.
 
-dj-digger 1.7.x supports these playlist workflows:
+dj-digger 1.8 supports these playlist workflows:
 
 - **Keep a recommendation mix.** Import Daily Drops or Weekly Wave from its SoundCloud page or paste its playlist link. Reopening the same day’s import returns that copy. Importing on a different day creates another dated entry.
 - **Save a shortlist.** Select tracks in the table, right-click and choose **Send to → Create playlist from selection…**. A local playlist keeps the selected order and accepts both SoundCloud tracks and files. Drag a selection onto an editable playlist, or choose it under **Send to**, to append tracks. Existing entries are skipped.
@@ -61,7 +61,7 @@ Login checks for a valid existing credential, then a readable Firefox session, t
 
 ## Store links and carts
 
-The **Stores** column distinguishes Bandcamp, Beatport, Traxsource, Juno Download, Apple, record shops, download gates and smart links. A store filter can surface several tracks sold at the same shop. Some link hubs expand into individual store destinations. Use **Open saved link** to visit a destination directly.
+The **Stores** column distinguishes Bandcamp, Beatport, Traxsource, Juno Download, Apple, record shops and download gates. Smart links and link-in-bio pages show as one **Hub** badge, and only when the track has no store, gate or SoundCloud download; they are never treated as download gates. A store filter can surface several tracks sold at the same shop. Some link hubs expand into individual store destinations. Use **Open saved link** to visit a destination directly.
 
 1. Select the tracks and choose **Add to store carts…**. The browser extension checks the product and version on Bandcamp or Beatport, then verifies each addition. A Bandcamp guest cart works. Beatport requires a signed-in browser and an exact track match.
 2. Read the result for each track. Album-only tracks, ambiguous matches and changed prices are reported. Use **Finish in browser** for an uncertain addition. Checkout and payment take place in the browser under your control.

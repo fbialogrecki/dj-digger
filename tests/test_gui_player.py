@@ -416,6 +416,21 @@ def test_browser_show_restores_the_minimized_window(window):
     assert not root.windowStates() & Qt.WindowMinimized
 
 
+def test_browser_show_brings_the_window_up_maximized_and_keeps_full_screen(window):
+    from PySide6.QtCore import Qt
+
+    root, bridge = window
+    for start in (root.showMinimized, root.showNormal):
+        start()
+        bridge.receive('activate', {})
+        assert root.windowStates() & Qt.WindowMaximized, start
+        assert not root.windowStates() & Qt.WindowMinimized, start
+        assert root.isVisible()
+    root.showFullScreen()
+    bridge.receive('activate', {})  # the person's F11 full screen stays full screen
+    assert root.windowStates() == Qt.WindowFullScreen
+
+
 def test_the_window_tells_the_browser_panel_its_colours(window):
     root, bridge = window
     looks = [c[1] for c in bridge.backend.calls if c[0] == 'look']

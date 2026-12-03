@@ -1,5 +1,31 @@
 # Changelog
 
+## 1.8.0 — 2026-12-03
+
+### Added
+
+- Playlists you own on SoundCloud sync both ways. Local removals reach SoundCloud. Additions made on SoundCloud show up in the desktop, and **Sync with SoundCloud…** reviews any differences.
+- Removing, adding and **Send to** on a playlist you own go straight to SoundCloud on Windows, macOS and Linux, without opening a browser. Each change touches one track and is checked by reading the playlist again. When SoundCloud refuses the change, the browser extension does it instead and the desktop starts the browser if needed.
+- Quick add on SoundCloud: the first pick in the add-to-playlist panel is remembered. **Zmień** moves the track only after the new playlist confirms it.
+- System media keys and the Windows and macOS media overlays control the desktop player.
+- Droploud and GateRush download gates finish automatically in your browser through the extension, including their Connect SoundCloud step.
+- The desktop asks once for the name that download gates request and keeps it in Settings.
+- A new welcome page for the browser extension.
+
+### Changed
+
+- **Remove** is a single action. It removes the track locally and, on a SoundCloud playlist you own, on SoundCloud too.
+- Smart links (lnk.to, ffm.to, bfan.link, DistroKid HyperFollow and similar) are no longer treated as download gates. They appear as one **Hub** badge, and only when the track has no store, gate or SoundCloud download.
+- In the extension's toolbar panel, **Open dj-digger** appears only while the app is closed. Click the record to bring the app to the front, maximized.
+
+### Fixed
+
+- Hypeddit gates that ask for a first name download again.
+- Droploud downloads use its current gate. The old stream address no longer exists.
+- **Sync with SoundCloud…** no longer reports a playlist as in sync when it could not read it. A removal no longer discards a pending local addition.
+- A media key pressed for an earlier player session no longer controls the next one.
+- The Windows installer keeps the previous extension host until the new one is in place. It stops only processes from its own folder.
+
 ## 1.7.1 — 2026-11-23
 
 ### Fixed

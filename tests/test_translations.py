@@ -48,7 +48,7 @@ def test_every_qml_string_is_in_the_catalog():
     model = {source for context, source, _, _ in messages('pl') if context == 'TrackModel'}
     assert {*HEADERS, *STATUS_LABELS.values(), '✗ Failed'} <= model
     # Generic store words are translated; store and site names stay as they are.
-    generic = {'No link', 'Shop', 'Gate', 'Smart link', 'Streaming', 'Others'}
+    generic = {'No link', 'Shop', 'Gate', 'Hub', 'Streaming', 'Others'}
     assert generic <= model and model.isdisjoint(set(STORE_LABELS.values()) - generic)
 
 
@@ -58,3 +58,5 @@ def test_compiled_catalog_loads(code):
     assert translator.load(str(FOLDER / f'{code}.qm'))
     assert translator.translate('Main', 'Cancel') not in ('', 'Cancel')
     assert translator.translate('Main', '%n tracks', '', 5) not in ('', '%n tracks')
+    # A .qm built before a TrackModel word changed would leave it blank.
+    assert translator.translate('TrackModel', 'Hub')

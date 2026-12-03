@@ -3,11 +3,11 @@
 | Field | Value |
 | --- | --- |
 | **Status** | Accepted — describes shipped behavior |
-| **Version** | 1.2.0 |
+| **Version** | 1.3.0 |
 | **Owner** | Filip Białogrecki |
-| **Last updated** | 2026-11-30 |
-| **Product version** | 1.7.1 (`pyproject.toml`); browser extension 1.4.5 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->3650<!-- END SPEC TOTAL LINES --> |
+| **Last updated** | 2026-12-03 |
+| **Product version** | 1.8.0 (`pyproject.toml`); browser extension 1.5.0 (`dj_digger/webext/extension/manifest.json`) |
+| **Document lines** | <!-- SPEC TOTAL LINES -->3711<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -53,66 +53,66 @@ text is never promoted into the map.
 | 2 | Product purpose and execution modes | 161–216 |
 | 2.1 | ↳ Problem and product boundary | 163–183 |
 | 2.2 | ↳ Execution modes | 184–216 |
-| 3 | User-visible capabilities | 217–1481 |
+| 3 | User-visible capabilities | 217–1492 |
 | 3.1 | ↳ Track collection | 219–251 |
-| 3.2 | ↳ Link classification and exports | 252–270 |
-| 3.3 | ↳ Track statuses | 271–281 |
-| 3.4 | ↳ Audio preview | 282–459 |
-| 3.5 | ↳ Downloads and local-file matching | 460–602 |
-| 3.6 | ↳ Store purchase assistance | 603–742 |
-| 3.7 | ↳ Local library, analysis and audio export | 743–952 |
-| 3.8 | ↳ Qt Quick desktop | 953–1481 |
-| 4 | System context and data flow | 1482–1528 |
-| 4.1 | ↳ Context diagram | 1484–1510 |
-| 4.2 | ↳ Collection-to-library flow | 1511–1528 |
-| 5 | Repository layout and component ownership | 1529–1622 |
-| 5.1 | ↳ Entry, orchestration, and models | 1531–1542 |
-| 5.2 | ↳ Network and external-system adapters | 1543–1575 |
-| 5.3 | ↳ Persistence, local media, and UI | 1576–1622 |
-| 6 | Runtime architecture and environments | 1623–1831 |
-| 6.1 | ↳ Runtime and dependencies | 1625–1653 |
-| 6.2 | ↳ Concurrency and lifecycle | 1654–1778 |
-| 6.3 | ↳ Local paths and environment variables | 1779–1831 |
-| 7 | Data model and persistence | 1832–2007 |
-| 7.1 | ↳ Domain objects and identity | 1834–1848 |
-| 7.2 | ↳ SQLite schema and invariants | 1849–1912 |
-| 7.3 | ↳ Crate persistence and deletion | 1913–1945 |
-| 7.4 | ↳ Configuration and credential stores | 1946–2007 |
-| 8 | Public interfaces and contracts | 2008–2102 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2010–2070 |
-| 8.2 | ↳ JSON and CSV summary input | 2071–2088 |
-| 8.3 | ↳ URL-opening contract | 2089–2102 |
-| 9 | Authentication and authorization | 2103–2183 |
-| 9.1 | ↳ SoundCloud authentication | 2105–2148 |
-| 9.2 | ↳ Gate action consent | 2149–2183 |
-| 10 | External integrations | 2184–2871 |
-| 10.1 | ↳ SoundCloud API and media | 2186–2207 |
-| 10.2 | ↳ Link hubs and download gates | 2208–2407 |
-| 10.2 · block | ↳ ↳ Hypeddit | 2216–2329 |
-| 10.2 · block | ↳ ↳ ToneDen | 2331–2389 |
-| 10.2 · block | ↳ ↳ Other resolvers | 2391–2399 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 2401–2407 |
-| 10.3 | ↳ Browsers and clipboard | 2408–2801 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 2802–2871 |
-| 11 | Security requirements and threat model | 2872–3117 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 2874–2892 |
-| 11.2 | ↳ Secret and personal-data handling | 2893–2911 |
-| 11.3 | ↳ File and mutation safety | 2912–2939 |
-| 11.4 | ↳ Browser-extension trust boundary | 2940–3117 |
-| 12 | Privacy, lifecycle, and retention | 3118–3231 |
-| 12.1 | ↳ Data stored locally | 3120–3176 |
-| 12.2 | ↳ Data sent to third parties | 3177–3212 |
-| 12.3 | ↳ User-controlled deletion | 3213–3231 |
-| 13 | Failure behavior and current limitations | 3232–3415 |
-| 13.1 | ↳ Error isolation and reporting | 3234–3261 |
-| 13.2 | ↳ Confirmed limitations | 3262–3415 |
-| 14 | Verification, CI, and release | 3416–3611 |
-| 14.1 | ↳ Offline and live test suites | 3418–3475 |
-| 14.2 | ↳ Continuous integration and publishing | 3476–3594 |
-| 14.3 | ↳ Specification-map verification | 3595–3611 |
-| 15 | References | 3612–3650 |
-| 15.1 | ↳ Primary implementation evidence | 3614–3635 |
-| 15.2 | ↳ User and historical documentation | 3636–3650 |
+| 3.2 | ↳ Link classification and exports | 252–273 |
+| 3.3 | ↳ Track statuses | 274–284 |
+| 3.4 | ↳ Audio preview | 285–462 |
+| 3.5 | ↳ Downloads and local-file matching | 463–610 |
+| 3.6 | ↳ Store purchase assistance | 611–750 |
+| 3.7 | ↳ Local library, analysis and audio export | 751–960 |
+| 3.8 | ↳ Qt Quick desktop | 961–1492 |
+| 4 | System context and data flow | 1493–1539 |
+| 4.1 | ↳ Context diagram | 1495–1521 |
+| 4.2 | ↳ Collection-to-library flow | 1522–1539 |
+| 5 | Repository layout and component ownership | 1540–1633 |
+| 5.1 | ↳ Entry, orchestration, and models | 1542–1553 |
+| 5.2 | ↳ Network and external-system adapters | 1554–1586 |
+| 5.3 | ↳ Persistence, local media, and UI | 1587–1633 |
+| 6 | Runtime architecture and environments | 1634–1842 |
+| 6.1 | ↳ Runtime and dependencies | 1636–1664 |
+| 6.2 | ↳ Concurrency and lifecycle | 1665–1789 |
+| 6.3 | ↳ Local paths and environment variables | 1790–1842 |
+| 7 | Data model and persistence | 1843–2018 |
+| 7.1 | ↳ Domain objects and identity | 1845–1859 |
+| 7.2 | ↳ SQLite schema and invariants | 1860–1923 |
+| 7.3 | ↳ Crate persistence and deletion | 1924–1956 |
+| 7.4 | ↳ Configuration and credential stores | 1957–2018 |
+| 8 | Public interfaces and contracts | 2019–2113 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2021–2081 |
+| 8.2 | ↳ JSON and CSV summary input | 2082–2099 |
+| 8.3 | ↳ URL-opening contract | 2100–2113 |
+| 9 | Authentication and authorization | 2114–2194 |
+| 9.1 | ↳ SoundCloud authentication | 2116–2159 |
+| 9.2 | ↳ Gate action consent | 2160–2194 |
+| 10 | External integrations | 2195–2922 |
+| 10.1 | ↳ SoundCloud API and media | 2197–2218 |
+| 10.2 | ↳ Link hubs and download gates | 2219–2425 |
+| 10.2 · block | ↳ ↳ Hypeddit | 2233–2346 |
+| 10.2 · block | ↳ ↳ ToneDen | 2348–2406 |
+| 10.2 · block | ↳ ↳ Other resolvers | 2408–2417 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 2419–2425 |
+| 10.3 | ↳ Browsers and clipboard | 2426–2852 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 2853–2922 |
+| 11 | Security requirements and threat model | 2923–3170 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 2925–2943 |
+| 11.2 | ↳ Secret and personal-data handling | 2944–2962 |
+| 11.3 | ↳ File and mutation safety | 2963–2990 |
+| 11.4 | ↳ Browser-extension trust boundary | 2991–3170 |
+| 12 | Privacy, lifecycle, and retention | 3171–3286 |
+| 12.1 | ↳ Data stored locally | 3173–3229 |
+| 12.2 | ↳ Data sent to third parties | 3230–3267 |
+| 12.3 | ↳ User-controlled deletion | 3268–3286 |
+| 13 | Failure behavior and current limitations | 3287–3476 |
+| 13.1 | ↳ Error isolation and reporting | 3289–3316 |
+| 13.2 | ↳ Confirmed limitations | 3317–3476 |
+| 14 | Verification, CI, and release | 3477–3672 |
+| 14.1 | ↳ Offline and live test suites | 3479–3536 |
+| 14.2 | ↳ Continuous integration and publishing | 3537–3655 |
+| 14.3 | ↳ Specification-map verification | 3656–3672 |
+| 15 | References | 3673–3711 |
+| 15.1 | ↳ Primary implementation evidence | 3675–3696 |
+| 15.2 | ↳ User and historical documentation | 3697–3711 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -261,7 +261,10 @@ The canonical category order is `soundcloud`, `no-link`, `bandcamp`, `beatport`,
 `traxsource`, `junodownload`, `apple`, `shop`, `gate`, `smartlink`, `streaming`,
 and `others`. Matching uses URL scheme validation and domain boundaries. A free
 SoundCloud download is retained even when a store link exists. A track with no
-usable link receives a `no-link` record pointing to its SoundCloud page.
+usable link receives a `no-link` record pointing to its SoundCloud page. A
+`smartlink` (link hub: lnk.to, ffm.to, orcd.co, bfan.link and other `.link` domains,
+DistroKid, fanlink, li.sten.to, …) lists shops and streaming only: it is never a gate
+or a download route, and the desktop names it Hub.
 
 Exports are `json`, `csv`, or `none`. JSON groups the compatibility object shape
 by category. CSV columns are `category`, `artist`, `title`, `track_url`,
@@ -467,7 +470,11 @@ folder name to 120 UTF-8 bytes. Track download stems are limited to 180 UTF-8 by
 an already matching final directory name is reused case-insensitively. The
 destination is captured for the operation, including gate completion and copies
 of existing local files. Resolution priority is a selected gate, an explicit
-artist download URL, then the authenticated SoundCloud download endpoint.
+artist download URL, then the authenticated SoundCloud download endpoint. The selected
+gate is a `gate` link, then a link a resolver handles, then any other link outside the
+store, streaming and `smartlink` categories (an unknown host may hand over a file); a
+track whose only links are stores, streaming or hubs has no download route and is left
+out of the batch.
 Finished files are atomically renamed from a `.part` file to a sanitized,
 collision-free filename. Recognized suffixes are MP3, WAV, FLAC, AIFF/AIF, and
 ZIP. HTML responses are rejected as files, redirect hops are bounded at five,
@@ -515,7 +522,8 @@ download route goes through the Download workflow above, with its Settings and
 sign-in steps, the gate-consent switch and Gates need you; only a gate's sign-in,
 CAPTCHA or manual step goes to the browser pass, and gates beyond one browser batch
 are not started. A hub that expands to no download, or a track with only a Bandcamp
-or Beatport link, goes on to the store step. A track with a download route and a store
+or Beatport link, goes on to the store step; a smart link is never a download route
+here either, so a track with only smart links, streaming or other stores has no route. A track with a download route and a store
 link reaches the store step only when its gate page itself answered 404 or 410 and the
 user picks Add tracks with a gone gate to the store carts; Close or Enter declines.
 Every other gate outcome (refused, cancelled, browser lost, timed out, or possibly
@@ -1178,7 +1186,7 @@ share the status, including filtered rows, and unrelated download progress is pr
 Status cells read `New`, a muted `Played`, `○ Opened`, `✓ Got` and `✗ Skipped`,
 coloured in the text colour for new, muted for played and skipped, success for owned and warning for opened.
 Durations read m:ss, or h:mm:ss from an hour, in the table and the transport. Store cells render one badge style
-for every store, with download gates in the warning colour; a gate badge names its site (Hypeddit, ToneDen, GateRush, …, or Gate for a site without a name) and every other category reads by its display name (SoundCloud, Bandcamp, Beatport, Traxsource, Juno Download, Apple Music, Shop, Smart link, Streaming, Others, No link; one table in `gui/model.py`, the generic words translated, store and site names not), and the store pills and their counts name them the same way; `no-link` leaves the cell empty. Outside local views a
+for every store, with download gates in the warning colour; a gate badge names its site (Hypeddit, ToneDen, GateRush, …, or Gate for a site without a name) and every other category reads by its display name (SoundCloud, Bandcamp, Beatport, Traxsource, Juno Download, Apple Music, Shop, Hub, Streaming, Others, No link; one table in `gui/model.py`, the generic words translated, store and site names not), and the store pills and their counts name them the same way; `no-link` leaves the cell empty. A Hub (`smartlink`) badge shows only on a row with no shop, gate or SoundCloud download; beside one it is left out of the cell, the pill count and the store filter alike. Outside local views a
 folder icon (tooltip “Found in your local files”) before the name marks a track with a local file; the
 loaded track's row has an accent tint and a 3 px accent bar at its left edge (fainter tint and a muted bar while paused) and a play or pause icon in a fixed 18 px slot before the name, so the name never shifts or changes weight. A press selects (Ctrl toggles, Shift selects the range from the anchor to the row and replaces the selection, Ctrl+Shift adds that range); dragging across rows selects the range and scrolls a row per move past the top or bottom edge; a plain press on an already selected row waits for the release. The anchor and the keyboard row are track keys, so sorting or filtering never moves them to another track; without a visible anchor (after Select all, a filter or in a new view) a range starts at the keyboard row. Up/Down, Home/End and Page Up/Down (by the rows that fit) move the keyboard row, with Shift extending and Ctrl+Shift adding; with no keyboard row, Down starts at the first row and Up at the last. View → Compact rows switches from 34 px to 26 px rows and persists. A double click always plays. In local views F2 edits the name in place, and a second, slow click on the only selected artist or name edits it once the double-click interval has passed:
 Enter or leaving the field saves, Esc cancels and no shortcut fires while typing; a new name renames the file
@@ -1250,6 +1258,9 @@ The row menu includes Play, Send to, Open track in SoundCloud (one recognized tr
 Find in opens an encoded artist/title search in the configured browser, including for local files. Neither lookup
 changes track status. File actions include Reveal, BPM/key editing and audio export. Store carts are available
 for remote tracks. Removal from a playlist and deletion of files in a folder are distinct confirmed actions.
+Removal has one entry (menu, toolbar, `X` and Delete) and one confirmation: it always removes here and, in a
+SoundCloud set the signed-in account owns, also on SoundCloud for the tracks its last server list holds (§10.3);
+the confirmation says "Also removed on SoundCloud" or, for every other playlist, "Removed only in DJ Digger".
 Send to lists Create playlist from selection… first, then saved sidebar playlists, including imports with no recorded owner. Dated snapshots are disabled. Local additions to an imported playlist follow its provider tracks, survive refresh, and appear only once if also returned by SoundCloud.
 New playlists accept mixed local and SoundCloud tracks and have distinct identities even with equal titles.
 The displayed selection order is captured when Send to is invoked. Existing entries are skipped in a transaction
@@ -2209,8 +2220,14 @@ is attached to file requests only when the destination host matches the
 
 Link-hub expansion inspects recognized gate/smart-link and unknown purchase URLs
 that are safe to fetch. It can replace a wrapper with discovered store links or
-nested gates while retaining hybrid pages that still offer a download. One
-unreadable hub does not fail the whole dig.
+nested gates while retaining hybrid pages that still offer a download. A page on, or
+redirected to, a smart-link host never counts as offering a download (its "Download"
+buttons are the iTunes and Beatport ones): it is replaced once it yields a shop and is
+otherwise kept as the track's hub, for example a script-rendered page with no readable
+links. A smart link that redirects to a Hypeddit gate is judged as that gate, and the
+gate page is added as the track's gate link. Shops are read from direct links and from wrappers on the hub's own host only;
+feature.fm's `api.ffm.to` click wrappers are not followed. One unreadable hub does not
+fail the whole dig.
 
 <!-- spec-map-block: Hypeddit -->
 Hypeddit pages are classified as gate, hub, hybrid, challenge, or unknown. The
@@ -2391,6 +2408,7 @@ opened over `https`.
 A gate URL that no resolver turns into a file is checked once with a redirect-validated
 GET; a 404 or 410 answer fails it as "the gate page no longer exists" (for example a
 removed Artist Union track), anything else with an instruction to open it in the browser.
+A smart link never reaches this check, because it is never selected as a gate (§3.5).
 Host routing also implements the Droploud and GateRush
 resolvers above, MediaFire page extraction, Dropbox URL rewriting, and Google
 Drive URL rewriting. Direct URLs ending in MP3, WAV, FLAC, ZIP, or AIFF are
@@ -2500,9 +2518,18 @@ only in the popup and never goes into desktop IPC or a listening history.
 A busy job shows its label (with "done / total" and a progress bar when `total` > 0)
 and Cancel; `needs` > 0 shows "N gates need you" with Open them / Skip them and is the
 action's badge text (in the pair's neon foot colour; cleared at 0 and when the app is
-gone). With the desktop closed, the panel offers "Open dj-digger". With it
-running, "Show dj-digger" restores a minimized window and asks Qt to raise and
-activate it. The window manager determines whether focus changes. It offers an
+gone). The record is a native button (`#record`, keyboard Enter/Space, focus ring)
+named and titled "Open dj-digger" while the desktop is closed and "Show dj-digger"
+while it runs; it is disabled while an action waits and when no native host is
+usable. The "Open dj-digger" button appears only while the desktop is closed (and
+not before the popup has read the stored state); with the desktop running it is
+hidden and the record is the way to the window. Both send the popup's `launch` op:
+a running desktop restores and maximizes its window (a full-screen window stays
+full screen) and asks Qt to raise and activate it; a closed one is started first
+and then shown the same way. A card with nothing left in it is hidden, so the
+record keeps its full size; showing a running desktop adds no waiting note, and
+an `opened` reply closes the popup while `attention` keeps it open with its hint.
+The window manager determines whether focus changes. It offers an
 import on an HTTPS `soundcloud.com` page (including `www.` and `m.`) for a set
 (`/<user>/sets/<name>`), Daily Drops or Weekly Wave, or a profile (`/<user>` and
 its `sets`, `tracks`, `albums`, `popular-tracks` or `reposts` tab). It says
@@ -2573,8 +2600,9 @@ may be pending per extension background. Repeating the same Open action or
 canonical import shares its reply. Other requests get a busy result. The popup
 can close while it waits. Show sends an `activate.request` with a request UUID
 and waits for the matching `activate.result` after the desktop dispatches the
-window action. Cold startup also waits for this activation. Hidden or minimized windows
-are shown before Qt requests foreground focus. The reply reports `opened` for an active window,
+window action. Cold startup also waits for this activation, so the Open button also
+ends with a maximized window. Hidden or minimized windows are shown maximized (a
+full-screen window stays full screen) before Qt requests foreground focus. The reply reports `opened` for an active window,
 `attention` if the window is visible and the compositor kept focus elsewhere, or `unavailable` if no window can be presented.
 A CLI connection provides neither desktop state nor an
 activation reply.
@@ -2679,7 +2707,10 @@ removes the manifests and registry keys until the next registration. The extensi
 is installed by the user: from the Chrome Web Store in Chrome, Edge and Brave (Load
 unpacked from that copy remains the developer install), or with Load Temporary Add-on in
 Firefox; `dj-digger browser register` prints the store link and the folder;
-`welcome.html` shows the link state and can request the host permissions again.
+`welcome.html` shows the link state and can request the host permissions again; it
+also says what the app and the extension do, the three setup steps (install the app,
+start it once, Sign in to SoundCloud) and the privacy line, and its record (the site's)
+turns while `djdStatus.connected`, at rest under reduced motion.
 The background opens `welcome.html` once, on install. It keeps the link state in
 `storage.session` (`djdStatus`): `connected` when it opens the native port, and on a
 disconnect `connected: false`, the redacted `error` and `missing` when the error says
@@ -2708,7 +2739,28 @@ The first addition of identifiable SoundCloud tracks to a saved set asks whether
 ask each time, or keep additions local. Preferences → Accounts and browser can change this choice.
 Only identifiable SoundCloud tracks can sync, and the application verifies playlist identity and ownership
 before writing. Files stay local. Cancelling or failing remote sync preserves the local addition.
-Ask mode and playlist creation confirm the account, browser, destination and visibility (private by default for creation). Only connections advertising `playlistWrite` are offered, and the
+
+Additions to and removals from an existing owned playlist (Send to, a drop on a sidebar playlist, Remove, Sync
+with SoundCloud…) use SoundCloud's API without the browser, one track at a time, the way SoundCloud's own
+add-to-playlist panel saves (web bundles read 2026-12-03: the playlist model's `saveOrder` sends
+`PUT https://api-v2.soundcloud.com/playlists/<id>` with `client_id` and the JSON body
+`{"playlist": {"tracks": [<every track ID, in order>]}}`, `Authorization: OAuth <token>`). Each write waits out a pending 429
+pause, runs under the desktop's read lock and first rereads the whole list (the account is checked once per removal
+and once per batch of additions; `GET /playlists/<id>`, refused unless
+`track_count` equals the listed rows with no `next_href`, the owner and permalink match, and the result stays within
+500 tracks). A list already in the wanted state is not written; a removal target listed twice is refused. The new
+list is the read list with exactly that one track appended or taken out, sent at once in one request that is never
+repeated (no client-ID refresh, anonymous retry, redirect or status retry), then read again: the target must be in
+the wanted state, and other tracks the first read held that the second lacks are reported ("SoundCloud no longer
+lists {0} other tracks…") and never written back. A track someone adds between the first read and the write is
+overwritten without a trace (no ETag or If-Match exists); only the window is kept to one request. A transport error,
+a 3xx or 5xx, or a target in the wrong state afterwards is uncertain ("SoundCloud did not confirm the change…") and
+nothing else is tried. A 429 stops and shares the read pause. Only a 4xx with the second read equal to the first
+counts as a refusal and goes to the browser extension below. Creation of a playlist always uses the browser.
+Ask mode confirms the account and destination of an addition; creation confirms the account, browser, destination
+and visibility (private by default). Before a browser path the desktop, when no extension is connected, opens
+`https://soundcloud.com` in the "Open links in" browser and waits up to 20 seconds for its hello, as sign-in does
+(§9.1). Only connections advertising `playlistWrite` are offered, and the
 chosen connection stays pinned for the operation. Automatic sync uses the most recently active eligible connection. `playlist.writeTrack`
 opens an isolated-world form interaction in a temporary SoundCloud track tab with a fixed sequence of
 operations. Its opener is the track toolbar's add-to-playlist button, or on the new track layout (one visible
@@ -2722,13 +2774,13 @@ the selected remove toggle and closes its tab. Generic DOM access on SoundCloud 
 checks track IDs, ownership, capacity (500), membership and the post-write server result. It never automatically
 repeats an uncertain creation. Partial results report confirmed counts and offer to open the user's playlist
 library in the same browser. Editing the local copy is independent of the one-time publication.
-Skip, file deletion and Restore removed tracks never change SoundCloud. Local Remove on an owned SoundCloud
-playlist (plain link, or the owner's private share link once its playlist ID is known) follows the same sync
-setting for those of its SoundCloud tracks that the last server list holds: Off keeps it local; Ask adds an
-"Also remove on SoundCloud" choice (default on) to the Remove dialog; Automatic names it there as a note. The
-local removal commits first; then each track goes through the removal path below without its own dialog, one at
-a time, on the most recently active removal-capable connection, and the first failure stops the rest. Without
-such a connection (Windows and macOS, §13.2) the dialog says to remove them on SoundCloud by hand.
+Skip, file deletion and Restore removed tracks never change SoundCloud. Remove on an owned SoundCloud
+playlist (plain link, or the owner's private share link once its playlist ID is known) always removes on SoundCloud
+too, for those of its tracks that the last server list holds, whatever the sync setting (which governs additions
+only). The local removal commits first; then each track goes through the API write above without its own dialog,
+one at a time, and the first failure stops the rest ("Removed in DJ Digger. SoundCloud removal failed: {0}"; Sync
+with SoundCloud… offers them again). A track SoundCloud no longer lists needs no write. A confirmed API removal
+commits like the browser removal below.
 
 Intent the server already agrees with is settled whenever a full server list of a SoundCloud playlist is
 stored (a pull or a confirmed write): a local SoundCloud addition the list now holds is cleared, as is
@@ -2741,19 +2793,18 @@ here may be a confirmed empty list) lets it report "This playlist already matche
 While the startup pass is still due or running it reports "SoundCloud playlist operation in progress"; a failed,
 skipped or lost read, or one that refreshed another saved copy of the same set, reports "SoundCloud could not
 confirm all playlist members" and keeps the local copy. It
-then lists both sides (up to 30 names each) with "Add them on SoundCloud" (default) and, only with a
-removal-capable connection, "Remove them on SoundCloud" (default off; otherwise the manual note). It pushes
-additions through the writeTrack path and removals through the removal path. Nothing is pushed in the
+then lists both sides (up to 30 names each) with "Add them on SoundCloud" (default) and "Remove them on SoundCloud"
+(default off). It pushes both through the API write above, falling back as there. Nothing is pushed in the
 background, and intent recorded before this behaviour shipped goes out only through this dialog or a new edit.
-A separate track-menu entry, Remove from SoundCloud playlist…, appears only for one SoundCloud
-track in a verified owned playlist view. Before any browser session it confirms the signed-in
-account, ownership, that the server list holds the track exactly once (other changes there are allowed)
-and the hydrated track, then asks with
-the track, playlist, account and browser named. Only connections on the bounded Linux transport
-whose processed `hello` advertises `playlistRemove` are offered; the chosen browser instance and
-authorization epoch stay pinned. After confirmation it rereads account and membership, then sends
+A removal SoundCloud refused through the API goes through the browser: before any browser session the desktop
+has confirmed the signed-in account, ownership, that the server list holds the track exactly once (other changes
+there are allowed) and the hydrated track; the refused write left that list unchanged. Elsewhere (Windows and
+macOS, §13.2) it reports "SoundCloud refused the change; remove the track on SoundCloud yourself" and starts no
+browser. Only connections on the bounded Linux transport
+whose processed `hello` advertises `playlistRemove` are offered (the most recently active one); the chosen browser
+instance and authorization epoch stay pinned. It rereads account and membership, then sends
 one `playlist.removeTrack` (exactly `track`, `account`, `destination`). Cancelling, a foreign or
-changed playlist, a changed view, account or browser sends no state-changing command. The extension
+changed playlist, account or browser sends no state-changing command. The extension
 opens the track page in a muted inactive tab, injects `playlist-write.js` once and steps forward
 only: the track toolbar's More, the opener in the dropdown that More alone owns (on the new track layout,
 which has no More, the writeTrack opener above instead), then one click on
@@ -3040,7 +3091,7 @@ Python caller, enforces its own limits, whatever the application sends:
   `externally_connectable` and no `web_accessible_resources`, there is no
   external-message handler and no page script listens to `window.postMessage`.
   `welcome.html` can only request the host permissions and link to the desktop app's
-  latest GitHub release. Changes to them are only
+  latest GitHub release and to `https://djdigger.app/`, as plain links. Changes to them are only
   observed (`permissions.onAdded`/`onRemoved`) and reported to the application as a
   boolean `permissions` event; nothing requests, widens or narrows them on its own.
 - **Player panel and context menu** (permissions `activeTab` and `contextMenus`, the
@@ -3089,7 +3140,9 @@ Python caller, enforces its own limits, whatever the application sends:
   SoundCloud origin. It matches a header's canonical playlist URL to the sender
   URL and a tile's page path to the sender path. The desktop validates the
   canonical playlist handoff again before starting a job (§10.3).
-- **Desktop launch.** The extension exposes Open to its own popup. A validated
+- **Desktop launch.** The extension exposes Open and the record button to its own
+  popup, both as the existing `launch` op; showing the window adds no message,
+  permission or frame. A validated
   Import can trigger the same local launch. The registered relay accepts the
   fixed `desktop.launch` frame after `hello`, and uses an install-local GUI path
   and an argument list containing just that executable. Imports wait in the
@@ -3183,7 +3236,9 @@ name, real email, and comment only in the provider flows described in §10.2.
 Store sites receive navigation from the user's own signed-in browser session and
 add-to-cart actions for matched Bandcamp and Beatport products (§10.4).
 Gate providers see the browser's accounts
-(§9.2). Explicit SoundCloud playlist writes use the signed-in site's own form. The player panel's title,
+(§9.2). An addition to or removal from an existing owned SoundCloud playlist sends that playlist's whole ordered
+track-ID list, with the OAuth token, to api-v2 (`PUT /playlists/<id>`, §10.3); playlist creation, and a write
+SoundCloud refused there, use the signed-in site's own form instead. The player panel's title,
 artist, position, small cover, colours, job label and gate count stay in the browser's session
 storage. A SoundCloud set, track or profile link the user imports from the panel, the context menu
 or the "Import to DJ digger" button on soundcloud.com
@@ -3277,10 +3332,16 @@ log level or losing a write can leave a boundary without a matching end record.
   loaded rows, so a destination it has not loaded is never found and the write is refused. Its DOM
   contract comes from separate anonymised fragments and offline reconstructions; the
   signed-in More → dialog → deselect transition, and its behaviour in an inactive
-  tab, are not verified against a live account. It runs only over the Linux
-  transport; macOS and Windows connections are never offered, so there a local Remove and Sync with
-  SoundCloud… leave SoundCloud removals to the user. Their pipe writes have no bounded send yet
+  tab, are not verified against a live account. That browser removal runs only over the Linux
+  transport; macOS and Windows connections are never offered, so there a removal SoundCloud refused through
+  its API is left to the user. Their pipe writes have no bounded send yet
   (`docs/soundcloud-playlist-removal-a1-transport.md`).
+
+- Playlist additions and removals through SoundCloud's API (§10.3) use an undocumented endpoint whose request shape
+  was read from SoundCloud's web bundles on 2026-12-03 and is verified only against offline fakes, never a live
+  account. The whole-list PUT has no ETag or If-Match: a track added elsewhere between the desktop's read and its
+  write is overwritten and cannot be detected afterwards; only tracks missing after the write are reported. Which
+  4xx statuses SoundCloud returns for a refused write (for example a DataDome challenge 403) is assumed, not observed.
 
 - A SoundCloud page's `playlist.changed` hint names the plain permalink, so it pulls a set saved only under a
   private share link only at the next startup pass, a manual Refresh or Sync with SoundCloud….

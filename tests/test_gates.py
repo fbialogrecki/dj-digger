@@ -2473,3 +2473,52 @@ def test_social_actions_turned_off_before_the_email_check_send_no_name():
         gate_models.gate_write_observer.reset(token)
 
     assert _posted_to(session, "/verifyEmailAddress") == []
+
+
+def test_a_smart_link_store_button_labelled_download_is_not_a_free_download():
+    """Believe, Linkfire and feature.fm label the Beatport and iTunes buttons "Download"."""
+
+    page = """
+    <html><body>
+      <a href="https://www.beatport.com/release/exodus/1"><button>Download</button></a>
+      <a href="https://music.apple.com/album/exodus/2">Download</a>
+      <a href="https://open.spotify.com/album/x">Play</a>
+    </body></html>
+    """
+    inspection = inspect_link_page(
+        "https://exodus.bfan.link/x", HubSession(page, landed="https://exodus.bfan.link/x")
+    )
+    assert inspection.keep_original is False
+    assert [url for url, _text in inspection.shops] == [
+        "https://www.beatport.com/release/exodus/1", "https://music.apple.com/album/exodus/2",
+    ]
+    # Landing on a smart link through a redirect counts too.
+    assert inspect_link_page(
+        "https://label.example/go",
+        HubSession(page, redirects={"https://label.example/go": "https://armada.lnk.to/x"}),
+    ).keep_original is False
+
+
+def test_a_smart_link_rendered_by_script_stays_as_the_tracks_hub(monkeypatch):
+    """No anchors to read: the hub is kept rather than leaving the track with no link."""
+
+    from dj_digger import links
+    from dj_digger.services import collection
+
+    session = HubSession('<html><body><div id="app"></div><button>Download</button></body></html>',
+                         landed="https://toyax.bfan.link/x")
+    session.close = lambda: None
+    monkeypatch.setattr("dj_digger.soundcloud.create_requests_session", lambda **kw: session)
+    track = Track(title="t", permalink_url="https://soundcloud.com/a/t", purchase_url="https://toyax.bfan.link/x")
+
+    assert collection.expand_link_hubs([track]) == 0
+    assert [record.category for record in links.categorise(track)] == ["smartlink"]
+
+
+def test_a_smart_link_that_lands_on_a_hypeddit_gate_gives_up_that_gate():
+    gate = "https://hypeddit.com/sinexvsylum/starryeyed"
+    session = HubSession(fixture_html("hypeddit_gate_hot_or_not.html"),
+                         redirects={"https://smarturl.it/starry": gate}, landed=gate)
+    inspection = inspect_link_page("https://smarturl.it/starry", session)
+    assert inspection.keep_original is True and inspection.recognized is True
+    assert inspection.gate_urls == (gate,)

@@ -1000,10 +1000,6 @@
       <translation>Закрепить за этим устройством</translation>
     </message>
     <message>
-      <source>Remove from SoundCloud playlist…</source>
-      <translation>Удалить из плейлиста SoundCloud…</translation>
-    </message>
-    <message>
       <source>Sync with SoundCloud…</source>
       <translation>Синхронизировать с SoundCloud…</translation>
     </message>
@@ -2335,20 +2331,12 @@
       <translation>Сохранённая привязка папки к устройству заменена</translation>
     </message>
     <message>
-      <source>Remove from SoundCloud</source>
-      <translation>Удалить из SoundCloud</translation>
-    </message>
-    <message>
       <source>Removing from SoundCloud</source>
       <translation>Удаление из SoundCloud</translation>
     </message>
     <message>
       <source>Track</source>
       <translation>Трек</translation>
-    </message>
-    <message>
-      <source>Track removed from SoundCloud</source>
-      <translation>Трек удалён из плейлиста SoundCloud</translation>
     </message>
     <message>
       <source>Removed on SoundCloud; refresh this playlist</source>
@@ -2439,20 +2427,32 @@
       <translation>Удалить их на SoundCloud</translation>
     </message>
     <message>
-      <source>Also remove on SoundCloud</source>
-      <translation>Удалить и на SoundCloud</translation>
-    </message>
-    <message>
-      <source>Keep on SoundCloud</source>
-      <translation>Оставить на SoundCloud</translation>
-    </message>
-    <message>
       <source>Also removed on SoundCloud</source>
       <translation>Будет удалён и на SoundCloud</translation>
     </message>
     <message>
-      <source>Remove them on SoundCloud yourself: DJ Digger cannot remove tracks from SoundCloud playlists over this system’s browser connection yet.</source>
-      <translation>Удалите их на SoundCloud сами: DJ Digger пока не умеет удалять треки из плейлистов SoundCloud через подключение к браузеру в этой системе.</translation>
+      <source>Removed only in DJ Digger</source>
+      <translation>Будет удалён только в DJ Digger</translation>
+    </message>
+    <message>
+      <source>Opening your browser to save on SoundCloud…</source>
+      <translation>Открываю браузер, чтобы сохранить в SoundCloud…</translation>
+    </message>
+    <message>
+      <source>Opening your browser to change the SoundCloud playlist…</source>
+      <translation>Открываю браузер, чтобы изменить плейлист SoundCloud…</translation>
+    </message>
+    <message>
+      <source>SoundCloud refused the change; remove the track on SoundCloud yourself</source>
+      <translation>SoundCloud отклонил изменение; удалите трек на SoundCloud самостоятельно</translation>
+    </message>
+    <message>
+      <source>SoundCloud no longer lists {0} other tracks of this playlist. Check it on SoundCloud.</source>
+      <translation>SoundCloud больше не показывает других треков этого плейлиста: {0}. Проверьте его в SoundCloud.</translation>
+    </message>
+    <message>
+      <source>SoundCloud did not confirm the change; check the playlist on SoundCloud</source>
+      <translation>SoundCloud не подтвердил изменение; проверьте плейлист в SoundCloud</translation>
     </message>
     <message>
       <source>Removed in DJ Digger. SoundCloud removal failed: {0}</source>
@@ -2550,8 +2550,8 @@
       <translation>Гейт</translation>
     </message>
     <message>
-      <source>Smart link</source>
-      <translation>Смартлинк</translation>
+      <source>Hub</source>
+      <translation>Хаб</translation>
     </message>
     <message>
       <source>Streaming</source>

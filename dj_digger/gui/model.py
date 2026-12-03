@@ -3,6 +3,8 @@ from itertools import groupby
 
 from PySide6.QtCore import Property, QAbstractTableModel, QModelIndex, Qt, Signal, Slot
 
+from ..links import SHOP_CATEGORIES
+
 COLUMNS = ('status', 'artist', 'title', 'genre', 'bpm', 'keySignature', 'year', 'label', 'duration', 'stores', 'format', 'comment', 'position')
 HEADERS = ('Status', 'Artist', 'Track name', 'Genre', 'BPM', 'Key', 'Year', 'Label', 'Time', 'Stores', 'Format', 'Comment', '#')
 # Bulk status changes skip the row flash: a hundred rows lighting up is noise, not feedback.
@@ -13,7 +15,7 @@ STATUS_LABELS = {'new': 'New', 'played': 'Played', 'opened': '○ Opened', 'got'
 # Gates already read as their site (Hypeddit, ToneDen ...). The generic words are in the catalogs.
 STORE_LABELS = {'soundcloud': 'SoundCloud', 'no-link': 'No link', 'bandcamp': 'Bandcamp', 'beatport': 'Beatport',
                 'traxsource': 'Traxsource', 'junodownload': 'Juno Download', 'apple': 'Apple Music', 'shop': 'Shop',
-                'gate': 'Gate', 'smartlink': 'Smart link', 'streaming': 'Streaming', 'others': 'Others'}
+                'gate': 'Gate', 'smartlink': 'Hub', 'streaming': 'Streaming', 'others': 'Others'}
 
 
 def clock(seconds):
@@ -22,9 +24,20 @@ def clock(seconds):
     return f'{hours}:{rest // 60:02d}:{rest % 60:02d}' if hours else f'{rest // 60}:{rest % 60:02d}'
 
 
+# A hub (smart link) only lists shops and streaming, so beside any of these it is left out.
+HUB_HIDDEN_BY = {'soundcloud', 'gate', *SHOP_CATEGORIES}
+
+
+def store_pairs(row):
+    """(name, category) of each store the Stores cell shows: a gate by its site, a hub only when nothing better is there."""
+    categories = row.get('stores', '').split(', ')
+    pairs = [(name, category) for name, category in zip(row.get('storeNames', row.get('stores', '')).split(', '), categories) if name]
+    return [pair for pair in pairs if pair[1] != 'smartlink'] if HUB_HIDDEN_BY.intersection(categories) else pairs
+
+
 def store_names(row):
-    """The stores of a row as its Stores cell names them: a gate by its site."""
-    return [name for name in row.get('storeNames', row['stores']).split(', ') if name]
+    """The stores of a row as its Stores cell names them."""
+    return [name for name, _ in store_pairs(row)]
 
 
 def camelot_order(row):
@@ -103,7 +116,7 @@ class TrackModel(QAbstractTableModel):
         if role == Qt.UserRole + 5:
             return row.get('camelot', '')
         if role == Qt.UserRole + 6:
-            return row.get('stores', '')
+            return ', '.join(category for _, category in store_pairs(row))
         if role == Qt.DisplayRole:
             return self.text(row, COLUMNS[index.column()])
         return None
@@ -146,8 +159,7 @@ class TrackModel(QAbstractTableModel):
             return []
         name = COLUMNS[column]
         if name == 'stores':
-            return list({', '.join(self.store_label(label) for label, category in
-                                   zip(store_names(row), row['stores'].split(', ')) if category != 'no-link')
+            return list({', '.join(self.store_label(label) for label, category in store_pairs(row) if category != 'no-link')
                          for row in self.visible})
         values = {self.text(row, name) for row in self.visible}
         if name == 'status':

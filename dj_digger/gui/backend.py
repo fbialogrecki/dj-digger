@@ -46,8 +46,6 @@ BROWSER_POSITION_EVERY = 5.0
 CHANGED_QUIET = 5.0
 CHANGED_GAP = 60.0
 SYNC_LISTED = 30  # track names listed per side in Sync with SoundCloud
-SOUNDCLOUD_REMOVAL_MANUAL = ('Remove them on SoundCloud yourself: DJ Digger cannot remove tracks from SoundCloud '
-                             'playlists over this system’s browser connection yet.')
 # SoundCloud links the browser extension may hand over for an import (backend.import_target).
 IMPORT_HOSTS = frozenset({'soundcloud.com', 'www.soundcloud.com', 'm.soundcloud.com'})
 PROFILE_TABS = frozenset({'sets', 'tracks', 'albums', 'popular-tracks', 'reposts'})
@@ -894,85 +892,9 @@ class Backend:
         if self.record and self.record.source == source:
             await self.action_load({'source': source})
 
-    async def action_remove_from_soundcloud(self, values):
-        """Remove one track from the owned SoundCloud playlist in view, after explicit confirmation."""
-        from ..services.soundcloud_playlists import (
-            prepare_track_removal,
-            removal_browser,
-            remove_track,
-        )
-
-        generation, record = self.generation, self.record
-        rows = self.targets(values)
-        if (record is None or self.folder is not None or len(values.get('keys', ())) != 1 or len(rows) != 1
-                or not soundcloud_playlist_track(rows[0].track) or record.partial
-                or type(record.provider_id) is not int or record.provider_id <= 0
-                or type(record.owner_id) is not int or record.owner_id <= 0 or record.owner_id != self.playlist_owner
-                or not soundcloud_set_source(record.source)):
-            raise ValueError('Select one track from a verified owned SoundCloud playlist')
-        source, track = record.source, rows[0].track
-
-        async def work(handle):
-            link = self.services.browser_link
-            choices = {str(i): (c, browser) for i, c in enumerate(link.connections() if link else ())
-                       if (browser := removal_browser(c)) is not None}
-            if not choices:
-                raise ValueError('No connected browser supports SoundCloud playlist removal')
-            key = next(iter(choices))
-            if len(choices) > 1:
-                options = [[k, '{0} ({1})', browser[1], str(i)]
-                           for i, (k, (_, browser)) in enumerate(choices.items(), 1)]
-                answer = await self.ask('Choose the SoundCloud browser', '',
-                                        [field('browser', 'Browser', key, 'choice', options)], handle.cancel)
-                key = answer.get('browser')
-                if key not in choices:
-                    raise ValueError('Choose a connected SoundCloud browser')
-            connection, browser = choices[key]
-
-            def same_view():
-                return generation == self.generation and self.record is record
-
-            def check_view():
-                if not same_view():
-                    raise ValueError('The playlist view changed; select the track again')
-                if self.services.browser_link is not link:
-                    raise ValueError('SoundCloud browser connection changed')
-
-            client, db = self.services.client, self.services.state.db
-            token = await self.io(lambda: client.oauth_token)
-            if not token:
-                raise ValueError('Sign in to SoundCloud first')
-
-            def session_guard():
-                return self.services.guard_soundcloud_session(client, token, handle.cancel)
-
-            def prepare():
-                with session_guard():
-                    pass
-                plan = prepare_track_removal(client, db, source, record.owner_id, track, handle.cancel)
-                with session_guard():
-                    return plan, self.services.pin_soundcloud_dispatch(client)
-
-            plan, dispatch_guard = await self.io(prepare)
-            check_view()
-            if removal_browser(connection) != browser:
-                raise ValueError('SoundCloud browser connection changed')
-            await self.ask('Remove from SoundCloud', '', [field('track', 'Track', plan.track_label, 'note'),
-                           field('playlist', 'Playlist', plan.title, 'path'),
-                           field('account', 'SoundCloud account', plan.owner[1], 'path'),
-                           field('browser', 'Browser', browser[1], 'note')], handle.cancel,
-                           ok='Remove from SoundCloud')
-            await self.io(remove_track, client, connection, browser, plan, db, session_guard=session_guard,
-                          dispatch_guard=dispatch_guard, check_view=check_view, cancel=handle.cancel)
-            await self.sidebar()
-            if same_view():
-                await self.action_load({'source': source})
-            self.send('message', {'text': 'Track removed from SoundCloud'})
-
-        await self.job('Removing from SoundCloud', work)
-
     async def write_soundcloud_tracks(self, tracks, *, title, sharing='private', identifier=None, source=None, confirm=True):
         from ..services.soundcloud_playlists import (
+            WriteRefused,
             account_profile,
             playlist_detail,
             set_destination,
@@ -980,6 +902,53 @@ class Backend:
         )
 
         async def work(handle):
+            client, db = self.services.client, self.services.state.db
+            counts = [0, 0]
+            def progress(added, skipped, total):
+                counts[:] = [added, skipped]
+                self.loop.call_soon_threadsafe(self.send, 'importProgress',
+                                               dict(stage='Saving on SoundCloud', done=added + skipped, total=total))
+
+            destination_id, destination_title, owner = identifier, title, None
+            if source:
+                owner = await self.io(account_profile, client)
+                if owner[0] != self.playlist_owner:
+                    raise ValueError('SoundCloud account or browser connection changed')
+                data, _ = await self.io(playlist_detail, client, owner, identifier, source)
+                if not set_destination(source, data['permalink_url']):
+                    raise ValueError('SoundCloud could not confirm the playlist and its owner')
+                destination_id, destination_title = data['id'], data['title']
+                if confirm:
+                    await self.ask('Save on SoundCloud', '', [field('account', 'SoundCloud account', owner[1], 'path'),
+                                   field('playlist', 'Playlist', destination_title, 'path'),
+                                   field('sharing', 'Visibility', 'Existing playlist', 'note')],
+                                   handle.cancel, ok='Save on SoundCloud')
+                # An existing playlist is written through SoundCloud's API; the browser only if SoundCloud refuses it.
+                lost = []
+                try:
+                    await self.wait_for_refresh_cooldown(handle.cancel)  # a 429 pause holds writes too
+                    async with self.refresh_lock:
+                        added, skipped = await self.io(write_tracks, client, None, owner, tracks, db,
+                                                       db.snapshot_generations(), handle.cancel,
+                                                       identifier=destination_id, progress=progress, lost=lost)
+                except WriteRefused:
+                    LOGGER.info('SoundCloud refused the playlist API write; trying the browser extension')
+                except Exception as exc:
+                    if isinstance(exc, SoundCloudError) and exc.status_code == 429:
+                        self.refresh_deadline = max(self.refresh_deadline, monotonic() + 30)
+                    if counts[0]:
+                        self.send('message', {'text': 'Check the playlist on SoundCloud before continuing. Confirmed additions: {0}. Already present: {1}.',
+                                              'args': counts})
+                    raise
+                else:
+                    await self.sidebar()
+                    self.send('message', {'text': 'SoundCloud: added {0}, already present {1}.', 'args': [added, skipped]})
+                    self.report_lost_tracks(lost)
+                    return
+                finally:
+                    self.send('importProgress', {})
+
+            await self.wake_browser('Opening your browser to save on SoundCloud…')
             link = self.services.browser_link
             connections = [c for c in link.connections() if c.compatible and c.hello.get('permissions') is not False] if link else []
             if not connections:
@@ -997,31 +966,18 @@ class Backend:
                 connection = max(connections, key=lambda c: c.last_active)
             session = connection.session()
             try:
-                client = self.services.client
-                owner = await self.io(account_profile, client)
-                destination_id, destination_title = identifier, title
-                if source:
-                    if owner[0] != self.playlist_owner:
-                        raise ValueError('SoundCloud account or browser connection changed')
-                    data, _ = await self.io(playlist_detail, client, owner, identifier, source)
-                    if not set_destination(source, data['permalink_url']):
-                        raise ValueError('SoundCloud could not confirm the playlist and its owner')
-                    destination_id, destination_title = data['id'], data['title']
-                if confirm or not source:
+                if owner is None:
+                    owner = await self.io(account_profile, client)
                     await self.ask('Save on SoundCloud', '', [field('account', 'SoundCloud account', owner[1], 'path'),
                                    field('browser', 'Browser', connection.hello.get('browser', ''), 'note'),
                                    field('playlist', 'Playlist', destination_title, 'path'),
-                                   field('sharing', 'Visibility', 'Existing playlist' if destination_id else
-                                         ('Public' if sharing == 'public' else 'Private'), 'note')],
+                                   field('sharing', 'Visibility', 'Public' if sharing == 'public' else 'Private', 'note')],
                                    handle.cancel, ok='Save on SoundCloud')
-                counts = [0, 0]
-                def progress(added, skipped, total):
-                    counts[:] = [added, skipped]
-                    self.loop.call_soon_threadsafe(self.send, 'importProgress',
-                                                   dict(stage='Saving on SoundCloud', done=added + skipped, total=total))
+                elif await self.io(account_profile, client) != owner:
+                    raise ValueError('SoundCloud account or browser connection changed')
                 try:
-                    added, skipped = await self.io(write_tracks, client, session, owner, tracks, self.services.state.db,
-                                                   self.services.state.db.snapshot_generations(), handle.cancel,
+                    added, skipped = await self.io(write_tracks, client, session, owner, tracks, db,
+                                                   db.snapshot_generations(), handle.cancel,
                                                    title=destination_title, sharing=sharing, identifier=destination_id, progress=progress)
                 except Cancelled:
                     self.send('message', {'text': 'Check the playlist on SoundCloud before continuing. Confirmed additions: {0}. Already present: {1}.',
@@ -1044,6 +1000,13 @@ class Backend:
                 session.close()
 
         await self.job('Saving on SoundCloud', work, operation='SoundCloud playlist sync' if source else None)
+
+    def report_lost_tracks(self, lost):
+        """Other tracks the read before a write held and the read after it lacks: removed elsewhere meanwhile, or
+        a change SoundCloud's whole-list save could not keep. Never restored automatically."""
+        if lost:
+            self.send('error', {'text': 'SoundCloud no longer lists {0} other tracks of this playlist. Check it on SoundCloud.',
+                                'args': [len(lost)]})
 
     async def action_download(self, values):
         rows, record = self.targets(values), self.record
@@ -1533,29 +1496,24 @@ class Backend:
         await self.sidebar()
 
     async def action_remove(self, values):
+        """One Remove: always here, and on SoundCloud too for the tracks of a set the signed-in account owns that its
+        last server list holds. Every other playlist changes only here, and the dialog says which it is."""
         rows = self.targets(values)
         record = self.record
         if record is None or record.source.startswith('sc-snapshot:') or not rows:
             return
         db = self.services.state.db
         generation = db.crate_generation(record.source)
-        mode = self.services.config.playlist_sync
-        remote = await self.io(self.removal_sync_candidates, record, rows) if mode in ('ask', 'auto') else []
-        fields, available = [], bool(remote) and self.removal_available()
-        if remote and not available:
-            fields.append(field('soundcloud', 'SoundCloud', SOUNDCLOUD_REMOVAL_MANUAL, 'note'))
-        elif remote and mode == 'ask':
-            fields.append(field('soundcloud', 'SoundCloud', 'remove', 'choice',
-                                [['remove', 'Also remove on SoundCloud'], ['keep', 'Keep on SoundCloud']]))
-        elif remote:
-            fields.append(field('soundcloud', 'SoundCloud', 'Also removed on SoundCloud', 'note'))
-        answer = await self.ask('Remove from playlist', '\n'.join(r.track.label for r in rows), fields, ok='Remove')
+        remote = await self.io(self.removal_sync_candidates, record, rows)
+        note = 'Also removed on SoundCloud' if remote else 'Removed only in DJ Digger'
+        await self.ask('Remove from playlist', '\n'.join(r.track.label for r in rows),
+                       [field('soundcloud', 'SoundCloud', note, 'note')], ok='Remove')
         await self.io(self.services.library.remove_tracks, record.source, generation,
                       [r.track.key for r in rows], removed=True)
         await self.sidebar()
         if self.record is record:
             await self.action_load({'source': record.source})
-        if available and (mode == 'auto' or (answer or {}).get('soundcloud') == 'remove'):
+        if remote:
             try:
                 await self.push_soundcloud_removals(record.source, remote)
             except Cancelled:
@@ -1574,33 +1532,36 @@ class Backend:
         server = {str(item.get('id')) for item in raw.get('tracks', ())}
         return [r.track for r in rows if soundcloud_playlist_track(r.track) and r.track.key in server]
 
-    def removal_available(self):
+    async def removal_connection(self):
+        """The most recently active browser that can remove from a SoundCloud playlist, started if none is connected."""
+        import sys
+
         from ..services.soundcloud_playlists import removal_browser
+        if sys.platform != 'linux':  # the extension's removal needs the bounded Linux transport (§13.2)
+            raise ValueError('SoundCloud refused the change; remove the track on SoundCloud yourself')
+        await self.wake_browser('Opening your browser to change the SoundCloud playlist…')
         link = self.services.browser_link
-        return any(removal_browser(c) is not None for c in (link.connections() if link else ()))
+        choices = [(c, b) for c in (link.connections() if link else ()) if (b := removal_browser(c)) is not None]
+        if not choices:
+            raise ValueError('No connected browser supports SoundCloud playlist removal')
+        connection, browser = max(choices, key=lambda choice: choice[0].last_active)
+        return link, connection, browser
 
     async def push_soundcloud_removals(self, source, tracks):
-        """Remove tracks already removed here from the owned SoundCloud set, one verified track at a time. The
-        user approved it in the dialog that offered it; a failure stops, and Sync with SoundCloud offers the rest."""
+        """Remove tracks already removed here from the owned SoundCloud set, one verified track at a time, through
+        SoundCloud's API; only a write SoundCloud refused with the playlist unchanged goes through the browser
+        extension instead. The user approved it in the dialog that offered it; a failure stops, and Sync with
+        SoundCloud offers the rest."""
         from ..services.soundcloud_playlists import (
+            WriteRefused,
+            api_remove_track,
             prepare_track_removal,
-            removal_browser,
             remove_track,
         )
 
         owner_id = self.playlist_owner
 
         async def work(handle):
-            link = self.services.browser_link
-            choices = [(c, b) for c in (link.connections() if link else ()) if (b := removal_browser(c)) is not None]
-            if not choices:
-                raise ValueError('No connected browser supports SoundCloud playlist removal')
-            connection, browser = max(choices, key=lambda choice: choice[0].last_active)
-
-            def check_view():
-                if self.services.browser_link is not link:
-                    raise ValueError('SoundCloud browser connection changed')
-
             client, db = self.services.client, self.services.state.db
             token = await self.io(lambda: client.oauth_token)
             if not token:
@@ -1609,19 +1570,38 @@ class Backend:
             def session_guard():
                 return self.services.guard_soundcloud_session(client, token, handle.cancel)
 
-            done = 0
+            def check():
+                with session_guard():
+                    pass
+
+            done, lost = 0, []
             try:
                 for track in tracks:
                     def prepare(track=track):
-                        with session_guard():
-                            pass
-                        plan = prepare_track_removal(client, db, source, owner_id, track, handle.cancel, pending=True)
+                        check()
+                        plan = prepare_track_removal(client, db, source, owner_id, track, handle.cancel)
                         with session_guard():
                             return plan, self.services.pin_soundcloud_dispatch(client)
 
                     plan, dispatch_guard = await self.io(prepare)
-                    await self.io(remove_track, client, connection, browser, plan, db, session_guard=session_guard,
-                                  dispatch_guard=dispatch_guard, check_view=check_view, cancel=handle.cancel)
+                    try:
+                        await self.wait_for_refresh_cooldown(handle.cancel)  # a 429 pause holds writes too
+                        async with self.refresh_lock:
+                            lost += await self.io(api_remove_track, client, plan, db, session_guard=session_guard,
+                                                  check=check)
+                    except SoundCloudError as exc:
+                        if exc.status_code == 429:  # the reads that share the pause wait it out too
+                            self.refresh_deadline = max(self.refresh_deadline, monotonic() + 30)
+                        raise
+                    except WriteRefused:
+                        link, connection, browser = await self.removal_connection()
+
+                        def check_view(link=link):
+                            if self.services.browser_link is not link:
+                                raise ValueError('SoundCloud browser connection changed')
+
+                        await self.io(remove_track, client, connection, browser, plan, db, session_guard=session_guard,
+                                      dispatch_guard=dispatch_guard, check_view=check_view, cancel=handle.cancel)
                     done += 1
             finally:
                 if done:
@@ -1629,6 +1609,7 @@ class Backend:
                     if self.record and self.record.source == source:
                         await self.action_load({'source': source})
             self.send('message', {'text': 'Removed from SoundCloud: {0}', 'args': [done]})
+            self.report_lost_tracks(lost)
 
         await self.job('Removing from SoundCloud', work)
 
@@ -1650,7 +1631,6 @@ class Backend:
         if not adds and not removes:
             self.send('message', {'text': 'This playlist already matches SoundCloud'})
             return
-        available = bool(removes) and self.removal_available()
 
         def listing(tracks):
             labels = [track.label for track in tracks[:SYNC_LISTED]]
@@ -1667,12 +1647,11 @@ class Backend:
                             args=[len(removes)]),
                        field('removes_list', '', listing(removes), 'note')]
             fields.append(field('removes', 'SoundCloud', 'keep', 'choice',
-                                [['keep', 'Keep them on SoundCloud for now'], ['remove', 'Remove them on SoundCloud']])
-                          if available else field('removes', 'SoundCloud', SOUNDCLOUD_REMOVAL_MANUAL, 'note'))
+                                [['keep', 'Keep them on SoundCloud for now'], ['remove', 'Remove them on SoundCloud']]))
         answer = await self.ask('Sync with SoundCloud', entry.get('title', ''), fields, ok='Sync')
         if adds and answer.get('adds') == 'add':
             await self.add_to_soundcloud_playlist(source, adds, confirm=False)
-        if available and answer.get('removes') == 'remove':
+        if removes and answer.get('removes') == 'remove':
             await self.push_soundcloud_removals(source, removes)
 
     async def action_delete_playlist(self, values):
@@ -1862,7 +1841,7 @@ class Backend:
         self.services.config.first_run = False
         await self.sidebar()
 
-    async def wake_browser(self):
+    async def wake_browser(self, text='Opening your browser for the SoundCloud sign-in…'):
         """A closed browser cannot answer: open it on SoundCloud and give its extension time to say hello."""
         from ..auth import SOUNDCLOUD_URL
         from ..browser import open_url
@@ -1872,7 +1851,7 @@ class Backend:
             return
         # shortcut: opens the "Open links in" browser; when the extension lives in another one,
         # the wait runs out and with_extension shows Connect browser as before.
-        self.send('message', {'text': 'Opening your browser for the SoundCloud sign-in…'})
+        self.send('message', {'text': text})
         if await self.io(open_url, SOUNDCLOUD_URL, self.services.config.browser):
             with suppress(ExtensionMissing):
                 await self.io(browser_link.connection, BROWSER_START_TIMEOUT)

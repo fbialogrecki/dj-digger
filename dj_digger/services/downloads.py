@@ -25,6 +25,8 @@ LOGGER = logging.getLogger(__name__)
 DIRECT_STORE_CATEGORIES = frozenset(
     {"beatport", "bandcamp", "traxsource", "junodownload", "apple", "shop", "streaming"}
 )
+# Smart links (lnk.to, bfan.link, distrokid ...) list shops and streaming; none hands over a file.
+NO_DOWNLOAD_CATEGORIES = DIRECT_STORE_CATEGORIES | {"smartlink"}
 
 
 def find_gate_url(records: list[LinkRecord]) -> str | None:
@@ -42,15 +44,18 @@ def find_gate_url(records: list[LinkRecord]) -> str | None:
         if can_resolve(record.link_url):
             return record.link_url
     for record in candidates:
-        if record.category not in DIRECT_STORE_CATEGORIES:
+        if record.category not in NO_DOWNLOAD_CATEGORIES:
             return record.link_url
     return None
 
 
 def acquisition_download_link(track: Track, records: list[LinkRecord]) -> str | None:
-    """Keep unexpanded purchase links in the download phase, even beside a store."""
+    """Keep unexpanded purchase links in the download phase, even beside a store; never a smart link."""
 
-    return find_gate_url(records) or next(iter(links_module.hub_links(track)), None)
+    return find_gate_url(records) or next(
+        (url for url in links_module.hub_links(track) if links_module.store_for_url(url) != "smartlink"),
+        None,
+    )
 
 
 class MetadataStore(Protocol):

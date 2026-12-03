@@ -210,3 +210,172 @@ def test_pushed_addition_follows_a_later_soundcloud_removal_and_agreed_removals_
         assert db.load_crate(DEST)['removed_track_keys'] == [] and pending_sync(db, DEST) == ([], [])
     finally:
         db.close()
+
+
+class PlaylistAPI:
+    """SoundCloud's playlist read and whole-list save in memory. ``before_put`` runs as the PUT arrives (a change that
+    landed after our read), ``after_put`` once it was applied (a change that landed after our write)."""
+
+    def __init__(self, members, *, status=200, fail=None, before_put=None, after_put=None, **fields):
+        self.members, self.status, self.fail = list(members), status, fail
+        self.before_put, self.after_put, self.fields = before_put, after_put, fields
+        self.puts, self.reads, self.oauth_token = [], 0, 'session'
+
+    def _get(self, path, **params):
+        if path == '/me':
+            return ME
+        assert path == '/playlists/11'
+        self.reads += 1
+        return dict(dict(id=11, kind='playlist', user_id=OWNER[0], permalink_url=DEST, title='My set',
+                         tracks=[dict(id=i) for i in self.members], track_count=len(self.members)), **self.fields)
+
+    def hydrate_tracks(self, ids, cancel=None):
+        return [song(i) for i in ids]
+
+    def put_playlist_tracks(self, identifier, tracks):
+        assert identifier == 11
+        self.puts.append(list(tracks))
+        if self.before_put:
+            self.before_put(self)
+        if self.fail:
+            raise self.fail
+        if 200 <= self.status < 300:
+            self.members = list(tracks)
+        if self.after_put:
+            self.after_put(self)
+        return self.status
+
+
+def api_write(api, track_id, add):
+    from dj_digger.services.soundcloud_playlists import api_write_track
+    return api_write_track(api, OWNER, 11, track_id, add=add)
+
+
+def test_client_saves_a_playlist_once_the_way_the_web_client_does(monkeypatch):
+    from dj_digger import soundcloud
+    from dj_digger.soundcloud_errors import SoundCloudLoginRequired
+
+    sent = []
+
+    class Session:
+        def put(self, url, **kwargs):
+            sent.append((url, kwargs))
+            return SimpleNamespace(status_code=401, close=lambda: None)
+
+    monkeypatch.delenv('SOUNDCLOUD_OAUTH_TOKEN', raising=False)
+    client = soundcloud.SoundCloudClient(session=Session(), client_id='c' * 32, oauth_token='fixture-token')
+    assert client.put_playlist_tracks(11, [3, 2]) == 401  # refused once: no client-ID refresh, no anonymous retry
+    assert sent == [('https://api-v2.soundcloud.com/playlists/11', dict(
+        params={'client_id': 'c' * 32}, json={'playlist': {'tracks': [3, 2]}},
+        headers={'Authorization': 'OAuth fixture-token'}, timeout=20.0, allow_redirects=False))]
+    with pytest.raises(ValueError):
+        client.put_playlist_tracks(11, [3, '2'])
+    monkeypatch.setattr(soundcloud.auth, 'get_stored_token', lambda: None)
+    with pytest.raises(SoundCloudLoginRequired):
+        soundcloud.SoundCloudClient(session=Session(), client_id='c' * 32).put_playlist_tracks(11, [3])
+    assert len(sent) == 1
+
+
+def test_api_write_changes_exactly_one_track_and_reads_again():
+    api = PlaylistAPI([3, 1, 2])
+    assert api_write(api, 1, False) == (True, []) and api.puts == [[3, 2]] and api.reads == 2
+    assert api_write(api, 7, True) == (True, []) and api.puts[-1] == [3, 2, 7]
+    # Already in the wanted state: nothing is written.
+    assert api_write(api, 1, False) == (False, []) and api_write(api, 7, True) == (False, [])
+    assert len(api.puts) == 2
+
+
+@pytest.mark.parametrize('fields', [{'track_count': 4}, {'next_href': 'https://api-v2.soundcloud.com/next'},
+                                    {'user_id': 99}])
+def test_api_write_refuses_a_list_it_cannot_see_whole(fields):
+    api = PlaylistAPI([3, 1, 2], **fields)
+    with pytest.raises(ValueError, match='confirm'):
+        api_write(api, 1, False)
+    assert api.puts == []
+
+
+def test_api_write_refuses_the_500_track_limit_and_duplicate_targets():
+    api = PlaylistAPI(range(1, 501))
+    with pytest.raises(ValueError, match='500-track limit'):
+        api_write(api, 501, True)
+    api = PlaylistAPI([3, 1, 1])
+    with pytest.raises(ValueError, match='membership'):
+        api_write(api, 1, False)
+    assert api.puts == []
+
+
+def test_only_a_refusal_with_the_playlist_unchanged_may_go_to_the_browser():
+    from dj_digger.services.soundcloud_playlists import UNCERTAIN_WRITE, WriteRefused
+    api = PlaylistAPI([3, 1, 2], status=403)
+    with pytest.raises(WriteRefused):
+        api_write(api, 1, False)
+    # Refused, but the list changed meanwhile: nobody can tell what happened, so no other path tries again.
+    api = PlaylistAPI([3, 1, 2], status=422, before_put=lambda a: a.members.append(9))
+    with pytest.raises(ValueError, match=UNCERTAIN_WRITE) as error:
+        api_write(api, 1, False)
+    assert not isinstance(error.value, WriteRefused) and len(api.puts) == 1
+
+
+@pytest.mark.parametrize('outcome', ['timeout', 'connection', 'server-error', 'redirect', 'ignored'])
+def test_an_uncertain_write_is_reported_and_never_retried(outcome):
+    import requests
+
+    from dj_digger.services.soundcloud_playlists import UNCERTAIN_WRITE, WriteRefused
+    api = PlaylistAPI([3, 1, 2], fail={'timeout': requests.ReadTimeout('fixture'),
+                                       'connection': requests.ConnectionError('fixture')}.get(outcome),
+                      status={'server-error': 502, 'redirect': 302}.get(outcome, 200))
+    if outcome == 'ignored':  # 200, yet SoundCloud still lists the track
+        api.after_put = lambda a: a.members.insert(1, 1)
+    with pytest.raises(ValueError, match=UNCERTAIN_WRITE) as error:
+        api_write(api, 1, False)
+    assert not isinstance(error.value, WriteRefused) and api.puts == [[3, 2]]
+
+
+def test_a_rate_limited_write_is_neither_retried_nor_sent_to_the_browser():
+    from dj_digger.services.soundcloud_playlists import WriteRefused
+    from dj_digger.soundcloud_errors import SoundCloudError
+    api = PlaylistAPI([3, 1, 2], status=429)
+    with pytest.raises(SoundCloudError) as error:
+        api_write(api, 1, False)
+    assert error.value.status_code == 429 and not isinstance(error.value, WriteRefused) and len(api.puts) == 1
+
+
+def test_changes_after_the_write_are_kept_and_a_vanished_track_is_reported():
+    api = PlaylistAPI([3, 1, 2], after_put=lambda a: a.members.append(9))  # added on the phone after our PUT
+    assert api_write(api, 1, False) == (True, []) and api.members == [3, 2, 9]
+    api = PlaylistAPI([3, 1, 2], after_put=lambda a: a.members.remove(3))  # gone after our PUT: reported, not restored
+    assert api_write(api, 1, False) == (True, [3]) and api.members == [2] and len(api.puts) == 1
+
+
+def test_an_add_erased_between_the_read_and_the_write_cannot_be_seen():
+    """The limit of a whole-list PUT without If-Match: a track added after our read and before our write is
+    overwritten, and the read afterwards looks exactly like a write nobody raced. Only the window is kept short."""
+    api = PlaylistAPI([3, 1, 2], before_put=lambda a: a.members.append(9))
+    assert api_write(api, 1, False) == (True, []) and api.members == [3, 2]
+
+
+def test_api_additions_go_one_track_at_a_time_and_store_the_server_list(tmp_path):
+    from dj_digger.services.soundcloud_playlists import WriteRefused
+    api = PlaylistAPI([1, 3])
+    db = Database(tmp_path / 'api.db')
+    try:
+        lost = []
+        assert write_tracks(api, None, OWNER, [song(2), song(3), song(4)], db, db.snapshot_generations(), None,
+                            identifier=11, progress=lambda *args: None, lost=lost) == (2, 1)
+        assert api.puts == [[1, 3, 2], [1, 3, 2, 4]] and lost == []
+        assert [t['id'] for t in db.load_crate(DEST)['tracks']] == [1, 3, 2, 4]
+        api.status = 403
+        with pytest.raises(WriteRefused):
+            write_tracks(api, None, OWNER, [song(5)], db, db.snapshot_generations(), None,
+                         identifier=11, progress=lambda *args: None)
+        assert [t['id'] for t in db.load_crate(DEST)['tracks']] == [1, 3, 2, 4]
+    finally:
+        db.close()
+
+
+def test_the_real_api_session_never_retries_a_put():
+    from dj_digger import soundcloud
+    retry = soundcloud.create_requests_session().get_adapter(soundcloud.API_ROOT).max_retries
+    assert retry.is_retry('GET', 503)  # reads still back off
+    assert not retry.is_retry('PUT', 503) and not retry.is_retry('PUT', 429)
+    assert not retry._is_method_retryable('PUT')  # a read error after sending is raised, not resent
