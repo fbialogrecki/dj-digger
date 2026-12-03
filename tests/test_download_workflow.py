@@ -229,6 +229,42 @@ def test_a_gate_batch_logs_start_outcome_and_end_without_secrets(tmp_path, monke
     assert 'example.com' not in text and 's3cret' not in text and 'email=' not in text
 
 
+def test_a_failed_gate_logs_the_step_that_stopped_it_but_no_foreign_error_text(tmp_path, monkeypatch, caplog):
+    """The owner's log of four refused Hypeddit gates said only type=GateManualActionRequired."""
+    import logging
+
+    from dj_digger.gate_models import GateDownloadError, GateManualActionRequired, GateRejected
+    from dj_digger.services.downloads import FileBatchResult
+
+    gate = 'https://hypeddit.com/test/track?email=me%40example.com'
+    with ApplicationServices(state=TrackState(tmp_path / 'library.db')) as services:
+        class Client:
+            def download_track(self, track, *args, **kwargs):
+                raise GateRejected('Hypeddit did not unlock the download')
+
+        def finish(items, *args, **kwargs):
+            return FileBatchResult(failures=(
+                ('1', GateManualActionRequired('Spotify wants you to sign in; open the gate in the browser')),
+                ('2', GateDownloadError(r'[Errno 13] Permission denied: C:\Users\someone\Music\2.wav')),
+            ))
+
+        monkeypatch.setattr(services.downloads, 'finish_gates', finish)
+        handle = services.operations.start('Downloading')
+        workflow = DownloadWorkflow(services.downloads, DownloadRequest('', 'initial', tmp_path, 20), handle,
+                                    client=Client, config=services.config, emit=lambda event: None,
+                                    prerequisites=lambda *args: [])
+        with caplog.at_level(logging.INFO, logger='dj_digger'):
+            workflow.run_batch([(track, gate) for track in tracks()])
+        services.operations.finish(handle)
+
+    failed = {r.getMessage().split(':')[0]: r.getMessage() for r in caplog.records if r.levelno == logging.WARNING}
+    assert failed['Download hypeddit.com 1'].endswith(
+        '[manual] type=GateManualActionRequired reason=Spotify wants you to sign in; open the gate in the browser'
+        ' after=Hypeddit did not unlock the download')
+    assert failed['Download hypeddit.com 2'].endswith('[download] type=GateDownloadError')
+    assert 'someone' not in caplog.text and 'example.com' not in caplog.text
+
+
 def test_acquisition_distinguishes_resolved_hub_gone_and_possible_write(tmp_path, monkeypatch):
     from dj_digger.gate_models import GateGone, mark_gate_write
     from dj_digger.services import downloads

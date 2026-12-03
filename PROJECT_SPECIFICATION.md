@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-03 |
 | **Product version** | 1.8.1 (`pyproject.toml`); browser extension 1.5.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->3713<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->3718<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -78,41 +78,41 @@ text is never promoted into the map.
 | 7.2 | ↳ SQLite schema and invariants | 1862–1925 |
 | 7.3 | ↳ Crate persistence and deletion | 1926–1958 |
 | 7.4 | ↳ Configuration and credential stores | 1959–2020 |
-| 8 | Public interfaces and contracts | 2021–2115 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2023–2083 |
-| 8.2 | ↳ JSON and CSV summary input | 2084–2101 |
-| 8.3 | ↳ URL-opening contract | 2102–2115 |
-| 9 | Authentication and authorization | 2116–2196 |
-| 9.1 | ↳ SoundCloud authentication | 2118–2161 |
-| 9.2 | ↳ Gate action consent | 2162–2196 |
-| 10 | External integrations | 2197–2924 |
-| 10.1 | ↳ SoundCloud API and media | 2199–2220 |
-| 10.2 | ↳ Link hubs and download gates | 2221–2427 |
-| 10.2 · block | ↳ ↳ Hypeddit | 2235–2348 |
-| 10.2 · block | ↳ ↳ ToneDen | 2350–2408 |
-| 10.2 · block | ↳ ↳ Other resolvers | 2410–2419 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 2421–2427 |
-| 10.3 | ↳ Browsers and clipboard | 2428–2854 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 2855–2924 |
-| 11 | Security requirements and threat model | 2925–3172 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 2927–2945 |
-| 11.2 | ↳ Secret and personal-data handling | 2946–2964 |
-| 11.3 | ↳ File and mutation safety | 2965–2992 |
-| 11.4 | ↳ Browser-extension trust boundary | 2993–3172 |
-| 12 | Privacy, lifecycle, and retention | 3173–3288 |
-| 12.1 | ↳ Data stored locally | 3175–3231 |
-| 12.2 | ↳ Data sent to third parties | 3232–3269 |
-| 12.3 | ↳ User-controlled deletion | 3270–3288 |
-| 13 | Failure behavior and current limitations | 3289–3478 |
-| 13.1 | ↳ Error isolation and reporting | 3291–3318 |
-| 13.2 | ↳ Confirmed limitations | 3319–3478 |
-| 14 | Verification, CI, and release | 3479–3674 |
-| 14.1 | ↳ Offline and live test suites | 3481–3538 |
-| 14.2 | ↳ Continuous integration and publishing | 3539–3657 |
-| 14.3 | ↳ Specification-map verification | 3658–3674 |
-| 15 | References | 3675–3713 |
-| 15.1 | ↳ Primary implementation evidence | 3677–3698 |
-| 15.2 | ↳ User and historical documentation | 3699–3713 |
+| 8 | Public interfaces and contracts | 2021–2120 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2023–2088 |
+| 8.2 | ↳ JSON and CSV summary input | 2089–2106 |
+| 8.3 | ↳ URL-opening contract | 2107–2120 |
+| 9 | Authentication and authorization | 2121–2201 |
+| 9.1 | ↳ SoundCloud authentication | 2123–2166 |
+| 9.2 | ↳ Gate action consent | 2167–2201 |
+| 10 | External integrations | 2202–2929 |
+| 10.1 | ↳ SoundCloud API and media | 2204–2225 |
+| 10.2 | ↳ Link hubs and download gates | 2226–2432 |
+| 10.2 · block | ↳ ↳ Hypeddit | 2240–2353 |
+| 10.2 · block | ↳ ↳ ToneDen | 2355–2413 |
+| 10.2 · block | ↳ ↳ Other resolvers | 2415–2424 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 2426–2432 |
+| 10.3 | ↳ Browsers and clipboard | 2433–2859 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 2860–2929 |
+| 11 | Security requirements and threat model | 2930–3177 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 2932–2950 |
+| 11.2 | ↳ Secret and personal-data handling | 2951–2969 |
+| 11.3 | ↳ File and mutation safety | 2970–2997 |
+| 11.4 | ↳ Browser-extension trust boundary | 2998–3177 |
+| 12 | Privacy, lifecycle, and retention | 3178–3293 |
+| 12.1 | ↳ Data stored locally | 3180–3236 |
+| 12.2 | ↳ Data sent to third parties | 3237–3274 |
+| 12.3 | ↳ User-controlled deletion | 3275–3293 |
+| 13 | Failure behavior and current limitations | 3294–3483 |
+| 13.1 | ↳ Error isolation and reporting | 3296–3323 |
+| 13.2 | ↳ Confirmed limitations | 3324–3483 |
+| 14 | Verification, CI, and release | 3484–3679 |
+| 14.1 | ↳ Offline and live test suites | 3486–3543 |
+| 14.2 | ↳ Continuous integration and publishing | 3544–3662 |
+| 14.3 | ↳ Specification-map verification | 3663–3679 |
+| 15 | References | 3680–3718 |
+| 15.1 | ↳ Primary implementation evidence | 3682–3703 |
+| 15.2 | ↳ User and historical documentation | 3704–3718 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -2035,6 +2035,11 @@ the restart. The desktop times window initialization and backend service startup
 separately. Each phase records a startup ID, readiness or a controlled exception
 class on failure, and elapsed time. Boundary events use fixed outcomes and exception class names, and batch counts
 describe partial results. Existing per-track diagnostics may include track labels.
+A failed download row logs its site, label, failure group and exception class; a gate step
+failure the program words itself (sign-in, CAPTCHA, manual step, changed protocol, refusal,
+disabled social actions, unconfirmed action) also logs its redacted reason and, for a browser
+row, why the HTTP flow handed it on (`reason=… after=…`). Other failures, whose text may carry
+file paths or a provider's own words, log the class only.
 Warning and error notifications are also logged. The CLI uses `--log-level`
 (default `INFO`) and ignores the saved desktop level. The desktop reads `log_level`
 from config.json after taking the instance lock and before window startup,

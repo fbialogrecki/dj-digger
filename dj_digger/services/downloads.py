@@ -177,16 +177,27 @@ def _gate_failure_group(error: Exception) -> str:
     return next((name for name, types in FAILURE_GROUPS if isinstance(error, types)), "other")
 
 
-def _log_outcome(track: Track, url: str | None, status: str, error: Exception | None = None) -> None:
-    """One row's result in the log: site, track, status and failure group; never a query or an email."""
+# Failures whose text the gate code writes itself (the step that stopped, never a path or a provider's
+# own error text), so the log alone tells which step a gate failed at.
+_LOGGED_REASONS = (*gate_models.BROWSER_REQUIRED_ERRORS, gate_models.GateEffectUnknown)
+
+
+def _log_outcome(
+    track: Track, url: str | None, status: str, error: Exception | None = None, after: str | None = None,
+) -> None:
+    """One row's result in the log: site, track, status, failure group and, for a gate step, its reason
+    (``after``: why the HTTP flow handed it to the browser); never a query or an email."""
 
     site = links_module.host_of(url) if url else "soundcloud.com"
     label = log_safe_text(track.label)[:120]
     if error is None:
         LOGGER.info("Download %s %s: %s", site, label, status)
-    else:
-        LOGGER.warning("Download %s %s: %s [%s] type=%s", site, label, status, _gate_failure_group(error),
-                       type(error).__name__)
+        return
+    why = ""
+    if isinstance(error, _LOGGED_REASONS):
+        why = f" reason={log_safe_text(error)[:200]}" + (f" after={log_safe_text(after)[:200]}" if after else "")
+    LOGGER.warning("Download %s %s: %s [%s] type=%s%s", site, label, status, _gate_failure_group(error),
+                   type(error).__name__, why)
 
 
 @dataclass
@@ -563,10 +574,10 @@ class DownloadWorkflow:
             if self.acquire and isinstance(exc, gate_models.GateGone):
                 # A browser attempt does not prove that it stopped before submitting.
                 exc = gate_models.GateEffectUnknown("The browser did not confirm the gate outcome")
-            _log_outcome(tracks[key], urls[key], "failed in the browser", exc)
+            reason = progress.browser_reasons.get(key)
+            _log_outcome(tracks[key], urls[key], "failed in the browser", exc, after=reason)
             progress.failed += 1
             progress.failure_groups[_gate_failure_group(exc)] += 1
-            reason = progress.browser_reasons.get(key)
             message = f"{exc} (after: {reason})" if reason else str(exc)
             self.failed(tracks[key], exc, message=message, label=tracks[key].label)
         if result.cancelled:
