@@ -49,7 +49,8 @@ class ChromiumPage:
         self.browser.stdin.flush()
         while True:
             if b"\0" not in self.pending:
-                assert select.select([self.browser.stdout], [], [], 30)[0], f"Chromium did not answer {method}"
+                # A fresh runner's first Chromium start can spend a minute building caches.
+                assert select.select([self.browser.stdout], [], [], 120)[0], f"Chromium did not answer {method}"
                 chunk = os.read(self.browser.stdout.fileno(), 65536)
                 assert chunk, f"Chromium exited during {method}"
                 self.pending += chunk
