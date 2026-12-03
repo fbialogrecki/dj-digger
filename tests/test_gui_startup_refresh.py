@@ -16,6 +16,9 @@ from types import SimpleNamespace
 
 import pytest
 import requests
+
+# Starting the backend draws the default artwork with Qt.
+pytest.importorskip('PySide6')
 from conftest import FakeResponse
 
 from dj_digger import auth, soundcloud
@@ -101,8 +104,8 @@ def library(tmp_path, monkeypatch):
             asyncio.run_coroutine_threadsafe(pending(), backend.loop).result(timeout=5)
 
         backend.submit('start')
-        wait('ready')
         try:
+            wait('ready')
             yield backend, wait, settle, emitted
         finally:
             if backend.thread.is_alive():

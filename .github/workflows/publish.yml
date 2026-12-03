@@ -20,6 +20,8 @@ jobs:
     if: github.event_name == 'workflow_dispatch' || github.event.release.prerelease == false
     name: Release check on ${{ matrix.os }} / Python ${{ matrix.python-version }}
     runs-on: ${{ matrix.os }}
+    # A test that leaves a thread running keeps pytest alive after its summary.
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -46,6 +48,11 @@ jobs:
       - name: Install FFmpeg (Windows)
         if: runner.os == 'Windows'
         run: choco install ffmpeg --yes --no-progress
+      # Ubuntu 24.04 lets AppArmor refuse unprivileged user namespaces, which Chromium's
+      # sandbox needs; the extension tests keep the sandbox on rather than pass --no-sandbox.
+      - name: Allow the Chromium sandbox (Linux)
+        if: runner.os == 'Linux'
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: Run tests
         run: uv run --frozen --extra dev --extra analyze --python ${{ matrix.python-version }} pytest
       - name: Build and verify isolated installation

@@ -32,7 +32,7 @@ class ReleaseShop:
         paths = ("/track/signal-original-mix", "/track/signal-extended-mix", "/track/signal-remix")
         self.tracks = tuple(self.base + path + (f"/{100001 + i}" if store == "beatport" else "")
                             for i, path in enumerate(paths))
-        self.release_html = (FIXTURES / store / "release_versions.html").read_text()
+        self.release_html = (FIXTURES / store / "release_versions.html").read_text(encoding="utf-8")
         self.clicked = []
         self.visited = []
         self.count = 0
@@ -492,7 +492,7 @@ def test_direct_beatport_uses_trusted_same_id_slug_redirect(shop, monkeypatch, t
 
 
 def test_bandcamp_track_form_selectors_match_the_archived_dialog():
-    html = (FIXTURES / "bandcamp" / "track_page_buy_open.html").read_text()
+    html = (FIXTURES / "bandcamp" / "track_page_buy_open.html").read_text(encoding="utf-8")
     parsed = BeautifulSoup(html, "html.parser")
     product_id = parsed.select_one('#download-panel-vm form input[name="item_id"]')["value"]
     page = ReleasePage(SimpleNamespace(html=lambda _url: html))
