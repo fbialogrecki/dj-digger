@@ -15,6 +15,18 @@
       "frames": true,
       "forbiddenPaths": []
     },
+    "droploud": {
+      "hosts": ["droploud.com"],
+      "www": true,
+      "subdomains": false,
+      "forbiddenPaths": ["/cart"]
+    },
+    "gaterush": {
+      "hosts": ["gaterush.me"],
+      "www": true,
+      "subdomains": false,
+      "forbiddenPaths": []
+    },
     "bandcamp": {
       "hosts": ["bandcamp.com"],
       "www": false,

@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<!-- Trimmed from a public Hypeddit gate page (hypeddit.com, 2026-12-03) whose email step asks for a
+     first name (#email_name); ids, tokens and the artist are replaced with fixture values. -->
+<html><head><meta name="csrf-token" content="fixture-csrf-token"></head>
+<body>
+<input type="hidden" class="form-control" name="fan_gate_id" id="fan_gate_id" value='1000001'>
+<input type="hidden" id="adcode" value="">
+<input type="hidden" id="hypesource" value="">
+<input type="hidden" id="gvt" value="fixture-gvt"/>
+<input type="hidden" name="is_skippable" id="is_skippable"  value="0"/>
+<input type="hidden" name="is_mobile" id="is_mobile"  value=""/>
+<input type="hidden" name="wrndk" id="wrndk"  value="1000001x1"/>
+<input type="hidden" name="nwSteps" id="nwSteps"  value="email,sc,ig,sp"/>
+<input type="hidden" name="current_download_file_listner" id="current_download_file_listner" value="fixnam" />
+<input type="hidden" name="fangate_id" id="current_fangate_id" value="fixnam" />
+<input type="hidden" name="comment_sc" id="comment_sc" value="1"/>
+<input type="hidden" name="comment_yt" id="comment_yt" value="0"/>
+<input type="hidden" name="gvf" id="gvf" value="0"/>
+<input type="hidden" name="lifetime_fan_sp" id="lifetime_fan_sp" value="1"/>
+<input type="hidden" name="additional_sp_user_id[]" id="additional_sp_user_id1" value="ART|fixture-spotify-artist" />
+<input type="hidden" name="steps_select" id="steps_select" value='dw,email,sc,ig,sp'>
+<div class="hype-sidebar-step-form " id="step_email">
+    <div class="row">
+        <div class="col-sm-12">
+            <div class="hype-form-group">
+                <label class="hype-form-label">First name</label>
+                <div class="hype-form-select">
+                    <input type="text" class="hype-form-control" name="email_name" id="email_name" autocomplete="off" >
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-12">
+            <div class="hype-form-group">
+                <label class="hype-form-label">Email address</label>
+                <div class="hype-form-select">
+                    <input type="text" class="hype-form-control" name="email_address" id="email_address" autocomplete="off">
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-12 hide" id="gatePreviewCaptcha">
+            <div class="hype-form-group"><div id="html_element"></div></div>
+        </div>
+        <div class="col-sm-12">
+            <button type="button" id="email_to_downloads_next" class="hype-btn hype-btn-green hype-w-100 email_to_downloads">Share email address</button>
+        </div>
+    </div>
+</div>
+<script type="text/javascript" id="captchalog" data-attempts="" data-max-attempts="10" data-sitekey="fixture-sitekey" src="https://hypeddit.com/js/unlimited/verify-email-ul.js?v=160.0.63"></script>
+<script type="text/javascript" src="https://hypeddit.com/js/unlimited/gate-ul-preview.js?v=160.0.63" data-hypesource="" data-adcode="" data-downloadonemail="0" id="gate_ul_preview_js"></script>
+<script type="text/javascript">
+    var jsonGateData  = {"artist_name":"Fixture Artist","title":"Fixture Artist - Name Gate","uid":"fixnam","externID":"fixture-external-id"};
+</script>
+</body></html>

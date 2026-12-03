@@ -66,6 +66,17 @@ def test_toneden_hosts_mirror_links_py():
     assert group["forbiddenPaths"] == [] and "allowedPaths" not in group
 
 
+def test_droploud_and_gaterush_hosts_mirror_links_py():
+    # links.browser_gate_site: host_of(url) is the bare host; the gates refuse framing, so no "frames"
+    for name, host in (("droploud", "droploud.com"), ("gaterush", "gaterush.me")):
+        group = GROUPS[name]
+        assert group["hosts"] == [host] and links.browser_gate_site(f"https://{host}/x") is not None
+        assert group["www"] is True and group["subdomains"] is False
+        assert "allowedPaths" not in group and not group.get("frames")
+    assert GROUPS["droploud"]["forbiddenPaths"] == ["/cart"]  # its shop's cart leads to the checkout
+    assert GROUPS["gaterush"]["forbiddenPaths"] == []
+
+
 def test_only_the_gates_run_in_offscreen_frames():
     assert {name for name, group in GROUPS.items() if group.get("frames")} == {"hypeddit", "toneden"}
 
@@ -74,7 +85,7 @@ def test_store_hosts_mirror_store_urls_py():
     for store, domain in store_urls.STORE_HOSTS.items():
         assert GROUPS[store]["hosts"] == [domain]
         assert GROUPS[store]["subdomains"] is True
-    assert set(GROUPS) == {"hypeddit", "toneden", "soundcloud", *store_urls.STORE_HOSTS}
+    assert set(GROUPS) == {"hypeddit", "toneden", "droploud", "gaterush", "soundcloud", *store_urls.STORE_HOSTS}
 
 
 def test_soundcloud_is_signin_only_and_never_scripted():
@@ -105,6 +116,13 @@ def test_soundcloud_is_signin_only_and_never_scripted():
         "https://www.toneden.io/auth/soundcloud",
         "https://sd.toneden.io/production/v2/toneden.js",
         "https://toneden.io.evil.net/",
+        "https://droploud.com/track/678f3aa8-8167-4b63-90a3-111f3a27fd8d",
+        "https://www.droploud.com/track/x",
+        "https://api.droploud.com/api/soundcloud/connect",
+        "https://droploud.com.evil.net/",
+        "https://gaterush.me/9w9HQB",
+        "https://www.gaterush.me/auth/soundcloud",
+        "https://cdn.gaterush.me/x",
         "https://example.com/",
         "https://user:pw@bandcamp.com/",
         "https://bandcamp.com:8443/",
@@ -117,6 +135,7 @@ def test_allowlist_agrees_with_the_python_url_checks(url):
     python_says = plain and (
         links.is_hypeddit_url(url)
         or links.is_toneden_url(url)
+        or links.browser_gate_site(url) is not None
         or store_urls.is_store_url(url, "bandcamp")
         or store_urls.is_store_url(url, "beatport")
         or links.host_of(url) == "soundcloud.com"

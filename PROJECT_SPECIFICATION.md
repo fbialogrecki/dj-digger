@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-11-30 |
 | **Product version** | 1.7.1 (`pyproject.toml`); browser extension 1.4.5 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->3570<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->3627<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -53,7 +53,7 @@ text is never promoted into the map.
 | 2 | Product purpose and execution modes | 161–216 |
 | 2.1 | ↳ Problem and product boundary | 163–183 |
 | 2.2 | ↳ Execution modes | 184–216 |
-| 3 | User-visible capabilities | 217–1471 |
+| 3 | User-visible capabilities | 217–1476 |
 | 3.1 | ↳ Track collection | 219–251 |
 | 3.2 | ↳ Link classification and exports | 252–270 |
 | 3.3 | ↳ Track statuses | 271–281 |
@@ -61,58 +61,58 @@ text is never promoted into the map.
 | 3.5 | ↳ Downloads and local-file matching | 460–602 |
 | 3.6 | ↳ Store purchase assistance | 603–742 |
 | 3.7 | ↳ Local library, analysis and audio export | 743–952 |
-| 3.8 | ↳ Qt Quick desktop | 953–1471 |
-| 4 | System context and data flow | 1472–1518 |
-| 4.1 | ↳ Context diagram | 1474–1500 |
-| 4.2 | ↳ Collection-to-library flow | 1501–1518 |
-| 5 | Repository layout and component ownership | 1519–1612 |
-| 5.1 | ↳ Entry, orchestration, and models | 1521–1532 |
-| 5.2 | ↳ Network and external-system adapters | 1533–1565 |
-| 5.3 | ↳ Persistence, local media, and UI | 1566–1612 |
-| 6 | Runtime architecture and environments | 1613–1821 |
-| 6.1 | ↳ Runtime and dependencies | 1615–1643 |
-| 6.2 | ↳ Concurrency and lifecycle | 1644–1768 |
-| 6.3 | ↳ Local paths and environment variables | 1769–1821 |
-| 7 | Data model and persistence | 1822–1996 |
-| 7.1 | ↳ Domain objects and identity | 1824–1838 |
-| 7.2 | ↳ SQLite schema and invariants | 1839–1902 |
-| 7.3 | ↳ Crate persistence and deletion | 1903–1935 |
-| 7.4 | ↳ Configuration and credential stores | 1936–1996 |
-| 8 | Public interfaces and contracts | 1997–2091 |
-| 8.1 | ↳ CLI arguments and exit behavior | 1999–2059 |
-| 8.2 | ↳ JSON and CSV summary input | 2060–2077 |
-| 8.3 | ↳ URL-opening contract | 2078–2091 |
-| 9 | Authentication and authorization | 2092–2172 |
-| 9.1 | ↳ SoundCloud authentication | 2094–2137 |
-| 9.2 | ↳ Gate action consent | 2138–2172 |
-| 10 | External integrations | 2173–2801 |
-| 10.1 | ↳ SoundCloud API and media | 2175–2196 |
-| 10.2 | ↳ Link hubs and download gates | 2197–2355 |
-| 10.2 · block | ↳ ↳ Hypeddit | 2205–2311 |
-| 10.2 · block | ↳ ↳ ToneDen | 2313–2338 |
-| 10.2 · block | ↳ ↳ Other resolvers | 2340–2348 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 2350–2355 |
-| 10.3 | ↳ Browsers and clipboard | 2356–2731 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 2732–2801 |
-| 11 | Security requirements and threat model | 2802–3044 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 2804–2822 |
-| 11.2 | ↳ Secret and personal-data handling | 2823–2841 |
-| 11.3 | ↳ File and mutation safety | 2842–2869 |
-| 11.4 | ↳ Browser-extension trust boundary | 2870–3044 |
-| 12 | Privacy, lifecycle, and retention | 3045–3158 |
-| 12.1 | ↳ Data stored locally | 3047–3103 |
-| 12.2 | ↳ Data sent to third parties | 3104–3139 |
-| 12.3 | ↳ User-controlled deletion | 3140–3158 |
-| 13 | Failure behavior and current limitations | 3159–3335 |
-| 13.1 | ↳ Error isolation and reporting | 3161–3188 |
-| 13.2 | ↳ Confirmed limitations | 3189–3335 |
-| 14 | Verification, CI, and release | 3336–3531 |
-| 14.1 | ↳ Offline and live test suites | 3338–3395 |
-| 14.2 | ↳ Continuous integration and publishing | 3396–3514 |
-| 14.3 | ↳ Specification-map verification | 3515–3531 |
-| 15 | References | 3532–3570 |
-| 15.1 | ↳ Primary implementation evidence | 3534–3555 |
-| 15.2 | ↳ User and historical documentation | 3556–3570 |
+| 3.8 | ↳ Qt Quick desktop | 953–1476 |
+| 4 | System context and data flow | 1477–1523 |
+| 4.1 | ↳ Context diagram | 1479–1505 |
+| 4.2 | ↳ Collection-to-library flow | 1506–1523 |
+| 5 | Repository layout and component ownership | 1524–1617 |
+| 5.1 | ↳ Entry, orchestration, and models | 1526–1537 |
+| 5.2 | ↳ Network and external-system adapters | 1538–1570 |
+| 5.3 | ↳ Persistence, local media, and UI | 1571–1617 |
+| 6 | Runtime architecture and environments | 1618–1826 |
+| 6.1 | ↳ Runtime and dependencies | 1620–1648 |
+| 6.2 | ↳ Concurrency and lifecycle | 1649–1773 |
+| 6.3 | ↳ Local paths and environment variables | 1774–1826 |
+| 7 | Data model and persistence | 1827–2002 |
+| 7.1 | ↳ Domain objects and identity | 1829–1843 |
+| 7.2 | ↳ SQLite schema and invariants | 1844–1907 |
+| 7.3 | ↳ Crate persistence and deletion | 1908–1940 |
+| 7.4 | ↳ Configuration and credential stores | 1941–2002 |
+| 8 | Public interfaces and contracts | 2003–2097 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2005–2065 |
+| 8.2 | ↳ JSON and CSV summary input | 2066–2083 |
+| 8.3 | ↳ URL-opening contract | 2084–2097 |
+| 9 | Authentication and authorization | 2098–2178 |
+| 9.1 | ↳ SoundCloud authentication | 2100–2143 |
+| 9.2 | ↳ Gate action consent | 2144–2178 |
+| 10 | External integrations | 2179–2848 |
+| 10.1 | ↳ SoundCloud API and media | 2181–2202 |
+| 10.2 | ↳ Link hubs and download gates | 2203–2402 |
+| 10.2 · block | ↳ ↳ Hypeddit | 2211–2324 |
+| 10.2 · block | ↳ ↳ ToneDen | 2326–2384 |
+| 10.2 · block | ↳ ↳ Other resolvers | 2386–2394 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 2396–2402 |
+| 10.3 | ↳ Browsers and clipboard | 2403–2778 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 2779–2848 |
+| 11 | Security requirements and threat model | 2849–3094 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 2851–2869 |
+| 11.2 | ↳ Secret and personal-data handling | 2870–2888 |
+| 11.3 | ↳ File and mutation safety | 2889–2916 |
+| 11.4 | ↳ Browser-extension trust boundary | 2917–3094 |
+| 12 | Privacy, lifecycle, and retention | 3095–3208 |
+| 12.1 | ↳ Data stored locally | 3097–3153 |
+| 12.2 | ↳ Data sent to third parties | 3154–3189 |
+| 12.3 | ↳ User-controlled deletion | 3190–3208 |
+| 13 | Failure behavior and current limitations | 3209–3392 |
+| 13.1 | ↳ Error isolation and reporting | 3211–3238 |
+| 13.2 | ↳ Confirmed limitations | 3239–3392 |
+| 14 | Verification, CI, and release | 3393–3588 |
+| 14.1 | ↳ Offline and live test suites | 3395–3452 |
+| 14.2 | ↳ Continuous integration and publishing | 3453–3571 |
+| 14.3 | ↳ Specification-map verification | 3572–3588 |
+| 15 | References | 3589–3627 |
+| 15.1 | ↳ Primary implementation evidence | 3591–3612 |
+| 15.2 | ↳ User and historical documentation | 3613–3627 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -1366,7 +1366,12 @@ sign-in), then Downloads and gates (download folder, name, email) with Save and 
 Skip, then, without a connected extension, Connect your browser explaining that SoundCloud
 sign-in, gates and carts open in the browser with the extension (Connect browser / Skip).
 The import runs as a background job with done/total progress while the next steps are
-shown; every step can be skipped, and finishing or skipping saves `onboarded`. Import
+shown; every step can be skipped, and finishing or skipping saves `onboarded` and
+`name_asked`. Without Welcome, a start whose `user_name` is still the placeholder (`Music
+Listener`) or empty and whose `name_asked` is false shows the same Downloads and gates step
+once (`askName` on `ready`); saving or skipping it saves `name_asked`, so it is not asked
+again. Both forms, and Settings, show the placeholder name as an empty field; an empty name
+is saved as the placeholder. Import
 profile playlists… uses the same link check. Both end in a Profile import dialog:
 "Imported N / M playlists", skipped and failed counts, each set that did not come in with
 its reason, and the private JSON report's path with Copy path; a stopped import shows its
@@ -1958,7 +1963,8 @@ An explicit save writes the supplied values even when they equal the loaded
 defaults, and applies any supplied log level to the running logger.
 The default email uses the reserved `.invalid` domain. A first missing config is
 created and marks the launch as first-run. `onboarded` is true once the desktop's
-Welcome steps were finished or skipped (§3.8); only `true` is read as true.
+Welcome steps were finished or skipped (§3.8); only `true` is read as true. `name_asked`
+is true once the desktop asked for a name in place of the placeholder (§3.8), read the same way.
 
 `pinned_directories` keeps the saved spellings and order. The
 `pinned_volumes` mapping uses that exact spelling as its key. A binding stores
@@ -2140,8 +2146,8 @@ Sign out clears the credential and replaces the client together, ordered against
 The configuration flag `gate_social_actions` defaults to true and is user-editable
 in Settings. When false, Hypeddit gates declaring non-email steps fail with a
 typed `GateSocialActionsDisabled`, which the desktop hands to the browser's
-work window where the user completes the steps themselves; GateRush does not post the
-configured comment. Gates that require a real email fail before submission while the
+work window where the user completes the steps themselves; Droploud and GateRush rows
+with social steps fail the same way, and their browser drivers press nothing. Gates that require a real email fail before submission while the
 reserved placeholder remains configured. Browser steps recheck current consent
 before each social action and re-read the profile before submission. Changing
 profile data during form filling blocks submission of the old values. HTTP
@@ -2206,7 +2212,14 @@ Hypeddit pages are classified as gate, hub, hybrid, challenge, or unknown. The
 resolver parses a short-lived manifest, follows at most five nested gates, and
 serializes manifest flows. It validates canonical hosts and every page redirect.
 Email, declared steps, CSRF and gate fields are posted to the desktop unlock
-flow. When the page offers alternatives (`steps_select`), the cheapest of each
+flow. When the email slide also asks for a first name (`#email_name`), the email is
+chosen and the profile has a real name (not the placeholder), the email and name are first posted to
+`/verifyEmailAddress` with the page's numeric `fan_gate_id`, `adcode` and `hypesource`, as
+the page's own script does, after the telemetry ping and before the unlock, under the same
+consent and profile-change guards; a reply other than `status` `T` is rejected and the unlock
+is not sent, and a page whose email attempts are over (`#captchalog` `data-attempts` `over`,
+which needs reCAPTCHA) is typed CAPTCHA before any post. Without a real name nothing extra is
+sent, so the refused unlock reaches the browser pass. When the page offers alternatives (`steps_select`), the cheapest of each
 group is chosen: a direct download over a click-through step, a click-through
 over an email, an email over a provider login. Click-through steps are sent as
 skipped; a refused unlock is retried exactly once with `is_skippable=1`, the
@@ -2336,19 +2349,53 @@ when the provider still requires sign-in after twenty seconds. An unresolved
 ToneDen step after a possible submission ends the row in the combined action.
 ToneDen's own buttons are the only ones pressed.
 
+Droploud (`droploud.com/track/<uuid>`) and GateRush (`gaterush.me/<slug>`), `www.` once,
+check their SoundCloud steps on their servers, through a SoundCloud account the fan connected
+in their own OAuth popup (Droploud `api.droploud.com/api/soundcloud/connect`, GateRush
+`gaterush.me/auth/soundcloud`). Their HTTP resolvers read the gate's steps from the page (a
+redirect-validated GET; another host is a changed gate, a 404 or 410 "the gate page no
+longer exists"): Droploud's from the `gateData` of its Next.js flight data, GateRush's from
+`window.__GATE__`. Before anything is posted, a Droploud step on SoundCloud or Spotify, or a
+GateRush SoundCloud step it does not let the fan skip, is a provider-login failure handed to
+the browser pass; any other step it cannot pass over HTTP is a manual action. A Droploud gate
+with only an email step gets the email with `consent: true` (`POST
+api.droploud.com/api/gate/<id>/step`, a random session id) and then `/download`, whose
+`download_url` must pass the fetch-safety checks. GateRush posts only its required steps:
+`/save-email/<slug>` (name only when the gate collects names and the profile has a real one,
+else a manual action; never a comment), an Instagram or Spotify step's `/gate-step/<slug>`
+while social actions are allowed, each with the page's CSRF token, then reads
+`/download/<slug>` without following its redirect, which must pass the same checks. Neither
+resolver returns "nothing found". Both sites refuse framing, so their browser rows skip the
+offscreen frames: after the framed rows they run in one hidden work window (shown, with the
+same tabs, for what it deferred). The GateRush driver walks `#stepStage` one step at a time
+by `#progress`: a skippable step is skipped, the email form gets the profile's email and
+real name, SoundCloud's Connect (after `#commentInput` gets a configured comment when shown)
+opens GateRush's popup, and Instagram/Spotify account buttons are clicked to open and then
+to confirm, their pages closed unread; `#download.ready` is the file. The Droploud driver
+reads the card title `#dltg-card-t`: the email form gets the email and its consent box, a
+gate without one is opened by its own button, SoundCloud's Connect opens Droploud's popup
+and the driver waits up to thirty seconds for the server's SoundCloud actions, link steps'
+Open buttons are clicked (pages closed unread) and then "I've done it", a Droploud follow
+is skipped, and "Download unlocked" has the file. "Repost the track" (a repost Droploud
+asks the fan to make on soundcloud.com) is left to a person. Social controls and Connect
+are pressed only while `gate_social_actions` holds, rechecked before each, and a sign-in
+still waiting at the provider defers the row like a ToneDen one. A plain `http` gate link is
+opened over `https`.
+
 <!-- spec-map-block: Other resolvers -->
 A gate URL that no resolver turns into a file is checked once with a redirect-validated
 GET; a 404 or 410 answer fails it as "the gate page no longer exists" (for example a
 removed Artist Union track), anything else with an instruction to open it in the browser.
-Host routing also implements Droploud track API,
-GateRush form posts, MediaFire page extraction, Dropbox URL rewriting, and Google
+Host routing also implements the Droploud and GateRush
+resolvers above, MediaFire page extraction, Dropbox URL rewriting, and Google
 Drive URL rewriting. Direct URLs ending in MP3, WAV, FLAC, ZIP, or AIFF are
 accepted by shape after fetch-safety validation. The resolver host table is the
 single source for `can_resolve()` and routing.
 
 <!-- spec-map-block: Network-write boundary -->
 Gate resolution sends provider-specific data only during an explicit download
-action. GateRush submits the configured email and, when enabled, comment text;
+action. Droploud submits the configured email (with consent) and GateRush the configured
+email and real name, each only on a gate their HTTP resolver can finish;
 Hypeddit submits the configured email only when the manifest requires it and may
 submit configured random comment text for required comment fields. Provider
 protocol errors do not silently become successful downloads.
@@ -2360,7 +2407,7 @@ path tries `wl-copy`, `xclip`, `xsel`, `pbcopy`, then Windows `clip.exe`, with a
 two-second timeout and no shell invocation. OSC 52 is not emitted because stdout
 belongs to the terminal.
 
-Bandcamp carts, Beatport lookup, Hypeddit and ToneDen browser completion and the SoundCloud
+Bandcamp carts, Beatport lookup, Hypeddit, ToneDen, Droploud and GateRush browser completion and the SoundCloud
 browser login drive the user's own browser through the dj-digger extension (Chrome,
 Chromium, Brave, Edge 121 or newer; Firefox 128 or newer). The application
 downloads and bundles no browser and keeps no browser profile.
@@ -2873,9 +2920,10 @@ Automation drives the user's real, logged-in browser, so the extension, not the
 Python caller, enforces its own limits, whatever the application sends:
 
 - **Allowlist.** `allowlist.json` is the single source for `background.js`; a test
-  compares it with `links.HYPEDDIT_HOSTS`, `links.is_toneden_url`, `store_urls.STORE_HOSTS`
-  and the manifest's `host_permissions`. Only `https`, default port, no credentials:
-  `hypeddit.com` and `hypd.it` (also `www.`), `toneden.io` (also `www.`), `bandcamp.com` and `beatport.com`
+  compares it with `links.HYPEDDIT_HOSTS`, `links.is_toneden_url`, `links.browser_gate_site`,
+  `store_urls.STORE_HOSTS` and the manifest's `host_permissions`. Only `https`, default port, no
+  credentials: `hypeddit.com` and `hypd.it` (also `www.`), `toneden.io`, `droploud.com` (its
+  `/cart` forbidden) and `gaterush.me` (each also `www.`), `bandcamp.com` and `beatport.com`
   with their subdomains, and the SoundCloud sign-in page. The generic automation commands
   cannot read or click any SoundCloud page. Two separate playlist commands (§10.3) drive
   only the signed-in account’s Add to playlist form in their own tab: `playlist.writeTrack`
@@ -2884,7 +2932,8 @@ Python caller, enforces its own limits, whatever the application sends:
 - **Manual destinations.** `tabs.handoff` adds a public-route check to the
   existing navigation policy. The desktop and extension share
   `handoff-routes.json`. Routes are Hypeddit `/track/<id>` at hypeddit.com,
-  ToneDen `/<artist>/post/<slug>`, Bandcamp artist `/track/<slug>` or
+  ToneDen `/<artist>/post/<slug>`, Droploud `/track/<uuid>`, GateRush `/<6-character slug>`
+  (not `/charts`), Bandcamp artist `/track/<slug>` or
   `/album/<slug>`, and Beatport `/track/<slug>/<id>` or
   `/release/<slug>/<id>` at www.beatport.com, with an optional locale prefix.
   URLs must be HTTPS and at most 512 characters, with no explicit port,
@@ -3029,7 +3078,8 @@ Python caller, enforces its own limits, whatever the application sends:
 - **Downloads** are attributed to an owned tab by the response it fetched, matched
   to the download's URL, or, for a file from a CDN outside the host permissions, to the
   one own tab (virtual ones by their last reported URL) on the referrer's allowlisted
-  origin, or, when several share it, to the tab the application named with
+  origin, or to the own tab one of whose frames navigated to that URL (Droploud's file from a
+  hidden no-referrer iframe; `webNavigation`, any host, only URLs of own tabs kept), or, when several share it, to the tab the application named with
   `download.expect` right before pressing that gate's Download (gate downloads run one at
   a time, and the name is used once and expires after 60 s); an unattributable one is ignored, an unsafe or "where to
   save" one is reported as blocked and never accepted, and the application deletes
@@ -3281,7 +3331,14 @@ log level or losing a write can leave a boundary without a matching end record.
   and SoundCloud refuse framing, so carts use tabs of the user's window and the
   sign-in keeps the work window; a gate row that needs a Connect popup, a CAPTCHA or
   a provider login is moved to a visible window when the user agrees, and a gate with follow links and an email step in a frame is
-  verified live only on the owner's browser. ToneDen in a frame is verified offline only:
+  verified live only on the owner's browser. Droploud and GateRush in the browser are verified
+  offline only (their page markup is read from the live pages of 2026-12-02): their SoundCloud
+  connect, whether their servers then accept the steps, the Droploud file's attribution, and the
+  HTTP path of an email-only gate (none was found live) are unconfirmed. A Droploud gate in manual
+  repost mode, and a GateRush gate whose reward is a link rather than a file, stay manual. Their
+  windowed rows come after the framed ones, so a batch with both can ask "Gates need you" twice.
+  Adding their hosts makes Chromium ask the person to grant the new site access again.
+  ToneDen in a frame is verified offline only:
   whether its server unlocks the gate during the provider callback (which the reload relies
   on), whether SoundCloud asks a fan who once approved ToneDen to approve it again, and the
   file behind its download link are unconfirmed live. Disconnect browsers lasts only until the next start,

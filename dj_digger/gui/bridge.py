@@ -468,6 +468,8 @@ class Bridge(QObject):
             self._volume = values.get('volume', self._volume)
             if values.get('welcome'):
                 self.backend.submit('welcome')
+            elif values.get('askName'):
+                self.backend.submit('gate_name')
         elif kind == 'closed':
             if self._close_timer:
                 self._close_timer.cancel()

@@ -48,6 +48,7 @@ PERSISTED_FIELDS = (
     "nyp_price",
     "cart_version",
     "onboarded",
+    "name_asked",
     "playlist_sync",
     "check_updates",
     "last_update_check",
@@ -61,6 +62,12 @@ CART_VERSIONS = ("extended", "original")
 # The CLI's --log-level choices and the desktop's saved Diagnostics level.
 LOG_LEVELS = ["CRITICAL", "ERROR", "WARNING", "INFO", "DEBUG"]
 PLAYLIST_SYNC_MODES = {"ask": "Ask every time", "auto": "Sync automatically", "off": "Keep additions in DJ Digger only"}
+
+def real_name(value: str) -> str:
+    """The name a gate may submit: empty while it is still the placeholder."""
+    name = str(value or "").strip()
+    return "" if name == DEFAULT_NAME else name
+
 
 def is_real_email(value: str) -> bool:
     email = value.strip()
@@ -131,6 +138,8 @@ class AppConfig:
         self.log_level = "INFO"  # desktop file-log level; the CLI uses --log-level
         # The desktop's Welcome steps were finished or skipped; they are not shown again.
         self.onboarded: bool = False
+        # The desktop asked once for a name to replace the placeholder (saved or skipped).
+        self.name_asked: bool = False
         self.load()
 
     def load(self) -> None:
@@ -191,6 +200,7 @@ class AppConfig:
                 if isinstance(raw.get("available_update_version"), str):
                     self.available_update_version = raw["available_update_version"]
                 self.onboarded = raw.get("onboarded") is True
+                self.name_asked = raw.get("name_asked") is True
                 if raw.get("log_level") in LOG_LEVELS:
                     self.log_level = raw["log_level"]
         except FileNotFoundError:

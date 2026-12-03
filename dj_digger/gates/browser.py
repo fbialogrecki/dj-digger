@@ -32,7 +32,7 @@ from ..automation_errors import AutomationError
 from ..config import DEFAULT_NAME
 from ..diagnostics import log_safe_text
 from ..http import is_fetchable
-from ..links import host_of, is_hypeddit_url, is_toneden_url
+from ..links import browser_gate_site, host_of, is_hypeddit_url, is_toneden_url
 from ..models import Cancelled, is_cancelled
 from ..webext import page as webpage
 from ..webext.link import SITE_ACCESS, ExtensionMissing
@@ -117,6 +117,51 @@ TONEDEN_PENDING_STEP = ".gate-btn-box a.btn:has(.gate-first-init):visible"
 TONEDEN_WORKING_STEP = ".gate-btn-box .gate-first-load:visible"
 # A ToneDen sign-in that brought the fan back without unlocking anything is not tried forever.
 TONEDEN_SIGN_INS = 2
+# The gates an offscreen frame can host. Droploud (frame-ancestors 'none', X-Frame-Options DENY) and
+# GateRush (SAMEORIGIN) refuse to be framed, so they always run in the hidden work window.
+FRAMED_SITES = frozenset({"Hypeddit", "ToneDen"})
+# GateRush's gate page (gaterush.me/<slug>, /js/gate-liquid.js read 2026-12-02): one step at a time in
+# #stepStage, #progress's aria-valuenow counts the finished ones, #download turns .ready at the end.
+# Email: #nameInput (when the gate collects names) and #emailInput, then the step's [data-go]. SoundCloud:
+# #commentInput when it wants a comment, then Connect ([data-go]), GateRush's own OAuth popup
+# (/auth/soundcloud?slug=...), whose callback tells the gate and closes. Instagram/Spotify: each
+# account's button opens the profile in a popup and, armed five seconds later, confirms the follow
+# (a list's row button is both; a pair has [data-open] and [data-confirm]). A step the gate lets you
+# skip has [data-skip], which posts nothing.
+GATERUSH_STEP = "#stepStage .step:not(.leaving)"
+GATERUSH_PROGRESS = "#progress"
+GATERUSH_DOWNLOAD = "#download.ready"
+GATERUSH_SKIP = f"{GATERUSH_STEP} [data-skip]"
+GATERUSH_NAME = f"{GATERUSH_STEP} #nameInput"
+GATERUSH_EMAIL = f"{GATERUSH_STEP} #emailInput"
+GATERUSH_EMAIL_SUBMIT = f"{GATERUSH_STEP} button.btn-theme[data-go]"
+GATERUSH_COMMENT = f"{GATERUSH_STEP} #commentInput"
+GATERUSH_CONNECT = f"{GATERUSH_STEP} button.btn-soundcloud[data-go]"
+GATERUSH_FOLLOW = f"{GATERUSH_STEP} :is(button.list-btn, button[data-open], button[data-confirm]):not(.done)"
+# Droploud's v2 gate card (droploud.com/track/<id>, its Next.js chunks read 2026-12-02), titled
+# #dltg-card-t: the email form (#dltg-email, a consent box, its submit), or a button that reveals the
+# steps; SoundCloud's Connect (.ds-sc-btn, #dltg-sc-comment first when it wants a comment) opens
+# api.droploud.com/api/soundcloud/connect in a popup, after which Droploud's server runs the follow and
+# like itself, but a repost it cannot do is asked of the fan on soundcloud.com ("Repost the track");
+# a link step (Instagram, TikTok, Spotify ...) has an Open button per link and "I've done it"
+# ([data-honor-go], aria-disabled until every link opened); a follow on Droploud itself is skipped
+# (.dtr-dlfollow-skip); "Download unlocked" has the Download button.
+DROPLOUD_TITLE = "#dltg-card-t"
+DROPLOUD_EMAIL = "#dltg-email"
+DROPLOUD_CONSENT = "label.ds-check:has(> input[name=consent]:not(:checked))"
+DROPLOUD_EMAIL_SUBMIT = "form.ds-gate-pane button[type=submit]"
+DROPLOUD_OPEN = "section.ds-gate-card button.ds-gate-wide.ds-solid"  # the reveal, and the Download
+DROPLOUD_CONNECT = "button.ds-sc-btn"
+DROPLOUD_COMMENT = "#dltg-sc-comment"
+DROPLOUD_HONOR_OPEN = "li.ds-honor-row:not(.is-open):not(.is-done):not(.is-blocked) .ds-honor-act button"
+DROPLOUD_HONOR_BLOCKED = "li.ds-honor-row.is-blocked:not([data-honor-skipped])"
+DROPLOUD_HONOR_DONE = "button[data-honor-go]"
+DROPLOUD_SKIP = "button.dtr-dlfollow-skip"
+DROPLOUD_UNLOCKED = "Download unlocked"
+DROPLOUD_CONNECTED = "SoundCloud connected"
+DROPLOUD_REPOST = ("Repost the track", "Repost and like the track")
+# After its Connect Droploud polls its server every two seconds, thirteen times, before it settles.
+DROPLOUD_SETTLE_SECONDS = 30
 # The step driver's own way of saying the person gave up, told apart from a
 # gate step it could not finish.
 CANCELLED = "cancelled"
@@ -294,18 +339,27 @@ def _close_popups(context: Any, page: Any, before: list[Any], *, wait: bool) -> 
         page.wait_for_timeout(250)
 
 
-def _share_email(slide: Any, email: str | None, name: str | None, *, guard, config, on_write) -> None:
+def _share_email(
+    slide: Any, email: str | None, name: str | None, *, guard, config, on_write,
+    form: tuple[str, str | None, str] = (GATE_EMAIL_INPUT, GATE_NAME_INPUT, GATE_EMAIL_SUBMIT),
+    consent: str | None = None,
+) -> None:
+    """Fill the gate's email form (email, name, submit selectors) from the profile and send it."""
+
+    email_input, name_input, submit_button = form
     guard()
     if config is not None:
         email, name = _gate_email(config), _gate_name(config)
     if not email:
         raise _NeedsPerson("the gate wants an email address and the profile has none")
-    if slide.locator(GATE_NAME_INPUT).count():
+    if name_input and slide.locator(name_input).count():
         if not name:
             raise _NeedsPerson("the gate wants a name and the profile has none")
-        slide.locator(GATE_NAME_INPUT).first.fill(name)
-    slide.locator(GATE_EMAIL_INPUT).first.fill(email)
-    submit = slide.locator(GATE_EMAIL_SUBMIT).first
+        slide.locator(name_input).first.fill(name)
+    slide.locator(email_input).first.fill(email)
+    if consent and slide.locator(consent).count():
+        slide.locator(consent).first.click(**_CLICK)  # the page's own box: ticked, nothing sent yet
+    submit = slide.locator(submit_button).first
     guard(profile=True)
     if config is not None and (email, name) != (_gate_email(config), _gate_name(config)):
         raise GateProfileRequired("The gate profile changed before submission")
@@ -358,13 +412,15 @@ def _wait_for_provider(
     attended: bool,
     home: Callable[[str], bool] = is_hypeddit_url,
     site: str = "Hypeddit",
+    settled: Callable[[], bool] | None = None,
 ) -> Generator[None, None, bool]:
-    """Wait until the provider popup (or the tab itself) is back ``home`` at the gate's site.
+    """Wait until the provider popup (or the tab itself) is back ``home`` at the gate's site, or
+    until ``settled()`` says the gate page itself moved on.
 
     Hypeddit's callback page tells the gate through the browser's storage the
     moment it loads, and ToneDen's server knows the fan once its callback ran,
     so a popup that stays home afterwards has nothing left to do and is closed
-    the way a person would close it.
+    the way a person would close it. So is any popup left once the page settled.
     """
 
     limit = PROVIDER_WAIT_SECONDS if attended else UNATTENDED_PROVIDER_SECONDS
@@ -378,6 +434,9 @@ def _wait_for_provider(
     while _now() < deadline:
         if is_cancelled(cancel):
             raise GateManualActionRequired(CANCELLED)
+        if settled is not None and home(str(page.url)) and settled():
+            _close_popups(context, page, before, wait=False)
+            return True
         popups = _popups_of(context, page, before)
         seen = seen or bool(popups)
         for popup in popups:
@@ -440,17 +499,19 @@ class _DownloadTurn:
 
 def _click_gate_download(
     page: Any, *, turn: _DownloadTurn | None, key: str, cancel: Any, guard, on_write,
+    selector: str = HYPEDDIT_DOWNLOAD_BUTTON, cookie: str | None = GATE_DOWNLOAD_COOKIE,
 ) -> Generator[None, None, bool]:
     """Press the gate's Download once it is this row's turn; False if there is no button."""
 
-    button = page.locator(HYPEDDIT_DOWNLOAD_BUTTON).first
+    button = page.locator(selector).first
     if not button.is_visible():
         return False
     if turn is not None:
         yield from turn.acquire(key, page, cancel)
     try:
         guard()
-        page.context.clear_cookies(name=GATE_DOWNLOAD_COOKIE)
+        if cookie:
+            page.context.clear_cookies(name=cookie)
         page.announce_download()
         guard()
         on_write()
@@ -555,6 +616,191 @@ def _drive_toneden_steps(
     raise _NeedsPerson("the gate did not reach its download")
 
 
+def _settle(page: Any, moved: Callable[[], bool], cancel: Any, seconds: float, stuck: str) -> Generator[None, None, None]:
+    """Wait until ``moved()``, at most ``seconds``, letting the batch's other gates advance."""
+
+    deadline = _now() + seconds
+    while not moved():
+        if is_cancelled(cancel):
+            raise GateManualActionRequired(CANCELLED)
+        if _now() >= deadline:
+            raise _NeedsPerson(stuck)
+        page.wait_for_timeout(250)
+        yield
+
+
+def _connect_soundcloud(
+    context: Any, page: Any, cancel: Any, status: StatusCallback | None, *, button: str, comment: str,
+    attended: bool, guard, on_write, config, home: Callable[[str], bool], site: str, settled: Callable[[], bool],
+) -> Generator[None, None, None]:
+    """Fill the step's comment if it has one, press the gate's own Connect and wait its OAuth popup out."""
+
+    if page.locator(comment).count():
+        guard()
+        page.locator(comment).first.fill(config_or_default(config).random_comment())
+    before = list(context.pages)
+    guard()
+    on_write()
+    page.locator(button).first.click(**_CLICK)
+    yield from _wait_for_provider(
+        context, page, before, cancel, status, attended=attended, home=home, site=site, settled=settled,
+    )
+
+
+def _click_each(context: Any, page: Any, selector: str, *, guard, on_write, wait: bool) -> None:
+    """Click what ``selector`` still finds, one at a time, closing the pages the clicks open unread."""
+
+    before = list(context.pages)
+    for _ in range(2 * MAX_GATE_STEPS):
+        pending = page.locator(selector)
+        if not pending.count():
+            break
+        guard()
+        on_write()
+        pending.first.click(**_CLICK)
+        _close_popups(context, page, before, wait=wait)
+    _close_popups(context, page, before, wait=False)
+
+
+def _gaterush_home(url: str) -> bool:
+    """Back at GateRush: any of its pages but its sign-in's start, which is on its way to SoundCloud."""
+
+    return browser_gate_site(url) == "GateRush" and urllib.parse.urlsplit(url).path.rstrip("/") != "/auth/soundcloud"
+
+
+def _drive_gaterush_steps(
+    context: Any, page: Any, cancel: Any, status: StatusCallback | None, *, social: bool, attended: bool,
+    on_write: Callable[[], None], check_page: Callable[[], None], config=None,
+    turn: _DownloadTurn | None = None, key: str = "",
+) -> Generator[None, None, bool]:
+    """Walk a GateRush gate's steps the way a fan does, then press its Download (see GATERUSH_STEP)."""
+
+    def guard(*, profile=False):
+        check_page()
+        if is_cancelled(cancel):
+            raise GateManualActionRequired(CANCELLED)
+        if config is not None:
+            check_gate_action(config, social=True, profile=profile)
+
+    def done() -> bool:
+        return bool(page.locator(GATERUSH_DOWNLOAD).first.is_visible())
+
+    if not social:
+        return False
+    for _ in range(MAX_GATE_STEPS):
+        guard()
+        if done():
+            if not (yield from _click_gate_download(
+                page, turn=turn, key=key, cancel=cancel, guard=guard, on_write=on_write,
+                selector=GATERUSH_DOWNLOAD, cookie=None,
+            )):
+                raise _NeedsPerson("the gate's download button is not where it was")
+            return True
+        progress = page.locator(GATERUSH_PROGRESS).first
+        if not progress.count():
+            return False
+        before = progress.get_attribute("aria-valuenow")
+
+        def moved(before=before) -> bool:
+            return done() or page.locator(GATERUSH_PROGRESS).first.get_attribute("aria-valuenow") != before
+
+        if page.locator(GATERUSH_SKIP).count():
+            guard()
+            page.locator(GATERUSH_SKIP).first.click(**_CLICK)  # the server does not wait for it
+        elif page.locator(GATERUSH_EMAIL).count():
+            _share_email(page, None, None, guard=guard, config=config, on_write=on_write,
+                         form=(GATERUSH_EMAIL, GATERUSH_NAME, GATERUSH_EMAIL_SUBMIT))
+        elif page.locator(GATERUSH_CONNECT).count():
+            yield from _connect_soundcloud(
+                context, page, cancel, status, button=GATERUSH_CONNECT, comment=GATERUSH_COMMENT,
+                attended=attended, guard=guard, on_write=on_write, config=config,
+                home=_gaterush_home, site="GateRush", settled=moved,
+            )
+        elif page.locator(GATERUSH_FOLLOW).count():
+            _click_each(context, page, GATERUSH_FOLLOW, guard=guard, on_write=on_write, wait=False)
+        else:
+            raise _NeedsPerson("the gate's step is not one this program knows")
+        yield from _settle(page, moved, cancel, STEP_SETTLE_SECONDS, "the gate's step did not clear")
+    raise _NeedsPerson("the gate did not reach its download")
+
+
+def _droploud_home(url: str) -> bool:
+    return browser_gate_site(url) == "Droploud"
+
+
+def _drive_droploud_steps(
+    context: Any, page: Any, cancel: Any, status: StatusCallback | None, *, social: bool, attended: bool,
+    on_write: Callable[[], None], check_page: Callable[[], None], bind_page: Callable[[], None], config=None,
+    turn: _DownloadTurn | None = None, key: str = "",
+) -> Generator[None, None, bool]:
+    """Walk a Droploud gate card by card the way a fan does, then press its Download (see DROPLOUD_TITLE)."""
+
+    def guard(*, profile=False):
+        check_page()
+        if is_cancelled(cancel):
+            raise GateManualActionRequired(CANCELLED)
+        if config is not None:
+            check_gate_action(config, social=True, profile=profile)
+
+    def card() -> tuple:
+        title = page.locator(DROPLOUD_TITLE)
+        text = str(title.first.inner_text(timeout=2_000)).strip() if title.count() else ""
+        return (text, *(page.locator(part).count() for part in (DROPLOUD_EMAIL, DROPLOUD_CONNECT, DROPLOUD_HONOR_OPEN)))
+
+    if not social:
+        return False
+    for _ in range(MAX_GATE_STEPS):
+        guard()
+        before = card()
+        title, email, connect, links = before
+        seconds = STEP_SETTLE_SECONDS
+
+        def moved(before=before) -> bool:
+            return card() != before
+
+        if title == DROPLOUD_UNLOCKED:
+            if not (yield from _click_gate_download(
+                page, turn=turn, key=key, cancel=cancel, guard=guard, on_write=on_write,
+                selector=DROPLOUD_OPEN, cookie=None,
+            )):
+                raise _NeedsPerson("the gate's download button is not where it was")
+            return True
+        if title in DROPLOUD_REPOST:
+            raise _KnownManualStep("Droploud wants the track reposted on SoundCloud by hand")
+        if email:  # also the gate's first card when it has an email step
+            _share_email(page, None, None, guard=guard, config=config, on_write=on_write,
+                         form=(DROPLOUD_EMAIL, None, DROPLOUD_EMAIL_SUBMIT), consent=DROPLOUD_CONSENT)
+        elif connect:
+            yield from _connect_soundcloud(
+                context, page, cancel, status, button=DROPLOUD_CONNECT, comment=DROPLOUD_COMMENT,
+                attended=attended, guard=guard, on_write=on_write, config=config,
+                home=_droploud_home, site="Droploud", settled=moved,
+            )
+            seconds = DROPLOUD_SETTLE_SECONDS
+        elif links or page.locator(DROPLOUD_HONOR_DONE).count():
+            _click_each(context, page, DROPLOUD_HONOR_OPEN, guard=guard, on_write=on_write, wait=True)
+            if page.locator(DROPLOUD_HONOR_BLOCKED).count():
+                raise _NeedsPerson("the gate's link did not open")
+            guard()
+            on_write()
+            page.locator(DROPLOUD_HONOR_DONE).first.click(**_CLICK)
+        elif page.locator(DROPLOUD_SKIP).count():
+            guard()
+            on_write()
+            page.locator(DROPLOUD_SKIP).first.click(**_CLICK)
+        elif page.locator(DROPLOUD_OPEN).count():
+            guard()
+            page.locator(DROPLOUD_OPEN).first.click(**_CLICK)  # reveals the steps; sends nothing
+        elif title == DROPLOUD_CONNECTED:
+            seconds = DROPLOUD_SETTLE_SECONDS  # the server is still running the SoundCloud actions
+        else:
+            raise _NeedsPerson("the gate's step is not one this program knows")
+        yield from _settle(page, moved, cancel, seconds, f"the gate's {title or 'next'} step did not clear")
+        if connect:
+            bind_page()  # Droploud takes the tab itself through SoundCloud when its popup is blocked
+    raise _NeedsPerson("the gate did not reach its download")
+
+
 def _gate_email(config: Any | None) -> str | None:
     """The address the gate's email slide gets, or None while it is the placeholder."""
 
@@ -605,9 +851,9 @@ def download_hypeddit_in_browser(
 
 
 def _gate_site(url: str) -> str | None:
-    """Whose gate the browser finishes at this URL: Hypeddit, ToneDen, or nobody's."""
+    """Whose gate the browser finishes at this URL: Hypeddit, ToneDen, Droploud, GateRush, or nobody's."""
 
-    return "Hypeddit" if is_hypeddit_url(url) else "ToneDen" if is_toneden_url(url) else None
+    return browser_gate_site(url)
 
 
 def _valid_gate_landing(url: str, site: str | None) -> bool:
@@ -826,6 +1072,8 @@ def _open_gate_tabs(
 def _goto_gate(page: Any, key: str, watch: _TabWatch) -> None:
     _track, url = watch.pending[key]
     site = _gate_site(url)
+    if url.startswith("http://"):  # the extension opens https only; the gate sites redirect there anyway
+        url = "https://" + url.removeprefix("http://")
     try:
         page.goto(url, wait_until="domcontentloaded", timeout=30_000)
         if not _valid_gate_landing(str(page.url), site):
@@ -911,6 +1159,16 @@ def _drive_tab(
             steps = _drive_toneden_steps(
                 context, page, watch.cancel, status, social=social, attended=attended, config=watch.config,
                 on_write=on_write, check_page=check_page, bind_page=bind_page,
+            )
+        elif site == "GateRush":
+            steps = _drive_gaterush_steps(
+                context, page, watch.cancel, status, social=social, attended=attended, config=watch.config,
+                on_write=on_write, check_page=check_page, turn=watch.turn, key=key,
+            )
+        elif site == "Droploud":
+            steps = _drive_droploud_steps(
+                context, page, watch.cancel, status, social=social, attended=attended, config=watch.config,
+                on_write=on_write, check_page=check_page, bind_page=bind_page, turn=watch.turn, key=key,
             )
         else:
             steps = _drive_gate_steps(
@@ -1148,40 +1406,20 @@ def _browser_batch(
     """
 
     try:
-        reasons: dict[str, str] = {}
-        # ponytail: one offscreen document per gate, so the gates go one after another. A page may
-        # start one download by itself; Chrome's download request limiter holds the next for a
-        # prompt that nobody sees in an offscreen document (all its frames are one page to it).
-        for key in pending:
-            for retry in (True, False):
-                with webpage.session(visible=False, offscreen=True) as context:
-                    context.on("page", watch.watch_popup)
-                    if not getattr(context, "offscreen", False):  # Firefox: no offscreen documents
-                        return _window_batch(
-                            context, watch, pending, status,
-                            social=social, email=email, name=name, time_limit=time_limit, attend=attend,
-                        )
-                    if _browser_pass(
-                        context, watch, {key: pending[key]}, status,
-                        hidden=True, social=social, email=email, name=name, time_limit=None,
-                    ):
-                        return True
-                # An error (a timeout on a slow page) gets a second offscreen go before a person is
-                # asked; a login or a CAPTCHA does not.
-                if not (retry and key in watch.unsure and key not in watch.dispatched):
-                    break
-                watch.unsure.discard(key)
-                del watch.deferred[key]
-            reasons.update(watch.take_deferred())
-        if not reasons or not _attended(watch, reasons, attend) or is_cancelled(watch.cancel):
+        framed = {key: row for key, row in pending.items() if _gate_site(row[1]) in FRAMED_SITES}
+        if _framed_batch(watch, framed, pending, status, social=social, email=email, name=name,
+                         time_limit=time_limit, attend=attend):
+            return True
+        # The gates that refuse frames, in one hidden work window, shown for what it deferred (unless
+        # Firefox's window pass above already took them).
+        windowed = {key: row for key, row in pending.items() if key not in framed and not watch.settled(key)}
+        if not windowed or is_cancelled(watch.cancel):
             return is_cancelled(watch.cancel)
-        if status is not None:
-            status(_needs_you(reasons))
-        with webpage.session(visible=True) as shown:  # the offscreen ones are closed, their tabs gone
-            shown.on("page", watch.watch_popup)
-            return _browser_pass(
-                shown, watch, {key: pending[key] for key in reasons}, status,
-                hidden=False, social=social, email=email, name=name, time_limit=time_limit,
+        with webpage.session(visible=False) as context:
+            context.on("page", watch.watch_popup)
+            return _window_batch(
+                context, watch, windowed, status,
+                social=social, email=email, name=name, time_limit=time_limit, attend=attend,
             )
     except ExtensionMissing as exc:
         LOGGER.warning("Gate batch: no browser extension connected: %s", log_safe_text(exc))
@@ -1201,6 +1439,60 @@ def _browser_batch(
             else:
                 watch.failures[key] = error
     return False
+
+
+def _framed_batch(
+    watch: _TabWatch,
+    framed: dict[str, tuple[Any, str]],
+    pending: dict[str, tuple[Any, str]],
+    status: StatusCallback | None,
+    *,
+    social: bool,
+    email: str | None,
+    name: str | None,
+    time_limit: float | None,
+    attend: AttendCallback | None = None,
+) -> bool:
+    """The gates offscreen frames can host, one offscreen document each; True when cancelled.
+
+    Without offscreen documents (Firefox) the whole batch, ``pending``, runs in one work window.
+    """
+
+    reasons: dict[str, str] = {}
+    # ponytail: one offscreen document per gate, so the gates go one after another. A page may
+    # start one download by itself; Chrome's download request limiter holds the next for a
+    # prompt that nobody sees in an offscreen document (all its frames are one page to it).
+    for key in framed:
+        for retry in (True, False):
+            with webpage.session(visible=False, offscreen=True) as context:
+                context.on("page", watch.watch_popup)
+                if not getattr(context, "offscreen", False):  # Firefox: no offscreen documents
+                    return _window_batch(
+                        context, watch, pending, status,
+                        social=social, email=email, name=name, time_limit=time_limit, attend=attend,
+                    )
+                if _browser_pass(
+                    context, watch, {key: pending[key]}, status,
+                    hidden=True, social=social, email=email, name=name, time_limit=None,
+                ):
+                    return True
+            # An error (a timeout on a slow page) gets a second offscreen go before a person is
+            # asked; a login or a CAPTCHA does not.
+            if not (retry and key in watch.unsure and key not in watch.dispatched):
+                break
+            watch.unsure.discard(key)
+            del watch.deferred[key]
+        reasons.update(watch.take_deferred())
+    if not reasons or not _attended(watch, reasons, attend) or is_cancelled(watch.cancel):
+        return is_cancelled(watch.cancel)
+    if status is not None:
+        status(_needs_you(reasons))
+    with webpage.session(visible=True) as shown:  # the offscreen ones are closed, their tabs gone
+        shown.on("page", watch.watch_popup)
+        return _browser_pass(
+            shown, watch, {key: pending[key] for key in reasons}, status,
+            hidden=False, social=social, email=email, name=name, time_limit=time_limit,
+        )
 
 
 def _attended(watch: _TabWatch, reasons: dict[str, str], attend: AttendCallback | None) -> bool:

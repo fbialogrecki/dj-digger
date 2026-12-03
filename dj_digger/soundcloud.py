@@ -385,7 +385,7 @@ class SoundCloudClient:
             if gate_url:
                 if gates.gate_page_gone(gate_url, session, self._timeout):
                     raise gate_models.GateGone(gates.GATE_GONE)
-                # Only Hypeddit and ToneDen gates go on to the browser extension (their resolvers
+                # Only Hypeddit, ToneDen, Droploud and GateRush gates go on to the browser extension (their resolvers
                 # say so); say whose gate this was.
                 host = (urlparse(gate_url).hostname or "this site").removeprefix("www.")
                 raise SoundCloudError(

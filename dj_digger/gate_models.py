@@ -121,6 +121,11 @@ class HypedditManifest:
     is_mobile: str = ""
     hypesource: str = ""
     adcode: str = ""
+    # The email slide asks for a first name too (#email_name); verify-email-ul.js then posts
+    # /verifyEmailAddress with the numeric fan_gate_id, and with a reCAPTCHA once its attempts are "over".
+    wants_name: bool = False
+    fan_gate_id: str = ""
+    email_captcha: bool = False
 
 
 @dataclass(frozen=True)
