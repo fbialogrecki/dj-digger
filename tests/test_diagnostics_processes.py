@@ -103,13 +103,16 @@ def test_sessions_share_size_rotation_and_midnight(tmp_path):
         assert len(segments) > 2 and all(len(data) <= 400 for data in segments.values())
         contents = b''.join(segments.values())
         # A record that waits over the lock's 0.25 s is dropped and counted, never lost silently.
+        status = {}
         for tag, child in (('a', first), ('b', second)):
             counts = [contents.count(f'burst-{tag}-{index};'.encode()) for index in range(40)]
-            assert set(counts) <= {0, 1} and counts.count(0) == int(exchange(child, 'dropped'))
+            dropped = int(exchange(child, 'dropped'))
+            assert set(counts) <= {0, 1} and counts.count(0) == dropped
+            status[child] = f'File logging status: lock (dropped={dropped})' if dropped else ''
 
         for child, marker in ((first, 'first-new-day'), (second, 'second-new-day')):
             assert exchange(child, 'day 2026-01-02') == 'ok'
-            assert exchange(child, 'snapshot') == 'dj-digger-2026-01-02.log|'
+            assert exchange(child, 'snapshot') == 'dj-digger-2026-01-02.log|' + status[child]
             assert exchange(child, 'emit ' + marker) == 'ok'
         assert all(path.read_bytes() == data for path, data in segments.items())
         fresh = list(logs.glob('dj-digger-2026-01-02*.log'))
