@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-04 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.5.1 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->3786<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->3806<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -85,34 +85,34 @@ text is never promoted into the map.
 | 9 | Authentication and authorization | 2121–2202 |
 | 9.1 | ↳ SoundCloud authentication | 2123–2166 |
 | 9.2 | ↳ Gate action consent | 2167–2202 |
-| 10 | External integrations | 2203–2954 |
+| 10 | External integrations | 2203–2957 |
 | 10.1 | ↳ SoundCloud API and media | 2205–2226 |
-| 10.2 | ↳ Link hubs and download gates | 2227–2457 |
+| 10.2 | ↳ Link hubs and download gates | 2227–2458 |
 | 10.2 · block | ↳ ↳ Hypeddit | 2241–2354 |
-| 10.2 · block | ↳ ↳ ToneDen | 2356–2438 |
-| 10.2 · block | ↳ ↳ Other resolvers | 2440–2449 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 2451–2457 |
-| 10.3 | ↳ Browsers and clipboard | 2458–2884 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 2885–2954 |
-| 11 | Security requirements and threat model | 2955–3235 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 2957–2975 |
-| 11.2 | ↳ Secret and personal-data handling | 2976–2994 |
-| 11.3 | ↳ File and mutation safety | 2995–3022 |
-| 11.4 | ↳ Browser-extension trust boundary | 3023–3235 |
-| 12 | Privacy, lifecycle, and retention | 3236–3353 |
-| 12.1 | ↳ Data stored locally | 3238–3294 |
-| 12.2 | ↳ Data sent to third parties | 3295–3334 |
-| 12.3 | ↳ User-controlled deletion | 3335–3353 |
-| 13 | Failure behavior and current limitations | 3354–3551 |
-| 13.1 | ↳ Error isolation and reporting | 3356–3383 |
-| 13.2 | ↳ Confirmed limitations | 3384–3551 |
-| 14 | Verification, CI, and release | 3552–3747 |
-| 14.1 | ↳ Offline and live test suites | 3554–3611 |
-| 14.2 | ↳ Continuous integration and publishing | 3612–3730 |
-| 14.3 | ↳ Specification-map verification | 3731–3747 |
-| 15 | References | 3748–3786 |
-| 15.1 | ↳ Primary implementation evidence | 3750–3771 |
-| 15.2 | ↳ User and historical documentation | 3772–3786 |
+| 10.2 · block | ↳ ↳ ToneDen | 2356–2439 |
+| 10.2 · block | ↳ ↳ Other resolvers | 2441–2450 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 2452–2458 |
+| 10.3 | ↳ Browsers and clipboard | 2459–2887 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 2888–2957 |
+| 11 | Security requirements and threat model | 2958–3238 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 2960–2978 |
+| 11.2 | ↳ Secret and personal-data handling | 2979–2997 |
+| 11.3 | ↳ File and mutation safety | 2998–3025 |
+| 11.4 | ↳ Browser-extension trust boundary | 3026–3238 |
+| 12 | Privacy, lifecycle, and retention | 3239–3356 |
+| 12.1 | ↳ Data stored locally | 3241–3297 |
+| 12.2 | ↳ Data sent to third parties | 3298–3337 |
+| 12.3 | ↳ User-controlled deletion | 3338–3356 |
+| 13 | Failure behavior and current limitations | 3357–3553 |
+| 13.1 | ↳ Error isolation and reporting | 3359–3386 |
+| 13.2 | ↳ Confirmed limitations | 3387–3553 |
+| 14 | Verification, CI, and release | 3554–3767 |
+| 14.1 | ↳ Offline and live test suites | 3556–3620 |
+| 14.2 | ↳ Continuous integration and publishing | 3621–3750 |
+| 14.3 | ↳ Specification-map verification | 3751–3767 |
+| 15 | References | 3768–3806 |
+| 15.1 | ↳ Primary implementation evidence | 3770–3791 |
+| 15.2 | ↳ User and historical documentation | 3792–3806 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -2266,7 +2266,7 @@ sessions apply). Each gate gets an offscreen document of its own, one gate after
 another: a page may start one download by itself, and Chrome's download request
 limiter holds the next for a prompt nobody sees there (all frames of one document are
 one page to it). Elsewhere (Firefox, or when the offscreen document cannot start)
-it is a hidden work window (an unfocused normal window, not a headless browser). A
+the extension requests a minimized work window in the user's browser. A
 tab that Hypeddit sent to its hot-or-not poll instead of the
 gate (its habit for the first visit after a download) is pointed at the gate
 once more; when gate social actions are enabled it presses the gate's
@@ -2425,7 +2425,8 @@ read before each use), the wait hands each popup on that host, or the gate tab i
 gate took it there (Droploud does when its popup is blocked), once to `tab.approveSoundCloud`
 within its first twenty seconds, after rechecking cancellation and `gate_social_actions` (for a
 popup also the bound gate page); the extension presses the page's Allow only when it is that gate's
-own (§11.4). An Allow the gate does not confirm within another twenty seconds ends the row as
+own (§11.4). An Allow the gate does
+not confirm within another twenty seconds ends the row as
 unconfirmed rather than deferring it, because a second Connect would approve again and repeat the
 gate's steps; so does any answer other than a refusal before the press (`refused`, `no_permission`,
 `bad_args`, `not_owned`), such as a timeout or a lost reply. The extension's reason is logged with its
@@ -2676,7 +2677,9 @@ missing), still loading waits further within the navigation timeout, and a compl
 fails; any other error fails it at once (`navigation_failed`).
 
 Several sessions may be open at once, each with its own work window.
-`window.open {visible}` always creates a new window and returns `{windowId}`;
+`window.open {visible}` creates a new window and returns `{windowId}`. It requests focus
+for a visible window and the minimized state for a hidden one. `window.show` requests
+the normal state and focus, and `window.hide` requests the minimized state.
 `window.open {background: true}` (carts, the SoundCloud login's cookie read) creates none: it returns a virtual
 `windowId` whose `tab.new` makes an inactive tab in the user's last focused normal
 window (a new unfocused window only when the browser has none, closed with the
@@ -3301,7 +3304,7 @@ name, real email, and comment only in the provider flows described in §10.2.
 Store sites receive navigation from the user's own signed-in browser session and
 add-to-cart actions for matched Bandcamp and Beatport products (§10.4).
 Gate providers see the browser's accounts
-(§9.2). With SoundCloud approval on, the extension allows the GateRush or Droploud app on the SoundCloud
+(§9.2). With SoundCloud approval on and a compatible extension (§10.2), the extension allows the GateRush or Droploud app on the SoundCloud
 account the browser is signed in to, as the fan's own Allow would, and SoundCloud then hands that gate
 an authorization code for it (§10.2). An addition to or removal from an existing owned SoundCloud playlist sends that playlist's whole ordered
 track-ID list, with the OAuth token, to api-v2 (`PUT /playlists/<id>`, §10.3); playlist creation, and a write
@@ -3476,9 +3479,8 @@ log level or losing a write can leave a boundary without a matching end record.
   listing yet.
   Flatpak and Snap browsers cannot start the host and are unsupported, and
   private windows and Firefox containers are not used. Outside Chromium's
-  offscreen mode the hidden work window is an unfocused normal window, not a
-  minimized one; whether a window manager raises it is not controlled (GNOME on
-  Wayland shows it). The offscreen pass is for Hypeddit and ToneDen only and Chromium-only: Beatport
+  offscreen mode the extension requests a minimized work window. The window manager
+  can briefly show it before minimizing it. The offscreen pass is for Hypeddit and ToneDen only and Chromium-only: Beatport
   and SoundCloud refuse framing, so carts use tabs of the user's window and the
   sign-in keeps the work window; a gate row that needs a Connect popup, a CAPTCHA or
   a provider login is moved to a visible window when the user agrees, and a gate with follow links and an email step in a frame is
@@ -3582,9 +3584,14 @@ public Bandcamp/Beatport pages without logging in or changing a cart, through th
 connected browser extension: they skip without it and need the desktop closed,
 because they start their own extension listener.
 Hypeddit-live tests issue GET-only inspection and do not submit a profile,
-perform OAuth, resolve a download, or request a file. The recorded Bandcamp pages
-under `tests/fixtures/bandcamp/` serve offline parser tests only; no test starts a
-browser.
+perform OAuth, resolve a download, or request a file.
+
+Offline browser tests use temporary Chromium profiles and local fixtures via
+the DevTools debugging pipe on POSIX. Bandcamp fixtures cover both parsing and
+the cart add control, including track ID and price checks. SoundCloud fixtures
+cover playlist controls, the consent form, seeking and waveform binding. Tests
+that load the unpacked extension over DevTools skip if Chromium lacks that
+capability. These tests use no signed-in browser profile.
 
 The extension is covered offline by `tests/test_webext*.py`: Native Messaging
 framing and host exit, the listener with authentication, dropped connections and
@@ -3594,9 +3601,11 @@ restarted instances, a source check that the pickling `send`/`recv` never appear
 against an in-process fake extension speaking the protocol (waits, cancellation,
 event order, truncation, redacted popup URLs). `tests/js/background_harness.js` runs the
 real `background.js` on a fake browser API (work windows, the panel, context menu,
-and import sender checks) and exercises `soundcloud.js` on an offline DOM fixture
-with playlist, Daily Drops, Weekly Wave, recycled and ambiguous tiles. The JavaScript of `dom.js` has no
-automatic test: the extension's `selftest.html` runs synthetic cases in a browser.
+import sender checks and permission changes) and exercises `soundcloud.js` on an offline DOM fixture
+with playlist, Daily Drops, Weekly Wave, recycled and ambiguous tiles.
+`tests/js/popup_harness.js` covers the panel; the welcome page has no automatic test. The Chromium fixtures
+exercise `dom.js`, including the consent-button selector in Polish and English.
+The extension's `selftest.html` also runs synthetic DOM cases in a browser.
 Unavailable Hypeddit fixtures are skipped, not passed. The current
 Lights On live fixture is album-only; moved-track recovery remains covered offline.
 
@@ -3615,6 +3624,9 @@ cadences do not establish accuracy on real music. Existing reports are not overw
 checks the generated specification map, runs Ruff, and runs the default offline
 pytest suite across Ubuntu, macOS, and Windows with Python 3.12, 3.13, and 3.14,
 using `uv run --frozen --extra dev --extra analyze` with the committed lockfile.
+The test matrix jobs in both CI and the PyPI release workflow have a 30-minute
+timeout. On Linux runners they allow unprivileged user namespaces so that
+Chromium can use its sandbox.
 Each job builds and checks an isolated bare-wheel installation, including native
 audio decoding without optional extras. Python 3.14 jobs
 on each OS additionally build the pinned legacy informational package and verify
@@ -3623,7 +3635,8 @@ Migration checks derive the new wheel filename from current project metadata.
 The isolated package check verifies the reported version against the wheel name.
 
 `.github/workflows/desktop.yml` runs GUI contracts and isolated startup on Linux,
-Windows and macOS. It builds a Windows x64 installer and native macOS arm64 and
+Windows and macOS, including the startup playlist refresh tests. It builds a
+Windows x64 installer and native macOS arm64 and
 x86_64 DMGs, verifies their bundled runtime and installation, and uploads test
 artifacts. These are unsigned desktop previews; physical-device and interactive
 acceptance remain separate from the automated checks. The frozen runtime smoke
@@ -3661,7 +3674,14 @@ subsequent graph extraction.
 
 On narrow screens the icon-only header menu opens a right-side panel sized to its links, language selector and theme switch. The page remains visible beside it. A tap outside, a rightward swipe in the panel or Escape closes it. On wide screens those controls appear directly in the header.
 
-The decorative record sits directly on the page background. On narrow screens it stays beside the content while it scrolls, clipped at the viewport edge. It turns with scroll progress when motion is enabled and leaves the viewport with the content above the footer.
+The decorative record sits directly on the page background. On narrow screens it
+stays beside the content while it scrolls, clipped at the viewport edge. With
+motion enabled, the needle drops and the record turns one full revolution on load,
+including on reload. A record-flip view transition skips that entrance. Grabbing
+the record pauses the entrance and turning it scrolls the page. Releasing it resumes
+the entrance. The record follows scroll progress and leaves with the content above
+the footer. An ordinary click on a same-page anchor scrolls smoothly when motion
+is enabled. Reloads restore their scroll position without the smooth scroll.
 
 The site serves localized privacy and cookie information and terms in English, Polish, German,
 Spanish, French, Italian and Russian. It stores explicitly chosen theme/language preferences
