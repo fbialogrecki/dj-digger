@@ -1,0 +1,53 @@
+name: Windows installer
+
+on:
+  push:
+    branches: [main]
+    tags: ['**']
+    paths: &inputs
+      - 'dj_digger/**'
+      - 'packaging/**'
+      - '!packaging/macos/**'
+      - 'scripts/gui_smoke.py'
+      - 'pyproject.toml'
+      - 'uv.lock'
+      - 'LICENSE'
+      - 'README.md'
+      - '.github/workflows/desktop-windows.yml'
+  pull_request:
+    paths: *inputs
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  installer:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d
+        with:
+          cache-suffix: desktop-build
+      - name: Build offline installer
+        run: uv run --frozen --extra gui --extra analyze --group desktop-build --python 3.12 python packaging/windows/build.py
+      - name: Frozen desktop smoke
+        run: uv run --no-sync --python 3.12 python scripts/gui_smoke.py dist/dj-digger/dj-digger-gui.exe --runtime
+      - name: Installer lifecycle and installed runtime
+        run: uv run --no-sync --python 3.12 python packaging/windows/test_installer.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: windows-x64-test-installer
+          path: |
+            dist/installer/*
+            dist/dj-digger/build-manifest.json
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14

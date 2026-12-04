@@ -1,12 +1,19 @@
 name: CI
 
-# The test job in publish.yml only ever ran on a release or a tag, which is the
-# moment it is already too late to learn anything from it. This one runs on the
-# commits themselves.
 on:
   push:
+    branches: [main]
+    paths-ignore: &non_python_changes
+      - 'docs/**/*.md'
+      - 'site/src/**'
+      - 'site/public/graph/**'
   pull_request:
+    paths-ignore: *non_python_changes
   workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -23,6 +30,8 @@ jobs:
         run: python3 scripts/spec_section_map.py --check
       - name: Install uv
         uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+        with:
+          cache-suffix: lint
       - name: Ruff
         run: uv run --frozen --extra dev ruff check .
 
@@ -34,28 +43,40 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # auth.py carries separate cookie paths for macOS and WSL/Windows and
-        # browser.py resolves programs per platform, but only Linux was ever run
-        # - so the support was asserted rather than checked.
-        os: [ubuntu-latest, macos-latest, windows-latest]
-        # Every version requires-python claims to support.
+        # Exercise every Python on Linux and every OS on 3.14. Publishing
+        # still gates on every supported OS/Python combination.
+        os: [ubuntu-latest]
         python-version: ["3.12", "3.13", "3.14"]
+        include:
+          - os: macos-latest
+            python-version: "3.14"
+          - os: windows-latest
+            python-version: "3.14"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install uv
         uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
-      # --extra dev, because pytest lives in an optional dependency rather than
-      # in the default set: without it uv resolves an environment that cannot
-      # run the suite at all.
+        with:
+          cache-suffix: ci-test-${{ matrix.python-version }}
       - name: Install FFmpeg (Linux)
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+        run: |
+          if ! command -v ffmpeg || ! command -v ffprobe; then
+            sudo apt-get update
+            sudo apt-get install -y ffmpeg
+          fi
       - name: Install FFmpeg (macOS)
         if: runner.os == 'macOS'
-        run: command -v ffmpeg || brew install ffmpeg
+        run: |
+          if ! command -v ffmpeg || ! command -v ffprobe; then
+            brew install ffmpeg
+          fi
       - name: Install FFmpeg (Windows)
         if: runner.os == 'Windows'
-        run: choco install ffmpeg --yes --no-progress
+        run: |
+          if (!(Get-Command ffmpeg -ErrorAction SilentlyContinue) -or !(Get-Command ffprobe -ErrorAction SilentlyContinue)) {
+            choco install ffmpeg --yes --no-progress
+          }
       # Ubuntu 24.04 lets AppArmor refuse unprivileged user namespaces, which Chromium's
       # sandbox needs; the extension tests keep the sandbox on rather than pass --no-sandbox.
       - name: Allow the Chromium sandbox (Linux)

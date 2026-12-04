@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-04 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.5.1 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->3806<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->3817<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -53,7 +53,7 @@ text is never promoted into the map.
 | 2 | Product purpose and execution modes | 161–216 |
 | 2.1 | ↳ Problem and product boundary | 163–183 |
 | 2.2 | ↳ Execution modes | 184–216 |
-| 3 | User-visible capabilities | 217–1494 |
+| 3 | User-visible capabilities | 217–1496 |
 | 3.1 | ↳ Track collection | 219–251 |
 | 3.2 | ↳ Link classification and exports | 252–273 |
 | 3.3 | ↳ Track statuses | 274–284 |
@@ -61,58 +61,58 @@ text is never promoted into the map.
 | 3.5 | ↳ Downloads and local-file matching | 463–610 |
 | 3.6 | ↳ Store purchase assistance | 611–750 |
 | 3.7 | ↳ Local library, analysis and audio export | 751–960 |
-| 3.8 | ↳ Qt Quick desktop | 961–1494 |
-| 4 | System context and data flow | 1495–1541 |
-| 4.1 | ↳ Context diagram | 1497–1523 |
-| 4.2 | ↳ Collection-to-library flow | 1524–1541 |
-| 5 | Repository layout and component ownership | 1542–1635 |
-| 5.1 | ↳ Entry, orchestration, and models | 1544–1555 |
-| 5.2 | ↳ Network and external-system adapters | 1556–1588 |
-| 5.3 | ↳ Persistence, local media, and UI | 1589–1635 |
-| 6 | Runtime architecture and environments | 1636–1844 |
-| 6.1 | ↳ Runtime and dependencies | 1638–1666 |
-| 6.2 | ↳ Concurrency and lifecycle | 1667–1791 |
-| 6.3 | ↳ Local paths and environment variables | 1792–1844 |
-| 7 | Data model and persistence | 1845–2020 |
-| 7.1 | ↳ Domain objects and identity | 1847–1861 |
-| 7.2 | ↳ SQLite schema and invariants | 1862–1925 |
-| 7.3 | ↳ Crate persistence and deletion | 1926–1958 |
-| 7.4 | ↳ Configuration and credential stores | 1959–2020 |
-| 8 | Public interfaces and contracts | 2021–2120 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2023–2088 |
-| 8.2 | ↳ JSON and CSV summary input | 2089–2106 |
-| 8.3 | ↳ URL-opening contract | 2107–2120 |
-| 9 | Authentication and authorization | 2121–2202 |
-| 9.1 | ↳ SoundCloud authentication | 2123–2166 |
-| 9.2 | ↳ Gate action consent | 2167–2202 |
-| 10 | External integrations | 2203–2957 |
-| 10.1 | ↳ SoundCloud API and media | 2205–2226 |
-| 10.2 | ↳ Link hubs and download gates | 2227–2458 |
-| 10.2 · block | ↳ ↳ Hypeddit | 2241–2354 |
-| 10.2 · block | ↳ ↳ ToneDen | 2356–2439 |
-| 10.2 · block | ↳ ↳ Other resolvers | 2441–2450 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 2452–2458 |
-| 10.3 | ↳ Browsers and clipboard | 2459–2887 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 2888–2957 |
-| 11 | Security requirements and threat model | 2958–3238 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 2960–2978 |
-| 11.2 | ↳ Secret and personal-data handling | 2979–2997 |
-| 11.3 | ↳ File and mutation safety | 2998–3025 |
-| 11.4 | ↳ Browser-extension trust boundary | 3026–3238 |
-| 12 | Privacy, lifecycle, and retention | 3239–3356 |
-| 12.1 | ↳ Data stored locally | 3241–3297 |
-| 12.2 | ↳ Data sent to third parties | 3298–3337 |
-| 12.3 | ↳ User-controlled deletion | 3338–3356 |
-| 13 | Failure behavior and current limitations | 3357–3553 |
-| 13.1 | ↳ Error isolation and reporting | 3359–3386 |
-| 13.2 | ↳ Confirmed limitations | 3387–3553 |
-| 14 | Verification, CI, and release | 3554–3767 |
-| 14.1 | ↳ Offline and live test suites | 3556–3620 |
-| 14.2 | ↳ Continuous integration and publishing | 3621–3750 |
-| 14.3 | ↳ Specification-map verification | 3751–3767 |
-| 15 | References | 3768–3806 |
-| 15.1 | ↳ Primary implementation evidence | 3770–3791 |
-| 15.2 | ↳ User and historical documentation | 3792–3806 |
+| 3.8 | ↳ Qt Quick desktop | 961–1496 |
+| 4 | System context and data flow | 1497–1543 |
+| 4.1 | ↳ Context diagram | 1499–1525 |
+| 4.2 | ↳ Collection-to-library flow | 1526–1543 |
+| 5 | Repository layout and component ownership | 1544–1637 |
+| 5.1 | ↳ Entry, orchestration, and models | 1546–1557 |
+| 5.2 | ↳ Network and external-system adapters | 1558–1590 |
+| 5.3 | ↳ Persistence, local media, and UI | 1591–1637 |
+| 6 | Runtime architecture and environments | 1638–1846 |
+| 6.1 | ↳ Runtime and dependencies | 1640–1668 |
+| 6.2 | ↳ Concurrency and lifecycle | 1669–1793 |
+| 6.3 | ↳ Local paths and environment variables | 1794–1846 |
+| 7 | Data model and persistence | 1847–2022 |
+| 7.1 | ↳ Domain objects and identity | 1849–1863 |
+| 7.2 | ↳ SQLite schema and invariants | 1864–1927 |
+| 7.3 | ↳ Crate persistence and deletion | 1928–1960 |
+| 7.4 | ↳ Configuration and credential stores | 1961–2022 |
+| 8 | Public interfaces and contracts | 2023–2122 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2025–2090 |
+| 8.2 | ↳ JSON and CSV summary input | 2091–2108 |
+| 8.3 | ↳ URL-opening contract | 2109–2122 |
+| 9 | Authentication and authorization | 2123–2204 |
+| 9.1 | ↳ SoundCloud authentication | 2125–2168 |
+| 9.2 | ↳ Gate action consent | 2169–2204 |
+| 10 | External integrations | 2205–2959 |
+| 10.1 | ↳ SoundCloud API and media | 2207–2228 |
+| 10.2 | ↳ Link hubs and download gates | 2229–2460 |
+| 10.2 · block | ↳ ↳ Hypeddit | 2243–2356 |
+| 10.2 · block | ↳ ↳ ToneDen | 2358–2441 |
+| 10.2 · block | ↳ ↳ Other resolvers | 2443–2452 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 2454–2460 |
+| 10.3 | ↳ Browsers and clipboard | 2461–2889 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 2890–2959 |
+| 11 | Security requirements and threat model | 2960–3240 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 2962–2980 |
+| 11.2 | ↳ Secret and personal-data handling | 2981–2999 |
+| 11.3 | ↳ File and mutation safety | 3000–3027 |
+| 11.4 | ↳ Browser-extension trust boundary | 3028–3240 |
+| 12 | Privacy, lifecycle, and retention | 3241–3358 |
+| 12.1 | ↳ Data stored locally | 3243–3299 |
+| 12.2 | ↳ Data sent to third parties | 3300–3339 |
+| 12.3 | ↳ User-controlled deletion | 3340–3358 |
+| 13 | Failure behavior and current limitations | 3359–3555 |
+| 13.1 | ↳ Error isolation and reporting | 3361–3388 |
+| 13.2 | ↳ Confirmed limitations | 3389–3555 |
+| 14 | Verification, CI, and release | 3556–3778 |
+| 14.1 | ↳ Offline and live test suites | 3558–3622 |
+| 14.2 | ↳ Continuous integration and publishing | 3623–3761 |
+| 14.3 | ↳ Specification-map verification | 3762–3778 |
+| 15 | References | 3779–3817 |
+| 15.1 | ↳ Primary implementation evidence | 3781–3802 |
+| 15.2 | ↳ User and historical documentation | 3803–3817 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -1457,7 +1457,8 @@ smoke start (`--smoke-test`) opens no socket and registers nothing.
 Windows packaging source builds an onedir GUI executable, a separate console
 analysis helper with explicit captured pipes and hidden subprocess windows, and a
 console `dj-digger-host` beside the GUI executable (a windowed executable has no
-stdio for Native Messaging); the extension files are collected as data.
+stdio for Native Messaging). PyInstaller analyzes the host's imports separately from
+the audio analysis dependencies. The extension files are collected as data.
 Frozen media tools resolve only from the application bundle and fail if missing;
 source installations retain normal executable discovery. The per-user Inno Setup
 recipe targets Windows 10 1809 (build 17763, `MinVersion=10.0.17763`, the oldest
@@ -1471,8 +1472,9 @@ and restarts it within seconds, so install and uninstall first rename the runnin
 end the host and analysis-helper processes started from the installation folder (a same-named process from another
 folder keeps running; none running is not an error), and copy the new host last; the extension reconnects to it.
 A failed rename or a process still running stops setup before any file changes and puts the host back. The parked
-copy is deleted only after a successful install, and a cancelled or failed install renames it back. Setup first deletes
-the installed `dj_sc_digger-*.dist-info` metadata, which would otherwise let an upgraded app report the old version. Platform acceptance status belongs in the desktop
+copy is deleted only after a successful install, and a cancelled or failed install renames it back. Once the files are installed,
+Setup removes older `dj_sc_digger-*.dist-info` directories so the upgraded app reports its installed version.
+A failed file replacement preserves the previous version's metadata. Platform acceptance status belongs in the desktop
 implementation record, not an inference from the presence of these build recipes.
 
 macOS packaging builds separate native arm64 and x86_64 test DMGs on macOS 15
@@ -3620,9 +3622,12 @@ cadences do not establish accuracy on real music. Existing reports are not overw
 
 ### 14.2 Continuous integration and publishing
 
-`.github/workflows/ci.yml` runs on push, pull request, and manual dispatch. It
-checks the generated specification map, runs Ruff, and runs the default offline
-pytest suite across Ubuntu, macOS, and Windows with Python 3.12, 3.13, and 3.14,
+`.github/workflows/ci.yml` runs on pushes to main, pull requests, and manual dispatch.
+Changes confined to Markdown under `docs/`, website sources under `site/src/` or
+the published graph skip the Python jobs. Website changes have a separate PR check.
+New runs cancel older runs for the same ref. CI checks the generated specification map,
+runs Ruff, and runs the default offline pytest suite on Ubuntu with Python 3.12,
+3.13 and 3.14 and on Windows and macOS with Python 3.14,
 using `uv run --frozen --extra dev --extra analyze` with the committed lockfile.
 The test matrix jobs in both CI and the PyPI release workflow have a 30-minute
 timeout. On Linux runners they allow unprivileged user namespaces so that
@@ -3635,20 +3640,26 @@ Migration checks derive the new wheel filename from current project metadata.
 The isolated package check verifies the reported version against the wheel name.
 
 `.github/workflows/desktop.yml` runs GUI contracts and isolated startup on Linux,
-Windows and macOS, including the startup playlist refresh tests. It builds a
-Windows x64 installer and native macOS arm64 and
-x86_64 DMGs, verifies their bundled runtime and installation, and uploads test
-artifacts. These are unsigned desktop previews; physical-device and interactive
-acceptance remain separate from the automated checks. The frozen runtime smoke
+Windows and macOS, including the startup playlist refresh tests. The independent
+`desktop-windows.yml` and `desktop-macos.yml` workflows build the Windows x64 installer
+and native macOS arm64 and x86_64 DMGs respectively. Each can be dispatched alone.
+They run automatically for changes to their inputs on main and pull requests, and on tag pushes.
+Each platform checks its bundled runtime and installer before uploading the unsigned preview.
+The frozen runtime smoke
 checks that the packaged extension files and relay import, starts no browser, and
 the installer tests assert that `dj-digger-host` sits beside the GUI executable. User installation steps
 and per-app security-warning guidance live in `docs/installation.md`.
+
+On Windows x64, `scripts/update-install-windows.ps1` fast-forwards a clean branch to its
+configured upstream, builds with the lockfile and installs for the current user using Setup's
+default options. `-SkipUpdate` builds the current working tree, including local edits.
+Build tools are reused after SHA-256 verification.
 
 `.github/workflows/live.yml` runs the `live` marker weekly on Monday at 06:00 UTC
 and by manual dispatch. It is an external-contract monitor rather than a release
 gate.
 
-`.github/workflows/publish.yml` runs its own offline test matrix for a published
+`.github/workflows/publish.yml` runs all nine OS/Python combinations for a published
 stable release or manual dispatch, checks the specification map before building, builds
 with `uv build`, and publishes to PyPI through a pinned action using trusted
 publisher OIDC for `dj-sc-digger`. The publish job has `id-token: write`; other workflow permissions

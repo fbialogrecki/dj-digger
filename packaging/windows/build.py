@@ -1,4 +1,5 @@
 """Build the offline Windows artifact from locked dependencies and verified tools."""
+import argparse
 import hashlib
 import importlib.metadata
 import json
@@ -6,6 +7,8 @@ import os
 import shutil
 import subprocess
 import sys
+import sysconfig
+import tempfile
 import tomllib
 import zipfile
 from pathlib import Path
@@ -14,19 +17,28 @@ from urllib.request import urlopen
 ROOT = Path(__file__).resolve().parents[2]
 
 
+def sha256(path):
+    with path.open('rb') as source:
+        return hashlib.file_digest(source, 'sha256').hexdigest()
+
+
 def download(spec, destination):
-    digest = hashlib.sha256()
-    with urlopen(spec['url'], timeout=60) as source, destination.open('wb') as output:
-        while chunk := source.read(1024 * 1024):
-            digest.update(chunk)
-            output.write(chunk)
-    if digest.hexdigest() != spec['sha256']:
-        destination.unlink()
-        raise ValueError('Downloaded tool checksum mismatch')
+    if destination.is_file() and sha256(destination) == spec['sha256']:
+        return
+    with tempfile.TemporaryDirectory(dir=destination.parent) as temp:
+        pending = Path(temp) / destination.name
+        with urlopen(spec['url'], timeout=60) as source, pending.open('wb') as output:
+            shutil.copyfileobj(source, output, length=1024 * 1024)
+        if sha256(pending) != spec['sha256']:
+            raise ValueError(f'Downloaded tool checksum mismatch: {destination.name}')
+        pending.replace(destination)
 
 
 def main():
-    if sys.platform != 'win32':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--install', action='store_true', help='Install for the current user with the default settings.')
+    args = parser.parse_args()
+    if sysconfig.get_platform() != 'win-amd64':
         raise SystemExit('Build the Windows installer on Windows x64.')
     os.chdir(ROOT)
     # installer.iss admits Windows 10 1809+, which Qt supports only up to 6.12.
@@ -41,7 +53,7 @@ def main():
     compiler = staging / 'inno-setup.exe'
     download(tools['inno'], compiler)
     inno = staging / 'inno'
-    subprocess.run([str(compiler), '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER', f'/DIR={inno}'], check=True)
+    subprocess.run([str(compiler), '/PORTABLE=1', '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER', f'/DIR={inno}'], check=True)
     subprocess.run([sys.executable, '-m', 'PyInstaller', '--noconfirm', '--clean', 'packaging/desktop.spec'], check=True)
     bundle = ROOT / 'dist/dj-digger'
     if any('qtwebengine' in file.name.lower() or 'qt6webengine' in file.name.lower() for file in bundle.rglob('*')):
@@ -72,10 +84,12 @@ def main():
     commit = subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()
     manifest = {'commit': commit, 'python': sys.version, 'platform': sys.platform, 'dependencies': versions, 'tools': tools}
     (bundle / 'build-manifest.json').write_text(json.dumps(manifest, indent=2), encoding='utf-8')
-    version = tomllib.loads((ROOT / 'pyproject.toml').read_text())['project']['version']
-    subprocess.run([str(inno / 'ISCC.exe'), f'/DAppVersion={version}', 'packaging/windows/installer.iss'], check=True)
-    for installer in (ROOT / 'dist/installer').glob('*.exe'):
-        installer.with_suffix('.exe.sha256').write_text(hashlib.file_digest(installer.open('rb'), 'sha256').hexdigest() + '  ' + installer.name + '\n')
+    version = tomllib.loads((ROOT / 'pyproject.toml').read_text(encoding='utf-8'))['project']['version']
+    installer = ROOT / 'dist/installer' / f'dj-digger-{version}-windows-x64-test.exe'
+    subprocess.run([str(inno / 'ISCC.exe'), f'/DAppVersion={version}', f'/F{installer.stem}', 'packaging/windows/installer.iss'], check=True)
+    installer.with_suffix('.exe.sha256').write_text(f'{sha256(installer)}  {installer.name}\n', encoding='utf-8')
+    if args.install:
+        subprocess.run([str(installer), '/SP-', '/SILENT', '/SUPPRESSMSGBOXES', '/NORESTART'], check=True)
 
 
 if __name__ == '__main__':

@@ -18,7 +18,8 @@ RestartApplications=no
 AppMutex=dj-digger-desktop-install
 OutputDir=..\..\dist\installer
 OutputBaseFilename=dj-digger-{#AppVersion}-windows-x64-test
-Compression=lzma2
+Compression=lzma2/normal
+LZMANumBlockThreads=2
 SolidCompression=yes
 WizardStyle=modern
 SetupIconFile=icon.ico
@@ -32,9 +33,6 @@ Name: "polish"; MessagesFile: "compiler:Languages\Polish.isl"
 HostNotStopped=The dj-digger browser-extension host in this folder could not be moved aside or stopped. Close the browser and try again.
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
-[InstallDelete]
-; An upgrade over a folder keeps the old metadata, from which the app would read the old version.
-Type: filesandordirs; Name: "{app}\_internal\dj_sc_digger-*.dist-info"
 [Files]
 Source: "..\..\dist\dj-digger\*"; DestDir: "{app}"; Excludes: "\dj-digger-host.exe"; Flags: ignoreversion recursesubdirs createallsubdirs
 ; Last: until it exists the browser cannot start a host that would lock the libraries being replaced.
@@ -66,7 +64,10 @@ begin
     ParkedHost := HostPath + '.' + GetDateTimeString('yyyymmddhhnnss', '-', ':') + '.old';
     Result := RenameFile(HostPath, ParkedHost);
     if not Result then
+    begin
+      Log('Could not move the running extension host aside.');
       ParkedHost := '';
+    end;
   end;
 end;
 
@@ -99,6 +100,8 @@ begin
     '-NoProfile -NonInteractive -Command "' + Script + '"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   if Result then
     Result := ResultCode = 0;
+  if not Result then
+    Log(Format('Could not stop the installation folder processes (code %d).', [ResultCode]));
 end;
 
 function StopBrowserHost: Boolean;
@@ -122,12 +125,27 @@ begin
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
+var
+  Root: String;
+  Metadata: TFindRec;
 begin
   if (CurStep = ssPostInstall) and FileExists(ExpandConstant('{app}\dj-digger-host.exe')) then
   begin
     Installed := True;
     DelTree(ExpandConstant('{app}\dj-digger-host.exe.*.old'), False, True, False);
     ParkedHost := '';
+    // Keep the installed version readable if a locked file aborts an upgrade.
+    Root := ExpandConstant('{app}\_internal\');
+    if FindFirst(Root + 'dj_sc_digger-*.dist-info', Metadata) then
+    try
+      repeat
+        if (Metadata.Attributes and FILE_ATTRIBUTE_DIRECTORY <> 0) and
+           (CompareText(Metadata.Name, 'dj_sc_digger-{#AppVersion}.dist-info') <> 0) then
+          DelTree(Root + Metadata.Name, True, True, True);
+      until not FindNext(Metadata);
+    finally
+      FindClose(Metadata);
+    end;
   end;
 end;
 

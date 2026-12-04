@@ -95,6 +95,15 @@ def main():
                    '/TASKS=desktopicon', f'/DIR={destination}']
         processes, handle = [], None
 
+        def install(phase, *, check=True):
+            log = root / f'{phase}.log'
+            try:
+                return subprocess.run([*command, f'/LOG={log}'], env=env, check=check, timeout=180)
+            except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+                if log.exists():
+                    print(log.read_text(encoding='utf-8-sig', errors='replace')[-6000:], flush=True)
+                raise
+
         def assert_installed():
             assert (destination / 'dj-digger-gui.exe').is_file() and host_path.is_file()
             assert not list(destination.glob('dj-digger-host.exe.*.old'))
@@ -111,20 +120,22 @@ def main():
             assert_ready(foreign)
 
             # Clean install: no host runs from the new folder, which is not an error.
-            subprocess.run(command, env=env, check=True, timeout=180)
+            install('first-install')
             assert_installed()
+            metadata, = (destination / '_internal').glob('dj_sc_digger-*.dist-info/METADATA')
 
             # Controlled failure after the running host is parked and before the new one is copied:
             # a file Setup must replace (the GUI executable) is held open, so the silent install aborts and rolls back.
             host = start_host(host_path, env, processes)
             assert_ready(host)
             handle = lock(destination / 'dj-digger-gui.exe')
-            failed = subprocess.run(command, env=env, timeout=180)
+            failed = install('locked-file', check=False)
             unlock(handle)
             handle = None
             assert failed.returncode != 0, 'the locked file did not stop Setup'
             assert host.wait(timeout=30) is not None
             assert_installed()  # the previous host is back under its name, no parked copy remains
+            assert metadata.is_file(), 'failed upgrade removed the installed version metadata'
             assert_ready(start_host(host_path, env, processes))
             smoke()
 
@@ -138,7 +149,7 @@ def main():
             assert_ready(host)
             browser = Browser(host_path, env, host, processes)
             try:
-                subprocess.run(command, env=env, check=True, timeout=180)
+                install('upgrade')
             finally:
                 browser.close()
             assert host.wait(timeout=30) is not None

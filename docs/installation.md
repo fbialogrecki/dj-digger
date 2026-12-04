@@ -69,6 +69,9 @@ processor.
 5. Finish setup. Open the **Start menu**, search for **dj-digger**, and open it.
    You can also use the desktop shortcut if you selected that option during setup.
 
+To try the latest code from your Git checkout, use the
+[local PowerShell build and install command](implementation/qt-quick-desktop.md#update-and-install-on-your-windows-pc).
+
 ### If Windows blocks the installer
 
 You may see **“Windows protected your PC”**, a message about an unrecognized app,
