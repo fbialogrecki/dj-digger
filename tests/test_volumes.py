@@ -93,6 +93,21 @@ def test_windows_uses_guid_and_rechecks_serial_at_same_letter():
     assert ctypes.sizeof(ctypes.c_void_p) == ctypes.sizeof(kernel.FindFirstVolumeW.restype)
 
 
+def test_volume_entries_use_the_device_of_each_file_and_directory(tmp_path):
+    (tmp_path / 'Sets').mkdir()
+    (tmp_path / 'track.wav').touch()
+    mount = volumes.Mount(str(tmp_path), 'instance')
+    mounts = (mount,)
+    device = mount.checked(str(tmp_path), mounts)
+    access = volumes.Access(mount, mounts, device)
+    other_device = volumes.Access(mount, mounts, device + 1)
+    with os.scandir(tmp_path) as entries:
+        selected = {entry.name for entry in entries if access.entry(entry)}
+    assert {'Sets', 'track.wav'} <= selected
+    with os.scandir(tmp_path) as entries:
+        assert not any(other_device.entry(entry) for entry in entries)
+
+
 def test_bindings_fail_closed_and_do_not_touch_detached_paths(tmp_path, monkeypatch):
     original = tmp_path / 'old'
     remount = tmp_path / 'new'

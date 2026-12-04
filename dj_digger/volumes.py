@@ -156,7 +156,9 @@ class Access:
     def entry(self, entry):
         if entry.name.startswith('.') or containing(entry.path, self.mounts) != self.mount:
             return False
-        info = entry.stat(follow_symlinks=False)
+        # Windows directory enumeration can report st_dev = 0. Read the file's
+        # device the same way Mount.checked reads the root's, without following links.
+        info = os.lstat(entry.path) if os.name == 'nt' else entry.stat(follow_symlinks=False)
         return (info.st_dev == self.device and (plain_directory(info) or stat.S_ISREG(info.st_mode)
                 and not getattr(info, 'st_file_attributes', 0)
                 & (stat.FILE_ATTRIBUTE_REPARSE_POINT | stat.FILE_ATTRIBUTE_HIDDEN)))

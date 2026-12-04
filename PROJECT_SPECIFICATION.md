@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-04 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.5.2 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->3793<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->3795<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -69,50 +69,50 @@ text is never promoted into the map.
 | 5.1 | ↳ Entry, orchestration, and models | 1546–1557 |
 | 5.2 | ↳ Network and external-system adapters | 1558–1590 |
 | 5.3 | ↳ Persistence, local media, and UI | 1591–1637 |
-| 6 | Runtime architecture and environments | 1638–1846 |
+| 6 | Runtime architecture and environments | 1638–1848 |
 | 6.1 | ↳ Runtime and dependencies | 1640–1668 |
-| 6.2 | ↳ Concurrency and lifecycle | 1669–1793 |
-| 6.3 | ↳ Local paths and environment variables | 1794–1846 |
-| 7 | Data model and persistence | 1847–2022 |
-| 7.1 | ↳ Domain objects and identity | 1849–1863 |
-| 7.2 | ↳ SQLite schema and invariants | 1864–1927 |
-| 7.3 | ↳ Crate persistence and deletion | 1928–1960 |
-| 7.4 | ↳ Configuration and credential stores | 1961–2022 |
-| 8 | Public interfaces and contracts | 2023–2122 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2025–2090 |
-| 8.2 | ↳ JSON and CSV summary input | 2091–2108 |
-| 8.3 | ↳ URL-opening contract | 2109–2122 |
-| 9 | Authentication and authorization | 2123–2201 |
-| 9.1 | ↳ SoundCloud authentication | 2125–2168 |
-| 9.2 | ↳ Gate action consent | 2169–2201 |
-| 10 | External integrations | 2202–2940 |
-| 10.1 | ↳ SoundCloud API and media | 2204–2225 |
-| 10.2 | ↳ Link hubs and download gates | 2226–2438 |
-| 10.2 · block | ↳ ↳ Hypeddit | 2240–2353 |
-| 10.2 · block | ↳ ↳ ToneDen | 2355–2419 |
-| 10.2 · block | ↳ ↳ Other resolvers | 2421–2430 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 2432–2438 |
-| 10.3 | ↳ Browsers and clipboard | 2439–2870 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 2871–2940 |
-| 11 | Security requirements and threat model | 2941–3218 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 2943–2961 |
-| 11.2 | ↳ Secret and personal-data handling | 2962–2980 |
-| 11.3 | ↳ File and mutation safety | 2981–3008 |
-| 11.4 | ↳ Browser-extension trust boundary | 3009–3218 |
-| 12 | Privacy, lifecycle, and retention | 3219–3336 |
-| 12.1 | ↳ Data stored locally | 3221–3277 |
-| 12.2 | ↳ Data sent to third parties | 3278–3317 |
-| 12.3 | ↳ User-controlled deletion | 3318–3336 |
-| 13 | Failure behavior and current limitations | 3337–3531 |
-| 13.1 | ↳ Error isolation and reporting | 3339–3366 |
-| 13.2 | ↳ Confirmed limitations | 3367–3531 |
-| 14 | Verification, CI, and release | 3532–3754 |
-| 14.1 | ↳ Offline and live test suites | 3534–3598 |
-| 14.2 | ↳ Continuous integration and publishing | 3599–3737 |
-| 14.3 | ↳ Specification-map verification | 3738–3754 |
-| 15 | References | 3755–3793 |
-| 15.1 | ↳ Primary implementation evidence | 3757–3778 |
-| 15.2 | ↳ User and historical documentation | 3779–3793 |
+| 6.2 | ↳ Concurrency and lifecycle | 1669–1795 |
+| 6.3 | ↳ Local paths and environment variables | 1796–1848 |
+| 7 | Data model and persistence | 1849–2024 |
+| 7.1 | ↳ Domain objects and identity | 1851–1865 |
+| 7.2 | ↳ SQLite schema and invariants | 1866–1929 |
+| 7.3 | ↳ Crate persistence and deletion | 1930–1962 |
+| 7.4 | ↳ Configuration and credential stores | 1963–2024 |
+| 8 | Public interfaces and contracts | 2025–2124 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2027–2092 |
+| 8.2 | ↳ JSON and CSV summary input | 2093–2110 |
+| 8.3 | ↳ URL-opening contract | 2111–2124 |
+| 9 | Authentication and authorization | 2125–2203 |
+| 9.1 | ↳ SoundCloud authentication | 2127–2170 |
+| 9.2 | ↳ Gate action consent | 2171–2203 |
+| 10 | External integrations | 2204–2942 |
+| 10.1 | ↳ SoundCloud API and media | 2206–2227 |
+| 10.2 | ↳ Link hubs and download gates | 2228–2440 |
+| 10.2 · block | ↳ ↳ Hypeddit | 2242–2355 |
+| 10.2 · block | ↳ ↳ ToneDen | 2357–2421 |
+| 10.2 · block | ↳ ↳ Other resolvers | 2423–2432 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 2434–2440 |
+| 10.3 | ↳ Browsers and clipboard | 2441–2872 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 2873–2942 |
+| 11 | Security requirements and threat model | 2943–3220 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 2945–2963 |
+| 11.2 | ↳ Secret and personal-data handling | 2964–2982 |
+| 11.3 | ↳ File and mutation safety | 2983–3010 |
+| 11.4 | ↳ Browser-extension trust boundary | 3011–3220 |
+| 12 | Privacy, lifecycle, and retention | 3221–3338 |
+| 12.1 | ↳ Data stored locally | 3223–3279 |
+| 12.2 | ↳ Data sent to third parties | 3280–3319 |
+| 12.3 | ↳ User-controlled deletion | 3320–3338 |
+| 13 | Failure behavior and current limitations | 3339–3533 |
+| 13.1 | ↳ Error isolation and reporting | 3341–3368 |
+| 13.2 | ↳ Confirmed limitations | 3369–3533 |
+| 14 | Verification, CI, and release | 3534–3756 |
+| 14.1 | ↳ Offline and live test suites | 3536–3600 |
+| 14.2 | ↳ Continuous integration and publishing | 3601–3739 |
+| 14.3 | ↳ Specification-map verification | 3740–3756 |
+| 15 | References | 3757–3795 |
+| 15.1 | ↳ Primary implementation evidence | 3759–3780 |
+| 15.2 | ↳ User and historical documentation | 3781–3795 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -1698,7 +1698,9 @@ check confirms a system mount and a safe directory. Saved device pins still
 require their matching mount and action token. Qt folder bindings read loaded
 indexes, and model revision notifications run after native model changes.
 Managed folder trees receive only the direct children of a requested folder,
-off the UI thread. Detached pins and unopened device rows start no tree scan.
+off the UI thread. On Windows the guard reads each entry's device number from its path
+without following links, since directory enumeration can report zero even for entries
+on the selected volume. Detached pins and unopened device rows start no tree scan.
 
 Another process writing the same database is not reconciled. Desktop startup and
 the CLI handlers for dig, open, auth and browser take an exclusive `InstanceLock` on
