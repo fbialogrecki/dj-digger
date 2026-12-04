@@ -33,7 +33,8 @@ def analyze(entry):
 
 gui = analyze('gui_entry.py')
 helper = analyze('analysis_entry.py')
-host = analyze('host_entry.py')
+# The relay uses the standard library and launches the GUI as a separate process.
+host = Analysis([str(root / 'packaging/host_entry.py')], pathex=[str(root)])
 gui_exe = EXE(PYZ(gui.pure), gui.scripts, [], exclude_binaries=True,
               name='dj-digger-gui', console=False, upx=False,
               icon=str(root / ('packaging/macos/icon.icns' if macos else 'packaging/windows/icon.ico')),

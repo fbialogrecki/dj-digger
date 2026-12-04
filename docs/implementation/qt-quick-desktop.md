@@ -13,8 +13,25 @@ the dj-digger extension in your browser. See the [installation guide](../install
 ## Build desktop previews
 
 Use Windows x64 for the EXE or a matching macOS 15+ machine for the DMG. Install
-FFmpeg with Homebrew on the Mac build machine. The desktop CI workflow uses
-these commands.
+FFmpeg with Homebrew on the Mac build machine.
+
+### Update and install on your Windows PC
+
+Install Git and uv, close dj-digger, and run this command from the repository root in PowerShell:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\update-install-windows.ps1
+```
+
+On a clean `main` checkout this fetches the latest `origin/main` and fast-forwards to it.
+On another branch it follows that branch's configured upstream. If you want to test
+uncommitted edits or local commits, append `-SkipUpdate` to build exactly that checkout.
+The first build downloads Python dependencies, FFmpeg and Inno Setup. Subsequent builds reuse
+the local build environment and checksum-verified tools. Setup shows progress, uses the
+current user's default or previously selected settings, and returns when installation finishes.
+Open dj-digger from the Start menu.
+
+### Build without installing
 
 ```powershell
 uv run --frozen --extra gui --extra analyze --group desktop-build --python 3.12 python packaging/windows/build.py
@@ -24,8 +41,11 @@ uv run --frozen --extra gui --extra analyze --group desktop-build --python 3.12 
 uv run --frozen --extra gui --extra analyze --group desktop-build --python 3.12 python packaging/macos/build.py
 ```
 
-Build outputs are in `dist/installer/`. See the [desktop workflow](../../.github/workflows/desktop.yml)
-for the bundled runtime and installer checks.
+Build outputs are in `dist/installer/`. On GitHub, open **Actions → Windows installer → Run workflow**
+to build a Windows preview for a selected branch or tag. When it passes, download
+`windows-x64-test-installer` under **Artifacts** on that run. **macOS installers** builds both DMGs
+in a separate run. See the [Windows workflow](../../.github/workflows/desktop-windows.yml)
+and [macOS workflow](../../.github/workflows/desktop-macos.yml) for the checks each file passes.
 
 ## Implementation history
 
