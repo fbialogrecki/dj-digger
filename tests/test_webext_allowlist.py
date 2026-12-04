@@ -169,7 +169,7 @@ def test_manifest_permissions_and_entry_points():
     # extension until accepted; only tab.approveSoundCloud uses it, the allowlist stays without the host
     assert MANIFEST["optional_host_permissions"] == ["https://secure.soundcloud.com/*"]
     assert not set(MANIFEST["optional_host_permissions"]) & _host_patterns()
-    assert MANIFEST["version"] == "1.5.0"
+    assert MANIFEST["version"] == "1.5.1"
     assert MANIFEST["name"] == "dj-digger"
     assert MANIFEST["minimum_chrome_version"] == "121"
     assert MANIFEST["browser_specific_settings"]["gecko"] == {
