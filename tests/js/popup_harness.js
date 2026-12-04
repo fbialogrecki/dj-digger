@@ -10,6 +10,7 @@ const vm = require("node:vm");
 const dir = process.argv[2];
 const html = fs.readFileSync(path.join(dir, "popup.html"), "utf8");
 const source = fs.readFileSync(path.join(dir, "popup.js"), "utf8");
+const manifest = JSON.parse(fs.readFileSync(path.join(dir, "manifest.json"), "utf8"));
 const tick = () => new Promise((r) => setTimeout(r, 10));
 const PLAYER = { title: "", artist: "", playing: false, position: 0, duration: 0, at: 0, seed: 7, dark: true, needs: 0 };
 
@@ -31,7 +32,7 @@ function element(tag, id, hidden) {
 }
 
 // One popup opened over `tabUrl` with the background's stored `player` (null: the app is gone).
-async function open({ player, missing = false, replies = {} }) {
+async function open({ player, missing = false, replies = {}, approval = { on: false } }) {
   const elements = {};
   for (const [, tag, attrs] of html.matchAll(/<(\w+)([^>]*\bid="[^"]+"[^>]*)>/g)) {
     const id = /\bid="([^"]+)"/.exec(attrs)[1];
@@ -40,8 +41,22 @@ async function open({ player, missing = false, replies = {} }) {
   const sent = [], pending = [];
   let closed = false;
   const changed = [];
+  const permissionChanged = [];
+  const requested = [];
   const api = {
+    // the optional SoundCloud approval: the person accepts what is requested
+    permissions: {
+      contains: async ({ origins }) => (assert.deepEqual(origins, manifest.optional_host_permissions), approval.on),
+      request: async ({ origins }) => {
+        requested.push(origins);
+        approval.on = true;
+        for (const f of permissionChanged) f({ origins });
+        return true;
+      },
+      onAdded: { addListener: (f) => permissionChanged.push(f) }, onRemoved: { addListener() {} },
+    },
     runtime: {
+      getManifest: () => manifest,
       sendMessage(m) {
         sent.push(JSON.parse(JSON.stringify(m)));
         if (m.op === "page") return Promise.resolve({ kind: null });
@@ -62,7 +77,7 @@ async function open({ player, missing = false, replies = {} }) {
   vm.runInNewContext(source, context);
   await tick();
   return {
-    $: (id) => elements[id], sent, closed: () => closed,
+    $: (id) => elements[id], sent, closed: () => closed, requested,
     answer: async () => { pending.shift()(); await tick(); },
     connect: async (next) => { for (const f of changed) f({ djdPlayer: { newValue: next } }); await tick(); },
   };
@@ -119,6 +134,17 @@ async function open({ player, missing = false, replies = {} }) {
   assert.equal(p.$("launchButton").hidden, false);
   await p.connect(PLAYER);
   assert.equal(p.$("launchButton").hidden, true);
+
+  // Gates waiting for a person: SoundCloud approval is offered with them while it is off, asked in the click.
+  p = await open({ player: { ...PLAYER, needs: 2 } });
+  assert.equal(p.$("gates").hidden, false);
+  assert.equal(p.$("consentButton").hidden, false);
+  p.$("consentButton").click();
+  await tick();
+  assert.deepEqual(p.requested, [["https://secure.soundcloud.com/*"]]);
+  assert.equal(p.$("consentButton").hidden, true);
+  p = await open({ player: { ...PLAYER, needs: 2 }, approval: { on: true } });
+  assert.equal(p.$("consentButton").hidden, true);
 
   // No usable native host: the record does nothing, the download card is offered.
   p = await open({ player: null, missing: true });

@@ -12,6 +12,8 @@ const PLAY = "M7 4 L21 12 L7 20 Z";
 const PAUSE = "M6 4 H10 V20 H6 Z M14 4 H18 V20 H14 Z";
 const EMPTY_SEED = 7; // cover.hash of no track
 const DOWNLOAD = "https://github.com/fbialogrecki/dj-digger/releases/latest";
+// The optional SoundCloud approval (tab.approveSoundCloud), offered with the gates that need a person.
+const CONSENT = { origins: api.runtime.getManifest().optional_host_permissions };
 
 // root.seeded() in Main.qml (mulberry32): the same seed always draws the same record.
 function seeded(state) {
@@ -105,6 +107,7 @@ const actionStatus = {
   unavailable: "Could not send to dj-digger. Try again.", invalid: "This page could not be imported.",
 };
 let missing = false; // the background found no usable native host (djdStatus.missing): offer the app's download
+let approving = true; // the SoundCloud approval is on; until it is read no button shows
 function tickSeek() {
   const on = !webTrack && !!state?.title && state.duration > 0;
   $("seek").disabled = !on;
@@ -126,6 +129,7 @@ function render(s) {
   const needs = s?.needs ?? 0;
   $("gates").hidden = !needs;
   $("gatesText").textContent = needs === 1 ? "1 gate needs you" : `${needs} gates need you`;
+  $("consentButton").hidden = approving;
   $("install").hidden = !missing;
   const done = result === "accepted" || result === "sent";
   // Open only while the app is gone; once it runs, the record is the way to it.
@@ -251,6 +255,12 @@ $("art").addEventListener("error", () => {
 for (const op of ["prev", "toggle", "next", "cancel"]) $(op).addEventListener("click", () => ask({ op }));
 $("gatesOpen").addEventListener("click", () => ask({ op: "gates", choice: "open" }));
 $("gatesSkip").addEventListener("click", () => ask({ op: "gates", choice: "skip" }));
+const readApproval = () => api.permissions.contains(CONSENT).then((on) => { approving = on; render(state); }, () => {});
+// Asked in the click itself (a user gesture); the browser may close the panel while it asks.
+$("consentButton").addEventListener("click", () => api.permissions.request(CONSENT).then(readApproval, () => {}));
+api.permissions.onAdded.addListener(readApproval);
+api.permissions.onRemoved.addListener(readApproval);
+readApproval();
 $("seek").addEventListener("input", () => {
   dragging = true;
   $("elapsed").textContent = clock((state?.duration ?? 0) * ($("seek").value / 1000));

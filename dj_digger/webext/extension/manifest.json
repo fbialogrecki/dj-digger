@@ -34,6 +34,7 @@
     "https://*.beatport.com/*",
     "https://soundcloud.com/*"
   ],
+  "optional_host_permissions": ["https://secure.soundcloud.com/*"],
   "content_scripts": [{"matches": ["https://soundcloud.com/*"], "js": ["soundcloud.js"]}],
   "action": {
     "default_popup": "popup.html",

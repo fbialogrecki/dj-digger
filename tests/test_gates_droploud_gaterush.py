@@ -637,3 +637,167 @@ def test_an_extension_too_old_for_droploud_and_gaterush_fails_those_rows_with_it
     assert str(failures["2"]).endswith("cannot open GateRush gates")
     assert [ctx.asked_offscreen for _hidden, ctx in launches] == [True], "no window for the refused rows"
     assert [key for key, _path in result.completed] == ["3"], "the Hypeddit row still runs"
+
+
+# ------------------------------------------------------------------ SoundCloud's consent page (tab.approveSoundCloud)
+
+# secure.soundcloud.com/authorize?client_id=...: the extension reports a page off its allowlist by its host only
+_SC_CONSENT = "https://secure.soundcloud.com/"
+_NOT_ALLOWED = "secure.soundcloud.com wants you to sign in or to allow GateRush"
+_TURN_ON = (f"{_NOT_ALLOWED}; turn on SoundCloud approval in the dj-digger browser extension's panel or options "
+            "to let it allow GateRush for you")
+
+
+def _approve(page, target, gate_host):
+    """The extension's tab.approveSoundCloud: refused with ``page.reply``, else Allow is pressed."""
+
+    from dj_digger.webext.page import PageError, PageTimeout
+
+    page.approvals.append(gate_host)
+    if page.reply:
+        raise (PageTimeout if page.reply == "timeout" else PageError)(page.reply, "the extension did not press Allow")
+    target.allowed = True
+
+
+class _ConsentGateRushPage(_GateRushPage):
+    """GateRush whose Connect popup goes through /auth/soundcloud to SoundCloud's consent page and stays there
+    until Allow is pressed; ``callback`` False: allowed, but GateRush never hears back. ``withdraw``: the
+    profile whose social actions are turned off right after the Connect."""
+
+    def __init__(self, context, *, reply=None, callback=True, withdraw=None, **kwargs):
+        super().__init__(context, steps=("soundcloud",), **kwargs)
+        self.reply, self.callback, self.withdraw, self.approvals = reply, callback, withdraw, []
+
+    def click(self, selector):
+        super().click(selector)
+        if selector == gate_browser.GATERUSH_CONNECT:
+            popup = self.popups[-1]
+            popup.approve_soundcloud = lambda gate_host: _approve(self, popup, gate_host)
+            if self.withdraw is not None:
+                self.withdraw.gate_social_actions = False
+
+    def wait_for_timeout(self, milliseconds):
+        self.context.clock["t"] += milliseconds / 1000
+        for popup in self.popups:
+            if popup.closed:
+                continue
+            if popup.url != _SC_CONSENT:
+                popup.url = _SC_CONSENT
+            elif getattr(popup, "allowed", False) and self.callback:
+                self.connected(popup)
+
+
+def test_soundcloud_consent_is_allowed_by_the_extension_within_the_unattended_wait(tmp_path, monkeypatch):
+    """The owner's GateRush rows waited 20 s on SoundCloud's consent page and were deferred, every run."""
+    launches = gate_browser_with(monkeypatch, lambda ctx: _ConsentGateRushPage(ctx), extension="1.5.1", consent=True)
+
+    asked, result = _run(tmp_path, _GR_GATE)
+
+    [page] = launches[0][1].made
+    assert page.approvals == ["gaterush.me"] and page.posted == [("soundcloud", None)]
+    assert asked == [] and [hidden for hidden, _ctx in launches] == [True]
+    assert [key for key, _path in result.completed] == ["7"] and result.failures == ()
+
+
+@pytest.mark.parametrize("extension, consent, reply, approvals, reason", [
+    pytest.param("1.5.0", True, None, [], _NOT_ALLOWED, id="extension-1.5.0"),
+    pytest.param("1.5.1", False, None, [], _TURN_ON, id="approval-off"),
+    pytest.param("1.5.1", True, "no_permission", ["gaterush.me"], _TURN_ON, id="approval-taken-back"),
+    pytest.param("1.5.1", True, "refused", ["gaterush.me"], _NOT_ALLOWED, id="refused"),
+])
+def test_soundcloud_consent_the_extension_does_not_allow_is_left_to_a_person(
+    tmp_path, monkeypatch, extension, consent, reply, approvals, reason,
+):
+    launches = gate_browser_with(
+        monkeypatch, lambda ctx: _ConsentGateRushPage(ctx, reply=reply), extension=extension, consent=consent,
+    )
+
+    asked, result = _run(tmp_path, _GR_GATE)
+
+    [page] = launches[0][1].made
+    assert page.approvals == approvals and page.posted == []
+    assert asked == [{"7": reason}]
+    [(key, error)] = result.failures
+    assert key == "7" and type(error) is gate_models.GateManualActionRequired
+
+
+@pytest.mark.parametrize("reply", [None, "timeout", "unconfirmed", "tab_closed"])
+def test_soundcloud_consent_allowed_without_the_gate_hearing_back_is_not_tried_again(tmp_path, monkeypatch, reply):
+    """A second go would open a new consent, approve it again and repeat GateRush's steps. An answer that is
+    not a refusal before the press (a timeout, a lost reply) may follow the press, so it counts as one."""
+    launches = gate_browser_with(
+        monkeypatch, lambda ctx: _ConsentGateRushPage(ctx, reply=reply, callback=False), extension="1.5.1",
+        consent=True,
+    )
+
+    asked, result = _run(tmp_path, _GR_GATE)
+
+    [page] = launches[0][1].made
+    assert page.approvals == ["gaterush.me"] and asked == []
+    [(key, error)] = result.failures
+    assert key == "7" and isinstance(error, gate_models.GateEffectUnknown)
+    assert "GateRush did not confirm SoundCloud after its consent was approved or may have been" in str(error)
+
+
+@pytest.mark.parametrize("withdrawn", ["before", "after-connect"])
+def test_soundcloud_consent_is_never_allowed_without_social_actions(tmp_path, monkeypatch, withdrawn):
+    profile = _Profile("dj@example.com")
+    profile.gate_social_actions = withdrawn != "before"
+    launches = gate_browser_with(
+        monkeypatch, lambda ctx: _ConsentGateRushPage(ctx, withdraw=profile if withdrawn != "before" else None),
+        extension="1.5.1", consent=True,
+    )
+
+    _asked, result = _run(tmp_path, _GR_GATE, profile=profile)
+
+    [page] = launches[0][1].made
+    assert page.approvals == []
+    assert page.clicked == ([] if withdrawn == "before" else [gate_browser.GATERUSH_CONNECT])
+    [(_key, error)] = result.failures
+    assert isinstance(error, gate_models.GateSocialActionsDisabled)
+
+
+class _SameTabDroploudPage(_DroploudPage):
+    """Droploud with its popup blocked: Connect takes the gate tab itself through SoundCloud's consent page
+    (via api.droploud.com/api/soundcloud/connect), and Allow brings it back to the gate."""
+
+    def __init__(self, context, **kwargs):
+        super().__init__(context, steps=("soundcloud",), **kwargs)
+        self.reply, self.approvals, self.allowed, self.landing = None, [], False, None
+
+    def click(self, selector):
+        if selector != gate_browser.DROPLOUD_CONNECT:
+            return super().click(selector)
+        self.landing, self.url = self.url, _SC_CONSENT
+
+    def approve_soundcloud(self, gate_host):
+        _approve(self, self, gate_host)
+
+    def wait_for_timeout(self, milliseconds):
+        self.context.clock["t"] += milliseconds / 1000
+        if self.url == _SC_CONSENT and self.allowed:
+            self.url = self.landing
+            self.posted.append(("soundcloud",))
+            self.index += 1
+
+
+def test_soundcloud_consent_in_the_droploud_tab_itself_is_allowed_too(tmp_path, monkeypatch):
+    launches = gate_browser_with(monkeypatch, lambda ctx: _SameTabDroploudPage(ctx), extension="1.5.1", consent=True)
+
+    asked, result = _run(tmp_path, _DL_GATE)
+
+    [page] = launches[0][1].made
+    assert page.approvals == ["droploud.com"] and page.posted == [("soundcloud",)] and page.popups == []
+    assert asked == [] and [key for key, _path in result.completed] == ["7"] and result.failures == ()
+
+
+def gate_browser_with(monkeypatch, factory, **kwargs):
+    return _gate_browser(monkeypatch, factory, offscreen=True, **kwargs)
+
+
+def _run(tmp_path, url, *, profile=_PROFILE):
+    asked = []
+    result = gate_browser.download_hypeddit_batch_in_browser(
+        [(_track(), url)], tmp_path, None, config=profile, attend=lambda reasons: asked.append(reasons) or False,
+    )
+    return asked, result

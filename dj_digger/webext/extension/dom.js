@@ -298,5 +298,31 @@
     return (globalThis.TralbumData || {}).current?.set_price ?? null;
   }
 
-  globalThis.djDom = { run: djRun, html: djHtml, main: { bandcampTralbum, bandcampSuggestedPrice } };
+  // tab.approveSoundCloud, isolated world: press Allow on SoundCloud's consent page, found by its structure
+  // alone (no text is read: any interface language). The one form.approve-authorize-form must have exactly
+  // one submit control (a <button> without a type is one), the enabled button#submit_approval, the only such
+  // id in the document; Cancel is a type=button and never a candidate. Refuses once the document is not
+  // `href` or the `deadline` (ms since the epoch) has passed, and presses at most once per document.
+  async function djApproveConsent(href, deadline) {
+    const refuse = (message) => ({ ok: false, code: "refused", message });
+    for (;;) {
+      if (location.href !== href) return refuse("the consent page is gone");
+      if (globalThis.__djdConsentPressed) return refuse("the consent was already approved on this page");
+      if (Date.now() > deadline) return refuse("no single SoundCloud consent form with one Allow button in time");
+      const forms = document.querySelectorAll("form.approve-authorize-form");
+      const form = forms.length === 1 ? forms[0] : null;
+      const submits = new Set(form ? [...form.elements].filter((el) => el.type === "submit") : []);
+      for (const el of form ? form.querySelectorAll("input") : []) if (el.type === "image") submits.add(el);
+      const [button] = submits;
+      if (document.readyState === "complete" && submits.size === 1 && button.localName === "button" &&
+          button.id === "submit_approval" && document.querySelectorAll("#submit_approval").length === 1 && !button.disabled) {
+        globalThis.__djdConsentPressed = true;
+        button.click();
+        return { ok: true };
+      }
+      await new Promise((r) => setTimeout(r, 100));
+    }
+  }
+
+  globalThis.djDom = { run: djRun, html: djHtml, approveConsent: djApproveConsent, main: { bandcampTralbum, bandcampSuggestedPrice } };
 })();

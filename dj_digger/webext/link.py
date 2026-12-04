@@ -701,6 +701,9 @@ class Connection:
             self._hello(frame)
         elif frame.get("event") == "permissions":
             with self._state_lock, self._listener._cond:
+                if not self.closed and self.hello is not None and isinstance(frame.get("soundcloudConsent"), bool):
+                    # what tab.approveSoundCloud may do, read before each use; no session depends on it
+                    self.hello = {**self.hello, "soundcloudConsent": frame["soundcloudConsent"]}
                 if (not self.closed and self.hello is not None and isinstance(frame.get("granted"), bool)
                         and self.hello.get("permissions") is not frame["granted"]):
                     self._hello_epoch += 1

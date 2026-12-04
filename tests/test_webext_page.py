@@ -637,6 +637,20 @@ def test_announce_download_names_this_tab(world):
         assert sent["args"] == {"tabId": page._tab_id}
 
 
+def test_approve_soundcloud_names_the_gate_and_reports_a_refusal(world):
+    listener, ext = world
+    with webpage.session(False, listener) as context:
+        page = context.new_page()
+        assert page.approve_soundcloud("gaterush.me") is None
+        (sent,) = ext.commands("tab.approveSoundCloud")
+        assert sent["args"] == {"tabId": page._tab_id, "gateHost": "gaterush.me"}
+        ext.handlers["tab.approveSoundCloud"] = raising("no_permission", "SoundCloud approval is not turned on")
+        with pytest.raises(webpage.PageError) as info:
+            page.approve_soundcloud("droploud.com")
+        assert info.value.code == "no_permission"
+    assert webpage.soundcloud_consent(listener) is False  # an extension that never says
+
+
 def test_cookies_only_offer_the_soundcloud_token(world):
     listener, ext = world
     tokens = iter(["secret-token", None])

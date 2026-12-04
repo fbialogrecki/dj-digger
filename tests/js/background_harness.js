@@ -166,7 +166,7 @@ function fakeBrowser({ offscreen = true, failOffscreen = false } = {}) {
   };
   const off = { docs: 0, closed: 0, port: null, scripts: [], unregistered: 0 };
   const user = { window: null, created: [] }; // the person's last focused window; windows made
-  const ui = { badge: "", badgeColor: null, menus: {}, sites: true };
+  const ui = { badge: "", badgeColor: null, menus: {}, sites: true, consent: false };
   const api = {
     scripting: {
       registerContentScripts: async (list) => {
@@ -227,7 +227,11 @@ function fakeBrowser({ offscreen = true, failOffscreen = false } = {}) {
       },
       onClicked: e["contextMenus.onClicked"],
     },
-    permissions: { contains: async () => ui.sites, onAdded: e["permissions.onAdded"], onRemoved: e["permissions.onRemoved"] },
+    permissions: {
+      // the required host permissions, or the optional secure.soundcloud.com one (SoundCloud approval)
+      contains: async ({ origins }) => (origins.join() === "https://secure.soundcloud.com/*" ? ui.consent : ui.sites),
+      onAdded: e["permissions.onAdded"], onRemoved: e["permissions.onRemoved"],
+    },
     alarms: { create() {}, onAlarm: e["alarms.onAlarm"] },
     storage: {
       session: {
@@ -689,7 +693,227 @@ async function testHandoff() {
   assert.ok(userTabs.every((id) => x.tabs.has(id)));
 }
 
+// SoundCloud's consent page as dom.js's approveConsent sees it: `forms` forms.approve-authorize-form, each
+// with its controls (id and type as the DOM reports them; a <button> without a type is "submit").
+function consentPage({ forms = 1, controls = [["submit_approval", "submit"], ["", "button"]], ready = "complete" } = {}) {
+  const clicked = [];
+  const all = [];
+  const form = () => {
+    const elements = controls.map(([id, type, tag = "button"]) => {
+      const el = { localName: tag, id, type, disabled: false, click: () => clicked.push(id || type) };
+      all.push(el);
+      return el;
+    });
+    return { elements, querySelectorAll: (s) => (s === "input" ? elements.filter((el) => el.localName === "input") : []) };
+  };
+  const list = Array.from({ length: forms }, form);
+  const document = {
+    readyState: ready,
+    querySelectorAll: (s) => ({
+      "form.approve-authorize-form": list,
+      "#submit_approval": all.filter((el) => el.id === "submit_approval"),
+    })[s] ?? [],
+  };
+  return { document, clicked };
+}
+
+async function testSoundCloudConsent() {
+  const authorize = (client, callback, extra = "", path = "/authorize") =>
+    `https://secure.soundcloud.com${path}?client_id=${client}&redirect_uri=${encodeURIComponent(callback)}` +
+    `&response_type=code&code_challenge=CHALLENGE&code_challenge_method=S256&state=STATE${extra}`;
+  const GR_CLIENT = "IWf1zoGb9JbTkq6lr7843fQzFFVgsQG8";
+  const DL_CLIENT = "JDo1wTXw41y4VCQcDRpA1cffQv55K9ea";
+  const GR = authorize(GR_CLIENT, "https://gaterush.me/callback/soundcloud");
+  const DL = authorize(DL_CLIENT, "https://api.droploud.com/api/soundcloud/callback");
+  const GR_START = "https://gaterush.me/auth/soundcloud?slug=9w9HQB";
+  const DL_START = "https://api.droploud.com/api/soundcloud/connect?track_id=t&session_id=s";
+
+  // the page function alone, as the browser runs it in the consent page (dom.js, isolated world)
+  const isolated = vm.createContext({});
+  vm.runInContext(read("dom.js"), isolated);
+  const press = async (page, href = GR, at = GR) => {
+    const context = { document: page.document, location: { href: at }, Date, setTimeout, Promise, globalThis: {} };
+    const reply = await vm.runInNewContext(`(${isolated.djDom.approveConsent.toString()})(href, Date.now() + 150)`,
+      { ...context, href });
+    return JSON.parse(JSON.stringify(reply)); // out of the page's realm
+  };
+  let page = consentPage();
+  assert.deepEqual(await press(page), { ok: true });
+  assert.deepEqual(page.clicked, ["submit_approval"]);
+  for (const [name, options] of [
+    ["sign-in page (no consent form)", { forms: 0 }],
+    ["two consent forms", { forms: 2 }],
+    ["no submit button: Cancel only", { controls: [["", "button"]] }],
+    ["Cancel made a submit too", { controls: [["submit_approval", "submit"], ["", "submit"]] }],
+    ["the id on Cancel", { controls: [["", "submit"], ["submit_approval", "button"]] }],
+    ["an image submit as well", { controls: [["submit_approval", "submit"], ["", "image", "input"]] }],
+    ["an input#submit_approval", { controls: [["submit_approval", "submit", "input"]] }],
+    ["still loading", { ready: "loading" }],
+  ]) {
+    page = consentPage(options);
+    const reply = await press(page);
+    assert.equal(reply.code, "refused", name);
+    assert.deepEqual(page.clicked, [], name);
+  }
+  page = consentPage();
+  assert.equal((await press(page, GR, GR + "&x=1")).code, "refused", "the document is not the checked URL");
+  assert.deepEqual(page.clicked, []);
+  // past its deadline (a late injection) it never presses
+  page = consentPage();
+  const late = await vm.runInNewContext(`(${isolated.djDom.approveConsent.toString()})(href, Date.now() - 1)`,
+    { document: page.document, location: { href: GR }, Date, setTimeout, Promise, globalThis: {}, href: GR });
+  assert.equal(late.code, "refused");
+  assert.deepEqual(page.clicked, []);
+
+  // the command: which tab, which page, which gate
+  const x = await start();
+  x.ui.consent = true;
+  const injected = [];
+  let dom = consentPage();
+  x.api.scripting.executeScript = async ({ target, func, args, ...rest }) => {
+    injected.push({ target, name: func.name, args, rest });
+    if (dom.lost) throw new Error("Frame with ID 0 was removed."); // the press navigated before the reply
+    const [href, deadline] = args;
+    assert.ok(deadline > Date.now() && deadline <= Date.now() + 5000, "an absolute deadline, at most 5 s on");
+    const context = { document: dom.document, location: { href }, Date, setTimeout, Promise, globalThis: {} };
+    return [{ result: await vm.runInNewContext(`(${func.toString()})(href, deadline)`, { ...context, href, deadline }) }];
+  };
+  const w = (await x.call("window.open", {})).result.windowId;
+  const navigate = (tabId, url) => x.e["webNavigation.onBeforeNavigate"].fire({ tabId, frameId: 0, url });
+  const commit = (tabId, url) => {
+    x.tabs.get(tabId).url = url;
+    x.e["webNavigation.onCommitted"].fire({ tabId, frameId: 0, url });
+  };
+  const gateTab = async (url) => {
+    const tabId = (await x.call("tab.new", { windowId: w })).result.tabId;
+    navigate(tabId, url);
+    commit(tabId, url);
+    await tick();
+    return tabId;
+  };
+  // a popup `source` opens with `start`, which the server redirects to `landing`; Firefox may first report
+  // the new window's about:blank
+  const popup = async (source, start, landing) => {
+    const tab = x.newTab(w, { openerTabId: source, url: "" });
+    x.e["tabs.onCreated"].fire(tab);
+    x.e["webNavigation.onCreatedNavigationTarget"].fire({ sourceTabId: source, sourceFrameId: 0, tabId: tab.id, url: start });
+    navigate(tab.id, "about:blank");
+    navigate(tab.id, start);
+    await tick(); // created at its start URL, as the browser reports it
+    commit(tab.id, landing);
+    await tick();
+    return tab.id;
+  };
+  const approve = (tabId, gateHost = "gaterush.me") => x.call("tab.approveSoundCloud", { tabId, gateHost });
+  const refused = async (what, tabId, gateHost, code = "refused", message) => {
+    const before = injected.length;
+    const reply = await approve(tabId, gateHost);
+    assert.equal(reply.error?.code, code, what);
+    if (message) assert.equal(reply.error.message, message, what);
+    assert.equal(injected.length, before, `${what}: nothing was run in the page`);
+    assert.ok(!/CHALLENGE|STATE|code_challenge/.test(JSON.stringify(reply)), `${what}: no secret in the reply`);
+  };
+
+  // GateRush: its popup through /auth/soundcloud to its own consent page is pressed, in frame 0, once
+  const gr = await gateTab("https://gaterush.me/9w9HQB");
+  const grPopup = await popup(gr, GR_START, GR);
+  assert.equal((await approve(grPopup)).ok, true);
+  assert.deepEqual(dom.clicked, ["submit_approval"]);
+  assert.deepEqual(JSON.parse(JSON.stringify(injected.map((i) => [i.target, i.name, i.args[0], i.rest]))),
+    [[{ tabId: grPopup }, "djApproveConsent", GR, {}]]); // the top frame only, the URL it checked
+  await refused("a second approval in the same tab", grPopup);
+  // Droploud with its popup blocked: the gate tab itself through api.droploud.com to its own consent page
+  dom = consentPage();
+  const dl = await gateTab("https://www.droploud.com/track/678f3aa8-8167-4b63-90a3-111f3a27fd8d");
+  navigate(dl, DL_START);
+  commit(dl, DL);
+  await tick();
+  assert.equal((await approve(dl, "droploud.com")).ok, true);
+  assert.deepEqual(dom.clicked, ["submit_approval"]);
+  // a page with no single Allow button is refused by the page function, nothing clicked
+  dom = consentPage({ forms: 0 });
+  const signIn = await popup(await gateTab("https://gaterush.me/9w9HQB"), GR_START, GR);
+  const waited = Date.now();
+  const noForm = await x.call("tab.approveSoundCloud", { tabId: signIn, gateHost: "gaterush.me" }, 7000);
+  assert.equal(noForm.error.code, "refused");
+  assert.ok(Date.now() - waited < 5500, "the page function gives up at its deadline");
+  assert.deepEqual(dom.clicked, []);
+
+  dom = consentPage();
+  const fresh = async (landing, start = GR_START, from = "https://gaterush.me/9w9HQB") => popup(await gateTab(from), start, landing);
+  await refused("another path", await fresh(authorize(GR_CLIENT, "https://gaterush.me/callback/soundcloud", "", "/signin")),
+    "gaterush.me", "refused", "the tab is not on SoundCloud's consent page");
+  await refused("a redirect_uri on gaterush.me.evil.com",
+    await fresh(authorize(GR_CLIENT, "https://gaterush.me.evil.com/callback/soundcloud")));
+  await refused("the other gate's client and callback", await fresh(DL), "gaterush.me", "refused",
+    "the consent is not for this gate's app");
+  await refused("Droploud's page for a GateRush gate", await fresh(GR, DL_START), "droploud.com");
+  await refused("an unknown client_id", await fresh(authorize("x".repeat(32), "https://gaterush.me/callback/soundcloud")));
+  await refused("a second client_id", await fresh(GR + `&client_id=${DL_CLIENT}`));
+  await refused("a second redirect_uri", await fresh(GR + "&redirect_uri=https%3A%2F%2Fevil.example%2F"));
+  await refused("no PKCE", await fresh(GR.replace("S256", "plain")));
+  await refused("another host", await fresh(GR.replace("secure.soundcloud.com", "soundcloud.com")));
+  await refused("credentials in the URL", await fresh(GR.replace("https://", "https://a:b@")));
+  await refused("a start that is not the gate's OAuth start", await fresh(GR, "https://gaterush.me/other?slug=9w9HQB"),
+    "gaterush.me", "refused", "the consent page was not reached through the gate's OAuth start");
+  await refused("a popup of a tab that is not on the gate", await fresh(GR, GR_START, "https://hypeddit.com/track/x"),
+    "gaterush.me", "refused", "the consent page was not reached from the gate's page");
+  await refused("a gate that is not one of the two", await fresh(GR), "hypeddit.com", "bad_args");
+  // the gate tab left the gate meanwhile
+  const moved = await gateTab("https://gaterush.me/9w9HQB");
+  const orphan = await popup(moved, GR_START, GR);
+  navigate(moved, "https://hypeddit.com/track/x");
+  commit(moved, "https://hypeddit.com/track/x");
+  await tick();
+  await refused("a popup whose gate tab left the gate", orphan, "gaterush.me", "refused", "the gate tab has left the gate");
+  // a popup of a popup
+  const outer = await fresh(GR);
+  await refused("a popup of a popup", await popup(outer, GR_START, GR), "gaterush.me", "refused",
+    "the consent page was not opened by an own gate tab");
+  // an own tab whose navigation the background never saw (a restarted background keeps no trails)
+  const unseen = await gateTab("https://gaterush.me/9w9HQB");
+  await refused("no trail", await (async () => {
+    const tab = x.newTab(w, { openerTabId: unseen, url: GR });
+    x.e["tabs.onCreated"].fire(tab); // adopted, but no navigation was seen
+    await tick();
+    return tab.id;
+  })(), "gaterush.me", "refused", "the way the tab came to the consent page is not known");
+  // the popup went on to another page and back: its trail starts on SoundCloud now
+  const wandered = await fresh(GR);
+  navigate(wandered, GR);
+  commit(wandered, GR);
+  await tick();
+  await refused("a consent page reached from SoundCloud itself", wandered, "gaterush.me", "refused",
+    "the consent page was not opened by an own gate tab");
+  // a popup of a tab that is not ours is not ours either
+  const stranger = x.newTab(w, { url: GR });
+  x.e["webNavigation.onCreatedNavigationTarget"].fire({ sourceTabId: 999, sourceFrameId: 0, tabId: stranger.id, url: GR_START });
+  await tick();
+  await refused("a popup of somebody else's tab", stranger.id, "gaterush.me", "not_owned");
+  // the same tab, coming from anywhere but the gate
+  const elsewhere = await gateTab("https://hypeddit.com/track/x");
+  navigate(elsewhere, DL_START);
+  commit(elsewhere, DL);
+  await tick();
+  await refused("a tab that did not come from the gate", elsewhere, "droploud.com");
+  // a press whose reply is lost (the page navigated at once) is not a refusal: Allow may have been pressed
+  dom = { ...consentPage(), lost: true };
+  const lost = await fresh(GR);
+  assert.equal((await approve(lost)).error.code, "unconfirmed");
+  dom = consentPage();
+  // SoundCloud approval turned off: refused before anything else
+  x.ui.consent = false;
+  await refused("approval off", await fresh(GR), "gaterush.me", "no_permission");
+  assert.ok(!x.events("tab.created").concat(x.events("tab.updated")).some((m) => /CHALLENGE|STATE/.test(m.url)));
+  // an allowlisted page (soundcloud.com) keeps its query in events, but never the PKCE challenge or the state
+  x.e["tabs.onUpdated"].fire(grPopup, { url: GR.replace("secure.soundcloud.com", "soundcloud.com") });
+  await tick();
+  assert.match(x.events("tab.updated").at(-1).url, /^https:\/\/soundcloud\.com\/authorize\?client_id=/);
+  assert.doesNotMatch(x.events("tab.updated").at(-1).url, /CHALLENGE|STATE/);
+}
+
 (async () => {
+  await testSoundCloudConsent();
   await testPlaylistWrite();
   await testPlaylistRemove();
   await testHandoff();
@@ -785,7 +1009,16 @@ async function testHandoff() {
   x.ui.sites = true;
   x.e["permissions.onAdded"].fire({ origins: ["https://hypeddit.com/*"] });
   await tick();
-  assert.deepEqual(x.events("permissions"), [{ event: "permissions", granted: false }, { event: "permissions", granted: true }]);
+  assert.deepEqual(x.events("permissions"), [
+    { event: "permissions", granted: false, soundcloudConsent: false },
+    { event: "permissions", granted: true, soundcloudConsent: false },
+  ]);
+  // so does the optional SoundCloud approval, which the hello also carries
+  assert.equal(x.events("hello")[0].soundcloudConsent, false);
+  x.ui.consent = true;
+  x.e["permissions.onAdded"].fire({ origins: ["https://secure.soundcloud.com/*"] });
+  await tick();
+  assert.deepEqual(x.events("permissions").at(-1), { event: "permissions", granted: true, soundcloudConsent: true });
 
   // an aborted navigation superseded by the site's next one that loads is a success (Beatport)
   x = await start();

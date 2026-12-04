@@ -69,8 +69,8 @@ const isForbidden = (g, p) => {
 };
 // Non-allowlisted URLs (OAuth popups carry code= and state=) are reduced to their host; an allowlisted
 // one loses the query parameters that carry a credential (an OAuth callback back at the gate's site, the
-// jwt on ToneDen's download link).
-const SECRET_PARAMS = ["code", "state", "jwt", "token", "access_token", "oauth_token"];
+// jwt on ToneDen's download link, a PKCE challenge).
+const SECRET_PARAMS = ["code", "state", "jwt", "token", "access_token", "oauth_token", "code_challenge"];
 function safeUrl(url) {
   const u = parse(url);
   if (!u) return "";
@@ -449,19 +449,25 @@ async function browserInfo() {
   return { name: { Edg: "edge", OPR: "opera", Chrome: "chrome" }[m?.[1]] ?? "unknown", version: m?.[2] ?? "" };
 }
 const siteAccess = () => api.permissions.contains({ origins: manifest.host_permissions });
+// The optional secure.soundcloud.com permission the person turns on in the panel or the welcome page: without
+// it tab.approveSoundCloud refuses (and the browser would let no script into that page anyway).
+const consentAccess = () => api.permissions.contains({ origins: manifest.optional_host_permissions });
 async function hello() {
   const native = port;
   const info = await browserInfo();
   const permissions = await siteAccess();
+  const soundcloudConsent = await consentAccess();
   if (port !== native) return;
   helloSent = send({
     event: "hello", browser: info.name, version: manifest.version, browserVersion: info.version,
-    protocol: PROTOCOL, instance: INSTANCE, permissions, playlistWrite: true, playlistRemove: true,
+    protocol: PROTOCOL, instance: INSTANCE, permissions, soundcloudConsent, playlistWrite: true, playlistRemove: true,
   });
   advanceDesktopAction();
 }
-// Site access granted or taken back in the browser's extension settings: the app learns it live.
-const sitesChanged = () => siteAccess().then((granted) => emit({ event: "permissions", granted }), () => {});
+// Site access or SoundCloud approval granted or taken back in the browser: the app learns it live.
+const sitesChanged = () =>
+  Promise.all([siteAccess(), consentAccess()])
+    .then(([granted, soundcloudConsent]) => emit({ event: "permissions", granted, soundcloudConsent }), () => {});
 api.permissions.onAdded.addListener(sitesChanged);
 api.permissions.onRemoved.addListener(sitesChanged);
 function connect() {
@@ -729,6 +735,55 @@ api.contextMenus.onClicked.addListener((info) => {
   else if (target) send({ event: "player.command", op: "import", url: target.url });
 });
 api.runtime.onStartup.addListener(createMenus);
+
+// ---------------------------------------------------------------- SoundCloud consent (tab.approveSoundCloud)
+
+// The two gates whose SoundCloud app dj-digger may approve, from their real consent URLs (owner, 2026-12-03):
+// the gate's own OAuth start (origin and path), its client_id and its redirect_uri.
+const CONSENT_ORIGIN = "https://secure.soundcloud.com";
+const CONSENT_GATES = {
+  "gaterush.me": {
+    start: "https://gaterush.me/auth/soundcloud",
+    client: "IWf1zoGb9JbTkq6lr7843fQzFFVgsQG8", callback: "https://gaterush.me/callback/soundcloud",
+  },
+  "droploud.com": {
+    start: "https://api.droploud.com/api/soundcloud/connect",
+    client: "JDo1wTXw41y4VCQcDRpA1cffQv55K9ea", callback: "https://api.droploud.com/api/soundcloud/callback",
+  },
+};
+const CONSENT_WAIT_MS = 5000; // the app sees the host at commit; the form may come a moment later
+// How each own tab came to its current page, in memory only (a restarted background closes its tabs, and a
+// tab without a trail is refused). A top-frame navigation's trail is the tab whose gate page it left
+// (source), that page's host (from) and its first URL (start); a popup's first load keeps the trail its
+// opener gave it. Server redirects are not seen, so the start is where the gate sent the tab.
+const pages = new Map(); // tabId -> host of the top frame's last committed document
+const trails = new Map(); // tabId -> {source, from, start}
+const consented = new Set(); // tabs whose consent was approved: once each
+const onGate = (host, gateHost) => host === gateHost || host === "www." + gateHost;
+// Why the tab is not on `gateHost`'s own consent page, or "" when it is: exactly this origin and path, the
+// gate's client_id and redirect_uri once each, reached from that gate's page through its OAuth start, either
+// as a popup of an own gate tab still on the gate or as that gate tab itself (Droploud takes its own tab there
+// when the popup is blocked). Nothing on the page itself is trusted for this. Each reason is a fixed text
+// (no URL, no parameter), so a refusal seen live says which check failed.
+function consentRefusal(tabId, gateHost, url) {
+  const gate = CONSENT_GATES[gateHost];
+  const u = parse(url);
+  if (!u || u.origin !== CONSENT_ORIGIN || u.pathname !== "/authorize" || u.username || u.password) {
+    return "the tab is not on SoundCloud's consent page";
+  }
+  const one = (k) => (u.searchParams.getAll(k).length === 1 ? u.searchParams.get(k) : null);
+  if (one("client_id") !== gate.client || one("redirect_uri") !== gate.callback) return "the consent is not for this gate's app";
+  if (one("response_type") !== "code" || one("code_challenge_method") !== "S256") return "the consent is not a PKCE code request";
+  const trail = trails.get(tabId);
+  if (!trail) return "the way the tab came to the consent page is not known";
+  const source = owned.get(trail.source);
+  if (!source || source.popup) return "the consent page was not opened by an own gate tab";
+  if (!onGate(trail.from, gateHost)) return "the consent page was not reached from the gate's page";
+  if (!sameDoc(trail.start, gate.start)) return "the consent page was not reached through the gate's OAuth start";
+  if (trail.source === tabId) return ""; // the own gate tab itself
+  if (!owned.get(tabId).popup) return "the consent page was not opened by an own gate tab";
+  return onGate(pages.get(trail.source), gateHost) ? "" : "the gate tab has left the gate";
+}
 
 // ---------------------------------------------------------------- commands
 
@@ -1223,6 +1278,31 @@ const commands = {
     const png = await api.tabs.captureVisibleTab(tab.windowId, { format: "png" });
     return { png: png.replace(/^data:image\/png;base64,/, "") };
   },
+  // Presses Allow on SoundCloud's consent page of a GateRush or Droploud gate (consentRefusal), once per tab, with
+  // the optional permission only. The page's own text is never read: any interface language.
+  async "tab.approveSoundCloud"({ tabId, gateHost }, ctx) {
+    realTab(tabId);
+    if (!Object.hasOwn(CONSENT_GATES, gateHost)) throw new Err("bad_args", "not a gate whose SoundCloud app dj-digger approves");
+    if (!(await consentAccess())) throw new Err("no_permission", "SoundCloud approval is not turned on in the extension");
+    const url = (await getTab(tabId)).url ?? ""; // the committed document, never a pending one
+    const refusal = consentRefusal(tabId, gateHost, url);
+    if (refusal) throw new Err("refused", refusal);
+    if (consented.has(tabId)) throw new Err("refused", "SoundCloud consent was already approved in this tab");
+    // Run once, never retried like inject(): a reply lost after the press must not press again. The page
+    // function gives up at an absolute deadline, so it cannot press after the app stopped waiting.
+    let res;
+    try {
+      [{ result: res } = {}] = await api.scripting.executeScript({
+        target: { tabId }, func: djDom.approveConsent, args: [url, Date.now() + CONSENT_WAIT_MS],
+      });
+    } catch (e) {
+      if (/cannot access|permission/i.test(e.message)) throw new Err("no_permission", redactMessage(e.message));
+      throw new Err("unconfirmed", "the consent page did not answer; Allow may have been pressed");
+    }
+    if (!res?.ok) throw new Err(res?.code ?? "unconfirmed", res?.message ?? "the consent page did not answer");
+    consented.add(tabId);
+    return null;
+  },
   "dom.count": domCommand("count"),
   "dom.visible": domCommand("visible"),
   "dom.attr": domCommand("attr"),
@@ -1299,12 +1379,29 @@ on(api.tabs.onCreated, (tab) => adopt(tab, tab.openerTabId, tab.pendingUrl || ta
 // Firefox gives a window.open popup in a window of its own no openerTabId; webNavigation names its
 // source tab in both browsers (Chromium: whichever comes first adopts it).
 on(api.webNavigation.onCreatedNavigationTarget, (d) => {
-  if (owned.has(d.sourceTabId)) api.tabs.get(d.tabId).then((tab) => adopt(tab, d.sourceTabId, d.url), () => {});
+  if (!owned.has(d.sourceTabId)) return;
+  // the popup's trail, kept here and now: adopt() waits for tabs.get
+  if (!owned.get(d.sourceTabId).popup) trails.set(d.tabId, { source: d.sourceTabId, from: pages.get(d.sourceTabId), start: d.url });
+  api.tabs.get(d.tabId).then((tab) => adopt(tab, d.sourceTabId, d.url), () => {});
+});
+// The trails of tab.approveSoundCloud (see `trails`).
+on(api.webNavigation.onBeforeNavigate, (d) => {
+  // a new window's initial about:blank is no page of its own (Firefox reports it)
+  if (d.frameId !== 0 || isBlank(d.url) || !(owned.has(d.tabId) || trails.has(d.tabId))) return;
+  const trail = trails.get(d.tabId);
+  if (trail && trail.source !== d.tabId && !pages.has(d.tabId) && trail.start === d.url) return; // a popup's first load
+  trails.set(d.tabId, { source: d.tabId, from: pages.get(d.tabId), start: d.url });
+});
+on(api.webNavigation.onCommitted, (d) => {
+  if (d.frameId === 0 && !isBlank(d.url) && (owned.has(d.tabId) || trails.has(d.tabId))) pages.set(d.tabId, parse(d.url)?.hostname);
 });
 on(api.tabs.onUpdated, (tabId, change) => {
   if (owned.has(tabId) && change.url !== undefined) emit({ event: "tab.updated", tabId, url: safeUrl(change.url) });
 });
 on(api.tabs.onRemoved, (tabId) => {
+  pages.delete(tabId);
+  trails.delete(tabId);
+  consented.delete(tabId);
   if (!owned.delete(tabId)) return;
   for (const w of windows.values()) if (w.spare === tabId) w.spare = null;
   closing.delete(tabId);

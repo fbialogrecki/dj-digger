@@ -93,7 +93,7 @@ def test_soundcloud_is_signin_only_and_never_scripted():
     assert group["hosts"] == ["soundcloud.com"]
     assert group["allowedPaths"] == ["/signin"]
     assert group["dom"] is False
-    assert not group["www"] and not group["subdomains"]
+    assert not group["www"] and not group["subdomains"]  # so secure.soundcloud.com is not allowlisted
 
 
 @pytest.mark.parametrize(
@@ -124,6 +124,7 @@ def test_soundcloud_is_signin_only_and_never_scripted():
         "https://www.gaterush.me/auth/soundcloud",
         "https://cdn.gaterush.me/x",
         "https://example.com/",
+        "https://secure.soundcloud.com/authorize",
         "https://user:pw@bandcamp.com/",
         "https://bandcamp.com:8443/",
         "http://bandcamp.com/",
@@ -164,6 +165,10 @@ def test_manifest_permissions_and_entry_points():
     assert MANIFEST["content_scripts"] == [{"matches": ["https://soundcloud.com/*"], "js": ["soundcloud.js"]}]
     assert set(MANIFEST["content_scripts"][0]["matches"]) <= set(MANIFEST["host_permissions"])
     assert "optional_permissions" not in MANIFEST
+    # SoundCloud approval (the owner's approval of 2026-12-03): optional, so an update never disables the
+    # extension until accepted; only tab.approveSoundCloud uses it, the allowlist stays without the host
+    assert MANIFEST["optional_host_permissions"] == ["https://secure.soundcloud.com/*"]
+    assert not set(MANIFEST["optional_host_permissions"]) & _host_patterns()
     assert MANIFEST["version"] == "1.5.0"
     assert MANIFEST["name"] == "dj-digger"
     assert MANIFEST["minimum_chrome_version"] == "121"

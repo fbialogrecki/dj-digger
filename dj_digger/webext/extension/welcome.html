@@ -149,6 +149,7 @@
           <dl aria-live="polite">
             <div><dt>Desktop app</dt><dd id="linkRow"><span class="dot"></span><span id="link">checking...</span></dd></div>
             <div><dt>Site access</dt><dd id="accessRow"><span class="dot"></span><span id="access">checking...</span></dd></div>
+            <div><dt>SoundCloud approval</dt><dd id="consentRow"><span class="dot"></span><span id="consent">checking...</span></dd></div>
           </dl>
           <div id="install" class="alert" hidden>
             <p><strong>The dj-digger desktop app is not installed.</strong> Install it (or update it), start it once, then come back here.</p>
@@ -157,6 +158,10 @@
           <div id="grantBox" class="alert" hidden>
             <p class="hint">dj-digger needs access to the gate, store and SoundCloud sign-in sites. Grant it here or in the browser's extension settings.</p>
             <div class="actions"><button id="grant" class="button primary" type="button">Grant site access</button></div>
+          </div>
+          <div id="consentBox" class="alert" hidden>
+            <p class="hint">Optional: GateRush and Droploud gates ask SoundCloud to allow their app every time. Turn this on and dj-digger presses Allow on that page for those two gates only, while it finishes them for you.</p>
+            <div class="actions"><button id="consentGrant" class="button" type="button">Turn on SoundCloud approval</button></div>
           </div>
         </section>
       </div>

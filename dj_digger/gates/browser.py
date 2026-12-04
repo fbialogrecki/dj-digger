@@ -123,6 +123,15 @@ FRAMED_SITES = frozenset({"Hypeddit", "ToneDen"})
 # Gate sites the extension's allowlist gained after its first release. An older extension refuses to
 # open them ("host is not allowlisted"), which would read as a page that did not load.
 SITES_SINCE_EXTENSION = {"Droploud": (1, 5, 0), "GateRush": (1, 5, 0)}
+# SoundCloud asks a fan to allow the GateRush or Droploud app on every Connect (secure.soundcloud.com/authorize).
+# An extension this new presses that page's Allow once the person turned its SoundCloud approval on (an
+# optional permission); it checks the page is the gate's own (tab.approveSoundCloud). Older ones leave it
+# to a person.
+CONSENT_SINCE_EXTENSION = (1, 5, 1)
+CONSENT_HOST = "secure.soundcloud.com"
+# What tab.approveSoundCloud answers before it presses anything; any other failure may come after the press.
+CONSENT_REFUSALS = frozenset({"refused", "no_permission", "bad_args", "not_owned"})
+CONSENT_GATE_HOSTS = {"GateRush": "gaterush.me", "Droploud": "droploud.com"}
 # GateRush's gate page (gaterush.me/<slug>, /js/gate-liquid.js read 2026-12-02): one step at a time in
 # #stepStage, #progress's aria-valuenow counts the finished ones, #download turns .ready at the end.
 # Email: #nameInput (when the gate collects names) and #emailInput, then the step's [data-go]. SoundCloud:
@@ -419,6 +428,7 @@ def _wait_for_provider(
     home: Callable[[str], bool] = is_hypeddit_url,
     site: str = "Hypeddit",
     settled: Callable[[], bool] | None = None,
+    approve: Callable[[Any], str] | None = None,
 ) -> Generator[None, None, bool]:
     """Wait until the provider popup (or the tab itself) is back ``home`` at the gate's site, or
     until ``settled()`` says the gate page itself moved on.
@@ -427,6 +437,8 @@ def _wait_for_provider(
     moment it loads, and ToneDen's server knows the fan once its callback ran,
     so a popup that stays home afterwards has nothing left to do and is closed
     the way a person would close it. So is any popup left once the page settled.
+    With ``approve`` a popup or the tab itself on SoundCloud's consent host within the first
+    ``UNATTENDED_PROVIDER_SECONDS`` is handed to it once ("clicked", "off" or "").
     """
 
     limit = PROVIDER_WAIT_SECONDS if attended else UNATTENDED_PROVIDER_SECONDS
@@ -437,6 +449,8 @@ def _wait_for_provider(
     seen = False
     returned = False
     came_home: dict[int, float] = {}
+    tried: set[int] = set()
+    outcomes: set[str] = set()
     while _now() < deadline:
         if is_cancelled(cancel):
             raise GateManualActionRequired(CANCELLED)
@@ -457,6 +471,14 @@ def _wait_for_provider(
         off_host = not home(str(page.url))
         if not popups and not off_host and (seen or _now() - started >= POPUP_GRACE_SECONDS):
             return returned
+        if approve is not None and _now() - started < UNATTENDED_PROVIDER_SECONDS:
+            for target in [*popups, page] if off_host else popups:
+                if id(target) in tried or host_of(str(target.url)) != CONSENT_HOST:
+                    continue
+                tried.add(id(target))
+                outcomes.add(approve(target))
+                if "clicked" in outcomes:  # the callback still has to come back
+                    deadline = max(deadline, _now() + UNATTENDED_PROVIDER_SECONDS)
         where = host_of(str(popups[0].url if popups else page.url)) or "the provider"
         message = f"Complete {where} in the browser window, then return to {site}"
         if attended and status is not None and message != told:
@@ -466,8 +488,13 @@ def _wait_for_provider(
         yield  # Let other gates advance while this provider needs the person.
     if attended:
         raise GateManualActionRequired("provider step was not completed in time")
+    if "clicked" in outcomes:  # not a safe retry: it would approve again and repeat the gate's steps
+        raise _NeedsPerson(f"{site} did not confirm SoundCloud after its consent was approved or may have been")
     # Only the host is known (the extension reports no path of a provider page), and the same host serves
-    # the sign-in and the "allow this app" page a signed-in fan sees the first time.
+    # the sign-in and the "allow this app" page a signed-in fan sees.
+    if "off" in outcomes:
+        raise _KnownManualStep(f"{where} wants you to sign in or to allow {site}; turn on SoundCloud approval "
+                               f"in the dj-digger browser extension's panel or options to let it allow {site} for you")
     raise _KnownManualStep(f"{where} wants you to sign in or to allow {site}")
 
 
@@ -641,7 +668,34 @@ def _connect_soundcloud(
     context: Any, page: Any, cancel: Any, status: StatusCallback | None, *, button: str, comment: str,
     attended: bool, guard, on_write, config, home: Callable[[str], bool], site: str, settled: Callable[[], bool],
 ) -> Generator[None, None, None]:
-    """Fill the step's comment if it has one, press the gate's own Connect and wait its OAuth popup out."""
+    """Fill the step's comment if it has one, press the gate's own Connect and wait its OAuth popup out,
+    letting the extension allow the gate's app on SoundCloud's consent page when it may."""
+
+    def approve(target: Any) -> str:
+        access = _soundcloud_approval()
+        if access != "on":
+            return access
+        if target is page:
+            # The tab itself went to SoundCloud, so it is off its bound gate page (and was written from by the
+            # Connect already); the extension checks the way it came there.
+            if is_cancelled(cancel):
+                raise GateManualActionRequired(CANCELLED)
+            if config is not None:
+                check_gate_action(config, social=True)
+        else:
+            guard()
+            on_write()
+        try:
+            target.approve_soundcloud(CONSENT_GATE_HOSTS[site])
+        except webpage.PageError as exc:
+            # the extension's fixed reason (no URL, no account): which of its checks a live run failed
+            LOGGER.info("Gate %s: SoundCloud consent not approved (%s: %s)", site, log_safe_text(exc.code)[:40],
+                        log_safe_text(str(exc))[:120])
+            if exc.code not in CONSENT_REFUSALS:
+                return "clicked"  # a timeout or a lost reply may follow the press: never press again
+            return "off" if exc.code == "no_permission" else ""
+        LOGGER.info("Gate %s: SoundCloud consent approved", site)
+        return "clicked"
 
     if page.locator(comment).count():
         guard()
@@ -652,6 +706,7 @@ def _connect_soundcloud(
     page.locator(button).first.click(**_CLICK)
     yield from _wait_for_provider(
         context, page, before, cancel, status, attended=attended, home=home, site=site, settled=settled,
+        approve=approve,
     )
 
 
@@ -1453,6 +1508,23 @@ def _browser_batch(
     return False
 
 
+def _version(text: str) -> tuple[int, ...]:
+    return tuple(int(part) for part in re.findall(r"\d+", text)[:3])
+
+
+def _soundcloud_approval() -> str:
+    """"on" when the connected extension may press Allow on SoundCloud's consent page, "off" when its
+    SoundCloud approval is not turned on, "" when it is too old for that or gone. Read before each
+    use: the person may turn it on while a batch runs."""
+
+    try:
+        if _version(webpage.extension_version()) < CONSENT_SINCE_EXTENSION:
+            return ""
+        return "on" if webpage.soundcloud_consent() else "off"
+    except AutomationError:
+        return ""
+
+
 def _without_sites_the_extension_lacks(
     watch: _TabWatch, pending: dict[str, tuple[Any, str]],
 ) -> dict[str, tuple[Any, str]]:
@@ -1464,8 +1536,7 @@ def _without_sites_the_extension_lacks(
     if not needed:
         return pending
     version = webpage.extension_version()
-    have = tuple(int(part) for part in re.findall(r"\d+", version)[:3])
-    old = {key for key, since in needed.items() if have < since}
+    old = {key for key, since in needed.items() if _version(version) < since}
     if old:
         LOGGER.warning("Gate batch: browser extension %s is too old for %d gate(s): %s",
                        log_safe_text(version)[:20] or "unknown", len(old),

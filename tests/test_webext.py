@@ -557,6 +557,20 @@ def test_site_access_follows_the_permissions_event_and_gates_new_sessions(listen
     client.close()
 
 
+def test_soundcloud_approval_follows_the_permissions_event_without_touching_sessions(listener, address):
+    client = connect(address, {**HELLO, "permissions": True, "soundcloudConsent": False})
+    session = listener.session(1)
+    connection = listener.connections()[0]
+    epoch = connection._hello_epoch
+    client.send_bytes(json.dumps({"event": "permissions", "granted": True, "soundcloudConsent": True}).encode())
+    deadline = time.monotonic() + 3
+    while connection.hello.get("soundcloudConsent") is not True:
+        assert time.monotonic() < deadline
+        time.sleep(0.01)
+    assert connection._hello_epoch == epoch and session.next_event(0.2) is None  # guarded pins stay valid
+    client.close()
+
+
 def test_connection_drop_ends_the_session(listener, address):
     client = connect(address)
     session = listener.session(2)

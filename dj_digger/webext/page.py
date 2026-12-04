@@ -50,6 +50,7 @@ LOGGER = logging.getLogger(__name__)
 
 ACTION_TIMEOUT_MS = 15_000  # was browser_session.ACTION_TIMEOUT_MS
 GOTO_TIMEOUT_MS = 30_000
+CONSENT_WAIT_MS = 5_000  # CONSENT_WAIT_MS in background.js
 REPLY_SLACK_S = 2.0  # Python waits this much longer than the extension's own timeout
 CLOSE_TIMEOUT_S = 5.0
 CLEARABLE_COOKIE = "filedownloading"
@@ -437,6 +438,12 @@ class _Page:
         file from a CDN carries only the gate's origin, which other gate tabs share."""
         return self._tab("download.expect", post=lambda _: None)
 
+    def _approve_soundcloud(self, gate_host: str) -> _Cmd:
+        """Have the extension press Allow on this tab's SoundCloud consent page of the gate at ``gate_host``
+        (not Playwright API). The extension decides whether the page is that gate's own (``refused``) and
+        whether the person turned SoundCloud approval on (``no_permission``)."""
+        return self._tab("tab.approveSoundCloud", CONSENT_WAIT_MS, lambda _: None, gateHost=gate_host)
+
     def _bring_to_front(self) -> _Cmd:
         return self._tab("tab.focus", post=lambda _: None)
 
@@ -464,7 +471,7 @@ class _Page:
         return cmd._replace(ignore=("tab_closed", "not_owned"))
 
 
-_PAGE_OPS = "goto reload content evaluate announce_download bring_to_front release screenshot".split()
+_PAGE_OPS = "goto reload content evaluate announce_download approve_soundcloud bring_to_front release screenshot".split()
 
 
 @_sync(*_PAGE_OPS)
@@ -896,6 +903,14 @@ def extension_version(listener: Listener | None = None) -> str:
     raises ``ExtensionMissing`` like ``session``."""
 
     return str(_listener_for(listener).connection().hello.get("version") or "")
+
+
+def soundcloud_consent(listener: Listener | None = None) -> bool:
+    """Whether the extension a new session would use has SoundCloud approval turned on (its optional
+    ``secure.soundcloud.com`` permission, from hello and later ``permissions`` events); raises
+    ``ExtensionMissing`` like ``session``. An extension too old to say is False."""
+
+    return _listener_for(listener).connection().hello.get("soundcloudConsent") is True
 
 
 @contextmanager

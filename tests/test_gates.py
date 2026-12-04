@@ -971,12 +971,12 @@ class _GateContext:
         self.cookies.discard(name)
 
 
-def _gate_browser(monkeypatch, page_factory, *, offscreen=False, extension="1.5.0"):
+def _gate_browser(monkeypatch, page_factory, *, offscreen=False, extension="1.5.0", consent=False):
     """The window's states, as (hidden, context): one entry when it opened and one
     more when it was shown - the same context - on a clock the fakes advance.
     With ``offscreen`` a hidden session that asks for it is granted one (Chromium);
     its tabs are closed when it ends, as the adapter does. ``extension`` is the
-    connected extension's version."""
+    connected extension's version, ``consent`` its SoundCloud approval."""
 
     grant = offscreen
     clock = {"t": 0.0}
@@ -999,6 +999,7 @@ def _gate_browser(monkeypatch, page_factory, *, offscreen=False, extension="1.5.
 
     monkeypatch.setattr("dj_digger.webext.page.session", session)
     monkeypatch.setattr("dj_digger.webext.page.extension_version", lambda listener=None: extension)
+    monkeypatch.setattr("dj_digger.webext.page.soundcloud_consent", lambda listener=None: consent)
     return launches
 
 
