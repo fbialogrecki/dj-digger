@@ -120,11 +120,13 @@ def extension(request):
     ) as process:
         browser = Browser(process, html)
         try:
+            # Intercept external documents before startup. The worker's packaged JSON,
+            # scripts and welcome page must still load from its own extension origin.
+            browser.command("Fetch.enable", patterns=[{"urlPattern": "http://*"}, {"urlPattern": "https://*"}])
             try:
                 identifier = browser.command("Extensions.loadUnpacked", path=str(EXTENSION))["id"]
             except AssertionError as error:
                 pytest.skip(f"this Chromium cannot load an unpacked extension over CDP: {error}")
-            browser.command("Fetch.enable", patterns=[{"urlPattern": "*"}])  # every target, browser-wide
             worker = None
             for _ in range(100):
                 worker = next((t for t in browser.command("Target.getTargets")["targetInfos"]
@@ -135,17 +137,25 @@ def extension(request):
             assert worker, "extension worker did not start"
             session = browser.command("Target.attachToTarget", targetId=worker["targetId"], flatten=True)["sessionId"]
             for _ in range(100):  # the target can appear before background.js has run
-                if browser.evaluate(session, "typeof removePlaylistTrack") == "function":
-                    break
-                time.sleep(.05)
-            # No native host here: let the first connect attempt fail, then keep a stand-in port.
-            for _ in range(100):
-                if browser.evaluate(session, "port === null"):
+                if browser.evaluate(session, "typeof ready !== 'undefined'"):
                     break
                 time.sleep(.05)
             else:
-                pytest.fail("a native host answered the isolated browser")
-            browser.evaluate(session, "connect = () => {}; port = { postMessage() {}, disconnect() {} }; true")
+                pytest.fail("the extension worker did not initialize")
+            browser.evaluate(session, "ready.then(() => true)")
+            # A null port also occurs before the first connection. Wait for the real
+            # missing-host disconnect, then install the stand-in in the same worker turn.
+            for _ in range(100):
+                if browser.evaluate(session, """(() => {
+                    if (!missing || port !== null) return false;
+                    connect = () => {};
+                    port = { postMessage() {}, disconnect() {} };
+                    return true;
+                })()"""):
+                    break
+                time.sleep(.05)
+            else:
+                pytest.fail("the isolated browser did not report a missing native host")
             yield browser, session
         finally:
             if process.poll() is None:
