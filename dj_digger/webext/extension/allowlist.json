@@ -8,13 +8,6 @@
       "frames": true,
       "forbiddenPaths": []
     },
-    "toneden": {
-      "hosts": ["toneden.io"],
-      "www": true,
-      "subdomains": false,
-      "frames": true,
-      "forbiddenPaths": []
-    },
     "droploud": {
       "hosts": ["droploud.com"],
       "www": true,

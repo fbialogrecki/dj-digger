@@ -179,12 +179,6 @@ def is_hypeddit_url(url: str) -> bool:
     return is_openable(url) and host_of(url) in HYPEDDIT_HOSTS
 
 
-def is_toneden_url(url: str) -> bool:
-    """ToneDen's own pages (toneden.io, www. once): the other gate the browser extension finishes."""
-
-    return is_openable(url) and host_of(url) == "toneden.io"
-
-
 # What the table calls each gate site: one "gate" filter, but a row says whose gate it is.
 GATE_NAMES = {
     "hypeddit.com": "Hypeddit",
@@ -206,12 +200,11 @@ def gate_name(url: str) -> str:
 
 
 # The gates the browser extension finishes, on their own hosts only (host_of strips one www.).
-BROWSER_GATE_HOSTS = ("hypeddit.com", "hypd.it", "toneden.io", "droploud.com", "gaterush.me")
+BROWSER_GATE_HOSTS = ("hypeddit.com", "hypd.it", "droploud.com", "gaterush.me")
 
 
 def browser_gate_site(url: str) -> str | None:
-    """Whose gate the browser extension finishes at this URL (Hypeddit, ToneDen, Droploud,
-    GateRush), or None."""
+    """Whose gate the browser extension finishes at this URL (Hypeddit, Droploud, GateRush), or None."""
 
     host = host_of(url)
     return GATE_NAMES[host] if is_openable(url) and host in BROWSER_GATE_HOSTS else None

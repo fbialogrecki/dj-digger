@@ -2,8 +2,6 @@
   "accepted": [
     "https://hypeddit.com/track/gate_1",
     "https://www.hypeddit.com/track/gate_1/",
-    "https://toneden.io/test-artist/post/a-track",
-    "https://www.toneden.io/test-artist/post/a-track/",
     "https://my-band.bandcamp.com/track/a-track",
     "https://my-band.bandcamp.com/album/a-release",
     "https://www.beatport.com/track/a-track/12",
@@ -28,6 +26,7 @@
     "https://hypd.it/track/a",
     "https://hypeddit.com/spotify_callback",
     "https://hypeddit.com/gate/download/ul",
+    "https://toneden.io/test-artist/post/a-track",
     "https://toneden.io/auth/spotify",
     "https://toneden.io/artist/post/a/download",
     "https://toneden.io/api/v1/attachments/12/download",

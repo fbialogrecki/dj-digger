@@ -19,7 +19,7 @@ The extension exchanges data only with:
    data never leaves your computer through the extension.
 2. **The website you are completing a step on**, in a tab the extension opened
    for the app, exactly as if you used that website yourself: Hypeddit
-   (hypeddit.com, hypd.it), ToneDen (toneden.io), Droploud (droploud.com),
+   (hypeddit.com, hypd.it), Droploud (droploud.com),
    GateRush (gaterush.me), Bandcamp (bandcamp.com),
    Beatport (beatport.com) and SoundCloud (soundcloud.com for sign-in and the
    playlist form described below). SoundCloud playlist headers and tiles on the
@@ -50,7 +50,7 @@ consent-based analytics; opening it is like any link you click.
   while it is set Hypeddit refuses the next download.
 - **Your name, e-mail address and comment texts** that you entered in the
   desktop app's Settings: filled into a download gate's form when the gate asks
-  for them, and so sent to that gate's site (Hypeddit, ToneDen, Droploud or GateRush), which may pass
+  for them, and so sent to that gate's site (Hypeddit, Droploud or GateRush), which may pass
   them to the artist as the gate's terms say. Follow, like, repost and comment
   steps, and connecting SoundCloud, Spotify, Deezer or Apple Music to a gate, are done on the
   accounts signed in to your browser only while "Allow social actions" is on in

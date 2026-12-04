@@ -14,7 +14,7 @@ from dj_digger.services.acquire import LEDGER_LIMIT, AcquireLedger, AcquireRun, 
 from dj_digger.services.downloads import DownloadEvent
 from dj_digger.webext.link import ExtensionMissing
 
-GATE = "https://toneden.io/artist/post/track"
+GATE = "https://hypeddit.com/track/artist-track"
 
 
 def row(key, *, gate=None, store=False):

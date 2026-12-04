@@ -193,7 +193,7 @@
       const a = el.closest("a[href]");
       const stop = (e) => e.target === el && e.preventDefault();
       // In a gate frame of the offscreen document, a link aimed at the top or parent would replace that
-      // document (ToneDen's sign-in links are target="_top"): its page handler runs, the link does not.
+      // document (some gates' sign-in links are target="_top"): its page handler runs, the link does not.
       const out = window.top !== window && (a?.target === "_top" || a?.target === "_parent");
       const quiet = a && (out || a.target === "_blank" || /^javascript:/i.test(a.getAttribute("href")));
       if (quiet) window.addEventListener("click", stop);

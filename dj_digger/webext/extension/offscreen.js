@@ -14,7 +14,7 @@ port.onMessage.addListener((m) => {
       // player a gate embeds) may start playing by itself.
       frame.allow = "autoplay 'none'";
       // A gate opened from the address bar has no referrer either, and this extension's address is
-      // nobody's business (ToneDen would send its sign-in back to it: redirectURL=document.referrer).
+      // nobody's business (a gate could send its sign-in back to it: redirectURL=document.referrer).
       frame.referrerPolicy = "no-referrer";
       document.body.append(frame);
       frames.set(m.nonce, frame);

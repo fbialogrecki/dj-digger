@@ -1,4 +1,4 @@
-// frame.js - content script of a gate (Hypeddit, ToneDen) framed by offscreen.html (plan F4b). It is
+// frame.js - content script of a gate (Hypeddit) framed by offscreen.html (plan F4b). It is
 // registered by background.js only while an offscreen session exists, on the gate hosts only (the
 // "frames" groups of allowlist.json), together with dom.js, and does nothing unless this is a frame
 // directly under this extension's own offscreen document: in the user's own gate tabs it is inert. Its one channel is a port to background.js

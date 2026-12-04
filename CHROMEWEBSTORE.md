@@ -31,7 +31,7 @@ Install and start the dj-digger desktop app once on the same computer (Windows, 
 When the app is not installed (or too old), the extension's status page and toolbar panel say so and offer a Download button that opens the app's latest release on GitHub: https://github.com/fbialogrecki/dj-digger/releases/latest
 
 WHAT IT DOES
-• Free-download gates: when the desktop app cannot finish a Hypeddit, ToneDen, Droploud or GateRush download gate by itself, it finishes it here, in your browser, and the downloaded file goes to the app.
+• Free-download gates: when the desktop app cannot finish a Hypeddit, Droploud or GateRush download gate by itself, it finishes it here, in your browser, and the downloaded file goes to the app.
 • Store carts: the app adds the tracks you picked to your Bandcamp cart, or looks tracks up on Beatport, in your browser. It never checks out or pays: checkout and payment pages are closed, and buying stays your decision.
 • SoundCloud sign-in: the app can sign in to SoundCloud with the session your browser already has, so you do not have to paste anything.
 • Toolbar panel. Open or show dj-digger, control playback, see or cancel the running job, and answer the app when download gates need you. While desktop playback is paused or disconnected, the open panel can show the track playing in a SoundCloud tab.
@@ -47,10 +47,10 @@ SOCIAL ACTIONS ON DOWNLOAD GATES
 Download gates ask for a follow, a like, a repost, a comment or your e-mail address in exchange for a free download. The desktop app setting "Allow social actions" decides whether the app may do these steps for you, on the accounts you are signed in to in this browser, and with the name, e-mail address and comment texts you entered in the app's Settings. Turn it off in the app to finish such gates yourself.
 
 PRIVACY
-Nothing is sent to the developer or to any server of the developer. There are no analytics and no ads. The extension talks to the dj-digger app on your own computer. It performs website actions in its temporary tabs on Hypeddit, ToneDen, Droploud, GateRush, Bandcamp, Beatport and SoundCloud. On the SoundCloud pages you open, it adds import buttons to playlist headers and verified playlist tiles. Privacy policy: https://github.com/fbialogrecki/dj-digger/blob/main/PRIVACY.md
+Nothing is sent to the developer or to any server of the developer. There are no analytics and no ads. The extension talks to the dj-digger app on your own computer. It performs website actions in its temporary tabs on Hypeddit, Droploud, GateRush, Bandcamp, Beatport and SoundCloud. On the SoundCloud pages you open, it adds import buttons to playlist headers and verified playlist tiles. Privacy policy: https://github.com/fbialogrecki/dj-digger/blob/main/PRIVACY.md
 
 PERMISSIONS
-• "Read and change your data on hypeddit.com, toneden.io, droploud.com, gaterush.me, bandcamp.com, beatport.com, soundcloud.com": needed to fill in download gates and carts in the tabs the app opens; other sites are never accessed.
+• "Read and change your data on hypeddit.com, droploud.com, gaterush.me, bandcamp.com, beatport.com, soundcloud.com": needed to fill in download gates and carts in the tabs the app opens; other sites are never accessed.
 • "Communicate with cooperating native applications": the link to the dj-digger desktop app.
 • "Read your browsing history" (shown for tab access): used to follow the extension’s own tabs. Opening the toolbar also checks for a SoundCloud import and, when the desktop is idle, a playing SoundCloud track.
 • "Manage your downloads": to hand the files of download gates to the app.
@@ -102,14 +102,14 @@ share one field (text at the end of the table).
 |------------|------|---------------|
 | nativeMessaging | permissions | Connects to the native host `com.github.fbialogrecki.djdigger` on the same computer. The host starts the installed desktop app when the user selects Open or Import. The channel carries browser tasks and results, player commands, and the SoundCloud playlist link and date selected for import. |
 | tabs | permissions | Opens, navigates, mutes, focuses and closes the tabs and windows it creates for the desktop app, follows popups those tabs open (provider sign-in windows) to close them with the session, and reads the address and load state of these own tabs only. A finished cart tab is handed over to the user. An open toolbar may also find an audible soundcloud.com tab for its read-only track display. Also takes a screenshot of an own store tab for the app's local cart diagnostics when an add-to-cart click cannot be verified. |
-| scripting | permissions | Runs bundled page functions in temporary tabs to complete download gates, store carts, and the SoundCloud Add to playlist form for playlist creation, additions or a single removal you authorize in the desktop app. For the open toolbar, reads current track metadata only from the top frame of a playing SoundCloud tab. While a hidden gate session runs, registers the bundled script for Hypeddit and ToneDen frames inside the extension's offscreen document. |
+| scripting | permissions | Runs bundled page functions in temporary tabs to complete download gates, store carts, and the SoundCloud Add to playlist form for playlist creation, additions or a single removal you authorize in the desktop app. For the open toolbar, reads current track metadata only from the top frame of a playing SoundCloud tab. While a hidden gate session runs, registers the bundled script for Hypeddit frames inside the extension's offscreen document. |
 | downloads | permissions | Recognises the file a download gate in an own tab starts, reports its location to the desktop app (which copies it into the user's crate folder), reports unsafe downloads or a "Save as" prompt as blocked instead of accepting them, and removes the browser's copy and history entry once the app has taken the file. Downloads not started by its own tabs are ignored. |
 | cookies | permissions | Exactly two hard-coded operations: reads SoundCloud's `oauth_token` cookie when the user signs the desktop app in to SoundCloud (the app then uses SoundCloud's API with it), and deletes Hypeddit's `filedownloading` cookie between gate downloads, because while it is set Hypeddit refuses the next download. No other cookie is read, written or deleted. |
 | webRequest | permissions | Observes only (no blocking, no modification) the responses and redirects of its own tabs on the allowed sites, to learn the HTTP status of a page it loaded and to match a starting download to the own tab that requested it. Requests of other tabs are ignored. |
 | webNavigation | permissions | Knows when a page in an own tab finished loading or failed, so a step waits for the page; and closes an own tab the moment it heads for a checkout or payment page of Bandcamp or Beatport, so the extension can never take part in a purchase. |
 | storage | permissions | Session storage only (cleared when the browser closes): the list of its own tabs and windows (to clean them up after a restart), the link status shown on the status page and the player state shown in the toolbar panel. Nothing is synced and nothing is stored permanently. |
 | alarms | permissions | A 30-second alarm that reconnects to the desktop app after the app was closed or the background was stopped. |
-| offscreen | permissions | Runs download gates (Hypeddit, ToneDen) in hidden frames of an offscreen document (reason IFRAME_SCRIPTING), so no browser window pops up during a hidden gate batch; some desktops cannot keep a browser window hidden. Gate media is muted there. |
+| offscreen | permissions | Runs download gates (Hypeddit) in hidden frames of an offscreen document (reason IFRAME_SCRIPTING), so no browser window pops up during a hidden gate batch; some desktops cannot keep a browser window hidden. Gate media is muted there. |
 | activeTab | permissions | When the user opens the toolbar panel, its address is read once to decide whether the page is a SoundCloud playlist or profile that can be imported into the app; nothing else of the page is read. |
 | contextMenus | permissions | Adds "Dig in dj-digger" to the right-click menu on SoundCloud pages and links, which imports that playlist, track or profile into the desktop app. Shown only while the app is running. |
 
@@ -117,7 +117,7 @@ share one field (text at the end of the table).
 
 ```
 Each host is a site the dj-digger desktop app works with, and the extension uses these hosts for the following tasks:
-- hypeddit.com, www.hypeddit.com, hypd.it, www.hypd.it, toneden.io, www.toneden.io: free-download gates. The extension opens the gate, completes its steps (e-mail form, follow/like/repost/comment steps when the user allows social actions in the app) and starts the download.
+- hypeddit.com, www.hypeddit.com, hypd.it, www.hypd.it: free-download gates. The extension opens the gate, completes its steps (e-mail form, follow/like/repost/comment steps when the user allows social actions in the app) and starts the download.
 - droploud.com, www.droploud.com, gaterush.me, www.gaterush.me: free-download gates, completed the same way in a temporary hidden window (these sites refuse to load in frames). Their SoundCloud step is the site's own Connect SoundCloud popup on the account signed in to the browser.
 - bandcamp.com and *.bandcamp.com (artist pages are subdomains): adds the tracks the user picked in the app to the user's own Bandcamp cart. Checkout and payment pages are never opened; buttons named like checkout, pay or buy now are never clicked (except Bandcamp's "Buy Digital Track/Album", which only opens the price and add-to-cart panel).
 - beatport.com and *.beatport.com: looks up tracks and adds them to the user's Beatport cart; checkout, payment and billing pages are never opened.
@@ -139,7 +139,7 @@ handles:
 
 | Data Type | Handled? | Off device? | Purpose | Third parties? |
 |-----------|----------|-------------|---------|----------------|
-| Personally identifiable info | Yes | Only to the gate site | The name and e-mail address the user entered in the desktop app are filled into a download gate's form when the gate asks for them | The gate site (Hypeddit / ToneDen / Droploud / GateRush), at the user's request, as part of that gate |
+| Personally identifiable info | Yes | Only to the gate site | The name and e-mail address the user entered in the desktop app are filled into a download gate's form when the gate asks for them | The gate site (Hypeddit / Droploud / GateRush), at the user's request, as part of that gate |
 | Health info | No | | | |
 | Financial and payment info | No | | Payment fields are never filled, checkout is never opened | |
 | Authentication info | Yes | No | SoundCloud `oauth_token` cookie handed to the local desktop app for its SoundCloud sign-in | No |
@@ -211,7 +211,7 @@ justifications are still edited by hand in the dashboard.
   extension fill a gate's comment field with a text picked at random from the
   user's comment list (defaults like "Fire!" or "Banger!"), press the gate's
   follow/like/repost links and Connect buttons, after which the gate site (Hypeddit,
-  ToneDen, Droploud or GateRush) follows, reposts or comments with the user's own SoundCloud/Spotify account. A
+  Droploud or GateRush) follows, reposts or comments with the user's own SoundCloud/Spotify account. A
   follow link is "ticked" by the gate's own click handler without the provider
   page being opened. The Spam and Abuse policy says (checked 2026-10-14,
   https://developer.chrome.com/docs/webstore/program-policies/spam-and-abuse):
@@ -233,7 +233,7 @@ justifications are still edited by hand in the dashboard.
   button to the app's latest GitHub release (the welcome page opens once on
   install and also links to https://djdigger.app; nothing else opens on its own). The description says so in its first
   lines and the test instructions tell the reviewer how to get the app.
-- **Other sites' names.** Hypeddit, ToneDen, Droploud, GateRush, Bandcamp, Beatport and SoundCloud
+- **Other sites' names.** Hypeddit, Droploud, GateRush, Bandcamp, Beatport and SoundCloud
   are named descriptively (what the extension works with), not in the name or icon.
 - **Store purchases.** The cart flow never checks out; worth stating if asked.
 - **Store ID.** The store assigns its own extension ID (the packaged manifest has

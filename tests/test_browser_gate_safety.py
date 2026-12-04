@@ -9,10 +9,8 @@ from test_gates import (
     _DJ,
     _GATE,
     _HOT_OR_NOT,
-    _TD_GATE,
     _gate_browser,
     _GatePage,
-    _ToneDenPage,
     _track,
 )
 
@@ -38,16 +36,12 @@ _LANDED = "https://www.hypeddit.com/track/second-private-path?token=private-quer
         (browser.GATE_NEXT_BUTTON, ("yt", "dw")),
         (browser.GATE_CONNECT_BUTTON, ("sp", "dw")),
         (browser.HYPEDDIT_DOWNLOAD_BUTTON, ("dw",)),
-        (browser.TONEDEN_GATE_BUTTON, ()),
-        (browser.TONEDEN_PENDING_STEP, ()),
     ],
 )
 def test_a_lost_click_reply_never_gets_a_second_pass(tmp_path, monkeypatch, caplog, control, steps):
     dispatched = []
     messages = []
-    tab_class = _GatePage if steps else _ToneDenPage
-
-    class Page(tab_class):
+    class Page(_GatePage):
         def click(self, selector, slide):
             if selector == control:
                 dispatched.append(selector)
@@ -55,10 +49,10 @@ def test_a_lost_click_reply_never_gets_a_second_pass(tmp_path, monkeypatch, capl
             super().click(selector, slide)
 
     launches = _gate_browser(
-        monkeypatch, lambda ctx: Page(ctx, steps=steps) if steps else Page(ctx), offscreen=True,
+        monkeypatch, lambda ctx: Page(ctx, steps=steps), offscreen=True,
     )
     result = browser.download_hypeddit_batch_in_browser(
-        [(_track(), _GATE if steps else _TD_GATE)], tmp_path, None, config=_DJ,
+        [(_track(), _GATE)], tmp_path, None, config=_DJ,
         attend=lambda _: pytest.fail("a possible write must stay out of the attended retry"),
         status=messages.append,
     )
@@ -228,23 +222,3 @@ def test_hot_or_not_followup_must_validate_the_landed_address(tmp_path, monkeypa
     assert isinstance(error, GateProtocolChanged)
     assert "private-redirect" not in caplog.text + str(error)
     assert "secret" not in caplog.text + str(error)
-
-
-def test_toneden_callback_reload_requires_a_valid_bound_page_before_more_controls(tmp_path, monkeypatch):
-    bound = []
-
-    class Page(_ToneDenPage):
-        def reload(self, **kwargs):
-            super().reload(**kwargs)
-            self.url = "https://outside.example/private-redirect?token=secret"
-
-    launches = _gate_browser(monkeypatch, Page, offscreen=True)
-    result = browser.download_hypeddit_batch_in_browser(
-        [(_track(), _TD_GATE)], tmp_path, None, config=_DJ,
-        bind=lambda _key, url: bound.append(url),
-    )
-    [page] = launches[0][1].made
-    assert bound == [_TD_GATE]
-    assert page.clicked == [browser.TONEDEN_GATE_BUTTON, browser.TONEDEN_PENDING_STEP]
-    assert len(launches) == 1
-    assert isinstance(result.failures[0][1], GateEffectUnknown)

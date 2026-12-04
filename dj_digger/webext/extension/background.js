@@ -68,8 +68,8 @@ const isForbidden = (g, p) => {
   return g.forbiddenPaths.some((f) => [p, bare].some((q) => q === f || q.startsWith(f + "/")));
 };
 // Non-allowlisted URLs (OAuth popups carry code= and state=) are reduced to their host; an allowlisted
-// one loses the query parameters that carry a credential (an OAuth callback back at the gate's site, the
-// jwt on ToneDen's download link, a PKCE challenge).
+// one loses the query parameters that carry a credential (an OAuth callback back at the gate's site, a
+// jwt on a download link, a PKCE challenge).
 const SECRET_PARAMS = ["code", "state", "jwt", "token", "access_token", "oauth_token", "code_challenge"];
 function safeUrl(url) {
   const u = parse(url);
@@ -222,7 +222,7 @@ async function pageTab(tabId, { nav = false } = {}) {
 // ---------------------------------------------------------------- offscreen sessions (plan F4b)
 
 // The hidden gate pass runs in iframes of offscreen.html (Chromium: no browser window at all), for the
-// allowlist groups marked "frames" (Hypeddit, ToneDen).
+// allowlist groups marked "frames" (Hypeddit).
 // Two kinds of port reach the one onConnect listener below, and nothing else does:
 //   "offscreen"  from offscreen.html itself: background -> it {op:"load"|"remove", nonce, url}
 //   <nonce>      from frame.js, the content script of a gate framed by offscreen.html:
@@ -259,7 +259,7 @@ async function startOffscreen() {
   ]);
   await api.offscreen.createDocument({
     url: "offscreen.html", reasons: ["IFRAME_SCRIPTING"],
-    justification: "Runs download gates (Hypeddit, ToneDen) in hidden frames, since a hidden browser window cannot be made on every desktop.",
+    justification: "Runs download gates (Hypeddit) in hidden frames, since a hidden browser window cannot be made on every desktop.",
   });
   await Promise.race([connected, sleep(PORT_WAIT_MS).then(() => Promise.reject(new Err("offscreen", "offscreen document did not start")))]);
 }
@@ -330,12 +330,8 @@ function admit(p) {
   return null;
 }
 // The popups a framed gate may open (plan F10), each as an inactive tab without an opener, by the group
-// of the frame's own page:
-// - Hypeddit: Spotify's sign-in for its Connect step; the callback tells the gate through Hypeddit's
-//   storage, so no opener is needed.
-// - ToneDen: its own sign-in start, /auth/soundcloud or /auth/spotify (it goes on to the provider and
-//   back to ToneDen, whose server then knows the fan; the app reloads the gate), and the unlocked file,
-//   /api/v1/attachments/<id>/download.
+// of the frame's own page: for Hypeddit, Spotify's sign-in for its Connect step; the callback tells the
+// gate through Hypeddit's storage, so no opener is needed.
 function popupUrl(g, url) {
   const u = parse(url);
   if (!u || u.protocol !== "https:" || u.username || u.password || u.port) return null;
@@ -343,8 +339,7 @@ function popupUrl(g, url) {
     const back = parse(u.searchParams.get("redirect_uri") ?? "");
     return back && groupOf(back) === allow.groups.hypeddit ? u.href : null;
   }
-  const toneden = /^\/auth\/(soundcloud|spotify)$|^\/api\/v1\/attachments\/\d+\/download$/;
-  return g === allow.groups.toneden && groupOf(u) === g && toneden.test(u.pathname) ? u.href : null;
+  return null;
 }
 async function openFramePopup(f, url) {
   const href = popupUrl(groupOf(f.url), url);

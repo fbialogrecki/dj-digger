@@ -6,8 +6,8 @@
 | **Version** | 1.3.0 |
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-04 |
-| **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.5.1 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->3820<!-- END SPEC TOTAL LINES --> |
+| **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.5.2 (`dj_digger/webext/extension/manifest.json`) |
+| **Document lines** | <!-- SPEC TOTAL LINES -->3793<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -82,37 +82,37 @@ text is never promoted into the map.
 | 8.1 | ↳ CLI arguments and exit behavior | 2025–2090 |
 | 8.2 | ↳ JSON and CSV summary input | 2091–2108 |
 | 8.3 | ↳ URL-opening contract | 2109–2122 |
-| 9 | Authentication and authorization | 2123–2204 |
+| 9 | Authentication and authorization | 2123–2201 |
 | 9.1 | ↳ SoundCloud authentication | 2125–2168 |
-| 9.2 | ↳ Gate action consent | 2169–2204 |
-| 10 | External integrations | 2205–2961 |
-| 10.1 | ↳ SoundCloud API and media | 2207–2228 |
-| 10.2 | ↳ Link hubs and download gates | 2229–2459 |
-| 10.2 · block | ↳ ↳ Hypeddit | 2243–2356 |
-| 10.2 · block | ↳ ↳ ToneDen | 2358–2440 |
-| 10.2 · block | ↳ ↳ Other resolvers | 2442–2451 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 2453–2459 |
-| 10.3 | ↳ Browsers and clipboard | 2460–2891 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 2892–2961 |
-| 11 | Security requirements and threat model | 2962–3242 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 2964–2982 |
-| 11.2 | ↳ Secret and personal-data handling | 2983–3001 |
-| 11.3 | ↳ File and mutation safety | 3002–3029 |
-| 11.4 | ↳ Browser-extension trust boundary | 3030–3242 |
-| 12 | Privacy, lifecycle, and retention | 3243–3360 |
-| 12.1 | ↳ Data stored locally | 3245–3301 |
-| 12.2 | ↳ Data sent to third parties | 3302–3341 |
-| 12.3 | ↳ User-controlled deletion | 3342–3360 |
-| 13 | Failure behavior and current limitations | 3361–3558 |
-| 13.1 | ↳ Error isolation and reporting | 3363–3390 |
-| 13.2 | ↳ Confirmed limitations | 3391–3558 |
-| 14 | Verification, CI, and release | 3559–3781 |
-| 14.1 | ↳ Offline and live test suites | 3561–3625 |
-| 14.2 | ↳ Continuous integration and publishing | 3626–3764 |
-| 14.3 | ↳ Specification-map verification | 3765–3781 |
-| 15 | References | 3782–3820 |
-| 15.1 | ↳ Primary implementation evidence | 3784–3805 |
-| 15.2 | ↳ User and historical documentation | 3806–3820 |
+| 9.2 | ↳ Gate action consent | 2169–2201 |
+| 10 | External integrations | 2202–2940 |
+| 10.1 | ↳ SoundCloud API and media | 2204–2225 |
+| 10.2 | ↳ Link hubs and download gates | 2226–2438 |
+| 10.2 · block | ↳ ↳ Hypeddit | 2240–2353 |
+| 10.2 · block | ↳ ↳ ToneDen | 2355–2419 |
+| 10.2 · block | ↳ ↳ Other resolvers | 2421–2430 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 2432–2438 |
+| 10.3 | ↳ Browsers and clipboard | 2439–2870 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 2871–2940 |
+| 11 | Security requirements and threat model | 2941–3218 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 2943–2961 |
+| 11.2 | ↳ Secret and personal-data handling | 2962–2980 |
+| 11.3 | ↳ File and mutation safety | 2981–3008 |
+| 11.4 | ↳ Browser-extension trust boundary | 3009–3218 |
+| 12 | Privacy, lifecycle, and retention | 3219–3336 |
+| 12.1 | ↳ Data stored locally | 3221–3277 |
+| 12.2 | ↳ Data sent to third parties | 3278–3317 |
+| 12.3 | ↳ User-controlled deletion | 3318–3336 |
+| 13 | Failure behavior and current limitations | 3337–3531 |
+| 13.1 | ↳ Error isolation and reporting | 3339–3366 |
+| 13.2 | ↳ Confirmed limitations | 3367–3531 |
+| 14 | Verification, CI, and release | 3532–3754 |
+| 14.1 | ↳ Offline and live test suites | 3534–3598 |
+| 14.2 | ↳ Continuous integration and publishing | 3599–3737 |
+| 14.3 | ↳ Specification-map verification | 3738–3754 |
+| 15 | References | 3755–3793 |
+| 15.1 | ↳ Primary implementation evidence | 3757–3778 |
+| 15.2 | ↳ User and historical documentation | 3779–3793 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -1561,7 +1561,7 @@ playback time and are not stored in the crate record.
   pagination and media authorization. `files.py` owns validated HTTP/browser
   file publication and local copies under one filename lock.
 - `gates/hubs.py` inspects link hubs, `gates/providers.py` implements HTTP gate
-  protocols and `gates/browser.py` drives Hypeddit and ToneDen completion in the user's
+  protocols and `gates/browser.py` drives Hypeddit, Droploud and GateRush completion in the user's
   browser through `webext.page`. `gate_models.py` owns their typed outcomes and
   inspection data.
 - `http.py` owns URL/redirect validation; `browser.py` owns OS browser handoff
@@ -2195,10 +2195,7 @@ returns without a prompt and Hypeddit can follow or save on the user's own
 account. There is no further consent prompt; Settings states this next to the flag.
 The provider's own consent screen (for example Agree) is never clicked by the
 program, with one exception the user turns on in the extension: SoundCloud's consent page for the
-GateRush and Droploud apps (§10.2, §11.4), pressed only while this flag holds. The same flag covers ToneDen's steps: its follow-and-repost (SoundCloud) or
-follow/save (Spotify) button is pressed, and ToneDen performs the action through its own
-application at that provider on the account the browser is signed in to; a provider still
-asking for a sign-in or a first approval of ToneDen is left to the person (§10.2).
+GateRush and Droploud apps (§10.2, §11.4), pressed only while this flag holds.
 
 ---
 
@@ -2359,26 +2356,8 @@ ToneDen (`toneden.io`, `www.` once) has been decommissioned. Its HTTP resolver m
 no request and fails every ToneDen link, gate post or not, as a gone gate (`GateGone`,
 summary group `gone`) with "ToneDen has been decommissioned; its download gates no longer
 work"; the row never reaches the browser pass, and the combined action treats it like any
-other gone gate. The browser driver below is kept but no longer reached from Download.
-In the browser the gate was a React page: its big button opens the
-unlock step, where each action button is pending (`.gate-first-init`), working
-(`.gate-first-load`) or done (`.gate-first-fin`), and the big button stays `.disabled`
-until the gate is open, after which it opens the file
-(`/api/v1/attachments/<id>/download`) with `window.open`. The driver presses the big
-button; an open gate's file tab is the row's (its download is attributed to that tab);
-otherwise it presses the first pending action. A fan ToneDen already knows unlocks a
-Spotify action with the page's own request; a SoundCloud action, or a fan it does not know,
-opens ToneDen's sign-in
-(`www.toneden.io/auth/soundcloud|spotify`), which goes on to the provider and back to
-ToneDen's callback. Offscreen that sign-in is an inactive, muted tab of the user's last
-focused window without an opener, so the page never hears back: once the tab is back on
-a ToneDen page other than the sign-in start it is closed after two seconds and the gate
-frame is reloaded, after which ToneDen knows the fan. The reload requires an
-observed return from the provider. The reloaded page must pass the same address
-checks before more controls run. Standalone Download can ask "Gates need you"
-when the provider still requires sign-in after twenty seconds. An unresolved
-ToneDen step after a possible submission ends the row in the combined action.
-ToneDen's own buttons are the only ones pressed.
+other gone gate. Neither the desktop nor the extension (since 1.5.2) has a ToneDen driver,
+host permission or hand-off route; a ToneDen link keeps its ToneDen gate badge.
 
 Droploud (`droploud.com/track/<uuid>`) and GateRush (`gaterush.me/<slug>`), `www.` once,
 check their SoundCloud steps on their servers, through a SoundCloud account the fan connected
@@ -2418,7 +2397,7 @@ and then "I've done it", a Droploud follow
 is skipped, and "Download unlocked" has the file. "Repost the track" (a repost Droploud
 asks the fan to make on soundcloud.com) is left to a person. Social controls and Connect
 are pressed only while `gate_social_actions` holds, rechecked before each, and a sign-in
-still waiting at the provider defers the row like a ToneDen one. SoundCloud shows a signed-in fan
+still waiting at the provider defers the row. SoundCloud shows a signed-in fan
 its consent page ("allow this app", `secure.soundcloud.com/authorize`) on every GateRush or Droploud
 Connect. When the connected extension is 1.5.1 or newer (its hello's `version`) and SoundCloud
 approval is turned on in it (`soundcloudConsent`, from its hello and later `permissions` events,
@@ -2464,7 +2443,7 @@ path tries `wl-copy`, `xclip`, `xsel`, `pbcopy`, then Windows `clip.exe`, with a
 two-second timeout and no shell invocation. OSC 52 is not emitted because stdout
 belongs to the terminal.
 
-Bandcamp carts, Beatport lookup, Hypeddit, ToneDen, Droploud and GateRush browser completion and the SoundCloud
+Bandcamp carts, Beatport lookup, Hypeddit, Droploud and GateRush browser completion and the SoundCloud
 browser login drive the user's own browser through the dj-digger extension (Chrome,
 Chromium, Brave, Edge 121 or newer; Firefox 128 or newer). The application
 downloads and bundles no browser and keeps no browser profile.
@@ -3033,9 +3012,9 @@ Automation drives the user's real, logged-in browser, so the extension, not the
 Python caller, enforces its own limits, whatever the application sends:
 
 - **Allowlist.** `allowlist.json` is the single source for `background.js`; a test
-  compares it with `links.HYPEDDIT_HOSTS`, `links.is_toneden_url`, `links.browser_gate_site`,
+  compares it with `links.HYPEDDIT_HOSTS`, `links.browser_gate_site`,
   `store_urls.STORE_HOSTS` and the manifest's `host_permissions`. Only `https`, default port, no
-  credentials: `hypeddit.com` and `hypd.it` (also `www.`), `toneden.io`, `droploud.com` (its
+  credentials: `hypeddit.com` and `hypd.it` (also `www.`), `droploud.com` (its
   `/cart` forbidden) and `gaterush.me` (each also `www.`), `bandcamp.com` and `beatport.com`
   with their subdomains, and the SoundCloud sign-in page. The generic automation commands
   cannot read or click any SoundCloud page. Two separate playlist commands (§10.3) drive
@@ -3045,7 +3024,7 @@ Python caller, enforces its own limits, whatever the application sends:
 - **Manual destinations.** `tabs.handoff` adds a public-route check to the
   existing navigation policy. The desktop and extension share
   `handoff-routes.json`. Routes are Hypeddit `/track/<id>` at hypeddit.com,
-  ToneDen `/<artist>/post/<slug>`, Droploud `/track/<uuid>`, GateRush `/<6-character slug>`
+  Droploud `/track/<uuid>`, GateRush `/<6-character slug>`
   (not `/charts`), Bandcamp artist `/track/<slug>` or
   `/album/<slug>`, and Beatport `/track/<slug>/<id>` or
   `/release/<slug>/<id>` at www.beatport.com, with an optional locale prefix.
@@ -3062,14 +3041,13 @@ Python caller, enforces its own limits, whatever the application sends:
   `window.show` and `window.hide` fail with `offscreen`. The page's own code runs
   in a frame, so `dom.js` plus `frame.js` are registered as a content script
   (`scripting.registerContentScripts`) only while an offscreen session exists, on
-  the hosts of the groups marked `frames` only (Hypeddit and ToneDen, derived from
+  the hosts of the groups marked `frames` only (Hypeddit, derived from
   `allowlist.json`); `frame.js` does nothing
   unless it sits directly under this extension's own offscreen document
   (`window.top !== window` and `ancestorOrigins[0]` is the extension origin), so
   the user's own gate tabs are untouched. With them, `frame-main.js` runs in
   the page world at `document_start`, again only directly under an extension page:
-  `window.open` returns a closed stub (on ToneDen one that stays open: ToneDen polls
-  `closed` and takes a closed popup for a blocked one), `alert()` does nothing (nobody can
+  `window.open` returns a closed stub, `alert()` does nothing (nobody can
   answer it there) and media `play()` only mutes, because the
   gate's follow, like and repost links open the artist on SoundCloud through
   `window.open` (which autoplays) and such a popup would not be an own tab (neither
@@ -3077,9 +3055,7 @@ Python caller, enforces its own limits, whatever the application sends:
   asked for goes to `frame.js` (a DOM event) and to the background as
   `{op:"open", url}` on the frame's port; the background opens it only when it is
   `https://accounts.spotify.com/authorize` with a `redirect_uri` on the Hypeddit group
-  (from a Hypeddit frame), or, from a ToneDen frame, a ToneDen URL whose path is exactly
-  `/auth/soundcloud`, `/auth/spotify` or `/api/v1/attachments/<digits>/download`,
-  as a muted inactive tab of the user's last focused normal window (none: nothing
+  (from a Hypeddit frame), as a muted inactive tab of the user's last focused normal window (none: nothing
   opens), owned as a popup of the frame's virtual tab and reported with that
   `openerTabId`; it is closed with the session. Once Download
   is pressed the gate plays other tracks, so media elements are muted as they appear
@@ -3087,7 +3063,7 @@ Python caller, enforces its own limits, whatever the application sends:
   YouTube, Spotify, Bandcamp, Vimeo) are removed before they load, and Web Audio
   stays suspended. The frames
   also carry the autoplay policy `'none'` and the referrer policy `no-referrer` (a gate
-  opened from the address bar has none either; ToneDen would send its sign-in back to
+  opened from the address bar has none either, and a gate could send its sign-in back to
   `document.referrer`, the extension's own origin). The one `runtime.onConnect` listener
   admits two ports only: the offscreen document's (no tab, its own URL) and a
   frame's (no `sender.tab`, `sender.url` on a `frames` group, the random nonce of
@@ -3109,12 +3085,12 @@ Python caller, enforces its own limits, whatever the application sends:
   clicked (SoundCloud approval, below, is the one fixed exception). URLs outside the allowlist are
   reduced to `https://<host>/` in events, replies and error messages, and an allowlisted URL loses
   its `code`, `state`, `jwt`, `token`, `access_token`, `oauth_token` and `code_challenge` query
-  parameters (an OAuth callback back at the gate's site, the `jwt` on ToneDen's download link, a PKCE
+  parameters (an OAuth callback back at the gate's site, a `jwt` on a download link, a PKCE
   challenge), so OAuth callbacks never cross the channel or reach a log. Every owned tab is muted. A `dom.click` on a link that
   opens a new tab (`target=_blank`) or a `javascript:` URL lets the page's own
   handlers run and then cancels the link's default, so a gate's follow step is
   ticked without opening (and autoplaying) the artist's SoundCloud page; in a gate frame
-  the same holds for a link aimed at `_top` or `_parent` (ToneDen's sign-in links), which
+  the same holds for a link aimed at `_top` or `_parent`, which
   would otherwise replace the offscreen document.
 - **SoundCloud approval** (the owner's approval of 2026-12-03). The manifest's only
   `optional_host_permissions` entry is `https://secure.soundcloud.com/*`; it is in neither
@@ -3485,7 +3461,7 @@ log level or losing a write can leave a boundary without a matching end record.
   Flatpak and Snap browsers cannot start the host and are unsupported, and
   private windows and Firefox containers are not used. Outside Chromium's
   offscreen mode the extension requests a minimized work window. The window manager
-  can briefly show it before minimizing it. The offscreen pass is for Hypeddit and ToneDen only and Chromium-only: Beatport
+  can briefly show it before minimizing it. The offscreen pass is for Hypeddit only and Chromium-only: Beatport
   and SoundCloud refuse framing, so carts use tabs of the user's window and the
   sign-in keeps the work window; a gate row that needs a Connect popup, a CAPTCHA or
   a provider login is moved to a visible window when the user agrees, and a gate with follow links and an email step in a frame is
@@ -3504,10 +3480,7 @@ log level or losing a write can leave a boundary without a matching end record.
   the first URL of the navigation are unconfirmed live. GateRush's callback page reports back through
   `window.opener`, so an Allow in its gate tab itself (no popup) may authorize the app while the row
   ends unconfirmed.
-  ToneDen in a frame is verified offline only:
-  whether its server unlocks the gate during the provider callback (which the reload relies
-  on), whether SoundCloud asks a fan who once approved ToneDen to approve it again, and the
-  file behind its download link are unconfirmed live. Disconnect browsers lasts only until the next start,
+  Disconnect browsers lasts only until the next start,
   which registers again. The extension socket path does not depend on the data
   directory (the instance lock is per data directory), so a second desktop or CLI
   login with a different data directory on one account cannot use the extension

@@ -1,4 +1,4 @@
-"""Bypass and resolver module for download gates (Hypeddit, ToneDen, etc.).
+"""Bypass and resolver module for download gates (Hypeddit and others).
 
 Extracts direct file download URLs from gate pages without requiring manual
 social media login steps.

@@ -169,26 +169,27 @@ def test_workflow_reports_published_but_unrecorded_path_without_retransfer(tmp_p
         services.operations.finish(handle)
 
 
-def test_toneden_rows_go_to_the_browser_pass_and_gone_gates_fail_at_once():
-    from dj_digger.gate_models import GateAuthenticationRequired, GateUnavailable
+def test_browser_gate_rows_go_to_the_browser_pass_and_toneden_rows_fail_at_once():
+    from dj_digger.gate_models import GateAuthenticationRequired, GateGone
+    from dj_digger.gates.providers import TONEDEN_DECOMMISSIONED
     from dj_digger.services.downloads import _BatchProgress
 
     one, two, three, four, five = (
         Track(id=i, title=str(i), permalink_url=f"https://soundcloud.com/a/{i}") for i in (1, 2, 3, 4, 5)
     )
     progress = _BatchProgress(total=5)
-    live = GateAuthenticationRequired("ToneDen unlocks the download only for a fan signed in")
+    live = GateAuthenticationRequired("the gate needs a provider sign-in")
 
     def record(track, url, error):
         return progress.record(track, url, "failed", error, False, retry_prerequisites=True)
 
-    assert record(one, "https://www.toneden.io/badcomputer/post/bad-computer-4me", live) == "waiting"
-    assert record(two, "https://toneden.io/ilovedjcj/post/wish", GateUnavailable("the gate page no longer exists")) == "failed"
+    assert record(one, "https://hypeddit.com/track/abc", live) == "waiting"
+    assert record(two, "https://toneden.io/ilovedjcj/post/wish", GateGone(TONEDEN_DECOMMISSIONED)) == "failed"
     assert record(three, "https://gaterush.me/9w9HQB", live) == "waiting"
     assert record(four, "https://droploud.com/track/678f3aa8-8167-4b63-90a3-111f3a27fd8d", live) == "waiting"
     assert record(five, "https://wump.io/x", live) == "failed"  # no browser driver for it
     assert [track.key for track, _url in progress.browser_items] == ["1", "3", "4"]
-    assert progress.failed == 2 and progress.failure_groups == {"protocol": 1, "auth": 1}
+    assert progress.failed == 2 and progress.failure_groups == {"gone": 1, "auth": 1}
 
 
 def test_a_gate_batch_logs_start_outcome_and_end_without_secrets(tmp_path, monkeypatch, caplog):
@@ -270,7 +271,7 @@ def test_acquisition_distinguishes_resolved_hub_gone_and_possible_write(tmp_path
     from dj_digger.services import downloads
 
     events, called = [], []
-    known_gate = "https://toneden.io/artist/post/track"
+    known_gate = "https://hypeddit.com/track/artist-track"
     unknown_hub = "https://unknown.example/wrapper"
     store = "https://artist.bandcamp.com/track/track"
     items = []

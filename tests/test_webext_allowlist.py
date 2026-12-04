@@ -59,13 +59,6 @@ def test_hypeddit_hosts_mirror_links_py():
     assert group["subdomains"] is False
 
 
-def test_toneden_hosts_mirror_links_py():
-    group = GROUPS["toneden"]
-    assert group["hosts"] == ["toneden.io"]  # links.is_toneden_url: host_of(url) == "toneden.io"
-    assert group["www"] is True and group["subdomains"] is False
-    assert group["forbiddenPaths"] == [] and "allowedPaths" not in group
-
-
 def test_droploud_and_gaterush_hosts_mirror_links_py():
     # links.browser_gate_site: host_of(url) is the bare host; the gates refuse framing, so no "frames"
     for name, host in (("droploud", "droploud.com"), ("gaterush", "gaterush.me")):
@@ -78,14 +71,14 @@ def test_droploud_and_gaterush_hosts_mirror_links_py():
 
 
 def test_only_the_gates_run_in_offscreen_frames():
-    assert {name for name, group in GROUPS.items() if group.get("frames")} == {"hypeddit", "toneden"}
+    assert {name for name, group in GROUPS.items() if group.get("frames")} == {"hypeddit"}
 
 
 def test_store_hosts_mirror_store_urls_py():
     for store, domain in store_urls.STORE_HOSTS.items():
         assert GROUPS[store]["hosts"] == [domain]
         assert GROUPS[store]["subdomains"] is True
-    assert set(GROUPS) == {"hypeddit", "toneden", "droploud", "gaterush", "soundcloud", *store_urls.STORE_HOSTS}
+    assert set(GROUPS) == {"hypeddit", "droploud", "gaterush", "soundcloud", *store_urls.STORE_HOSTS}
 
 
 def test_soundcloud_is_signin_only_and_never_scripted():
@@ -113,9 +106,6 @@ def test_soundcloud_is_signin_only_and_never_scripted():
         "https://notbeatport.com/",
         "https://soundcloud.com/signin",
         "https://toneden.io/a/post/b",
-        "https://www.toneden.io/auth/soundcloud",
-        "https://sd.toneden.io/production/v2/toneden.js",
-        "https://toneden.io.evil.net/",
         "https://droploud.com/track/678f3aa8-8167-4b63-90a3-111f3a27fd8d",
         "https://www.droploud.com/track/x",
         "https://api.droploud.com/api/soundcloud/connect",
@@ -135,7 +125,6 @@ def test_allowlist_agrees_with_the_python_url_checks(url):
     plain = parsed.scheme == "https" and not (parsed.username or parsed.password or parsed.port)
     python_says = plain and (
         links.is_hypeddit_url(url)
-        or links.is_toneden_url(url)
         or links.browser_gate_site(url) is not None
         or store_urls.is_store_url(url, "bandcamp")
         or store_urls.is_store_url(url, "beatport")
@@ -169,7 +158,7 @@ def test_manifest_permissions_and_entry_points():
     # extension until accepted; only tab.approveSoundCloud uses it, the allowlist stays without the host
     assert MANIFEST["optional_host_permissions"] == ["https://secure.soundcloud.com/*"]
     assert not set(MANIFEST["optional_host_permissions"]) & _host_patterns()
-    assert MANIFEST["version"] == "1.5.1"
+    assert MANIFEST["version"] == "1.5.2"
     assert MANIFEST["name"] == "dj-digger"
     assert MANIFEST["minimum_chrome_version"] == "121"
     assert MANIFEST["browser_specific_settings"]["gecko"] == {

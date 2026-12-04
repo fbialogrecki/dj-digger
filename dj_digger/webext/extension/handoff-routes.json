@@ -1,6 +1,5 @@
 {
   "hypeddit": "https://(?:www\\.)?hypeddit\\.com/track/[A-Za-z0-9_-]+/?",
-  "toneden": "https://(?:www\\.)?toneden\\.io/[A-Za-z0-9_-]+/post/[A-Za-z0-9_-]+/?",
   "droploud": "https://(?:www\\.)?droploud\\.com/track/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/?",
   "gaterush": "https://(?:www\\.)?gaterush\\.me/(?!charts/?$)[A-Za-z0-9_-]{6}/?",
   "bandcamp": "https://[a-z0-9]+(?:-[a-z0-9]+)*\\.bandcamp\\.com/(?:track|album)/[A-Za-z0-9_-]+/?",

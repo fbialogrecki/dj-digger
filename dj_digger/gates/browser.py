@@ -1,4 +1,4 @@
-"""Bypass and resolver module for download gates (Hypeddit, ToneDen, etc.).
+"""Bypass and resolver module for download gates (Hypeddit, Droploud, GateRush).
 
 Extracts direct file download URLs from gate pages without requiring manual
 social media login steps.
@@ -32,7 +32,7 @@ from ..automation_errors import AutomationError
 from ..config import DEFAULT_NAME
 from ..diagnostics import log_safe_text
 from ..http import is_fetchable
-from ..links import browser_gate_site, host_of, is_hypeddit_url, is_toneden_url
+from ..links import browser_gate_site, host_of, is_hypeddit_url
 from ..models import Cancelled, is_cancelled
 from ..webext import page as webpage
 from ..webext.link import SITE_ACCESS, ExtensionMissing
@@ -101,25 +101,9 @@ StatusCallback = Callable[[str], None]
 # in a browser window (plan Z2). Without one the window opens as before (one-off and CLI callers).
 AttendCallback = Callable[[dict[str, str]], bool]
 BindCallback = Callable[[str, str], None]
-# ToneDen's gate page (www.toneden.io/<artist>/post/<slug>, a React app read on 2026-10-08). Its big
-# button (the post's own text) opens the unlock step: one button per action (follow and repost on
-# SoundCloud, follow or save on Spotify), pending while it shows .gate-first-init, done with
-# .gate-first-fin, .gate-first-load while it works. There the big button stays .disabled until the gate
-# is open, and then opens the file (api/v1/attachments/<id>/download) with window.open. A SoundCloud
-# action, or any action of a fan ToneDen does not know, opens ToneDen's sign-in
-# (www.toneden.io/auth/<provider>?spotlightTrackID=...) in a popup that answers its opener by
-# postMessage; offscreen it is an inactive tab without an opener, so once that tab is back at ToneDen
-# the frame is reloaded: the server has done the action in its callback (as for the redirect its
-# mobile page uses) and knows the fan, whose Spotify actions are then plain requests of the page.
-TONEDEN_GATE_BUTTON = "a.post-gate-btn:visible"
-TONEDEN_LOCKED = "a.post-gate-btn.disabled"
-TONEDEN_PENDING_STEP = ".gate-btn-box a.btn:has(.gate-first-init):visible"
-TONEDEN_WORKING_STEP = ".gate-btn-box .gate-first-load:visible"
-# A ToneDen sign-in that brought the fan back without unlocking anything is not tried forever.
-TONEDEN_SIGN_INS = 2
 # The gates an offscreen frame can host. Droploud (frame-ancestors 'none', X-Frame-Options DENY) and
 # GateRush (SAMEORIGIN) refuse to be framed, so they always run in the hidden work window.
-FRAMED_SITES = frozenset({"Hypeddit", "ToneDen"})
+FRAMED_SITES = frozenset({"Hypeddit"})
 # Gate sites the extension's allowlist gained after its first release. An older extension refuses to
 # open them ("host is not allowlisted"), which would read as a page that did not load.
 SITES_SINCE_EXTENSION = {"Droploud": (1, 5, 0), "GateRush": (1, 5, 0)}
@@ -434,8 +418,7 @@ def _wait_for_provider(
     until ``settled()`` says the gate page itself moved on.
 
     Hypeddit's callback page tells the gate through the browser's storage the
-    moment it loads, and ToneDen's server knows the fan once its callback ran,
-    so a popup that stays home afterwards has nothing left to do and is closed
+    moment it loads, so a popup that stays home afterwards has nothing left to do and is closed
     the way a person would close it. So is any popup left once the page settled.
     With ``approve`` a popup or the tab itself on SoundCloud's consent host within the first
     ``UNATTENDED_PROVIDER_SECONDS`` is handed to it once ("clicked", "off" or "").
@@ -556,99 +539,6 @@ def _click_gate_download(
         if turn is not None:
             turn.release(key)
         raise
-
-
-def _toneden_home(url: str) -> bool:
-    """Back at ToneDen: any of its pages but a sign-in's start, which is on its way to the provider."""
-
-    return is_toneden_url(url) and not re.fullmatch(r"/auth/[\w-]+/?", urllib.parse.urlsplit(url).path)
-
-
-def _popup_or(context: Any, page: Any, before: list[Any], cancel: Any, settled: Callable[[], bool],
-              stuck: str) -> bool:
-    """True once ``page`` opened a popup, False once ``settled()``; STEP_SETTLE_SECONDS at most."""
-
-    deadline = _now() + STEP_SETTLE_SECONDS
-    while _now() < deadline:
-        if is_cancelled(cancel):
-            raise GateManualActionRequired(CANCELLED)
-        if _popups_of(context, page, before):
-            return True
-        if settled():
-            return False
-        page.wait_for_timeout(250)
-    raise _NeedsPerson(stuck)
-
-
-def _drive_toneden_steps(
-    context: Any,
-    page: Any,
-    cancel: Any,
-    status: StatusCallback | None,
-    *,
-    social: bool,
-    attended: bool,
-    on_write: Callable[[], None],
-    check_page: Callable[[], None],
-    bind_page: Callable[[], None],
-    config=None,
-) -> Generator[None, None, bool]:
-    """Unlock a ToneDen gate the way a fan does, then open its file (see TONEDEN_GATE_BUTTON).
-
-    Only ToneDen's own buttons are clicked; a provider's sign-in is waited out
-    like a Hypeddit Connect, never touched. False means the page did not look
-    like a gate this knows.
-    """
-
-    def guard():
-        check_page()
-        if is_cancelled(cancel):
-            raise GateManualActionRequired(CANCELLED)
-        if config is not None:
-            check_gate_action(config, social=True)
-
-    def locked() -> bool:
-        return bool(page.locator(TONEDEN_LOCKED).count())
-
-    if not social:
-        return False
-    sign_ins = 0
-    for _ in range(MAX_GATE_STEPS):
-        before = list(context.pages)
-        button = page.locator(TONEDEN_GATE_BUTTON).first
-        if not button.is_visible():
-            return False
-        guard()
-        on_write()
-        button.click(**_CLICK)  # Opens the unlock step or, for an unlocked gate, the file.
-        if _popup_or(context, page, before, cancel, locked, "the gate's download did not start"):
-            return True  # the file's tab: the watch takes its download
-        pending = page.locator(TONEDEN_PENDING_STEP)
-        left = pending.count()
-        if not left:
-            raise _NeedsPerson("the gate's step is not one this program knows")
-
-        def cleared(left=left) -> bool:
-            busy = page.locator(TONEDEN_WORKING_STEP).count()
-            return not locked() or page.locator(TONEDEN_PENDING_STEP).count() < left and not busy
-
-        guard()
-        before = list(context.pages)
-        on_write()
-        pending.first.click(**_CLICK)
-        if not _popup_or(context, page, before, cancel, cleared, "the gate's step did not clear"):
-            continue  # a fan ToneDen knows: the page made the request itself
-        sign_ins += 1
-        if sign_ins > TONEDEN_SIGN_INS:
-            raise _NeedsPerson("ToneDen did not unlock the gate after the sign-in")
-        if not (yield from _wait_for_provider(
-            context, page, before, cancel, status, attended=attended, home=_toneden_home, site="ToneDen"
-        )):
-            raise _NeedsPerson("ToneDen did not confirm the provider step")
-        guard()
-        page.reload(wait_until="domcontentloaded", timeout=30_000)
-        bind_page()
-    raise _NeedsPerson("the gate did not reach its download")
 
 
 def _settle(page: Any, moved: Callable[[], bool], cancel: Any, seconds: float, stuck: str) -> Generator[None, None, None]:
@@ -914,7 +804,7 @@ def download_hypeddit_in_browser(
 
 
 def _gate_site(url: str) -> str | None:
-    """Whose gate the browser finishes at this URL: Hypeddit, ToneDen, Droploud, GateRush, or nobody's."""
+    """Whose gate the browser finishes at this URL: Hypeddit, Droploud, GateRush, or nobody's."""
 
     return browser_gate_site(url)
 
@@ -1219,12 +1109,7 @@ def _drive_tab(
             if _on_hot_or_not(page):
                 raise _NeedsPerson("Hypeddit returned to its poll instead of the gate")
         bind_page()
-        if site == "ToneDen":
-            steps = _drive_toneden_steps(
-                context, page, watch.cancel, status, social=social, attended=attended, config=watch.config,
-                on_write=on_write, check_page=check_page, bind_page=bind_page,
-            )
-        elif site == "GateRush":
+        if site == "GateRush":
             steps = _drive_gaterush_steps(
                 context, page, watch.cancel, status, social=social, attended=attended, config=watch.config,
                 on_write=on_write, check_page=check_page, turn=watch.turn, key=key,
@@ -1634,7 +1519,7 @@ def download_hypeddit_batch_in_browser(
     attend: AttendCallback | None = None,
     bind: BindCallback | None = None,
 ) -> HypedditBrowserBatchResult:
-    """Finish every manual Hypeddit or ToneDen gate through the browser extension, hidden first.
+    """Finish every manual Hypeddit, Droploud or GateRush gate through the browser extension, hidden first.
 
     Each gate opens hidden and has its steps walked once. A safe deferral
     may open in a visible window. With ``bind``, the address must be reserved
