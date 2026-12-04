@@ -27,9 +27,15 @@ from dj_digger.state import TrackState
 
 @pytest.fixture(scope='module')
 def app():
+    from PySide6.QtGui import QFontDatabase
     from PySide6.QtQuickControls2 import QQuickStyle
     QQuickStyle.setStyle('Basic')
-    return QGuiApplication.instance() or QGuiApplication([])
+    application = QGuiApplication.instance() or QGuiApplication([])
+    if sys.platform == 'win32' and application.platformName() == 'offscreen' and not QFontDatabase.families():
+        # Without a font the offscreen plugin measures every glyph as a full-width square.
+        font = Path(os.environ['WINDIR']) / 'Fonts/segoeui.ttf'
+        assert QFontDatabase.addApplicationFont(str(font)) >= 0
+    return application
 
 
 def row(key, title, bpm=120):
@@ -291,17 +297,24 @@ def test_shutdown_dismisses_pending_confirmation(backend):
     assert question['id'] not in worker.questions
 
 
-@pytest.mark.parametrize('failure', [None, 'window', 'services'])
-def test_gui_startup_boundaries_with_temporary_state(tmp_path, failure):
-    import re
-
+def isolated_desktop_paths(tmp_path):
     env = dict(os.environ, HOME=str(tmp_path), USERPROFILE=str(tmp_path),
                LOCALAPPDATA=str(tmp_path / 'local'), APPDATA=str(tmp_path / 'roaming'),
                QT_QPA_PLATFORM='offscreen')
     for name in ('XDG_DATA_HOME', 'XDG_CONFIG_HOME', 'XDG_CACHE_HOME', 'XDG_STATE_HOME'):
         env[name] = str(tmp_path / name)
+    log_dir = tmp_path / 'local/dj-digger/Logs' if sys.platform == 'win32' else (
+        tmp_path / 'Library/Logs/dj-digger' if sys.platform == 'darwin' else Path(env['XDG_STATE_HOME']) / 'dj-digger')
+    return env, log_dir
+
+
+@pytest.mark.parametrize('failure', [None, 'window', 'services'])
+def test_gui_startup_boundaries_with_temporary_state(tmp_path, failure):
+    import re
+
+    env, log_dir = isolated_desktop_paths(tmp_path)
     source = """
-import sys
+import logging, sys
 from functools import partial
 from dj_digger.gui import main
 
@@ -314,18 +327,21 @@ if sys.argv[1] == 'window':
 elif sys.argv[1] == 'services':
     from dj_digger.gui import backend
     backend.Backend = partial(backend.Backend, services_factory=fail)
-raise SystemExit(main())
+code = main()
+logging.getLogger('urllib3.connectionpool').warning('dependency-after-exit')
+raise SystemExit(code)
 """
     command = [sys.executable, '-c', source, failure or 'success', '--smoke-test']
     result = subprocess.run(command, env=env, text=True, capture_output=True, timeout=20)
     assert result.returncode == (1 if failure == 'window' else 0), result.stderr
     for error in ('TypeError', 'ReferenceError', 'failed to load'):
         assert error not in result.stderr, result.stderr
-    if failure is None:
-        assert json.loads((Path(env['XDG_CONFIG_HOME']) / 'dj-digger/gui.json').read_text())['theme'] == 'system'
-    log_dir = tmp_path / 'local/dj-digger/Logs' if sys.platform == 'win32' else (
-        tmp_path / 'Library/Logs/dj-digger' if sys.platform == 'darwin' else Path(env['XDG_STATE_HOME']) / 'dj-digger')
     log = ''.join(path.read_text(encoding='utf-8') for path in (log_dir / 'daily').glob('*.log'))
+    if failure is None:
+        config = Path(env['XDG_CONFIG_HOME']) / 'dj-digger'
+        assert json.loads((config / 'gui.json').read_text())['theme'] == 'system'
+        assert json.loads((config / 'config.json').read_text())['log_level'] == 'INFO'
+        assert 'Starting dj-digger' in log and 'dependency' not in log
     assert 'SYNTHETIC_PRIVATE_STARTUP_DETAIL' not in log + result.stderr
     phases = ['window'] if failure == 'window' else ['window', 'services']
     for phase in phases:
@@ -337,17 +353,11 @@ raise SystemExit(main())
     assert 'Stopping dj-digger; uptime=' in log
 
 
-@pytest.mark.parametrize('saved', [None, 'WARNING'])
-def test_fresh_gui_startup_uses_the_saved_log_level(tmp_path, saved):
-    env = dict(os.environ, HOME=str(tmp_path), USERPROFILE=str(tmp_path),
-               LOCALAPPDATA=str(tmp_path / 'local'), APPDATA=str(tmp_path / 'roaming'),
-               QT_QPA_PLATFORM='offscreen')
-    for name in ('XDG_DATA_HOME', 'XDG_CONFIG_HOME', 'XDG_CACHE_HOME', 'XDG_STATE_HOME'):
-        env[name] = str(tmp_path / name)
+def test_fresh_gui_startup_uses_the_saved_log_level(tmp_path):
+    env, log_dir = isolated_desktop_paths(tmp_path)
     config = Path(env['XDG_CONFIG_HOME']) / 'dj-digger/config.json'
-    if saved:
-        config.parent.mkdir(parents=True)
-        config.write_text(json.dumps({'log_level': saved, 'onboarded': True}))
+    config.parent.mkdir(parents=True)
+    config.write_text(json.dumps({'log_level': 'WARNING', 'onboarded': True}))
     source = """
 import logging, sys
 from dj_digger.gui import main
@@ -357,12 +367,10 @@ raise SystemExit(code)
 """
     result = subprocess.run([sys.executable, '-c', source, '--smoke-test'], env=env, text=True, capture_output=True, timeout=20)
     assert result.returncode == 0, result.stderr
-    log_dir = tmp_path / 'local/dj-digger/Logs' if sys.platform == 'win32' else (
-        tmp_path / 'Library/Logs/dj-digger' if sys.platform == 'darwin' else Path(env['XDG_STATE_HOME']) / 'dj-digger')
     log = ''.join(path.read_text(encoding='utf-8') for path in (log_dir / 'daily').glob('*.log'))
-    assert ('Starting dj-digger' in log, 'Desktop startup ended' in log, 'Stopping dj-digger' in log) == ((not saved,) * 3)
+    assert not any(marker in log for marker in ('Starting dj-digger', 'Desktop startup ended', 'Stopping dj-digger'))
     assert 'dependency' not in log
-    assert json.loads(config.read_text())['log_level'] == (saved or 'INFO')
+    assert json.loads(config.read_text())['log_level'] == 'WARNING'
 
 
 def test_finished_progress_emits_redraw_even_if_row_data_is_unchanged(app):

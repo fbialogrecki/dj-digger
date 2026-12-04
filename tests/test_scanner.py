@@ -7,6 +7,8 @@ import threading
 from contextlib import closing
 from pathlib import Path
 
+from conftest import make_symlink
+
 from dj_digger import clipboard, scanner
 from dj_digger.clipboard import copy_to_clipboard
 from dj_digger.db import Database
@@ -170,20 +172,22 @@ def test_non_audio_files_are_not_stated(tmp_path: Path, monkeypatch) -> None:
     assert not any(path.endswith(".jpg") for path in stated)
 
 
-def test_an_unreadable_folder_is_reported_not_swallowed(tmp_path: Path) -> None:
-    if os.name == "nt" or os.geteuid() == 0:
-        return  # root reads everything; nothing to assert
+def test_an_unreadable_folder_is_reported_not_swallowed(tmp_path: Path, monkeypatch) -> None:
     music = tmp_path / "Music"
     locked = music / "locked"
     locked.mkdir(parents=True)
     (music / "Artist - Song.mp3").write_text("audio", encoding="utf-8")
-    locked.chmod(0o000)
-    try:
-        local = LocalScanner(directories=[music], db=Database(tmp_path / "test.db"))
-        assert local.scan() == 1
-        assert local.errors and "locked" in local.errors[0]
-    finally:
-        locked.chmod(0o700)
+    scandir = os.scandir
+
+    def deny_locked(path):
+        if path == locked or path == str(locked):
+            raise PermissionError(13, "Permission denied", str(locked))
+        return scandir(path)
+
+    monkeypatch.setattr(os, "scandir", deny_locked)
+    local = LocalScanner(directories=[music], db=Database(tmp_path / "test.db"))
+    assert local.scan() == 1
+    assert local.errors and "locked" in local.errors[0]
 
 
 def test_a_symlinked_folder_is_still_walked(tmp_path: Path) -> None:
@@ -192,7 +196,7 @@ def test_a_symlinked_folder_is_still_walked(tmp_path: Path) -> None:
     (real / "Artist - Song.mp3").write_text("audio", encoding="utf-8")
     music = tmp_path / "Music"
     music.mkdir()
-    (music / "linked").symlink_to(real, target_is_directory=True)
+    make_symlink(music / "linked", real, target_is_directory=True)
 
     local = LocalScanner(directories=[music], db=Database(tmp_path / "test.db"))
     assert local.scan() == 1

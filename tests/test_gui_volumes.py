@@ -1,4 +1,6 @@
 """Offline desktop contracts for device rows, requests and Preferences."""
+import json
+import os
 import queue
 import threading
 import time
@@ -331,7 +333,9 @@ def test_qml_cold_inventory_keeps_verified_local_actions_available(app, tmp_path
     from tests.test_gui_preferences import Window
 
     home = tmp_path / 'home'
-    local, disk, unknown = home / 'Legacy ', tmp_path / 'Drive', tmp_path / 'Unknown'
+    # Win32 strips trailing spaces from real directory names.
+    local = home / ('Legacy folder' if os.name == 'nt' else 'Legacy ')
+    disk, unknown = tmp_path / 'Drive', tmp_path / 'Unknown'
     # The original mount is gone. The same spelling now points to an ordinary system directory.
     bound = home / 'Saved from disk'
     for folder in (local, bound, disk, unknown, home / 'Downloads', home / 'Music'):
@@ -477,7 +481,7 @@ def test_qml_local_folder_click_unfolds_when_child_scan_finishes(app, tmp_path, 
         ui.item('root-music').forceActiveFocus()
         QTest.keyClick(ui.window, Qt.Key_Right)
 
-        branch_name, child_name = 'directory-' + str(branch), 'directory-' + str(child)
+        branch_name, child_name = 'directory-' + branch.as_posix(), 'directory-' + child.as_posix()
         def visible(name):
             return (item := ui.item(name)) is not None and item.isVisible()
 
@@ -487,7 +491,7 @@ def test_qml_local_folder_click_unfolds_when_child_scan_finishes(app, tmp_path, 
         assert not row.property('hasChildren') and not visible(child_name)
         point = row.mapToScene(QPointF(row.width() / 2, row.height() / 2)).toPoint()
         QTest.mouseClick(ui.window, Qt.LeftButton, pos=point)
-        assert [value for action, value in calls if action == 'folder'] == [{'path': str(branch), 'offset': 0}]
+        assert [value for action, value in calls if action == 'folder'] == [{'path': branch.as_posix(), 'offset': 0}]
         release.set()
         wait(lambda: visible(child_name))
     finally:
@@ -608,7 +612,7 @@ def test_qml_device_rows_detached_pins_menus_and_stale_tokens(app, tmp_path, mon
         assert calls[-1] == ('folder', dict(path=device, offset=250, token='dev'))
 
         # A legacy path pin on a recognised device offers explicit binding through its route.
-        qml(f'root.folderMenuAt("{legacy}", desktop.directoryRoots.find(r => r.pin === "{legacy}"))')
+        qml(f'root.folderMenuAt({json.dumps(legacy)}, desktop.directoryRoots.find(r => r.pin === {json.dumps(legacy)}))')
         assert 'Pin to this device' in visible_entries() and 'Unpin folder' in visible_entries()
         qml('folderMenu.itemAt(10).triggered(); folderMenu.close()')
         assert calls[-1] == ('pin', dict(path=legacy, token='leg'))
@@ -622,7 +626,7 @@ def test_qml_device_rows_detached_pins_menus_and_stale_tokens(app, tmp_path, mon
         assert find('directory-' + child).isVisible() and live.hasActiveFocus()
 
         # The device goes away while its menu is open: the menu closes and a late trigger sends nothing.
-        qml(f'root.folderMenuAt("{device}", desktop.directoryRoots.find(r => r.kind === "device"))')
+        qml(f'root.folderMenuAt({json.dumps(device)}, desktop.directoryRoots.find(r => r.kind === "device"))')
         assert qml('folderMenu.token') == 'dev' and qml('folderMenu.visible')
         bridge.receive('sidebar', dict(sidebar, volumes=[]))
         assert not qml('folderMenu.visible')

@@ -301,7 +301,7 @@ const workerTimers = new Set();
 
 async function start(fake = fakeBrowser(), desktopTimeout = 20000) {
   const sandbox = {
-    browser: fake.api, console, URL, Promise, Date, clearTimeout, AbortController, JSON,
+    browser: fake.api, console, URL, Promise, Date: fake.clock ?? Date, clearTimeout, AbortController, JSON,
     setTimeout(fn, ms) {
       const timer = setTimeout(fn, ms === 20000 ? desktopTimeout : ms);
       workerTimers.add(timer);
@@ -492,7 +492,8 @@ async function testPlaylistWrite() {
 
 // The production worker drives the removal phases; real DOM behaviour is in test_webext_soundcloud_chromium.py.
 async function testPlaylistRemove() {
-  const x = await start();
+  const clock = class extends Date {};
+  const x = await start({ ...fakeBrowser(), clock });
   x.user.window = 80;
   x.wins.add(80);
   x.newTab(80);
@@ -549,18 +550,17 @@ async function testPlaylistRemove() {
   assert.deepEqual(log, ["inject", "more", "menu", "row", "confirm"]);
 
   // An unconfirmed toggle times out in the read-only phase; the row is never clicked twice.
-  const now = Date.now;
   let skew = 0;
   x.api.scripting.executeScript = ((run) => async (call) => {
     if (call.args?.[1] === "confirm") skew += 5000;
     return run(call);
   })(x.api.scripting.executeScript);
-  Date.now = () => now() + skew;
+  clock.now = () => Date.now() + skew;
   reset({ more: [{ next: "menu" }], menu: [{ next: "row" }], row: [{ next: "confirm" }] });
   try {
     assert.equal((await remove(request, 6000)).error.code, "unconfirmed");
   } finally {
-    Date.now = now;
+    delete clock.now;
   }
   assert.equal(log.filter(phase => phase === "row").length, 1);
   assert.ok(log.slice(log.indexOf("row") + 1).every(phase => phase === "confirm"));
@@ -912,11 +912,7 @@ async function testSoundCloudConsent() {
   assert.doesNotMatch(x.events("tab.updated").at(-1).url, /CHALLENGE|STATE/);
 }
 
-(async () => {
-  await testSoundCloudConsent();
-  await testPlaylistWrite();
-  await testPlaylistRemove();
-  await testHandoff();
+async function testBrowserSessions() {
   // two sessions, two windows; neither opening closes the other
   let x = await start();
   const a = (await x.call("window.open", { visible: false })).result.windowId;
@@ -1019,9 +1015,11 @@ async function testSoundCloudConsent() {
   x.e["permissions.onAdded"].fire({ origins: ["https://secure.soundcloud.com/*"] });
   await tick();
   assert.deepEqual(x.events("permissions").at(-1), { event: "permissions", granted: true, soundcloudConsent: true });
+}
 
+async function testNavigation() {
   // an aborted navigation superseded by the site's next one that loads is a success (Beatport)
-  x = await start();
+  const x = await start();
   const nw = (await x.call("window.open", {})).result.windowId;
   const nt = (await x.call("tab.new", { windowId: nw })).result.tabId;
   const going = x.call("tab.goto", { tabId: nt, url: "https://www.beatport.com/track/a/1" });
@@ -1100,9 +1098,11 @@ async function testSoundCloudConsent() {
     "https://bandcamp.com/cart/checkout_start?x=1"]) {
     assert.equal((await x.call("tab.goto", { tabId: nt, url })).error.code, "forbidden", url);
   }
+}
 
+async function testDownloadsAndPanel() {
   // a download from a CDN webRequest never saw is the own tab's whose origin is its referrer
-  x = await start();
+  let x = await start();
   const w = (await x.call("window.open", {})).result.windowId;
   const gate = (await x.call("tab.new", { windowId: w })).result.tabId;
   x.tabs.get(gate).url = "https://hypeddit.com/1rjvpc";
@@ -1693,10 +1693,19 @@ async function testSoundCloudConsent() {
   await tick();
   assert.deepEqual([x.session.djdStatus.connected, x.session.djdStatus.missing], [true, undefined]);
   assert.equal(await gone("Native host has exited."), false);
-  console.log("ok");
-})().catch((error) => {
-  console.error(error);
-  process.exitCode = 1;
-}).finally(() => {
+}
+
+// Each group owns its browser state and clocks, so their real waiting periods can overlap.
+Promise.allSettled([
+  testSoundCloudConsent(), testPlaylistWrite(), testPlaylistRemove(), testHandoff(),
+  testBrowserSessions(), testNavigation(), testDownloadsAndPanel(),
+]).then(results => {
   for (const timer of workerTimers) clearTimeout(timer);
+  for (const result of results) {
+    if (result.status === "rejected") {
+      console.error(result.reason);
+      process.exitCode = 1;
+    }
+  }
+  if (!process.exitCode) console.log("ok");
 });

@@ -8,8 +8,8 @@ from dj_digger import beats
 from dj_digger.beats import GENERIC, KickEnergy
 
 
-def levels(audio, energy=None, start=0.0, chunk=4410, keep=1000.):
-    """(times, levels) of every 10 ms the analysis published, fed like the player feeds it."""
+def levels(audio, energy=None, start=0.0, chunk=RATE, keep=1000.):
+    """Every 10 ms level from the detector, feeding half-second stereo blocks by default."""
     energy = energy or KickEnergy()
     for offset in range(0, len(audio), chunk):
         energy.feed(audio[offset:offset + chunk], start + offset / 2 / RATE)
@@ -51,9 +51,10 @@ def test_kicks_are_brightest_and_the_bass_between_them_glows_dimmer(bass, kick):
     audio, kicks = song(bass, kick)
     times, values = levels(audio)
     assert np.percentile(at_kicks(times, values, kicks), 10) >= KICK_LEVEL.get((bass, kick), .9)
-    assert between_kicks(times, values, kicks).max() <= LEAK.get((bass, kick), .45)
+    between = between_kicks(times, values, kicks).max()
+    assert between <= LEAK.get((bass, kick), .45)
     if bass in ('none', 'rolling', 'sidechained sub') and kick != '808':
-        assert between_kicks(times, values, kicks).max() <= .15  # Held or quick bass stays near dark.
+        assert between <= .15  # Held or quick bass stays near dark.
 
 
 @pytest.mark.parametrize('bass', ['offbeat', 'one plucked note', 'rolling', 'sidechained sub', 'walking'])
@@ -111,8 +112,7 @@ def test_the_level_peaks_on_the_kick():
 
 def test_a_quieter_section_recovers_within_two_bars():
     loud, kicks = song('offbeat', bars=6)
-    quiet, _ = song('offbeat', bars=6)
-    quiet = array.array('h', (np.frombuffer(quiet, dtype=np.int16) * 10 ** (-9 / 20)).astype(np.int16).tobytes())
+    quiet = array.array('h', (np.frombuffer(loud, dtype=np.int16) * 10 ** (-9 / 20)).astype(np.int16).tobytes())
     offset = len(loud) / 2 / RATE
     times, values = levels(loud + quiet)
     later = at_kicks(times, values, [offset + k for k in kicks])

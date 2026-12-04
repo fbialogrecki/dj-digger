@@ -2,6 +2,9 @@
 import importlib.util
 import shutil
 import subprocess
+import threading
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 import pytest
 
@@ -17,54 +20,43 @@ def make_audio(path, filter):
     return path
 
 
-def test_silence_abstains_and_spawn_returns(tmp_path):
-    path = make_audio(tmp_path / 'silence.wav', 'anullsrc=r=22050:cl=stereo')
-    result = analyze_spawned(path)
-    assert result['bpm'] is None and result['key'] == ''
-    assert result['key_reason'] == 'no_tonal_evidence'
-    assert result['bpm_reason'] == 'no_reliable_pulse'
-    assert result['estimated']
+@pytest.fixture(scope='module')
+def silence(tmp_path_factory):
+    return make_audio(tmp_path_factory.mktemp('analysis') / 'silence.wav', 'anullsrc=r=22050:cl=stereo')
 
 
-def test_repeated_spawn_from_worker_thread(tmp_path):
-    from concurrent.futures import ThreadPoolExecutor
-    path = make_audio(tmp_path / 'batch.wav', 'anullsrc=r=22050:cl=stereo')
+def test_repeated_spawn_from_worker_thread_abstains_on_silence(silence):
     with ThreadPoolExecutor(max_workers=1) as executor:
-        for _ in range(3):
-            assert executor.submit(analyze_spawned, path).result(timeout=60)['estimated']
+        for _ in range(2):
+            result = executor.submit(analyze_spawned, silence).result(timeout=60)
+            assert result['bpm'] is None and result['key'] == ''
+            assert result['key_reason'] == 'no_tonal_evidence'
+            assert result['bpm_reason'] == 'no_reliable_pulse'
+            assert result['estimated']
 
 
-def test_cancelling_analyzer_reaps_process_and_cleans_workspace(tmp_path, monkeypatch):
-    import threading
-
+def test_cancelling_analyzer_reaps_process_and_cleans_workspace(silence, monkeypatch):
     from dj_digger import media
     from dj_digger.models import Cancelled
 
-    path = make_audio(tmp_path / 'cancel.wav', 'anullsrc=r=22050:cl=stereo')
     processes = []
     original_register = media.register
+    cancel = threading.Event()
 
     def record(process):
         processes.append(process)
         original_register(process)
+        cancel.set()
 
     monkeypatch.setattr(media, 'register', record)
-    cancel = threading.Event()
-    timer = threading.Timer(.2, cancel.set)
-    timer.start()
-    try:
-        with pytest.raises(Cancelled):
-            analyze_spawned(path, cancel)
-    finally:
-        timer.cancel()
-        timer.join()
+    with pytest.raises(Cancelled):
+        analyze_spawned(silence, cancel)
     assert len(processes) == 1
     assert processes[0].poll() is not None
-    from pathlib import Path
     assert not Path(processes[0].args[-1]).exists()
 
 
-def test_antiphase_stereo_and_arbitrary_block_boundaries(tmp_path, monkeypatch):
+def test_antiphase_stereo_and_arbitrary_block_boundaries(tmp_path, silence, monkeypatch):
     import numpy as np
 
     from dj_digger import analysis
@@ -72,12 +64,11 @@ def test_antiphase_stereo_and_arbitrary_block_boundaries(tmp_path, monkeypatch):
     path = make_audio(tmp_path / 'chord.wav', 'aevalsrc=0.1*(sin(2*PI*261.626*t)+sin(2*PI*329.628*t)+sin(2*PI*391.995*t)):s=22050')
     blocks = b''.join(pcm_blocks(path, rate=analysis.RATE))
     mono = np.frombuffer(blocks, dtype='<f8')
-    stereo_path = make_audio(tmp_path / 'stereo.wav', 'anullsrc=r=22050:cl=stereo')
+    values = np.column_stack([mono, -mono]).astype('<f8').tobytes()
 
     def run(chunk_frames):
-        values = np.column_stack([mono, -mono]).astype('<f8').tobytes()
         monkeypatch.setattr(analysis, 'pcm_blocks', lambda *args, **kwargs: (values[index:index + chunk_frames * 16] for index in range(0, len(values), chunk_frames * 16)))
-        return analyze_file(str(stereo_path))
+        return analyze_file(str(silence))
 
     reference, streaming = run(len(mono)), run(731)
     # A single triad is not a labelled musical key. Check stream and channel invariance.

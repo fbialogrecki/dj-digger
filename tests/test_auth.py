@@ -2,6 +2,7 @@ import json
 import os
 from contextlib import contextmanager
 from threading import Event
+from unittest.mock import Mock
 
 import pytest
 from conftest import FakeResponse
@@ -59,6 +60,10 @@ def _browser(monkeypatch, context):
         yield context
 
     monkeypatch.setattr(auth.webpage, "session", session)
+    # Each poll reads the next scripted browser state. An unexpected extra poll fails.
+    cancel = Event()
+    monkeypatch.setattr(cancel, "wait", Mock(side_effect=[False] * 3))
+    monkeypatch.setattr(auth, "Event", lambda: cancel)
     return opened
 
 
@@ -225,7 +230,7 @@ def test_a_token_already_in_the_browser_is_saved_without_showing_a_window(monkey
     opened = _browser(monkeypatch, context)
     _verify(monkeypatch, {"secret-token"}, saved)
 
-    result = auth.login_with_browser("client", cancel=Event())
+    result = auth.login_with_browser("client")
 
     assert result == ("secret-token", "DJ", 7)
     assert saved == [("secret-token", "DJ", 7)]
@@ -247,7 +252,7 @@ def test_browser_login_reads_only_oauth_token_after_the_sign_in_page(monkeypatch
     opened = _browser(monkeypatch, context)
     _verify(monkeypatch, {"secret-token"}, saved)
 
-    result = auth.login_with_browser("client", cancel=Event())
+    result = auth.login_with_browser("client")
 
     assert result == ("secret-token", "DJ", 7)
     assert saved == [("secret-token", "DJ", 7)]
@@ -261,7 +266,7 @@ def test_a_rejected_browser_token_is_ignored_until_login_changes_it(monkeypatch)
     _browser(monkeypatch, context)
     _verify(monkeypatch, {"working"}, saved)
 
-    result = auth.login_with_browser("client", cancel=Event(), status=messages.append)
+    result = auth.login_with_browser("client", status=messages.append)
 
     assert result == ("working", "DJ", 7)
     assert saved == [("working", "DJ", 7)]
@@ -276,7 +281,7 @@ def test_a_token_rejected_after_sign_in_is_reported_and_not_retried(monkeypatch)
     _browser(monkeypatch, context)
     _verify(monkeypatch, {"working"}, saved)
 
-    result = auth.login_with_browser("client", cancel=Event(), status=messages.append)
+    result = auth.login_with_browser("client", status=messages.append)
 
     assert result[0] == "working"
     assert sum("no longer valid" in message for message in messages) == 1
@@ -303,12 +308,8 @@ def test_closing_the_sign_in_tab_or_window_stops_the_wait(monkeypatch, what):
 
     _browser(monkeypatch, Context())
     monkeypatch.setattr(auth, "save_token", lambda *_args: pytest.fail("nothing to save"))
-    started = auth.time.monotonic()
-
     with pytest.raises(auth.SoundCloudAuthError, match="sign-in tab was closed; no credentials were saved"):
         auth.login_with_browser("client", timeout=300)
-
-    assert auth.time.monotonic() - started < 5  # not the five-minute timeout
 
 
 def test_a_token_that_appears_as_the_tab_closes_is_still_used(monkeypatch):

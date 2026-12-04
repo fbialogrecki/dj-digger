@@ -13,7 +13,7 @@ app = test_gui.app
 
 
 def test_focus_ring_toasts_banner_start_state_and_high_contrast(app, tmp_path, monkeypatch):
-    from PySide6.QtCore import Qt, QUrl
+    from PySide6.QtCore import SIGNAL, Qt, QUrl
     from PySide6.QtGui import QGuiApplication
     from PySide6.QtQml import QQmlApplicationEngine, QQmlEngine, QQmlExpression
     from PySide6.QtQuick import QQuickItem
@@ -53,7 +53,6 @@ def test_focus_ring_toasts_banner_start_state_and_high_contrast(app, tmp_path, m
         def qml(expression):
             return QQmlExpression(QQmlEngine.contextForObject(window), window, expression).evaluate()[0]
         def settle():
-            QTest.qWait(50)
             painted = QSignalSpy(window.frameSwapped)
             window.update()
             assert painted.wait(3000)
@@ -113,9 +112,14 @@ def test_focus_ring_toasts_banner_start_state_and_high_contrast(app, tmp_path, m
         qml('root.copied(desktop.copy())')
         assert qml('toastModel.count') == 1 and qml('toastModel.get(0).text') == 'Copied to the clipboard'
         assert QGuiApplication.clipboard().text().endswith('Alpha')
-        # The toast goes by itself.
-        QTest.qWait(3300)
-        assert qml('toastModel.count') == 0
+        # Check the shipped lifetime, then let the same timer expire on the next tick.
+        settle()
+        toast = qml('toastList.itemAtIndex(0)')
+        timer, = [child for child in toast.children() if child.inherits('QQmlTimer')]
+        assert timer.property('running') and timer.property('interval') == 3000
+        expired = QSignalSpy(qml('toastModel'), SIGNAL('countChanged()'))
+        timer.setProperty('interval', 1)
+        assert expired.wait(3000) and qml('toastModel.count') == 0
         # Disabled text reads clearly dimmer than secondary text in every theme.
         for theme in ('dark', 'light', 'contrast'):
             window.setProperty('themeChoice', theme)

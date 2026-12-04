@@ -7,6 +7,7 @@ the selectors run against real markup; nothing here opens a browser.
 import asyncio
 import json
 import re
+from functools import cache, lru_cache
 from pathlib import Path
 from time import monotonic
 from types import SimpleNamespace
@@ -28,6 +29,11 @@ RELEASE = f"{BASE}/release/test-release/9001"
 TRACK = f"{BASE}/track/signal/100001"
 CART = f"{BASE}/cart/cart/111"
 LOGIN = f"{BASE}/?next=/cart"
+
+
+@cache
+def fixture_html(name):
+    return (FIXTURES / name).read_text(encoding="utf-8")
 
 
 class Loc:
@@ -99,11 +105,10 @@ class Shop:
             self.in_cart = self.in_cart or self.update_cart
 
     def html(self, url):
-        read = lambda name: (FIXTURES / name).read_text(encoding="utf-8")  # noqa: E731
         if url == RELEASE:
-            return read("release_page.html")
+            return fixture_html("release_page.html")
         if url == TRACK:
-            text = read("track_page.html").replace("Price: $1.49", f"Price: {self.price}", 1)
+            text = fixture_html("track_page.html").replace("Price: $1.49", f"Price: {self.price}", 1)
             if self.in_cart:  # the control then names no price; the page data still does
                 text = text.replace(
                     f"Add track 'Signal' (Original Mix) by Test Artist to cart. Price: {self.price}",
@@ -114,13 +119,15 @@ class Shop:
                                     "<button>Cancel</button></div></body>", 1)
             return text.replace("Open cart, 0 items", f"Open cart, {self.count} items")
         if url == CART:
-            return read("cart_page.html" if self.in_cart else "cart_page_without_item.html")
+            return fixture_html("cart_page.html" if self.in_cart else "cart_page_without_item.html")
         return "<html><body><a data-testid='header-login-button'>Log in</a></body></html>"
 
 
 class FakePage:
     def __init__(self, shop, url="about:blank"):
         self.shop, self.url, self.reads = shop, url, 0
+        # Locators read the same DOM until a click, fill or navigation changes its HTML.
+        self._parse = lru_cache(maxsize=1)(BeautifulSoup)
 
     @property
     def cart_loaded(self):
@@ -140,13 +147,13 @@ class FakePage:
         if css == beatport.CART_LINK and not self.cart_loaded:
             self.reads += 1
             html = re.sub(r"Open cart, \d+ items", "Open cart, 0 items", html)
-        return Loc(self, BeautifulSoup(html, "html.parser").select(css))
+        return Loc(self, self._parse(html, "html.parser").select(css))
 
     async def bring_to_front(self):
         pass
 
     def _soup(self):
-        return BeautifulSoup(self.shop.html(self.url), "html.parser")
+        return self._parse(self.shop.html(self.url), "html.parser")
 
     def get_by_text(self, pattern, exact=False):
         return Loc(self, [el.parent for el in self._soup().find_all(string=pattern)])
@@ -155,8 +162,7 @@ class FakePage:
         return Loc(self, [el for el in self._soup().find_all(role) if el.get_text(strip=True) == name])
 
 
-@pytest.fixture(autouse=True)
-def quick_and_private(monkeypatch):
+def use_fake_store_clock(monkeypatch):
     elapsed = 0.0
 
     async def sleep(seconds):
@@ -174,6 +180,11 @@ def quick_and_private(monkeypatch):
         monkeypatch.setattr(adapter, "time", clock)
         monkeypatch.setattr(adapter, "asyncio", SimpleNamespace(sleep=sleep, wait_for=asyncio.wait_for))
     monkeypatch.setattr(bandcamp_adapter, "save_cart_diagnostics", no_diagnostics)
+
+
+@pytest.fixture(autouse=True)
+def quick_and_private(monkeypatch):
+    use_fake_store_clock(monkeypatch)
 
 
 def resolve(shop, url, title="Signal"):

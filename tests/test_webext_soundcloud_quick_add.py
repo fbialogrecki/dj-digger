@@ -8,7 +8,7 @@ performs is a write and is counted; the panel and its server are fixtures, not S
 import time
 
 import pytest
-from test_webext_soundcloud_waveform import PAGES, Page
+from test_webext_soundcloud_waveform import PAGES, Page, with_and_without_extension
 from test_webext_soundcloud_waveform import chromium as chromium
 
 STREAM = "https://soundcloud.com/fixture-quick"
@@ -128,6 +128,7 @@ def choose_first(page):
     click(page, ".modal__closeButton")
 
 
+@with_and_without_extension
 def test_first_click_is_the_normal_panel_then_quick_add_with_change(stream):
     page, extension = stream
     choose_first(page)
@@ -153,9 +154,7 @@ def test_first_click_is_the_normal_panel_then_quick_add_with_change(stream):
 
 @pytest.mark.parametrize("case", ["duplicate", "other-account", "unavailable", "server-failed", "unknown-state"])
 def test_quick_add_doubt_leaves_the_normal_panel(stream, case):
-    page, extension = stream
-    if not extension:
-        pytest.skip("needs the extension")
+    page, _ = stream
     choose_first(page)
     page.js({
         "duplicate": f"host.members.b = ['{P1}']",
@@ -184,18 +183,14 @@ def test_quick_add_doubt_leaves_the_normal_panel(stream, case):
 
 
 def test_untrusted_clicks_never_quick_add(stream):
-    page, extension = stream
-    if not extension:
-        pytest.skip("needs the extension")
+    page, _ = stream
     choose_first(page)
     page.js("document.querySelector('[data-track=\"b\"]').click(); true")  # the page itself
     assert settle(page, 1) == [["a", P1, "add"]] and page.js(PANEL)
 
 
 def test_quick_add_in_another_language(stream):
-    page, extension = stream
-    if not extension:
-        pytest.skip("needs the extension")
+    page, _ = stream
     page.js("host.lang = 'en'; true")
     choose_first(page)
     click(page, '[data-track="b"]')
@@ -205,9 +200,7 @@ def test_quick_add_in_another_language(stream):
 
 @pytest.mark.parametrize("lang", ["pl", "en"])
 def test_new_layout_plus_in_the_frame_quick_adds(chromium, lang):
-    browser, extension = chromium
-    if not extension:
-        pytest.skip("needs the extension")
+    browser, _ = chromium
     page = Page(browser, NEW)
     page.wait("!!window.host && !!document.getElementById('__WEBI_IFRAME_PRELOADED__').contentDocument?.querySelector('button')")
     if lang == "en":
@@ -224,18 +217,21 @@ def test_new_layout_plus_in_the_frame_quick_adds(chromium, lang):
     assert page.js(NOTICE) == "Dodano do „Pierwsza”"
 
 
-def change(page):
-    """Track b quick-added to Pierwsza by this page, then the notice's Zmień."""
+def quick_add_b(page):
     choose_first(page)
     click(page, '[data-track="b"]')
-    assert settle(page, 1) == ADDED
+    page.wait("!!document.querySelector('.djd-notice button')")
+    assert page.js("host.writes") == ADDED
+
+
+def change(page):
+    """Track b quick-added to Pierwsza by this page, then the notice's Zmień."""
+    quick_add_b(page)
     click(page, ".djd-notice button")
 
 
 def test_change_never_writes_for_another_tracks_panel(stream):
-    page, extension = stream
-    if not extension:
-        pytest.skip("needs the extension")
+    page, _ = stream
     page.js(f"host.members.c = ['{P1}']; host.slow.b = 600; true")  # b's panel loads late; c is already in Pierwsza
     change(page)
     click(page, '[data-track="c"]')  # meanwhile the user opens c's panel instead
@@ -247,9 +243,7 @@ def test_change_never_writes_for_another_tracks_panel(stream):
 
 
 def test_a_click_during_the_hidden_wait_shows_the_normal_panel(stream):
-    page, extension = stream
-    if not extension:
-        pytest.skip("needs the extension")
+    page, _ = stream
     choose_first(page)
     page.js("host.slow.b = 1000; true")
     click(page, '[data-track="b"]')  # quick add waits for b's panel, hidden
@@ -259,12 +253,8 @@ def test_a_click_during_the_hidden_wait_shows_the_normal_panel(stream):
 
 
 def test_change_ignores_a_panel_requested_before_it(stream):
-    page, extension = stream
-    if not extension:
-        pytest.skip("needs the extension")
-    choose_first(page)
-    click(page, '[data-track="b"]')
-    assert settle(page, 1) == ADDED
+    page, _ = stream
+    quick_add_b(page)
     page.js(f"host.members.c = ['{P1}']; host.queue = true; host.slow.c = 400; host.slow.b = 3000; true")
     click(page, '[data-track="c"]')  # c's panel is still loading when the user clicks b's Zmień
     click(page, ".djd-notice button")
@@ -277,9 +267,7 @@ def test_change_ignores_a_panel_requested_before_it(stream):
 @pytest.mark.parametrize("case", ["slow-panel", "close", "own-toggle", "unconfirmed", "remove-fails", "account", "route",
                                   "replaced", "account-while-loading", "route-while-loading", "replaced-while-loading"])
 def test_change_moves_only_after_the_same_panels_confirmed_choice(stream, case):
-    page, extension = stream
-    if not extension:
-        pytest.skip("needs the extension")
+    page, _ = stream
     page.js({"remove-fails": "host.failRemove = true", "slow-panel": "host.slow.b = 600"}
             .get(case, "host.slow.b = 600" if case.endswith("-while-loading") else "0") + "; true")
     change(page)

@@ -13,6 +13,7 @@ import threading
 import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
+from functools import partial
 from multiprocessing import connection as mpc
 from pathlib import Path
 
@@ -343,7 +344,9 @@ def test_handoff_timeout_or_disconnect_has_no_replay(listener, address, monkeypa
             assert not client.poll(0.05)
 
 
-def test_handoff_missing_connection_and_invalid_input_are_pre_dispatch(listener, address):
+def test_handoff_missing_connection_and_invalid_input_are_pre_dispatch(listener, address, monkeypatch):
+    # No client is coming. Run the real connection check with an immediate deadline.
+    monkeypatch.setattr(listener, "connection", partial(listener.connection, timeout=0))
     with pytest.raises(link.ExtensionMissing):
         page.hand_off(HANDOFF_URLS, listener=listener)
     with connect(address) as client:
@@ -516,7 +519,7 @@ def test_wrong_authkey_is_rejected(listener, address):
         mpc.Client(address, authkey=b"x" * 32)
     assert listener.connections() == []
     with pytest.raises(link.ExtensionMissing):
-        listener.connection(0.2)
+        listener.connection(0)
 
 
 def test_no_connection_or_no_hello_is_extension_missing(listener, address):
@@ -531,10 +534,11 @@ def test_no_connection_or_no_hello_is_extension_missing(listener, address):
 
 
 def test_protocol_mismatch_asks_for_a_reload(listener, address):
-    client = connect(address, {**HELLO, "protocol": 99})
-    with pytest.raises(link.ExtensionMissing, match="Reload or update"):
-        listener.connection(1)
-    client.close()
+    with connect(address, {**HELLO, "protocol": 99}):
+        with listener._cond:
+            assert listener._cond.wait_for(listener.connections, timeout=3)
+        with pytest.raises(link.ExtensionMissing, match="Reload or update"):
+            listener.connection(0)
 
 
 def test_site_access_follows_the_permissions_event_and_gates_new_sessions(listener, address):

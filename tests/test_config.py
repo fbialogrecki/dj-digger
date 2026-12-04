@@ -1,60 +1,44 @@
 import json
-import tempfile
-from pathlib import Path
 
 import pytest
 
 from dj_digger.config import DEFAULT_COMMENTS, DEFAULT_EMAIL, DEFAULT_NAME, AppConfig
 
 
-def test_app_config_defaults():
-    with tempfile.TemporaryDirectory() as tmpdir:
-        path = Path(tmpdir) / "config.json"
-        config = AppConfig(path)
-        assert config.user_name == DEFAULT_NAME
-        assert config.user_email == DEFAULT_EMAIL
-        assert len(config.custom_comments) > 0
-        assert config.random_comment() in DEFAULT_COMMENTS
-
-def test_app_config_save_load():
-    with tempfile.TemporaryDirectory() as tmpdir:
-        path = Path(tmpdir) / "config.json"
-        config = AppConfig(path)
-        config.user_name = "DJ Test"
-        config.user_email = "test@dj.com"
-        config.custom_comments = ["Super tune!", "Mega banger!"]
-        config.save()
-
-        loaded = AppConfig(path)
-        assert loaded.user_name == "DJ Test"
-        assert loaded.user_email == "test@dj.com"
-        assert loaded.custom_comments == ["Super tune!", "Mega banger!"]
-        assert loaded.random_comment() in ["Super tune!", "Mega banger!"]
-
-
-def test_first_run_is_flagged_only_when_there_was_no_config_file(tmp_path):
-    """The desktop opens Settings on the strength of this flag."""
-
-    # Not config.json: conftest already wrote one there to isolate user data.
+def test_new_profile_defaults_and_first_run(tmp_path):
     path = tmp_path / "fresh-profile.json"
-    assert AppConfig(path).first_run is True
-    assert AppConfig(path).first_run is False, "the first load wrote the file"
+    config = AppConfig(path)
+    assert config.first_run is True
+    assert config.user_name == DEFAULT_NAME
+    assert config.user_email == DEFAULT_EMAIL and DEFAULT_EMAIL.endswith(".invalid")
+    assert not config.has_real_email()
+    assert config.custom_comments and config.random_comment() in DEFAULT_COMMENTS
+    assert config.browser == ""
+    assert config.download_directory.endswith("Downloads")
+    assert AppConfig(path).first_run is False
 
 
-def test_the_default_email_is_not_deliverable_to_anybody():
-    """gates.py posts this to third parties; RFC 2606 reserves .invalid for it."""
+def test_app_config_save_load(tmp_path):
+    path = tmp_path / "config.json"
+    config = AppConfig(path)
+    config.user_name = "DJ Test"
+    config.user_email = "test@dj.com"
+    config.custom_comments = ["Super tune!", "Mega banger!"]
+    config.browser = "firefox"
+    incoming = str(tmp_path / "crates" / "incoming")
+    config.download_directory = incoming
+    config.save()
 
-    assert DEFAULT_EMAIL.endswith(".invalid")
-
-
-def test_a_fresh_profile_does_not_claim_to_have_a_real_email(tmp_path):
-    assert AppConfig(tmp_path / "config.json").has_real_email() is False
+    loaded = AppConfig(path)
+    assert loaded.user_name == "DJ Test"
+    assert loaded.user_email == "test@dj.com"
+    assert loaded.custom_comments == ["Super tune!", "Mega banger!"]
+    assert loaded.random_comment() in loaded.custom_comments
+    assert loaded.browser == "firefox" and loaded.download_directory == incoming
 
 
 def test_the_retired_default_address_is_not_kept(tmp_path):
     """Nobody chose it, and it belongs to a stranger, so it does not survive a load."""
-
-    import json
 
     path = tmp_path / "config.json"
     path.write_text(json.dumps({"user_email": "music.listener@yahoo.com"}), encoding="utf-8")
@@ -63,8 +47,6 @@ def test_the_retired_default_address_is_not_kept(tmp_path):
 
 
 def test_an_address_the_user_chose_is_left_alone(tmp_path):
-    import json
-
     path = tmp_path / "config.json"
     path.write_text(json.dumps({"user_email": "dj@example.com"}), encoding="utf-8")
 
@@ -82,30 +64,6 @@ def test_gate_email_rejects_whitespace_and_malformed_addresses(tmp_path):
 
     config.user_email = "listener+gates@example.com"
     assert config.has_real_email() is True
-
-
-def test_the_browser_choice_round_trips(tmp_path):
-    path = tmp_path / "config.json"
-    config = AppConfig(path)
-    assert config.browser == "", "empty means the system default"
-
-    config.browser = "firefox"
-    config.save()
-
-    assert AppConfig(path).browser == "firefox"
-
-
-def test_the_download_directory_round_trips(tmp_path):
-    """It was ~/Downloads written into the download code in two places."""
-
-    path = tmp_path / "config.json"
-    config = AppConfig(path)
-    assert config.download_directory.endswith("Downloads")
-
-    config.download_directory = str(tmp_path / "crates" / "incoming")
-    config.save()
-
-    assert AppConfig(path).download_directory == str(tmp_path / "crates" / "incoming")
 
 
 def test_an_older_config_without_a_download_directory_still_gets_one(tmp_path):

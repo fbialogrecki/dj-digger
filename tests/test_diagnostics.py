@@ -227,11 +227,13 @@ def test_default_limits_count_utf8_bytes_and_preserve_active_segment(clock, monk
     used = path.stat().st_size
     logger.info('ż' * ((239 - used) // 2) + 'x' * ((239 - used) % 2))
     assert path.stat().st_size == 240
-    header_size = len(setup._segment_header(path.with_name('dj-digger-2026-01-20.1.log'), path.stat()))
-    remaining = 239 - header_size
-    logger.info('ż' * (remaining // 2) + 'a' * (remaining % 2))
+    logger.info('next')
     second = current_log_path()
-    assert second != path and second.stat().st_size == 240
+    assert second != path
+    # Each segment stores its own inode in the header; the digit count can change.
+    remaining = 239 - second.stat().st_size
+    logger.info('ż' * (remaining // 2) + 'a' * (remaining % 2))
+    assert current_log_path() == second and second.stat().st_size == 240
     logger.info('third')
     assert not path.exists()
     assert sum(p.stat().st_size for p in path.parent.glob('*.log')) <= 480

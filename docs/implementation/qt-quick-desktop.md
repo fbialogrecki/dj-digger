@@ -145,7 +145,7 @@ uv run --extra gui python scripts/desktop_benchmark.py
 
 The offline suite also exercises export interruption before and after installation,
 v4 journal migration and report-write failure. The scaling check doubles the export
-from 500 to 1,000 files and compares the bytes of journal SQL and the final report.
+from 32 to 64 files and compares the bytes of journal SQL and the final report.
 It measures logical writes. Actual storage traffic depends on SQLite and the filesystem.
 
 Before treating this as a supported desktop release, verify on real Windows 10 (1809+) and 11,

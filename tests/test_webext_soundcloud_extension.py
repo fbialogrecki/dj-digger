@@ -169,12 +169,16 @@ def run_removal(browser, worker, args):
             new = [t for t in browser.command("Target.getTargets")["targetInfos"]
                    if t["type"] == "page" and t["targetId"] not in tabs
                    and not t["url"].startswith("chrome-extension://")]  # the install's welcome tab can open late
-            assert len(new) == 1
-            page = browser.command("Target.attachToTarget", targetId=new[0]["targetId"], flatten=True)["sessionId"]
-            browser.command("Runtime.enable", page)
-            browser.command("Runtime.addBinding", page, name="report")
-            browser.fulfill(browser.paused.pop())
+            # Fetch can pause the first navigation before getTargets exposes its tab.
+            # Keep the document paused until the click reporter is attached.
+            if new:
+                assert len(new) == 1
+                page = browser.command("Target.attachToTarget", targetId=new[0]["targetId"], flatten=True)["sessionId"]
+                browser.command("Runtime.enable", page)
+                browser.command("Runtime.addBinding", page, name="report")
+                browser.fulfill(browser.paused.pop())
         time.sleep(.05)
+    assert not browser.paused, "the worker finished before its fixture tab became visible"
     return browser.evaluate(worker, "removal"), browser.clicks
 
 
@@ -194,7 +198,8 @@ def test_worker_never_clicks_a_row_that_is_not_a_member(extension):
     browser, worker = extension
     outcome, clicks = run_removal(browser, worker, dict(track=TRACK, account=ACCOUNT, destination=DESTINATION))
     assert outcome == {"error": "unconfirmed"}
-    assert not any("addToPlaylistButton" in c for c in clicks)
+    assert browser.documents == [TRACK]
+    assert clicks == ["sc-button-more", "sc-button-addtoset moreActions__button"]
 
 
 @pytest.mark.parametrize("extension", ["selected"], indirect=True)

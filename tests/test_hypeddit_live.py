@@ -13,8 +13,10 @@ import requests
 from dj_digger import http
 from dj_digger.gates import providers as gates
 
-HYPEDDIT_URLS = (
-    "https://hypeddit.com/sinexvsylum/starryeyed",
+KNOWN_GATE = "https://hypeddit.com/sinexvsylum/starryeyed"
+SHOP_HUB = "https://hypeddit.com/duxnbass/epitome"
+NESTED_GATE_HUB = "https://hypeddit.com/link/ky9i8z"
+PUBLIC_FIXTURES = (
     "https://hypeddit.com/track/xngfus",
     "https://hypeddit.com/track/zrw7vu",
     "https://hypeddit.com/burnarecords/wilfredosempadance4me",
@@ -24,7 +26,6 @@ HYPEDDIT_URLS = (
     "https://hypeddit.com/stave/adeleskyfallstaveedit",
     "https://hypeddit.com/crucast/spicesomilikeitburtcopebootleg",
     "https://hypeddit.com/deepnotion/dimensionwhipslapdeepnotion2023bootleg",
-    "https://hypeddit.com/link/ky9i8z",
     "https://hypeddit.com/dondarkoe/simonsays",
     "https://hypeddit.com/crucast/burtcopeouttamyhead",
     "https://hypeddit.com/dnblab/vektralanotherwayfreedownload",
@@ -56,7 +57,6 @@ HYPEDDIT_URLS = (
     "https://hypeddit.com/xou004",
     "https://hypeddit.com/bennie/tellemboy",
     "https://hypeddit.com/flxa201a",
-    "https://hypeddit.com/duxnbass/epitome",
     "https://hypeddit.com/stormzy/vossibopjervisbootleg",
     "https://hypeddit.com/jameshiraeth/bbyxlikethatbootleg",
     "https://hypeddit.com/slinkeednb/slinkeebustout",
@@ -76,7 +76,7 @@ HYPEDDIT_URLS = (
     "https://hypeddit.com/jbookey/whitenoisedub",
 )
 
-assert len(HYPEDDIT_URLS) == 60
+assert len({*PUBLIC_FIXTURES, KNOWN_GATE, SHOP_HUB, NESTED_GATE_HUB}) == len(PUBLIC_FIXTURES) + 3 == 60
 
 pytestmark = pytest.mark.hypeddit_live
 
@@ -89,10 +89,9 @@ def hypeddit_session():
     session.close()
 
 
-@pytest.mark.parametrize("url", HYPEDDIT_URLS)
-def test_public_hypeddit_contract_is_still_parseable(url, hypeddit_session):
-    response = hypeddit_session.get(url, timeout=(10, 20))
-    if response.status_code in {404, 410, 451}:
+def _live_inspection(url, session, *, skip_unavailable=False):
+    response = session.get(url, timeout=(10, 20))
+    if skip_unavailable and response.status_code in {404, 410, 451}:
         pytest.skip(f"Public fixture unavailable: HTTP {response.status_code}")
 
     assert response.status_code == 200
@@ -106,26 +105,21 @@ def test_public_hypeddit_contract_is_still_parseable(url, hypeddit_session):
         assert inspection.manifest is not None
         assert inspection.manifest.steps
         assert inspection.manifest.file_id
+    return inspection
 
 
-def _live_inspection(url, session):
-    response = session.get(url, timeout=(10, 20))
-    assert response.status_code == 200
-    return gates.inspect_hypeddit_html(response.url, response.text)
+@pytest.mark.parametrize("url", PUBLIC_FIXTURES)
+def test_public_hypeddit_contract_is_still_parseable(url, hypeddit_session):
+    _live_inspection(url, hypeddit_session, skip_unavailable=True)
 
 
 def test_known_gate_has_a_manifest(hypeddit_session):
-    inspection = _live_inspection(HYPEDDIT_URLS[0], hypeddit_session)
+    inspection = _live_inspection(KNOWN_GATE, hypeddit_session)
     assert inspection.kind in {"gate", "hybrid"}
-    assert inspection.manifest is not None
-    assert inspection.manifest.steps
-    assert inspection.manifest.file_id
 
 
 def test_duxnbass_is_a_shop_hub_despite_the_global_captcha_asset(hypeddit_session):
-    inspection = _live_inspection(
-        "https://hypeddit.com/duxnbass/epitome", hypeddit_session
-    )
+    inspection = _live_inspection(SHOP_HUB, hypeddit_session)
     assert inspection.kind == "hub"
     assert {gates.store_for_url(url) for url, _label in inspection.shops} >= {
         "bandcamp",
@@ -134,9 +128,7 @@ def test_duxnbass_is_a_shop_hub_despite_the_global_captcha_asset(hypeddit_sessio
 
 
 def test_ky9i8z_keeps_its_nested_gate_and_purchase_stores(hypeddit_session):
-    inspection = _live_inspection(
-        "https://hypeddit.com/link/ky9i8z", hypeddit_session
-    )
+    inspection = _live_inspection(NESTED_GATE_HUB, hypeddit_session)
     assert inspection.kind == "hub"
     assert inspection.nested_gates
     assert {gates.store_for_url(url) for url, _label in inspection.shops} >= {

@@ -1,9 +1,12 @@
 import shutil
 import sqlite3
 import subprocess
+from functools import cache
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import pytest
+from conftest import make_symlink
 
 from dj_digger.db import Database
 from dj_digger.decks import Profile, compatibility
@@ -23,12 +26,20 @@ def db(tmp_path):
     database.close()
 
 
-def audio(tmp_path, name='source.wav', codec='pcm_s24le', rate=96000):
+@cache
+def encoded_audio(suffix, codec, rate):
     if not shutil.which('ffmpeg'):
         pytest.skip('FFmpeg is not installed')
+    with TemporaryDirectory() as directory:
+        path = Path(directory) / ('sample' + suffix)
+        subprocess.run(['ffmpeg', '-v', 'error', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=0.2',
+                        '-ar', str(rate), '-ac', '2', '-c:a', codec, str(path)], check=True)
+        return path.read_bytes()
+
+
+def audio(tmp_path, name='source.wav', codec='pcm_s24le', rate=96000):
     path = tmp_path / name
-    subprocess.run(['ffmpeg', '-v', 'error', '-f', 'lavfi', '-i',
-                    'sine=frequency=440:duration=0.2', '-ar', str(rate), '-ac', '2', '-c:a', codec, str(path)], check=True)
+    path.write_bytes(encoded_audio(path.suffix, codec, rate))
     return path
 
 
@@ -209,17 +220,9 @@ def test_a_rename_keeps_identity_and_values_and_never_replaces_a_file(tmp_path, 
         library.rename(track, 'Again')
 
 
-def symlink(link, target):
-    try:
-        link.symlink_to(target)
-    except OSError:
-        pytest.skip('symlinks unavailable')
-    return link
-
-
 def test_a_link_beside_its_file_is_one_row(tmp_path, db):
     (tmp_path / 'b.wav').write_bytes(b'fixture')
-    symlink(tmp_path / 'a-link.wav', tmp_path / 'b.wav')
+    make_symlink(tmp_path / 'a-link.wav', tmp_path / 'b.wav')
     tracks, _, total, _ = LocalLibrary(db).page(tmp_path)
     assert total == 2
     assert [Path(t.local_path).name for t in tracks] == ['b.wav']
@@ -255,7 +258,7 @@ def test_a_selected_link_is_refused_before_anything_is_deleted(tmp_path, db):
     target = tmp_path / 'target.wav'
     target.write_bytes(b'fixture')
     library = LocalLibrary(db)
-    link = library.register(symlink(folder / 'link.wav', target))
+    link = library.register(make_symlink(folder / 'link.wav', target))
     with pytest.raises(MediaError, match='symbolic link'):
         library.delete_targets([link])
     assert target.exists()
@@ -346,11 +349,7 @@ def test_changed_source_refused_and_lossy_32khz_shows_actual_compatibility(tmp_p
 
 def test_symbolic_link_inplace_refused(tmp_path):
     path = audio(tmp_path)
-    link = tmp_path / 'link.wav'
-    try:
-        link.symlink_to(path)
-    except OSError:
-        pytest.skip('symlinks unavailable')
+    link = make_symlink(tmp_path / 'link.wav', path)
     assert plan_export([link], tmp_path, mode='replace').items[0].action == 'exception'
 
 
@@ -768,7 +767,7 @@ def test_v4_journal_survives_backup_disconnect_and_repeated_resume(tmp_path):
 def test_bad_audio_link_leaves_other_folder_rows_available(tmp_path, db):
     (tmp_path / 'ok.wav').write_bytes(b'audio')
     (tmp_path / 'other.txt').write_bytes(b'text')
-    (tmp_path / 'bad.wav').symlink_to('other.txt')
+    make_symlink(tmp_path / 'bad.wav', Path('other.txt'))
     tracks, _, _, failures = LocalLibrary(db).page(tmp_path)
     assert [track.title for track in tracks] == ['ok'] and 'bad.wav' in failures[0]
 
@@ -818,9 +817,10 @@ def test_copy_journal_write_volume_scales_with_file_count(tmp_path, db, monkeypa
             db._executor.submit(db._conn.set_trace_callback, None).result()
         return size + (folder / 'dj-digger-report.json').stat().st_size
 
-    small, large = measure(500), measure(1000)
-    print(f'Journal SQL and report bytes for 500/1000 files: {small}/{large}')
-    assert 1.9 < large / small < 2.1
+    # Count bytes, not time: doubling a small batch already distinguishes linear
+    # writes from serializing all previous results after every file.
+    small, large = measure(32), measure(64)
+    assert 1.9 < large / small < 2.1, (small, large)
 
 
 def test_playback_artwork_and_waveform_share_probe_until_file_changes(tmp_path, db, monkeypatch):

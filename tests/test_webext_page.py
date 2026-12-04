@@ -762,16 +762,14 @@ def test_every_store_and_gate_regex_is_a_valid_javascript_regexp():
     [re.compile("a", re.DOTALL), re.compile("a", re.IGNORECASE | re.MULTILINE), re.compile("a", re.ASCII),
      re.compile("(?P<n>a)"), re.compile(r"\Aa"), re.compile("a\\Z"), re.compile("(?i)a")],
 )
-def test_other_regex_flags_and_python_only_syntax_are_refused(world, bad):
-    listener, ext = world
-    with webpage.session(False, listener) as context:
-        page = context.new_page()
-        with pytest.raises(ValueError):
-            page.get_by_role("button", name=bad)
-        with pytest.raises(ValueError):
-            page.get_by_text(bad)
-        with pytest.raises(ValueError):
-            page.get_by_placeholder(bad)
+def test_other_regex_flags_and_python_only_syntax_are_refused(bad):
+    page = webpage.ExtensionPage(None, 1)  # Locator validation is local, before any IPC.
+    with pytest.raises(ValueError):
+        page.get_by_role("button", name=bad)
+    with pytest.raises(ValueError):
+        page.get_by_text(bad)
+    with pytest.raises(ValueError):
+        page.get_by_placeholder(bad)
 
 
 # -- context: window, session factory, bandcamp loops -------------------------------------

@@ -259,10 +259,17 @@ class Page:
         assert abs(self.js(now) / maximum - 0.75) <= 0.01
 
 
-@pytest.fixture(params=[True, False], ids=["extension", "no-extension"])
+# Only the control scenarios also run against a browser without the extension.
+with_and_without_extension = pytest.mark.parametrize(
+    "chromium", [True, False], indirect=True, ids=["extension", "no-extension"],
+)
+
+
+@pytest.fixture
 def chromium(request):
     if not CHROMIUM or os.name != "posix":
         pytest.skip("requires Chromium with a POSIX debugging pipe")
+    extension = getattr(request, "param", True)
     profile = tempfile.mkdtemp(prefix="djd-wave-")  # short: Chromium's singleton socket path is length limited
     env = {k: v for k, v in os.environ.items() if k not in ("TMPDIR", "DBUS_SESSION_BUS_ADDRESS")}
     env.update(HOME=profile, XDG_CONFIG_HOME=f"{profile}/config", XDG_CACHE_HOME=f"{profile}/cache",
@@ -276,7 +283,7 @@ def chromium(request):
     ) as process:
         browser = Chromium(process)
         try:
-            if request.param:
+            if extension:
                 try:
                     browser.command("Extensions.loadUnpacked", path=str(EXTENSION))
                 except AssertionError as error:
@@ -290,7 +297,7 @@ def chromium(request):
                         break
                     time.sleep(.05)
             browser.command("Fetch.enable", patterns=[{"urlPattern": "*"}])
-            yield browser, request.param
+            yield browser, extension
         finally:
             if process.poll() is None:
                 process.kill()
@@ -306,6 +313,7 @@ def scroll_track(page, y):
             f".getElementById('navigation-shell-right-side-container').scrollTop = {y}; true")
 
 
+@with_and_without_extension
 def test_station_hero_waveform_follows_only_its_own_playing_sound(chromium):
     browser, extension = chromium
     page = Page(browser, STATION)
@@ -334,6 +342,7 @@ def test_station_hero_waveform_follows_only_its_own_playing_sound(chromium):
     assert browser.requests == [STATION]  # no request beyond the document, with or without the extension
 
 
+@with_and_without_extension
 def test_new_layout_waveform_never_outlives_an_spa_change(chromium):
     browser, extension = chromium
     page = Page(browser, TRACK)
@@ -378,9 +387,7 @@ def calls(page, seconds, action="0"):
 
 
 def shown_track(chromium):
-    browser, extension = chromium
-    if not extension:
-        pytest.skip("needs the extension")
+    browser, _ = chromium
     page = Page(browser, TRACK)
     page.wait("!!document.getElementById('__WEBI_IFRAME_PRELOADED__').contentDocument?.querySelector('[role=slider]')")
     scroll_track(page, 400)

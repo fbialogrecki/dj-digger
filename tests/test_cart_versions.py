@@ -10,7 +10,7 @@ from types import SimpleNamespace
 
 import pytest
 from bs4 import BeautifulSoup
-from test_beatport_cart import FakePage, Loc
+from test_beatport_cart import FakePage, Loc, use_fake_store_clock
 from test_cart import track
 
 from dj_digger.beatport_playlist import _beatport_playlist_lines
@@ -175,18 +175,16 @@ class ReleasePage(FakePage):
 
 @pytest.fixture(params=("bandcamp", "beatport"))
 def shop(request, monkeypatch):
+    use_fake_store_clock(monkeypatch)
+
     async def count(page):
         return page.shop.count
 
     async def no_banner(_page):
         pass
 
-    async def no_diagnostics(*_args):
-        pass
-
     monkeypatch.setattr(beatport, "settled_count_async", count)
     monkeypatch.setattr(bandcamp, "_dismiss_bandcamp_cookie_banner", no_banner)
-    monkeypatch.setattr(bandcamp, "save_cart_diagnostics", no_diagnostics)
     return ReleaseShop(request.param)
 
 

@@ -702,7 +702,7 @@ def test_async_preflight_has_two_real_workers_not_one_task_per_track(monkeypatch
         nonlocal active, peak
         active += 1
         peak = max(peak, active)
-        await asyncio.sleep(0.01)
+        await asyncio.sleep(0)  # Yield while this resolver is active so the other workers can enter.
         active -= 1
         return replace(
             resolved_item(store),

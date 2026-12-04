@@ -7,6 +7,7 @@ import logging
 import os
 import subprocess
 import sys
+import time
 from functools import partial
 from pathlib import Path
 from uuid import uuid4
@@ -16,7 +17,7 @@ import pytest
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 os.environ.setdefault('QT_QUICK_BACKEND', 'software')
 pytest.importorskip('PySide6')
-from PySide6.QtCore import QPointF, Qt  # noqa: E402
+from PySide6.QtCore import QCoreApplication, QPointF, Qt  # noqa: E402
 
 from tests import test_gui  # noqa: E402
 
@@ -42,18 +43,19 @@ class Window:
         return self._expression(expression).evaluate()[0]
 
     def wait(self, condition, ms=10000):
-        from PySide6.QtTest import QTest
-        for _ in range(ms // 20):
-            if condition():
-                return True
-            QTest.qWait(20)
-        return condition()
+        deadline = time.monotonic() + ms / 1000
+        while not condition():
+            if time.monotonic() >= deadline:
+                return False
+            QCoreApplication.processEvents()
+            time.sleep(.005)  # Let the Python backend thread post its reply.
+        return True
 
     def key(self, code, modifier=Qt.NoModifier, times=1):
         from PySide6.QtTest import QTest
         for _ in range(times):
             QTest.keyClick(self.window, code, modifier)
-            QTest.qWait(30)
+        self.settle()
 
     def type(self, text):
         # QTest.keyClicks takes only widgets in PySide6; these are the same key events, sent to the window.
@@ -85,7 +87,9 @@ class Window:
                                           or (name.startswith('section_') and child.inherits('QQuickLabel') and child.property('text'))):
                     found.append(child)
                 walk(child)
-        walk(self.item('field-' + name))
+        wrapper = self.qml(f'fieldRepeater.itemAt(dialog.fields.findIndex(f => f.name === "{name}"))')
+        if wrapper.isVisible():
+            walk(wrapper)
         return found
 
     def open(self, code=Qt.Key_S, modifier=Qt.ShiftModifier):
@@ -97,8 +101,10 @@ class Window:
         return self.questions[-1]
 
     def settle(self):
-        from PySide6.QtTest import QTest
-        QTest.qWait(150)
+        from PySide6.QtTest import QSignalSpy
+        painted = QSignalSpy(self.window.frameSwapped)
+        self.window.update()
+        assert painted.wait(3000)
 
     def save(self, **expected):
         """Tab to Save and press it; the worker announces the end of the save with the presentation event."""
@@ -191,10 +197,10 @@ def ui(app, tmp_path, monkeypatch):
     engine.load(QUrl.fromLocalFile(str(Path('dj_digger/gui/qml/Main.qml').resolve())))
     window = Window(engine, bridge)
     window.config = config
-    assert window.wait(lambda: bridge._ready)
-    window.window.requestActivate()
-    assert window.wait(window.window.isActive)
     try:
+        assert window.wait(lambda: bridge.ready)
+        window.window.requestActivate()
+        assert window.wait(window.window.isActive)
         yield window
         assert not [w for w in warnings if any(e in w for e in ('TypeError', 'ReferenceError', 'recursive rearrange', 'Binding loop'))], warnings
     finally:
@@ -250,15 +256,14 @@ def test_every_control_of_the_old_dialog_shows_in_exactly_one_category(ui, tmp_p
     assert [f['name'] for f in ui.qml('categoryList.model')] == sections
     assert ui.qml('dialog.category') == sections[0] and ui.focus() == 'preferenceCategories'
     assert ui.qml('categoryList.visible') is True
-    for name in owner:
-        if name == 'artwork_crop':
-            continue
-        assert visible_in(ui, name) == [owner[name]], name
+    for category in sections:
+        ui.qml(f'dialog.category = "{category}"')
+        visible = {name for name in owner if ui.controls(name)}
+        assert visible == {name for name in owner if owner[name] == category and name != 'artwork_crop'}
     # Gates and carts keeps its consent text under the heading.
     ui.qml('dialog.category = "section_gates"')
     assert any('follow, like, repost or comment' in c.property('text') for c in ui.controls('section_gates'))
     # The crop shows with a default cover and goes when it is cleared; typed, so the draft is the person's.
-    assert visible_in(ui, 'artwork_crop') == []
     cover = tmp_path / 'cover.png'
     image = QImage(64, 32, QImage.Format_RGB32)
     image.fill(0xff3366)
@@ -335,7 +340,7 @@ def test_escape_leaves_the_config_and_presentation_untouched(ui):
     assert not (ui.config.parent / 'gui.json').exists()
 
 
-def test_a_rejected_save_opens_the_field_in_its_category_with_focus_and_keeps_drafts(ui):
+def test_a_rejected_save_opens_the_field_in_its_category_with_focus_and_keeps_drafts(ui, tmp_path):
     ui.open()
     ui.category('section_gates')
     ui.tab_to('user_email')
@@ -344,7 +349,8 @@ def test_a_rejected_save_opens_the_field_in_its_category_with_focus_and_keeps_dr
     ui.tab_to('scan_directories')
     ui.key(Qt.Key_End, Qt.ControlModifier)
     ui.key(Qt.Key_Return)  # a new line, not a save
-    ui.type('/music/second')
+    second = str(tmp_path / 'second-music-folder')
+    ui.type(second)
     assert ui.qml('dialog.visible')
     ui.category('section_diagnostics')
     ui.key(Qt.Key_Return)  # from the list Enter goes into the panel
@@ -364,13 +370,13 @@ def test_a_rejected_save_opens_the_field_in_its_category_with_focus_and_keeps_dr
     assert ui.qml('dialogScroll.contentItem.contentY') == 0, 'the message above stays in view when the field fits'
     ui.category('section_folders')
     [area] = [c for c in ui.controls('scan_directories') if c.inherits('QQuickTextArea')]
-    assert area.property('text').endswith('\n/music/second')
+    assert area.property('text').endswith('\n' + second)
     ui.category('section_gates')
     ui.tab_to('user_email')
     ui.key(Qt.Key_A, Qt.ControlModifier)
     ui.type('dj@example.com')
     ui.save(user_email='dj@example.com')
-    assert str(Path('/music/second')) in json.loads(ui.config.read_text())['scan_directories']
+    assert second in json.loads(ui.config.read_text())['scan_directories']
 
 
 @pytest.mark.parametrize('name,value,error,category,first', [
@@ -470,7 +476,7 @@ def fits(ui):
     panel = ui.qml('dialogScroll')
     right = panel.width()
     for f in ui.qml('dialog.fields'):
-        for control in ui.controls(f['name']) if ui.item('field-' + f['name']).isVisible() else []:
+        for control in ui.controls(f['name']):
             edge = control.mapToItem(panel, control.width(), 0).x()
             assert edge <= right + 1, (f['name'], edge, right)
             label = control.property('contentItem') if control.inherits('QQuickAbstractButton') else None
@@ -544,9 +550,8 @@ def test_diagnostics_log_level_saved_in_the_window_reaches_a_fresh_start_and_thi
         assert ui.wait(lambda: handler.level == getattr(logging, level))
 
     def fresh_start(name):
-        env = dict(os.environ, HOME=str(tmp_path / name), QT_QPA_PLATFORM='offscreen',
-                   XDG_CONFIG_HOME=str(tmp_path / 'xdg-config'), XDG_STATE_HOME=str(tmp_path / name / 'state'),
-                   XDG_DATA_HOME=str(tmp_path / name / 'data'), XDG_CACHE_HOME=str(tmp_path / name / 'cache'))
+        env, log_dir = test_gui.isolated_desktop_paths(tmp_path / name)
+        env['XDG_CONFIG_HOME'] = str(tmp_path / 'xdg-config')
         env.pop('SOUNDCLOUD_OAUTH_TOKEN', None)
         # The fresh run writes a WARNING and an INFO marker of its own, right after it opens its log.
         source = (f'import logging\nfrom dj_digger import logging_setup\nfrom dj_digger.gui import main\n'
@@ -559,7 +564,7 @@ def test_diagnostics_log_level_saved_in_the_window_reaches_a_fresh_start_and_thi
                   f'logging_setup.configure_logging = configure\nraise SystemExit(main())\n')
         result = subprocess.run([sys.executable, '-c', source, '--smoke-test'], env=env, text=True, capture_output=True, timeout=30)
         assert result.returncode == 0, result.stderr
-        logs = list((tmp_path / name / 'state' / 'dj-digger' / 'daily').glob('*.log'))
+        logs = list((log_dir / 'daily').glob('*.log'))
         assert logs, 'the fresh run wrote no log file'
         return ''.join(p.read_text(encoding='utf-8') for p in logs)
 

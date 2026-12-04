@@ -117,6 +117,16 @@ def load_fixture(name: str) -> Any:
     return json.loads((FIXTURES / name).read_text(encoding="utf-8"))
 
 
+def make_symlink(link: Path, target: Path, *, target_is_directory: bool = False) -> Path:
+    try:
+        link.symlink_to(target, target_is_directory=target_is_directory)
+    except OSError as exc:
+        if getattr(exc, "winerror", None) != 1314:
+            raise
+        pytest.skip("This Windows account cannot create symlinks")
+    return link
+
+
 @pytest.fixture
 def track_payloads() -> list[dict[str, Any]]:
     """Four real tracks, trimmed, covering every categorisation branch."""

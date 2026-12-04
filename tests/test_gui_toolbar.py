@@ -135,8 +135,9 @@ def test_toolbar_pills_status_filter_and_view_change(app, tmp_path, monkeypatch)
         window.setWidth(1400)
         def qml(expression):
             return QQmlExpression(QQmlEngine.contextForObject(window), window, expression).evaluate()[0]
+        # Exercise the real debounced filter on the next Qt tick.
+        qml('filterTimer.interval = 0')
         def settle():
-            QTest.qWait(200)  # past the filter timer
             painted = QSignalSpy(window.frameSwapped)
             window.update()
             assert painted.wait(3000)

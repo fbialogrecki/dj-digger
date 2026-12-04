@@ -1,5 +1,6 @@
 import csv
 import json
+from collections import Counter
 
 import pytest
 
@@ -99,12 +100,10 @@ def test_a_buyable_link_is_still_harvested_from_a_description():
 
 
 def test_present_categories_skips_the_empty_ones(tracks):
-    present = links.present_categories(links.categorise_all(tracks))
-    assert present
-    assert set(present) <= set(links.CATEGORY_NAMES)
-    assert all(links.count_by_category(links.categorise_all(tracks))[name] for name in present)
-    # Canonical order is preserved so the TUI number keys stay stable.
-    assert present == [name for name in links.CATEGORY_NAMES if name in present]
+    records = links.categorise_all(tracks)
+    counts = Counter(record.category for record in records)
+    assert links.present_categories(records) == [name for name in links.CATEGORY_NAMES if counts[name]]
+    assert links.count_by_category(records) == {name: counts[name] for name in links.CATEGORY_NAMES}
 
 
 def test_trailing_punctuation_is_stripped_from_description_links():
@@ -293,17 +292,13 @@ def test_tags_come_off_the_api_payload():
     assert track.tags == ["Techno", "Hard Techno"]
 
 
-def test_summary_keeps_every_category_key(tracks):
-    summary = links.build_summary(links.categorise_all(tracks))
-    assert list(summary) == links.CATEGORY_NAMES
-
-
 def test_export_json_roundtrips(tmp_path, tracks):
     records = links.categorise_all(tracks)
     path = links.export_records(records, "json", tmp_path / "out.json")
     assert path is not None
 
     written = json.loads(path.read_text(encoding="utf-8"))
+    assert list(written) == links.CATEGORY_NAMES
     entries = [item for items in written.values() for item in items]
     assert len(entries) == len(records)
     assert all({"title", "track_url", "shop_link"} <= item.keys() for item in entries)
@@ -321,7 +316,7 @@ def test_export_json_roundtrips(tmp_path, tracks):
     }
 
 
-def test_export_csv_is_flat(tmp_path, tracks):
+def test_export_csv_is_flat_and_output_only(tmp_path, tracks):
     records = links.categorise_all(tracks)
     path = links.export_records(records, "csv", tmp_path / "out.csv")
     with path.open(encoding="utf-8") as handle:
@@ -331,6 +326,8 @@ def test_export_csv_is_flat(tmp_path, tracks):
     assert rows[0]["category"] in links.CATEGORY_NAMES
     assert reader.fieldnames[:5] == ["category", "artist", "title", "track_url", "shop_link"]
     assert reader.fieldnames[5:] == ["bpm", "key", "release_year", "label"]
+    with pytest.raises(ValueError, match="output-only"):
+        links.load_summary(path)
 
 
 def test_export_none_writes_nothing(tmp_path, tracks):
@@ -415,15 +412,7 @@ def test_a_yaml_summary_says_what_happened_rather_than_failing_to_parse(tmp_path
         links.load_summary(path)
 
 
-def test_a_csv_export_is_refused_as_output_only(tmp_path):
-    path = links.export_records([], "csv", tmp_path / "out.csv")
-
-    with pytest.raises(ValueError, match="output-only"):
-        links.load_summary(path)
-
-
 def test_yaml_is_not_offered_as_an_export_format():
-    assert "yaml" not in links.EXPORT_FORMATS
     assert links.EXPORT_FORMATS == ["json", "csv", "none"]
 
 

@@ -708,13 +708,21 @@ def test_seeking_back_into_played_audio_costs_no_connection():
     assert len(session.requests) == requests
 
 
-def test_a_read_waits_for_the_download_rather_than_reporting_the_end():
+def test_a_read_waits_for_the_download_rather_than_reporting_the_end(monkeypatch):
     session = SlowSession(b"0123456789", hands_over=4)
     source = player.HttpSourceMixin(session, URL)
-    threading.Timer(0.05, session.gate.set).start()
+    wait = source._arrived.wait
 
-    # Only four bytes existed when this was asked for.
-    assert source.read(10) == b"0123456789"
+    def release_when_reader_waits(timeout):
+        session.gate.set()
+        return wait(timeout)
+
+    monkeypatch.setattr(source._arrived, "wait", release_when_reader_waits)
+    try:
+        assert source.read(10) == b"0123456789"
+        assert session.gate.is_set()
+    finally:
+        session.gate.set()
 
 
 def test_seeking_past_what_has_arrived_goes_and_gets_it():

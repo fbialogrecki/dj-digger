@@ -1,8 +1,18 @@
 import array
 import threading
-import time
 
-from dj_digger.local_audio import LEASES, LocalSource
+from dj_digger.local_audio import BYTES_PER_FRAME, LEASES, LocalSource
+
+
+def take_when_ready(source, frames):
+    with source._lock:
+        assert source._lock.wait_for(
+            lambda: source._base + len(source._buffer) >= source._position + frames * BYTES_PER_FRAME,
+            timeout=3,
+        ), 'no audio arrived'
+    chunk = source.take(frames)
+    assert source.last_frames == frames
+    return chunk
 
 
 def test_underrun_is_silence_not_eof_and_seek_discards_buffer(tmp_path, monkeypatch):
@@ -10,15 +20,11 @@ def test_underrun_is_silence_not_eof_and_seek_discards_buffer(tmp_path, monkeypa
     path = tmp_path / 'test.wav'
     path.touch()
     release = threading.Event()
-    calls = []
 
     def blocks(path, *, seek, cancel, **kwargs):
-        calls.append(seek)
-        while not release.wait(.01):
-            if cancel.is_set():
-                return
+        assert release.wait(3)
         if not cancel.is_set():
-            yield array.array('h', [1000 if seek == 0 else 2000] * 8192).tobytes()
+            yield (array.array('h', [1000 if seek == 0 else 2000]) * 8192).tobytes()
 
     monkeypatch.setattr(local_audio, 'pcm_blocks', blocks)
     source = LocalSource(path)
@@ -29,13 +35,10 @@ def test_underrun_is_silence_not_eof_and_seek_discards_buffer(tmp_path, monkeypa
             source.restart(index + 1)
         assert sum(thread.name == 'local-audio-decoder' for thread in threading.enumerate()) == 1
         release.set()
-        deadline = time.monotonic() + 3
-        while source.last_frames == 0 and time.monotonic() < deadline:
-            chunk = source.take(10)
-            time.sleep(.01)
-        assert max(chunk) == 2000
+        assert max(take_when_ready(source, 10)) == 2000
         assert path in LEASES
     finally:
+        release.set()
         source.join()
     assert path not in LEASES
 
@@ -51,22 +54,11 @@ def test_seeks_inside_retained_audio_need_no_decoder(tmp_path, monkeypatch):
         for second in range(10):  # ten seconds of audio, each second stamped with its time
             if cancel.is_set():
                 return
-            yield array.array('h', [int(seek) * 100 + second] * (44100 * 2)).tobytes()
+            yield (array.array('h', [int(seek) * 100 + second]) * (44100 * 2)).tobytes()
 
     def settled(source):
-        deadline = time.monotonic() + 3
-        while not source._eof and time.monotonic() < deadline:
-            time.sleep(.01)
-        assert source._eof
-
-    def first(source):
-        deadline = time.monotonic() + 3
-        while time.monotonic() < deadline:
-            chunk = source.take(10)
-            if source.last_frames:
-                return chunk[0]
-            time.sleep(.01)
-        raise AssertionError('no audio arrived')
+        with source._lock:
+            assert source._lock.wait_for(lambda: source._eof, timeout=3)
 
     monkeypatch.setattr(local_audio, 'pcm_blocks', blocks)
     source = LocalSource(path)
@@ -90,17 +82,11 @@ def test_seeks_inside_retained_audio_need_no_decoder(tmp_path, monkeypatch):
     source = LocalSource(path, retained=4 * 44100 * 4)
     try:
         for second in range(10):
-            deadline = time.monotonic() + 3
-            while time.monotonic() < deadline:
-                chunk = source.take(44100)
-                if source.last_frames == 44100:
-                    break
-                time.sleep(.01)
-            assert chunk[0] == second, second
+            assert take_when_ready(source, 44100)[0] == second, second
         assert seeks == [0.0]
         source.restart(8.5)
         assert source.take(10)[0] == 8 and seeks == [0.0]
         source.restart(1)
-        assert first(source) == 100 and seeks == [0.0, 1]
+        assert take_when_ready(source, 10)[0] == 100 and seeks == [0.0, 1]
     finally:
         source.join()

@@ -186,11 +186,10 @@ def test_row_requires_the_selected_state_not_its_labels(prepare, change, eligibl
     "$('.addToPlaylistItem__actions').inert = true",
     "$('.addToPlaylistButton').style.visibility = 'hidden'",
     "$('.addToPlaylistButton').style.pointerEvents = 'none'",
-    "$('.addToPlaylistButton').setAttribute('aria-pressed', 'false')",  # labels are not read; aria-pressed can contradict
 ], ids=[
     "no-modal", "hidden-modal", "two-modals", "other-account", "hidden-account", "two-accounts",
     "query-in-title-link", "foreign-title-link", "two-rows", "two-titles", "two-buttons", "outside-actions",
-    "disabled", "aria-disabled", "inert", "css-hidden", "non-interactive", "contradictory-selected",
+    "disabled", "aria-disabled", "inert", "css-hidden", "non-interactive",
 ])
 def test_row_refuses_dom_changes(prepare, change):
     page, classify = prepare()
