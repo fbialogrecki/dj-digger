@@ -17,7 +17,6 @@ from dj_digger.gates.hubs import inspect_link_page
 from dj_digger.gates.providers import (
     resolve_gate_download_url,
     resolve_hypeddit_download_url,
-    resolve_toneden_download_url,
 )
 from dj_digger.models import Track
 from dj_digger.webext.link import SITE_ACCESS, ExtensionMissing
@@ -61,40 +60,19 @@ def test_soundcloud_preview_path_is_never_a_gate_file():
     )
 
 
-def _toneden_session(status, body=None):
+@pytest.mark.parametrize("url", [
+    "https://www.toneden.io/badcomputer/post/bad-computer-4me",
+    "https://toneden.io/ilovedjcj/post/wish-goshfather",
+    "https://www.toneden.io/some-artist",
+])
+def test_a_toneden_gate_says_toneden_is_decommissioned_without_a_request(url):
     session = MagicMock(spec=requests.Session)
-    response = MagicMock(status_code=status)
-    response.json.return_value = body
-    session.get.return_value = response
-    return session
 
-
-def test_a_live_toneden_gate_goes_to_the_browser():
-    session = _toneden_session(200, {"post": {"unlock": {"unlock_type": "download", "platform": "soundcloud"}}})
-
-    with pytest.raises(gate_models.GateAuthenticationRequired):
-        resolve_toneden_download_url("https://www.toneden.io/badcomputer/post/bad-computer-4me", session)
-
-    [call] = session.get.call_args_list
-    assert call.args == (gates.TONEDEN_POSTS_API,)
-    assert call.kwargs["params"] == {"author_username": "badcomputer", "link_path": "bad-computer-4me"}
-    assert call.kwargs["allow_redirects"] is False
-
-
-def test_a_toneden_post_that_is_gone_fails_without_the_browser():
-    session = _toneden_session(404)
-
-    with pytest.raises(gate_models.GateUnavailable, match="no longer exists") as caught:
-        resolve_toneden_download_url("https://toneden.io/ilovedjcj/post/wish-goshfather", session)
+    with pytest.raises(gate_models.GateGone, match="ToneDen has been decommissioned") as caught:
+        gates.resolve_gate_download_url(url, session)
 
     assert not isinstance(caught.value, gate_models.BROWSER_REQUIRED_ERRORS)
-
-
-def test_a_toneden_post_without_a_download_is_not_a_browser_job():
-    session = _toneden_session(200, {"post": {"unlock": {"unlock_type": "stream"}}})
-
-    with pytest.raises(gate_models.GateUnavailable, match="no download"):
-        resolve_toneden_download_url("https://www.toneden.io/a/post/b", session)
+    assert not session.method_calls
 
 
 @pytest.mark.parametrize("status, wanted", [(404, True), (410, True), (200, False), (500, False)])

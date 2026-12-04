@@ -47,7 +47,7 @@ class GateUnavailable(GateError):
 
 
 class GateGone(GateUnavailable):
-    """A read of the gate or its provider returned HTTP 404 or 410."""
+    """A read of the gate or its provider returned HTTP 404 or 410, or the provider shut down."""
 
 
 class GateEffectUnknown(GateError):

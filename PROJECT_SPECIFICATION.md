@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-04 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.5.1 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->3821<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->3820<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -85,34 +85,34 @@ text is never promoted into the map.
 | 9 | Authentication and authorization | 2123–2204 |
 | 9.1 | ↳ SoundCloud authentication | 2125–2168 |
 | 9.2 | ↳ Gate action consent | 2169–2204 |
-| 10 | External integrations | 2205–2962 |
+| 10 | External integrations | 2205–2961 |
 | 10.1 | ↳ SoundCloud API and media | 2207–2228 |
-| 10.2 | ↳ Link hubs and download gates | 2229–2460 |
+| 10.2 | ↳ Link hubs and download gates | 2229–2459 |
 | 10.2 · block | ↳ ↳ Hypeddit | 2243–2356 |
-| 10.2 · block | ↳ ↳ ToneDen | 2358–2441 |
-| 10.2 · block | ↳ ↳ Other resolvers | 2443–2452 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 2454–2460 |
-| 10.3 | ↳ Browsers and clipboard | 2461–2892 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 2893–2962 |
-| 11 | Security requirements and threat model | 2963–3243 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 2965–2983 |
-| 11.2 | ↳ Secret and personal-data handling | 2984–3002 |
-| 11.3 | ↳ File and mutation safety | 3003–3030 |
-| 11.4 | ↳ Browser-extension trust boundary | 3031–3243 |
-| 12 | Privacy, lifecycle, and retention | 3244–3361 |
-| 12.1 | ↳ Data stored locally | 3246–3302 |
-| 12.2 | ↳ Data sent to third parties | 3303–3342 |
-| 12.3 | ↳ User-controlled deletion | 3343–3361 |
-| 13 | Failure behavior and current limitations | 3362–3559 |
-| 13.1 | ↳ Error isolation and reporting | 3364–3391 |
-| 13.2 | ↳ Confirmed limitations | 3392–3559 |
-| 14 | Verification, CI, and release | 3560–3782 |
-| 14.1 | ↳ Offline and live test suites | 3562–3626 |
-| 14.2 | ↳ Continuous integration and publishing | 3627–3765 |
-| 14.3 | ↳ Specification-map verification | 3766–3782 |
-| 15 | References | 3783–3821 |
-| 15.1 | ↳ Primary implementation evidence | 3785–3806 |
-| 15.2 | ↳ User and historical documentation | 3807–3821 |
+| 10.2 · block | ↳ ↳ ToneDen | 2358–2440 |
+| 10.2 · block | ↳ ↳ Other resolvers | 2442–2451 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 2453–2459 |
+| 10.3 | ↳ Browsers and clipboard | 2460–2891 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 2892–2961 |
+| 11 | Security requirements and threat model | 2962–3242 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 2964–2982 |
+| 11.2 | ↳ Secret and personal-data handling | 2983–3001 |
+| 11.3 | ↳ File and mutation safety | 3002–3029 |
+| 11.4 | ↳ Browser-extension trust boundary | 3030–3242 |
+| 12 | Privacy, lifecycle, and retention | 3243–3360 |
+| 12.1 | ↳ Data stored locally | 3245–3301 |
+| 12.2 | ↳ Data sent to third parties | 3302–3341 |
+| 12.3 | ↳ User-controlled deletion | 3342–3360 |
+| 13 | Failure behavior and current limitations | 3361–3558 |
+| 13.1 | ↳ Error isolation and reporting | 3363–3390 |
+| 13.2 | ↳ Confirmed limitations | 3391–3558 |
+| 14 | Verification, CI, and release | 3559–3781 |
+| 14.1 | ↳ Offline and live test suites | 3561–3625 |
+| 14.2 | ↳ Continuous integration and publishing | 3626–3764 |
+| 14.3 | ↳ Specification-map verification | 3765–3781 |
+| 15 | References | 3782–3820 |
+| 15.1 | ↳ Primary implementation evidence | 3784–3805 |
+| 15.2 | ↳ User and historical documentation | 3806–3820 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -482,7 +482,7 @@ and the maximum body size is 2 GiB.
 
 Batch downloads use at most eight worker threads. Each gate flow uses its own HTTP
 session because cookies are flow state. Prerequisites such as a real profile,
-SoundCloud login, or Hypeddit and ToneDen browser completion are collected and retried
+SoundCloud login, or Hypeddit browser completion are collected and retried
 at most once by the desktop flow. A file finished in the user's browser is copied
 to a temporary file and validated. Only after exclusive publication of a nonempty final file
 does the app ask the extension to discard the browser copy. A failed cleanup leaves the published file usable (§10.2). Completed downloads store their local path and mark
@@ -2355,13 +2355,12 @@ synthetic manual-action error. The single-item adapter raises `Cancelled` when
 no file or genuine failure was produced.
 
 <!-- spec-map-block: ToneDen -->
-ToneDen (`toneden.io`, `www.` once) hands its file only to a fan signed in to it
-with SoundCloud or Spotify, so its HTTP resolver never yields a URL: it reads the
-post the gate page reads (`GET www.toneden.io/api/v1/posts?author_username=&link_path=`,
-no redirects); a 404 or 410 fails the row with "the gate page no longer exists", an
-`unlock_type` other than `download` fails it as offering no download, and anything else
-is a provider-login failure the desktop hands to the browser pass like a Hypeddit row
-(same eight-row cap). In the browser the gate is a React page: its big button opens the
+ToneDen (`toneden.io`, `www.` once) has been decommissioned. Its HTTP resolver makes
+no request and fails every ToneDen link, gate post or not, as a gone gate (`GateGone`,
+summary group `gone`) with "ToneDen has been decommissioned; its download gates no longer
+work"; the row never reaches the browser pass, and the combined action treats it like any
+other gone gate. The browser driver below is kept but no longer reached from Download.
+In the browser the gate was a React page: its big button opens the
 unlock step, where each action button is pending (`.gate-first-init`), working
 (`.gate-first-load`) or done (`.gate-first-fin`), and the big button stays `.disabled`
 until the gate is open, after which it opens the file

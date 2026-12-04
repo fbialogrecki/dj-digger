@@ -79,9 +79,8 @@ def _identity_for(config: Any | None) -> Any:
 # these needs no resolver; a browser download without one is kept as .mp3.
 DOWNLOAD_SUFFIXES = (".mp3", ".wav", ".flac", ".aiff", ".aif", ".zip")
 
-TONEDEN_RE = re.compile(r'https?://(?:www\.)?toneden\.io/([^/]+)/post/([a-zA-Z0-9_-]+)')
-# What the gate page itself reads (www.toneden.io, 2026-10-08): {"post": {..., "unlock": {...}}}, or 404.
-TONEDEN_POSTS_API = "https://www.toneden.io/api/v1/posts"
+# ToneDen shut down (its site says "ToneDen has been decommissioned", seen 2026-12-04).
+TONEDEN_DECOMMISSIONED = "ToneDen has been decommissioned; its download gates no longer work"
 # A gate page that answers one of these was taken down: a reason, not a job for the browser.
 GONE_STATUSES = (404, 410)
 GATE_GONE = "the gate page no longer exists"
@@ -725,38 +724,10 @@ def _refused(result: Any) -> bool:
 def resolve_toneden_download_url(
     url: str, session: requests.Session, timeout: float = 10.0, config: Any | None = None
 ) -> str | None:
-    """Tell a live ToneDen gate from one that is gone; never a file.
+    """Fail every ToneDen gate at once: the service is gone, so nothing is fetched
+    and nothing goes on to the browser."""
 
-    ToneDen hands the file over only to a fan signed in to it with SoundCloud or
-    Spotify (checked 2026-10-08: its ``unlock`` carries no download URL), so a
-    live gate goes on to the browser extension, while a post its API no longer
-    knows fails here with a reason and is never offered to the browser.
-    """
-    match = TONEDEN_RE.search(url)
-    if not match:
-        return None
-    try:
-        response = session.get(
-            TONEDEN_POSTS_API,
-            params={"author_username": match.group(1), "link_path": match.group(2)},
-            headers={**REQUEST_HEADERS, "Accept": "application/json", "Referer": url},
-            timeout=timeout,
-            allow_redirects=False,
-        )
-    except requests.RequestException as exc:
-        _log_gate_failure("ToneDen", url, exc)
-        return None
-    if response.status_code in GONE_STATUSES:
-        raise GateGone(GATE_GONE)
-    try:
-        unlock = response.json()["post"]["unlock"]
-    except (ValueError, KeyError, TypeError):
-        unlock = None
-    if isinstance(unlock, dict) and unlock.get("unlock_type") not in (None, "download"):
-        raise GateUnavailable("the ToneDen post offers no download")
-    raise GateAuthenticationRequired(
-        "ToneDen unlocks the download only for a fan signed in with SoundCloud or Spotify"
-    )
+    raise GateGone(TONEDEN_DECOMMISSIONED)
 
 
 def gate_page_gone(url: str, session: requests.Session, timeout: float = 10.0) -> bool:
