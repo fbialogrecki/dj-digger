@@ -27,8 +27,9 @@ crate-digging headless CLI and Qt Quick desktop (`dj-digger-gui`).
   level or opts out. Do not activate it for prose-only tasks.
 - These are explicit exceptions to any general manual-only skill policy:
   `graphify` for required read-only startup and `ponytail` before coding.
-  Other skills require explicit user invocation. Resolve skills from the current
-  skill catalog; on this workstation they live under `~/.agents/skills/`.
+  Other skills require explicit user invocation. Read the versioned skills
+  `.agents/skills/graphify/SKILL.md` and `.agents/skills/ponytail/SKILL.md`
+  relative to the repository root, including in cloud checkouts.
 - If the specification, graph, or a required skill is missing or unreadable,
   briefly report it and continue with available sources where possible. Do not
   claim it was read or automatically create, install, or update it.

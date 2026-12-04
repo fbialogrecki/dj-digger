@@ -2,7 +2,7 @@
 
 [Explore the public graph](https://djdigger.app/graph/) or [download its JSON](https://djdigger.app/graph/graph.json). The website serves a snapshot of [source commit `4bed67a`](https://github.com/fbialogrecki/dj-digger/commit/4bed67ac6cb465a743254edbf5e692883db8066c). Use it to find related modules and follow references, then check the source and tests for behavior.
 
-Local Graphify runs write separate artifacts to the Git-ignored `graphify-out/` directory. Those artifacts can include uncommitted work. Check the recorded build commit before using a local graph to navigate another checkout.
+Fresh clones include the same published snapshot at `graphify-out/graph.json` for offline navigation. Git ignores the other files under `graphify-out/`. An explicit local Graphify update can replace the tracked snapshot with one containing uncommitted work. Check its `built_at_commit` and review its diff before committing it. The repository's Graphify and Ponytail skills live under `.agents/skills/`.
 
 For how to use the app, see the [README](../README.md), the [installation guide](installation.md) and the [workflow guide](workflows.md). The entries below describe earlier local builds.
 
