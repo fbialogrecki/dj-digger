@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-04 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.5.1 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->3817<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->3821<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -85,34 +85,34 @@ text is never promoted into the map.
 | 9 | Authentication and authorization | 2123–2204 |
 | 9.1 | ↳ SoundCloud authentication | 2125–2168 |
 | 9.2 | ↳ Gate action consent | 2169–2204 |
-| 10 | External integrations | 2205–2959 |
+| 10 | External integrations | 2205–2962 |
 | 10.1 | ↳ SoundCloud API and media | 2207–2228 |
 | 10.2 | ↳ Link hubs and download gates | 2229–2460 |
 | 10.2 · block | ↳ ↳ Hypeddit | 2243–2356 |
 | 10.2 · block | ↳ ↳ ToneDen | 2358–2441 |
 | 10.2 · block | ↳ ↳ Other resolvers | 2443–2452 |
 | 10.2 · block | ↳ ↳ Network-write boundary | 2454–2460 |
-| 10.3 | ↳ Browsers and clipboard | 2461–2889 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 2890–2959 |
-| 11 | Security requirements and threat model | 2960–3240 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 2962–2980 |
-| 11.2 | ↳ Secret and personal-data handling | 2981–2999 |
-| 11.3 | ↳ File and mutation safety | 3000–3027 |
-| 11.4 | ↳ Browser-extension trust boundary | 3028–3240 |
-| 12 | Privacy, lifecycle, and retention | 3241–3358 |
-| 12.1 | ↳ Data stored locally | 3243–3299 |
-| 12.2 | ↳ Data sent to third parties | 3300–3339 |
-| 12.3 | ↳ User-controlled deletion | 3340–3358 |
-| 13 | Failure behavior and current limitations | 3359–3555 |
-| 13.1 | ↳ Error isolation and reporting | 3361–3388 |
-| 13.2 | ↳ Confirmed limitations | 3389–3555 |
-| 14 | Verification, CI, and release | 3556–3778 |
-| 14.1 | ↳ Offline and live test suites | 3558–3622 |
-| 14.2 | ↳ Continuous integration and publishing | 3623–3761 |
-| 14.3 | ↳ Specification-map verification | 3762–3778 |
-| 15 | References | 3779–3817 |
-| 15.1 | ↳ Primary implementation evidence | 3781–3802 |
-| 15.2 | ↳ User and historical documentation | 3803–3817 |
+| 10.3 | ↳ Browsers and clipboard | 2461–2892 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 2893–2962 |
+| 11 | Security requirements and threat model | 2963–3243 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 2965–2983 |
+| 11.2 | ↳ Secret and personal-data handling | 2984–3002 |
+| 11.3 | ↳ File and mutation safety | 3003–3030 |
+| 11.4 | ↳ Browser-extension trust boundary | 3031–3243 |
+| 12 | Privacy, lifecycle, and retention | 3244–3361 |
+| 12.1 | ↳ Data stored locally | 3246–3302 |
+| 12.2 | ↳ Data sent to third parties | 3303–3342 |
+| 12.3 | ↳ User-controlled deletion | 3343–3361 |
+| 13 | Failure behavior and current limitations | 3362–3559 |
+| 13.1 | ↳ Error isolation and reporting | 3364–3391 |
+| 13.2 | ↳ Confirmed limitations | 3392–3559 |
+| 14 | Verification, CI, and release | 3560–3782 |
+| 14.1 | ↳ Offline and live test suites | 3562–3626 |
+| 14.2 | ↳ Continuous integration and publishing | 3627–3765 |
+| 14.3 | ↳ Specification-map verification | 3766–3782 |
+| 15 | References | 3783–3821 |
+| 15.1 | ↳ Primary implementation evidence | 3785–3806 |
+| 15.2 | ↳ User and historical documentation | 3807–3821 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -2808,7 +2808,10 @@ labelled `button[type=button]` whose svg is the single plus path `M12 3.75V12M12
 Row state is the selected class with a non-contradicting `aria-pressed`, never a label: selected is
 `sc-button-selected` with `aria-pressed` absent or `true`, free is neither with `aria-pressed` absent or `false`. It checks the canonical track and signed-in profile, requires the precise playlist link, avoids
 the selected remove toggle and closes its tab. Generic DOM access on SoundCloud remains disabled. The desktop
-checks track IDs, ownership, capacity (500), membership and the post-write server result. It never automatically
+checks track IDs, ownership, capacity (500), membership and the post-write server result. After a browser
+addition, if the verified playlist still omits the track, the desktop reads the same playlist again after
+successive waits of 1, 2 and 4 seconds. It sends the browser command once and counts the addition only when
+the API lists the track. If the track remains absent, it asks the user to check the playlist. It never automatically
 repeats an uncertain creation. Partial results report confirmed counts and offer to open the user's playlist
 library in the same browser. Editing the local copy is independent of the one-time publication.
 Skip, file deletion and Restore removed tracks never change SoundCloud. Remove on an owned SoundCloud
@@ -3413,7 +3416,8 @@ log level or losing a write can leave a boundary without a matching end record.
   was read from SoundCloud's web bundles on 2026-12-03 and is verified only against offline fakes, never a live
   account. The whole-list PUT has no ETag or If-Match: a track added elsewhere between the desktop's read and its
   write is overwritten and cannot be detected afterwards; only tracks missing after the write are reported. Which
-  4xx statuses SoundCloud returns for a refused write (for example a DataDome challenge 403) is assumed, not observed.
+  component refused a given write is unknown. A desktop log from 2026-12-04 records a 403 followed by a successful
+  playlist read and fallback to the browser. The log does not include the response bodies.
 
 - A SoundCloud page's `playlist.changed` hint names the plain permalink, so it pulls a set saved only under a
   private share link only at the next startup pass, a manual Refresh or Sync with SoundCloud….

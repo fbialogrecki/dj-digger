@@ -5,7 +5,7 @@ from collections import defaultdict, deque
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from threading import get_ident
-from time import monotonic
+from time import monotonic, sleep
 from urllib.parse import urlsplit
 
 from .. import soundcloud
@@ -520,11 +520,24 @@ def write_tracks(client, session, owner, tracks, db, generations, cancel, *, ide
             dest = result.get('destination') if isinstance(result, dict) else None
             if not isinstance(dest, str) or not re.fullmatch(re.escape(profile) + r'/sets/[\w-]+', dest, re.ASCII):
                 raise ValueError('The browser could not confirm the destination')
-            data, members = playlist_detail(client, owner, identifier, dest)
-            if data['permalink_url'] != dest or track_id not in members:
-                raise ValueError('SoundCloud did not confirm the saved track')
-            if not identifier and (data.get('sharing') != sharing or data.get('title') != title):
-                raise ValueError('Check the new playlist and its visibility on SoundCloud')
+            # The browser can show the addition before the API lists the track.
+            read_id = identifier
+            wait = cancel.wait if cancel is not None else sleep
+            for delay in (0, 1, 2, 4):
+                if delay:
+                    wait(delay)
+                check()
+                data, members = playlist_detail(client, owner, read_id, dest)
+                check()
+                if data['permalink_url'] != dest:
+                    raise ValueError('The browser could not confirm the destination')
+                if not identifier and (data.get('sharing') != sharing or data.get('title') != title):
+                    raise ValueError('Check the new playlist and its visibility on SoundCloud')
+                if track_id in members:
+                    break
+                read_id = data['id']
+            else:
+                raise ValueError(UNCERTAIN_WRITE)
             identifier = data['id']
             added += 1
         progress(added, skipped, len(unique))

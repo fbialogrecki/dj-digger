@@ -246,6 +246,57 @@ class PlaylistAPI:
         return self.status
 
 
+@pytest.mark.parametrize('becomes_visible', [True, False])
+def test_browser_add_waits_for_membership_without_repeating_the_write(becomes_visible, monkeypatch):
+    api = PlaylistAPI([3])
+    reply = Future()
+    reply.set_result({'destination': DEST})
+    session = Mock(error=None)
+    session.submit.return_value = (1, reply)
+    db, progress = Mock(), Mock()
+    waits = []
+
+    def wait(delay):
+        waits.append(delay)
+        if becomes_visible and len(waits) == 2:
+            api.members.append(1)
+
+    monkeypatch.setattr('dj_digger.services.soundcloud_playlists.sleep', wait)
+
+    def save():
+        return write_tracks(api, session, OWNER, [song(1)], db, {}, None, identifier=11, progress=progress)
+
+    if becomes_visible:
+        assert save() == (1, 0)
+        assert waits == [1, 2]
+        db.remember_provider_playlist.assert_called_once()
+        progress.assert_called_once_with(1, 0, 1)
+    else:
+        with pytest.raises(ValueError, match='check the playlist on SoundCloud'):
+            save()
+        assert waits == [1, 2, 4]
+        db.remember_provider_playlist.assert_not_called()
+        progress.assert_not_called()
+    session.submit.assert_called_once()
+    assert not api.puts
+
+
+def test_browser_add_stops_if_account_changes_while_waiting(monkeypatch):
+    api = PlaylistAPI([])
+    reply = Future()
+    reply.set_result({'destination': DEST})
+    session = Mock(error=None)
+    session.submit.return_value = (1, reply)
+    db = Mock()
+    monkeypatch.setattr('dj_digger.services.soundcloud_playlists.sleep',
+                        lambda delay: setattr(api, 'oauth_token', 'other-session'))
+    with pytest.raises(ValueError, match='account or browser connection changed'):
+        write_tracks(api, session, OWNER, [song(1)], db, {}, None, identifier=11, progress=Mock())
+    assert api.reads == 3  # initial list, pre-write check, first post-write check
+    session.submit.assert_called_once()
+    db.remember_provider_playlist.assert_not_called()
+
+
 def api_write(api, track_id, add):
     from dj_digger.services.soundcloud_playlists import api_write_track
     return api_write_track(api, OWNER, 11, track_id, add=add)
