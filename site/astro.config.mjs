@@ -11,6 +11,8 @@ export default defineConfig({
   trailingSlash: "always",
   // No Markdown here; its highlighter would only warn about the policy below.
   markdown: { syntaxHighlight: false },
+  // Collapse whitespace instead of JSX rules, which drop the space before a link or <strong> on the next line.
+  compressHTML: true,
   // A content security policy in every page: scripts and styles are allowed by hash,
   // everything else only from this site. firebase.json adds the header-only directives.
   security: {

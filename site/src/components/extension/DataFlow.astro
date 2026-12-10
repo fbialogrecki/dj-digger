@@ -1,11 +1,11 @@
 ---
 // Where the extension's data goes: everything inside one box, "your computer"; the only
-// arrows that leave it reach the five sites. Drawn narrow on purpose so it reads at 328px.
+// arrows that leave it reach the four sites. Drawn narrow on purpose so it reads at 328px.
 import { ui } from "../../i18n/index.mjs";
 
 const t = ui(Astro.url.pathname).flow;
-const sites = ["Hypeddit", "ToneDen", "Bandcamp", "Beatport", "SoundCloud"];
-const top = (i) => 146 + i * 38;
+const sites = ["Hypeddit", "Bandcamp", "Beatport", "SoundCloud"];
+const top = (i) => 150 + i * 40;
 ---
 
 <svg class="flow" viewBox="0 0 340 336" role="img" aria-labelledby="df-title df-desc">
@@ -90,7 +90,7 @@ const top = (i) => 146 + i * 38;
     stroke: var(--neon-top);
   }
   .cap {
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 600;
     font-stretch: 125%;
     letter-spacing: 0.12em;
@@ -107,7 +107,7 @@ const top = (i) => 146 + i * 38;
     fill: var(--muted);
   }
   .note {
-    font-size: 11px;
+    font-size: 12px;
   }
   .chip {
     font-size: 12.5px;
@@ -134,5 +134,17 @@ const top = (i) => 146 + i * 38;
   }
   .tip-top {
     fill: var(--neon-top);
+  }
+  /* The one channel carries a signal: a dash runs along it (off with reduced motion). */
+  @media (prefers-reduced-motion: no-preference) {
+    .link {
+      stroke-dasharray: 6 4;
+      animation: signal 1s linear infinite;
+    }
+  }
+  @keyframes signal {
+    to {
+      stroke-dashoffset: -20;
+    }
   }
 </style>

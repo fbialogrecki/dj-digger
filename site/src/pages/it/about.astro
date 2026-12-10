@@ -26,7 +26,7 @@ const release = `${repo}/blob/v${version}`;
     <p class="copy">Tutto gira sul tuo computer. Non c'è nessun server dj-digger e nessun account.</p>
     <HowItWorks
       title="Come funziona dj-digger"
-      desc="Una playlist SoundCloud entra nell'app dj-digger sul tuo computer. L'app raccoglie l'elenco completo tramite l'API di SoundCloud, ricorda le tue decisioni in un database locale e abbina i brani alle tue cartelle musicali. Porta ai link di acquisto ordinati per store, come Bandcamp, Beatport e Traxsource, ai gate di download su Hypeddit e ToneDen, e alle copie esportate per i tuoi deck."
+      desc="Una playlist SoundCloud entra nell'app dj-digger sul tuo computer. L'app raccoglie l'elenco completo tramite l'API di SoundCloud, ricorda le tue decisioni in un database locale e abbina i brani alle tue cartelle musicali. Porta ai link di acquisto ordinati per store, come Bandcamp, Beatport e Traxsource, ai gate di download su Hypeddit e alle copie esportate per i tuoi deck."
       playlist="Playlist SoundCloud"
       computer="Il tuo computer"
       app="App dj-digger"
@@ -37,7 +37,7 @@ const release = `${repo}/blob/v${version}`;
       ]}
       outs={[
         ["Link agli store", "Bandcamp, Beatport, Traxsource e altri"],
-        ["Gate di download", "Hypeddit, ToneDen"],
+        ["Gate di download", "Hypeddit"],
         ["I tuoi deck", "copie esportate per i tuoi player"],
       ]}
     />
@@ -47,7 +47,7 @@ const release = `${repo}/blob/v${version}`;
     <p class="copy">A un gate o a un carrello, l'app invia ogni passaggio all'estensione, che lavora solo nelle schede che ha aperto.</p>
     <BrowserFlow
       title="L'app e l'estensione a gate e carrelli"
-      desc="L'app dj-digger e l'estensione dj-digger sono collegate dalla messaggistica nativa, il loro unico canale. L'estensione lavora solo nelle schede che ha aperto: su SoundCloud fa accedere l'app, su Hypeddit e ToneDen completa il gate e il file va all'app, su Bandcamp e Beatport aggiunge i brani scelti al tuo carrello. Una scheda diretta a una pagina di checkout o di pagamento viene chiusa; la scheda del carrello è tua, da controllare e pagare."
+      desc="L'app dj-digger e l'estensione dj-digger sono collegate dalla messaggistica nativa, il loro unico canale. L'estensione lavora solo nelle schede che ha aperto: su SoundCloud fa accedere l'app, su Hypeddit completa il gate e il file va all'app, su Bandcamp e Beatport aggiunge i brani scelti al tuo carrello. Una scheda diretta a una pagina di checkout o di pagamento viene chiusa; la scheda del carrello è tua, da controllare e pagare."
       app="App dj-digger"
       appNote="invia ogni passaggio"
       native="Messaggistica nativa"
@@ -55,7 +55,7 @@ const release = `${repo}/blob/v${version}`;
       extension="Estensione dj-digger"
       extensionNote="solo nelle schede che ha aperto"
       signin={["SoundCloud", "fa accedere l'app"]}
-      gates={["Hypeddit, ToneDen", "completa il gate, file all'app"]}
+      gates={["Hypeddit", "completa il gate, file all'app"]}
       cart={["Bandcamp, Beatport", "aggiunge i brani al tuo carrello"]}
       closed="Checkout o pagamento: scheda chiusa"
       yours="Carrello: lo controlli e paghi tu"
@@ -110,7 +110,7 @@ const release = `${repo}/blob/v${version}`;
   .split {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
-    gap: 2.5rem;
+    gap: var(--s-7);
     align-items: center;
   }
   .sources dd {

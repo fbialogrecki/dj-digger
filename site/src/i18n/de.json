@@ -81,6 +81,7 @@
     "free": "Kostenlos und Open Source, Apache 2.0.",
     "site": "Website",
     "project": "Projekt",
+    "guides": "Anleitungen",
     "privacy": "Datenschutzerklärung",
     "license": "Lizenz",
     "madeBy": "Gemacht von",
@@ -107,7 +108,7 @@
   },
   "flow": {
     "title": "Wohin die Daten der Erweiterung gehen",
-    "desc": "Ein Kasten, dein Computer, enthält die dj-digger-Desktop-App und deinen Browser mit der dj-digger-Erweiterung. App und Erweiterung sind über Native Messaging verbunden, ihren einzigen Kanal. Die einzigen Pfeile, die den Kasten verlassen, führen von den Tabs, die die Erweiterung für die App geöffnet hat, zu fünf Websites: Hypeddit, ToneDen, Bandcamp, Beatport und SoundCloud. Ein Kasten für den Entwickler steht ohne Pfeil außerhalb: Dorthin wird nichts gesendet.",
+    "desc": "Ein Kasten, dein Computer, enthält die dj-digger-Desktop-App und deinen Browser mit der dj-digger-Erweiterung. App und Erweiterung sind über Native Messaging verbunden, ihren einzigen Kanal. Die einzigen Pfeile, die den Kasten verlassen, führen von den Tabs, die die Erweiterung für die App geöffnet hat, zu vier Websites: Hypeddit, Bandcamp, Beatport und SoundCloud. Ein Kasten für den Entwickler steht ohne Pfeil außerhalb: Dorthin wird nichts gesendet.",
     "computer": "Dein Computer",
     "app": "dj-digger-App",
     "appNote": "sendet die Browserschritte",

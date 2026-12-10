@@ -37,18 +37,17 @@ const pages: { href: string; label: string; icon: string; hreflang?: string }[] 
   { href: repo, label: t.nav.github, icon: "github-logo" },
 ];
 const project = [
-  { href: local("/privacy/"), label: t.legal.privacy, icon: "shield-check" },
-  { href: local("/terms/"), label: t.legal.terms, icon: "scales" },
-  { href: `${repo}/blob/main/LICENSE`, label: t.footer.license, icon: "scales" },
-  { href: repo, label: t.nav.github, icon: "github-logo" },
-  { href: `${local("/about/")}#credits`, label: t.footer.credits, icon: "heart" },
+  { href: local("/privacy/"), label: t.legal.privacy },
+  { href: local("/terms/"), label: t.legal.terms },
+  { href: `${repo}/blob/main/LICENSE`, label: t.footer.license },
+  { href: repo, label: t.nav.github },
+  { href: `${local("/about/")}#credits`, label: t.footer.credits },
 ];
 // The questions and guides, in this language where they exist, else in English (marked as such).
 const guides = Object.entries(partial).map(([path, names]) => ({
   href: lang in names ? local(path) : path,
   label: names[lang] ?? names.en,
   hreflang: lang in names ? undefined : "en",
-  icon: path === "/faq/" ? "question" : "book-open",
 }));
 
 // Structured data (schema.org JSON-LD): who makes the site, what the software is, where the page sits.
@@ -247,44 +246,39 @@ const structured = JSON.stringify({ "@context": "https://schema.org", "@graph": 
             {t.footer.free}
           </span>
         </a>
-        <nav aria-label={t.footer.site}>
-          <ul>
-            {
-              [...pages.slice(0, 4), ...guides].map((page) => (
-                <li>
-                  <a href={page.href} hreflang={page.hreflang} lang={page.hreflang}>
-                    <Icon name={page.icon} />
-                    {page.label}
-                  </a>
-                </li>
-              ))
-            }
-          </ul>
+        {/* Three labelled columns of plain links, one link style. */}
+        <nav class="foot-groups" aria-label={t.footer.site}>
+          <div>
+            <h2 id="foot-site">{t.footer.site}</h2>
+            <ul aria-labelledby="foot-site">
+              {pages.slice(0, 4).map((page) => <li><a href={page.href}>{page.label}</a></li>)}
+            </ul>
+          </div>
+          <div>
+            <h2 id="foot-guides">{t.footer.guides}</h2>
+            <ul aria-labelledby="foot-guides">
+              {guides.map((page) => <li><a href={page.href} hreflang={page.hreflang} lang={page.hreflang}>{page.label}</a></li>)}
+            </ul>
+          </div>
+          <div>
+            <h2 id="foot-project">{t.footer.project}</h2>
+            <ul aria-labelledby="foot-project">
+              {project.map((link) => <li><a href={link.href}>{link.label}</a></li>)}
+              {measurementId && <li><button type="button" class="cookie-settings" data-settings hidden>{t.legal.settings}</button></li>}
+            </ul>
+          </div>
         </nav>
-        <div class="foot-small">
-          <p>
-            {t.footer.madeBy} <a href={author.url}>{author.name}</a>, 2026
-          </p>
-          <ul aria-label={t.footer.project}>
-            {measurementId && <li><button type="button" class="cookie-settings" data-settings hidden>{t.legal.settings}</button></li>}
-            {
-              project.map((link) => (
-                <li>
-                  <a href={link.href}>
-                    <Icon name={link.icon} />
-                    {link.label}
-                  </a>
-                </li>
-              ))
-            }
-          </ul>
-        </div>
+        <p class="foot-small">
+          {t.footer.madeBy} <a href={author.url}>{author.name}</a>, 2026
+        </p>
       </div>
     </footer>
 
     {/* One zoomed view for every <Shot>, opened by lightbox.js; without a script a shot is a plain link. */}
     <dialog class="lightbox" aria-label={t.lightbox.label}>
-      <button class="button compact icon-only" type="button" data-close aria-label={t.close}><Icon name="x" /></button>
+      <div class="lightbox-bar">
+        <button class="button compact icon-only" type="button" data-close aria-label={t.close}><Icon name="x" /></button>
+      </div>
       <img alt="" decoding="async" />
     </dialog>
     <script>

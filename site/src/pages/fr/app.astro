@@ -20,17 +20,18 @@ import library from "../../assets/screenshots/fr/crops/library.png";
 import exportDialog from "../../assets/screenshots/fr/crops/export.png";
 
 const description =
-  "Importez des playlists, likes et profils SoundCloud entiers, écoutez avec BPM et tonalité, marquez ce que vous avez, passez les gates Hypeddit et ToneDen, exportez pour vos platines.";
+  "Importez des playlists, likes et profils SoundCloud entiers, écoutez avec BPM et tonalité, marquez ce que vous avez, passez les gates Hypeddit, exportez pour vos platines.";
 ---
 
 <Base title="Application de bureau : vos playlists SoundCloud en bibliothèque DJ · dj-digger" description={description} label="app">
   <Track hero sub id="overview" title="Toute la boucle">
     <Fragment slot="heading">Toute la boucle du digging dans une seule fenêtre</Fragment>
-    <p class="lede">Chaque image de cette page montre la vraie application, avec des données de démo.</p>
+    <p class="lede">Collectez, écoutez, décidez, achetez et exportez sans quitter une seule fenêtre. Chaque image ici montre la vraie application, avec des données de démo.</p>
     <div class="cta">
       <a class="button primary" href="/fr/download/"><Icon name="download-simple" />Télécharger</a>
     </div>
     <Shot
+      wide
       src={mainWindow}
       eager
       alt="La fenêtre principale de dj-digger. Une barre latérale liste trois playlists SoundCloud, Late Night Selects sélectionnée, au-dessus des dossiers Téléchargements et Musique. Le lecteur, en haut, affiche Drift Away de JMHBM à 1:21 sur 3:01, avec une pochette de disque générée et une forme d'onde magenta. En dessous, un champ de recherche, des pastilles de boutiques (Bandcamp 4, Beatport 3, Hypeddit 3, Traxsource 1, Juno Download 1), un filtre de statut et un tableau de 14 morceaux avec, pour chacun, statut, artiste, nom du morceau, genre, année, label, durée et un badge de boutique."
@@ -85,7 +86,7 @@ const description =
     </ul>
   </Track>
 
-  <Track id="acquire" title="Obtenir" heading="Acheter ou télécharger gratuitement : le moyen le plus sûr d'obtenir chaque morceau">
+  <Track id="acquire" title="Obtenir" heading="Acheter ou télécharger gratuitement">
     <p class="lede">Trois chemins vers le fichier. Chacun dit ce qui reste entre vos mains.</p>
 
     <div class="movement stack">
@@ -107,7 +108,7 @@ const description =
     <div class="movement stack">
       <h3>Les gates de téléchargement, gérés</h3>
       <p class="copy">
-        Les gates qui demandent un follow pour télécharger, sur Hypeddit, ToneDen, GateRush et Droploud, sont
+        Les gates qui demandent un follow pour télécharger, sur Hypeddit, GateRush et Droploud, sont
         résolus par leurs propres parcours de téléchargement. Quand un gate a besoin du navigateur, l'extension en suit les étapes hors de vue et
         le fichier arrive dans l'application. Les étapes sociales suivent <em>Autoriser les actions sociales</em> dans les
         Paramètres, activé par défaut ; désactivez-le et ces gates restent manuels.
@@ -137,7 +138,7 @@ const description =
     </div>
   </Track>
 
-  <Track id="prepare" title="Préparer" heading="Prêt pour les platines : des fichiers que lisent vos CDJ et XDJ">
+  <Track id="prepare" title="Préparer" heading="Des fichiers que lisent vos CDJ et XDJ">
     <p class="lede">Les dossiers du disque s'ouvrent dans le même tableau, et en ressortent en copies que vos platines savent lire.</p>
 
     <div class="movement stack">
@@ -193,7 +194,7 @@ const description =
   }
   .beside-grid {
     display: grid;
-    gap: 2rem;
+    gap: var(--s-6);
   }
   /* The figure is rendered by <Shot>, outside this page's scope. */
   .beside :global(.shot) {
@@ -208,14 +209,14 @@ const description =
 
   /* What each way to a track leaves to you: a margin note, not an alert. */
   .manual {
-    max-width: 38rem;
-    padding-left: 0.9rem;
+    max-width: 36rem;
+    padding-left: var(--s-4);
     border-left: 2px solid var(--edge);
     color: var(--muted);
   }
   .manual strong {
     display: block;
-    margin-bottom: 0.15rem;
+    margin-bottom: var(--s-1);
     color: var(--fg);
   }
 </style>

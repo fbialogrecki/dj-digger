@@ -20,17 +20,18 @@ import library from "../assets/screenshots/crops/library.png";
 import exportDialog from "../assets/screenshots/crops/export.png";
 
 const description =
-  "Import whole SoundCloud playlists, likes and profiles, preview with BPM and key, mark what you own, finish Hypeddit and ToneDen gates and export files for your decks.";
+  "Import whole SoundCloud playlists, likes and profiles, preview with BPM and key, mark what you own, finish Hypeddit gates and export files for your decks.";
 ---
 
 <Base title="Desktop app: SoundCloud playlists to a DJ library · dj-digger" description={description} label="app">
   <Track hero sub id="overview" title="The whole loop">
     <Fragment slot="heading">The whole digging loop in one window</Fragment>
-    <p class="lede">Every picture on this page is the real app, running on demo data.</p>
+    <p class="lede">Collect, preview, decide, buy and export without leaving one window. Every picture here is the real app on demo data.</p>
     <div class="cta">
       <a class="button primary" href="/download/"><Icon name="download-simple" />Download</a>
     </div>
     <Shot
+      wide
       src={mainWindow}
       eager
       alt="The dj-digger main window. A sidebar lists three SoundCloud playlists, Late Night Selects selected, above the Downloads and Music folders. The player at the top shows Drift Away by JMHBM at 1:21 of 3:01, with generated record artwork and a magenta waveform. Below it a search field, store pills (Bandcamp 4, Beatport 3, Hypeddit 3, Traxsource 1, Juno Download 1), a status filter and a table of 14 tracks with status, artist, title, genre, year, label, time and a store badge each."
@@ -85,7 +86,7 @@ const description =
     </ul>
   </Track>
 
-  <Track id="acquire" title="Acquire" heading="Buy it or get it free: the safest way to each track">
+  <Track id="acquire" title="Acquire" heading="Buy it or get it free">
     <p class="lede">Three ways to the file. Each one says what stays with you.</p>
 
     <div class="movement stack">
@@ -106,7 +107,7 @@ const description =
     <div class="movement stack">
       <h3>Download gates, handled</h3>
       <p class="copy">
-        Follow-to-download gates on Hypeddit, ToneDen, GateRush and Droploud are resolved through their own download
+        Follow-to-download gates on Hypeddit, GateRush and Droploud are resolved through their own download
         flows. When a gate needs the browser, the extension walks its steps out of sight and the file arrives in the
         app. Social steps follow <em>Allow social actions</em> in Settings, on by default; switch it off and those
         gates stay manual.
@@ -135,7 +136,7 @@ const description =
     </div>
   </Track>
 
-  <Track id="prepare" title="Prepare" heading="Ready for the decks: files your CDJs and XDJs read">
+  <Track id="prepare" title="Prepare" heading="Files your CDJs and XDJs read">
     <p class="lede">Folders on disk open in the same table, and leave it as copies your decks can read.</p>
 
     <div class="movement stack">
@@ -178,7 +179,7 @@ const description =
     <p class="copy">Then connect your browser: download gates and store carts run through the extension.</p>
     <div class="cta">
       <a class="button primary" href="/download/"><Icon name="download-simple" />Download</a>
-      <a class="button" href="/extension/"><Icon name="puzzle-piece" />Explore the extension</a>
+      <a class="button" href="/extension/"><Icon name="puzzle-piece" />See the extension</a>
     </div>
   </Track>
 </Base>
@@ -190,7 +191,7 @@ const description =
   }
   .beside-grid {
     display: grid;
-    gap: 2rem;
+    gap: var(--s-6);
   }
   /* The figure is rendered by <Shot>, outside this page's scope. */
   .beside :global(.shot) {
@@ -205,14 +206,14 @@ const description =
 
   /* What each way to a track leaves to you: a margin note, not an alert. */
   .manual {
-    max-width: 38rem;
-    padding-left: 0.9rem;
+    max-width: 36rem;
+    padding-left: var(--s-4);
     border-left: 2px solid var(--edge);
     color: var(--muted);
   }
   .manual strong {
     display: block;
-    margin-bottom: 0.15rem;
+    margin-bottom: var(--s-1);
     color: var(--fg);
   }
 </style>

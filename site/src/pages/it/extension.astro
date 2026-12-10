@@ -8,11 +8,11 @@ import panel from "../../assets/screenshots/extension-panel.png";
 import { chromeStore } from "../../../site.config.mjs";
 
 const description =
-  "Estensione per Chrome, Edge e Brave: completa i gate di download Hypeddit e ToneDen e riempie i tuoi carrelli Bandcamp e Beatport. Il pagamento resta a te.";
+  "Estensione per Chrome, Edge e Brave: completa i gate di download Hypeddit e riempie i tuoi carrelli Bandcamp e Beatport. Il pagamento resta a te.";
 
 // The five jobs of extension 1.4.4 (dj-digger 1.6.0).
 const jobs = [
-  ["lock-key-open", "Gate di download", "Completa i gate Hypeddit e ToneDen che l'app non riesce a completare da sola. Il file va all'app."],
+  ["lock-key-open", "Gate di download", "Completa i gate Hypeddit che l'app non riesce a completare da sola. Il file va all'app."],
   ["shopping-cart", "Carrelli degli store", "Aggiunge i brani scelti ai tuoi carrelli Bandcamp e Beatport. Non fa mai il checkout e non paga."],
   ["sign-in", "Accesso a SoundCloud", "Fa accedere l'app con la sessione SoundCloud che il tuo browser ha già."],
   ["play-circle", "Player nella barra degli strumenti", "Riproduci, metti in pausa, salta e scorri il brano dell'app, segui l'operazione in corso, rispondi quando i gate richiedono il tuo intervento."],
@@ -39,7 +39,7 @@ const jobs = [
     </div>
   </Track>
 
-  <Track id="does" title="Cosa fa">
+  <Track id="does" title="Cinque compiti nel tuo browser">
     <ul class="cards">
       {
         jobs.map(([icon, name, text]) => (
@@ -85,7 +85,7 @@ const jobs = [
       display: grid;
       grid-template-columns: minmax(0, 1fr) clamp(13rem, 34%, 17rem);
       grid-template-rows: auto auto auto 1fr;
-      column-gap: clamp(1.5rem, 4vw, 3rem);
+      column-gap: clamp(var(--s-5), 4vw, var(--s-7));
     }
     :global(#overview) > :global(*) {
       grid-column: 1;
@@ -99,20 +99,31 @@ const jobs = [
     }
   }
 
+  /* Five jobs in two columns; the odd one out takes the whole last row. */
+  @media (min-width: 40rem) {
+    :global(#does) .cards {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    :global(#does) .card:last-child:nth-child(odd) {
+      grid-column: 1 / -1;
+    }
+  }
+  /* The icon stands at the first line of a title that wraps. */
   .card h3 {
     display: flex;
-    align-items: center;
-    gap: 0.6rem;
+    align-items: flex-start;
+    gap: var(--s-2);
   }
   .card h3 :global(.icon) {
     flex: none;
+    margin-top: 0.025em;
     color: var(--accent);
   }
 
   .split {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
-    gap: 2.5rem;
+    gap: var(--s-7);
     align-items: center;
   }
 </style>

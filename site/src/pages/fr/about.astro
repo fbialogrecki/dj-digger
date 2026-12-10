@@ -26,7 +26,7 @@ const release = `${repo}/blob/v${version}`;
     <p class="copy">Tout tourne sur votre ordinateur. Il n'y a ni serveur dj-digger ni compte.</p>
     <HowItWorks
       title="Comment fonctionne dj-digger"
-      desc="Une playlist SoundCloud entre dans l'application dj-digger sur votre ordinateur. L'application récupère toute la liste par l'API de SoundCloud, retient vos décisions dans une base de données locale et analyse vos dossiers de musique. Elle mène à des liens classés par boutique, comme Bandcamp, Beatport et Traxsource, à des gates de téléchargement sur Hypeddit et ToneDen, et à des copies exportées pour vos platines."
+      desc="Une playlist SoundCloud entre dans l'application dj-digger sur votre ordinateur. L'application récupère toute la liste par l'API de SoundCloud, retient vos décisions dans une base de données locale et analyse vos dossiers de musique. Elle mène à des liens classés par boutique, comme Bandcamp, Beatport et Traxsource, à des gates de téléchargement sur Hypeddit et à des copies exportées pour vos platines."
       playlist="Playlist SoundCloud"
       computer="Votre ordinateur"
       app="Appli dj-digger"
@@ -37,7 +37,7 @@ const release = `${repo}/blob/v${version}`;
       ]}
       outs={[
         ["Liens de boutiques", "Bandcamp, Beatport, Traxsource et plus"],
-        ["Gates de téléchargement", "Hypeddit, ToneDen"],
+        ["Gates de téléchargement", "Hypeddit"],
         ["Vos platines", "copies exportées pour vos lecteurs"],
       ]}
     />
@@ -47,7 +47,7 @@ const release = `${repo}/blob/v${version}`;
     <p class="copy">Devant un gate ou un panier, l'application envoie chaque étape à l'extension, qui n'agit que dans les onglets qu'elle a ouverts.</p>
     <BrowserFlow
       title="L'application et l'extension devant les gates et les paniers"
-      desc="L'application dj-digger et l'extension dj-digger sont reliées par la messagerie native, leur seul canal. L'extension n'agit que dans les onglets qu'elle a ouverts : sur SoundCloud, elle connecte l'application ; sur Hypeddit et ToneDen, elle termine le gate et le fichier part vers l'application ; sur Bandcamp et Beatport, elle ajoute vos choix à votre panier. Un onglet qui se dirige vers une page de commande ou de paiement est fermé ; l'onglet du panier vous revient, pour vérifier et payer."
+      desc="L'application dj-digger et l'extension dj-digger sont reliées par la messagerie native, leur seul canal. L'extension n'agit que dans les onglets qu'elle a ouverts : sur SoundCloud, elle connecte l'application ; sur Hypeddit, elle termine le gate et le fichier part vers l'application ; sur Bandcamp et Beatport, elle ajoute vos choix à votre panier. Un onglet qui se dirige vers une page de commande ou de paiement est fermé ; l'onglet du panier vous revient, pour vérifier et payer."
       app="Appli dj-digger"
       appNote="envoie chaque étape"
       native="Messagerie native"
@@ -55,7 +55,7 @@ const release = `${repo}/blob/v${version}`;
       extension="Extension dj-digger"
       extensionNote="n'agit que dans ses onglets"
       signin={["SoundCloud", "connecte l'appli"]}
-      gates={["Hypeddit, ToneDen", "termine le gate, fichier vers l'appli"]}
+      gates={["Hypeddit", "termine le gate, fichier vers l'appli"]}
       cart={["Bandcamp, Beatport", "ajoute vos choix à votre panier"]}
       closed="Commande, paiement : onglet fermé"
       yours="Panier : vous vérifiez et payez"
@@ -110,7 +110,7 @@ const release = `${repo}/blob/v${version}`;
   .split {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
-    gap: 2.5rem;
+    gap: var(--s-7);
     align-items: center;
   }
   .sources dd {

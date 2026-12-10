@@ -81,6 +81,7 @@
     "free": "Free and open source, Apache 2.0.",
     "site": "Site",
     "project": "Project",
+    "guides": "Guides",
     "privacy": "Privacy policy",
     "license": "License",
     "madeBy": "Made by",
@@ -107,7 +108,7 @@
   },
   "flow": {
     "title": "Where the extension's data goes",
-    "desc": "One box, your computer, holds the dj-digger desktop app and your browser with the dj-digger extension. App and extension are joined by native messaging, their only channel. The only arrows that leave the box run from the tabs the extension opened for the app to five sites: Hypeddit, ToneDen, Bandcamp, Beatport and SoundCloud. A box for the developer stands outside with no arrow: nothing is sent there.",
+    "desc": "One box, your computer, holds the dj-digger desktop app and your browser with the dj-digger extension. App and extension are joined by native messaging, their only channel. The only arrows that leave the box run from the tabs the extension opened for the app to four sites: Hypeddit, Bandcamp, Beatport and SoundCloud. A box for the developer stands outside with no arrow: nothing is sent there.",
     "computer": "Your computer",
     "app": "dj-digger app",
     "appNote": "sends the browser steps",

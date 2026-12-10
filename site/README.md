@@ -49,15 +49,18 @@ purpose. Only describe features that ship; `PROJECT_SPECIFICATION.md`, `README.m
 - **`src/layouts/Base.astro`** is every page's shell: head and SEO, the one-line
   header (App, Extension, About, Download, GitHub, language, theme; a Menu disclosure
   on narrow screens), the deck (the record) beside the text, the full-width
-  footer under both, and the one lightbox `<dialog>` every `<Shot>` opens in. A page
+  footer under both (three labelled columns of plain links), and the one lightbox `<dialog>`
+  every `<Shot>` opens in; on phones the lightbox shows the picture at the size it was taken and
+  pans. The analytics consent box sits under the header, above the page, centred. A page
   passes `title`, `description` and `label` (which colours its record label takes:
   `home`, `app`, `extension`, `download`, `about`); `tracks` is accepted and ignored.
 - **Sections.** A page is a list of sections, each a `<Track id title heading>`, with
   no numbers and no overline labels. The first is its hero: `<Track hero …>` renders
   an `h1`, and `<Track hero sub …>` is the quieter opening of every page but the
-  landing page. The deck is sticky inside the page grid, so the record stops where the
-  text ends and the footer runs under it. On wide screens the record is large and a little
-  under half of it is tucked past the window's right edge (`--disc`, `--hidden`).
+  landing page. Sections are parted by space, not rules. The `h1` alone is set in condensed
+  capitals; `h2` is sentence case. The deck is sticky inside the page grid, so the record stops
+  where the text ends and the footer runs under it. On wide screens the record is large and a
+  little under half of it is tucked past the window's right edge (`--disc`, `--hidden`).
 - **`src/components/Record.astro`** draws the record and, as a separate element, the
   tonearm, as inline SVG; the tonearm is drawn but hidden (its bearing would sit past the
   window's edge). The record's radial code comes from the same seeded generator
@@ -106,7 +109,7 @@ writing page-specific CSS; put what is truly page-specific in the page's own `<s
 | Piece | Use |
 | --- | --- |
 | `<Track id title heading? hero? sub?>` | A section with its heading; no numbers, no overline |
-| `<Shot src alt caption? full? eager?>` | A real screenshot or crop, always whole at its own shape. A click opens it larger in the lightbox: `full` (the whole-window shot it was cut from) or the same image. Without a script it is a link to that image (WebP, up to 2560 px) |
+| `<Shot src alt caption? full? eager? wide?>` | A real screenshot or crop, always whole at its own shape. `wide` (one main window shot per page) shows the window's top-left corner, larger, on phones. A click opens it larger in the lightbox: `full` (the whole-window shot it was cut from) or the same image. Without a script it is a link to that image (WebP, up to 2560 px) |
 | `<Code code label?>` | A command with a Copy key |
 | `<Loop>` | The player, recreated in HTML: cover with the track's artwork, title, waveform and transport; no audio (one per page; slot and props ignored) |
 | `<Icon name weight?>` | A [Phosphor](https://phosphoricons.com) icon inlined at build time, `aria-hidden`, 1.15em; `weight` is `regular` (default), `thin`, `light`, `bold`, `fill` or `duotone` |
@@ -116,6 +119,7 @@ writing page-specific CSS; put what is truly page-specific in the page's own `<s
 | `.ticks` | A short list of facts |
 | `.cta`, `.button`, `.button.primary`, `.button.compact`, `.button.icon-only` | Actions, drawn as the player's keys: mono uppercase label after an icon (`<a class="button primary"><Icon name="download-simple" />Download</a>`). One magenta primary per screen; the rest are dark keys whose blue edge lights on hover and focus. `compact` is the small key (Copy, header, player); `icon-only` needs an `aria-label`. No text-link style: a link is a button, or plain in running text |
 | `.notice` | A calm aside to read before acting |
+| `.with-shot` | Text with a small upright shot beside it |
 | `.cards`, `.card` | A few parallel items |
 | `.spec` | Label and value pairs (`dl`) |
 | `.table` | A scrollable wrapper around a `table` |
@@ -128,7 +132,14 @@ choice (`localStorage`, restored by `boot.js` before first paint). Switching bac
 system's own theme forgets the choice, so the site follows the system again. Every colour token
 is one `light-dark()` value in `global.css`, so a new colour needs both sides there.
 Text uses `--fg`, `--muted` and `--accent` only, which keep WCAG AA contrast on `--bg`
-and `--panel` in both themes; `--neon-foot` and `--neon-top` are decoration, never text.
+and `--panel` in both themes; `--neon-foot` and `--neon-top` are never text, but keep 3:1 as
+strokes in the diagrams in both themes. A control's edge is `--control` (3:1 on `--bg`).
+
+Sizes come from scales in `global.css`, not from hand-picked values: type `--fs-xs` to `--fs-xl`
+(12, 14, 16, 20, 25 px on a 16 px root; the `h1` and `h2` clamps above them), spacing `--s-1` to
+`--s-9` (4 to 96 px on a 4 px grid), radii `--r-key` (4, the player's keys), `--r-card` (12:
+cards, shots, code) and `--r-menu` (16: menus and the lightbox), `--target` (44 px, the smallest
+thing to tap) and one overlay shadow, `--overlay`. A page's own `<style>` uses the same tokens.
 
 ## Images, the player and its music
 

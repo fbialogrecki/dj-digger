@@ -150,41 +150,41 @@ const released = new Date(releaseDate).toLocaleDateString("fr", { dateStyle: "lo
   .systems {
     display: grid;
     grid-template-columns: minmax(0, 1fr); /* lets the command scroll inside instead of widening the box */
-    gap: 1.25rem;
+    gap: var(--s-5);
     max-width: 44rem;
-    padding: clamp(1rem, 3vw, 1.75rem);
+    padding: clamp(var(--s-4), 3vw, var(--s-6));
     border: 1px solid var(--line);
-    border-radius: 14px;
+    border-radius: var(--r-card);
     background: var(--panel);
   }
   .tabs {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    gap: 0.5rem;
+    gap: var(--s-2);
   }
   .tabs[hidden] {
     display: none;
   }
   .tabs .button {
     min-width: 0;
-    padding-inline: 0.4rem;
+    padding-inline: var(--s-2);
   }
   /* Selected: raised, with its edge lit, so it never rests on colour alone. */
   .tabs [aria-selected="true"] {
     --bar: var(--accent-2);
-    border-color: var(--edge);
+    border-color: var(--accent-2);
     background: var(--raise);
   }
   /* Without the tabs: a rule between the stacked systems. */
   .tabs[hidden] ~ .panel + .panel {
-    padding-top: 2rem;
+    padding-top: var(--s-6);
     border-top: 1px solid var(--line);
   }
   .panel h2 {
     display: flex;
     align-items: center;
-    gap: 0.5em;
-    font-size: 1.8rem;
+    gap: var(--s-2);
+    font-size: var(--fs-xl);
   }
   .panel .button {
     white-space: normal;
@@ -192,9 +192,10 @@ const released = new Date(releaseDate).toLocaleDateString("fr", { dateStyle: "lo
   }
   .note {
     display: flex;
-    gap: 0.6rem;
-    max-width: 38rem;
-    font-size: 0.92rem;
+    gap: var(--s-2);
+    max-width: 36rem;
+    font-size: var(--fs-sm);
+    line-height: 1.43;
     color: var(--muted);
   }
   .note .icon {
