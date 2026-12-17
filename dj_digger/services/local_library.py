@@ -111,13 +111,16 @@ class LocalLibrary:
                 files[track.local_id] = (track.local_id, path, record['signature'])
         return list(files.values())
 
-    def delete_many(self, files, cancel=None):
+    def delete_many(self, files, cancel=None, *, progress=None):
         """Delete only confirmed files, and none unless all of them are still safe to delete."""
         from ..local_audio import LEASE_LOCK
         with LEASE_LOCK:
+            if progress:
+                progress(0, len(files))
             for media_id, path, expected in files:
+                check_cancelled(cancel)
                 self._deletable(media_id, path, expected)
-            for media_id, path, expected in files:
+            for index, (media_id, path, expected) in enumerate(files, 1):
                 check_cancelled(cancel)
                 resolved = self._deletable(media_id, path, expected)
                 resolved.unlink()
@@ -125,6 +128,8 @@ class LocalLibrary:
                     self.db.mark_media_deleted(media_id, str(resolved))
                 except Exception as exc:
                     raise MediaError('File deleted, but the library could not be updated; reopen its folder') from exc
+                if progress:
+                    progress(index, len(files))
 
     def rename(self, track, name: str) -> Path:
         """Give a local file a new name in its folder, keeping its extension; never replaces a file."""

@@ -148,10 +148,9 @@ class Backend:
         # What changed the panel last (its state with no position, the seeks served) and when it went.
         self.browser_key = None
         self.browser_sent = 0.0
-        # The running job as the status bar shows it ('busy' and 'importProgress'), and the open
-        # "Gates need you" question as (question id, gates) while it waits for an answer.
-        self.browser_job = dict(busy=False, label='')
-        self.browser_progress = {}
+        self.browser_publish_lock = asyncio.Lock()
+        self.progress_timer = None
+        self.operation_progress = None
         self.browser_ready = not connect_browser
         self.browser_imports = {}
         self.gates_waiting = None
@@ -174,9 +173,6 @@ class Backend:
         if kind in {'error', 'message'} and 'text' in detached:
             detached['text'] = log_safe_text(detached['text'])
         self.emit(kind, detached)
-        if kind in ('busy', 'importProgress') and not self.loop.is_closed():
-            # Also sent from worker threads: the panel's copy is kept on the loop.
-            self.loop.call_soon_threadsafe(self.note_job, kind, detached)
 
     def submit(self, action, values=None):
         self.ready.wait()
@@ -249,7 +245,9 @@ class Backend:
                 return
             if action == 'cancel':
                 if handle := self.services.operations.visible:
-                    self.services.operations.cancel(handle)
+                    if values.get('id', handle.id) == handle.id:
+                        self.services.operations.cancel(handle)
+                        self.show_progress()
                 return
             handler = getattr(self, 'action_' + action, None)
             if handler is None:
@@ -725,14 +723,34 @@ class Backend:
                     timer.cancel()
                 flush()
 
-    async def job(self, name, work, lane='main', *, operation=None):
-        handle = self.services.operations.start(name, lane=lane)
-        self.send('busy', {'value': True, 'text': name})
+    def show_progress(self, final=None):
+        """Sample worker counters on the loop, bypassing the timer for lifecycle changes."""
+        snapshot = self.services.operations.snapshot(final)
+        if snapshot != self.operation_progress:
+            self.operation_progress = snapshot
+            self.send('operationProgress', snapshot)
+            self.publish_browser()
+            if final and self.browser_timer is not None:
+                # The idle or restored scan frame must not overwrite this in the debounce window.
+                self.browser_timer.cancel()
+                self.flush_browser()
+        if self.progress_timer is not None:
+            self.progress_timer.cancel()
+            self.progress_timer = None
+        if snapshot['busy']:
+            self.progress_timer = self.loop.call_later(.1, self.show_progress)
+
+    async def job(self, name, work, lane='main', *, operation=None, cancellable=True):
+        operations = self.services.operations
+        handle = operations.start(name, lane=lane, cancellable=cancellable)
         started, op = time.monotonic(), handle.id[:8]
         operation = operation or name
         LOGGER.info('Operation started: op=%s name=%s lane=%s', op, operation, lane)
         outcome, failure = 'returned', ''
         try:
+            if operations.visible is handle:
+                self.send('busy', {'value': True, 'text': name})
+                self.show_progress()
             return await work(handle)
         except (Cancelled, CartCancelled, asyncio.CancelledError) as exc:
             outcome, failure = 'cancelled', f' type={type(exc).__name__}'
@@ -743,10 +761,28 @@ class Backend:
         finally:
             if outcome == 'returned' and handle.cancel.is_set():
                 outcome = 'cancelled'
-            self.services.operations.finish(handle)
+            visible = operations.visible is handle
+            if outcome == 'cancelled':
+                handle.cancel.set()
+            operations.finish(handle)
             LOGGER.info('Operation ended: op=%s name=%s lane=%s outcome=%s%s elapsed=%.3fs',
                         op, operation, lane, outcome, failure, time.monotonic() - started)
-            self.send('busy', {'value': self.services.operations.visible is not None, 'text': ''})
+            if visible:
+                self.show_progress(handle)
+                self.show_progress()
+                self.send('busy', {'value': operations.visible is not None, 'text': self.operation_progress['label']})
+
+    def import_progress(self, handle):
+        # Keep the original desktop import events alongside the shared state.
+        last = None
+        def report(stage, done, total, unit='tracks'):
+            nonlocal last
+            handle.report(stage, done, total, unit)
+            now = time.monotonic()
+            if last is None or done == total or now - last >= .1:
+                last = now
+                self.loop.call_soon_threadsafe(self.send, 'importProgress', dict(stage=stage, done=done, total=total or 0))
+        return report
 
     async def action_dig(self, values):
         target = values.get('target')
@@ -760,15 +796,6 @@ class Backend:
         if (parsed := import_target(target)) and parsed[0] == 'system-set':
             target = parsed[1]
             snapshot['snapshot_date'] = values.get('snapshot_date') or date.today().isoformat()
-        last = [0.0]
-
-        def progress(stage, done, total):
-            # Called per track while link hubs open; ten updates a second are plenty to watch.
-            now = time.monotonic()
-            if done == total or now - last[0] > .1:
-                last[0] = now
-                self.loop.call_soon_threadsafe(self.send, 'importProgress', dict(stage=stage, done=done, total=total or 0))
-
         shown = [0.0]
 
         async def work(handle):
@@ -780,6 +807,11 @@ class Backend:
                 self.importing = dict(title=target, source=target, pending=True)
                 self.show_import(Crate(source=target, tracks=[], title=target), self.generation)
             generation = self.generation
+
+            from ..services.collection import STAGE_HUBS
+            report = self.import_progress(handle)
+            def progress(stage, done, total):
+                report(stage, done, total, 'links' if stage == STAGE_HUBS else 'tracks')
 
             def arrived(crate):
                 # Each batch rebuilds the table, so only show it again when complete or after a second.
@@ -888,7 +920,7 @@ class Backend:
         async def scan(handle):
             try:
                 result = await self.io(self.services.library.scan_owned, list(tracks.values()),
-                                       Path(values['folder']), handle.cancel)
+                                       Path(values['folder']), handle.cancel, progress=lambda n, total: handle.report('', n, total))
             except (OSError, ValueError, MediaError):
                 return self.owned_error('invalid_folder')
             check_cancelled(handle.cancel)
@@ -915,7 +947,7 @@ class Backend:
     async def assign_owned(self, generation, revisions, files):
         async def assign(handle):
             try:
-                paths = await self.io(self.services.library.register_owned, files, handle.cancel)
+                paths = await self.io(self.services.library.register_owned, files, handle.cancel, progress=handle.files)
             except (OSError, ValueError, MediaError):
                 return self.owned_error('invalid_file')
             async with self.mark_lock:
@@ -1006,9 +1038,11 @@ class Backend:
             if len(urls) > CONFIRM_ABOVE:
                 await self.ask('Open in browser', '', [dict(field('count', '', 'Open {0} tabs in the browser?', 'note'), args=[len(urls)]),
                                                        field('urls', '', '\n'.join(url for _, url in urls), 'log')], handle.cancel, ok='Open')
-            for key, url in urls:
+            handle.report('', 0, len(urls), 'links')
+            for index, (key, url) in enumerate(urls, 1):
                 check_cancelled(handle.cancel)
                 await self.io(self.services.opening.open_one, url, key, self.services.config.browser, scope)
+                handle.report('', index, len(urls), 'links')
             await self.refresh_rows()
         if urls:
             await self.job('Open links', work)
@@ -1054,10 +1088,10 @@ class Backend:
         async def work(handle):
             client, db = self.services.client, self.services.state.db
             counts = [0, 0]
+            update = self.import_progress(handle)
             def progress(added, skipped, total):
                 counts[:] = [added, skipped]
-                self.loop.call_soon_threadsafe(self.send, 'importProgress',
-                                               dict(stage='Saving on SoundCloud', done=added + skipped, total=total))
+                update(handle.name, added + skipped, total)
 
             destination_id, destination_title, owner = identifier, title, None
             if source:
@@ -1170,7 +1204,7 @@ class Backend:
                 await self.ask('Download', '', [dict(field('count', '', 'Download {0} tracks?', 'note'), args=[len(rows)])],
                                handle.cancel, ok='Download')
             workflow, flushing, failed, waiting, settled, browser = self.download_workflow(handle, request, rows, values)
-            remote = await self.settle_local(rows, request.directory, handle.cancel)
+            remote = await self.settle_local(rows, request.directory, handle)
             while remote:
                 async with flushing():
                     await self.io(workflow.run_batch, remote)
@@ -1275,7 +1309,8 @@ class Backend:
                 observe(event)
         workflow = DownloadWorkflow(self.services.downloads, request, handle,
                                     client=lambda: self.services.client, config=self.services.config,
-                                    emit=emit, prerequisites=prerequisites, attend=attend, acquire=acquire)
+                                    emit=emit, prerequisites=prerequisites, attend=attend, acquire=acquire,
+                                    progress=handle.report)
         return workflow, flushing, failed, waiting, settled, browser
 
     async def download_results(self, remote, failed, left, browser_used, cancel, scope=""):
@@ -1346,16 +1381,23 @@ class Backend:
                 await monitor
         return put, flushing
 
-    async def settle_local(self, rows, directory, cancel):
+    async def settle_local(self, rows, directory, handle):
         """Copy or mark rows already on disk; return the rest with their gate links."""
         from ..services.downloads import find_gate_url
         remote = []
+        total = sum(bool(row.track.local_path) for row in rows)
+        done = 0
+        if total:
+            handle.files(0, total)
         for row in rows:
+            check_cancelled(handle.cancel)
             if row.track.local_path:
                 if await self.io(self.services.library.needs_copy, row.track.local_path, directory):
-                    await self.io(self.services.downloads.copy, row.track.key, Path(row.track.local_path), directory, cancel)
+                    await self.io(self.services.downloads.copy, row.track.key, Path(row.track.local_path), directory, handle.cancel)
                 else:
                     await self.io(self.services.library.mark_existing, row.track)
+                done += 1
+                handle.files(done, total)
             else:
                 remote.append((row.track, find_gate_url(row.records)))
         return remote
@@ -1367,10 +1409,14 @@ class Backend:
         paths = tuple(Path(t.local_path) for t in tracks)
         await self.analyze_paths(paths)
 
-    async def analyze_paths(self, paths):
+    async def analyze_paths(self, paths=(), *, folder=None, access=None):
         from ..analysis import analyze_track
         from ..analysis_report import AnalysisReport
         async def work(handle):
+            selected = paths
+            if folder is not None:
+                selected = await self.folder_io(self.local.selection, folder, access=access, cancel=handle.cancel)
+            handle.files(0, len(selected))
             def analyze():
                 from importlib.util import find_spec
 
@@ -1380,7 +1426,7 @@ class Backend:
                 binary('ffmpeg')
                 binary('ffprobe')
                 with AnalysisReport() as report:
-                    for path in paths:
+                    for index, path in enumerate(selected, 1):
                         check_cancelled(handle.cancel)
                         try:
                             track = self.local.register(path, cancel=handle.cancel)
@@ -1389,6 +1435,7 @@ class Backend:
                             raise
                         except Exception as exc:
                             report.record(path, error=exc)
+                        handle.files(index, len(selected))
                 return dict(report.counts)
             counts = await self.io(analyze)
             self.send('message', {'text': 'Analysis: {0} keys, {1} unresolved, {2} errors', 'args': [counts['keys'], counts['no_key'], counts['errors']]})
@@ -1484,7 +1531,8 @@ class Backend:
             # A replacement plan only falls back to this folder when the sources share no root.
             destination = (Path(answer['folder']).expanduser() if answer['folder']
                            else paths[0].parent if paths else Path())
-            plan = await self.io(plan_export, paths, destination, decks=answer['decks'], requested_format=answer['format'], mode=answer['mode'], cancel=handle.cancel)
+            plan = await self.io(plan_export, paths, destination, decks=answer['decks'], requested_format=answer['format'], mode=answer['mode'],
+                                 cancel=handle.cancel, progress=handle.files)
             summary = [*(f'Warning: {note}' for note in plan.notes), f'{plan.profile.label()}, for files that need converting',
                        *(f'{deck}: {state}' for deck, state in plan.compatibility().items()), '']
             await self.ask('Review export', 'Replacing originals permanently removes them after verification.' if plan.mode == 'replace' else '',
@@ -1496,7 +1544,9 @@ class Backend:
                     return tuple(LEASES)
             if request:
                 await self.volumes.guard(request)
-            report = await self.io(execute, plan, self.services.state.db, cancel=handle.cancel, protected=protected)
+            handle.files(0, len(plan.items))
+            report = await self.io(execute, plan, self.services.state.db, cancel=handle.cancel, protected=protected,
+                                   progress=handle.files)
             await self.io(self.services.state.reload_file_paths)
             if plan.mode == 'replace':
                 from ..paths import data_dir
@@ -1734,6 +1784,7 @@ class Backend:
                     pass
 
             done, lost = 0, []
+            handle.report('', 0, len(tracks))
             try:
                 for track in tracks:
                     def prepare(track=track):
@@ -1762,6 +1813,7 @@ class Backend:
                         await self.io(remove_track, client, connection, browser, plan, db, session_guard=session_guard,
                                       dispatch_guard=dispatch_guard, check_view=check_view, cancel=handle.cancel)
                     done += 1
+                    handle.report('', done, len(tracks))
             finally:
                 if done:
                     await self.sidebar()
@@ -1849,8 +1901,9 @@ class Backend:
         async def work(handle):
             if accepted := values.get('accepted'):
                 await accepted()
+            update = self.import_progress(handle)
             def progress(done, total):
-                self.loop.call_soon_threadsafe(self.send, 'importProgress', dict(stage='Importing playlists', done=done, total=total))
+                update(handle.name, done, total, 'playlists')
             error = ''
             try:
                 report = await self.io(import_profile, client, self.services.state.db, answer['url'],
@@ -2129,7 +2182,9 @@ class Backend:
                 await self.io(updates.check_pypi, version)
             else:
                 async def download(handle):
-                    return await self.io(updates.installer, target, asset, handle.cancel)
+                    handle.report('', 0, asset[1], 'bytes')
+                    return await self.io(updates.installer, target, asset, handle.cancel,
+                                         progress=lambda n, size: handle.report('', n, size, 'bytes'))
                 target = await self.job('Downloading desktop update', download)
             self.require_idle_update()
             self.pending_update = (mode, target)
@@ -2559,9 +2614,7 @@ class Backend:
         if not self.browser_ready or getattr(self.services, 'browser_link', None) is None:
             return
         p = self.services.player
-        progress = self.browser_progress
-        jobs = dict(busy=self.browser_job['busy'], label=progress.get('stage') or self.browser_job['label'],
-                    done=int(progress.get('done') or 0), total=int(progress.get('total') or 0))
+        jobs = self.operation_progress or self.services.operations.snapshot()
         state = dict(title='', artist='', playing=False, position=0.0, duration=0.0, seed=cover_hash(''), artwork='',
                      jobs=jobs, needs=self.gates_waiting[1] if self.gates_waiting else 0, **self.browser_look)
         if self.browser_default_art:
@@ -2587,7 +2640,10 @@ class Backend:
         self.browser_timer = None
         if self.closing:
             return
-        task = self.loop.create_task(self.io(self.services.browser_link.publish_player, self.browser_state))
+        async def publish(link, frame):
+            async with self.browser_publish_lock:
+                await self.io(link.publish_player, frame)
+        task = self.loop.create_task(publish(self.services.browser_link, self.browser_state))
         self.tasks.add(task)
         task.add_done_callback(self.tasks.discard)
 
@@ -2596,15 +2652,6 @@ class Backend:
         colors = [c for c in values.get('colors') or [] if isinstance(c, str) and len(c) == 7 and c[0] == '#'
                   and all(x in '0123456789abcdefABCDEF' for x in c[1:])]
         self.browser_look = dict(colors=colors[:4], dark=bool(values.get('dark')))
-        self.publish_browser()
-
-    def note_job(self, kind, values):
-        """The status bar's job ('busy') and import progress, for the panel."""
-        if kind == 'busy':
-            self.browser_job = dict(busy=bool(values['value']),
-                                    label=values['text'] or (self.browser_job['label'] if values['value'] else ''))
-        else:
-            self.browser_progress = values
         self.publish_browser()
 
     async def action_remote(self, values):
@@ -2848,8 +2895,7 @@ class Backend:
             return
         request = values if values.get('path') else self.folder_request or {'path': str(folder)}
         access = await self.volumes.guard(request)
-        paths = await self.folder_io(self.local.selection, folder, access=access)
-        await self.analyze_paths(paths)
+        await self.analyze_paths(folder=folder, access=access)
 
     async def action_delete_files(self, values):
         if self.folder is None:
@@ -2863,7 +2909,7 @@ class Backend:
             await self.ask('Permanently delete files', '', [field('files', '', '\n'.join(str(p) for _, p, _ in files), 'log')], handle.cancel, ok='Delete')
             await self.volumes.guard(request)
             try:
-                await self.io(self.local.delete_many, files, handle.cancel)
+                await self.io(self.local.delete_many, files, handle.cancel, progress=handle.files)
             finally:
                 await self.io(self.services.state.reload_file_paths)
             if self.folder:
@@ -3021,10 +3067,14 @@ class Backend:
 
         async def work(handle):
             scanner = self.services.library.scanner(self.services.config.scan_directories)
-            await self.io(scanner.scan, cancel=handle.cancel)
+            handle.files(0)
+            await self.io(scanner.scan, cancel=handle.cancel, progress=handle.files)
             check_cancelled(handle.cancel)
             previews = {}
-            await self.io(self.services.library.match_tracks, tracks, scanner, previews=previews, observations=observations)
+            if tracks:
+                await self.io(self.services.library.match_tracks, tracks, scanner, previews=previews,
+                              observations=observations, cancel=handle.cancel,
+                              progress=lambda n, total: handle.report('', n, total))
             for track in tracks:
                 self.preview_paths.pop(track.key, None)
             self.preview_paths.update(previews)
@@ -3041,7 +3091,9 @@ class Backend:
         plan = plans[-1]
         async def work(handle):
             await self.ask('Resume export', plan.folder, cancel=handle.cancel, ok='Resume')
-            report = await self.io(execute, plan, self.services.state.db, resume=True, cancel=handle.cancel)
+            handle.files(0, len(plan.items))
+            report = await self.io(execute, plan, self.services.state.db, resume=True, cancel=handle.cancel,
+                                   progress=handle.files)
             self.send(*export_notice(report))
         await self.job('Exporting audio', work)
 
@@ -3074,9 +3126,11 @@ class Backend:
             async def manual(items):
                 await self.ask('Finish in browser', '\n'.join(i.track_label for i in items), cancel=handle.cancel)
                 return True
+            def progress(update):
+                handle.report('', update.completed, update.total, 'items')
             def batch(requests):
                 # manual=None: an uncertain click is offered below, never opened in a window unasked (Z1)
-                return self.with_extension(lambda: session.run_batch(requests, handle.cancel, approve=approve,
+                return self.with_extension(lambda: session.run_batch(requests, handle.cancel, approve=approve, progress=progress,
                                                                      nyp_price=self.services.config.nyp_price, op=handle.id[:8]),
                                            handle.cancel)
             def mark_in_cart(results):
@@ -3178,7 +3232,14 @@ class Backend:
                 finally:
                     run.seal_gates()
                 check_cancelled(handle.cancel)
+            last = None
             def progress(update):
+                nonlocal last
+                handle.report('Adding to store carts', update.completed, update.total, 'items')
+                now = time.monotonic()
+                if last is not None and update.completed != update.total and now - last < .1:
+                    return
+                last = now
                 self.send('busy', {'value': True, 'text': 'Adding to store carts: {0} of {1}',
                                    'args': [update.completed, update.total]})
             def mark_in_cart():
@@ -3203,7 +3264,7 @@ class Backend:
                     answer = await self.acquire_report(run, failed, replayable(run), handle.cancel, notice)
                     notice = None
                     if answer == 'handoff':
-                        notice = await self.acquire_handoff(run)
+                        notice = await self.acquire_handoff(run, handle)
                         continue
                     if answer == 'focus':
                         await session.focus_carts()
@@ -3216,6 +3277,7 @@ class Backend:
                     if answer not in {'resume', 'connect'}:
                         break
                     self.send('busy', {'value': True, 'text': 'Downloading'})
+                    handle.report('Downloading')
                     await run.reconcile(session, handle.cancel)
                     check_cancelled(handle.cancel)
                     await gates(True)
@@ -3277,13 +3339,14 @@ class Backend:
             return None
         return answer.get('next') if answer.get('next') in {option[0] for option in options} else None
 
-    async def acquire_handoff(self, run):
+    async def acquire_handoff(self, run, handle):
         """Hand the report's next failed pages to the browser once, off the UI thread; the outcome as a note.
         Tabs change no row, hold or status, and nothing here retries, reconnects or falls back (§3.5)."""
         from ..automation_errors import AutomationError
         from ..webext import link, page
         from ..webext.link import ExtensionError, ExtensionMissing
         urls, _left = run.handoff_urls()
+        handle.report('Opening failed pages in the browser', 0, len(urls), 'links')
         self.send('busy', {'value': True, 'text': 'Opening failed pages in the browser'})
         try:
             result = await self.io(page.hand_off, urls)
@@ -3300,6 +3363,7 @@ class Backend:
                 run.handoff_consume(urls)
                 code = 'unconfirmed'
             return HANDOFF_NOTES[code], [len(urls)]
+        handle.report('Opening failed pages in the browser', result.opened, len(urls), 'links')
         run.handoff_consume(urls[:result.opened])
         if result.opened < len(urls):
             return HANDOFF_NOTES['partial'], [result.opened, len(urls)]

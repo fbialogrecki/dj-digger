@@ -562,7 +562,7 @@ def test_cancel_in_gates_need_you_stops_the_whole_download(backend, tmp_path):
         def close(self):
             pass
 
-    def finish_gates(items, directory, cancel, *, config, status=None, attend=None):
+    def finish_gates(items, directory, cancel, *, config, status=None, attend=None, progress=None):
         attend({key: 'the gate wants a CAPTCHA solved' for key in (t.key for t, _url in items)})
         return FileBatchResult()
 
@@ -1210,7 +1210,7 @@ def test_title_only_scan_match_is_a_local_preview_only(backend, tmp_path, monkey
     worker.rows = [Row(0, Track('Maybe', 'https://soundcloud.com/a/maybe', id=7), [])]
     library = worker.services.library
     from dj_digger.scanner import LocalMatch
-    scanner = type('Scanner', (), {'scan': lambda self, cancel=None: None,
+    scanner = type('Scanner', (), {'scan': lambda self, cancel=None, progress=None: None,
                                    'match_track': lambda self, track: LocalMatch(str(loose), False),
                                    'had_stale_match': lambda self, track: False})()
     monkeypatch.setattr(library, 'scanner', lambda directories: scanner)
@@ -2429,8 +2429,12 @@ def test_cart_runs_without_review_and_offers_the_links_it_could_not_add(backend)
     worker.services.opening.open_one = lambda url, *args: opened.append(url)
 
     class Cart:
-        async def run_batch(self, requests, cancel, *, approve, nyp_price, op, manual=None):
+        async def run_batch(self, requests, cancel, *, approve, nyp_price, op, progress, manual=None):
+            from dj_digger.cart_models import CartProgress
             assert op == worker.services.operations.visible.id[:8]
+            progress(CartProgress('preflight', 1, 2, track_label='private'))
+            frame = worker.services.operations.snapshot()
+            assert frame['done'] == 1 and frame['total'] == 2 and 'private' not in str(frame)
             seen.append(([r.track.key for r in requests], nyp_price, manual))
             first, second = requests
             return CartBatchOutcome((

@@ -169,7 +169,7 @@ def installer_asset(version, name, assets):
     return url, size, digest
 
 
-def installer(name, asset, cancel):
+def installer(name, asset, cancel, *, progress=None):
     url, size, digest = asset
     directory = data_dir() / 'updates'
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -182,6 +182,8 @@ def installer(name, asset, cancel):
             for block in chunks(url, size, cancel):
                 checksum.update(block)
                 stream.write(block)
+                if progress:
+                    progress(stream.tell(), size)
             if stream.tell() != size or digest != 'sha256:' + checksum.hexdigest():
                 raise ValueError('Installer verification failed')
         check_cancelled(cancel)

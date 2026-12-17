@@ -857,7 +857,9 @@ class _TabWatch:
         config=None,
         *,
         bind: BindCallback | None = None,
+        progress: Callable[[int], None] | None = None,
     ) -> None:
+        self.progress = progress
         self.config = config
         self.bind = bind
         self.pending = pending
@@ -916,6 +918,9 @@ class _TabWatch:
             return
         except Exception as exc:
             self.failures[key] = GateDownloadError(str(exc))
+        else:
+            if self.progress:
+                self.progress(len(self.completed))
 
     def blocked(self, key: str, item: Any) -> None:
         """The browser would not take the download by itself (a "where to save"
@@ -1518,6 +1523,7 @@ def download_hypeddit_batch_in_browser(
     time_limit: float | None = None,
     attend: AttendCallback | None = None,
     bind: BindCallback | None = None,
+    progress: Callable[[int], None] | None = None,
 ) -> HypedditBrowserBatchResult:
     """Finish every manual Hypeddit, Droploud or GateRush gate through the browser extension, hidden first.
 
@@ -1537,7 +1543,7 @@ def download_hypeddit_batch_in_browser(
         )
 
     email, name = _gate_email(config), _gate_name(config)
-    watch = _TabWatch(pending, directory, cancel, failures, config_or_default(config), bind=bind)
+    watch = _TabWatch(pending, directory, cancel, failures, config_or_default(config), bind=bind, progress=progress)
     if not _BATCH_LOCK.acquire(blocking=False):
         error = GateUnavailable("Another browser gate batch is already running")
         watch.failures.update({key: error for key in pending})

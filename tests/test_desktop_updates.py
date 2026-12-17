@@ -55,7 +55,11 @@ def test_installer_verified_before_native_handoff(os, arch, suffix, tmp_path, mo
         updates.installer(name, updates.installer_asset('1.8.0', name, [asset]), None)
     assert not list((tmp_path / 'updates').iterdir())
     asset['digest'] = 'sha256:' + hashlib.sha256(data).hexdigest()
-    native = updates.installer(name, updates.installer_asset('1.8.0', name, [asset]), None)
+    counts = []
+    monkeypatch.setattr(updates, 'chunks', lambda *args: [data[:2], data[2:]])
+    native = updates.installer(name, updates.installer_asset('1.8.0', name, [asset]), None,
+                               progress=lambda done, total: counts.append((done, total)))
+    assert counts == [(2, len(data)), (len(data), len(data))]
     if os == 'darwin':
         assert native[0] == '/usr/bin/open'
     else:
