@@ -1,6 +1,7 @@
 """The player panel: seeks, cues, previews and mute."""
 import asyncio
 import os
+import threading
 import time
 from pathlib import Path
 
@@ -10,7 +11,7 @@ os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 os.environ.setdefault('QT_QUICK_BACKEND', 'software')
 pytest.importorskip('PySide6')
 
-from test_gui import app, backend, wait_event  # noqa: E402,F401  (fixtures)
+from test_gui import FakeLink, app, backend, wait_event  # noqa: E402,F401  (fixtures)
 
 
 def test_seeks_are_counted_and_mute_comes_from_the_player(backend, monkeypatch):  # noqa: F811
@@ -181,6 +182,12 @@ def test_a_late_snapshot_keeps_the_light_and_a_served_seek_clears_it(window):
     assert root.property('flash') == 0
 
 
+def attach_panel(worker, events, publish):
+    # The backend sends ready before it looks up the connected browser.
+    wait_event(events, 'account')
+    worker.services.browser_link = FakeLink(publish_player=publish)
+
+
 def test_the_browser_panel_mirrors_the_player_and_drives_it(backend, monkeypatch):  # noqa: F811
     """webext player.state on every change (deduplicated) and player.command onto the window's own steps."""
     from dj_digger.gui import backend as module
@@ -193,7 +200,7 @@ def test_the_browser_panel_mirrors_the_player_and_drives_it(backend, monkeypatch
     worker, events = backend
     monkeypatch.setattr(module, 'BROWSER_DEBOUNCE', 0)
     published = []
-    worker.services.browser_link = type('Link', (), {'publish_player': lambda self, state: published.append(state)})()
+    attach_panel(worker, events, published.append)
     run = lambda coroutine: asyncio.run_coroutine_threadsafe(coroutine, worker.loop).result(timeout=5)  # noqa: E731
 
     def latest(count):
@@ -258,17 +265,24 @@ def test_the_browser_panel_follows_the_job_and_cancels_it(backend, monkeypatch):
     worker, events = backend
     monkeypatch.setattr(module, 'BROWSER_DEBOUNCE', .025)
     published = []
-    worker.services.browser_link = type('Link', (), {'publish_player': lambda self, state: published.append(state['jobs'])})()
+    sampled, idle = threading.Event(), threading.Event()
+
+    def publish(state):
+        frame = state['jobs']
+        published.append(frame)
+        if frame['done'] == 4999:
+            sampled.set()
+        if frame['state'] == 'idle':
+            idle.set()
+
+    attach_panel(worker, events, publish)
 
     async def job(handle):
         def burst():
             for n in range(5000):
                 handle.report('', n, 2**34, 'bytes')
         await worker.io(burst)
-        for _ in range(100):
-            if published and published[-1]['done'] == 4999:
-                break
-            await asyncio.sleep(.02)
+        assert await asyncio.to_thread(sampled.wait, 3)
         assert published[-1] == dict(id=handle.id, name=handle.name, stage='', label=handle.name, done=4999,
                                      total=2**34, unit='bytes', state='running', busy=True, cancelled=False,
                                      cancellable=True)
@@ -284,10 +298,7 @@ def test_the_browser_panel_follows_the_job_and_cancels_it(backend, monkeypatch):
         frames.append(wait_event(events, 'operationProgress'))
     assert [f['state'] for f in frames] == ['running', 'running', 'cancelling', 'finished', 'idle']
     assert frames[-2]['done'] == 5000 and frames[-2]['cancelled'] and not frames[-2]['cancellable']
-    for _ in range(100):
-        if published and published[-1]['state'] == 'idle':
-            break
-        time.sleep(.02)
+    assert idle.wait(3)
     assert published[-2:] == frames[-2:]
 
 
@@ -298,7 +309,7 @@ def test_the_browser_panel_answers_only_the_gates_question_on_screen(backend, mo
     worker, events = backend
     monkeypatch.setattr(module, 'BROWSER_DEBOUNCE', 0)
     published = []
-    worker.services.browser_link = type('Link', (), {'publish_player': lambda self, state: published.append(state)})()
+    attach_panel(worker, events, published.append)
     run = lambda coroutine: asyncio.run_coroutine_threadsafe(coroutine, worker.loop).result(timeout=5)  # noqa: E731
     asked = []
 
