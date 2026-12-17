@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-04 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.5.2 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->4117<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->4141<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -53,7 +53,7 @@ text is never promoted into the map.
 | 2 | Product purpose and execution modes | 163–218 |
 | 2.1 | ↳ Problem and product boundary | 165–185 |
 | 2.2 | ↳ Execution modes | 186–218 |
-| 3 | User-visible capabilities | 219–1587 |
+| 3 | User-visible capabilities | 219–1611 |
 | 3.1 | ↳ Track collection | 221–253 |
 | 3.2 | ↳ Link classification and exports | 254–275 |
 | 3.3 | ↳ Track statuses | 276–305 |
@@ -61,60 +61,60 @@ text is never promoted into the map.
 | 3.5 | ↳ Downloads and local-file matching | 513–678 |
 | 3.6 | ↳ Store purchase assistance | 679–818 |
 | 3.7 | ↳ Local library, analysis and audio export | 819–1028 |
-| 3.8 | ↳ Qt Quick desktop | 1029–1587 |
-| 4 | System context and data flow | 1588–1634 |
-| 4.1 | ↳ Context diagram | 1590–1616 |
-| 4.2 | ↳ Collection-to-library flow | 1617–1634 |
-| 5 | Repository layout and component ownership | 1635–1728 |
-| 5.1 | ↳ Entry, orchestration, and models | 1637–1648 |
-| 5.2 | ↳ Network and external-system adapters | 1649–1681 |
-| 5.3 | ↳ Persistence, local media, and UI | 1682–1728 |
-| 6 | Runtime architecture and environments | 1729–1953 |
-| 6.1 | ↳ Runtime and dependencies | 1731–1759 |
-| 6.2 | ↳ Concurrency and lifecycle | 1760–1900 |
-| 6.3 | ↳ Local paths and environment variables | 1901–1953 |
-| 7 | Data model and persistence | 1954–2163 |
-| 7.1 | ↳ Domain objects and identity | 1956–1988 |
-| 7.2 | ↳ SQLite schema and invariants | 1989–2067 |
-| 7.3 | ↳ Crate persistence and deletion | 2068–2100 |
-| 7.4 | ↳ Configuration and credential stores | 2101–2163 |
-| 8 | Public interfaces and contracts | 2164–2290 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2166–2231 |
-| 8.2 | ↳ JSON and CSV summary input | 2232–2276 |
-| 8.3 | ↳ URL-opening contract | 2277–2290 |
-| 9 | Authentication and authorization | 2291–2384 |
-| 9.1 | ↳ SoundCloud authentication | 2293–2336 |
-| 9.2 | ↳ Gate action consent | 2337–2367 |
-| 9.3 | ↳ YouTube desktop authorization | 2368–2384 |
-| 10 | External integrations | 2385–3253 |
-| 10.1 | ↳ SoundCloud API and media | 2387–2435 |
-| 10.2 | ↳ Link hubs and download gates | 2436–2648 |
-| 10.2 · block | ↳ ↳ Hypeddit | 2450–2563 |
-| 10.2 · block | ↳ ↳ ToneDen | 2565–2629 |
-| 10.2 · block | ↳ ↳ Other resolvers | 2631–2640 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 2642–2648 |
-| 10.3 | ↳ Browsers and clipboard | 2649–3123 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3124–3216 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 3217–3253 |
-| 11 | Security requirements and threat model | 3254–3533 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3256–3274 |
-| 11.2 | ↳ Secret and personal-data handling | 3275–3293 |
-| 11.3 | ↳ File and mutation safety | 3294–3321 |
-| 11.4 | ↳ Browser-extension trust boundary | 3322–3533 |
-| 12 | Privacy, lifecycle, and retention | 3534–3656 |
-| 12.1 | ↳ Data stored locally | 3536–3594 |
-| 12.2 | ↳ Data sent to third parties | 3595–3637 |
-| 12.3 | ↳ User-controlled deletion | 3638–3656 |
-| 13 | Failure behavior and current limitations | 3657–3851 |
-| 13.1 | ↳ Error isolation and reporting | 3659–3686 |
-| 13.2 | ↳ Confirmed limitations | 3687–3851 |
-| 14 | Verification, CI, and release | 3852–4078 |
-| 14.1 | ↳ Offline and live test suites | 3854–3918 |
-| 14.2 | ↳ Continuous integration and publishing | 3919–4061 |
-| 14.3 | ↳ Specification-map verification | 4062–4078 |
-| 15 | References | 4079–4117 |
-| 15.1 | ↳ Primary implementation evidence | 4081–4102 |
-| 15.2 | ↳ User and historical documentation | 4103–4117 |
+| 3.8 | ↳ Qt Quick desktop | 1029–1611 |
+| 4 | System context and data flow | 1612–1658 |
+| 4.1 | ↳ Context diagram | 1614–1640 |
+| 4.2 | ↳ Collection-to-library flow | 1641–1658 |
+| 5 | Repository layout and component ownership | 1659–1752 |
+| 5.1 | ↳ Entry, orchestration, and models | 1661–1672 |
+| 5.2 | ↳ Network and external-system adapters | 1673–1705 |
+| 5.3 | ↳ Persistence, local media, and UI | 1706–1752 |
+| 6 | Runtime architecture and environments | 1753–1977 |
+| 6.1 | ↳ Runtime and dependencies | 1755–1783 |
+| 6.2 | ↳ Concurrency and lifecycle | 1784–1924 |
+| 6.3 | ↳ Local paths and environment variables | 1925–1977 |
+| 7 | Data model and persistence | 1978–2187 |
+| 7.1 | ↳ Domain objects and identity | 1980–2012 |
+| 7.2 | ↳ SQLite schema and invariants | 2013–2091 |
+| 7.3 | ↳ Crate persistence and deletion | 2092–2124 |
+| 7.4 | ↳ Configuration and credential stores | 2125–2187 |
+| 8 | Public interfaces and contracts | 2188–2314 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2190–2255 |
+| 8.2 | ↳ JSON and CSV summary input | 2256–2300 |
+| 8.3 | ↳ URL-opening contract | 2301–2314 |
+| 9 | Authentication and authorization | 2315–2408 |
+| 9.1 | ↳ SoundCloud authentication | 2317–2360 |
+| 9.2 | ↳ Gate action consent | 2361–2391 |
+| 9.3 | ↳ YouTube desktop authorization | 2392–2408 |
+| 10 | External integrations | 2409–3277 |
+| 10.1 | ↳ SoundCloud API and media | 2411–2459 |
+| 10.2 | ↳ Link hubs and download gates | 2460–2672 |
+| 10.2 · block | ↳ ↳ Hypeddit | 2474–2587 |
+| 10.2 · block | ↳ ↳ ToneDen | 2589–2653 |
+| 10.2 · block | ↳ ↳ Other resolvers | 2655–2664 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 2666–2672 |
+| 10.3 | ↳ Browsers and clipboard | 2673–3147 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3148–3240 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 3241–3277 |
+| 11 | Security requirements and threat model | 3278–3557 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3280–3298 |
+| 11.2 | ↳ Secret and personal-data handling | 3299–3317 |
+| 11.3 | ↳ File and mutation safety | 3318–3345 |
+| 11.4 | ↳ Browser-extension trust boundary | 3346–3557 |
+| 12 | Privacy, lifecycle, and retention | 3558–3680 |
+| 12.1 | ↳ Data stored locally | 3560–3618 |
+| 12.2 | ↳ Data sent to third parties | 3619–3661 |
+| 12.3 | ↳ User-controlled deletion | 3662–3680 |
+| 13 | Failure behavior and current limitations | 3681–3875 |
+| 13.1 | ↳ Error isolation and reporting | 3683–3710 |
+| 13.2 | ↳ Confirmed limitations | 3711–3875 |
+| 14 | Verification, CI, and release | 3876–4102 |
+| 14.1 | ↳ Offline and live test suites | 3878–3942 |
+| 14.2 | ↳ Continuous integration and publishing | 3943–4085 |
+| 14.3 | ↳ Specification-map verification | 4086–4102 |
+| 15 | References | 4103–4141 |
+| 15.1 | ↳ Primary implementation evidence | 4105–4126 |
+| 15.2 | ↳ User and historical documentation | 4127–4141 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -1537,6 +1537,30 @@ a browser use the user's own through the extension; the desktop bundles none. At
 data-directory `InstanceLock` (§6.2), refusing a second desktop with a message on stderr and exit status 1, and
 the backend then opens the extension channel and registers the host in a background thread (§10.3); the packaged
 smoke start (`--smoke-test`) opens no socket and registers nothing.
+
+The backend accepts `import_csv` with provider, absolute local path or local
+file URI, and an optional explicit CSV target (§8.2). Spotify and Tidal links
+passed to `dig` return the `csv` code. A CSV refresh requests a file with the
+existing source as target. `youtube_login` accepts caller-provided plain
+callbackText and errorText and opens the default system browser directly.
+`import_youtube` takes a URL and optional explicit target. Neither this command
+nor `refresh` initiates sign-in. Existing IDs produce `exists` and the canonical
+source until explicitly targeted. Manual imports use the operation coordinator,
+cancellation and import progress. `providerImport` reports provider, source,
+code, line and omitted count. `playlistImported` carries source and provider
+after complete single-list imports. No external store query follows automatically.
+
+Sidebar items and views expose provider, csv, youtubeApi and refreshable. Rows
+expose provider, youtubeApi, openable and file capabilities. `open_provider`
+validates the selected track's provider identity and canonical URL. API tracks
+in any selection block automated acquisition, download, cart, link search,
+bulk opening and summary actions. Playback queues retain only an opaque API
+identity and local file association, keeping API titles and links out of
+playback and browser state. Local file analysis and audio export use paths.
+`youtube_logout` clears the session and requests revocation. `youtubeState`
+reports connection changes. Expiry and logout invalidate stale reads and
+reload affected views and sidebar from local references without a network
+request (§10.5).
 
 Windows packaging source builds an onedir GUI executable, a separate console
 analysis helper with explicit captured pipes and hidden subprocess windows, and a

@@ -35,6 +35,10 @@ def playlist_reference(url):
     raise YouTubeError("invalid")
 
 
+def video_identity(identifier):
+    return "api:" + hashlib.sha256(identifier.encode()).hexdigest()
+
+
 def _duration(value):
     match = re.fullmatch(r"P(?:(\d{1,5})D)?T(?:(\d{1,6})H)?(?:(\d{1,6})M)?(?:(\d{1,6})S)?", value)
     if not match or not any(match.groups()):
@@ -90,7 +94,7 @@ def _videos(get, provider, ids):
         fields = video["snippet"]
         host = _MUSIC if music else "www.youtube.com"
         # Only a stable local decision key may outlive this session.
-        identity = "api:" + hashlib.sha256(key.encode()).hexdigest()
+        identity = video_identity(key)
         found[key] = Track(
             _text(fields["title"]), f"https://{host}/watch?v={key}",
             artist=_text(fields["channelTitle"]), provider=provider, provider_track_id=identity,
@@ -156,7 +160,8 @@ def _collect(get, provider, identifier, progress):
 class YouTubeSession:
     """Serialize actions on one worker. UI consumers discard their copies on disconnect."""
 
-    def __init__(self):
+    def __init__(self, on_disconnect=None):
+        self._on_disconnect = on_disconnect
         self._lock = threading.RLock()
         self._token = None
         self._timer = None
@@ -167,7 +172,14 @@ class YouTubeSession:
             self._timer.cancel()
             self._timer = None
         self._lists.clear()
+        connected = bool(self._token)
         self._token = None
+        if connected and self._on_disconnect:
+            self._on_disconnect()
+
+    def close(self):
+        with self._lock:
+            self._clear()
 
     @property
     def connected(self):
