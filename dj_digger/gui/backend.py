@@ -102,6 +102,7 @@ class Backend:
         self.folder_probe_lock = asyncio.Lock()
         self.play_generation = 0
         self.play_seq = 0
+        self.started_at = 0
         self.play_stopped = 0
         self.playback = None
         self.play_loading = False
@@ -2046,6 +2047,8 @@ class Backend:
             saved = await self.io(accounts.save_preferences, service_preferences)
         if not saved:
             raise OSError('Could not save preferences')
+        if 'mutual_pause' in service_preferences:
+            self.publish_browser()
         if changed_cover:
             await self.refresh_default_art()
             if loaded := self.services.player.loaded:
@@ -2240,10 +2243,15 @@ class Backend:
             return
         now = time.monotonic()
         self.playback = play, now
+        self.confirm_start()
         self.queue_token = None
         LOGGER.info('Playback started: play=%d source=%s prepare=%.3fs%s',
                     play, source, now - requested, ' replay=1' if replay else '')
         return True
+
+    def confirm_start(self):
+        # Distinguish even consecutive starts in the same millisecond.
+        self.started_at = max(self.started_at + 1, time.time_ns() // 1_000_000)
 
     def playback_ended(self, reason, failure=''):
         if self.playback is not None:
@@ -2340,6 +2348,8 @@ class Backend:
                 raise
             if attempt is not None:
                 self.playback_started(attempt, source, replay=replay)
+            else:
+                self.confirm_start()
 
     def capture_queue(self, values):
         if values.get('generation') != self.generation:
@@ -2383,11 +2393,13 @@ class Backend:
         return PlaybackQueue(source, scope, revision, self.generation, tuple(entries), index)
 
     def queue_position_token(self):
-        """Backend-only, bound to this live playback and playlist incarnation."""
+        """One short-lived capability for the live occurrence and playlist incarnation."""
         queue = self.play_queue
-        if (self.closing or self.play_loading or not self.playback or not queue or not queue.scope
-                or self.services.player.ended
-                or self.services.state.db.crate_generation(queue.source) != queue.crate_generation):
+        if (self.closing or self.play_loading or not self.playback or not queue
+                or not queue.source or not queue.scope or self.services.player.ended
+                or self.services.state.db.crate_generation(queue.source) != queue.crate_generation
+                or self.services.state.db.is_skipped(queue.scope, queue.current[1].key)):
+            self.queue_token = None
             return
         if not self.queue_token or monotonic() >= self.queue_token[1]:
             self.queue_token = uuid4().hex, monotonic() + 30
@@ -2413,7 +2425,7 @@ class Backend:
             return
         await self.start_queue(queue)
 
-    async def start_queue(self, queue, direction=0):
+    async def start_queue(self, queue, direction=0, *, stop_at_end=False):
         self.play_generation += 1
         generation = self.play_generation
         self.queue_token = None
@@ -2465,12 +2477,15 @@ class Backend:
                               key=track.key, position=position))
                 break
             else:
+                if stop_at_end and not self.closing and generation == self.play_generation:
+                    await self.action_transport({'operation': 'stop'})
                 return
         finally:
             if generation == self.play_generation:
                 self.play_loading = False
                 self.send('playLoading', {})
                 self.publish_media()
+                self.publish_browser()
         if not hasattr(self, 'ticker') or self.ticker.done():
             self.ticker = self.loop.create_task(self.tick())
         if await self.io(self.services.state.mark_played, track.key, queue.scope):
@@ -2617,6 +2632,9 @@ class Backend:
         jobs = self.operation_progress or self.services.operations.snapshot()
         state = dict(title='', artist='', playing=False, position=0.0, duration=0.0, seed=cover_hash(''), artwork='',
                      jobs=jobs, needs=self.gates_waiting[1] if self.gates_waiting else 0, **self.browser_look)
+        if self.playback and p.loaded:
+            state.update(mutualPause=self.services.config.mutual_pause is True, startedAt=self.started_at,
+                         skipToken=self.queue_position_token() or '')
         if self.browser_default_art:
             state['defaultArtwork'] = self.browser_default_art
         if p.loaded:
@@ -2712,6 +2730,24 @@ class Backend:
                 await self.io(reply, 'busy')
         elif not player.loaded:
             return
+        elif op == 'pause':
+            async with self.player_lock:
+                if (self.closing or not self.playback or not player.playing or self.play_loading
+                        or self.services.config.mutual_pause is not True
+                        or values.get('startedAt') != self.started_at):
+                    return
+                await self.io(player.pause)
+                self.publish_media()
+                self.publish_audio()
+        elif op == 'skip-track':
+            queue, generation, playback = self.play_queue, self.play_generation, self.playback
+            if not await self.mark_queue_skip(values.get('token')):
+                self.publish_browser()
+                return
+            # A user selection or EOF can win the race with the database write.
+            if (not self.closing and generation == self.play_generation
+                    and self.play_queue is queue and self.playback is playback):
+                await self.start_queue(queue.step(1), 1, stop_at_end=True)
         elif op == 'toggle':
             await self.action_transport({'operation': 'toggle'})
         elif op in ('prev', 'next'):
