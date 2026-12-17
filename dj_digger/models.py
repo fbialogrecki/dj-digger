@@ -46,18 +46,80 @@ def check_cancelled(cancel: threading.Event | None) -> None:
     if is_cancelled(cancel):
         raise Cancelled()
 
+REMOTE_PROVIDERS = {"spotify", "youtube", "youtube_music", "tidal"}
+
+
+@dataclass(frozen=True)
+class Capabilities:
+    playback: bool = False
+    download: bool = False
+    analysis: bool = False
+    export: bool = False
+    refresh: bool = False
+    sync: bool = False
+
+
+def provider_key(provider: str, identifier: str) -> str:
+    if (not isinstance(provider, str) or provider not in REMOTE_PROVIDERS
+            or not isinstance(identifier, str) or not identifier.strip()):
+        raise ValueError("Missing or unsupported provider identity")
+    namespace = "youtube" if provider == "youtube_music" else provider
+    return f"{namespace}:{identifier}"
+
+
+def playlist_scope(source, provider, provider_id):
+    if not provider_id:
+        return source
+    if provider == "soundcloud":
+        return f"soundcloud:{provider_id}"
+    return provider_key(provider, provider_id)
+
+
+class Playlist:
+    """A stable playlist identity. Titles and track positions are display data."""
+
+    def __post_init__(self):
+        if self.source.startswith("local-playlist:"):
+            self.provider = "local"
+
+    @property
+    def scope(self):
+        return playlist_scope(self.source, self.provider, self.provider_id)
+
+    @property
+    def youtube_api(self):
+        return (self.provider in {"youtube", "youtube_music"} and bool(self.provider_id)
+                and self.source == f"https://www.youtube.com/playlist?list={self.provider_id}")
+
+    @property
+    def capabilities(self):
+        sc = self.provider == "soundcloud" and not self.source.startswith("sc-snapshot:")
+        items = [track.capabilities for track in self.tracks]
+        return Capabilities(
+            playback=any(item.playback for item in items),
+            download=any(item.download for item in items),
+            analysis=any(item.analysis for item in items),
+            export=any(item.export for item in items),
+            refresh=sc or self.youtube_api,
+            sync=sc and bool(self.owner_id and self.provider_id),
+        )
+
+
 def track_key(value) -> str:
     """One identity rule for live tracks and persisted snapshots."""
     get = value.get if isinstance(value, dict) else lambda name, default=None: getattr(value, name, default)
     local_id = get("local_id")
     if local_id:
         return f"local:{local_id}"
+    provider = get("provider", "soundcloud")
+    if provider != "soundcloud":
+        return provider_key(provider, get("provider_track_id"))
     return str(get("id")) if get("id") else (get("permalink_url") or "")
 
 
 @dataclass
 class Track:
-    """A SoundCloud track, however it was discovered."""
+    """A track with a provider identity or registered local media ID."""
 
     title: str
     permalink_url: str
@@ -87,6 +149,32 @@ class Track:
     # Local files only: container and bitrate ("MP3 320 kbps") and the comment tag.
     audio_format: str = ""
     comment: str = ""
+    provider: str = "soundcloud"
+    provider_track_id: str = ""
+    isrc: str = ""
+    album: str = ""
+    version: str = ""
+
+    # Non-field overlay. dataclasses.asdict must never copy decisions to a crate.
+    store_links = ()
+
+    def __post_init__(self):
+        if self.local_id:
+            self.provider = "local"
+        elif self.provider != "soundcloud":
+            provider_key(self.provider, self.provider_track_id)
+            if self.id is not None:
+                raise ValueError("Numeric track IDs are reserved for SoundCloud")
+
+    @property
+    def capabilities(self):
+        file = bool(self.local_path)
+        return Capabilities(
+            playback=file or (self.provider == "soundcloud" and bool(self.id or self.permalink_url)),
+            download=self.free_download,
+            analysis=file,
+            export=file,
+        )
 
     @property
     def key(self) -> str:
@@ -95,10 +183,14 @@ class Track:
         return track_key(self)
 
     @property
+    def youtube_api(self):
+        return self.provider in {"youtube", "youtube_music"} and self.provider_track_id.startswith("api:")
+
+    @property
     def free_download(self) -> bool:
         """SoundCloud itself will hand over the file, and has not run out."""
 
-        return self.downloadable and self.has_downloads_left
+        return self.provider == "soundcloud" and self.downloadable and self.has_downloads_left
 
     @property
     def has_direct_download(self) -> bool:
@@ -170,16 +262,17 @@ def _year(value: Any) -> int | None:
 
 
 @dataclass
-class Crate:
+class Crate(Playlist):
     """A batch of tracks pulled from one source."""
 
     source: str
     tracks: list[Track] = field(default_factory=list)
     title: str = ""
     declared_count: int | None = None
-    provider_id: int | None = None
+    provider_id: int | str | None = None
     owner_id: int | None = None
     partial: bool = False
+    provider: str = "soundcloud"
 
 
 @dataclass
@@ -193,6 +286,8 @@ class LinkRecord:
 
     def as_dict(self) -> dict[str, Any]:
         """Export shape. Keeps the v0.1 keys so old summaries stay readable."""
+        if self.track.youtube_api:
+            raise ValueError("youtube_api")
 
         return {
             "title": self.track.title,
@@ -200,6 +295,8 @@ class LinkRecord:
             "shop_link": self.link_url,
             "artist": self.track.artist,
             "track_id": self.track.id,
+            **({"provider": self.track.provider, "provider_track_id": self.track.provider_track_id}
+               if self.track.provider in REMOTE_PROVIDERS else {}),
             "link_text": self.link_text,
             "bpm": self.track.bpm,
             "key": self.track.key_signature,

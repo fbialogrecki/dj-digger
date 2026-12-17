@@ -1,0 +1,44 @@
+import csv
+from collections import Counter
+from pathlib import Path
+
+from dj_digger.models import Track
+from dj_digger.store_match import Candidate, match_search
+
+
+def test_labelled_search_corpus():
+    counts = Counter()
+    with (Path(__file__).parent / "fixtures/store_match.csv").open() as stream:
+        for i, row in enumerate(csv.DictReader(stream)):
+            item = Candidate("beatport", f"https://www.beatport.com/track/test/{i + 1}",
+                             row["product"], row["credit"], row["mix"],
+                             int(row["length"]), row["product_isrc"])
+            track = Track(row["title"], "", artist=row["artist"], duration=int(row["duration"]),
+                          isrc=row["isrc"])
+            status, choices = match_search(track, [item])
+            assert status == row["expected"], row
+            assert choices == (() if status == "none" else (item,))
+            counts[status] += 1
+    assert counts == {"certain": 36, "choose": 42, "none": 30}
+
+
+def test_duplicates_conflicting_versions_and_preference():
+    track = Track("Orbit", "", artist="Supra")
+    a, b = [Candidate("beatport", f"https://www.beatport.com/track/orbit/{i}", "Orbit",
+                      "Supra", version) for i, version in enumerate(["Original Mix", "Extended Mix"], 1)]
+    assert match_search(track, [a, b]) == ("choose", (b, a))
+    assert match_search(track, [b, a], "original") == ("choose", (a, b))
+    track.version = "Original"
+    assert match_search(track, [a, b]) == ("certain", (a,))
+    assert match_search(track, [a, a])[0] == "choose"
+    track.title = "Orbit (Club Edit)"
+    assert match_search(track, [a])[0] != "certain"
+
+
+def test_promo_cannot_hide_a_version_or_supply_an_unknown_one():
+    track = Track("Orbit [Free Download - Rilo Remix] (Original Mix)", "", artist="Supra")
+    item = Candidate("beatport", "https://www.beatport.com/track/orbit/1", "Orbit", "Supra", "Original Mix")
+    assert match_search(track, [item])[0] != "certain"
+    track.title = "Orbit"
+    track.version = "Unknown"
+    assert match_search(track, [Candidate("beatport", item.url, "Orbit", "Supra", "Unknown")])[0] == "choose"

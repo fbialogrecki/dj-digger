@@ -661,6 +661,7 @@ def test_hypeddit_browser_batch_uses_one_context_and_maps_each_tab_download(
         for index in (1, 2)
     ]
 
+    counts = []
     result = gate_browser.download_hypeddit_batch_in_browser(
         [
             (tracks[0], "https://hypeddit.com/track/one"),
@@ -668,8 +669,10 @@ def test_hypeddit_browser_batch_uses_one_context_and_maps_each_tab_download(
         ],
         tmp_path,
         None,
+        progress=counts.append,
     )
 
+    assert counts == [1, 2]
     assert len(contexts) == 1
     assert len(contexts[0].pages) == 2
     assert result.failures == ()

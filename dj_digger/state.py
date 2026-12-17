@@ -1,7 +1,7 @@
 """Remember which tracks you already grabbed, across every playlist.
 
-Status lives in SQLite, keyed by SoundCloud track id, so buying a track once
-marks it in every crate that contains it.
+Ownership and listening history follow a stable track key. Skip overlays
+that history only in the playlist where it was chosen.
 
 Until 0.9 every change was also mirrored into state.json, which nothing ever
 read back - ``get`` has always asked SQLite. The mirror existed to be migrated
@@ -11,17 +11,30 @@ JSON import path; a state.json written by an older version is left alone.
 """
 
 import threading
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from .db import database
-from .models import GOT, NEW, OPENED, PLAYED, STATUSES
+from .models import GOT, NEW, OPENED, PLAYED, SKIP, STATUSES
 
 
 @dataclass(frozen=True)
 class FileObservation:
     path: str | None
     revision: int
+    manual: bool = False
+
+
+@dataclass(frozen=True)
+class Decision:
+    key: str
+    scope: str
+    status: str
+    path: str | None
+    manual: bool
+    skipped: bool
+    revision: int = field(compare=False)
+    previous: "Decision | None" = field(default=None, compare=False)
 
 
 @dataclass(frozen=True)
@@ -39,7 +52,7 @@ class TrackState:
     def __init__(self, db_path: Path | None = None) -> None:
         self.db = database(db_path)
         self._lock = threading.Lock()
-        # Mirrors of the two small tables, loaded on first read. Painting a
+        # Status and file mirrors, loaded on first read. Painting a
         # crate asks for every row's status two or three times over, and a
         # SQLite round trip per ask made a 500-track crate stutter on each
         # keystroke in the search box. Every write goes through here, so the
@@ -48,6 +61,7 @@ class TrackState:
         self._statuses: dict[str, str] | None = None
         self._files: dict[str, str] | None = None
         self._revisions: dict[str, int] = {}
+        self._manual: set[str] = set()
 
     @property
     def path(self) -> Path:
@@ -57,6 +71,7 @@ class TrackState:
         """Fill the mirrors; callers hold ``_lock``."""
 
         if self._statuses is None:
+            self._manual = self.db.manual_files()
             self._statuses = {
                 key: status
                 for key, status in self.db.all_track_statuses().items()
@@ -65,42 +80,113 @@ class TrackState:
         if self._files is None:
             self._files = self.db.all_track_local_files()
 
-    def get(self, key: str) -> str:
+    def get(self, key: str, scope: str = "") -> str:
         if self._statuses is None:
             with self._lock:
                 self._load()
-        return self._statuses.get(str(key), NEW)
+        if self.db.is_skipped(scope, str(key)):
+            return SKIP
+        status = self._statuses.get(str(key), NEW)
+        return NEW if scope and status == SKIP else status
 
-    def set(self, key: str, status: str) -> None:
-        self.set_many([(key, status)])
+    def _decision(self, key, scope):
+        scope = self.db.scope_for(scope)
+        return Decision(key, scope, self._statuses.get(key, NEW), self._files.get(key),
+                        key in self._manual, self.db.is_skipped(scope, key), self._revisions.get(key, 0))
 
-    def set_many(self, changes: list[tuple[str, str]]) -> None:
-        """Apply several user decisions in one transaction."""
-        if unknown := {status for _, status in changes} - set(STATUSES):
+    def _commit(self, decisions, *, expected_crate=None):
+        if decisions and not self.db.apply_decisions(decisions, expected_crate=expected_crate):
+            return ()
+        for item in decisions:
+            self._remember(item.key, item.status)
+            if item.path is not None:
+                self._files[item.key] = item.path
+            else:
+                self._files.pop(item.key, None)
+            if item.manual:
+                self._manual.add(item.key)
+            else:
+                self._manual.discard(item.key)
+        return tuple(decisions)
+
+    def set(self, key: str, status: str, scope: str = ""):
+        return self.set_many([(key, status)], scope)
+
+    def set_many(self, changes, scope="", *, files=None, revisions=None, expected_crate=None):
+        """Record user decisions, ignoring stale file-picker and scanner results."""
+        changes = {str(key): status for key, status in changes}
+        if unknown := set(changes.values()) - set(STATUSES):
             raise ValueError(f"Unknown status: {', '.join(sorted(unknown))}")
         with self._lock:
             self._load()
-            self.db.set_track_states([(key, status, None) for key, status in changes])
-            for key, status in changes:
-                # A direct user decision is no longer contingent on a particular
-                # file. Automated scans/downloads use set_local_file instead.
-                self._remember(key, status)
-                self._files.pop(str(key), None)
+            decisions = []
+            for key, status in changes.items():
+                current = self._decision(key, scope)
+                if revisions is not None and revisions.get(key) != current.revision:
+                    continue
+                if status == SKIP and (scope or key.startswith("local:")):
+                    item = replace(current, skipped=True)
+                elif status == NEW and current.skipped:
+                    item = replace(current, skipped=False)
+                elif status == GOT and files and files.get(key):
+                    item = replace(current, status=GOT, path=str(files[key]), manual=True, skipped=False)
+                elif scope or current.manual:
+                    item = replace(current, status=status, skipped=False)
+                else:
+                    item = replace(current, status=status, path=None, skipped=False)
+                decisions.append(replace(item, previous=current))
+            return self._commit(decisions, expected_crate=expected_crate)
 
-    def mark_opened(self, key: str) -> None:
+    def reset_global(self, keys, scope="", *, detach=False):
+        with self._lock:
+            self._load()
+            decisions = []
+            for key in dict.fromkeys(keys):
+                current = self._decision(key, scope)
+                decisions.append(replace(current, status=NEW, path=None if detach else current.path,
+                                         manual=current.manual and not detach, previous=current))
+            return self._commit(decisions)
+
+    def detach(self, keys, scope=""):
+        with self._lock:
+            self._load()
+            decisions = []
+            for key in dict.fromkeys(keys):
+                current = self._decision(key, scope)
+                decisions.append(replace(current, path=None, manual=False, previous=current))
+            return self._commit(decisions)
+
+    def undo(self, decisions):
+        """Compare the committed values, allowing stacked undo without rewinding scan revisions."""
+        with self._lock:
+            self._load()
+            restored = []
+            for item in decisions:
+                current = self._decision(item.key, item.scope)
+                before = item.previous
+                if before is None:
+                    continue
+                if replace(item, skipped=before.skipped) == before:
+                    # An unrelated global mark in B cannot prevent undoing a skip in A.
+                    if current.skipped == item.skipped:
+                        restored.append(replace(current, skipped=before.skipped))
+                elif current == item:
+                    restored.append(before)
+            return self._commit(restored)
+
+    def mark_opened(self, key: str, scope: str = "") -> None:
         """A completed browser handoff never replaces a later got/skip decision."""
         with self._lock:
             self._load()
-            if self.get(key) in (NEW, PLAYED):
-                self.db.set_track_state(key, OPENED, None)
+            if self.get(key, scope) in (NEW, PLAYED):
+                self.db.set_track_status(key, OPENED)
                 self._remember(key, OPENED)
-                self._files.pop(str(key), None)
 
-    def mark_played(self, key: str) -> bool:
+    def mark_played(self, key: str, scope: str = "") -> bool:
         """Playing a new track takes its "new" away; any other status stays. True if it changed."""
         with self._lock:
             self._load()
-            if self.get(key) != NEW:
+            if self.get(key, scope) != NEW:
                 return False
             self.db.set_track_status(key, PLAYED)
             self._remember(key, PLAYED)
@@ -119,9 +205,17 @@ class TrackState:
                 self._load()
         return self._files.get(str(key))
 
+    def is_manual(self, key: str) -> bool:
+        if self._files is None:
+            with self._lock:
+                self._load()
+        return key in self._manual
+
     def set_local_file(self, key: str, path: str | Path) -> None:
         with self._lock:
             self._load()
+            if str(key) in self._manual:
+                return
             self.db.set_track_state(key, GOT, str(path))
             self._remember(key, GOT)
             self._files[str(key)] = str(path)
@@ -130,7 +224,7 @@ class TrackState:
         """Read provenance and its revision together before inspecting the disk."""
         with self._lock:
             self._load()
-            return FileObservation(self._files.get(str(key)), self._revisions.get(str(key), 0))
+            return FileObservation(self._files.get(str(key)), self._revisions.get(str(key), 0), str(key) in self._manual)
 
     def apply_file_matches(self, matches: list[FileMatch], *, previews=None) -> dict[str, str | None]:
         """Commit one scanner batch, then publish its status/provenance mirrors."""
@@ -141,7 +235,7 @@ class TrackState:
             for match in matches:
                 key, path = match.key, match.path
                 confident, stale = match.confident, match.stale
-                if match.revision != self._revisions.get(key, 0):
+                if key in self._manual or match.revision != self._revisions.get(key, 0):
                     paths[key] = self._files.get(key)
                     continue
                 if path or stale:
@@ -149,7 +243,9 @@ class TrackState:
                 if path and confident:
                     updates.append((key, GOT, path))
                 elif stale and (key in self._files or self.get(key) == GOT):
-                    status = NEW if self.get(key) == GOT else self.get(key)
+                    status = self._statuses.get(key, NEW)
+                    if status == GOT:
+                        status = NEW
                     updates.append((key, status, None))
             self.db.set_track_states(updates)
             for key, status, path in updates:
@@ -173,3 +269,4 @@ class TrackState:
                 if paths.get(key) != (self._files or {}).get(key):
                     self._revisions[key] = self._revisions.get(key, 0) + 1
             self._files = paths
+            self._manual.intersection_update(paths)

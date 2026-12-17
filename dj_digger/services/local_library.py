@@ -3,8 +3,10 @@
 import json
 import os
 import re
+import sys
 from pathlib import Path
 
+from ..config import AppConfig, valid_bpm_range
 from ..media import FORMATS, MediaError, probe, signature
 from ..models import Track, _year, check_cancelled
 
@@ -16,6 +18,28 @@ def _is_audio_entry(entry):
     return (entry.name.lower().endswith(tuple(FORMATS))
             and not re.search(r'\.[0-9a-f]{32}\.partial\.', entry.name)
             and entry.is_file())
+
+
+class _EstimatedBpm(float):
+    """Keep provenance through track copies and file assignment, serialize as a plain number."""
+
+
+def resolved_bpm(track: Track, config: AppConfig) -> float | None:
+    """Read the estimate in the preferred octave without changing the track or its cache."""
+    raw = track.bpm
+    if not isinstance(raw, _EstimatedBpm):
+        return raw
+    low, high = config.analysis_bpm_min, config.analysis_bpm_max
+    if not valid_bpm_range(low, high):
+        return float(raw)
+    bpm = float(raw)
+    if bpm < low:
+        while bpm < low:
+            bpm *= 2
+    else:
+        while bpm > high:
+            bpm /= 2
+    return bpm if low <= bpm <= high else float(raw)
 
 
 def media_analysis_values(db, record: dict) -> dict:
@@ -33,6 +57,10 @@ def _media_values(db, record: dict):
         analysis_signature = values.get('signature')
     manual = json.loads(values.get('manual_json') or '{}')
     analysis = json.loads(values.get('result_json') or '{}') if analysis_signature == record['signature'] else {}
+    if 'bpm' in analysis:
+        estimate = analysis['bpm']
+        analysis['bpm'] = (_EstimatedBpm(estimate) if type(estimate) in (int, float)
+                           and 0 < estimate <= sys.float_info.max else None)
     tags = metadata.get('tags', {})
     try:
         bpm = float(tags.get('bpm') or tags.get('tbpm') or 0) or None
@@ -111,13 +139,16 @@ class LocalLibrary:
                 files[track.local_id] = (track.local_id, path, record['signature'])
         return list(files.values())
 
-    def delete_many(self, files, cancel=None):
+    def delete_many(self, files, cancel=None, *, progress=None):
         """Delete only confirmed files, and none unless all of them are still safe to delete."""
         from ..local_audio import LEASE_LOCK
         with LEASE_LOCK:
+            if progress:
+                progress(0, len(files))
             for media_id, path, expected in files:
+                check_cancelled(cancel)
                 self._deletable(media_id, path, expected)
-            for media_id, path, expected in files:
+            for index, (media_id, path, expected) in enumerate(files, 1):
                 check_cancelled(cancel)
                 resolved = self._deletable(media_id, path, expected)
                 resolved.unlink()
@@ -125,6 +156,8 @@ class LocalLibrary:
                     self.db.mark_media_deleted(media_id, str(resolved))
                 except Exception as exc:
                     raise MediaError('File deleted, but the library could not be updated; reopen its folder') from exc
+                if progress:
+                    progress(index, len(files))
 
     def rename(self, track, name: str) -> Path:
         """Give a local file a new name in its folder, keeping its extension; never replaces a file."""

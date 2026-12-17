@@ -1,0 +1,215 @@
+import threading
+
+import pytest
+
+from dj_digger import links
+from dj_digger.models import Cancelled
+from dj_digger.services import youtube, youtube_auth
+from dj_digger.services.youtube import YouTubeError, YouTubeSession, playlist_reference
+from dj_digger.state import TrackState
+
+URL = "https://www.youtube.com/playlist?list=PLabc-01"
+MUSIC = "https://music.youtube.com/watch?v=Ignored&list=PLabc-01"
+VIDEO = "Ab_cd-12345"
+PRIVATE = "Ab_cd-12346"
+MISSING = "Ab_cd-12347"
+
+
+class API:
+    def __init__(self):
+        self.ids = [VIDEO, PRIVATE, VIDEO, MISSING]
+        self.calls = []
+        self.failure = None
+
+    def __call__(self, route, params, token=None):
+        self.calls.append((route, params))
+        if self.failure:
+            raise YouTubeError(self.failure)
+        if route == "revoke":
+            assert params == {"token": "fake"}
+            return {}
+        assert token == "fake"
+        count = len(self.ids)
+        if route == "playlists":
+            return {"items": [{"id": "PLabc-01", "snippet": {"title": "Secret Mix"},
+                               "status": {"privacyStatus": "unlisted"}, "contentDetails": {"itemCount": count}}]}
+        if route == "playlistItems":
+            start = int(params.get("pageToken", 0))
+            data = {"items": [{"id": f"entry-{i}", "snippet": {"position": i},
+                               "contentDetails": {"videoId": key}}
+                              for i, key in enumerate(self.ids[start:start + 50], start)],
+                    "pageInfo": {"totalResults": count}}
+            if start + 50 < count:
+                data["nextPageToken"] = str(start + 50)
+            return data
+        assert route == "videos"
+        items = [{"id": key, "snippet": {
+            "title": "Artist - Secret Song", "channelTitle": "Artist – Topic",
+            "description": ("https://bandcamp.com/a https://user@beatport.com/a https://127.0.0.1/ "
+                            "https://beatport.com.evil/a https://[oops https://beatport.com:bad/a"),
+        }, "contentDetails": {"duration": "PT1H2M3S"},
+            "status": {"privacyStatus": "private" if key == PRIVATE else "public", "uploadStatus": "processed"}}
+            for key in reversed(params["id"].split(",")) if key != MISSING]
+        return {"items": items, "pageInfo": {"totalResults": len(items)}}
+
+
+@pytest.fixture
+def setup(tmp_path, monkeypatch):
+    api = API()
+    db = TrackState(tmp_path / "test.db").db
+    monkeypatch.setattr(youtube_auth, "authorize", lambda *a, **k: ("fake", 3600))
+    monkeypatch.setattr(youtube_auth, "request", api)
+    session = YouTubeSession()
+    session.authorize(None)
+    yield session, db, api
+    api.failure = None
+    session.logout()
+
+
+@pytest.mark.parametrize("url", [
+    "csv:youtube_music:123", URL.replace("https:", "http:"), URL.replace("www.", "evil@www."),
+    URL.replace(".com", ".com.attacker"), URL.replace(".com", ".com:443"), URL + "&list=x",
+    URL + "%2f", URL + "%00", URL.replace("/playlist", "/embed"), "https://[bad", None,
+])
+def test_url_boundary(url):
+    with pytest.raises(YouTubeError, match="invalid"):
+        playlist_reference(url)
+
+
+def test_order_batches_dedupe_and_domain_switch(setup):
+    session, db, api = setup
+    api.ids = [f"{i:011}" for i in range(51)] + ["00000000000"]
+    progress = []
+    record, omitted = session.import_playlist(db, URL, progress=lambda *args: progress.append(args))
+    assert not omitted and progress == [(50, 52), (52, 52)]
+    assert [t.permalink_url.split("=")[1] for t in record.active_tracks] == api.ids
+    assert [len(p["id"].split(",")) for name, p in api.calls if name == "videos"] == [50, 1]
+    assert record.capabilities.refresh and not record.capabilities.sync
+    with pytest.raises(YouTubeError, match="exists"):
+        session.import_playlist(db, MUSIC)
+    assert db.rename_crate(URL, "Mine")
+    db.set_removed_tracks(URL, db.crate_generation(URL), [record.tracks[0].key], True)
+    api.calls.clear()
+    updated, _ = session.import_playlist(db, MUSIC, target=URL)
+    assert updated.title == "Mine" and updated.scope == record.scope and len(updated.active_tracks) == 50
+    assert updated.provider == "youtube_music" and updated.tracks[0].key == record.tracks[0].key
+    assert not updated.tracks[0].extra_links
+    assert updated.tracks[0].permalink_url.startswith("https://music.youtube.com/")
+    assert session.refresh(db, URL)[0].provider == "youtube_music"
+    assert all("description" not in p["fields"] for _, p in api.calls)
+
+
+def test_session_retention_and_user_decisions(setup, tmp_path):
+    session, db, api = setup
+    record, omitted = session.import_playlist(db, URL)
+    first, second = record.tracks
+    assert omitted == 2 and first.key == second.key and first.key.startswith("youtube:api:")
+    assert first.artist == "Artist – Topic" and first.title == "Artist - Secret Song"
+    assert first.duration == 3723000 and first.extra_links == [("https://bandcamp.com/a", "")]
+    assert links.categorise(first)[0].category == "bandcamp"
+    assert record.title == "Secret Mix" and db.load_crate(URL)["title"] == URL
+    assert not db.load_crate(URL)["tracks"]
+    with pytest.raises(ValueError, match="youtube_api"):
+        record.to_json()
+    for fmt in ("csv", "json"):
+        with pytest.raises(ValueError, match="youtube_api"):
+            links.export_records(links.categorise(first), fmt, tmp_path / "blocked")
+    assert not (tmp_path / "blocked").exists()
+    with pytest.raises(ValueError, match="youtube_api"):
+        links.build_summary(links.categorise(first))
+    local = "local-playlist:a"
+    db.save_local_playlist(local, "A", [first])
+    db.set_track_local_file(first.key, "song.wav")
+    mixed = db.load_local_playlist(local, as_record=True)
+    assert not mixed.tracks[0].title and not mixed.tracks[0].permalink_url
+    assert session.overlay(mixed, db.all_track_local_files()).tracks[0].title == first.title
+    assert session.refresh(db, URL)[0].tracks[0].local_path == "song.wav"
+    session.logout()
+    assert api.calls[-1][0] == "revoke" and not session.connected
+    assert not session.overlay(mixed, {}).tracks[0].title
+    session.authorize(None)
+    assert session.refresh(db, URL)[0].tracks[0].local_path == "song.wav"
+    session.forget(URL)
+    assert not session.overlay(mixed, {}).tracks[0].title
+
+
+@pytest.mark.parametrize("bad", ["short", "token", "limit", "malformed", "position", "identity", "video"])
+def test_failed_refresh_leaves_complete_session(setup, monkeypatch, bad):
+    session, db, api = setup
+    original, _ = session.import_playlist(db, URL)
+    previous = db.load_crate(URL)
+
+    def malformed(route, params, token=None):
+        data = api(route, params, token)
+        if route == "playlists" and bad == "limit":
+            data["items"][0]["contentDetails"]["itemCount"] = 5001
+        if route == "playlistItems":
+            if bad == "short":
+                data["items"].pop()
+            if bad == "token":
+                data["nextPageToken"] = "again"
+            if bad == "position":
+                data["items"][1]["snippet"]["position"] = 0
+            if bad == "identity":
+                data["items"][1]["id"] = data["items"][0]["id"]
+        if route == "videos":
+            if bad == "malformed":
+                data["items"][-1]["snippet"] = None
+            if bad == "video":
+                data["items"].pop()
+        return data
+
+    monkeypatch.setattr(youtube_auth, "request", malformed)
+    with pytest.raises(YouTubeError, match="limit|incomplete"):
+        session.refresh(db, URL)
+    assert previous == db.load_crate(URL)
+    assert session.overlay(db.load_local_playlist(URL, as_record=True), {}).tracks == original.tracks
+
+
+def test_cancel_expiry_and_failed_revocation(setup):
+    session, db, api = setup
+    cancel = threading.Event()
+    with pytest.raises(Cancelled):
+        session.import_playlist(db, URL, progress=lambda *_: cancel.set(), cancel=cancel)
+    assert db.load_crate(URL) is None
+    session.import_playlist(db, URL)
+    api.failure = "expired"
+    with pytest.raises(YouTubeError, match="expired"):
+        session.refresh(db, URL)
+    assert not session.connected and not session._lists
+    session.authorize(None)
+    api.failure = "offline"
+    with pytest.raises(YouTubeError, match="revoke"):
+        session.logout()
+    assert not session.connected
+    session.authorize(None)
+    session._deadline = youtube.time.monotonic() - 1
+    assert not session.connected
+
+
+def test_conflict_during_request(setup):
+    session, db, api = setup
+    session.import_playlist(db, URL)
+    with pytest.raises(YouTubeError, match="conflict"):
+        session.refresh(db, URL, progress=lambda *_: db.delete_crate(URL))
+    assert not db.load_crate(URL)
+
+
+def test_expiry_during_read_rejects_late_data(setup):
+    session, db, api = setup
+    with pytest.raises(YouTubeError, match="expired"):
+        session.import_playlist(db, URL, progress=lambda *_: session.logout())
+    assert not db.load_crate(URL)
+    assert not session.connected and not session._lists
+    assert [route for route, _ in api.calls] == ["playlists", "playlistItems", "revoke"]
+
+
+def test_csv_is_never_an_api_refresh_target(setup):
+    session, db, api = setup
+    source = "csv:youtube_music:1"
+    db.save_crate(dict(source=source, title="Manual", provider="youtube_music", tracks=[]))
+    with pytest.raises(YouTubeError, match="invalid"):
+        session.refresh(db, source)
+    with pytest.raises(YouTubeError, match="conflict"):
+        session.import_playlist(db, MUSIC, target=source)
+    assert not api.calls

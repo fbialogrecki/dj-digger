@@ -380,7 +380,12 @@ def test_copy_resume_verifies_finished_files(tmp_path, db):
     second = audio(tmp_path, 'second.wav')
     plan = plan_export([first, second], tmp_path / 'out')
     stopped = Event()
-    report = execute(plan, db, cancel=stopped, progress=lambda done, total: stopped.set())
+    counts = []
+    def progress(done, total):
+        counts.append((done, total))
+        stopped.set()
+    report = execute(plan, db, cancel=stopped, progress=progress)
+    assert counts == [(1, 2)]
     assert report['status'] == 'cancelled'
     assert len(report['missing']) == 1
     output = Path(plan.items[0].destination)
@@ -848,3 +853,200 @@ def test_playback_artwork_and_waveform_share_probe_until_file_changes(tmp_path, 
         assert probes == [path] and loaded.source.metadata['rate'] == 44100
     finally:
         loaded.source.join()
+
+
+def test_analysis_octaves_follow_preferences_on_mixed_playlists(tmp_path, monkeypatch):
+    from copy import deepcopy
+    from dataclasses import replace
+
+    from dj_digger.config import AppConfig
+    from dj_digger.services.library import LibraryService
+    from dj_digger.services.local_library import resolved_bpm
+    from dj_digger.state import TrackState
+
+    config = AppConfig(tmp_path / 'config.json')
+    state = TrackState(tmp_path / 'mixed.db')
+    db = state.db
+    path = tmp_path / 'audio.wav'
+    path.write_bytes(b'fixture')
+    local = LocalLibrary(db).register(path)
+    remote = Track('assigned', '', id=1, bpm=16)
+    other = Track('provider', '', id=2, bpm=16)
+    source = 'local-playlist:mixed'
+    db.save_local_playlist(source, 'Mixed', [local, remote, other])
+    state.set_local_file(remote.key, path)
+    db.update_media_metadata(local.local_id, signature(path), {'tags': {'bpm': '16'}})
+    library = LibraryService(state)
+    monkeypatch.setattr(db, 'media_values', lambda *_: pytest.fail('per-row query'))
+
+    def tempos():
+        return [resolved_bpm(t, config) for t in library.load(source).tracks]
+
+    assert tempos() == [16, 16, 16]  # tag
+    db.save_analysis(local.local_id, signature(path), 'test', {'bpm': 16})
+    assert tempos() == [64, 64, 16]
+    tracks = library.load(source).tracks
+    for track in (deepcopy(tracks[0]), replace(tracks[1], title='renamed')):
+        for low, high, expected in ((128, 150, 128), (3, 4, 4), (90, 100, 16), (10, 20, 16)):
+            config.analysis_bpm_min, config.analysis_bpm_max = low, high
+            assert resolved_bpm(track, config) == expected
+            assert track.bpm == 16
+    config.analysis_bpm_min, config.analysis_bpm_max = 120, 150
+    db.set_media_manual(local.local_id, {'bpm': 16})
+    assert tempos() == [16, 16, 16]
+    db.set_media_manual(local.local_id, {})
+    assert tempos() == [128, 128, 16]
+    for invalid in (-16, float('inf'), float('nan'), True, '16'):
+        db.save_analysis(local.local_id, signature(path), 'test', {'bpm': invalid})
+        assert tempos() == [16, 16, 16]  # invalid estimates fall back to the file tag
+    db.close()
+
+
+def test_export_source_names_collisions_stages_and_summary(tmp_path, db):
+    from dj_digger.services.operations import OperationHandle
+
+    folder = tmp_path / 'converted'
+    folder.mkdir()
+    (folder / 'CAFE\u0301').mkdir()
+    (folder / 'café (2)').touch()
+    source = audio(tmp_path, 'one.wav', 'pcm_s16le', 44100)
+    converted = audio(tmp_path, 'two.flac', 'flac')
+    missing = tmp_path / 'missing.wav'
+    handle = OperationHandle('export')
+    stages = []
+
+    def report(*args):
+        handle.report(*args)
+        stages.append((handle.detail, handle.done, handle.total, handle.unit))
+
+    plan = plan_export([source, source, converted, missing], folder, source_name='Cafe\u0301. ',
+                       skipped=2, report_progress=report)
+    assert Path(plan.folder) == folder / 'Café (3)'
+    assert not Path(plan.folder).exists()
+    assert plan.summary() == dict(copied=1, converted=1, formats={'wav': 1}, skipped=4,
+                                  issues=[dict(source=str(missing), error=plan.items[-1].reason)])
+    result = execute(plan, db, report_progress=report)
+    assert result['status'] == 'partial'
+    assert result['summary'] == plan.summary()
+    assert stages == [(stage, i, 3, 'files') for stage in ('checking', 'writing') for i in range(4)]
+    assert Path(plan_export([source], folder, source_name='Café').folder) == folder / 'Café (4)'
+    assert Path(plan_export([source], folder).folder).name == tmp_path.name
+
+
+@pytest.mark.parametrize('name', ['../a:b?*\\c\0.', '..', 'CON.txt', 'AUX .test', 'LPT²', '🎶' * 100])
+def test_export_portable_folder_names(tmp_path, name):
+    from dj_digger.export import portable
+
+    leaf = portable(name)
+    assert leaf not in ('', '.', '..', 'CON.txt', 'AUX .test', 'LPT²')
+    assert leaf == leaf.rstrip('. ') and len(leaf.encode()) <= 180
+    assert not set('/\\:?*\0') & set(leaf)
+
+
+def test_export_never_follows_ancestor_or_occupied_destination(tmp_path, db):
+    from dj_digger.media import MediaError
+
+    source = audio(tmp_path)
+    outside = tmp_path / 'outside'
+    outside.mkdir()
+    alias = make_symlink(tmp_path / 'alias', outside, target_is_directory=True)
+    with pytest.raises(MediaError):
+        plan_export([source], alias / 'converted')
+    plan = plan_export([source], tmp_path, source_name='alias')
+    assert Path(plan.folder).name == 'alias (2)'
+    make_symlink(Path(plan.folder), outside, target_is_directory=True)
+    with pytest.raises(FileExistsError):
+        execute(plan, db)
+    assert not list(outside.iterdir())
+    assert plan.id not in db.media_operations()
+
+
+def test_export_resume_requires_original_folder_even_when_empty(tmp_path, db):
+    from threading import Event
+
+    from dj_digger.export import resume_plan
+    from dj_digger.media import MediaError
+
+    source = audio(tmp_path)
+    base = tmp_path / 'converted'
+    plan = plan_export([source], base, source_name='Techno')
+    cancel = Event()
+    cancel.set()
+    assert execute(plan, db, cancel=cancel)['status'] == 'cancelled'
+    saved = resume_plan(db.media_operations()[plan.id])
+    folder = Path(saved.folder)
+    moved = folder.rename(base / 'moved')
+    folder.mkdir()
+    with pytest.raises(MediaError, match='reconnect'):
+        execute(saved, db, resume=True)
+    assert not list(folder.iterdir())
+    folder.rmdir()
+    moved.rename(folder)
+    original = base.rename(tmp_path / 'mounted')
+    make_symlink(base, original, target_is_directory=True)
+    with pytest.raises(MediaError, match='reconnect'):
+        execute(saved, db, resume=True)
+    base.unlink()
+    original.rename(base)
+    assert execute(saved, db, resume=True)['status'] == 'complete'
+    assert list(base.iterdir()) == [folder]
+
+
+def test_export_detects_destination_detached_after_review(tmp_path, db):
+    from dj_digger.media import MediaError
+
+    mount = tmp_path / 'usb'
+    mount.mkdir()
+    plan = plan_export([audio(tmp_path)], mount / 'converted')
+    mount.rename(tmp_path / 'detached')
+    with pytest.raises(MediaError, match='reconnect'):
+        execute(plan, db)
+    assert not mount.exists()
+
+
+def test_export_legacy_uuid_folder_resumes_without_new_name_or_identity(tmp_path, db):
+    from dataclasses import asdict, replace
+
+    from dj_digger.export import resume_plan
+
+    source = audio(tmp_path)
+    folder = tmp_path / 'dj-digger-abcd1234abcd'
+    folder.mkdir()
+    plan = plan_export([source], tmp_path)
+    raw = asdict(replace(plan, folder=str(folder), items=(replace(plan.items[0], destination=str(folder / source.name)),)))
+    del raw['skipped'], raw['destination_identity']
+    db.record_media_operation(plan.id, dict(plan=raw, stage='copy', kind='copy'))
+    legacy = resume_plan(db.media_operations()[plan.id])
+    assert execute(legacy, db, resume=True)['status'] == 'complete'
+    assert (folder / source.name).is_file()
+    assert not Path(plan.folder).exists()
+
+
+def test_export_resume_refuses_nested_link_and_report_link(tmp_path, db):
+    from threading import Event
+
+    from dj_digger.media import MediaError
+
+    nested = tmp_path / 'nested'
+    nested.mkdir()
+    source = audio(nested, 'a.wav', 'pcm_s16le', 44100)
+    other = audio(tmp_path, 'b.wav', 'pcm_s16le', 44100)
+    plan = plan_export([source, other], tmp_path / 'converted')
+    folder = Path(plan.folder)
+    cancel = Event()
+    cancel.set()
+    execute(plan, db, cancel=cancel)
+    outside = tmp_path / 'outside'
+    outside.mkdir()
+    make_symlink(folder / 'nested', outside, target_is_directory=True)
+    result = execute(plan, db, resume=True)
+    assert result['status'] == 'partial'
+    assert result['missing'] == [str(source)]
+    assert not list(outside.iterdir())
+    report = folder / 'dj-digger-report.json'
+    report.unlink()
+    make_symlink(report, other)
+    original = other.read_bytes()
+    with pytest.raises(MediaError):
+        execute(plan, db, resume=True)
+    assert report.is_symlink() and other.read_bytes() == original

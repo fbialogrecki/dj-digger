@@ -1,0 +1,277 @@
+from contextlib import contextmanager
+from dataclasses import asdict, replace
+from threading import Event
+from urllib.parse import parse_qs, urlsplit
+
+import pytest
+
+from dj_digger.db import Database
+from dj_digger.links import candidate_links, categorise
+from dj_digger.models import Track
+from dj_digger.services import store_search as service
+from dj_digger.webext.page import Response
+
+BP = "https://www.beatport.com/track/orbit/123"
+BC = "https://supra.bandcamp.com/track/orbit"
+BEATPORT = """<main><div data-testid="tracks-table-row">
+<a href="/track/orbit/123" title="Orbit">Orbit Original Mix</a>
+<a href="/artist/supra/1">Supra</a><span class="length">5:00</span>
+<button aria-label="Add track 'Orbit' (Original Mix) by Supra to cart. Price: $1.49"></button>
+</div></main>"""
+BANDCAMP = """<div id="search-results"><li class="searchresult">
+<div class="heading"><a href="https://supra.bandcamp.com/track/orbit?from=search">Orbit (Original Mix)</a></div>
+<div class="subhead">by Supra</div><img src="https://f4.bcbits.com/img/abc.jpg"></li></div>"""
+EMPTY = '<main><p data-testid="no-results">No results found</p></main>'
+
+
+class Tab:
+    def __init__(self, browser):
+        self.browser = browser
+
+    def goto(self, url, timeout):
+        self.url = url
+        if url == "https://bandcamp.com/":
+            self.html = self.browser.home
+            return Response(200, url)
+        self.browser.visits.append((self, url))
+        status, self.html = self.browser.pages.pop(0)
+        if isinstance(self.html, Exception):
+            raise self.html
+        return Response(status, url)
+
+    def get_by_placeholder(self, placeholder):
+        self.first = self
+        return self
+
+    def is_visible(self):
+        return bool(self.browser.suggestions)
+
+    def locator(self, selector):
+        return self
+
+    def count(self):
+        return len(self.browser.suggestions) if hasattr(self, "query") else 0
+
+    def fill(self, query, timeout):
+        self.query = query
+
+    def input_value(self, timeout):
+        return self.query
+
+    def all_texts_and_attrs(self, attrs, limit):
+        return self.browser.suggestions
+
+    def content(self):
+        return self.html
+
+
+class Browser:
+    def __init__(self):
+        self.visits = []
+        self.home = "<main>Bandcamp</main>"
+        self.suggestions = []
+        self.pages = []
+        self.open = False
+
+    @contextmanager
+    def session(self, *, background, listener):
+        assert background and not self.open
+        self.open = True
+        try:
+            yield self
+        finally:
+            self.open = False
+
+    def new_page(self):
+        return Tab(self)
+
+
+@pytest.fixture
+def browser(monkeypatch):
+    instance = Browser()
+    monkeypatch.setattr(service.page, "session", instance.session)
+    monkeypatch.setattr(service, "_next", {})
+    monkeypatch.setattr(service, "INTERVAL", 0)
+    return instance
+
+
+@pytest.fixture
+def db(tmp_path):
+    instance = Database(tmp_path / "db")
+    yield instance
+    instance.close()
+
+
+@pytest.fixture
+def track():
+    return Track("Orbit (Original Mix)", "", id=10, artist="Supra", duration=300000)
+
+
+def test_overlay_independent_and_survives_reload(db, browser, track):
+    browser.pages = [(200, BEATPORT), (200, BANDCAMP)]
+    hits = service.search(db, [track, track], Event())
+    assert [r.status for r in hits] == ["certain", "certain"]
+    assert hits[0].candidates[0].duration == 300000
+    assert hits[1].candidates[0].artwork.endswith("abc.jpg")
+    service.apply_decisions([track], service.decisions(db, [track]))
+    assert {r.link_url for r in categorise(track)} == {BP, BC}
+    assert "store_links" not in asdict(track)
+    assert not service.eligible(db, [track])
+    fresh = replace(track, purchase_url=BP + "4")
+    service.decide(db, fresh.key, "beatport", hits[0].candidates[0])
+    db.close()
+    with_db = Database(db.path)
+    try:
+        service.apply_decisions([fresh], service.decisions(with_db, [fresh]))
+        assert [x[0] for x in candidate_links(fresh)] == [BP, BP + "4", BC]
+        assert {r.link_url for r in categorise(fresh)} == {BP, BC}
+        service.forget(with_db, fresh.key, "beatport")
+        service.apply_decisions([fresh], service.decisions(with_db, [fresh]))
+        assert {r.link_url for r in categorise(fresh)} == {BP + "4", BC}
+    finally:
+        with_db.close()
+
+
+@pytest.mark.parametrize("response", [
+    (200, "<title>Client Challenge</title>"), (403, "<title>Just a moment…</title>"),
+    (429, ""), (200, EMPTY + '<div class="g-recaptcha"></div>'),
+])
+def test_challenge_stops_only_one_store(db, browser, track, response):
+    browser.pages = [response, (200, BANDCAMP), (200, BANDCAMP)]
+    results = service.search(db, [track, replace(track, id=12)], Event())
+    assert [r.status for r in results] == ["blocked", "certain"] * 2
+    assert len(browser.visits) == 3 and browser.visits[1][0] is browser.visits[2][0]
+    assert service.eligible(db, [track]) == [(track, "beatport")]
+
+
+@pytest.mark.parametrize("response", [
+    (500, EMPTY), (None, EMPTY), (200, ""), (200, "<main>No results</main>"),
+    (200, EMPTY + '<div aria-busy="true"></div>'), (200, BEATPORT.replace("123", "bad")),
+    (200, BEATPORT.replace("5:00", "bad")), (200, OSError()),
+    (200, BEATPORT.replace('title="Orbit"', 'title="Wrong"')),
+    (200, BEATPORT.replace("</main>", '<div data-testid="tracks-table-row"></div></main>')),
+])
+def test_unverified_never_retries_or_caches_absence(db, browser, track, response):
+    browser.pages = [response, (200, BANDCAMP)]
+    hits = service.search(db, [track], Event())
+    assert [r.status for r in hits] == ["unverified", "certain"]
+    assert service.eligible(db, [track]) == [(track, "beatport")]
+    assert not browser.open and len(browser.visits) == 2
+
+
+def test_explicit_empty_only_fallback_and_expiry(db, browser, track, monkeypatch):
+    browser.pages = [(200, EMPTY), (200, EMPTY), (200, BANDCAMP)]
+    hits = service.search(db, [track], Event())
+    assert [r.status for r in hits] == ["none", "certain"]
+    assert [parse_qs(urlsplit(url).query)["q"][0] for _, url in browser.visits[:2]] == [
+        "Supra Orbit (Original Mix)", "Orbit (Original Mix)"]
+    service.decide(db, track.key, "bandcamp", None)
+    assert service.eligible(db, [track]) == []
+    assert len(service.eligible(db, [track], manual=True)) == 2
+    now = service.time.time()
+    monkeypatch.setattr(service.time, "time", lambda: now + 30 * 86400)
+    assert len(service.eligible(db, [track])) == 2
+
+
+def test_cancel_resume_and_late_choice(db, browser, track, monkeypatch):
+    browser.pages = [(200, BEATPORT), (200, BANDCAMP)]
+    cancel = Event()
+    def progress(result, done, total):
+        assert (done, total) == (1, 2)
+        cancel.set()
+
+    service.search(db, [track], cancel, progress=progress)
+    assert len(browser.visits) == 1 and not browser.open
+    original = service.read_page
+
+    def concurrent(*args):
+        service.decide(db, track.key, "bandcamp", None)
+        return original(*args)
+
+    monkeypatch.setattr(service, "read_page", concurrent)
+    assert len(service.search(db, [track], Event())) == 1
+    assert service.decisions(db, [track])[track.key, "bandcamp"].status == "rejected"
+
+
+def test_repeated_query_wait_can_be_cancelled(db, browser, track, monkeypatch):
+    browser.pages = [(200, EMPTY)]
+    monkeypatch.setattr(service, "INTERVAL", 3)
+    cancel = Event()
+    def wait(delay):
+        if delay:
+            assert 2 < delay <= 3
+            cancel.set()
+        return cancel.is_set()
+
+    monkeypatch.setattr(cancel, "wait", wait)
+    assert not service.search(db, [track], cancel)
+    assert len(browser.visits) == 1 and not browser.open
+    assert not service.decisions(db, [track])
+
+
+def test_provider_boundary_and_metadata_eligibility(db, browser, track):
+    remote = replace(track, provider="youtube", provider_track_id="test", id=None)
+    music = replace(remote, provider="youtube_music")
+    assert service.search(db, [remote, music], Event(), manual=True) == []
+    assert len(service.eligible(db, [remote], user_supplied=True)) == 2
+    linked = replace(track, purchase_url=BP)
+    assert not service.eligible(db, [linked])
+    spotify = replace(remote, provider="spotify", purchase_url=BP)
+    assert service.eligible(db, [spotify]) == [(spotify, "bandcamp")]
+
+
+@pytest.mark.parametrize("url", [
+    "https://beatport.com.evil.example/track/1/1", "https://evil@www.beatport.com/track/a/1",
+    "https://www.beatport.com:555/track/a/1", BC, "file:///track/a/1",
+    "https://www.beatport.com/track/../1", "https://www.beatport.com/release/a/1",
+])
+def test_reject_unsafe_decision(db, track, url):
+    with pytest.raises(ValueError):
+        service.decide(db, track.key, "beatport", service.Candidate("beatport", url, "Orbit"))
+    assert not service.decisions(db, [track])
+
+
+@pytest.mark.parametrize(("title", "expected"), [
+    ("Orbit (Original Mix)", "certain"), ("Orbit", "choose"), ("Somewhere Else", "unverified")
+])
+def test_prefer_bandcamp_autocomplete_and_never_treat_it_as_absence(db, browser, track, title, expected):
+    browser.suggestions = [{"attrs": {"href": BC + "?from=search&search_item_id=1"},
+                            "text": title + "\nby Supra"}]
+    hits = service.search(db, [track], Event(), completed={(track.key, "beatport")})
+    assert hits[0].status == expected and not browser.visits
+    if expected == "unverified":
+        assert not service.decisions(db, [track])
+
+
+def test_bandcamp_home_challenge_prevents_fill_and_search(db, browser, track):
+    browser.home = "<title>Client Challenge</title>"
+    browser.suggestions = [{"attrs": {"href": BC}, "text": "Orbit"}]
+    hits = service.search(db, [track], Event(), completed={(track.key, "beatport")})
+    assert hits[0].status == "blocked" and not browser.visits
+
+
+def test_competing_rows_remain_proposals_and_manual_wins_on_rerun(db, browser, track):
+    other = BEATPORT.replace("123", "124")
+    browser.pages = [(200, BEATPORT.replace("</main>", "") + other.replace("<main>", "")),
+                     (200, BANDCAMP)]
+    hits = service.search(db, [track], Event())
+    assert hits[0].status == "choose" and len(hits[0].candidates) == 2
+    chosen = hits[0].candidates[1]
+    service.decide(db, track.key, "beatport", chosen)
+    browser.pages = [(200, BEATPORT)]
+    service.search(db, [track], Event(), manual=True, completed={(track.key, "bandcamp")})
+    saved = service.decisions(db, [track])[track.key, "beatport"]
+    assert saved.status == "manual" and saved.candidates == (chosen,)
+
+
+def test_playlist_transfer_does_not_replace_artist_metadata(db, track):
+    from dj_digger.cart_models import CartBatchOutcome, CartResult
+    from dj_digger.crate_models import CrateRecord
+
+    track.purchase_url = BP + "4"
+    db.save_crate(CrateRecord("saved", "Saved", [track]).to_json())
+    service.decide(db, track.key, "beatport", service.Candidate("beatport", BP, "Orbit"))
+    outcome = CartBatchOutcome((CartResult(track.key, track.title, "beatport", "playlist_ready",
+                                           "", "playlist_ready", BP),))
+    db.remember_beatport("saved", db.crate_generation("saved"), outcome)
+    assert db.load_crate("saved")["tracks"][0]["purchase_url"] == BP + "4"

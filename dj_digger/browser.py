@@ -140,7 +140,7 @@ def _open_on_windows(url: str) -> bool:
             argv, env=env, capture_output=True, timeout=20, shell=False
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
-        LOGGER.error("Could not hand %s to Windows: %s", url, exc)
+        LOGGER.error("Could not hand URL to Windows: %s", type(exc).__name__)
         return False
     # explorer.exe answers 1 even when it opened the tab, and has done for
     # twenty years. Reaching the end of the call is the only signal it gives.
@@ -164,7 +164,7 @@ def open_url(url: str, browser: str = SYSTEM_DEFAULT) -> bool:
     try:
         return resolve_controller(browser).open_new_tab(url) is not False
     except Exception as exc:  # webbrowser raises a grab bag of platform errors
-        LOGGER.error("Failed to open %s: %s", url, exc)
+        LOGGER.error("Failed to open URL: %s", type(exc).__name__)
         return False
 
 

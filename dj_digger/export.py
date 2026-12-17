@@ -1,6 +1,7 @@
 """Reviewable club export plans and recoverable per-file replacement commits."""
 
 import array
+import errno
 import hashlib
 import json
 import math
@@ -13,10 +14,10 @@ import sys
 import tempfile
 import unicodedata
 import uuid
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
-from . import wav
+from . import volumes, wav
 from .decks import (
     DEFAULT_DECKS,
     MAX_FOLDER_LEVELS,
@@ -70,6 +71,30 @@ class ExportPlan:
     # Warnings about the destination drive that do not stop the export.
     notes: tuple[str, ...] = ()
     requested_format: str = 'auto'
+    skipped: int = 0
+    destination_identity: tuple = ()
+
+    def summary(self, results=None):
+        """Count actual output formats, including per-track fallbacks and verified resumes."""
+        by_source = {r['source']: r for r in results} if results is not None else {}
+        copied, skipped, formats, issues = 0, self.skipped, {}, []
+        for item in self.items:
+            result = by_source.get(item.source)
+            if results is not None and not result:
+                continue  # pending after cancellation
+            if item.action == 'exception' or result and result['status'] == 'failed':
+                issues.append(dict(source=item.source, error=result['error'] if result else item.reason))
+                skipped += 1
+            elif item.action == 'copy':
+                if self.mode == 'replace':
+                    skipped += 1
+                else:
+                    copied += 1
+            else:
+                fmt = item.output_format or self.profile.format
+                formats[fmt] = formats.get(fmt, 0) + 1
+        return dict(copied=copied, converted=sum(formats.values()), formats=formats,
+                    skipped=skipped, issues=issues)
 
     def compatibility(self):
         media = []
@@ -83,9 +108,55 @@ class ExportPlan:
         return compatibility(media, self.decks)
 
 
-def portable(name: str) -> str:
+def portable(name: str, budget=180) -> str:
     name = re.sub(r'[<>:"/\\|?*\x00-\x1f]', '_', unicodedata.normalize('NFC', name)).rstrip(' .')
-    return portable_stem(name, 180)
+    name = portable_stem(name.strip().lstrip('. '), budget)
+    if re.fullmatch(r'CON|PRN|AUX|NUL|CONIN\$|CONOUT\$|(?:COM|LPT)[1-9¹²³]', name.partition('.')[0].rstrip(), re.I):
+        return portable_stem('_' + name, budget)
+    return name
+
+
+def _directory(path, *, create=False, optional=False):
+    """Check every component, including ancestors of a journalled export root."""
+    if not path.is_absolute() or '..' in path.parts:
+        raise MediaError('Export directory changed; reconnect its original volume')
+    identity = None
+    for part in (*reversed(path.parents), path):
+        try:
+            info = part.lstat()
+        except FileNotFoundError:
+            if optional and identity:
+                return identity
+            if not create:
+                raise MediaError('Export folder is unavailable; reconnect its volume') from None
+            part.mkdir()
+            info = part.lstat()
+        if not stat.S_ISDIR(info.st_mode) or getattr(info, 'st_file_attributes', 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+            raise MediaError('Export directory changed; reconnect its original volume')
+        identity = str(part), info.st_dev, info.st_ino
+    return identity
+
+
+def _name_key(name):
+    return unicodedata.normalize('NFC', name).casefold()
+
+
+def _output_folder(base, name, items):
+    # Reserve room for temporary staging, WAV's .encoded suffix and the atomic report.
+    limit = 259 if os.name == 'nt' else 1023 if sys.platform == 'darwin' else 4095
+    longest = max((len(os.fsencode(Path(i.destination).relative_to(base))) for i in items
+                   if i.action != 'exception'), default=0)
+    budget = min(180, limit - len(os.fsencode(base)) - longest - 64)
+    identity = _directory(base, optional=True)
+    existing = {_name_key(p.name) for p in base.iterdir()} if identity[0] == str(base) else set()
+    index, suffix = 1, ''
+    while budget > len(suffix):
+        candidate = portable(name, budget - len(suffix)) + suffix
+        if _name_key(candidate) not in existing and not os.path.lexists(base / candidate):
+            return base / candidate, identity
+        index += 1
+        suffix = f' ({index})'
+    raise OSError(errno.ENAMETOOLONG, os.strerror(errno.ENAMETOOLONG), str(base))
 
 
 def target_rate(rate: int, cap: int) -> int:
@@ -213,9 +284,10 @@ def mount_type(mounts: str, root: Path):
 def destination_drive(folder: Path):
     """The mount point holding ``folder`` and its file system in the manuals' terms,
     or None for anything else (an internal disk, a FUSE mount) or when it cannot be told."""
-    root = Path(folder).absolute()
-    while not os.path.ismount(root) and root.parent != root:
-        root = root.parent
+    mount = volumes.removable_mount(folder)
+    if not mount:
+        return folder, None
+    root = Path(mount.path)
     try:
         if sys.platform.startswith('linux'):
             kind = mount_type(Path('/proc/self/mounts').read_text(encoding='utf-8', errors='replace'), root)
@@ -224,7 +296,7 @@ def destination_drive(folder: Path):
         elif os.name == 'nt':
             import ctypes
             name = ctypes.create_unicode_buffer(64)
-            ok = ctypes.windll.kernel32.GetVolumeInformationW(root.anchor, None, 0, None, None, None, name, 64)
+            ok = ctypes.windll.kernel32.GetVolumeInformationW(str(root).rstrip(os.sep) + os.sep, None, 0, None, None, None, name, 64)
             kind = name.value if ok else None
         else:
             kind = None
@@ -256,7 +328,8 @@ def drive_notes(folder: Path, targets, decks):
     return tuple(notes)
 
 
-def plan_export(paths, folder: Path, profile=None, *, decks=None, requested_format='auto', mode='copy', cancel=None) -> ExportPlan:
+def plan_export(paths, folder: Path, profile=None, *, decks=None, requested_format='auto', mode='copy',
+                source_name='', skipped=0, cancel=None, progress=None, report_progress=None) -> ExportPlan:
     """Freeze the output format, per-file actions and deck compatibility for review."""
     if mode not in ('copy', 'replace'):
         raise ValueError('Unknown export mode')
@@ -269,20 +342,37 @@ def plan_export(paths, folder: Path, profile=None, *, decks=None, requested_form
     else:
         profile = best_profile(decks, requested_format)
     operation = uuid.uuid4().hex
-    source_paths = tuple(dict.fromkeys(Path(path).expanduser().absolute().parent.resolve(strict=True) / Path(path).name for path in paths))
+    sources = []
+    for path in paths:
+        check_cancelled(cancel)
+        path = Path(path).expanduser().absolute()
+        sources.append(path.parent.resolve(strict=mode == 'replace') / path.name)
+    source_paths = tuple(dict.fromkeys(sources))
+    skipped += len(sources) - len(source_paths)
     if not source_paths:
         raise MediaError('No audio files selected')
     root = common_root(source_paths)
-    destination_root = folder.absolute() / f'dj-digger-{operation[:12]}' if mode == 'copy' else (root or folder.absolute())
+    destination_root = folder.absolute() if mode == 'copy' else (root or folder.absolute())
+    identity = ()
     items, used, directory_owners = [], set(), {}
+    if mode == 'copy':
+        used.add(_name_key(str(destination_root / 'dj-digger-report.json')))
     for path in source_paths:
+        if report_progress:
+            report_progress('checking', len(items), len(source_paths), 'files')
+        if progress:
+            progress(len(items), len(source_paths))
         check_cancelled(cancel)
-        before, sha = signature(path), digest(path, cancel)
-        if signature(path) != before:
-            raise MediaError('Source changed while planning')
+        before = sha = ''
         try:
+            before, sha = signature(path), digest(path, cancel)
+            if signature(path) != before:
+                sha = ''
+                raise MediaError('Source changed while planning')
             meta = probe(path, cancel)
-        except MediaError as exc:
+        except (MediaError, OSError) as exc:
+            if mode == 'replace' and (not sha or isinstance(exc, OSError)):
+                raise
             items.append(Item(str(path), before, sha, str(destination_root / portable(path.name)), 'exception', 0, 0, '{}', str(exc)))
             continue
         action, reason, bits, rate, fmt = _transformation(path, meta, profile, mode, cancel, decks, requested_format != 'auto')
@@ -291,18 +381,28 @@ def plan_export(paths, folder: Path, profile=None, *, decks=None, requested_form
         target = destination_root.joinpath(*parts) if mode == 'copy' else path
         if action == 'convert':
             target = target.with_suffix('.' + fmt)
-        normalized = unicodedata.normalize('NFC', str(target)).casefold()
+        normalized = _name_key(str(target))
         if normalized in used:
             if mode == 'replace':
                 action, reason = 'exception', 'Destination conflicts with another selected file'
             else:
                 target = target.with_name(f'{target.stem}-{hashlib.sha256(str(path).encode()).hexdigest()[:12]}{target.suffix}')
-        used.add(unicodedata.normalize('NFC', str(target)).casefold())
+        used.add(_name_key(str(target)))
         if mode == 'replace' and target != path and target.exists():
             action, reason = 'exception', 'Destination already exists'
         items.append(Item(str(path), before, sha, str(target), action, bits, rate, json.dumps(meta), reason, fmt if action == 'convert' else ''))
+    if mode == 'copy':
+        base = destination_root
+        destination_root, identity = _output_folder(base, source_name or (root and root.name) or 'dj-digger', items)
+        items = [replace(i, destination=str(destination_root / Path(i.destination).relative_to(base)))
+                 for i in items]
+    if report_progress:
+        report_progress('checking', len(items), len(source_paths), 'files')
+    if progress:
+        progress(len(items), len(source_paths))
     notes = drive_notes(destination_root, [item.destination for item in items if item.action != 'exception'], decks)
-    return ExportPlan(operation, tuple(items), profile, mode, str(destination_root), decks=decks, notes=notes, requested_format=requested_format)
+    return ExportPlan(operation, tuple(items), profile, mode, str(destination_root), decks=decks, notes=notes,
+                      requested_format=requested_format, skipped=skipped, destination_identity=identity)
 
 
 def pcm_summary(path: Path, *, rate=None, cancel=None):
@@ -493,13 +593,23 @@ def _open_copy_journal(plan, db, resume):
         previous = db.media_operations(unfinished=True).get(plan.id, {})
         if previous.get('kind') != 'copy' or resume_plan(previous) != plan:
             raise MediaError('No matching trusted journal for this export')
-        if folder.is_symlink() or not folder.is_dir():
-            raise MediaError('Export folder is unavailable; reconnect its volume')
-        return db.copy_results(plan.id, migrate=True)
-    folder.mkdir(parents=True, exist_ok=False)
+        identity = _directory(folder)
+        if tuple(previous.get('folder_identity', identity)) != identity:
+            raise MediaError('Export directory changed; reconnect its original volume')
+        return db.copy_results(plan.id, migrate=True), identity
+    if plan.destination_identity:
+        _check_folder(Path(plan.destination_identity[0]), plan.destination_identity)
+    _directory(folder.parent, create=True)
+    folder.mkdir()
+    identity = _directory(folder)
     fsync_directory(folder.parent)
-    db.record_media_operation(plan.id, dict(kind='copy', stage='copy', plan=asdict(plan)))
-    return {}
+    db.record_media_operation(plan.id, dict(kind='copy', stage='copy', plan=asdict(plan), folder_identity=identity))
+    return {}, identity
+
+
+def _check_folder(folder, identity):
+    if _directory(folder) != identity:
+        raise MediaError('Export directory changed; reconnect its original volume')
 
 
 def _published_copy(plan, db, item, previous, cancel):
@@ -509,7 +619,7 @@ def _published_copy(plan, db, item, previous, cancel):
         staged = Path(previous['temporary']) if previous.get('temporary') else None
         if staged and (staged.parent.parent != target.parent or staged.name != target.name
                        or not staged.parent.name.startswith(f'.dj-digger-{plan.id}-')
-                       or staged.parent.is_symlink() or staged.is_symlink()):
+                       or staged.parent.is_symlink() or staged.parent.is_junction() or staged.is_symlink()):
             raise MediaError('Staging path changed; files preserved for inspection')
         if staged and staged.exists() and os.path.lexists(target):
             raise MediaError('Destination appeared before installation; both files preserved')
@@ -532,10 +642,11 @@ def _published_copy(plan, db, item, previous, cancel):
     return {key: value for key, value in dict(previous, status='complete').items() if key not in ('parent_id', 'temporary')}
 
 
-def _export_item(plan: ExportPlan, db, index, item: Item, report, completed, cancel, protected, progress) -> bool:
+def _export_item(plan: ExportPlan, db, index, item: Item, report, completed, cancel, protected, progress, identity) -> bool:
     """Export one item into the report; False once cancelled."""
     temporary = None
     working_directory = None
+    working_identity = None
     commit_started = False
     try:
         check_cancelled(cancel)
@@ -545,14 +656,15 @@ def _export_item(plan: ExportPlan, db, index, item: Item, report, completed, can
         if plan.mode == 'copy':
             # Create only descendants: unplugging a drive must never recreate its export root.
             folder = Path(plan.folder)
-            if folder.is_symlink() or not folder.is_dir():
-                raise MediaError('Export folder is unavailable; reconnect its volume')
+            _check_folder(folder, identity)
             parent = folder
             for part in target.parent.relative_to(folder).parts:
-                parent = parent / part
-                if parent.is_symlink():
+                if part == '..':
                     raise MediaError('Export directory changed; reconnect its original volume')
+                parent = parent / part
                 parent.mkdir(exist_ok=True)
+                if not volumes.plain_directory(parent.lstat()):
+                    raise MediaError('Export directory changed; reconnect its original volume')
         previous = completed.get(item.source, {})
         if previous.get('status') in ('complete', 'prepared'):
             result = _published_copy(plan, db, item, previous, cancel)
@@ -568,6 +680,8 @@ def _export_item(plan: ExportPlan, db, index, item: Item, report, completed, can
         if plan.mode == 'replace':
             target.parent.mkdir(parents=True, exist_ok=True)
         working_directory = Path(tempfile.mkdtemp(prefix=f'.dj-digger-{plan.id}-', dir=target.parent))
+        if plan.mode == 'copy':
+            working_identity = _directory(working_directory)
         temporary = working_directory / target.name
         operation_id = uuid.uuid4().hex
         if plan.mode == 'replace':
@@ -581,7 +695,9 @@ def _export_item(plan: ExportPlan, db, index, item: Item, report, completed, can
             commit_started = True
             replace_one(db, record['id'], item, temporary, protected=protected, operation_id=operation_id)
         else:
-            if target.exists():
+            _check_folder(folder, identity)
+            _check_folder(working_directory, working_identity)
+            if os.path.lexists(target):
                 raise MediaError('Destination already exists')
             parent = db.register_media(str(Path(item.source).resolve()), item.signature)
             checksum = item.sha256 if item.action == 'copy' else digest(temporary, cancel)
@@ -590,6 +706,8 @@ def _export_item(plan: ExportPlan, db, index, item: Item, report, completed, can
             db.record_copy_result(plan.id, result)
             completed[item.source] = result
             check_cancelled(cancel)
+            _check_folder(folder, identity)
+            _check_folder(working_directory, working_identity)
             install_new(temporary, target)
             fsync_directory(target.parent)
             db.finish_copy_item(plan.id, result, str(target), signature(target))
@@ -607,18 +725,31 @@ def _export_item(plan: ExportPlan, db, index, item: Item, report, completed, can
     finally:
         # A replacement journal may own this path after a failed commit.
         if working_directory and (not commit_started or not temporary.exists()):
+            if plan.mode == 'copy':
+                _check_folder(folder, identity)
+                _check_folder(working_directory, working_identity)
             shutil.rmtree(working_directory)
-        progress(index + 1, len(plan.items))
+        if report['status'] != 'cancelled':
+            progress(index + 1, len(plan.items))
     return True
 
 
-def execute(plan: ExportPlan, db, *, resume=False, cancel=None, protected=lambda: (), progress=lambda done, total: None):
+def execute(plan: ExportPlan, db, *, resume=False, cancel=None, protected=lambda: (), progress=None, report_progress=None):
     if plan.rules != RULE_VERSION:
         raise MediaError('Export rules changed; prepare a new plan')
     report = {'plan': asdict(plan), 'status': 'running', 'results': [], 'compatibility': plan.compatibility()}
-    completed = _open_copy_journal(plan, db, resume) if plan.mode == 'copy' else {}
+    if report_progress:
+        report_progress('writing', 0, len(plan.items), 'files')
+
+    def advance(done, total):
+        if report_progress:
+            report_progress('writing', done, total, 'files')
+        if progress:
+            progress(done, total)
+
+    completed, identity = _open_copy_journal(plan, db, resume) if plan.mode == 'copy' else ({}, None)
     for index, item in enumerate(plan.items):
-        if not _export_item(plan, db, index, item, report, completed, cancel, protected, progress):
+        if not _export_item(plan, db, index, item, report, completed, cancel, protected, advance, identity):
             break
     if report['status'] != 'cancelled':
         report['status'] = 'partial' if any(item['status'] == 'failed' for item in report['results']) else 'complete'
@@ -630,8 +761,13 @@ def execute(plan: ExportPlan, db, *, resume=False, cancel=None, protected=lambda
     completed_sources = {result['source'] for result in report['results']
                          if result['status'] in ('complete', 'unchanged')}
     report['missing'] = [item.source for item in plan.items if item.source not in completed_sources]
+    report['summary'] = plan.summary(report['results'])
     if plan.mode == 'copy':
-        _save_report(Path(plan.folder) / 'dj-digger-report.json', report)
+        _check_folder(Path(plan.folder), identity)
+        report_path = Path(plan.folder) / 'dj-digger-report.json'
+        if report_path.is_symlink() or report_path.is_junction():
+            raise MediaError('Destination already exists')
+        _save_report(report_path, report)
         if report['status'] == 'complete':
             db.finish_copy_report(plan.id)
     return report
@@ -642,4 +778,5 @@ def resume_plan(record):
     raw = record['plan']
     return ExportPlan(raw['id'], tuple(Item(**item) for item in raw['items']), Profile(**raw['profile']),
                       raw['mode'], raw['folder'], raw['rules'], tuple(raw.get('decks') or DEFAULT_DECKS),
-                      tuple(raw.get('notes', ())), raw.get('requested_format', 'auto'))
+                      tuple(raw.get('notes', ())), raw.get('requested_format', 'auto'), raw.get('skipped', 0),
+                      tuple(raw.get('destination_identity', ())))

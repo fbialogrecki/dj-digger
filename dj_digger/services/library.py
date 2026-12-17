@@ -1,11 +1,23 @@
 """Local-file reconciliation and field-specific playlist edits, independent of UI."""
 
+from dataclasses import dataclass
 from pathlib import Path
 
 from ..crate_models import CrateHeader, CrateRecord
-from ..models import GOT, NEW
+from ..media import FORMATS, MediaError, probe, signature
+from ..models import GOT, check_cancelled
 from ..scanner import SCAN_BATCH, LocalScanner, confirmed_missing
 from ..state import FileMatch
+from .local_library import LocalLibrary, media_track
+
+
+@dataclass(frozen=True)
+class OwnedMatches:
+    revisions: dict[str, int]
+    files: dict[str, tuple[Path, str]]
+    matched: int
+    ambiguous: int
+    missing: int
 
 
 class LibraryService:
@@ -17,10 +29,24 @@ class LibraryService:
         return sorted(headers, key=lambda header: header.title.lower())
 
     def load(self, source):
-        return self.state.db.load_local_playlist(source.strip(), as_record=True)
+        record = self.state.db.load_local_playlist(source.strip(), as_record=True)
+        if record:
+            self.attach_file_metadata(record)
+        return record
 
-    def reset(self, keys):
-        self.state.set_many([(key, NEW) for key in keys])
+    def attach_file_metadata(self, record):
+        attached = [t for t in record.tracks if t.local_path and not t.local_id]
+        if attached:
+            media = self.state.db.media_many((t.local_path for t in attached), by_path=True)
+            for track in attached:
+                if row := media.get(track.local_path):
+                    file = media_track(self.state.db, row)
+                    track.bpm = file.bpm or track.bpm
+                    track.key_signature = file.key_signature or track.key_signature
+                    track.audio_format = file.audio_format
+
+    def reset(self, keys, scope=""):
+        return self.state.reset_global(keys, scope)
 
     def delete(self, source):
         self.state.db.delete_crate(source.strip())
@@ -35,6 +61,8 @@ class LibraryService:
 
     def forget_missing(self, track):
         observed = self.state.observe_file(track.key)
+        if observed.manual:
+            return False
         path = observed.path or track.local_path
         if not path or not confirmed_missing(Path(path), self.state.db):
             return False
@@ -64,13 +92,53 @@ class LibraryService:
     def scanner(self, directories):
         return LocalScanner([Path(d).expanduser() for d in directories], db=self.state.db)
 
-    def match_tracks(self, tracks, scanner, *, previews=None):
+    def scan_owned(self, tracks, folder, cancel, *, progress=None):
+        observations = {t.key: self.state.observe_file(t.key) for t in tracks}
+        revisions = {key: value.revision for key, value in observations.items()}
+        missing = [t for t in tracks if not observations[t.key].path]
+        folder = folder.resolve(strict=True)
+        paths = LocalLibrary(self.state.db).selection(folder, recursive=True, cancel=cancel)
+        matches, ambiguous = LocalScanner.match_selection(missing, (p for p in paths if not p.is_symlink()),
+                                                            cancel, progress=progress)
+        files = {key: (path, signature(path)) for key, path in matches.items()}
+        return OwnedMatches(revisions, files, len(tracks) - len(missing) + len(files),
+                            len(ambiguous), len(missing) - len(files) - len(ambiguous))
+
+    def register_owned(self, files, cancel=None, *, progress=None):
+        """Validate selected media and pin batch matches to the files the user reviewed."""
+        local = LocalLibrary(self.state.db)
+        result = {}
+        if progress:
+            progress(0, len(files))
+        for key, (path, expected) in files.items():
+            check_cancelled(cancel)
+            path = path.resolve(strict=True)
+            if path.suffix.lower() not in FORMATS or (expected and signature(path) != expected):
+                raise MediaError("Unsupported or changed file")
+            metadata = probe(path, cancel)
+            if expected and metadata['signature'] != expected:
+                raise MediaError("Changed file")
+            track = local.register(path, cancel=cancel)
+            if not self.state.db.update_media_metadata(track.local_id, metadata['signature'], metadata):
+                raise MediaError("Changed file")
+            result[key] = track.local_path
+            if progress:
+                progress(len(result), len(files))
+        return result
+
+    def match_tracks(self, tracks, scanner, *, previews=None, observations=None, cancel=None, progress=None):
         """Resolve paths outside transactions; persist certain matches in short batches."""
         paths = {}
         pending = []
-        for track in tracks:
-            observed = self.state.observe_file(track.key)
-            remembered = observed.path or track.local_path
+        for index, track in enumerate(tracks):
+            if progress:
+                progress(index, len(tracks))
+            check_cancelled(cancel)
+            observed = observations[track.key] if observations is not None else self.state.observe_file(track.key)
+            if observed.manual:
+                paths[track.key] = self.state.local_file(track.key)
+                continue
+            remembered = observed.path or (track.local_path if track.local_id else None)
             # A file that is there needs no parent listing to prove it is not missing.
             stale = (bool(remembered) and not Path(remembered).is_file()
                      and confirmed_missing(Path(remembered), self.state.db))
@@ -85,4 +153,6 @@ class LibraryService:
                 paths.update(self.state.apply_file_matches(pending, previews=previews))
                 pending.clear()
         paths.update(self.state.apply_file_matches(pending, previews=previews))
+        if progress:
+            progress(len(tracks), len(tracks))
         return paths

@@ -52,6 +52,8 @@ def find_gate_url(records: list[LinkRecord]) -> str | None:
 def acquisition_download_link(track: Track, records: list[LinkRecord]) -> str | None:
     """Keep unexpanded purchase links in the download phase, even beside a store; never a smart link."""
 
+    if track.provider != "soundcloud":
+        return None
     return find_gate_url(records) or next(
         (url for url in links_module.hub_links(track) if links_module.store_for_url(url) != "smartlink"),
         None,
@@ -105,7 +107,7 @@ class DownloadService:
         self.record(key, path)
         return path
 
-    def finish_gates(self, items, directory, cancel, *, config, status=None, attend=None, bind=None):
+    def finish_gates(self, items, directory, cancel, *, config, status=None, attend=None, bind=None, progress=None):
         from ..gates.browser import download_hypeddit_batch_in_browser
 
         result = download_hypeddit_batch_in_browser(
@@ -117,6 +119,7 @@ class DownloadService:
             status=status,
             attend=attend,
             bind=bind,
+            progress=progress,
         )
         completed, failures = [], list(result.failures)
         # Settle every published file even if one library write fails.
@@ -170,7 +173,7 @@ def _finished_in_browser(url: str | None) -> bool:
 def downloadable(track: Track, gate_url: str | None) -> bool:
     """Whether there is anything to fetch: a free download, a direct file or a gate."""
 
-    return bool(track.free_download or gate_url or track.has_direct_download)
+    return track.provider == "soundcloud" and bool(track.free_download or gate_url)
 
 
 def _gate_failure_group(error: Exception) -> str:
@@ -332,7 +335,7 @@ class DownloadWorkflow:
     """
 
     def __init__(self, service, request, handle, *, client, config, emit, prerequisites,
-                 attend=None, acquire: bool = False):
+                 attend=None, acquire: bool = False, progress=None):
         self.service = service
         self.attend = attend
         self.request = request
@@ -342,6 +345,7 @@ class DownloadWorkflow:
         self.emit = emit
         self.prerequisites = prerequisites
         self.acquire = acquire
+        self.progress = progress
 
     def send(self, kind, **values):
         if "message" in values:
@@ -412,6 +416,8 @@ class DownloadWorkflow:
         ) if self.acquire else None
         try:
             check_cancelled(self.handle.cancel)
+            if track.provider != "soundcloud":
+                return track, url, "no_download", None, False
             url, changed = self.normalise(track, url)
             check_cancelled(self.handle.cancel)
             if not downloadable(track, url):
@@ -443,13 +449,15 @@ class DownloadWorkflow:
     def run_batch(self, items, allow_retry=True):
         items = [item for item in items if downloadable(*item)]
         progress = _BatchProgress(total=len(items))
+        if self.progress:
+            self.progress("Downloading", 0, len(items))
         started, op = time.monotonic(), self.handle.id[:8]
         LOGGER.info("Download batch started: %d tracks op=%s", len(items), op)
         try:
             # Exiting the pool waits for actual thread completion, including cancel.
             with ThreadPoolExecutor(max_workers=8) as pool:
                 futures = [pool.submit(self.attempt, item) for item in items]
-                for future in as_completed(futures):
+                for index, future in enumerate(as_completed(futures), 1):
                     track, url, outcome, result, changed = future.result()
                     verdict = progress.record(
                         track, url, outcome, result, changed, retry_prerequisites=allow_retry,
@@ -464,6 +472,8 @@ class DownloadWorkflow:
                     else:
                         kind = verdict if self.acquire or verdict not in {"no_download", "not_started"} else "waiting"
                         self.send(kind, key=track.key)
+                    if self.progress:
+                        self.progress("Downloading", index - progress.cancelled, len(items))
             if progress.hubs_changed:
                 self.send("hubs")
             if progress.browser_items:
@@ -522,8 +532,14 @@ class DownloadWorkflow:
         def bind(key, url):
             self.send("gate_write", key=key, fields={"url": url})
 
+        total = len(tracks)
+        def advance(done):
+            if self.progress:
+                self.progress("Downloading gates in the background", total - len(tracks) + done, total, "gates")
+
         try:
-            self.send("browser_started", count=len(tracks))
+            self.send("browser_started", count=total)
+            advance(0)
             check_cancelled(self.handle.cancel)
             if self.acquire:
                 for key, url in urls.items():
@@ -535,6 +551,7 @@ class DownloadWorkflow:
                         progress.failed += 1
                         progress.failure_groups["other"] += 1
                         tracks.pop(key)
+                        advance(0)
                 if not tracks:
                     result = FileBatchResult()
                     return
@@ -546,6 +563,7 @@ class DownloadWorkflow:
                 config=self.config,
                 status=lambda message: self.send("status", message=message),
                 attend=self.attend,
+                progress=advance,
                 **({"bind": bind} if self.acquire else {}),
             )
         except Cancelled:
@@ -566,6 +584,7 @@ class DownloadWorkflow:
                             len(result.completed), len(result.failures), ", cancelled" if result.cancelled else "",
                             op, time.monotonic() - started)
             self.send("browser_finished")
+        advance(len(result.completed) + len(result.failures))
         for complete in result.completed:
             _log_outcome(tracks[complete.key], urls[complete.key], "downloaded in the browser")
             progress.completed += 1

@@ -30,7 +30,7 @@ def saved_set_sources(headers, aliases):
     groups = defaultdict(list)
     for header in headers:
         source = header.source
-        if not soundcloud.is_soundcloud_url(source):
+        if header.provider != "soundcloud" or not soundcloud.is_soundcloud_url(source):
             continue
         url = urlsplit(source)
         try:
@@ -294,7 +294,7 @@ def pending_sync(db, source):
     from ..crate_models import track_from_json
     from ..models import track_key
     raw = db.load_crate(source)
-    if raw is None:
+    if raw is None or raw.get("provider", "soundcloud") != "soundcloud":
         return [], []
     server = {track_key(t) for t in raw.get('tracks', ())}
     removed = set(raw.get('removed_track_keys', ()))
@@ -342,6 +342,7 @@ def prepare_track_removal(client, db, source, owner_id, track, cancel):
     if (not before or before.get('source') != source or before.get('partial')
             or type(identifier) is not int or identifier <= 0
             or type(owner_id) is not int or owner_id <= 0 or type(before.get('owner_id')) is not int
+            or before.get('provider', 'soundcloud') != 'soundcloud' or track.provider != 'soundcloud'
             or before['owner_id'] != owner_id or not url or track.local_id or type(track.id) is not int or track.id <= 0
             or track.key not in before.get('removed_track_keys', ())):
         raise ValueError('Select one track from a verified owned SoundCloud playlist')
@@ -478,7 +479,7 @@ def write_tracks(client, session, owner, tracks, db, generations, cancel, *, ide
     unique = {}
     for track in tracks:
         url = soundcloud_track_url(track.permalink_url)
-        if not url or type(track.id) is not int or track.id <= 0:
+        if track.provider != "soundcloud" or not url or type(track.id) is not int or track.id <= 0:
             raise ValueError('Select tracks with a confirmed SoundCloud identity')
         if track.id in unique and unique[track.id] != url:
             raise ValueError('SoundCloud could not confirm a selected track')

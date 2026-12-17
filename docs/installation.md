@@ -9,7 +9,7 @@ On Linux, one terminal command installs the desktop and its dependencies.
 
 Open **Help → Check for updates** to check now. Daily checks are enabled by default and can be switched off in **Settings → Preferences**. The installed version is shown in the bottom-right corner. When a newer stable release is available, a **Desktop update available** download icon appears beside it. Choose **Update** to install or **Later** to keep working. You can reopen the update prompt from that icon. Finish running operations and pause playback first.
 
-On Windows the app opens the verified installer after closing. Leave **Launch dj-digger** checked on the final page to reopen it. If you cancel, open dj-digger from Start. At the next launch the app reports whether it reached the requested version. On Mac it opens the verified disk image, where you can drag the app to Applications. The Linux installer’s uv environment updates to the displayed version and reopens. If you installed with pipx or from a development checkout, the app displays instructions for that installation.
+On Windows the app closes, opens the verified installer and reopens automatically after a successful update. Run dj-digger as your regular user to update this way. If you cancel, open dj-digger from Start. At the next launch the app reports whether it reached the requested version. On Mac it opens the verified disk image, where you can drag the app to Applications. The Linux installer’s uv environment updates to the displayed version and reopens. If you installed with pipx or from a development checkout, the app displays instructions for that installation.
 
 > **Before you start**
 >
@@ -247,8 +247,8 @@ variables, never in the repository or on the command line.
 The app can [check for updates](#updating-an-installed-desktop-app). To update
 manually, close dj-digger and open the [official downloads page](https://djdigger.app/download/).
 
-- **Windows:** download and run the new installer, using the same installation
-  folder as before.
+- **Windows:** download and run the new installer. It keeps the installation folder,
+  language and desktop shortcut choice. Open dj-digger from Start when it finishes.
 - **Mac:** download the new DMG for your processor and drag the app into
   Applications again. Choose **Replace** when asked.
 - **Linux:** run the install script again.

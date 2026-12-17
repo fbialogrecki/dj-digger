@@ -9,6 +9,7 @@ import json
 import logging
 import random
 import re
+import sys
 from pathlib import Path
 
 from .decks import DECK_NAMES, DEFAULT_DECKS
@@ -42,6 +43,10 @@ PERSISTED_FIELDS = (
     "pinned_volumes",
     "hidden_directories",
     "volume",
+    "mutual_pause",
+    "analysis_bpm_min",
+    "analysis_bpm_max",
+    "ask_before_analysis",
     "export_decks",
     "default_artwork",
     "artwork_crop",
@@ -62,6 +67,13 @@ CART_VERSIONS = ("extended", "original")
 # The CLI's --log-level choices and the desktop's saved Diagnostics level.
 LOG_LEVELS = ["CRITICAL", "ERROR", "WARNING", "INFO", "DEBUG"]
 PLAYLIST_SYNC_MODES = {"ask": "Ask every time", "auto": "Sync automatically", "off": "Keep additions in DJ Digger only"}
+
+
+def valid_bpm_range(low, high) -> bool:
+    """Only finite, strictly ordered numeric bounds, including fractional tempos."""
+    return (type(low) in (int, float) and type(high) in (int, float)
+            and 0 < low < high <= sys.float_info.max)
+
 
 def real_name(value: str) -> str:
     """The name a gate may submit: empty while it is still the placeholder."""
@@ -120,6 +132,10 @@ class AppConfig:
         self.hidden_directories: list[str] = []
         # Playback level shared by every player; mute is not kept.
         self.volume: float = 0.8
+        self.mutual_pause = True
+        self.analysis_bpm_min = 60.0
+        self.analysis_bpm_max = 200.0
+        self.ask_before_analysis = True
         # Decks the last audio export was for, in deck order; the export format follows from them.
         self.export_decks: list[str] = list(DEFAULT_DECKS)
         # A picture for the record label of tracks without artwork; empty for a blank label.
@@ -180,6 +196,11 @@ class AppConfig:
                 self.hidden_directories = [str(value) for value in raw.get('hidden_directories', []) if isinstance(value, str)] if isinstance(raw.get('hidden_directories'), list) else []
                 if isinstance(raw.get("volume"), (int, float)) and not isinstance(raw.get("volume"), bool):
                     self.volume = max(0.0, min(1.0, float(raw["volume"])))
+                self.mutual_pause = raw.get("mutual_pause", True) is True
+                low, high = raw.get("analysis_bpm_min"), raw.get("analysis_bpm_max")
+                if valid_bpm_range(low, high):
+                    self.analysis_bpm_min, self.analysis_bpm_max = low, high
+                self.ask_before_analysis = raw.get("ask_before_analysis") is not False
                 decks = raw.get("export_decks")
                 if isinstance(decks, list):
                     self.export_decks = [name for name in DECK_NAMES if name in {str(d) for d in decks}] or list(DEFAULT_DECKS)
@@ -210,6 +231,8 @@ class AppConfig:
             LOGGER.warning("Could not load config from %s: %s", self.path, exc)
 
     def save(self) -> bool:
+        if not valid_bpm_range(self.analysis_bpm_min, self.analysis_bpm_max) or type(self.ask_before_analysis) is not bool:
+            return False
         payload = {name: getattr(self, name) for name in PERSISTED_FIELDS}
         try:
             # The 0600 write is deliberate: the profile email lives here.

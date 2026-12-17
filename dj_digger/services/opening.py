@@ -44,8 +44,8 @@ class OpeningService:
     def can_resolve(self, url):
         return can_resolve(url)
 
-    def open_one(self, url, key, choice):
+    def open_one(self, url, key, choice, scope=""):
         opened = browser.open_url(url, choice)
         if opened and key is not None:
-            self.state.mark_opened(key)
+            self.state.mark_opened(key, scope)
         return opened

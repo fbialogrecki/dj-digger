@@ -14,7 +14,7 @@ from typing import Any
 from uuid import uuid4
 from weakref import WeakSet
 
-from .models import track_key
+from .models import REMOTE_PROVIDERS, provider_key, track_key
 from .paths import data_dir
 from .schema import open_database
 
@@ -81,6 +81,38 @@ class Database:
     def _open(self) -> None:
         self._owner = threading.get_ident()
         self._conn = open_database(self.path)
+        # Shared with TrackState: legacy URL-only playlists can gain an ID on refresh.
+        self._scopes = {source: self._alias_scope(key)
+                        for key, source in self._conn.execute("SELECT provider_id, source FROM playlist_aliases")}
+        self._skips = {(scope, key) for scope, key in self._conn.execute("SELECT scope, key FROM playlist_skips")}
+
+    @staticmethod
+    def _alias_scope(alias):
+        return "soundcloud:" + alias if alias.isdecimal() else alias
+
+    def scope_for(self, source):
+        return self._scopes.get(source, source)
+
+    def is_skipped(self, scope, key):
+        return (self.scope_for(scope), key) in self._skips
+
+    def _promote_scope(self, conn, source, alias):
+        scope = self._alias_scope(alias)
+        if scope == source or self.scope_for(source) == scope:
+            return []
+        keys = [key for key, in conn.execute("SELECT key FROM playlist_skips WHERE scope=?", (source,))]
+        if keys:
+            conn.executemany("INSERT OR IGNORE INTO playlist_skips VALUES(?, ?)", ((scope, key) for key in keys))
+            conn.execute("DELETE FROM playlist_skips WHERE scope=?", (source,))
+        return keys
+
+    def _publish_scope(self, source, alias, keys):
+        scope = self._alias_scope(alias)
+        for key in keys:
+            self._skips.add((scope, key))
+        self._scopes[source] = scope
+        for key in keys:
+            self._skips.discard((source, key))
 
     def close(self) -> None:
         if not self._closed:
@@ -106,6 +138,35 @@ class Database:
             raise
 
     @owned
+    def store_decisions(self, keys):
+        rows = {}
+        with self.connection() as conn:
+            for start in range(0, len(keys), 500):
+                batch = keys[start:start + 500]
+                placeholders = ",".join("?" for _ in batch)
+                for key, store, status, candidates, updated in conn.execute(
+                    f"SELECT * FROM store_decisions WHERE key IN ({placeholders})", batch
+                ):
+                    rows[key, store] = status, json.loads(candidates), updated
+        return rows
+
+    @owned
+    def save_store_decision(self, key, store, status, candidates, updated, *, expected=...):
+        """A search finishing late must not undo a concurrent decision."""
+        with self.connection(write=True) as conn:
+            if expected is not ...:
+                row = conn.execute("SELECT updated FROM store_decisions WHERE key=? AND store=?",
+                                   (key, store)).fetchone()
+                if (row[0] if row else None) != expected:
+                    return False
+            if status is None:
+                conn.execute("DELETE FROM store_decisions WHERE key=? AND store=?", (key, store))
+            else:
+                conn.execute("INSERT OR REPLACE INTO store_decisions VALUES(?,?,?,?,?)",
+                             (key, store, status, json.dumps(candidates), updated))
+        return True
+
+    @owned
     def set_track_state(self, key: str, status: str, path: str | None) -> None:
         """Commit status and provenance together, including manual removal."""
         with self.connection(write=True):
@@ -120,6 +181,39 @@ class Database:
         with self.connection(write=True):
             for key, status, path in updates:
                 self.set_track_state(key, status, path)
+
+    @owned
+    def manual_files(self):
+        with self.connection() as conn:
+            return {key for key, in conn.execute("SELECT key FROM manual_files")}
+
+    @owned
+    def apply_decisions(self, decisions, *, expected_crate: tuple[str, str] | None = None) -> bool:
+        """One commit for status, link, provenance and the affected playlist only."""
+        with self.connection(write=True) as conn:
+            if expected_crate is not None:
+                source, generation = expected_crate
+                if self.crate_generation(source) != generation:
+                    return False
+            for item in decisions:
+                scope = self.scope_for(item.scope)
+                if not item.previous or (item.status, item.path, item.manual) != (
+                        item.previous.status, item.previous.path, item.previous.manual):
+                    self.set_track_state(item.key, item.status, item.path)
+                    if item.manual:
+                        conn.execute("INSERT OR IGNORE INTO manual_files VALUES(?)", (item.key,))
+                if item.skipped:
+                    conn.execute("INSERT OR IGNORE INTO playlist_skips VALUES(?, ?)", (scope, item.key))
+                else:
+                    conn.execute("DELETE FROM playlist_skips WHERE scope=? AND key=?", (scope, item.key))
+
+        for item in decisions:
+            pair = (self.scope_for(item.scope), item.key)
+            if item.skipped:
+                self._skips.add(pair)
+            else:
+                self._skips.discard(pair)
+        return True
 
     # --- Track State API ---
     @owned
@@ -179,9 +273,15 @@ class Database:
         with session_guard() as check_session, self.connection(write=True) as conn:
             if forget_keys and not callable(check_session):
                 raise ValueError('Forgetting membership requires a pinned account')
+            provider = incoming.get('provider', 'soundcloud')
             provider_id = incoming.get('provider_id')
+            if provider != 'soundcloud' and (provider not in REMOTE_PROVIDERS or forget_keys):
+                raise ValueError('Unsupported collection provider')
             if provider_id:
-                alias = conn.execute('SELECT source FROM playlist_aliases WHERE provider_id=?', (str(provider_id),)).fetchone()
+                if provider == 'soundcloud' and (type(provider_id) is not int or provider_id <= 0):
+                    raise ValueError('Invalid SoundCloud playlist identity')
+                alias_key = str(provider_id) if provider == 'soundcloud' else provider_key(provider, provider_id)
+                alias = conn.execute('SELECT source FROM playlist_aliases WHERE provider_id=?', (alias_key,)).fetchone()
                 if expected_alias is not _ALIAS_UNCHECKED and (alias['source'] if alias else None) != expected_alias:
                     return None
                 if alias is not None:
@@ -195,6 +295,11 @@ class Database:
             elif generation is not None and self.crate_generation(source) != generation:
                 return None
             current = self.load_crate(source)
+            if current is not None:
+                saved_provider = current.get('provider', 'soundcloud')
+                if (saved_provider != provider and {saved_provider, provider} != {'youtube', 'youtube_music'}
+                        or provider_id and current.get('provider_id') not in (None, provider_id)):
+                    return None
             if unchanged is not None and current != unchanged:
                 return None
             if current is not None and incoming.get("partial"):
@@ -224,7 +329,9 @@ class Database:
                 if "preserve_order" in incoming:
                     current["preserve_order"] = incoming["preserve_order"]
                 current["refreshed_at"] = datetime.now(UTC).isoformat(timespec="seconds")
-                if provider_id or current.get("provider_id"):
+                if provider in REMOTE_PROVIDERS:
+                    current["provider"] = provider
+                elif provider_id or current.get("provider_id"):
                     # Intent the server list already agrees with: an addition it now holds, or a removal of a track
                     # it no longer holds. Clearing it lets a later SoundCloud-side change show here.
                     server = {key(track) for track in incoming["tracks"]}
@@ -245,11 +352,14 @@ class Database:
                     current[field] = [key for key in current.get(field, ()) if key not in forget_keys]
             self.save_crate(current)
             if provider_id and not forget_keys:
-                conn.execute('INSERT OR REPLACE INTO playlist_aliases VALUES(?,?)', (str(provider_id), source))
+                conn.execute('INSERT OR REPLACE INTO playlist_aliases VALUES(?,?)', (alias_key, source))
+                promoted = self._promote_scope(conn, source, alias_key)
             result = self.load_local_playlist(source)
             if check_session is not None:
                 check_session()
-            return result
+        if provider_id and not forget_keys:
+            self._publish_scope(source, alias_key, promoted)
+        return result
 
     @owned
     def remember_snapshot(self, record, generations):
@@ -292,7 +402,11 @@ class Database:
             if raw is None:
                 return None
             record = CrateRecord.from_json(raw)
-            if _remember_exact_beatport_links(record, outcome):
+            # A transfer from discovery must never copy the overlay into artist metadata.
+            protected = {key for (key, store), (status, _, _) in self.store_decisions(
+                [r.track_key for r in outcome.results if r.store == "beatport"]
+            ).items() if store == "beatport" and status in ("manual", "certain")}
+            if _remember_exact_beatport_links(record, outcome, protected):
                 raw = record.to_json()
                 self.save_crate(raw)
             return raw
@@ -364,6 +478,8 @@ class Database:
                           json_extract(record_json, '$.partial') AS partial,
                           json_extract(record_json, '$.owner_id') AS owner_id,
                           json_extract(record_json, '$.provider_id') AS provider_id,
+                          COALESCE(json_extract(record_json, '$.provider'), CASE WHEN source LIKE 'local-playlist:%'
+                                   THEN 'local' ELSE 'soundcloud' END) AS provider,
                           (SELECT COUNT(*) FROM local_playlist_items p
                            WHERE p.source = crates.source AND ('local:' || p.media_id) NOT IN
                            (SELECT value FROM json_each(crates.record_json, '$.removed_track_keys'))) AS media_count,
@@ -373,8 +489,14 @@ class Database:
                                THEN COALESCE(json_array_length(record_json, '$.tracks'), 0)
                                ELSE (
                                    WITH members(key, kind) AS (
-                                       SELECT COALESCE(CAST(NULLIF(t.value ->> '$.id', 0) AS TEXT),
-                                                       t.value ->> '$.permalink_url', ''), 'provider'
+                                       SELECT CASE WHEN t.value ->> '$.local_id' IS NOT NULL
+                                                   THEN 'local:' || (t.value ->> '$.local_id')
+                                                   WHEN t.value ->> '$.provider' != 'soundcloud'
+                                                   THEN (CASE t.value ->> '$.provider' WHEN 'youtube_music'
+                                                         THEN 'youtube' ELSE t.value ->> '$.provider' END)
+                                                        || ':' || (t.value ->> '$.provider_track_id')
+                                                   ELSE COALESCE(CAST(NULLIF(t.value ->> '$.id', 0) AS TEXT),
+                                                       t.value ->> '$.permalink_url', '') END, 'provider'
                                        FROM json_each(crates.record_json, '$.tracks') t
                                        UNION ALL SELECT track_key, 'added' FROM local_playlist_soundcloud_items
                                                  WHERE source = crates.source
@@ -398,6 +520,7 @@ class Database:
                 "media_count": row["media_count"],
                 "owner_id": row["owner_id"],
                 "provider_id": row["provider_id"],
+                "provider": row["provider"],
             }
             for row in rows
         ]
@@ -426,6 +549,7 @@ class Database:
             conn.executemany("DELETE FROM crates WHERE source = ?", ((source,) for source in sources))
         with self._generation_lock:
             for source in sources:
+                self._scopes.pop(source, None)
                 self._generations[source] = uuid4().hex
         return True
 
@@ -623,7 +747,11 @@ class Database:
                 if media_id:
                     local.append((source, position, media_id))
                 else:
-                    snapshot = dict(asdict(track), local_path=None)
+                    if track.youtube_api:
+                        snapshot = dict(title="", permalink_url="", provider=track.provider,
+                                        provider_track_id=track.provider_track_id)
+                    else:
+                        snapshot = dict(asdict(track), local_path=None)
                     remote.append((source, position, key, json.dumps(snapshot, ensure_ascii=False)))
                 position += 1
             record['removed_track_keys'] = [key for key in record.get('removed_track_keys', ()) if key in removed]
@@ -658,6 +786,8 @@ class Database:
             for key, track in zip(keys, tracks):
                 if key in files:
                     track['local_path'] = files[key]
+                elif not track.get('local_id'):
+                    track.pop('local_path', None)
             if members:
                 from .services.local_library import media_track
                 media = self.media_many(row['media_id'] for row in members if row['media_id'] is not None)
@@ -682,7 +812,8 @@ class Database:
         """SoundCloud tracks added here to ``source``, in order, as stored track dicts."""
         with self.connection() as conn:
             return [json.loads(row[0]) for row in conn.execute(
-                'SELECT track_json FROM local_playlist_soundcloud_items WHERE source=? ORDER BY position', (source,))]
+                """SELECT track_json FROM local_playlist_soundcloud_items WHERE source=?
+                   AND COALESCE(json_extract(track_json, '$.provider'), 'soundcloud')='soundcloud' ORDER BY position""", (source,))]
 
     @owned
     def local_playlist_media(self, source):
@@ -826,7 +957,7 @@ class Database:
         with self.connection(write=True) as conn:
             conn.execute('UPDATE media_files SET available=0 WHERE id=? AND path=?', (media_id, path))
             conn.execute('DELETE FROM local_files WHERE path=?', (path,))
-            conn.execute('DELETE FROM track_local_files WHERE path=?', (path,))
+            conn.execute('DELETE FROM track_local_files WHERE path=? AND key NOT IN (SELECT key FROM manual_files)', (path,))
 
     @owned
     def mark_directory_missing(self, folder, seen, device):
@@ -840,15 +971,27 @@ class Database:
     @owned
     def link_playlist_alias(self, provider_id, source, generations):
         with self.connection(write=True) as conn:
-            if self.load_crate(source) is not None and generations.get(source, 'initial') == self.crate_generation(source):
-                conn.execute('INSERT OR IGNORE INTO playlist_aliases VALUES(?,?)', (str(provider_id), source))
+            raw = self.load_crate(source)
+            if (raw and raw.get('provider', 'soundcloud') == 'soundcloud'
+                    and type(provider_id) is int and provider_id > 0
+                    and generations.get(source, 'initial') == self.crate_generation(source)):
+                alias = str(provider_id)
+                if not conn.execute('INSERT OR IGNORE INTO playlist_aliases VALUES(?,?)', (alias, source)).rowcount:
+                    return
+                promoted = self._promote_scope(conn, source, alias)
+            else:
+                return
+        self._publish_scope(source, alias, promoted)
 
     @owned
     def playlist_aliases(self):
         with self.connection() as conn:
-            return dict(conn.execute('SELECT provider_id, source FROM playlist_aliases'))
+            return {key: source for key, source in conn.execute('SELECT provider_id, source FROM playlist_aliases')
+                    if key.isdecimal()}
 
     @owned
     def unaliased_playlists(self):
         with self.connection() as conn:
-            return [row['source'] for row in conn.execute('SELECT source FROM crates WHERE source NOT IN (SELECT source FROM playlist_aliases)')]
+            return [row['source'] for row in conn.execute(
+                """SELECT source FROM crates WHERE source NOT IN (SELECT source FROM playlist_aliases)
+                   AND COALESCE(json_extract(record_json, '$.provider'), 'soundcloud')='soundcloud'""")]

@@ -1,0 +1,183 @@
+"""Read-only, track-only search pages in an extension session."""
+
+import re
+from urllib.parse import parse_qs, urlencode, urljoin, urlsplit
+
+from bs4 import BeautifulSoup
+
+from ..store_match import Candidate
+from ..store_urls import is_store_url
+from .beatport import ADD_LABEL, ROWS
+
+PAGES = {"beatport": "https://www.beatport.com/search/tracks",
+         "bandcamp": "https://bandcamp.com/search"}
+CHALLENGE = re.compile(
+    r"client challenge|just a moment|captcha|verify (?:that )?you are human|"
+    r"access denied|too many requests|security check|checking your browser|attention required",
+    re.I,
+)
+
+
+class Blocked(Exception):
+    """Stop using this store for the rest of the batch."""
+
+
+def product_url(store, url):
+    if not is_store_url(url, store):
+        raise ValueError
+    pattern = (r"https://www\.beatport\.com/track/[\w-]+/[1-9][0-9]*/?"
+               if store == "beatport" else r"https://[a-z0-9-]+\.bandcamp\.com/track/[\w-]+/?")
+    if len(url) > 1024 or not re.fullmatch(pattern, url):
+        raise ValueError
+    return url.rstrip("/")
+
+
+def artwork_url(url):
+    if len(url) <= 1024 and re.fullmatch(
+        r"https://(?:f4\.bcbits\.com/img|geo-media\.beatport\.com/image_size)/[\w/.-]+", url
+    ) and ".." not in url:
+        return url
+    return ""
+
+
+def _candidate(store, row):
+    if store == "beatport":
+        links = row.select('a[href^="/track/"], a[href^="https://www.beatport.com/track/"]')
+        if len(links) != 1:
+            raise ValueError
+        link = links[0]
+        title = link.get("title") or link.get_text(" ", strip=True)
+        artist = ", ".join(a.get_text(strip=True) for a in row.select('a[href^="/artist/"]'))
+        version = ""
+        if control := row.select_one('button[aria-label^="Add track"]'):
+            label = ADD_LABEL.fullmatch(control["aria-label"])
+            if not label or title != label[1] or (artist and artist != label[3]):
+                raise ValueError
+            artist, version = label[3], label[2] or ""
+    else:
+        link = row.select_one(".heading a[href]")
+        if link is None:
+            raise ValueError
+        title = link.get_text(" ", strip=True)
+        sub = row.select_one(".subhead")
+        artist = re.sub(r"^by\s+", "", sub.get_text(" ", strip=True)) if sub else ""
+        version = ""
+    if not title.strip() or max(map(len, (title, artist, version))) > 500:
+        raise ValueError
+    href = link["href"]
+    if re.search(r"[\x00-\x20\\]", href):
+        raise ValueError
+    url = urljoin(PAGES[store], href).split("?")[0].split("#")[0]
+    image = row.select_one("img[src]")
+    artwork = artwork_url(image["src"]) if image else ""
+    length = row.select_one('.length, .duration, [data-testid="track-length"]')
+    duration = 0
+    if length:
+        stamp = re.fullmatch(r"(\d{1,3}):([0-5]\d)", length.get_text(strip=True))
+        if not stamp:
+            raise ValueError
+        duration = (int(stamp[1]) * 60 + int(stamp[2])) * 1000
+    return Candidate(store, product_url(store, url), title, artist, version, duration,
+                     row.get("data-isrc", ""), artwork)
+
+
+def _document(page):
+    html = page.content()
+    if len(html.encode()) > 2_000_000:
+        raise ValueError
+    soup = BeautifulSoup(html, "html.parser")
+    if CHALLENGE.search(soup.get_text(" ", strip=True)) or soup.select_one(
+        '#challenge-form, .cf-turnstile, [class*="captcha"], iframe[src*="challenge"]'
+    ):
+        raise Blocked
+    return soup
+
+
+def _suggestions(page, query, cancel):
+    """Use a fresh home document so prior suggestions cannot leak into this query."""
+    home = "https://bandcamp.com/"
+    response = page.goto(home, timeout=15000)
+    if response.status in (401, 403, 429) or page.url != home:
+        raise Blocked
+    if cancel.is_set():
+        raise ValueError
+    _document(page)
+    if response.status != 200:
+        raise ValueError
+    field = page.get_by_placeholder("Search for artist, album, or track").first
+    if not field.is_visible():
+        _document(page)
+        return None  # No query sent. Use the regular search route.
+    anchors = page.locator('a[href*="from=search"][href*="bandcamp.com/"]')
+    if anchors.count() or cancel.is_set():
+        raise ValueError
+    field.fill(query, timeout=3000)
+    for _ in range(20):
+        if cancel.wait(0.25):
+            raise ValueError
+        if anchors.count():
+            break
+    _document(page)
+    if page.url != home or field.input_value(timeout=1000) != query or not anchors.first.is_visible():
+        raise ValueError
+    rows = anchors.all_texts_and_attrs(["href"], limit=41)
+    if not 0 < len(rows) <= 40:
+        raise ValueError
+    items = []
+    for row in rows:
+        href = row["attrs"]["href"] or ""
+        url = urlsplit(href)
+        if not url.path.startswith("/track/"):
+            continue
+        if not parse_qs(url.query).get("from", [""])[0].startswith("search"):
+            raise ValueError
+        link = product_url("bandcamp", url._replace(query="", fragment="").geturl())
+        lines = [text.strip() for text in row["text"].splitlines() if text.strip()]
+        if not lines:
+            raise ValueError
+        artist = next((line[3:].strip() for line in lines[1:] if line.lower().startswith("by ")), "")
+        items.append(Candidate("bandcamp", link, lines[0], artist))
+    if not items:
+        raise ValueError
+    return items
+
+
+def read_page(page, store, query, cancel):
+    """Return candidates and whether a negative finding is supported by this page."""
+    if store == "bandcamp":
+        suggestions = _suggestions(page, query, cancel)
+        if suggestions is not None:
+            return suggestions, False
+    params = {"q": query}
+    if store == "bandcamp":
+        params["item_type"] = "t"
+    if cancel.is_set():
+        raise ValueError
+    target = PAGES[store] + "?" + urlencode(params)
+    response = page.goto(target, timeout=15000)
+    if response.status in (401, 403, 429):
+        raise Blocked
+    if cancel.is_set():
+        raise ValueError
+    url = urlsplit(page.url)
+    if url._replace(query="", fragment="").geturl() != PAGES[store] or (
+        parse_qs(url.query) != {key: [val] for key, val in params.items()}
+    ):
+        raise Blocked
+    soup = _document(page)
+    if response.status != 200 or soup.select_one(
+        '[aria-busy="true"], [role=alert], .loading, .error, [data-testid="loading"]'
+    ):
+        raise ValueError
+    scope = soup.select_one("main" if store == "beatport" else "#search-results, .searchresults")
+    if scope is None or scope.select_one('a[rel="next"], [data-testid="next-page"]:not([disabled])'):
+        raise ValueError
+    rows = scope.select(ROWS if store == "beatport" else ".searchresult")
+    empty = scope.select_one('.noresults, .no-results, [data-testid="no-results"]')
+    if empty and not empty.has_attr("style") and not rows and re.fullmatch(
+        r"no (?:tracks|results)(?: found)?[.!]?", empty.get_text(" ", strip=True), re.I
+    ) and not scope.select_one('a[href*="/track/"], [hidden], [aria-hidden=true], template'):
+        return [], True
+    if not 0 < len(rows) <= 100 or empty:
+        raise ValueError
+    return [_candidate(store, row) for row in rows], True

@@ -256,6 +256,9 @@ def candidate_links(track: Track) -> list[tuple[str, str, str]]:
         seen.add(url)
         candidates.append((url, text, source))
 
+    for url, source in track.store_links:
+        if source == "manual":
+            add(url, "Buy", source)
     if track.purchase_url:
         add(track.purchase_url, track.purchase_title or "Buy", PURCHASE_FIELD)
     for url, text in track.extra_links:
@@ -263,6 +266,9 @@ def candidate_links(track: Track) -> list[tuple[str, str, str]]:
     for url in urls_in_text(track.description):
         add(url, "Link in description", DESCRIPTION_FIELD)
 
+    for url, source in track.store_links:
+        if source == "certain":
+            add(url, "Buy", source)
     return candidates
 
 
@@ -386,6 +392,8 @@ def export_records(
     if export_format == "none":
         return None
 
+    if any(record.track.youtube_api for record in records):
+        raise ValueError("youtube_api")
     path = Path(output_path) if output_path else Path(f"soundcloud_links.{export_format}")
     if path.parent != Path(""):
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -484,6 +492,8 @@ def _record_from_item(category: str, item: object) -> LinkRecord:
         title=item.get("title") or "Unknown title",
         permalink_url=track_url,
         id=item.get("track_id"),
+        provider=item.get("provider", "soundcloud"),
+        provider_track_id=item.get("provider_track_id", ""),
         artist=item.get("artist") or "",
         bpm=item.get("bpm") if isinstance(item.get("bpm"), (int, float)) else None,
         key_signature=str(item.get("key") or ""),

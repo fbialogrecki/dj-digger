@@ -437,6 +437,8 @@ def test_player_commands_reach_the_callback_not_the_sessions(listener, address):
 def test_player_commands_carry_only_their_own_checked_arguments():
     url = "https://soundcloud.com/a/sets/b"
     accepted = [
+        ({"op": "pause", "startedAt": 17, "artist": "x"}, {"op": "pause", "startedAt": 17}),
+        ({"op": "skip-track", "token": "b" * 32, "id": 7}, {"op": "skip-track", "token": "b" * 32}),
         ({"op": "cancel", "id": 4}, {"op": "cancel"}),
         ({"op": "seek", "fraction": 0}, {"op": "seek", "fraction": 0.0}),
         ({"op": "seek", "fraction": 0.5, "seconds": 9}, {"op": "seek", "fraction": 0.5}),
@@ -446,6 +448,9 @@ def test_player_commands_carry_only_their_own_checked_arguments():
     for frame, command in accepted:
         assert link.player_command(frame) == command
     for frame in (
+        {"op": "pause"}, {"op": "pause", "startedAt": True}, {"op": "pause", "startedAt": 2**53},
+        {"op": "pause", "startedAt": 0}, {"op": "skip-track"}, {"op": "skip-track", "token": []},
+        {"op": "skip-track", "token": "z" * 32}, {"op": "skip-track", "token": "b" * 33},
         {"op": "seek", "fraction": 1.01}, {"op": "seek", "fraction": -0.1}, {"op": "seek", "fraction": True},
         {"op": "seek", "fraction": float("nan")}, {"op": "seek", "fraction": "0.5"}, {"op": "seek"},
         {"op": "gates", "choice": "all"}, {"op": "gates"}, {"op": "import", "url": ["x"]},
@@ -504,7 +509,11 @@ def test_player_state_goes_to_every_compatible_browser_and_to_later_hellos(liste
     state = {"title": "T", "artist": "A", "playing": True, "seed": 7, "artwork": "data:image/jpeg;base64,AA=="}
     listener.publish_player(state)
     assert recv(first) == {"cmd": "player.state", "args": state}  # no id: nothing waits for a reply
+    seen = []
+    listener.on_player_command = seen.append
+    old.send_bytes(json.dumps({"event": "player.command", "op": "skip-track", "token": "b" * 32}).encode())
     assert not old.poll(0.3)  # an incompatible extension gets nothing
+    assert not seen
     big = dict(state, artwork="data:image/png;base64," + "A" * link.MAX_ARTWORK)
     listener.publish_player(big)
     assert recv(first)["args"] == dict(state, artwork="")

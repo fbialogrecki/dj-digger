@@ -4,7 +4,7 @@ from dataclasses import asdict, dataclass, field, fields
 from datetime import UTC, datetime
 from typing import Any, NamedTuple, Self
 
-from .models import Crate, Track
+from .models import REMOTE_PROVIDERS, Crate, Playlist, Track
 
 VERSION = 1
 _TRACK_FIELDS = frozenset(f.name for f in fields(Track))
@@ -22,7 +22,7 @@ def track_from_json(data: dict[str, Any]) -> Track:
 
 
 @dataclass
-class CrateRecord:
+class CrateRecord(Playlist):
     source: str
     title: str
     tracks: list[Track] = field(default_factory=list)
@@ -33,10 +33,11 @@ class CrateRecord:
     refreshed_at: str | None = None
     partial: bool = False
     preserve_order: bool = False
-    provider_id: int | None = None
+    provider_id: int | str | None = None
     # The user renamed it: a refresh keeps this title instead of the provider's.
     renamed: bool = False
     owner_id: int | None = None
+    provider: str = "soundcloud"
 
     @property
     def active_tracks(self) -> list[Track]:
@@ -60,12 +61,19 @@ class CrateRecord:
             title=crate.title or crate.source,
             tracks=list(crate.tracks),
             imported_at=_now(),
-            partial=partial,
+            partial=partial or crate.partial,
+            provider=crate.provider,
+            preserve_order=crate.provider in REMOTE_PROVIDERS,
             provider_id=crate.provider_id,
             owner_id=crate.owner_id,
         )
 
     def to_json(self) -> dict[str, Any]:
+        # Never turn a display overlay (including a mixed playlist) into a snapshot.
+        if any(track.youtube_api for track in self.tracks):
+            raise ValueError("youtube_api")
+        if self.youtube_api and not self.renamed and self.title != self.source:
+            raise ValueError("youtube_api")
         # asdict recurses into the Track dataclasses too.
         return {"version": VERSION, **asdict(self)}
 
@@ -82,6 +90,7 @@ class CrateRecord:
             partial=bool(data.get("partial")),
             preserve_order=bool(data.get("preserve_order")),
             provider_id=data.get("provider_id"),
+            provider=data.get("provider", "soundcloud"),
             renamed=bool(data.get("renamed")),
             owner_id=data.get("owner_id"),
         )
@@ -97,7 +106,11 @@ class CrateHeader(NamedTuple):
     # Active tracks, counted by SQLite without loading the record.
     count: int = 0
     owner_id: int | None = None
-    provider_id: int | None = None
+    provider_id: int | str | None = None
     media_count: int = 0
+    provider: str = "soundcloud"
+
+    scope = Playlist.scope
+    youtube_api = Playlist.youtube_api
 
 

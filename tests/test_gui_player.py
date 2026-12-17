@@ -11,7 +11,7 @@ os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 os.environ.setdefault('QT_QUICK_BACKEND', 'software')
 pytest.importorskip('PySide6')
 
-from test_gui import app, backend, wait_event  # noqa: E402,F401  (fixtures)
+from test_gui import FakeLink, app, backend, wait_event  # noqa: E402,F401  (fixtures)
 
 
 def test_seeks_are_counted_and_mute_comes_from_the_player(backend, monkeypatch):  # noqa: F811
@@ -182,6 +182,12 @@ def test_a_late_snapshot_keeps_the_light_and_a_served_seek_clears_it(window):
     assert root.property('flash') == 0
 
 
+def attach_panel(worker, events, publish):
+    # The backend sends ready before it looks up the connected browser.
+    wait_event(events, 'account')
+    worker.services.browser_link = FakeLink(publish_player=publish)
+
+
 def test_the_browser_panel_mirrors_the_player_and_drives_it(backend, monkeypatch):  # noqa: F811
     """webext player.state on every change (deduplicated) and player.command onto the window's own steps."""
     from dj_digger.gui import backend as module
@@ -194,7 +200,7 @@ def test_the_browser_panel_mirrors_the_player_and_drives_it(backend, monkeypatch
     worker, events = backend
     monkeypatch.setattr(module, 'BROWSER_DEBOUNCE', 0)
     published = []
-    worker.services.browser_link = type('Link', (), {'publish_player': lambda self, state: published.append(state)})()
+    attach_panel(worker, events, published.append)
     run = lambda coroutine: asyncio.run_coroutine_threadsafe(coroutine, worker.loop).result(timeout=5)  # noqa: E731
 
     def latest(count):
@@ -210,7 +216,8 @@ def test_the_browser_panel_mirrors_the_player_and_drives_it(backend, monkeypatch
     run(worker.action_remote({'op': 'next'}))  # nothing loaded: nothing to step
     run(worker.action_remote({'op': 'seek', 'fraction': .5}))
     pair = ['#b8286a', '#3a5fd6', '#ff2fa8', '#1e9bff']
-    idle = dict(busy=False, label='', done=0, total=0)
+    idle = dict(id='', name='', stage='', label='', done=0, total=0, unit='',
+                state='idle', busy=False, cancelled=False, cancellable=False)
     run(worker.action_look({'colors': pair + ['red'], 'dark': True}))
     assert latest(1) == dict(title='', artist='', playing=False, position=0.0, duration=0.0, seed=7, artwork='', colors=pair,
                              dark=True, jobs=idle, needs=0)
@@ -252,32 +259,47 @@ def test_the_browser_panel_mirrors_the_player_and_drives_it(backend, monkeypatch
 
 
 def test_the_browser_panel_follows_the_job_and_cancels_it(backend, monkeypatch):  # noqa: F811
-    """jobs mirrors the status bar ('busy', 'importProgress'), also from a worker thread; cancel is its Cancel."""
+    """A burst of reports is sampled. A terminal frame survives browser debouncing."""
     from dj_digger.gui import backend as module
 
     worker, events = backend
-    monkeypatch.setattr(module, 'BROWSER_DEBOUNCE', 0)
+    monkeypatch.setattr(module, 'BROWSER_DEBOUNCE', .025)
     published = []
-    worker.services.browser_link = type('Link', (), {'publish_player': lambda self, state: published.append(state)})()
-    run = lambda coroutine: asyncio.run_coroutine_threadsafe(coroutine, worker.loop).result(timeout=5)  # noqa: E731
+    sampled, idle = threading.Event(), threading.Event()
 
-    def jobs():
-        run(asyncio.sleep(.1))
-        return published[-1]['jobs']
+    def publish(state):
+        frame = state['jobs']
+        published.append(frame)
+        if frame['done'] == 4999:
+            sampled.set()
+        if frame['state'] == 'idle':
+            idle.set()
+
+    attach_panel(worker, events, publish)
 
     async def job(handle):
-        threading.Thread(target=worker.send, args=('importProgress', dict(stage='Importing playlists', done=2, total=5))).start()
-        await asyncio.sleep(.2)
-        assert jobs_now() == dict(busy=True, label='Importing playlists', done=2, total=5)
+        def burst():
+            for n in range(5000):
+                handle.report('', n, 2**34, 'bytes')
+        await worker.io(burst)
+        assert await asyncio.to_thread(sampled.wait, 3)
+        assert published[-1] == dict(id=handle.id, name=handle.name, stage='', label=handle.name, done=4999,
+                                     total=2**34, unit='bytes', state='running', busy=True, cancelled=False,
+                                     cancellable=True)
+        await worker.dispatch('cancel', {'id': 'stale'})
+        assert not handle.cancel.is_set()
         await worker.dispatch('remote', {'op': 'cancel'})
         assert handle.cancel.is_set()
-        worker.send('importProgress', {})
-        await asyncio.sleep(.1)
-        assert jobs_now() == dict(busy=True, label='Collecting tracks', done=0, total=0)
+        handle.report('', 5000, 2**34, 'bytes')
 
-    jobs_now = lambda: published[-1]['jobs']  # noqa: E731
-    run(worker.job('Collecting tracks', job))
-    assert jobs() == dict(busy=False, label='', done=0, total=0)
+    asyncio.run_coroutine_threadsafe(worker.job('Downloading desktop update', job), worker.loop).result(timeout=5)
+    frames = []
+    while not frames or frames[-1]['state'] != 'idle':
+        frames.append(wait_event(events, 'operationProgress'))
+    assert [f['state'] for f in frames] == ['running', 'running', 'cancelling', 'finished', 'idle']
+    assert frames[-2]['done'] == 5000 and frames[-2]['cancelled'] and not frames[-2]['cancellable']
+    assert idle.wait(3)
+    assert published[-2:] == frames[-2:]
 
 
 def test_the_browser_panel_answers_only_the_gates_question_on_screen(backend, monkeypatch):  # noqa: F811
@@ -287,7 +309,7 @@ def test_the_browser_panel_answers_only_the_gates_question_on_screen(backend, mo
     worker, events = backend
     monkeypatch.setattr(module, 'BROWSER_DEBOUNCE', 0)
     published = []
-    worker.services.browser_link = type('Link', (), {'publish_player': lambda self, state: published.append(state)})()
+    attach_panel(worker, events, published.append)
     run = lambda coroutine: asyncio.run_coroutine_threadsafe(coroutine, worker.loop).result(timeout=5)  # noqa: E731
     asked = []
 
