@@ -46,6 +46,7 @@ def test_installer_verified_before_native_handoff(os, arch, suffix, tmp_path, mo
     monkeypatch.setattr(updates, 'data_dir', lambda: tmp_path)
     data = b'fixture'
     monkeypatch.setattr(updates, 'chunks', lambda *args: [data])
+    monkeypatch.setattr(updates, 'windows_installation', lambda: True)
     mode, name = updates.target('1.8.0')
     assert mode == 'installer' and name == f'dj-digger-1.8.0-{suffix}'
     asset = dict(name=name, size=len(data), digest='sha256:' + '0' * 64,
@@ -58,7 +59,12 @@ def test_installer_verified_before_native_handoff(os, arch, suffix, tmp_path, mo
     if os == 'darwin':
         assert native[0] == '/usr/bin/open'
     else:
-        assert native[1] == f"/LOG={tmp_path / 'updates' / 'setup.log'}"
+        assert native[1:] == [f"/LOG={tmp_path / 'updates' / 'setup.log'}", '/DJDUPDATE=1', '/NORESTART']
+        launched = []
+        monkeypatch.setattr(updates.subprocess, 'Popen', lambda command, env: launched.append(
+            (command, env['PYINSTALLER_RESET_ENVIRONMENT'])))
+        updates.launch_update(mode, native)
+        assert launched == [(native, '1')]
     assert Path(native[1 if os == 'darwin' else 0]).read_bytes() == data
     with pytest.raises(ValueError, match='matching installer'):
         updates.installer_asset('1.8.0', name, [{**asset, 'browser_download_url': 'https://other.test/a'}])
@@ -93,3 +99,36 @@ def test_next_desktop_start_checks_version_once_even_after_installer_cancellatio
     event, payload = updates.update_result(running)
     assert event == kind and '1.8.0' in payload['args'] and running in payload['args']
     assert updates.update_result(running) is None
+
+
+def test_windows_handoff_requires_own_unelevated_installation(tmp_path, monkeypatch):
+    import ctypes
+    from contextlib import nullcontext
+    from types import SimpleNamespace
+
+    monkeypatch.setattr(updates.sys, 'platform', 'win32')
+    monkeypatch.setattr(updates.sys, 'frozen', True, raising=False)
+    monkeypatch.setattr(updates.platform, 'machine', lambda: 'AMD64')
+    gui = tmp_path / 'dj-digger-gui.exe'
+    gui.touch()
+    monkeypatch.setattr(updates.sys, 'executable', str(gui))
+    key = r'Software\Microsoft\Windows\CurrentVersion\Uninstall\{0A2D7B4C-42B7-4C68-8A94-7032A35116D3}_is1'
+    script = (Path(__file__).parents[1] / 'packaging/windows/installer.iss').read_text(encoding='utf-8')
+    assert key in script and '{param:DJDUPDATE|0}' in script
+
+    def open_key(*args):
+        assert args == ('HKCU', key, 0, 3)
+        return nullcontext('registry')
+
+    registry = SimpleNamespace(HKEY_CURRENT_USER='HKCU', KEY_READ=1, KEY_WOW64_64KEY=2, REG_SZ=1,
+                               OpenKey=open_key, QueryValueEx=lambda *args: (str(tmp_path), 1))
+    elevated = False
+    monkeypatch.setitem(updates.sys.modules, 'winreg', registry)
+    monkeypatch.setattr(ctypes, 'windll', SimpleNamespace(shell32=SimpleNamespace(
+        IsUserAnAdmin=lambda: elevated)), raising=False)
+    assert updates.target('1.8.0')[0] == 'installer'
+    elevated = True
+    assert updates.target('1.8.0')[0] == 'manual'
+    elevated = False
+    registry.QueryValueEx = lambda *args: (str(tmp_path.parent), 1)
+    assert updates.target('1.8.0')[0] == 'manual'

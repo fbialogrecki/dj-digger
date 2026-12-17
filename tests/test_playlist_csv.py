@@ -1,0 +1,168 @@
+import threading
+
+import pytest
+
+from dj_digger.models import Cancelled, Track
+from dj_digger.services import playlist_csv
+from dj_digger.services.playlist_csv import PlaylistCsvError, import_playlist_csv
+from dj_digger.state import TrackState
+
+SPOTIFY = "0123456789abcdefghijAB"
+VIDEO = "Ab_cd-12345"
+
+
+@pytest.fixture
+def db(tmp_path):
+    return TrackState(tmp_path / "test.db").db
+
+
+def test_exportify_order_quoted_fields_ignored_sensitive_columns_and_stable_keys(db, tmp_path):
+    path = tmp_path / "Mix.CSV"
+    path.write_text(
+        "Album Name,Track Name,Track URI,Artist URI(s),Artist Name(s),Album Artist Name(s),"
+        "Track Duration (ms),Track Preview URL,ISRC,Added By\r\n"
+        f'"Good, Bad","Say ""Hi""\r\nNow",spotify:track:{SPOTIFY},unused,"A\\, B, C",D,123456,unused,USABC2300001,unused\r\n'
+        f"Next,Song,spotify:track:{SPOTIFY},,A,,,,,\r\n",
+        encoding="utf-8-sig",
+    )
+    first = import_playlist_csv(db, path, "spotify")
+    second = import_playlist_csv(db, path, "spotify")
+    assert first.source != second.source and first.title == second.title == "Mix"
+    assert first.preserve_order and first.provider == "spotify"
+    one, two = first.active_tracks
+    assert one.key == two.key == f"spotify:{SPOTIFY}"
+    assert (one.album, one.title, one.artist) == ("Good, Bad", 'Say "Hi"\r\nNow', "A, B, C")
+    assert one.duration == 123456 and one.isrc == "USABC2300001"
+    assert one.permalink_url == f"https://open.spotify.com/track/{SPOTIFY}"
+    assert "unused" not in repr(db.load_crate(first.source))
+    assert str(tmp_path) not in repr(first)
+
+
+def test_refresh_preserves_manual_changes_and_additions(db, tmp_path):
+    path = tmp_path / "list.csv"
+    path.write_text("Title;ID\na;1\nb;2\n")
+    first = import_playlist_csv(db, path, "tidal")
+    source = first.source
+    state = TrackState(tmp_path / "test.db")
+    state.set("tidal:1", "got")
+    state.set_local_file("tidal:1", tmp_path / "music.mp3")
+    assert db.rename_crate(source, "My music")
+    db.set_removed_tracks(source, db.crate_generation(source), ["tidal:2"], True)
+    addition = Track("SC", "https://soundcloud.com/a/b", id=77)
+    assert db.save_local_playlist(source, None, [addition]) == (1, 0)
+    path = tmp_path / "different.csv"
+    path.write_text("Title;ID;Version;Duration;ISRC\na;1;Edit;3:20;us-abc-23-00001\nc;3;;;\nb;2;;;\na;1;;;\n")
+    saved = import_playlist_csv(db, path, "tidal", target=source)
+    assert saved.source == source and saved.title == "My music"
+    assert [t.key for t in saved.active_tracks] == ["tidal:1", "tidal:3", "tidal:1", "77"]
+    track = saved.tracks[0]
+    assert (track.version, track.duration, track.isrc) == ("Edit", 200000, "USABC2300001")
+    assert track.permalink_url == "https://tidal.com/browse/track/1"
+    state = TrackState(tmp_path / "test.db")
+    assert state.get(track.key) == "got" and state.local_file(track.key) == str(tmp_path / "music.mp3")
+
+
+@pytest.mark.parametrize("provider,host", [("youtube", "www"), ("youtube_music", "music")])
+def test_video_references_artist_and_canonical_domain(provider, host, db, tmp_path):
+    path = tmp_path / "video.csv"
+    path.write_text("Video ID\tVideo Title\tChannel\tVideo URL\tDescription\n"
+                    f"{VIDEO}\tSong\tDuo – Topic\thttps://youtu.be/{VIDEO}?si=test\tignored\n"
+                    f"\tDJ - Remix\tChannel\thttps://music.youtube.com/watch?list=X&v={VIDEO}\tignored\n")
+    first, second = import_playlist_csv(db, path, provider).tracks
+    assert first.key == second.key == f"youtube:{VIDEO}"
+    assert first.permalink_url == f"https://{host}.youtube.com/watch?v={VIDEO}"
+    assert first.artist == "Duo" and (second.artist, second.title) == ("DJ", "Remix")
+    assert not first.description and not first.capabilities.download and not first.capabilities.playback
+
+
+@pytest.mark.parametrize("provider,reference", [
+    ("spotify", f"https://open.spotify.com.evil.test/track/{SPOTIFY}"),
+    ("spotify", f"https://foo@open.spotify.com/track/{SPOTIFY}"),
+    ("spotify", f"https://open.spotify.com/album/{SPOTIFY}"),
+    ("spotify", "spotify:local:artist:album:title:123"),
+    ("spotify", "spotify:track:short"),
+    ("youtube", f"https://youtube.com/watch?v={VIDEO}&v={VIDEO}"),
+    ("youtube", f"https://youtu.be/{VIDEO}/more"),
+    ("youtube", f"http://youtu.be/{VIDEO}"),
+    ("youtube", "https://[::1"),
+    ("tidal", "file:///track/123"),
+    ("tidal", "https://tidal.com:88/track/12"),
+    ("tidal", "001"),
+    ("tidal", "١٢٣"),
+])
+def test_rejects_bad_identity_without_echoing_input(provider, reference, db, tmp_path):
+    path = tmp_path / "list.csv"
+    path.write_text(f"Title,URL\nx,{reference}")
+    with pytest.raises(PlaylistCsvError) as err:
+        import_playlist_csv(db, path, provider)
+    assert err.value.args == ("identity", 2)
+    assert not db.list_crate_headers()
+
+
+@pytest.mark.parametrize("data,issue", [
+    (b"Title,ID,Track ID\nx,1,1", ("header", 1)),
+    (b"Title,Video ID\nx,12345678901", ("header", 1)),
+    (b"Title,Artist\nx,DJ", ("header", 1)),
+    (b"Title,ID\n", ("empty", 0)),
+    (b"Title,ID\na,1\nb,\xff", ("encoding", 3)),
+    (b'Title,ID\n"a\nb",1\n"oops,2', ("syntax", 4)),
+    (b"Title,ID\na,1\n,2", ("title", 3)),
+    (b"Title,ID\na,1\na", ("columns", 3)),
+    (b"Title,ID,URL\na,1,https://tidal.com/track/2", ("identity", 2)),
+    (b"Title,ID,Duration\na,1,4:90", ("duration", 2)),
+    (b"Title,ID,ISRC\na,1,invalid", ("isrc", 2)),
+    (b"Title,ID\na,1\nb\x00,2", ("field", 3)),
+])
+def test_bad_files_never_replace_complete_list(data, issue, db, tmp_path):
+    path = tmp_path / "list.csv"
+    path.write_text("Title,ID\na,1\nb,2")
+    source = import_playlist_csv(db, path, "tidal").source
+    before = db.load_crate(source)
+    path.write_bytes(data)
+    with pytest.raises(PlaylistCsvError) as err:
+        import_playlist_csv(db, path, "tidal", target=source)
+    assert err.value.args == issue
+    assert db.load_crate(source) == before
+
+
+def test_limits_cancellation_wrong_target_and_concurrent_edit(db, tmp_path, monkeypatch):
+    path = tmp_path / "list.csv"
+    path.write_text("Title,ID\na,1\nb,2")
+    with monkeypatch.context() as limits:
+        limits.setattr(playlist_csv, "MAX_BYTES", path.stat().st_size - 1)
+        with pytest.raises(PlaylistCsvError, match="size"):
+            import_playlist_csv(db, path, "tidal")
+        limits.setattr(playlist_csv, "MAX_BYTES", path.stat().st_size)
+        limits.setattr(playlist_csv, "MAX_TRACKS", 1)
+        with pytest.raises(PlaylistCsvError, match="count"):
+            import_playlist_csv(db, path, "tidal")
+    cancel = threading.Event()
+    cancel.set()
+    with pytest.raises(Cancelled):
+        import_playlist_csv(db, path, "tidal", cancel=cancel)
+    assert not db.list_crate_headers()
+    source = import_playlist_csv(db, path, "tidal").source
+    with pytest.raises(PlaylistCsvError, match="target"):
+        import_playlist_csv(db, path, "spotify", target=source)
+    with pytest.raises(PlaylistCsvError, match="target"):
+        import_playlist_csv(db, path, "tidal", target="csv:tidal:missing")
+    path.write_text("Title,ID\nc,3")
+    original = db.remember_collection
+
+    def concurrent(*args, **kwargs):
+        db.rename_crate(source, "Edited")
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(db, "remember_collection", concurrent)
+    with pytest.raises(PlaylistCsvError, match="conflict"):
+        import_playlist_csv(db, path, "tidal", target=source)
+    assert db.load_crate(source)["title"] == "Edited"
+    assert len(db.load_crate(source)["tracks"]) == 2
+
+def test_german_headers_and_spotify_link_without_tracking_parameters(db, tmp_path):
+    path = tmp_path / "list.csv"
+    path.write_text("Track-Name;Track-URI;Künstlername(n);Track-Dauer (ms);Album-Name;URL\n"
+                    f"Song;spotify:track:{SPOTIFY};DJ;100;A;https://open.spotify.com/intl-de/track/{SPOTIFY}?si=test")
+    track, = import_playlist_csv(db, path, "spotify").tracks
+    assert (track.artist, track.duration, track.album) == ("DJ", 100, "A")
+    assert track.permalink_url == f"https://open.spotify.com/track/{SPOTIFY}"
