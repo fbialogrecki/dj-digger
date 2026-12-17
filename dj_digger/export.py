@@ -256,7 +256,7 @@ def drive_notes(folder: Path, targets, decks):
     return tuple(notes)
 
 
-def plan_export(paths, folder: Path, profile=None, *, decks=None, requested_format='auto', mode='copy', cancel=None) -> ExportPlan:
+def plan_export(paths, folder: Path, profile=None, *, decks=None, requested_format='auto', mode='copy', cancel=None, progress=None) -> ExportPlan:
     """Freeze the output format, per-file actions and deck compatibility for review."""
     if mode not in ('copy', 'replace'):
         raise ValueError('Unknown export mode')
@@ -276,6 +276,8 @@ def plan_export(paths, folder: Path, profile=None, *, decks=None, requested_form
     destination_root = folder.absolute() / f'dj-digger-{operation[:12]}' if mode == 'copy' else (root or folder.absolute())
     items, used, directory_owners = [], set(), {}
     for path in source_paths:
+        if progress:
+            progress(len(items), len(source_paths))
         check_cancelled(cancel)
         before, sha = signature(path), digest(path, cancel)
         if signature(path) != before:
@@ -301,6 +303,8 @@ def plan_export(paths, folder: Path, profile=None, *, decks=None, requested_form
         if mode == 'replace' and target != path and target.exists():
             action, reason = 'exception', 'Destination already exists'
         items.append(Item(str(path), before, sha, str(target), action, bits, rate, json.dumps(meta), reason, fmt if action == 'convert' else ''))
+    if progress:
+        progress(len(items), len(source_paths))
     notes = drive_notes(destination_root, [item.destination for item in items if item.action != 'exception'], decks)
     return ExportPlan(operation, tuple(items), profile, mode, str(destination_root), decks=decks, notes=notes, requested_format=requested_format)
 
@@ -608,7 +612,8 @@ def _export_item(plan: ExportPlan, db, index, item: Item, report, completed, can
         # A replacement journal may own this path after a failed commit.
         if working_directory and (not commit_started or not temporary.exists()):
             shutil.rmtree(working_directory)
-        progress(index + 1, len(plan.items))
+        if report['status'] != 'cancelled':
+            progress(index + 1, len(plan.items))
     return True
 
 

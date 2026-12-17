@@ -242,7 +242,7 @@ def test_no_remote_code_and_one_input_channel(path):
     if path.name == "background.js":
         assert 'sender.url !== api.runtime.getURL("popup.html")' in source
         assert "sender.id !== api.runtime.id" in source
-        # soundcloud.js is heard only from a soundcloud.com top frame, for an import or a pull-only playlist hint
+        # soundcloud.js is heard only from a soundcloud.com top frame, for an import, a playback hint or a pull-only playlist hint
         # that reaches only an already connected app
         assert 'sender.frameId === 0 && parse(sender.url)?.origin === "https://soundcloud.com"' in source
         assert 'const target = m.op === "import" ? importTarget(m.url) : null;' in source
@@ -251,8 +251,9 @@ def test_no_remote_code_and_one_input_channel(path):
         assert 'target?.url === importTarget(sender.url)?.url' in source
         assert 'm.tilePage === parse(sender.url).pathname' in source
     if path.name == "soundcloud.js":
-        assert source.count("sendMessage(") == 2 and 'sendMessage({ op: "import", url,' in source
+        assert source.count("sendMessage(") == 3 and 'sendMessage({ op: "import", url,' in source
         assert 'sendMessage({ op: "playlist-changed", url: destination })' in source
+        assert 'sendMessage({ op: "playback-started" })' in source
         assert 'if (!e.isTrusted) return;' in source
     # plan F13: the context menu is the background's, and only the popup reads the active tab (activeTab)
     assert ("contextMenus." in source) == (path.name == "background.js")

@@ -85,11 +85,17 @@ def player_command(frame: dict) -> dict | None:
 
     ``prev``/``toggle``/``next``/``cancel`` take none, ``seek`` a ``fraction`` in [0, 1], ``gates`` a
     ``choice`` of ``open``/``skip`` and ``import`` a ``url`` string of at most ``MAX_IMPORT_URL``
-    characters (the desktop checks what it points at, ``backend.import_target``)."""
+    characters (the desktop checks what it points at, ``backend.import_target``). The desktop
+    rechecks ``pause`` against its start and ``skip-track`` against its live queue token."""
 
     op = frame.get("op")
     if op in PLAYER_OPS:
         return {"op": op}
+    if op == "pause" and type(frame.get("startedAt")) is int and 0 < frame["startedAt"] < 2**53:
+        return {"op": op, "startedAt": frame["startedAt"]}
+    token = frame.get("token")
+    if op == "skip-track" and isinstance(token, str) and re.fullmatch(r"[a-f0-9]{32}", token):
+        return {"op": op, "token": token}
     if op == "seek" and type(frame.get("fraction")) in (int, float) and 0 <= frame["fraction"] <= 1:
         return {"op": op, "fraction": float(frame["fraction"])}
     if op == "gates" and frame.get("choice") in ("open", "skip"):
@@ -710,7 +716,8 @@ class Connection:
                     self.hello = {**self.hello, "permissions": frame["granted"]}
                     self._listener._cond.notify_all()
         elif frame.get("event") == "player.command":
-            self._listener._player_command(frame)
+            if self.compatible:
+                self._listener._player_command(frame)
         elif frame.get("event") == "playlist.changed":
             url, callback = frame.get("url"), self._listener.on_playlist_changed
             if (self.compatible and callback is not None and isinstance(url, str)

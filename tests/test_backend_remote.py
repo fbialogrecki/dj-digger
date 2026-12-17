@@ -1,0 +1,180 @@
+"""Remote playback on the real backend loop, with an isolated state and a silent device."""
+
+import asyncio
+import time
+from contextlib import nullcontext
+from types import SimpleNamespace
+
+import pytest
+from test_backend_decisions import run, worker  # noqa: F401
+
+from dj_digger.config import AppConfig
+from dj_digger.crate_models import CrateRecord
+from dj_digger.models import SKIP, Track
+from dj_digger.rows import Row
+from dj_digger.services.accounts import AccountService
+from dj_digger.services.playback import Prepared, Stream
+from dj_digger.webext.link import player_command
+
+
+@pytest.fixture
+def remote(worker, tmp_path, monkeypatch):  # noqa: F811
+    services = worker.services
+    services.config = AppConfig(tmp_path / 'preferences.json')
+    services.accounts = AccountService(services.config, None, nullcontext)
+    frames = []
+    services.browser_link = SimpleNamespace(publish_player=frames.append)
+    worker.frames = frames
+    worker.rows = [Row(i, Track(f'Track {i}', '', id=i + 1, local_path='fixture.wav'), []) for i in range(3)]
+    p = services.player
+    p.position, p.duration = 0, 100
+    p.playing = False
+    p.take_event = lambda: None
+    p.heard = lambda: 0
+    p.kicks = lambda: (0, 0, [])
+    p.pause = lambda: setattr(p, 'playing', False)
+    p.play = lambda: setattr(p, 'playing', True)
+    p.seek = lambda value: setattr(p, 'position', value)
+
+    def unload():
+        p.pause()
+        p.loaded = None
+
+    def load(track, *args):
+        p.loaded = SimpleNamespace(track=track)
+        p.ended = False
+        return p.loaded
+
+    p.unload, p.load = unload, load
+    worker.prepare_track = lambda track: asyncio.sleep(0, Prepared(track, Stream('fixture', duration=100)))
+    worker.load_waveform = worker.load_artwork = lambda *args: asyncio.sleep(0)
+    monkeypatch.setattr('dj_digger.gui.backend.BROWSER_DEBOUNCE', 0)
+    run(worker, worker.action_play(dict(generation=0, keys=['1'])))
+    yield worker
+
+    async def close():
+        worker.closing = True
+        worker.ticker.cancel()
+        await asyncio.gather(worker.ticker, *worker.tasks, return_exceptions=True)
+
+    run(worker, close())
+
+
+def command(remote, op, **values):
+    return remote.action_remote(player_command(dict(op=op, **values)))
+
+
+def test_confirmed_start_idempotent_pause_and_saved_opt_out(remote):
+    async def exercise():
+        config = remote.services.config
+        player = remote.services.player
+        state = remote.browser_state
+        start = state['startedAt']
+        assert state['mutualPause'] and state['playing'] and abs(start - time.time() * 1000) < 5000
+        await command(remote, 'seek', fraction=.2)
+        assert remote.browser_state['startedAt'] == start
+        await command(remote, 'pause', startedAt=start)
+        await command(remote, 'pause', startedAt=start)
+        assert not player.playing and remote.browser_state['position'] == 20
+        await command(remote, 'toggle')
+        assert remote.browser_state['startedAt'] > start
+        await command(remote, 'pause', startedAt=start)
+        assert player.playing
+        assert await remote.io(remote.services.accounts.save_preferences, {'mutual_pause': False})
+        remote.publish_browser()
+        await command(remote, 'pause', startedAt=remote.started_at)
+        assert player.playing and not remote.browser_state['mutualPause']
+        assert not (await remote.io(AppConfig, config.path)).mutual_pause
+        async with asyncio.timeout(2):
+            while not remote.frames or remote.frames[-1]['at'] != remote.browser_state['at'] or remote.frames[-1].get('mutualPause'):
+                await asyncio.sleep(.01)
+        assert remote.frames[-1] == remote.browser_state
+
+    run(remote, exercise())
+
+
+def test_paused_token_renews_and_skip_follows_the_original_playlist(remote):
+    async def exercise():
+        state = remote.services.state
+        scope = remote.play_queue.scope
+        await command(remote, 'toggle')
+        token = remote.browser_state['skipToken']
+        remote.queue_token = token, time.monotonic() - 1
+        async with asyncio.timeout(2):
+            while remote.browser_state['skipToken'] == token:
+                await asyncio.sleep(.01)
+        await command(remote, 'skip-track', token=token)
+        assert remote.play_queue.index == 0 and not remote.undo
+        remote.record = CrateRecord('B', 'Other', provider_id=2)
+        token = remote.browser_state['skipToken']
+        await asyncio.gather(*(command(remote, 'skip-track', token=token) for _ in range(2)))
+        assert remote.play_queue.index == 1 and len(remote.undo) == 1
+        assert state.get('1', scope) == SKIP and state.get('1', remote.record.scope) != SKIP
+        assert remote.browser_state['skipToken'] != token
+        await command(remote, 'next')
+        assert state.get('2', scope) != SKIP and remote.play_queue.index == 2
+        await command(remote, 'skip-track', token=remote.browser_state['skipToken'])
+        assert state.get('3', scope) == SKIP and remote.play_queue is None
+        assert not remote.services.player.loaded and not remote.browser_state.get('skipToken')
+        await remote.action_undo({})
+        assert state.get('3', scope) != SKIP and not remote.services.player.playing
+
+    run(remote, exercise())
+
+
+def test_skip_exhausts_unavailable_tail(remote):
+    async def unavailable(track):
+        raise ValueError()
+
+    remote.prepare_track = unavailable
+    run(remote, command(remote, 'skip-track', token=remote.browser_state['skipToken']))
+    assert [v['position'] for k, v in remote.events if k == 'queueUnavailable'] == [2, 3]
+    assert not remote.services.player.loaded and remote.play_queue is None
+
+
+@pytest.mark.parametrize('eof', [True, False])
+def test_one_advance_when_playback_moves_during_skip(remote, eof):
+    async def exercise():
+        entered, release = asyncio.Event(), asyncio.Event()
+        io = remote.io
+
+        async def hold(function, *args, **kwargs):
+            if function == remote.services.state.set_many:
+                entered.set()
+                await release.wait()
+            return await io(function, *args, **kwargs)
+
+        remote.io = hold
+        pending = asyncio.create_task(command(remote, 'skip-track', token=remote.browser_state['skipToken']))
+        await entered.wait()
+        if eof:
+            p = remote.services.player
+            p.ended, p.playing = True, False
+            events = [SimpleNamespace(kind='finished')]
+            p.take_event = lambda: events.pop() if events else None
+            async with asyncio.timeout(2):
+                while remote.play_loading or remote.play_queue.index != 1:
+                    await asyncio.sleep(.01)
+        else:
+            await command(remote, 'next')
+        release.set()
+        await pending
+        assert remote.play_queue.index == 1 and len(remote.undo) == 1
+        assert remote.services.state.get('1', remote.play_queue.scope) == SKIP
+
+    run(remote, exercise())
+
+
+def test_unbound_or_deleted_playlist_refuses_skip(remote):
+    async def exercise():
+        token = remote.browser_state['skipToken']
+        await remote.io(remote.services.state.db.delete_crate, remote.record.source)
+        await command(remote, 'skip-track', token=token)
+        assert not remote.browser_state['skipToken'] and not remote.undo
+        assert remote.services.player.playing and remote.play_queue.index == 0
+        remote.record = None
+        remote.provisional_scope = 'pending'
+        remote.play_queue = remote.capture_queue(dict(generation=0, keys=['1']))
+        assert not remote.queue_position_token()
+
+    run(remote, exercise())

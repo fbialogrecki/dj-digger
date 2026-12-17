@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from .db import Database, database
-from .models import Track, is_cancelled
+from .models import Track, check_cancelled, is_cancelled
 
 LOGGER = logging.getLogger(__name__)
 
@@ -62,7 +62,7 @@ class LocalScanner:
         self.errors.append(f"{exc.filename}: {exc.strerror or exc}")
         LOGGER.debug("Could not enter %s during scan: %s", exc.filename, exc)
 
-    def scan(self, *, cancel: threading.Event | None = None) -> int:
+    def scan(self, *, cancel: threading.Event | None = None, progress=None) -> int:
         """Scan configured directories, updating the local_files cache in SQLite.
 
         ``cancel`` stops the walk at the next file; what was written stays, and
@@ -120,6 +120,8 @@ class LocalScanner:
                     entry = dirpath / name
                     path_str = str(entry)
                     seen.add(path_str)
+                    if progress:
+                        progress(len(seen))
                     try:
                         stat = os.stat(entry)
                     except OSError as exc:
@@ -152,44 +154,59 @@ class LocalScanner:
             paths[stem].append(path)
         self._exact_paths = dict(paths)
 
-    def match_track(self, track: Track) -> LocalMatch | None:
-        """The local file that looks like this track, if there is one."""
-
+    @staticmethod
+    def _patterns(track):
+        """In priority order: normalized stem, optional decorated search, confidence."""
         if not track.title:
-            return None
+            return
+        artist = normalize_string(track.artist)
+        if artist:
+            yield normalize_string(track.artist + track.title), None, True
+        title = normalize_string(track.title)
+        if len(title) >= 6:
+            yield title, None, False
+            if artist:
+                yield title, artist, True
+            if " - " in track.title and len(title) >= 10:
+                yield title, "", False
 
-        artist_stem = normalize_string(track.artist)
-        both = artist_stem and self._existing_match(
-            normalize_string(f"{track.artist}{track.title}")
-        )
-        if both:
-            return LocalMatch(both, confident=True)
-
-        # A title alone. Short ones match far too much - "intro" is a filename
-        # in every second folder - so there is a floor under how little evidence
-        # is enough to even point at a file.
-        title_stem = normalize_string(track.title)
-        if len(title_stem) >= 6:
-            loose = self._existing_match(title_stem)
-            if loose:
-                return LocalMatch(loose, confident=False)
-
-            if artist_stem:
-                decorated = self._existing_match(
-                    title_stem, self.db.find_unique_local_match, artist_stem
-                )
-                if decorated:
-                    return LocalMatch(decorated, confident=True)
-
-            # SoundCloud uploaders are often labels, while the actual artist is
-            # written into the title. That full "Artist - Title" is still good
-            # evidence when only one decorated filename contains it.
-            if " - " in track.title and len(title_stem) >= 10:
-                decorated = self._existing_match(title_stem, self.db.find_unique_local_match)
-                if decorated:
-                    return LocalMatch(decorated, confident=False)
-
+    def match_track(self, track: Track) -> LocalMatch | None:
+        for stem, decorated, confident in self._patterns(track):
+            if decorated is None:
+                path = self._existing_match(stem)
+            else:
+                path = self._existing_match(stem, self.db.find_unique_local_match, decorated)
+            if path:
+                return LocalMatch(path, confident)
         return None
+
+    @classmethod
+    def match_selection(cls, tracks, paths, cancel=None, *, progress=None):
+        """A folder chosen once must neither use nor populate the automatic scan cache."""
+        index = defaultdict(list)
+        for path in paths:
+            check_cancelled(cancel)
+            index[normalize_string(path.stem)].append(path)
+        matches, ambiguous = {}, set()
+        for position, track in enumerate(tracks):
+            if progress:
+                progress(position, len(tracks))
+            check_cancelled(cancel)
+            for stem, decorated, confident in cls._patterns(track):
+                if decorated is None:
+                    candidates = index.get(stem, ())
+                else:
+                    candidates = [p for name, group in index.items() if stem in name and decorated in name
+                                  for p in group]
+                if candidates:
+                    if confident and len(candidates) == 1:
+                        matches[track.key] = candidates[0]
+                    else:
+                        ambiguous.add(track.key)
+                    break
+        if progress:
+            progress(len(tracks), len(tracks))
+        return matches, ambiguous
 
     def _existing_match(
         self,

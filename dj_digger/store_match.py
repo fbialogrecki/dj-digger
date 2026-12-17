@@ -6,6 +6,8 @@ remix not match its original and an alias still match its artist.
 
 import re
 import unicodedata
+from dataclasses import dataclass
+from difflib import SequenceMatcher
 from urllib.parse import urlparse
 
 from .cart_models import CartItem, ProductUnavailable, StoreProduct, UnsafeMatch
@@ -428,7 +430,7 @@ def _same_track_target(expected: str, current: str, store: str) -> bool:
 
 
 def _remember_exact_beatport_links(
-    record, outcome
+    record, outcome, protected=()
 ) -> bool:
     """Replace stored Beatport release links only when an exact track URL is known."""
 
@@ -441,6 +443,8 @@ def _remember_exact_beatport_links(
     }
     changed = False
     for track in record.tracks:
+        if track.key in protected:
+            continue
         if store_for_url(track.purchase_url or "") == "beatport":
             canonical = canonical_store_url(track.purchase_url or "", "beatport")
             if canonical is not None and canonical != track.purchase_url:
@@ -479,3 +483,99 @@ def _remember_exact_beatport_links(
             changed = True
         track.extra_links = updated
     return changed
+
+
+@dataclass(frozen=True)
+class Candidate:
+    store: str
+    url: str
+    title: str
+    artist: str = ""
+    version: str = ""
+    duration: int = 0  # milliseconds, like Track
+    isrc: str = ""
+    artwork: str = ""
+
+
+def _search_title(value):
+    # A promo tag can include a remixer credit. Keep that evidence even if it
+    # makes the title too ambiguous to confirm automatically.
+    return PROMO_TAG.sub(
+        lambda m: m[0][1:-1] if re.search(
+            r"\b(remix|edit|dub|mix|vip|bootleg|version|live|instrumental|cut)\b", m[0], re.I
+        ) else " ", value
+    )
+
+
+def search_credit(track: Track) -> tuple[str, str]:
+    """An uploader's credit may be a label. Prefer the explicit artist prefix."""
+    title = PROMO_PREFIX.sub("", _search_title(track.title)).strip()
+    parts = re.split(r"\s+[-–—]\s+", title, maxsplit=1)
+    if len(parts) == 2 and not re.search(
+        r"\b(mix|version|remix|edit|original|extended|dub|vip|bootleg|live|instrumental|cut)\b", parts[1], re.I
+    ):
+        return parts[0], parts[1]
+    if len(parts) == 2 and (parts[1].endswith((")", "]")) or
+                            _normalise(parts[0]) == _normalise(track.artist)):
+        return parts[0], parts[1]
+    return track.artist.strip(), title
+
+
+def _search_identity(title, version):
+    """Keep the entire remixer credit. A bare title never implies Original."""
+    title = _search_title(title).strip()
+    base, kind = _mix_title(title)
+    qualifier = kind
+    if not qualifier:
+        suffix = re.fullmatch(r"(.+?)\s*(?:\(([^()]+)\)|\[([^\[\]]+)\]|\s+[-–—]\s+(.+))", title)
+        if suffix:
+            tail = next(value for value in suffix.groups()[1:] if value)
+            if _version_tokens(tail) or re.search(r"\b(mix|version|live)\b", tail, re.I):
+                base, qualifier = suffix[1], _normalise(tail)
+    separate = re.sub(r"^(original|extended) (mix|version)$", r"\1", _normalise(version))
+    conflict = bool(qualifier and separate and qualifier != separate)
+    if separate in ("unknown", "none", "n a", "unspecified"):
+        separate = ""
+    return _normalise(base), qualifier or separate, conflict
+
+
+def _isrc(value):
+    return value.upper().replace("-", "").strip()
+
+
+def match_search(track: Track, candidates: list[Candidate], preferred="extended"):
+    """Discovery needs stronger proof than resolving a release already linked by its artist."""
+    artist, title = search_credit(track)
+    artist = _normalise(artist)
+    base, version, conflict = _search_identity(title, track.version)
+    code = _isrc(track.isrc)
+    choices = []
+    certain = []
+    for item in candidates:
+        target, mix, inconsistent = _search_identity(
+            _track_title(item.title, item.artist), item.version
+        )
+        other = _normalise(item.artist)
+        other_code = _isrc(item.isrc)
+        same_code = code == other_code and bool(re.fullmatch(r"[A-Z]{2}[A-Z0-9]{3}\d{7}", code))
+        if not same_code and base != target and (
+            artist != other or SequenceMatcher(None, base, target).ratio() < 0.78
+        ):
+            continue
+        if not same_code and artist and other and artist != other and not (
+            _artists_compatible(artist, other) or SequenceMatcher(None, artist, other).ratio() >= 0.8
+        ):
+            continue
+        if version and mix and version != mix:
+            continue
+        choices.append(item)
+        if (artist and artist == other and base and base == target and version and version == mix
+                and not (conflict or inconsistent or (code and other_code and not same_code))
+                and not (track.duration and item.duration and abs(track.duration - item.duration) > 5000)):
+            certain.append(item)
+    if len(choices) == len(certain) == 1:
+        return "certain", tuple(certain)
+    # Search rows cannot prove release membership for the cart's Original/Extended rule.
+    choices.sort(key=lambda c: (_isrc(c.isrc) != code if code else False,
+                                _search_identity(c.title, c.version)[1] != preferred))
+    return ("choose" if choices else "none"), tuple(choices)

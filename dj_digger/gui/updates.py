@@ -100,7 +100,9 @@ def update_result(installed):
 
 def launch_update(mode, command):
     if mode != 'uv':
-        subprocess.Popen(command)
+        # The replacement has the same path but must start as a fresh PyInstaller process.
+        env = dict(os.environ, PYINSTALLER_RESET_ENVIRONMENT='1') if sys.platform == 'win32' else None
+        subprocess.Popen(command, env=env)
         return
     try:
         subprocess.run(command)
@@ -111,6 +113,24 @@ def launch_update(mode, command):
     subprocess.Popen([str(launcher)])
 
 
+def windows_installation():
+    """Only hand off the per-user installer for its own, unelevated desktop."""
+    import ctypes
+    import winreg
+
+    key = (r'Software\Microsoft\Windows\CurrentVersion\Uninstall'
+           r'\{0A2D7B4C-42B7-4C68-8A94-7032A35116D3}_is1')
+    try:
+        if ctypes.windll.shell32.IsUserAnAdmin():
+            return False
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, key, 0, winreg.KEY_READ | winreg.KEY_WOW64_64KEY) as handle:
+            folder, kind = winreg.QueryValueEx(handle, 'Inno Setup: App Path')
+        return (kind == winreg.REG_SZ and Path(folder).is_absolute()
+                and Path(folder) / 'dj-digger-gui.exe' == Path(sys.executable))
+    except OSError:
+        return False
+
+
 def target(version):
     if not VERSION.fullmatch(version):
         raise ValueError('Invalid release version')
@@ -118,7 +138,7 @@ def target(version):
     if getattr(sys, 'frozen', False):
         if sys.platform == 'darwin' and arch in ('arm64', 'x86_64'):
             return 'installer', f'dj-digger-{version}-macos-{arch}-test.dmg'
-        if sys.platform == 'win32' and arch in ('amd64', 'x86_64'):
+        if sys.platform == 'win32' and arch in ('amd64', 'x86_64') and windows_installation():
             return 'installer', f'dj-digger-{version}-windows-x64-test.exe'
     elif sys.platform.startswith('linux') and (uv := shutil.which('uv')):
         prefix = Path(sys.prefix).resolve()
@@ -149,7 +169,7 @@ def installer_asset(version, name, assets):
     return url, size, digest
 
 
-def installer(name, asset, cancel):
+def installer(name, asset, cancel, *, progress=None):
     url, size, digest = asset
     directory = data_dir() / 'updates'
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -162,6 +182,8 @@ def installer(name, asset, cancel):
             for block in chunks(url, size, cancel):
                 checksum.update(block)
                 stream.write(block)
+                if progress:
+                    progress(stream.tell(), size)
             if stream.tell() != size or digest != 'sha256:' + checksum.hexdigest():
                 raise ValueError('Installer verification failed')
         check_cancelled(cancel)
@@ -170,4 +192,4 @@ def installer(name, asset, cancel):
         temporary.unlink(missing_ok=True)
     if sys.platform == 'darwin':
         return ['/usr/bin/open', str(output)]
-    return [str(output), f'/LOG={directory / "setup.log"}']
+    return [str(output), f'/LOG={directory / "setup.log"}', '/DJDUPDATE=1', '/NORESTART']

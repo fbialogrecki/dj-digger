@@ -158,6 +158,83 @@ function djdOwnSet(href, account) {
 
 if (globalThis.document && window.top === window) {
   const api = globalThis.browser ?? globalThis.chrome;
+  // Only the extension's isolated world can call this function. Keep the clock and
+  // opaque document/track generation here so a suspended worker loses neither.
+  let previous, startedAt = 0, target, pausing;
+  function observePlayback() {
+    const controls = djdOne(document, ".playControls");
+    if (!controls) return null;
+    const play = djdOne(controls, "button.playControl");
+    const link = djdOne(controls, "a.playbackSoundBadge__titleLink");
+    const path = djdPath(link?.href);
+    if (!play || !path) return null;
+    const playing = play.classList.contains("playing");
+    if (previous?.path !== path || previous.playing !== playing) {
+      previous = { path, playing };
+      target = crypto.randomUUID();
+      if (playing) {
+        startedAt = Date.now();
+        if (api.runtime.id) api.runtime.sendMessage({ op: "playback-started" }).catch(() => {});
+      }
+    }
+    return { controls, play, link, playing };
+  }
+  globalThis.djdPlayback = (request) => {
+    const current = observePlayback();
+    if (!current) return null;
+    const { controls, play, link, playing } = current;
+    if (request?.action === "status") return { target, playing, startedAt };
+    const enabled = (el) => !!el && !el.disabled && !el.matches('.disabled, [aria-disabled="true"]');
+    const prev = djdOne(controls, "button.skipControl__previous");
+    const next = djdOne(controls, "button.skipControl__next");
+    const bar = djdOne(controls, ".playbackTimeline__progressWrapper[role=progressbar]");
+    const seconds = (name) => {
+      const n = Number(bar?.getAttribute(name));
+      return n > 0 && n <= 1e6 ? n : 0;
+    };
+    const duration = seconds("aria-valuemax");
+    const rect = bar?.getBoundingClientRect();
+    const seekable = duration > 0 && enabled(bar) && rect.width > 0 && rect.height > 0 &&
+      !!bar.closest(".playbackTimeline.is-scrubbable");
+    if (request) {
+      if (request.target !== target) return false;
+      if (request.action === "seek") {
+        if (!seekable) return false;
+        const point = { bubbles: true, cancelable: true, view: window,
+          clientX: rect.left + rect.width * request.fraction, clientY: rect.top + rect.height / 2 };
+        bar.dispatchEvent(new MouseEvent("mousedown", { ...point, buttons: 1 }));
+        bar.dispatchEvent(new MouseEvent("mouseup", point));
+        return true;
+      }
+      const button = request.action === "prev" ? prev : request.action === "next" ? next :
+        request.action === "toggle" || (request.action === "pause" && playing) ? play : null;
+      if (!enabled(button) || button.closest("a, form")) return false;
+      if (request.action === "pause") {
+        if (pausing === target) return false;
+        pausing = target;
+      }
+      button.click();
+      return true;
+    }
+    const meta = navigator.mediaSession?.metadata;
+    const title = (link.title || link.textContent.trim() || meta?.title || "").slice(0, 200);
+    const artist = (controls.querySelector(".playbackSoundBadge__lightLink")?.textContent.trim() || meta?.artist || "").slice(0, 200);
+    const covers = controls.querySelectorAll(".playbackSoundBadge__avatar .sc-artwork");
+    const sources = Array.from(covers).slice(0, 4).map(el =>
+      getComputedStyle(el).backgroundImage.match(/^url\(["']?([^"')]+)["']?\)$/)?.[1]);
+    let artwork = "";
+    for (const src of [...sources, ...(meta?.artwork || []).slice(0, 6).map(a => a.src)]) {
+      if (typeof src !== "string" || src.length > 256) continue;
+      const match = /^https:\/\/i[1-4]\.sndcdn\.com\/(artworks-[a-zA-Z0-9_-]+)-[a-zA-Z0-9]+\.(?:jpg|png)$/.exec(src);
+      if (match) {
+        artwork = "https://i1.sndcdn.com/" + match[1] + "-t200x200.jpg";
+        break;
+      }
+    }
+    return { source: "soundcloud", target, startedAt, title, artist, artwork, playing, duration, seekable,
+      position: Math.min(duration, seconds("aria-valuenow")), at: Date.now() / 1000,
+      canToggle: enabled(play), canPrev: enabled(prev), canNext: enabled(next) };
+  };
   const buttons = new Map();
   const STYLE = /^sc-button(-secondary|-tertiary|-small|-medium|-large|-icon|-responsive)?$/;
   const show = (b, label, text) => {
@@ -433,7 +510,11 @@ if (globalThis.document && window.top === window) {
       wave();
     });
   }
-  new MutationObserver(schedule).observe(document.body, { childList: true, attributes: true, attributeFilter: ["class", "href", "aria-valuemax"], subtree: true });
+  observePlayback();
+  new MutationObserver(() => {
+    observePlayback(); // background tabs can suspend animation frames
+    schedule();
+  }).observe(document.body, { childList: true, attributes: true, attributeFilter: ["class", "href", "aria-valuemax"], subtree: true });
   addEventListener("scroll", schedule, { capture: true, passive: true });
   scan();
   wave();

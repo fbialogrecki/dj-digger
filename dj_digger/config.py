@@ -42,6 +42,7 @@ PERSISTED_FIELDS = (
     "pinned_volumes",
     "hidden_directories",
     "volume",
+    "mutual_pause",
     "export_decks",
     "default_artwork",
     "artwork_crop",
@@ -120,6 +121,7 @@ class AppConfig:
         self.hidden_directories: list[str] = []
         # Playback level shared by every player; mute is not kept.
         self.volume: float = 0.8
+        self.mutual_pause = True
         # Decks the last audio export was for, in deck order; the export format follows from them.
         self.export_decks: list[str] = list(DEFAULT_DECKS)
         # A picture for the record label of tracks without artwork; empty for a blank label.
@@ -180,6 +182,7 @@ class AppConfig:
                 self.hidden_directories = [str(value) for value in raw.get('hidden_directories', []) if isinstance(value, str)] if isinstance(raw.get('hidden_directories'), list) else []
                 if isinstance(raw.get("volume"), (int, float)) and not isinstance(raw.get("volume"), bool):
                     self.volume = max(0.0, min(1.0, float(raw["volume"])))
+                self.mutual_pause = raw.get("mutual_pause", True) is True
                 decks = raw.get("export_decks")
                 if isinstance(decks, list):
                     self.export_decks = [name for name in DECK_NAMES if name in {str(d) for d in decks}] or list(DEFAULT_DECKS)
