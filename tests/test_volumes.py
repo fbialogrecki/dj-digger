@@ -163,3 +163,65 @@ def test_private_atomic_pins_preserve_legacy_text_and_fail_closed(tmp_path, monk
         assert path.read_bytes() == before
     assert accounts.change_preferences(lambda current: dict(pinned_directories=[legacy, invalid]))
     assert AppConfig(path).pinned_volumes == {invalid: None}
+
+
+@pytest.mark.skipif(os.name == 'nt', reason='POSIX mount paths')
+@pytest.mark.parametrize(('usb', 'flag', 'expected'), [(False, '0', False), (False, None, False),
+                                                       (True, '0', True), (False, '1', True)])
+def test_linux_export_requires_removable_or_usb_evidence(tmp_path, monkeypatch, usb, flag, expected):
+    from pathlib import Path
+
+    from dj_digger import export
+
+    drive = tmp_path / 'secondary'
+    device = tmp_path / ('usb1' if usb else 'pci') / 'sda'
+    partition = device / 'sda1'
+    partition.mkdir(parents=True)
+    (partition / 'partition').touch()
+    if flag is not None:
+        (device / 'removable').write_text(flag)
+    mount = volumes.Mount(str(drive), '1', device='8:1')
+    monkeypatch.setattr(volumes.sys, 'platform', 'linux')
+    monkeypatch.setattr(volumes, 'discover_mounts', lambda anchors: [mount])
+    resolve, read_text = Path.resolve, Path.read_text
+    monkeypatch.setattr(Path, 'resolve', lambda self, **kw: partition if str(self) == '/sys/dev/block/8:1'
+                        else resolve(self, **kw))
+    monkeypatch.setattr(Path, 'read_text', lambda self, **kw: f'/dev/sda1 {drive} ntfs3 rw'
+                        if str(self) == '/proc/self/mounts' else read_text(self, **kw))
+    notes = export.drive_notes(drive, [drive / ('a/' * 9 + 'song.wav')], ['CDJ-3000'])
+    assert len(notes) == (2 if expected else 0)
+
+
+@pytest.mark.parametrize(('metadata', 'expected'), [({}, False), ({'Internal': False}, False),
+                                                    ({'BusProtocol': 'USB'}, True), ({'RemovableMedia': True}, True)])
+def test_mac_export_requires_removable_or_usb_evidence(tmp_path, monkeypatch, metadata, expected):
+    import plistlib
+
+    mount = volumes.Mount(str(tmp_path), '/dev/disk1s2')
+    monkeypatch.setattr(volumes.sys, 'platform', 'darwin')
+    monkeypatch.setattr(volumes, 'discover_mounts', lambda anchors: [mount])
+    monkeypatch.setattr(volumes, 'system_command', lambda *args: plistlib.dumps(metadata))
+    assert bool(volumes.removable_mount(tmp_path)) == expected
+
+
+@pytest.mark.parametrize(('drive_type', 'bus', 'expected'), [(2, None, True), (3, 7, True), (3, 17, False),
+                                                             (3, None, False)])
+def test_windows_export_checks_fixed_disk_bus(tmp_path, monkeypatch, drive_type, bus, expected):
+    mount = volumes.Mount(str(tmp_path), 'volume:123')
+    closed = []
+
+    def query(handle, code, request, size, buffer, length, returned, overlapped):
+        assert code == 0x2D1400
+        if bus is None:
+            return False
+        buffer[28:32] = bus.to_bytes(4, 'little')
+        returned._obj.value = 32
+        return True
+
+    kernel = SimpleNamespace(GetDriveTypeW=lambda path: drive_type, CreateFileW=lambda *args: 123,
+                             DeviceIoControl=query, CloseHandle=lambda handle: closed.append(handle.value))
+    monkeypatch.setattr(volumes.sys, 'platform', 'win32')
+    monkeypatch.setattr(volumes, 'discover_mounts', lambda anchors: [mount])
+    monkeypatch.setattr(ctypes, 'WinDLL', lambda *args, **kwargs: kernel, raising=False)
+    assert bool(volumes.removable_mount(tmp_path)) == expected
+    assert closed == ([] if drive_type == 2 else [123])
