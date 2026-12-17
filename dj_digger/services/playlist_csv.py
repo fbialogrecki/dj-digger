@@ -1,0 +1,226 @@
+"""Offline, all-or-nothing imports of provider playlists. Run in an IO worker."""
+
+import csv
+import io
+import os
+import re
+from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
+from uuid import uuid4
+
+from ..crate_models import CrateRecord
+from ..models import REMOTE_PROVIDERS, Crate, Track, check_cancelled
+
+MAX_BYTES = 8 * 1024 * 1024
+MAX_TRACKS = 20_000
+
+# Exportify's column names depend on its language. Ignore unrelated columns
+# (including preview, artwork, added-by and album/artist URIs).
+_COLUMNS = {
+    "title": ("title", "track name", "name", "track title", "video title", "nom du titre",
+              "nombre de la canción", "nome della traccia"),
+    "artist": ("artist", "artists", "artist name", "artist names", "artist name(s)",
+               "nom(s) de l'artiste", "nombre(s) del artista", "nome dell'artista", "künstlername(n)"),
+    "channel": ("channel", "channel name", "channel title"),
+    "album": ("album", "album name", "nom de l'album", "nombre del álbum", "nome dell'album"),
+    "version": ("version", "track version"),
+    "ms": ("duration ms", "duration (ms)", "track duration (ms)", "track duration ms",
+           "durée du titre (ms)", "duración de la canción (ms)", "durata della traccia (ms)", "track dauer (ms)"),
+    "duration": ("duration", "duration (s)", "duration seconds"),
+    "isrc": ("isrc",),
+    "id": ("id", "track id", "video id", "spotify id", "tidal id", "youtube id"),
+    "uri": ("uri", "track uri", "spotify uri", "uri du titre", "uri de la canción", "uri della traccia"),
+    "url": ("url", "track url", "video url", "source url", "spotify url", "tidal url", "youtube url"),
+}
+_FIELDS = {name: key for key, names in _COLUMNS.items() for name in names}
+
+
+class PlaylistCsvError(ValueError):
+    def __init__(self, code: str, line: int = 0):
+        self.code = code
+        self.line = line
+        super().__init__(code, line)
+
+
+def _identity(provider, value):
+    if provider == "spotify":
+        pattern = r"[A-Za-z0-9]{22}"
+        canonical = "https://open.spotify.com/track/"
+    elif provider == "tidal":
+        pattern = r"[1-9][0-9]{0,18}"
+        canonical = "https://tidal.com/browse/track/"
+    else:
+        pattern = r"[A-Za-z0-9_-]{11}"
+        host = "music" if provider == "youtube_music" else "www"
+        canonical = f"https://{host}.youtube.com/watch?v="
+
+    identifier = value
+    if provider == "spotify" and value.startswith("spotify:track:"):
+        identifier = value.removeprefix("spotify:track:")
+    elif value.startswith("https://") and not re.search(r"[\s\\\x00-\x1f\x7f]", value):
+        url = urlsplit(value)
+        host = url.netloc.lower()
+        path = url.path
+        if provider == "spotify" and host == "open.spotify.com":
+            match = re.fullmatch(r"/(?:intl-[a-z]{2}/)?track/([^/]+)/?", path)
+        elif provider == "tidal" and host in {"tidal.com", "www.tidal.com", "listen.tidal.com"}:
+            match = re.fullmatch(r"/(?:browse/)?track/([^/]+)/?", path)
+        elif provider in {"youtube", "youtube_music"} and host == "youtu.be":
+            match = re.fullmatch(r"/([^/]+)/?", path)
+        elif (provider in {"youtube", "youtube_music"} and path == "/watch"
+              and host in {"youtube.com", "www.youtube.com", "music.youtube.com", "m.youtube.com"}):
+            identifier, = parse_qs(url.query, keep_blank_values=True, max_num_fields=32).get("v", [])
+            match = None
+        else:
+            raise ValueError
+        if match:
+            identifier = match[1]
+    if not re.fullmatch(pattern, identifier):
+        raise ValueError
+    return identifier, canonical + identifier
+
+
+def _duration(row, line):
+    value = row.get("ms") or row.get("duration")
+    if not value:
+        return 0
+    if row.get("ms") and row.get("duration"):
+        raise PlaylistCsvError("duration", line)
+    if re.fullmatch("[0-9]{1,10}", value):
+        ms = int(value) * (1 if row.get("ms") else 1000)
+    elif not row.get("ms") and re.fullmatch(r"[0-9]{1,5}(?::[0-5][0-9]){1,2}", value):
+        ms = 0
+        for part in value.split(":"):
+            ms = ms * 60 + int(part) * 1000
+    else:
+        raise PlaylistCsvError("duration", line)
+    if ms > 2**31 - 1:
+        raise PlaylistCsvError("duration", line)
+    return ms
+
+
+def _track(provider, row, line):
+    try:
+        # Validate every supplied reference. Never store the input URL or query.
+        (identifier, url), = {_identity(provider, row[k]) for k in ("id", "uri", "url") if row.get(k)}
+    except ValueError:
+        raise PlaylistCsvError("identity", line) from None
+    title = row["title"]
+    artist = row.get("artist", "")
+    if provider == "spotify":
+        artist = artist.replace(r"\,", ",")
+    elif provider in {"youtube", "youtube_music"} and not artist:
+        channel = row.get("channel", "")
+        topic = re.fullmatch(r"(.+) [-–] Topic", channel)
+        pair = re.split(" [-–] ", title, maxsplit=1)
+        if topic:
+            artist = topic[1]
+        elif len(pair) == 2:
+            artist, title = pair
+        else:
+            artist = channel
+    if not title:
+        raise PlaylistCsvError("title", line)
+    isrc = row.get("isrc", "").upper()
+    if isrc and not re.fullmatch("[A-Z]{2}-?[A-Z0-9]{3}-?[0-9]{2}-?[0-9]{5}", isrc):
+        raise PlaylistCsvError("isrc", line)
+    return Track(title, url, provider=provider, provider_track_id=identifier, artist=artist,
+                 album=row.get("album", ""), version=row.get("version", ""), isrc=isrc.replace("-", ""),
+                 duration=_duration(row, line))
+
+
+def _read(path):
+    try:
+        if path.suffix.lower() != ".csv" or not path.is_file():
+            raise PlaylistCsvError("file")
+        with path.open("rb") as stream:
+            before = os.fstat(stream.fileno())
+            data = stream.read(MAX_BYTES + 1)
+            after = os.fstat(stream.fileno())
+    except OSError:
+        raise PlaylistCsvError("file") from None
+    if len(data) > MAX_BYTES:
+        raise PlaylistCsvError("size")
+    if len(data) != before.st_size or before.st_mtime_ns != after.st_mtime_ns or before.st_size != after.st_size:
+        raise PlaylistCsvError("file")
+    try:
+        return data.decode("utf-8-sig")
+    except UnicodeDecodeError as exc:
+        raise PlaylistCsvError("encoding", 1 + sum(1 for _ in re.finditer(rb"\r\n?|\n", data[:exc.start]))) from None
+
+
+def _tracks(text, provider, cancel):
+    stream = io.StringIO(text, newline="")
+    header = stream.readline(65537)
+    if len(header) > 65536 or "\x00" in header:
+        raise PlaylistCsvError("header", 1)
+    for delimiter in ",;\t":
+        try:
+            names = next(csv.reader([header], delimiter=delimiter, strict=True))
+        except csv.Error:
+            continue
+        labels = [" ".join(n.casefold().replace("_", " ").replace("-", " ").split()) for n in names]
+        fields = [_FIELDS.get(label) for label in labels]
+        if "title" in fields and {"id", "url", "uri"}.intersection(fields):
+            break
+    else:
+        raise PlaylistCsvError("header", 1)
+    for label, field in zip(labels, fields):
+        prefix = label.partition(" ")[0]
+        if field in {"id", "url", "uri"} and prefix in {"spotify", "tidal", "youtube", "video"}:
+            if ("youtube" if prefix == "video" else prefix) != provider.removesuffix("_music"):
+                raise PlaylistCsvError("header", 1)
+    known = list(filter(None, fields))
+    if len(set(known)) != len(known) or len(fields) > 256:
+        raise PlaylistCsvError("header", 1)
+    reader = csv.reader(stream, delimiter=delimiter, strict=True)
+    tracks = []
+    while True:
+        check_cancelled(cancel)
+        line = reader.line_num + 2
+        try:
+            values = next(reader, None)
+        except csv.Error:
+            raise PlaylistCsvError("syntax", line) from None
+        if values is None:
+            break
+        if not values:
+            continue
+        if len(tracks) >= MAX_TRACKS:
+            raise PlaylistCsvError("count", line)
+        if len(values) != len(fields):
+            raise PlaylistCsvError("columns", line)
+        row = {field: value.strip() for field, value in zip(fields, values) if field}
+        if any(len(value) > 4096 or re.search(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]", value) for value in row.values()):
+            raise PlaylistCsvError("field", line)
+        tracks.append(_track(provider, row, line))
+    if not tracks:
+        raise PlaylistCsvError("empty")
+    return tracks
+
+
+def import_playlist_csv(db, path, provider: str, *, target: str | None = None, cancel=None) -> CrateRecord:
+    """Create an independent playlist or refresh an explicit CSV source of the same provider."""
+    check_cancelled(cancel)
+    if provider not in REMOTE_PROVIDERS:
+        raise PlaylistCsvError("provider")
+    path = Path(path)
+    prefix = f"csv:{provider}:"
+    source = prefix + uuid4().hex if target is None else target
+    generation = db.crate_generation(source)
+    previous = None
+    title = path.stem
+    if not title.isprintable() or not title.strip():
+        raise PlaylistCsvError("file")
+    if target is not None:
+        previous = db.load_crate(source)
+        if not source.startswith(prefix) or not previous or previous.get("provider") != provider:
+            raise PlaylistCsvError("target")
+        title = previous["title"]
+    tracks = _tracks(_read(path), provider, cancel)
+    incoming = CrateRecord.from_crate(Crate(source, tracks, title, provider=provider)).to_json()
+    check_cancelled(cancel)
+    saved = db.remember_collection(incoming, generation, unchanged=previous)
+    if saved is None:
+        raise PlaylistCsvError("conflict")
+    return CrateRecord.from_json(saved)

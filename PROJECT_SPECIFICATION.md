@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-04 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.5.2 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->3913<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->3976<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -53,66 +53,66 @@ text is never promoted into the map.
 | 2 | Product purpose and execution modes | 161–216 |
 | 2.1 | ↳ Problem and product boundary | 163–183 |
 | 2.2 | ↳ Execution modes | 184–216 |
-| 3 | User-visible capabilities | 217–1546 |
+| 3 | User-visible capabilities | 217–1578 |
 | 3.1 | ↳ Track collection | 219–251 |
 | 3.2 | ↳ Link classification and exports | 252–273 |
-| 3.3 | ↳ Track statuses | 274–301 |
-| 3.4 | ↳ Audio preview | 302–501 |
-| 3.5 | ↳ Downloads and local-file matching | 502–649 |
-| 3.6 | ↳ Store purchase assistance | 650–789 |
-| 3.7 | ↳ Local library, analysis and audio export | 790–999 |
-| 3.8 | ↳ Qt Quick desktop | 1000–1546 |
-| 4 | System context and data flow | 1547–1593 |
-| 4.1 | ↳ Context diagram | 1549–1575 |
-| 4.2 | ↳ Collection-to-library flow | 1576–1593 |
-| 5 | Repository layout and component ownership | 1594–1687 |
-| 5.1 | ↳ Entry, orchestration, and models | 1596–1607 |
-| 5.2 | ↳ Network and external-system adapters | 1608–1640 |
-| 5.3 | ↳ Persistence, local media, and UI | 1641–1687 |
-| 6 | Runtime architecture and environments | 1688–1899 |
-| 6.1 | ↳ Runtime and dependencies | 1690–1718 |
-| 6.2 | ↳ Concurrency and lifecycle | 1719–1846 |
-| 6.3 | ↳ Local paths and environment variables | 1847–1899 |
-| 7 | Data model and persistence | 1900–2103 |
-| 7.1 | ↳ Domain objects and identity | 1902–1934 |
-| 7.2 | ↳ SQLite schema and invariants | 1935–2008 |
-| 7.3 | ↳ Crate persistence and deletion | 2009–2041 |
-| 7.4 | ↳ Configuration and credential stores | 2042–2103 |
-| 8 | Public interfaces and contracts | 2104–2203 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2106–2171 |
-| 8.2 | ↳ JSON and CSV summary input | 2172–2189 |
-| 8.3 | ↳ URL-opening contract | 2190–2203 |
-| 9 | Authentication and authorization | 2204–2282 |
-| 9.1 | ↳ SoundCloud authentication | 2206–2249 |
-| 9.2 | ↳ Gate action consent | 2250–2282 |
-| 10 | External integrations | 2283–3058 |
-| 10.1 | ↳ SoundCloud API and media | 2285–2306 |
-| 10.2 | ↳ Link hubs and download gates | 2307–2519 |
-| 10.2 · block | ↳ ↳ Hypeddit | 2321–2434 |
-| 10.2 · block | ↳ ↳ ToneDen | 2436–2500 |
-| 10.2 · block | ↳ ↳ Other resolvers | 2502–2511 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 2513–2519 |
-| 10.3 | ↳ Browsers and clipboard | 2520–2988 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 2989–3058 |
-| 11 | Security requirements and threat model | 3059–3338 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3061–3079 |
-| 11.2 | ↳ Secret and personal-data handling | 3080–3098 |
-| 11.3 | ↳ File and mutation safety | 3099–3126 |
-| 11.4 | ↳ Browser-extension trust boundary | 3127–3338 |
-| 12 | Privacy, lifecycle, and retention | 3339–3456 |
-| 12.1 | ↳ Data stored locally | 3341–3397 |
-| 12.2 | ↳ Data sent to third parties | 3398–3437 |
-| 12.3 | ↳ User-controlled deletion | 3438–3456 |
-| 13 | Failure behavior and current limitations | 3457–3651 |
-| 13.1 | ↳ Error isolation and reporting | 3459–3486 |
-| 13.2 | ↳ Confirmed limitations | 3487–3651 |
-| 14 | Verification, CI, and release | 3652–3874 |
-| 14.1 | ↳ Offline and live test suites | 3654–3718 |
-| 14.2 | ↳ Continuous integration and publishing | 3719–3857 |
-| 14.3 | ↳ Specification-map verification | 3858–3874 |
-| 15 | References | 3875–3913 |
-| 15.1 | ↳ Primary implementation evidence | 3877–3898 |
-| 15.2 | ↳ User and historical documentation | 3899–3913 |
+| 3.3 | ↳ Track statuses | 274–303 |
+| 3.4 | ↳ Audio preview | 304–503 |
+| 3.5 | ↳ Downloads and local-file matching | 504–669 |
+| 3.6 | ↳ Store purchase assistance | 670–809 |
+| 3.7 | ↳ Local library, analysis and audio export | 810–1019 |
+| 3.8 | ↳ Qt Quick desktop | 1020–1578 |
+| 4 | System context and data flow | 1579–1625 |
+| 4.1 | ↳ Context diagram | 1581–1607 |
+| 4.2 | ↳ Collection-to-library flow | 1608–1625 |
+| 5 | Repository layout and component ownership | 1626–1719 |
+| 5.1 | ↳ Entry, orchestration, and models | 1628–1639 |
+| 5.2 | ↳ Network and external-system adapters | 1640–1672 |
+| 5.3 | ↳ Persistence, local media, and UI | 1673–1719 |
+| 6 | Runtime architecture and environments | 1720–1931 |
+| 6.1 | ↳ Runtime and dependencies | 1722–1750 |
+| 6.2 | ↳ Concurrency and lifecycle | 1751–1878 |
+| 6.3 | ↳ Local paths and environment variables | 1879–1931 |
+| 7 | Data model and persistence | 1932–2135 |
+| 7.1 | ↳ Domain objects and identity | 1934–1966 |
+| 7.2 | ↳ SQLite schema and invariants | 1967–2040 |
+| 7.3 | ↳ Crate persistence and deletion | 2041–2073 |
+| 7.4 | ↳ Configuration and credential stores | 2074–2135 |
+| 8 | Public interfaces and contracts | 2136–2262 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2138–2203 |
+| 8.2 | ↳ JSON and CSV summary input | 2204–2248 |
+| 8.3 | ↳ URL-opening contract | 2249–2262 |
+| 9 | Authentication and authorization | 2263–2341 |
+| 9.1 | ↳ SoundCloud authentication | 2265–2308 |
+| 9.2 | ↳ Gate action consent | 2309–2341 |
+| 10 | External integrations | 2342–3117 |
+| 10.1 | ↳ SoundCloud API and media | 2344–2365 |
+| 10.2 | ↳ Link hubs and download gates | 2366–2578 |
+| 10.2 · block | ↳ ↳ Hypeddit | 2380–2493 |
+| 10.2 · block | ↳ ↳ ToneDen | 2495–2559 |
+| 10.2 · block | ↳ ↳ Other resolvers | 2561–2570 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 2572–2578 |
+| 10.3 | ↳ Browsers and clipboard | 2579–3047 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3048–3117 |
+| 11 | Security requirements and threat model | 3118–3397 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3120–3138 |
+| 11.2 | ↳ Secret and personal-data handling | 3139–3157 |
+| 11.3 | ↳ File and mutation safety | 3158–3185 |
+| 11.4 | ↳ Browser-extension trust boundary | 3186–3397 |
+| 12 | Privacy, lifecycle, and retention | 3398–3515 |
+| 12.1 | ↳ Data stored locally | 3400–3456 |
+| 12.2 | ↳ Data sent to third parties | 3457–3496 |
+| 12.3 | ↳ User-controlled deletion | 3497–3515 |
+| 13 | Failure behavior and current limitations | 3516–3710 |
+| 13.1 | ↳ Error isolation and reporting | 3518–3545 |
+| 13.2 | ↳ Confirmed limitations | 3546–3710 |
+| 14 | Verification, CI, and release | 3711–3937 |
+| 14.1 | ↳ Offline and live test suites | 3713–3777 |
+| 14.2 | ↳ Continuous integration and publishing | 3778–3920 |
+| 14.3 | ↳ Specification-map verification | 3921–3937 |
+| 15 | References | 3938–3976 |
+| 15.1 | ↳ Primary implementation evidence | 3940–3961 |
+| 15.2 | ↳ User and historical documentation | 3962–3976 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -292,6 +292,8 @@ cart and combined acquisition work. Bulk open, standalone download, cart and
 playlist export exclude skipped keys. Acquisition reports them as skipped.
 The queue supplies the playback scope even after a view switch. Its live
 position token admits one backend skip for the playing playlist incarnation.
+The database owner rechecks its deletion generation in the write transaction.
+A stale request changes neither the status mirrors nor the undo stack.
 Undo restores the original decision without changing the queue. Row patches,
 filters and counters use the scope of the currently displayed view.
 Playlist refresh preserves locally removed track keys, marks newly arrived keys,
@@ -645,7 +647,25 @@ artist/title, such as a mix label; ambiguous decorated matches are rejected.
 Missing files are removed only after a complete readable parent listing on the
 known volume; inaccessible or replaced roots retain their records. Directory
 inode/device tracking prevents symlink cycles. Only file-provenance `got` marks
-are eligible for clearing.
+are eligible for clearing. Automatic scans capture per-key observations before
+the directory walk and cannot replace a later decision.
+
+The desktop backend's `assign_file` accepts one source track and an existing
+audio file supported by the local library. A folder `scan_owned` uses the
+same normalized matching rules on a separate recursive selection, without
+reading or populating the automatic scan index. Already linked tracks retain
+their links. Only unique confident matches qualify. Title-only or multiple
+matches count as ambiguous. The `ownedMatches` event reports matched,
+ambiguous and missing counts and a single-use token bound to the view.
+`discard_owned` drops the proposal. `apply_owned` rechecks file signatures,
+probes and registers the matched media and marks all unchanged selected
+source keys owned, leaving ambiguous and missing tracks without a new link.
+Changed keys retain later decisions. Invalid or stale selections emit
+`ownedError`. `detach_file` removes the link without deleting media.
+Source rows expose file capabilities for playback, analysis and audio export.
+On load, BPM, musical key and audio format from registered media are resolved
+by path without replacing the provider identity. Non-SoundCloud rows
+without local audio never request a SoundCloud stream.
 
 ### 3.6 Store purchase assistance
 
@@ -1270,9 +1290,14 @@ to the displayed version after confirming a non-yanked wheel is published on PyP
 The uv installation reopens after a successful or failed upgrade. A packaged Windows x64 or macOS arm64/Intel app downloads
 its exact release asset, verifies the published SHA-256 and size, closes the app
 and opens the native installer or disk image; the Windows installer writes its log to `setup.log` in the
-update download folder. The interactive Windows installer
-offers to launch the installed app on its completion page. Silent installs and
-cancelled wizards skip that launch. The old desktop releases its data-directory
+update download folder. The Windows handoff requires an unelevated desktop matching
+the per-user x64 Inno registration. Otherwise the desktop gives manual instructions.
+Setup receives `/DJDUPDATE=1 /NORESTART` and a fresh PyInstaller environment for the
+restart. The previous desktop's exact `dj-digger/updates/setup.log` path under the
+data root also identifies an app handoff. One post-install entry offers to start
+the GUI on first install and launches it automatically after a successful
+interactive app update. Manual upgrades, silent installs, cancellation and
+failure skip the launch. The old desktop releases its data-directory
 lock and Windows app mutex before invoking Setup. At the next desktop startup
 a private one-use version record is compared with the running distribution;
 a cancelled or failed upgrade reports both the target and the actual version.
@@ -1515,7 +1540,14 @@ recipe targets Windows 10 1809 (build 17763, `MinVersion=10.0.17763`, the oldest
 Windows Qt 6.11–6.12 support) and Windows 11 on x64, creates Start-menu/optional desktop shortcuts and
 does not delete application data on uninstall. It sets `ChangesAssociations=yes`,
 so install and uninstall end with a shell notification that makes Explorer
-refresh cached icons; an upgrade that changes the app icon updates existing shortcuts. An installer mutex held by the desktop
+refresh cached icons; an upgrade that changes the app icon updates existing shortcuts.
+Setup identifies upgrades by its own HKCU uninstall key and existing GUI executable,
+reuses Inno's saved path, language and desktop task, and bypasses interactive
+confirmation and finish pages. First installs keep the configuration wizard.
+Setup serializes installers and reports preparation, host shutdown, copying,
+shortcut creation and completion to its log and interactive progress callback.
+Only copying reports intermediate percentages, from Inno's progress counters.
+An installer mutex held by the desktop
 prevents replacement while it runs; it is not a cross-process
 single-instance or data lock (the desktop takes its own, §6.2). The browser keeps the extension host running
 and restarts it within seconds, so install and uninstall first rename the running `dj-digger-host.exe` aside,
@@ -2179,13 +2211,40 @@ list, every item must be a mapping with `track_url`, and both `track_url` and
 
 CSV output uses a same-directory temporary and atomic replacement. An existing file
 keeps its access mode if replaced and its contents if generation fails.
-CSV is output-only in the current code: loading a `.csv` summary raises an explicit
+Summary CSV is output-only: loading a `.csv` summary raises an explicit
 export-only error. Its header is `category, artist, title,
 track_url, shop_link, bpm, key, release_year, label`, with the four newer
 columns appended so positional readers of the original five still work. YAML filenames are recognized only to
 produce the explicit unsupported legacy-format error. The `open` command
 re-derives categories from URLs rather
 than trusting old category labels.
+
+**Provider playlist CSV.** The separate worker service
+`services.playlist_csv.import_playlist_csv(db, path, provider, *, target=None, cancel=None)`
+returns a saved `CrateRecord` for Spotify, YouTube, YouTube Music or Tidal.
+It reads a regular local `.csv` file (UTF-8 with optional BOM, comma, semicolon or tab,
+quoted fields and embedded newlines). Limits are 8 MiB, 20,000 tracks, 65,536 header
+characters, 256 columns and 4,096 characters per consumed field. Headers select
+columns independently of order. English Exportify headers and their German,
+French, Italian and Spanish equivalents are recognized. Each row needs a title
+and a provider ID, Spotify track URI or supported HTTPS track/video URL.
+ID-only exports require additional metadata. References must agree. Only canonical
+URLs rebuilt from validated IDs are stored. Optional fields include artist names,
+album, version, ISRC, duration in milliseconds (explicit ms header) or seconds
+or clock time (Duration). Without explicit YouTube artists the service uses a
+Topic channel, an artist/title split or the channel. No provider requests, media,
+description links, preview links, account columns or full CSV paths are imported.
+
+New imports use `csv:<provider>:<uuid>` and the filename stem as title. An explicit
+existing CSV source of the same provider refreshes that playlist, keeping the
+title, local additions, removals, decisions and linked files. Input order and
+repeated tracks survive. The service treats a valid nonempty file as the complete
+membership supplied by the caller. It cannot detect entries omitted upstream.
+It validates before writing and checks the original record and generation at
+commit. Invalid files, detected concurrent changes and cancellation during parsing
+leave saved membership intact. `PlaylistCsvError` exposes a code and the physical
+starting line of the offending record (zero for file or target errors), without
+echoing input values.
 
 ### 8.3 URL-opening contract
 
@@ -3743,7 +3802,11 @@ They run automatically for changes to their inputs on main and pull requests, an
 Each platform checks its bundled runtime and installer before uploading the unsigned preview.
 The frozen runtime smoke
 checks that the packaged extension files and relay import, starts no browser, and
-the installer tests assert that `dj-digger-host` sits beside the GUI executable. User installation steps
+the installer tests assert that `dj-digger-host` sits beside the GUI executable.
+The Windows lifecycle check locks the host and GUI separately, tests recovery
+and browser reconnect, and recompiles the same recipe with an offline launch
+counter to check interactive upgrades, task and language retention, and restarts.
+User installation steps
 and per-app security-warning guidance live in `docs/installation.md`.
 
 On Windows x64, `scripts/update-install-windows.ps1` fast-forwards a clean branch to its
