@@ -1,7 +1,7 @@
 """Stream resolution and prepared media independent of table presentation."""
 
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Protocol
@@ -11,6 +11,27 @@ from ..soundcloud_errors import SoundCloudError
 
 LOGGER = logging.getLogger(__name__)
 MAX_ARTWORK_BYTES = 4 * 1024 * 1024
+
+@dataclass(frozen=True, slots=True)
+class PlaybackQueue:
+    """View-independent occurrence order. Copy a track only when preparing it."""
+
+    source: str
+    scope: str
+    crate_generation: str
+    generation: int
+    entries: tuple[tuple[int, Track], ...]
+    index: int
+
+    @property
+    def current(self):
+        return self.entries[self.index]
+
+    def step(self, direction):
+        index = self.index + direction
+        if direction in (-1, 1) and 0 <= index < len(self.entries):
+            return replace(self, index=index)
+
 
 class SoundCloudPlayback(Protocol):
     session: Any

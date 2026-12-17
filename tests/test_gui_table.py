@@ -360,3 +360,57 @@ def test_autosize_follows_the_field_across_moves_and_restarts(app, tmp_path, mon
             assert saved['columnOrder'][:4] == [12, 1, 0, 2]
         finally:
             shiboken6.delete(engine)
+
+
+def test_fit_leaves_room_for_status_icons_and_header_insets_in_long_languages(app, tmp_path, monkeypatch):
+    import shiboken6
+    from PySide6.QtCore import QUrl
+    from PySide6.QtQml import QQmlApplicationEngine, QQmlEngine, QQmlExpression
+    from PySide6.QtTest import QTest
+
+    from dj_digger.gui.bridge import Bridge
+
+    class PassiveBackend:
+        def __init__(self, emit):
+            pass
+
+        def submit(self, *args):
+            pass
+
+    monkeypatch.setenv('XDG_CONFIG_HOME', str(tmp_path))
+    engine = QQmlApplicationEngine()
+    bridge = Bridge(engine, backend_factory=PassiveBackend, home_path=tmp_path)
+    engine.rootContext().setContextProperty('desktop', bridge)
+    engine.rootContext().setContextProperty('systemLanguage', 'en')
+    engine.load(QUrl.fromLocalFile(str(Path('dj_digger/gui/qml/Main.qml').resolve())))
+    try:
+        window = engine.rootObjects()[0]
+
+        def qml(expression):
+            result = QQmlExpression(QQmlEngine.contextForObject(window), window, expression)
+            value, _ = result.evaluate()
+            assert not result.hasError(), result.error().toString()
+            return value
+
+        window.setWidth(1800)
+        # Short titles and no genre: the title and Genre headers (sorted, with the arrow) are their columns' widest text.
+        bridge.receive('view', dict(source='playlist', title='Set', local=False, rows=[row('a', 'T'), dict(row('b', 'T'), status='skip')], generation=1))
+        bridge.table.update_progress({'a': -1})
+        bridge.table.sortBy(3)
+        for language in ('de', 'pl', 'it'):
+            bridge.language(language)
+            QTest.qWait(80)
+            qml('measureColumns(); fitAllColumns()')
+            QTest.qWait(80)
+            # The status text starts past the 25 px icon slot, so the longest one ("✗ Fehlgeschlagen") still fits whole.
+            cells = json.loads(qml('JSON.stringify(Array.from(table.contentItem.children).filter(c => c.column === 0 && c.visible)'
+                                   '.map(c => Array.from(c.children).find(l => l.elide !== undefined && l.visible))'
+                                   '.map(l => [l.text, l.implicitWidth, l.width]))'))
+            assert {text for text, _, _ in cells} == {bridge.table.text(r, 'status') for r in bridge.table.visible}
+            assert all(needed <= width for _, needed, width in cells), (language, cells)
+            headers = json.loads(qml('JSON.stringify([0, 2, 3].map(c => header.itemAtCell(Qt.point(c, 0)).children[0])'
+                                     '.map(l => [l.text, l.implicitWidth, l.width]))'))
+            assert all(needed <= width for _, needed, width in headers), (language, headers)
+    finally:
+        bridge.language('en')
+        shiboken6.delete(engine)

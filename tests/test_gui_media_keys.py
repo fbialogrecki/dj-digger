@@ -191,15 +191,20 @@ def test_backend_session_lifecycle(backend, monkeypatch):  # noqa: F811
         await command(1, 'stop')
         assert player.playing
 
-        # A different view can remove an adjacent track without changing the session.
-        worker.rows.pop()
+        # Opening a different view leaves the original queue intact.
+        hidden = worker.rows.pop()
         worker.send('rows', {})
-        assert updates[-1] == dict(first, previous=False)
+        assert updates[-1] == first
         await command(3, 'previous')
+        assert player.loaded.track.key == tracks[0].key  # unavailable, no wrap
+        failures.clear()
+        await command(3, 'previous')
+        assert player.loaded.track.key == hidden.track.key
+        await command(3, 'next')
         assert player.loaded.track.key == tracks[0].key
         before = len(updates)
         ended()
-        await wait_for(lambda: updates[-1].get('track') not in (0, first['track']))
+        await wait_for(lambda: updates[-1].get('track') not in (0, updates[before - 1]['track']))
         assert all(update.get('epoch') == 3 for update in updates[before:])
         assert updates[-1]['playing'] and not updates[-1]['next'] and updates[-1]['previous']
         ended()
@@ -212,6 +217,7 @@ def test_backend_session_lifecycle(backend, monkeypatch):  # noqa: F811
         await wait_for(lambda: updates[-1] == {})
         assert 'PRIVATE' not in str(updates)
 
+        worker.rows.append(hidden)
         await select(0)
         assert updates[-1]['epoch'] == 5
         for index, op in enumerate(('next', 'previous')):
@@ -230,6 +236,91 @@ def test_backend_session_lifecycle(backend, monkeypatch):  # noqa: F811
         await wait_for(lambda: updates[-1] == {})
 
     asyncio.run_coroutine_threadsafe(exercise(), worker.loop).result(timeout=13)
+
+
+def test_queue_occurrences_replacement_and_stale_preparation(backend, monkeypatch):  # noqa: F811
+    from types import SimpleNamespace
+
+    from dj_digger.models import Track
+    from dj_digger.rows import Row
+    from dj_digger.services.playback import Prepared, Stream
+
+    worker, _ = backend
+    player = worker.services.player
+    seen, attempts, closed = [], [], []
+    a, b, c, missing = [Track(str(i), '', id=i, local_path=f'/fixture/{i}') for i in range(1, 5)]
+    worker.rows = [Row(i, track, []) for i, track in enumerate([a, b, c, a, missing])]
+    worker.record = SimpleNamespace(source='one', scope='scope1')
+    device = SimpleNamespace(start=lambda _: None, close=lambda: None)
+    monkeypatch.setattr(player, '_miniaudio', object())
+    monkeypatch.setattr(player, '_device_for', lambda *args: device)
+    monkeypatch.setattr(player, '_open_stream', lambda *_: iter(()))
+    monkeypatch.setattr(worker, 'load_waveform', lambda *_: asyncio.sleep(0))
+    monkeypatch.setattr(worker, 'load_artwork', lambda *_: asyncio.sleep(0))
+    monkeypatch.setattr(worker, 'emit', lambda kind, data: seen.append((kind, data)) if kind.startswith('queue') else None)
+
+    async def exercise():
+        entered, release = asyncio.Event(), asyncio.Event()
+
+        async def prepare(track):
+            attempts.append(track.key)
+            if track.key == missing.key:
+                raise ValueError()
+            if track.key == c.key:
+                entered.set()
+                await release.wait()
+            source = SimpleNamespace(close=lambda: closed.append(track.key))
+            return Prepared(track, Stream('fixture', duration=180), source)
+
+        monkeypatch.setattr(worker, 'prepare_track', prepare)
+        request = dict(keys=[a.key], generation=0, order=[a.key, a.key, missing.key, b.key, c.key],
+                       positions=[4, 1, 5, 2, 3], position=0)
+        await worker.action_play(request)
+        token = worker.queue_position_token()
+        assert token and token == worker.queue_position_token()
+        worker.queue_token = token, time.monotonic() - 1
+        assert worker.queue_position_token() != token
+        token = worker.queue_position_token()
+        await worker.action_step({'direction': 1})
+        assert player.playing and worker.queue_position_token() != token
+        assert seen.pop() == ('queueAdvanced', dict(generation=0, source='one', previousKey=a.key,
+                                                    previousPosition=4, key=a.key, position=1))
+        await worker.action_step({'direction': 1})
+        assert attempts == [a.key, a.key, missing.key, b.key]
+        assert seen[0] == ('queueUnavailable', dict(key=missing.key, position=5))
+        assert seen[1][1]['previousPosition'] == 1 and seen[1][1]['position'] == 2
+        seen.clear()
+        # Explicitly choosing the second copy also works without the optional position array.
+        await worker.action_play(dict(generation=0, order=[a.key, b.key, a.key, c.key],
+                                      keys=[a.key], position=2))
+        assert worker.play_queue.current[0] == 4
+        worker.new_view()
+        worker.record = SimpleNamespace(source='two', scope='scope2')
+        worker.rows = [Row(0, a, [])]
+        await worker.action_remote({'op': 'prev'})
+        assert player.loaded.track.key == b.key and not seen
+        assert worker.play_queue.scope == 'scope1'
+        await worker.action_remote({'op': 'next'})
+        assert player.loaded.track.key == a.key and not seen
+        old = worker.play_queue
+        player._offset = 175
+        async with asyncio.timeout(2):
+            await entered.wait()  # ticker is prefetching C, despite a different visible list
+        pending = asyncio.create_task(worker.action_step({'direction': 1}))
+        await asyncio.sleep(0)
+        assert worker.play_loading and attempts[-2:] == [c.key, c.key]
+        await worker.action_play(dict(keys=[a.key], generation=1))
+        assert player.playing and worker.play_queue.scope == 'scope2'
+        assert worker.play_queue is not old and not worker.step_target(1)
+        release.set()
+        await asyncio.gather(pending, worker.prefetch_task)
+        assert closed.count(c.key) == 2 and worker.prepared is None
+        monkeypatch.setattr(worker.services.state.db, 'crate_generation', lambda _: 'recreated')
+        assert worker.queue_position_token() is None
+        await worker.action_transport({'operation': 'stop'})
+        assert worker.play_queue is None and not seen
+
+    asyncio.run_coroutine_threadsafe(exercise(), worker.loop).result(timeout=6)
 
 
 @pytest.mark.parametrize('command,old_id,new_id', [('next', 11, 12), ('previous', 12, 11)])

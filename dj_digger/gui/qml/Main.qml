@@ -266,7 +266,9 @@ ApplicationWindow {
     function columnVisible(column) { return columnAvailable(column) && hiddenColumns.indexOf(column) < 0 }
     // Width of the widest visible value (or the header) in a column, in cell pixels.
     function contentWidth(column) {
-        let width = Math.max(40, fitMetrics.advanceWidth(desktop.model.headerName(column) + " ▲") + 10)
+        // Header and cell text sit 7 px from both edges, past the 25 px icon slot in Status and the title.
+        let inset = column === 0 || column === titleColumn ? 32 : 14
+        let width = Math.max(40, fitMetrics.advanceWidth(desktop.model.headerName(column) + " ▲") + inset)
         for (let text of desktop.model.columnTexts(column)) {
             let needed
             if (column === 9) {
@@ -276,7 +278,7 @@ ApplicationWindow {
             } else if (column === 4 || column === 5) {
                 needed = chipMetrics.advanceWidth(text) + 26
             } else {
-                needed = cellMetrics.advanceWidth(text) + (column === titleColumn ? 52 : 14)
+                needed = cellMetrics.advanceWidth(text) + (column === titleColumn ? 52 : inset)
             }
             width = Math.max(width, needed)
         }
