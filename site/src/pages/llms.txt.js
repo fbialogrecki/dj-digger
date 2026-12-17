@@ -6,7 +6,7 @@ export const GET = ({ site }) => {
   return new Response(
     `# dj-digger
 
-> dj-digger is a free, open-source (Apache 2.0), local-first crate-digging app for DJs on Windows, macOS and Linux. It imports whole SoundCloud playlists, likes, reposts and artist profiles into a library you can audition, remembers which tracks you got or skipped, and finds where to buy each track (Bandcamp, Beatport, Traxsource, Juno Download, Apple, record shops) or download it free through gates such as Hypeddit, ToneDen, GateRush and Droploud. It runs on your computer: no account, no dj-digger server.
+> dj-digger is a free, open-source (Apache 2.0), local-first crate-digging app for DJs on Windows, macOS and Linux. It imports whole SoundCloud playlists, likes, reposts and artist profiles into a library you can audition, remembers which tracks you got or skipped, and finds where to buy each track (Bandcamp, Beatport, Traxsource, Juno Download, Apple, record shops) or download it free through gates such as Hypeddit, GateRush and Droploud. It runs on your computer: no account, no dj-digger server.
 
 The Python package is \`dj-sc-digger\`; the unrelated PyPI package named "dj-digger" is not this project.
 

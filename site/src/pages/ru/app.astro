@@ -20,17 +20,18 @@ import library from "../../assets/screenshots/ru/crops/library.png";
 import exportDialog from "../../assets/screenshots/ru/crops/export.png";
 
 const description =
-  "Импортируй плейлисты, лайки и профили SoundCloud целиком, слушай с BPM и тональностью, отмечай, что у тебя есть, проходи страницы скачивания Hypeddit и ToneDen, экспортируй под свои деки.";
+  "Импортируй плейлисты, лайки и профили SoundCloud целиком, слушай с BPM и тональностью, отмечай, что у тебя есть, проходи страницы скачивания Hypeddit, экспортируй под свои деки.";
 ---
 
 <Base title="Десктопное приложение: плейлисты SoundCloud в библиотеку диджея · dj-digger" description={description} label="app">
   <Track hero sub id="overview" title="Весь цикл">
     <Fragment slot="heading">Весь цикл диггинга в одном окне</Fragment>
-    <p class="lede">Каждая картинка на этой странице — настоящее приложение на демо-данных.</p>
+    <p class="lede">Собирай, слушай, решай, покупай и экспортируй, не выходя из одного окна. Каждая картинка здесь — настоящее приложение на демо-данных.</p>
     <div class="cta">
       <a class="button primary" href="/ru/download/"><Icon name="download-simple" />Скачать</a>
     </div>
     <Shot
+      wide
       src={mainWindow}
       eager
       alt="Главное окно dj-digger. На боковой панели три плейлиста SoundCloud, выбран Late Night Selects, а под ними папки «Загрузки» и «Музыка». Плеер вверху показывает Drift Away от JMHBM на 1:21 из 3:01 со сгенерированной обложкой-пластинкой и пурпурной формой волны. Ниже поле поиска, кнопки магазинов (Bandcamp 4, Beatport 3, Hypeddit 3, Traxsource 1, Juno Download 1), фильтр статуса и таблица из 14 треков, у каждого статус, исполнитель, название, жанр, год, лейбл, длительность и значок магазина."
@@ -85,7 +86,7 @@ const description =
     </ul>
   </Track>
 
-  <Track id="acquire" title="Получить" heading="Купи или скачай бесплатно: самый безопасный путь к каждому треку">
+  <Track id="acquire" title="Получить" heading="Купи или скачай бесплатно">
     <p class="lede">Три пути к файлу. У каждого сказано, что остаётся за тобой.</p>
 
     <div class="movement stack">
@@ -108,7 +109,7 @@ const description =
     <div class="movement stack">
       <h3>Страницы скачивания — пройдены</h3>
       <p class="copy">
-        Страницы скачивания Hypeddit, ToneDen, GateRush и Droploud, где за скачивание нужно подписаться, проходятся
+        Страницы скачивания Hypeddit, GateRush и Droploud, где за скачивание нужно подписаться, проходятся
         через их собственные механизмы скачивания. Если странице нужен браузер, расширение незаметно проходит её шаги, и
         файл приходит в приложение. Социальные шаги подчиняются параметру <em>«Разрешить социальные действия»</em> в
         настройках, по умолчанию он включён; выключи его, и такие страницы останутся ручными.
@@ -138,7 +139,7 @@ const description =
     </div>
   </Track>
 
-  <Track id="prepare" title="Подготовить" heading="Готово для дек: файлы, которые читают твои CDJ и XDJ">
+  <Track id="prepare" title="Подготовить" heading="Файлы, которые читают твои CDJ и XDJ">
     <p class="lede">Папки на диске открываются в той же таблице и покидают её копиями, которые читают твои деки.</p>
 
     <div class="movement stack">
@@ -194,7 +195,7 @@ const description =
   }
   .beside-grid {
     display: grid;
-    gap: 2rem;
+    gap: var(--s-6);
   }
   /* The figure is rendered by <Shot>, outside this page's scope. */
   .beside :global(.shot) {
@@ -209,14 +210,14 @@ const description =
 
   /* What each way to a track leaves to you: a margin note, not an alert. */
   .manual {
-    max-width: 38rem;
-    padding-left: 0.9rem;
+    max-width: 36rem;
+    padding-left: var(--s-4);
     border-left: 2px solid var(--edge);
     color: var(--muted);
   }
   .manual strong {
     display: block;
-    margin-bottom: 0.15rem;
+    margin-bottom: var(--s-1);
     color: var(--fg);
   }
 </style>

@@ -81,6 +81,7 @@
     "free": "Gratuito e open source, Apache 2.0.",
     "site": "Sito",
     "project": "Progetto",
+    "guides": "Guide",
     "privacy": "Informativa sulla privacy",
     "license": "Licenza",
     "madeBy": "Fatto da",
@@ -107,7 +108,7 @@
   },
   "flow": {
     "title": "Dove vanno i dati dell'estensione",
-    "desc": "Un riquadro, il tuo computer, contiene l'app desktop dj-digger e il tuo browser con l'estensione dj-digger. App ed estensione sono unite dal native messaging, il loro unico canale. Le uniche frecce che escono dal riquadro vanno dalle schede che l'estensione ha aperto per l'app a cinque siti: Hypeddit, ToneDen, Bandcamp, Beatport e SoundCloud. Fuori c'è un riquadro per lo sviluppatore, senza frecce: lì non viene inviato nulla.",
+    "desc": "Un riquadro, il tuo computer, contiene l'app desktop dj-digger e il tuo browser con l'estensione dj-digger. App ed estensione sono unite dal native messaging, il loro unico canale. Le uniche frecce che escono dal riquadro vanno dalle schede che l'estensione ha aperto per l'app a quattro siti: Hypeddit, Bandcamp, Beatport e SoundCloud. Fuori c'è un riquadro per lo sviluppatore, senza frecce: lì non viene inviato nulla.",
     "computer": "Il tuo computer",
     "app": "app dj-digger",
     "appNote": "invia i passi al browser",

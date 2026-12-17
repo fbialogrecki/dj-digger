@@ -81,6 +81,7 @@
     "free": "Libre et gratuit, sous licence Apache 2.0.",
     "site": "Site",
     "project": "Projet",
+    "guides": "Guides",
     "privacy": "Politique de confidentialité",
     "license": "Licence",
     "madeBy": "Créé par",
@@ -107,7 +108,7 @@
   },
   "flow": {
     "title": "Où vont les données de l'extension",
-    "desc": "Un cadre, votre ordinateur, contient l'application de bureau dj-digger et votre navigateur avec l'extension dj-digger. L'application et l'extension sont reliées par la messagerie native, leur seul canal. Les seules flèches qui sortent du cadre partent des onglets que l'extension a ouverts pour l'application vers cinq sites : Hypeddit, ToneDen, Bandcamp, Beatport et SoundCloud. Un cadre pour le développeur se trouve à l'extérieur, sans flèche : rien ne lui est envoyé.",
+    "desc": "Un cadre, votre ordinateur, contient l'application de bureau dj-digger et votre navigateur avec l'extension dj-digger. L'application et l'extension sont reliées par la messagerie native, leur seul canal. Les seules flèches qui sortent du cadre partent des onglets que l'extension a ouverts pour l'application vers quatre sites : Hypeddit, Bandcamp, Beatport et SoundCloud. Un cadre pour le développeur se trouve à l'extérieur, sans flèche : rien ne lui est envoyé.",
     "computer": "Votre ordinateur",
     "app": "Appli dj-digger",
     "appNote": "pilote le navigateur",

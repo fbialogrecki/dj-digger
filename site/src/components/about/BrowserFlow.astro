@@ -82,7 +82,7 @@ const rows = [
     fill: var(--fg);
   }
   .note {
-    font-size: 11px;
+    font-size: 12px;
     fill: var(--muted);
   }
   .chip {
@@ -115,5 +115,17 @@ const rows = [
   }
   .tip-edge {
     fill: var(--edge);
+  }
+  /* The one channel carries a signal: a dash runs along it (off with reduced motion). */
+  @media (prefers-reduced-motion: no-preference) {
+    .link {
+      stroke-dasharray: 6 4;
+      animation: signal 1s linear infinite;
+    }
+  }
+  @keyframes signal {
+    to {
+      stroke-dashoffset: -20;
+    }
   }
 </style>

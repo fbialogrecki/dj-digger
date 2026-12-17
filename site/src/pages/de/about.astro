@@ -26,7 +26,7 @@ const release = `${repo}/blob/v${version}`;
     <p class="copy">Alles läuft auf deinem Computer. Es gibt keinen dj-digger-Server und kein Konto.</p>
     <HowItWorks
       title="So funktioniert dj-digger"
-      desc="Eine SoundCloud-Playlist geht in die dj-digger-App auf deinem Computer. Die App sammelt die ganze Liste über die SoundCloud-API, merkt sich deine Entscheidungen in einer lokalen Datenbank und gleicht deine Musikordner ab. Sie führt zu Shop-Links, nach Shop sortiert, etwa Bandcamp, Beatport und Traxsource, zu Download-Gates bei Hypeddit und ToneDen und zu Kopien, exportiert für deine Decks."
+      desc="Eine SoundCloud-Playlist geht in die dj-digger-App auf deinem Computer. Die App sammelt die ganze Liste über die SoundCloud-API, merkt sich deine Entscheidungen in einer lokalen Datenbank und gleicht deine Musikordner ab. Sie führt zu Shop-Links, nach Shop sortiert, etwa Bandcamp, Beatport und Traxsource, zu Download-Gates bei Hypeddit und zu Kopien, exportiert für deine Decks."
       playlist="SoundCloud-Playlist"
       computer="Dein Computer"
       app="dj-digger-App"
@@ -37,7 +37,7 @@ const release = `${repo}/blob/v${version}`;
       ]}
       outs={[
         ["Shop-Links", "Bandcamp, Beatport, Traxsource und mehr"],
-        ["Download-Gates", "Hypeddit, ToneDen"],
+        ["Download-Gates", "Hypeddit"],
         ["Deine Decks", "exportierte Kopien für deine Player"],
       ]}
     />
@@ -47,7 +47,7 @@ const release = `${repo}/blob/v${version}`;
     <p class="copy">Bei einem Gate oder Warenkorb schickt die App jeden Schritt an die Erweiterung, die nur in den Tabs arbeitet, die sie geöffnet hat.</p>
     <BrowserFlow
       title="App und Erweiterung bei Gates und Warenkörben"
-      desc="Die dj-digger-App und die dj-digger-Erweiterung sind über Native Messaging verbunden, ihren einzigen Kanal. Die Erweiterung arbeitet nur in Tabs, die sie geöffnet hat: Bei SoundCloud meldet sie die App an, bei Hypeddit und ToneDen schließt sie das Gate ab und die Datei geht an die App, bei Bandcamp und Beatport legt sie deine Auswahl in deinen Warenkorb. Ein Tab auf dem Weg zu einer Checkout- oder Zahlungsseite wird geschlossen; den Warenkorb-Tab prüfst und bezahlst du selbst."
+      desc="Die dj-digger-App und die dj-digger-Erweiterung sind über Native Messaging verbunden, ihren einzigen Kanal. Die Erweiterung arbeitet nur in Tabs, die sie geöffnet hat: Bei SoundCloud meldet sie die App an, bei Hypeddit schließt sie das Gate ab und die Datei geht an die App, bei Bandcamp und Beatport legt sie deine Auswahl in deinen Warenkorb. Ein Tab auf dem Weg zu einer Checkout- oder Zahlungsseite wird geschlossen; den Warenkorb-Tab prüfst und bezahlst du selbst."
       app="dj-digger-App"
       appNote="sendet jeden Schritt"
       native="Native Messaging"
@@ -55,7 +55,7 @@ const release = `${repo}/blob/v${version}`;
       extension="dj-digger-Erweiterung"
       extensionNote="nur in Tabs, die sie geöffnet hat"
       signin={["SoundCloud", "meldet die App an"]}
-      gates={["Hypeddit, ToneDen", "schließt das Gate ab, Datei an die App"]}
+      gates={["Hypeddit", "schließt das Gate ab, Datei an die App"]}
       cart={["Bandcamp, Beatport", "legt deine Auswahl in den Warenkorb"]}
       closed="Checkout, Zahlung: Tab geschlossen"
       yours="Warenkorb-Tab: du prüfst und zahlst"
@@ -110,7 +110,7 @@ const release = `${repo}/blob/v${version}`;
   .split {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
-    gap: 2.5rem;
+    gap: var(--s-7);
     align-items: center;
   }
   .sources dd {

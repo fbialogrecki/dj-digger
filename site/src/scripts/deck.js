@@ -105,7 +105,7 @@ for (const button of document.querySelectorAll("[data-copy]")) {
 
 // On desktop these same controls are always part of the header.
 const menu = document.querySelector("#site-menu");
-const wideHeader = matchMedia("(min-width: 53rem)");
+const wideHeader = matchMedia("(min-width: 56rem)");
 function layoutMenu() {
   menu.toggleAttribute("popover", !wideHeader.matches);
 }

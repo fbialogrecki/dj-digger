@@ -7,6 +7,7 @@ import Track from "../../components/Track.astro";
 import collect from "../../assets/screenshots/pl/crops/collect.png";
 import decisions from "../../assets/screenshots/pl/crops/decisions.png";
 import panelJob from "../../assets/screenshots/extension-panel-job.png";
+import panel from "../../assets/screenshots/extension-panel.png";
 import libraryWindow from "../../assets/screenshots/pl/desktop-local-library.png";
 import playerWindow from "../../assets/screenshots/pl/desktop-player.png";
 import decisionsWindow from "../../assets/screenshots/pl/desktop-crates-decisions.png";
@@ -40,9 +41,9 @@ const loop = [
 
 <Base title="dj-digger: darmowa aplikacja do digowania z SoundCloud" description={description}>
   <section class="hero" id="start" aria-labelledby="start-title">
-    <h1 id="start-title">Od playlisty w SoundCloud do plików na Twoich deckach</h1>
+    <h1 id="start-title">Aplikacja do digowania w SoundCloud dla DJ-ów</h1>
     <p class="lede">
-      <strong>dj-digger</strong> to darmowa, otwartoźródłowa aplikacja dla DJ-ów. Zaimportuj playlistę lub polubienia, odsłuchaj utwory i zaznacz te, które już masz. Jeśli artysta podał link do sklepu lub darmowego pobrania, otworzysz go z tej samej listy.
+      <strong>dj-digger</strong> prowadzi playlistę z SoundCloud albo Twoje polubienia aż do plików na deckach. Odsłuchaj każdy utwór, zaznacz, co już masz, i otwórz link artysty do sklepu albo darmowego pobrania z tej samej listy.
     </p>
     <div class="cta">
       <a class="button primary" href="/pl/download/"><Icon name="download-simple" />Pobierz</a>
@@ -59,7 +60,7 @@ const loop = [
       one at a time. Everywhere else, and without the CSS below, three stacked steps. */}
   <section id="loop" class="loop" aria-labelledby="loop-title">
     <div class="stage stack">
-      <h2 id="loop-title">Jedna pętla, od początku do końca</h2>
+      <h2 id="loop-title">Trzy kroki od playlisty do plików</h2>
       <ol class="meter" aria-hidden="true">
         {loop.map((step) => <li>{step.name}</li>)}
       </ol>
@@ -83,6 +84,7 @@ const loop = [
 
   <Track id="app" title="Aplikacja desktopowa">
     <Shot
+      wide
       src={libraryWindow}
       alt="Okno główne dj-digger na lokalnym folderze Digging 2026: odtwarzacz na utworze Drift Away w wykonaniu JMHBM na 1:27 z 3:01 i siedem utworów z wartościami BPM od 120 do 130 oraz tonacjami takimi jak 9A, 8A i 5A."
     />
@@ -96,14 +98,19 @@ const loop = [
   </Track>
 
   <Track id="extension" title="Rozszerzenie przeglądarki">
-    <p class="copy">
-      W Twoim własnym Chrome, Edge albo Brave przechodzi bramki pobierania, wypełnia koszyki w sklepach i umieszcza
-      odtwarzacz na pasku narzędzi.
-    </p>
-    <div class="cta"><a class="button" href="/pl/extension/"><Icon name="puzzle-piece" />Poznaj rozszerzenie</a></div>
+    <div class="with-shot">
+      <div class="stack">
+      <p class="copy">
+        W Twoim własnym Chrome, Edge albo Brave przechodzi bramki pobierania, wypełnia koszyki w sklepach i umieszcza
+        odtwarzacz na pasku narzędzi.
+      </p>
+      <div class="cta"><a class="button" href="/pl/extension/"><Icon name="puzzle-piece" />Poznaj rozszerzenie</a></div>
+      </div>
+      <Shot src={panel} sizes="13rem" alt="Panel dj-digger na pasku narzędzi odtwarza Drift Away w wykonaniu JMHBM: płyta na okładce, pasek przewijania na 1:25 z 3:01 oraz przyciski poprzedni, pauza i następny." />
+    </div>
   </Track>
 
-  <Track id="trust" title="U Ciebie i uczciwie" heading="Działa u Ciebie i uczciwie mówi o ograniczeniach">
+  <Track id="trust" title="Co zostaje u Ciebie">
     <ul class="ticks">
       <li>Twoje playlisty i decyzje zostają na Twoim komputerze.</li>
       <li>Nigdy nie płaci ani nie finalizuje zakupu za Ciebie.</li>
@@ -117,16 +124,27 @@ const loop = [
   </Track>
 </Base>
 
+<script>
+  // The pinned scene's step names: a click scrolls to that step's share of the section.
+  const loop = document.getElementById("loop");
+  loop?.querySelectorAll(".meter li").forEach((step, i, all) =>
+    step.addEventListener("click", () => {
+      const run = loop.offsetHeight - innerHeight;
+      scrollTo({ top: loop.offsetTop + (run * (i + 0.5)) / all.length, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    }),
+  );
+</script>
+
 <style>
   /* ---------- the loop: three stacked steps by default ---------- */
   .meter {
     display: none;
   }
   .text > * + * {
-    margin-top: 0.5rem;
+    margin-top: var(--s-2);
   }
   .media {
-    margin-top: 1.2rem;
+    margin-top: var(--s-4);
     container-type: inline-size;
   }
   /* Each shot keeps its own shape; the frame sits on the image so it hugs narrow and wide shots alike.
@@ -149,14 +167,14 @@ const loop = [
   }
   .media :global(.shot a) {
     width: fit-content;
-    border-radius: 12px;
+    border-radius: var(--r-card);
   }
   .media :global(.shot img) {
     width: min(100cqw, 26rem * var(--ar));
     height: auto;
     object-fit: contain;
     border: 1px solid var(--line);
-    border-radius: 12px;
+    border-radius: var(--r-card);
     background: var(--panel);
   }
 
@@ -178,14 +196,20 @@ const loop = [
       .meter {
         display: grid;
         grid-template-columns: repeat(3, 1fr);
-        gap: 0.6rem;
-        font: 500 0.72rem var(--mono);
+        gap: var(--s-3);
+        font: 400 var(--fs-sm)/1.43 var(--mono);
         color: var(--muted);
       }
+      /* A click on a step's name scrolls to it (the script below); keyboard users tab through the steps. */
       .meter li {
         position: relative;
-        padding-top: 0.7rem;
+        padding-top: var(--s-3);
+        cursor: pointer;
         animation: loop-now 1ms linear both;
+      }
+      .meter li:hover {
+        text-decoration: underline;
+        text-underline-offset: 0.2em;
       }
       .meter li::before,
       .meter li::after {
@@ -204,7 +228,7 @@ const loop = [
       .steps {
         display: grid;
         grid-template-rows: auto minmax(0, 1fr);
-        row-gap: 1.2rem;
+        row-gap: var(--s-5);
       }
       /* All three share one cell; subgrid gives every step the tallest text, so the images never jump. */
       .steps > li {
@@ -212,6 +236,7 @@ const loop = [
         grid-area: 1 / 1 / 3 / 2;
         display: grid;
         grid-template-rows: subgrid;
+        margin-top: 0;
         padding-top: 0;
         border-top: 0;
         animation: loop-step 1ms linear both;
@@ -223,16 +248,24 @@ const loop = [
         animation-name: loop-last;
       }
       .steps h3 {
-        font-size: 1.5rem;
+        font-size: var(--fs-xl);
       }
+      /* One frame for all three steps, so the stage keeps its size whatever the picture's shape;
+         each picture sits whole in its middle. */
       .media {
+        display: grid;
+        place-items: center;
         margin-top: 0;
+        padding: var(--s-5);
+        border: 1px solid var(--line);
+        border-radius: var(--r-card);
+        background: var(--panel);
         container-type: size;
       }
-      /* The whole image fits the stage: as wide as the column allows, never taller than the cell. */
       .media :global(.shot img) {
         width: min(100cqw, (100cqh - 2px) * var(--ar));
         max-height: calc(100cqh - 2px);
+        border-radius: var(--r-key);
       }
       /* A keyboard user tabbing to a step that is not showing gets that step, on top. */
       .steps > li:has(:focus-visible) {

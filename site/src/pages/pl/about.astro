@@ -26,7 +26,7 @@ const release = `${repo}/blob/v${version}`;
     <p class="copy">Wszystko działa na Twoim komputerze. Nie ma serwera dj-digger ani konta.</p>
     <HowItWorks
       title="Jak działa dj-digger"
-      desc="Playlista z SoundCloud trafia do aplikacji dj-digger na Twoim komputerze. Aplikacja zbiera całą listę przez API SoundCloud, pamięta Twoje decyzje w lokalnej bazie danych i dopasowuje Twoje foldery z muzyką. Prowadzi do linków posortowanych według sklepów, takich jak Bandcamp, Beatport i Traxsource, do bramek pobierania w Hypeddit i ToneDen oraz do kopii wyeksportowanych pod Twoje decki."
+      desc="Playlista z SoundCloud trafia do aplikacji dj-digger na Twoim komputerze. Aplikacja zbiera całą listę przez API SoundCloud, pamięta Twoje decyzje w lokalnej bazie danych i dopasowuje Twoje foldery z muzyką. Prowadzi do linków posortowanych według sklepów, takich jak Bandcamp, Beatport i Traxsource, do bramek pobierania w Hypeddit oraz do kopii wyeksportowanych pod Twoje decki."
       playlist="Playlista SoundCloud"
       computer="Twój komputer"
       app="Aplikacja dj-digger"
@@ -37,7 +37,7 @@ const release = `${repo}/blob/v${version}`;
       ]}
       outs={[
         ["Linki do sklepów", "Bandcamp, Beatport, Traxsource i inne"],
-        ["Bramki pobierania", "Hypeddit, ToneDen"],
+        ["Bramki pobierania", "Hypeddit"],
         ["Twoje decki", "kopie wyeksportowane pod odtwarzacze"],
       ]}
     />
@@ -47,7 +47,7 @@ const release = `${repo}/blob/v${version}`;
     <p class="copy">Przy bramce albo koszyku aplikacja wysyła każdy krok do rozszerzenia, które działa tylko w kartach, które samo otworzyło.</p>
     <BrowserFlow
       title="Aplikacja i rozszerzenie przy bramkach i koszykach"
-      desc="Aplikację dj-digger i rozszerzenie dj-digger łączy native messaging, ich jedyny kanał. Rozszerzenie działa tylko w kartach, które otworzyło: w SoundCloud loguje aplikację, w Hypeddit i ToneDen kończy bramkę, a plik trafia do aplikacji, w Bandcamp i Beatport dodaje Twój wybór do koszyka. Karta zmierzająca do kasy lub strony płatności zostaje zamknięta; kartę koszyka sprawdzasz i opłacasz Ty."
+      desc="Aplikację dj-digger i rozszerzenie dj-digger łączy native messaging, ich jedyny kanał. Rozszerzenie działa tylko w kartach, które otworzyło: w SoundCloud loguje aplikację, w Hypeddit kończy bramkę, a plik trafia do aplikacji, w Bandcamp i Beatport dodaje Twój wybór do koszyka. Karta zmierzająca do kasy lub strony płatności zostaje zamknięta; kartę koszyka sprawdzasz i opłacasz Ty."
       app="Aplikacja dj-digger"
       appNote="wysyła każdy krok"
       native="Native messaging"
@@ -55,7 +55,7 @@ const release = `${repo}/blob/v${version}`;
       extension="Rozszerzenie dj-digger"
       extensionNote="tylko w kartach, które otworzyło"
       signin={["SoundCloud", "loguje aplikację"]}
-      gates={["Hypeddit, ToneDen", "kończy bramkę, plik do aplikacji"]}
+      gates={["Hypeddit", "kończy bramkę, plik do aplikacji"]}
       cart={["Bandcamp, Beatport", "dodaje Twój wybór do koszyka"]}
       closed="Kasa lub płatność: karta zamknięta"
       yours="Karta koszyka: sprawdzasz i płacisz"
@@ -110,7 +110,7 @@ const release = `${repo}/blob/v${version}`;
   .split {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
-    gap: 2.5rem;
+    gap: var(--s-7);
     align-items: center;
   }
   .sources dd {

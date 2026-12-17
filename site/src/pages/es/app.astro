@@ -20,17 +20,18 @@ import library from "../../assets/screenshots/es/crops/library.png";
 import exportDialog from "../../assets/screenshots/es/crops/export.png";
 
 const description =
-  "Importa playlists, likes y perfiles completos de SoundCloud, escucha con BPM y tonalidad, marca lo que ya tienes, completa gates de Hypeddit y ToneDen y exporta para tus decks.";
+  "Importa playlists, likes y perfiles completos de SoundCloud, escucha con BPM y tonalidad, marca lo que ya tienes, completa gates de Hypeddit y exporta para tus decks.";
 ---
 
 <Base title="App de escritorio: de playlists de SoundCloud a tu biblioteca DJ · dj-digger" description={description} label="app">
   <Track hero sub id="overview" title="Todo el ciclo">
     <Fragment slot="heading">Todo el ciclo del digging en una sola ventana</Fragment>
-    <p class="lede">Cada imagen de esta página es la app real, con datos de demostración.</p>
+    <p class="lede">Recopila, escucha, decide, compra y exporta sin salir de una ventana. Cada imagen de aquí es la app real, con datos de demostración.</p>
     <div class="cta">
       <a class="button primary" href="/es/download/"><Icon name="download-simple" />Descargar</a>
     </div>
     <Shot
+      wide
       src={mainWindow}
       eager
       alt="La ventana principal de dj-digger. Una barra lateral muestra tres playlists de SoundCloud, con Late Night Selects seleccionada, sobre las carpetas Descargas y Música. El reproductor, arriba, muestra Drift Away de JMHBM en 1:21 de 3:01, con una portada de disco generada y una forma de onda magenta. Debajo, un campo de búsqueda, píldoras de tiendas (Bandcamp 4, Beatport 3, Hypeddit 3, Traxsource 1, Juno Download 1), un filtro de estado y una tabla de 14 pistas, cada una con estado, artista, título, género, año, sello, duración y un distintivo de tienda."
@@ -85,7 +86,7 @@ const description =
     </ul>
   </Track>
 
-  <Track id="acquire" title="Conseguir" heading="Cómprala o descárgala gratis: la forma más segura de llegar a cada pista">
+  <Track id="acquire" title="Conseguir" heading="Cómprala o descárgala gratis">
     <p class="lede">Tres caminos hasta el archivo. Cada uno dice qué queda en tus manos.</p>
 
     <div class="movement stack">
@@ -107,7 +108,7 @@ const description =
     <div class="movement stack">
       <h3>Gates de descarga, resueltos</h3>
       <p class="copy">
-        Los gates de «sigue para descargar» de Hypeddit, ToneDen, GateRush y Droploud se resuelven con sus propios
+        Los gates de «sigue para descargar» de Hypeddit, GateRush y Droploud se resuelven con sus propios
         flujos de descarga. Cuando un gate necesita el navegador, la extensión recorre sus pasos sin que lo veas y el
         archivo llega a la app. Los pasos sociales dependen de <em>Permitir acciones sociales</em> en Ajustes, activado
         por defecto; si lo desactivas, esos gates quedan en tus manos.
@@ -137,7 +138,7 @@ const description =
     </div>
   </Track>
 
-  <Track id="prepare" title="Preparar" heading="Lista para los decks: archivos que leen tus CDJ y XDJ">
+  <Track id="prepare" title="Preparar" heading="Archivos que leen tus CDJ y XDJ">
     <p class="lede">Las carpetas del disco se abren en la misma tabla y salen de ella como copias que tus decks pueden leer.</p>
 
     <div class="movement stack">
@@ -193,7 +194,7 @@ const description =
   }
   .beside-grid {
     display: grid;
-    gap: 2rem;
+    gap: var(--s-6);
   }
   /* The figure is rendered by <Shot>, outside this page's scope. */
   .beside :global(.shot) {
@@ -208,14 +209,14 @@ const description =
 
   /* What each way to a track leaves to you: a margin note, not an alert. */
   .manual {
-    max-width: 38rem;
-    padding-left: 0.9rem;
+    max-width: 36rem;
+    padding-left: var(--s-4);
     border-left: 2px solid var(--edge);
     color: var(--muted);
   }
   .manual strong {
     display: block;
-    margin-bottom: 0.15rem;
+    margin-bottom: var(--s-1);
     color: var(--fg);
   }
 </style>

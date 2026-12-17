@@ -21,9 +21,11 @@ if (dialog && image) {
       dialog.showModal();
     });
   dialog.querySelector("[data-close]")?.addEventListener("click", () => dialog.close());
-  // A click on the backdrop (the dialog itself) or on the image closes it.
+  // A click on the backdrop (the dialog itself) or on the image closes it; on a phone, where the
+  // picture is panned, only the backdrop and the close key do.
+  const panned = matchMedia("(width < 48rem)");
   dialog.addEventListener("click", (event) => {
-    if (event.target === dialog || event.target === image) dialog.close();
+    if (event.target === dialog || (event.target === image && !panned.matches)) dialog.close();
   });
   dialog.addEventListener("close", () => {
     image.removeAttribute("src");

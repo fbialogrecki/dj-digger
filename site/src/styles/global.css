@@ -63,11 +63,33 @@
   --metal: #c9ccd3;
   --shell: #ececef;
   --shadow: #000;
+  --control: #5d5d66; /* a control's edge: 3:1 on --bg */
+  --overlay: 0 1px 2px var(--shadow), 0 24px 48px -16px var(--shadow); /* menus and dialogs only */
   --peek: 0.45; /* how strongly the record shows behind the hero on narrow screens */
   --rest-alpha: 0.38; /* the unplayed waveform, as in the app */
   --sans: "Archivo", system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  --top: 4.25rem;
+  /* One type scale (16 px base, ratio 1.25) and one 4 px spacing scale; nothing in between. */
+  --fs-xs: 0.75rem; /* 12: mono labels */
+  --fs-sm: 0.875rem; /* 14: mono UI, code, captions */
+  --fs-md: 1rem; /* 16: body */
+  --fs-lg: 1.25rem; /* 20: lede, h3 */
+  --fs-xl: 1.5625rem; /* 25: step and guide headings */
+  --s-1: 0.25rem; /* 4 */
+  --s-2: 0.5rem; /* 8 */
+  --s-3: 0.75rem; /* 12 */
+  --s-4: 1rem; /* 16 */
+  --s-5: 1.5rem; /* 24 */
+  --s-6: 2rem; /* 32 */
+  --s-7: 3rem; /* 48 */
+  --s-8: 4rem; /* 64 */
+  --s-9: 6rem; /* 96 */
+  /* Keys stay 4 px (the player's hardware); cards, shots and code 12; menus and dialogs 16. */
+  --r-key: 4px;
+  --r-card: 12px;
+  --r-menu: 16px;
+  --target: 2.75rem; /* 44 px, the smallest thing to tap */
+  --top: 4rem;
   --beat: 483.87ms; /* one kick at 124 BPM */
   /* The tonearm's angles, from src/scripts/geometry.js; Record.astro fails the build if these drift. */
   --arm-start: 103.28deg;
@@ -91,6 +113,10 @@
     --muted: light-dark(#50535c, #a3a6ad);
     --line: light-dark(#cfd3da, #2b2b33);
     --edge: light-dark(#7d818b, #6a6d76);
+    --control: light-dark(#868990, #5d5d66);
+    /* The neon pair draws meaning in the diagrams: 3:1 on --raise in the light theme too. */
+    --neon-foot: light-dark(#d4127f, #ff2fa8);
+    --neon-top: light-dark(#0075c9, #1e9bff);
     --accent: light-dark(#b0175d, #ff2fa8);
     --accent-2: light-dark(#2a56d6, #1e9bff);
     --on-accent: light-dark(#fff, #0b0b0e);
@@ -141,9 +167,9 @@
 html {
   background: var(--bg);
   color: var(--fg);
-  font: 400 1.0625rem/1.6 var(--sans);
+  font: 400 var(--fs-md)/1.5 var(--sans);
   -webkit-text-size-adjust: 100%;
-  scroll-padding-top: calc(var(--top) + 1.5rem);
+  scroll-padding-top: calc(var(--top) + var(--s-5));
 }
 body {
   margin: 0;
@@ -160,10 +186,14 @@ a {
   color: inherit;
   text-underline-offset: 0.2em;
 }
+p,
+li {
+  text-wrap: pretty;
+}
 :focus-visible {
   outline: 2px solid var(--fg);
   outline-offset: 3px;
-  border-radius: 4px;
+  border-radius: var(--r-key);
 }
 h1,
 h2,
@@ -187,17 +217,17 @@ pre,
 
 .skip {
   position: absolute;
-  left: 1rem;
-  top: -4rem;
+  left: var(--s-4);
+  top: calc(-1 * var(--s-8));
   z-index: 30;
-  padding: 0.6rem 1rem;
+  padding: var(--s-3) var(--s-4);
   background: var(--fg);
   color: var(--bg);
-  font-weight: 700;
-  border-radius: 6px;
+  font-weight: 600;
+  border-radius: var(--r-key);
 }
 .skip:focus {
-  top: 0.75rem;
+  top: var(--s-3);
 }
 
 /* ---------- keys: every button is a key of the player's hardware ---------- */
@@ -215,16 +245,16 @@ pre,
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.65em;
-  min-height: 3rem;
-  padding: 0.7rem 1.2rem 0.8rem;
-  border: 1px solid var(--line);
-  border-radius: 4px;
+  gap: var(--s-2);
+  min-height: var(--s-7);
+  padding: var(--s-3) var(--s-5);
+  border: 1px solid var(--control);
+  border-radius: var(--r-key);
   background: var(--panel);
   color: var(--fg);
   box-shadow: inset 0 -3px 0 var(--bar);
-  font: 600 0.8rem/1.1 var(--mono);
-  letter-spacing: 0.12em;
+  font: 600 var(--fs-sm)/1.15 var(--mono);
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   text-decoration: none;
   max-width: 100%; /* a long label in another language wraps instead of leaving the screen */
@@ -233,11 +263,13 @@ pre,
   user-select: none;
   transition:
     box-shadow 0.15s,
-    translate 0.08s;
+    translate 0.1s;
 }
+/* Hovered, a key rises a pixel and its LED lights; pressed, it goes down a pixel. */
 .button:hover,
 .button:focus-visible {
   --bar: var(--accent-2);
+  translate: 0 -1px;
   box-shadow:
     inset 0 -3px 0 var(--bar),
     0 6px 16px -10px var(--neon-top);
@@ -263,13 +295,13 @@ pre,
 }
 /* Smaller keys: Copy, the header's controls, the player's transport, the lightbox's close. */
 .button.compact {
-  gap: 0.5em;
-  min-height: 2.5rem;
-  padding: 0.45rem 0.8rem 0.55rem;
-  font-size: 0.72rem;
+  gap: var(--s-2);
+  min-height: var(--target);
+  padding: var(--s-2) var(--s-3);
+  font-size: var(--fs-xs);
 }
 .button.icon-only {
-  min-width: 2.5rem;
+  min-width: var(--target);
   padding-inline: 0;
 }
 .button.icon-only .icon {
@@ -287,23 +319,24 @@ pre,
   z-index: 20;
   display: flex;
   align-items: center;
-  gap: clamp(0.5rem, 2.5vw, 1.25rem);
+  gap: clamp(var(--s-2), 2.5vw, var(--s-5));
   height: var(--top);
-  padding-inline: clamp(1rem, 4vw, 3rem);
+  padding-inline: clamp(var(--s-4), 4vw, var(--s-7));
   background: var(--bg);
   border-bottom: 1px solid var(--line);
 }
 .brand {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  flex: none;
+  gap: var(--s-3);
   white-space: nowrap;
   font-weight: 800;
   font-stretch: 112%;
   text-decoration: none;
 }
 .brand img {
-  border-radius: 7px;
+  border-radius: 6px;
 }
 .menu-toggle,
 #site-menu {
@@ -314,22 +347,27 @@ pre,
 }
 .links ul {
   display: flex;
-  gap: clamp(0.25rem, 1.4vw, 1.4rem);
+  gap: clamp(var(--s-1), 1.4vw, var(--s-5));
 }
 .top nav a {
   display: flex;
   align-items: center;
-  gap: 0.45em;
-  padding: 0.6rem 0.5rem;
+  gap: var(--s-2);
+  min-height: var(--target);
+  padding: 0 var(--s-2);
   color: var(--muted);
   font-weight: 600;
-  font-size: 0.95rem;
+  font-size: var(--fs-md);
   white-space: nowrap;
   text-decoration: none;
 }
-.top nav a:hover,
+.top nav a:hover {
+  color: var(--fg);
+}
+/* The page you are on: the key's lit edge under its name. */
 .top nav a[aria-current] {
   color: var(--fg);
+  box-shadow: inset 0 -2px 0 var(--accent);
 }
 .lang summary {
   list-style: none;
@@ -340,17 +378,17 @@ pre,
 .lang ul {
   position: absolute;
   right: 0;
-  top: calc(100% + 0.6rem);
+  top: calc(100% + var(--s-2));
   min-width: 10rem;
-  padding: 0.5rem;
+  padding: var(--s-2);
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 6px;
-  box-shadow: 0 24px 60px -20px var(--shadow);
+  border-radius: var(--r-menu);
+  box-shadow: var(--overlay);
 }
 .lang a {
-  padding: 0.75rem 0.9rem;
-  border-radius: 4px;
+  padding: var(--s-3) var(--s-4);
+  border-radius: calc(var(--r-menu) - var(--s-2));
   color: var(--fg);
 }
 .lang a:hover {
@@ -382,7 +420,7 @@ pre,
 .theme .moon {
   fill: light-dark(currentColor, transparent);
 }
-@media (width < 53rem) {
+@media (width < 56rem) {
   html:has(#site-menu:popover-open) {
     overflow: hidden;
     pointer-events: none;
@@ -396,8 +434,8 @@ pre,
     max-height: none;
     margin: 0;
     border: 0;
-    padding: max(1rem, env(safe-area-inset-top)) max(1.25rem, env(safe-area-inset-right))
-      max(1.5rem, env(safe-area-inset-bottom)) max(1.25rem, env(safe-area-inset-left));
+    padding: max(var(--s-4), env(safe-area-inset-top)) max(var(--s-5), env(safe-area-inset-right))
+      max(var(--s-5), env(safe-area-inset-bottom)) max(var(--s-5), env(safe-area-inset-left));
     background: var(--bg);
     border-left: 1px solid var(--line);
     pointer-events: auto;
@@ -405,40 +443,40 @@ pre,
     overflow-y: auto;
     overscroll-behavior: contain;
   }
-  #site-menu::backdrop { background: rgb(0 0 0 / 25%); }
-  .links { margin-bottom: 1.5rem; }
+  #site-menu::backdrop { background: rgb(0 0 0 / 50%); }
+  .links { margin-bottom: var(--s-5); }
   .links ul { display: block; }
   .links li { border-bottom: 1px solid var(--line); }
+  /* Icons in one column with the language and theme keys below (both inset by --s-3). */
   .top .links a {
-    gap: .8rem;
-    padding: .85rem .25rem;
-    font-size: 1.1rem;
+    gap: var(--s-3);
+    min-height: var(--s-7);
+    padding: var(--s-2) var(--s-3);
+    font-size: var(--fs-lg);
     white-space: normal;
   }
-  .top .links a[aria-current] { color: var(--accent); }
+  .top .links a[aria-current] { color: var(--accent); box-shadow: inset 2px 0 0 var(--accent); }
   .lang-code { display: none; }
   .lang .button, .theme.button {
     width: 100%;
-    min-height: 44px;
-    padding-inline: .8rem;
+    padding-inline: var(--s-3);
     justify-content: start;
     text-align: start;
   }
   .lang ul {
     position: static;
-    margin-top: .4rem;
+    margin-top: var(--s-2);
     box-shadow: none;
   }
-  .theme { margin-top: .6rem; }
+  .theme { margin-top: var(--s-3); }
   .theme-label { grid-column: 2; }
-  .menu-toggle.button { min-height: 44px; min-width: 44px; }
 }
-@media (width < 53rem) and (prefers-reduced-motion: no-preference) {
-  #site-menu:popover-open { animation: menu-slide-in .22s ease-out; }
+@media (width < 56rem) and (prefers-reduced-motion: no-preference) {
+  #site-menu:popover-open { animation: menu-slide-in .2s ease-out; }
   @keyframes menu-slide-in { from { transform: translateX(100%); } }
 }
-/* Wide enough for the longest labels (Russian) beside the language and theme buttons. */
-@media (min-width: 53rem) {
+/* Wide enough for the longest labels (French, Polish, Russian) beside the language and theme buttons. */
+@media (min-width: 56rem) {
   #site-menu {
     display: flex;
     position: static;
@@ -463,7 +501,7 @@ pre,
   position: relative;
   max-width: 85rem;
   margin-inline: auto;
-  padding-inline: clamp(1rem, 4vw, 3rem);
+  padding-inline: clamp(var(--s-4), 4vw, var(--s-7));
 }
 .sheet {
   position: relative;
@@ -473,70 +511,80 @@ pre,
 main:focus {
   outline: 0;
 }
+/* Sections are parted by space, not rules. */
 section {
-  padding-block: clamp(4rem, 11vh, 8rem);
-  border-top: 1px solid var(--line);
+  padding-block: clamp(var(--s-8), 12vh, 8rem);
 }
-section:first-child {
-  border-top: 0;
-}
-h1,
-h2 {
+/* The record sleeve's voice is the page title only: condensed capitals, display weight
+   (the one weight above 600). Section titles are quieter, in sentence case. */
+h1 {
+  font-size: clamp(2.25rem, 1.2rem + 4vw, 4.5rem);
   font-stretch: 68%;
   font-weight: 800;
-  line-height: 0.96;
+  line-height: 1;
   letter-spacing: -0.005em;
+  word-spacing: 0.15em; /* at 68% width a space nearly vanishes */
   text-transform: uppercase;
   text-wrap: balance;
-}
-h1 {
-  font-size: clamp(2.7rem, 5.6vw, 4.5rem);
+  overflow-wrap: break-word;
+  hyphens: auto;
 }
 h2 {
-  font-size: clamp(2.2rem, 4.6vw, 3.6rem);
+  font-size: clamp(1.75rem, 1.2rem + 1.8vw, 2.5rem);
+  font-stretch: 87%;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+  overflow-wrap: break-word;
 }
 h3 {
-  font-size: 1.15rem;
+  font-size: var(--fs-lg);
+  font-weight: 600;
   font-stretch: 112%;
-  line-height: 1.25;
+  line-height: 1.2;
 }
 .lede {
-  max-width: 37rem;
-  font-size: clamp(1.08rem, 1.4vw, 1.22rem);
-  line-height: 1.5;
+  max-width: 36rem;
+  font-size: var(--fs-lg);
+  line-height: 1.4;
   color: var(--muted);
 }
 .lede strong {
   color: var(--fg);
   font-weight: 600;
 }
+/* About 65 characters a line. */
+.copy,
+.ticks {
+  max-width: 36rem;
+}
 .copy {
-  max-width: 38rem;
   color: var(--muted);
 }
 .stack > * + * {
-  margin-top: 1.4rem;
+  margin-top: var(--s-5);
 }
 .cta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.9rem 1.4rem;
+  gap: var(--s-4);
 }
 .ticks li {
   position: relative;
-  padding-left: 1.6rem;
+  padding-left: var(--s-5);
   color: var(--muted);
 }
 .ticks li + li {
-  margin-top: 0.5rem;
+  margin-top: var(--s-2);
 }
 .ticks li::before {
   content: "";
   position: absolute;
   left: 0;
-  top: 0.62em;
-  width: 0.7rem;
+  top: 0.7em;
+  width: var(--s-3);
   height: 2px;
   background: var(--edge);
 }
@@ -554,7 +602,7 @@ ol.ticks li::before {
   height: auto;
   background: none;
   color: var(--fg);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 /* ---------- hero ---------- */
@@ -562,16 +610,35 @@ ol.ticks li::before {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: clamp(1.4rem, 3vh, 2.2rem);
+  gap: var(--s-5);
   min-height: calc(100svh - var(--top));
-  padding-block: clamp(2.5rem, 6vh, 5rem);
+  padding-block: clamp(var(--s-6), 6vh, var(--s-8));
+}
+.hero > * + * {
+  margin-top: 0;
+}
+/* The opening enters once: title, text and keys rise in turn. CSS only, so it runs without JavaScript. */
+@media (prefers-reduced-motion: no-preference) {
+  .hero > * {
+    animation: rise 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+  .hero > :nth-child(2) { animation-delay: 0.08s; }
+  .hero > :nth-child(3) { animation-delay: 0.16s; }
+  .hero > :nth-child(4) { animation-delay: 0.24s; }
+  .hero > :nth-child(n + 5) { animation-delay: 0.32s; }
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    translate: 0 var(--s-3);
+  }
 }
 .facts {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.4rem 1.6rem;
+  gap: var(--s-2) var(--s-5);
   overflow: clip; /* hides the slash of whichever fact starts a line */
-  font: 500 0.8rem var(--mono);
+  font: 400 var(--fs-sm)/1.4 var(--mono);
   color: var(--muted);
 }
 .facts li {
@@ -581,13 +648,13 @@ ol.ticks li::before {
   content: "/";
   content: "/" / ""; /* silent for screen readers where alt text is supported */
   position: absolute;
-  right: calc(100% + 0.55rem);
+  right: calc(100% + var(--s-2));
   color: var(--edge);
 }
 .shot {
   position: relative;
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: var(--r-card);
   overflow: hidden;
   background: var(--panel);
 }
@@ -604,58 +671,107 @@ ol.ticks li::before {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 1rem;
-  padding: 0.55rem 0.9rem;
+  gap: var(--s-4);
+  padding: var(--s-2) var(--s-4);
   border-top: 1px solid var(--line);
-  font: 500 0.72rem var(--mono);
+  font: 400 var(--fs-xs)/1.35 var(--mono);
   color: var(--muted);
 }
 
 /* ---------- page kit: the shared pieces every page is built from ---------- */
 /* A sub-point inside a track: its own small heading, text and usually a shot. */
 .movement {
-  padding-top: 2.2rem;
+  margin-top: var(--s-6);
+  padding-top: var(--s-6);
   border-top: 1px dashed var(--line);
 }
 .movement > * + * {
-  margin-top: 0.9rem;
+  margin-top: var(--s-4);
 }
 .movement:not(.movement ~ .movement) {
+  margin-top: var(--s-5);
   border-top: 0;
-  padding-top: 0.4rem;
+  padding-top: var(--s-2);
 }
 .shot a {
   display: block;
+  overflow: hidden;
   cursor: zoom-in;
 }
-.shot a:hover img {
-  filter: brightness(1.12);
+.shot img {
+  transition: scale 0.3s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .shot a:hover img {
+    scale: 1.02;
+  }
+}
+/* Text with a small upright shot beside it (the extension's panel). */
+.with-shot {
+  display: grid;
+  gap: var(--s-6);
+  align-items: center;
+}
+.with-shot .shot {
+  max-width: 13rem;
+}
+@media (min-width: 40rem) {
+  .with-shot {
+    grid-template-columns: minmax(0, 1fr) 13rem;
+  }
+}
+/* The landing page closes on a band: the one change of ground on the page. */
+[data-label="home"] #get {
+  margin-block: var(--s-8);
+  padding: clamp(var(--s-6), 5vw, var(--s-8));
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--panel);
+}
+/* On phones the page's main window shot shows the window's top-left corner (sidebar, player, first rows) at a size
+   that can be read; the lightbox still opens the whole window. */
+@media (width < 40rem) {
+  .shot.wide .frame,
+  .shot.wide a {
+    aspect-ratio: 4 / 3;
+  }
+  .shot.wide img {
+    width: 250%;
+    max-width: none;
+    height: auto;
+  }
+}
+/* A command: its label and the Copy key share the top row, so the key never covers the text. */
 .code {
-  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
   min-width: 0; /* as a grid or flex child it must shrink so the command scrolls inside */
   max-width: 44rem;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--r-card);
   background: var(--panel);
 }
 .code-label {
-  padding: 0.5rem 1rem 0;
-  font: 500 0.72rem var(--mono);
+  grid-column: 1;
+  padding: var(--s-2) var(--s-4) 0;
+  font: 400 var(--fs-xs)/1.35 var(--mono);
   color: var(--muted);
 }
 .code pre {
+  grid-column: 1 / -1;
+  grid-row: 2;
   margin: 0;
-  padding: 0.9rem 9rem 0.9rem 1rem;
+  padding: var(--s-3) var(--s-4) var(--s-4);
   overflow-x: auto;
-  font-size: 0.86rem;
-  line-height: 1.55;
+  font-size: var(--fs-sm);
+  line-height: 1.43;
   color: var(--fg);
 }
 .code button {
-  position: absolute;
-  right: 0.5rem;
-  bottom: 0.5rem;
+  grid-column: 2;
+  grid-row: 1;
+  margin: var(--s-2) var(--s-2) 0 0;
 }
 .code .done,
 .code .copied .idle {
@@ -666,17 +782,17 @@ ol.ticks li::before {
 }
 :not(pre) > code {
   padding: 0.1em 0.35em;
-  border-radius: 5px;
+  border-radius: var(--r-key);
   background: var(--raise);
-  font-size: 0.88em;
+  font-size: 0.875em;
   color: var(--fg);
 }
 kbd {
   padding: 0.1em 0.45em;
   border: 1px solid var(--edge);
   border-bottom-width: 2px;
-  border-radius: 5px;
-  font: 500 0.82em var(--mono);
+  border-radius: var(--r-key);
+  font: 400 0.875em var(--mono);
   color: var(--fg);
 }
 /* Keep the drawer dismissal available to assistive technology and keyboard users. */
@@ -691,13 +807,14 @@ kbd {
   clip-path: inset(50%);
   white-space: nowrap;
 }
-/* A calm aside: something to know before acting. Not an error. */
-.notice {
+/* A calm aside: something to know before acting. Not an error. The consent box is one too. */
+.notice,
+.consent {
   max-width: 44rem;
-  padding: 1.2rem 1.4rem;
+  padding: var(--s-4) var(--s-5);
   border: 1px solid var(--line);
-  border-left: 3px solid var(--neon-top);
-  border-radius: 10px;
+  border-left: var(--s-1) solid var(--accent-2);
+  border-radius: var(--r-card);
   background: var(--panel);
   color: var(--muted);
 }
@@ -708,15 +825,15 @@ kbd {
 .cards {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
-  gap: 1rem;
+  gap: var(--s-4);
 }
 .card {
   display: flex;
   flex-direction: column;
-  gap: 0.6rem;
-  padding: 1.4rem;
+  gap: var(--s-2);
+  padding: var(--s-5);
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: var(--r-card);
   background: var(--panel);
   color: var(--muted);
 }
@@ -743,13 +860,14 @@ a.card:hover {
 .spec dt,
 .spec dd {
   margin: 0;
-  padding: 0.8rem 0;
+  padding: var(--s-3) 0;
   border-top: 1px solid var(--line);
 }
 .spec dt {
   font-stretch: 112%;
-  font-weight: 700;
-  font-size: 0.92rem;
+  font-weight: 600;
+  font-size: var(--fs-sm);
+  line-height: 1.7;
 }
 .spec dd {
   color: var(--muted);
@@ -758,24 +876,25 @@ a.card:hover {
   max-width: 100%;
   overflow-x: auto;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--r-card);
 }
 .table table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.92rem;
+  font-size: var(--fs-sm);
+  line-height: 1.43;
 }
 .table th,
 .table td {
-  padding: 0.8rem 1rem;
+  padding: var(--s-3) var(--s-4);
   text-align: left;
   vertical-align: top;
   border-top: 1px solid var(--line);
 }
 .table caption {
-  padding: 0.8rem 1rem;
+  padding: var(--s-3) var(--s-4);
   text-align: left;
-  font-size: 0.86rem;
+  font-size: var(--fs-sm);
   color: var(--muted);
   caption-side: bottom;
   border-top: 1px solid var(--line);
@@ -783,7 +902,7 @@ a.card:hover {
 .table thead th {
   border-top: 0;
   font-stretch: 112%;
-  font-size: 0.78rem;
+  font-size: var(--fs-xs);
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--muted);
@@ -798,7 +917,7 @@ a.card:hover {
 /* A page that is not the landing page opens lower and quieter. */
 .hero.sub {
   min-height: 0;
-  padding-block: clamp(3rem, 8vh, 5.5rem) clamp(3rem, 7vh, 5rem);
+  padding-block: clamp(var(--s-7), 8vh, var(--s-9)) clamp(var(--s-7), 7vh, var(--s-8));
 }
 
 /* Going to another page turns the record over. Seen from straight above: the arm
@@ -1087,11 +1206,11 @@ a.card:hover {
     grid-area: 1 / 1;
   }
   .deck {
-    padding-top: 1.5rem;
+    padding-top: var(--s-5);
   }
   .sheet {
-    padding-inline: clamp(1rem, 4vw, 3rem);
-    overflow-wrap: anywhere;
+    padding-inline: clamp(var(--s-4), 4vw, var(--s-7));
+    overflow-wrap: break-word;
   }
   .record .vinyl, .record .disc {
     pointer-events: none;
@@ -1110,71 +1229,79 @@ a.card:hover {
 
 /* ---------- footer: the whole width, under the page and its deck ---------- */
 .foot {
-  padding: 3rem clamp(1rem, 4vw, 3rem) 2.5rem;
+  padding: var(--s-7) clamp(var(--s-4), 4vw, var(--s-7)) var(--s-6);
   border-top: 1px solid var(--line);
-  font-size: 0.92rem;
+  font-size: var(--fs-sm);
+  line-height: 1.43;
   color: var(--muted);
 }
 .foot-inner {
   display: grid;
-  gap: 2rem;
+  gap: var(--s-6);
   max-width: 79rem;
   margin-inline: auto;
 }
 .foot-brand {
   display: flex;
-  gap: 0.9rem;
+  gap: var(--s-4);
   align-items: center;
+  align-self: start;
   width: fit-content;
   text-decoration: none;
 }
 .foot-brand img {
-  border-radius: 10px;
+  border-radius: var(--r-card);
 }
 .foot-brand strong {
   display: block;
   color: var(--fg);
   font-stretch: 112%;
 }
-.foot ul {
+.foot-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: var(--s-5) var(--s-6);
+}
+.foot-groups h2 {
+  margin-bottom: var(--s-2);
+  font: 600 var(--fs-xs)/1.35 var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--fg);
+}
+/* One link style: plain, muted, a whole row to tap. */
+.foot-groups a,
+.foot-groups button {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 1.5rem;
-}
-.foot li a {
-  display: inline-flex;
   align-items: center;
-  gap: 0.5em;
-  padding-block: 0.35rem;
+  min-height: var(--target);
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: start;
   text-decoration: none;
+  cursor: pointer;
 }
-.foot a:hover {
+.foot-groups a:hover,
+.foot-groups button:hover {
   color: var(--fg);
 }
 .foot-small {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 0.75rem 2rem;
-  padding-top: 1.5rem;
+  padding-top: var(--s-5);
   border-top: 1px solid var(--line);
-  font-size: 0.84rem;
 }
-.foot-small p a {
+.foot-small a {
   color: var(--fg);
   text-decoration: none;
 }
-.foot-small p a:hover {
+.foot-small a:hover {
   text-decoration: underline;
 }
 @media (min-width: 50rem) {
   .foot-inner {
-    grid-template-columns: auto 1fr;
-    align-items: center;
-  }
-  .foot nav ul {
-    justify-content: flex-end;
+    grid-template-columns: minmax(14rem, 1fr) 3fr;
   }
   .foot-small {
     grid-column: 1 / -1;
@@ -1183,30 +1310,53 @@ a.card:hover {
 
 /* ---------- lightbox: one <dialog> for every shot (Base.astro, lightbox.js) ---------- */
 .lightbox {
+  --bar: calc(var(--target) + 2 * var(--s-2));
   padding: 0;
-  max-width: none;
-  max-height: none;
+  max-width: calc(100vw - var(--s-6));
+  max-height: calc(100dvh - var(--s-6));
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--r-menu);
   background: var(--panel);
   color: var(--fg);
-  overflow: hidden;
-  box-shadow: 0 30px 80px -30px #000;
+  overflow: auto;
+  overscroll-behavior: contain;
+  box-shadow: var(--overlay);
 }
 .lightbox::backdrop {
   background: rgb(0 0 0 / 0.78);
 }
+/* The close key has its own bar, so it never sits on the picture. */
+.lightbox-bar {
+  position: sticky;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  display: flex;
+  justify-content: flex-end;
+  width: calc(100vw - var(--s-6) - 2px);
+  max-width: 100%;
+  height: var(--bar);
+  padding: var(--s-2);
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
 /* As large as the window allows, never larger than the image; --ratio and --w come from lightbox.js. */
 .lightbox img {
-  width: min(100vw - 2rem - 2px, (100dvh - 2rem - 2px) * var(--ratio, 1.6), var(--w, 2560) * 1px);
+  width: min(100vw - var(--s-6) - 2px, (100dvh - var(--s-6) - 2px - var(--bar)) * var(--ratio, 1.6), var(--w, 2560) * 1px);
   max-width: none;
   height: auto;
   cursor: zoom-out;
 }
-.lightbox [data-close] {
-  position: absolute;
-  top: 0.6rem;
-  right: 0.6rem;
+/* On a phone the picture opens at the size it was taken (the shots are 2x), and scrolls. */
+@media (width < 48rem) {
+  .lightbox img {
+    width: max(100vw - var(--s-6) - 2px, min(var(--w, 2560) * 0.5px, 80rem));
+    cursor: auto;
+  }
+  .lightbox-bar {
+    width: calc(100vw - var(--s-6) - 2px);
+    max-width: none;
+  }
 }
 
 /* ---------- the player, recreated (Loop.astro, player.js) ---------- */
@@ -1217,10 +1367,10 @@ a.card:hover {
   position: relative;
   display: grid;
   grid-template-columns: clamp(4.5rem, 27%, 10.5rem) minmax(0, 1fr);
-  gap: 0.75rem;
-  padding: 0.65rem;
+  gap: var(--s-3);
+  padding: var(--s-3);
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--r-card);
   background: var(--panel);
 }
 /* The whole panel pauses and plays the animation; the transport keys sit above it. */
@@ -1229,7 +1379,7 @@ a.card:hover {
   inset: 0;
   padding: 0;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--r-card);
   background: none;
   cursor: pointer;
 }
@@ -1243,13 +1393,13 @@ a.card:hover {
 .player-body {
   display: flex;
   flex-direction: column;
-  gap: 0.4rem;
+  gap: var(--s-2);
   min-width: 0;
 }
 .player-title {
-  font-weight: 700;
-  font-size: 1.05rem;
-  line-height: 1.3;
+  font-weight: 600;
+  font-size: var(--fs-md);
+  line-height: 1.5;
   overflow-wrap: anywhere; /* the whole title, as SoundCloud shows it */
 }
 .player-wave {
@@ -1279,6 +1429,12 @@ a.card:hover {
   color: var(--fg);
   cursor: pointer;
 }
+.player-key {
+  transition: background-color 0.1s;
+}
+.player-key:hover {
+  background: color-mix(in srgb, var(--fg) 8%, transparent);
+}
 .player-key:active {
   background: color-mix(in srgb, var(--fg) 14%, transparent);
 }
@@ -1294,13 +1450,14 @@ a.card:hover {
 .player-time {
   margin-right: auto;
   white-space: nowrap;
-  font-size: 0.86rem;
+  font-size: var(--fs-sm);
   font-variant-numeric: tabular-nums;
   color: var(--muted);
 }
 .player figcaption {
-  margin-top: 0.7rem;
-  font-size: 0.8rem;
+  margin-top: var(--s-3);
+  font-size: var(--fs-sm);
+  line-height: 1.43;
   color: var(--muted);
 }
 .pl-a {
@@ -1375,12 +1532,12 @@ a.card:hover {
   /* Size the record's viewport-based gutter inside a classic desktop scrollbar. */
   html { scrollbar-gutter: stable; }
   .page {
-    --disc: min(100svh - var(--top) - 3rem, 60vw, 58rem);
+    --disc: min(100svh - var(--top) - var(--s-7), 60vw, 58rem);
     --hidden: 0.42; /* share of the disc past the window's edge */
-    --gutter: calc(max(0px, (100vw - 85rem) / 2) + clamp(1rem, 4vw, 3rem));
+    --gutter: calc(max(0px, (100vw - 85rem) / 2) + clamp(var(--s-4), 4vw, var(--s-7)));
     display: grid;
     grid-template-columns: minmax(0, 1fr) max(0px, var(--disc) * (1 - var(--hidden)) - var(--gutter));
-    gap: clamp(2.5rem, 5vw, 5.5rem);
+    gap: clamp(var(--s-6), 5vw, 5.5rem);
   }
   .sheet {
     grid-area: 1 / 1;
@@ -1421,21 +1578,57 @@ a.card:hover {
   }
 }
 
-/* In the document flow: the download buttons stay reachable even on small screens. */
+/* The consent box: under the header, above the page, centred; in the document flow, so it
+   never covers the download buttons. */
 .consent {
-  margin: 1rem auto;
+  display: grid;
+  gap: var(--s-2) var(--s-5);
   width: min(92%, 57rem);
-  padding: 1.15rem 1.4rem;
-  border: 1px solid var(--edge);
-  border-inline-start: .25rem solid var(--accent-2);
-  background: var(--panel);
-  border-radius: .5rem;
+  max-width: none;
+  margin: var(--s-4) auto;
+  font-size: var(--fs-sm);
+  line-height: 1.43;
 }
-html[data-first-visit] .consent[hidden] { display: block; visibility: hidden; }
-.consent h2 { font-size: 1.2rem; }
-.consent p { margin-block: .4rem .8rem; }
-.consent a, .cookie-settings { text-decoration: underline; }
-.cookie-settings { font: inherit; color: inherit; background: transparent; border: 0; cursor: pointer; }
+html[data-first-visit] .consent[hidden] { display: grid; visibility: hidden; }
+.consent[hidden] { display: none; }
+.consent h2 {
+  font-size: var(--fs-md);
+  font-stretch: 100%;
+  letter-spacing: 0;
+  color: var(--fg);
+}
+.consent p { max-width: 40rem; }
+.consent a { text-decoration: underline; }
+.consent .cta { gap: var(--s-2); flex-wrap: nowrap; }
+@media (min-width: 48rem) {
+  .consent {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+  .consent h2, .consent p { grid-column: 1; }
+  .consent .cta { grid-column: 2; grid-row: 1 / span 2; }
+}
 
-.guide-path { margin-block: 1.5rem 0; color: var(--muted); font-size: .875rem; }
-.guide-path a { text-underline-offset: .2em; }
+/* ---------- guides: an article, not a landing page ---------- */
+.guide-path {
+  margin-top: var(--s-5);
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  line-height: 1.43;
+}
+.guide-path a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--s-5);
+  text-underline-offset: .2em;
+}
+main:has(> .guide-path) section {
+  padding-block: var(--s-7);
+}
+main:has(> .guide-path) section:first-of-type {
+  padding-top: var(--s-6);
+}
+main:has(> .guide-path) section h2 {
+  font-size: var(--fs-xl);
+  line-height: 1.2;
+}
