@@ -853,3 +853,50 @@ def test_playback_artwork_and_waveform_share_probe_until_file_changes(tmp_path, 
         assert probes == [path] and loaded.source.metadata['rate'] == 44100
     finally:
         loaded.source.join()
+
+
+def test_analysis_octaves_follow_preferences_on_mixed_playlists(tmp_path, monkeypatch):
+    from copy import deepcopy
+    from dataclasses import replace
+
+    from dj_digger.config import AppConfig
+    from dj_digger.services.library import LibraryService
+    from dj_digger.services.local_library import resolved_bpm
+    from dj_digger.state import TrackState
+
+    config = AppConfig(tmp_path / 'config.json')
+    state = TrackState(tmp_path / 'mixed.db')
+    db = state.db
+    path = tmp_path / 'audio.wav'
+    path.write_bytes(b'fixture')
+    local = LocalLibrary(db).register(path)
+    remote = Track('assigned', '', id=1, bpm=16)
+    other = Track('provider', '', id=2, bpm=16)
+    source = 'local-playlist:mixed'
+    db.save_local_playlist(source, 'Mixed', [local, remote, other])
+    state.set_local_file(remote.key, path)
+    db.update_media_metadata(local.local_id, signature(path), {'tags': {'bpm': '16'}})
+    library = LibraryService(state)
+    monkeypatch.setattr(db, 'media_values', lambda *_: pytest.fail('per-row query'))
+
+    def tempos():
+        return [resolved_bpm(t, config) for t in library.load(source).tracks]
+
+    assert tempos() == [16, 16, 16]  # tag
+    db.save_analysis(local.local_id, signature(path), 'test', {'bpm': 16})
+    assert tempos() == [64, 64, 16]
+    tracks = library.load(source).tracks
+    for track in (deepcopy(tracks[0]), replace(tracks[1], title='renamed')):
+        for low, high, expected in ((128, 150, 128), (3, 4, 4), (90, 100, 16), (10, 20, 16)):
+            config.analysis_bpm_min, config.analysis_bpm_max = low, high
+            assert resolved_bpm(track, config) == expected
+            assert track.bpm == 16
+    config.analysis_bpm_min, config.analysis_bpm_max = 120, 150
+    db.set_media_manual(local.local_id, {'bpm': 16})
+    assert tempos() == [16, 16, 16]
+    db.set_media_manual(local.local_id, {})
+    assert tempos() == [128, 128, 16]
+    for invalid in (-16, float('inf'), float('nan'), True, '16'):
+        db.save_analysis(local.local_id, signature(path), 'test', {'bpm': invalid})
+        assert tempos() == [16, 16, 16]  # invalid estimates fall back to the file tag
+    db.close()

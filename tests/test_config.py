@@ -126,3 +126,28 @@ def test_playlist_sync_requires_a_recognized_explicit_choice(tmp_path):
         assert AppConfig(path).playlist_sync == mode
     path.write_text('{"playlist_sync": ["auto"]}')
     assert AppConfig(path).playlist_sync == ''
+
+
+def test_analysis_preferences_are_validated_before_commit(tmp_path):
+    from contextlib import nullcontext
+
+    from dj_digger.services.accounts import AccountService
+
+    path = tmp_path / "config.json"
+    path.write_text('{"analysis_bpm_min": 90, "analysis_bpm_max": 80, "ask_before_analysis": 0}')
+    config = AppConfig(path)
+    assert (config.analysis_bpm_min, config.analysis_bpm_max, config.ask_before_analysis) == (60, 200, True)
+    accounts = AccountService(config, None, nullcontext)
+    assert accounts.save_preferences(dict(analysis_bpm_min=95.5, analysis_bpm_max=170, ask_before_analysis=False))
+    saved = path.read_bytes()
+    for bad in (0, -1, True, "90", None, float("nan"), 170, 201):
+        assert not accounts.save_preferences(dict(analysis_bpm_min=bad))
+    for bad in (float("inf"), 10**400):
+        assert not accounts.save_preferences(dict(analysis_bpm_max=bad))
+    assert not accounts.save_preferences(dict(ask_before_analysis="yes"))
+    assert path.read_bytes() == saved
+    for current in (config, AppConfig(path)):
+        assert (current.analysis_bpm_min, current.analysis_bpm_max) == (95.5, 170)
+        assert current.ask_before_analysis is False
+    assert accounts.save_preferences(dict(ask_before_analysis=True))
+    assert AppConfig(path).ask_before_analysis is True
