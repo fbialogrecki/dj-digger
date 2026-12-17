@@ -3630,8 +3630,7 @@ class Backend(ProviderImports):
                 future.set_result(None)
         await asyncio.gather(*tuple(self.tasks), return_exceptions=True)
         self.youtube.close()
-        if self.record and (self.record.youtube_api or any(t.youtube_api for t in self.record.tracks)):
-            self.record, self.rows = None, []
+        self.record, self.rows = None, []
         self.saved_playlists, self.sidebar_payload = [], None
         if hasattr(self, 'ticker'):
             await self.ticker
