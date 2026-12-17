@@ -1,7 +1,7 @@
 """Offline desktop benchmark. Run from the checkout being measured with the gui extra.
 
 Each startup uses a fresh process and profile. Other timings separate the first
-operation from warm samples. CPU and SQLite counts cover the whole desktop
+operation from warm samples. Marks alternate Skip and Reset on the same row. CPU and SQLite counts cover the whole desktop
 process during each interval, excluding child processes such as ffmpeg.
 """
 import argparse
@@ -100,7 +100,6 @@ def measure(root, repeats, launched):
     engine.load(QUrl.fromLocalFile(str(Path('dj_digger/gui/qml/Main.qml').resolve())))
     window = engine.rootObjects()[0]
 
-
     def until(predicate):
         start = time.perf_counter()
         while not predicate():
@@ -123,19 +122,33 @@ def measure(root, repeats, launched):
             return
         table = window.findChild(QObject, 'trackTable')
         model = bridge.table
+        title_column = COLUMNS.index('title')
+        status_column = COLUMNS.index('status')
+        status_role = next(role for role, name in model.roleNames().items() if name == b'status')
         for size in sizes:
-            for _ in range(repeats + 1):
+            sorted_titles = [f'Track {i}' for i in range(size, 2 * size)]
+            for iteration in range(repeats + 1):
                 generation = bridge.view['generation']
                 with timing(f'playlist_{size}_to_frame'):
                     bridge.load(str(size))
                     until(lambda: bridge.view['generation'] > generation and model.rowCount() == size)
                     frame()
+                if not iteration:
+                    original = [row['title'] for row in model.visible]
+                    key = model.visible[0]['key']
+                    assert original != sorted_titles
+                assert model.visible[0]['key'] == key
+                assert model.data(model.index(0, title_column)) == original[0]
                 model.select(0)
-                status = 'new' if model.visible[0]['status'] == 'got' else 'got'
+                assert model.keys() == [key]
+                before, status = ('skip', 'new') if iteration % 2 else ('new', 'skip')
+                assert model.data(model.index(0, status_column), status_role) == before
                 with timing(f'mark_{size}_to_frame'):
                     bridge.mark(status)
                     until(lambda: model.visible[0]['status'] == status)
                     frame()
+                assert model.visible[0]['key'] == key
+                assert model.data(model.index(0, status_column), status_role) == status
                 with timing(f'filter_{size}_to_frame'):
                     model.filter(f'Track {size // 10}', {})
                     frame()
@@ -143,11 +156,14 @@ def measure(root, repeats, launched):
                 model.filter('', {})
                 frame()
                 with timing(f'sort_{size}_to_frame'):
-                    model.sortBy(COLUMNS.index('title'))
+                    model.sortBy(title_column)
                     frame()
-                assert model.visible[0]['title'] == f'Track {size}'
+                assert model.sortColumn == title_column and not model.sortReverse
+                assert [row['title'] for row in model.visible] == sorted_titles
                 model.setSort(-1, False)
                 frame()
+                assert model.sortColumn == -1 and not model.sortReverse
+                assert [row['title'] for row in model.visible] == original
                 top = table.property('originY')
                 table.setProperty('contentY', top)
                 frame()
