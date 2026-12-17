@@ -159,9 +159,13 @@ class Database:
             return {key for key, in conn.execute("SELECT key FROM manual_files")}
 
     @owned
-    def apply_decisions(self, decisions):
+    def apply_decisions(self, decisions, *, expected_crate: tuple[str, str] | None = None) -> bool:
         """One commit for status, link, provenance and the affected playlist only."""
         with self.connection(write=True) as conn:
+            if expected_crate is not None:
+                source, generation = expected_crate
+                if self.crate_generation(source) != generation:
+                    return False
             for item in decisions:
                 scope = self.scope_for(item.scope)
                 if not item.previous or (item.status, item.path, item.manual) != (
@@ -180,6 +184,7 @@ class Database:
                 self._skips.add(pair)
             else:
                 self._skips.discard(pair)
+        return True
 
     # --- Track State API ---
     @owned

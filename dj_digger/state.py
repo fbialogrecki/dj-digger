@@ -94,9 +94,9 @@ class TrackState:
         return Decision(key, scope, self._statuses.get(key, NEW), self._files.get(key),
                         key in self._manual, self.db.is_skipped(scope, key), self._revisions.get(key, 0))
 
-    def _commit(self, decisions):
-        if decisions:
-            self.db.apply_decisions(decisions)
+    def _commit(self, decisions, *, expected_crate=None):
+        if decisions and not self.db.apply_decisions(decisions, expected_crate=expected_crate):
+            return ()
         for item in decisions:
             self._remember(item.key, item.status)
             if item.path is not None:
@@ -112,7 +112,7 @@ class TrackState:
     def set(self, key: str, status: str, scope: str = ""):
         return self.set_many([(key, status)], scope)
 
-    def set_many(self, changes, scope="", *, files=None, revisions=None):
+    def set_many(self, changes, scope="", *, files=None, revisions=None, expected_crate=None):
         """Record user decisions, ignoring stale file-picker and scanner results."""
         changes = {str(key): status for key, status in changes}
         if unknown := set(changes.values()) - set(STATUSES):
@@ -135,7 +135,7 @@ class TrackState:
                 else:
                     item = replace(current, status=status, path=None, skipped=False)
                 decisions.append(replace(item, previous=current))
-            return self._commit(decisions)
+            return self._commit(decisions, expected_crate=expected_crate)
 
     def reset_global(self, keys, scope="", *, detach=False):
         with self._lock:

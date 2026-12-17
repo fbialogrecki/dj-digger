@@ -171,3 +171,26 @@ def test_scan_started_before_a_manual_decision_cannot_reattach(worker):
     scanner.scan = lambda **kwargs: state.set('1', SKIP, 'A')
     run(worker, worker.action_scan({}))
     assert state.local_file('1') is None and state.get('1', 'A') == SKIP
+
+
+def test_reimport_between_token_check_and_skip_commit_is_rejected(worker, monkeypatch):
+    state = worker.services.state
+    db = state.db
+    db.save_crate(worker.record.to_json())
+    worker.play_queue = worker.capture_queue({'generation': 0, 'keys': ['1']})
+    worker.playback = True
+    token = worker.queue_position_token()
+    apply_decisions = db.apply_decisions
+
+    def reimport(*args, **kwargs):
+        db.delete_crate(worker.record.source)
+        db.save_crate(worker.record.to_json())
+        return apply_decisions(*args, **kwargs)
+
+    monkeypatch.setattr(db, 'apply_decisions', reimport)
+    before = state.observe_file('1')
+    assert not run(worker, worker.mark_queue_skip(token))
+    assert state.observe_file('1') == before and not worker.undo
+    assert state.get('1', worker.record.scope) == NEW
+    db.close()
+    assert TrackState(state.path).get('1', worker.record.scope) == NEW

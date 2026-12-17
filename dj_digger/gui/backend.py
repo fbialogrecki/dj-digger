@@ -961,7 +961,8 @@ class Backend:
             key = queue.current[1].key
             if self.services.state.get(key, queue.scope) == SKIP:
                 return False
-            decisions = await self.io(self.services.state.set, key, SKIP, queue.scope)
+            decisions = await self.io(self.services.state.set_many, [(key, SKIP)], queue.scope,
+                                      expected_crate=(queue.source, queue.crate_generation))
             self.publish_decisions(decisions)
             return bool(decisions)
 
