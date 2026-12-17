@@ -866,7 +866,8 @@ def next_of(events, *kinds):
 class FakeLink:
     """A listener stand-in: the browsers that said hello, and a connection() that records waits."""
 
-    def __init__(self, *hellos):
+    def __init__(self, *hellos, publish_player=lambda state: None):
+        self.publish_player = publish_player
         self.waited = []
         self._connections = [type('Connection', (), dict(compatible=h.get('protocol') == 1, last_active=i, hello=h))()
                              for i, h in enumerate(hellos)]
