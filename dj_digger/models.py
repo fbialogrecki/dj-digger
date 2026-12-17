@@ -87,6 +87,11 @@ class Playlist:
         return playlist_scope(self.source, self.provider, self.provider_id)
 
     @property
+    def youtube_api(self):
+        return (self.provider in {"youtube", "youtube_music"} and bool(self.provider_id)
+                and self.source == f"https://www.youtube.com/playlist?list={self.provider_id}")
+
+    @property
     def capabilities(self):
         sc = self.provider == "soundcloud" and not self.source.startswith("sc-snapshot:")
         items = [track.capabilities for track in self.tracks]
@@ -95,7 +100,7 @@ class Playlist:
             download=any(item.download for item in items),
             analysis=any(item.analysis for item in items),
             export=any(item.export for item in items),
-            refresh=sc,
+            refresh=sc or self.youtube_api,
             sync=sc and bool(self.owner_id and self.provider_id),
         )
 
@@ -152,6 +157,7 @@ class Track:
 
     # Non-field overlay. dataclasses.asdict must never copy decisions to a crate.
     store_links = ()
+    store_saved = False
 
     def __post_init__(self):
         if self.local_id:
@@ -176,6 +182,10 @@ class Track:
         """Stable identity used for persisted status, across playlists."""
 
         return track_key(self)
+
+    @property
+    def youtube_api(self):
+        return self.provider in {"youtube", "youtube_music"} and self.provider_track_id.startswith("api:")
 
     @property
     def free_download(self) -> bool:
@@ -277,6 +287,8 @@ class LinkRecord:
 
     def as_dict(self) -> dict[str, Any]:
         """Export shape. Keeps the v0.1 keys so old summaries stay readable."""
+        if self.track.youtube_api:
+            raise ValueError("youtube_api")
 
         return {
             "title": self.track.title,

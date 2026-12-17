@@ -117,10 +117,13 @@ def test_reveal_opens_the_data_and_log_folders(app, monkeypatch, tmp_path):
 
 
 def test_qml_menu_bar(app, tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
     import shiboken6
     from PySide6.QtCore import QPointF, Qt, QUrl
     from PySide6.QtGui import QAccessible
     from PySide6.QtQml import QQmlApplicationEngine, QQmlEngine, QQmlExpression
+    from PySide6.QtQuick import QQuickItem
     from PySide6.QtTest import QSignalSpy, QTest
 
     from dj_digger import __version__
@@ -276,12 +279,49 @@ def test_qml_menu_bar(app, tmp_path, monkeypatch):
         assert update.focusPolicy() == Qt.StrongFocus
         bridge.receive('importProgress', {'stage': 'Collecting' * 30, 'done': 1, 'total': 2})
         bridge.receive('busy', {'value': True, 'text': ''})
+        # The version sits just left of the signature at the far right; a narrow window keeps its icon only,
+        # and none while an operation needs the room.
+        signature = find(footer, 'signature')
         for width in (1200, window.minimumWidth()):
             window.setWidth(width)
             settle()
-            edge = version.mapToScene(QPointF(version.width(), 0)).x()
-            assert 0 < window.width() - edge <= 12
             assert message.mapToScene(QPointF(message.width(), 0)).x() < update.mapToScene(QPointF()).x()
+            last = signature if signature.isVisible() else version
+            edge = last.mapToScene(QPointF(last.width(), 0)).x()
+            assert 0 < window.width() - edge <= 12
+            assert signature.isVisible() == (width == 1200)
+        signature.forceActiveFocus(Qt.TabFocusReason)
+        bridge.receive('busy', {'value': False, 'text': ''})
+        settle()
+        assert signature.isVisible() and signature.width() < 40  # the icon alone
+        assert version.mapToScene(QPointF(version.width(), 0)).x() < signature.mapToScene(QPointF()).x()
+        signature.forceActiveFocus(Qt.TabFocusReason)
+        bridge.receive('busy', {'value': True, 'text': ''})
+        assert not signature.isVisible() and not signature.hasActiveFocus()
+        assert window.activeFocusItem() is window.findChild(QQuickItem, 'trackTable')
+        bridge.receive('busy', {'value': False, 'text': ''})
+        window.setWidth(1200)
+        settle()
+        assert signature.width() > 40  # the name beside the icon
+        assert QAccessible.queryAccessibleInterface(signature).text(QAccessible.Text.Name) == 'Peregrin on Instagram'
+        assert signature.focusPolicy() == Qt.StrongFocus
+        # Click and Return open the profile off the UI thread, in the system browser before the library loads.
+        import queue
+
+        from dj_digger import browser
+        from dj_digger.gui.bridge import PROFILE_URL
+        opened = queue.Queue()
+        monkeypatch.setattr(browser, 'open_url', lambda url, choice: opened.put((url, choice)))
+        QTest.mouseClick(window, Qt.LeftButton, pos=signature.mapToScene(QPointF(signature.width() / 2, signature.height() / 2)).toPoint())
+        signature.forceActiveFocus(Qt.TabFocusReason)
+        QTest.keyClick(window, Qt.Key_Return)
+        assert [opened.get(timeout=5) for _ in range(2)] == [(PROFILE_URL, browser.SYSTEM_DEFAULT)] * 2
+        # Once the library has loaded, the "Open links in" browser opens it.
+        bridge.backend.services = SimpleNamespace(config=SimpleNamespace(browser='firefox'))
+        QTest.keyClick(window, Qt.Key_Return)
+        assert opened.get(timeout=5) == (PROFILE_URL, 'firefox')
+        del bridge.backend.services
+        assert PROFILE_URL == 'https://www.instagram.com/peregrin.bonheur/'
         point = update.mapToScene(QPointF(update.width() / 2, update.height() / 2)).toPoint()
         QTest.mouseClick(window, Qt.LeftButton, pos=point)
         assert bridge.backend.calls[-1] == ('updates',)

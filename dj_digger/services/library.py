@@ -31,16 +31,19 @@ class LibraryService:
     def load(self, source):
         record = self.state.db.load_local_playlist(source.strip(), as_record=True)
         if record:
-            attached = [t for t in record.tracks if t.local_path and not t.local_id]
-            if attached:
-                media = self.state.db.media_many((t.local_path for t in attached), by_path=True)
-                for track in attached:
-                    if row := media.get(track.local_path):
-                        file = media_track(self.state.db, row)
-                        track.bpm = file.bpm or track.bpm
-                        track.key_signature = file.key_signature or track.key_signature
-                        track.audio_format = file.audio_format
+            self.attach_file_metadata(record)
         return record
+
+    def attach_file_metadata(self, record):
+        attached = [t for t in record.tracks if t.local_path and not t.local_id]
+        if attached:
+            media = self.state.db.media_many((t.local_path for t in attached), by_path=True)
+            for track in attached:
+                if row := media.get(track.local_path):
+                    file = media_track(self.state.db, row)
+                    track.bpm = file.bpm or track.bpm
+                    track.key_signature = file.key_signature or track.key_signature
+                    track.audio_format = file.audio_format
 
     def reset(self, keys, scope=""):
         return self.state.reset_global(keys, scope)

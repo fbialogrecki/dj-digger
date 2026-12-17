@@ -42,7 +42,7 @@ class PlaylistCsvError(ValueError):
         super().__init__(code, line)
 
 
-def _identity(provider, value):
+def provider_identity(provider, value):
     if provider == "spotify":
         pattern = r"[A-Za-z0-9]{22}"
         canonical = "https://open.spotify.com/track/"
@@ -102,7 +102,7 @@ def _duration(row, line):
 def _track(provider, row, line):
     try:
         # Validate every supplied reference. Never store the input URL or query.
-        (identifier, url), = {_identity(provider, row[k]) for k in ("id", "uri", "url") if row.get(k)}
+        (identifier, url), = {provider_identity(provider, row[k]) for k in ("id", "uri", "url") if row.get(k)}
     except ValueError:
         raise PlaylistCsvError("identity", line) from None
     title = row["title"]

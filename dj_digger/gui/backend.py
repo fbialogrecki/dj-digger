@@ -30,9 +30,12 @@ from ..services.operations import OperationBusy
 from ..services.playback import PlaybackQueue
 from ..services.runtime import ApplicationServices
 from ..services.soundcloud_playlists import SavedSetClient, refresh_saved_group, saved_set_sources
+from ..services.youtube import YouTubeSession
 from ..soundcloud import is_soundcloud_url
 from ..soundcloud_errors import SoundCloudError
 from . import desktop_startup
+from .provider_imports import ProviderImports, playback_identity, provider_url
+from .store_search import StoreSearch
 from .volume_folders import VolumeFolders, binding_key
 
 LOGGER = logging.getLogger(__name__)
@@ -72,10 +75,12 @@ class Dismissed(Cancelled):
     """A dialog of no running job closed with Cancel or Escape: nothing was cancelled."""
 
 
-class Backend:
+class Backend(ProviderImports, StoreSearch):
     def __init__(self, emit, services_factory=ApplicationServices, connect_browser=False, check_updates=False,
                  refresh_playlists=False, watch_volumes=False):
         self.emit = emit
+        self.provider_revision = 0
+        self.youtube = YouTubeSession(lambda: self.submit("youtube_disconnected"))
         self.factory = services_factory
         # Only the desktop, holding the instance lock, opens the extension channel.
         self.connect_browser_link = connect_browser
@@ -98,10 +103,13 @@ class Backend:
         self.volumes = VolumeFolders(self, watch_volumes)
         self.offset = 0
         self.generation = 0
+        self.store_lock = asyncio.Lock()
+        self.reset_stores()
         self.folder_cancel = threading.Event()
         self.folder_probe_lock = asyncio.Lock()
         self.play_generation = 0
         self.play_seq = 0
+        self.started_at = 0
         self.play_stopped = 0
         self.playback = None
         self.play_loading = False
@@ -249,10 +257,19 @@ class Backend:
                         self.services.operations.cancel(handle)
                         self.show_progress()
                 return
+            if action in {"summary", "track_link", "cart", "acquire", "download", "open"}:
+                keys = set(values.get("keys", ()))
+                if any(isinstance(key, str) and key.startswith("youtube:api:") for key in keys):
+                    return self.import_event("youtube", "blocked")
             handler = getattr(self, 'action_' + action, None)
             if handler is None:
                 raise ValueError('Unknown desktop action')
-            if action in {'mark', 'undo', 'reset_global', 'detach_file'}:
+            if action in {"store_review", "store_search", "store_decide"}:
+                if self.store_lock.locked() or self.services.operations.active():
+                    return self.store_results("busy")
+                async with self.store_lock:
+                    await handler(values)
+            elif action in {'mark', 'undo', 'reset_global', 'detach_file'}:
                 async with self.mark_lock:
                     await handler(values)
             else:
@@ -297,6 +314,7 @@ class Backend:
         await self.refresh_default_art()
         welcome = not config.onboarded and (config.first_run or not self.saved_playlists)
         # An install from before Welcome asked (or that kept the placeholder) is asked once for the name gates submit.
+        self.send("youtubeState", {"connected": False})
         self.send('ready', {'volume': config.volume, 'welcome': welcome,
                             'askName': not welcome and not config.name_asked and not real_name(config.user_name)})
         if self.refresh_claimed is not None:
@@ -317,9 +335,11 @@ class Backend:
         self.plan_update_check()
 
     async def sidebar(self, *, quiet=False):
-        headers, self.playlist_owner = await self.io(lambda: (self.services.library.headers(), self.soundcloud_account()[2]))
+        headers, self.playlist_owner = await self.provider_read(lambda: (self.provider_headers(), self.soundcloud_account()[2]))
         self.saved_playlists = [
             dict(title=h.title, source=h.source, count=h.count, mediaCount=h.media_count, provider=h.provider,
+                 youtubeApi=h.youtube_api, csv=h.source.startswith("csv:"),
+                 refreshable=h.youtube_api or h.provider == "soundcloud" and not h.source.startswith("sc-snapshot:"),
                  owned=bool(h.provider == "soundcloud" and self.playlist_owner and h.owner_id == self.playlist_owner and h.provider_id
                             and soundcloud_set_source(h.source)),
                  verifyOwner=bool(h.provider == "soundcloud" and self.playlist_owner and h.owner_id in (None, self.playlist_owner)
@@ -527,18 +547,25 @@ class Backend:
         from ..rows import Row
         if generation != self.generation:
             return
+        source = self.store_source()
+        revision = self.services.state.db.store_revision(source)
+        if tracks:
+            await self.overlay_stores(tracks)
+            if generation != self.generation:
+                return
+        self.store_context = generation, source, revision
         positions = defaultdict(deque)
         if self.record:
             for i, track in enumerate(self.record.tracks):
                 positions[track.key].append(i)
         self.rows = [Row(positions[t.key].popleft() if positions.get(t.key) else i, t, links.categorise(t))
                      for i, t in enumerate(tracks)]
-        source = self.record.source if self.record else ''
         local_playlist = source.startswith('local-playlist:')
         has_streams = any(not track.local_id for track in tracks)
         capabilities = self.record.capabilities if self.record else None
         self.send('view', {'generation': generation, 'title': title, 'source': source,
                           'provider': self.record.provider if self.record else 'local',
+                          'youtubeApi': bool(self.record and self.record.youtube_api), 'csv': source.startswith("csv:"),
                           'refreshable': bool(capabilities and capabilities.refresh),
                           'syncable': bool(capabilities and capabilities.sync and self.record.owner_id == self.playlist_owner),
                           'localPlaylist': local_playlist,
@@ -574,12 +601,22 @@ class Backend:
                     format=t.audio_format, comment=t.comment,
                     stores=', '.join(row.categories), storeNames=', '.join(row.names), url=t.permalink_url,
                     media=bool(t.local_id), publishable=soundcloud_playlist_track(t), provider=t.provider, **self.file_fields(row),
-                    search=row.haystack)
+                    storeSearch=self.store_allowed(t), storeSaved=t.store_saved,
+                    youtubeApi=t.youtube_api, openable=bool(provider_url(t)), search=row.haystack)
 
     async def refresh_rows(self):
         generation = self.generation
+        source = self.store_source()
+        revision = self.services.state.db.store_revision(source)
         rows = await self.reloaded(self.rows, self.record)
         if generation == self.generation:
+            if self.store_context and (revision != self.store_context[2] or any(
+                (a.track.key, a.track.title, a.track.artist, a.track.version, a.track.duration, a.track.isrc)
+                != (b.track.key, b.track.title, b.track.artist, b.track.version, b.track.duration, b.track.isrc)
+                for a, b in zip(self.rows, rows)
+            )):
+                self.reset_stores()
+                self.store_context = generation, source, revision
             self.rows = rows
             self.send('rows', {'generation': generation, 'rows': [self.row_value(r) for r in rows]}, copy=False)
             player = self.services.player
@@ -590,12 +627,11 @@ class Backend:
     async def reloaded(self, rows, record):
         """Copies of ``rows`` with the saved metadata of ``record`` and their current local files."""
         rows = deepcopy(rows)
-        fresh = await self.io(self.services.library.load, record.source) if record else None
+        fresh = await self.provider_read(self.load_with_providers, record.source) if record else None
         by_key = {track.key: track for track in fresh.active_tracks} if fresh else {}
         for row in rows:
             if row.track.key in by_key:
                 row.track = by_key[row.track.key]
-                row.records = links.categorise(row.track)
         local_ids = [row.track.local_id for row in rows if row.track.local_id and row.track.key not in by_key]
         local = await self.io(media_tracks, self.services.state.db, local_ids) if local_ids else {}
         for row in rows:
@@ -603,6 +639,10 @@ class Backend:
                 row.track = local.get(row.track.local_id, row.track)
             elif path := self.services.state.local_file(row.track.key):
                 row.track.local_path = path
+        if rows and (record or self.folder):
+            await self.overlay_stores([r.track for r in rows])
+            for row in rows:
+                row.records = links.categorise(row.track)
         return rows
 
     def targets(self, values):
@@ -612,6 +652,7 @@ class Backend:
         return deepcopy([row for row in self.rows if row.track.key in keys])
 
     def new_view(self):
+        self.reset_stores()
         self.owned_pending = None
         self.provisional_scope = ""
         self.folder_request = None
@@ -623,7 +664,7 @@ class Backend:
     async def action_load(self, values):
         self.new_view()
         generation = self.generation
-        record = await self.io(self.services.library.load, values['source'])
+        record = await self.provider_read(self.load_with_providers, values['source'])
         if generation != self.generation or record is None:
             return
         self.record, self.folder = record, None
@@ -792,6 +833,8 @@ class Backend:
         if adding:
             target = target or (await self.form('Import playlist from link', '', [field('target', 'Paste a link to your SoundCloud playlist')],
                                                 soundcloud_link('target'), ok='Import'))['target'].strip()
+        if not is_soundcloud_url(target):
+            return await self.provider_link(target)
         snapshot = {}
         if (parsed := import_target(target)) and parsed[0] == 'system-set':
             target = parsed[1]
@@ -835,6 +878,10 @@ class Backend:
                     self.record, self.folder = result.record, None
                     self.new_view()
                     await self.publish(result.record.active_tracks, result.record.title, self.generation)
+                if result.record and not result.record.partial and not handle.cancel.is_set():
+                    self.send("playlistImported", {"provider": result.record.provider, "source": result.record.source})
+                    if adding:
+                        return result.record
             finally:
                 if adding and generation == self.generation:
                     # Nothing was saved (failed, cancelled or empty): withdraw the half-filled view.
@@ -845,7 +892,9 @@ class Backend:
                 self.send('importProgress', {})
                 await self.sidebar()
 
-        await self.job('Collecting tracks', work, operation=None if adding else 'Collection sync')
+        imported = await self.job('Collecting tracks', work, operation=None if adding else 'Collection sync')
+        if imported:
+            await self.store_imported(imported)
 
     def show_import(self, crate, generation):
         """The tracks of an import so far, shown under its provisional sidebar entry; not saved yet."""
@@ -869,6 +918,10 @@ class Backend:
         if values.get('source') and not (self.record and self.record.source == source):
             await self.action_load({'source': source})
         if self.record and self.record.source == source:
+            if self.record.youtube_api:
+                return await self.provider_job(self.record.provider, values, source=source, refresh=True)
+            if source.startswith("csv:"):
+                return self.import_event(self.record.provider, "csv", source)
             if self.record.provider != "soundcloud":
                 await self.action_load({'source': source})
                 return
@@ -1055,6 +1108,8 @@ class Backend:
             raise ValueError('Select one track')
         track = rows[0].track
         provider = values['provider']
+        if provider == "SoundCloud" and track.provider != "soundcloud":
+            return self.import_event(track.provider, "blocked")
         url = (soundcloud_track_url(track.permalink_url) if provider == 'SoundCloud'
                else track_search_url(provider, track.artist, track.title))
         if not url or not await self.io(self.services.opening.open_one, url, None, self.services.config.browser):
@@ -1233,7 +1288,7 @@ class Backend:
                 self.send('message', {'text': 'Downloading to {0}; change the folder in Settings',
                                       'args': [self.services.config.download_directory]})
         directory = playlist_download_directory(self.services.config.download_directory,
-                                                record.title if record else '')
+                                                record.title if record and not record.youtube_api else '')
         return DownloadRequest(source, generation, directory, 20)
 
     def download_workflow(self, handle, request, rows, values, *, acquire=False, observe=None):
@@ -1878,7 +1933,14 @@ class Backend:
                        '\n'.join(h.title for h in headers), counts, ok='Delete')
         if not await self.io(db.delete_crates, sources, generations):
             raise ValueError('Playlist selection changed. Select the playlists again.')
+        for header in headers:
+            if header.youtube_api:
+                self.provider_revision += 1
+                self.youtube.forget(header.source)
         await self.sidebar()
+        if (self.record and self.record.source not in sources and any(h.youtube_api for h in headers)
+                and any(t.youtube_api for t in self.record.tracks)):
+            await self.action_load({"source": self.record.source})
         if self.record and self.record.source in sources:
             self.record = None
             self.new_view()
@@ -2046,6 +2108,8 @@ class Backend:
             saved = await self.io(accounts.save_preferences, service_preferences)
         if not saved:
             raise OSError('Could not save preferences')
+        if 'mutual_pause' in service_preferences:
+            self.publish_browser()
         if changed_cover:
             await self.refresh_default_art()
             if loaded := self.services.player.loaded:
@@ -2240,10 +2304,15 @@ class Backend:
             return
         now = time.monotonic()
         self.playback = play, now
+        self.confirm_start()
         self.queue_token = None
         LOGGER.info('Playback started: play=%d source=%s prepare=%.3fs%s',
                     play, source, now - requested, ' replay=1' if replay else '')
         return True
+
+    def confirm_start(self):
+        # Distinguish even consecutive starts in the same millisecond.
+        self.started_at = max(self.started_at + 1, time.time_ns() // 1_000_000)
 
     def playback_ended(self, reason, failure=''):
         if self.playback is not None:
@@ -2340,6 +2409,8 @@ class Backend:
                 raise
             if attempt is not None:
                 self.playback_started(attempt, source, replay=replay)
+            else:
+                self.confirm_start()
 
     def capture_queue(self, values):
         if values.get('generation') != self.generation:
@@ -2380,14 +2451,17 @@ class Backend:
         source = record.source if record else ''
         scope = self.view_scope()
         revision = self.services.state.db.crate_generation(source) if source else ''
-        return PlaybackQueue(source, scope, revision, self.generation, tuple(entries), index)
+        entries = tuple((position, playback_identity(track)) for position, track in entries)
+        return PlaybackQueue(source, scope, revision, self.generation, entries, index)
 
     def queue_position_token(self):
-        """Backend-only, bound to this live playback and playlist incarnation."""
+        """One short-lived capability for the live occurrence and playlist incarnation."""
         queue = self.play_queue
-        if (self.closing or self.play_loading or not self.playback or not queue or not queue.scope
-                or self.services.player.ended
-                or self.services.state.db.crate_generation(queue.source) != queue.crate_generation):
+        if (self.closing or self.play_loading or not self.playback or not queue
+                or not queue.source or not queue.scope or self.services.player.ended
+                or self.services.state.db.crate_generation(queue.source) != queue.crate_generation
+                or self.services.state.db.is_skipped(queue.scope, queue.current[1].key)):
+            self.queue_token = None
             return
         if not self.queue_token or monotonic() >= self.queue_token[1]:
             self.queue_token = uuid4().hex, monotonic() + 30
@@ -2413,7 +2487,7 @@ class Backend:
             return
         await self.start_queue(queue)
 
-    async def start_queue(self, queue, direction=0):
+    async def start_queue(self, queue, direction=0, *, stop_at_end=False):
         self.play_generation += 1
         generation = self.play_generation
         self.queue_token = None
@@ -2465,12 +2539,15 @@ class Backend:
                               key=track.key, position=position))
                 break
             else:
+                if stop_at_end and not self.closing and generation == self.play_generation:
+                    await self.action_transport({'operation': 'stop'})
                 return
         finally:
             if generation == self.play_generation:
                 self.play_loading = False
                 self.send('playLoading', {})
                 self.publish_media()
+                self.publish_browser()
         if not hasattr(self, 'ticker') or self.ticker.done():
             self.ticker = self.loop.create_task(self.tick())
         if await self.io(self.services.state.mark_played, track.key, queue.scope):
@@ -2617,6 +2694,9 @@ class Backend:
         jobs = self.operation_progress or self.services.operations.snapshot()
         state = dict(title='', artist='', playing=False, position=0.0, duration=0.0, seed=cover_hash(''), artwork='',
                      jobs=jobs, needs=self.gates_waiting[1] if self.gates_waiting else 0, **self.browser_look)
+        if self.playback and p.loaded:
+            state.update(mutualPause=self.services.config.mutual_pause is True, startedAt=self.started_at,
+                         skipToken=self.queue_position_token() or '')
         if self.browser_default_art:
             state['defaultArtwork'] = self.browser_default_art
         if p.loaded:
@@ -2712,6 +2792,24 @@ class Backend:
                 await self.io(reply, 'busy')
         elif not player.loaded:
             return
+        elif op == 'pause':
+            async with self.player_lock:
+                if (self.closing or not self.playback or not player.playing or self.play_loading
+                        or self.services.config.mutual_pause is not True
+                        or values.get('startedAt') != self.started_at):
+                    return
+                await self.io(player.pause)
+                self.publish_media()
+                self.publish_audio()
+        elif op == 'skip-track':
+            queue, generation, playback = self.play_queue, self.play_generation, self.playback
+            if not await self.mark_queue_skip(values.get('token')):
+                self.publish_browser()
+                return
+            # A user selection or EOF can win the race with the database write.
+            if (not self.closing and generation == self.play_generation
+                    and self.play_queue is queue and self.playback is playback):
+                await self.start_queue(queue.step(1), 1, stop_at_end=True)
         elif op == 'toggle':
             await self.action_transport({'operation': 'toggle'})
         elif op in ('prev', 'next'):
@@ -2725,7 +2823,7 @@ class Backend:
         p = self.services.player
         if not p.loaded:
             return
-        t = track or p.loaded.track
+        t = playback_identity(track or p.loaded.track)
         classic, camelot = key_names(t.key_signature) or ('', '')
         self.now_playing = dict(key=p.loaded.track.key, artist=t.artist or '', name=t.title or t.label,
                                 bpm=float(t.bpm or 0), classicKey=classic, camelot=camelot)
@@ -3062,7 +3160,7 @@ class Backend:
                 await self.action_load({'source': record.source})
 
     async def action_scan(self, values):
-        tracks = deepcopy([r.track for r in self.rows])
+        tracks = deepcopy([r.track for r in self.rows if not r.track.youtube_api])
         observations = {track.key: self.services.state.observe_file(track.key) for track in tracks}
 
         async def work(handle):
@@ -3178,7 +3276,7 @@ class Backend:
                             await self.io(self.services.opening.open_one, url, result.track_key, self.services.config.browser, scope)
                 if answer.get('playlist'):
                     from ..services.purchases import prepare_playlist
-                    exported = await prepare_playlist(requests, outcome, record.title if record else '',
+                    exported = await prepare_playlist(requests, outcome, record.title if record and not record.youtube_api else '',
                                                       Path(self.services.config.download_directory),
                                                       self.services.config.browser, io=self.io)
                     if exported.limit_exceeded:
@@ -3563,6 +3661,9 @@ class Backend:
             if not future.done():
                 future.set_result(None)
         await asyncio.gather(*tuple(self.tasks), return_exceptions=True)
+        self.youtube.close()
+        self.record, self.rows = None, []
+        self.saved_playlists, self.sidebar_payload = [], None
         if hasattr(self, 'ticker'):
             await self.ticker
         async with self.player_lock:

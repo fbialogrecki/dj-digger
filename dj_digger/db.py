@@ -67,6 +67,7 @@ class Database:
         self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="digger-db")
         self._owner = None
         self._closed = False
+        self._store_revisions = {}
         self._generations: dict[str, str] = {}
         self._last_stem_miss_version = None
         self._searchable_stems = None
@@ -150,10 +151,18 @@ class Database:
                     rows[key, store] = status, json.loads(candidates), updated
         return rows
 
+    def store_revision(self, source):
+        # A normal refresh keeps crate_generation (the deletion guard), but
+        # invalidates pending store proposals drawn from earlier metadata.
+        with self._generation_lock:
+            return self._generations.get(source), self._store_revisions.get(source)
+
     @owned
-    def save_store_decision(self, key, store, status, candidates, updated, *, expected=...):
+    def save_store_decision(self, key, store, status, candidates, updated, *, expected=..., current=None):
         """A search finishing late must not undo a concurrent decision."""
         with self.connection(write=True) as conn:
+            if current is not None and not current():
+                return False
             if expected is not ...:
                 row = conn.execute("SELECT updated FROM store_decisions WHERE key=? AND store=?",
                                    (key, store)).fetchone()
@@ -454,6 +463,9 @@ class Database:
                 ),
             )
 
+            with self._generation_lock:
+                self._store_revisions[record["source"]] = uuid4().hex
+
     @owned
     def load_crate(self, source: str) -> dict[str, Any] | None:
         with self.connection() as conn:
@@ -747,7 +759,11 @@ class Database:
                 if media_id:
                     local.append((source, position, media_id))
                 else:
-                    snapshot = dict(asdict(track), local_path=None)
+                    if track.youtube_api:
+                        snapshot = dict(title="", permalink_url="", provider=track.provider,
+                                        provider_track_id=track.provider_track_id)
+                    else:
+                        snapshot = dict(asdict(track), local_path=None)
                     remote.append((source, position, key, json.dumps(snapshot, ensure_ascii=False)))
                 position += 1
             record['removed_track_keys'] = [key for key in record.get('removed_track_keys', ()) if key in removed]

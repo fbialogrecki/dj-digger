@@ -34,6 +34,8 @@ from .model import TrackModel
 # Catalogs in translations/; English is the source language and needs none.
 LANGUAGES = ('de', 'es', 'fr', 'it', 'pl', 'ru')
 MEDIA_HANDOVER_SECONDS = 0.2
+# The status bar's signature.
+PROFILE_URL = 'https://www.instagram.com/peregrin.bonheur/'
 
 
 class WindowsVolumeEvents(QAbstractNativeEventFilter):
@@ -503,6 +505,15 @@ class Bridge(QObject):
             keys = [row['key'] for row in self.table.visible]
         self.backend.submit(name, dict(keys=keys, order=[r['key'] for r in self.table.visible], selected=selected, search=self.table.search,
                                        statuses=sorted(self.table.statuses), stores=sorted(self.table.store_filter), generation=self._view['generation']))
+
+    @Slot()
+    def openProfile(self):
+        """The author's Instagram, in the "Open links in" browser (the system one until the library has loaded)."""
+        from ..browser import SYSTEM_DEFAULT, open_url
+        services = getattr(self.backend, 'services', None)
+        browser = services.config.browser if services else SYSTEM_DEFAULT
+        # Starting a browser can block, so it never runs on the UI thread.
+        threading.Thread(target=open_url, args=(PROFILE_URL, browser), daemon=True).start()
 
     @Slot()
     def checkForUpdates(self):

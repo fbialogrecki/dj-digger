@@ -866,7 +866,8 @@ def next_of(events, *kinds):
 class FakeLink:
     """A listener stand-in: the browsers that said hello, and a connection() that records waits."""
 
-    def __init__(self, *hellos):
+    def __init__(self, *hellos, publish_player=lambda state: None):
+        self.publish_player = publish_player
         self.waited = []
         self._connections = [type('Connection', (), dict(compatible=h.get('protocol') == 1, last_active=i, hello=h))()
                              for i, h in enumerate(hellos)]
@@ -1699,6 +1700,7 @@ def test_qml_folder_roots_leaves_and_one_sided_waveform(app, tmp_path, monkeypat
         assert named('waveform').isVisible() and not named('cursor').isVisible()
         # Moving bars are rectangles; the canvas waits for a settled waveform.
         assert named('noiseBars').isVisible() and not named('unplayedBars').isVisible()
+        assert not named('noisePlayed').isVisible()
         # Preparing the source moves the backdrop even before an audio snapshot.
         from PySide6.QtCore import SIGNAL
         advanced = QSignalSpy(backdrop, SIGNAL('phaseChanged()'))
@@ -1715,6 +1717,17 @@ def test_qml_folder_roots_leaves_and_one_sided_waveform(app, tmp_path, monkeypat
         assert named('cover').property('idle') is False and named('cursor').isVisible()
         # Until its waveform arrives the track shows placeholder bars and a blank record.
         loading, blank = window.findChild(QQuickItem, 'waveform'), window.findChild(QQuickItem, 'cover')
+        # The placeholder bars left of the playhead are lit, the rest stay dim; the edge is the real position.
+        lit = named('noisePlayed')
+        assert lit.isVisible() and lit.width() == pytest.approx(loading.width() / 4, abs=1)
+        bridge.receive('audio', dict(key='w', title='Local fixture.wav', playing=True, position=2, duration=4))
+        assert lit.width() == pytest.approx(loading.width() / 2, abs=1)
+        # An unknown length shows no position at all, not even the pointer's while scrubbing.
+        bridge.receive('audio', dict(key='w', title='Local fixture.wav', playing=True, position=2, duration=0))
+        loading.setProperty('scrub', .5)
+        assert not lit.isVisible() and not named('cursor').isVisible()
+        loading.setProperty('scrub', -1)
+        bridge.receive('audio', dict(key='w', title='Local fixture.wav', playing=True, position=1, duration=4))
         assert not loading.property('ready') and blank.property('reveal') == 0
         bridge.receive('waveform', dict(key='w', samples=[1000] * 512 + [200] * 512))
         assert loading.property('ready') and blank.property('reveal') == 1 and backdrop.property('opacity') == 0
@@ -2353,9 +2366,9 @@ def test_qml_compact_controls_play_target_and_error_banner(app, tmp_path, monkey
             window.setProperty('themeChoice', theme)
             settle()
             playlist = find(window.contentItem(), 'playlist-fixture')
-            assert playlist.property('background').property('color') == window.property('selection')
+            assert playlist.property('background').property('color') == window.property('rowSelection') == window.property('accent')
             labels = [item for item in playlist.property('contentItem').childItems() if item.isVisible()]
-            assert all(label.property('color') == window.property('selectionText') for label in labels)
+            assert all(label.property('color') == window.property('rowSelectionText') for label in labels)
         # Hover lights the row under the pointer, also once the table has scrolled.
         bridge.receive('view', dict(title='Local', source='fixture', local=True, generation=2,
                                     rows=[row(str(i), f'Track {i}') for i in range(60)]))
