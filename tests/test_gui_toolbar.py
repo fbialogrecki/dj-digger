@@ -156,37 +156,51 @@ def test_toolbar_store_ticks_status_filter_and_view_change(app, tmp_path, monkey
         rows = [track('a', 'bandcamp'), track('b', 'beatport'), track('c', 'bandcamp, beatport', 'got')]
         bridge.receive('view', dict(title='Playlist', source='sc:1', local=False, generation=1, rows=rows))
         settle()
-        # One drop-down of store ticks: it stays open while several are ticked.
+        # One drop-down of store ticks: it stays open while several are ticked; none ticked shows every store.
         button = window.findChild(QQuickItem, 'storeFilter')
-        assert button.property('text') == 'All stores' and not button.property('checked')
+        def marks():
+            return [m.property('category') for m in button.property('contentItem').childItems() if m.objectName() == 'storeFilterMark' and m.isVisible()]
+        assert button.property('text') == 'Stores' and not button.property('checked') and marks() == []
         click(button)
-        assert option('all').property('checked')
+        assert option('all') is None
+        assert window.activeFocusItem() is qml('storeOptions.itemAt(0)')  # the first store, no ring after a click
         assert [option(n).property('text') for n in ('bandcamp', 'beatport')] == ['Bandcamp', 'Beatport']
         assert [option(n).property('count') for n in ('bandcamp', 'beatport')] == [2, 2]
         assert [option(n).property('category') for n in ('bandcamp', 'beatport')] == ['bandcamp', 'beatport']
         click(option('beatport'))
         assert bridge.table.store_filter == {'beatport'} and keys(bridge.table) == ['b', 'c']
-        assert option('beatport').property('checked') and not option('all').property('checked')
-        assert button.property('text') == 'Beatport' and button.property('checked')
+        assert option('beatport').property('checked') and not option('bandcamp').property('checked')
+        assert button.property('text') == 'Stores: Beatport' and button.property('checked') and marks() == ['beatport']
         click(option('bandcamp'))
-        assert bridge.table.store_filter == {'beatport', 'bandcamp'} and button.property('text') == '2 stores'
+        assert bridge.table.store_filter == {'beatport', 'bandcamp'} and sorted(marks()) == ['bandcamp', 'beatport']
+        assert sorted(button.property('text').removeprefix('Stores: ').split(', ')) == ['Bandcamp', 'Beatport']
         # At the right, beside the status filter; the list ends at the button's right edge.
         status = window.findChild(QQuickItem, 'statusFilter')
         assert button.mapToScene(QPointF(button.width(), 0)).x() < status.mapToScene(QPointF(0, 0)).x()
         assert button.mapToScene(QPointF(0, 0)).x() > window.width() / 2
-        click(option('all'))
-        assert bridge.table.store_filter == set() and option('all').property('checked')
         qml('storePopup.close()')
         settle()
-        # By keyboard: Space opens it on All stores, arrows move, Space ticks, Esc returns to the button.
+        # One button clears every filter, left of the filters so they never shift; it leaves with them.
+        clear_all = window.findChild(QQuickItem, 'clearAllFilters')
+        qml('setStatusFilter("skip")')
+        settle()
+        assert clear_all.isVisible() and clear_all.mapToScene(QPointF(clear_all.width(), 0)).x() <= button.mapToScene(QPointF(0, 0)).x()
+        click(clear_all)
+        assert bridge.table.store_filter == set() and qml('statusFilter') == '' and not clear_all.isVisible()
+        assert window.activeFocusItem() is window.findChild(QQuickItem, 'trackTable')
+        # By keyboard: Space opens it on the first store, arrows move inside the list, Space ticks, Esc returns.
         button.forceActiveFocus(Qt.TabFocusReason)
         QTest.keyClick(window, Qt.Key_Space)
         settle()
-        assert qml('storePopup.opened') and window.activeFocusItem() is option('all')
+        assert qml('storePopup.opened') and window.activeFocusItem() is qml('storeOptions.itemAt(0)')
+        assert qml('storeOptions.itemAt(0).visualFocus')  # opened by keyboard: the ring shows
         QTest.keyClick(window, Qt.Key_Down)
         settle()
         store = window.activeFocusItem().property('category')
-        assert store in ('bandcamp', 'beatport')
+        assert window.activeFocusItem() is qml('storeOptions.itemAt(1)') and store in ('bandcamp', 'beatport')
+        QTest.keyClick(window, Qt.Key_Down)  # past the last store the list wraps, never leaves the popup
+        assert window.activeFocusItem().objectName().startswith('storeOption-')
+        QTest.keyClick(window, Qt.Key_Up)
         QTest.keyClick(window, Qt.Key_Space)
         settle()
         assert bridge.table.store_filter == {store}
@@ -194,7 +208,17 @@ def test_toolbar_store_ticks_status_filter_and_view_change(app, tmp_path, monkey
         QTest.keyClick(window, Qt.Key_Escape)
         settle()
         assert not qml('storePopup.visible') and window.activeFocusItem() is button
-        qml(f'toggleStore("{store}")')
+        # While a track is loaded Space plays; Return opens the list and ticks just the same.
+        bridge.receive('audio', dict(key='a', title='a', playing=True, position=1, duration=60))
+        QTest.keyClick(window, Qt.Key_Return)
+        settle()
+        assert qml('storePopup.opened') and window.activeFocusItem() is qml('storeOptions.itemAt(0)')
+        QTest.keyClick(window, Qt.Key_Return)
+        assert bridge.table.store_filter == {store} ^ {window.activeFocusItem().property('category')}
+        QTest.keyClick(window, Qt.Key_Escape)
+        settle()
+        bridge.receive('audio', {})
+        qml('storeFilter = []; filterTimer.restart()')
         # H toggles the status filter between all and unhandled; the combo box follows.
         window.findChild(QQuickItem, 'trackTable').forceActiveFocus()
         QTest.keyClick(window, Qt.Key_H)
@@ -224,6 +248,13 @@ def test_toolbar_store_ticks_status_filter_and_view_change(app, tmp_path, monkey
         settle()
         top = button.mapToScene(QPointF(0, button.height())).y()
         window.setHeight(int(top) + 200)
+        settle()
+        # Three marks at most on the button, the rest as +N.
+        for name in ('bandcamp', 'beatport', 'traxsource', 'apple', 'soundcloud'):
+            qml(f'toggleStore("{name}")')
+        settle()
+        assert len(marks()) == 3 and find(button, 'storeFilterMore').property('text') == '+2'
+        qml('resetFilters(true)')
         settle()
         click(button)
         assert qml('storePopup.height') < qml('storePopup.implicitHeight')

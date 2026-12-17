@@ -276,12 +276,30 @@ def test_qml_menu_bar(app, tmp_path, monkeypatch):
         assert update.focusPolicy() == Qt.StrongFocus
         bridge.receive('importProgress', {'stage': 'Collecting' * 30, 'done': 1, 'total': 2})
         bridge.receive('busy', {'value': True, 'text': ''})
-        for width in (1200, window.minimumWidth()):
+        # The version sits just left of the signature at the far right; a narrow window keeps its icon only.
+        signature = find(footer, 'signature')
+        for width, labelled in ((1200, True), (window.minimumWidth(), False)):
             window.setWidth(width)
             settle()
-            edge = version.mapToScene(QPointF(version.width(), 0)).x()
+            edge = signature.mapToScene(QPointF(signature.width(), 0)).x()
             assert 0 < window.width() - edge <= 12
+            assert version.mapToScene(QPointF(version.width(), 0)).x() < signature.mapToScene(QPointF()).x()
             assert message.mapToScene(QPointF(message.width(), 0)).x() < update.mapToScene(QPointF()).x()
+            assert (signature.width() > 40) == labelled  # the name beside the icon, else the icon alone
+        assert QAccessible.queryAccessibleInterface(signature).text(QAccessible.Text.Name) == 'Peregrin on Instagram'
+        assert signature.focusPolicy() == Qt.StrongFocus
+        # Click and Return open the profile off the UI thread, in the system browser before the library loads.
+        import queue
+
+        from dj_digger import browser
+        from dj_digger.gui.bridge import PROFILE_URL
+        opened = queue.Queue()
+        monkeypatch.setattr(browser, 'open_url', lambda url, choice: opened.put((url, choice)))
+        QTest.mouseClick(window, Qt.LeftButton, pos=signature.mapToScene(QPointF(signature.width() / 2, signature.height() / 2)).toPoint())
+        signature.forceActiveFocus(Qt.TabFocusReason)
+        QTest.keyClick(window, Qt.Key_Return)
+        assert [opened.get(timeout=5) for _ in range(2)] == [(PROFILE_URL, browser.SYSTEM_DEFAULT)] * 2
+        assert PROFILE_URL == 'https://www.instagram.com/peregrin.bonheur/'
         point = update.mapToScene(QPointF(update.width() / 2, update.height() / 2)).toPoint()
         QTest.mouseClick(window, Qt.LeftButton, pos=point)
         assert bridge.backend.calls[-1] == ('updates',)

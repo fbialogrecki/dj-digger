@@ -244,10 +244,6 @@
       <translation>Поиск треков</translation>
     </message>
     <message>
-      <source>All stores</source>
-      <translation>Все магазины</translation>
-    </message>
-    <message>
       <source>Hide handled</source>
       <translation>Скрыть обработанные</translation>
     </message>
@@ -1023,13 +1019,9 @@
       <source>Show tracks by store</source>
       <translation>Показать треки по магазину</translation>
     </message>
-    <message numerus="yes">
-      <source>%n stores</source>
-      <translation>
-        <numerusform>%n магазин</numerusform>
-        <numerusform>%n магазина</numerusform>
-        <numerusform>%n магазинов</numerusform>
-      </translation>
+    <message>
+      <source>Peregrin on Instagram</source>
+      <translation>Peregrin в Instagram</translation>
     </message>
   </context>
   <context>
