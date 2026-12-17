@@ -138,6 +138,35 @@ class Database:
             raise
 
     @owned
+    def store_decisions(self, keys):
+        rows = {}
+        with self.connection() as conn:
+            for start in range(0, len(keys), 500):
+                batch = keys[start:start + 500]
+                placeholders = ",".join("?" for _ in batch)
+                for key, store, status, candidates, updated in conn.execute(
+                    f"SELECT * FROM store_decisions WHERE key IN ({placeholders})", batch
+                ):
+                    rows[key, store] = status, json.loads(candidates), updated
+        return rows
+
+    @owned
+    def save_store_decision(self, key, store, status, candidates, updated, *, expected=...):
+        """A search finishing late must not undo a concurrent decision."""
+        with self.connection(write=True) as conn:
+            if expected is not ...:
+                row = conn.execute("SELECT updated FROM store_decisions WHERE key=? AND store=?",
+                                   (key, store)).fetchone()
+                if (row[0] if row else None) != expected:
+                    return False
+            if status is None:
+                conn.execute("DELETE FROM store_decisions WHERE key=? AND store=?", (key, store))
+            else:
+                conn.execute("INSERT OR REPLACE INTO store_decisions VALUES(?,?,?,?,?)",
+                             (key, store, status, json.dumps(candidates), updated))
+        return True
+
+    @owned
     def set_track_state(self, key: str, status: str, path: str | None) -> None:
         """Commit status and provenance together, including manual removal."""
         with self.connection(write=True):
