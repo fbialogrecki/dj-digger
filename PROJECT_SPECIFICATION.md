@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-04 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.5.2 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->3820<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->3829<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -53,66 +53,66 @@ text is never promoted into the map.
 | 2 | Product purpose and execution modes | 161–216 |
 | 2.1 | ↳ Problem and product boundary | 163–183 |
 | 2.2 | ↳ Execution modes | 184–216 |
-| 3 | User-visible capabilities | 217–1520 |
+| 3 | User-visible capabilities | 217–1529 |
 | 3.1 | ↳ Track collection | 219–251 |
 | 3.2 | ↳ Link classification and exports | 252–273 |
 | 3.3 | ↳ Track statuses | 274–284 |
-| 3.4 | ↳ Audio preview | 285–475 |
-| 3.5 | ↳ Downloads and local-file matching | 476–623 |
-| 3.6 | ↳ Store purchase assistance | 624–763 |
-| 3.7 | ↳ Local library, analysis and audio export | 764–973 |
-| 3.8 | ↳ Qt Quick desktop | 974–1520 |
-| 4 | System context and data flow | 1521–1567 |
-| 4.1 | ↳ Context diagram | 1523–1549 |
-| 4.2 | ↳ Collection-to-library flow | 1550–1567 |
-| 5 | Repository layout and component ownership | 1568–1661 |
-| 5.1 | ↳ Entry, orchestration, and models | 1570–1581 |
-| 5.2 | ↳ Network and external-system adapters | 1582–1614 |
-| 5.3 | ↳ Persistence, local media, and UI | 1615–1661 |
-| 6 | Runtime architecture and environments | 1662–1873 |
-| 6.1 | ↳ Runtime and dependencies | 1664–1692 |
-| 6.2 | ↳ Concurrency and lifecycle | 1693–1820 |
-| 6.3 | ↳ Local paths and environment variables | 1821–1873 |
-| 7 | Data model and persistence | 1874–2049 |
-| 7.1 | ↳ Domain objects and identity | 1876–1890 |
-| 7.2 | ↳ SQLite schema and invariants | 1891–1954 |
-| 7.3 | ↳ Crate persistence and deletion | 1955–1987 |
-| 7.4 | ↳ Configuration and credential stores | 1988–2049 |
-| 8 | Public interfaces and contracts | 2050–2149 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2052–2117 |
-| 8.2 | ↳ JSON and CSV summary input | 2118–2135 |
-| 8.3 | ↳ URL-opening contract | 2136–2149 |
-| 9 | Authentication and authorization | 2150–2228 |
-| 9.1 | ↳ SoundCloud authentication | 2152–2195 |
-| 9.2 | ↳ Gate action consent | 2196–2228 |
-| 10 | External integrations | 2229–2967 |
-| 10.1 | ↳ SoundCloud API and media | 2231–2252 |
-| 10.2 | ↳ Link hubs and download gates | 2253–2465 |
-| 10.2 · block | ↳ ↳ Hypeddit | 2267–2380 |
-| 10.2 · block | ↳ ↳ ToneDen | 2382–2446 |
-| 10.2 · block | ↳ ↳ Other resolvers | 2448–2457 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 2459–2465 |
-| 10.3 | ↳ Browsers and clipboard | 2466–2897 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 2898–2967 |
-| 11 | Security requirements and threat model | 2968–3245 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 2970–2988 |
-| 11.2 | ↳ Secret and personal-data handling | 2989–3007 |
-| 11.3 | ↳ File and mutation safety | 3008–3035 |
-| 11.4 | ↳ Browser-extension trust boundary | 3036–3245 |
-| 12 | Privacy, lifecycle, and retention | 3246–3363 |
-| 12.1 | ↳ Data stored locally | 3248–3304 |
-| 12.2 | ↳ Data sent to third parties | 3305–3344 |
-| 12.3 | ↳ User-controlled deletion | 3345–3363 |
-| 13 | Failure behavior and current limitations | 3364–3558 |
-| 13.1 | ↳ Error isolation and reporting | 3366–3393 |
-| 13.2 | ↳ Confirmed limitations | 3394–3558 |
-| 14 | Verification, CI, and release | 3559–3781 |
-| 14.1 | ↳ Offline and live test suites | 3561–3625 |
-| 14.2 | ↳ Continuous integration and publishing | 3626–3764 |
-| 14.3 | ↳ Specification-map verification | 3765–3781 |
-| 15 | References | 3782–3820 |
-| 15.1 | ↳ Primary implementation evidence | 3784–3805 |
-| 15.2 | ↳ User and historical documentation | 3806–3820 |
+| 3.4 | ↳ Audio preview | 285–484 |
+| 3.5 | ↳ Downloads and local-file matching | 485–632 |
+| 3.6 | ↳ Store purchase assistance | 633–772 |
+| 3.7 | ↳ Local library, analysis and audio export | 773–982 |
+| 3.8 | ↳ Qt Quick desktop | 983–1529 |
+| 4 | System context and data flow | 1530–1576 |
+| 4.1 | ↳ Context diagram | 1532–1558 |
+| 4.2 | ↳ Collection-to-library flow | 1559–1576 |
+| 5 | Repository layout and component ownership | 1577–1670 |
+| 5.1 | ↳ Entry, orchestration, and models | 1579–1590 |
+| 5.2 | ↳ Network and external-system adapters | 1591–1623 |
+| 5.3 | ↳ Persistence, local media, and UI | 1624–1670 |
+| 6 | Runtime architecture and environments | 1671–1882 |
+| 6.1 | ↳ Runtime and dependencies | 1673–1701 |
+| 6.2 | ↳ Concurrency and lifecycle | 1702–1829 |
+| 6.3 | ↳ Local paths and environment variables | 1830–1882 |
+| 7 | Data model and persistence | 1883–2058 |
+| 7.1 | ↳ Domain objects and identity | 1885–1899 |
+| 7.2 | ↳ SQLite schema and invariants | 1900–1963 |
+| 7.3 | ↳ Crate persistence and deletion | 1964–1996 |
+| 7.4 | ↳ Configuration and credential stores | 1997–2058 |
+| 8 | Public interfaces and contracts | 2059–2158 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2061–2126 |
+| 8.2 | ↳ JSON and CSV summary input | 2127–2144 |
+| 8.3 | ↳ URL-opening contract | 2145–2158 |
+| 9 | Authentication and authorization | 2159–2237 |
+| 9.1 | ↳ SoundCloud authentication | 2161–2204 |
+| 9.2 | ↳ Gate action consent | 2205–2237 |
+| 10 | External integrations | 2238–2976 |
+| 10.1 | ↳ SoundCloud API and media | 2240–2261 |
+| 10.2 | ↳ Link hubs and download gates | 2262–2474 |
+| 10.2 · block | ↳ ↳ Hypeddit | 2276–2389 |
+| 10.2 · block | ↳ ↳ ToneDen | 2391–2455 |
+| 10.2 · block | ↳ ↳ Other resolvers | 2457–2466 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 2468–2474 |
+| 10.3 | ↳ Browsers and clipboard | 2475–2906 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 2907–2976 |
+| 11 | Security requirements and threat model | 2977–3254 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 2979–2997 |
+| 11.2 | ↳ Secret and personal-data handling | 2998–3016 |
+| 11.3 | ↳ File and mutation safety | 3017–3044 |
+| 11.4 | ↳ Browser-extension trust boundary | 3045–3254 |
+| 12 | Privacy, lifecycle, and retention | 3255–3372 |
+| 12.1 | ↳ Data stored locally | 3257–3313 |
+| 12.2 | ↳ Data sent to third parties | 3314–3353 |
+| 12.3 | ↳ User-controlled deletion | 3354–3372 |
+| 13 | Failure behavior and current limitations | 3373–3567 |
+| 13.1 | ↳ Error isolation and reporting | 3375–3402 |
+| 13.2 | ↳ Confirmed limitations | 3403–3567 |
+| 14 | Verification, CI, and release | 3568–3790 |
+| 14.1 | ↳ Offline and live test suites | 3570–3634 |
+| 14.2 | ↳ Continuous integration and publishing | 3635–3773 |
+| 14.3 | ↳ Specification-map verification | 3774–3790 |
+| 15 | References | 3791–3829 |
+| 15.1 | ↳ Primary implementation evidence | 3793–3814 |
+| 15.2 | ↳ User and historical documentation | 3815–3829 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -353,10 +353,10 @@ the first call after `seeked()` sets the track time of its first frame. Every
 stereo phases, and keeps 21-215 Hz (ten bins). Each bin's magnitude is compared
 with its median over the surrounding ±12 hops: what holds there (a sustained
 bass, its sidechain recovery, a pad) is the reference, and only the residual
-above it counts. The level of a hop is then built in four steps:
+above it counts. The level of a hop is then built in five steps:
 - **Energy:** the residual summed over 40-130 Hz.
 - **Kick-likeness:** the energy is multiplied by a weight from 0.4 to 1, held
-  through the next 150 ms of the tail. The floor keeps fills, a filtered kick
+  over seven hops (about 70 ms) including the current hop. The floor keeps fills, a filtered kick
   and bass hits visible in proportion to their energy. The weight comes from the
   cosine similarity of the residual's next eight hops to a kick fingerprint,
   ramped:
@@ -369,6 +369,15 @@ above it counts. The level of a hop is then built in four steps:
   loudest of the last half minute (30 s decay), so a breakdown after a drop
   glows dimmer than its kicks, nor with less than a fixed floor, so silence
   stays dark.
+- **Bass suppression:** after normalization the level fades to zero as the
+  cosine similarity of the raw spectra rises from 0.970 to 0.995, using the
+  closer match of hop +1 with hops −3 and +5. This discounts both ends of a
+  stationary note. For closely spaced onsets, a second multiplier uses the
+  larger of two linear ramps, 110–200 ms since the previous substantial
+  kick-like onset and 97–113 Hz for the mean residual
+  centroid at +10 and +20 ms. A substantial onset has generic similarity ≥0.45 and peak band
+  energy over eight hops ≥30 % of the fast reference and ≥0.05. The
+  multiplier expires 80 ms after the last substantial onset.
 - **Curve:** a 10 % knee, then linear, so a low hit shows in proportion to its
   share of the kick's weighted energy.
 
@@ -379,13 +388,13 @@ beyond the device position.
 
 The track's kick is learned from onsets:
 - An onset is the largest summed rise of the log residual within ±3 hops, at
-  least 2.6, from the 13th hop of an analysis on.
+  least 2.6, from the 13th hop of an analysis on. Only onsets with a
+  spacing/attack multiplier of at least 0.8 can teach or refine the kick.
 - Onsets whose similarity to `GENERIC` is at least 0.6 join a pool of the last
   16. Once five of them match each other at 0.92 or more, their mean becomes
   the track's kick, but only if it drops in pitch: the band's centroid over the
-  first two hops at least 10 Hz above that of hops 4-6. A repeated bass note
-  matches itself as well as a kick does, but it does not drop in pitch, so a
-  bass line never becomes the track's kick.
+  first two hops at least 10 Hz above that of hops 4-6. A falling bass can pass this pitch test,
+  which is why the spacing and attack checks also apply.
 - An onset at 0.9 or more refines it (a 10 % moving mean). After 4 s without an
   onset at 0.85 or more, a newly formed group may replace it, so a track that
   changes its kick follows within a few bars.
@@ -1341,7 +1350,7 @@ Desktop actions use the existing services for collection/refresh/profile import,
 summary import/export, playlists, status/undo, local folders/scanning, downloads,
 BPM/key analysis and overrides, reviewed audio export/recovery, SoundCloud login
 and cart preflight. Browser links select one eligible destination per
-track and honor the store pills (store names, a gate by its site). Bulk opening and destructive actions require
+track: the first openable link among the stores ticked in the store filter (named as the Stores column names them, a gate by its site), or any store when none is ticked. Bulk opening and destructive actions require
 confirmation; cart retry/manual completion and Soundiiz metadata transfer are
 explicit choices. There is no store login: the browser's own sessions are used, and
 neither store has a login: the Beatport cart needs the browser signed in to Beatport, else its path is the Soundiiz playlist. Settings shows an
@@ -3462,12 +3471,12 @@ log level or losing a write can leave a boundary without a matching end record.
 - SoundCloud previews support progressive MP3, MP3 HLS and AAC HLS in
   fragmented MP4. HLS audio is capped at 50 MiB. Opus HLS, encrypted streams
   and snippet-only tracks cannot supply a full preview (§3.4).
-- The kick level weighs low hits by how much they sound like a kick, never
-  below 0.4: fills, a filtered kick and bass hits glow dimmer, in proportion; a
-  track with no kick at all glows on its low hits. A bass note hit together
-  with a kick blurs its fingerprint and dims it, and a long 808 over a
-  sidechained sub leaks the most light between kicks. Levels were tuned on
-  synthetic mixes and checked on nine tracks without human-labelled kick times.
+- Kick detection is heuristic. The first note of a falling bass run can
+  light up before its density is known. A deep or soft kick among louder
+  falling sixteenths can be suppressed along with them, and a bass attack
+  with a high initial pitch can resemble a kick. Tests use synthetic mixes.
+  Public preview measurements without human-labelled times show pulse
+  density, not precision or recall.
 - `displayLead` (40 ms) is a constant for the display path; a slower monitor or
   compositor still shows the light slightly late.
 - The output's own latency beyond the measured queue is a constant 0.02 s: an
