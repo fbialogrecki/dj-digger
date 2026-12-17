@@ -119,3 +119,19 @@ def test_adopted_login_observes_later_replacement_and_logout(monkeypatch):
         assert services.client.oauth_token is None
     finally:
         services.stop()
+
+
+def test_detached_progress_safe_counters_and_cancellation_policy():
+    operations = OperationCoordinator()
+    main = operations.start('Exporting audio', cancellable=False)
+    main.report('', 2**36, 2**64, 'bytes')
+    snapshot = operations.snapshot()
+    operations.cancel(main)
+    assert not main.cancel.is_set() and not snapshot['cancellable']
+    main.files(-1)
+    assert snapshot['done'] == 2**36 and snapshot['total'] == 2**53 - 1
+    assert operations.snapshot()['done'] == operations.snapshot()['total'] == 0
+    operations.finish(main)
+    main.files(12, 12)
+    assert operations.snapshot(main)['done'] == 0
+    assert operations.snapshot()['state'] == 'idle'

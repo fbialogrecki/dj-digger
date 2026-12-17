@@ -27,6 +27,23 @@ class OperationHandle:
     id: str = field(default_factory=lambda: uuid4().hex)
     lane: Literal['main', 'scan'] = 'main'
     state: Literal['running', 'cancelling', 'finished'] = 'running'
+    unit: str = 'items'
+    cancellable: bool = True
+    _lock: RLock = field(default_factory=RLock, repr=False)
+
+    def report(self, stage, done=0, total=None, unit='tracks'):
+        """Absolute counts for one stage, from any worker. Use only static stage keys."""
+        with self._lock:
+            if self.state != 'finished':
+                self.detail, self.done, self.total, self.unit = stage, done, total, unit
+
+    def files(self, done, total=None):
+        self.report('', done, total, 'files')
+
+
+def _counter(value):
+    # Both QML and extension JavaScript use IEEE 754 numbers.
+    return min(max(value, 0), 2**53 - 1) if type(value) is int else 0
 
 
 class OperationCoordinator:
@@ -46,15 +63,30 @@ class OperationCoordinator:
         with self._lock:
             return self._slots.get(lane)
 
-    def start(self, name, total=None, *, lane='main', cancel=None, detail='', animate=True):
+    def start(self, name, total=None, *, lane='main', cancel=None, detail='', animate=True, cancellable=True):
         with self._lock:
             if not self._accepting:
                 raise OperationBusy('Application is closing')
             if lane in self._slots:
                 raise OperationBusy(f'{self._slots[lane].name} is still running')
-            handle = OperationHandle(name, total, cancel or Event(), detail, animate, lane=lane)
+            handle = OperationHandle(name, total, cancel or Event(), detail, animate, lane=lane,
+                                     cancellable=cancellable, _lock=self._lock)
             self._slots[lane] = handle
             return handle
+
+    def snapshot(self, handle=None):
+        """Detached presentation state. A just-finished handle can supply its final counts."""
+        with self._lock:
+            job = handle or self.visible
+            if job is None:
+                return dict(id='', name='', stage='', label='', done=0, total=0, unit='',
+                            state='idle', busy=False, cancelled=False, cancellable=False)
+            cancelled = job.cancel.is_set()
+            state = 'cancelling' if cancelled and job.state == 'running' else job.state
+            return dict(id=job.id, name=job.name, stage=job.detail, label=job.detail or job.name,
+                        done=_counter(job.done), total=_counter(job.total), unit=job.unit,
+                        state=state, busy=state != 'finished', cancelled=cancelled,
+                        cancellable=job.cancellable and state == 'running')
 
     def current(self, handle: OperationHandle) -> bool:
         with self._lock:
@@ -72,7 +104,7 @@ class OperationCoordinator:
 
     def cancel(self, handle):
         with self._lock:
-            if self.current(handle):
+            if self.current(handle) and (handle.cancellable or not self._accepting):
                 handle.state = 'cancelling'
                 handle.cancel.set()
 

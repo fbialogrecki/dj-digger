@@ -89,21 +89,24 @@ class LibraryService:
     def scanner(self, directories):
         return LocalScanner([Path(d).expanduser() for d in directories], db=self.state.db)
 
-    def scan_owned(self, tracks, folder, cancel):
+    def scan_owned(self, tracks, folder, cancel, *, progress=None):
         observations = {t.key: self.state.observe_file(t.key) for t in tracks}
         revisions = {key: value.revision for key, value in observations.items()}
         missing = [t for t in tracks if not observations[t.key].path]
         folder = folder.resolve(strict=True)
         paths = LocalLibrary(self.state.db).selection(folder, recursive=True, cancel=cancel)
-        matches, ambiguous = LocalScanner.match_selection(missing, (p for p in paths if not p.is_symlink()), cancel)
+        matches, ambiguous = LocalScanner.match_selection(missing, (p for p in paths if not p.is_symlink()),
+                                                            cancel, progress=progress)
         files = {key: (path, signature(path)) for key, path in matches.items()}
         return OwnedMatches(revisions, files, len(tracks) - len(missing) + len(files),
                             len(ambiguous), len(missing) - len(files) - len(ambiguous))
 
-    def register_owned(self, files, cancel=None):
+    def register_owned(self, files, cancel=None, *, progress=None):
         """Validate selected media and pin batch matches to the files the user reviewed."""
         local = LocalLibrary(self.state.db)
         result = {}
+        if progress:
+            progress(0, len(files))
         for key, (path, expected) in files.items():
             check_cancelled(cancel)
             path = path.resolve(strict=True)
@@ -116,13 +119,18 @@ class LibraryService:
             if not self.state.db.update_media_metadata(track.local_id, metadata['signature'], metadata):
                 raise MediaError("Changed file")
             result[key] = track.local_path
+            if progress:
+                progress(len(result), len(files))
         return result
 
-    def match_tracks(self, tracks, scanner, *, previews=None, observations=None):
+    def match_tracks(self, tracks, scanner, *, previews=None, observations=None, cancel=None, progress=None):
         """Resolve paths outside transactions; persist certain matches in short batches."""
         paths = {}
         pending = []
-        for track in tracks:
+        for index, track in enumerate(tracks):
+            if progress:
+                progress(index, len(tracks))
+            check_cancelled(cancel)
             observed = observations[track.key] if observations is not None else self.state.observe_file(track.key)
             if observed.manual:
                 paths[track.key] = self.state.local_file(track.key)
@@ -142,4 +150,6 @@ class LibraryService:
                 paths.update(self.state.apply_file_matches(pending, previews=previews))
                 pending.clear()
         paths.update(self.state.apply_file_matches(pending, previews=previews))
+        if progress:
+            progress(len(tracks), len(tracks))
         return paths

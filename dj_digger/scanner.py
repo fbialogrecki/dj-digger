@@ -62,7 +62,7 @@ class LocalScanner:
         self.errors.append(f"{exc.filename}: {exc.strerror or exc}")
         LOGGER.debug("Could not enter %s during scan: %s", exc.filename, exc)
 
-    def scan(self, *, cancel: threading.Event | None = None) -> int:
+    def scan(self, *, cancel: threading.Event | None = None, progress=None) -> int:
         """Scan configured directories, updating the local_files cache in SQLite.
 
         ``cancel`` stops the walk at the next file; what was written stays, and
@@ -120,6 +120,8 @@ class LocalScanner:
                     entry = dirpath / name
                     path_str = str(entry)
                     seen.add(path_str)
+                    if progress:
+                        progress(len(seen))
                     try:
                         stat = os.stat(entry)
                     except OSError as exc:
@@ -179,14 +181,16 @@ class LocalScanner:
         return None
 
     @classmethod
-    def match_selection(cls, tracks, paths, cancel=None):
+    def match_selection(cls, tracks, paths, cancel=None, *, progress=None):
         """A folder chosen once must neither use nor populate the automatic scan cache."""
         index = defaultdict(list)
         for path in paths:
             check_cancelled(cancel)
             index[normalize_string(path.stem)].append(path)
         matches, ambiguous = {}, set()
-        for track in tracks:
+        for position, track in enumerate(tracks):
+            if progress:
+                progress(position, len(tracks))
             check_cancelled(cancel)
             for stem, decorated, confident in cls._patterns(track):
                 if decorated is None:
@@ -200,6 +204,8 @@ class LocalScanner:
                     else:
                         ambiguous.add(track.key)
                     break
+        if progress:
+            progress(len(tracks), len(tracks))
         return matches, ambiguous
 
     def _existing_match(

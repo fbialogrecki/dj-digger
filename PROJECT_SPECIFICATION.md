@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-04 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.5.2 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->3937<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->3957<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -69,50 +69,50 @@ text is never promoted into the map.
 | 5.1 | ↳ Entry, orchestration, and models | 1628–1639 |
 | 5.2 | ↳ Network and external-system adapters | 1640–1672 |
 | 5.3 | ↳ Persistence, local media, and UI | 1673–1719 |
-| 6 | Runtime architecture and environments | 1720–1931 |
+| 6 | Runtime architecture and environments | 1720–1944 |
 | 6.1 | ↳ Runtime and dependencies | 1722–1750 |
-| 6.2 | ↳ Concurrency and lifecycle | 1751–1878 |
-| 6.3 | ↳ Local paths and environment variables | 1879–1931 |
-| 7 | Data model and persistence | 1932–2135 |
-| 7.1 | ↳ Domain objects and identity | 1934–1966 |
-| 7.2 | ↳ SQLite schema and invariants | 1967–2040 |
-| 7.3 | ↳ Crate persistence and deletion | 2041–2073 |
-| 7.4 | ↳ Configuration and credential stores | 2074–2135 |
-| 8 | Public interfaces and contracts | 2136–2262 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2138–2203 |
-| 8.2 | ↳ JSON and CSV summary input | 2204–2248 |
-| 8.3 | ↳ URL-opening contract | 2249–2262 |
-| 9 | Authentication and authorization | 2263–2341 |
-| 9.1 | ↳ SoundCloud authentication | 2265–2308 |
-| 9.2 | ↳ Gate action consent | 2309–2341 |
-| 10 | External integrations | 2342–3080 |
-| 10.1 | ↳ SoundCloud API and media | 2344–2365 |
-| 10.2 | ↳ Link hubs and download gates | 2366–2578 |
-| 10.2 · block | ↳ ↳ Hypeddit | 2380–2493 |
-| 10.2 · block | ↳ ↳ ToneDen | 2495–2559 |
-| 10.2 · block | ↳ ↳ Other resolvers | 2561–2570 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 2572–2578 |
-| 10.3 | ↳ Browsers and clipboard | 2579–3010 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3011–3080 |
-| 11 | Security requirements and threat model | 3081–3358 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3083–3101 |
-| 11.2 | ↳ Secret and personal-data handling | 3102–3120 |
-| 11.3 | ↳ File and mutation safety | 3121–3148 |
-| 11.4 | ↳ Browser-extension trust boundary | 3149–3358 |
-| 12 | Privacy, lifecycle, and retention | 3359–3476 |
-| 12.1 | ↳ Data stored locally | 3361–3417 |
-| 12.2 | ↳ Data sent to third parties | 3418–3457 |
-| 12.3 | ↳ User-controlled deletion | 3458–3476 |
-| 13 | Failure behavior and current limitations | 3477–3671 |
-| 13.1 | ↳ Error isolation and reporting | 3479–3506 |
-| 13.2 | ↳ Confirmed limitations | 3507–3671 |
-| 14 | Verification, CI, and release | 3672–3898 |
-| 14.1 | ↳ Offline and live test suites | 3674–3738 |
-| 14.2 | ↳ Continuous integration and publishing | 3739–3881 |
-| 14.3 | ↳ Specification-map verification | 3882–3898 |
-| 15 | References | 3899–3937 |
-| 15.1 | ↳ Primary implementation evidence | 3901–3922 |
-| 15.2 | ↳ User and historical documentation | 3923–3937 |
+| 6.2 | ↳ Concurrency and lifecycle | 1751–1891 |
+| 6.3 | ↳ Local paths and environment variables | 1892–1944 |
+| 7 | Data model and persistence | 1945–2148 |
+| 7.1 | ↳ Domain objects and identity | 1947–1979 |
+| 7.2 | ↳ SQLite schema and invariants | 1980–2053 |
+| 7.3 | ↳ Crate persistence and deletion | 2054–2086 |
+| 7.4 | ↳ Configuration and credential stores | 2087–2148 |
+| 8 | Public interfaces and contracts | 2149–2275 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2151–2216 |
+| 8.2 | ↳ JSON and CSV summary input | 2217–2261 |
+| 8.3 | ↳ URL-opening contract | 2262–2275 |
+| 9 | Authentication and authorization | 2276–2354 |
+| 9.1 | ↳ SoundCloud authentication | 2278–2321 |
+| 9.2 | ↳ Gate action consent | 2322–2354 |
+| 10 | External integrations | 2355–3100 |
+| 10.1 | ↳ SoundCloud API and media | 2357–2378 |
+| 10.2 | ↳ Link hubs and download gates | 2379–2591 |
+| 10.2 · block | ↳ ↳ Hypeddit | 2393–2506 |
+| 10.2 · block | ↳ ↳ ToneDen | 2508–2572 |
+| 10.2 · block | ↳ ↳ Other resolvers | 2574–2583 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 2585–2591 |
+| 10.3 | ↳ Browsers and clipboard | 2592–3030 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3031–3100 |
+| 11 | Security requirements and threat model | 3101–3378 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3103–3121 |
+| 11.2 | ↳ Secret and personal-data handling | 3122–3140 |
+| 11.3 | ↳ File and mutation safety | 3141–3168 |
+| 11.4 | ↳ Browser-extension trust boundary | 3169–3378 |
+| 12 | Privacy, lifecycle, and retention | 3379–3496 |
+| 12.1 | ↳ Data stored locally | 3381–3437 |
+| 12.2 | ↳ Data sent to third parties | 3438–3477 |
+| 12.3 | ↳ User-controlled deletion | 3478–3496 |
+| 13 | Failure behavior and current limitations | 3497–3691 |
+| 13.1 | ↳ Error isolation and reporting | 3499–3526 |
+| 13.2 | ↳ Confirmed limitations | 3527–3691 |
+| 14 | Verification, CI, and release | 3692–3918 |
+| 14.1 | ↳ Offline and live test suites | 3694–3758 |
+| 14.2 | ↳ Continuous integration and publishing | 3759–3901 |
+| 14.3 | ↳ Specification-map verification | 3902–3918 |
+| 15 | References | 3919–3957 |
+| 15.1 | ↳ Primary implementation evidence | 3921–3942 |
+| 15.2 | ↳ User and historical documentation | 3943–3957 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -1798,15 +1798,28 @@ OS lock for segment selection, ordinary writes and retention, even when sessions
 use different data directories. Open segments are protected from pruning until
 their writers close them or exit.
 
-`OperationCoordinator` admits one main operation (dig/refresh, download, local
-copy, cart or bulk opening) and one independent scan, with no task queue or
-scheduler. Existing worker threads, thread pools and the asynchronous
+`OperationCoordinator` admits one main operation and one independent background
+scan, with no task queue or scheduler. Main operations include manual playlist
+import and refresh, profile import, SoundCloud writes and removals, download
+and gate batches, cart and combined acquisition, bulk opening, manual file
+matching, analysis, deletion, audio export and resume, sign-in and installer
+download. Existing worker threads, thread pools and the asynchronous
 browser-extension adapter execute the work. Each `OperationHandle` identifies progress, cancellation and
 settlement; cancellation leaves its slot occupied until workers and suboperations
 finish, including profile saves already in progress when cancellation arrives.
 Dialog callbacks retain the originating cancellation event.
-Single-link opening, export, playback
-and prefetch run independently of the main slot.
+Single-link opening, playback and prefetch run independently of the main slot.
+
+Worker threads report absolute counts with `handle.report(stage, done, total, unit)`.
+The desktop samples changed `operationProgress` snapshots on its orchestration loop at
+most ten times per second. Admission, cancellation and settlement bypass sampling.
+The main job takes precedence. Its final snapshot keeps actual counts even on failure
+or cancellation, followed by the current scan snapshot or idle. A scan that finishes
+behind a main job never replaces it. The scan counts encountered audio files with no
+known total before matching tracks. Export preparation and execution count files
+separately. Gate counts follow the browser handoff, independently of per-row progress.
+A desktop cancellation with an operation ID only targets the matching visible job.
+Non-cancellable jobs ignore ordinary cancellation, while shutdown stops both lanes.
 
 The startup playlist pass runs once, with one playlist read at a time. It groups known aliases
 under the saved provider identity. A manual refresh waits for an active read before running the usual
@@ -2668,6 +2681,13 @@ without credentials, redirects or referrer, up to 48 KiB. The toolbar displays
 it on the vinyl label, falling back to the desktop's optional checked
 `defaultArtwork` thumbnail when connected. Browser playback metadata lives
 only in the popup and never goes into desktop IPC or a listening history.
+The desktop supplies the same operation snapshot to the panel in `player.state.jobs`.
+It contains an opaque `id`, static `name` and `stage` keys, a fallback `label`, `busy`,
+`state` (running, cancelling, finished or idle), `cancelled`, `cancellable`, `done`,
+`total` and `unit` (tracks, files, bytes, playlists, links, gates or items, empty at idle).
+Counters are nonnegative integers capped at 2^53 − 1. Zero total means unknown.
+The browser publisher flushes the visible job's terminal frame before the next
+snapshot can replace it. The job fields omit track metadata, paths and provider messages.
 A busy job shows its label (with "done / total" and a progress bar when `total` > 0)
 and Cancel; `needs` > 0 shows "N gates need you" with Open them / Skip them and is the
 action's badge text (in the pair's neon foot colour; cleared at 0 and when the app is

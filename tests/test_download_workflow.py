@@ -212,9 +212,10 @@ def test_a_gate_batch_logs_start_outcome_and_end_without_secrets(tmp_path, monke
         handle = services.operations.start('Downloading')
         workflow = DownloadWorkflow(services.downloads, DownloadRequest('', 'initial', tmp_path, 20), handle,
                                     client=Client, config=services.config, emit=lambda event: None,
-                                    prerequisites=lambda *args: [])
+                                    prerequisites=lambda *args: [], progress=handle.report)
         with caplog.at_level(logging.INFO, logger='dj_digger'):
             workflow.run_batch([(track, gate) for track in tracks()])
+        assert (handle.done, handle.total, handle.unit) == (2, 2, 'gates')
         services.operations.finish(handle)
 
     text = caplog.text

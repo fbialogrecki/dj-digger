@@ -380,7 +380,12 @@ def test_copy_resume_verifies_finished_files(tmp_path, db):
     second = audio(tmp_path, 'second.wav')
     plan = plan_export([first, second], tmp_path / 'out')
     stopped = Event()
-    report = execute(plan, db, cancel=stopped, progress=lambda done, total: stopped.set())
+    counts = []
+    def progress(done, total):
+        counts.append((done, total))
+        stopped.set()
+    report = execute(plan, db, cancel=stopped, progress=progress)
+    assert counts == [(1, 2)]
     assert report['status'] == 'cancelled'
     assert len(report['missing']) == 1
     output = Path(plan.items[0].destination)
