@@ -59,6 +59,8 @@ Filename: "{app}\dj-digger-gui.exe"; Description: "{cm:LaunchProgram,dj-digger}"
 // host locks its executable and the shared libraries. Moving the running file aside (allowed on Windows)
 // stops the restart; then this folder's hosts are ended. The extension reconnects once the new host is
 // copied. The parked copy is deleted only after a successful install and put back after a failed one.
+const
+  UninstallKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{0A2D7B4C-42B7-4C68-8A94-7032A35116D3}_is1';
 var
   HostPath, ParkedHost: String;
   Installed, IsUpgrade, FromDesktop, Copying: Boolean;
@@ -67,8 +69,6 @@ var
 
 <event('InitializeSetup')>
 function DetectUpgrade: Boolean;
-const
-  UninstallKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{0A2D7B4C-42B7-4C68-8A94-7032A35116D3}_is1';
 var
   DataHome: String;
 begin

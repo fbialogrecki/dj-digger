@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-04 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.5.2 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->4038<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->4065<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -85,34 +85,34 @@ text is never promoted into the map.
 | 9 | Authentication and authorization | 2289–2367 |
 | 9.1 | ↳ SoundCloud authentication | 2291–2334 |
 | 9.2 | ↳ Gate action consent | 2335–2367 |
-| 10 | External integrations | 2368–3174 |
-| 10.1 | ↳ SoundCloud API and media | 2370–2391 |
-| 10.2 | ↳ Link hubs and download gates | 2392–2604 |
-| 10.2 · block | ↳ ↳ Hypeddit | 2406–2519 |
-| 10.2 · block | ↳ ↳ ToneDen | 2521–2585 |
-| 10.2 · block | ↳ ↳ Other resolvers | 2587–2596 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 2598–2604 |
-| 10.3 | ↳ Browsers and clipboard | 2605–3079 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3080–3174 |
-| 11 | Security requirements and threat model | 3175–3454 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3177–3195 |
-| 11.2 | ↳ Secret and personal-data handling | 3196–3214 |
-| 11.3 | ↳ File and mutation safety | 3215–3242 |
-| 11.4 | ↳ Browser-extension trust boundary | 3243–3454 |
-| 12 | Privacy, lifecycle, and retention | 3455–3577 |
-| 12.1 | ↳ Data stored locally | 3457–3515 |
-| 12.2 | ↳ Data sent to third parties | 3516–3558 |
-| 12.3 | ↳ User-controlled deletion | 3559–3577 |
-| 13 | Failure behavior and current limitations | 3578–3772 |
-| 13.1 | ↳ Error isolation and reporting | 3580–3607 |
-| 13.2 | ↳ Confirmed limitations | 3608–3772 |
-| 14 | Verification, CI, and release | 3773–3999 |
-| 14.1 | ↳ Offline and live test suites | 3775–3839 |
-| 14.2 | ↳ Continuous integration and publishing | 3840–3982 |
-| 14.3 | ↳ Specification-map verification | 3983–3999 |
-| 15 | References | 4000–4038 |
-| 15.1 | ↳ Primary implementation evidence | 4002–4023 |
-| 15.2 | ↳ User and historical documentation | 4024–4038 |
+| 10 | External integrations | 2368–3201 |
+| 10.1 | ↳ SoundCloud API and media | 2370–2418 |
+| 10.2 | ↳ Link hubs and download gates | 2419–2631 |
+| 10.2 · block | ↳ ↳ Hypeddit | 2433–2546 |
+| 10.2 · block | ↳ ↳ ToneDen | 2548–2612 |
+| 10.2 · block | ↳ ↳ Other resolvers | 2614–2623 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 2625–2631 |
+| 10.3 | ↳ Browsers and clipboard | 2632–3106 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3107–3201 |
+| 11 | Security requirements and threat model | 3202–3481 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3204–3222 |
+| 11.2 | ↳ Secret and personal-data handling | 3223–3241 |
+| 11.3 | ↳ File and mutation safety | 3242–3269 |
+| 11.4 | ↳ Browser-extension trust boundary | 3270–3481 |
+| 12 | Privacy, lifecycle, and retention | 3482–3604 |
+| 12.1 | ↳ Data stored locally | 3484–3542 |
+| 12.2 | ↳ Data sent to third parties | 3543–3585 |
+| 12.3 | ↳ User-controlled deletion | 3586–3604 |
+| 13 | Failure behavior and current limitations | 3605–3799 |
+| 13.1 | ↳ Error isolation and reporting | 3607–3634 |
+| 13.2 | ↳ Confirmed limitations | 3635–3799 |
+| 14 | Verification, CI, and release | 3800–4026 |
+| 14.1 | ↳ Offline and live test suites | 3802–3866 |
+| 14.2 | ↳ Continuous integration and publishing | 3867–4009 |
+| 14.3 | ↳ Specification-map verification | 4010–4026 |
+| 15 | References | 4027–4065 |
+| 15.1 | ↳ Primary implementation evidence | 4029–4050 |
+| 15.2 | ↳ User and historical documentation | 4051–4065 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -2369,7 +2369,7 @@ GateRush and Droploud apps (§10.2, §11.4), pressed only while this flag holds.
 
 ### 10.1 SoundCloud API and media
 
-API traffic uses `https://api-v2.soundcloud.com`. A rotating 32-character
+Collection and media traffic uses `https://api-v2.soundcloud.com`. A rotating 32-character
 `client_id` is discovered from SoundCloud JavaScript bundles reachable from the
 discover page. The client uses GET retries with backoff for rate limits and
 transient 5xx failures, a page size of 200, and a hydration cap of 50 IDs.
@@ -2388,6 +2388,33 @@ Playback refetches media metadata and authorizes progressive transcoding URLs.
 Artist downloads may use a direct URL or `/tracks/{id}/download`. The client ID
 is attached to file requests only when the destination host matches the
 `soundcloud.com` domain boundary.
+
+**Repost review.** Each worker-owned `services.unshare.Unshare` operation pins
+the active client, credential revision, token fingerprint and API v2 account ID.
+The same OAuth login must independently identify that user at
+`https://api.soundcloud.com/me`. The service rechecks the account around
+linked pages of `GET /me/reposts/tracks`, rebuilding pagination only on that
+path. It rejects ambiguous IDs, duplicates, cycles, partial data, redirects,
+legacy bare lists and responses over 8 MB per page or 500 pages. An incompatible
+login or unavailable API cannot authorize removal. The optional browser handoff
+supplies only a validated public track link for the user to open manually.
+
+Manual review intersects selected SoundCloud IDs and canonical track links
+with the complete response. Batch review keeps the initial IDs only in memory,
+excludes prior reposts, and returns all additions for explicit selection,
+including tracks outside the download. No current gate supplies authenticated
+proof of a specific repost on that account. OAuth consent, download success,
+and changes in membership leave attribution unknown and automatic IDs empty.
+
+A review accepts one explicit subset once. The service refreshes membership,
+checks the pinned session, cancellation and consent before each single
+`DELETE /reposts/tracks/{track_urn}` (deprecated in the
+[public specification](https://developers.soundcloud.com/docs/api/explorer/api.json)),
+and waits at least one second between writes. It reads back membership after
+each attempt when the session and cancellation permit. Lost replies stop the
+batch even if absence is verified. Results separate confirmed absence, attempts
+without confirmed absence, and untouched IDs. No writes are retried or sent
+to API v2. No repost history is saved.
 
 ### 10.2 Link hubs and download gates
 
