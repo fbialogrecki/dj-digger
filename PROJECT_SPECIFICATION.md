@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-04 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.5.2 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->3929<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->4011<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -53,66 +53,66 @@ text is never promoted into the map.
 | 2 | Product purpose and execution modes | 161–216 |
 | 2.1 | ↳ Problem and product boundary | 163–183 |
 | 2.2 | ↳ Execution modes | 184–216 |
-| 3 | User-visible capabilities | 217–1539 |
+| 3 | User-visible capabilities | 217–1578 |
 | 3.1 | ↳ Track collection | 219–251 |
 | 3.2 | ↳ Link classification and exports | 252–273 |
-| 3.3 | ↳ Track statuses | 274–294 |
-| 3.4 | ↳ Audio preview | 295–494 |
-| 3.5 | ↳ Downloads and local-file matching | 495–642 |
-| 3.6 | ↳ Store purchase assistance | 643–782 |
-| 3.7 | ↳ Local library, analysis and audio export | 783–992 |
-| 3.8 | ↳ Qt Quick desktop | 993–1539 |
-| 4 | System context and data flow | 1540–1586 |
-| 4.1 | ↳ Context diagram | 1542–1568 |
-| 4.2 | ↳ Collection-to-library flow | 1569–1586 |
-| 5 | Repository layout and component ownership | 1587–1680 |
-| 5.1 | ↳ Entry, orchestration, and models | 1589–1600 |
-| 5.2 | ↳ Network and external-system adapters | 1601–1633 |
-| 5.3 | ↳ Persistence, local media, and UI | 1634–1680 |
-| 6 | Runtime architecture and environments | 1681–1892 |
-| 6.1 | ↳ Runtime and dependencies | 1683–1711 |
-| 6.2 | ↳ Concurrency and lifecycle | 1712–1839 |
-| 6.3 | ↳ Local paths and environment variables | 1840–1892 |
-| 7 | Data model and persistence | 1893–2101 |
-| 7.1 | ↳ Domain objects and identity | 1895–1927 |
-| 7.2 | ↳ SQLite schema and invariants | 1928–2006 |
-| 7.3 | ↳ Crate persistence and deletion | 2007–2039 |
-| 7.4 | ↳ Configuration and credential stores | 2040–2101 |
-| 8 | Public interfaces and contracts | 2102–2228 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2104–2169 |
-| 8.2 | ↳ JSON and CSV summary input | 2170–2214 |
-| 8.3 | ↳ URL-opening contract | 2215–2228 |
-| 9 | Authentication and authorization | 2229–2307 |
-| 9.1 | ↳ SoundCloud authentication | 2231–2274 |
-| 9.2 | ↳ Gate action consent | 2275–2307 |
-| 10 | External integrations | 2308–3071 |
-| 10.1 | ↳ SoundCloud API and media | 2310–2331 |
-| 10.2 | ↳ Link hubs and download gates | 2332–2544 |
-| 10.2 · block | ↳ ↳ Hypeddit | 2346–2459 |
-| 10.2 · block | ↳ ↳ ToneDen | 2461–2525 |
-| 10.2 · block | ↳ ↳ Other resolvers | 2527–2536 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 2538–2544 |
-| 10.3 | ↳ Browsers and clipboard | 2545–2976 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 2977–3071 |
-| 11 | Security requirements and threat model | 3072–3349 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3074–3092 |
-| 11.2 | ↳ Secret and personal-data handling | 3093–3111 |
-| 11.3 | ↳ File and mutation safety | 3112–3139 |
-| 11.4 | ↳ Browser-extension trust boundary | 3140–3349 |
-| 12 | Privacy, lifecycle, and retention | 3350–3472 |
-| 12.1 | ↳ Data stored locally | 3352–3410 |
-| 12.2 | ↳ Data sent to third parties | 3411–3453 |
-| 12.3 | ↳ User-controlled deletion | 3454–3472 |
-| 13 | Failure behavior and current limitations | 3473–3667 |
-| 13.1 | ↳ Error isolation and reporting | 3475–3502 |
-| 13.2 | ↳ Confirmed limitations | 3503–3667 |
-| 14 | Verification, CI, and release | 3668–3890 |
-| 14.1 | ↳ Offline and live test suites | 3670–3734 |
-| 14.2 | ↳ Continuous integration and publishing | 3735–3873 |
-| 14.3 | ↳ Specification-map verification | 3874–3890 |
-| 15 | References | 3891–3929 |
-| 15.1 | ↳ Primary implementation evidence | 3893–3914 |
-| 15.2 | ↳ User and historical documentation | 3915–3929 |
+| 3.3 | ↳ Track statuses | 274–303 |
+| 3.4 | ↳ Audio preview | 304–503 |
+| 3.5 | ↳ Downloads and local-file matching | 504–669 |
+| 3.6 | ↳ Store purchase assistance | 670–809 |
+| 3.7 | ↳ Local library, analysis and audio export | 810–1019 |
+| 3.8 | ↳ Qt Quick desktop | 1020–1578 |
+| 4 | System context and data flow | 1579–1625 |
+| 4.1 | ↳ Context diagram | 1581–1607 |
+| 4.2 | ↳ Collection-to-library flow | 1608–1625 |
+| 5 | Repository layout and component ownership | 1626–1719 |
+| 5.1 | ↳ Entry, orchestration, and models | 1628–1639 |
+| 5.2 | ↳ Network and external-system adapters | 1640–1672 |
+| 5.3 | ↳ Persistence, local media, and UI | 1673–1719 |
+| 6 | Runtime architecture and environments | 1720–1931 |
+| 6.1 | ↳ Runtime and dependencies | 1722–1750 |
+| 6.2 | ↳ Concurrency and lifecycle | 1751–1878 |
+| 6.3 | ↳ Local paths and environment variables | 1879–1931 |
+| 7 | Data model and persistence | 1932–2140 |
+| 7.1 | ↳ Domain objects and identity | 1934–1966 |
+| 7.2 | ↳ SQLite schema and invariants | 1967–2045 |
+| 7.3 | ↳ Crate persistence and deletion | 2046–2078 |
+| 7.4 | ↳ Configuration and credential stores | 2079–2140 |
+| 8 | Public interfaces and contracts | 2141–2267 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2143–2208 |
+| 8.2 | ↳ JSON and CSV summary input | 2209–2253 |
+| 8.3 | ↳ URL-opening contract | 2254–2267 |
+| 9 | Authentication and authorization | 2268–2346 |
+| 9.1 | ↳ SoundCloud authentication | 2270–2313 |
+| 9.2 | ↳ Gate action consent | 2314–2346 |
+| 10 | External integrations | 2347–3147 |
+| 10.1 | ↳ SoundCloud API and media | 2349–2370 |
+| 10.2 | ↳ Link hubs and download gates | 2371–2583 |
+| 10.2 · block | ↳ ↳ Hypeddit | 2385–2498 |
+| 10.2 · block | ↳ ↳ ToneDen | 2500–2564 |
+| 10.2 · block | ↳ ↳ Other resolvers | 2566–2575 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 2577–2583 |
+| 10.3 | ↳ Browsers and clipboard | 2584–3052 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3053–3147 |
+| 11 | Security requirements and threat model | 3148–3427 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3150–3168 |
+| 11.2 | ↳ Secret and personal-data handling | 3169–3187 |
+| 11.3 | ↳ File and mutation safety | 3188–3215 |
+| 11.4 | ↳ Browser-extension trust boundary | 3216–3427 |
+| 12 | Privacy, lifecycle, and retention | 3428–3550 |
+| 12.1 | ↳ Data stored locally | 3430–3488 |
+| 12.2 | ↳ Data sent to third parties | 3489–3531 |
+| 12.3 | ↳ User-controlled deletion | 3532–3550 |
+| 13 | Failure behavior and current limitations | 3551–3745 |
+| 13.1 | ↳ Error isolation and reporting | 3553–3580 |
+| 13.2 | ↳ Confirmed limitations | 3581–3745 |
+| 14 | Verification, CI, and release | 3746–3972 |
+| 14.1 | ↳ Offline and live test suites | 3748–3812 |
+| 14.2 | ↳ Continuous integration and publishing | 3813–3955 |
+| 14.3 | ↳ Specification-map verification | 3956–3972 |
+| 15 | References | 3973–4011 |
+| 15.1 | ↳ Primary implementation evidence | 3975–3996 |
+| 15.2 | ↳ User and historical documentation | 3997–4011 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -287,6 +287,15 @@ manual provenance and skip. Undo checks the committed values, and undoing a
 skip alone preserves later global changes. Global reset preserves skips and
 file links by default. Detach removes the link without changing the status
 or deleting audio.
+The desktop backend captures the playlist scope before starting open, download,
+cart and combined acquisition work. Bulk open, standalone download, cart and
+playlist export exclude skipped keys. Acquisition reports them as skipped.
+The queue supplies the playback scope even after a view switch. Its live
+position token admits one backend skip for the playing playlist incarnation.
+The database owner rechecks its deletion generation in the write transaction.
+A stale request changes neither the status mirrors nor the undo stack.
+Undo restores the original decision without changing the queue. Row patches,
+filters and counters use the scope of the currently displayed view.
 Playlist refresh preserves locally removed track keys, marks newly arrived keys,
 and sorts those arrivals above older active tracks while retaining source order
 within each group.
@@ -638,7 +647,25 @@ artist/title, such as a mix label; ambiguous decorated matches are rejected.
 Missing files are removed only after a complete readable parent listing on the
 known volume; inaccessible or replaced roots retain their records. Directory
 inode/device tracking prevents symlink cycles. Only file-provenance `got` marks
-are eligible for clearing.
+are eligible for clearing. Automatic scans capture per-key observations before
+the directory walk and cannot replace a later decision.
+
+The desktop backend's `assign_file` accepts one source track and an existing
+audio file supported by the local library. A folder `scan_owned` uses the
+same normalized matching rules on a separate recursive selection, without
+reading or populating the automatic scan index. Already linked tracks retain
+their links. Only unique confident matches qualify. Title-only or multiple
+matches count as ambiguous. The `ownedMatches` event reports matched,
+ambiguous and missing counts and a single-use token bound to the view.
+`discard_owned` drops the proposal. `apply_owned` rechecks file signatures,
+probes and registers the matched media and marks all unchanged selected
+source keys owned, leaving ambiguous and missing tracks without a new link.
+Changed keys retain later decisions. Invalid or stale selections emit
+`ownedError`. `detach_file` removes the link without deleting media.
+Source rows expose file capabilities for playback, analysis and audio export.
+On load, BPM, musical key and audio format from registered media are resolved
+by path without replacing the provider identity. Non-SoundCloud rows
+without local audio never request a SoundCloud stream.
 
 ### 3.6 Store purchase assistance
 
@@ -1263,9 +1290,14 @@ to the displayed version after confirming a non-yanked wheel is published on PyP
 The uv installation reopens after a successful or failed upgrade. A packaged Windows x64 or macOS arm64/Intel app downloads
 its exact release asset, verifies the published SHA-256 and size, closes the app
 and opens the native installer or disk image; the Windows installer writes its log to `setup.log` in the
-update download folder. The interactive Windows installer
-offers to launch the installed app on its completion page. Silent installs and
-cancelled wizards skip that launch. The old desktop releases its data-directory
+update download folder. The Windows handoff requires an unelevated desktop matching
+the per-user x64 Inno registration. Otherwise the desktop gives manual instructions.
+Setup receives `/DJDUPDATE=1 /NORESTART` and a fresh PyInstaller environment for the
+restart. The previous desktop's exact `dj-digger/updates/setup.log` path under the
+data root also identifies an app handoff. One post-install entry offers to start
+the GUI on first install and launches it automatically after a successful
+interactive app update. Manual upgrades, silent installs, cancellation and
+failure skip the launch. The old desktop releases its data-directory
 lock and Windows app mutex before invoking Setup. At the next desktop startup
 a private one-use version record is compared with the running distribution;
 a cancelled or failed upgrade reports both the target and the actual version.
@@ -1508,7 +1540,14 @@ recipe targets Windows 10 1809 (build 17763, `MinVersion=10.0.17763`, the oldest
 Windows Qt 6.11–6.12 support) and Windows 11 on x64, creates Start-menu/optional desktop shortcuts and
 does not delete application data on uninstall. It sets `ChangesAssociations=yes`,
 so install and uninstall end with a shell notification that makes Explorer
-refresh cached icons; an upgrade that changes the app icon updates existing shortcuts. An installer mutex held by the desktop
+refresh cached icons; an upgrade that changes the app icon updates existing shortcuts.
+Setup identifies upgrades by its own HKCU uninstall key and existing GUI executable,
+reuses Inno's saved path, language and desktop task, and bypasses interactive
+confirmation and finish pages. First installs keep the configuration wizard.
+Setup serializes installers and reports preparation, host shutdown, copying,
+shortcut creation and completion to its log and interactive progress callback.
+Only copying reports intermediate percentages, from Inno's progress counters.
+An installer mutex held by the desktop
 prevents replacement while it runs; it is not a cross-process
 single-instance or data lock (the desktop takes its own, §6.2). The browser keeps the extension host running
 and restarts it within seconds, so install and uninstall first rename the running `dj-digger-host.exe` aside,
@@ -2619,21 +2658,41 @@ It identifies the running desktop through a reconnect. `args` are `title`,
 the position was read), `seed` (Main.qml's cover hash of the track key, never the
 key), `artwork` (a 192 px JPEG `data:` URL, left out above 48 KB), `jobs` (`busy`, `label`
 — the status bar's English job or import stage —, `done`, `total`, from the backend's
-`busy` and `importProgress` events), `needs` (the gates of an open "Gates need you"
+`busy` and `importProgress` events on older desktops), `needs` (the gates of an open "Gates need you"
 question, else 0) and, once the window has reported them, `colors` (the pair's four
 colours) and `dark`. The panel draws the desktop's record from them: the backdrop, the
 barcode and the label colour come from the seed, the artwork sits on the label, and the
 record turns while playing (still under `prefers-reduced-motion`); a seek bar runs its
 own clock from `position` + (now − `at`) while playing and shows elapsed / total time.
-While the desktop is paused, empty, or disconnected, an open popup checks up to 16 audible
-top-level soundcloud.com tabs per poll. It displays the current playing tab first, otherwise
-the most recently active playing tab, with a SoundCloud source label and disabled
-desktop transport. Desktop playback takes precedence as soon as it resumes.
+While the desktop is paused, empty, or disconnected, the popup's
+`browser-playing` query checks top-level HTTPS soundcloud.com tabs, excluding
+automation, discarded and frozen tabs. Playing tabs rank first, then the most
+recent start, the last controlled tab (its id in session storage), active tabs
+and recency of access. Each isolated content script keeps the start time and
+a random target that changes with document, track or play state. This survives
+worker suspension, including after a pause. A missing footer or revoked site
+access makes the tab unavailable. Desktop playback takes precedence.
+The result includes source `soundcloud`, title, artist, artwork, position,
+duration and snapshot time in seconds, playing, seekable, transport availability
+and target. The popup's `browser-command` takes the target and one of `prev`,
+`toggle`, `next` or `seek` (fraction 0–1). It selects again and verifies the
+target inside the document immediately before operating a fixed footer
+button or the native scrubbable progress bar. No command follows a changed
+target into a new document or track.
 A tab's small public artwork is read from a canonical SoundCloud CDN JPEG
 without credentials, redirects or referrer, up to 48 KiB. The toolbar displays
 it on the vinyl label, falling back to the desktop's optional checked
 `defaultArtwork` thumbnail when connected. Browser playback metadata lives
-only in the popup and never goes into desktop IPC or a listening history.
+only in the extension's transient lookup and popup. The extension sends
+neither listening history nor SoundCloud metadata over desktop IPC.
+For shared operation snapshots the worker retains the operation `id` (32
+lowercase hex digits or empty), bounded `name` and `stage`, `state` (running,
+cancelling, finished or idle), `cancelled`, `cancellable` and `unit` (tracks,
+files, bytes, playlists, items, links, gates or empty). Running and cancelling
+are busy. The label is the stage or, if absent, the name. The worker publishes
+each snapshot independently, including finished before the restored scan or
+idle. Counts are nonnegative safe integers, with zero total indicating unknown
+size. Older desktop snapshots retain their four original job fields.
 A busy job shows its label (with "done / total" and a progress bar when `total` > 0)
 and Cancel; `needs` > 0 shows "N gates need you" with Open them / Skip them and is the
 action's badge text (in the pair's neon foot colour; cleared at 0 and when the app is
@@ -2709,6 +2768,23 @@ Playback and gate commands use `{event: "player.command", op, ...}`.
 and `gates {choice: "open"|"skip"}`, then dispatches them on the desktop backend
 loop. Transport requires a loaded track. Cancel affects the visible operation,
 and a gate choice answers the visible "Gates need you" question.
+
+Compatible clients may also supply `mutualPause`, `startedAt` (the confirmed
+desktop start in epoch milliseconds) and `skipToken` in the player snapshot.
+Without these fields the corresponding operations remain unavailable.
+With mutual pause enabled, a desktop start checks current browser playback
+and issues a generation-bound pause to older playing SoundCloud tabs.
+A newer audible SoundCloud start sends only `pause` with the **desktop's**
+`startedAt`, a positive safe integer. Repeated position updates do not count
+as starts. Neither side automatically resumes. A top-frame `playback-started`
+hint carries no data and triggers only a check of that tab's current audibility
+and isolated playback state. Changes to browser-reported audibility also
+trigger this check. Arbitration reads no titles, artists or covers.
+Only the extension popup may request `skip-track` with the current desktop
+queue token (32 lowercase hex characters). The worker suppresses repeats and
+rapid double clicks. The native link accepts player commands only after a
+compatible hello and forwards only the checked arguments. The backend owns
+the final start and queue-position checks.
 
 The relay advertises `canLaunch` with `app-offline`. The background sends
 `desktop.launch` only in response to the user's Open or Import action. The relay
@@ -3208,7 +3284,7 @@ Python caller, enforces its own limits, whatever the application sends:
   restart, the offscreen document disappearing). Firefox has no offscreen API:
   `window.open` then answers `offscreen:false` and the session is the hidden
   window.
-- **Own tabs only.** Commands act on tabs the extension created and on popups of
+- **Own tabs only.** Gate and store automation commands act on tabs the extension created and on popups of
   those, and on the work windows it created (never on a window id it did not
   create). Automation never changes the user's other tabs or windows. Reading or clicking
   (`dom.*`, `tab.html`, `tab.capture`) also needs the tab's current URL on the
@@ -3296,17 +3372,19 @@ Python caller, enforces its own limits, whatever the application sends:
   (a track; the panel offers sets and profiles), with names of `[A-Za-z0-9_-]`.
   Daily Drops and Weekly Wave add the two dedicated system-set URL shapes in
   §10.3. The canonical `https://soundcloud.com/...` link without query or
-  fragment goes to the desktop, which validates it again. The `tabs` permission the extension
-  also permits the popup's read-only playing-track lookup (§10.3). Its fixed script runs in frame zero and rechecks the exact SoundCloud origin at execution. The menu entries are created idempotently on install, update and browser start,
+  fragment goes to the desktop, which validates it again. The extension’s `tabs` permission
+  permits the SoundCloud playback lookup and fixed transport operations (§10.3).
+  The isolated script runs in frame zero and rechecks the exact SoundCloud
+  origin at execution. It accepts no page messages, selectors or URLs. The menu entries are created idempotently on install, update and browser start,
   their match patterns are the three SoundCloud origins (no new host permission: the
   `contextMenus` patterns grant no access), and they are visible only while the app's
-  state is there. Nothing here touches a tab or opens a page. What the app sends
+  state is there. Creating menu entries does not open a page. What the app sends
   (`player.state`) is checked in the background (strings cut to 300 characters, the job
   label to 120, `playing`/`dark`/`jobs.busy` booleans, `position`/`duration` 0 to
   10⁶ s, `at` a non-negative number, `seed` a non-negative 32-bit integer,
-  `jobs.done`/`jobs.total` non-negative integers, `needs` 0–999, `artwork` and optional `defaultArtwork` only a
+  `jobs.done`/`jobs.total` non-negative safe integers, `needs` 0–999, `artwork` and optional `defaultArtwork` only a
   `data:image/jpeg` or `png` base64 URL up to 48 KB, `colors` four `#rrggbb`; anything
-  else falls back to empty), kept in `storage.session` as `djdPlayer` (set to `null` on
+  else falls back to empty, with the optional validated queue token), kept in `storage.session` as `djdPlayer` (set to `null` on
   `app-offline` and when the native port drops, which also clears the badge and hides
   the menu) and read by the panel; it is never sent to the network.
 - **SoundCloud import button and footer waveform.** The static `soundcloud.js` runs in the top frame's
@@ -3759,7 +3837,11 @@ They run automatically for changes to their inputs on main and pull requests, an
 Each platform checks its bundled runtime and installer before uploading the unsigned preview.
 The frozen runtime smoke
 checks that the packaged extension files and relay import, starts no browser, and
-the installer tests assert that `dj-digger-host` sits beside the GUI executable. User installation steps
+the installer tests assert that `dj-digger-host` sits beside the GUI executable.
+The Windows lifecycle check locks the host and GUI separately, tests recovery
+and browser reconnect, and recompiles the same recipe with an offline launch
+counter to check interactive upgrades, task and language retention, and restarts.
+User installation steps
 and per-app security-warning guidance live in `docs/installation.md`.
 
 On Windows x64, `scripts/update-install-windows.ps1` fast-forwards a clean branch to its

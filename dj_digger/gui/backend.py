@@ -20,6 +20,7 @@ from ..analysis import key_names
 from ..cart_models import CartCancelled
 from ..config import PLAYLIST_SYNC_MODES, real_name
 from ..diagnostics import log_safe_text
+from ..media import MediaError
 from ..models import GOT, NEW, SKIP, Cancelled, Crate, check_cancelled, is_cancelled
 from ..paths import playlist_download_directory
 from ..services.collection import DigOptions
@@ -112,6 +113,8 @@ class Backend:
         self.prefetch_task = None
         self.prefetch_attempt = None
         self.undo = []
+        self.owned_pending = None
+        self.provisional_scope = ""
         # Title-only scan matches: local preview only, never ownership, download or export.
         self.preview_paths = {}
         # The playlist being imported, listed in the sidebar before it is saved.
@@ -251,7 +254,7 @@ class Backend:
             handler = getattr(self, 'action_' + action, None)
             if handler is None:
                 raise ValueError('Unknown desktop action')
-            if action in {'mark', 'undo'}:
+            if action in {'mark', 'undo', 'reset_global', 'detach_file'}:
                 async with self.mark_lock:
                     await handler(values)
             else:
@@ -318,10 +321,10 @@ class Backend:
     async def sidebar(self, *, quiet=False):
         headers, self.playlist_owner = await self.io(lambda: (self.services.library.headers(), self.soundcloud_account()[2]))
         self.saved_playlists = [
-            dict(title=h.title, source=h.source, count=h.count, mediaCount=h.media_count,
-                 owned=bool(self.playlist_owner and h.owner_id == self.playlist_owner and h.provider_id
+            dict(title=h.title, source=h.source, count=h.count, mediaCount=h.media_count, provider=h.provider,
+                 owned=bool(h.provider == "soundcloud" and self.playlist_owner and h.owner_id == self.playlist_owner and h.provider_id
                             and soundcloud_set_source(h.source)),
-                 verifyOwner=bool(self.playlist_owner and h.owner_id in (None, self.playlist_owner)
+                 verifyOwner=bool(h.provider == "soundcloud" and self.playlist_owner and h.owner_id in (None, self.playlist_owner)
                                   and (not h.owner_id or not h.provider_id)
                                   and import_target(h.source) == ('set', h.source)))
             for h in headers
@@ -535,22 +538,44 @@ class Backend:
         source = self.record.source if self.record else ''
         local_playlist = source.startswith('local-playlist:')
         has_streams = any(not track.local_id for track in tracks)
+        capabilities = self.record.capabilities if self.record else None
         self.send('view', {'generation': generation, 'title': title, 'source': source,
+                          'provider': self.record.provider if self.record else 'local',
+                          'refreshable': bool(capabilities and capabilities.refresh),
+                          'syncable': bool(capabilities and capabilities.sync and self.record.owner_id == self.playlist_owner),
                           'localPlaylist': local_playlist,
                           'mixedPlaylist': self.record is not None and (has_streams or not local_playlist)
                                            and any(track.local_id for track in tracks),
                           'local': self.folder is not None or (local_playlist and not has_streams),
                           'rows': [self.row_value(r) for r in self.rows]}, copy=False)
 
+    def view_scope(self):
+        return self.record.scope if self.record else self.provisional_scope
+
+    def unskipped(self, values):
+        scope = self.view_scope()
+        return [r for r in self.targets(values) if self.services.state.get(r.track.key, scope) != SKIP]
+
+    def file_fields(self, row):
+        from ..services.downloads import acquisition_download_link
+        track = row.track
+        caps = track.capabilities
+        return dict(assigned=bool(not track.local_id and track.local_path),
+                    manual=self.services.state.is_manual(track.key),
+                    playable=bool(track.local_path or self.preview_path(track.key) or track.provider == "soundcloud" and track.id),
+                    analyzable=caps.analysis, exportable=caps.export,
+                    downloadable=caps.download or bool(acquisition_download_link(track, row.records)),
+                    local=bool(track.local_path), path=track.local_path or self.preview_path(track.key))
+
     def row_value(self, row):
         t = row.track
         classic, camelot = key_names(t.key_signature) or ('', '')
         return dict(key=t.key, position=row.position + 1, title=t.title, artist=t.artist, genre=t.genre_label,
                     bpm=t.bpm or '', keySignature=t.key_signature, classicKey=classic, camelot=camelot, year=t.release_year or '',
-                    label=t.label_name, duration=t.duration, status=self.services.state.get(t.key),
+                    label=t.label_name, duration=t.duration, status=self.services.state.get(t.key, self.view_scope()),
                     format=t.audio_format, comment=t.comment,
                     stores=', '.join(row.categories), storeNames=', '.join(row.names), url=t.permalink_url,
-                    media=bool(t.local_id), publishable=soundcloud_playlist_track(t), local=bool(t.local_path), path=t.local_path or self.preview_path(t.key),
+                    media=bool(t.local_id), publishable=soundcloud_playlist_track(t), provider=t.provider, **self.file_fields(row),
                     search=row.haystack)
 
     async def refresh_rows(self):
@@ -589,6 +614,8 @@ class Backend:
         return deepcopy([row for row in self.rows if row.track.key in keys])
 
     def new_view(self):
+        self.owned_pending = None
+        self.provisional_scope = ""
         self.folder_request = None
         self.folder_open_ticket += 1
         self.folder_cancel.set()
@@ -793,6 +820,7 @@ class Backend:
         from ..rows import Row
         if generation != self.generation:
             return
+        self.provisional_scope = crate.scope
         self.rows = [Row(i, t, links.categorise(t)) for i, t in enumerate(crate.tracks)]
         self.send('view', {'generation': generation, 'title': crate.title, 'source': crate.source, 'local': False,
                            'rows': [self.row_value(r) for r in self.rows]}, copy=False)
@@ -809,6 +837,9 @@ class Backend:
         if values.get('source') and not (self.record and self.record.source == source):
             await self.action_load({'source': source})
         if self.record and self.record.source == source:
+            if self.record.provider != "soundcloud":
+                await self.action_load({'source': source})
+                return
             await self.action_dig({'target': source})
         elif self.folder:
             await self.action_folder(dict(self.folder_request or {'path': str(self.folder)}, offset=self.offset))
@@ -818,26 +849,141 @@ class Backend:
         status = values['status']
         if status not in {NEW, GOT, SKIP}:
             raise ValueError('Invalid status')
-        previous = [(r.track.key, self.services.state.get(r.track.key)) for r in rows]
-        await self.io(self.services.state.set_many, [(key, status) for key, _ in previous])
-        self.undo.append(previous)
-        self.send_statuses(key for key, _ in previous)
-        if previous:
-            # Said once in a toast, with the key that takes it back.
-            self.send('message', {'text': MARKED[status], 'args': [len(previous)], 'shortcut': 'Ctrl+Z'})
+        changes = [(r.track.key, status) for r in rows]
+        decisions = await self.io(self.services.state.set_many, changes, self.view_scope())
+        self.publish_decisions(decisions)
+        if decisions:
+            self.send('message', {'text': MARKED[status], 'args': [len(decisions)], 'shortcut': 'Ctrl+Z'})
+
+    def publish_decisions(self, decisions):
+        if decisions:
+            self.undo.append(decisions)
+            self.send_statuses((item.key for item in decisions), self.changed_files(decisions))
+
+    def owned_tracks(self, values):
+        return {r.track.key: r.track for r in self.targets(values) if not r.track.local_id}
+
+    def owned_error(self, code):
+        self.send('ownedError', {'code': code})
+
+    async def action_assign_file(self, values):
+        tracks = self.owned_tracks(values)
+        if len(tracks) != 1:
+            return self.owned_error('invalid_selection')
+        key = next(iter(tracks))
+        if not values.get('path'):
+            return self.owned_error('invalid_file')
+        revisions = {key: self.services.state.observe_file(key).revision}
+        await self.assign_owned(values['generation'], revisions, {key: (Path(values['path']), None)})
+
+    async def action_scan_owned(self, values):
+        tracks = self.owned_tracks(values)
+        if not tracks:
+            return self.owned_error('invalid_selection')
+        if not values.get('folder'):
+            return self.owned_error('invalid_folder')
+        generation = self.generation
+        self.owned_pending = None
+
+        async def scan(handle):
+            try:
+                result = await self.io(self.services.library.scan_owned, list(tracks.values()),
+                                       Path(values['folder']), handle.cancel)
+            except (OSError, ValueError, MediaError):
+                return self.owned_error('invalid_folder')
+            check_cancelled(handle.cancel)
+            if generation != self.generation:
+                return self.owned_error('stale')
+            token = uuid4().hex
+            self.owned_pending = token, generation, result
+            self.send('ownedMatches', dict(generation=generation, token=token, matched=result.matched,
+                                           ambiguous=result.ambiguous, missing=result.missing))
+
+        await self.job('Scanning', scan)
+
+    async def action_discard_owned(self, values):
+        if self.owned_pending and self.owned_pending[0] == values.get('token'):
+            self.owned_pending = None
+
+    async def action_apply_owned(self, values):
+        if not self.owned_pending or self.owned_pending[:2] != (values.get('token'), values.get('generation')):
+            return self.owned_error('stale')
+        _, generation, result = self.owned_pending
+        self.owned_pending = None
+        await self.assign_owned(generation, result.revisions, result.files)
+
+    async def assign_owned(self, generation, revisions, files):
+        async def assign(handle):
+            try:
+                paths = await self.io(self.services.library.register_owned, files, handle.cancel)
+            except (OSError, ValueError, MediaError):
+                return self.owned_error('invalid_file')
+            async with self.mark_lock:
+                check_cancelled(handle.cancel)
+                if self.generation != generation:
+                    return self.owned_error('stale')
+                decisions = await self.io(self.services.state.set_many, [(key, GOT) for key in revisions],
+                                          self.view_scope(), files=paths, revisions=revisions)
+                self.publish_decisions(decisions)
+                if paths and decisions:
+                    await self.refresh_rows()
+                if len(decisions) != len(revisions):
+                    self.owned_error('stale')
+        await self.job('Scanning', assign)
+
+    async def action_detach_file(self, values):
+        tracks = self.owned_tracks(values)
+        if not tracks:
+            return self.owned_error('invalid_selection')
+        self.publish_decisions(await self.io(self.services.state.detach, tracks, self.view_scope()))
+        await self.refresh_rows()
+
+    async def action_reset_global(self, values):
+        keys = [r.track.key for r in self.targets(values)]
+        self.publish_decisions(await self.io(self.services.state.reset_global, keys, self.view_scope()))
 
     async def action_undo(self, values):
         if self.undo:
-            previous = self.undo.pop()
-            await self.io(self.services.state.set_many, previous)
-            self.send_statuses(key for key, _ in previous)
+            changes = self.changed_files(self.undo[-1])
+            restored = await self.io(self.services.state.undo, self.undo[-1])
+            self.undo.pop()
+            self.send_statuses((item.key for item in restored), changes)
+            if changes and restored:
+                await self.refresh_rows()
 
-    def send_statuses(self, keys):
-        patches = {key: {'status': self.services.state.get(key)} for key in keys}
+    async def mark_queue_skip(self, token):
+        """One skip per live position token, independent of the current view."""
+        async with self.mark_lock:
+            if not token or token != self.queue_position_token():
+                return False
+            queue = self.play_queue
+            self.queue_token = None
+            key = queue.current[1].key
+            if self.services.state.get(key, queue.scope) == SKIP:
+                return False
+            decisions = await self.io(self.services.state.set_many, [(key, SKIP)], queue.scope,
+                                      expected_crate=(queue.source, queue.crate_generation))
+            self.publish_decisions(decisions)
+            return bool(decisions)
+
+    @staticmethod
+    def changed_files(decisions):
+        return {item.key for item in decisions if item.previous and
+                (item.path, item.manual) != (item.previous.path, item.previous.manual)}
+
+    def send_statuses(self, keys, files=()):
+        scope = self.view_scope()
+        patches = {key: {'status': self.services.state.get(key, scope)} for key in keys}
         for key in patches.keys() & self.preview_paths.keys():
             if not self.preview_path(key):
                 self.preview_paths.pop(key)
                 patches[key]['path'] = self.services.state.local_file(key) or ''
+        if files:
+            for row in self.rows:
+                track = row.track
+                if track.key in files and track.key in patches and not track.local_id:
+                    track.local_path = self.services.state.local_file(track.key)
+                    patches[track.key].update(self.file_fields(row))
         self.send('rowPatch', dict(generation=self.generation, patches=patches), copy=False)
 
     def send_rows(self, generation):
@@ -846,7 +992,8 @@ class Backend:
             self.send('rows', {'generation': generation, 'rows': [self.row_value(r) for r in self.rows]}, copy=False)
 
     async def action_open(self, values):
-        rows = self.targets(values)
+        scope = self.view_scope()
+        rows = self.unskipped(values)
         urls = []
         stores = set(values.get('stores') or ())
         for row in rows:
@@ -861,7 +1008,7 @@ class Backend:
                                                        field('urls', '', '\n'.join(url for _, url in urls), 'log')], handle.cancel, ok='Open')
             for key, url in urls:
                 check_cancelled(handle.cancel)
-                await self.io(self.services.opening.open_one, url, key, self.services.config.browser)
+                await self.io(self.services.opening.open_one, url, key, self.services.config.browser, scope)
             await self.refresh_rows()
         if urls:
             await self.job('Open links', work)
@@ -884,7 +1031,7 @@ class Backend:
 
     async def add_to_soundcloud_playlist(self, source, tracks, *, confirm=True):
         raw = await self.io(self.services.state.db.load_crate, source)
-        if not raw:
+        if not raw or raw.get("provider", "soundcloud") != "soundcloud":
             raise ValueError('Refresh the playlist to verify its SoundCloud identity')
         identifier = raw.get('provider_id')
         # A private share link is synced only once its playlist ID is known, so the write lands on that playlist.
@@ -1012,7 +1159,9 @@ class Backend:
                                 'args': [len(lost)]})
 
     async def action_download(self, values):
-        rows, record = self.targets(values), self.record
+        scope = self.view_scope()
+        rows = [r for r in self.unskipped(values) if r.track.local_path or r.track.provider == "soundcloud"]
+        record = self.record
         if not rows:
             return
         request = await self.download_request(record)
@@ -1029,11 +1178,12 @@ class Backend:
                 # Rows the batch handed on and never settled (more gates than one browser batch takes)
                 # are retried with the failed ones.
                 left = waiting - settled
-                remote = await self.download_results(remote, failed, left, browser[0], handle.cancel)
+                remote = await self.download_results(remote, failed, left, browser[0], handle.cancel, scope)
                 for seen in (failed, waiting, settled):
                     seen.clear()
             await self.refresh_rows()
-        self.services.client
+        if any(r.track.provider == "soundcloud" and not r.track.local_path for r in rows):
+            self.services.client
         await self.job('Downloading', work)
 
     async def download_request(self, record):
@@ -1128,7 +1278,7 @@ class Backend:
                                     emit=emit, prerequisites=prerequisites, attend=attend, acquire=acquire)
         return workflow, flushing, failed, waiting, settled, browser
 
-    async def download_results(self, remote, failed, left, browser_used, cancel):
+    async def download_results(self, remote, failed, left, browser_used, cancel, scope=""):
         """What a gate batch could not get, and what to do about it (plan Z3): the items to run again."""
         keys = list(failed) + [key for key in left if key not in failed]
         if not keys or is_cancelled(cancel):  # a cancelled download ends without another question
@@ -1161,7 +1311,7 @@ class Backend:
             for track, url in chosen:
                 check_cancelled(cancel)
                 await self.io(self.services.opening.open_one, url or track.permalink_url, track.key,
-                              self.services.config.browser)
+                              self.services.config.browser, scope)
             return []
         if answer['next'] not in {'retry', 'connect'}:
             return []
@@ -1211,7 +1361,7 @@ class Backend:
         return remote
 
     async def action_analyze(self, values):
-        tracks = [r.track for r in self.targets(values) if r.track.local_id]
+        tracks = [r.track for r in self.targets(values) if r.track.local_path]
         if self.folder_request:
             await self.volumes.guard(self.folder_request)
         paths = tuple(Path(t.local_path) for t in tracks)
@@ -1315,11 +1465,13 @@ class Backend:
             # A local playlist from the sidebar exports all of its files, opened or not.
             if not source.startswith('local-playlist:'):
                 raise ValueError('Only local playlists can be exported')
-            tracks = [m['path'] for m in await self.io(self.services.state.db.local_playlist_media, source)]
+            record = await self.io(self.services.library.load, source)
+            tracks = [t.local_path for t in record.active_tracks
+                      if t.local_path and self.services.state.get(t.key, record.scope) != SKIP] if record else []
             folder = None
             request = None
         else:
-            tracks = [r.track.local_path for r in self.targets(values) if r.track.local_path]
+            tracks = [r.track.local_path for r in self.unskipped(values) if r.track.local_path]
             folder = self.folder
             request = self.folder_request
         if not tracks and folder is None:
@@ -1403,7 +1555,7 @@ class Backend:
         selected = {row.track.key: row.track for row in self.targets(values)}
         order = values.get('order', values.get('keys', ()))
         tracks = [selected[key] for key in dict.fromkeys(order) if key in selected]
-        if any(not track.local_id and not soundcloud_track_url(track.permalink_url) for track in tracks):
+        if any(track.provider == "soundcloud" and not soundcloud_track_url(track.permalink_url) for track in tracks):
             raise ValueError('Select local files or SoundCloud tracks')
         return tracks
 
@@ -2171,7 +2323,7 @@ class Backend:
                 entries.append(by_key[key].pop())
         record = self.record
         source = record.source if record else ''
-        scope = getattr(record, 'scope', source)
+        scope = self.view_scope()
         revision = self.services.state.db.crate_generation(source) if source else ''
         return PlaybackQueue(source, scope, revision, self.generation, tuple(entries), index)
 
@@ -2266,7 +2418,7 @@ class Backend:
                 self.publish_media()
         if not hasattr(self, 'ticker') or self.ticker.done():
             self.ticker = self.loop.create_task(self.tick())
-        if await self.io(self.services.state.mark_played, track.key):
+        if await self.io(self.services.state.mark_played, track.key, queue.scope):
             self.send_statuses([track.key])
 
     async def prepare_and_play(self, track, generation, attempt, source_kind, prepared):
@@ -2540,8 +2692,13 @@ class Backend:
         return ''
 
     def playable(self, track):
-        path = self.preview_path(track.key)
-        return replace(track, local_path=path) if path and not track.local_path else track
+        if track.local_id:
+            return track
+        observed = self.services.state.observe_file(track.key)
+        path = observed.path or self.preview_path(track.key)
+        if path or observed.revision:
+            return replace(track, local_path=path or None)
+        return track
 
     async def prepare_track(self, track):
         from ..services.playback import Prepared, resolve_stream
@@ -2554,7 +2711,7 @@ class Backend:
                     return prepare_local(track, cached)
                 return await self.io(prepare_file)
             return await self.io(prepare_local, track)
-        if not track.id:
+        if track.provider != "soundcloud" or not track.id:
             raise ValueError('No track id, so there is nothing to stream')
         client = self.services.client
         def prepare():
@@ -2714,7 +2871,7 @@ class Backend:
         await self.job('Deleting files', work)
 
     async def action_summary(self, values):
-        rows = self.targets(values)
+        rows = self.unskipped(values)
         answer = await self.form('Export links', '', [field('path', 'Output file', kind='savefile'),
                                                      field('format', 'Format', 'json', 'choice', [['json', 'JSON'], ['csv', 'CSV']])], required('path'), ok='Export')
         path = Path(answer['path']).expanduser()
@@ -2860,13 +3017,14 @@ class Backend:
 
     async def action_scan(self, values):
         tracks = deepcopy([r.track for r in self.rows])
+        observations = {track.key: self.services.state.observe_file(track.key) for track in tracks}
 
         async def work(handle):
             scanner = self.services.library.scanner(self.services.config.scan_directories)
             await self.io(scanner.scan, cancel=handle.cancel)
             check_cancelled(handle.cancel)
             previews = {}
-            await self.io(self.services.library.match_tracks, tracks, scanner, previews=previews)
+            await self.io(self.services.library.match_tracks, tracks, scanner, previews=previews, observations=observations)
             for track in tracks:
                 self.preview_paths.pop(track.key, None)
             self.preview_paths.update(previews)
@@ -2889,7 +3047,8 @@ class Backend:
 
     async def action_cart(self, values):
         from ..cart_models import CartBatchOutcome, CartRequest, CartResult
-        rows = self.targets(values)
+        scope = self.view_scope()
+        rows = self.unskipped(values)
         requests = [CartRequest(row.track, tuple((r.category, r.link_url) for r in row.records
                     if r.category in {'bandcamp', 'beatport'})) for row in rows]
         # A ticked track with no store link is reported, never dropped (plan Z5).
@@ -2924,7 +3083,7 @@ class Backend:
                 # A track now in a store's cart was acted on, as an opened link is (§3.3).
                 for result in results:
                     if result.status in ('added', 'already_in_cart', 'manual'):
-                        self.services.state.mark_opened(result.track_key)
+                        self.services.state.mark_opened(result.track_key, scope)
             outcome = await batch(requests) if requests else CartBatchOutcome(())
             while True:
                 await self.io(mark_in_cart, outcome.results)
@@ -2962,7 +3121,7 @@ class Backend:
                     for result in missed:
                         check_cancelled(handle.cancel)
                         if url := link_for(result):
-                            await self.io(self.services.opening.open_one, url, result.track_key, self.services.config.browser)
+                            await self.io(self.services.opening.open_one, url, result.track_key, self.services.config.browser, scope)
                 if answer.get('playlist'):
                     from ..services.purchases import prepare_playlist
                     exported = await prepare_playlist(requests, outcome, record.title if record else '',
@@ -2989,14 +3148,17 @@ class Backend:
     async def action_acquire(self, values):
         """Download or add to the carts each selected track, in one job with one cumulative report (§3.5)."""
         from ..services.acquire import AcquireLedger, AcquireRun, replayable
+        scope = self.view_scope()
         rows, record = self.targets(values), self.record
         if not rows:
             return
         request = await self.download_request(record)
         session, state = self.services.cart, self.services.state
         self.acquire_ledger = self.acquire_ledger or AcquireLedger(state.db.path.with_name('acquire-holds.sqlite3'))
+        def status(key):
+            return state.get(key, scope)
         run = AcquireRun(rows, order=values.get('order', ()), source=request.source, generation=request.generation,
-                         directory=request.directory, status=state.get, ledger=self.acquire_ledger)
+                         directory=request.directory, status=status, ledger=self.acquire_ledger)
         marked = set()
         async def work(handle):
             if len(rows) > CONFIRM_ABOVE:
@@ -3023,12 +3185,12 @@ class Backend:
                 # A track now in a store's cart was acted on, as an opened link is (§3.3).
                 for key in run.keys:
                     if run.dispositions[key].kind == 'in_cart' and key not in marked:
-                        state.mark_opened(key)
+                        state.mark_opened(key, scope)
                         marked.add(key)
             async def carts(resume=False, allow_gone=False):
                 fresh = await self.reloaded(list(run.rows.values()), record)
                 self.send('busy', {'value': True, 'text': 'Adding to store carts'})
-                await run.run_cart(session, fresh, handle.cancel, status=state.get, allow_gone=allow_gone,
+                await run.run_cart(session, fresh, handle.cancel, status=status, allow_gone=allow_gone,
                                    resume=resume, progress=progress, nyp_price=self.services.config.nyp_price,
                                    op=handle.id[:8])
                 await self.io(mark_in_cart)
@@ -3060,7 +3222,8 @@ class Backend:
                     await carts(resume=True)
             finally:
                 await self.refresh_rows()
-        self.services.client
+        if any(r.track.provider == "soundcloud" and not r.track.local_path for r in rows):
+            self.services.client
         await self.job('Downloading or adding to carts', work)
 
     async def acquire_report(self, run, failed, resumable, cancel, notice=None):
@@ -3483,7 +3646,7 @@ def soundcloud_set_source(source):
 
 
 def soundcloud_playlist_track(track):
-    return (not track.local_id and type(track.id) is int and track.id > 0
+    return (track.provider == "soundcloud" and not track.local_id and type(track.id) is int and track.id > 0
             and bool(soundcloud_track_url(track.permalink_url)))
 
 
