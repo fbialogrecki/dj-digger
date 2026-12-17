@@ -244,10 +244,6 @@
       <translation>Cerca brani</translation>
     </message>
     <message>
-      <source>All stores</source>
-      <translation>Tutti gli store</translation>
-    </message>
-    <message>
       <source>Hide handled</source>
       <translation>Nascondi gestiti</translation>
     </message>
@@ -1019,12 +1015,9 @@
       <source>Show tracks by store</source>
       <translation>Mostra i brani per store</translation>
     </message>
-    <message numerus="yes">
-      <source>%n stores</source>
-      <translation>
-        <numerusform>%n store</numerusform>
-        <numerusform>%n store</numerusform>
-      </translation>
+    <message>
+      <source>Peregrin on Instagram</source>
+      <translation>Peregrin su Instagram</translation>
     </message>
   </context>
   <context>

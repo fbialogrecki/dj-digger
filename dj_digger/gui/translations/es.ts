@@ -244,10 +244,6 @@
       <translation>Buscar pistas</translation>
     </message>
     <message>
-      <source>All stores</source>
-      <translation>Todas las tiendas</translation>
-    </message>
-    <message>
       <source>Hide handled</source>
       <translation>Ocultar gestionadas</translation>
     </message>
@@ -1019,12 +1015,9 @@
       <source>Show tracks by store</source>
       <translation>Mostrar pistas por tienda</translation>
     </message>
-    <message numerus="yes">
-      <source>%n stores</source>
-      <translation>
-        <numerusform>%n tienda</numerusform>
-        <numerusform>%n tiendas</numerusform>
-      </translation>
+    <message>
+      <source>Peregrin on Instagram</source>
+      <translation>Peregrin en Instagram</translation>
     </message>
   </context>
   <context>
