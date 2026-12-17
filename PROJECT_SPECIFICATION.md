@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-04 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.5.2 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->4053<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->4065<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -53,7 +53,7 @@ text is never promoted into the map.
 | 2 | Product purpose and execution modes | 161–216 |
 | 2.1 | ↳ Problem and product boundary | 163–183 |
 | 2.2 | ↳ Execution modes | 184–216 |
-| 3 | User-visible capabilities | 217–1578 |
+| 3 | User-visible capabilities | 217–1590 |
 | 3.1 | ↳ Track collection | 219–251 |
 | 3.2 | ↳ Link classification and exports | 252–273 |
 | 3.3 | ↳ Track statuses | 274–303 |
@@ -61,58 +61,58 @@ text is never promoted into the map.
 | 3.5 | ↳ Downloads and local-file matching | 504–669 |
 | 3.6 | ↳ Store purchase assistance | 670–809 |
 | 3.7 | ↳ Local library, analysis and audio export | 810–1019 |
-| 3.8 | ↳ Qt Quick desktop | 1020–1578 |
-| 4 | System context and data flow | 1579–1625 |
-| 4.1 | ↳ Context diagram | 1581–1607 |
-| 4.2 | ↳ Collection-to-library flow | 1608–1625 |
-| 5 | Repository layout and component ownership | 1626–1719 |
-| 5.1 | ↳ Entry, orchestration, and models | 1628–1639 |
-| 5.2 | ↳ Network and external-system adapters | 1640–1672 |
-| 5.3 | ↳ Persistence, local media, and UI | 1673–1719 |
-| 6 | Runtime architecture and environments | 1720–1944 |
-| 6.1 | ↳ Runtime and dependencies | 1722–1750 |
-| 6.2 | ↳ Concurrency and lifecycle | 1751–1891 |
-| 6.3 | ↳ Local paths and environment variables | 1892–1944 |
-| 7 | Data model and persistence | 1945–2153 |
-| 7.1 | ↳ Domain objects and identity | 1947–1979 |
-| 7.2 | ↳ SQLite schema and invariants | 1980–2058 |
-| 7.3 | ↳ Crate persistence and deletion | 2059–2091 |
-| 7.4 | ↳ Configuration and credential stores | 2092–2153 |
-| 8 | Public interfaces and contracts | 2154–2280 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2156–2221 |
-| 8.2 | ↳ JSON and CSV summary input | 2222–2266 |
-| 8.3 | ↳ URL-opening contract | 2267–2280 |
-| 9 | Authentication and authorization | 2281–2359 |
-| 9.1 | ↳ SoundCloud authentication | 2283–2326 |
-| 9.2 | ↳ Gate action consent | 2327–2359 |
-| 10 | External integrations | 2360–3189 |
-| 10.1 | ↳ SoundCloud API and media | 2362–2410 |
-| 10.2 | ↳ Link hubs and download gates | 2411–2623 |
-| 10.2 · block | ↳ ↳ Hypeddit | 2425–2538 |
-| 10.2 · block | ↳ ↳ ToneDen | 2540–2604 |
-| 10.2 · block | ↳ ↳ Other resolvers | 2606–2615 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 2617–2623 |
-| 10.3 | ↳ Browsers and clipboard | 2624–3094 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3095–3189 |
-| 11 | Security requirements and threat model | 3190–3469 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3192–3210 |
-| 11.2 | ↳ Secret and personal-data handling | 3211–3229 |
-| 11.3 | ↳ File and mutation safety | 3230–3257 |
-| 11.4 | ↳ Browser-extension trust boundary | 3258–3469 |
-| 12 | Privacy, lifecycle, and retention | 3470–3592 |
-| 12.1 | ↳ Data stored locally | 3472–3530 |
-| 12.2 | ↳ Data sent to third parties | 3531–3573 |
-| 12.3 | ↳ User-controlled deletion | 3574–3592 |
-| 13 | Failure behavior and current limitations | 3593–3787 |
-| 13.1 | ↳ Error isolation and reporting | 3595–3622 |
-| 13.2 | ↳ Confirmed limitations | 3623–3787 |
-| 14 | Verification, CI, and release | 3788–4014 |
-| 14.1 | ↳ Offline and live test suites | 3790–3854 |
-| 14.2 | ↳ Continuous integration and publishing | 3855–3997 |
-| 14.3 | ↳ Specification-map verification | 3998–4014 |
-| 15 | References | 4015–4053 |
-| 15.1 | ↳ Primary implementation evidence | 4017–4038 |
-| 15.2 | ↳ User and historical documentation | 4039–4053 |
+| 3.8 | ↳ Qt Quick desktop | 1020–1590 |
+| 4 | System context and data flow | 1591–1637 |
+| 4.1 | ↳ Context diagram | 1593–1619 |
+| 4.2 | ↳ Collection-to-library flow | 1620–1637 |
+| 5 | Repository layout and component ownership | 1638–1731 |
+| 5.1 | ↳ Entry, orchestration, and models | 1640–1651 |
+| 5.2 | ↳ Network and external-system adapters | 1652–1684 |
+| 5.3 | ↳ Persistence, local media, and UI | 1685–1731 |
+| 6 | Runtime architecture and environments | 1732–1956 |
+| 6.1 | ↳ Runtime and dependencies | 1734–1762 |
+| 6.2 | ↳ Concurrency and lifecycle | 1763–1903 |
+| 6.3 | ↳ Local paths and environment variables | 1904–1956 |
+| 7 | Data model and persistence | 1957–2165 |
+| 7.1 | ↳ Domain objects and identity | 1959–1991 |
+| 7.2 | ↳ SQLite schema and invariants | 1992–2070 |
+| 7.3 | ↳ Crate persistence and deletion | 2071–2103 |
+| 7.4 | ↳ Configuration and credential stores | 2104–2165 |
+| 8 | Public interfaces and contracts | 2166–2292 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2168–2233 |
+| 8.2 | ↳ JSON and CSV summary input | 2234–2278 |
+| 8.3 | ↳ URL-opening contract | 2279–2292 |
+| 9 | Authentication and authorization | 2293–2371 |
+| 9.1 | ↳ SoundCloud authentication | 2295–2338 |
+| 9.2 | ↳ Gate action consent | 2339–2371 |
+| 10 | External integrations | 2372–3201 |
+| 10.1 | ↳ SoundCloud API and media | 2374–2422 |
+| 10.2 | ↳ Link hubs and download gates | 2423–2635 |
+| 10.2 · block | ↳ ↳ Hypeddit | 2437–2550 |
+| 10.2 · block | ↳ ↳ ToneDen | 2552–2616 |
+| 10.2 · block | ↳ ↳ Other resolvers | 2618–2627 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 2629–2635 |
+| 10.3 | ↳ Browsers and clipboard | 2636–3106 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3107–3201 |
+| 11 | Security requirements and threat model | 3202–3481 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3204–3222 |
+| 11.2 | ↳ Secret and personal-data handling | 3223–3241 |
+| 11.3 | ↳ File and mutation safety | 3242–3269 |
+| 11.4 | ↳ Browser-extension trust boundary | 3270–3481 |
+| 12 | Privacy, lifecycle, and retention | 3482–3604 |
+| 12.1 | ↳ Data stored locally | 3484–3542 |
+| 12.2 | ↳ Data sent to third parties | 3543–3585 |
+| 12.3 | ↳ User-controlled deletion | 3586–3604 |
+| 13 | Failure behavior and current limitations | 3605–3799 |
+| 13.1 | ↳ Error isolation and reporting | 3607–3634 |
+| 13.2 | ↳ Confirmed limitations | 3635–3799 |
+| 14 | Verification, CI, and release | 3800–4026 |
+| 14.1 | ↳ Offline and live test suites | 3802–3866 |
+| 14.2 | ↳ Continuous integration and publishing | 3867–4009 |
+| 14.3 | ↳ Specification-map verification | 4010–4026 |
+| 15 | References | 4027–4065 |
+| 15.1 | ↳ Primary implementation evidence | 4029–4050 |
+| 15.2 | ↳ User and historical documentation | 4051–4065 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -1547,6 +1547,18 @@ confirmation and finish pages. First installs keep the configuration wizard.
 Setup serializes installers and reports preparation, host shutdown, copying,
 shortcut creation and completion to its log and interactive progress callback.
 Only copying reports intermediate percentages, from Inno's progress counters.
+The wizard (`installer-ui.iss`, texts in `installer-messages.iss`, both required at compile time)
+uses Inno's forced dark style on the app background (`#0b0b0e`), the app icon in the header and
+the website's record on the completion page (`packaging/windows/wizard/`, drawn by
+`wizard_images.py` for each DPI image area). An upgrade titles its window and its remaining
+pages “Updating dj-digger”, replaces the Ready page's summary with a note that folder, language
+and desktop shortcut are kept, and keeps Next enabled but out of view while it clicks through.
+The Installing page has a “Show more” toggle listing the five stages as waiting, in progress,
+the copied percentage or done, above a read-only scrolling log of stage starts and completions.
+While the host is stopped, the Preparing page's description names the running stage.
+Brand colours apply only under the dark style; high contrast and `/NOSTYLE` keep system colours.
+The installer is English and Polish (other languages get English); a first install follows the
+Windows display language without a language dialog, and upgrades keep the saved language.
 An installer mutex held by the desktop
 prevents replacement while it runs; it is not a cross-process
 single-instance or data lock (the desktop takes its own, §6.2). The browser keeps the extension host running
