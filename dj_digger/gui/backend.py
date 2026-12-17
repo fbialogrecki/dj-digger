@@ -26,6 +26,7 @@ from ..services.collection import DigOptions
 from ..services.local_library import LocalLibrary, media_tracks
 from ..services.opening import soundcloud_track_url
 from ..services.operations import OperationBusy
+from ..services.playback import PlaybackQueue
 from ..services.runtime import ApplicationServices
 from ..services.soundcloud_playlists import SavedSetClient, refresh_saved_group, saved_set_sources
 from ..soundcloud import is_soundcloud_url
@@ -103,12 +104,13 @@ class Backend:
         self.play_stopped = 0
         self.playback = None
         self.play_loading = False
-        self.play_order = []
+        self.play_queue = None
+        self.queue_token = None
         self.media_epoch = 0
         self.media = {}
         self.prepared = None
         self.prefetch_task = None
-        self.prefetch_attempt = ''
+        self.prefetch_attempt = None
         self.undo = []
         # Title-only scan matches: local preview only, never ownership, download or export.
         self.preview_paths = {}
@@ -169,8 +171,6 @@ class Backend:
         if kind in {'error', 'message'} and 'text' in detached:
             detached['text'] = log_safe_text(detached['text'])
         self.emit(kind, detached)
-        if kind in ('view', 'rows') and self.media:
-            self.publish_media()
         if kind in ('busy', 'importProgress') and not self.loop.is_closed():
             # Also sent from worker threads: the panel's copy is kept on the loop.
             self.loop.call_soon_threadsafe(self.note_job, kind, detached)
@@ -2033,6 +2033,7 @@ class Backend:
             return
         now = time.monotonic()
         self.playback = play, now
+        self.queue_token = None
         LOGGER.info('Playback started: play=%d source=%s prepare=%.3fs%s',
                     play, source, now - requested, ' replay=1' if replay else '')
         return True
@@ -2041,6 +2042,7 @@ class Backend:
         if self.playback is not None:
             play, started = self.playback
             self.playback = None
+            self.queue_token = None
             LOGGER.info('Playback ended: play=%d reason=%s%s elapsed=%.3fs',
                         play, reason, failure, time.monotonic() - started)
 
@@ -2132,59 +2134,145 @@ class Backend:
             if attempt is not None:
                 self.playback_started(attempt, source, replay=replay)
 
-    async def action_play(self, values):
-        rows = self.targets(values)
-        if not rows:
+    def capture_queue(self, values):
+        if values.get('generation') != self.generation:
+            raise Cancelled()
+        keys = values.get('keys')
+        if not keys:
             return
-        track = self.playable(rows[0].track)
-        self.play_order = values.get('order', [r.track.key for r in self.rows])
-        player = self.services.player
-        if player.loaded and player.loaded.track.key == track.key:
+        order = values.get('order')
+        if order is None:
+            order = [row.track.key for row in self.rows]
+        index = values.get('position')
+        if index is None:
+            index = next((i for i, key in enumerate(order) if key == keys[0]), -1)
+        if type(index) is not int or not 0 <= index < len(order) or order[index] not in keys:
+            return
+        positions = values.get('positions')
+        if positions is not None:
+            by_position = {row.position + 1: row.track for row in self.rows}
+            if len(positions) != len(order):
+                return
+            entries = []
+            for key, position in zip(order, positions):
+                track = by_position.pop(position, None)
+                if track is None or track.key != key:
+                    return
+                entries.append((position, track))
+        else:
+            # Legacy key-only callers preserve occurrence order within a key.
+            by_key = defaultdict(list)
+            for row in reversed(self.rows):
+                by_key[row.track.key].append((row.position + 1, row.track))
+            entries = []
+            for key in order:
+                if not by_key[key]:
+                    return
+                entries.append(by_key[key].pop())
+        record = self.record
+        source = record.source if record else ''
+        scope = getattr(record, 'scope', source)
+        revision = self.services.state.db.crate_generation(source) if source else ''
+        return PlaybackQueue(source, scope, revision, self.generation, tuple(entries), index)
+
+    def queue_position_token(self):
+        """Backend-only, bound to this live playback and playlist incarnation."""
+        queue = self.play_queue
+        if (self.closing or self.play_loading or not self.playback or not queue or not queue.scope
+                or self.services.player.ended
+                or self.services.state.db.crate_generation(queue.source) != queue.crate_generation):
+            return
+        if not self.queue_token or monotonic() >= self.queue_token[1]:
+            self.queue_token = uuid4().hex, monotonic() + 30
+        return self.queue_token[0]
+
+    async def action_play(self, values):
+        queue = self.capture_queue(values)
+        if not queue:
+            return
+        current = self.play_queue
+        if (current and current.generation == queue.generation and current.scope == queue.scope
+                and current.current[0] == queue.current[0] and current.current[1].key == queue.current[1].key
+                and self.services.player.loaded and not (self.play_loading and self.player_lock.locked())):
+            # Re-selecting the loaded occurrence cancels an outstanding replacement.
+            if self.play_loading:
+                self.play_generation += 1
+                self.play_loading = False
+                self.send('playLoading', {})
             try:
                 await self.toggle_playback()
             finally:
                 self.publish_media()
             return
+        await self.start_queue(queue)
+
+    async def start_queue(self, queue, direction=0):
         self.play_generation += 1
         generation = self.play_generation
+        self.queue_token = None
         self.play_loading = True
-        self.send('playLoading', {'key': track.key})
-        self.publish_media()
-        source = 'local' if track.local_path else 'soundcloud'
-        attempt = self.playback_requested(source)
+        previous = self.play_queue
+        self.prefetch_attempt = None
         try:
-            if not await self.prepare_and_play(track, generation, attempt, source):
-                LOGGER.info('Playback start superseded: play=%d elapsed=%.3fs',
-                            attempt[0], time.monotonic() - attempt[1])
+            while queue and generation == self.play_generation and not self.closing:
+                position, original = queue.current
+                track = self.playable(deepcopy(original))
+                self.send('playLoading', {'key': track.key})
+                self.publish_media()
+                source = 'local' if track.local_path else 'soundcloud'
+                attempt = self.playback_requested(source)
+                prepared, self.prepared = self.prepared, None
+                if prepared and (direction != 1 or prepared.key != track.key
+                                 or prepared.track.local_path != track.local_path):
+                    await self.io(prepared.close)
+                    prepared = None
+                if generation != self.play_generation or self.closing:
+                    return
+                try:
+                    if prepared is None:
+                        prepared = await self.prepare_track(track)
+                    if not await self.prepare_and_play(track, generation, attempt, source, prepared):
+                        LOGGER.info('Playback start superseded: play=%d elapsed=%.3fs',
+                                    attempt[0], time.monotonic() - attempt[1])
+                        return
+                except Cancelled:
+                    raise
+                except Exception as exc:
+                    LOGGER.info('Playback start failed: play=%d type=%s elapsed=%.3fs',
+                                attempt[0], type(exc).__name__, time.monotonic() - attempt[1])
+                    if generation != self.play_generation or self.closing:
+                        return
+                    # Device and decoder failures end the attempt. Only skip an unavailable source.
+                    if not direction or prepared is not None:
+                        raise
+                    self.send('queueUnavailable', dict(key=track.key, position=position))
+                    queue = queue.step(direction)
+                    continue
+                self.play_queue = queue
+                if (direction and self.generation == queue.generation
+                        and queue.source == (self.record.source if self.record else '')
+                        and queue.scope == getattr(self.record, 'scope', queue.source)):
+                    old_position, old_track = previous.current
+                    self.send('queueAdvanced', dict(generation=queue.generation, source=queue.source,
+                              previousKey=old_track.key, previousPosition=old_position,
+                              key=track.key, position=position))
+                break
+            else:
                 return
-        except BaseException as exc:
-            if self.playback is None or self.playback[0] != attempt[0]:
-                LOGGER.info('Playback start failed: play=%d type=%s elapsed=%.3fs',
-                            attempt[0], type(exc).__name__, time.monotonic() - attempt[1])
-            raise
         finally:
             if generation == self.play_generation:
                 self.play_loading = False
                 self.send('playLoading', {})
                 self.publish_media()
-        # Heard once, a track is no longer new.
-        if await self.io(self.services.state.mark_played, track.key):
-            self.send_statuses([track.key])
         if not hasattr(self, 'ticker') or self.ticker.done():
             self.ticker = self.loop.create_task(self.tick())
+        if await self.io(self.services.state.mark_played, track.key):
+            self.send_statuses([track.key])
 
-    async def prepare_and_play(self, track, generation, attempt, source_kind):
+    async def prepare_and_play(self, track, generation, attempt, source_kind, prepared):
         from ..player import PendingPlaybackError
 
         player = self.services.player
-        self.prefetch_attempt = ''
-        if self.prepared is not None and self.prepared.key == track.key:
-            prepared, self.prepared = self.prepared, None
-        else:
-            if self.prepared is not None:
-                old, self.prepared = self.prepared, None
-                await self.io(old.close)
-            prepared = await self.prepare_track(track)
         if generation != self.play_generation or self.closing:
             await self.io(prepared.close)
             return
@@ -2215,7 +2303,9 @@ class Backend:
                 finally:
                     self.playback_ended(reason)
                 prepared.source = None
+                self.play_queue = None
                 if generation != self.play_generation or self.closing:
+                    await self.io(player.unload)
                     return
                 # Playback starts now; the waveform and artwork follow once read or computed.
                 for work in (self.load_waveform(loaded, source, waveform_cancel), self.load_artwork(loaded, waveform_cancel, getattr(source, "metadata", None))):
@@ -2223,6 +2313,9 @@ class Backend:
                     self.tasks.add(task)
                     task.add_done_callback(self.tasks.discard)
                 await self.io(player.play)
+                if generation != self.play_generation or self.closing:
+                    await self.io(player.unload)
+                    return
                 if not self.playback_started(attempt, source_kind):
                     return
                 self.publish_audio()
@@ -2476,11 +2569,9 @@ class Backend:
         except Exception as exc:
             LOGGER.debug('Prefetch unavailable: %s', log_safe_text(exc))
             return
-        if generation != self.play_generation or self.closing:
+        if generation != self.play_generation or self.closing or self.prepared is not None:
             await self.io(prepared.close)
         else:
-            if self.prepared:
-                await self.io(self.prepared.close)
             self.prepared = prepared
 
     async def tick(self):
@@ -2506,15 +2597,13 @@ class Backend:
                     await self.io(p.stop)
             if (snapshot['playing'] and snapshot['duration'] - snapshot['position'] < 15
                     and self.prepared is None and (self.prefetch_task is None or self.prefetch_task.done())
-                    and p.loaded.track.key in self.play_order):
-                index = self.play_order.index(p.loaded.track.key) + 1
-                if index < len(self.play_order):
-                    track = next((self.playable(r.track) for r in self.rows if r.track.key == self.play_order[index]), None)
-                    if track and self.prefetch_attempt != track.key:
-                        self.prefetch_attempt = track.key
-                        self.prefetch_task = self.loop.create_task(self.prefetch(deepcopy(track), self.play_generation))
-                        self.tasks.add(self.prefetch_task)
-                        self.prefetch_task.add_done_callback(self.tasks.discard)
+                    and not self.play_loading and (target := self.step_target(1))
+                    and self.prefetch_attempt != target.index):
+                self.prefetch_attempt = target.index
+                track = self.playable(deepcopy(target.current[1]))
+                self.prefetch_task = self.loop.create_task(self.prefetch(track, self.play_generation))
+                self.tasks.add(self.prefetch_task)
+                self.prefetch_task.add_done_callback(self.tasks.discard)
             if event and event.kind != 'error':
                 if not self.play_loading:
                     await self.dispatch('step', {'direction': 1})
@@ -2522,18 +2611,13 @@ class Backend:
             await asyncio.sleep(.025 if snapshot['playing'] else .5)
 
     def step_target(self, direction):
-        player = self.services.player
-        if not player.loaded or player.loaded.track.key not in self.play_order:
-            return
-        index = self.play_order.index(player.loaded.track.key) + direction
-        if 0 <= index < len(self.play_order):
-            key = self.play_order[index]
-            if any(row.track.key == key for row in self.rows):
-                return key
+        if self.play_queue:
+            return self.play_queue.step(direction)
 
     async def action_step(self, values):
-        if key := self.step_target(int(values.get('direction', 1))):
-            await self.action_play(dict(keys=[key], generation=self.generation, order=self.play_order))
+        direction = int(values.get('direction', 1))
+        if target := self.step_target(direction):
+            await self.start_queue(target, direction)
 
     async def action_transport(self, values):
         player = self.services.player
@@ -2541,6 +2625,7 @@ class Backend:
         if operation == 'stop':
             self.waveform_cancel.set()
             self.play_generation += 1
+            self.play_queue = None
             self.play_stopped = self.play_seq
             self.play_loading = False
             self.send('playLoading', {})

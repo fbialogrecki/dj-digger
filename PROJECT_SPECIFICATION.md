@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-04 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.5.2 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->3807<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->3820<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -53,66 +53,66 @@ text is never promoted into the map.
 | 2 | Product purpose and execution modes | 161–216 |
 | 2.1 | ↳ Problem and product boundary | 163–183 |
 | 2.2 | ↳ Execution modes | 184–216 |
-| 3 | User-visible capabilities | 217–1508 |
+| 3 | User-visible capabilities | 217–1520 |
 | 3.1 | ↳ Track collection | 219–251 |
 | 3.2 | ↳ Link classification and exports | 252–273 |
 | 3.3 | ↳ Track statuses | 274–284 |
-| 3.4 | ↳ Audio preview | 285–462 |
-| 3.5 | ↳ Downloads and local-file matching | 463–610 |
-| 3.6 | ↳ Store purchase assistance | 611–750 |
-| 3.7 | ↳ Local library, analysis and audio export | 751–960 |
-| 3.8 | ↳ Qt Quick desktop | 961–1508 |
-| 4 | System context and data flow | 1509–1555 |
-| 4.1 | ↳ Context diagram | 1511–1537 |
-| 4.2 | ↳ Collection-to-library flow | 1538–1555 |
-| 5 | Repository layout and component ownership | 1556–1649 |
-| 5.1 | ↳ Entry, orchestration, and models | 1558–1569 |
-| 5.2 | ↳ Network and external-system adapters | 1570–1602 |
-| 5.3 | ↳ Persistence, local media, and UI | 1603–1649 |
-| 6 | Runtime architecture and environments | 1650–1860 |
-| 6.1 | ↳ Runtime and dependencies | 1652–1680 |
-| 6.2 | ↳ Concurrency and lifecycle | 1681–1807 |
-| 6.3 | ↳ Local paths and environment variables | 1808–1860 |
-| 7 | Data model and persistence | 1861–2036 |
-| 7.1 | ↳ Domain objects and identity | 1863–1877 |
-| 7.2 | ↳ SQLite schema and invariants | 1878–1941 |
-| 7.3 | ↳ Crate persistence and deletion | 1942–1974 |
-| 7.4 | ↳ Configuration and credential stores | 1975–2036 |
-| 8 | Public interfaces and contracts | 2037–2136 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2039–2104 |
-| 8.2 | ↳ JSON and CSV summary input | 2105–2122 |
-| 8.3 | ↳ URL-opening contract | 2123–2136 |
-| 9 | Authentication and authorization | 2137–2215 |
-| 9.1 | ↳ SoundCloud authentication | 2139–2182 |
-| 9.2 | ↳ Gate action consent | 2183–2215 |
-| 10 | External integrations | 2216–2954 |
-| 10.1 | ↳ SoundCloud API and media | 2218–2239 |
-| 10.2 | ↳ Link hubs and download gates | 2240–2452 |
-| 10.2 · block | ↳ ↳ Hypeddit | 2254–2367 |
-| 10.2 · block | ↳ ↳ ToneDen | 2369–2433 |
-| 10.2 · block | ↳ ↳ Other resolvers | 2435–2444 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 2446–2452 |
-| 10.3 | ↳ Browsers and clipboard | 2453–2884 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 2885–2954 |
-| 11 | Security requirements and threat model | 2955–3232 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 2957–2975 |
-| 11.2 | ↳ Secret and personal-data handling | 2976–2994 |
-| 11.3 | ↳ File and mutation safety | 2995–3022 |
-| 11.4 | ↳ Browser-extension trust boundary | 3023–3232 |
-| 12 | Privacy, lifecycle, and retention | 3233–3350 |
-| 12.1 | ↳ Data stored locally | 3235–3291 |
-| 12.2 | ↳ Data sent to third parties | 3292–3331 |
-| 12.3 | ↳ User-controlled deletion | 3332–3350 |
-| 13 | Failure behavior and current limitations | 3351–3545 |
-| 13.1 | ↳ Error isolation and reporting | 3353–3380 |
-| 13.2 | ↳ Confirmed limitations | 3381–3545 |
-| 14 | Verification, CI, and release | 3546–3768 |
-| 14.1 | ↳ Offline and live test suites | 3548–3612 |
-| 14.2 | ↳ Continuous integration and publishing | 3613–3751 |
-| 14.3 | ↳ Specification-map verification | 3752–3768 |
-| 15 | References | 3769–3807 |
-| 15.1 | ↳ Primary implementation evidence | 3771–3792 |
-| 15.2 | ↳ User and historical documentation | 3793–3807 |
+| 3.4 | ↳ Audio preview | 285–475 |
+| 3.5 | ↳ Downloads and local-file matching | 476–623 |
+| 3.6 | ↳ Store purchase assistance | 624–763 |
+| 3.7 | ↳ Local library, analysis and audio export | 764–973 |
+| 3.8 | ↳ Qt Quick desktop | 974–1520 |
+| 4 | System context and data flow | 1521–1567 |
+| 4.1 | ↳ Context diagram | 1523–1549 |
+| 4.2 | ↳ Collection-to-library flow | 1550–1567 |
+| 5 | Repository layout and component ownership | 1568–1661 |
+| 5.1 | ↳ Entry, orchestration, and models | 1570–1581 |
+| 5.2 | ↳ Network and external-system adapters | 1582–1614 |
+| 5.3 | ↳ Persistence, local media, and UI | 1615–1661 |
+| 6 | Runtime architecture and environments | 1662–1873 |
+| 6.1 | ↳ Runtime and dependencies | 1664–1692 |
+| 6.2 | ↳ Concurrency and lifecycle | 1693–1820 |
+| 6.3 | ↳ Local paths and environment variables | 1821–1873 |
+| 7 | Data model and persistence | 1874–2049 |
+| 7.1 | ↳ Domain objects and identity | 1876–1890 |
+| 7.2 | ↳ SQLite schema and invariants | 1891–1954 |
+| 7.3 | ↳ Crate persistence and deletion | 1955–1987 |
+| 7.4 | ↳ Configuration and credential stores | 1988–2049 |
+| 8 | Public interfaces and contracts | 2050–2149 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2052–2117 |
+| 8.2 | ↳ JSON and CSV summary input | 2118–2135 |
+| 8.3 | ↳ URL-opening contract | 2136–2149 |
+| 9 | Authentication and authorization | 2150–2228 |
+| 9.1 | ↳ SoundCloud authentication | 2152–2195 |
+| 9.2 | ↳ Gate action consent | 2196–2228 |
+| 10 | External integrations | 2229–2967 |
+| 10.1 | ↳ SoundCloud API and media | 2231–2252 |
+| 10.2 | ↳ Link hubs and download gates | 2253–2465 |
+| 10.2 · block | ↳ ↳ Hypeddit | 2267–2380 |
+| 10.2 · block | ↳ ↳ ToneDen | 2382–2446 |
+| 10.2 · block | ↳ ↳ Other resolvers | 2448–2457 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 2459–2465 |
+| 10.3 | ↳ Browsers and clipboard | 2466–2897 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 2898–2967 |
+| 11 | Security requirements and threat model | 2968–3245 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 2970–2988 |
+| 11.2 | ↳ Secret and personal-data handling | 2989–3007 |
+| 11.3 | ↳ File and mutation safety | 3008–3035 |
+| 11.4 | ↳ Browser-extension trust boundary | 3036–3245 |
+| 12 | Privacy, lifecycle, and retention | 3246–3363 |
+| 12.1 | ↳ Data stored locally | 3248–3304 |
+| 12.2 | ↳ Data sent to third parties | 3305–3344 |
+| 12.3 | ↳ User-controlled deletion | 3345–3363 |
+| 13 | Failure behavior and current limitations | 3364–3558 |
+| 13.1 | ↳ Error isolation and reporting | 3366–3393 |
+| 13.2 | ↳ Confirmed limitations | 3394–3558 |
+| 14 | Verification, CI, and release | 3559–3781 |
+| 14.1 | ↳ Offline and live test suites | 3561–3625 |
+| 14.2 | ↳ Continuous integration and publishing | 3626–3764 |
+| 14.3 | ↳ Specification-map verification | 3765–3781 |
+| 15 | References | 3782–3820 |
+| 15.1 | ↳ Primary implementation evidence | 3784–3805 |
+| 15.2 | ↳ User and historical documentation | 3806–3820 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -444,11 +444,24 @@ to 1 MiB and 10,000 media segments and must describe a complete track.
 Encryption, master playlists, byte ranges and discontinuities are rejected.
 A transfer failure surfaces as an error. Closing stops further requests.
 
-The next track in the saved order is prepared near the end of playback if it
-is still in the backend's playlist or folder rows. Tracks advance automatically
-at end of stream. Playback follows the selected playlist occurrence, so
-repeated track IDs advance past their own row instead of looping
-back to the first occurrence. Missing `miniaudio`, an unavailable
+A successful manual start captures the visible order, original row positions,
+track references, source, scope and view and database generations in an
+in-memory playback queue. The play action accepts ordered keys, an optional
+zero-based index (`position`) and optional parallel one-based source row
+numbers (`positions`). Without those numbers repeated keys map in source
+order. Selecting the loaded occurrence again toggles it. Starting a different
+occurrence replaces the queue, even when both share a track key.
+Next, previous, automatic advance at EOF and preparation in the last 15 seconds
+use that same queue. A step skips failed source preparations once per occurrence
+in the requested direction, emitting `queueUnavailable` with key and source
+row number. It stops at the boundary without wrapping. A successful step while
+the original view remains open emits `queueAdvanced` with the source, view
+generation and both occurrences' keys and source row numbers. Stop discards
+the queue. An active playlist position has a backend-only random token valid
+for at most 30 seconds. Replacement, playback end or a changed database
+generation invalidates it. No token is sent to the browser.
+
+Missing `miniaudio`, an unavailable
 audio device, a backend that refuses to start or stop an open device, bad media,
 or a missing track ID produces a user-visible degraded state rather than
 terminating the application. A device that fails after having worked is closed and
@@ -1422,9 +1435,8 @@ waveform of the track still loaded.
 Physical media keys delivered to the active Qt window control an active preview
 session. Play and Pause are separate, idempotent commands. Play/Pause toggles the
 current preview. Next and Previous use the order captured from the visible table
-when playback starts, just like the desktop buttons and shortcuts. The adjacent
-track must still be in the backend's playlist or folder rows. Later table search,
-filter, and sort changes leave that order intact and can hide its adjacent track.
+when playback starts, just like the desktop buttons and shortcuts. Later search,
+filter, sort and view changes leave the order and available steps intact.
 During preparation of the first track only Stop is accepted. Without a session,
 the media keys pass through Qt,
 even with the window focused. Ordinary playback shortcuts remain available.
@@ -1751,7 +1763,8 @@ Workers receive copies of track inputs; collection and file services persist
 completed effects before delivering view updates. Playlist view generations
 reject late metadata/progress, while database generations prevent an old result
 from recreating a deleted/recreated playlist. Playback requests and prefetch
-have separate counters, including repeated A→B→A requests. Byte progress is
+share a generation counter. Superseded preparations release their sources and
+their errors are ignored, including repeated A→B→A requests. Byte progress is
 coalesced to the latest value per track/operation; terminal outcomes are delivered
 individually. Painting retains the existing throttling and stable cursor.
 
