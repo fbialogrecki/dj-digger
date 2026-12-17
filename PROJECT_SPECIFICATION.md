@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-04 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.5.2 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->3825<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->3852<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -78,41 +78,41 @@ text is never promoted into the map.
 | 7.2 | ↳ SQLite schema and invariants | 1896–1959 |
 | 7.3 | ↳ Crate persistence and deletion | 1960–1992 |
 | 7.4 | ↳ Configuration and credential stores | 1993–2054 |
-| 8 | Public interfaces and contracts | 2055–2154 |
+| 8 | Public interfaces and contracts | 2055–2181 |
 | 8.1 | ↳ CLI arguments and exit behavior | 2057–2122 |
-| 8.2 | ↳ JSON and CSV summary input | 2123–2140 |
-| 8.3 | ↳ URL-opening contract | 2141–2154 |
-| 9 | Authentication and authorization | 2155–2233 |
-| 9.1 | ↳ SoundCloud authentication | 2157–2200 |
-| 9.2 | ↳ Gate action consent | 2201–2233 |
-| 10 | External integrations | 2234–2972 |
-| 10.1 | ↳ SoundCloud API and media | 2236–2257 |
-| 10.2 | ↳ Link hubs and download gates | 2258–2470 |
-| 10.2 · block | ↳ ↳ Hypeddit | 2272–2385 |
-| 10.2 · block | ↳ ↳ ToneDen | 2387–2451 |
-| 10.2 · block | ↳ ↳ Other resolvers | 2453–2462 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 2464–2470 |
-| 10.3 | ↳ Browsers and clipboard | 2471–2902 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 2903–2972 |
-| 11 | Security requirements and threat model | 2973–3250 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 2975–2993 |
-| 11.2 | ↳ Secret and personal-data handling | 2994–3012 |
-| 11.3 | ↳ File and mutation safety | 3013–3040 |
-| 11.4 | ↳ Browser-extension trust boundary | 3041–3250 |
-| 12 | Privacy, lifecycle, and retention | 3251–3368 |
-| 12.1 | ↳ Data stored locally | 3253–3309 |
-| 12.2 | ↳ Data sent to third parties | 3310–3349 |
-| 12.3 | ↳ User-controlled deletion | 3350–3368 |
-| 13 | Failure behavior and current limitations | 3369–3563 |
-| 13.1 | ↳ Error isolation and reporting | 3371–3398 |
-| 13.2 | ↳ Confirmed limitations | 3399–3563 |
-| 14 | Verification, CI, and release | 3564–3786 |
-| 14.1 | ↳ Offline and live test suites | 3566–3630 |
-| 14.2 | ↳ Continuous integration and publishing | 3631–3769 |
-| 14.3 | ↳ Specification-map verification | 3770–3786 |
-| 15 | References | 3787–3825 |
-| 15.1 | ↳ Primary implementation evidence | 3789–3810 |
-| 15.2 | ↳ User and historical documentation | 3811–3825 |
+| 8.2 | ↳ JSON and CSV summary input | 2123–2167 |
+| 8.3 | ↳ URL-opening contract | 2168–2181 |
+| 9 | Authentication and authorization | 2182–2260 |
+| 9.1 | ↳ SoundCloud authentication | 2184–2227 |
+| 9.2 | ↳ Gate action consent | 2228–2260 |
+| 10 | External integrations | 2261–2999 |
+| 10.1 | ↳ SoundCloud API and media | 2263–2284 |
+| 10.2 | ↳ Link hubs and download gates | 2285–2497 |
+| 10.2 · block | ↳ ↳ Hypeddit | 2299–2412 |
+| 10.2 · block | ↳ ↳ ToneDen | 2414–2478 |
+| 10.2 · block | ↳ ↳ Other resolvers | 2480–2489 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 2491–2497 |
+| 10.3 | ↳ Browsers and clipboard | 2498–2929 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 2930–2999 |
+| 11 | Security requirements and threat model | 3000–3277 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3002–3020 |
+| 11.2 | ↳ Secret and personal-data handling | 3021–3039 |
+| 11.3 | ↳ File and mutation safety | 3040–3067 |
+| 11.4 | ↳ Browser-extension trust boundary | 3068–3277 |
+| 12 | Privacy, lifecycle, and retention | 3278–3395 |
+| 12.1 | ↳ Data stored locally | 3280–3336 |
+| 12.2 | ↳ Data sent to third parties | 3337–3376 |
+| 12.3 | ↳ User-controlled deletion | 3377–3395 |
+| 13 | Failure behavior and current limitations | 3396–3590 |
+| 13.1 | ↳ Error isolation and reporting | 3398–3425 |
+| 13.2 | ↳ Confirmed limitations | 3426–3590 |
+| 14 | Verification, CI, and release | 3591–3813 |
+| 14.1 | ↳ Offline and live test suites | 3593–3657 |
+| 14.2 | ↳ Continuous integration and publishing | 3658–3796 |
+| 14.3 | ↳ Specification-map verification | 3797–3813 |
+| 15 | References | 3814–3852 |
+| 15.1 | ↳ Primary implementation evidence | 3816–3837 |
+| 15.2 | ↳ User and historical documentation | 3838–3852 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -2130,13 +2130,40 @@ list, every item must be a mapping with `track_url`, and both `track_url` and
 
 CSV output uses a same-directory temporary and atomic replacement. An existing file
 keeps its access mode if replaced and its contents if generation fails.
-CSV is output-only in the current code: loading a `.csv` summary raises an explicit
+Summary CSV is output-only: loading a `.csv` summary raises an explicit
 export-only error. Its header is `category, artist, title,
 track_url, shop_link, bpm, key, release_year, label`, with the four newer
 columns appended so positional readers of the original five still work. YAML filenames are recognized only to
 produce the explicit unsupported legacy-format error. The `open` command
 re-derives categories from URLs rather
 than trusting old category labels.
+
+**Provider playlist CSV.** The separate worker service
+`services.playlist_csv.import_playlist_csv(db, path, provider, *, target=None, cancel=None)`
+returns a saved `CrateRecord` for Spotify, YouTube, YouTube Music or Tidal.
+It reads a regular local `.csv` file (UTF-8 with optional BOM, comma, semicolon or tab,
+quoted fields and embedded newlines). Limits are 8 MiB, 20,000 tracks, 65,536 header
+characters, 256 columns and 4,096 characters per consumed field. Headers select
+columns independently of order. English Exportify headers and their German,
+French, Italian and Spanish equivalents are recognized. Each row needs a title
+and a provider ID, Spotify track URI or supported HTTPS track/video URL.
+ID-only exports require additional metadata. References must agree. Only canonical
+URLs rebuilt from validated IDs are stored. Optional fields include artist names,
+album, version, ISRC, duration in milliseconds (explicit ms header) or seconds
+or clock time (Duration). Without explicit YouTube artists the service uses a
+Topic channel, an artist/title split or the channel. No provider requests, media,
+description links, preview links, account columns or full CSV paths are imported.
+
+New imports use `csv:<provider>:<uuid>` and the filename stem as title. An explicit
+existing CSV source of the same provider refreshes that playlist, keeping the
+title, local additions, removals, decisions and linked files. Input order and
+repeated tracks survive. The service treats a valid nonempty file as the complete
+membership supplied by the caller. It cannot detect entries omitted upstream.
+It validates before writing and checks the original record and generation at
+commit. Invalid files, detected concurrent changes and cancellation during parsing
+leave saved membership intact. `PlaylistCsvError` exposes a code and the physical
+starting line of the offending record (zero for file or target errors), without
+echoing input values.
 
 ### 8.3 URL-opening contract
 
