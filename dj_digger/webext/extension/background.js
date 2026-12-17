@@ -525,9 +525,22 @@ const COLOR = /^#[0-9a-f]{6}$/i;
 const cut = (v, n) => (typeof v === "string" ? v.slice(0, n) : "");
 const count = (v, max) => (Number.isInteger(v) && v >= 0 && v <= max ? v : 0);
 const seconds = (v, max) => (typeof v === "number" && v >= 0 && v <= max ? v : 0); // NaN fails both
+function jobState(j) {
+  const counts = { done: count(j?.done, Number.MAX_SAFE_INTEGER), total: count(j?.total, Number.MAX_SAFE_INTEGER) };
+  if (!["running", "cancelling", "finished", "idle"].includes(j?.state)) {
+    return { ...counts, busy: j?.busy === true, label: cut(j?.label, 120) }; // legacy snapshot
+  }
+  const name = cut(j.name, 120), stage = cut(j.stage, 120);
+  return {
+    ...counts, name, stage, label: stage || name, state: j.state,
+    busy: j.state === "running" || j.state === "cancelling",
+    id: typeof j.id === "string" && /^[a-f0-9]{32}$/.test(j.id) ? j.id : "",
+    unit: ["tracks", "files", "bytes", "playlists", "items", "links", "gates"].includes(j.unit) ? j.unit : "",
+    cancelled: j.cancelled === true, cancellable: j.cancellable === true,
+  };
+}
 function playerState(a) {
   a = a && typeof a === "object" ? a : {};
-  const j = a.jobs && typeof a.jobs === "object" ? a.jobs : {};
   const colors = Array.isArray(a.colors) && a.colors.length === 4 && a.colors.every((c) => typeof c === "string" && COLOR.test(c)) ? a.colors : null;
   return {
     title: cut(a.title, 300), artist: cut(a.artist, 300), playing: a.playing === true,
@@ -536,7 +549,7 @@ function playerState(a) {
     artwork: typeof a.artwork === "string" && a.artwork.length <= MAX_ARTWORK && ARTWORK.test(a.artwork) ? a.artwork : "",
     ...(typeof a.defaultArtwork === "string" && a.defaultArtwork.length <= MAX_ARTWORK && ARTWORK.test(a.defaultArtwork) ? { defaultArtwork: a.defaultArtwork } : {}),
     colors, dark: a.dark === true,
-    jobs: { busy: j.busy === true, label: cut(j.label, 120), done: count(j.done, 1e9), total: count(j.total, 1e9) },
+    jobs: jobState(a.jobs),
     needs: count(a.needs, 999),
     ...(typeof a.skipToken === "string" && /^[a-f0-9]{32}$/.test(a.skipToken) ? { skipToken: a.skipToken } : {}),
   };

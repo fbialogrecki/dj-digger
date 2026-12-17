@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-04 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.5.2 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->3905<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->3913<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -85,34 +85,34 @@ text is never promoted into the map.
 | 9 | Authentication and authorization | 2204–2282 |
 | 9.1 | ↳ SoundCloud authentication | 2206–2249 |
 | 9.2 | ↳ Gate action consent | 2250–2282 |
-| 10 | External integrations | 2283–3050 |
+| 10 | External integrations | 2283–3058 |
 | 10.1 | ↳ SoundCloud API and media | 2285–2306 |
 | 10.2 | ↳ Link hubs and download gates | 2307–2519 |
 | 10.2 · block | ↳ ↳ Hypeddit | 2321–2434 |
 | 10.2 · block | ↳ ↳ ToneDen | 2436–2500 |
 | 10.2 · block | ↳ ↳ Other resolvers | 2502–2511 |
 | 10.2 · block | ↳ ↳ Network-write boundary | 2513–2519 |
-| 10.3 | ↳ Browsers and clipboard | 2520–2980 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 2981–3050 |
-| 11 | Security requirements and threat model | 3051–3330 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3053–3071 |
-| 11.2 | ↳ Secret and personal-data handling | 3072–3090 |
-| 11.3 | ↳ File and mutation safety | 3091–3118 |
-| 11.4 | ↳ Browser-extension trust boundary | 3119–3330 |
-| 12 | Privacy, lifecycle, and retention | 3331–3448 |
-| 12.1 | ↳ Data stored locally | 3333–3389 |
-| 12.2 | ↳ Data sent to third parties | 3390–3429 |
-| 12.3 | ↳ User-controlled deletion | 3430–3448 |
-| 13 | Failure behavior and current limitations | 3449–3643 |
-| 13.1 | ↳ Error isolation and reporting | 3451–3478 |
-| 13.2 | ↳ Confirmed limitations | 3479–3643 |
-| 14 | Verification, CI, and release | 3644–3866 |
-| 14.1 | ↳ Offline and live test suites | 3646–3710 |
-| 14.2 | ↳ Continuous integration and publishing | 3711–3849 |
-| 14.3 | ↳ Specification-map verification | 3850–3866 |
-| 15 | References | 3867–3905 |
-| 15.1 | ↳ Primary implementation evidence | 3869–3890 |
-| 15.2 | ↳ User and historical documentation | 3891–3905 |
+| 10.3 | ↳ Browsers and clipboard | 2520–2988 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 2989–3058 |
+| 11 | Security requirements and threat model | 3059–3338 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3061–3079 |
+| 11.2 | ↳ Secret and personal-data handling | 3080–3098 |
+| 11.3 | ↳ File and mutation safety | 3099–3126 |
+| 11.4 | ↳ Browser-extension trust boundary | 3127–3338 |
+| 12 | Privacy, lifecycle, and retention | 3339–3456 |
+| 12.1 | ↳ Data stored locally | 3341–3397 |
+| 12.2 | ↳ Data sent to third parties | 3398–3437 |
+| 12.3 | ↳ User-controlled deletion | 3438–3456 |
+| 13 | Failure behavior and current limitations | 3457–3651 |
+| 13.1 | ↳ Error isolation and reporting | 3459–3486 |
+| 13.2 | ↳ Confirmed limitations | 3487–3651 |
+| 14 | Verification, CI, and release | 3652–3874 |
+| 14.1 | ↳ Offline and live test suites | 3654–3718 |
+| 14.2 | ↳ Continuous integration and publishing | 3719–3857 |
+| 14.3 | ↳ Specification-map verification | 3858–3874 |
+| 15 | References | 3875–3913 |
+| 15.1 | ↳ Primary implementation evidence | 3877–3898 |
+| 15.2 | ↳ User and historical documentation | 3899–3913 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -2594,7 +2594,7 @@ It identifies the running desktop through a reconnect. `args` are `title`,
 the position was read), `seed` (Main.qml's cover hash of the track key, never the
 key), `artwork` (a 192 px JPEG `data:` URL, left out above 48 KB), `jobs` (`busy`, `label`
 — the status bar's English job or import stage —, `done`, `total`, from the backend's
-`busy` and `importProgress` events), `needs` (the gates of an open "Gates need you"
+`busy` and `importProgress` events on older desktops), `needs` (the gates of an open "Gates need you"
 question, else 0) and, once the window has reported them, `colors` (the pair's four
 colours) and `dark`. The panel draws the desktop's record from them: the backdrop, the
 barcode and the label colour come from the seed, the artwork sits on the label, and the
@@ -2621,6 +2621,14 @@ it on the vinyl label, falling back to the desktop's optional checked
 `defaultArtwork` thumbnail when connected. Browser playback metadata lives
 only in the extension's transient lookup and popup. The extension sends
 neither listening history nor SoundCloud metadata over desktop IPC.
+For shared operation snapshots the worker retains the operation `id` (32
+lowercase hex digits or empty), bounded `name` and `stage`, `state` (running,
+cancelling, finished or idle), `cancelled`, `cancellable` and `unit` (tracks,
+files, bytes, playlists, items, links, gates or empty). Running and cancelling
+are busy. The label is the stage or, if absent, the name. The worker publishes
+each snapshot independently, including finished before the restored scan or
+idle. Counts are nonnegative safe integers, with zero total indicating unknown
+size. Older desktop snapshots retain their four original job fields.
 A busy job shows its label (with "done / total" and a progress bar when `total` > 0)
 and Cancel; `needs` > 0 shows "N gates need you" with Open them / Skip them and is the
 action's badge text (in the pair's neon foot colour; cleared at 0 and when the app is
@@ -3285,7 +3293,7 @@ Python caller, enforces its own limits, whatever the application sends:
   (`player.state`) is checked in the background (strings cut to 300 characters, the job
   label to 120, `playing`/`dark`/`jobs.busy` booleans, `position`/`duration` 0 to
   10⁶ s, `at` a non-negative number, `seed` a non-negative 32-bit integer,
-  `jobs.done`/`jobs.total` non-negative integers, `needs` 0–999, `artwork` and optional `defaultArtwork` only a
+  `jobs.done`/`jobs.total` non-negative safe integers, `needs` 0–999, `artwork` and optional `defaultArtwork` only a
   `data:image/jpeg` or `png` base64 URL up to 48 KB, `colors` four `#rrggbb`; anything
   else falls back to empty, with the optional validated queue token), kept in `storage.session` as `djdPlayer` (set to `null` on
   `app-offline` and when the native port drops, which also clears the badge and hides

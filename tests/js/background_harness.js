@@ -1437,6 +1437,21 @@ async function testDownloadsAndPanel() {
   x.port.onMessage.fire({ cmd: "player.state", args: { artwork: "data:image/png;base64," + "A".repeat(48 * 1024), jobs: "busy", needs: 1 } });
   await tick();
   assert.deepEqual([x.session.djdPlayer.artwork, x.session.djdPlayer.jobs, x.ui.badge, x.ui.badgeColor], ["", empty, "1", "#ff0094"]);
+  const progress = (jobs) => {
+    x.port.onMessage.fire({cmd: "player.state", args: {jobs}});
+    return x.session.djdPlayer.jobs;
+  };
+  const operation = { id: "a".repeat(32), name: "Download", stage: "Copy", label: "Copy", state: "running",
+    unit: "bytes", busy: true, cancelled: false, cancellable: true, done: 2 ** 36 + 1, total: Number.MAX_SAFE_INTEGER };
+  assert.deepEqual(progress({...operation, extra: "discarded"}), operation);
+  assert.deepEqual(progress({...operation, state: "cancelling", total: 0, stage: "", busy: false}),
+    {...operation, state: "cancelling", total: 0, stage: "", label: "Download"});
+  assert.deepEqual(progress({...operation, state: "finished", cancelled: true, cancellable: false}),
+    {...operation, state: "finished", cancelled: true, cancellable: false, busy: false});
+  assert.deepEqual(progress({state:"idle", unit:"other", id:42, name:["bad"], stage:false, cancelled:1,
+    cancellable:"true", total:2 ** 53, done: -1}), {...empty, id:"", name:"", stage:"", unit:"",
+    state:"idle", cancelled:false, cancellable:false});
+  assert.deepEqual(progress({state: {}, name:"bad", total:NaN, done:1.5}), empty);
   const popup = { id: "djd", url: "popup.html" };
   const SET = "https://soundcloud.com/some-dj/sets/deep_cuts-2";
   const SYSTEM = "https://soundcloud.com/discover/sets/new-for-you::listener";
