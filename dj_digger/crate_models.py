@@ -69,6 +69,11 @@ class CrateRecord(Playlist):
         )
 
     def to_json(self) -> dict[str, Any]:
+        # Never turn a display overlay (including a mixed playlist) into a snapshot.
+        if any(track.youtube_api for track in self.tracks):
+            raise ValueError("youtube_api")
+        if self.youtube_api and not self.renamed and self.title != self.source:
+            raise ValueError("youtube_api")
         # asdict recurses into the Track dataclasses too.
         return {"version": VERSION, **asdict(self)}
 
@@ -106,5 +111,6 @@ class CrateHeader(NamedTuple):
     provider: str = "soundcloud"
 
     scope = Playlist.scope
+    youtube_api = Playlist.youtube_api
 
 

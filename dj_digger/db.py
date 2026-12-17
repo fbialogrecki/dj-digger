@@ -738,7 +738,11 @@ class Database:
                 if media_id:
                     local.append((source, position, media_id))
                 else:
-                    snapshot = dict(asdict(track), local_path=None)
+                    if track.youtube_api:
+                        snapshot = dict(title="", permalink_url="", provider=track.provider,
+                                        provider_track_id=track.provider_track_id)
+                    else:
+                        snapshot = dict(asdict(track), local_path=None)
                     remote.append((source, position, key, json.dumps(snapshot, ensure_ascii=False)))
                 position += 1
             record['removed_track_keys'] = [key for key in record.get('removed_track_keys', ()) if key in removed]
