@@ -1,0 +1,245 @@
+"""Desktop discovery through the production worker, repository and a fake extension."""
+
+import asyncio
+import threading
+from dataclasses import replace
+from types import SimpleNamespace
+
+import pytest
+
+pytest.importorskip("PySide6")
+
+from dj_digger.config import AppConfig
+from dj_digger.crate_models import CrateRecord
+from dj_digger.models import Track
+from dj_digger.services import store_search as service
+from tests.test_backend_imports import ID, dispatch
+from tests.test_gui import backend, wait_event  # noqa: F401
+from tests.test_store_search import BANDCAMP, BC, BEATPORT, BP, browser  # noqa: F401
+
+
+def test_preference_fails_closed(tmp_path):
+    path = tmp_path / "prefs"
+    config = AppConfig(path)
+    assert config.store_search == "ask"
+    for mode in ("always", "never"):
+        config.store_search = mode
+        assert config.save() and AppConfig(path).store_search == mode
+    config.store_search = "all"
+    assert not config.save()
+    path.write_text('{"store_search":true}')
+    assert AppConfig(path).store_search == "ask"
+
+
+def add_csv(worker, tmp_path):
+    path = tmp_path / "tracks.csv"
+    path.write_text(f"ID,Title,Artist\n{ID},Orbit (Original Mix),Supra\n"
+                    f"{ID},Orbit (Original Mix),Supra\n")
+    dispatch(worker, "import_csv", path=str(path), provider="spotify")
+    return dict(generation=worker.generation, source=worker.record.source)
+
+
+def test_offer_overlay_open_and_single_use(backend, browser, tmp_path, monkeypatch):  # noqa: F811
+    worker, events = backend
+    scope = add_csv(worker, tmp_path)
+    assert wait_event(events, "view")["rows"][0]["storeSearch"]
+    offer = wait_event(events, "storeOffer")
+    assert offer["count"] == 1 and not browser.visits
+    browser.pages = [(200, BEATPORT), (200, BANDCAMP)]
+    dispatch(worker, "store_search", **offer)
+    rows = wait_event(events, "rows")["rows"]
+    assert len(rows) == 2 and all(r["storeSaved"] for r in rows)
+    event = wait_event(events, "storeResults")
+    assert event["code"] == "ok" and len(event["results"]) == 2
+    assert BP not in str(event) and BC not in str(event)
+    assert all({r.link_url for r in row.records} == {BP, BC} for row in worker.rows)
+    dispatch(worker, "store_search", **offer)
+    assert wait_event(events, "storeResults")["code"] == "stale"
+    first = event["results"][0]
+    dispatch(worker, "store_decide", **scope, token=first["token"], choice=0, url="https://evil.invalid/")
+    assert wait_event(events, "storeDecision")["status"] == "manual"
+    dispatch(worker, "store_decide", **scope, token=first["token"], choice="forget")
+    assert wait_event(events, "storeResults")["code"] == "stale"
+    dispatch(worker, "load", source=scope["source"])
+    scope["generation"] = worker.generation
+    keys = [first["key"]]
+    opened = []
+    monkeypatch.setattr(worker.services.opening, "open_one", lambda url, *_: opened.append(url) or True)
+    dispatch(worker, "open", **scope, keys=keys, stores=["beatport"])
+    assert opened and set(opened) == {BP}
+    dispatch(worker, "store_review", **scope, keys=keys)
+    entry = next(r for r in wait_event(events, "storeResults")["results"] if r["store"] == "beatport")
+    assert entry["status"] == "manual"
+    dispatch(worker, "store_decide", **scope, token=entry["token"], choice="forget")
+    assert wait_event(events, "storeDecision")["status"] == ""
+    assert all(row.categories == ["bandcamp"] for row in worker.rows)
+
+
+@pytest.mark.parametrize("mode", ["always", "never"])
+def test_mode_and_manual_bypass(backend, browser, tmp_path, mode):  # noqa: F811
+    worker, events = backend
+    worker.services.config.store_search = mode
+    browser.pages = [(200, BEATPORT), (200, BANDCAMP)]
+    scope = add_csv(worker, tmp_path)
+    assert bool(browser.visits) == (mode == "always")
+    if mode == "always":
+        assert wait_event(events, "storeResults")["code"] == "ok"
+    key = worker.rows[0].track.key
+    service.decide(worker.services.state.db, key, "beatport", None)
+    browser.pages = [(200, BEATPORT), (200, BANDCAMP)]
+    dispatch(worker, "store_search", **scope, keys=[key])
+    assert wait_event(events, "storeResults")["results"][0]["status"] == "certain"
+
+
+def test_reject_stale_choice_and_switched_view(backend, browser, tmp_path):  # noqa: F811
+    worker, events = backend
+    scope = add_csv(worker, tmp_path)
+    browser.pages = [(200, BEATPORT), (200, BANDCAMP)]
+    dispatch(worker, "store_search", **wait_event(events, "storeOffer"))
+    a, b = wait_event(events, "storeResults")["results"]
+    db = worker.services.state.db
+    service.decide(db, a["key"], a["store"], None)
+    dispatch(worker, "store_decide", **scope, token=a["token"], choice=0)
+    assert wait_event(events, "storeResults")["code"] == "stale"
+    dispatch(worker, "load", source=scope["source"])
+    dispatch(worker, "store_decide", **scope, token=b["token"], choice="forget")
+    assert wait_event(events, "storeResults")["code"] == "stale"
+    assert db.store_decisions([a["key"]])[a["key"], a["store"]][0] == "rejected"
+
+
+@pytest.mark.parametrize("interrupt", ["cancel", "reload", "refresh"])
+def test_inflight_guard_and_resume(backend, browser, tmp_path, monkeypatch, interrupt):  # noqa: F811
+    worker, events = backend
+    scope = add_csv(worker, tmp_path)
+    offer = wait_event(events, "storeOffer")
+    started, release = threading.Event(), threading.Event()
+    read = service.read_page
+
+    def pause(tab, store, query, cancel):
+        if store == "bandcamp":
+            started.set()
+            assert release.wait(5)
+        return read(tab, store, query, cancel)
+
+    monkeypatch.setattr(service, "read_page", pause)
+    browser.pages = [(200, BEATPORT), (200, BANDCAMP)]
+    task = asyncio.run_coroutine_threadsafe(worker.dispatch("store_search", offer), worker.loop)
+    assert started.wait(5)
+    db = worker.services.state.db
+    try:
+        job = worker.services.operations.snapshot()
+        assert job["stage"] == "store_search" and (job["done"], job["total"]) == (1, 2)
+        if interrupt == "cancel":
+            dispatch(worker, "cancel", id=job["id"])
+        elif interrupt == "reload":
+            dispatch(worker, "load", source=scope["source"])
+        else:
+            raw = db.load_crate(scope["source"])
+            raw["tracks"][0]["title"] = "Another"
+            db.save_crate(raw)
+    finally:
+        release.set()
+    task.result(timeout=5)
+    key = worker.rows[0].track.key
+    assert set(db.store_decisions([key])) == {(key, "beatport")}
+    if interrupt == "cancel":
+        event = wait_event(events, "storeResults")
+        assert event["code"] == "cancelled" and event["resume"]
+        browser.pages = [(200, BANDCAMP)]
+        dispatch(worker, "store_search", **scope, token=event["resume"])
+        assert [x["store"] for x in wait_event(events, "storeResults")["results"]] == ["bandcamp"]
+
+
+def test_mixed_youtube_guard_even_if_csv(backend, browser, monkeypatch):  # noqa: F811
+    worker, events = backend
+    api = Track("Private", "", provider="youtube", provider_track_id="api:opaque")
+    csv = replace(api, provider_track_id="abc", title="Orbit (Original Mix)", artist="Supra")
+    record = CrateRecord("csv:youtube:fixture", "Test", [api, csv], provider="youtube")
+    db = worker.services.state.db
+    monkeypatch.setattr(worker, "load_with_providers", lambda source: record)
+    assert service.eligible(db, [api], manual=True, user_supplied=True) == []
+    browser.pages = [(200, BEATPORT), (200, BANDCAMP)]
+    dispatch(worker, "load", source=record.source)
+    dispatch(worker, "store_search", generation=worker.generation, keys=[api.key, csv.key])
+    assert {r["key"] for r in wait_event(events, "storeResults")["results"]} == {csv.key}
+    assert "Private" not in repr(browser.visits)
+
+
+def test_soundcloud_partial_and_refresh_never_offer(backend, browser, monkeypatch):  # noqa: F811
+    worker, events = backend
+    source = "https://soundcloud.com/user/sets/test"
+    record = CrateRecord(source, "Set", [Track("Orbit", "", id=10)], partial=True)
+    monkeypatch.setattr(worker.services.collection, "collect", lambda *a: SimpleNamespace(record=record))
+    dispatch(worker, "dig", target=source, add=True)
+    assert worker.store_pending is None
+    record.partial = False
+    dispatch(worker, "dig", target=source)
+    assert worker.store_pending is None
+    dispatch(worker, "dig", target=source, add=True)
+    assert wait_event(events, "storeOffer")["count"] == 1
+
+
+def test_wrong_source_out_of_range_and_wrong_generation(backend, browser, tmp_path):  # noqa: F811
+    worker, events = backend
+    scope = add_csv(worker, tmp_path)
+    browser.pages = [(200, BEATPORT), (200, BANDCAMP)]
+    dispatch(worker, "store_search", **wait_event(events, "storeOffer"))
+    a, b = wait_event(events, "storeResults")["results"]
+    for change in ({"source": "other"}, {"generation": scope["generation"] + 1}):
+        dispatch(worker, "store_decide", **(scope | change), token=a["token"], choice="forget")
+        assert wait_event(events, "storeResults")["code"] == "stale"
+    dispatch(worker, "store_decide", **scope, token=a["token"], choice=-1)
+    assert wait_event(events, "storeResults")["code"] == "blocked"
+    dispatch(worker, "store_decide", **scope, token=b["token"], choice="reject")
+    assert wait_event(events, "storeDecision")["status"] == "rejected"
+    assert all(row.categories == ["beatport"] for row in worker.rows)
+
+
+def test_missing_extension_explicit_resume_only(backend, browser, tmp_path, monkeypatch):  # noqa: F811
+    from dj_digger.webext.link import ExtensionMissing
+    worker, events = backend
+    scope = add_csv(worker, tmp_path)
+    with monkeypatch.context() as patch:
+        def missing(**kwargs):
+            raise ExtensionMissing("test")
+
+        patch.setattr(service.page, "session", missing)
+        dispatch(worker, "store_search", **wait_event(events, "storeOffer"))
+    event = wait_event(events, "storeResults")
+    assert event["code"] == "missing" and event["resume"] and not browser.visits
+    browser.pages = [(200, BEATPORT), (403, "Just a moment")]
+    dispatch(worker, "store_search", **scope, token=event["resume"])
+    assert [r["status"] for r in wait_event(events, "storeResults")["results"]] == ["certain", "blocked"]
+
+
+def test_cart_receives_both_categories_only_on_explicit_command(backend, browser, tmp_path, monkeypatch):  # noqa: F811
+    from dj_digger.cart_models import CartBatchOutcome
+
+    worker, events = backend
+    received = []
+
+    async def batch(requests, *args, **kwargs):
+        received.extend(requests)
+        return CartBatchOutcome(())
+
+    monkeypatch.setattr(worker.services.cart, "run_batch", batch)
+    scope = add_csv(worker, tmp_path)
+    browser.pages = [(200, BEATPORT), (200, BANDCAMP)]
+    dispatch(worker, "store_search", **wait_event(events, "storeOffer"))
+    assert not received
+    worker.submit("cart", dict(scope, keys=[worker.rows[0].track.key]))
+    question = wait_event(events, "question")
+    worker.answer(question["id"], None)
+    assert received and all(dict(r.links) == {"beatport": BP, "bandcamp": BC} for r in received)
+
+
+def test_refreshed_metadata_invalidates_old_automatic_match(backend, browser, tmp_path):  # noqa: F811
+    worker, events = backend
+    scope = add_csv(worker, tmp_path)
+    browser.pages = [(200, BEATPORT), (200, BANDCAMP)]
+    dispatch(worker, "store_search", **wait_event(events, "storeOffer"))
+    wait_event(events, "storeResults")
+    path = tmp_path / "tracks.csv"
+    path.write_text(f"ID,Title,Artist\n{ID},Orbit (Radio Edit),Supra\n")
+    dispatch(worker, "import_csv", path=str(path), provider="spotify", target=scope["source"])
+    assert worker.rows[0].categories == ["no-link"] and not worker.store_pending

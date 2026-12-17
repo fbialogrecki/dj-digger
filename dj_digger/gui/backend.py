@@ -35,6 +35,7 @@ from ..soundcloud import is_soundcloud_url
 from ..soundcloud_errors import SoundCloudError
 from . import desktop_startup
 from .provider_imports import ProviderImports, playback_identity, provider_url
+from .store_search import StoreSearch
 from .volume_folders import VolumeFolders, binding_key
 
 LOGGER = logging.getLogger(__name__)
@@ -74,7 +75,7 @@ class Dismissed(Cancelled):
     """A dialog of no running job closed with Cancel or Escape: nothing was cancelled."""
 
 
-class Backend(ProviderImports):
+class Backend(ProviderImports, StoreSearch):
     def __init__(self, emit, services_factory=ApplicationServices, connect_browser=False, check_updates=False,
                  refresh_playlists=False, watch_volumes=False):
         self.emit = emit
@@ -102,6 +103,8 @@ class Backend(ProviderImports):
         self.volumes = VolumeFolders(self, watch_volumes)
         self.offset = 0
         self.generation = 0
+        self.store_lock = asyncio.Lock()
+        self.reset_stores()
         self.folder_cancel = threading.Event()
         self.folder_probe_lock = asyncio.Lock()
         self.play_generation = 0
@@ -261,7 +264,12 @@ class Backend(ProviderImports):
             handler = getattr(self, 'action_' + action, None)
             if handler is None:
                 raise ValueError('Unknown desktop action')
-            if action in {'mark', 'undo', 'reset_global', 'detach_file'}:
+            if action in {"store_review", "store_search", "store_decide"}:
+                if self.store_lock.locked() or self.services.operations.active():
+                    return self.store_results("busy")
+                async with self.store_lock:
+                    await handler(values)
+            elif action in {'mark', 'undo', 'reset_global', 'detach_file'}:
                 async with self.mark_lock:
                     await handler(values)
             else:
@@ -539,13 +547,19 @@ class Backend(ProviderImports):
         from ..rows import Row
         if generation != self.generation:
             return
+        source = self.store_source()
+        revision = self.services.state.db.store_revision(source)
+        if tracks:
+            await self.overlay_stores(tracks)
+            if generation != self.generation:
+                return
+        self.store_context = generation, source, revision
         positions = defaultdict(deque)
         if self.record:
             for i, track in enumerate(self.record.tracks):
                 positions[track.key].append(i)
         self.rows = [Row(positions[t.key].popleft() if positions.get(t.key) else i, t, links.categorise(t))
                      for i, t in enumerate(tracks)]
-        source = self.record.source if self.record else ''
         local_playlist = source.startswith('local-playlist:')
         has_streams = any(not track.local_id for track in tracks)
         capabilities = self.record.capabilities if self.record else None
@@ -587,12 +601,22 @@ class Backend(ProviderImports):
                     format=t.audio_format, comment=t.comment,
                     stores=', '.join(row.categories), storeNames=', '.join(row.names), url=t.permalink_url,
                     media=bool(t.local_id), publishable=soundcloud_playlist_track(t), provider=t.provider, **self.file_fields(row),
+                    storeSearch=self.store_allowed(t), storeSaved=t.store_saved,
                     youtubeApi=t.youtube_api, openable=bool(provider_url(t)), search=row.haystack)
 
     async def refresh_rows(self):
         generation = self.generation
+        source = self.store_source()
+        revision = self.services.state.db.store_revision(source)
         rows = await self.reloaded(self.rows, self.record)
         if generation == self.generation:
+            if self.store_context and (revision != self.store_context[2] or any(
+                (a.track.key, a.track.title, a.track.artist, a.track.version, a.track.duration, a.track.isrc)
+                != (b.track.key, b.track.title, b.track.artist, b.track.version, b.track.duration, b.track.isrc)
+                for a, b in zip(self.rows, rows)
+            )):
+                self.reset_stores()
+                self.store_context = generation, source, revision
             self.rows = rows
             self.send('rows', {'generation': generation, 'rows': [self.row_value(r) for r in rows]}, copy=False)
             player = self.services.player
@@ -608,7 +632,6 @@ class Backend(ProviderImports):
         for row in rows:
             if row.track.key in by_key:
                 row.track = by_key[row.track.key]
-                row.records = links.categorise(row.track)
         local_ids = [row.track.local_id for row in rows if row.track.local_id and row.track.key not in by_key]
         local = await self.io(media_tracks, self.services.state.db, local_ids) if local_ids else {}
         for row in rows:
@@ -616,6 +639,10 @@ class Backend(ProviderImports):
                 row.track = local.get(row.track.local_id, row.track)
             elif path := self.services.state.local_file(row.track.key):
                 row.track.local_path = path
+        if rows and (record or self.folder):
+            await self.overlay_stores([r.track for r in rows])
+            for row in rows:
+                row.records = links.categorise(row.track)
         return rows
 
     def targets(self, values):
@@ -625,6 +652,7 @@ class Backend(ProviderImports):
         return deepcopy([row for row in self.rows if row.track.key in keys])
 
     def new_view(self):
+        self.reset_stores()
         self.owned_pending = None
         self.provisional_scope = ""
         self.folder_request = None
@@ -852,6 +880,8 @@ class Backend(ProviderImports):
                     await self.publish(result.record.active_tracks, result.record.title, self.generation)
                 if result.record and not result.record.partial and not handle.cancel.is_set():
                     self.send("playlistImported", {"provider": result.record.provider, "source": result.record.source})
+                    if adding:
+                        return result.record
             finally:
                 if adding and generation == self.generation:
                     # Nothing was saved (failed, cancelled or empty): withdraw the half-filled view.
@@ -862,7 +892,9 @@ class Backend(ProviderImports):
                 self.send('importProgress', {})
                 await self.sidebar()
 
-        await self.job('Collecting tracks', work, operation=None if adding else 'Collection sync')
+        imported = await self.job('Collecting tracks', work, operation=None if adding else 'Collection sync')
+        if imported:
+            await self.store_imported(imported)
 
     def show_import(self, crate, generation):
         """The tracks of an import so far, shown under its provisional sidebar entry; not saved yet."""
@@ -3630,8 +3662,7 @@ class Backend(ProviderImports):
                 future.set_result(None)
         await asyncio.gather(*tuple(self.tasks), return_exceptions=True)
         self.youtube.close()
-        if self.record and (self.record.youtube_api or any(t.youtube_api for t in self.record.tracks)):
-            self.record, self.rows = None, []
+        self.record, self.rows = None, []
         self.saved_playlists, self.sidebar_payload = [], None
         if hasattr(self, 'ticker'):
             await self.ticker

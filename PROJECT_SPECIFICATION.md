@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-04 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.5.2 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->4182<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->4214<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -53,7 +53,7 @@ text is never promoted into the map.
 | 2 | Product purpose and execution modes | 163–218 |
 | 2.1 | ↳ Problem and product boundary | 165–185 |
 | 2.2 | ↳ Execution modes | 186–218 |
-| 3 | User-visible capabilities | 219–1648 |
+| 3 | User-visible capabilities | 219–1678 |
 | 3.1 | ↳ Track collection | 221–253 |
 | 3.2 | ↳ Link classification and exports | 254–275 |
 | 3.3 | ↳ Track statuses | 276–305 |
@@ -61,60 +61,60 @@ text is never promoted into the map.
 | 3.5 | ↳ Downloads and local-file matching | 516–681 |
 | 3.6 | ↳ Store purchase assistance | 682–821 |
 | 3.7 | ↳ Local library, analysis and audio export | 822–1055 |
-| 3.8 | ↳ Qt Quick desktop | 1056–1648 |
-| 4 | System context and data flow | 1649–1695 |
-| 4.1 | ↳ Context diagram | 1651–1677 |
-| 4.2 | ↳ Collection-to-library flow | 1678–1695 |
-| 5 | Repository layout and component ownership | 1696–1789 |
-| 5.1 | ↳ Entry, orchestration, and models | 1698–1709 |
-| 5.2 | ↳ Network and external-system adapters | 1710–1742 |
-| 5.3 | ↳ Persistence, local media, and UI | 1743–1789 |
-| 6 | Runtime architecture and environments | 1790–2014 |
-| 6.1 | ↳ Runtime and dependencies | 1792–1820 |
-| 6.2 | ↳ Concurrency and lifecycle | 1821–1961 |
-| 6.3 | ↳ Local paths and environment variables | 1962–2014 |
-| 7 | Data model and persistence | 2015–2227 |
-| 7.1 | ↳ Domain objects and identity | 2017–2049 |
-| 7.2 | ↳ SQLite schema and invariants | 2050–2128 |
-| 7.3 | ↳ Crate persistence and deletion | 2129–2161 |
-| 7.4 | ↳ Configuration and credential stores | 2162–2227 |
-| 8 | Public interfaces and contracts | 2228–2355 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2230–2295 |
-| 8.2 | ↳ JSON and CSV summary input | 2296–2340 |
-| 8.3 | ↳ URL-opening contract | 2341–2355 |
-| 9 | Authentication and authorization | 2356–2449 |
-| 9.1 | ↳ SoundCloud authentication | 2358–2401 |
-| 9.2 | ↳ Gate action consent | 2402–2432 |
-| 9.3 | ↳ YouTube desktop authorization | 2433–2449 |
-| 10 | External integrations | 2450–3318 |
-| 10.1 | ↳ SoundCloud API and media | 2452–2500 |
-| 10.2 | ↳ Link hubs and download gates | 2501–2713 |
-| 10.2 · block | ↳ ↳ Hypeddit | 2515–2628 |
-| 10.2 · block | ↳ ↳ ToneDen | 2630–2694 |
-| 10.2 · block | ↳ ↳ Other resolvers | 2696–2705 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 2707–2713 |
-| 10.3 | ↳ Browsers and clipboard | 2714–3188 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3189–3281 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 3282–3318 |
-| 11 | Security requirements and threat model | 3319–3598 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3321–3339 |
-| 11.2 | ↳ Secret and personal-data handling | 3340–3358 |
-| 11.3 | ↳ File and mutation safety | 3359–3386 |
-| 11.4 | ↳ Browser-extension trust boundary | 3387–3598 |
-| 12 | Privacy, lifecycle, and retention | 3599–3721 |
-| 12.1 | ↳ Data stored locally | 3601–3659 |
-| 12.2 | ↳ Data sent to third parties | 3660–3702 |
-| 12.3 | ↳ User-controlled deletion | 3703–3721 |
-| 13 | Failure behavior and current limitations | 3722–3916 |
-| 13.1 | ↳ Error isolation and reporting | 3724–3751 |
-| 13.2 | ↳ Confirmed limitations | 3752–3916 |
-| 14 | Verification, CI, and release | 3917–4143 |
-| 14.1 | ↳ Offline and live test suites | 3919–3983 |
-| 14.2 | ↳ Continuous integration and publishing | 3984–4126 |
-| 14.3 | ↳ Specification-map verification | 4127–4143 |
-| 15 | References | 4144–4182 |
-| 15.1 | ↳ Primary implementation evidence | 4146–4167 |
-| 15.2 | ↳ User and historical documentation | 4168–4182 |
+| 3.8 | ↳ Qt Quick desktop | 1056–1678 |
+| 4 | System context and data flow | 1679–1725 |
+| 4.1 | ↳ Context diagram | 1681–1707 |
+| 4.2 | ↳ Collection-to-library flow | 1708–1725 |
+| 5 | Repository layout and component ownership | 1726–1819 |
+| 5.1 | ↳ Entry, orchestration, and models | 1728–1739 |
+| 5.2 | ↳ Network and external-system adapters | 1740–1772 |
+| 5.3 | ↳ Persistence, local media, and UI | 1773–1819 |
+| 6 | Runtime architecture and environments | 1820–2044 |
+| 6.1 | ↳ Runtime and dependencies | 1822–1850 |
+| 6.2 | ↳ Concurrency and lifecycle | 1851–1991 |
+| 6.3 | ↳ Local paths and environment variables | 1992–2044 |
+| 7 | Data model and persistence | 2045–2258 |
+| 7.1 | ↳ Domain objects and identity | 2047–2079 |
+| 7.2 | ↳ SQLite schema and invariants | 2080–2158 |
+| 7.3 | ↳ Crate persistence and deletion | 2159–2191 |
+| 7.4 | ↳ Configuration and credential stores | 2192–2258 |
+| 8 | Public interfaces and contracts | 2259–2386 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2261–2326 |
+| 8.2 | ↳ JSON and CSV summary input | 2327–2371 |
+| 8.3 | ↳ URL-opening contract | 2372–2386 |
+| 9 | Authentication and authorization | 2387–2480 |
+| 9.1 | ↳ SoundCloud authentication | 2389–2432 |
+| 9.2 | ↳ Gate action consent | 2433–2463 |
+| 9.3 | ↳ YouTube desktop authorization | 2464–2480 |
+| 10 | External integrations | 2481–3349 |
+| 10.1 | ↳ SoundCloud API and media | 2483–2531 |
+| 10.2 | ↳ Link hubs and download gates | 2532–2744 |
+| 10.2 · block | ↳ ↳ Hypeddit | 2546–2659 |
+| 10.2 · block | ↳ ↳ ToneDen | 2661–2725 |
+| 10.2 · block | ↳ ↳ Other resolvers | 2727–2736 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 2738–2744 |
+| 10.3 | ↳ Browsers and clipboard | 2745–3219 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3220–3312 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 3313–3349 |
+| 11 | Security requirements and threat model | 3350–3629 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3352–3370 |
+| 11.2 | ↳ Secret and personal-data handling | 3371–3389 |
+| 11.3 | ↳ File and mutation safety | 3390–3417 |
+| 11.4 | ↳ Browser-extension trust boundary | 3418–3629 |
+| 12 | Privacy, lifecycle, and retention | 3630–3753 |
+| 12.1 | ↳ Data stored locally | 3632–3690 |
+| 12.2 | ↳ Data sent to third parties | 3691–3734 |
+| 12.3 | ↳ User-controlled deletion | 3735–3753 |
+| 13 | Failure behavior and current limitations | 3754–3948 |
+| 13.1 | ↳ Error isolation and reporting | 3756–3783 |
+| 13.2 | ↳ Confirmed limitations | 3784–3948 |
+| 14 | Verification, CI, and release | 3949–4175 |
+| 14.1 | ↳ Offline and live test suites | 3951–4015 |
+| 14.2 | ↳ Continuous integration and publishing | 4016–4158 |
+| 14.3 | ↳ Specification-map verification | 4159–4175 |
+| 15 | References | 4176–4214 |
+| 15.1 | ↳ Primary implementation evidence | 4178–4199 |
+| 15.2 | ↳ User and historical documentation | 4200–4214 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -1585,7 +1585,25 @@ nor `refresh` initiates sign-in. Existing IDs produce `exists` and the canonical
 source until explicitly targeted. Manual imports use the operation coordinator,
 cancellation and import progress. `providerImport` reports provider, source,
 code, line and omitted count. `playlistImported` carries source and provider
-after complete single-list imports. No external store query follows automatically.
+after complete single-list imports.
+
+After a complete new SoundCloud or CSV import, eligible tracks cause
+`storeOffer` (ask) or background discovery (always). Never, partial imports,
+startup reads and refreshes do not initiate discovery. A missing extension
+returns `missing` with an explicit resume token. `store_search` takes the
+selected keys and view generation for manual lookup, or a single-use token,
+source and generation for an accepted offer or resume. It reports progress
+in track/store pairs and can be cancelled. Switching views cancels the batch.
+Resume skips completed pairs. `store_review` reads saved decisions offline.
+Both commands return `storeResults` with store-specific candidates and status.
+`store_decide` accepts a candidate index, reject or forget with the result's
+single-use token, source and generation. It never accepts a product URL.
+An intervening playlist write or decision invalidates a stale choice.
+`storeDecision` and updated rows report successful changes. Rows expose
+`storeSearch` and `storeSaved`. Reopening a view reapplies saved matches and
+rechecks automatic matches against the current metadata. Store categories
+feed the regular filters, opening and cart requests. Blocked or unverified
+searches leave direct manual search available for permitted sources.
 
 Sidebar items and views expose provider, csv, youtubeApi and refreshable. Rows
 expose provider, youtubeApi, openable and file capabilities. `open_provider`
@@ -1617,6 +1635,18 @@ confirmation and finish pages. First installs keep the configuration wizard.
 Setup serializes installers and reports preparation, host shutdown, copying,
 shortcut creation and completion to its log and interactive progress callback.
 Only copying reports intermediate percentages, from Inno's progress counters.
+The wizard (`installer-ui.iss`, texts in `installer-messages.iss`, both required at compile time)
+uses Inno's forced dark style on the app background (`#0b0b0e`), the app icon in the header and
+the website's record on the completion page (`packaging/windows/wizard/`, drawn by
+`wizard_images.py` for each DPI image area). An upgrade titles its window and its remaining
+pages “Updating dj-digger”, replaces the Ready page's summary with a note that folder, language
+and desktop shortcut are kept, and keeps Next enabled but out of view while it clicks through.
+Without `/SILENT`, the Installing page has a “Show more” toggle listing the five stages as waiting, in progress,
+the copied percentage or done, above a read-only scrolling log of stage starts and completions.
+While the host is stopped, the Preparing page's description names the running stage.
+Brand colours apply only under the dark style; high contrast and `/NOSTYLE` keep system colours.
+The installer is English and Polish (other languages get English); a first install follows the
+Windows display language without a language dialog, and upgrades keep the saved language.
 An installer mutex held by the desktop
 prevents replacement while it runs; it is not a cross-process
 single-instance or data lock (the desktop takes its own, §6.2). The browser keeps the extension host running
@@ -2163,6 +2193,7 @@ a preview but never automatically marks the track as owned.
 
 `config.json` contains `user_name`, `user_email`, custom gate comments, scan
 directories, browser choice, download directory, `gate_social_actions`,
+`store_search` (ask, always or never, default ask even on malformed input),
 `mutual_pause` (boolean, enabled by default for desktop and SoundCloud playback),
 `analysis_bpm_min` and `analysis_bpm_max` (positive finite numbers, minimum
 strictly below maximum, defaulting together to 60 and 200 on invalid input),
@@ -3665,7 +3696,8 @@ hosts receive ordinary HTTP request metadata. A gate may receive the configured
 name, real email, and comment only in the provider flows described in §10.2.
 Store discovery sends the artist, title and version to the respective store.
 YouTube and YouTube Music metadata are excluded unless the caller establishes
-user-supplied provenance such as a CSV import. Manual lookup uses the same guard.
+user-supplied provenance via a CSV import. An API identity is always excluded,
+even in mixed lists or alongside user-provided data. Manual lookup uses the same guard.
 Store sites receive navigation from the user's own signed-in browser session and
 add-to-cart actions for matched Bandcamp and Beatport products (§10.4).
 Gate providers see the browser's accounts
