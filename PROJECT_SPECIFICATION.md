@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-04 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.5.2 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->3874<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->3892<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -53,66 +53,66 @@ text is never promoted into the map.
 | 2 | Product purpose and execution modes | 161–216 |
 | 2.1 | ↳ Problem and product boundary | 163–183 |
 | 2.2 | ↳ Execution modes | 184–216 |
-| 3 | User-visible capabilities | 217–1546 |
+| 3 | User-visible capabilities | 217–1564 |
 | 3.1 | ↳ Track collection | 219–251 |
 | 3.2 | ↳ Link classification and exports | 252–273 |
 | 3.3 | ↳ Track statuses | 274–301 |
 | 3.4 | ↳ Audio preview | 302–501 |
-| 3.5 | ↳ Downloads and local-file matching | 502–649 |
-| 3.6 | ↳ Store purchase assistance | 650–789 |
-| 3.7 | ↳ Local library, analysis and audio export | 790–999 |
-| 3.8 | ↳ Qt Quick desktop | 1000–1546 |
-| 4 | System context and data flow | 1547–1593 |
-| 4.1 | ↳ Context diagram | 1549–1575 |
-| 4.2 | ↳ Collection-to-library flow | 1576–1593 |
-| 5 | Repository layout and component ownership | 1594–1687 |
-| 5.1 | ↳ Entry, orchestration, and models | 1596–1607 |
-| 5.2 | ↳ Network and external-system adapters | 1608–1640 |
-| 5.3 | ↳ Persistence, local media, and UI | 1641–1687 |
-| 6 | Runtime architecture and environments | 1688–1899 |
-| 6.1 | ↳ Runtime and dependencies | 1690–1718 |
-| 6.2 | ↳ Concurrency and lifecycle | 1719–1846 |
-| 6.3 | ↳ Local paths and environment variables | 1847–1899 |
-| 7 | Data model and persistence | 1900–2103 |
-| 7.1 | ↳ Domain objects and identity | 1902–1934 |
-| 7.2 | ↳ SQLite schema and invariants | 1935–2008 |
-| 7.3 | ↳ Crate persistence and deletion | 2009–2041 |
-| 7.4 | ↳ Configuration and credential stores | 2042–2103 |
-| 8 | Public interfaces and contracts | 2104–2203 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2106–2171 |
-| 8.2 | ↳ JSON and CSV summary input | 2172–2189 |
-| 8.3 | ↳ URL-opening contract | 2190–2203 |
-| 9 | Authentication and authorization | 2204–2282 |
-| 9.1 | ↳ SoundCloud authentication | 2206–2249 |
-| 9.2 | ↳ Gate action consent | 2250–2282 |
-| 10 | External integrations | 2283–3021 |
-| 10.1 | ↳ SoundCloud API and media | 2285–2306 |
-| 10.2 | ↳ Link hubs and download gates | 2307–2519 |
-| 10.2 · block | ↳ ↳ Hypeddit | 2321–2434 |
-| 10.2 · block | ↳ ↳ ToneDen | 2436–2500 |
-| 10.2 · block | ↳ ↳ Other resolvers | 2502–2511 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 2513–2519 |
-| 10.3 | ↳ Browsers and clipboard | 2520–2951 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 2952–3021 |
-| 11 | Security requirements and threat model | 3022–3299 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3024–3042 |
-| 11.2 | ↳ Secret and personal-data handling | 3043–3061 |
-| 11.3 | ↳ File and mutation safety | 3062–3089 |
-| 11.4 | ↳ Browser-extension trust boundary | 3090–3299 |
-| 12 | Privacy, lifecycle, and retention | 3300–3417 |
-| 12.1 | ↳ Data stored locally | 3302–3358 |
-| 12.2 | ↳ Data sent to third parties | 3359–3398 |
-| 12.3 | ↳ User-controlled deletion | 3399–3417 |
-| 13 | Failure behavior and current limitations | 3418–3612 |
-| 13.1 | ↳ Error isolation and reporting | 3420–3447 |
-| 13.2 | ↳ Confirmed limitations | 3448–3612 |
-| 14 | Verification, CI, and release | 3613–3835 |
-| 14.1 | ↳ Offline and live test suites | 3615–3679 |
-| 14.2 | ↳ Continuous integration and publishing | 3680–3818 |
-| 14.3 | ↳ Specification-map verification | 3819–3835 |
-| 15 | References | 3836–3874 |
-| 15.1 | ↳ Primary implementation evidence | 3838–3859 |
-| 15.2 | ↳ User and historical documentation | 3860–3874 |
+| 3.5 | ↳ Downloads and local-file matching | 502–667 |
+| 3.6 | ↳ Store purchase assistance | 668–807 |
+| 3.7 | ↳ Local library, analysis and audio export | 808–1017 |
+| 3.8 | ↳ Qt Quick desktop | 1018–1564 |
+| 4 | System context and data flow | 1565–1611 |
+| 4.1 | ↳ Context diagram | 1567–1593 |
+| 4.2 | ↳ Collection-to-library flow | 1594–1611 |
+| 5 | Repository layout and component ownership | 1612–1705 |
+| 5.1 | ↳ Entry, orchestration, and models | 1614–1625 |
+| 5.2 | ↳ Network and external-system adapters | 1626–1658 |
+| 5.3 | ↳ Persistence, local media, and UI | 1659–1705 |
+| 6 | Runtime architecture and environments | 1706–1917 |
+| 6.1 | ↳ Runtime and dependencies | 1708–1736 |
+| 6.2 | ↳ Concurrency and lifecycle | 1737–1864 |
+| 6.3 | ↳ Local paths and environment variables | 1865–1917 |
+| 7 | Data model and persistence | 1918–2121 |
+| 7.1 | ↳ Domain objects and identity | 1920–1952 |
+| 7.2 | ↳ SQLite schema and invariants | 1953–2026 |
+| 7.3 | ↳ Crate persistence and deletion | 2027–2059 |
+| 7.4 | ↳ Configuration and credential stores | 2060–2121 |
+| 8 | Public interfaces and contracts | 2122–2221 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2124–2189 |
+| 8.2 | ↳ JSON and CSV summary input | 2190–2207 |
+| 8.3 | ↳ URL-opening contract | 2208–2221 |
+| 9 | Authentication and authorization | 2222–2300 |
+| 9.1 | ↳ SoundCloud authentication | 2224–2267 |
+| 9.2 | ↳ Gate action consent | 2268–2300 |
+| 10 | External integrations | 2301–3039 |
+| 10.1 | ↳ SoundCloud API and media | 2303–2324 |
+| 10.2 | ↳ Link hubs and download gates | 2325–2537 |
+| 10.2 · block | ↳ ↳ Hypeddit | 2339–2452 |
+| 10.2 · block | ↳ ↳ ToneDen | 2454–2518 |
+| 10.2 · block | ↳ ↳ Other resolvers | 2520–2529 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 2531–2537 |
+| 10.3 | ↳ Browsers and clipboard | 2538–2969 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 2970–3039 |
+| 11 | Security requirements and threat model | 3040–3317 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3042–3060 |
+| 11.2 | ↳ Secret and personal-data handling | 3061–3079 |
+| 11.3 | ↳ File and mutation safety | 3080–3107 |
+| 11.4 | ↳ Browser-extension trust boundary | 3108–3317 |
+| 12 | Privacy, lifecycle, and retention | 3318–3435 |
+| 12.1 | ↳ Data stored locally | 3320–3376 |
+| 12.2 | ↳ Data sent to third parties | 3377–3416 |
+| 12.3 | ↳ User-controlled deletion | 3417–3435 |
+| 13 | Failure behavior and current limitations | 3436–3630 |
+| 13.1 | ↳ Error isolation and reporting | 3438–3465 |
+| 13.2 | ↳ Confirmed limitations | 3466–3630 |
+| 14 | Verification, CI, and release | 3631–3853 |
+| 14.1 | ↳ Offline and live test suites | 3633–3697 |
+| 14.2 | ↳ Continuous integration and publishing | 3698–3836 |
+| 14.3 | ↳ Specification-map verification | 3837–3853 |
+| 15 | References | 3854–3892 |
+| 15.1 | ↳ Primary implementation evidence | 3856–3877 |
+| 15.2 | ↳ User and historical documentation | 3878–3892 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -645,7 +645,25 @@ artist/title, such as a mix label; ambiguous decorated matches are rejected.
 Missing files are removed only after a complete readable parent listing on the
 known volume; inaccessible or replaced roots retain their records. Directory
 inode/device tracking prevents symlink cycles. Only file-provenance `got` marks
-are eligible for clearing.
+are eligible for clearing. Automatic scans capture per-key observations before
+the directory walk and cannot replace a later decision.
+
+The desktop backend's `assign_file` accepts one source track and an existing
+audio file supported by the local library. A folder `scan_owned` uses the
+same normalized matching rules on a separate recursive selection, without
+reading or populating the automatic scan index. Already linked tracks retain
+their links. Only unique confident matches qualify. Title-only or multiple
+matches count as ambiguous. The `ownedMatches` event reports matched,
+ambiguous and missing counts and a single-use token bound to the view.
+`discard_owned` drops the proposal. `apply_owned` rechecks file signatures,
+probes and registers the matched media and marks all unchanged selected
+source keys owned, leaving ambiguous and missing tracks without a new link.
+Changed keys retain later decisions. Invalid or stale selections emit
+`ownedError`. `detach_file` removes the link without deleting media.
+Source rows expose file capabilities for playback, analysis and audio export.
+On load, BPM, musical key and audio format from registered media are resolved
+by path without replacing the provider identity. Non-SoundCloud rows
+without local audio never request a SoundCloud stream.
 
 ### 3.6 Store purchase assistance
 

@@ -1,6 +1,8 @@
 """Backend commands without a window, devices, accounts or network."""
 
 import asyncio
+import shutil
+import wave
 from types import SimpleNamespace
 
 import pytest
@@ -11,6 +13,7 @@ from dj_digger.models import GOT, NEW, SKIP, Track
 from dj_digger.rows import Row
 from dj_digger.services.library import LibraryService
 from dj_digger.services.local_library import LocalLibrary
+from dj_digger.services.operations import OperationCoordinator
 from dj_digger.state import TrackState
 
 
@@ -20,7 +23,7 @@ def worker(tmp_path):
     backend = Backend(lambda kind, values: events.append((kind, values)))
     backend.ready.wait()
     state = TrackState(tmp_path / 'db')
-    backend.services = SimpleNamespace(state=state, library=LibraryService(state), io=asyncio.to_thread,
+    backend.services = SimpleNamespace(operations=OperationCoordinator(), state=state, library=LibraryService(state), io=asyncio.to_thread,
                                        player=SimpleNamespace(ended=False, loaded=None))
     backend.local = LocalLibrary(state.db)
     backend.events = events
@@ -61,3 +64,110 @@ def test_scoped_backend_decisions_and_queue_token(worker):
     state.db.delete_crate('A')
     assert not run(worker, worker.mark_queue_skip(token))
     assert state.get('1', worker.record.scope) == GOT
+
+
+def audio(path):
+    if not shutil.which('ffprobe'):
+        pytest.skip('ffprobe required for media inspection')
+    with wave.open(str(path), 'wb') as stream:
+        stream.setparams((1, 2, 44100, 0, 'NONE', ''))
+        stream.writeframes(bytes(8820))
+    return str(path)
+
+
+def last(worker, kind):
+    return next(value for event, value in reversed(worker.events) if event == kind)
+
+
+def test_provider_assignment_replacement_detach_and_reopen(worker, tmp_path):
+    track = Track('Tune', '', provider='spotify', provider_track_id='x')
+    record = CrateRecord('spotify:A', 'P', tracks=[track], provider='spotify')
+    worker.record = record
+    worker.rows = [Row(0, track, [])]
+    state = worker.services.state
+    state.db.save_crate(record.to_json())
+    selection = {'generation': 0, 'keys': [track.key]}
+    state.set(track.key, SKIP, record.scope)
+    for name in ('bad.mp3', 'bad.txt'):
+        path = tmp_path / name
+        path.write_text('broken')
+        run(worker, worker.action_assign_file(dict(selection, path=str(path))))
+        assert last(worker, 'ownedError')['code'] == 'invalid_file'
+        assert state.local_file(track.key) is None and not state.db.media_many([str(path)], by_path=True)
+    with pytest.raises(ValueError, match='nothing to stream'):
+        run(worker, worker.prepare_track(track))
+    first = audio(tmp_path / 'one.wav')
+    second = audio(tmp_path / 'two.wav')
+    run(worker, worker.action_assign_file(dict(selection, path=first)))
+    patch = last(worker, 'rowPatch')['patches'][track.key]
+    assert patch['assigned'] and patch['manual'] and patch['path'] == first
+    assert patch['playable'] and patch['analyzable'] and patch['exportable'] and patch['status'] == GOT
+    row = state.db.media_many([first], by_path=True)[first]
+    state.db.save_analysis(row['id'], row['signature'], 'fixture', {'bpm': 128, 'key': 'Cm'})
+    run(worker, worker.refresh_rows())
+    shown = last(worker, 'rows')['rows'][0]
+    assert shown['key'] == track.key and shown['bpm'] == 128 and shown['keySignature'] == 'Cm'
+    restored = LibraryService(TrackState(state.path)).load(record.source).tracks[0]
+    assert (restored.key, restored.bpm, restored.key_signature, restored.local_path) == (track.key, 128, 'Cm', first)
+    run(worker, worker.action_assign_file(dict(selection, path=second)))
+    assert worker.playable(track).local_path == second
+    run(worker, worker.action_detach_file(selection))
+    assert state.local_file(track.key) is None and state.get(track.key) == GOT
+    assert (tmp_path / 'two.wav').exists()
+    for expected in [second, first, None]:
+        run(worker, worker.action_undo({}))
+        assert state.local_file(track.key) == expected
+    assert state.get(track.key, record.scope) == SKIP and not state.observe_file(track.key).manual
+
+
+def test_folder_preview_requires_confirmation_and_preserves_later_decisions(worker, tmp_path):
+    tracks = [Track(name, '', artist='DJ', id=i) for i, name in enumerate(
+        ['Match', 'Two files', 'Missing', 'Loose title', 'Late'], 1)]
+    worker.rows = [Row(i, t, []) for i, t in enumerate(tracks)]
+    folder = tmp_path / 'selection'
+    folder.mkdir()
+    nested = folder / 'nested'
+    nested.mkdir()
+    for entry in ['nested/DJ - Match.wav', 'DJ - Two files.wav', 'nested/DJ - Two files.wav', 'Loose title.wav']:
+        audio(folder / entry)
+    state = worker.services.state
+    other = audio(tmp_path / 'DJ - Missing.wav')
+    state.db.upsert_local_files([(other, 1, 'djmissing')])
+    values = {'generation': 0, 'keys': [track.key for track in tracks], 'folder': str(folder)}
+    run(worker, worker.action_scan_owned(values))
+    result = last(worker, 'ownedMatches')
+    assert (result['matched'], result['ambiguous'], result['missing']) == (1, 2, 2)
+    assert not state.db.all_track_local_files() and not state.db.all_track_statuses()
+    run(worker, worker.action_discard_owned(result))
+    run(worker, worker.action_apply_owned(result))
+    assert last(worker, 'ownedError')['code'] == 'stale' and not state.db.all_track_statuses()
+    run(worker, worker.action_scan_owned(values))
+    result = last(worker, 'ownedMatches')
+    state.set('5', SKIP, worker.view_scope())
+    run(worker, worker.action_apply_owned(result))
+    assert state.db.all_track_local_files() == {'1': str(nested / 'DJ - Match.wav')}
+    assert all(state.get(str(i)) == GOT for i in range(1, 5))
+    assert state.get('5', worker.view_scope()) == SKIP and state.get('5') == NEW
+    run(worker, worker.action_undo({}))
+    assert not state.db.all_track_statuses() and not state.db.all_track_local_files()
+    run(worker, worker.action_scan_owned(values))
+    (nested / 'DJ - Match.wav').write_bytes(b'replaced')
+    run(worker, worker.action_apply_owned(last(worker, 'ownedMatches')))
+    assert last(worker, 'ownedError')['code'] == 'invalid_file' and not state.db.all_track_statuses()
+
+
+def test_scan_started_before_a_manual_decision_cannot_reattach(worker):
+    from dj_digger.scanner import LocalMatch
+
+    state = worker.services.state
+    state.set_many([('1', GOT)], 'A', files={'1': '/disconnected/manual.wav'})
+    worker.services.config = SimpleNamespace(scan_directories=[])
+    scanner = SimpleNamespace(scan=lambda **kwargs: state.detach(['1'], 'A'),
+                              match_track=lambda track: LocalMatch('/late.wav', True),
+                              had_stale_match=lambda track: False)
+    worker.services.library.scanner = lambda directories: scanner
+    run(worker, worker.action_scan({}))
+    assert state.local_file('1') is None
+    scanner.scan = lambda **kwargs: state.set('1', SKIP, 'A')
+    run(worker, worker.action_scan({}))
+    assert state.local_file('1') is None and state.get('1', 'A') == SKIP

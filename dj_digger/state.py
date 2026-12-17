@@ -205,6 +205,12 @@ class TrackState:
                 self._load()
         return self._files.get(str(key))
 
+    def is_manual(self, key: str) -> bool:
+        if self._files is None:
+            with self._lock:
+                self._load()
+        return key in self._manual
+
     def set_local_file(self, key: str, path: str | Path) -> None:
         with self._lock:
             self._load()
