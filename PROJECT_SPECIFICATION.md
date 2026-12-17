@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-04 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.5.2 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->3899<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->3906<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -85,7 +85,7 @@ text is never promoted into the map.
 | 9 | Authentication and authorization | 2229–2307 |
 | 9.1 | ↳ SoundCloud authentication | 2231–2274 |
 | 9.2 | ↳ Gate action consent | 2275–2307 |
-| 10 | External integrations | 2308–3046 |
+| 10 | External integrations | 2308–3053 |
 | 10.1 | ↳ SoundCloud API and media | 2310–2331 |
 | 10.2 | ↳ Link hubs and download gates | 2332–2544 |
 | 10.2 · block | ↳ ↳ Hypeddit | 2346–2459 |
@@ -93,26 +93,26 @@ text is never promoted into the map.
 | 10.2 · block | ↳ ↳ Other resolvers | 2527–2536 |
 | 10.2 · block | ↳ ↳ Network-write boundary | 2538–2544 |
 | 10.3 | ↳ Browsers and clipboard | 2545–2976 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 2977–3046 |
-| 11 | Security requirements and threat model | 3047–3324 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3049–3067 |
-| 11.2 | ↳ Secret and personal-data handling | 3068–3086 |
-| 11.3 | ↳ File and mutation safety | 3087–3114 |
-| 11.4 | ↳ Browser-extension trust boundary | 3115–3324 |
-| 12 | Privacy, lifecycle, and retention | 3325–3442 |
-| 12.1 | ↳ Data stored locally | 3327–3383 |
-| 12.2 | ↳ Data sent to third parties | 3384–3423 |
-| 12.3 | ↳ User-controlled deletion | 3424–3442 |
-| 13 | Failure behavior and current limitations | 3443–3637 |
-| 13.1 | ↳ Error isolation and reporting | 3445–3472 |
-| 13.2 | ↳ Confirmed limitations | 3473–3637 |
-| 14 | Verification, CI, and release | 3638–3860 |
-| 14.1 | ↳ Offline and live test suites | 3640–3704 |
-| 14.2 | ↳ Continuous integration and publishing | 3705–3843 |
-| 14.3 | ↳ Specification-map verification | 3844–3860 |
-| 15 | References | 3861–3899 |
-| 15.1 | ↳ Primary implementation evidence | 3863–3884 |
-| 15.2 | ↳ User and historical documentation | 3885–3899 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 2977–3053 |
+| 11 | Security requirements and threat model | 3054–3331 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3056–3074 |
+| 11.2 | ↳ Secret and personal-data handling | 3075–3093 |
+| 11.3 | ↳ File and mutation safety | 3094–3121 |
+| 11.4 | ↳ Browser-extension trust boundary | 3122–3331 |
+| 12 | Privacy, lifecycle, and retention | 3332–3449 |
+| 12.1 | ↳ Data stored locally | 3334–3390 |
+| 12.2 | ↳ Data sent to third parties | 3391–3430 |
+| 12.3 | ↳ User-controlled deletion | 3431–3449 |
+| 13 | Failure behavior and current limitations | 3450–3644 |
+| 13.1 | ↳ Error isolation and reporting | 3452–3479 |
+| 13.2 | ↳ Confirmed limitations | 3480–3644 |
+| 14 | Verification, CI, and release | 3645–3867 |
+| 14.1 | ↳ Offline and live test suites | 3647–3711 |
+| 14.2 | ↳ Continuous integration and publishing | 3712–3850 |
+| 14.3 | ↳ Specification-map verification | 3851–3867 |
+| 15 | References | 3868–3906 |
+| 15.1 | ↳ Primary implementation evidence | 3870–3891 |
+| 15.2 | ↳ User and historical documentation | 3892–3906 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -2975,6 +2975,13 @@ when it is opened again. It is skipped while the startup pass is still due or ru
 such a page wait for the next startup pass or a manual Refresh.
 
 ### 10.4 Bandcamp and Beatport carts, Beatport playlists
+
+Discovery uses the cart's title, artist and mix normalization. Only one
+unambiguous hit with an exact artist, title and explicit matching version
+can be certain. Known durations must agree within five seconds. Conflicting
+ISRCs prevent certainty and matching ISRCs never override a version mismatch.
+Bare titles and similar credits can produce suggestions. Original/Extended
+preference orders suggestions, while the cart requires linked release proof.
 
 Only canonical HTTPS store domains, no embedded credentials, and port 443/default
 are accepted. A plain HTTP link is upgraded to HTTPS only after the exact store
