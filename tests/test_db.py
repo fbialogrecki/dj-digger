@@ -230,8 +230,8 @@ def test_legacy_cache_migration_preserves_library_and_backup(legacy_cache_databa
     assert db.load_crate('playlist') == {'source': 'playlist', 'title': 'Saved', 'tracks': []}
     db.upsert_local_files([('C:/Music/two.mp3', 2.0, 'two')])
     db.close()
-    assert writer.execute('PRAGMA user_version').fetchone()[0] == 5
-    assert signature(writer) == expected_signature(5)
+    assert writer.execute('PRAGMA user_version').fetchone()[0] == 6
+    assert signature(writer) == expected_signature(6)
     copies = list((path.parent / 'backups').glob('*.db'))
     assert len(copies) == 1
     with closing(sqlite3.connect(copies[0])) as saved:

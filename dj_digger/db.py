@@ -81,6 +81,38 @@ class Database:
     def _open(self) -> None:
         self._owner = threading.get_ident()
         self._conn = open_database(self.path)
+        # Shared with TrackState: legacy URL-only playlists can gain an ID on refresh.
+        self._scopes = {source: self._alias_scope(key)
+                        for key, source in self._conn.execute("SELECT provider_id, source FROM playlist_aliases")}
+        self._skips = {(scope, key) for scope, key in self._conn.execute("SELECT scope, key FROM playlist_skips")}
+
+    @staticmethod
+    def _alias_scope(alias):
+        return "soundcloud:" + alias if alias.isdecimal() else alias
+
+    def scope_for(self, source):
+        return self._scopes.get(source, source)
+
+    def is_skipped(self, scope, key):
+        return (self.scope_for(scope), key) in self._skips
+
+    def _promote_scope(self, conn, source, alias):
+        scope = self._alias_scope(alias)
+        if scope == source or self.scope_for(source) == scope:
+            return []
+        keys = [key for key, in conn.execute("SELECT key FROM playlist_skips WHERE scope=?", (source,))]
+        if keys:
+            conn.executemany("INSERT OR IGNORE INTO playlist_skips VALUES(?, ?)", ((scope, key) for key in keys))
+            conn.execute("DELETE FROM playlist_skips WHERE scope=?", (source,))
+        return keys
+
+    def _publish_scope(self, source, alias, keys):
+        scope = self._alias_scope(alias)
+        for key in keys:
+            self._skips.add((scope, key))
+        self._scopes[source] = scope
+        for key in keys:
+            self._skips.discard((source, key))
 
     def close(self) -> None:
         if not self._closed:
@@ -120,6 +152,34 @@ class Database:
         with self.connection(write=True):
             for key, status, path in updates:
                 self.set_track_state(key, status, path)
+
+    @owned
+    def manual_files(self):
+        with self.connection() as conn:
+            return {key for key, in conn.execute("SELECT key FROM manual_files")}
+
+    @owned
+    def apply_decisions(self, decisions):
+        """One commit for status, link, provenance and the affected playlist only."""
+        with self.connection(write=True) as conn:
+            for item in decisions:
+                scope = self.scope_for(item.scope)
+                if not item.previous or (item.status, item.path, item.manual) != (
+                        item.previous.status, item.previous.path, item.previous.manual):
+                    self.set_track_state(item.key, item.status, item.path)
+                    if item.manual:
+                        conn.execute("INSERT OR IGNORE INTO manual_files VALUES(?)", (item.key,))
+                if item.skipped:
+                    conn.execute("INSERT OR IGNORE INTO playlist_skips VALUES(?, ?)", (scope, item.key))
+                else:
+                    conn.execute("DELETE FROM playlist_skips WHERE scope=? AND key=?", (scope, item.key))
+
+        for item in decisions:
+            pair = (self.scope_for(item.scope), item.key)
+            if item.skipped:
+                self._skips.add(pair)
+            else:
+                self._skips.discard(pair)
 
     # --- Track State API ---
     @owned
@@ -259,10 +319,13 @@ class Database:
             self.save_crate(current)
             if provider_id and not forget_keys:
                 conn.execute('INSERT OR REPLACE INTO playlist_aliases VALUES(?,?)', (alias_key, source))
+                promoted = self._promote_scope(conn, source, alias_key)
             result = self.load_local_playlist(source)
             if check_session is not None:
                 check_session()
-            return result
+        if provider_id and not forget_keys:
+            self._publish_scope(source, alias_key, promoted)
+        return result
 
     @owned
     def remember_snapshot(self, record, generations):
@@ -448,6 +511,7 @@ class Database:
             conn.executemany("DELETE FROM crates WHERE source = ?", ((source,) for source in sources))
         with self._generation_lock:
             for source in sources:
+                self._scopes.pop(source, None)
                 self._generations[source] = uuid4().hex
         return True
 
@@ -680,6 +744,8 @@ class Database:
             for key, track in zip(keys, tracks):
                 if key in files:
                     track['local_path'] = files[key]
+                elif not track.get('local_id'):
+                    track.pop('local_path', None)
             if members:
                 from .services.local_library import media_track
                 media = self.media_many(row['media_id'] for row in members if row['media_id'] is not None)
@@ -849,7 +915,7 @@ class Database:
         with self.connection(write=True) as conn:
             conn.execute('UPDATE media_files SET available=0 WHERE id=? AND path=?', (media_id, path))
             conn.execute('DELETE FROM local_files WHERE path=?', (path,))
-            conn.execute('DELETE FROM track_local_files WHERE path=?', (path,))
+            conn.execute('DELETE FROM track_local_files WHERE path=? AND key NOT IN (SELECT key FROM manual_files)', (path,))
 
     @owned
     def mark_directory_missing(self, folder, seen, device):
@@ -867,7 +933,13 @@ class Database:
             if (raw and raw.get('provider', 'soundcloud') == 'soundcloud'
                     and type(provider_id) is int and provider_id > 0
                     and generations.get(source, 'initial') == self.crate_generation(source)):
-                conn.execute('INSERT OR IGNORE INTO playlist_aliases VALUES(?,?)', (str(provider_id), source))
+                alias = str(provider_id)
+                if not conn.execute('INSERT OR IGNORE INTO playlist_aliases VALUES(?,?)', (alias, source)).rowcount:
+                    return
+                promoted = self._promote_scope(conn, source, alias)
+            else:
+                return
+        self._publish_scope(source, alias, promoted)
 
     @owned
     def playlist_aliases(self):

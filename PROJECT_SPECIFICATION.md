@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-04 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.5.2 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->3825<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->3845<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -53,66 +53,66 @@ text is never promoted into the map.
 | 2 | Product purpose and execution modes | 161–216 |
 | 2.1 | ↳ Problem and product boundary | 163–183 |
 | 2.2 | ↳ Execution modes | 184–216 |
-| 3 | User-visible capabilities | 217–1508 |
+| 3 | User-visible capabilities | 217–1518 |
 | 3.1 | ↳ Track collection | 219–251 |
 | 3.2 | ↳ Link classification and exports | 252–273 |
-| 3.3 | ↳ Track statuses | 274–284 |
-| 3.4 | ↳ Audio preview | 285–462 |
-| 3.5 | ↳ Downloads and local-file matching | 463–610 |
-| 3.6 | ↳ Store purchase assistance | 611–750 |
-| 3.7 | ↳ Local library, analysis and audio export | 751–960 |
-| 3.8 | ↳ Qt Quick desktop | 961–1508 |
-| 4 | System context and data flow | 1509–1555 |
-| 4.1 | ↳ Context diagram | 1511–1537 |
-| 4.2 | ↳ Collection-to-library flow | 1538–1555 |
-| 5 | Repository layout and component ownership | 1556–1649 |
-| 5.1 | ↳ Entry, orchestration, and models | 1558–1569 |
-| 5.2 | ↳ Network and external-system adapters | 1570–1602 |
-| 5.3 | ↳ Persistence, local media, and UI | 1603–1649 |
-| 6 | Runtime architecture and environments | 1650–1860 |
-| 6.1 | ↳ Runtime and dependencies | 1652–1680 |
-| 6.2 | ↳ Concurrency and lifecycle | 1681–1807 |
-| 6.3 | ↳ Local paths and environment variables | 1808–1860 |
-| 7 | Data model and persistence | 1861–2054 |
-| 7.1 | ↳ Domain objects and identity | 1863–1895 |
-| 7.2 | ↳ SQLite schema and invariants | 1896–1959 |
-| 7.3 | ↳ Crate persistence and deletion | 1960–1992 |
-| 7.4 | ↳ Configuration and credential stores | 1993–2054 |
-| 8 | Public interfaces and contracts | 2055–2154 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2057–2122 |
-| 8.2 | ↳ JSON and CSV summary input | 2123–2140 |
-| 8.3 | ↳ URL-opening contract | 2141–2154 |
-| 9 | Authentication and authorization | 2155–2233 |
-| 9.1 | ↳ SoundCloud authentication | 2157–2200 |
-| 9.2 | ↳ Gate action consent | 2201–2233 |
-| 10 | External integrations | 2234–2972 |
-| 10.1 | ↳ SoundCloud API and media | 2236–2257 |
-| 10.2 | ↳ Link hubs and download gates | 2258–2470 |
-| 10.2 · block | ↳ ↳ Hypeddit | 2272–2385 |
-| 10.2 · block | ↳ ↳ ToneDen | 2387–2451 |
-| 10.2 · block | ↳ ↳ Other resolvers | 2453–2462 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 2464–2470 |
-| 10.3 | ↳ Browsers and clipboard | 2471–2902 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 2903–2972 |
-| 11 | Security requirements and threat model | 2973–3250 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 2975–2993 |
-| 11.2 | ↳ Secret and personal-data handling | 2994–3012 |
-| 11.3 | ↳ File and mutation safety | 3013–3040 |
-| 11.4 | ↳ Browser-extension trust boundary | 3041–3250 |
-| 12 | Privacy, lifecycle, and retention | 3251–3368 |
-| 12.1 | ↳ Data stored locally | 3253–3309 |
-| 12.2 | ↳ Data sent to third parties | 3310–3349 |
-| 12.3 | ↳ User-controlled deletion | 3350–3368 |
-| 13 | Failure behavior and current limitations | 3369–3563 |
-| 13.1 | ↳ Error isolation and reporting | 3371–3398 |
-| 13.2 | ↳ Confirmed limitations | 3399–3563 |
-| 14 | Verification, CI, and release | 3564–3786 |
-| 14.1 | ↳ Offline and live test suites | 3566–3630 |
-| 14.2 | ↳ Continuous integration and publishing | 3631–3769 |
-| 14.3 | ↳ Specification-map verification | 3770–3786 |
-| 15 | References | 3787–3825 |
-| 15.1 | ↳ Primary implementation evidence | 3789–3810 |
-| 15.2 | ↳ User and historical documentation | 3811–3825 |
+| 3.3 | ↳ Track statuses | 274–294 |
+| 3.4 | ↳ Audio preview | 295–472 |
+| 3.5 | ↳ Downloads and local-file matching | 473–620 |
+| 3.6 | ↳ Store purchase assistance | 621–760 |
+| 3.7 | ↳ Local library, analysis and audio export | 761–970 |
+| 3.8 | ↳ Qt Quick desktop | 971–1518 |
+| 4 | System context and data flow | 1519–1565 |
+| 4.1 | ↳ Context diagram | 1521–1547 |
+| 4.2 | ↳ Collection-to-library flow | 1548–1565 |
+| 5 | Repository layout and component ownership | 1566–1659 |
+| 5.1 | ↳ Entry, orchestration, and models | 1568–1579 |
+| 5.2 | ↳ Network and external-system adapters | 1580–1612 |
+| 5.3 | ↳ Persistence, local media, and UI | 1613–1659 |
+| 6 | Runtime architecture and environments | 1660–1870 |
+| 6.1 | ↳ Runtime and dependencies | 1662–1690 |
+| 6.2 | ↳ Concurrency and lifecycle | 1691–1817 |
+| 6.3 | ↳ Local paths and environment variables | 1818–1870 |
+| 7 | Data model and persistence | 1871–2074 |
+| 7.1 | ↳ Domain objects and identity | 1873–1905 |
+| 7.2 | ↳ SQLite schema and invariants | 1906–1979 |
+| 7.3 | ↳ Crate persistence and deletion | 1980–2012 |
+| 7.4 | ↳ Configuration and credential stores | 2013–2074 |
+| 8 | Public interfaces and contracts | 2075–2174 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2077–2142 |
+| 8.2 | ↳ JSON and CSV summary input | 2143–2160 |
+| 8.3 | ↳ URL-opening contract | 2161–2174 |
+| 9 | Authentication and authorization | 2175–2253 |
+| 9.1 | ↳ SoundCloud authentication | 2177–2220 |
+| 9.2 | ↳ Gate action consent | 2221–2253 |
+| 10 | External integrations | 2254–2992 |
+| 10.1 | ↳ SoundCloud API and media | 2256–2277 |
+| 10.2 | ↳ Link hubs and download gates | 2278–2490 |
+| 10.2 · block | ↳ ↳ Hypeddit | 2292–2405 |
+| 10.2 · block | ↳ ↳ ToneDen | 2407–2471 |
+| 10.2 · block | ↳ ↳ Other resolvers | 2473–2482 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 2484–2490 |
+| 10.3 | ↳ Browsers and clipboard | 2491–2922 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 2923–2992 |
+| 11 | Security requirements and threat model | 2993–3270 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 2995–3013 |
+| 11.2 | ↳ Secret and personal-data handling | 3014–3032 |
+| 11.3 | ↳ File and mutation safety | 3033–3060 |
+| 11.4 | ↳ Browser-extension trust boundary | 3061–3270 |
+| 12 | Privacy, lifecycle, and retention | 3271–3388 |
+| 12.1 | ↳ Data stored locally | 3273–3329 |
+| 12.2 | ↳ Data sent to third parties | 3330–3369 |
+| 12.3 | ↳ User-controlled deletion | 3370–3388 |
+| 13 | Failure behavior and current limitations | 3389–3583 |
+| 13.1 | ↳ Error isolation and reporting | 3391–3418 |
+| 13.2 | ↳ Confirmed limitations | 3419–3583 |
+| 14 | Verification, CI, and release | 3584–3806 |
+| 14.1 | ↳ Offline and live test suites | 3586–3650 |
+| 14.2 | ↳ Continuous integration and publishing | 3651–3789 |
+| 14.3 | ↳ Specification-map verification | 3790–3806 |
+| 15 | References | 3807–3845 |
+| 15.1 | ↳ Primary implementation evidence | 3809–3830 |
+| 15.2 | ↳ User and historical documentation | 3831–3845 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -276,7 +276,17 @@ JSON summaries; YAML input is rejected with an explicit legacy-format error.
 Statuses are `new`, `played`, `opened`, `skip`, and `got`. Starting a track in the
 desktop player promotes `new` to `played` (`TrackState.mark_played`, stored in
 `track_states` like the others; never over another status). Opening a link promotes
-`new` or `played` to `opened`, and so does a track the desktop's cart batch puts in a store cart (added, already there, or verified after Finish in browser). `played` is not handled: the Unhandled status filter (H) keeps it, and the Status cell reads a muted `Played` so the listening history stays visible. User marks are global by stable track key, so they appear across playlists.
+`new` or `played` to `opened`, and so does a track the desktop's cart batch puts in a store cart (added, already there, or verified after Finish in browser). `played` is not handled: the Unhandled status filter (H) keeps it, and the Status cell reads a muted `Played` so the listening history stays visible. Played, opened and got are global by stable track key.
+`TrackState` takes an explicit playlist scope for skip. A skip masks the global
+status only in that scope, including every duplicate. Marking a skipped row new
+removes its skip and reveals the underlying status and file. Marking it got
+clears that skip and sets global ownership. Folder skips use the empty scope.
+Automatic played and opened promotions check the supplied scope.
+Scoped decisions return undo records containing the prior status, file path,
+manual provenance and skip. Undo checks the committed values, and undoing a
+skip alone preserves later global changes. Global reset preserves skips and
+file links by default. Detach removes the link without changing the status
+or deleting audio.
 Playlist refresh preserves locally removed track keys, marks newly arrived keys,
 and sorts those arrivals above older active tracks while retaining source order
 within each group.
@@ -1689,7 +1699,7 @@ serializes compound status/provenance updates and updates its in-memory mirrors
 only after commit. Painting rows reads the mirrors, without per-row SQLite reads.
 Missing-file observations carry a per-track revision: a stale scan cannot clear
 a newer completed download or manual status decision. Certain positive matches
-retain the 1.0 rule allowing `got` after `skip`. Status actions run as workers so
+can record global `got` while a playlist skip remains in effect. Status actions run as workers so
 keyboard navigation remains available while a write waits. Mark actions retain
 their original sequence, including repeated-key undo and cursor advance. A
 queued mark captures the playlist view generation before waiting and is dropped
@@ -1904,9 +1914,8 @@ The default database is `digger.db`. `schema.open_database()` recognizes or crea
 - `crates(source PRIMARY KEY, title, updated, record_json)`.
 
 `list_crate_headers()` returns source, title, updated, the `partial` flag
-(through `json_extract`) and `count`, the active tracks (a local playlist's items, or
-the stored tracks less the removed keys through `json_array_length`; a removed key
-no longer among the tracks still counts against them). `media_count` gives the
+(through `json_extract`) and `count`, the active occurrences including local
+additions, excluding removed keys and additions already in provider membership. `media_count` gives the
 active local file members of a local playlist. The sidebar never deserializes tracks.
 `rename_crate()` sets a title the user chose and marks the record
 `renamed`, so `remember_collection()` keeps it over the provider's title on refresh;
@@ -1914,9 +1923,11 @@ active local file members of a local playlist. The sidebar never deserializes tr
 `set_track_status()` stamps `updated` itself.
 
 `all_track_statuses()` and `all_track_local_files()` read whole tables for the
-`TrackState` mirror. Setting status to `new` deletes the status row. A manual status decision removes
-file provenance. `set_local_file()` atomically records `got` and the path;
-clearing provenance resets `got` only when that mark depended on the file.
+`TrackState` mirror. Resetting global status to `new` deletes the status row.
+`set_local_file()` atomically records `got` and the path. Explicitly assigned
+files take precedence over scanner and download results, including when a
+drive disconnects. Scoped marks preserve file links. Scan observations and
+file assignment batches can carry revisions to reject obsolete results.
 
 Schema 2 additionally contains `media_files`, `media_analysis`, ordered
 `local_playlist_items`, `playlist_aliases`, `media_operations`, and `media_roots`.
@@ -1933,7 +1944,16 @@ storage forms. Media identity lookup uses the JSON index for candidates and
 compares exact Python integers before limiting results, preventing numeric
 rounding from conflating distinct IDs.
 
-New libraries use `PRAGMA user_version=5`. Version 5 adds
+New libraries use `PRAGMA user_version=6`. Version 6 adds
+`playlist_skips(scope, key)` without a cascading playlist reference and
+`manual_files(key)` referencing the global link. The migration copies old
+skips to all saved memberships, including ordered local additions, preserving
+folder skips and unscoped marks outside playlists. A URL-only scope moves
+to the provider identity once an alias is confirmed. Reimport of that ID
+restores the skips even after playlist deletion. Migrated databases undergo
+integrity and foreign key checks before commit.
+
+Version 5 adds
 `copy_results(operation, source, result_json)`, keyed by operation and source,
 for new-folder export checkpoints. The additive v4 table
 `local_playlist_soundcloud_items` holds the SoundCloud key and track metadata alongside a position
