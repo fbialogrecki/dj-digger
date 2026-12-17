@@ -412,3 +412,51 @@ class VolumeWorker:
         except TimeoutError:
             pass
         raise VolumeUnavailable()
+
+
+def _windows_usb(kernel, volume):
+    """Fixed USB disks also report DRIVE_FIXED. Query their storage bus without write access."""
+    import ctypes
+    from ctypes import wintypes
+
+    kernel.CreateFileW.restype = wintypes.HANDLE
+    handle = kernel.CreateFileW(volume.rstrip('\\'), 0, 3, None, 3, 0, None)
+    if handle in (None, ctypes.c_void_p(-1).value):
+        return False
+    try:
+        # IOCTL_STORAGE_QUERY_PROPERTY, StorageDeviceProperty, PropertyStandardQuery.
+        query = ctypes.create_string_buffer(12)
+        descriptor = ctypes.create_string_buffer(1024)
+        size = wintypes.DWORD()
+        ok = kernel.DeviceIoControl(wintypes.HANDLE(handle), 0x2D1400, query, len(query),
+                                    descriptor, len(descriptor), ctypes.byref(size), None)
+        return bool(ok and size.value >= 32 and int.from_bytes(descriptor[28:32], 'little') == 7)
+    finally:
+        kernel.CloseHandle(wintypes.HANDLE(handle))
+
+
+def removable_mount(path):
+    """Only positive OS evidence qualifies. An eligible secondary disk can be internal."""
+    try:
+        mount = containing(str(path), discover_mounts((str(Path.home()),)))
+        if not mount or mount.system or not mount.eligible or not mount.stamp:
+            return None
+        if sys.platform.startswith('linux'):
+            device = Path('/sys/dev/block', mount.device).resolve(strict=True)
+            disk = device.parent if (device / 'partition').exists() else device
+            if (any(re.fullmatch(r'usb\d+', part) for part in disk.parts)
+                    or (disk / 'removable').read_text().strip() == '1'):
+                return mount
+        elif sys.platform == 'darwin':
+            info = plistlib.loads(system_command('/usr/sbin/diskutil', 'info', '-plist', mount.stamp))
+            if info.get('RemovableMedia') is True or info.get('BusProtocol') == 'USB':
+                return mount
+        elif sys.platform == 'win32':
+            import ctypes
+            kernel = ctypes.WinDLL('kernel32', use_last_error=True)
+            volume = mount.stamp.rsplit(':', 1)[0]
+            if kernel.GetDriveTypeW(volume) == 2 or _windows_usb(kernel, volume):
+                return mount
+    except (OSError, ValueError, subprocess.SubprocessError, plistlib.InvalidFileException):
+        pass
+    return None

@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-04 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.5.2 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->4141<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->4168<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -53,68 +53,68 @@ text is never promoted into the map.
 | 2 | Product purpose and execution modes | 163–218 |
 | 2.1 | ↳ Problem and product boundary | 165–185 |
 | 2.2 | ↳ Execution modes | 186–218 |
-| 3 | User-visible capabilities | 219–1611 |
+| 3 | User-visible capabilities | 219–1635 |
 | 3.1 | ↳ Track collection | 221–253 |
 | 3.2 | ↳ Link classification and exports | 254–275 |
 | 3.3 | ↳ Track statuses | 276–305 |
 | 3.4 | ↳ Audio preview | 306–512 |
 | 3.5 | ↳ Downloads and local-file matching | 513–678 |
 | 3.6 | ↳ Store purchase assistance | 679–818 |
-| 3.7 | ↳ Local library, analysis and audio export | 819–1028 |
-| 3.8 | ↳ Qt Quick desktop | 1029–1611 |
-| 4 | System context and data flow | 1612–1658 |
-| 4.1 | ↳ Context diagram | 1614–1640 |
-| 4.2 | ↳ Collection-to-library flow | 1641–1658 |
-| 5 | Repository layout and component ownership | 1659–1752 |
-| 5.1 | ↳ Entry, orchestration, and models | 1661–1672 |
-| 5.2 | ↳ Network and external-system adapters | 1673–1705 |
-| 5.3 | ↳ Persistence, local media, and UI | 1706–1752 |
-| 6 | Runtime architecture and environments | 1753–1977 |
-| 6.1 | ↳ Runtime and dependencies | 1755–1783 |
-| 6.2 | ↳ Concurrency and lifecycle | 1784–1924 |
-| 6.3 | ↳ Local paths and environment variables | 1925–1977 |
-| 7 | Data model and persistence | 1978–2187 |
-| 7.1 | ↳ Domain objects and identity | 1980–2012 |
-| 7.2 | ↳ SQLite schema and invariants | 2013–2091 |
-| 7.3 | ↳ Crate persistence and deletion | 2092–2124 |
-| 7.4 | ↳ Configuration and credential stores | 2125–2187 |
-| 8 | Public interfaces and contracts | 2188–2314 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2190–2255 |
-| 8.2 | ↳ JSON and CSV summary input | 2256–2300 |
-| 8.3 | ↳ URL-opening contract | 2301–2314 |
-| 9 | Authentication and authorization | 2315–2408 |
-| 9.1 | ↳ SoundCloud authentication | 2317–2360 |
-| 9.2 | ↳ Gate action consent | 2361–2391 |
-| 9.3 | ↳ YouTube desktop authorization | 2392–2408 |
-| 10 | External integrations | 2409–3277 |
-| 10.1 | ↳ SoundCloud API and media | 2411–2459 |
-| 10.2 | ↳ Link hubs and download gates | 2460–2672 |
-| 10.2 · block | ↳ ↳ Hypeddit | 2474–2587 |
-| 10.2 · block | ↳ ↳ ToneDen | 2589–2653 |
-| 10.2 · block | ↳ ↳ Other resolvers | 2655–2664 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 2666–2672 |
-| 10.3 | ↳ Browsers and clipboard | 2673–3147 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3148–3240 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 3241–3277 |
-| 11 | Security requirements and threat model | 3278–3557 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3280–3298 |
-| 11.2 | ↳ Secret and personal-data handling | 3299–3317 |
-| 11.3 | ↳ File and mutation safety | 3318–3345 |
-| 11.4 | ↳ Browser-extension trust boundary | 3346–3557 |
-| 12 | Privacy, lifecycle, and retention | 3558–3680 |
-| 12.1 | ↳ Data stored locally | 3560–3618 |
-| 12.2 | ↳ Data sent to third parties | 3619–3661 |
-| 12.3 | ↳ User-controlled deletion | 3662–3680 |
-| 13 | Failure behavior and current limitations | 3681–3875 |
-| 13.1 | ↳ Error isolation and reporting | 3683–3710 |
-| 13.2 | ↳ Confirmed limitations | 3711–3875 |
-| 14 | Verification, CI, and release | 3876–4102 |
-| 14.1 | ↳ Offline and live test suites | 3878–3942 |
-| 14.2 | ↳ Continuous integration and publishing | 3943–4085 |
-| 14.3 | ↳ Specification-map verification | 4086–4102 |
-| 15 | References | 4103–4141 |
-| 15.1 | ↳ Primary implementation evidence | 4105–4126 |
-| 15.2 | ↳ User and historical documentation | 4127–4141 |
+| 3.7 | ↳ Local library, analysis and audio export | 819–1052 |
+| 3.8 | ↳ Qt Quick desktop | 1053–1635 |
+| 4 | System context and data flow | 1636–1682 |
+| 4.1 | ↳ Context diagram | 1638–1664 |
+| 4.2 | ↳ Collection-to-library flow | 1665–1682 |
+| 5 | Repository layout and component ownership | 1683–1776 |
+| 5.1 | ↳ Entry, orchestration, and models | 1685–1696 |
+| 5.2 | ↳ Network and external-system adapters | 1697–1729 |
+| 5.3 | ↳ Persistence, local media, and UI | 1730–1776 |
+| 6 | Runtime architecture and environments | 1777–2001 |
+| 6.1 | ↳ Runtime and dependencies | 1779–1807 |
+| 6.2 | ↳ Concurrency and lifecycle | 1808–1948 |
+| 6.3 | ↳ Local paths and environment variables | 1949–2001 |
+| 7 | Data model and persistence | 2002–2214 |
+| 7.1 | ↳ Domain objects and identity | 2004–2036 |
+| 7.2 | ↳ SQLite schema and invariants | 2037–2115 |
+| 7.3 | ↳ Crate persistence and deletion | 2116–2148 |
+| 7.4 | ↳ Configuration and credential stores | 2149–2214 |
+| 8 | Public interfaces and contracts | 2215–2341 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2217–2282 |
+| 8.2 | ↳ JSON and CSV summary input | 2283–2327 |
+| 8.3 | ↳ URL-opening contract | 2328–2341 |
+| 9 | Authentication and authorization | 2342–2435 |
+| 9.1 | ↳ SoundCloud authentication | 2344–2387 |
+| 9.2 | ↳ Gate action consent | 2388–2418 |
+| 9.3 | ↳ YouTube desktop authorization | 2419–2435 |
+| 10 | External integrations | 2436–3304 |
+| 10.1 | ↳ SoundCloud API and media | 2438–2486 |
+| 10.2 | ↳ Link hubs and download gates | 2487–2699 |
+| 10.2 · block | ↳ ↳ Hypeddit | 2501–2614 |
+| 10.2 · block | ↳ ↳ ToneDen | 2616–2680 |
+| 10.2 · block | ↳ ↳ Other resolvers | 2682–2691 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 2693–2699 |
+| 10.3 | ↳ Browsers and clipboard | 2700–3174 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3175–3267 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 3268–3304 |
+| 11 | Security requirements and threat model | 3305–3584 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3307–3325 |
+| 11.2 | ↳ Secret and personal-data handling | 3326–3344 |
+| 11.3 | ↳ File and mutation safety | 3345–3372 |
+| 11.4 | ↳ Browser-extension trust boundary | 3373–3584 |
+| 12 | Privacy, lifecycle, and retention | 3585–3707 |
+| 12.1 | ↳ Data stored locally | 3587–3645 |
+| 12.2 | ↳ Data sent to third parties | 3646–3688 |
+| 12.3 | ↳ User-controlled deletion | 3689–3707 |
+| 13 | Failure behavior and current limitations | 3708–3902 |
+| 13.1 | ↳ Error isolation and reporting | 3710–3737 |
+| 13.2 | ↳ Confirmed limitations | 3738–3902 |
+| 14 | Verification, CI, and release | 3903–4129 |
+| 14.1 | ↳ Offline and live test suites | 3905–3969 |
+| 14.2 | ↳ Continuous integration and publishing | 3970–4112 |
+| 14.3 | ↳ Specification-map verification | 4113–4129 |
+| 15 | References | 4130–4168 |
+| 15.1 | ↳ Primary implementation evidence | 4132–4153 |
+| 15.2 | ↳ User and historical documentation | 4154–4168 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -853,6 +853,13 @@ The BPM/key edit dialog shows the independently resolved source for each field:
 Manual, Analysis (estimate), File tag or Not available. It shares value-resolution
 logic with local row hydration and ignores analysis from a different file
 signature. Sources remain presentation data, outside serialized Track values.
+The local library retains the raw estimate as a numeric value with in-memory
+provenance through track copies, mixed playlists and assigned files. At read
+time, `resolved_bpm(track, config)` doubles or halves only automatic estimates
+until within the inclusive preferred range. In-range estimates and those with
+no fitting octave keep their original value. Manual, tag and provider values
+are unchanged. Changing bounds requires no database writes to media, audio
+analysis or per-track queries.
 The dialog loads through the application IO worker and ignores stale view results.
 
 Local folder and local-playlist views always show BPM and Key, including stored
@@ -931,7 +938,19 @@ If that write fails, the review and export still use the validated choice.
 Resumed plans and their reports keep the plan's decks; before a choice is saved,
 and for plans saved before this, the set is CDJ-350, 850/850-K, 2000, 2000NXS, 2000NXS2, 3000 and
 3000X. Exports copy every selected audio
-file to a unique new folder, including unchanged files. An unselected folder view
+file to a unique new folder, including unchanged files. Copy plans take a source
+name (defaulting to the common source directory, then `dj-digger`), normalize it
+to NFC, sanitize Windows characters and device names, and bound it to 180 UTF-8
+bytes or less to leave room for staged output paths. Existing names, including
+links, occupy their case-folded NFC spelling. Collisions use ` (2)`, ` (3)`, etc.
+Review creates nothing. Execution checks the reviewed destination ancestor and
+creates the exact planned folder exclusively. Unavailable inputs appear as
+individual copy-plan issues. Plan and result summaries count copies, conversions
+by actual output format, and skips (caller exclusions, duplicate inputs,
+unchanged originals and failed items), with source and reason per issue.
+Pending items on cancellation remain in the missing list. The operation callback
+reports `checking` during planning and `writing` during execution in file units.
+An unselected folder view
 covers all matching pages; recursion is explicit. Export audio… in the sidebar menu
 of a local playlist (`local-playlist:` sources only) exports the active local file
 members in playlist order without opening the playlist. If it contains SoundCloud
@@ -969,8 +988,10 @@ for example, an MP3 stream inside WAV needs a playback copy. A file outside a ta
 it is not documented, not because it was tested. The rules also hold each deck's
 USB file systems (FAT16/FAT32 on all, HFS+ on all but the XDJ-RX, exFAT only on
 the CDJ-3000X, XDJ-RX3, OPUS-QUAD, XDJ-AZ, OMNIS-DUO and XDJ-AN, NTFS on none) and
-the eight folder levels every manual shows. Planning finds the mount point of the
-destination and its file system (`/proc/self/mounts` on Linux, `stat -f %T` on
+the eight folder levels every manual shows. Drive warnings require a unique
+eligible non-system mount and positive evidence of removable media or USB from
+Linux sysfs, macOS diskutil or the Windows drive type or storage bus. Internal
+and unidentified drives are silent. Planning finds the destination file system (`/proc/self/mounts` on Linux, `stat -f %T` on
 macOS, `GetVolumeInformationW` on Windows); when it is FAT, exFAT, HFS+ or NTFS
 the plan carries warnings, shown in both reviews without blocking, for chosen
 decks that cannot read that file system and for planned files more than eight
@@ -1003,7 +1024,10 @@ recent unfinished operation from the application's trusted SQLite journal. Copy 
 reviewed plan once and checkpoint each file separately. Its SHA-256 is recorded before
 exclusive installation. Registration of the published copy and its completed checkpoint
 share one transaction. Resume verifies existing outputs, retains conflicting files and
-requires the original export folder to be present. It imports older inline checkpoints on
+requires the exact recorded export folder, including legacy UUID-named folders,
+to be present. Directory checks reject symlink and Windows reparse components.
+New journals also check the folder's device and inode, refusing a changed
+identity even when the path matches. Resume imports older inline checkpoints on
 first resume. Each invocation writes its report once, including any completed items from
 earlier attempts. Repeated cancellation retains previously verified copies. A
 complete operation closes only after the report is saved.
@@ -2127,6 +2151,9 @@ a preview but never automatically marks the track as owned.
 `config.json` contains `user_name`, `user_email`, custom gate comments, scan
 directories, browser choice, download directory, `gate_social_actions`,
 `mutual_pause` (boolean, enabled by default for desktop and SoundCloud playback),
+`analysis_bpm_min` and `analysis_bpm_max` (positive finite numbers, minimum
+strictly below maximum, defaulting together to 60 and 200 on invalid input),
+`ask_before_analysis` (enabled unless explicitly false),
 and local preferences including `pinned_directories`, `hidden_directories` (folders
 the desktop's folder tree leaves out) and
 `export_decks`, the decks of the last audio export in deck order (unknown names
