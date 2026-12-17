@@ -484,6 +484,8 @@ def _record_from_item(category: str, item: object) -> LinkRecord:
         title=item.get("title") or "Unknown title",
         permalink_url=track_url,
         id=item.get("track_id"),
+        provider=item.get("provider", "soundcloud"),
+        provider_track_id=item.get("provider_track_id", ""),
         artist=item.get("artist") or "",
         bpm=item.get("bpm") if isinstance(item.get("bpm"), (int, float)) else None,
         key_signature=str(item.get("key") or ""),

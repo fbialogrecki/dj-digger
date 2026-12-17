@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-04 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.5.2 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->3807<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->3825<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -73,46 +73,46 @@ text is never promoted into the map.
 | 6.1 | ↳ Runtime and dependencies | 1652–1680 |
 | 6.2 | ↳ Concurrency and lifecycle | 1681–1807 |
 | 6.3 | ↳ Local paths and environment variables | 1808–1860 |
-| 7 | Data model and persistence | 1861–2036 |
-| 7.1 | ↳ Domain objects and identity | 1863–1877 |
-| 7.2 | ↳ SQLite schema and invariants | 1878–1941 |
-| 7.3 | ↳ Crate persistence and deletion | 1942–1974 |
-| 7.4 | ↳ Configuration and credential stores | 1975–2036 |
-| 8 | Public interfaces and contracts | 2037–2136 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2039–2104 |
-| 8.2 | ↳ JSON and CSV summary input | 2105–2122 |
-| 8.3 | ↳ URL-opening contract | 2123–2136 |
-| 9 | Authentication and authorization | 2137–2215 |
-| 9.1 | ↳ SoundCloud authentication | 2139–2182 |
-| 9.2 | ↳ Gate action consent | 2183–2215 |
-| 10 | External integrations | 2216–2954 |
-| 10.1 | ↳ SoundCloud API and media | 2218–2239 |
-| 10.2 | ↳ Link hubs and download gates | 2240–2452 |
-| 10.2 · block | ↳ ↳ Hypeddit | 2254–2367 |
-| 10.2 · block | ↳ ↳ ToneDen | 2369–2433 |
-| 10.2 · block | ↳ ↳ Other resolvers | 2435–2444 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 2446–2452 |
-| 10.3 | ↳ Browsers and clipboard | 2453–2884 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 2885–2954 |
-| 11 | Security requirements and threat model | 2955–3232 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 2957–2975 |
-| 11.2 | ↳ Secret and personal-data handling | 2976–2994 |
-| 11.3 | ↳ File and mutation safety | 2995–3022 |
-| 11.4 | ↳ Browser-extension trust boundary | 3023–3232 |
-| 12 | Privacy, lifecycle, and retention | 3233–3350 |
-| 12.1 | ↳ Data stored locally | 3235–3291 |
-| 12.2 | ↳ Data sent to third parties | 3292–3331 |
-| 12.3 | ↳ User-controlled deletion | 3332–3350 |
-| 13 | Failure behavior and current limitations | 3351–3545 |
-| 13.1 | ↳ Error isolation and reporting | 3353–3380 |
-| 13.2 | ↳ Confirmed limitations | 3381–3545 |
-| 14 | Verification, CI, and release | 3546–3768 |
-| 14.1 | ↳ Offline and live test suites | 3548–3612 |
-| 14.2 | ↳ Continuous integration and publishing | 3613–3751 |
-| 14.3 | ↳ Specification-map verification | 3752–3768 |
-| 15 | References | 3769–3807 |
-| 15.1 | ↳ Primary implementation evidence | 3771–3792 |
-| 15.2 | ↳ User and historical documentation | 3793–3807 |
+| 7 | Data model and persistence | 1861–2054 |
+| 7.1 | ↳ Domain objects and identity | 1863–1895 |
+| 7.2 | ↳ SQLite schema and invariants | 1896–1959 |
+| 7.3 | ↳ Crate persistence and deletion | 1960–1992 |
+| 7.4 | ↳ Configuration and credential stores | 1993–2054 |
+| 8 | Public interfaces and contracts | 2055–2154 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2057–2122 |
+| 8.2 | ↳ JSON and CSV summary input | 2123–2140 |
+| 8.3 | ↳ URL-opening contract | 2141–2154 |
+| 9 | Authentication and authorization | 2155–2233 |
+| 9.1 | ↳ SoundCloud authentication | 2157–2200 |
+| 9.2 | ↳ Gate action consent | 2201–2233 |
+| 10 | External integrations | 2234–2972 |
+| 10.1 | ↳ SoundCloud API and media | 2236–2257 |
+| 10.2 | ↳ Link hubs and download gates | 2258–2470 |
+| 10.2 · block | ↳ ↳ Hypeddit | 2272–2385 |
+| 10.2 · block | ↳ ↳ ToneDen | 2387–2451 |
+| 10.2 · block | ↳ ↳ Other resolvers | 2453–2462 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 2464–2470 |
+| 10.3 | ↳ Browsers and clipboard | 2471–2902 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 2903–2972 |
+| 11 | Security requirements and threat model | 2973–3250 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 2975–2993 |
+| 11.2 | ↳ Secret and personal-data handling | 2994–3012 |
+| 11.3 | ↳ File and mutation safety | 3013–3040 |
+| 11.4 | ↳ Browser-extension trust boundary | 3041–3250 |
+| 12 | Privacy, lifecycle, and retention | 3251–3368 |
+| 12.1 | ↳ Data stored locally | 3253–3309 |
+| 12.2 | ↳ Data sent to third parties | 3310–3349 |
+| 12.3 | ↳ User-controlled deletion | 3350–3368 |
+| 13 | Failure behavior and current limitations | 3369–3563 |
+| 13.1 | ↳ Error isolation and reporting | 3371–3398 |
+| 13.2 | ↳ Confirmed limitations | 3399–3563 |
+| 14 | Verification, CI, and release | 3564–3786 |
+| 14.1 | ↳ Offline and live test suites | 3566–3630 |
+| 14.2 | ↳ Continuous integration and publishing | 3631–3769 |
+| 14.3 | ↳ Specification-map verification | 3770–3786 |
+| 15 | References | 3787–3825 |
+| 15.1 | ↳ Primary implementation evidence | 3789–3810 |
+| 15.2 | ↳ User and historical documentation | 3811–3825 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -1870,7 +1870,25 @@ A registered local file uses `local:<uuid>`, independent of its path or title. A
 download requires both `downloadable` and `has_downloads_left`; a direct download
 additionally requires `download_url`.
 
+`Track.provider` defaults to `soundcloud`, or `local` for registered media.
+Spotify, Tidal and YouTube tracks use provider-prefixed string `provider_track_id`
+keys. `youtube_music` shares YouTube's namespace. Album, version and ISRC are
+metadata only. Numeric `id` is reserved for SoundCloud. A remote track can play,
+be analysed or exported as audio through a linked file. SoundCloud download and
+playlist writes exclude other providers, including additions in mixed playlists.
+Remote JSON summary records include provider and provider track ID.
+
 `Crate` is a source, title, optional declared count, and ordered tracks.
+It and `CrateRecord` expose playback, download, analysis and audio export
+capabilities aggregated over tracks, plus refresh and sync for applicable
+SoundCloud sources. Playlist records and headers expose `provider` and `scope`.
+Scope uses the provider namespace and playlist ID when known (integer ID for
+SoundCloud, string for other providers), otherwise the stable source including
+the UUID of a local playlist. A title change never changes scope.
+Provider aliases use the same namespaces except for legacy decimal SoundCloud
+aliases. Imported non-SoundCloud collections preserve source order and duplicates.
+The position identifies each occurrence and the track key identifies the shared
+decision. The v4 additions table also stores other remote track snapshots.
 `LinkRecord` is one category, track, URL, and label. Its compatibility JSON shape
 contains `title`, `track_url`, `shop_link`, `artist`, `track_id`, and `link_text`,
 plus `bpm`, `key`, `release_year`, and `label`, which are read back when present.

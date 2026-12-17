@@ -131,6 +131,7 @@ def test_crate_headers_come_without_the_tracks(tmp_path: Path) -> None:
             "media_count": 0,
             "owner_id": None,
             "provider_id": None,
+            "provider": "soundcloud",
         }
     ]
 
