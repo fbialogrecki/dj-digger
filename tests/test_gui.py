@@ -1553,8 +1553,7 @@ def test_play_loading_is_announced_before_preparation_and_cleared_by_the_current
         assert wait_event(events, 'media') == {}
     finally:
         release.set()
-    with pytest.raises(ValueError, match='First'):
-        first_play.result(timeout=2)
+    first_play.result(timeout=2)  # superseded errors must not reach dispatch and open a dialog
     assert events.empty()
 
 

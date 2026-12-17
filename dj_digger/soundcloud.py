@@ -478,6 +478,8 @@ class SoundCloudClient:
         client's own, which is right for a single download.
         """
 
+        if track.provider != "soundcloud":
+            raise SoundCloudError("This track has no active direct download or resolved gate link")
         if session is None:
             transfer = self._injected_transfer_session or create_requests_session()
             try:

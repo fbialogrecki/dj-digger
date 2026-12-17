@@ -3,7 +3,7 @@
 from pathlib import Path
 
 from ..crate_models import CrateHeader, CrateRecord
-from ..models import GOT, NEW
+from ..models import GOT
 from ..scanner import SCAN_BATCH, LocalScanner, confirmed_missing
 from ..state import FileMatch
 
@@ -19,8 +19,8 @@ class LibraryService:
     def load(self, source):
         return self.state.db.load_local_playlist(source.strip(), as_record=True)
 
-    def reset(self, keys):
-        self.state.set_many([(key, NEW) for key in keys])
+    def reset(self, keys, scope=""):
+        return self.state.reset_global(keys, scope)
 
     def delete(self, source):
         self.state.db.delete_crate(source.strip())
@@ -35,6 +35,8 @@ class LibraryService:
 
     def forget_missing(self, track):
         observed = self.state.observe_file(track.key)
+        if observed.manual:
+            return False
         path = observed.path or track.local_path
         if not path or not confirmed_missing(Path(path), self.state.db):
             return False
@@ -70,7 +72,10 @@ class LibraryService:
         pending = []
         for track in tracks:
             observed = self.state.observe_file(track.key)
-            remembered = observed.path or track.local_path
+            if observed.manual:
+                paths[track.key] = observed.path
+                continue
+            remembered = observed.path or (track.local_path if track.local_id else None)
             # A file that is there needs no parent listing to prove it is not missing.
             stale = (bool(remembered) and not Path(remembered).is_file()
                      and confirmed_missing(Path(remembered), self.state.db))
