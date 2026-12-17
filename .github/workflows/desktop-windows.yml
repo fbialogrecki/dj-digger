@@ -40,7 +40,7 @@ jobs:
         run: uv run --frozen --extra gui --extra analyze --group desktop-build --python 3.12 python packaging/windows/build.py
       - name: Frozen desktop smoke
         run: uv run --no-sync --python 3.12 python scripts/gui_smoke.py dist/dj-digger/dj-digger-gui.exe --runtime
-      - name: Installer lifecycle and installed runtime
+      - name: Installer recovery, unattended interactive upgrades and installed runtime
         run: uv run --no-sync --python 3.12 python packaging/windows/test_installer.py
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:

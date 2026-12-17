@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-04 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.5.2 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->3807<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->3823<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -53,7 +53,7 @@ text is never promoted into the map.
 | 2 | Product purpose and execution modes | 161–216 |
 | 2.1 | ↳ Problem and product boundary | 163–183 |
 | 2.2 | ↳ Execution modes | 184–216 |
-| 3 | User-visible capabilities | 217–1508 |
+| 3 | User-visible capabilities | 217–1520 |
 | 3.1 | ↳ Track collection | 219–251 |
 | 3.2 | ↳ Link classification and exports | 252–273 |
 | 3.3 | ↳ Track statuses | 274–284 |
@@ -61,58 +61,58 @@ text is never promoted into the map.
 | 3.5 | ↳ Downloads and local-file matching | 463–610 |
 | 3.6 | ↳ Store purchase assistance | 611–750 |
 | 3.7 | ↳ Local library, analysis and audio export | 751–960 |
-| 3.8 | ↳ Qt Quick desktop | 961–1508 |
-| 4 | System context and data flow | 1509–1555 |
-| 4.1 | ↳ Context diagram | 1511–1537 |
-| 4.2 | ↳ Collection-to-library flow | 1538–1555 |
-| 5 | Repository layout and component ownership | 1556–1649 |
-| 5.1 | ↳ Entry, orchestration, and models | 1558–1569 |
-| 5.2 | ↳ Network and external-system adapters | 1570–1602 |
-| 5.3 | ↳ Persistence, local media, and UI | 1603–1649 |
-| 6 | Runtime architecture and environments | 1650–1860 |
-| 6.1 | ↳ Runtime and dependencies | 1652–1680 |
-| 6.2 | ↳ Concurrency and lifecycle | 1681–1807 |
-| 6.3 | ↳ Local paths and environment variables | 1808–1860 |
-| 7 | Data model and persistence | 1861–2036 |
-| 7.1 | ↳ Domain objects and identity | 1863–1877 |
-| 7.2 | ↳ SQLite schema and invariants | 1878–1941 |
-| 7.3 | ↳ Crate persistence and deletion | 1942–1974 |
-| 7.4 | ↳ Configuration and credential stores | 1975–2036 |
-| 8 | Public interfaces and contracts | 2037–2136 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2039–2104 |
-| 8.2 | ↳ JSON and CSV summary input | 2105–2122 |
-| 8.3 | ↳ URL-opening contract | 2123–2136 |
-| 9 | Authentication and authorization | 2137–2215 |
-| 9.1 | ↳ SoundCloud authentication | 2139–2182 |
-| 9.2 | ↳ Gate action consent | 2183–2215 |
-| 10 | External integrations | 2216–2954 |
-| 10.1 | ↳ SoundCloud API and media | 2218–2239 |
-| 10.2 | ↳ Link hubs and download gates | 2240–2452 |
-| 10.2 · block | ↳ ↳ Hypeddit | 2254–2367 |
-| 10.2 · block | ↳ ↳ ToneDen | 2369–2433 |
-| 10.2 · block | ↳ ↳ Other resolvers | 2435–2444 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 2446–2452 |
-| 10.3 | ↳ Browsers and clipboard | 2453–2884 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 2885–2954 |
-| 11 | Security requirements and threat model | 2955–3232 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 2957–2975 |
-| 11.2 | ↳ Secret and personal-data handling | 2976–2994 |
-| 11.3 | ↳ File and mutation safety | 2995–3022 |
-| 11.4 | ↳ Browser-extension trust boundary | 3023–3232 |
-| 12 | Privacy, lifecycle, and retention | 3233–3350 |
-| 12.1 | ↳ Data stored locally | 3235–3291 |
-| 12.2 | ↳ Data sent to third parties | 3292–3331 |
-| 12.3 | ↳ User-controlled deletion | 3332–3350 |
-| 13 | Failure behavior and current limitations | 3351–3545 |
-| 13.1 | ↳ Error isolation and reporting | 3353–3380 |
-| 13.2 | ↳ Confirmed limitations | 3381–3545 |
-| 14 | Verification, CI, and release | 3546–3768 |
-| 14.1 | ↳ Offline and live test suites | 3548–3612 |
-| 14.2 | ↳ Continuous integration and publishing | 3613–3751 |
-| 14.3 | ↳ Specification-map verification | 3752–3768 |
-| 15 | References | 3769–3807 |
-| 15.1 | ↳ Primary implementation evidence | 3771–3792 |
-| 15.2 | ↳ User and historical documentation | 3793–3807 |
+| 3.8 | ↳ Qt Quick desktop | 961–1520 |
+| 4 | System context and data flow | 1521–1567 |
+| 4.1 | ↳ Context diagram | 1523–1549 |
+| 4.2 | ↳ Collection-to-library flow | 1550–1567 |
+| 5 | Repository layout and component ownership | 1568–1661 |
+| 5.1 | ↳ Entry, orchestration, and models | 1570–1581 |
+| 5.2 | ↳ Network and external-system adapters | 1582–1614 |
+| 5.3 | ↳ Persistence, local media, and UI | 1615–1661 |
+| 6 | Runtime architecture and environments | 1662–1872 |
+| 6.1 | ↳ Runtime and dependencies | 1664–1692 |
+| 6.2 | ↳ Concurrency and lifecycle | 1693–1819 |
+| 6.3 | ↳ Local paths and environment variables | 1820–1872 |
+| 7 | Data model and persistence | 1873–2048 |
+| 7.1 | ↳ Domain objects and identity | 1875–1889 |
+| 7.2 | ↳ SQLite schema and invariants | 1890–1953 |
+| 7.3 | ↳ Crate persistence and deletion | 1954–1986 |
+| 7.4 | ↳ Configuration and credential stores | 1987–2048 |
+| 8 | Public interfaces and contracts | 2049–2148 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2051–2116 |
+| 8.2 | ↳ JSON and CSV summary input | 2117–2134 |
+| 8.3 | ↳ URL-opening contract | 2135–2148 |
+| 9 | Authentication and authorization | 2149–2227 |
+| 9.1 | ↳ SoundCloud authentication | 2151–2194 |
+| 9.2 | ↳ Gate action consent | 2195–2227 |
+| 10 | External integrations | 2228–2966 |
+| 10.1 | ↳ SoundCloud API and media | 2230–2251 |
+| 10.2 | ↳ Link hubs and download gates | 2252–2464 |
+| 10.2 · block | ↳ ↳ Hypeddit | 2266–2379 |
+| 10.2 · block | ↳ ↳ ToneDen | 2381–2445 |
+| 10.2 · block | ↳ ↳ Other resolvers | 2447–2456 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 2458–2464 |
+| 10.3 | ↳ Browsers and clipboard | 2465–2896 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 2897–2966 |
+| 11 | Security requirements and threat model | 2967–3244 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 2969–2987 |
+| 11.2 | ↳ Secret and personal-data handling | 2988–3006 |
+| 11.3 | ↳ File and mutation safety | 3007–3034 |
+| 11.4 | ↳ Browser-extension trust boundary | 3035–3244 |
+| 12 | Privacy, lifecycle, and retention | 3245–3362 |
+| 12.1 | ↳ Data stored locally | 3247–3303 |
+| 12.2 | ↳ Data sent to third parties | 3304–3343 |
+| 12.3 | ↳ User-controlled deletion | 3344–3362 |
+| 13 | Failure behavior and current limitations | 3363–3557 |
+| 13.1 | ↳ Error isolation and reporting | 3365–3392 |
+| 13.2 | ↳ Confirmed limitations | 3393–3557 |
+| 14 | Verification, CI, and release | 3558–3784 |
+| 14.1 | ↳ Offline and live test suites | 3560–3624 |
+| 14.2 | ↳ Continuous integration and publishing | 3625–3767 |
+| 14.3 | ↳ Specification-map verification | 3768–3784 |
+| 15 | References | 3785–3823 |
+| 15.1 | ↳ Primary implementation evidence | 3787–3808 |
+| 15.2 | ↳ User and historical documentation | 3809–3823 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -1231,9 +1231,14 @@ to the displayed version after confirming a non-yanked wheel is published on PyP
 The uv installation reopens after a successful or failed upgrade. A packaged Windows x64 or macOS arm64/Intel app downloads
 its exact release asset, verifies the published SHA-256 and size, closes the app
 and opens the native installer or disk image; the Windows installer writes its log to `setup.log` in the
-update download folder. The interactive Windows installer
-offers to launch the installed app on its completion page. Silent installs and
-cancelled wizards skip that launch. The old desktop releases its data-directory
+update download folder. The Windows handoff requires an unelevated desktop matching
+the per-user x64 Inno registration. Otherwise the desktop gives manual instructions.
+Setup receives `/DJDUPDATE=1 /NORESTART` and a fresh PyInstaller environment for the
+restart. The previous desktop's exact `dj-digger/updates/setup.log` path under the
+data root also identifies an app handoff. One post-install entry offers to start
+the GUI on first install and launches it automatically after a successful
+interactive app update. Manual upgrades, silent installs, cancellation and
+failure skip the launch. The old desktop releases its data-directory
 lock and Windows app mutex before invoking Setup. At the next desktop startup
 a private one-use version record is compared with the running distribution;
 a cancelled or failed upgrade reports both the target and the actual version.
@@ -1477,7 +1482,14 @@ recipe targets Windows 10 1809 (build 17763, `MinVersion=10.0.17763`, the oldest
 Windows Qt 6.11–6.12 support) and Windows 11 on x64, creates Start-menu/optional desktop shortcuts and
 does not delete application data on uninstall. It sets `ChangesAssociations=yes`,
 so install and uninstall end with a shell notification that makes Explorer
-refresh cached icons; an upgrade that changes the app icon updates existing shortcuts. An installer mutex held by the desktop
+refresh cached icons; an upgrade that changes the app icon updates existing shortcuts.
+Setup identifies upgrades by its own HKCU uninstall key and existing GUI executable,
+reuses Inno's saved path, language and desktop task, and bypasses interactive
+confirmation and finish pages. First installs keep the configuration wizard.
+Setup serializes installers and reports preparation, host shutdown, copying,
+shortcut creation and completion to its log and interactive progress callback.
+Only copying reports intermediate percentages, from Inno's progress counters.
+An installer mutex held by the desktop
 prevents replacement while it runs; it is not a cross-process
 single-instance or data lock (the desktop takes its own, §6.2). The browser keeps the extension host running
 and restarts it within seconds, so install and uninstall first rename the running `dj-digger-host.exe` aside,
@@ -3637,7 +3649,11 @@ They run automatically for changes to their inputs on main and pull requests, an
 Each platform checks its bundled runtime and installer before uploading the unsigned preview.
 The frozen runtime smoke
 checks that the packaged extension files and relay import, starts no browser, and
-the installer tests assert that `dj-digger-host` sits beside the GUI executable. User installation steps
+the installer tests assert that `dj-digger-host` sits beside the GUI executable.
+The Windows lifecycle check locks the host and GUI separately, tests recovery
+and browser reconnect, and recompiles the same recipe with an offline launch
+counter to check interactive upgrades, task and language retention, and restarts.
+User installation steps
 and per-app security-warning guidance live in `docs/installation.md`.
 
 On Windows x64, `scripts/update-install-windows.ps1` fast-forwards a clean branch to its

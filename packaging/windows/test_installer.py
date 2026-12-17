@@ -3,16 +3,21 @@ import ctypes
 import filecmp
 import json
 import os
+import re
+import shutil
 import struct
 import subprocess
 import sys
 import tempfile
 import threading
+import time
 from pathlib import Path
 
 # With an isolated config there is no app key, so a working host's first frame says the app is offline.
 READY = {'event': 'app-offline', 'canLaunch': True}
 BUNDLED_HOST = Path('dist/dj-digger/dj-digger-host.exe')
+UNINSTALL_KEY = (r'Software\Microsoft\Windows\CurrentVersion\Uninstall'
+                 r'\{0A2D7B4C-42B7-4C68-8A94-7032A35116D3}_is1')
 
 
 def start_host(executable, env, processes):
@@ -76,6 +81,73 @@ def unlock(handle):
     kernel32.CloseHandle(handle)
 
 
+def interactive_upgrades(root, env):
+    """Compile the same installer around a launch counter, never a network-capable GUI."""
+    import winreg
+
+    script = root / 'packaging/windows'
+    shutil.copytree('packaging/windows', script)
+    bundle = root / 'dist/dj-digger'
+    bundle.mkdir(parents=True)
+    (bundle / 'dj-digger-host.exe').write_bytes(b'host')
+    (bundle / 'payload.bin').write_bytes(bytes(1024 * 1024))
+    source = root / 'probe.cs'
+    source.write_text("""
+        class Probe {
+            static void Main() {
+                System.IO.File.AppendAllText(System.AppDomain.CurrentDomain.BaseDirectory + "starts", "1");
+            }
+        }
+    """, encoding='ascii')
+    compiler = Path(os.environ['WINDIR']) / 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
+    subprocess.run([compiler, '/target:winexe', f'/out:{bundle / "dj-digger-gui.exe"}', source], check=True)
+    subprocess.run(['build/desktop-tools/inno/ISCC.exe', '/Q', '/DAppVersion=1.2.3', f'/O{root}',
+                    '/Fprobe', script / 'installer.iss'], check=True)
+    installer = root / 'probe.exe'
+    destination = root / 'Upgrade fixture'
+    starts = destination / 'starts'
+    silent = ['/VERYSILENT', '/SUPPRESSMSGBOXES']
+
+    def run(phase, *options, launches=0):
+        log = root / f'{phase}.log'
+        if phase == 'legacy':
+            log = Path(env['XDG_DATA_HOME']) / 'dj-digger/updates/setup.log'
+            log.parent.mkdir(parents=True, exist_ok=True)
+        subprocess.run([installer, '/NORESTART', f'/LOG={log}', *options], env=env, check=True, timeout=90)
+        data = log.read_text(encoding='utf-8-sig', errors='replace')
+        assert data.count('DJD launching desktop') == launches, phase
+        events = re.findall(r'DJD stage=(\w+) progress=(-?\d+)', data)
+        assert [stage for stage, value in events if value == '100'] == [
+            'prepare', 'host', 'copy', 'shortcuts', 'finish'], events
+        assert any(stage == 'copy' and 0 < int(value) < 100 for stage, value in events), events
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, UNINSTALL_KEY, 0, winreg.KEY_READ | winreg.KEY_WOW64_64KEY) as handle:
+            assert Path(winreg.QueryValueEx(handle, 'Inno Setup: App Path')[0]) == destination
+            assert winreg.QueryValueEx(handle, 'Inno Setup: Language')[0] == 'polish'
+            assert 'desktopicon' in winreg.QueryValueEx(handle, 'Inno Setup: Deselected Tasks')[0]
+        if launches:
+            for _ in range(100):
+                if starts.exists() and starts.read_bytes():
+                    break
+                time.sleep(0.1)
+            assert starts.read_bytes() == b'1'
+            starts.unlink()
+        else:
+            assert not starts.exists()
+
+    run('fresh', *silent, f'/DIR={destination}', '/LANG=polish', '/MERGETASKS=!desktopicon')
+    wrong = root / 'not the installation'
+    assert subprocess.run([installer, *silent, '/NORESTART', '/DJDUPDATE=1', f'/DIR={wrong}'],
+                          env=env, timeout=90).returncode != 0
+    assert not wrong.exists() and not starts.exists()
+    run('silent', *silent, '/DJDUPDATE=1')
+    # No /SILENT, /LANG, /DIR, /TASKS, message suppression or input automation.
+    # Any blocking language, preferences, confirmation or finish dialog times out.
+    run('manual')
+    run('desktop', '/DJDUPDATE=1', launches=1)
+    run('legacy', launches=1)
+    subprocess.run([destination / 'unins000.exe', *silent, '/NORESTART'], env=env, check=True, timeout=90)
+
+
 def main():
     if sys.platform != 'win32' or os.environ.get('GITHUB_ACTIONS') != 'true':
         raise SystemExit('Run only on a disposable Windows GitHub Actions runner.')
@@ -92,7 +164,7 @@ def main():
         sentinel.parent.mkdir(parents=True)
         sentinel.write_text('preserve this data', encoding='utf-8')
         command = [str(installers[0].resolve()), '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART',
-                   '/TASKS=desktopicon', f'/DIR={destination}']
+                   '/LANG=english', '/TASKS=desktopicon', f'/DIR={destination}']
         processes, handle = [], None
 
         def install(phase, *, check=True):
@@ -121,6 +193,13 @@ def main():
 
             # Clean install: no host runs from the new folder, which is not an error.
             install('first-install')
+            assert_installed()
+            del command[4:]  # all upgrades restore the original folder, language and task selection
+            command.append('/DJDUPDATE=1')
+            handle = lock(host_path)
+            assert install('locked-host', check=False).returncode != 0
+            unlock(handle)
+            handle = None
             assert_installed()
             metadata, = (destination / '_internal').glob('dj_sc_digger-*.dist-info/METADATA')
 
@@ -155,6 +234,11 @@ def main():
             assert host.wait(timeout=30) is not None
             assert browser.refused, 'no restart attempt fell between parking the old host and copying the new'
             assert_installed()
+            import winreg
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, UNINSTALL_KEY, 0,
+                                winreg.KEY_READ | winreg.KEY_WOW64_64KEY) as key:
+                assert 'desktopicon' in winreg.QueryValueEx(key, 'Inno Setup: Selected Tasks')[0]
+                assert winreg.QueryValueEx(key, 'Inno Setup: Language')[0] == 'english'
             assert filecmp.cmp(host_path, BUNDLED_HOST, shallow=False)
             assert not stale.exists()
             assert len(list((destination / '_internal').glob('dj_sc_digger-*.dist-info'))) == 1
@@ -170,6 +254,7 @@ def main():
             assert not list(destination.glob('dj-digger-host.exe*'))
             assert sentinel.read_text(encoding='utf-8') == 'preserve this data'
             assert foreign.poll() is None, 'uninstall ended a same-named host from another folder'
+            interactive_upgrades(root, env)
         finally:
             if handle is not None:
                 unlock(handle)
