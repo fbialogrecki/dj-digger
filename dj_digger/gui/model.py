@@ -10,7 +10,7 @@ HEADERS = ('Status', 'Artist', 'Track name', 'Genre', 'BPM', 'Key', 'Year', 'Lab
 # Bulk status changes skip the row flash: a hundred rows lighting up is noise, not feedback.
 FLASH_LIMIT = 100
 # A played track is not decided on yet; the view mutes it, so the listening history still shows.
-STATUS_LABELS = {'new': 'New', 'played': 'Played', 'opened': '○ Opened', 'got': '✓ Got', 'skip': '✗ Skipped'}
+STATUS_LABELS = {'new': 'New', 'played': 'Played', 'opened': 'Opened', 'got': 'Owned', 'skip': 'Skipped'}
 # How a link category reads in the Stores column and on the store pills; the filter keeps the category.
 # Gates already read as their site (Hypeddit, ToneDen ...). The generic words are in the catalogs.
 STORE_LABELS = {'soundcloud': 'SoundCloud', 'no-link': 'No link', 'bandcamp': 'Bandcamp', 'beatport': 'Beatport',
@@ -256,11 +256,13 @@ class TrackModel(QAbstractTableModel):
         self._changed(stores)
 
     def store_counts(self):
-        counts = {}
+        counts, categories = {}, {}
         for row in self.rows:
-            for store in store_names(row):
+            for store, category in store_pairs(row):
                 counts[store] = counts.get(store, 0) + 1
-        return [dict(name=name, label=self.store_label(name), count=count) for name, count in sorted(counts.items(), key=lambda item: -item[1])]
+                categories[store] = category
+        return [dict(name=name, label=self.store_label(name), count=count, category=categories[name])
+                for name, count in sorted(counts.items(), key=lambda item: -item[1])]
 
     def summary(self):
         got = sum(r['status'] == 'got' for r in self.rows)

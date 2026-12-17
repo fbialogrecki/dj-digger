@@ -97,13 +97,6 @@
    "collapsed": true
   },
   {
-   "name": "check_updates",
-   "kind": "bool",
-   "label": "Check for desktop updates daily",
-   "hint": false,
-   "options": []
-  },
-  {
    "name": "default_artwork",
    "kind": "image",
    "label": "Default cover (tracks without artwork)",
@@ -120,29 +113,17 @@
   {
    "name": "previewThirty",
    "kind": "bool",
-   "label": "Start previews at 30 %",
+   "label": "Start previews at 30%",
    "hint": false,
    "options": []
   },
   {
    "name": "section_browser",
    "kind": "section",
-   "label": "Accounts and browser",
+   "label": "Accounts",
    "hint": false,
    "options": [],
    "collapsed": true
-  },
-  {
-   "name": "playlist_sync",
-   "kind": "choice",
-   "label": "SoundCloud playlist sync",
-   "hint": false,
-   "options": [
-    "",
-    "ask",
-    "auto",
-    "off"
-   ]
   },
   {
    "name": "connections",
@@ -150,6 +131,18 @@
    "label": "",
    "hint": false,
    "options": []
+  },
+  {
+   "name": "playlist_sync",
+   "kind": "choice",
+   "label": "SoundCloud playlist sync",
+   "hint": true,
+   "options": [
+    "",
+    "ask",
+    "auto",
+    "off"
+   ]
   },
   {
    "name": "browser_status",
@@ -239,39 +232,46 @@
   {
    "name": "section_folders",
    "kind": "section",
-   "label": "Library folders (advanced)",
+   "label": "Library folders",
    "hint": false,
    "options": [],
    "collapsed": true
   },
   {
    "name": "scan_directories",
-   "kind": "multiline",
-   "label": "Scan folders (one per line)",
+   "kind": "folders",
+   "label": "Scan folders",
    "hint": true,
    "options": []
   },
   {
    "name": "pinned_directories",
-   "kind": "multiline",
-   "label": "Pinned folders (one per line)",
+   "kind": "folders",
+   "label": "Pinned folders",
    "hint": true,
    "options": []
   },
   {
    "name": "hidden_directories",
-   "kind": "multiline",
-   "label": "Hidden folders (one per line)",
+   "kind": "folders",
+   "label": "Hidden folders",
    "hint": true,
    "options": []
   },
   {
    "name": "section_diagnostics",
    "kind": "section",
-   "label": "Diagnostics",
+   "label": "Updates and diagnostics",
    "hint": false,
    "options": [],
    "collapsed": true
+  },
+  {
+   "name": "check_updates",
+   "kind": "bool",
+   "label": "Check for desktop updates daily",
+   "hint": false,
+   "options": []
   },
   {
    "name": "log_level",

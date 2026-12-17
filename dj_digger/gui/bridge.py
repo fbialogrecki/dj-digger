@@ -21,7 +21,7 @@ from PySide6.QtCore import (
     Signal,
     Slot,
 )
-from PySide6.QtGui import QGuiApplication
+from PySide6.QtGui import QGuiApplication, QKeySequence
 
 from .. import __version__
 from ..paths import config_dir
@@ -416,8 +416,11 @@ class Bridge(QObject):
                 self._message = ''
         elif kind in ('error', 'message'):
             self._message, self._level = self.tr(values['text']), kind if kind == 'error' else 'info'
-            if 'args' in values:
-                self._message = self._message.format(*values['args'])
+            args = list(values.get('args', ()))
+            if 'shortcut' in values:  # shown as the menu shows it: Strg+Z in German, ⌘Z on macOS
+                args.append(QKeySequence(values['shortcut']).toString(QKeySequence.SequenceFormat.NativeText))
+            if args:
+                self._message = self._message.format(*args)
             self.notice.emit(self._message, self._level)
         elif kind == 'question':
             values['info'] = values.get('ok') == 'Close'
@@ -426,6 +429,8 @@ class Bridge(QObject):
             for item in values['fields']:
                 item['label'] = self.tr(item['label'])
                 item['hint'] = self.tr(item.get('hint', ''))
+                if 'dangerHint' in item:
+                    item['dangerHint'] = self.tr(item['dangerHint'])
                 # An option may carry arguments for its label after it: [value, label, *args].
                 item['options'] = [[value, self.tr(label).format(*args) if args else self.tr(label)]
                                    for value, label, *args in item.get('options', [])]

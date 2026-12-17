@@ -259,7 +259,8 @@ def test_every_control_of_the_old_dialog_shows_in_exactly_one_category(ui, tmp_p
     for category in sections:
         ui.qml(f'dialog.category = "{category}"')
         visible = {name for name in owner if ui.controls(name)}
-        assert visible == {name for name in owner if owner[name] == category and name != 'artwork_crop'}
+        # The browser status reads inside the Accounts connection rows, not as a row of its own.
+        assert visible == {name for name in owner if owner[name] == category and name not in ('artwork_crop', 'browser_status')}
     # Gates and carts keeps its consent text under the heading.
     ui.qml('dialog.category = "section_gates"')
     assert any('follow, like, repost or comment' in c.property('text') for c in ui.controls('section_gates'))
@@ -346,15 +347,12 @@ def test_a_rejected_save_opens_the_field_in_its_category_with_focus_and_keeps_dr
     ui.tab_to('user_email')
     ui.type('not-an-email')
     ui.category('section_folders')
-    ui.tab_to('scan_directories')
-    ui.key(Qt.Key_End, Qt.ControlModifier)
-    ui.key(Qt.Key_Return)  # a new line, not a save
     second = str(tmp_path / 'second-music-folder')
-    ui.type(second)
-    assert ui.qml('dialog.visible')
+    ui.qml(f'dialog.setLines("scan_directories", dialog.lines("scan_directories").concat(["{second}"]))')  # as Add folder… does
+    assert ui.qml('dialog.visible') and ui.item('removeFolder-scan_directories-1').isVisible()
     ui.category('section_diagnostics')
     ui.key(Qt.Key_Return)  # from the list Enter goes into the panel
-    assert ui.qml('dialog.visible') and ui.focus() == 'field-log_level'
+    assert ui.qml('dialog.visible') and ui.focus() == 'field-check_updates'
     seen = len(ui.questions)
     ui.press_ok()  # saved from Diagnostics; the mistake is in Gates and carts
     assert ui.wait(lambda: len(ui.questions) > seen and ui.qml('dialog.opened'))
@@ -369,8 +367,7 @@ def test_a_rejected_save_opens_the_field_in_its_category_with_focus_and_keeps_dr
     assert 0 <= focused.mapToItem(panel, 0, 0).y() < panel.height()  # scrolled into view
     assert ui.qml('dialogScroll.contentItem.contentY') == 0, 'the message above stays in view when the field fits'
     ui.category('section_folders')
-    [area] = [c for c in ui.controls('scan_directories') if c.inherits('QQuickTextArea')]
-    assert area.property('text').endswith('\n' + second)
+    assert ui.qml('dialog.lines("scan_directories").slice(-1)[0]') == second
     ui.category('section_gates')
     ui.tab_to('user_email')
     ui.key(Qt.Key_A, Qt.ControlModifier)
@@ -419,7 +416,7 @@ def test_keyboard_at_the_minimum_window_size(ui):
     ui.key(Qt.Key_Up)
     assert ui.qml('dialog.category') == 'section_player'
     ui.key(Qt.Key_Tab)
-    assert ui.focus() == 'field-check_updates'
+    assert ui.focus() == 'field-default_artwork'
     ui.key(Qt.Key_Backtab, Qt.ShiftModifier)
     assert ui.focus() == 'preferenceCategories'
     ui.key(Qt.Key_Down)
@@ -461,12 +458,11 @@ def test_a_long_signed_in_name_keeps_the_german_sign_out_readable_inside_its_but
     ui.open()
     ui.category('section_browser')
     ui.settle()
-    button, panel = ui.item('soundCloudConnection'), ui.qml('dialogScroll')
-    label = button.property('contentItem')
-    assert label.property('text') == 'Angemeldet als ' + 'W' * 32 + ' — Abmelden…'
+    button, panel, label = ui.item('soundCloudConnection'), ui.qml('dialogScroll'), ui.item('soundCloudStatus')
+    assert button.property('text') == 'Abmelden…' and label.property('text') == 'Angemeldet als ' + 'W' * 32
     assert shown(button, panel), (button.mapToItem(panel, button.width(), 0).x(), panel.width())
-    assert shown(label, button) and label.property('contentWidth') <= label.width() + 1 and not label.property('truncated')
-    assert label.property('lineCount') > 1  # wrapped, every word on show
+    # The name wraps beside the button, every word on show.
+    assert shown(label, panel) and label.property('contentWidth') <= label.width() + 1 and not label.property('truncated')
     ui.tab_to('connections')
     ui.key(Qt.Key_Escape)
 
@@ -503,9 +499,9 @@ def test_long_translations_fit_the_minimum_window(ui, language):
         assert not label.property('truncated') and delegate.width() <= ui.qml('categoryList.width') + 1
     ui.qml('dialog.category = "section_browser"')
     ui.settle()
-    sign_in = ui.item('soundCloudConnection')
-    row = sign_in.parentItem().childItems()[-1]
-    assert row.inherits('QQuickRowLayout') and row.mapToItem(ui.qml('dialogScroll'), row.width(), 0).x() <= ui.qml('dialogScroll.width') + 1
+    for name in ('soundCloudConnection', 'connectBrowser'):
+        button = ui.item(name)
+        assert button.mapToItem(ui.qml('dialogScroll'), button.width(), 0).x() <= ui.qml('dialogScroll.width') + 1, name
     ui.key(Qt.Key_Escape)
 
 

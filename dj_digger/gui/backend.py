@@ -822,6 +822,9 @@ class Backend:
         await self.io(self.services.state.set_many, [(key, status) for key, _ in previous])
         self.undo.append(previous)
         self.send_statuses(key for key, _ in previous)
+        if previous:
+            # Said once in a toast, with the key that takes it back.
+            self.send('message', {'text': MARKED[status], 'args': [len(previous)], 'shortcut': 'Ctrl+Z'})
 
     async def action_undo(self, values):
         if self.undo:
@@ -1365,14 +1368,18 @@ class Backend:
             best_profile(decks, answer['format'])
             # A copy: a retry re-opens the dialog with the ticked groups, not deck names.
             return dict(answer, decks=decks)
+        # Mode first: it decides whether a destination is asked for; Replace turns Export red.
         return await self.form(
-            'Export audio', 'Auto chooses a format supported by every selected deck. Compatible MP3 and AAC files keep their original encoding.',
-            [field('decks', 'Decks', [str(index) for index, group in enumerate(DECK_GROUPS) if set(group) & set(config.export_decks)],
-                   'checks', [(str(index), ', '.join(group)) for index, group in enumerate(DECK_GROUPS)]),
+            'Export audio', '',
+            [dict(field('mode', 'Mode', 'copy', 'segment', [['copy', 'Copy'], ['replace', 'Replace originals']]),
+                  danger='replace', dangerHint='Overwrites the files in place. This cannot be undone.'),
+             dict(field('folder', 'Destination folder', kind='folder'), requires='mode', requiresValue='copy'),
+             # A non-breaking hyphen keeps a model name such as OPUS-QUAD on one line.
+             field('decks', 'Decks', [str(index) for index, group in enumerate(DECK_GROUPS) if set(group) & set(config.export_decks)],
+                   'checks', [(str(index), ', '.join(group).replace('-', '\u2011')) for index, group in enumerate(DECK_GROUPS)]),
              field('format', 'Output format', 'auto', 'choice',
-                   [[fmt, fmt.upper() if fmt != 'auto' else 'Auto'] for fmt in ('auto', 'wav', 'aiff', 'flac', 'mp3')]),
-             field('folder', 'Destination folder (Copy only)', kind='folder'),
-             field('mode', 'Mode', 'copy', 'choice', [['copy', 'Copy'], ['replace', 'Replace originals']]),
+                   [[fmt, fmt.upper() if fmt != 'auto' else 'Auto'] for fmt in ('auto', 'wav', 'aiff', 'flac', 'mp3')],
+                   hint='Auto chooses a format supported by every selected deck. Compatible MP3 and AAC files keep their original encoding.'),
              field('recursive', 'Include subfolders', False, 'bool')], validate, ok='Export')
 
     async def export_paths(self, tracks, folder, values, answer, cancel, *, access=None):
@@ -1752,18 +1759,18 @@ class Backend:
         if config.browser and not any(config.browser == value for value, _ in choices):
             # Kept as saved, not quietly replaced: it may be back on another day or computer.
             browsers.append([config.browser, '{0} (not available on this computer)', config.browser])
-        accounts_section = section('section_browser', 'Accounts and browser', collapsed=True)
+        accounts_section = section('section_browser', 'Accounts', collapsed=True)
         browser_status = field('browser_status', 'Browser automation', kind='note')
         fields = [
             *([section('section_appearance', 'Appearance', collapsed=True), *appearance] if appearance else []),
             section('section_player', 'Playback', collapsed=True),
-            field('check_updates', 'Check for desktop updates daily', config.check_updates, 'bool'),
             field('default_artwork', 'Default cover (tracks without artwork)', config.default_artwork, 'image'),
             field('artwork_crop', 'Drag to position the cover', config.artwork_crop, 'crop'),
-            field('previewThirty', 'Start previews at 30 %', values.get('previewThirty') is True, 'bool'),
+            field('previewThirty', 'Start previews at 30%', values.get('previewThirty') is True, 'bool'),
             accounts_section,
+            # The connection rows carry the extension's state from the note they name.
+            field('connections', '', 'browser_status', kind='connections'),
             playlist_sync_field(config.playlist_sync),
-            field('connections', '', kind='connections'),
             browser_status,
             field('browser', 'Open links in', config.browser, 'choice', browsers,
                   hint='Store and artist links open here. SoundCloud sign-in, gates and carts open in the browser '
@@ -1788,15 +1795,17 @@ class Backend:
             field('cart_version', 'Track version to add to the cart', config.cart_version, 'choice',
                   [['extended', 'Extended Mix'], ['original', 'Original Mix']],
                   hint='Used when a track names no version and its release has both an Original Mix and an Extended Mix.'),
-            section('section_folders', 'Library folders (advanced)', collapsed=True),
-            field('scan_directories', 'Scan folders (one per line)', '\n'.join(config.scan_directories), 'multiline',
+            # One path per line underneath, shown as a list with Add folder… and a remove button per row.
+            section('section_folders', 'Library folders', collapsed=True),
+            field('scan_directories', 'Scan folders', '\n'.join(config.scan_directories), 'folders',
                   hint='Where dj-digger looks for music you already have.'),
-            field('pinned_directories', 'Pinned folders (one per line)', pin_text, 'multiline',
+            field('pinned_directories', 'Pinned folders', pin_text, 'folders',
                   hint='Listed under Folders in the sidebar.'),
-            field('hidden_directories', 'Hidden folders (one per line)', '\n'.join(config.hidden_directories), 'multiline',
+            field('hidden_directories', 'Hidden folders', '\n'.join(config.hidden_directories), 'folders',
                   hint='Left out of the folder tree.'),
-            section('section_diagnostics', 'Diagnostics', collapsed=True),
-            field('log_level', 'Log level', config.log_level, 'choice', [[name, name] for name in LOG_LEVELS])]
+            section('section_diagnostics', 'Updates and diagnostics', collapsed=True),
+            field('check_updates', 'Check for desktop updates daily', config.check_updates, 'bool'),
+            field('log_level', 'Log level', config.log_level, 'choice', [[name, LOG_LEVEL_LABELS[name]] for name in LOG_LEVELS])]
         await self.action_account({})
         while True:
             status, status_args = self.browser_status()
@@ -3377,7 +3386,8 @@ def playlist_sync_field(mode):
     options = list(PLAYLIST_SYNC_MODES.items())
     if not mode:
         options.insert(0, ('', 'Choose on first addition'))
-    return field('playlist_sync', 'SoundCloud playlist sync', mode, 'choice', options)
+    return field('playlist_sync', 'SoundCloud playlist sync', mode, 'choice', options,
+                 hint='Whether tracks you add here to a playlist of yours also go into it on SoundCloud.')
 
 
 def soundcloud_set_source(source):
@@ -3392,6 +3402,11 @@ def soundcloud_playlist_track(track):
             and bool(soundcloud_track_url(track.permalink_url)))
 
 
+MARKED = {GOT: 'Marked as Owned: {0} · {1} undoes it', SKIP: 'Marked as Skipped: {0} · {1} undoes it',
+          NEW: 'Status reset: {0} · {1} undoes it'}
+# The saved level stays a logging name; people read what it records.
+LOG_LEVEL_LABELS = {'CRITICAL': 'Critical errors only', 'ERROR': 'Errors only', 'WARNING': 'Warnings and errors',
+                    'INFO': 'Normal', 'DEBUG': 'Detailed (for bug reports)'}
 DISPLAY_KINDS = frozenset({'note', 'path', 'copy', 'section', 'connections'})
 
 

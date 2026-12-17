@@ -259,11 +259,11 @@ def test_qml_table_keyboard_drag_density_and_now_playing(app, tmp_path, monkeypa
         assert bridge.table.keys() == ['0', '1']
         # Press on one row and drag to another: the rows between are selected.
         x = qml('table.columnWidth(0) + table.columnWidth(1) + 40')
-        start = table.mapToScene(QPointF(x, 34 * 4 + 17)).toPoint()
-        end = table.mapToScene(QPointF(x, 34 * 7 + 17)).toPoint()
+        start = table.mapToScene(QPointF(x, qml('rowHeight') * 4.5)).toPoint()
+        end = table.mapToScene(QPointF(x, qml('rowHeight') * 7.5)).toPoint()
         QTest.mousePress(window, Qt.LeftButton, pos=start)
         assert bridge.table.keys() == ['4']
-        QTest.mouseMove(window, table.mapToScene(QPointF(x, 34 * 5 + 17)).toPoint())
+        QTest.mouseMove(window, table.mapToScene(QPointF(x, qml('rowHeight') * 5.5)).toPoint())
         QTest.mouseMove(window, end)
         QTest.mouseRelease(window, Qt.LeftButton, pos=end)
         assert bridge.table.keys() == ['4', '5', '6', '7'] and qml('table.keyboardRow') == 7
@@ -273,7 +273,7 @@ def test_qml_table_keyboard_drag_density_and_now_playing(app, tmp_path, monkeypa
         assert qml('table.keyboardRow') == 7 + page
         window.setProperty('compactRows', True)
         settle()
-        assert qml('table.rowHeight') == 26 and qml('table.pageRows') > page
+        assert qml('table.rowHeight') == 24 and qml('table.pageRows') > page
         # The loaded track's row carries the bar; the play state sits in a fixed slot before the name.
         bridge.receive('audio', dict(key='0', title='Track 0', playing=True, duration=180, position=3))
         qml('table.contentY = 0')
@@ -341,7 +341,10 @@ def test_autosize_follows_the_field_across_moves_and_restarts(app, tmp_path, mon
             QTest.qWait(80)
             assert qml('columnOrder[0]') == 12
             assert qml('table.columnWidth(0)') < qml('table.columnWidth(1)')  # # and Status
-            assert qml('table.columnWidth(3)') >= qml('cellMetrics.advanceWidth("W".repeat(95)) + 52') > 600
+            # A title wider than the room elides instead of pushing the other columns away: it takes what
+            # they leave, down to 240 px (here they already fill the narrow test window).
+            assert qml('cellMetrics.advanceWidth("W".repeat(95)) + 52') > 600
+            assert qml('table.columnWidth(3)') == 240
             artist = int(qml('columnOrder.indexOf(1)'))
             if restart:
                 assert qml(f'table.columnWidth({artist})') == 211

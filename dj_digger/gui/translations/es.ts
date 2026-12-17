@@ -500,10 +500,6 @@
       <translation>Restaurar pistas quitadas…</translation>
     </message>
     <message>
-      <source>Sign in to SoundCloud…</source>
-      <translation>Iniciar sesión en SoundCloud…</translation>
-    </message>
-    <message>
       <source>Search artist, title, genre, tag or label</source>
       <translation>Buscar artista, título, género, etiqueta o sello</translation>
     </message>
@@ -660,22 +656,6 @@
       <translation>Filas compactas</translation>
     </message>
     <message>
-      <source>Signed in as %1 — Sign out…</source>
-      <translation>Sesión iniciada como %1 — Cerrar sesión…</translation>
-    </message>
-    <message>
-      <source>Signed in — Sign out…</source>
-      <translation>Sesión iniciada — Cerrar sesión…</translation>
-    </message>
-    <message>
-      <source>Connected: %1 — Disconnect…</source>
-      <translation>Conectado: %1 — Desconectar…</translation>
-    </message>
-    <message>
-      <source>No browser connected</source>
-      <translation>Ningún navegador conectado</translation>
-    </message>
-    <message>
       <source>Open data folder</source>
       <translation>Abrir carpeta de datos</translation>
     </message>
@@ -734,10 +714,6 @@
     <message>
       <source>Clear search</source>
       <translation>Borrar búsqueda</translation>
-    </message>
-    <message>
-      <source>Tracks the filters leave, of all tracks in this view</source>
-      <translation>Pistas que dejan los filtros, del total de pistas de esta vista</translation>
     </message>
     <message>
       <source>All statuses</source>
@@ -998,6 +974,57 @@
     <message>
       <source>Sync with SoundCloud…</source>
       <translation>Sincronizar con SoundCloud…</translation>
+    </message>
+    <message>
+      <source>Not signed in</source>
+      <translation>Sin iniciar sesión</translation>
+    </message>
+    <message>
+      <source>Signed in as %1</source>
+      <translation>Sesión iniciada como %1</translation>
+    </message>
+    <message>
+      <source>Signed in</source>
+      <translation>Sesión iniciada</translation>
+    </message>
+    <message>
+      <source>Sign out…</source>
+      <translation>Cerrar sesión…</translation>
+    </message>
+    <message>
+      <source>Sign in…</source>
+      <translation>Iniciar sesión…</translation>
+    </message>
+    <message>
+      <source>Browser</source>
+      <translation>Navegador</translation>
+    </message>
+    <message>
+      <source>Disconnect…</source>
+      <translation>Desconectar…</translation>
+    </message>
+    <message>
+      <source>Connect another browser…</source>
+      <translation>Conectar otro navegador…</translation>
+    </message>
+    <message>
+      <source>Remove %1</source>
+      <translation>Quitar %1</translation>
+    </message>
+    <message>
+      <source>No folders yet.</source>
+      <translation>Aún no hay carpetas.</translation>
+    </message>
+    <message>
+      <source>Show tracks by store</source>
+      <translation>Mostrar pistas por tienda</translation>
+    </message>
+    <message numerus="yes">
+      <source>%n stores</source>
+      <translation>
+        <numerusform>%n tienda</numerusform>
+        <numerusform>%n tiendas</numerusform>
+      </translation>
     </message>
   </context>
   <context>
@@ -1267,8 +1294,8 @@
       <translation>Eliminar playlist</translation>
     </message>
     <message>
-      <source>Destination folder (Copy only)</source>
-      <translation>Carpeta de destino (solo Copiar)</translation>
+      <source>Destination folder</source>
+      <translation>Carpeta de destino</translation>
     </message>
     <message>
       <source>Include subfolders</source>
@@ -1355,12 +1382,12 @@
       <translation>Restaurar pistas quitadas</translation>
     </message>
     <message>
-      <source>Scan folders (one per line)</source>
-      <translation>Carpetas que escanear (una por línea)</translation>
+      <source>Scan folders</source>
+      <translation>Carpetas que escanear</translation>
     </message>
     <message>
-      <source>Pinned folders (one per line)</source>
-      <translation>Carpetas fijadas (una por línea)</translation>
+      <source>Pinned folders</source>
+      <translation>Carpetas fijadas</translation>
     </message>
     <message>
       <source>Gate comments (one per line)</source>
@@ -1519,8 +1546,8 @@
       <translation>Selecciona el archivo original en lugar de un enlace simbólico</translation>
     </message>
     <message>
-      <source>Hidden folders (one per line)</source>
-      <translation>Carpetas ocultas (una por línea)</translation>
+      <source>Hidden folders</source>
+      <translation>Carpetas ocultas</translation>
     </message>
     <message>
       <source>Connect browser</source>
@@ -1719,8 +1746,8 @@
       <translation>Reproductor</translation>
     </message>
     <message>
-      <source>Library folders (advanced)</source>
-      <translation>Carpetas de la biblioteca (avanzado)</translation>
+      <source>Library folders</source>
+      <translation>Carpetas de la biblioteca</translation>
     </message>
     <message>
       <source>Where dj-digger looks for music you already have.</source>
@@ -1887,8 +1914,8 @@
       <translation>Pega un enlace de perfil como https://soundcloud.com/your-name</translation>
     </message>
     <message>
-      <source>Accounts and browser</source>
-      <translation>Cuentas y navegador</translation>
+      <source>Accounts</source>
+      <translation>Cuentas</translation>
     </message>
     <message>
       <source>Also create on SoundCloud</source>
@@ -2139,7 +2166,7 @@
       <translation>Reproducción</translation>
     </message>
     <message>
-      <source>Start previews at 30 %</source>
+      <source>Start previews at 30%</source>
       <translation>Empezar las escuchas al 30 %</translation>
     </message>
     <message>
@@ -2458,6 +2485,50 @@
       <source>Removed from SoundCloud: {0}</source>
       <translation>Quitadas de SoundCloud: {0}</translation>
     </message>
+    <message>
+      <source>Updates and diagnostics</source>
+      <translation>Actualizaciones y diagnóstico</translation>
+    </message>
+    <message>
+      <source>Critical errors only</source>
+      <translation>Solo errores críticos</translation>
+    </message>
+    <message>
+      <source>Errors only</source>
+      <translation>Solo errores</translation>
+    </message>
+    <message>
+      <source>Warnings and errors</source>
+      <translation>Avisos y errores</translation>
+    </message>
+    <message>
+      <source>Normal</source>
+      <translation>Normal</translation>
+    </message>
+    <message>
+      <source>Detailed (for bug reports)</source>
+      <translation>Detallado (para informes de errores)</translation>
+    </message>
+    <message>
+      <source>Whether tracks you add here to a playlist of yours also go into it on SoundCloud.</source>
+      <translation>Si las pistas que añades aquí a una de tus playlists también entran en ella en SoundCloud.</translation>
+    </message>
+    <message>
+      <source>Overwrites the files in place. This cannot be undone.</source>
+      <translation>Sobrescribe los archivos en su sitio. No se puede deshacer.</translation>
+    </message>
+    <message>
+      <source>Marked as Owned: {0} · {1} undoes it</source>
+      <translation>Marcadas como conseguidas: {0} · {1} lo deshace</translation>
+    </message>
+    <message>
+      <source>Marked as Skipped: {0} · {1} undoes it</source>
+      <translation>Marcadas como omitidas: {0} · {1} lo deshace</translation>
+    </message>
+    <message>
+      <source>Status reset: {0} · {1} undoes it</source>
+      <translation>Estado restablecido: {0} · {1} lo deshace</translation>
+    </message>
   </context>
   <context>
     <name>TrackModel</name>
@@ -2518,16 +2589,16 @@
       <translation>Reproducida</translation>
     </message>
     <message>
-      <source>○ Opened</source>
-      <translation>○ Abierta</translation>
+      <source>Opened</source>
+      <translation>Abierta</translation>
     </message>
     <message>
-      <source>✓ Got</source>
-      <translation>✓ La tengo</translation>
+      <source>Owned</source>
+      <translation>Conseguida</translation>
     </message>
     <message>
-      <source>✗ Skipped</source>
-      <translation>✗ Omitida</translation>
+      <source>Skipped</source>
+      <translation>Omitida</translation>
     </message>
     <message>
       <source>✗ Failed</source>
