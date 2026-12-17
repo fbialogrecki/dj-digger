@@ -52,6 +52,8 @@ def find_gate_url(records: list[LinkRecord]) -> str | None:
 def acquisition_download_link(track: Track, records: list[LinkRecord]) -> str | None:
     """Keep unexpanded purchase links in the download phase, even beside a store; never a smart link."""
 
+    if track.provider != "soundcloud":
+        return None
     return find_gate_url(records) or next(
         (url for url in links_module.hub_links(track) if links_module.store_for_url(url) != "smartlink"),
         None,
@@ -170,7 +172,7 @@ def _finished_in_browser(url: str | None) -> bool:
 def downloadable(track: Track, gate_url: str | None) -> bool:
     """Whether there is anything to fetch: a free download, a direct file or a gate."""
 
-    return bool(track.free_download or gate_url or track.has_direct_download)
+    return track.provider == "soundcloud" and bool(track.free_download or gate_url)
 
 
 def _gate_failure_group(error: Exception) -> str:
@@ -412,6 +414,8 @@ class DownloadWorkflow:
         ) if self.acquire else None
         try:
             check_cancelled(self.handle.cancel)
+            if track.provider != "soundcloud":
+                return track, url, "no_download", None, False
             url, changed = self.normalise(track, url)
             check_cancelled(self.handle.cancel)
             if not downloadable(track, url):

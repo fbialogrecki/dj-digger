@@ -210,7 +210,8 @@ def test_qml_menu_bar(app, tmp_path, monkeypatch):
         settle()
         account = find(window.contentItem(), 'soundCloudConnection')
         status = find(window.contentItem(), 'statusMessage')
-        assert account is not None and account.property('text') == 'Signed in as digger — Sign out…'
+        detail = find(window.contentItem(), 'soundCloudStatus')
+        assert account is not None and account.property('text') == 'Sign out…' and detail.property('text') == 'Signed in as digger'
         assert not account.isEnabled() and status.property('text') == 'Signing in'
         bridge.receive('busy', {'value': False, 'text': ''})
         assert account.isEnabled() and status.property('text') == ''

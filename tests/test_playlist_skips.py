@@ -1,0 +1,165 @@
+import json
+import sqlite3
+from contextlib import closing
+
+import pytest
+
+from dj_digger import schema
+from dj_digger.models import GOT, NEW, OPENED, PLAYED, SKIP, Crate, Track
+from dj_digger.services.collection import CollectionService
+from dj_digger.services.library import LibraryService
+from dj_digger.state import FileMatch, TrackState
+
+
+def test_scoped_skip_path_undo_and_stale_scan(tmp_path):
+    path = tmp_path / "db"
+    state = TrackState(path)
+    state.set_local_file("one", "old.wav")
+    skip = state.set_many([("one", SKIP)] * 2, "A")
+    assert len(skip) == 1
+    assert state.get("one", "A") == SKIP and state.get("one", "B") == GOT
+    observed = state.observe_file("one")
+    assert observed.path == "old.wav"
+    got = state.set_many([("one", GOT)], "A", files={"one": "mine.wav"}, revisions={"one": observed.revision})
+    assert state.get("one", "A") == GOT and state.observe_file("one").manual
+    assert not state.set_many([("one", GOT)], "A", files={"one": "late.wav"}, revisions={"one": observed.revision})
+    state.db.close()
+    state = TrackState(path)
+    current = state.observe_file("one")
+    assert current.manual and current.path == "mine.wav"
+    state.apply_file_matches([FileMatch("one", None, False, True, current.revision)])
+    assert state.local_file("one") == "mine.wav"
+    assert LibraryService(state).match_tracks([Track("T", "", id="one")], None) == {"one": "mine.wav"}
+    state.undo(got)
+    assert state.get("one", "A") == SKIP and state.local_file("one") == "old.wav"
+    state.undo(skip)
+    assert state.get("one", "A") == GOT and not state.observe_file("one").manual
+    state.set("one", SKIP, "B")
+    state.set("one", NEW, "B")
+    assert state.get("one", "B") == GOT and state.local_file("one") == "old.wav"
+    reset = state.reset_global(["one"], "A")
+    assert state.get("one", "B") == NEW and state.local_file("one") == "old.wav"
+    state.undo(reset)
+    detach = state.detach(["one"], "B")
+    assert state.get("one", "A") == GOT and state.local_file("one") is None
+    state.undo(detach)
+    assert state.local_file("one") == "old.wav"
+
+
+def test_skip_not_replaced_by_automatic_marks_or_late_undo(tmp_path):
+    state = TrackState(tmp_path / "db")
+    state.set("one", SKIP, "A")
+    assert not state.mark_played("one", "A")
+    state.mark_opened("one", "A")
+    assert state.get("one", "B") == NEW
+    assert state.mark_played("one", "B")
+    assert state.get("one", "A") == SKIP and state.get("one", "B") == PLAYED
+    state.mark_opened("one", "B")
+    state.set("one", NEW, "A")
+    assert state.get("one", "A") == OPENED
+    change = state.set("one", GOT, "A")
+    state.set_many([("one", GOT)], "B", files={"one": "later.wav"})
+    assert not state.undo(change)
+    assert state.local_file("one") == "later.wav"
+
+
+def test_alias_upgrade_reimport_and_same_title(tmp_path):
+    path = tmp_path / "db"
+    state = TrackState(path)
+    db = state.db
+    service = CollectionService(lambda: db)
+    track = Track("One", "https://soundcloud.com/a/one", id=1)
+    old = service.remember(Crate("legacy", [track], "DJ"))
+    state.set(track.key, SKIP, old.scope)
+    refreshed = service.remember(Crate("legacy", [track], "DJ", provider_id=42))
+    assert state.get(track.key, refreshed.scope) == SKIP
+    db.delete_crate(old.source)
+    db.close()
+    state = TrackState(path)
+    db = state.db
+    restored = service.remember(Crate("changed", [track], "DJ", provider_id=42))
+    other = service.remember(Crate("different", [track], "DJ", provider_id=43))
+    assert state.get(track.key, restored.scope) == SKIP and state.get(track.key, other.scope) == NEW
+
+
+def test_atomic_rollback_does_not_publish_decisions(tmp_path, monkeypatch):
+    state = TrackState(tmp_path / "db")
+    state.set("one", SKIP, "A")
+    original = state.db.set_track_state
+
+    def fail(key, status, path):
+        if key == "two":
+            raise OSError("rollback")
+        original(key, status, path)
+
+    monkeypatch.setattr(state.db, "set_track_state", fail)
+    with pytest.raises(OSError):
+        state.set_many([("one", GOT), ("two", GOT)], "A", files={"one": "file.wav"})
+    state.db.close()
+    for current in (state, TrackState(tmp_path / "db")):
+        assert current.get("one", "A") == SKIP and current.get("two", "A") == NEW
+        assert current.local_file("one") is None
+
+
+@pytest.mark.parametrize("version", range(6))
+def test_direct_migration_with_wal_and_local_members(tmp_path, version):
+    path = tmp_path / "db"
+    with closing(sqlite3.connect(path, isolation_level=None)) as writer:
+        writer.execute("PRAGMA journal_mode=WAL")
+        for statements in (schema.DDL, (), schema.MEDIA_DDL, schema.WAVEFORM_DDL,
+                           schema.PLAYLIST_DDL, schema.COPY_DDL)[:version + 1]:
+            for statement in statements:
+                writer.execute(statement)
+        writer.execute(f"PRAGMA user_version={version}")
+        writer.executemany("INSERT INTO track_states VALUES(?, 'skip', 'now')",
+                           [(key,) for key in ("1", "2", "local:x", "orphan")])
+        for source in ("A", "B"):
+            raw = json.dumps({"source": source, "tracks": [{"id": 1}, {"id": 1}]})
+            writer.execute("INSERT INTO crates VALUES(?, 'T', 'now', ?)", (source, raw))
+        if version >= 2:
+            writer.execute("INSERT INTO playlist_aliases VALUES('42','A')")
+            writer.execute("INSERT INTO media_files(id,path,signature) VALUES('x','file.wav','[1,2]')")
+            writer.execute("INSERT INTO local_playlist_items VALUES('B',0,'x')")
+        if version >= 4:
+            writer.execute("INSERT INTO local_playlist_soundcloud_items VALUES('B',1,'2','{}')")
+        before = list(writer.iterdump())
+        state = TrackState(path)
+        assert writer.execute("PRAGMA user_version").fetchone()[0] == 6
+        assert state.get("1", "A") == state.get("1", "B") == SKIP
+        assert state.get("1", "C") == NEW and state.get("orphan") == SKIP
+        assert state.get("local:x") == SKIP and state.get("local:x", "A") == NEW
+        if version >= 2:
+            assert state.get("local:x", "B") == state.get("1", "soundcloud:42") == SKIP
+        if version >= 4:
+            assert state.get("2", "B") == SKIP and state.get("2", "A") == NEW
+        with closing(sqlite3.connect(next((tmp_path / "backups").glob("*.db")))) as saved:
+            assert list(saved.iterdump()) == before
+
+
+def test_skip_undo_preserves_newer_global_result(tmp_path):
+    state = TrackState(tmp_path / "db")
+    decision = state.set("1", SKIP, "A")
+    state.set_many([("1", GOT)], "B", files={"1": "new.wav"})
+    state.undo(decision)
+    assert state.get("1", "A") == GOT and state.local_file("1") == "new.wav"
+
+
+def test_v6_failure_rolls_back_skip_migration(tmp_path, monkeypatch):
+    path = tmp_path / "db"
+    with closing(sqlite3.connect(path, isolation_level=None)) as writer:
+        for sql in schema.DDL + schema.MEDIA_DDL + schema.WAVEFORM_DDL + schema.PLAYLIST_DDL + schema.COPY_DDL:
+            writer.execute(sql)
+        writer.execute("PRAGMA user_version=5")
+        writer.execute("INSERT INTO track_states VALUES('local:1','skip','now')")
+        before = list(writer.iterdump())
+        migrate = schema.migrate_skips
+
+        def fail(conn):
+            migrate(conn)
+            raise OSError("migration interrupted")
+
+        monkeypatch.setattr(schema, "migrate_skips", fail)
+        with pytest.raises(OSError):
+            schema.open_database(path)
+        assert writer.execute("PRAGMA user_version").fetchone()[0] == 5
+        assert list(writer.iterdump()) == before

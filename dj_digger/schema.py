@@ -1,11 +1,14 @@
 """Recognize the shipped schema and register it without rewriting user data."""
 
+import json
 import os
 import sqlite3
 import tempfile
 import time
 from contextlib import closing
 from pathlib import Path
+
+from .models import playlist_scope, track_key
 
 DDL = (
     'CREATE TABLE track_states (key TEXT PRIMARY KEY, status TEXT NOT NULL, updated TEXT NOT NULL)',
@@ -37,6 +40,11 @@ PLAYLIST_DDL = (
 COPY_DDL = (
     "CREATE TABLE copy_results (operation TEXT NOT NULL REFERENCES media_operations(id), source TEXT NOT NULL, result_json TEXT NOT NULL, PRIMARY KEY(operation, source))",
 )
+DECISION_DDL = (
+    # No reference to crates: deleting then reimporting a playlist retains its decisions.
+    "CREATE TABLE playlist_skips (scope TEXT NOT NULL, key TEXT NOT NULL, PRIMARY KEY(scope, key))",
+    "CREATE TABLE manual_files (key TEXT PRIMARY KEY REFERENCES track_local_files(key) ON DELETE CASCADE)",
+)
 BACKUP_TIMEOUT = 30.0
 
 
@@ -58,7 +66,8 @@ def signature(conn: sqlite3.Connection) -> tuple:
 def expected_signature(version=1, *, legacy_local_files=False) -> tuple:
     with closing(sqlite3.connect(':memory:')) as conn:
         for statement in (DDL + (MEDIA_DDL if version >= 2 else ()) + (WAVEFORM_DDL if version >= 3 else ())
-                          + (PLAYLIST_DDL if version >= 4 else ()) + (COPY_DDL if version >= 5 else ())):
+                          + (PLAYLIST_DDL if version >= 4 else ()) + (COPY_DDL if version >= 5 else ())
+                          + (DECISION_DDL if version >= 6 else ())):
             if legacy_local_files and statement == DDL[1]:
                 statement = LEGACY_LOCAL_FILES_DDL
             conn.execute(statement)
@@ -68,7 +77,7 @@ def expected_signature(version=1, *, legacy_local_files=False) -> tuple:
 def recognize(conn: sqlite3.Connection) -> tuple:
     version = conn.execute('PRAGMA user_version').fetchone()[0]
     shape = signature(conn)
-    supported = version in (0, 1, 2, 3, 4, 5) and shape == expected_signature(max(1, version))
+    supported = version in (0, 1, 2, 3, 4, 5, 6) and shape == expected_signature(max(1, version))
     if not supported and version in (0, 1):
         supported = shape == expected_signature(legacy_local_files=True)
     if not supported:
@@ -104,6 +113,28 @@ def backup(conn: sqlite3.Connection, path: Path) -> Path:
         temporary.unlink(missing_ok=True)
 
 
+def migrate_skips(conn):
+    skipped = {key for key, in conn.execute("SELECT key FROM track_states WHERE status='skip'")}
+    if not skipped:
+        return
+    aliases = {source: alias for alias, source in conn.execute("SELECT provider_id, source FROM playlist_aliases")}
+    for source, raw in conn.execute("SELECT source, record_json FROM crates"):
+        record = json.loads(raw)
+        scope = playlist_scope(source, "soundcloud", record.get("provider_id") or aliases.get(source))
+        members = {track_key(track) for track in record.get("tracks") or ()}
+        members.update(key for key, in conn.execute(
+            """SELECT 'local:' || media_id FROM local_playlist_items WHERE source=?
+               UNION ALL SELECT track_key FROM local_playlist_soundcloud_items WHERE source=?""",
+            (source, source)))
+        conn.executemany("INSERT OR IGNORE INTO playlist_skips VALUES(?, ?)",
+                         ((scope, key) for key in skipped.intersection(members)))
+    # Registered media also have a folder view, independent of all playlist overlays.
+    conn.execute("""INSERT INTO playlist_skips SELECT '', key FROM track_states
+                    WHERE status='skip' AND key LIKE 'local:%'""")
+    conn.execute("""DELETE FROM track_states WHERE status='skip'
+                    AND key IN (SELECT key FROM playlist_skips)""")
+
+
 def open_database(path: Path) -> sqlite3.Connection:
     observed = None
     if path.exists():
@@ -120,13 +151,13 @@ def open_database(path: Path) -> sqlite3.Connection:
         if observed is None:
             if signature(conn) or conn.execute('PRAGMA user_version').fetchone()[0]:
                 raise UnsupportedSchema('Library changed while opening it')
-            for statement in DDL + MEDIA_DDL + WAVEFORM_DDL + PLAYLIST_DDL + COPY_DDL:
+            for statement in DDL + MEDIA_DDL + WAVEFORM_DDL + PLAYLIST_DDL + COPY_DDL + DECISION_DDL:
                 conn.execute(statement)
         else:
             current = recognize(conn)
             if current != observed:
                 raise UnsupportedSchema('Library schema changed while opening it')
-            if current[0] < 5:
+            if current[0] < 6:
                 with closing(sqlite3.connect(path.resolve().as_uri()+'?mode=ro', uri=True)) as reader:
                     backup(reader, path)
             if current[0] < 2:
@@ -144,7 +175,14 @@ def open_database(path: Path) -> sqlite3.Connection:
             if current[0] < 5:
                 for statement in COPY_DDL:
                     conn.execute(statement)
-        conn.execute('PRAGMA user_version=5')
+            if current[0] < 6:
+                for statement in DECISION_DDL:
+                    conn.execute(statement)
+                migrate_skips(conn)
+                if (conn.execute('PRAGMA integrity_check').fetchone()[0] != 'ok'
+                        or conn.execute('PRAGMA foreign_key_check').fetchone()):
+                    raise UnsupportedSchema('Migrated library failed integrity check')
+        conn.execute('PRAGMA user_version=6')
         conn.commit()
         conn.execute('PRAGMA journal_mode=WAL')
         conn.execute('PRAGMA foreign_keys=ON')

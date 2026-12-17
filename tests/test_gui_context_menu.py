@@ -157,8 +157,9 @@ def test_send_to_and_find_in_follow_the_current_selection(window):
     bridge.table.select(0)
     qml(win, 'contextMenu.open()')
     settle(win)
-    assert qml(win, 'sendToMenu.count') == 5
-    assert qml(win, 'sendToMenu.itemAt(0).text') == 'Create playlist from selection…'
+    # Playlists sit under a heading for where they live, without a suffix on every row.
+    entries = [qml(win, f'sendToMenu.itemAt({i}).text ?? sendToMenu.itemAt({i}).title') for i in range(qml(win, 'sendToMenu.count'))]
+    assert entries == ['Create playlist from selection…', 'SoundCloud', 'Mine', 'DJ Digger', 'Local', 'Other', 'Daily']
     assert qml(win, 'sendToMenu.itemAt(2).enabled')
     assert qml(win, entry(win, 'openSoundCloud') + '.visible')
     assert qml(win, 'searchProviderMenu.count') == 5
@@ -166,13 +167,13 @@ def test_send_to_and_find_in_follow_the_current_selection(window):
     assert ('track_link', dict(keys=['a'], generation=3, provider='YouTube Music')) in bridge.backend.calls
     bridge.table.selectAll()
     assert not qml(win, 'searchProviderMenu.enabled')
-    assert qml(win, 'sendToMenu.itemAt(2).enabled && sendToMenu.itemAt(3).enabled')
-    assert not qml(win, 'sendToMenu.itemAt(4).enabled')
-    assert qml(win, 'sendToMenu.itemAt(4).reason') == 'Recommendation snapshots are read-only'
-    qml(win, 'sendToMenu.itemAt(3).triggered()')
+    assert qml(win, 'sendToMenu.itemAt(2).enabled && sendToMenu.itemAt(4).enabled && sendToMenu.itemAt(5).enabled')
+    assert not qml(win, 'sendToMenu.itemAt(6).enabled')
+    assert qml(win, 'sendToMenu.itemAt(6).reason') == 'Recommendation snapshots are read-only'
+    qml(win, 'sendToMenu.itemAt(5).triggered()')
     assert ('add_to_playlist', dict(source='foreign', keys=['a', 'b'], generation=3)) in bridge.backend.calls
     assert not qml(win, entry(win, 'openSoundCloud') + '.visible')
-    qml(win, 'sendToMenu.itemAt(1).triggered()')
+    qml(win, 'sendToMenu.itemAt(4).triggered()')
     assert ('add_to_playlist', dict(source='local-playlist:1', keys=['a', 'b'], generation=3)) in bridge.backend.calls
 
 

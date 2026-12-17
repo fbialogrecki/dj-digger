@@ -107,7 +107,7 @@ def test_filter_rows_keeps_the_chosen_statuses():
     assert filter_rows(rows, 'alp', (), lambda r: status[r.key]) == [rows[0]]
 
 
-def test_toolbar_pills_status_filter_and_view_change(app, tmp_path, monkeypatch):
+def test_toolbar_store_ticks_status_filter_and_view_change(app, tmp_path, monkeypatch):
     from PySide6.QtCore import QPointF, QUrl
     from PySide6.QtQml import QQmlApplicationEngine, QQmlEngine, QQmlExpression
     from PySide6.QtQuick import QQuickItem
@@ -145,8 +145,8 @@ def test_toolbar_pills_status_filter_and_view_change(app, tmp_path, monkeypatch)
             if item.objectName() == name:
                 return item
             return next((found for child in item.childItems() if (found := find(child, name))), None)
-        def pill(name):
-            found = find(window.contentItem(), 'storePill-' + name)
+        def option(name):
+            found = find(window.contentItem(), 'storeOption-' + name)
             return found if found is not None and found.isVisible() else None
         def click(item):
             point = item.mapToScene(QPointF(item.width() / 2, item.height() / 2)).toPoint()
@@ -156,25 +156,45 @@ def test_toolbar_pills_status_filter_and_view_change(app, tmp_path, monkeypatch)
         rows = [track('a', 'bandcamp'), track('b', 'beatport'), track('c', 'bandcamp, beatport', 'got')]
         bridge.receive('view', dict(title='Playlist', source='sc:1', local=False, generation=1, rows=rows))
         settle()
-        assert pill('all').property('checked')
-        assert [pill(n).property('text') for n in ('bandcamp', 'beatport')] == ['Bandcamp 2', 'Beatport 2']
-        click(pill('beatport'))
+        # One drop-down of store ticks: it stays open while several are ticked.
+        button = window.findChild(QQuickItem, 'storeFilter')
+        assert button.property('text') == 'All stores' and not button.property('checked')
+        click(button)
+        assert option('all').property('checked')
+        assert [option(n).property('text') for n in ('bandcamp', 'beatport')] == ['Bandcamp', 'Beatport']
+        assert [option(n).property('count') for n in ('bandcamp', 'beatport')] == [2, 2]
+        assert [option(n).property('category') for n in ('bandcamp', 'beatport')] == ['bandcamp', 'beatport']
+        click(option('beatport'))
         assert bridge.table.store_filter == {'beatport'} and keys(bridge.table) == ['b', 'c']
-        click(pill('bandcamp'))
-        assert bridge.table.store_filter == {'beatport', 'bandcamp'}
-        count = window.findChild(QQuickItem, 'filterCount')
-        assert count.property('text') == '3 / 3'
-        # The count has its own room after the pills, never over the last one, even when they must scroll.
-        pills = window.findChild(QQuickItem, 'storePills')
-        window.setWidth(600)
+        assert option('beatport').property('checked') and not option('all').property('checked')
+        assert button.property('text') == 'Beatport' and button.property('checked')
+        click(option('bandcamp'))
+        assert bridge.table.store_filter == {'beatport', 'bandcamp'} and button.property('text') == '2 stores'
+        # At the right, beside the status filter; the list ends at the button's right edge.
+        status = window.findChild(QQuickItem, 'statusFilter')
+        assert button.mapToScene(QPointF(button.width(), 0)).x() < status.mapToScene(QPointF(0, 0)).x()
+        assert button.mapToScene(QPointF(0, 0)).x() > window.width() / 2
+        click(option('all'))
+        assert bridge.table.store_filter == set() and option('all').property('checked')
+        qml('storePopup.close()')
         settle()
-        assert pills.width() < pills.property('contentWidth')
-        assert count.mapToScene(QPointF(0, 0)).x() >= pills.mapToScene(QPointF(pills.width(), 0)).x() + 16
-        assert count.width() >= count.implicitWidth()
-        window.setWidth(1400)
+        # By keyboard: Space opens it on All stores, arrows move, Space ticks, Esc returns to the button.
+        button.forceActiveFocus(Qt.TabFocusReason)
+        QTest.keyClick(window, Qt.Key_Space)
         settle()
-        click(pill('all'))
-        assert bridge.table.store_filter == set()
+        assert qml('storePopup.opened') and window.activeFocusItem() is option('all')
+        QTest.keyClick(window, Qt.Key_Down)
+        settle()
+        store = window.activeFocusItem().property('category')
+        assert store in ('bandcamp', 'beatport')
+        QTest.keyClick(window, Qt.Key_Space)
+        settle()
+        assert bridge.table.store_filter == {store}
+        QTest.keyClick(window, Qt.Key_Up)
+        QTest.keyClick(window, Qt.Key_Escape)
+        settle()
+        assert not qml('storePopup.visible') and window.activeFocusItem() is button
+        qml(f'toggleStore("{store}")')
         # H toggles the status filter between all and unhandled; the combo box follows.
         window.findChild(QQuickItem, 'trackTable').forceActiveFocus()
         QTest.keyClick(window, Qt.Key_H)
@@ -188,10 +208,8 @@ def test_toolbar_pills_status_filter_and_view_change(app, tmp_path, monkeypatch)
         settle()
         assert bridge.table.store_filter == set()
         assert qml('search.text') == 'a'
-        qml('storePills.contentX = 40')
         bridge.receive('view', dict(title='Other', source='sc:2', local=False, generation=3, rows=rows))
         settle()
-        assert qml('storePills.contentX') == 0, 'another view starts at its first pill'
         assert qml('search.text') == '' and bridge.table.statuses == {'new', 'played', 'opened'}
         # Nothing left to show: the empty state offers to clear the filters.
         qml('search.text = "zzz"')
@@ -200,6 +218,19 @@ def test_toolbar_pills_status_filter_and_view_change(app, tmp_path, monkeypatch)
         assert clear.isVisible()
         click(clear)
         assert keys(bridge.table) == ['a', 'b', 'c'] and qml('statusFilter') == ''
+        # A long list stops above the window's bottom edge and scrolls the rest.
+        many = 'bandcamp, beatport, traxsource, junodownload, apple, soundcloud, streaming, others'
+        bridge.receive('view', dict(title='Many', source='sc:4', local=False, generation=4, rows=[track('m', many)]))
+        settle()
+        top = button.mapToScene(QPointF(0, button.height())).y()
+        window.setHeight(int(top) + 200)
+        settle()
+        click(button)
+        assert qml('storePopup.height') < qml('storePopup.implicitHeight')
+        top = button.mapToScene(QPointF(0, button.height())).y()  # the layout follows the new height
+        assert top + 4 + qml('storePopup.height') <= window.height()
+        assert qml('storePopup.contentItem.contentHeight') > qml('storePopup.contentItem.height')  # scrollable
+        qml('storePopup.close()')
         assert not [w for w in warnings if 'Main.qml' in w], warnings
     finally:
         import shiboken6

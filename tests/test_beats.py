@@ -2,10 +2,11 @@ import array
 
 import numpy as np
 import pytest
-from helpers import BEAT, KICKS, RATE, drums, song
+from helpers import BEAT, KICKS, RATE, add, drums, kick_sound, matched, song, stereo
 
 from dj_digger import beats
 from dj_digger.beats import GENERIC, KickEnergy
+from scripts.evaluate_kicks import peaks
 
 
 def levels(audio, energy=None, start=0.0, chunk=RATE, keep=1000.):
@@ -224,3 +225,50 @@ def test_a_clap_on_the_kick_does_not_hide_it():
 def test_the_generic_kick_drops_in_pitch():
     assert GENERIC.shape == (80,) and np.linalg.norm(GENERIC) == pytest.approx(1)
     assert beats._falls(GENERIC)
+
+
+def sixteenths(with_kick=True, kick='driven'):
+    beat = 60 / 145
+    hits = .25 + np.arange(32) * beat
+    mix = np.zeros(int((hits[-1] + .8) * RATE))
+    bass = kick_sound(100, 54, 35, 18, length=.095)
+    for hit in hits:
+        if with_kick:
+            add(mix, hit, KICKS[kick], .5)
+        for i in range(1 if with_kick else 0, 4):
+            add(mix, hit + i * beat / 4, bass, .75)
+    return stereo(mix), hits
+
+
+@pytest.mark.parametrize('kick', ['driven', 'plain'])
+def test_falling_sixteenths_do_not_relight_the_kick_tail(kick):
+    audio, hits = sixteenths(kick=kick)
+    times, values = levels(audio)
+    pulses = peaks(list(zip(times, values)))
+    # Include the first 150 ms, where the next sixteenth can retrigger the light.
+    assert not any(.05 < p - k <= .15 for p in pulses for k in hits)
+    assert matched(pulses, hits, tolerance=.05)[:3] == (len(hits), 0, 0)
+
+
+def test_falling_sixteenths_alone_do_not_teach_a_kick():
+    energy = KickEnergy()
+    times, values = levels(sixteenths(False)[0], energy)
+    assert energy.kick_print is None
+    assert values[times > 1].max() < .15
+
+
+@pytest.mark.parametrize('bass', ['kickless stabs', 'kickless one plucked note', 'kickless walking'])
+def test_normalization_does_not_make_standalone_bass_notes_flash(bass):
+    times, values = levels(song(bass)[0])
+    assert np.percentile(values, 95) < .15
+    assert len(peaks(list(zip(times, values)))) < 12
+
+
+def test_a_softer_kick_gives_a_proportionally_dimmer_pulse():
+    hits = [.25, .75, 1.25]
+    mix = np.zeros(2 * RATE)
+    for hit, gain in zip(hits, [.6, .3, .15]):
+        add(mix, hit, KICKS['plain'], gain)
+    times, values = levels(stereo(mix))
+    loud, medium, soft = at_kicks(times, values, hits)
+    assert loud > .9 and .4 < medium < .8 and .1 < soft < .4

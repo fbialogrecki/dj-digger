@@ -4,9 +4,8 @@ The light follows a continuous level instead of yes/no decisions, so it never
 stops on a missed hit. The level is the 40-130 Hz energy rising above what holds
 there (a sustained bass, its sidechain recovery, a pad), weighted by how much the
 onset sounds like a kick: like a generic kick at first, then like the kick this
-track keeps repeating. A bass note moves in pitch and holds; a kick drops in
-pitch and is the same sound every time. Any other low hit still shows, dimmer,
-in proportion to its energy. The player decodes 0.4 s ahead of the device, so
+track keeps repeating. Suppress stationary notes and closely spaced low attacks
+even when they dominate the track. The player decodes 0.4 s ahead of the device, so
 each level is ready about 0.2 s before it is heard.
 """
 import array
@@ -36,7 +35,7 @@ OFFSET = -.003  # Seconds from a window's centre to the attack whose level peaks
 GENERIC_RAMP = (.45, .8)
 TRACK_RAMP = (.6, .85)
 WEIGHT_FLOOR = .4
-HOLD = 15  # Hops an onset's weight carries through its tail.
+HOLD = 7  # Hops an onset's weight carries through its tail.
 # Loudness: a level is the weighted energy against the loudest of the last few
 # seconds, never below a share of the loudest of the last half minute (so a
 # breakdown stays dark after a drop) or a floor (so silence stays dark).
@@ -85,10 +84,13 @@ def _unit(vector):
     return vector / norm if norm > 0 else None
 
 
-def _falls(fingerprint) -> bool:
-    """A kick drops in pitch over its first hops; a bass note does not."""
+def _centroid(fingerprint):
     energy = fingerprint.reshape(PRINT, -1) ** 2
-    centroid = energy @ FREQUENCIES / np.maximum(energy.sum(axis=1), 1e-12)
+    return energy @ FREQUENCIES / np.maximum(energy.sum(axis=1), 1e-12)
+
+
+def _falls(fingerprint) -> bool:
+    centroid = _centroid(fingerprint)
     return centroid[:2].mean() - centroid[4:7].mean() >= DROP
 
 
@@ -145,7 +147,9 @@ class KickEnergy:
         self._hops = 0  # Spectra computed so far.
         self._spectra = None  # Spectra of the last 2·SPAN hops, edge-padded at the start.
         self._rise = None  # Log rise of the last analysed hop.
-        self._pending = deque()  # (hop, flux, residual) awaiting the hops after them.
+        self._pending = deque()  # (hop, flux, residual, motion) awaiting the hops after them.
+        self._last_onset = -1.
+        self._strength = 1.
         self._weights = deque([0.] * HOLD, maxlen=HOLD)
         self._series = (0., ())
 
@@ -181,7 +185,13 @@ class KickEnergy:
         previous = self._rise if self._rise is not None else rise[:1]
         flux = np.maximum(0, np.diff(np.concatenate((previous, rise)), axis=0)).sum(axis=1)
         first = self._hops - len(self._spectra) + SPAN  # Hop of rise[0].
-        self._pending.extend((first + i, flux[i], residual[i]) for i in range(len(rise)))
+        # Compare raw spectra 40 ms apart on either side of the attack (+1 hop).
+        # A steady pitch can leave sharp residuals at both edges of a bass note.
+        window = self._spectra[SPAN - 3:5 - SPAN]
+        unit = window / np.maximum(np.linalg.norm(window, axis=1, keepdims=True), 1e-12)
+        similarity = (unit[:-4] * unit[4:]).sum(axis=1)
+        motion = np.clip((.995 - np.maximum(similarity[:-4], similarity[4:])) / .025, 0, 1)
+        self._pending.extend((first + i, flux[i], residual[i], motion[i]) for i in range(len(rise)))
         self._rise = rise[-1:]
         self._spectra = self._spectra[-2 * SPAN:]
         self._weigh()
@@ -191,23 +201,37 @@ class KickEnergy:
         fast = np.exp(-HOP / FAST)
         slow = np.exp(-HOP / SLOW)
         while len(pending) >= PEAK + max(PEAK + 1, PRINT):
-            hop, flux, residual = pending[PEAK]
+            hop, flux, residual, motion = pending[PEAK]
             time = self._start + hop * HOP + WINDOW / 2 / RATE + OFFSET
-            fingerprint = _unit(np.ravel([r for _, _, r in list(pending)[PEAK:PEAK + PRINT]]))
+            tail = np.array([r for _, _, r, _ in list(pending)[PEAK:PEAK + PRINT]])
+            fingerprint = _unit(tail.ravel())
             weight = 0.
             if fingerprint is not None:
                 generic = float(fingerprint @ GENERIC)
                 track = float(fingerprint @ self.kick_print) if self.kick_print is not None else None
                 weight = max(WEIGHT_FLOOR, _ramp(track, TRACK_RAMP) if track is not None else _ramp(generic, GENERIC_RAMP))
-                if hop >= WARM_UP and flux >= FLUX and flux >= max(f for _, f, _ in list(pending)[:2 * PEAK + 1]):
-                    self._onset(fingerprint, generic, track, time)
+                if hop >= WARM_UP and flux >= FLUX and flux >= max(f for _, f, _, _ in list(pending)[:2 * PEAK + 1]):
+                    # Falling bass can also match GENERIC. When hits crowd together,
+                    # favour a higher initial pitch, without imposing a tempo limit.
+                    spacing = _ramp(time - self._last_onset, (.11, .20))
+                    attack = _ramp(_centroid(fingerprint)[1:3].mean(), (97., 113.))
+                    self._strength = max(spacing, attack)
+                    peak = tail[:, KICK_BAND].sum(axis=1).max()
+                    if generic >= GENERIC_RAMP[0] and peak >= max(.3 * self._fast, LEVEL_FLOOR):
+                        self._last_onset = time
+                    if self._strength >= .8:
+                        self._onset(fingerprint, generic, track, time)
+            if time - self._last_onset > .08:
+                self._strength = 1.
             self._weights.append(weight)
             energy = float(residual[KICK_BAND].sum()) * max(self._weights)
             self._fast = max(energy, self._fast * fast)
             self._slow = max(energy, self._slow * slow)
             reference = max(self._fast, SLOW_SHARE * self._slow, LEVEL_FLOOR)
+            # Apply attenuation after normalizing so bass alone cannot undo it.
+            relative = energy / reference * self._strength * motion
             # A plain float: the window cannot read a numpy one, and showed only 0 and 1.
-            level = float(min(1., max(0., (energy / reference - KNEE) / (1 - KNEE))))
+            level = float(min(1., max(0., (relative - KNEE) / (1 - KNEE))))
             added.append((time, level))
             pending.popleft()
         if added:

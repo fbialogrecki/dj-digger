@@ -259,11 +259,11 @@ def test_qml_table_keyboard_drag_density_and_now_playing(app, tmp_path, monkeypa
         assert bridge.table.keys() == ['0', '1']
         # Press on one row and drag to another: the rows between are selected.
         x = qml('table.columnWidth(0) + table.columnWidth(1) + 40')
-        start = table.mapToScene(QPointF(x, 34 * 4 + 17)).toPoint()
-        end = table.mapToScene(QPointF(x, 34 * 7 + 17)).toPoint()
+        start = table.mapToScene(QPointF(x, qml('rowHeight') * 4.5)).toPoint()
+        end = table.mapToScene(QPointF(x, qml('rowHeight') * 7.5)).toPoint()
         QTest.mousePress(window, Qt.LeftButton, pos=start)
         assert bridge.table.keys() == ['4']
-        QTest.mouseMove(window, table.mapToScene(QPointF(x, 34 * 5 + 17)).toPoint())
+        QTest.mouseMove(window, table.mapToScene(QPointF(x, qml('rowHeight') * 5.5)).toPoint())
         QTest.mouseMove(window, end)
         QTest.mouseRelease(window, Qt.LeftButton, pos=end)
         assert bridge.table.keys() == ['4', '5', '6', '7'] and qml('table.keyboardRow') == 7
@@ -273,7 +273,7 @@ def test_qml_table_keyboard_drag_density_and_now_playing(app, tmp_path, monkeypa
         assert qml('table.keyboardRow') == 7 + page
         window.setProperty('compactRows', True)
         settle()
-        assert qml('table.rowHeight') == 26 and qml('table.pageRows') > page
+        assert qml('table.rowHeight') == 24 and qml('table.pageRows') > page
         # The loaded track's row carries the bar; the play state sits in a fixed slot before the name.
         bridge.receive('audio', dict(key='0', title='Track 0', playing=True, duration=180, position=3))
         qml('table.contentY = 0')
@@ -341,7 +341,10 @@ def test_autosize_follows_the_field_across_moves_and_restarts(app, tmp_path, mon
             QTest.qWait(80)
             assert qml('columnOrder[0]') == 12
             assert qml('table.columnWidth(0)') < qml('table.columnWidth(1)')  # # and Status
-            assert qml('table.columnWidth(3)') >= qml('cellMetrics.advanceWidth("W".repeat(95)) + 52') > 600
+            # A title wider than the room elides instead of pushing the other columns away: it takes what
+            # they leave, down to 240 px (here they already fill the narrow test window).
+            assert qml('cellMetrics.advanceWidth("W".repeat(95)) + 52') > 600
+            assert qml('table.columnWidth(3)') == 240
             artist = int(qml('columnOrder.indexOf(1)'))
             if restart:
                 assert qml(f'table.columnWidth({artist})') == 211
@@ -357,3 +360,57 @@ def test_autosize_follows_the_field_across_moves_and_restarts(app, tmp_path, mon
             assert saved['columnOrder'][:4] == [12, 1, 0, 2]
         finally:
             shiboken6.delete(engine)
+
+
+def test_fit_leaves_room_for_status_icons_and_header_insets_in_long_languages(app, tmp_path, monkeypatch):
+    import shiboken6
+    from PySide6.QtCore import QUrl
+    from PySide6.QtQml import QQmlApplicationEngine, QQmlEngine, QQmlExpression
+    from PySide6.QtTest import QTest
+
+    from dj_digger.gui.bridge import Bridge
+
+    class PassiveBackend:
+        def __init__(self, emit):
+            pass
+
+        def submit(self, *args):
+            pass
+
+    monkeypatch.setenv('XDG_CONFIG_HOME', str(tmp_path))
+    engine = QQmlApplicationEngine()
+    bridge = Bridge(engine, backend_factory=PassiveBackend, home_path=tmp_path)
+    engine.rootContext().setContextProperty('desktop', bridge)
+    engine.rootContext().setContextProperty('systemLanguage', 'en')
+    engine.load(QUrl.fromLocalFile(str(Path('dj_digger/gui/qml/Main.qml').resolve())))
+    try:
+        window = engine.rootObjects()[0]
+
+        def qml(expression):
+            result = QQmlExpression(QQmlEngine.contextForObject(window), window, expression)
+            value, _ = result.evaluate()
+            assert not result.hasError(), result.error().toString()
+            return value
+
+        window.setWidth(1800)
+        # Short titles and no genre: the title and Genre headers (sorted, with the arrow) are their columns' widest text.
+        bridge.receive('view', dict(source='playlist', title='Set', local=False, rows=[row('a', 'T'), dict(row('b', 'T'), status='skip')], generation=1))
+        bridge.table.update_progress({'a': -1})
+        bridge.table.sortBy(3)
+        for language in ('de', 'pl', 'it'):
+            bridge.language(language)
+            QTest.qWait(80)
+            qml('measureColumns(); fitAllColumns()')
+            QTest.qWait(80)
+            # The status text starts past the 25 px icon slot, so the longest one ("✗ Fehlgeschlagen") still fits whole.
+            cells = json.loads(qml('JSON.stringify(Array.from(table.contentItem.children).filter(c => c.column === 0 && c.visible)'
+                                   '.map(c => Array.from(c.children).find(l => l.elide !== undefined && l.visible))'
+                                   '.map(l => [l.text, l.implicitWidth, l.width]))'))
+            assert {text for text, _, _ in cells} == {bridge.table.text(r, 'status') for r in bridge.table.visible}
+            assert all(needed <= width for _, needed, width in cells), (language, cells)
+            headers = json.loads(qml('JSON.stringify([0, 2, 3].map(c => header.itemAtCell(Qt.point(c, 0)).children[0])'
+                                     '.map(l => [l.text, l.implicitWidth, l.width]))'))
+            assert all(needed <= width for _, needed, width in headers), (language, headers)
+    finally:
+        bridge.language('en')
+        shiboken6.delete(engine)

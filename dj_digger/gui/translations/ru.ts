@@ -500,10 +500,6 @@
       <translation>Восстановить удалённые треки…</translation>
     </message>
     <message>
-      <source>Sign in to SoundCloud…</source>
-      <translation>Войти в SoundCloud…</translation>
-    </message>
-    <message>
       <source>Search artist, title, genre, tag or label</source>
       <translation>Поиск по исполнителю, названию, жанру, тегу или лейблу</translation>
     </message>
@@ -660,22 +656,6 @@
       <translation>Компактные строки</translation>
     </message>
     <message>
-      <source>Signed in as %1 — Sign out…</source>
-      <translation>Вход выполнен как %1 — Выйти…</translation>
-    </message>
-    <message>
-      <source>Signed in — Sign out…</source>
-      <translation>Вход выполнен — Выйти…</translation>
-    </message>
-    <message>
-      <source>Connected: %1 — Disconnect…</source>
-      <translation>Подключено: %1 — Отключить…</translation>
-    </message>
-    <message>
-      <source>No browser connected</source>
-      <translation>Браузер не подключён</translation>
-    </message>
-    <message>
       <source>Open data folder</source>
       <translation>Открыть папку данных</translation>
     </message>
@@ -734,10 +714,6 @@
     <message>
       <source>Clear search</source>
       <translation>Очистить поиск</translation>
-    </message>
-    <message>
-      <source>Tracks the filters leave, of all tracks in this view</source>
-      <translation>Треки после фильтров из всех треков этого представления</translation>
     </message>
     <message>
       <source>All statuses</source>
@@ -1002,6 +978,58 @@
     <message>
       <source>Sync with SoundCloud…</source>
       <translation>Синхронизировать с SoundCloud…</translation>
+    </message>
+    <message>
+      <source>Not signed in</source>
+      <translation>Вход не выполнен</translation>
+    </message>
+    <message>
+      <source>Signed in as %1</source>
+      <translation>Вы вошли как %1</translation>
+    </message>
+    <message>
+      <source>Signed in</source>
+      <translation>Вход выполнен</translation>
+    </message>
+    <message>
+      <source>Sign out…</source>
+      <translation>Выйти…</translation>
+    </message>
+    <message>
+      <source>Sign in…</source>
+      <translation>Войти…</translation>
+    </message>
+    <message>
+      <source>Browser</source>
+      <translation>Браузер</translation>
+    </message>
+    <message>
+      <source>Disconnect…</source>
+      <translation>Отключить…</translation>
+    </message>
+    <message>
+      <source>Connect another browser…</source>
+      <translation>Подключить другой браузер…</translation>
+    </message>
+    <message>
+      <source>Remove %1</source>
+      <translation>Убрать %1</translation>
+    </message>
+    <message>
+      <source>No folders yet.</source>
+      <translation>Папок пока нет.</translation>
+    </message>
+    <message>
+      <source>Show tracks by store</source>
+      <translation>Показать треки по магазину</translation>
+    </message>
+    <message numerus="yes">
+      <source>%n stores</source>
+      <translation>
+        <numerusform>%n магазин</numerusform>
+        <numerusform>%n магазина</numerusform>
+        <numerusform>%n магазинов</numerusform>
+      </translation>
     </message>
   </context>
   <context>
@@ -1271,8 +1299,8 @@
       <translation>Удалить плейлист</translation>
     </message>
     <message>
-      <source>Destination folder (Copy only)</source>
-      <translation>Папка назначения (только для «Копировать»)</translation>
+      <source>Destination folder</source>
+      <translation>Папка назначения</translation>
     </message>
     <message>
       <source>Include subfolders</source>
@@ -1359,12 +1387,12 @@
       <translation>Восстановить удалённые треки</translation>
     </message>
     <message>
-      <source>Scan folders (one per line)</source>
-      <translation>Папки для сканирования (по одной на строку)</translation>
+      <source>Scan folders</source>
+      <translation>Папки для сканирования</translation>
     </message>
     <message>
-      <source>Pinned folders (one per line)</source>
-      <translation>Закреплённые папки (по одной на строку)</translation>
+      <source>Pinned folders</source>
+      <translation>Закреплённые папки</translation>
     </message>
     <message>
       <source>Gate comments (one per line)</source>
@@ -1523,8 +1551,8 @@
       <translation>Выберите исходный файл, а не символическую ссылку</translation>
     </message>
     <message>
-      <source>Hidden folders (one per line)</source>
-      <translation>Скрытые папки (по одной на строку)</translation>
+      <source>Hidden folders</source>
+      <translation>Скрытые папки</translation>
     </message>
     <message>
       <source>Connect browser</source>
@@ -1723,8 +1751,8 @@
       <translation>Плеер</translation>
     </message>
     <message>
-      <source>Library folders (advanced)</source>
-      <translation>Папки библиотеки (дополнительно)</translation>
+      <source>Library folders</source>
+      <translation>Папки библиотеки</translation>
     </message>
     <message>
       <source>Where dj-digger looks for music you already have.</source>
@@ -1891,8 +1919,8 @@
       <translation>Вставьте ссылку на профиль вида https://soundcloud.com/your-name</translation>
     </message>
     <message>
-      <source>Accounts and browser</source>
-      <translation>Аккаунты и браузер</translation>
+      <source>Accounts</source>
+      <translation>Аккаунты</translation>
     </message>
     <message>
       <source>Also create on SoundCloud</source>
@@ -2143,7 +2171,7 @@
       <translation>Воспроизведение</translation>
     </message>
     <message>
-      <source>Start previews at 30 %</source>
+      <source>Start previews at 30%</source>
       <translation>Начинать прослушивание с 30 %</translation>
     </message>
     <message>
@@ -2462,6 +2490,50 @@
       <source>Removed from SoundCloud: {0}</source>
       <translation>Удалено с SoundCloud: {0}</translation>
     </message>
+    <message>
+      <source>Updates and diagnostics</source>
+      <translation>Обновления и диагностика</translation>
+    </message>
+    <message>
+      <source>Critical errors only</source>
+      <translation>Только критические ошибки</translation>
+    </message>
+    <message>
+      <source>Errors only</source>
+      <translation>Только ошибки</translation>
+    </message>
+    <message>
+      <source>Warnings and errors</source>
+      <translation>Предупреждения и ошибки</translation>
+    </message>
+    <message>
+      <source>Normal</source>
+      <translation>Обычный</translation>
+    </message>
+    <message>
+      <source>Detailed (for bug reports)</source>
+      <translation>Подробный (для отчётов об ошибках)</translation>
+    </message>
+    <message>
+      <source>Whether tracks you add here to a playlist of yours also go into it on SoundCloud.</source>
+      <translation>Попадают ли треки, добавленные здесь в ваш плейлист, в него и на SoundCloud.</translation>
+    </message>
+    <message>
+      <source>Overwrites the files in place. This cannot be undone.</source>
+      <translation>Перезаписывает файлы на месте. Отменить это нельзя.</translation>
+    </message>
+    <message>
+      <source>Marked as Owned: {0} · {1} undoes it</source>
+      <translation>Отмечено как имеющиеся: {0} · {1} отменяет</translation>
+    </message>
+    <message>
+      <source>Marked as Skipped: {0} · {1} undoes it</source>
+      <translation>Отмечено как пропущенные: {0} · {1} отменяет</translation>
+    </message>
+    <message>
+      <source>Status reset: {0} · {1} undoes it</source>
+      <translation>Статус сброшен: {0} · {1} отменяет</translation>
+    </message>
   </context>
   <context>
     <name>TrackModel</name>
@@ -2522,16 +2594,16 @@
       <translation>Прослушан</translation>
     </message>
     <message>
-      <source>○ Opened</source>
-      <translation>○ Открыт</translation>
+      <source>Opened</source>
+      <translation>Открыт</translation>
     </message>
     <message>
-      <source>✓ Got</source>
-      <translation>✓ Есть</translation>
+      <source>Owned</source>
+      <translation>Есть</translation>
     </message>
     <message>
-      <source>✗ Skipped</source>
-      <translation>✗ Пропущен</translation>
+      <source>Skipped</source>
+      <translation>Пропущен</translation>
     </message>
     <message>
       <source>✗ Failed</source>

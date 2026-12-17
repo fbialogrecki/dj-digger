@@ -16,7 +16,7 @@ os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 os.environ.setdefault('QT_QUICK_BACKEND', 'software')
 pytest.importorskip('PySide6')
 from PySide6.QtCore import QObject, Qt, QThread
-from PySide6.QtGui import QGuiApplication
+from PySide6.QtGui import QGuiApplication, QKeySequence
 
 from dj_digger.config import AppConfig
 from dj_digger.gui.backend import Backend
@@ -621,10 +621,12 @@ def test_settings_save_and_apply_every_log_level_in_the_same_run(backend, tmp_pa
     for level in [*LOG_LEVELS, 'INFO']:
         question = settings_answer(worker, events, tmp_path, log_level=level)
         names = [f['name'] for f in question['fields']]
-        assert names[names.index('log_level') - 1] == 'section_diagnostics'
+        assert names[names.index('log_level') - 2:names.index('log_level')] == ['section_diagnostics', 'check_updates']
         choice = question['fields'][names.index('log_level')]
         assert (choice['kind'], choice['label'], choice['value']) == ('choice', 'Log level', previous)
-        assert choice['options'] == [[name, name] for name in LOG_LEVELS]
+        # Saved as the logging name, read as what it records.
+        assert [value for value, _ in choice['options']] == LOG_LEVELS
+        assert dict(choice['options'])['DEBUG'] == 'Detailed (for bug reports)' and dict(choice['options'])['INFO'] == 'Normal'
         wait_event(events, 'sidebar')
         assert json.loads((tmp_path / 'config.json').read_text())['log_level'] == worker.services.config.log_level == level
         assert handler.level == getattr(logging, level)
@@ -1120,7 +1122,11 @@ def test_replace_export_needs_no_destination_folder(backend, tmp_path, monkeypat
     from dj_digger.decks import DECK_GROUPS, DEFAULT_DECKS
     decks = next(f for f in question['fields'] if f['name'] == 'decks')
     assert decks['kind'] == 'checks'
-    assert [label for _, label in decks['options']] == [', '.join(group) for group in DECK_GROUPS]
+    # Model names never break at their hyphen.
+    assert [label for _, label in decks['options']] == [', '.join(group).replace('-', '\u2011') for group in DECK_GROUPS]
+    mode = question['fields'][0]
+    assert (mode['name'], mode['kind'], mode['danger']) == ('mode', 'segment', 'replace')
+    assert next(f for f in question['fields'] if f['name'] == 'folder')['requiresValue'] == 'copy'
     assert {name for index in answer['decks'] for name in DECK_GROUPS[int(index)]} >= set(DEFAULT_DECKS)
     assert answer['format'] == 'auto'
     assert not {'bits', 'rate'} & set(answer)
@@ -1314,6 +1320,9 @@ def test_finished_operation_label_is_cleared_but_results_stay(app, tmp_path, mon
     bridge.receive('busy', {'value': False, 'text': ''})
     bridge.receive('error', {'text': 'Disk full'})
     assert bridge.message == 'Disk full'
+    bridge.receive('message', {'text': 'Marked as Owned: {0} · {1} undoes it', 'args': [3], 'shortcut': 'Ctrl+Z'})
+    undo = QKeySequence('Ctrl+Z').toString(QKeySequence.SequenceFormat.NativeText)  # ⌘Z on macOS
+    assert bridge.message == f'Marked as Owned: 3 · {undo} undoes it'
 
 
 def test_model_counts_store_summary_and_status_labels(app):
@@ -1323,8 +1332,9 @@ def test_model_counts_store_summary_and_status_labels(app):
     rows[2]['stores'] = 'beatport, bandcamp'
     model.replace(rows)
     assert model.summary() == dict(visible=3, total=3, got=1, skipped=0, selected=0)
-    assert model.store_counts() == [dict(name='bandcamp', label='Bandcamp', count=3), dict(name='beatport', label='Beatport', count=1)]
-    assert model.data(model.index(1, 0)) == '\u2713 Got'
+    assert model.store_counts() == [dict(name='bandcamp', label='Bandcamp', count=3, category='bandcamp'),
+                                    dict(name='beatport', label='Beatport', count=1, category='beatport')]
+    assert model.data(model.index(1, 0)) == 'Owned'
     assert model.data(model.index(0, 4)) == '120'
     model.selectAll()
     assert model.summary()['selected'] == 3
@@ -1346,8 +1356,8 @@ def test_a_gate_reads_and_filters_as_its_site(app):
     model.replace([{**row('a', 'Alpha'), 'stores': 'gate, bandcamp', 'storeNames': 'Hypeddit, bandcamp'}])
     assert model.data(model.index(0, 9)) == 'Hypeddit, Bandcamp'
     assert model.data(model.index(0, 9), Qt.UserRole + 6) == 'gate, bandcamp'
-    # The store pills name a gate by its site too, as the Stores column does.
-    assert dict(name='Hypeddit', label='Hypeddit', count=1) in model.store_counts()
+    # The store filter names a gate by its site too, as the Stores column does, and marks it as a gate.
+    assert dict(name='Hypeddit', label='Hypeddit', count=1, category='gate') in model.store_counts()
 
 
 def test_a_hub_shows_only_when_nothing_better_is_there(app):
@@ -1543,8 +1553,7 @@ def test_play_loading_is_announced_before_preparation_and_cleared_by_the_current
         assert wait_event(events, 'media') == {}
     finally:
         release.set()
-    with pytest.raises(ValueError, match='First'):
-        first_play.result(timeout=2)
+    first_play.result(timeout=2)  # superseded errors must not reach dispatch and open a dialog
     assert events.empty()
 
 
@@ -2351,11 +2360,12 @@ def test_qml_compact_controls_play_target_and_error_banner(app, tmp_path, monkey
         bridge.receive('view', dict(title='Local', source='fixture', local=True, generation=2,
                                     rows=[row(str(i), f'Track {i}') for i in range(60)]))
         settle()
-        qml('table.contentY = 34 * 4')
+        height = qml('rowHeight')
+        qml('table.contentY = rowHeight * 4')
         settle()
         table = window.findChild(QQuickItem, 'trackTable')
         for visible_row in (1, 3):
-            point = table.mapToScene(QPointF(200, visible_row * 34 + 17)).toPoint()
+            point = table.mapToScene(QPointF(200, visible_row * height + height / 2)).toPoint()
             QTest.mouseMove(window, point)
             settle()
             assert qml('table.hoverRow') == 4 + visible_row
