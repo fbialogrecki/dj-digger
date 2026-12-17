@@ -143,6 +143,9 @@ var
 begin
   if IsUpgrade then
     WizardForm.Caption := CustomMessage('UpdatingTitle');
+  // /SILENT still shows the Installing page, but Report sends no stages to a silent wizard.
+  if WizardSilent then
+    Exit;
   // Laid out under the progress bar from the wizard's own scaled controls, so it follows DPI and font.
   Left := WizardForm.ProgressGauge.Left;
   Width := WizardForm.ProgressGauge.Width;

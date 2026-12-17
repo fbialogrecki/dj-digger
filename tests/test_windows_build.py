@@ -129,6 +129,9 @@ def test_upgrade_ready_page_keeps_next_clickable_and_brand_colours_need_the_dark
         if 'StrToColor' in block:
             assert 'if IsDarkInstallMode then' in block, block
     assert re.search(r'^WizardStyle=modern dark\b', main, re.M)
+    # Report feeds no stages to a silent wizard, and /SILENT still shows the Installing page.
+    assert 'if not WizardSilent then\n    InstallerProgress' in main
+    assert re.search(r'procedure DesignWizard;.*?if WizardSilent then\n    Exit;.*?TNewButton\.Create', ui, re.S)
 
 
 def png_size(path):

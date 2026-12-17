@@ -1553,7 +1553,7 @@ the website's record on the completion page (`packaging/windows/wizard/`, drawn 
 `wizard_images.py` for each DPI image area). An upgrade titles its window and its remaining
 pages “Updating dj-digger”, replaces the Ready page's summary with a note that folder, language
 and desktop shortcut are kept, and keeps Next enabled but out of view while it clicks through.
-The Installing page has a “Show more” toggle listing the five stages as waiting, in progress,
+Without `/SILENT`, the Installing page has a “Show more” toggle listing the five stages as waiting, in progress,
 the copied percentage or done, above a read-only scrolling log of stage starts and completions.
 While the host is stopped, the Preparing page's description names the running stage.
 Brand colours apply only under the dark style; high contrast and `/NOSTYLE` keep system colours.
