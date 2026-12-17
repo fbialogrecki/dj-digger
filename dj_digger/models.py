@@ -150,6 +150,9 @@ class Track:
     album: str = ""
     version: str = ""
 
+    # Non-field overlay. dataclasses.asdict must never copy decisions to a crate.
+    store_links = ()
+
     def __post_init__(self):
         if self.local_id:
             self.provider = "local"

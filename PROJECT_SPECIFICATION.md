@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-04 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.5.2 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->3957<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->4026<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -73,46 +73,46 @@ text is never promoted into the map.
 | 6.1 | ↳ Runtime and dependencies | 1722–1750 |
 | 6.2 | ↳ Concurrency and lifecycle | 1751–1891 |
 | 6.3 | ↳ Local paths and environment variables | 1892–1944 |
-| 7 | Data model and persistence | 1945–2148 |
+| 7 | Data model and persistence | 1945–2153 |
 | 7.1 | ↳ Domain objects and identity | 1947–1979 |
-| 7.2 | ↳ SQLite schema and invariants | 1980–2053 |
-| 7.3 | ↳ Crate persistence and deletion | 2054–2086 |
-| 7.4 | ↳ Configuration and credential stores | 2087–2148 |
-| 8 | Public interfaces and contracts | 2149–2275 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2151–2216 |
-| 8.2 | ↳ JSON and CSV summary input | 2217–2261 |
-| 8.3 | ↳ URL-opening contract | 2262–2275 |
-| 9 | Authentication and authorization | 2276–2354 |
-| 9.1 | ↳ SoundCloud authentication | 2278–2321 |
-| 9.2 | ↳ Gate action consent | 2322–2354 |
-| 10 | External integrations | 2355–3100 |
-| 10.1 | ↳ SoundCloud API and media | 2357–2378 |
-| 10.2 | ↳ Link hubs and download gates | 2379–2591 |
-| 10.2 · block | ↳ ↳ Hypeddit | 2393–2506 |
-| 10.2 · block | ↳ ↳ ToneDen | 2508–2572 |
-| 10.2 · block | ↳ ↳ Other resolvers | 2574–2583 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 2585–2591 |
-| 10.3 | ↳ Browsers and clipboard | 2592–3030 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3031–3100 |
-| 11 | Security requirements and threat model | 3101–3378 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3103–3121 |
-| 11.2 | ↳ Secret and personal-data handling | 3122–3140 |
-| 11.3 | ↳ File and mutation safety | 3141–3168 |
-| 11.4 | ↳ Browser-extension trust boundary | 3169–3378 |
-| 12 | Privacy, lifecycle, and retention | 3379–3496 |
-| 12.1 | ↳ Data stored locally | 3381–3437 |
-| 12.2 | ↳ Data sent to third parties | 3438–3477 |
-| 12.3 | ↳ User-controlled deletion | 3478–3496 |
-| 13 | Failure behavior and current limitations | 3497–3691 |
-| 13.1 | ↳ Error isolation and reporting | 3499–3526 |
-| 13.2 | ↳ Confirmed limitations | 3527–3691 |
-| 14 | Verification, CI, and release | 3692–3918 |
-| 14.1 | ↳ Offline and live test suites | 3694–3758 |
-| 14.2 | ↳ Continuous integration and publishing | 3759–3901 |
-| 14.3 | ↳ Specification-map verification | 3902–3918 |
-| 15 | References | 3919–3957 |
-| 15.1 | ↳ Primary implementation evidence | 3921–3942 |
-| 15.2 | ↳ User and historical documentation | 3943–3957 |
+| 7.2 | ↳ SQLite schema and invariants | 1980–2058 |
+| 7.3 | ↳ Crate persistence and deletion | 2059–2091 |
+| 7.4 | ↳ Configuration and credential stores | 2092–2153 |
+| 8 | Public interfaces and contracts | 2154–2280 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2156–2221 |
+| 8.2 | ↳ JSON and CSV summary input | 2222–2266 |
+| 8.3 | ↳ URL-opening contract | 2267–2280 |
+| 9 | Authentication and authorization | 2281–2359 |
+| 9.1 | ↳ SoundCloud authentication | 2283–2326 |
+| 9.2 | ↳ Gate action consent | 2327–2359 |
+| 10 | External integrations | 2360–3162 |
+| 10.1 | ↳ SoundCloud API and media | 2362–2383 |
+| 10.2 | ↳ Link hubs and download gates | 2384–2596 |
+| 10.2 · block | ↳ ↳ Hypeddit | 2398–2511 |
+| 10.2 · block | ↳ ↳ ToneDen | 2513–2577 |
+| 10.2 · block | ↳ ↳ Other resolvers | 2579–2588 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 2590–2596 |
+| 10.3 | ↳ Browsers and clipboard | 2597–3067 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3068–3162 |
+| 11 | Security requirements and threat model | 3163–3442 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3165–3183 |
+| 11.2 | ↳ Secret and personal-data handling | 3184–3202 |
+| 11.3 | ↳ File and mutation safety | 3203–3230 |
+| 11.4 | ↳ Browser-extension trust boundary | 3231–3442 |
+| 12 | Privacy, lifecycle, and retention | 3443–3565 |
+| 12.1 | ↳ Data stored locally | 3445–3503 |
+| 12.2 | ↳ Data sent to third parties | 3504–3546 |
+| 12.3 | ↳ User-controlled deletion | 3547–3565 |
+| 13 | Failure behavior and current limitations | 3566–3760 |
+| 13.1 | ↳ Error isolation and reporting | 3568–3595 |
+| 13.2 | ↳ Confirmed limitations | 3596–3760 |
+| 14 | Verification, CI, and release | 3761–3987 |
+| 14.1 | ↳ Offline and live test suites | 3763–3827 |
+| 14.2 | ↳ Continuous integration and publishing | 3828–3970 |
+| 14.3 | ↳ Specification-map verification | 3971–3987 |
+| 15 | References | 3988–4026 |
+| 15.1 | ↳ Primary implementation evidence | 3990–4011 |
+| 15.2 | ↳ User and historical documentation | 4012–4026 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -2018,7 +2018,12 @@ storage forms. Media identity lookup uses the JSON index for candidates and
 compares exact Python integers before limiting results, preventing numeric
 rounding from conflating distinct IDs.
 
-New libraries use `PRAGMA user_version=6`. Version 6 adds
+New libraries use `PRAGMA user_version=7`. Version 7 adds
+`store_decisions(key, store, status, candidates, updated)` keyed by track and
+store independently of playlist lifetimes. Candidates are JSON and updated
+is Unix time in seconds. A late search cannot replace a newer decision.
+
+Version 6 adds
 `playlist_skips(scope, key)` without a cascading playlist reference and
 `manual_files(key)` referencing the global link. The migration copies old
 skips to all saved memberships, including ordered local additions, preserving
@@ -2666,28 +2671,43 @@ It identifies the running desktop through a reconnect. `args` are `title`,
 the position was read), `seed` (Main.qml's cover hash of the track key, never the
 key), `artwork` (a 192 px JPEG `data:` URL, left out above 48 KB), `jobs` (`busy`, `label`
 — the status bar's English job or import stage —, `done`, `total`, from the backend's
-`busy` and `importProgress` events), `needs` (the gates of an open "Gates need you"
+`busy` and `importProgress` events on older desktops), `needs` (the gates of an open "Gates need you"
 question, else 0) and, once the window has reported them, `colors` (the pair's four
 colours) and `dark`. The panel draws the desktop's record from them: the backdrop, the
 barcode and the label colour come from the seed, the artwork sits on the label, and the
 record turns while playing (still under `prefers-reduced-motion`); a seek bar runs its
 own clock from `position` + (now − `at`) while playing and shows elapsed / total time.
-While the desktop is paused, empty, or disconnected, an open popup checks up to 16 audible
-top-level soundcloud.com tabs per poll. It displays the current playing tab first, otherwise
-the most recently active playing tab, with a SoundCloud source label and disabled
-desktop transport. Desktop playback takes precedence as soon as it resumes.
+While the desktop is paused, empty, or disconnected, the popup's
+`browser-playing` query checks top-level HTTPS soundcloud.com tabs, excluding
+automation, discarded and frozen tabs. Playing tabs rank first, then the most
+recent start, the last controlled tab (its id in session storage), active tabs
+and recency of access. Each isolated content script keeps the start time and
+a random target that changes with document, track or play state. This survives
+worker suspension, including after a pause. A missing footer or revoked site
+access makes the tab unavailable. Desktop playback takes precedence.
+The result includes source `soundcloud`, title, artist, artwork, position,
+duration and snapshot time in seconds, playing, seekable, transport availability
+and target. The popup's `browser-command` takes the target and one of `prev`,
+`toggle`, `next` or `seek` (fraction 0–1). It selects again and verifies the
+target inside the document immediately before operating a fixed footer
+button or the native scrubbable progress bar. No command follows a changed
+target into a new document or track.
 A tab's small public artwork is read from a canonical SoundCloud CDN JPEG
 without credentials, redirects or referrer, up to 48 KiB. The toolbar displays
 it on the vinyl label, falling back to the desktop's optional checked
 `defaultArtwork` thumbnail when connected. Browser playback metadata lives
-only in the popup and never goes into desktop IPC or a listening history.
+only in the extension's transient lookup and popup. The extension sends
+neither listening history nor SoundCloud metadata over desktop IPC.
 The desktop supplies the same operation snapshot to the panel in `player.state.jobs`.
-It contains an opaque `id`, static `name` and `stage` keys, a fallback `label`, `busy`,
-`state` (running, cancelling, finished or idle), `cancelled`, `cancellable`, `done`,
-`total` and `unit` (tracks, files, bytes, playlists, links, gates or items, empty at idle).
-Counters are nonnegative integers capped at 2^53 − 1. Zero total means unknown.
-The browser publisher flushes the visible job's terminal frame before the next
-snapshot can replace it. The job fields omit track metadata, paths and provider messages.
+The worker retains the opaque `id` (32 lowercase hex digits or empty), bounded
+static `name` and `stage` keys, `state` (running, cancelling, finished or idle),
+`cancelled`, `cancellable`, `done`, `total` and `unit` (tracks, files, bytes,
+playlists, items, links, gates or empty). Running and cancelling set `busy`.
+The `label` is the stage or, if absent, the name. Counters are nonnegative
+integers capped at 2^53 − 1. Zero total means unknown. The browser publisher
+flushes the visible job's terminal frame before the restored scan or idle.
+Job fields omit track metadata, paths and provider messages. Older desktop
+snapshots retain their four original job fields.
 A busy job shows its label (with "done / total" and a progress bar when `total` > 0)
 and Cancel; `needs` > 0 shows "N gates need you" with Open them / Skip them and is the
 action's badge text (in the pair's neon foot colour; cleared at 0 and when the app is
@@ -2763,6 +2783,23 @@ Playback and gate commands use `{event: "player.command", op, ...}`.
 and `gates {choice: "open"|"skip"}`, then dispatches them on the desktop backend
 loop. Transport requires a loaded track. Cancel affects the visible operation,
 and a gate choice answers the visible "Gates need you" question.
+
+Compatible clients may also supply `mutualPause`, `startedAt` (the confirmed
+desktop start in epoch milliseconds) and `skipToken` in the player snapshot.
+Without these fields the corresponding operations remain unavailable.
+With mutual pause enabled, a desktop start checks current browser playback
+and issues a generation-bound pause to older playing SoundCloud tabs.
+A newer audible SoundCloud start sends only `pause` with the **desktop's**
+`startedAt`, a positive safe integer. Repeated position updates do not count
+as starts. Neither side automatically resumes. A top-frame `playback-started`
+hint carries no data and triggers only a check of that tab's current audibility
+and isolated playback state. Changes to browser-reported audibility also
+trigger this check. Arbitration reads no titles, artists or covers.
+Only the extension popup may request `skip-track` with the current desktop
+queue token (32 lowercase hex characters). The worker suppresses repeats and
+rapid double clicks. The native link accepts player commands only after a
+compatible hello and forwards only the checked arguments. The backend owns
+the final start and queue-position checks.
 
 The relay advertises `canLaunch` with `app-offline`. The background sends
 `desktop.launch` only in response to the user's Open or Import action. The relay
@@ -3030,6 +3067,31 @@ such a page wait for the next startup pass or a manual Refresh.
 
 ### 10.4 Bandcamp and Beatport carts, Beatport playlists
 
+The store search worker runs in a background extension session with one
+tab per store and at least three seconds between searches at each store.
+Bandcamp uses the visible autocomplete field first. Only an absent control
+before typing allows regular search. Beatport uses track search. A simplified
+query requires an explicit empty page on the same origin, path and query.
+Missing autocomplete suggestions, partial responses, unsupported pages and
+network failures never establish absence. A challenge stops that store
+for the batch. Cancellation stops new work and drops pending replies.
+
+Discovery uses the cart's title, artist and mix normalization. Only one
+unambiguous hit with an exact artist, title and explicit matching version
+can be certain. Known durations must agree within five seconds. Conflicting
+ISRCs prevent certainty and matching ISRCs never override a version mismatch.
+Bare titles and similar credits can produce suggestions. Original/Extended
+preference orders suggestions, while the cart requires linked release proof.
+
+Automatic discovery checks the underlying no-link category on SoundCloud
+and eligible YouTube tracks, and missing stores individually elsewhere.
+Each saved choice or result skips that store on resume. Manual discovery
+can revisit it. An explicit manual selection takes precedence over artist
+links, then automatic matches. Both stores can contribute categories. The
+overlay is excluded from playlist JSON and Beatport transfer must not
+rewrite artist metadata for a saved match. Removing a decision restores
+the underlying link. Discovery does not approve any cart operation.
+
 Only canonical HTTPS store domains, no embedded credentials, and port 443/default
 are accepted. A plain HTTP link is upgraded to HTTPS only after the exact store
 domain boundary, lack of credentials, and default port have been validated.
@@ -3237,7 +3299,7 @@ Python caller, enforces its own limits, whatever the application sends:
   restart, the offscreen document disappearing). Firefox has no offscreen API:
   `window.open` then answers `offscreen:false` and the session is the hidden
   window.
-- **Own tabs only.** Commands act on tabs the extension created and on popups of
+- **Own tabs only.** Gate and store automation commands act on tabs the extension created and on popups of
   those, and on the work windows it created (never on a window id it did not
   create). Automation never changes the user's other tabs or windows. Reading or clicking
   (`dom.*`, `tab.html`, `tab.capture`) also needs the tab's current URL on the
@@ -3325,17 +3387,19 @@ Python caller, enforces its own limits, whatever the application sends:
   (a track; the panel offers sets and profiles), with names of `[A-Za-z0-9_-]`.
   Daily Drops and Weekly Wave add the two dedicated system-set URL shapes in
   §10.3. The canonical `https://soundcloud.com/...` link without query or
-  fragment goes to the desktop, which validates it again. The `tabs` permission the extension
-  also permits the popup's read-only playing-track lookup (§10.3). Its fixed script runs in frame zero and rechecks the exact SoundCloud origin at execution. The menu entries are created idempotently on install, update and browser start,
+  fragment goes to the desktop, which validates it again. The extension’s `tabs` permission
+  permits the SoundCloud playback lookup and fixed transport operations (§10.3).
+  The isolated script runs in frame zero and rechecks the exact SoundCloud
+  origin at execution. It accepts no page messages, selectors or URLs. The menu entries are created idempotently on install, update and browser start,
   their match patterns are the three SoundCloud origins (no new host permission: the
   `contextMenus` patterns grant no access), and they are visible only while the app's
-  state is there. Nothing here touches a tab or opens a page. What the app sends
+  state is there. Creating menu entries does not open a page. What the app sends
   (`player.state`) is checked in the background (strings cut to 300 characters, the job
   label to 120, `playing`/`dark`/`jobs.busy` booleans, `position`/`duration` 0 to
   10⁶ s, `at` a non-negative number, `seed` a non-negative 32-bit integer,
-  `jobs.done`/`jobs.total` non-negative integers, `needs` 0–999, `artwork` and optional `defaultArtwork` only a
+  `jobs.done`/`jobs.total` non-negative safe integers, `needs` 0–999, `artwork` and optional `defaultArtwork` only a
   `data:image/jpeg` or `png` base64 URL up to 48 KB, `colors` four `#rrggbb`; anything
-  else falls back to empty), kept in `storage.session` as `djdPlayer` (set to `null` on
+  else falls back to empty, with the optional validated queue token), kept in `storage.session` as `djdPlayer` (set to `null` on
   `app-offline` and when the native port drops, which also clears the badge and hides
   the menu) and read by the panel; it is never sent to the network.
 - **SoundCloud import button and footer waveform.** The static `soundcloud.js` runs in the top frame's
@@ -3430,7 +3494,9 @@ streamed one file at a time. Log and report paths and filenames may identify loc
 media. Users can inspect the verified current log in Diagnostics and open its
 folder from the desktop.
 
-There is no implemented expiry or automatic retention period for the database,
+Store search absence and explicit rejections suppress automatic lookup
+for 30 days. Expired decisions are ignored until replaced or removed.
+There is no general expiry or automatic retention period for the database,
 configuration, credentials, downloads, or cache. Crate deletion
 removes only that crate row. Missing scanned files remove cache/provenance records
 as described in §3.5.
@@ -3441,6 +3507,9 @@ SoundCloud receives public collection/media requests (including the artwork of a
 played track from its CDN) and, when configured, the OAuth token for authenticated API calls. Link hubs, gates, stores, and download
 hosts receive ordinary HTTP request metadata. A gate may receive the configured
 name, real email, and comment only in the provider flows described in §10.2.
+Store discovery sends the artist, title and version to the respective store.
+YouTube and YouTube Music metadata are excluded unless the caller establishes
+user-supplied provenance such as a CSV import. Manual lookup uses the same guard.
 Store sites receive navigation from the user's own signed-in browser session and
 add-to-cart actions for matched Bandcamp and Beatport products (§10.4).
 Gate providers see the browser's accounts

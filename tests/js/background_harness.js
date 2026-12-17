@@ -1437,6 +1437,21 @@ async function testDownloadsAndPanel() {
   x.port.onMessage.fire({ cmd: "player.state", args: { artwork: "data:image/png;base64," + "A".repeat(48 * 1024), jobs: "busy", needs: 1 } });
   await tick();
   assert.deepEqual([x.session.djdPlayer.artwork, x.session.djdPlayer.jobs, x.ui.badge, x.ui.badgeColor], ["", empty, "1", "#ff0094"]);
+  const progress = (jobs) => {
+    x.port.onMessage.fire({cmd: "player.state", args: {jobs}});
+    return x.session.djdPlayer.jobs;
+  };
+  const operation = { id: "a".repeat(32), name: "Download", stage: "Copy", label: "Copy", state: "running",
+    unit: "bytes", busy: true, cancelled: false, cancellable: true, done: 2 ** 36 + 1, total: Number.MAX_SAFE_INTEGER };
+  assert.deepEqual(progress({...operation, extra: "discarded"}), operation);
+  assert.deepEqual(progress({...operation, state: "cancelling", total: 0, stage: "", busy: false}),
+    {...operation, state: "cancelling", total: 0, stage: "", label: "Download"});
+  assert.deepEqual(progress({...operation, state: "finished", cancelled: true, cancellable: false}),
+    {...operation, state: "finished", cancelled: true, cancellable: false, busy: false});
+  assert.deepEqual(progress({state:"idle", unit:"other", id:42, name:["bad"], stage:false, cancelled:1,
+    cancellable:"true", total:2 ** 53, done: -1}), {...empty, id:"", name:"", stage:"", unit:"",
+    state:"idle", cancelled:false, cancellable:false});
+  assert.deepEqual(progress({state: {}, name:"bad", total:NaN, done:1.5}), empty);
   const popup = { id: "djd", url: "popup.html" };
   const SET = "https://soundcloud.com/some-dj/sets/deep_cuts-2";
   const SYSTEM = "https://soundcloud.com/discover/sets/new-for-you::listener";
@@ -1570,28 +1585,93 @@ async function testDownloadsAndPanel() {
   assert.notEqual(coldActivation.request, activation.request);
   x.port.onMessage.fire({ event: "activate.result", request: coldActivation.request, code: "attention" });
   assert.deepEqual(await cold, { ok: false, code: "attention" });
-  const checked = [];
-  let activeTab = 1;
-  const queryTabs = x.api.tabs.query;
-  x.api.tabs.query = async (q) => {
-    assert.equal(q.url, "https://soundcloud.com/*");
-    return q.audible ? [{id: 1, lastAccessed: 12}, {id: 2, lastAccessed: 19}] : [{id: activeTab}];
-  };
-  x.api.scripting.executeScript = async ({target, func}) => {
-    checked.push(target.tabId);
-    assert.deepEqual(Array.from(target.frameIds), [0]);
-    const scope = { window: {}, location: {origin: "https://soundcloud.com"}, document: {querySelector: () => null},
-      navigator: {mediaSession: {playbackState: "playing", metadata: {title: "Track " + target.tabId, artist: "DJ",
-        artwork: [{src: "https://evil.example/art.jpg"}, {src: "https://i1.sndcdn.com/artworks-abc-large.jpg"}]}}} };
-    scope.window.top = scope.window;
-    return [{result: vm.runInNewContext("(" + func.toString() + ")()", scope)}];
-  };
-  assert.deepEqual(await ask({op: "browser-playing"}), {title: "Track 1", artist: "DJ", artwork: "https://i1.sndcdn.com/artworks-abc-t200x200.jpg"});
-  activeTab = 9;
-  assert.equal((await ask({op: "browser-playing"})).title, "Track 2");
-  assert.deepEqual(checked, [1, 2]);
-  assert.equal(await content({op: "browser-playing"}, {}), "unanswered");
-  x.api.tabs.query = queryTabs;
+  {
+    const gateWindow = (await x.call("window.open", {})).result.windowId;
+    const gate = (await x.call("tab.new", { windowId: gateWindow })).result.tabId;
+    const queryTabs = x.api.tabs.query;
+    const states = new Map([
+      [801, {title: "Track 1", playing: true, startedAt: 11, target: "t1"}],
+      [802, {title: "Track 2", playing: true, startedAt: 12, target: "t2"}],
+    ]);
+    x.api.tabs.query = async (q) => {
+      assert.equal(q.url, "https://soundcloud.com/*");
+      return [gate, 800, 801, 802].map(id => ({ id, active: id === 801, audible: true }));
+    };
+    const actions = [];
+    x.api.scripting.executeScript = async ({target, func, args: [request]}) => {
+      assert.notEqual(target.tabId, gate);
+      assert.deepEqual(Array.from(target.frameIds), [0]);
+      const state = states.get(target.tabId);
+      if (!state) throw new Error("tab closed");
+      const scope = { window: {}, location: {origin: "https://soundcloud.com"}, request,
+        djdPlayback: (req) => {
+          if (!req || req.action === "status") return { ...state };
+          if (req.target !== state.target) return false;
+          actions.push([target.tabId, req.action]);
+          if (req.action === "pause") state.playing = false;
+          return true;
+        } };
+      scope.window.top = scope.window;
+      return [{result: vm.runInNewContext("(" + func.toString() + ")(request)", scope)}];
+    };
+    const browserCommand = {op: "browser-command", action: "seek", target: "t2", fraction: 0.4};
+    assert.deepEqual(await ask({op: "browser-playing"}), states.get(802));
+    assert.equal(await ask(browserCommand), true);
+    assert.equal(await ask({...browserCommand, fraction: -1}), false);
+    assert.equal(await ask({...browserCommand, action: "cancel"}), false);
+    states.get(802).playing = false;
+    assert.equal(await ask(browserCommand), false); // another tab is now playing
+    states.get(801).playing = false;
+    assert.equal((await ask({op: "browser-playing"})).target, "t2");
+    const fresh = fakeBrowser();
+    fresh.api.tabs.query = x.api.tabs.query;
+    fresh.api.scripting.executeScript = x.api.scripting.executeScript;
+    fresh.session.djdLastTab = x.session.djdLastTab;
+    const restarted = await start(fresh);
+    const afterRestart = await new Promise(resolve =>
+      restarted.e["runtime.onMessage"].fire({op:"browser-playing"}, popup, resolve));
+    assert.equal(afterRestart.target, "t2");
+    assert.equal(await content({op: "browser-playing"}, {}), "unanswered");
+    assert.equal(await content(browserCommand, {}), "unanswered");
+    const frame = (args) => x.port.onMessage.fire({cmd: "player.state", args});
+    const skipToken = "f".repeat(32);
+    const skip = { op: "skip-track", token: skipToken };
+    assert.equal(await ask(skip), false); // old app
+    frame({skipToken});
+    assert.equal(x.session.djdPlayer.skipToken, skipToken);
+    assert.equal(await content(skip, {}), "unanswered");
+    assert.equal(await ask(skip, {...popup, frameId: 1}), "unanswered");
+    assert.equal(await ask({...skip, token: "e".repeat(32)}), false);
+    assert.equal(await ask(skip), true);
+    frame({skipToken});
+    assert.equal(await ask(skip), false);
+    assert.deepEqual(x.events("player.command").at(-1), {event:"player.command", ...skip});
+    states.get(801).playing = states.get(802).playing = true;
+    const prior = x.events("player.command").length;
+    const playing = {playing: true, startedAt: 10, mutualPause: true};
+    frame({...playing, mutualPause: false});
+    await tick();
+    assert.equal(await ask({op:"browser-playing"}), null);
+    assert.equal(await ask(browserCommand), false);
+    assert.equal(x.events("player.command").length, prior);
+    frame(playing);
+    await tick();
+    frame(playing);
+    const hint = {op: "playback-started", token: skipToken, title:"untrusted"};
+    await content(hint, {tab:{id:802}});
+    assert.deepEqual(x.events("player.command").slice(prior), [{event:"player.command", op:"pause", startedAt:10}]);
+    frame({...playing, startedAt: 20});
+    await tick();
+    assert.deepEqual(actions, [[802,"seek"],[801,"pause"],[802,"pause"]]);
+    Object.assign(states.get(801), {playing:true, startedAt:21});
+    await content(hint, {tab:{id:gate}});
+    await content(hint, {tab:{id:801}, frameId:1});
+    assert.equal(x.events("player.command").length, prior + 1);
+    await content(hint, {tab:{id:801}});
+    assert.deepEqual(x.events("player.command").slice(prior + 1), [{event:"player.command",op:"pause",startedAt:20}]);
+    x.api.tabs.query = queryTabs;
+    x.port.onMessage.fire(ready);
+  }
   const tileImport = content({ op: "import", url: SYSTEM, tilePage: "/discover" }, { url: "https://soundcloud.com/discover" });
   const tileRequest = x.events("import.request").at(-1);
   assert.equal(tileRequest.url, SYSTEM);

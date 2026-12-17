@@ -230,8 +230,8 @@ def test_legacy_cache_migration_preserves_library_and_backup(legacy_cache_databa
     assert db.load_crate('playlist') == {'source': 'playlist', 'title': 'Saved', 'tracks': []}
     db.upsert_local_files([('C:/Music/two.mp3', 2.0, 'two')])
     db.close()
-    assert writer.execute('PRAGMA user_version').fetchone()[0] == 6
-    assert signature(writer) == expected_signature(6)
+    assert writer.execute('PRAGMA user_version').fetchone()[0] == 7
+    assert signature(writer) == expected_signature(7)
     copies = list((path.parent / 'backups').glob('*.db'))
     assert len(copies) == 1
     with closing(sqlite3.connect(copies[0])) as saved:
@@ -412,3 +412,30 @@ def test_imported_playlist_retains_ordered_local_additions_across_refresh(tmp_pa
     with pytest.raises(ValueError):
         db.save_local_playlist('sc-snapshot:weekly:2026-11-20', None, [songs[0]])
     db.close()
+
+
+def test_store_migration_from_v6_with_wal_and_rollback(tmp_path, monkeypatch):
+    import sqlite3
+    from contextlib import closing
+
+    from dj_digger import schema
+
+    path = tmp_path / "db"
+    with closing(sqlite3.connect(path, isolation_level=None)) as writer:
+        writer.execute("PRAGMA journal_mode=WAL")
+        for sql in (schema.DDL + schema.MEDIA_DDL + schema.WAVEFORM_DDL + schema.PLAYLIST_DDL
+                    + schema.COPY_DDL + schema.DECISION_DDL):
+            writer.execute(sql)
+        writer.execute("PRAGMA user_version=6")
+        writer.execute("INSERT INTO playlist_skips VALUES('saved','1')")
+        before = list(writer.iterdump())
+        with monkeypatch.context() as patch:
+            patch.setattr(schema, "STORE_DDL", schema.STORE_DDL + ("invalid SQL",))
+            with pytest.raises(sqlite3.OperationalError):
+                schema.open_database(path)
+        assert list(writer.iterdump()) == before
+        with closing(schema.open_database(path)) as migrated:
+            assert schema.recognize(migrated)[0] == 7
+            assert migrated.execute("SELECT key FROM playlist_skips").fetchone()[0] == "1"
+        with closing(sqlite3.connect(next((tmp_path / "backups").glob("*.db")))) as saved:
+            assert list(saved.iterdump()) == before
