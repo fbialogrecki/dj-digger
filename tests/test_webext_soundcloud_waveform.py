@@ -285,7 +285,7 @@ def chromium(request):
         try:
             if extension:
                 try:
-                    browser.command("Extensions.loadUnpacked", path=str(EXTENSION))
+                    browser.extension_id = browser.command("Extensions.loadUnpacked", path=str(EXTENSION))["id"]
                 except AssertionError as error:
                     pytest.skip(f"this Chromium cannot load an unpacked extension over CDP: {error}")
                 # The install opens welcome.html in front, which would leave the fixture tab hidden.
@@ -417,3 +417,65 @@ def test_new_layout_needs_a_known_positive_duration(chromium, ms, s):
     assert page.expect(None)
     page.js(f"{set_max}(['200000', '200'])")  # the same elements with a valid duration decorate again
     assert page.expect("A")
+
+
+def test_isolated_footer_transport_and_generation_checks(chromium, monkeypatch):
+    browser, _ = chromium
+    url = "https://soundcloud.com/fixture/player"
+    html = FOOTER.replace('<button class="playControl playing">Play</button>', """
+        <button class="skipControl skipControl__previous" onclick="footer('a', 200)"></button>
+        <button class="playControl playing" onclick="this.classList.toggle('playing')">Play</button>
+        <button class="skipControl skipControl__next" onclick="footer('b', 200)"></button>
+    """).replace('<div class="playbackSoundBadge">', """
+        <div class="playbackSoundBadge">
+        <a class="playbackSoundBadge__lightLink">DJ</a>
+        <div class="playbackSoundBadge__avatar"><div class="sc-artwork">
+        <span class="sc-artwork" style="background-image:url(https://i3.sndcdn.com/artworks-abc-large.jpg)"></span></div></div>
+    """)
+    monkeypatch.setitem(PAGES, url, "<!doctype html>" + html)
+    page = Page(browser, url)
+    target = next(t for t in browser.command("Target.getTargets")["targetInfos"]
+                  if t["type"] == "service_worker" and browser.extension_id in t["url"])
+    worker = browser.command("Target.attachToTarget", targetId=target["targetId"], flatten=True)["sessionId"]
+
+    def player(request=None):
+        reply = browser.command("Runtime.evaluate", worker, expression=f"browserPlaying({json.dumps(request)})",
+                                awaitPromise=True, returnByValue=True)
+        assert "exceptionDetails" not in reply, reply
+        return reply["result"]["value"]
+
+    page.wait("document.readyState === 'complete' && !!document.querySelector('.playControls')")
+    assert page.js("typeof djdPlayback") == "undefined"
+    state = player()
+    assert state["title"] == "A" and state["artist"] == "DJ"
+    assert state["artwork"] == "https://i1.sndcdn.com/artworks-abc-t200x200.jpg"
+    assert state["playing"] and state["seekable"] and state["duration"] == 200
+    assert state["canToggle"] and state["canNext"] and state["canPrev"]
+    assert player(dict(action="seek", target=state["target"], fraction=.75))
+    assert player()["position"] == 150
+    assert player(dict(action="toggle", target=state["target"]))
+    paused = player()
+    assert not paused["playing"] and paused["startedAt"] == state["startedAt"]
+    assert not player(dict(action="toggle", target=state["target"]))
+    assert not player(dict(action="pause", target=paused["target"]))
+    assert player(dict(action="next", target=paused["target"]))
+    assert page.js("document.querySelector('.playbackSoundBadge__titleLink').pathname") == "/fixture/b"
+    assert player(dict(action="prev", target=player()["target"]))
+    assert page.js("document.querySelector('.playbackSoundBadge__titleLink').pathname") == "/fixture/a"
+    page.js("document.querySelector('.playbackTimeline').classList.remove('is-scrubbable')")
+    assert not player()["seekable"]
+    assert not player(dict(action="seek", target=player()["target"], fraction=.25))
+    assert player()["position"] == 0
+    # A new start beats focus. Backgrounded documents retain their start through
+    # a pause. A stale popup cannot retarget even on an identical path.
+    first_target = player()["target"]
+    second = Page(browser, url)
+    latest = player()
+    assert latest["playing"] and latest["target"] != first_target
+    assert not player(dict(action="next", target=first_target))
+    assert player(dict(action="toggle", target=latest["target"]))
+    assert not player()["playing"] and player()["startedAt"] == latest["startedAt"]
+    second.js("document.querySelector('.playControls').remove()")
+    assert player()["startedAt"] == state["startedAt"]
+    page.js("document.querySelector('.playControls').remove()")
+    assert player() is None

@@ -538,6 +538,7 @@ function playerState(a) {
     colors, dark: a.dark === true,
     jobs: { busy: j.busy === true, label: cut(j.label, 120), done: count(j.done, 1e9), total: count(j.total, 1e9) },
     needs: count(a.needs, 999),
+    ...(typeof a.skipToken === "string" && /^[a-f0-9]{32}$/.test(a.skipToken) ? { skipToken: a.skipToken } : {}),
   };
 }
 const quiet = (p) => Promise.resolve(p).catch(() => {}); // Chrome before 123 answers some of these with no promise
@@ -645,39 +646,61 @@ function beginDesktopAction(target, reply) {
   return true;
 }
 
-// Injected only into frame 0 of an audible SoundCloud tab while the popup is open.
-function soundCloudPlayer() {
+// Fixed isolated-world entry point. Never send the page a native command,
+// URL, token or selector, and never send the desktop anything read here.
+function soundCloudPlayer(request) {
   if (window.top !== window || location.origin !== "https://soundcloud.com") return null;
-  const controls = document.querySelector(".playControls");
-  const media = navigator.mediaSession;
-  if (!controls?.querySelector(".playControl.playing") && media?.playbackState !== "playing") return null;
-  const metadata = media?.metadata;
-  const info = controls?.querySelector(".playbackSoundBadge");
-  const title = (metadata?.title || info?.querySelector(".playbackSoundBadge__titleLink")?.title || "").slice(0, 200);
-  const artist = (metadata?.artist || info?.querySelector(".playbackSoundBadge__lightLink")?.textContent || "").slice(0, 200);
-  const cover = info?.querySelector(".playbackSoundBadge__avatar .sc-artwork");
-  const css = cover && getComputedStyle(cover).backgroundImage;
-  const sources = [...(metadata?.artwork || []).slice(0, 6).map(a => a.src), css?.match(/^url\(["']?([^"')]+)["']?\)$/)?.[1]];
-  for (const src of sources) {
-    if (typeof src !== "string" || src.length > 256) continue;
-    const match = /^https:\/\/i[1-4]\.sndcdn\.com\/(artworks-[a-zA-Z0-9_-]+)-[a-zA-Z0-9]+\.(?:jpg|png)$/.exec(src);
-    if (match && title) return { title, artist, artwork: "https://i1.sndcdn.com/" + match[1] + "-t200x200.jpg" };
-  }
-  return title ? { title, artist, artwork: "" } : null;
+  return globalThis.djdPlayback?.(request) ?? null;
 }
-async function browserPlaying() {
+async function inspectPlayer(tabId, request = null) {
+  if (owned.has(tabId)) return null;
+  try {
+    const [frame] = await api.scripting.executeScript({
+      target: { tabId, frameIds: [0] }, func: soundCloudPlayer, args: [request],
+    });
+    return owned.has(tabId) ? null : frame?.result;
+  } catch { return null; } // closed, navigated, or site access withheld
+}
+async function players(statusOnly = false, senderId) {
+  await ready;
+  const tabs = await api.tabs.query({ url: "https://soundcloud.com/*" });
+  const eligible = tabs.filter(t => !t.discarded && !t.frozen &&
+    (senderId === undefined || (t.id === senderId && t.audible)));
+  const results = await Promise.all(eligible.map(async (tab) =>
+    ({ tab, state: await inspectPlayer(tab.id, statusOnly ? { action: "status" } : null) })));
+  return results.filter(p => p.state);
+}
+async function browserPlaying(request) {
   if (desktop?.playing) return null;
-  const tabs = await api.tabs.query({ url: "https://soundcloud.com/*", audible: true });
-  const [current] = await api.tabs.query({ active: true, lastFocusedWindow: true, url: "https://soundcloud.com/*" });
-  tabs.sort((a, b) => Number(b.id === current?.id) - Number(a.id === current?.id) || (b.lastAccessed || 0) - (a.lastAccessed || 0));
-  for (const tab of tabs.slice(0, 16)) {
-    try {
-      const [frame] = await api.scripting.executeScript({ target: { tabId: tab.id, frameIds: [0] }, func: soundCloudPlayer });
-      if (frame?.result) return frame.result;
-    } catch { /* The tab closed or navigated between query and inspection. */ }
-  }
-  return null;
+  const candidates = await players();
+  const { djdLastTab } = await api.storage.session.get("djdLastTab");
+  candidates.sort((a, b) => Number(b.state.playing) - Number(a.state.playing) ||
+    b.state.startedAt - a.state.startedAt || Number(b.tab.id === djdLastTab) - Number(a.tab.id === djdLastTab) ||
+    Number(b.tab.active) - Number(a.tab.active) || (b.tab.lastAccessed || 0) - (a.tab.lastAccessed || 0));
+  if (desktop?.playing || !candidates.length) return null;
+  const { tab, state } = candidates[0];
+  if (!request) return state;
+  if (state.target !== request.target || !await inspectPlayer(tab.id, request)) return false;
+  await api.storage.session.set({ djdLastTab: tab.id });
+  return true;
 }
+
+// The latest actual start wins. Snapshot replays, position ticks and metadata
+// updates do not restart arbitration. Pause is bound to the losing generation.
+async function reconcilePlayback(senderId) {
+  const start = desktop?.startedAt;
+  if (!start || !desktop.playing || !desktop.mutualPause || owned.has(senderId)) return;
+  const playing = (await players(true, senderId)).filter(p => p.state.playing);
+  if (!desktop?.playing || !desktop.mutualPause || desktop.startedAt !== start) return;
+  if (playing.some(p => p.tab.audible && p.state.startedAt > start)) {
+    if (!desktop.pausing) desktop.pausing = send({ event: "player.command", op: "pause", startedAt: start });
+    return;
+  }
+  if (senderId !== undefined) return; // a page hint can only pause the desktop
+  await Promise.all(playing.filter(p => p.state.startedAt <= start).map(p =>
+    inspectPlayer(p.tab.id, { action: "pause", target: p.state.target })));
+}
+let consumedSkip, skipAfter = 0;
 
 // The top-frame content script checks each tile's own artwork anchor on the click.
 const fromSoundCloud = (sender) => !!sender.tab && sender.frameId === 0 && parse(sender.url)?.origin === "https://soundcloud.com";
@@ -685,6 +708,10 @@ const isPlaylist = (target) => target?.kind === "set" || target?.kind === "syste
 api.runtime.onMessage.addListener((m, sender, reply) => {
   if (sender.id !== api.runtime.id || !m || typeof m !== "object") return;
   if (fromSoundCloud(sender)) {
+    if (m.op === "playback-started") {
+      quiet(reconcilePlayback(sender.tab.id));
+      return;
+    }
     if (m.op === "playlist-changed") {
       // A page-forgeable hint: only a running app hears it, and it only pulls that saved playlist.
       const set = importTarget(m.url);
@@ -697,13 +724,29 @@ api.runtime.onMessage.addListener((m, sender, reply) => {
     if (isPlaylist(target) && matchesPage) return beginDesktopAction(target, reply);
     return;
   }
-  if (sender.url !== api.runtime.getURL("popup.html")) return;
+  if (sender.url !== api.runtime.getURL("popup.html") || (sender.frameId !== undefined && sender.frameId !== 0)) return;
   if (m.op === "page" || m.op === "import") {
     const target = importTarget(m.url);
     const kind = isPlaylist(target) || target?.kind === "profile" ? target.kind : null;
     if (m.op === "page") return void reply({ kind });
     if (kind) return beginDesktopAction(target, reply);
     return;
+  }
+  if (m.op === "skip-track") {
+    const ok = !!desktop?.skipToken && m.token === desktop.skipToken && m.token !== consumedSkip &&
+      Date.now() >= skipAfter && send({ event: "player.command", op: "skip-track", token: m.token });
+    if (ok) {
+      consumedSkip = m.token;
+      skipAfter = Date.now() + 700;
+    }
+    reply(ok);
+    return;
+  }
+  if (m.op === "browser-command") {
+    const c = command({ op: m.action, fraction: m.fraction });
+    if (!c || !["prev", "next", "toggle", "seek"].includes(c.op) || typeof m.target !== "string") return void reply(false);
+    browserPlaying({ action: c.op, target: m.target, fraction: c.fraction ?? 0 }).then(ok => reply(!!ok), () => reply(false));
+    return true;
   }
   if (m.op === "browser-playing") {
     browserPlaying().then(reply, () => reply(null));
@@ -814,8 +857,14 @@ function onMessage(m) {
   }
   if (m.cmd === "player.state") {
     const instance = typeof m.importInstance === "string" && /^[a-f0-9]{32}$/.test(m.importInstance) ? m.importInstance : null;
-    desktop = { instance, playing: m.args?.playing === true };
-    setPlayer(playerState(m.args));
+    const state = playerState(m.args);
+    const startedAt = Number.isSafeInteger(m.args?.startedAt) && m.args.startedAt > 0 ? m.args.startedAt : 0;
+    const mutualPause = m.args?.mutualPause === true;
+    const sameStart = desktop?.playing && desktop.startedAt === startedAt && desktop.mutualPause === mutualPause;
+    desktop = { instance, playing: state.playing, skipToken: state.skipToken, startedAt, mutualPause,
+      pausing: sameStart && desktop.pausing };
+    setPlayer(state);
+    if (!sameStart && state.playing) quiet(reconcilePlayback());
     advanceDesktopAction();
     return;
   }
@@ -1390,7 +1439,8 @@ on(api.webNavigation.onBeforeNavigate, (d) => {
 on(api.webNavigation.onCommitted, (d) => {
   if (d.frameId === 0 && !isBlank(d.url) && (owned.has(d.tabId) || trails.has(d.tabId))) pages.set(d.tabId, parse(d.url)?.hostname);
 });
-on(api.tabs.onUpdated, (tabId, change) => {
+on(api.tabs.onUpdated, (tabId, change, tab) => {
+  if (change.audible && parse(tab?.url)?.origin === "https://soundcloud.com") quiet(reconcilePlayback(tabId));
   if (owned.has(tabId) && change.url !== undefined) emit({ event: "tab.updated", tabId, url: safeUrl(change.url) });
 });
 on(api.tabs.onRemoved, (tabId) => {

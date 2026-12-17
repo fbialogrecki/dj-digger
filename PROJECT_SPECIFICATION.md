@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-04 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.5.2 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->3874<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->3905<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -85,34 +85,34 @@ text is never promoted into the map.
 | 9 | Authentication and authorization | 2204–2282 |
 | 9.1 | ↳ SoundCloud authentication | 2206–2249 |
 | 9.2 | ↳ Gate action consent | 2250–2282 |
-| 10 | External integrations | 2283–3021 |
+| 10 | External integrations | 2283–3050 |
 | 10.1 | ↳ SoundCloud API and media | 2285–2306 |
 | 10.2 | ↳ Link hubs and download gates | 2307–2519 |
 | 10.2 · block | ↳ ↳ Hypeddit | 2321–2434 |
 | 10.2 · block | ↳ ↳ ToneDen | 2436–2500 |
 | 10.2 · block | ↳ ↳ Other resolvers | 2502–2511 |
 | 10.2 · block | ↳ ↳ Network-write boundary | 2513–2519 |
-| 10.3 | ↳ Browsers and clipboard | 2520–2951 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 2952–3021 |
-| 11 | Security requirements and threat model | 3022–3299 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3024–3042 |
-| 11.2 | ↳ Secret and personal-data handling | 3043–3061 |
-| 11.3 | ↳ File and mutation safety | 3062–3089 |
-| 11.4 | ↳ Browser-extension trust boundary | 3090–3299 |
-| 12 | Privacy, lifecycle, and retention | 3300–3417 |
-| 12.1 | ↳ Data stored locally | 3302–3358 |
-| 12.2 | ↳ Data sent to third parties | 3359–3398 |
-| 12.3 | ↳ User-controlled deletion | 3399–3417 |
-| 13 | Failure behavior and current limitations | 3418–3612 |
-| 13.1 | ↳ Error isolation and reporting | 3420–3447 |
-| 13.2 | ↳ Confirmed limitations | 3448–3612 |
-| 14 | Verification, CI, and release | 3613–3835 |
-| 14.1 | ↳ Offline and live test suites | 3615–3679 |
-| 14.2 | ↳ Continuous integration and publishing | 3680–3818 |
-| 14.3 | ↳ Specification-map verification | 3819–3835 |
-| 15 | References | 3836–3874 |
-| 15.1 | ↳ Primary implementation evidence | 3838–3859 |
-| 15.2 | ↳ User and historical documentation | 3860–3874 |
+| 10.3 | ↳ Browsers and clipboard | 2520–2980 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 2981–3050 |
+| 11 | Security requirements and threat model | 3051–3330 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3053–3071 |
+| 11.2 | ↳ Secret and personal-data handling | 3072–3090 |
+| 11.3 | ↳ File and mutation safety | 3091–3118 |
+| 11.4 | ↳ Browser-extension trust boundary | 3119–3330 |
+| 12 | Privacy, lifecycle, and retention | 3331–3448 |
+| 12.1 | ↳ Data stored locally | 3333–3389 |
+| 12.2 | ↳ Data sent to third parties | 3390–3429 |
+| 12.3 | ↳ User-controlled deletion | 3430–3448 |
+| 13 | Failure behavior and current limitations | 3449–3643 |
+| 13.1 | ↳ Error isolation and reporting | 3451–3478 |
+| 13.2 | ↳ Confirmed limitations | 3479–3643 |
+| 14 | Verification, CI, and release | 3644–3866 |
+| 14.1 | ↳ Offline and live test suites | 3646–3710 |
+| 14.2 | ↳ Continuous integration and publishing | 3711–3849 |
+| 14.3 | ↳ Specification-map verification | 3850–3866 |
+| 15 | References | 3867–3905 |
+| 15.1 | ↳ Primary implementation evidence | 3869–3890 |
+| 15.2 | ↳ User and historical documentation | 3891–3905 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -2600,15 +2600,27 @@ colours) and `dark`. The panel draws the desktop's record from them: the backdro
 barcode and the label colour come from the seed, the artwork sits on the label, and the
 record turns while playing (still under `prefers-reduced-motion`); a seek bar runs its
 own clock from `position` + (now − `at`) while playing and shows elapsed / total time.
-While the desktop is paused, empty, or disconnected, an open popup checks up to 16 audible
-top-level soundcloud.com tabs per poll. It displays the current playing tab first, otherwise
-the most recently active playing tab, with a SoundCloud source label and disabled
-desktop transport. Desktop playback takes precedence as soon as it resumes.
+While the desktop is paused, empty, or disconnected, the popup's
+`browser-playing` query checks top-level HTTPS soundcloud.com tabs, excluding
+automation, discarded and frozen tabs. Playing tabs rank first, then the most
+recent start, the last controlled tab (its id in session storage), active tabs
+and recency of access. Each isolated content script keeps the start time and
+a random target that changes with document, track or play state. This survives
+worker suspension, including after a pause. A missing footer or revoked site
+access makes the tab unavailable. Desktop playback takes precedence.
+The result includes source `soundcloud`, title, artist, artwork, position,
+duration and snapshot time in seconds, playing, seekable, transport availability
+and target. The popup's `browser-command` takes the target and one of `prev`,
+`toggle`, `next` or `seek` (fraction 0–1). It selects again and verifies the
+target inside the document immediately before operating a fixed footer
+button or the native scrubbable progress bar. No command follows a changed
+target into a new document or track.
 A tab's small public artwork is read from a canonical SoundCloud CDN JPEG
 without credentials, redirects or referrer, up to 48 KiB. The toolbar displays
 it on the vinyl label, falling back to the desktop's optional checked
 `defaultArtwork` thumbnail when connected. Browser playback metadata lives
-only in the popup and never goes into desktop IPC or a listening history.
+only in the extension's transient lookup and popup. The extension sends
+neither listening history nor SoundCloud metadata over desktop IPC.
 A busy job shows its label (with "done / total" and a progress bar when `total` > 0)
 and Cancel; `needs` > 0 shows "N gates need you" with Open them / Skip them and is the
 action's badge text (in the pair's neon foot colour; cleared at 0 and when the app is
@@ -2684,6 +2696,23 @@ Playback and gate commands use `{event: "player.command", op, ...}`.
 and `gates {choice: "open"|"skip"}`, then dispatches them on the desktop backend
 loop. Transport requires a loaded track. Cancel affects the visible operation,
 and a gate choice answers the visible "Gates need you" question.
+
+Compatible clients may also supply `mutualPause`, `startedAt` (the confirmed
+desktop start in epoch milliseconds) and `skipToken` in the player snapshot.
+Without these fields the corresponding operations remain unavailable.
+With mutual pause enabled, a desktop start checks current browser playback
+and issues a generation-bound pause to older playing SoundCloud tabs.
+A newer audible SoundCloud start sends only `pause` with the **desktop's**
+`startedAt`, a positive safe integer. Repeated position updates do not count
+as starts. Neither side automatically resumes. A top-frame `playback-started`
+hint carries no data and triggers only a check of that tab's current audibility
+and isolated playback state. Changes to browser-reported audibility also
+trigger this check. Arbitration reads no titles, artists or covers.
+Only the extension popup may request `skip-track` with the current desktop
+queue token (32 lowercase hex characters). The worker suppresses repeats and
+rapid double clicks. The native link accepts player commands only after a
+compatible hello and forwards only the checked arguments. The backend owns
+the final start and queue-position checks.
 
 The relay advertises `canLaunch` with `app-offline`. The background sends
 `desktop.launch` only in response to the user's Open or Import action. The relay
@@ -3158,7 +3187,7 @@ Python caller, enforces its own limits, whatever the application sends:
   restart, the offscreen document disappearing). Firefox has no offscreen API:
   `window.open` then answers `offscreen:false` and the session is the hidden
   window.
-- **Own tabs only.** Commands act on tabs the extension created and on popups of
+- **Own tabs only.** Gate and store automation commands act on tabs the extension created and on popups of
   those, and on the work windows it created (never on a window id it did not
   create). Automation never changes the user's other tabs or windows. Reading or clicking
   (`dom.*`, `tab.html`, `tab.capture`) also needs the tab's current URL on the
@@ -3246,17 +3275,19 @@ Python caller, enforces its own limits, whatever the application sends:
   (a track; the panel offers sets and profiles), with names of `[A-Za-z0-9_-]`.
   Daily Drops and Weekly Wave add the two dedicated system-set URL shapes in
   §10.3. The canonical `https://soundcloud.com/...` link without query or
-  fragment goes to the desktop, which validates it again. The `tabs` permission the extension
-  also permits the popup's read-only playing-track lookup (§10.3). Its fixed script runs in frame zero and rechecks the exact SoundCloud origin at execution. The menu entries are created idempotently on install, update and browser start,
+  fragment goes to the desktop, which validates it again. The extension’s `tabs` permission
+  permits the SoundCloud playback lookup and fixed transport operations (§10.3).
+  The isolated script runs in frame zero and rechecks the exact SoundCloud
+  origin at execution. It accepts no page messages, selectors or URLs. The menu entries are created idempotently on install, update and browser start,
   their match patterns are the three SoundCloud origins (no new host permission: the
   `contextMenus` patterns grant no access), and they are visible only while the app's
-  state is there. Nothing here touches a tab or opens a page. What the app sends
+  state is there. Creating menu entries does not open a page. What the app sends
   (`player.state`) is checked in the background (strings cut to 300 characters, the job
   label to 120, `playing`/`dark`/`jobs.busy` booleans, `position`/`duration` 0 to
   10⁶ s, `at` a non-negative number, `seed` a non-negative 32-bit integer,
   `jobs.done`/`jobs.total` non-negative integers, `needs` 0–999, `artwork` and optional `defaultArtwork` only a
   `data:image/jpeg` or `png` base64 URL up to 48 KB, `colors` four `#rrggbb`; anything
-  else falls back to empty), kept in `storage.session` as `djdPlayer` (set to `null` on
+  else falls back to empty, with the optional validated queue token), kept in `storage.session` as `djdPlayer` (set to `null` on
   `app-offline` and when the native port drops, which also clears the badge and hides
   the menu) and read by the panel; it is never sent to the network.
 - **SoundCloud import button and footer waveform.** The static `soundcloud.js` runs in the top frame's
