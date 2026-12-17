@@ -118,7 +118,10 @@ def test_windows_handoff_requires_own_unelevated_installation(tmp_path, monkeypa
     monkeypatch.setattr(updates.sys, 'executable', str(gui))
     key = r'Software\Microsoft\Windows\CurrentVersion\Uninstall\{0A2D7B4C-42B7-4C68-8A94-7032A35116D3}_is1'
     script = (Path(__file__).parents[1] / 'packaging/windows/installer.iss').read_text(encoding='utf-8')
-    assert key in script and '{param:DJDUPDATE|0}' in script
+    # Inno Pascal Script 6.7.1 rejects local const declarations in DetectUpgrade.
+    declarations, detection = script.split('function DetectUpgrade:', 1)
+    assert f"UninstallKey = '{key}'" in declarations
+    assert '{param:DJDUPDATE|0}' in detection
 
     def open_key(*args):
         assert args == ('HKCU', key, 0, 3)

@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-04 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.5.2 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->4043<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->4134<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -47,72 +47,74 @@ text is never promoted into the map.
 <!-- BEGIN GENERATED SECTION MAP -->
 | § | Section | Lines |
 | --- | --- | --- |
-| 1 | Specification governance | 120–160 |
-| 1.1 | ↳ Authority and scope | 122–139 |
-| 1.2 | ↳ Update contract | 140–160 |
-| 2 | Product purpose and execution modes | 161–216 |
-| 2.1 | ↳ Problem and product boundary | 163–183 |
-| 2.2 | ↳ Execution modes | 184–216 |
-| 3 | User-visible capabilities | 217–1595 |
-| 3.1 | ↳ Track collection | 219–251 |
-| 3.2 | ↳ Link classification and exports | 252–273 |
-| 3.3 | ↳ Track statuses | 274–303 |
-| 3.4 | ↳ Audio preview | 304–503 |
-| 3.5 | ↳ Downloads and local-file matching | 504–669 |
-| 3.6 | ↳ Store purchase assistance | 670–809 |
-| 3.7 | ↳ Local library, analysis and audio export | 810–1036 |
-| 3.8 | ↳ Qt Quick desktop | 1037–1595 |
-| 4 | System context and data flow | 1596–1642 |
-| 4.1 | ↳ Context diagram | 1598–1624 |
-| 4.2 | ↳ Collection-to-library flow | 1625–1642 |
-| 5 | Repository layout and component ownership | 1643–1736 |
-| 5.1 | ↳ Entry, orchestration, and models | 1645–1656 |
-| 5.2 | ↳ Network and external-system adapters | 1657–1689 |
-| 5.3 | ↳ Persistence, local media, and UI | 1690–1736 |
-| 6 | Runtime architecture and environments | 1737–1961 |
-| 6.1 | ↳ Runtime and dependencies | 1739–1767 |
-| 6.2 | ↳ Concurrency and lifecycle | 1768–1908 |
-| 6.3 | ↳ Local paths and environment variables | 1909–1961 |
-| 7 | Data model and persistence | 1962–2170 |
-| 7.1 | ↳ Domain objects and identity | 1964–1996 |
-| 7.2 | ↳ SQLite schema and invariants | 1997–2075 |
-| 7.3 | ↳ Crate persistence and deletion | 2076–2108 |
-| 7.4 | ↳ Configuration and credential stores | 2109–2170 |
-| 8 | Public interfaces and contracts | 2171–2297 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2173–2238 |
-| 8.2 | ↳ JSON and CSV summary input | 2239–2283 |
-| 8.3 | ↳ URL-opening contract | 2284–2297 |
-| 9 | Authentication and authorization | 2298–2376 |
-| 9.1 | ↳ SoundCloud authentication | 2300–2343 |
-| 9.2 | ↳ Gate action consent | 2344–2376 |
-| 10 | External integrations | 2377–3179 |
-| 10.1 | ↳ SoundCloud API and media | 2379–2400 |
-| 10.2 | ↳ Link hubs and download gates | 2401–2613 |
-| 10.2 · block | ↳ ↳ Hypeddit | 2415–2528 |
-| 10.2 · block | ↳ ↳ ToneDen | 2530–2594 |
-| 10.2 · block | ↳ ↳ Other resolvers | 2596–2605 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 2607–2613 |
-| 10.3 | ↳ Browsers and clipboard | 2614–3084 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3085–3179 |
-| 11 | Security requirements and threat model | 3180–3459 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3182–3200 |
-| 11.2 | ↳ Secret and personal-data handling | 3201–3219 |
-| 11.3 | ↳ File and mutation safety | 3220–3247 |
-| 11.4 | ↳ Browser-extension trust boundary | 3248–3459 |
-| 12 | Privacy, lifecycle, and retention | 3460–3582 |
-| 12.1 | ↳ Data stored locally | 3462–3520 |
-| 12.2 | ↳ Data sent to third parties | 3521–3563 |
-| 12.3 | ↳ User-controlled deletion | 3564–3582 |
-| 13 | Failure behavior and current limitations | 3583–3777 |
-| 13.1 | ↳ Error isolation and reporting | 3585–3612 |
-| 13.2 | ↳ Confirmed limitations | 3613–3777 |
-| 14 | Verification, CI, and release | 3778–4004 |
-| 14.1 | ↳ Offline and live test suites | 3780–3844 |
-| 14.2 | ↳ Continuous integration and publishing | 3845–3987 |
-| 14.3 | ↳ Specification-map verification | 3988–4004 |
-| 15 | References | 4005–4043 |
-| 15.1 | ↳ Primary implementation evidence | 4007–4028 |
-| 15.2 | ↳ User and historical documentation | 4029–4043 |
+| 1 | Specification governance | 122–162 |
+| 1.1 | ↳ Authority and scope | 124–141 |
+| 1.2 | ↳ Update contract | 142–162 |
+| 2 | Product purpose and execution modes | 163–218 |
+| 2.1 | ↳ Problem and product boundary | 165–185 |
+| 2.2 | ↳ Execution modes | 186–218 |
+| 3 | User-visible capabilities | 219–1604 |
+| 3.1 | ↳ Track collection | 221–253 |
+| 3.2 | ↳ Link classification and exports | 254–275 |
+| 3.3 | ↳ Track statuses | 276–305 |
+| 3.4 | ↳ Audio preview | 306–512 |
+| 3.5 | ↳ Downloads and local-file matching | 513–678 |
+| 3.6 | ↳ Store purchase assistance | 679–818 |
+| 3.7 | ↳ Local library, analysis and audio export | 819–1045 |
+| 3.8 | ↳ Qt Quick desktop | 1046–1604 |
+| 4 | System context and data flow | 1605–1651 |
+| 4.1 | ↳ Context diagram | 1607–1633 |
+| 4.2 | ↳ Collection-to-library flow | 1634–1651 |
+| 5 | Repository layout and component ownership | 1652–1745 |
+| 5.1 | ↳ Entry, orchestration, and models | 1654–1665 |
+| 5.2 | ↳ Network and external-system adapters | 1666–1698 |
+| 5.3 | ↳ Persistence, local media, and UI | 1699–1745 |
+| 6 | Runtime architecture and environments | 1746–1970 |
+| 6.1 | ↳ Runtime and dependencies | 1748–1776 |
+| 6.2 | ↳ Concurrency and lifecycle | 1777–1917 |
+| 6.3 | ↳ Local paths and environment variables | 1918–1970 |
+| 7 | Data model and persistence | 1971–2180 |
+| 7.1 | ↳ Domain objects and identity | 1973–2005 |
+| 7.2 | ↳ SQLite schema and invariants | 2006–2084 |
+| 7.3 | ↳ Crate persistence and deletion | 2085–2117 |
+| 7.4 | ↳ Configuration and credential stores | 2118–2180 |
+| 8 | Public interfaces and contracts | 2181–2307 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2183–2248 |
+| 8.2 | ↳ JSON and CSV summary input | 2249–2293 |
+| 8.3 | ↳ URL-opening contract | 2294–2307 |
+| 9 | Authentication and authorization | 2308–2401 |
+| 9.1 | ↳ SoundCloud authentication | 2310–2353 |
+| 9.2 | ↳ Gate action consent | 2354–2384 |
+| 9.3 | ↳ YouTube desktop authorization | 2385–2401 |
+| 10 | External integrations | 2402–3270 |
+| 10.1 | ↳ SoundCloud API and media | 2404–2452 |
+| 10.2 | ↳ Link hubs and download gates | 2453–2665 |
+| 10.2 · block | ↳ ↳ Hypeddit | 2467–2580 |
+| 10.2 · block | ↳ ↳ ToneDen | 2582–2646 |
+| 10.2 · block | ↳ ↳ Other resolvers | 2648–2657 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 2659–2665 |
+| 10.3 | ↳ Browsers and clipboard | 2666–3140 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3141–3233 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 3234–3270 |
+| 11 | Security requirements and threat model | 3271–3550 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3273–3291 |
+| 11.2 | ↳ Secret and personal-data handling | 3292–3310 |
+| 11.3 | ↳ File and mutation safety | 3311–3338 |
+| 11.4 | ↳ Browser-extension trust boundary | 3339–3550 |
+| 12 | Privacy, lifecycle, and retention | 3551–3673 |
+| 12.1 | ↳ Data stored locally | 3553–3611 |
+| 12.2 | ↳ Data sent to third parties | 3612–3654 |
+| 12.3 | ↳ User-controlled deletion | 3655–3673 |
+| 13 | Failure behavior and current limitations | 3674–3868 |
+| 13.1 | ↳ Error isolation and reporting | 3676–3703 |
+| 13.2 | ↳ Confirmed limitations | 3704–3868 |
+| 14 | Verification, CI, and release | 3869–4095 |
+| 14.1 | ↳ Offline and live test suites | 3871–3935 |
+| 14.2 | ↳ Continuous integration and publishing | 3936–4078 |
+| 14.3 | ↳ Specification-map verification | 4079–4095 |
+| 15 | References | 4096–4134 |
+| 15.1 | ↳ Primary implementation evidence | 4098–4119 |
+| 15.2 | ↳ User and historical documentation | 4120–4134 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -485,9 +487,16 @@ in the requested direction, emitting `queueUnavailable` with key and source
 row number. It stops at the boundary without wrapping. A successful step while
 the original view remains open emits `queueAdvanced` with the source, view
 generation and both occurrences' keys and source row numbers. Stop discards
-the queue. An active playlist position has a backend-only random token valid
-for at most 30 seconds. Replacement, playback end or a changed database
-generation invalidates it. No token is sent to the browser.
+the queue. While a saved playlist occurrence is loaded and eligible for Skip,
+the backend supplies a random single-use token in the browser snapshot (§10.3).
+It renews after 30 seconds even while paused. Replacement, playback end,
+an existing Skip or a changed playlist generation invalidates it. Folder and
+provisional views have no eligible playlist occurrence.
+A successful remote Skip advances only if the same queue, generation and
+playback still own the position after the database write. A manual selection
+or automatic advance during the write therefore cannot cause another step.
+At the boundary or after exhausting unavailable sources, Skip unloads the
+player. Undo does not resume it.
 
 Missing `miniaudio`, an unavailable
 audio device, a backend that refuses to start or stop an open device, bad media,
@@ -1982,7 +1991,7 @@ Remote JSON summary records include provider and provider track ID.
 `Crate` is a source, title, optional declared count, and ordered tracks.
 It and `CrateRecord` expose playback, download, analysis and audio export
 capabilities aggregated over tracks, plus refresh and sync for applicable
-SoundCloud sources. Playlist records and headers expose `provider` and `scope`.
+SoundCloud sources and refresh for canonical YouTube playlist references (§10.5). Playlist records and headers expose `provider` and `scope`.
 Scope uses the provider namespace and playlist ID when known (integer ID for
 SoundCloud, string for other providers), otherwise the stable source including
 the UUID of a local playlist. A title change never changes scope.
@@ -2110,6 +2119,7 @@ a preview but never automatically marks the track as owned.
 
 `config.json` contains `user_name`, `user_email`, custom gate comments, scan
 directories, browser choice, download directory, `gate_social_actions`,
+`mutual_pause` (boolean, enabled by default for desktop and SoundCloud playback),
 and local preferences including `pinned_directories`, `hidden_directories` (folders
 the desktop's folder tree leaves out) and
 `export_decks`, the decks of the last audio export in deck order (unknown names
@@ -2372,13 +2382,28 @@ The provider's own consent screen (for example Agree) is never clicked by the
 program, with one exception the user turns on in the extension: SoundCloud's consent page for the
 GateRush and Droploud apps (§10.2, §11.4), pressed only while this flag holds.
 
+### 9.3 YouTube desktop authorization
+
+The worker adapter `services/youtube_auth.py` reads only the installed desktop
+client ID and secret from the owner's `config_dir()/youtube-client.json`
+(regular private file, POSIX owner only). An explicit call launches the injected
+system browser with only `youtube.readonly`, random state and PKCE S256.
+The one-use listener accepts the matching loopback Host at the root of
+`127.0.0.1` on an ephemeral port for up to 180 seconds, checks cancellation,
+bounds callback requests to 16 KiB and returns caller-provided plain text.
+Only fixed Google HTTPS destinations receive credentials. Requests bypass
+environment proxies and redirects and limit OAuth and API response bodies to
+64 KiB and 2 MiB respectively. Failures expose codes without response text.
+Only a bounded access token is returned to the caller. Refresh tokens are
+discarded. The adapter writes no credentials.
+
 ---
 
 ## 10. External integrations
 
 ### 10.1 SoundCloud API and media
 
-API traffic uses `https://api-v2.soundcloud.com`. A rotating 32-character
+Collection and media traffic uses `https://api-v2.soundcloud.com`. A rotating 32-character
 `client_id` is discovered from SoundCloud JavaScript bundles reachable from the
 discover page. The client uses GET retries with backoff for rate limits and
 transient 5xx failures, a page size of 200, and a hydration cap of 50 IDs.
@@ -2397,6 +2422,33 @@ Playback refetches media metadata and authorizes progressive transcoding URLs.
 Artist downloads may use a direct URL or `/tracks/{id}/download`. The client ID
 is attached to file requests only when the destination host matches the
 `soundcloud.com` domain boundary.
+
+**Repost review.** Each worker-owned `services.unshare.Unshare` operation pins
+the active client, credential revision, token fingerprint and API v2 account ID.
+The same OAuth login must independently identify that user at
+`https://api.soundcloud.com/me`. The service rechecks the account around
+linked pages of `GET /me/reposts/tracks`, rebuilding pagination only on that
+path. It rejects ambiguous IDs, duplicates, cycles, partial data, redirects,
+legacy bare lists and responses over 8 MB per page or 500 pages. An incompatible
+login or unavailable API cannot authorize removal. The optional browser handoff
+supplies only a validated public track link for the user to open manually.
+
+Manual review intersects selected SoundCloud IDs and canonical track links
+with the complete response. Batch review keeps the initial IDs only in memory,
+excludes prior reposts, and returns all additions for explicit selection,
+including tracks outside the download. No current gate supplies authenticated
+proof of a specific repost on that account. OAuth consent, download success,
+and changes in membership leave attribution unknown and automatic IDs empty.
+
+A review accepts one explicit subset once. The service refreshes membership,
+checks the pinned session, cancellation and consent before each single
+`DELETE /reposts/tracks/{track_urn}` (deprecated in the
+[public specification](https://developers.soundcloud.com/docs/api/explorer/api.json)),
+and waits at least one second between writes. It reads back membership after
+each attempt when the session and cancellation permit. Lost replies stop the
+batch even if absence is verified. Results separate confirmed absence, attempts
+without confirmed absence, and untouched IDs. No writes are retried or sent
+to API v2. No repost history is saved.
 
 ### 10.2 Link hubs and download gates
 
@@ -2801,8 +2853,12 @@ and `gates {choice: "open"|"skip"}`, then dispatches them on the desktop backend
 loop. Transport requires a loaded track. Cancel affects the visible operation,
 and a gate choice answers the visible "Gates need you" question.
 
-Compatible clients may also supply `mutualPause`, `startedAt` (the confirmed
-desktop start in epoch milliseconds) and `skipToken` in the player snapshot.
+For confirmed playback the desktop supplies `mutualPause`, `startedAt` (the
+confirmed start in epoch milliseconds) and `skipToken` (empty if unavailable).
+A new track, replay or resume advances the start identifier. A seek or metadata
+update keeps it stable. The backend checks the preference, playing state and
+matching start while holding the player lock before pausing. Preference changes
+refresh the snapshot after saving.
 Without these fields the corresponding operations remain unavailable.
 With mutual pause enabled, a desktop start checks current browser playback
 and issues a generation-bound pause to older playing SoundCloud tabs.
@@ -3174,6 +3230,41 @@ title/version matching still applies. Autocomplete never applies the version
 preference. Bandcamp only opens Buy Digital Track for cart preparation. An exact
 track offered only through a full album is reported as album-only.
 Redirects outside the store boundary are never automated.
+
+### 10.5 YouTube and YouTube Music playlist service
+
+`services/youtube.py` accepts HTTPS playlist and watch links on YouTube,
+www, m and Music hosts. The user-provided list ID determines a canonical
+`https://www.youtube.com/playlist?list=ID` source shared by both modes.
+`YouTubeSession.import_playlist` requires the existing source as an explicit
+target to update a saved list. `refresh` uses that source and saved mode.
+CSV sources remain independent. These are worker APIs with no automatic login,
+background sync, media stream access or playlist writes.
+
+With §9.3 authorization, the service reads public and unlisted metadata via
+Data API v3 playlists.list, playlistItems.list (up to 100 pages of 50) and
+videos.list (unique IDs in batches of 50). It checks counts, positions and
+membership IDs before committing, preserves repeated occurrences and reports
+omitted private, deleted or unavailable videos by occurrence. Invalid pages,
+cancellation, conflicts, quota and connection errors leave the saved reference
+unchanged. Music excludes descriptions from the requested fields. YouTube
+retains only validated shop URLs from descriptions and does not fetch them.
+The display values are the original video title and channel, with a source
+link. API data requires YouTube attribution. The adapter sends no data to
+third-party stores. Summary exports reject API tracks.
+
+The worker retains access and playlist metadata only in memory until token
+expiry (at most one hour), logout or session replacement. Logout clears
+local session data even if the single Google revocation attempt fails.
+Consumers discard display copies on disconnection and call `forget` on
+playlist deletion. SQLite saves the normalized user reference, mode,
+timestamps and user decisions, including manual names and removals. API
+membership, titles and links are excluded. The local decision key is
+`youtube:api:` plus the SHA-256 digest of the video ID. Local playlist
+additions store only provider and opaque identity. `overlay` combines fresh
+repository records with session metadata and current local file assignments.
+Reopening after restart requires explicit authorization and refresh to restore
+the API metadata.
 
 ---
 

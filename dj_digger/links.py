@@ -392,6 +392,8 @@ def export_records(
     if export_format == "none":
         return None
 
+    if any(record.track.youtube_api for record in records):
+        raise ValueError("youtube_api")
     path = Path(output_path) if output_path else Path(f"soundcloud_links.{export_format}")
     if path.parent != Path(""):
         path.parent.mkdir(parents=True, exist_ok=True)
