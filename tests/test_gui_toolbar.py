@@ -207,16 +207,20 @@ def test_toolbar_store_ticks_status_filter_and_view_change(app, tmp_path, monkey
         QTest.keyClick(window, Qt.Key_Up)
         QTest.keyClick(window, Qt.Key_Escape)
         settle()
-        assert not qml('storePopup.visible') and window.activeFocusItem() is button
-        # While a track is loaded Space plays; Return opens the list and ticks just the same.
+        assert not qml('storePopup.visible') and window.activeFocusItem() is button and button.property('visualFocus')
+        # While a track is loaded Space plays; Return opens the list and ticks just the same, ring and all, every time.
         bridge.receive('audio', dict(key='a', title='a', playing=True, position=1, duration=60))
-        QTest.keyClick(window, Qt.Key_Return)
-        settle()
-        assert qml('storePopup.opened') and window.activeFocusItem() is qml('storeOptions.itemAt(0)')
-        QTest.keyClick(window, Qt.Key_Return)
-        assert bridge.table.store_filter == {store} ^ {window.activeFocusItem().property('category')}
-        QTest.keyClick(window, Qt.Key_Escape)
-        settle()
+        for _ in range(2):
+            QTest.keyClick(window, Qt.Key_Return)
+            settle()
+            first = qml('storeOptions.itemAt(0)')
+            assert qml('storePopup.opened') and window.activeFocusItem() is first and first.property('visualFocus')
+            QTest.keyClick(window, Qt.Key_Return)
+            assert bridge.table.store_filter == {store} ^ {first.property('category')}
+            QTest.keyClick(window, Qt.Key_Return)
+            QTest.keyClick(window, Qt.Key_Escape)
+            settle()
+            assert window.activeFocusItem() is button and button.property('visualFocus')
         bridge.receive('audio', {})
         qml('storeFilter = []; filterTimer.restart()')
         # H toggles the status filter between all and unhandled; the combo box follows.

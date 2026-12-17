@@ -1655,6 +1655,7 @@ ApplicationWindow {
                                                 // The same path can be a detached pin and a live foreign device: only the opened route lights.
                                                 highlighted: !folderRoot.inactive && root.folderView && desktop.samePath(desktop.folder.path, folderRoot.modelData.path)
                                                     && (desktop.folder.token || "") === folderRoot.token
+                                                readonly property color focusRingColor: highlighted ? root.rowSelectionText : root.accent
                                                 background: Rectangle {
                                                     color: rootItem.highlighted ? root.rowSelection : rootItem.hovered ? root.hoverSurface : "transparent"
                                                 }
@@ -2425,9 +2426,10 @@ ApplicationWindow {
                                 source: "icons/chevron.svg"; color: storeFilterButton.checked ? root.selectionText : root.muted
                             }
                             // Opening takes focus from the button, so whether a key opened it is read first.
-                            onClicked: { storePopup.byKeyboard = visualFocus; storePopup.visible ? storePopup.close() : storePopup.open() }
-                            Keys.onReturnPressed: clicked()
-                            Keys.onEnterPressed: clicked()
+                            function toggleList(byKeyboard) { storePopup.byKeyboard = byKeyboard; storePopup.visible ? storePopup.close() : storePopup.open() }
+                            onClicked: toggleList(visualFocus)
+                            Keys.onReturnPressed: toggleList(true)
+                            Keys.onEnterPressed: toggleList(true)
                             ToolTip.visible: hovered && !storePopup.visible; ToolTip.delay: root.tipDelay
                             ToolTip.text: qsTr("Show tracks by store") + (chosen.length ? ": " + names : "")
                             Accessible.role: Accessible.ButtonDropDown
@@ -2437,6 +2439,8 @@ ApplicationWindow {
                                 // The first store takes focus; the ring shows only when opened by keyboard. The popup
                                 // may already have focused it for its own reason, which only the property overrides.
                                 property bool byKeyboard: false
+                                // Esc hands focus back with the popup's reason; a keyboard user keeps the ring.
+                                onClosed: if (byKeyboard && storeFilterButton.activeFocus) storeFilterButton.focusReason = Qt.TabFocusReason
                                 onOpened: if (storeOptions.count) {
                                     let first = storeOptions.itemAt(0)
                                     first.forceActiveFocus()
@@ -2739,7 +2743,7 @@ ApplicationWindow {
                         Rectangle {
                             id: flashOverlay
                             anchors.fill: parent; opacity: 0
-                            color: ["got", "skip", "opened"].indexOf(cell.flashStatus) >= 0 ? root.statusColor(cell.flashStatus) : root.accent
+                            color: ["got", "skip", "opened"].indexOf(cell.flashStatus) >= 0 ? root.statusColor(cell.flashStatus) : cell.chosen ? root.rowSelectionText : root.accent
                         }
                         Rectangle {
                             visible: cell.progress >= 0
@@ -2801,7 +2805,8 @@ ApplicationWindow {
                         Rectangle {
                             objectName: "statusPill"
                             visible: cell.chosen && cell.column === 0 && cell.progress < 0 && cell.display !== ""
-                            readonly property real inset: statusIcon.visible ? 3 : 21
+                            // Clear of the loaded-track bar, which takes the same colour family on a selected row.
+                            readonly property real inset: (statusIcon.visible ? 3 : 21) + (cell.playing && cell.column === root.firstVisibleColumn ? 2 : 0)
                             x: inset; anchors.verticalCenter: parent.verticalCenter
                             width: cellText.x + Math.min(cellText.contentWidth, cellText.width) + 4 - inset
                             height: root.compactRows ? 18 : 20; radius: 4; color: root.panel
@@ -3144,9 +3149,12 @@ ApplicationWindow {
                     font.features: root.tabular
                     Accessible.name: qsTranslate("Bridge", "Version") + " " + text
                 }
-                // The author's signature opens Peregrin's Instagram; a narrow window keeps only the icon.
+                // The author's signature opens Peregrin's Instagram; a narrow window keeps only the icon, none while busy.
                 FlatButton {
                     objectName: "signature"
+                    // Narrow and busy, the operation and Cancel need the room.
+                    visible: !(desktop.busy && parent.width < 900)
+                    onVisibleChanged: if (!visible && activeFocus) table.forceActiveFocus()
                     focusPolicy: Qt.StrongFocus
                     implicitHeight: 24
                     display: parent.width < 900 ? AbstractButton.IconOnly : AbstractButton.TextBesideIcon
@@ -3173,9 +3181,9 @@ ApplicationWindow {
         parent: shown ? target : root.contentItem
         visible: shown
         anchors.fill: parent; z: 1000
-        // On an accent-filled row (a selected folder root) the ring takes the row's text colour instead.
+        // A control filled with the accent (a selected folder root) names the colour that reads on it.
         color: "transparent"; border.width: 2
-        border.color: shown && target.background && target.background.color !== undefined && Qt.colorEqual(target.background.color, root.rowSelection) ? root.rowSelectionText : root.accent
+        border.color: shown && target.focusRingColor !== undefined ? target.focusRingColor : root.accent
         radius: shown && target.background && typeof target.background.radius === "number" ? target.background.radius : 0
     }
     // Short confirmations (copied, added, downloaded, imported…) in the bottom-right corner: three at
