@@ -1337,7 +1337,7 @@ Desktop actions use the existing services for collection/refresh/profile import,
 summary import/export, playlists, status/undo, local folders/scanning, downloads,
 BPM/key analysis and overrides, reviewed audio export/recovery, SoundCloud login
 and cart preflight. Browser links select one eligible destination per
-track and honor the store pills (store names, a gate by its site). Bulk opening and destructive actions require
+track: the first openable link among the stores ticked in the store filter (named as the Stores column names them, a gate by its site), or any store when none is ticked. Bulk opening and destructive actions require
 confirmation; cart retry/manual completion and Soundiiz metadata transfer are
 explicit choices. There is no store login: the browser's own sessions are used, and
 neither store has a login: the Beatport cart needs the browser signed in to Beatport, else its path is the Soundiiz playlist. Settings shows an
