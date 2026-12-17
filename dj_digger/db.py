@@ -397,7 +397,11 @@ class Database:
             if raw is None:
                 return None
             record = CrateRecord.from_json(raw)
-            if _remember_exact_beatport_links(record, outcome):
+            # A transfer from discovery must never copy the overlay into artist metadata.
+            protected = {key for (key, store), (status, _, _) in self.store_decisions(
+                [r.track_key for r in outcome.results if r.store == "beatport"]
+            ).items() if store == "beatport" and status in ("manual", "certain")}
+            if _remember_exact_beatport_links(record, outcome, protected):
                 raw = record.to_json()
                 self.save_crate(raw)
             return raw

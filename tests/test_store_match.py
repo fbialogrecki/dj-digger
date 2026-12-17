@@ -33,3 +33,12 @@ def test_duplicates_conflicting_versions_and_preference():
     assert match_search(track, [a, a])[0] == "choose"
     track.title = "Orbit (Club Edit)"
     assert match_search(track, [a])[0] != "certain"
+
+
+def test_promo_cannot_hide_a_version_or_supply_an_unknown_one():
+    track = Track("Orbit [Free Download - Rilo Remix] (Original Mix)", "", artist="Supra")
+    item = Candidate("beatport", "https://www.beatport.com/track/orbit/1", "Orbit", "Supra", "Original Mix")
+    assert match_search(track, [item])[0] != "certain"
+    track.title = "Orbit"
+    track.version = "Unknown"
+    assert match_search(track, [Candidate("beatport", item.url, "Orbit", "Supra", "Unknown")])[0] == "choose"

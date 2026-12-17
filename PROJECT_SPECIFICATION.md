@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-04 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.5.2 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->3906<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->3929<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -85,7 +85,7 @@ text is never promoted into the map.
 | 9 | Authentication and authorization | 2229–2307 |
 | 9.1 | ↳ SoundCloud authentication | 2231–2274 |
 | 9.2 | ↳ Gate action consent | 2275–2307 |
-| 10 | External integrations | 2308–3053 |
+| 10 | External integrations | 2308–3071 |
 | 10.1 | ↳ SoundCloud API and media | 2310–2331 |
 | 10.2 | ↳ Link hubs and download gates | 2332–2544 |
 | 10.2 · block | ↳ ↳ Hypeddit | 2346–2459 |
@@ -93,26 +93,26 @@ text is never promoted into the map.
 | 10.2 · block | ↳ ↳ Other resolvers | 2527–2536 |
 | 10.2 · block | ↳ ↳ Network-write boundary | 2538–2544 |
 | 10.3 | ↳ Browsers and clipboard | 2545–2976 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 2977–3053 |
-| 11 | Security requirements and threat model | 3054–3331 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3056–3074 |
-| 11.2 | ↳ Secret and personal-data handling | 3075–3093 |
-| 11.3 | ↳ File and mutation safety | 3094–3121 |
-| 11.4 | ↳ Browser-extension trust boundary | 3122–3331 |
-| 12 | Privacy, lifecycle, and retention | 3332–3449 |
-| 12.1 | ↳ Data stored locally | 3334–3390 |
-| 12.2 | ↳ Data sent to third parties | 3391–3430 |
-| 12.3 | ↳ User-controlled deletion | 3431–3449 |
-| 13 | Failure behavior and current limitations | 3450–3644 |
-| 13.1 | ↳ Error isolation and reporting | 3452–3479 |
-| 13.2 | ↳ Confirmed limitations | 3480–3644 |
-| 14 | Verification, CI, and release | 3645–3867 |
-| 14.1 | ↳ Offline and live test suites | 3647–3711 |
-| 14.2 | ↳ Continuous integration and publishing | 3712–3850 |
-| 14.3 | ↳ Specification-map verification | 3851–3867 |
-| 15 | References | 3868–3906 |
-| 15.1 | ↳ Primary implementation evidence | 3870–3891 |
-| 15.2 | ↳ User and historical documentation | 3892–3906 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 2977–3071 |
+| 11 | Security requirements and threat model | 3072–3349 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3074–3092 |
+| 11.2 | ↳ Secret and personal-data handling | 3093–3111 |
+| 11.3 | ↳ File and mutation safety | 3112–3139 |
+| 11.4 | ↳ Browser-extension trust boundary | 3140–3349 |
+| 12 | Privacy, lifecycle, and retention | 3350–3472 |
+| 12.1 | ↳ Data stored locally | 3352–3410 |
+| 12.2 | ↳ Data sent to third parties | 3411–3453 |
+| 12.3 | ↳ User-controlled deletion | 3454–3472 |
+| 13 | Failure behavior and current limitations | 3473–3667 |
+| 13.1 | ↳ Error isolation and reporting | 3475–3502 |
+| 13.2 | ↳ Confirmed limitations | 3503–3667 |
+| 14 | Verification, CI, and release | 3668–3890 |
+| 14.1 | ↳ Offline and live test suites | 3670–3734 |
+| 14.2 | ↳ Continuous integration and publishing | 3735–3873 |
+| 14.3 | ↳ Specification-map verification | 3874–3890 |
+| 15 | References | 3891–3929 |
+| 15.1 | ↳ Primary implementation evidence | 3893–3914 |
+| 15.2 | ↳ User and historical documentation | 3915–3929 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -2976,12 +2976,30 @@ such a page wait for the next startup pass or a manual Refresh.
 
 ### 10.4 Bandcamp and Beatport carts, Beatport playlists
 
+The store search worker runs in a background extension session with one
+tab per store and at least three seconds between searches at each store.
+Bandcamp uses the visible autocomplete field first. Only an absent control
+before typing allows regular search. Beatport uses track search. A simplified
+query requires an explicit empty page on the same origin, path and query.
+Missing autocomplete suggestions, partial responses, unsupported pages and
+network failures never establish absence. A challenge stops that store
+for the batch. Cancellation stops new work and drops pending replies.
+
 Discovery uses the cart's title, artist and mix normalization. Only one
 unambiguous hit with an exact artist, title and explicit matching version
 can be certain. Known durations must agree within five seconds. Conflicting
 ISRCs prevent certainty and matching ISRCs never override a version mismatch.
 Bare titles and similar credits can produce suggestions. Original/Extended
 preference orders suggestions, while the cart requires linked release proof.
+
+Automatic discovery checks the underlying no-link category on SoundCloud
+and eligible YouTube tracks, and missing stores individually elsewhere.
+Each saved choice or result skips that store on resume. Manual discovery
+can revisit it. An explicit manual selection takes precedence over artist
+links, then automatic matches. Both stores can contribute categories. The
+overlay is excluded from playlist JSON and Beatport transfer must not
+rewrite artist metadata for a saved match. Removing a decision restores
+the underlying link. Discovery does not approve any cart operation.
 
 Only canonical HTTPS store domains, no embedded credentials, and port 443/default
 are accepted. A plain HTTP link is upgraded to HTTPS only after the exact store
@@ -3383,7 +3401,9 @@ streamed one file at a time. Log and report paths and filenames may identify loc
 media. Users can inspect the verified current log in Diagnostics and open its
 folder from the desktop.
 
-There is no implemented expiry or automatic retention period for the database,
+Store search absence and explicit rejections suppress automatic lookup
+for 30 days. Expired decisions are ignored until replaced or removed.
+There is no general expiry or automatic retention period for the database,
 configuration, credentials, downloads, or cache. Crate deletion
 removes only that crate row. Missing scanned files remove cache/provenance records
 as described in §3.5.
@@ -3394,6 +3414,9 @@ SoundCloud receives public collection/media requests (including the artwork of a
 played track from its CDN) and, when configured, the OAuth token for authenticated API calls. Link hubs, gates, stores, and download
 hosts receive ordinary HTTP request metadata. A gate may receive the configured
 name, real email, and comment only in the provider flows described in §10.2.
+Store discovery sends the artist, title and version to the respective store.
+YouTube and YouTube Music metadata are excluded unless the caller establishes
+user-supplied provenance such as a CSV import. Manual lookup uses the same guard.
 Store sites receive navigation from the user's own signed-in browser session and
 add-to-cart actions for matched Bandcamp and Beatport products (§10.4).
 Gate providers see the browser's accounts

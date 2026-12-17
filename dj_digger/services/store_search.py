@@ -1,0 +1,158 @@
+"""Worker-side discovery. No account, price or cart operations."""
+
+import threading
+import time
+from dataclasses import asdict, dataclass, replace
+
+from ..automation_errors import AutomationError
+from ..links import categorise
+from ..store_match import Candidate, _search_identity, match_search, search_credit
+from ..stores.search import PAGES, Blocked, artwork_url, product_url, read_page
+from ..webext import page
+
+NEGATIVE_TTL = 30 * 86400
+INTERVAL = 3.0
+_batch = threading.Lock()
+_next = {}
+
+
+@dataclass(frozen=True)
+class Result:
+    key: str
+    store: str
+    status: str
+    candidates: tuple[Candidate, ...] = ()
+
+
+def _validated(store, item):
+    if (item.store != store or not item.title.strip() or item.duration < 0
+            or max(map(len, (item.title, item.artist, item.version, item.isrc))) > 500):
+        raise ValueError
+    return replace(item, url=product_url(store, item.url), artwork=artwork_url(item.artwork),
+                   version=item.version or _search_identity(item.title, "")[1])
+
+
+def _snapshot(db, tracks):
+    rows = db.store_decisions(list({t.key for t in tracks}))
+    saved = {}
+    for pair, (status, data, updated) in rows.items():
+        key, store = pair
+        if status in ("none", "rejected") and time.time() >= updated + NEGATIVE_TTL:
+            continue
+        candidates = tuple(_validated(store, Candidate(**c)) for c in data)
+        saved[pair] = Result(key, store, status, candidates)
+    return rows, saved
+
+
+def decisions(db, tracks):
+    return _snapshot(db, tracks)[1]
+
+
+def apply_decisions(tracks, decisions):
+    """Memory only. Reapply after loading or changing a playlist."""
+    for track in tracks:
+        track.store_links = tuple(
+            (result.candidates[0].url, result.status) for store in PAGES
+            if (result := decisions.get((track.key, store))) and result.status in ("manual", "certain")
+        )
+
+
+def decide(db, key, store, candidate):
+    if not key or store not in PAGES:
+        raise ValueError
+    items = [] if candidate is None else [asdict(_validated(store, candidate))]
+    db.save_store_decision(key, store, "manual" if items else "rejected", items, time.time())
+
+
+def forget(db, key, store):
+    db.save_store_decision(key, store, None, [], time.time())
+
+
+def _targets(tracks, saved, manual, user_supplied):
+    seen = set()
+    for track in tracks:
+        if not track.key or track.key in seen or not track.title.strip():
+            continue
+        if track.provider in ("youtube", "youtube_music") and not user_supplied:
+            continue
+        seen.add(track.key)
+        # Re-evaluate the provider metadata alone. A prior hit in one store
+        # must not suppress resuming the second store on a no-link track.
+        categories = {r.category for r in categorise(replace(track))}
+        if not manual and track.provider in ("soundcloud", "youtube") and "no-link" not in categories:
+            continue
+        for store in PAGES:
+            if manual or ((track.key, store) not in saved and store not in categories):
+                yield track, store
+
+
+def eligible(db, tracks, *, manual=False, user_supplied=False):
+    tracks = list(tracks)
+    return list(_targets(tracks, decisions(db, tracks), manual, user_supplied))
+
+
+def _lookup(tab, store, track, cancel, preferred):
+    artist, title = search_credit(track)
+    full = " ".join((artist, title, track.version)).strip()
+    if not title or len(full) > 500:
+        raise ValueError
+    simpler = " ".join((title, track.version)).strip()
+    for query in dict.fromkeys((full, simpler)):
+        if cancel.wait(max(0, _next.get(store, 0) - time.monotonic())):
+            raise ValueError
+        try:
+            items, complete = read_page(tab, store, query, cancel)
+        finally:
+            _next[store] = time.monotonic() + INTERVAL
+        if items:
+            break
+    status, choices = match_search(track, [_validated(store, item) for item in items], preferred)
+    if not complete and status == "none":
+        status = "unverified"
+    return Result(track.key, store, status, choices)
+
+
+def search(db, tracks, cancel, *, manual=False, user_supplied=False, preferred="extended",
+           progress=None, listener=None, completed=()):
+    """Resume manually with completed (key, store) pairs. Automatic batches use saved decisions."""
+    tracks = list(tracks)
+    results = []
+    tabs = {}
+    blocked = set()
+    while not _batch.acquire(timeout=0.1):
+        if cancel.is_set():
+            return []
+    try:
+        rows, saved = _snapshot(db, tracks)
+        targets = [(t, s) for t, s in _targets(tracks, saved, manual, user_supplied)
+                   if (t.key, s) not in completed]
+        if not targets or cancel.is_set():
+            return []
+        with page.session(listener=listener, background=True) as session:
+            for track, store in targets:
+                if cancel.is_set():
+                    break
+                pair = track.key, store
+                try:
+                    if store in blocked:
+                        raise Blocked
+                    if store not in tabs:
+                        tabs[store] = session.new_page()
+                    result = _lookup(tabs[store], store, track, cancel, preferred)
+                except Blocked:
+                    blocked.add(store)
+                    result = Result(*pair, "blocked")
+                except (AutomationError, page.PageError, OSError, ValueError):
+                    result = Result(*pair, "unverified")
+                if cancel.is_set():
+                    break
+                if (result.status in ("certain", "choose", "none")
+                        and not (pair in saved and saved[pair].status == "manual")):
+                    db.save_store_decision(*pair, result.status, [asdict(c) for c in result.candidates],
+                                           time.time(), expected=rows[pair][2] if pair in rows else None)
+                results.append(result)
+                if progress:
+                    progress(result, len(results), len(targets))
+    finally:
+        _batch.release()
+    return results

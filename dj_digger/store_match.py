@@ -430,7 +430,7 @@ def _same_track_target(expected: str, current: str, store: str) -> bool:
 
 
 def _remember_exact_beatport_links(
-    record, outcome
+    record, outcome, protected=()
 ) -> bool:
     """Replace stored Beatport release links only when an exact track URL is known."""
 
@@ -443,6 +443,8 @@ def _remember_exact_beatport_links(
     }
     changed = False
     for track in record.tracks:
+        if track.key in protected:
+            continue
         if store_for_url(track.purchase_url or "") == "beatport":
             canonical = canonical_store_url(track.purchase_url or "", "beatport")
             if canonical is not None and canonical != track.purchase_url:
@@ -495,12 +497,22 @@ class Candidate:
     artwork: str = ""
 
 
+def _search_title(value):
+    # A promo tag can include a remixer credit. Keep that evidence even if it
+    # makes the title too ambiguous to confirm automatically.
+    return PROMO_TAG.sub(
+        lambda m: m[0][1:-1] if re.search(
+            r"\b(remix|edit|dub|mix|vip|bootleg|version|live|instrumental|cut)\b", m[0], re.I
+        ) else " ", value
+    )
+
+
 def search_credit(track: Track) -> tuple[str, str]:
     """An uploader's credit may be a label. Prefer the explicit artist prefix."""
-    title = PROMO_PREFIX.sub("", PROMO_TAG.sub(" ", track.title)).strip()
+    title = PROMO_PREFIX.sub("", _search_title(track.title)).strip()
     parts = re.split(r"\s+[-–—]\s+", title, maxsplit=1)
     if len(parts) == 2 and not re.search(
-        r"\b(mix|version|remix|edit|original|extended|dub|vip|bootleg)\b", parts[1], re.I
+        r"\b(mix|version|remix|edit|original|extended|dub|vip|bootleg|live|instrumental|cut)\b", parts[1], re.I
     ):
         return parts[0], parts[1]
     if len(parts) == 2 and (parts[1].endswith((")", "]")) or
@@ -511,6 +523,7 @@ def search_credit(track: Track) -> tuple[str, str]:
 
 def _search_identity(title, version):
     """Keep the entire remixer credit. A bare title never implies Original."""
+    title = _search_title(title).strip()
     base, kind = _mix_title(title)
     qualifier = kind
     if not qualifier:
@@ -521,6 +534,8 @@ def _search_identity(title, version):
                 base, qualifier = suffix[1], _normalise(tail)
     separate = re.sub(r"^(original|extended) (mix|version)$", r"\1", _normalise(version))
     conflict = bool(qualifier and separate and qualifier != separate)
+    if separate in ("unknown", "none", "n a", "unspecified"):
+        separate = ""
     return _normalise(base), qualifier or separate, conflict
 
 
