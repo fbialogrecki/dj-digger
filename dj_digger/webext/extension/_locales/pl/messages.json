@@ -212,6 +212,9 @@
  "job_downloading_gates_in_the_background": {
   "message": "Pobieranie z bramek w tle"
  },
+ "job_unshare": {
+  "message": "Usuwanie repostów"
+ },
  "links_label": {
   "message": "dj-digger w sieci"
  },

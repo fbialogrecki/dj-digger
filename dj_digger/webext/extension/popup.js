@@ -117,6 +117,7 @@ let result = "";
 let known = false; // storage is read: until then the app's state is unknown, so Open is not flashed
 let commanding = false; // a SoundCloud command is on its way; its tab answers with a new target
 let skipSent = ""; // the queue token Skip track used: one skip per position, never two on a double click
+let skipWaiting = ""; // a sent skip until the app's state shows the queue moved on
 let notice = "", noticeTimer = 0;
 const ACTION_CODES = ["accepted", "sent", "busy", "update", "launch-failed", "timeout", "interrupted", "attention", "unavailable", "invalid"];
 let missing = false; // the background found no usable native host (djdStatus.missing): offer the app's download
@@ -168,6 +169,7 @@ function tickSeek() {
   $("seek").value = shown?.duration > 0 ? Math.round((time / shown.duration) * 1000) : 0;
   $("elapsed").textContent = clock(time);
   $("total").textContent = clock(shown?.duration > 0 ? shown.duration : 0);
+  $("seek").setAttribute("aria-valuetext", `${$("elapsed").textContent} / ${$("total").textContent}`);
 }
 
 // Each size is tried until the panel fits; a fake DOM without layout keeps the full one.
@@ -245,9 +247,26 @@ function render(s) {
   $("notice").textContent = notice;
   $("notice").hidden = !notice;
 
-  fit();
-  tickSeek();
   const loaded = desk && !!s.title;
+  $("panel").classList.toggle("idle", !loaded && !web);
+  $("panel").classList.toggle("playing", !!shown?.playing);
+  $("source").hidden = !shown;
+  $("source").dataset.source = shownSource;
+  $("sourceName").textContent = web ? "SoundCloud" : "dj-digger";
+  $("title").textContent = shown ? shown.title : s ? t("nothing_playing") : t("nothing_open");
+  $("title").title = shown?.title ?? "";
+  $("artist").textContent = shown?.artist ?? "";
+  const verb = shown?.playing ? t("pause") : t("play");
+  $("toggleIcon").setAttribute("d", shown?.playing ? PAUSE : PLAY);
+  $("toggle").setAttribute("aria-label", verb);
+  $("toggle").title = verb;
+  const can = { prev: web ? webTrack.canPrev : loaded, toggle: web ? webTrack.canToggle : loaded, next: web ? webTrack.canNext : loaded };
+  for (const id of ["prev", "toggle", "next"]) {
+    $(id).disabled = !can[id];
+    block($(id), commanding);
+  }
+  fit(); // with every word in place, before the record is drawn at the size that fits
+  tickSeek();
   const dark = s ? s.dark : matchMedia("(prefers-color-scheme: dark)").matches;
   const pair = s?.colors ?? DEFAULT_PAIR[dark ? "dark" : "light"];
   const seed = loaded ? s.seed : EMPTY_SEED;
@@ -267,23 +286,6 @@ function render(s) {
     art.classList.remove("ready");
     if (picture) art.src = picture;
     else art.removeAttribute("src");
-  }
-  $("panel").classList.toggle("idle", !loaded && !web);
-  $("panel").classList.toggle("playing", !!shown?.playing);
-  $("source").hidden = !shown;
-  $("source").dataset.source = shownSource;
-  $("sourceName").textContent = web ? "SoundCloud" : "dj-digger";
-  $("title").textContent = shown ? shown.title : s ? t("nothing_playing") : t("nothing_open");
-  $("title").title = shown?.title ?? "";
-  $("artist").textContent = shown?.artist ?? "";
-  const verb = shown?.playing ? t("pause") : t("play");
-  $("toggleIcon").setAttribute("d", shown?.playing ? PAUSE : PLAY);
-  $("toggle").setAttribute("aria-label", verb);
-  $("toggle").title = verb;
-  const can = { prev: web ? webTrack.canPrev : loaded, toggle: web ? webTrack.canToggle : loaded, next: web ? webTrack.canNext : loaded };
-  for (const id of ["prev", "toggle", "next"]) {
-    $(id).disabled = !can[id];
-    block($(id), commanding);
   }
 }
 
@@ -319,21 +321,26 @@ async function updateWebCover(src) {
 }
 // One read at a time; a read asked for meanwhile (after a command) runs once the current one ends, so
 // the panel never keeps the snapshot from before the command.
-let reading = false, readAgain = false;
-async function refreshTabs() {
-  if (state?.playing) return;
-  if (reading) return void (readAgain = true);
-  reading = true;
-  try {
-    do {
-      readAgain = false;
-      const track = await ask({ op: "browser-playing" });
-      if (state?.playing) return;
-      webTrack = track?.title && typeof track.target === "string" ? track : null;
-    } while (readAgain);
-    updateWebCover(webTrack?.artwork || "");
-    render(state);
-  } finally { reading = false; }
+let reading = null, readAgain = false;
+function refreshTabs() {
+  if (state?.playing) return Promise.resolve();
+  if (reading) {
+    readAgain = true;
+    return reading;
+  }
+  reading = (async () => {
+    try {
+      do {
+        readAgain = false;
+        const track = await ask({ op: "browser-playing" });
+        if (state?.playing) return;
+        webTrack = track?.title && typeof track.target === "string" ? track : null;
+      } while (readAgain);
+      render(state);
+      updateWebCover(shownSource === "soundcloud" ? webTrack.artwork || "" : ""); // no fetch for a tab not shown
+    } finally { reading = null; }
+  })();
+  return reading;
 }
 // A SoundCloud command names the tab's current target; a changed tab refuses it and nothing is retried.
 async function webCommand(action, fraction) {
@@ -342,9 +349,10 @@ async function webCommand(action, fraction) {
   remember("soundcloud");
   render(state);
   const ok = await ask({ op: "browser-command", action, target: webTrack.target, ...(action === "seek" ? { fraction } : {}) });
+  await refreshTabs();
   commanding = false;
   if (!ok) say(t("tab_changed"));
-  await refreshTabs();
+  else setTimeout(refreshTabs, 300); // SoundCloud can flip its button a moment after the click
   render(state);
 }
 async function act(request) {
@@ -383,7 +391,16 @@ $("skipTrack").addEventListener("click", async () => {
   if (!token || token === skipSent) return;
   skipSent = token;
   render(state);
-  if (await ask({ op: "skip-track", token })) return void say(t("skipped"));
+  if (await ask({ op: "skip-track", token })) {
+    // Sent is not done: the app may still refuse an expired token. The worker never sends this one again.
+    skipWaiting = token;
+    setTimeout(() => {
+      if (skipWaiting !== token) return;
+      skipWaiting = "";
+      say(t("skip_failed"));
+    }, 2000);
+    return;
+  }
   say(t("skip_failed"));
   setTimeout(() => { if (skipSent === token) { skipSent = ""; render(state); } }, 800); // past the worker's 700 ms guard
 });
@@ -398,6 +415,7 @@ readApproval();
 $("seek").addEventListener("input", () => {
   dragging = true;
   $("elapsed").textContent = clock((shown?.duration ?? 0) * ($("seek").value / 1000));
+  $("seek").setAttribute("aria-valuetext", `${$("elapsed").textContent} / ${$("total").textContent}`);
 });
 $("seek").addEventListener("change", () => {
   const fraction = $("seek").value / 1000;
@@ -413,6 +431,10 @@ api.storage.session.onChanged.addListener((changes) => {
   if (changes.djdStatus) {
     status = changes.djdStatus.newValue ?? null;
     missing = !!status?.missing;
+  }
+  if (changes.djdPlayer && skipWaiting && changes.djdPlayer.newValue?.skipToken !== skipWaiting) {
+    skipWaiting = "";
+    say(t("skipped"));
   }
   if (changes.djdPlayer || changes.djdStatus) render(changes.djdPlayer ? changes.djdPlayer.newValue : state);
 });

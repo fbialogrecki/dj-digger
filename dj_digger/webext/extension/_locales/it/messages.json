@@ -212,6 +212,9 @@
  "job_downloading_gates_in_the_background": {
   "message": "Download dei gate in background"
  },
+ "job_unshare": {
+  "message": "Rimozione dei repost"
+ },
  "links_label": {
   "message": "dj-digger online"
  },

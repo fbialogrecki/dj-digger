@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-04 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.5.2 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->4163<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->4167<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -86,35 +86,35 @@ text is never promoted into the map.
 | 9.1 | ↳ SoundCloud authentication | 2294–2337 |
 | 9.2 | ↳ Gate action consent | 2338–2368 |
 | 9.3 | ↳ YouTube desktop authorization | 2369–2385 |
-| 10 | External integrations | 2386–3291 |
+| 10 | External integrations | 2386–3295 |
 | 10.1 | ↳ SoundCloud API and media | 2388–2436 |
 | 10.2 | ↳ Link hubs and download gates | 2437–2649 |
 | 10.2 · block | ↳ ↳ Hypeddit | 2451–2564 |
 | 10.2 · block | ↳ ↳ ToneDen | 2566–2630 |
 | 10.2 · block | ↳ ↳ Other resolvers | 2632–2641 |
 | 10.2 · block | ↳ ↳ Network-write boundary | 2643–2649 |
-| 10.3 | ↳ Browsers and clipboard | 2650–3161 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3162–3254 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 3255–3291 |
-| 11 | Security requirements and threat model | 3292–3572 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3294–3312 |
-| 11.2 | ↳ Secret and personal-data handling | 3313–3331 |
-| 11.3 | ↳ File and mutation safety | 3332–3359 |
-| 11.4 | ↳ Browser-extension trust boundary | 3360–3572 |
-| 12 | Privacy, lifecycle, and retention | 3573–3695 |
-| 12.1 | ↳ Data stored locally | 3575–3633 |
-| 12.2 | ↳ Data sent to third parties | 3634–3676 |
-| 12.3 | ↳ User-controlled deletion | 3677–3695 |
-| 13 | Failure behavior and current limitations | 3696–3890 |
-| 13.1 | ↳ Error isolation and reporting | 3698–3725 |
-| 13.2 | ↳ Confirmed limitations | 3726–3890 |
-| 14 | Verification, CI, and release | 3891–4124 |
-| 14.1 | ↳ Offline and live test suites | 3893–3964 |
-| 14.2 | ↳ Continuous integration and publishing | 3965–4107 |
-| 14.3 | ↳ Specification-map verification | 4108–4124 |
-| 15 | References | 4125–4163 |
-| 15.1 | ↳ Primary implementation evidence | 4127–4148 |
-| 15.2 | ↳ User and historical documentation | 4149–4163 |
+| 10.3 | ↳ Browsers and clipboard | 2650–3165 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3166–3258 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 3259–3295 |
+| 11 | Security requirements and threat model | 3296–3576 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3298–3316 |
+| 11.2 | ↳ Secret and personal-data handling | 3317–3335 |
+| 11.3 | ↳ File and mutation safety | 3336–3363 |
+| 11.4 | ↳ Browser-extension trust boundary | 3364–3576 |
+| 12 | Privacy, lifecycle, and retention | 3577–3699 |
+| 12.1 | ↳ Data stored locally | 3579–3637 |
+| 12.2 | ↳ Data sent to third parties | 3638–3680 |
+| 12.3 | ↳ User-controlled deletion | 3681–3699 |
+| 13 | Failure behavior and current limitations | 3700–3894 |
+| 13.1 | ↳ Error isolation and reporting | 3702–3729 |
+| 13.2 | ↳ Confirmed limitations | 3730–3894 |
+| 14 | Verification, CI, and release | 3895–4128 |
+| 14.1 | ↳ Offline and live test suites | 3897–3968 |
+| 14.2 | ↳ Continuous integration and publishing | 3969–4111 |
+| 14.3 | ↳ Specification-map verification | 4112–4128 |
+| 15 | References | 4129–4167 |
+| 15.1 | ↳ Primary implementation evidence | 4131–4152 |
+| 15.2 | ↳ User and historical documentation | 4153–4167 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -2755,7 +2755,9 @@ play/pause and next follow its `canPrev`, `canToggle` and `canNext`, the seek ba
 disabled with "This SoundCloud page does not allow seeking" while `seekable` is
 false, a command blocks the transport until its reply (with `aria-disabled`, so
 keyboard focus stays), the tab is read again right after it, and a `false` reply
-says "The SoundCloud tab changed. Try again." without retrying.
+says "The SoundCloud tab changed. Try again." without retrying; a successful one is read once
+more 300 ms later. A tab's cover is fetched only while that tab is the shown source. The seek
+bar's `aria-valuetext` is "elapsed / total".
 A tab's small public artwork is read from a canonical SoundCloud CDN JPEG
 without credentials, redirects or referrer, up to 48 KiB. The toolbar displays
 it on the vinyl label, falling back to the desktop's optional checked
@@ -2782,8 +2784,10 @@ desktop's source and a `skipToken`, a labelled "Skip track" key, outlined in the
 pair's neon foot in its own row under the transport (the desktop's Skip icon, never
 a fourth transport button), sends `{op: "skip-track", token}` once per token: it is
 `aria-disabled` until a different token arrives, a double click sends nothing more,
-a refused skip says so and re-arms after 800 ms, and a done one says it can be
-undone in dj-digger. Other playlists, the end of the queue and SoundCloud tabs show
+a skip the worker refuses says so and re-arms after 800 ms. A forwarded skip is
+reported only from the desktop's state: a new or absent token says it can be undone
+in dj-digger; the same token still there after 2 s says it failed, and that token
+stays unusable because the worker never sends it again. Other playlists, the end of the queue and SoundCloud tabs show
 no Skip track. The header names the link beside a dot (never the colour alone):
 Connected (`djdPlayer` present), App closed (relay connected, desktop offline), App
 not installed (`missing`), Not connected (its redacted error on hover) or

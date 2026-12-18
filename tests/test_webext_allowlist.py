@@ -254,7 +254,8 @@ def test_the_desktops_job_names_are_translated_in_the_panel():
     english = json.loads((EXTENSION / "_locales" / "en" / "messages.json").read_text(encoding="utf-8"))
     for name in names:
         key = "job_" + re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_")
-        assert english.get(key, {}).get("message") == name, name
+        assert english.get(key, {}).get("message"), f"add {key} to the seven _locales: {name}"
+    assert english["job_importing_playlists"]["message"] == "Importing playlists"  # English keeps the app's words
 
 
 def test_the_popup_fetches_only_the_canonical_soundcloud_thumbnail():

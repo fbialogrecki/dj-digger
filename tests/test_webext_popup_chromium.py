@@ -139,11 +139,13 @@ def open_page(browser, url, lang, dark, width, height, prelude=""):
     browser.wait(page, "document.readyState === 'complete' && location.protocol === 'chrome-extension:'", "the tab did not open")
     browser.command("Emulation.setDeviceMetricsOverride", page, width=width, height=height, deviceScaleFactor=1, mobile=False)
     browser.command("Emulation.setEmulatedMedia", page, features=[{"name": "prefers-color-scheme", "value": "dark" if dark else "light"}])
-    script = f"const djdMessages = {json.dumps(messages(lang))};" \
-             "Object.defineProperty(chrome.i18n, 'getMessage', {value: (k) => djdMessages[k]?.message ?? ''});" + prelude
+    script = "globalThis.djdPrelude = true;" + prelude
+    if lang:  # else the browser's own catalogue
+        script += f"const djdMessages = {json.dumps(messages(lang))};" \
+                  "Object.defineProperty(chrome.i18n, 'getMessage', {value: (k) => djdMessages[k]?.message ?? ''});"
     browser.command("Page.addScriptToEvaluateOnNewDocument", page, source=script)
     browser.command("Page.navigate", page, url=url)
-    browser.wait(page, "typeof djdMessages === 'object' && document.readyState !== 'loading'", "the prelude did not run")
+    browser.wait(page, "globalThis.djdPrelude === true && document.readyState !== 'loading'", "the prelude did not run")
     return target, page
 
 
@@ -211,3 +213,22 @@ def test_the_welcome_page_reads_in_every_language_without_sideways_scrolling(ext
     assert result["untranslated"] == []
     assert result["dark"] == dark
     assert browser.requests == []
+
+
+def test_the_popup_reads_the_browsers_own_catalogue(extension):
+    """No stand-in: the packaged _locales through the real chrome.i18n, in the browser's language."""
+    browser, worker, identifier = extension
+    state = dict(PLAYER, colors=["#b8286a", "#3a5fd6", "#ff2fa8", "#1e9bff"], dark=True, at=time.time())
+    browser.evaluate(worker, f"djdTestSet({{djdPlayer: {json.dumps(state)}, djdStatus: {{connected: true}}}}).then(() => true)")
+    target, page = open_page(browser, f"chrome-extension://{identifier}/popup.html", None, True, 320, 600)
+    try:
+        browser.wait(page, "!document.getElementById('gates').hidden", "the gates never showed")
+        ui = browser.evaluate(page, "chrome.i18n.getUILanguage()")
+        result = browser.evaluate(page, """({lang: document.documentElement.lang, open: document.getElementById("gatesOpen").textContent,
+          gates: document.getElementById("gatesText").textContent})""")
+    finally:
+        browser.command("Target.closeTarget", targetId=target)
+    lang = ui.split("-")[0] if ui.split("-")[0] in LANGS else "en"
+    assert result["lang"] == lang
+    assert result["open"] == messages(lang)["gates_open"]["message"]
+    assert result["gates"] == messages(lang)["gates_waiting"]["message"].replace("{n}", "12")

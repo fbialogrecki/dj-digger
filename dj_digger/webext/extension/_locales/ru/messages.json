@@ -212,6 +212,9 @@
  "job_downloading_gates_in_the_background": {
   "message": "Скачивание гейтов в фоне"
  },
+ "job_unshare": {
+  "message": "Удаление репостов"
+ },
  "links_label": {
   "message": "dj-digger в сети"
  },

@@ -212,6 +212,9 @@
  "job_downloading_gates_in_the_background": {
   "message": "Descargando gates en segundo plano"
  },
+ "job_unshare": {
+  "message": "Quitando reposts"
+ },
  "links_label": {
   "message": "dj-digger en línea"
  },

@@ -230,6 +230,7 @@ async function open({ player, missing = false, status, replies = {}, approval = 
   assert.equal(p.$("next").disabled, false);
   assert.equal(p.$("seek").disabled, true, "this page cannot seek");
   assert.equal(p.$("seek").title, "This SoundCloud page does not allow seeking");
+  assert.match(p.$("seek").getAttribute("aria-valuetext"), /^0:1\d \/ 3:20$/);
   assert.equal(p.$("skipTrack").hidden, true, "Skip track is the app's only");
   assert.deepEqual(p.saved.at(-1), { djdPanelSource: "soundcloud" }, "seen playing: Play stays with it");
   const reads = p.ops("browser-playing").length;
@@ -274,17 +275,26 @@ async function open({ player, missing = false, status, replies = {}, approval = 
   await tick();
   assert.deepEqual(p.ops("skip-track"), [{ op: "skip-track", token: TOKEN }]);
   assert.equal(p.$("skipTrack").getAttribute("aria-disabled"), "true", "it keeps focus but waits");
-  assert.equal(p.$("notice").textContent, "Skipped. You can undo it in dj-digger.");
+  assert.equal(p.$("notice").textContent, "", "sent is not skipped: the app may still refuse it");
   p.$("skipTrack").click();
   await tick();
   assert.equal(p.ops("skip-track").length, 1, "a used token is never sent again");
   await p.connect({ ...TRACK, playing: true, title: "Next One", skipToken: TOKEN2 });
+  assert.equal(p.$("notice").textContent, "Skipped. You can undo it in dj-digger.", "the queue moved on");
   assert.equal(p.$("skipTrack").getAttribute("aria-disabled"), null, "the next position can be skipped");
   p.$("skipTrack").click();
   await tick();
   assert.deepEqual(p.ops("skip-track").at(-1), { op: "skip-track", token: TOKEN2 });
   await p.connect({ ...TRACK, playing: false, skipToken: undefined });
   assert.equal(p.$("skipTrack").hidden, true, "no token, no Skip track (other playlists, the end of the queue)");
+  // Sent, but the app kept the track (an expired token): said after 2 s; that token is never sent again.
+  p = await open({ player: { ...TRACK, playing: true, skipToken: TOKEN }, replies: { "skip-track": true } });
+  p.$("skipTrack").click();
+  await tick();
+  await p.later();
+  assert.equal(p.$("notice").textContent, "Could not skip this track. Try again.");
+  assert.equal(p.$("skipTrack").getAttribute("aria-disabled"), "true");
+  assert.equal(p.ops("skip-track").length, 1);
   // A refused skip says so and re-arms after the worker's double-click guard.
   p = await open({ player: { ...TRACK, playing: true, skipToken: TOKEN }, replies: { "skip-track": false } });
   p.$("skipTrack").click();
