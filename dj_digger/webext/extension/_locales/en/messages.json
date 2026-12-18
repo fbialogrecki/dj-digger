@@ -240,7 +240,7 @@
   "message": "Sign out"
  },
  "job_cart_starting": {
-  "message": "Opening the store browser"
+  "message": "Preparing the carts"
  },
  "job_cart_login": {
   "message": "Signing in to the store"
@@ -258,7 +258,7 @@
   "message": "Finish in the browser"
  },
  "job_cart_ready": {
-  "message": "Added to carts"
+  "message": "Cart results"
  },
  "links_label": {
   "message": "dj-digger online"

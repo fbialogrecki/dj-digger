@@ -240,7 +240,7 @@
   "message": "Se déconnecter"
  },
  "job_cart_starting": {
-  "message": "Ouverture du navigateur de la boutique"
+  "message": "Préparation des paniers"
  },
  "job_cart_login": {
   "message": "Connexion à la boutique"
@@ -258,7 +258,7 @@
   "message": "Terminez dans le navigateur"
  },
  "job_cart_ready": {
-  "message": "Ajoutés aux paniers"
+  "message": "Résultats du panier"
  },
  "links_label": {
   "message": "dj-digger en ligne"

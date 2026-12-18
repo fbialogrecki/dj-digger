@@ -240,7 +240,7 @@
   "message": "Wyloguj"
  },
  "job_cart_starting": {
-  "message": "Otwieranie przeglądarki sklepu"
+  "message": "Przygotowywanie koszyków"
  },
  "job_cart_login": {
   "message": "Logowanie do sklepu"
@@ -258,7 +258,7 @@
   "message": "Dokończ w przeglądarce"
  },
  "job_cart_ready": {
-  "message": "Dodano do koszyków"
+  "message": "Wyniki koszyka"
  },
  "links_label": {
   "message": "dj-digger w sieci"

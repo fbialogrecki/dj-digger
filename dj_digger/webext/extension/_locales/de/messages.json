@@ -240,7 +240,7 @@
   "message": "Abmelden"
  },
  "job_cart_starting": {
-  "message": "Shop-Browser wird geöffnet"
+  "message": "Warenkörbe werden vorbereitet"
  },
  "job_cart_login": {
   "message": "Anmeldung beim Shop"
@@ -258,7 +258,7 @@
   "message": "Im Browser abschließen"
  },
  "job_cart_ready": {
-  "message": "In Warenkörbe gelegt"
+  "message": "Warenkorb-Ergebnisse"
  },
  "links_label": {
   "message": "dj-digger online"

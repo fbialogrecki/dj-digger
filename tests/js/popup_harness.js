@@ -465,8 +465,8 @@ async function open({ player, missing = false, status, replies = {}, approval = 
 
   // Both store carts: every phase has its own words, counted in items local to the phase; ready may stop
   // short of the total (finished is no promise of success) and an unknown total shows no share.
-  const CART = { starting: "Opening the store browser", login: "Signing in to the store", preflight: "Checking the store pages",
-    approval: "Waiting for your approval", adding: "Adding to carts", manual: "Finish in the browser", ready: "Added to carts" };
+  const CART = { starting: "Preparing the carts", login: "Signing in to the store", preflight: "Checking the store pages",
+    approval: "Waiting for your approval", adding: "Adding to carts", manual: "Finish in the browser", ready: "Cart results" };
   for (const [phase, words] of Object.entries(CART)) {
     p = await job(run(OP, { name: "Adding to store carts", stage: `cart_${phase}`, label: `cart_${phase}`, unit: "items", done: 3, total: 5 }));
     assert.equal(p.$("jobLabel").textContent, words, phase);

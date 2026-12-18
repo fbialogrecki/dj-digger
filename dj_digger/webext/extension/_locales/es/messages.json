@@ -240,7 +240,7 @@
   "message": "Cerrar sesión"
  },
  "job_cart_starting": {
-  "message": "Abriendo el navegador de la tienda"
+  "message": "Preparando los carritos"
  },
  "job_cart_login": {
   "message": "Iniciando sesión en la tienda"
@@ -258,7 +258,7 @@
   "message": "Termina en el navegador"
  },
  "job_cart_ready": {
-  "message": "Añadidos a los carritos"
+  "message": "Resultados del carrito"
  },
  "links_label": {
   "message": "dj-digger en línea"

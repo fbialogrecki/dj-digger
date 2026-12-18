@@ -240,7 +240,7 @@
   "message": "Esci dall'account"
  },
  "job_cart_starting": {
-  "message": "Apertura del browser dello store"
+  "message": "Preparazione dei carrelli"
  },
  "job_cart_login": {
   "message": "Accesso allo store"
@@ -258,7 +258,7 @@
   "message": "Completa nel browser"
  },
  "job_cart_ready": {
-  "message": "Aggiunti ai carrelli"
+  "message": "Risultati del carrello"
  },
  "links_label": {
   "message": "dj-digger online"

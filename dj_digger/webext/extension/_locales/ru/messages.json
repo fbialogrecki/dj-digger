@@ -240,7 +240,7 @@
   "message": "Выйти из аккаунта"
  },
  "job_cart_starting": {
-  "message": "Открытие браузера магазина"
+  "message": "Подготовка корзин"
  },
  "job_cart_login": {
   "message": "Вход в магазин"
@@ -258,7 +258,7 @@
   "message": "Завершите в браузере"
  },
  "job_cart_ready": {
-  "message": "Добавлено в корзины"
+  "message": "Результаты корзины"
  },
  "links_label": {
   "message": "dj-digger в сети"
