@@ -1797,6 +1797,8 @@ class Bridge(QObject):
             if asked['step'] == 'confirm':
                 if not accepted:
                     return self._unshare_pick(ident, asked['chosen'])  # Back, with the same ticks
+                if values != {}:  # Confirmation is read-only. A delayed selection shares its ID but cannot consent.
+                    return
                 if monotonic() - asked['shown'] < UNSHARE_SETTLE_SECONDS:
                     return self._unshare_confirm(ident)  # a click or key from the ticking step, queued or held; ask again
                 ids = asked['chosen']
