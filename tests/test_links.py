@@ -316,7 +316,7 @@ def test_export_json_roundtrips(tmp_path, tracks):
     }
 
 
-def test_export_csv_is_flat_and_output_only(tmp_path, tracks):
+def test_export_csv_is_flat_and_preserves_links_and_identity(tmp_path, tracks):
     records = links.categorise_all(tracks)
     path = links.export_records(records, "csv", tmp_path / "out.csv")
     with path.open(encoding="utf-8") as handle:
@@ -325,9 +325,8 @@ def test_export_csv_is_flat_and_output_only(tmp_path, tracks):
     assert len(rows) == len(records)
     assert rows[0]["category"] in links.CATEGORY_NAMES
     assert reader.fieldnames[:5] == ["category", "artist", "title", "track_url", "shop_link"]
-    assert reader.fieldnames[5:] == ["bpm", "key", "release_year", "label"]
-    with pytest.raises(ValueError, match="output-only"):
-        links.load_summary(path)
+    assert reader.fieldnames[5:9] == ["bpm", "key", "release_year", "label"]
+    assert [r.as_dict() for r in links.load_summary(path)] == [r.as_dict() for r in records]
 
 
 def test_export_none_writes_nothing(tmp_path, tracks):
@@ -458,3 +457,125 @@ def test_a_hub_link_has_to_be_a_web_address():
 )
 def test_is_hypeddit_url_needs_a_web_scheme_and_an_exact_host(url, expected):
     assert links.is_hypeddit_url(url) is expected
+
+
+@pytest.mark.parametrize("delimiter", [",", ";", "\t"])
+@pytest.mark.parametrize("extended", [False, True])
+def test_legacy_flat_summary(tmp_path, delimiter, extended):
+    path = tmp_path / "old.CSV"
+    url = "https://soundcloud.com/a/t"
+    with path.open("w", encoding="utf-8-sig", newline="") as stream:
+        writer = csv.writer(stream, delimiter=delimiter)
+        writer.writerow(["category", "artist", "title", "track_url", "shop_link"] +
+                        (["bpm", "key", "release_year", "label"] if extended else []))
+        writer.writerow(["old", "'Artist", 'A, "title";\nnext', url, ""] +
+                        (["124.5", "F#m", "2024", "Label"] if extended else []))
+    record, = links.load_summary(path)
+    assert record.category == "others" and record.link_url == record.track.key == url
+    assert record.track.artist == "'Artist" and record.track.title == 'A, "title";\nnext'
+    assert record.track.bpm == (124.5 if extended else None)
+    assert record.track.release_year == (2024 if extended else None)
+
+
+@pytest.mark.parametrize("text", ["=1+1", "+X", "-X", "@X", "\tX", "\rX", "\nX", "  =X", "＝X", "'=X", "'X"])
+def test_csv_quotes_formula_prefixes_and_restores_literal_text(tmp_path, text):
+    track = Track(text, "https://soundcloud.com/a/t", artist=text, key_signature=text,
+                  label_name=text, purchase_url="https://bandcamp.com/t", purchase_title=text)
+    path = links.export_records(links.categorise(track), "csv", tmp_path / "links.csv")
+    with path.open(newline="") as stream:
+        row = next(csv.DictReader(stream))
+    for name in ("artist", "title", "key", "label", "link_text"):
+        assert row[name] == "'" + text
+    assert links.load_summary(path)[0].as_dict() == links.categorise(track)[0].as_dict()
+
+
+@pytest.mark.parametrize("provider,identifier,url", [
+    ("spotify", "a" * 22, "https://open.spotify.com/track/" + "a" * 22),
+    ("tidal", "123", "https://tidal.com/browse/track/123"),
+    ("youtube", "-1234567890", "https://www.youtube.com/watch?v=-1234567890"),
+    ("youtube_music", "12345678901", "https://music.youtube.com/watch?v=12345678901"),
+])
+def test_provider_csv_and_legacy_url_identity(tmp_path, provider, identifier, url):
+    track = Track("T", url, provider=provider, provider_track_id=identifier)
+    path = links.export_records(links.categorise_all([track, track]), "csv", tmp_path / "links.csv")
+    assert [record.track.key for record in links.load_summary(path)] == [track.key, track.key]
+    path.write_text(f"category,artist,title,track_url,shop_link\nno-link,A,T,{url},\n")
+    assert links.load_summary(path)[0].track.key == track.key
+
+
+@pytest.mark.parametrize("data", [
+    "title,track_url,artist\nT,https://soundcloud.com/a/t,A",
+    "category,artist,title,track_url,track_url\nx,A,T,https://example.org,https://example.org",
+    "category,artist,title,track_url,shop_link\nx,A,T,https://example.org",
+    "category,artist,title,track_url,shop_link\nx,A,T,https://example.org,,extra",
+    'category,artist,title,track_url,shop_link\nx,A,"unterminated,https://example.org,',
+    "category,artist,title,track_url,shop_link\nx,A,T,https://example.org,https://user:pass@bad.example",
+    "category,artist,title,track_url,shop_link\nx,A,T,https://example.org,https://:80/",
+    "category,artist,title,track_url,shop_link\nx,A,T,file:///bad,https://example.org",
+    "category,artist,title,track_url,shop_link\nx,A,T,https://example.org,https://a.example:99999/",
+    "category,artist,title,track_url,shop_link\nx,A,T,https://example.org,https://a.example/\x00",
+    "category,artist,title,track_url,shop_link\nx,A,T,https://example.org,https://a.example/" + "x" * 4097,
+    "category,artist,title,track_url,shop_link,bpm,key,release_year,label\nx,A,T,https://example.org,,NaN,,,",
+    "category,artist,title,track_url,shop_link,bpm,key,release_year,label\nx,A,T,https://example.org,,,,202X,",
+])
+def test_invalid_csv_summary(tmp_path, data):
+    path = tmp_path / "bad.csv"
+    path.write_text(data)
+    with pytest.raises(ValueError, match="CSV"):
+        links.load_summary(path)
+
+
+@pytest.mark.parametrize("identity", [
+    ",tidal,124", ",spotify,123", ",soundcloud,123", ",soundcloud,", "1,tidal,123",
+    ",tidal,", ",local,123", ",youtube,api:12345678901",
+])
+def test_conflicting_csv_identity(tmp_path, identity):
+    path = tmp_path / "bad.csv"
+    path.write_text("category,artist,title,track_url,shop_link,bpm,key,release_year,label,"
+                    "track_id,provider,provider_track_id,link_text\n"
+                    f"no-link,A,T,https://tidal.com/browse/track/123,,,,,,{identity},\n")
+    with pytest.raises(ValueError, match="CSV"):
+        links.load_summary(path)
+
+
+def test_legacy_json_without_identity_or_shop(tmp_path):
+    path = tmp_path / "old.json"
+    url = "https://soundcloud.com/a/t"
+    path.write_text(json.dumps({"other": [{"track_url": url, "title": "Title"}]}))
+    record, = links.load_summary(path)
+    assert record.track.key == record.link_url == url
+    assert record.category == "others" and record.track.provider == "soundcloud"
+
+
+@pytest.mark.parametrize("url,provider,identifier", [
+    ("https://example.org/1", "spotify", "1"),
+    ("https://tidal.com/browse/track/1", "tidal", "2"),
+    ("https://open.spotify.com/track/" + "a" * 22, "soundcloud", ""),
+    ("https://www.youtube.com/watch?v=12345678901", "youtube", "api:12345678901"),
+    ("https://www.youtube.com/watch?v=12345678901", [], "12345678901"),
+])
+def test_bad_json_identity(tmp_path, url, provider, identifier):
+    path = tmp_path / "bad.json"
+    path.write_text(json.dumps({"no-link": [{"track_url": url, "provider": provider,
+                                             "provider_track_id": identifier}]}))
+    with pytest.raises(ValueError):
+        links.load_summary(path)
+
+
+def test_csv_summary_bounds(tmp_path, monkeypatch):
+    from dj_digger.services import playlist_csv
+
+    path = tmp_path / "summary.csv"
+    header = "category,artist,title,track_url,shop_link\n"
+    row = "no-link,A,T,https://soundcloud.com/a/t,\n"
+    path.write_text(header + row * 2)
+    monkeypatch.setattr(links, "MAX_TRACKS", 1)
+    with pytest.raises(ValueError, match="CSV"):
+        links.load_summary(path)
+    path.write_text(header + row)
+    monkeypatch.setattr(playlist_csv, "MAX_BYTES", path.stat().st_size)
+    assert len(links.load_summary(path)) == 1
+    with path.open("a") as stream:
+        stream.write("\n")
+    with pytest.raises(ValueError, match="size"):
+        links.load_summary(path)

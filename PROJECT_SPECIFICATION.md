@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-04 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->4399<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->4408<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -53,68 +53,68 @@ text is never promoted into the map.
 | 2 | Product purpose and execution modes | 163–218 |
 | 2.1 | ↳ Problem and product boundary | 165–185 |
 | 2.2 | ↳ Execution modes | 186–218 |
-| 3 | User-visible capabilities | 219–1752 |
+| 3 | User-visible capabilities | 219–1751 |
 | 3.1 | ↳ Track collection | 221–253 |
-| 3.2 | ↳ Link classification and exports | 254–275 |
-| 3.3 | ↳ Track statuses | 276–305 |
-| 3.4 | ↳ Audio preview | 306–515 |
-| 3.5 | ↳ Downloads and local-file matching | 516–688 |
-| 3.6 | ↳ Store purchase assistance | 689–832 |
-| 3.7 | ↳ Local library, analysis and audio export | 833–1089 |
-| 3.8 | ↳ Qt Quick desktop | 1090–1752 |
-| 4 | System context and data flow | 1753–1799 |
-| 4.1 | ↳ Context diagram | 1755–1781 |
-| 4.2 | ↳ Collection-to-library flow | 1782–1799 |
-| 5 | Repository layout and component ownership | 1800–1894 |
-| 5.1 | ↳ Entry, orchestration, and models | 1802–1813 |
-| 5.2 | ↳ Network and external-system adapters | 1814–1847 |
-| 5.3 | ↳ Persistence, local media, and UI | 1848–1894 |
-| 6 | Runtime architecture and environments | 1895–2124 |
-| 6.1 | ↳ Runtime and dependencies | 1897–1925 |
-| 6.2 | ↳ Concurrency and lifecycle | 1926–2071 |
-| 6.3 | ↳ Local paths and environment variables | 2072–2124 |
-| 7 | Data model and persistence | 2125–2346 |
-| 7.1 | ↳ Domain objects and identity | 2127–2164 |
-| 7.2 | ↳ SQLite schema and invariants | 2165–2246 |
-| 7.3 | ↳ Crate persistence and deletion | 2247–2279 |
-| 7.4 | ↳ Configuration and credential stores | 2280–2346 |
-| 8 | Public interfaces and contracts | 2347–2474 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2349–2414 |
-| 8.2 | ↳ JSON and CSV summary input | 2415–2459 |
-| 8.3 | ↳ URL-opening contract | 2460–2474 |
-| 9 | Authentication and authorization | 2475–2568 |
-| 9.1 | ↳ SoundCloud authentication | 2477–2520 |
-| 9.2 | ↳ Gate action consent | 2521–2551 |
-| 9.3 | ↳ YouTube desktop authorization | 2552–2568 |
-| 10 | External integrations | 2569–3523 |
-| 10.1 | ↳ SoundCloud API and media | 2571–2643 |
-| 10.2 | ↳ Link hubs and download gates | 2644–2856 |
-| 10.2 · block | ↳ ↳ Hypeddit | 2658–2771 |
-| 10.2 · block | ↳ ↳ ToneDen | 2773–2837 |
-| 10.2 · block | ↳ ↳ Other resolvers | 2839–2848 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 2850–2856 |
-| 10.3 | ↳ Browsers and clipboard | 2857–3380 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3381–3482 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 3483–3523 |
-| 11 | Security requirements and threat model | 3524–3804 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3526–3544 |
-| 11.2 | ↳ Secret and personal-data handling | 3545–3563 |
-| 11.3 | ↳ File and mutation safety | 3564–3591 |
-| 11.4 | ↳ Browser-extension trust boundary | 3592–3804 |
-| 12 | Privacy, lifecycle, and retention | 3805–3928 |
-| 12.1 | ↳ Data stored locally | 3807–3865 |
-| 12.2 | ↳ Data sent to third parties | 3866–3909 |
-| 12.3 | ↳ User-controlled deletion | 3910–3928 |
-| 13 | Failure behavior and current limitations | 3929–4123 |
-| 13.1 | ↳ Error isolation and reporting | 3931–3958 |
-| 13.2 | ↳ Confirmed limitations | 3959–4123 |
-| 14 | Verification, CI, and release | 4124–4360 |
-| 14.1 | ↳ Offline and live test suites | 4126–4200 |
-| 14.2 | ↳ Continuous integration and publishing | 4201–4343 |
-| 14.3 | ↳ Specification-map verification | 4344–4360 |
-| 15 | References | 4361–4399 |
-| 15.1 | ↳ Primary implementation evidence | 4363–4384 |
-| 15.2 | ↳ User and historical documentation | 4385–4399 |
+| 3.2 | ↳ Link classification and exports | 254–274 |
+| 3.3 | ↳ Track statuses | 275–304 |
+| 3.4 | ↳ Audio preview | 305–514 |
+| 3.5 | ↳ Downloads and local-file matching | 515–687 |
+| 3.6 | ↳ Store purchase assistance | 688–831 |
+| 3.7 | ↳ Local library, analysis and audio export | 832–1088 |
+| 3.8 | ↳ Qt Quick desktop | 1089–1751 |
+| 4 | System context and data flow | 1752–1798 |
+| 4.1 | ↳ Context diagram | 1754–1780 |
+| 4.2 | ↳ Collection-to-library flow | 1781–1798 |
+| 5 | Repository layout and component ownership | 1799–1893 |
+| 5.1 | ↳ Entry, orchestration, and models | 1801–1812 |
+| 5.2 | ↳ Network and external-system adapters | 1813–1846 |
+| 5.3 | ↳ Persistence, local media, and UI | 1847–1893 |
+| 6 | Runtime architecture and environments | 1894–2123 |
+| 6.1 | ↳ Runtime and dependencies | 1896–1924 |
+| 6.2 | ↳ Concurrency and lifecycle | 1925–2070 |
+| 6.3 | ↳ Local paths and environment variables | 2071–2123 |
+| 7 | Data model and persistence | 2124–2345 |
+| 7.1 | ↳ Domain objects and identity | 2126–2163 |
+| 7.2 | ↳ SQLite schema and invariants | 2164–2245 |
+| 7.3 | ↳ Crate persistence and deletion | 2246–2278 |
+| 7.4 | ↳ Configuration and credential stores | 2279–2345 |
+| 8 | Public interfaces and contracts | 2346–2483 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2348–2413 |
+| 8.2 | ↳ JSON and CSV summary input | 2414–2468 |
+| 8.3 | ↳ URL-opening contract | 2469–2483 |
+| 9 | Authentication and authorization | 2484–2577 |
+| 9.1 | ↳ SoundCloud authentication | 2486–2529 |
+| 9.2 | ↳ Gate action consent | 2530–2560 |
+| 9.3 | ↳ YouTube desktop authorization | 2561–2577 |
+| 10 | External integrations | 2578–3532 |
+| 10.1 | ↳ SoundCloud API and media | 2580–2652 |
+| 10.2 | ↳ Link hubs and download gates | 2653–2865 |
+| 10.2 · block | ↳ ↳ Hypeddit | 2667–2780 |
+| 10.2 · block | ↳ ↳ ToneDen | 2782–2846 |
+| 10.2 · block | ↳ ↳ Other resolvers | 2848–2857 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 2859–2865 |
+| 10.3 | ↳ Browsers and clipboard | 2866–3389 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3390–3491 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 3492–3532 |
+| 11 | Security requirements and threat model | 3533–3813 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3535–3553 |
+| 11.2 | ↳ Secret and personal-data handling | 3554–3572 |
+| 11.3 | ↳ File and mutation safety | 3573–3600 |
+| 11.4 | ↳ Browser-extension trust boundary | 3601–3813 |
+| 12 | Privacy, lifecycle, and retention | 3814–3937 |
+| 12.1 | ↳ Data stored locally | 3816–3874 |
+| 12.2 | ↳ Data sent to third parties | 3875–3918 |
+| 12.3 | ↳ User-controlled deletion | 3919–3937 |
+| 13 | Failure behavior and current limitations | 3938–4132 |
+| 13.1 | ↳ Error isolation and reporting | 3940–3967 |
+| 13.2 | ↳ Confirmed limitations | 3968–4132 |
+| 14 | Verification, CI, and release | 4133–4369 |
+| 14.1 | ↳ Offline and live test suites | 4135–4209 |
+| 14.2 | ↳ Continuous integration and publishing | 4210–4352 |
+| 14.3 | ↳ Specification-map verification | 4353–4369 |
+| 15 | References | 4370–4408 |
+| 15.1 | ↳ Primary implementation evidence | 4372–4393 |
+| 15.2 | ↳ User and historical documentation | 4394–4408 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -269,9 +269,8 @@ DistroKid, fanlink, li.sten.to, …) lists shops and streaming only: it is never
 or a download route, and the desktop names it Hub.
 
 Exports are `json`, `csv`, or `none`. JSON groups the compatibility object shape
-by category. CSV columns are `category`, `artist`, `title`, `track_url`,
-`shop_link`, `bpm`, `key`, `release_year` and `label`. The default path is `soundcloud_links.<format>`. Current code reads
-JSON summaries; YAML input is rejected with an explicit legacy-format error.
+by category. CSV stores one row per link. The default path is
+`soundcloud_links.<format>`. Both formats can be read back (§8.2).
 
 ### 3.3 Track statuses
 
@@ -2142,7 +2141,7 @@ keys. `youtube_music` shares YouTube's namespace. Album, version and ISRC are
 metadata only. Numeric `id` is reserved for SoundCloud. A remote track can play,
 be analysed or exported as audio through a linked file. SoundCloud download and
 playlist writes exclude other providers, including additions in mixed playlists.
-Remote JSON summary records include provider and provider track ID.
+Remote JSON and CSV summary records include provider and provider track ID.
 
 `Crate` is a source, title, optional declared count, and ordered tracks.
 It and `CrateRecord` expose playback, download, analysis and audio export
@@ -2422,13 +2421,23 @@ list, every item must be a mapping with `track_url`, and both `track_url` and
 
 CSV output uses a same-directory temporary and atomic replacement. An existing file
 keeps its access mode if replaced and its contents if generation fails.
-Summary CSV is output-only: loading a `.csv` summary raises an explicit
-export-only error. Its header is `category, artist, title,
-track_url, shop_link, bpm, key, release_year, label`, with the four newer
-columns appended so positional readers of the original five still work. YAML filenames are recognized only to
-produce the explicit unsupported legacy-format error. The `open` command
-re-derives categories from URLs rather
-than trusting old category labels.
+The ordered header is `category,artist,title,track_url,shop_link,bpm,key,release_year,label,track_id,provider,provider_track_id,link_text`.
+The reader also accepts the original five or nine leading columns alone.
+It reads regular `.csv` files in UTF-8 with optional BOM, comma, semicolon or tab
+delimiters and quoted multiline fields. Limits are 8 MiB, 20,000 nonblank link
+records and 4,096 characters per decoded cell. Repeated rows retain file order.
+The writer quotes all fields and prefixes formula-like text and leading
+apostrophes with a single apostrophe. Only the extended schema removes that
+prefix. This reduces formula injection risk on initial spreadsheet import.
+Spreadsheet applications may reinterpret cells on opening or resaving.
+
+Both loaders check the whole summary before browser handoff. URLs exclude
+userinfo, whitespace, backslashes, controls and invalid ports. Explicit remote
+provider IDs must agree with supported track URLs. Without identity fields,
+recognized remote track URLs supply the provider and ID. SoundCloud uses its
+numeric ID when available and otherwise its permalink. Neither format restores
+local file bindings or accepts YouTube API identities. The `open` command
+filters the loaded category labels. YAML filenames raise a legacy-format error.
 
 **Provider playlist CSV.** The separate worker service
 `services.playlist_csv.import_playlist_csv(db, path, provider, *, target=None, cancel=None)`
