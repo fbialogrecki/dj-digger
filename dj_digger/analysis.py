@@ -38,7 +38,7 @@ def key_names(value) -> tuple[str, str] | None:
     import re
 
     text = str(value or '').strip()
-    if len(text) > 12:
+    if not text or len(text) > 12:
         return None
     if match := re.fullmatch(r'(1[0-2]|0?[1-9])\s*([AaBb])', text):
         number, minor = int(match[1]), match[2] in 'Aa'

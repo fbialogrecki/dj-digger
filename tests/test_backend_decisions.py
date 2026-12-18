@@ -505,3 +505,30 @@ def test_status_commands_need_only_keys_and_leave_row_snapshots_to_workers(worke
     assert worker.services.state.get('1') == NEW
     run(worker, worker.action_undo({}))
     assert worker.services.state.get('1') == GOT
+
+
+def test_full_source_order_needs_no_position_index(worker, monkeypatch):
+    def unexpected(record):
+        pytest.fail('A complete playlist in source order built a key index')
+
+    monkeypatch.setattr(worker, 'source_positions', unexpected)
+    for source in ('A', 'local-playlist:one'):
+        worker.record = CrateRecord(source, 'List')
+        run(worker, worker.publish([], 'List', worker.generation))
+        assert not last(worker, 'view')['rows']
+        worker.record.tracks = [Track('A', '', id=1), Track('B', '', id=1), Track('Local', '', local_id='1')]
+        tracks = worker.record.active_tracks
+        run(worker, worker.publish(tracks, 'List', worker.generation))
+        assert [r['position'] for r in last(worker, 'view')['rows']] == [1, 2, 3]
+        tracks.clear()
+        assert len(worker.record.tracks) == 3
+
+
+@pytest.mark.parametrize('provider', ['soundcloud', 'local', 'tidal', 'spotify', 'youtube', 'youtube_music'])
+@pytest.mark.parametrize('path', [None, 'song.wav'])
+def test_row_file_flags_match_track_capabilities(worker, provider, path):
+    track = Track('Tune', '', provider=provider, provider_track_id='x', local_path=path,
+                  local_id='1' if provider == 'local' else None, downloadable=True, has_downloads_left=True)
+    fields = worker.file_fields(Row(0, track, []))
+    caps = track.capabilities
+    assert (fields['analyzable'], fields['exportable'], fields['downloadable']) == (caps.analysis, caps.export, caps.download)

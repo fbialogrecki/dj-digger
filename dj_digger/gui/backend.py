@@ -596,8 +596,10 @@ class Backend(ProviderImports, StoreSearch):
             if generation != self.generation:
                 return
         self.store_context = generation, source, revision
-        positions = self.source_positions(self.record)
-        self.rows = [Row(stack.pop() if (stack := positions.get(t.key)) else i, t, links.categorise(t))
+        source_tracks = self.record.tracks if self.record else tracks
+        in_order = len(tracks) == len(source_tracks) and all(t is s for t, s in zip(tracks, source_tracks))
+        positions = None if in_order else self.source_positions(self.record)
+        self.rows = [Row(stack.pop() if positions and (stack := positions.get(t.key)) else i, t, links.categorise(t))
                      for i, t in enumerate(tracks)]
         local_playlist = source.startswith('local-playlist:')
         has_streams = any(not track.local_id for track in tracks)
@@ -622,15 +624,15 @@ class Backend(ProviderImports, StoreSearch):
 
     def file_fields(self, row):
         track = row.track
-        caps = track.capabilities
+        local = bool(track.local_path)
         key = track.key
         path = track.local_path or self.preview_path(key)
         return dict(assigned=bool(not track.local_id and track.local_path),
                     manual=self.services.state.is_manual(key),
                     playable=bool(path or track.provider == "soundcloud" and track.id),
-                    analyzable=caps.analysis, exportable=caps.export,
-                    downloadable=caps.download or bool(acquisition_download_link(track, row.records)),
-                    local=bool(track.local_path), path=path)
+                    analyzable=local, exportable=local,
+                    downloadable=track.free_download or bool(acquisition_download_link(track, row.records)),
+                    local=local, path=path)
 
     def effective_bpm(self, track):
         return resolved_bpm(track, getattr(self.services, 'config', None))
