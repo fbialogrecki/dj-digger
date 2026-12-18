@@ -120,7 +120,10 @@
   "message": "Skipped. You can undo it in dj-digger."
  },
  "skip_failed": {
-  "message": "Could not skip this track. Try again."
+  "message": "Could not skip this track."
+ },
+ "skip_unconfirmed": {
+  "message": "The skip is not confirmed yet. Check dj-digger, where a skip can be undone."
  },
  "tab_changed": {
   "message": "The SoundCloud tab changed. Try again."
@@ -243,7 +246,7 @@
   "message": "Preparing the carts"
  },
  "job_cart_login": {
-  "message": "Signing in to the store"
+  "message": "Waiting for a store sign-in"
  },
  "job_cart_preflight": {
   "message": "Checking the store pages"

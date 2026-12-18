@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-04 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->4685<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->4716<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -86,35 +86,35 @@ text is never promoted into the map.
 | 9.1 | ↳ SoundCloud authentication | 2726–2769 |
 | 9.2 | ↳ Gate action consent | 2770–2800 |
 | 9.3 | ↳ YouTube desktop authorization | 2801–2817 |
-| 10 | External integrations | 2818–3789 |
-| 10.1 | ↳ SoundCloud API and media | 2820–2892 |
-| 10.2 | ↳ Link hubs and download gates | 2893–3105 |
-| 10.2 · block | ↳ ↳ Hypeddit | 2907–3020 |
-| 10.2 · block | ↳ ↳ ToneDen | 3022–3086 |
-| 10.2 · block | ↳ ↳ Other resolvers | 3088–3097 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 3099–3105 |
-| 10.3 | ↳ Browsers and clipboard | 3106–3646 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3647–3748 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 3749–3789 |
-| 11 | Security requirements and threat model | 3790–4070 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3792–3810 |
-| 11.2 | ↳ Secret and personal-data handling | 3811–3829 |
-| 11.3 | ↳ File and mutation safety | 3830–3857 |
-| 11.4 | ↳ Browser-extension trust boundary | 3858–4070 |
-| 12 | Privacy, lifecycle, and retention | 4071–4207 |
-| 12.1 | ↳ Data stored locally | 4073–4131 |
-| 12.2 | ↳ Data sent to third parties | 4132–4184 |
-| 12.3 | ↳ User-controlled deletion | 4185–4207 |
-| 13 | Failure behavior and current limitations | 4208–4402 |
-| 13.1 | ↳ Error isolation and reporting | 4210–4237 |
-| 13.2 | ↳ Confirmed limitations | 4238–4402 |
-| 14 | Verification, CI, and release | 4403–4646 |
-| 14.1 | ↳ Offline and live test suites | 4405–4486 |
-| 14.2 | ↳ Continuous integration and publishing | 4487–4629 |
-| 14.3 | ↳ Specification-map verification | 4630–4646 |
-| 15 | References | 4647–4685 |
-| 15.1 | ↳ Primary implementation evidence | 4649–4670 |
-| 15.2 | ↳ User and historical documentation | 4671–4685 |
+| 10 | External integrations | 2818–3816 |
+| 10.1 | ↳ SoundCloud API and media | 2820–2896 |
+| 10.2 | ↳ Link hubs and download gates | 2897–3109 |
+| 10.2 · block | ↳ ↳ Hypeddit | 2911–3024 |
+| 10.2 · block | ↳ ↳ ToneDen | 3026–3090 |
+| 10.2 · block | ↳ ↳ Other resolvers | 3092–3101 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 3103–3109 |
+| 10.3 | ↳ Browsers and clipboard | 3110–3673 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3674–3775 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 3776–3816 |
+| 11 | Security requirements and threat model | 3817–4097 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3819–3837 |
+| 11.2 | ↳ Secret and personal-data handling | 3838–3856 |
+| 11.3 | ↳ File and mutation safety | 3857–3884 |
+| 11.4 | ↳ Browser-extension trust boundary | 3885–4097 |
+| 12 | Privacy, lifecycle, and retention | 4098–4234 |
+| 12.1 | ↳ Data stored locally | 4100–4158 |
+| 12.2 | ↳ Data sent to third parties | 4159–4211 |
+| 12.3 | ↳ User-controlled deletion | 4212–4234 |
+| 13 | Failure behavior and current limitations | 4235–4429 |
+| 13.1 | ↳ Error isolation and reporting | 4237–4264 |
+| 13.2 | ↳ Confirmed limitations | 4265–4429 |
+| 14 | Verification, CI, and release | 4430–4677 |
+| 14.1 | ↳ Offline and live test suites | 4432–4517 |
+| 14.2 | ↳ Continuous integration and publishing | 4518–4660 |
+| 14.3 | ↳ Specification-map verification | 4661–4677 |
+| 15 | References | 4678–4716 |
+| 15.1 | ↳ Primary implementation evidence | 4680–4701 |
+| 15.2 | ↳ User and historical documentation | 4702–4716 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -2853,8 +2853,12 @@ login or unavailable API cannot authorize removal. The optional browser handoff
 supplies only a validated public track link for the user to open manually.
 
 Manual review intersects selected SoundCloud IDs and canonical track links
-with the complete response. Batch review keeps the initial IDs only in memory,
-excludes prior reposts, and returns all additions for explicit selection,
+with the complete response. Within one operation each canonical track link
+must identify a single URN across pages and snapshots, including readback.
+A conflict invalidates the read. Private records and records without a safe
+public link still count toward membership but cannot be selected in either
+mode. Batch review keeps the initial IDs in memory, excludes prior reposts,
+and returns eligible additions for explicit selection,
 including tracks outside the download. No current gate supplies authenticated
 proof of a specific repost on that account. OAuth consent, download success,
 and changes in membership leave attribution unknown and automatic IDs empty.
@@ -3233,7 +3237,8 @@ integers capped at 2^53 − 1. Zero total means unknown. The browser publisher
 flushes the visible job's terminal frame before the restored scan or idle.
 Job fields omit track metadata, paths and provider messages. Older desktop
 snapshots retain their four original job fields.
-A busy job shows its label in a card: a known `name` or `stage` translated (English
+A busy job shows its label in a card, whole beside Cancel (it wraps, up to three lines, rather than end in an
+ellipsis): a known `name` or `stage` translated (English
 words and machine keys such as `unshare_read`, `store_search` or each `cart_<phase>`
 alike, each with a readable label in every locale), other text as sent, but never anything shaped like a
 machine key (only lowercase letters, digits and underscores): the stage falls back to the
@@ -3249,18 +3254,40 @@ once, never re-sent nor without its id, and stays focused but inert after that a
 while cancelling. With the
 desktop's source and a `skipToken`, a labelled "Skip track" key, outlined in the
 pair's neon foot in its own row under the transport (the desktop's Skip icon, never
-a fourth transport button), sends `{op: "skip-track", token}` once per token: it is
-`aria-disabled` until a different token arrives, a double click sends nothing more,
-a skip the worker refuses says so and re-arms after 800 ms. A forwarded skip is
-reported only from the desktop's state: a new or absent token says it can be undone
-in dj-digger; the same token still there after 2 s says it failed, and that token
-stays unusable because the worker never sends it again. Other playlists, the end of the queue and SoundCloud tabs show
+a fourth transport button), sends `{op: "skip-track", token}` once per token: like Cancel
+it names the queue position shown when the press began (pointer down, Enter or Space;
+an assistive click without a press, the position at the click) and sends nothing if the
+queue moved before the release, so a release, a held Space or Enter or a desktop session
+switch never skips a position the press did not begin on. A press acts at most once (a
+held key's repeated clicks, even after a refusal re-armed the key, and repeats of a key
+pressed elsewhere do nothing) and ends only by its own release (a pointer's by the
+pointer, a key's by that key), as for Cancel. It is `aria-disabled` until a different token arrives, and a double click's second
+click sends nothing, whatever the queue did meanwhile. A skip the worker refuses says it
+could not skip and re-arms after 800 ms for an explicit retry. The worker's `true` only
+means the command was forwarded: "Skipped" with its Undo hint ("You can undo it in
+dj-digger") is said only when `djdPlayer.skippedToken` equals the token that press sent,
+whether that receipt arrives before the worker's reply, after the queue moved on or
+with the player unloaded at the queue's end. A new or absent token, a lost `djdPlayer`, another
+session and another item's receipt confirm nothing: without the receipt 2 s after the
+reply (a desktop that sends none included), or at once after a lost reply, the panel
+says the skip is not confirmed yet and that a skip can be undone in dj-digger. It is
+neither called failed nor offered again, since the worker never sends that token again,
+and a receipt that comes later still says "Skipped". Only the newest sent skip speaks:
+an older one's reply, refusal, timer or receipt changes no notice. Other playlists, the end of the queue and SoundCloud tabs show
 no Skip track. The header names the link beside a dot (never the colour alone):
 Connected (`djdPlayer` present), App closed (relay connected, desktop offline), App
 not installed (`missing`), Not connected (its redacted error on hover) or
-Connecting…. The panel is 320 px wide and fits the browser's 600 px popup height:
-the record steps from 288 to 200 px, then to a 72 px thumbnail beside the title with
-tighter rows, whichever first fits the visible cards. `needs` > 0 shows "Gates waiting
+Connecting…. The panel is 320 px wide and fits the browser's popup height: 600 px, or
+the toolbar container's height once a short screen stops it growing with the panel
+(a resize that still leaves the page taller than its window; this limit is only ever
+lowered). The record steps from 288 to 200 px, then to a 72 px thumbnail beside the
+title with tighter rows, then to 48 px with the tightest rows and a 44 px play button,
+whichever first fits the visible cards; past that the panel scrolls, never clips.
+Keyboard focus rings take the theme's text colour, never the app's pair. A focused
+control that a new state hides or disables (a finished job's Cancel, answered gates,
+Skip track at the end of the queue, an import on its way) hands the focus to the seek
+bar, whose Enter and Space do nothing, so a held or repeated key meant for it changes
+nothing; with nothing to seek, to the record. `needs` > 0 shows "Gates waiting
 for you: N" with Open them / Skip them and is the action's badge text (in the pair's neon foot colour; cleared at 0 and when the app is
 gone). The record is a native button (`#record`, keyboard Enter/Space, focus ring)
 named and titled "Open dj-digger" while the desktop is closed and "Show dj-digger"
@@ -4464,7 +4491,11 @@ in every language and both themes, that the panel with every card fits 320 × 60
 clipped control and that the welcome page never scrolls sideways, with no network request; and,
 with the real worker woken before the relay's replay, that a stored playing desktop hides a playing
 tab and outranks a remembered SoundCloud source, the link states, Tab order and Enter on Skip track;
-and, with real pointer and key events, that Cancel never names a job that replaced the pressed one.
+and, with real pointer and key events, that Cancel never names a job that replaced the pressed one
+and Skip track never skips a queue position that replaced the pressed one; and that only the
+desktop's receipt of the pressed token says "Skipped", in either order against the worker's reply,
+while a disconnect, a new token, another session, another item's receipt or an older press's
+reply leaves the skip not confirmed and never failed.
 `tests/test_webext_allowlist.py` pins the pages' exact external links, keeps fonts, styles and
 scripts local, and checks that every locale has English's keys and placeholders and that every job
 name and stage the desktop sends (literals in either quote style anywhere in `dj_digger/`, and the

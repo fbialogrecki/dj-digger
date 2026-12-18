@@ -120,7 +120,10 @@
   "message": "Passé. Vous pouvez l'annuler dans dj-digger."
  },
  "skip_failed": {
-  "message": "Impossible de passer ce morceau. Réessayez."
+  "message": "Impossible de passer ce morceau."
+ },
+ "skip_unconfirmed": {
+  "message": "Passage pas encore confirmé. Vérifiez dans dj-digger, où vous pouvez l'annuler."
  },
  "tab_changed": {
   "message": "L'onglet SoundCloud a changé. Réessayez."
@@ -243,7 +246,7 @@
   "message": "Préparation des paniers"
  },
  "job_cart_login": {
-  "message": "Connexion à la boutique"
+  "message": "En attente de la connexion à la boutique"
  },
  "job_cart_preflight": {
   "message": "Vérification des pages des boutiques"

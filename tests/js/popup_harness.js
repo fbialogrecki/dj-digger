@@ -37,8 +37,10 @@ function element(tag, attrs = "") {
     setAttribute(name, value) { attributes[name] = String(value); },
     getAttribute(name) { return attributes[name] ?? null; },
     removeAttribute(name) { delete attributes[name]; },
+    contains: () => false, // no focus moves in this stub (document.activeElement is null)
     addEventListener(type, fn) { (listeners[type] ??= []).push(fn); },
-    click() { if (!this.disabled) for (const fn of listeners.click ?? []) fn({}); },
+    // event.detail: a pointer's click counts its clicks; a keyboard's or an assistive one has none
+    click(event = {}) { if (!this.disabled) for (const fn of listeners.click ?? []) fn(event); },
     fire(type, event = {}) { for (const fn of listeners[type] ?? []) fn(event); },
     getContext: () => new Proxy({}, { get: () => () => ({ addColorStop() {} }), set: () => true }),
   };
@@ -99,8 +101,8 @@ async function open({ player, missing = false, status, replies = {}, approval = 
   const context = {
     chrome: api, console, Promise, Math, Date, String, Number, Blob, AbortController, Intl, URL,
     setTimeout: (f, ms) => (ms >= 700 ? timers.push(f) : setTimeout(f, ms)), clearTimeout() {},
-    setInterval() {}, matchMedia: () => ({ matches: true }), devicePixelRatio: 1,
-    document: { getElementById: (id) => elements[id], querySelectorAll: select, documentElement: { dataset: {}, style: { setProperty() {} } },
+    setInterval() {}, matchMedia: () => ({ matches: true }), devicePixelRatio: 1, addEventListener() {},
+    document: { getElementById: (id) => elements[id], querySelectorAll: select, activeElement: null, documentElement: { dataset: {}, style: { setProperty() {} } },
       addEventListener: (type, fn) => (released[type] ??= []).push(fn) },
     window: { close: () => { closed = true; } },
   };
@@ -114,7 +116,7 @@ async function open({ player, missing = false, status, replies = {}, approval = 
     later: async () => { for (const f of timers.splice(0)) f(); await tick(); },
     ops: (op) => sent.filter((m) => m.op === op),
     // a release reaches the document wherever it happens; the click, if any, comes right after it
-    release: (type) => { for (const fn of released[type] ?? []) fn({}); },
+    release: (type, event = {}) => { for (const fn of released[type] ?? []) fn(event); },
   };
 }
 
@@ -283,26 +285,29 @@ async function open({ player, missing = false, status, replies = {}, approval = 
   await tick();
   assert.equal(p.ops("skip-track").length, 1, "a used token is never sent again");
   await p.connect({ ...TRACK, playing: true, title: "Next One", skipToken: TOKEN2 });
-  assert.equal(p.$("notice").textContent, "Skipped. You can undo it in dj-digger.", "the queue moved on");
+  assert.equal(p.$("notice").textContent, "", "the queue moving on is no receipt");
   assert.equal(p.$("skipTrack").getAttribute("aria-disabled"), null, "the next position can be skipped");
+  await p.connect({ ...TRACK, playing: true, title: "Next One", skipToken: TOKEN2, skippedToken: TOKEN });
+  assert.equal(p.$("notice").textContent, "Skipped. You can undo it in dj-\u2060digger.", "the app's receipt of that token (a word joiner keeps the name whole)");
   p.$("skipTrack").click();
   await tick();
   assert.deepEqual(p.ops("skip-track").at(-1), { op: "skip-track", token: TOKEN2 });
   await p.connect({ ...TRACK, playing: false, skipToken: undefined });
   assert.equal(p.$("skipTrack").hidden, true, "no token, no Skip track (other playlists, the end of the queue)");
-  // Sent, but the app kept the track (an expired token): said after 2 s; that token is never sent again.
+  // Sent, but the app still shows the track after 2 s: it may yet land, so it is neither called failed nor
+  // offered again (that token is never sent again); dj-digger is where to look.
   p = await open({ player: { ...TRACK, playing: true, skipToken: TOKEN }, replies: { "skip-track": true } });
   p.$("skipTrack").click();
   await tick();
   await p.later();
-  assert.equal(p.$("notice").textContent, "Could not skip this track. Try again.");
+  assert.equal(p.$("notice").textContent, "The skip is not confirmed yet. Check dj-\u2060digger, where a skip can be undone.");
   assert.equal(p.$("skipTrack").getAttribute("aria-disabled"), "true");
   assert.equal(p.ops("skip-track").length, 1);
   // A refused skip says so and re-arms after the worker's double-click guard.
   p = await open({ player: { ...TRACK, playing: true, skipToken: TOKEN }, replies: { "skip-track": false } });
   p.$("skipTrack").click();
   await tick();
-  assert.equal(p.$("notice").textContent, "Could not skip this track. Try again.");
+  assert.equal(p.$("notice").textContent, "Could not skip this track.");
   assert.equal(p.$("skipTrack").getAttribute("aria-disabled"), "true");
   await p.later();
   assert.equal(p.$("skipTrack").getAttribute("aria-disabled"), null);
@@ -375,7 +380,7 @@ async function open({ player, missing = false, status, replies = {}, approval = 
   const run = (id, more = {}) => ({ busy: true, state: "running", id, name: "Scanning", stage: "", label: "Scanning",
     done: 3, total: 9, unit: "files", cancelled: false, cancellable: true, ...more });
   const shot = (jobs) => ({ ...PLAYER, jobs });
-  const pointer = (p) => { p.$("cancel").fire("pointerdown"); p.release("pointerup"); p.$("cancel").click(); };
+  const pointer = (p) => { p.$("cancel").fire("pointerdown"); p.release("pointerup"); p.$("cancel").click({ detail: 1 }); };
   p = await job(run(OP));
   pointer(p);
   await tick();
@@ -384,7 +389,7 @@ async function open({ player, missing = false, status, replies = {}, approval = 
   pointer(p);
   p.$("cancel").fire("keydown", { key: "Enter" });
   p.$("cancel").click();
-  p.release("keyup");
+  p.release("keyup", { key: "Enter" });
   await tick();
   assert.equal(p.ops("cancel").length, 1, "never sent twice");
   await p.connect(shot(run(OP, { state: "cancelling", cancelled: true })));
@@ -403,13 +408,13 @@ async function open({ player, missing = false, status, replies = {}, approval = 
   p.$("cancel").fire("pointerdown");
   await p.connect(shot(run(OP2)));
   p.release("pointerup");
-  p.$("cancel").click();
+  p.$("cancel").click({ detail: 1 });
   await tick();
   assert.equal(p.ops("cancel").length, 0, "a pointer press on one job never cancels the next");
   p.$("cancel").fire("keydown", { key: " " });
   await p.connect(shot(run(OP)));
   p.$("cancel").fire("keydown", { key: " ", repeat: true });
-  p.release("keyup");
+  p.release("keyup", { key: " " });
   p.$("cancel").click();
   await tick();
   assert.equal(p.ops("cancel").length, 0, "Space held over a change never cancels the next");
@@ -422,7 +427,7 @@ async function open({ player, missing = false, status, replies = {}, approval = 
   p.$("cancel").fire("pointerdown");
   await p.connect(shot(run(OP2)));
   p.release("pointerup");
-  p.$("cancel").click();
+  p.$("cancel").click({ detail: 1 });
   await tick();
   assert.equal(p.ops("cancel").length, 0);
   // An assistive click has no press: it names the job shown at that moment.
@@ -434,7 +439,7 @@ async function open({ player, missing = false, status, replies = {}, approval = 
   p.$("cancel").fire("keydown", { key: "Enter" });
   await p.connect(shot({ ...run(OP, { state: "idle" }), busy: false }));
   p.$("cancel").click();
-  p.release("keyup");
+  p.release("keyup", { key: "Enter" });
   await tick();
   assert.equal(p.ops("cancel").length, 0);
   // Without an id, or not cancellable (the background playlist refresh), there is no Cancel to press.
@@ -459,13 +464,13 @@ async function open({ player, missing = false, status, replies = {}, approval = 
   p.$("cancel").fire("pointerdown");
   await p.connect(shot(run(OP)));
   p.release("pointerup");
-  p.$("cancel").click();
+  p.$("cancel").click({ detail: 1 });
   await tick();
   assert.equal(p.ops("cancel").length, 2);
 
   // Both store carts: every phase has its own words, counted in items local to the phase; ready may stop
   // short of the total (finished is no promise of success) and an unknown total shows no share.
-  const CART = { starting: "Preparing the carts", login: "Signing in to the store", preflight: "Checking the store pages",
+  const CART = { starting: "Preparing the carts", login: "Waiting for a store sign-in", preflight: "Checking the store pages",
     approval: "Waiting for your approval", adding: "Adding to carts", manual: "Finish in the browser", ready: "Cart results" };
   for (const [phase, words] of Object.entries(CART)) {
     p = await job(run(OP, { name: "Adding to store carts", stage: `cart_${phase}`, label: `cart_${phase}`, unit: "items", done: 3, total: 5 }));

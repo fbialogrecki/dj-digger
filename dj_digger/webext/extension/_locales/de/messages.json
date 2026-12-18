@@ -120,7 +120,10 @@
   "message": "Übersprungen. Du kannst es in dj-digger rückgängig machen."
  },
  "skip_failed": {
-  "message": "Track konnte nicht übersprungen werden. Versuch es noch einmal."
+  "message": "Track konnte nicht übersprungen werden."
+ },
+ "skip_unconfirmed": {
+  "message": "Überspringen noch unbestätigt. Prüf es in dj-digger, dort lässt es sich zurücknehmen."
  },
  "tab_changed": {
   "message": "Der SoundCloud-Tab hat sich geändert. Versuch es noch einmal."
@@ -243,7 +246,7 @@
   "message": "Warenkörbe werden vorbereitet"
  },
  "job_cart_login": {
-  "message": "Anmeldung beim Shop"
+  "message": "Warten auf die Anmeldung im Shop"
  },
  "job_cart_preflight": {
   "message": "Shop-Seiten werden geprüft"
