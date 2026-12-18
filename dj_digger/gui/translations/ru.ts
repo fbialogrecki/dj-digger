@@ -2922,6 +2922,14 @@
       <source>Skipped an unplayable track</source>
       <translation>Пропущен трек, который не удаётся воспроизвести</translation>
     </message>
+    <message numerus="yes">
+      <source>Skipped {0} unplayable tracks</source>
+      <translation>
+        <numerusform>Пропущен {0} трек, который не удаётся воспроизвести</numerusform>
+        <numerusform>Пропущены {0} трека, которые не удаётся воспроизвести</numerusform>
+        <numerusform>Пропущено {0} треков, которые не удаётся воспроизвести</numerusform>
+      </translation>
+    </message>
     <message>
       <source>File linked and marked Owned · {1} undoes it</source>
       <translation>Файл связан, трек отмечен как имеющийся · {1} отменяет</translation>

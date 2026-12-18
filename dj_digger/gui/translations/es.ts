@@ -2911,6 +2911,13 @@
       <source>Skipped an unplayable track</source>
       <translation>Se omitió una pista que no se puede reproducir</translation>
     </message>
+    <message numerus="yes">
+      <source>Skipped {0} unplayable tracks</source>
+      <translation>
+        <numerusform>Se omitió {0} pista que no se puede reproducir</numerusform>
+        <numerusform>Se omitieron {0} pistas que no se pueden reproducir</numerusform>
+      </translation>
+    </message>
     <message>
       <source>File linked and marked Owned · {1} undoes it</source>
       <translation>Archivo vinculado y marcada como conseguida · {1} lo deshace</translation>

@@ -2911,6 +2911,13 @@
       <source>Skipped an unplayable track</source>
       <translation>Nicht abspielbarer Titel übersprungen</translation>
     </message>
+    <message numerus="yes">
+      <source>Skipped {0} unplayable tracks</source>
+      <translation>
+        <numerusform>{0} nicht abspielbarer Titel übersprungen</numerusform>
+        <numerusform>{0} nicht abspielbare Titel übersprungen</numerusform>
+      </translation>
+    </message>
     <message>
       <source>File linked and marked Owned · {1} undoes it</source>
       <translation>Datei verknüpft und als vorhanden markiert · {1} macht es rückgängig</translation>

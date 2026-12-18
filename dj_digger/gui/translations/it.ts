@@ -2911,6 +2911,13 @@
       <source>Skipped an unplayable track</source>
       <translation>Saltato un brano non riproducibile</translation>
     </message>
+    <message numerus="yes">
+      <source>Skipped {0} unplayable tracks</source>
+      <translation>
+        <numerusform>Saltato {0} brano non riproducibile</numerusform>
+        <numerusform>Saltati {0} brani non riproducibili</numerusform>
+      </translation>
+    </message>
     <message>
       <source>File linked and marked Owned · {1} undoes it</source>
       <translation>File collegato e segnato come posseduto · {1} annulla</translation>

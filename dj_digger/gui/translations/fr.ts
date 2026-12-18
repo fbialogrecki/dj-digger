@@ -2911,6 +2911,13 @@
       <source>Skipped an unplayable track</source>
       <translation>Morceau illisible sauté</translation>
     </message>
+    <message numerus="yes">
+      <source>Skipped {0} unplayable tracks</source>
+      <translation>
+        <numerusform>{0} morceau illisible sauté</numerusform>
+        <numerusform>{0} morceaux illisibles sautés</numerusform>
+      </translation>
+    </message>
     <message>
       <source>File linked and marked Owned · {1} undoes it</source>
       <translation>Fichier lié et marqué comme possédé · {1} pour annuler</translation>

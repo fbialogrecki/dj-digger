@@ -2922,6 +2922,14 @@
       <source>Skipped an unplayable track</source>
       <translation>Pominięto utwór, którego nie da się odtworzyć</translation>
     </message>
+    <message numerus="yes">
+      <source>Skipped {0} unplayable tracks</source>
+      <translation>
+        <numerusform>Pominięto {0} utwór, którego nie da się odtworzyć</numerusform>
+        <numerusform>Pominięto {0} utwory, których nie da się odtworzyć</numerusform>
+        <numerusform>Pominięto {0} utworów, których nie da się odtworzyć</numerusform>
+      </translation>
+    </message>
     <message>
       <source>File linked and marked Owned · {1} undoes it</source>
       <translation>Powiązano plik i oznaczono jako posiadane · {1} cofa</translation>

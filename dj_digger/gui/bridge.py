@@ -13,6 +13,7 @@ from PySide6.QtCore import (
     Property,
     QAbstractNativeEventFilter,
     QLibraryInfo,
+    QLocale,
     QModelIndex,
     QObject,
     QPersistentModelIndex,
@@ -181,6 +182,8 @@ class Bridge(QObject):
         self._loading_track_key = ''
         # The table's selection serial when the current load began; a queue step follows only an untouched selection.
         self._loading_selection = -1
+        # Counts in notices are grouped like the window's own, for the chosen language.
+        self._locale = QLocale()
         self._waveform = []
         self._waveform_key = ''
         self._muted = False
@@ -465,11 +468,18 @@ class Bridge(QObject):
                     self.queueFollowed.emit(before, row)
             return
         elif kind == 'queueUnavailable':
-            # The event names no view: the title shows only while the queue's row is still in the table.
-            row = next((r for r in self.table.rows if r['key'] == values['key'] and r.get('position') == values['position']), None)
-            name = row and ' – '.join(part for part in (row.get('artist'), row.get('title')) if part)
-            self._message, self._level = (self.tr('Skipped an unplayable track: {0}').format(name) if name
-                                          else self.tr('Skipped an unplayable track')), 'info'
+            if (count := values.get('count', 1)) > 1:
+                # A run of entries skipped at once: only their number, whatever view is open or direction taken.
+                # tr's count is 32-bit and only picks the plural form: a stand-in with the same last two digits picks it.
+                text = self.tr('Skipped {0} unplayable tracks', '', count if count < 100 else 100 + count % 100)
+                self._message = text.format(self._locale.toString(count))
+            else:
+                # The event names no view: the title shows only while the queue's row is still in the table.
+                row = next((r for r in self.table.rows if r['key'] == values['key'] and r.get('position') == values['position']), None)
+                name = row and ' – '.join(part for part in (row.get('artist'), row.get('title')) if part)
+                self._message = (self.tr('Skipped an unplayable track: {0}').format(name) if name
+                                 else self.tr('Skipped an unplayable track'))
+            self._level = 'info'
             self.notice.emit(self._message, self._level)
         elif kind == 'media':
             if not self.media_closing:
@@ -1613,6 +1623,7 @@ class Bridge(QObject):
 
     @Slot(str)
     def language(self, language):
+        self._locale = QLocale(language)
         app = QGuiApplication.instance()
         app.removeTranslator(self._translator)
         app.removeTranslator(self._qt_translator)
