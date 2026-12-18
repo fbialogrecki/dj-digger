@@ -104,6 +104,11 @@ class ApplicationServices:
             return self._client
 
     @property
+    def current_player(self):
+        """Inspect playback without initializing the audio engine."""
+        return self._player
+
+    @property
     def player(self):
         if self._player is None:
             from ..player import Player

@@ -4,13 +4,17 @@
 
 - Import playlist CSV files from Spotify, TIDAL, YouTube and YouTube Music. A configured read-only YouTube session also supports public and unlisted playlist links. Reopen DJ Digger link summaries in JSON or CSV.
 - Mark tracks owned with or without audio, match a folder, change or detach files and undo the change. Skip now applies to one playlist. Matching deleted CSV playlists offer a choice to recover skips.
+- If you switch playlists during a scan, a late refresh can no longer replace the new playlist’s tracks with those from the previous one.
+- Linked tracks follow a file when you rename it. Undo also finds the renamed library file after you detach or replace it. DJ Digger rejects names already in use in that folder, including those reserved for offline files.
 - Keep listening to the original queue while browsing elsewhere. The table follows playback without disturbing a separate selection. The waveform keeps played sections bright while loading, and the player light responds to kick attacks.
 - Filter by several store logos, review Beatport and Bandcamp matches and save choices separately from artist links. The combined download and cart command holds uncertain actions for review across restarts.
+- If DJ Digger loses confirmation of a gate submission or an automated click, it won’t repeat that action automatically. Check your account, downloads or cart before trying again.
+- When the desktop handles a Hypeddit gate directly, it sends your email and any required name only if the chosen steps include email. It includes comments only for selected SoundCloud or YouTube steps that require them.
 - Review and undo selected SoundCloud reposts from the track menu or after downloads. Check the account and track links before confirming. Even Always requires manual selection while gates cannot confirm which reposts they made.
 - Control SoundCloud tabs from the browser toolbar even with the desktop closed. Mutual pause coordinates the two players. Skip track marks the playing track in its original playlist while Next just advances. If the same track starts again on the desktop, the player ignores pending seeks from the previous play.
-- **Change** now reopens the correct track’s playlist panel after a quick add on SoundCloud. The confirmation appears at the top right, below SoundCloud’s own notices.
+- **Change** now reopens the correct track’s playlist panel after a quick add on SoundCloud. The confirmation appears at the top right, below SoundCloud’s own notices. After updating from 1.5.2, finish your work and reload each SoundCloud tab to use the fix.
 - Check progress in the desktop status bar and extension panel. The desktop explains common gate prompts in your chosen language. The welcome page shows the browser connection and privacy information.
-- Choose BPM bounds and key notation before analysis. Review export counts, problems and deck compatibility, inspect individual files and resume interrupted copies.
+- Choose BPM bounds and key notation before analysis. If several selected tracks share the same file path, DJ Digger analyzes and counts that file once. Review export counts, problems and deck compatibility, inspect individual files and resume interrupted copies.
 - Windows upgrades keep setup choices and skip repeated questions. Show more reveals the installation stages and log.
 
 ## 1.8.2 — 2026-12-03

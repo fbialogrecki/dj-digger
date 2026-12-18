@@ -82,6 +82,7 @@ def _session(gets, posts=None):
 
 
 def _posts(session):
+    assert all(call.kwargs["allow_redirects"] is False for call in session.post.call_args_list)
     return [(call.args[0], call.kwargs.get("json") or call.kwargs.get("data")) for call in session.post.call_args_list]
 
 

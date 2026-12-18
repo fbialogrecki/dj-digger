@@ -264,6 +264,8 @@ def candidate_links(track: Track) -> list[tuple[str, str, str]]:
     link from ``purchase_url`` over the label homepage from the description.
     """
 
+    if not (track.store_links or track.purchase_url or track.extra_links or track.description):
+        return []
     candidates: list[tuple[str, str, str]] = []
     seen: set[str] = set()
 

@@ -578,25 +578,30 @@ def _isrc(value):
 
 def match_search(track: Track, candidates: list[Candidate], preferred="extended"):
     """Discovery needs stronger proof than resolving a release already linked by its artist."""
-    artist, title = search_credit(track)
-    credit = _credit(artist)
-    artist = _normalise(artist)
-    base, version, conflict = _search_identity(title, track.version)
-    conflict |= _mixed_promo(track.title, track.artist, track.version)
+    raw_artist, title = search_credit(track)
+    credit = _credit(raw_artist)
+    artist = _normalise(raw_artist)
+    source_version = track.version
+    identity = _search_identity(title, source_version)
+    base, version, conflict = identity
+    promo = _mixed_promo(track.title, track.artist, source_version)
     code = _isrc(track.isrc)
     choices = []
     certain = []
     for item in candidates:
-        target, mix, inconsistent = _search_identity(
-            _track_title(item.title, item.artist), item.version
+        item_title = _track_title(item.title, item.artist)
+        target, mix, inconsistent = (
+            identity if item_title == title and item.version == source_version
+            else _search_identity(item_title, item.version)
         )
-        other = _normalise(item.artist)
+        same_artist = item.artist == raw_artist
+        other = artist if same_artist else _normalise(item.artist)
         other_code = _isrc(item.isrc)
         same_code = code == other_code and bool(re.fullmatch(r"[A-Z]{2}[A-Z0-9]{3}\d{7}", code))
-        if version and mix and _normalise(version) != _normalise(mix):
+        if version and mix and version != mix and _normalise(version) != _normalise(mix):
             continue
         # A product matching only the apparent prefix is still worth reviewing.
-        same_credit = credit == _credit(item.artist)
+        same_credit = same_artist or credit == _credit(item.artist)
         if track.provider != "soundcloud" and not same_credit:
             short = _track_title(title, item.artist)
             if short != title and _search_identity(short, track.version)[0] == target:
@@ -614,7 +619,7 @@ def match_search(track: Track, candidates: list[Candidate], preferred="extended"
         if (artist and artist == other and base and base == target and version and version == mix
                 and same_credit
                 and not _mixed_promo(item.title, item.artist, item.version)
-                and not (conflict or inconsistent or (code and other_code and not same_code))
+                and not (promo or conflict or inconsistent or (code and other_code and not same_code))
                 and not (track.duration and item.duration and abs(track.duration - item.duration) > 5000)):
             certain.append(item)
     if len(choices) == len(certain) == 1:

@@ -529,9 +529,13 @@ class Database:
                           json_extract(record_json, '$.provider_id') AS provider_id,
                           COALESCE(json_extract(record_json, '$.provider'), CASE WHEN source LIKE 'local-playlist:%'
                                    THEN 'local' ELSE 'soundcloud' END) AS provider,
-                          (SELECT COUNT(*) FROM local_playlist_items p
-                           WHERE p.source = crates.source AND ('local:' || p.media_id) NOT IN
-                           (SELECT value FROM json_each(crates.record_json, '$.removed_track_keys'))) AS media_count,
+                          (SELECT COALESCE(SUM(n), 0) FROM (
+                               SELECT COUNT(*) AS n FROM (
+                                   SELECT 'local:' || media_id AS key, 0 AS removed
+                                   FROM local_playlist_items WHERE source = crates.source
+                                   UNION ALL SELECT value, 1 FROM json_each(crates.record_json, '$.removed_track_keys')
+                               ) GROUP BY key HAVING MAX(removed) = 0
+                          )) AS media_count,
                           CASE WHEN NOT EXISTS (SELECT 1 FROM local_playlist_soundcloud_items p
                                                 WHERE p.source = crates.source)
                                     AND COALESCE(json_array_length(record_json, '$.removed_track_keys'), 0) = 0
@@ -745,7 +749,12 @@ class Database:
             return dict(row) if row is not None else None
 
     @owned
-    def media_many(self, keys, *, by_path=False) -> dict[str, dict]:
+    def media_many(self, keys, *, by_path=False, identity_only=False) -> dict[str, dict]:
+        if identity_only:
+            select = "SELECT m.id, m.path FROM media_files m"
+        else:
+            select = """SELECT m.*, a.manual_json, a.result_json, a.signature AS analysis_signature
+                        FROM media_files m LEFT JOIN media_analysis a ON a.media_id=m.id"""
         column = 'path' if by_path else 'id'
         keys = list(dict.fromkeys(keys))
         with self.connection() as conn:
@@ -753,9 +762,7 @@ class Database:
             # SQLite caps bound parameters; 500 per query stays well under every build's limit.
             for start in range(0, len(keys), 500):
                 chunk = keys[start:start + 500]
-                rows += conn.execute(f"""SELECT m.*, a.manual_json, a.result_json, a.signature AS analysis_signature
-                    FROM media_files m LEFT JOIN media_analysis a ON a.media_id=m.id
-                    WHERE m.{column} IN ({','.join('?' * len(chunk))})""", chunk).fetchall()
+                rows += conn.execute(f"{select} WHERE m.{column} IN ({','.join('?' * len(chunk))})", chunk).fetchall()
             return {row[column]: dict(row) for row in rows}
 
     @owned
@@ -1004,9 +1011,17 @@ class Database:
                         break
             return matches
 
+    @staticmethod
+    def _check_move_target(conn, media_id, new_path):
+        if conn.execute('SELECT 1 FROM media_files WHERE path=? AND id<>?', (new_path, media_id)).fetchone():
+            from .media import MediaError
+            raise MediaError('A file with this name already exists')
+
     @owned
     def relocate_media(self, media_id, old_path, new_path, old_signature, new_signature):
         with self.connection(write=True) as conn:
+            if old_path != new_path:
+                self._check_move_target(conn, media_id, new_path)
             changed = conn.execute('UPDATE media_files SET path=?,signature=? WHERE id=? AND path=? AND signature=?',
                                    (new_path, new_signature, media_id, old_path, old_signature)).rowcount
             if changed:
@@ -1019,14 +1034,13 @@ class Database:
             return bool(changed)
 
     @owned
-    def rename_media(self, media_id, old_path, new_path, old_signature, new_signature):
-        """The same file under a new name: its analysis, waveform and links follow it."""
+    def rename_media(self, media_id, old_path, new_path, old_signature, *, move_on_disk):
+        """Reserve the destination and stage all path changes before moving the file."""
         with self.connection(write=True) as conn:
-            if not conn.execute('UPDATE media_files SET path=?,signature=? WHERE id=? AND path=?',
-                                (new_path, new_signature, media_id, old_path)).rowcount:
+            self._check_move_target(conn, media_id, new_path)
+            if not conn.execute('UPDATE media_files SET path=? WHERE id=? AND path=? AND signature=?',
+                                (new_path, media_id, old_path, old_signature)).rowcount:
                 raise ValueError('Media identity changed before rename commit')
-            conn.execute('UPDATE media_analysis SET signature=? WHERE media_id=? AND signature=?', (new_signature, media_id, old_signature))
-            conn.execute('UPDATE waveforms SET signature=? WHERE key=? AND signature=?', (new_signature, 'local:' + media_id, old_signature))
             conn.execute('UPDATE track_local_files SET path=? WHERE path=?', (new_path, old_path))
             conn.execute('DELETE FROM local_files WHERE path=?', (old_path,))
             for row in conn.execute("SELECT source,record_json FROM crates WHERE instr(record_json,?) > 0", (json.dumps(old_path, ensure_ascii=False)[1:-1],)).fetchall():
@@ -1035,6 +1049,11 @@ class Database:
                     if track.get('local_path') == old_path:
                         track['local_path'] = new_path
                 self.save_crate(raw)
+            # A rename may change ctime. Refresh the file, its analysis and waveform together.
+            observed = move_on_disk()
+            if not self.relocate_media(media_id, new_path, new_path, old_signature, observed):
+                raise ValueError('Media identity changed before rename commit')
+            return True
 
     @owned
     def observe_root(self, path, device, inode):

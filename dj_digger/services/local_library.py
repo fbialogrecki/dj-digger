@@ -4,10 +4,11 @@ import json
 import os
 import re
 import sys
+from functools import partial
 from pathlib import Path
 
 from ..config import DEFAULT_BPM_RANGE, AppConfig, valid_bpm_range
-from ..media import FORMATS, MediaError, probe, signature
+from ..media import FORMATS, MediaError, install_new, probe, signature
 from ..models import Track, _year, check_cancelled
 
 PAGE_SIZE = 250
@@ -45,7 +46,7 @@ def resolved_bpm(track: Track, config: AppConfig | None) -> float | None:
 
 def media_analysis_values(db, record: dict) -> dict:
     """Resolve each displayed value with its source; presentation only, never serialized."""
-    return _media_values(db, record)[0]
+    return _media_values(db, record, json.loads(record['metadata_json']))[0]
 
 
 def _positive_bpm(value, *, tag=False):
@@ -57,9 +58,8 @@ def _positive_bpm(value, *, tag=False):
     return value if type(value) in (int, float) and 0 < value <= sys.float_info.max else None
 
 
-def _media_values(db, record: dict):
+def _media_values(db, record: dict, metadata: dict):
     """The resolved BPM and key with their sources, and the artist: set by hand, else tagged."""
-    metadata = json.loads(record['metadata_json'])
     if 'analysis_signature' in record:
         values, analysis_signature = record, record['analysis_signature']
     else:
@@ -93,7 +93,7 @@ def filename_artist(stem: str) -> str:
 def media_track(db, record: dict) -> Track:
     # The name is the file's own name on disk, so renaming it in the table renames the file.
     metadata = json.loads(record['metadata_json'])
-    resolved, artist = _media_values(db, record)
+    resolved, artist = _media_values(db, record, metadata)
     stem = Path(record['path']).stem
     # Tag names as FFprobe reports them, lower-cased: ID3 TPUB is "publisher", Vorbis has LABEL or ORGANIZATION.
     tags = metadata.get('tags', {})
@@ -124,9 +124,46 @@ def media_tracks(db, media_ids) -> dict[str, Track]:
     return {media_id: media_track(db, record) for media_id, record in db.media_many(media_ids).items()}
 
 
+def _rename_file(old: Path, new: Path, expected: str) -> str:
+    # Runs on the SQLite thread while the caller owns the playback and decision locks.
+    if old.is_symlink() or old.resolve(strict=True) != old or signature(old) != expected:
+        raise MediaError('File changed since selection; select it again')
+    try:
+        if new.exists():
+            # Only a spelling change of the same directory entry may use rename.
+            if (old.name.casefold() != new.name.casefold() or new.is_symlink()
+                    or old.stat().st_nlink != 1 or not old.samefile(new)):
+                raise MediaError('A file with this name already exists')
+            os.rename(old, new)
+        else:
+            try:
+                os.link(old, new)
+            except OSError:
+                install_new(old, new)
+            else:
+                if (old.is_symlink() or new.is_symlink() or not old.samefile(new)
+                        or json.loads(signature(old))[:4] != json.loads(expected)[:4]):
+                    raise MediaError('File changed since selection; select it again')
+                os.unlink(old)
+    except FileExistsError:
+        raise MediaError('A file with this name already exists') from None
+    observed = signature(new)
+    if new.is_symlink() or json.loads(observed)[:4] != json.loads(expected)[:4]:
+        raise MediaError('File changed since selection; select it again')
+    return observed
+
+
 class LocalLibrary:
-    def __init__(self, db):
+    def __init__(self, db, *, state=None):
         self.db = db
+        self.state = state
+
+    def _move(self, move, record, new_path, **kwargs):
+        commit = partial(move, record['id'], record['path'], str(new_path), record['signature'], **kwargs)
+        if self.state is None:
+            commit()
+        else:
+            self.state.commit_file_move(record['path'], str(new_path), commit)
 
     def delete(self, media_id, path: Path, expected: str):
         self.delete_many([(media_id, path, expected)])
@@ -181,24 +218,10 @@ class LocalLibrary:
             if old in LEASES or path in LEASES:
                 raise MediaError('Stop playback before renaming a loaded or prefetched file')
             new = old.with_name(name + old.suffix)
-            if new == old:
+            if new.name == old.name:
                 return old
-            if new.exists() and not os.path.samefile(old, new):
-                raise MediaError('A file with this name already exists')
-            try:
-                # A hard link fails rather than replace a file created since the check.
-                os.link(old, new)
-            except FileExistsError:
-                if not os.path.samefile(old, new):
-                    raise MediaError('A file with this name already exists') from None
-                os.rename(old, new)  # Only the letter case changed, on a case-insensitive disk.
-            except OSError:
-                # ponytail: check-then-rename on disks without hard links (FAT, exFAT); a file
-                # appearing between the check and the rename would be replaced.
-                os.rename(old, new)
-            else:
-                os.unlink(old)
-            self.db.rename_media(record['id'], str(old), str(new), record['signature'], signature(new))
+            move = partial(_rename_file, old, new, record['signature'])
+            self._move(self.db.rename_media, record, new, move_on_disk=move)
         return new
 
     def _deletable(self, media_id, path: Path, expected: str) -> Path:
@@ -225,7 +248,7 @@ class LocalLibrary:
             if (existing['path'] != str(path) and json.loads(existing['signature'])[:4] == json.loads(current_signature)[:4]):
                 from ..scanner import confirmed_missing
                 if confirmed_missing(Path(existing['path']), self.db):
-                    self.db.relocate_media(existing['id'], existing['path'], str(path), existing['signature'], current_signature)
+                    self._move(self.db.relocate_media, existing, path, new_signature=current_signature)
         record = self.db.register_media(str(path), current_signature)
         if inspect and record['metadata_json'] == '{}':
             metadata = probe(path, cancel)

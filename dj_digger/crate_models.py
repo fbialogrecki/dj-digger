@@ -42,10 +42,10 @@ class CrateRecord(Playlist):
     @property
     def active_tracks(self) -> list[Track]:
         removed = set(self.removed_track_keys)
-        kept = [track for track in self.tracks if track.key not in removed]
+        kept = [track for track in self.tracks if track.key not in removed] if removed else list(self.tracks)
         # What the last refresh added goes to the top; sorted is stable, so the
         # playlist's own order survives inside each half.
-        if self.preserve_order or self.source.startswith("local-playlist:"):
+        if not self.new_track_keys or self.preserve_order or self.source.startswith("local-playlist:"):
             return kept
         arrived = set(self.new_track_keys)
         return sorted(kept, key=lambda track: track.key not in arrived)

@@ -4477,6 +4477,18 @@
       <translation>Il decoder si è bloccato</translation>
     </message>
     <message>
+      <source>Decoder failed</source>
+      <translation>Il decoder ha restituito un errore</translation>
+    </message>
+    <message>
+      <source>This action needs FFmpeg. Install FFmpeg and try again.</source>
+      <translation>Questa azione richiede FFmpeg. Installa FFmpeg e riprova.</translation>
+    </message>
+    <message>
+      <source>The waveform is unavailable. {0}</source>
+      <translation>La forma d'onda non è disponibile. {0}</translation>
+    </message>
+    <message>
       <source>Exactly one audio stream is required</source>
       <translation>Il file deve contenere esattamente una traccia audio</translation>
     </message>

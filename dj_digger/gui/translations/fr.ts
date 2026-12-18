@@ -4477,6 +4477,18 @@
       <translation>Le décodeur s'est bloqué</translation>
     </message>
     <message>
+      <source>Decoder failed</source>
+      <translation>Le décodeur a échoué</translation>
+    </message>
+    <message>
+      <source>This action needs FFmpeg. Install FFmpeg and try again.</source>
+      <translation>Cette action nécessite FFmpeg. Installez FFmpeg, puis réessayez.</translation>
+    </message>
+    <message>
+      <source>The waveform is unavailable. {0}</source>
+      <translation>La forme d'onde n'est pas disponible. {0}</translation>
+    </message>
+    <message>
       <source>Exactly one audio stream is required</source>
       <translation>Le fichier doit contenir exactement une piste audio</translation>
     </message>

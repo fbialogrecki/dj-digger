@@ -1453,3 +1453,256 @@ def test_cancel_partial_copy_keeps_neighbour(tmp_path, db, monkeypatch):
     folder, = Path(plan.folder).glob('.dj-digger-*')
     assert list(folder.iterdir()) == [folder / 'extra']
     assert (folder / 'extra').read_bytes() == b'other'
+
+
+@pytest.mark.parametrize('external', [False, True])
+def test_rename_keeps_live_file_decisions_and_rejects_stale_matches(tmp_path, external):
+    from dj_digger.models import GOT, PLAYED, SKIP
+    from dj_digger.state import FileMatch, TrackState
+
+    state = TrackState(tmp_path / 'state.db')
+    library = LocalLibrary(state.db, state=state)
+    old = tmp_path / 'song.wav'
+    old.write_bytes(b'fixture')
+    track = library.register(old)
+    state.set_many([('42', GOT)], 'A', files={'42': str(old)})
+    state.set_local_file('43', old)
+    state.set('42', SKIP, 'B')
+    before = {key: state.observe_file(key) for key in ('42', '43')}
+    if external:
+        new = old.rename(tmp_path / 'new.wav')
+        assert library.register(new).local_id == track.local_id
+    else:
+        new = library.rename(track, 'new')
+    for key, observed in before.items():
+        current = state.observe_file(key)
+        assert current.path == str(new) and current.revision > observed.revision
+        assert current.manual == observed.manual
+    state.apply_file_matches([FileMatch('43', str(old), True, False, before['43'].revision)])
+    changed = state.set('42', PLAYED, 'A')
+    assert state.get('42', 'A') == PLAYED
+    assert state.db.all_track_local_files() == {'42': str(new), '43': str(new)}
+    assert state.undo(changed)
+    state.db.close()
+    reopened = TrackState(tmp_path / 'state.db')
+    assert reopened.get('42', 'A') == GOT and reopened.get('42', 'B') == SKIP
+    assert reopened.is_manual('42') and not reopened.is_manual('43')
+    assert reopened.db.all_track_local_files() == {'42': str(new), '43': str(new)}
+
+
+@pytest.mark.parametrize('conflict', ['missing-indexed', 'hardlink', 'symlink'])
+def test_rename_refuses_another_identity_or_directory_entry(tmp_path, db, conflict):
+    from dj_digger.media import MediaError
+
+    old, new = tmp_path / 'old.wav', tmp_path / 'new.wav'
+    old.write_bytes(b'old')
+    library = LocalLibrary(db)
+    track = library.register(old)
+    if conflict == 'missing-indexed':
+        new.write_bytes(b'other')
+        other = library.register(new)
+        db.set_media_manual(other.local_id, {'bpm': 128})
+        library.delete(other.local_id, new, signature(new))
+    elif conflict == 'symlink':
+        make_symlink(new, old)
+    else:
+        new.hardlink_to(old)
+        track = library.register(old)  # Link creation changes ctime.
+    with pytest.raises(MediaError, match='already exists'):
+        library.rename(track, 'new')
+    assert old.read_bytes() == b'old' and db.media(track.local_id)['path'] == str(old)
+    if conflict == 'missing-indexed':
+        assert not new.exists() and not db.media(other.local_id)['available']
+        assert media_track(db, db.media(other.local_id)).bpm == 128
+    else:
+        assert new.samefile(old) and new.is_symlink() == (conflict == 'symlink')
+
+
+def test_rename_never_overwrites_a_concurrent_destination(tmp_path, db, monkeypatch):
+    import os
+
+    from dj_digger.media import MediaError
+
+    old, new = tmp_path / 'old.wav', tmp_path / 'new.wav'
+    old.write_bytes(b'old')
+    library = LocalLibrary(db)
+    track = library.register(old)
+
+    def unsupported(*args):
+        new.write_bytes(b'other')
+        raise OSError('no hardlinks')
+
+    monkeypatch.setattr(os, 'link', unsupported)
+    with pytest.raises(MediaError, match='already exists'):
+        library.rename(track, 'new')
+    assert old.read_bytes() == b'old' and new.read_bytes() == b'other'
+    assert db.media(track.local_id)['path'] == str(old)
+
+
+def test_rename_can_change_only_letter_case(tmp_path, db):
+    old = tmp_path / 'song.wav'
+    old.write_bytes(b'old')
+    library = LocalLibrary(db)
+    track = library.register(old)
+    new = library.rename(track, 'Song')
+    assert new.name == 'Song.wav' and new.read_bytes() == b'old'
+    assert db.media(track.local_id)['path'] == str(new)
+
+
+def test_local_header_work_does_not_multiply_members_by_removed_keys(db, tmp_path):
+    ids = [db.register_media(str(tmp_path / f'{i}.wav'), '[1,2]')['id'] for i in range(256)]
+
+    def steps(size):
+        source = 'local-playlist:many'
+        db.save_local_playlist(source, 'Many', ids[:size] * 2, preserve_duplicates=True)
+        db.set_removed_tracks(source, db.crate_generation(source),
+                              ['local:' + key for key in ids[:size // 2]], True)
+        ticks = 0
+
+        def tick():
+            nonlocal ticks
+            ticks += 1
+            return 0
+
+        db._executor.submit(db._conn.set_progress_handler, tick, 100).result()
+        try:
+            header, = db.list_crate_headers()
+        finally:
+            db._executor.submit(db._conn.set_progress_handler, None, 0).result()
+        assert header['media_count'] == header['count'] == size
+        db.delete_crate(source)
+        return ticks
+
+    # Count VM work, not wall time. A fourfold input permits ample margin for sorting.
+    assert steps(256) < 8 * steps(64)
+
+
+def test_hydrating_a_media_track_decodes_metadata_once(db, tmp_path, monkeypatch):
+    import json
+
+    record = db.register_media(str(tmp_path / 'song.wav'), '[1,2]')
+    metadata = {'tags': {'artist': 'Artist', 'bpm': '128', 'genre': 'House'}}
+    assert db.update_media_metadata(record['id'], record['signature'], metadata)
+    row = db.media_many([record['id']])[record['id']]
+    loads = json.loads
+    decoded = []
+
+    def observe(data):
+        if data == row['metadata_json']:
+            decoded.append(data)
+        return loads(data)
+
+    monkeypatch.setattr(json, 'loads', observe)
+    track = media_track(db, row)
+    assert (track.artist, track.bpm, track.genre) == ('Artist', 128, 'House')
+    assert len(decoded) == 1
+
+
+def test_external_move_to_another_indexed_path_is_a_single_folder_error(tmp_path):
+    from dj_digger.models import GOT
+    from dj_digger.state import TrackState
+
+    state = TrackState(tmp_path / 'state.db')
+    db = state.db
+    library = LocalLibrary(db, state=state)
+    first, second, remaining = (tmp_path / name for name in ('a.wav', 'b.wav', 'z.wav'))
+    first.write_bytes(b'original')
+    second.write_bytes(b'another file')
+    remaining.write_bytes(b'unrelated')
+    a, b = library.register(first), library.register(second)
+    db.set_media_manual(a.local_id, {'bpm': 127})
+    db.set_media_manual(b.local_id, {'bpm': 137})
+    state.set_many([('42', GOT), ('43', GOT)], 'A', files={'42': str(first), '43': str(second)})
+    before = [state.observe_file(k) for k in ('42', '43')]
+    saved = first.rename(tmp_path / 'original.saved')
+    second.rename(first)
+    tracks, _, total, failures = library.page(tmp_path)
+    assert total == 2 and [t.local_path for t in tracks] == [str(remaining)]
+    assert len(failures) == 1 and failures[0].startswith('a.wav:') and 'already exists' in failures[0]
+    assert [state.observe_file(k) for k in ('42', '43')] == before
+    assert db.all_track_local_files() == {'42': str(first), '43': str(second)}
+    assert db.manual_files() == {'42', '43'}
+    for track, path, bpm in ((a, first, 127), (b, second, 137)):
+        row = db.media(track.local_id)
+        assert row['path'] == str(path) and media_track(db, row).bpm == bpm
+    assert saved.read_bytes() == b'original' and first.read_bytes() == b'another file'
+    assert remaining.read_bytes() == b'unrelated'
+
+
+@pytest.mark.parametrize('fault', ['media_files', 'track_local_files', 'commit'])
+def test_rename_database_failure_preserves_the_file_and_manual_assignment(tmp_path, fault):
+    from contextlib import closing
+
+    from dj_digger.models import GOT
+    from dj_digger.state import TrackState
+
+    old, new = tmp_path / 'old.wav', tmp_path / 'new.wav'
+    old.write_bytes(b'original')
+    state = TrackState(tmp_path / 'state.db')
+    db = state.db
+    library = LocalLibrary(db, state=state)
+    track = library.register(old)
+    db.set_media_manual(track.local_id, {'bpm': 127})
+    state.set_many([('42', GOT)], 'A', files={'42': str(old)})
+    before = state.observe_file('42')
+    with closing(sqlite3.connect(db.path)) as conn:
+        if fault == 'commit':
+            conn.executescript("""
+                CREATE TABLE deferred (id TEXT REFERENCES media_files(id) DEFERRABLE INITIALLY DEFERRED);
+                CREATE TRIGGER blocked AFTER UPDATE OF path ON media_files
+                BEGIN INSERT INTO deferred VALUES ('missing'); END;
+            """)
+        else:
+            conn.execute(f"""CREATE TRIGGER blocked BEFORE UPDATE ON {fault}
+                             BEGIN SELECT RAISE(ABORT, 'fixture'); END""")
+        with pytest.raises(sqlite3.IntegrityError, match='FOREIGN KEY' if fault == 'commit' else 'fixture'):
+            library.rename(track, 'new')
+        conn.execute('DROP TRIGGER blocked')
+        if fault == 'commit':
+            conn.execute('DROP TABLE deferred')
+    assert db.media(track.local_id)['path'] == str(old)
+    assert db.all_track_local_files() == {'42': str(old)}
+    assert state.observe_file('42') == before
+    if fault == 'commit':
+        # The file already moved. Do not risk overwriting a third party's file by undoing it.
+        assert not old.exists() and new.read_bytes() == b'original'
+        db.close()
+        state = TrackState(tmp_path / 'state.db')
+        library = LocalLibrary(state.db, state=state)
+    else:
+        assert old.read_bytes() == b'original' and not new.exists()
+        new.write_bytes(b'other')
+    tracks, _, _, failures = library.page(tmp_path)
+    assert not failures
+    same, = [t for t in tracks if t.local_id == track.local_id]
+    assert same.bpm == 127 and Path(same.local_path).read_bytes() == b'original'
+    assert state.is_manual('42') and state.local_file('42') == same.local_path
+    assert state.db.all_track_local_files() == {'42': same.local_path}
+    if fault != 'commit':
+        assert new.read_bytes() == b'other'
+
+
+def test_rename_does_not_unlink_a_substitute_after_link_creation(tmp_path, db, monkeypatch):
+    import os
+
+    from dj_digger.media import MediaError
+
+    old, new = tmp_path / 'old.wav', tmp_path / 'new.wav'
+    old.write_bytes(b'original')
+    library = LocalLibrary(db)
+    track = library.register(old)
+    db.set_track_local_file('42', str(old))
+    link = os.link
+
+    def substitute(source, target):
+        link(source, target)
+        source.rename(tmp_path / 'saved.wav')
+        source.write_bytes(b'substitute')
+
+    monkeypatch.setattr(os, 'link', substitute)
+    with pytest.raises(MediaError, match='changed since selection'):
+        library.rename(track, 'new')
+    assert old.read_bytes() == b'substitute'
+    assert new.read_bytes() == (tmp_path / 'saved.wav').read_bytes() == b'original'
+    assert db.media(track.local_id)['path'] == str(old)
+    assert db.all_track_local_files() == {'42': str(old)}

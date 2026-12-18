@@ -67,6 +67,7 @@ def worker(tmp_path):
     state = TrackState(tmp_path / 'db')
     backend.services = SimpleNamespace(operations=OperationCoordinator(), state=state, library=LibraryService(state), io=asyncio.to_thread,
                                        player=SimpleNamespace(ended=False, loaded=None))
+    backend.services.current_player = backend.services.player
     backend.local = LocalLibrary(state.db)
     backend.events = events
     backend.record = CrateRecord('A', 'List', provider_id=1)
@@ -160,6 +161,41 @@ def test_provider_assignment_replacement_detach_and_reopen(worker, tmp_path):
         run(worker, worker.action_undo({}))
         assert state.local_file(track.key) == expected
     assert state.get(track.key, record.scope) == SKIP and not state.observe_file(track.key).manual
+
+
+@pytest.mark.parametrize("replacement", [False, True])
+@pytest.mark.parametrize("old_name", ["free", "reused", "offline"])
+def test_undo_follows_renamed_assignment(worker, tmp_path, replacement, old_name):
+    state = worker.services.state
+    library = LocalLibrary(state.db, state=state)
+    record = CrateRecord('A', 'List', [Track('One', '', id=1)])
+    state.db.save_crate(record.to_json())
+    run(worker, worker.action_load({'source': 'A'}))
+    selection = {'generation': worker.generation, 'keys': ['1']}
+    old = tmp_path / 'old.wav'
+    run(worker, worker.action_assign_file(dict(selection, path=audio(old))))
+    original = library.register(old)
+    if replacement:
+        run(worker, worker.action_assign_file(dict(selection, path=audio(tmp_path / 'other.wav'))))
+    else:
+        run(worker, worker.action_detach_file(selection))
+    moved = library.rename(original, 'moved')
+    if old_name == "reused":
+        old.write_bytes(b'unrelated')
+        assert library.register(old).local_id != original.local_id
+    elif old_name == "offline":
+        moved.rename(tmp_path / 'offline.wav')
+    run(worker, worker.action_undo({}))
+    assert state.local_file('1') == str(moved)
+    assert worker.rows[0].track.local_path == str(moved)
+    state.db.close()
+    reopened = TrackState(state.path)
+    try:
+        assert reopened.get('1') == GOT and reopened.is_manual('1')
+        assert reopened.local_file('1') == reopened.db.media(original.local_id)['path'] == str(moved)
+        assert LibraryService(reopened).load('A').tracks[0].local_path == str(moved)
+    finally:
+        reopened.db.close()
 
 
 def test_folder_preview_requires_confirmation_and_preserves_later_decisions(worker, tmp_path):
@@ -421,3 +457,113 @@ def test_decisions_and_queue_reject_a_replacement_at_the_same_url(worker, monkey
     assert state.get('1', 'soundcloud:43') == GOT
     assert state.local_file('1') == 'pinned.wav' and state.is_manual('1')
     assert not worker.undo
+
+
+def test_refresh_during_load_cannot_replace_the_new_playlist(worker, monkeypatch):
+    record = CrateRecord('B', 'Next', [Track('Two', '', id=2)])
+    worker.services.state.db.save_crate(record.to_json())
+
+    async def interleave():
+        entered, release = asyncio.Event(), asyncio.Event()
+        overlay = worker.overlay_stores
+
+        async def hold(tracks):
+            if tracks[0].id == 2:
+                entered.set()
+                await release.wait()
+            else:
+                release.set()
+                await load
+            return await overlay(tracks)
+
+        monkeypatch.setattr(worker, 'overlay_stores', hold)
+        load = asyncio.create_task(worker.action_load({'source': 'B'}))
+        await entered.wait()
+        await worker.refresh_rows()
+        await load
+
+    run(worker, interleave())
+    assert worker.record.source == 'B'
+    assert [row.track.key for row in worker.rows] == ['2']
+    assert worker.events[-1][0] == 'view'
+
+
+def test_reload_keeps_duplicate_metadata_linked_to_source_positions(worker):
+    tracks = [Track('First', '', id=1), Track('New', '', id=2), Track('Last', '', id=1)]
+    record = CrateRecord('A', 'List', tracks, new_track_keys=['2'])
+    worker.services.state.db.save_crate(record.to_json())
+    run(worker, worker.action_load({'source': 'A'}))
+    run(worker, worker.refresh_rows())
+    assert [(r.position, r.track.title) for r in worker.rows] == [(1, 'New'), (0, 'First'), (2, 'Last')]
+    assert worker.rows[1].track is not worker.rows[2].track
+    record.tracks.insert(0, Track('Inserted', '', id=3))
+    worker.services.state.db.save_crate(record.to_json())
+    refreshed = run(worker, worker.reloaded(worker.rows[1:], worker.record))
+    assert [r.track.title for r in refreshed] == ['First', 'Last']
+
+
+def test_refresh_does_not_create_an_audio_player(worker, tmp_path):
+    from dj_digger.config import AppConfig
+    from dj_digger.services.runtime import ApplicationServices
+
+    worker.services = ApplicationServices(state=worker.services.state, config=AppConfig(tmp_path / 'prefs'))
+    run(worker, worker.refresh_rows())
+    worker.refresh_analysis_values()
+    worker.services.browser_link = SimpleNamespace(publish_player=lambda _: None)
+    run(worker, worker.action_look({}))
+    assert worker.services._player is None
+
+
+def test_analysis_keeps_first_path_order_and_counts_each_file_once(worker, tmp_path, monkeypatch):
+    first, second = tmp_path / 'one.wav', tmp_path / 'two.wav'
+    worker.rows = [Row(i, Track('Track', '', id=i + 1, local_path=str(path)), [])
+                   for i, path in enumerate([first, second, first])]
+    worker.rows.append(worker.rows[0])
+    calls = []
+
+    async def analyze(paths, **kwargs):
+        calls.append(paths)
+
+    monkeypatch.setattr(worker, 'analyze_paths', analyze)
+    run(worker, worker.action_analyze({'generation': 0, 'keys': ['3', '2', '1']}))
+    assert calls == [(first, second)]
+
+
+def test_status_commands_need_only_keys_and_leave_row_snapshots_to_workers(worker, monkeypatch):
+    def no_copy(*args):
+        pytest.fail('A status-only command copied the track')
+
+    monkeypatch.setattr(Track, '__deepcopy__', no_copy, raising=False)
+    selection = {'generation': worker.generation, 'keys': ['1']}
+    run(worker, worker.action_mark(dict(selection, status=GOT)))
+    run(worker, worker.action_reset_global(selection))
+    assert worker.services.state.get('1') == NEW
+    run(worker, worker.action_undo({}))
+    assert worker.services.state.get('1') == GOT
+
+
+def test_full_source_order_needs_no_position_index(worker, monkeypatch):
+    def unexpected(record):
+        pytest.fail('A complete playlist in source order built a key index')
+
+    monkeypatch.setattr(worker, 'source_positions', unexpected)
+    for source in ('A', 'local-playlist:one'):
+        worker.record = CrateRecord(source, 'List')
+        run(worker, worker.publish([], 'List', worker.generation))
+        assert not last(worker, 'view')['rows']
+        worker.record.tracks = [Track('A', '', id=1), Track('B', '', id=1), Track('Local', '', local_id='1')]
+        tracks = worker.record.active_tracks
+        run(worker, worker.publish(tracks, 'List', worker.generation))
+        assert [r['position'] for r in last(worker, 'view')['rows']] == [1, 2, 3]
+        tracks.clear()
+        assert len(worker.record.tracks) == 3
+
+
+@pytest.mark.parametrize('provider', ['soundcloud', 'local', 'tidal', 'spotify', 'youtube', 'youtube_music'])
+@pytest.mark.parametrize('path', [None, 'song.wav'])
+def test_row_file_flags_match_track_capabilities(worker, provider, path):
+    track = Track('Tune', '', provider=provider, provider_track_id='x', local_path=path,
+                  local_id='1' if provider == 'local' else None, downloadable=True, has_downloads_left=True)
+    fields = worker.file_fields(Row(0, track, []))
+    caps = track.capabilities
+    assert (fields['analyzable'], fields['exportable'], fields['downloadable']) == (caps.analysis, caps.export, caps.download)

@@ -317,6 +317,30 @@ def test_email_is_submitted_only_in_the_single_desktop_download_post():
     assert payloads[0]["email"] == "dj@example.com"
 
 
+@pytest.mark.parametrize("reply", [
+    {}, [], None, {"download_status": 0}, {"download_status": "false"},
+    ValueError(), requests.Timeout(), 301, 302, 303, 307, 308, 408, 503,
+])
+def test_ambiguous_unlock_is_never_replayed_or_handed_to_the_browser(reply):
+    session = session_for_gate(gate_html(steps="sc"))
+
+    def post(url, **kwargs):
+        assert url.endswith("/gate/download/ul")
+        if isinstance(reply, requests.Timeout):
+            raise reply
+        response = MagicMock(status_code=reply if isinstance(reply, int) else 200)
+        if isinstance(reply, ValueError):
+            response.json.side_effect = reply
+        response.json.return_value = reply
+        return response
+
+    session.post.side_effect = post
+    with pytest.raises(gate_models.GateEffectUnknown) as error:
+        resolve_hypeddit_download_url("https://hypeddit.com/track/retry", session, config=StubConfig("dj@example.com"))
+    assert not isinstance(error.value, gate_models.BROWSER_REQUIRED_ERRORS)
+    assert session.post.call_count == 1
+
+
 def test_a_refused_unlock_is_retried_once_as_skippable():
     """The page's skipper buttons send is_skippable=1; a refusal earns one such retry."""
 
@@ -2095,14 +2119,12 @@ def test_browser_cancellation_keeps_completed_files_and_real_errors_only(tmp_pat
     with pytest.raises(Cancelled):
         adapter.download_hypeddit_in_browser(*items[0], tmp_path, cancel)
 
-    watch = adapter._TabWatch({track.key: (track, url) for track, url in items}, tmp_path, cancel, {})
+    watch = adapter._TabWatch({track.key: (track, url) for track, url in items}, tmp_path, cancel, {}, social=False)
     finished = tmp_path / 'complete.wav'
     finished.write_bytes(b'audio')
     watch.completed['1'] = finished
     watch.failures['2'] = adapter.GateDownloadError('real failure')
-    stopped = adapter._await_downloads(SimpleNamespace(pages=[]), [], watch, None,
-                                      social=False, email=None, name=None,
-                                      attended=False, time_limit=1)
+    stopped = adapter._await_downloads(SimpleNamespace(pages=[]), [], watch, time_limit=1)
     result = watch.result(stopped)
     assert result.cancelled
     assert result.completed == (('1', finished),)
@@ -2153,7 +2175,7 @@ def test_a_page_the_browser_could_not_load_is_a_browser_failure_not_a_gone_gate(
     assert _gate_failure_group(failure) == 'navigation'
 
 
-def _name_gate_session(*, verified="T", unlocked=True, page=None):
+def _name_gate_session(*, verification=None, unlocked=True, page=None):
     """The trimmed name gate, answering /verifyEmailAddress and the unlock the way Hypeddit does."""
 
     session = MagicMock(spec=requests.Session)
@@ -2162,7 +2184,9 @@ def _name_gate_session(*, verified="T", unlocked=True, page=None):
     def post(url, **kwargs):
         response = MagicMock(status_code=200)
         if url.endswith("/verifyEmailAddress"):
-            response.json.return_value = {"status": verified, "eventID": "fixture-event"}
+            response.json.return_value = (
+                {"status": "T", "eventID": "fixture-event"} if verification is None else verification
+            )
         elif url.endswith("/gate/download/ul"):
             response.json.return_value = (
                 {"download_status": True, "URL": "https://hypeddit.com/download/fixture-name.wav"}
@@ -2194,6 +2218,43 @@ def test_a_gate_asking_for_a_name_is_read_from_its_email_slide():
     ).manifest.wants_name
 
 
+@pytest.mark.parametrize("choices, social", [("dw|email|sc|yt", True), ("dw|email", False), ("sc|email", True)])
+def test_unselected_steps_send_no_profile_fields(choices, social):
+    page = gate_html(steps="dw,email,sc,yt").replace(
+        "</body>", f'<input name="steps_select" value="{choices}"><input name="email_name">'
+        '<input name="comment_sc" value="1"><input name="comment_yt" value="1"></body>'
+    )
+    config = _named()
+    config.gate_social_actions = social
+    session = _name_gate_session(page=page)
+    resolve_hypeddit_download_url("https://hypeddit.com/fixture/name", session, config=config)
+
+    assert not _posted_to(session, "/verifyEmailAddress")
+    payload, = _posted_to(session, "/gate/download/ul")
+    assert payload["email"] == "" and config.user_name not in str(payload)
+    assert payload["yt_comment_text"] == ""
+    assert payload["sc_comment_text"] == ("Fire!" if choices.startswith("sc") else "")
+
+
+def test_conflicting_email_declaration_sends_no_profile():
+    page = gate_html(steps="sc").replace(
+        "</body>", '<input name="steps_select" value="email"><input name="email_name"></body>'
+    )
+    session = _name_gate_session(page=page)
+    with pytest.raises(gate_models.GateProtocolChanged):
+        resolve_hypeddit_download_url("https://hypeddit.com/fixture/name", session, config=_named())
+    session.post.assert_not_called()
+
+
+def test_disabled_social_choice_cannot_switch_to_email():
+    page = gate_html(steps="sc,email").replace("</body>", '<input name="steps_select" value="sc|email"></body>')
+    session = session_for_gate(page)
+    with pytest.raises(gate_models.GateSocialActionsDisabled):
+        resolve_hypeddit_download_url("https://hypeddit.com/fixture/test", session,
+                                     config=StubConfig("dj@example.com", gate_social_actions=False))
+    session.post.assert_not_called()
+
+
 def test_a_name_gate_gets_the_email_and_name_verified_before_the_unlock():
     """verify-email-ul.js posts these five fields before the page's own /gate/download/ul."""
 
@@ -2204,6 +2265,7 @@ def test_a_name_gate_gets_the_email_and_name_verified_before_the_unlock():
     )
 
     assert result == "https://hypeddit.com/download/fixture-name.wav"
+    assert all(call.kwargs["allow_redirects"] is False for call in session.post.call_args_list)
     assert [call.args[0].rsplit("/", 1)[-1] for call in session.post.call_args_list] == [
         "ge", "verifyEmailAddress", "ul",
     ]
@@ -2232,12 +2294,21 @@ def test_a_name_gate_without_a_real_name_sends_no_name_and_goes_to_the_browser()
 
 
 def test_a_refused_email_check_is_rejected_before_any_unlock():
-    session = _name_gate_session(verified="F")
+    session = _name_gate_session(verification={"status": "F"})
 
     with pytest.raises(gate_models.GateRejected, match="email"):
         resolve_hypeddit_download_url("https://hypeddit.com/fixture/name", session, config=_named())
 
     assert _posted_to(session, "/gate/download/ul") == []
+
+
+def test_email_check_challenge_takes_precedence_over_a_missing_status():
+    session = _name_gate_session(verification={"captcha_required": True})
+
+    with pytest.raises(gate_models.GateCaptchaRequired):
+        resolve_hypeddit_download_url("https://hypeddit.com/fixture/name", session, config=_named())
+
+    assert not _posted_to(session, "/gate/download/ul")
 
 
 def test_a_name_gate_past_its_email_attempts_wants_the_captcha_in_a_browser():
@@ -2329,3 +2400,38 @@ def test_a_smart_link_that_lands_on_a_hypeddit_gate_gives_up_that_gate():
     inspection = inspect_link_page("https://smarturl.it/starry", session)
     assert inspection.keep_original is True and inspection.recognized is True
     assert inspection.gate_urls == (gate,)
+
+
+@pytest.mark.parametrize('change', ['none', 'consent', 'email', 'name'])
+def test_browser_default_profile_is_loaded_once_and_rechecked_after_fill(tmp_path, monkeypatch, change):
+    profile = _Profile("dj@example.com")
+    loaded = []
+
+    def config():
+        loaded.append(profile)
+        return profile
+
+    class Page(_GatePage):
+        def fill(self, selector, value):
+            super().fill(selector, value)
+            if selector == gate_browser.GATE_EMAIL_INPUT:
+                if change == 'consent':
+                    profile.gate_social_actions = False
+                elif change == 'email':
+                    profile.user_email = 'other@example.com'
+                elif change == 'name':
+                    profile.user_name = 'Other'
+
+    monkeypatch.setattr(gates, 'AppConfig', config)
+    launches = _gate_browser(monkeypatch, lambda ctx: Page(ctx, steps=('email', 'dw'), asks_name=True))
+    result = gate_browser.download_hypeddit_batch_in_browser([(_track(), _GATE)], tmp_path, None, config=None)
+    page = launches[0][1].pages[0]
+    assert (page.name, page.email) == ('DJ Seven', 'dj@example.com')
+    clicks = [selector for _, selector in page.clicked]
+    if change == 'none':
+        assert result.completed and clicks.count(gate_browser.GATE_EMAIL_SUBMIT) == 1
+    else:
+        expected = gate_models.GateSocialActionsDisabled if change == 'consent' else gate_models.GateProfileRequired
+        assert isinstance(result.failures[0][1], expected)
+        assert gate_browser.GATE_EMAIL_SUBMIT not in clicks
+    assert len(launches) == 1 and loaded == [profile]

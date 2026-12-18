@@ -367,3 +367,35 @@ def test_conflicting_prefix_invalidates_an_old_automatic_choice_only(db, browser
     service.decide(db, *pair, candidate)
     service.apply_decisions([track], service.decisions(db, [track]))
     assert track.store_links == ((BP, "manual"),)
+
+
+def test_overlay_reuses_only_unchanged_validated_products():
+    item = service.Candidate("beatport", BP, "Orbit", "Supra", "Original Mix")
+    assert service._validated("beatport", item) is item
+    dirty = replace(item, url=BP + "/", artwork="https://other.invalid/image.jpg")
+    assert service._validated("beatport", dirty) == item
+    with pytest.raises(ValueError):
+        service._validated("beatport", replace(item, url=BC))
+
+
+def test_overlay_shares_identity_only_within_one_comparison(db, track, monkeypatch):
+    from dj_digger import store_match
+
+    track.title, track.version = "Orbit", "Original Mix"
+    item = service.Candidate("beatport", BP, track.title, track.artist, track.version)
+    pair = track.key, item.store
+    db.save_store_decision(*pair, "certain", [asdict(item)], 1)
+    calls = []
+    original = store_match._search_identity
+
+    def counted(title, version):
+        calls.append((title, version))
+        return original(title, version)
+
+    monkeypatch.setattr(store_match, "_search_identity", counted)
+    assert service.decisions(db, [track, replace(track)])[pair].status == "certain"
+    assert calls == [(track.title, track.version)] * 2
+    assert not service.decisions(db, [track, replace(track, version="Extended Mix")])
+    assert not service.decisions(db, [track, replace(track, title="Orbit [Free DL - Remix]")])
+    db.save_store_decision(*pair, "certain", [asdict(replace(item, artist="Other"))], 1)
+    assert not service.decisions(db, [track])

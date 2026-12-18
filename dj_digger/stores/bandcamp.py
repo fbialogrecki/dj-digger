@@ -1017,17 +1017,16 @@ async def _add_to_cart_async(
     if price_input is not None:
         await price_input.fill(format(item.price, "f"), timeout=ACTION_TIMEOUT_MS)
         await _check_form_offer(form, item, price_input)
-    elif item.price > (item.minimum_price or Decimal(0)):
-        raise StoreStructureError(
-            "Bandcamp no longer exposes the editable price field"
-        )
-    if price_input is not None:
         try:
             entered = _decimal(await price_input.input_value(timeout=ACTION_TIMEOUT_MS))
         except Exception as exc:
             raise StoreStructureError("Bandcamp track form approved amount could not be read back") from exc
         if entered != item.price:
             raise AddPriceConflict("Bandcamp track form did not retain the approved amount")
+    elif item.price > (item.minimum_price or Decimal(0)):
+        raise StoreStructureError(
+            "Bandcamp no longer exposes the editable price field"
+        )
     if not is_store_url(page.url, item.store) or not _same_track_url(item.product_url, page.url):
         raise StoreStructureError(f"{item.store} product page changed before the cart click")
     _async_cancelled(cancel)

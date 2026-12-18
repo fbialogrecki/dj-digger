@@ -324,7 +324,7 @@ class Backend(ProviderImports, StoreSearch):
                 self.services.browser_link.on_player_command = lambda command: self.submit('remote', command)
             except Exception as exc:
                 LOGGER.warning('Browser extension channel unavailable: %s', log_safe_text(exc))
-        self.local = LocalLibrary(self.services.state.db)
+        self.local = LocalLibrary(self.services.state.db, state=self.services.state)
         from ..export import recover
         messages = await self.io(recover, self.services.state.db)
         await self.sidebar()
@@ -576,6 +576,15 @@ class Backend(ProviderImports, StoreSearch):
                 else:
                     reservation.cancel()
 
+    @staticmethod
+    def source_positions(record):
+        """Pop source positions in occurrence order, even when new tracks appear first."""
+        positions = defaultdict(list)
+        if record:
+            for i in reversed(range(len(record.tracks))):
+                positions[record.tracks[i].key].append(i)
+        return positions
+
     async def publish(self, tracks, title, generation):
         from ..rows import Row
         if generation != self.generation:
@@ -587,13 +596,10 @@ class Backend(ProviderImports, StoreSearch):
             if generation != self.generation:
                 return
         self.store_context = generation, source, revision
-        # Small stacks keep each occurrence in source order without a deque per key.
-        positions = defaultdict(list)
-        if self.record:
-            source_tracks = self.record.tracks
-            for i in reversed(range(len(source_tracks))):
-                positions[source_tracks[i].key].append(i)
-        self.rows = [Row(stack.pop() if (stack := positions.get(t.key)) else i, t, links.categorise(t))
+        source_tracks = self.record.tracks if self.record else tracks
+        in_order = len(tracks) == len(source_tracks) and all(t is s for t, s in zip(tracks, source_tracks))
+        positions = None if in_order else self.source_positions(self.record)
+        self.rows = [Row(stack.pop() if positions and (stack := positions.get(t.key)) else i, t, links.categorise(t))
                      for i, t in enumerate(tracks)]
         local_playlist = source.startswith('local-playlist:')
         has_streams = any(not track.local_id for track in tracks)
@@ -618,15 +624,15 @@ class Backend(ProviderImports, StoreSearch):
 
     def file_fields(self, row):
         track = row.track
-        caps = track.capabilities
+        local = bool(track.local_path)
         key = track.key
         path = track.local_path or self.preview_path(key)
         return dict(assigned=bool(not track.local_id and track.local_path),
                     manual=self.services.state.is_manual(key),
                     playable=bool(path or track.provider == "soundcloud" and track.id),
-                    analyzable=caps.analysis, exportable=caps.export,
-                    downloadable=caps.download or bool(acquisition_download_link(track, row.records)),
-                    local=bool(track.local_path), path=path)
+                    analyzable=local, exportable=local,
+                    downloadable=track.free_download or bool(acquisition_download_link(track, row.records)),
+                    local=local, path=path)
 
     def effective_bpm(self, track):
         return resolved_bpm(track, getattr(self.services, 'config', None))
@@ -637,7 +643,8 @@ class Backend(ProviderImports, StoreSearch):
             return
         if self.rows:
             self.send_rows(self.generation)
-        loaded = self.services.player.loaded
+        player = self.services.current_player
+        loaded = player.loaded if player else None
         if loaded:
             # A later edit or analysis may have replaced the row since playback began.
             track = self.now_playing_track
@@ -658,11 +665,13 @@ class Backend(ProviderImports, StoreSearch):
                     youtubeApi=t.youtube_api, openable=openable, search=row.haystack)
 
     async def refresh_rows(self):
+        original = self.rows
+        self.row_refresh = ticket = object()
         generation = self.generation
         source = self.store_source()
         revision = self.services.state.db.store_revision(source)
-        rows = await self.reloaded(self.rows, self.record)
-        if generation == self.generation:
+        rows = await self.reloaded(original, self.record)
+        if generation == self.generation and self.rows is original and ticket is self.row_refresh:
             if self.store_context and (revision != self.store_context[2] or any(
                 (a.track.key, a.track.title, a.track.artist, a.track.version, a.track.duration, a.track.isrc)
                 != (b.track.key, b.track.title, b.track.artist, b.track.version, b.track.duration, b.track.isrc)
@@ -672,20 +681,27 @@ class Backend(ProviderImports, StoreSearch):
                 self.store_context = generation, source, revision
             self.rows = rows
             self.send('rows', {'generation': generation, 'rows': [self.row_value(r) for r in rows]}, copy=False)
-            player = self.services.player
+            player = self.services.current_player
             # Analysis or an edit may have given the playing track its BPM or key.
-            if player.loaded and (row := next((r for r in rows if r.track.key == player.loaded.track.key), None)):
+            if player and player.loaded and (row := next((r for r in rows if r.track.key == player.loaded.track.key), None)):
                 self.publish_now_playing(row.track)
 
     async def reloaded(self, rows, record):
         """Copies of ``rows`` with the saved metadata of ``record`` and their current local files."""
-        rows = deepcopy(rows)
+        from ..rows import Row
+
         fresh = await self.provider_read(self.load_with_providers, record.source) if record else None
-        by_key = {track.key: track for track in fresh.active_tracks} if fresh else {}
-        for row in rows:
-            if row.track.key in by_key:
-                row.track = by_key[row.track.key]
-        local_ids = [row.track.local_id for row in rows if row.track.local_id and row.track.key not in by_key]
+        # Match the nth occurrence of each key against the original playlist,
+        # even if the request contains only a subset or the saved order changed.
+        updated = {}
+        if fresh:
+            positions = self.source_positions(record)
+            for track in fresh.active_tracks:
+                if stack := positions.get(track.key):
+                    updated[stack.pop()] = track
+        local_ids = [r.track.local_id for r in rows if r.track.local_id and r.position not in updated]
+        rows = [Row(r.position, t, []) if (t := updated.get(r.position)) and t.key == r.track.key
+                else deepcopy(r) for r in rows]
         local = await self.io(media_tracks, self.services.state.db, local_ids) if local_ids else {}
         for row in rows:
             if row.track.local_id:
@@ -698,11 +714,13 @@ class Backend(ProviderImports, StoreSearch):
                 row.records = links.categorise(row.track)
         return rows
 
-    def targets(self, values):
+    def targets(self, values, *, snapshot=True):
+        """Only synchronous readers may borrow rows before their first await."""
         if values.get('generation') != self.generation:
             raise Cancelled()
         keys = set(values.get('keys', []))
-        return deepcopy([row for row in self.rows if row.track.key in keys])
+        rows = [row for row in self.rows if row.track.key in keys]
+        return deepcopy(rows) if snapshot else rows
 
     def new_view(self):
         self.reset_stores()
@@ -993,7 +1011,7 @@ class Backend(ProviderImports, StoreSearch):
 
     async def action_mark(self, values):
         crate = self.owned_crate()
-        rows = self.targets(values)
+        rows = self.targets(values, snapshot=False)
         status = values['status']
         if status not in {NEW, GOT, SKIP}:
             raise ValueError('Invalid status')
@@ -1101,7 +1119,7 @@ class Backend(ProviderImports, StoreSearch):
 
     async def action_reset_global(self, values):
         crate = self.owned_crate()
-        keys = [r.track.key for r in self.targets(values)]
+        keys = [r.track.key for r in self.targets(values, snapshot=False)]
         self.publish_decisions(await self.io(self.services.state.reset_global, keys, self.view_scope(),
                                              expected_crate=crate))
 
@@ -1551,11 +1569,11 @@ class Backend(ProviderImports, StoreSearch):
         return remote
 
     async def action_analyze(self, values):
-        tracks = [r.track for r in self.targets(values) if r.track.local_path]
+        selected = dict.fromkeys(r.track.local_path for r in self.targets(values, snapshot=False) if r.track.local_path)
         request = self.folder_request
         if request:
             await self.volumes.guard(request)
-        paths = tuple(Path(t.local_path) for t in tracks)
+        paths = tuple(map(Path, selected))
         await self.analyze_paths(paths, request=request, notation=values.get('keyNotation', ''))
 
     async def analysis_preflight(self, notation, folder=None):
@@ -1691,8 +1709,8 @@ class Backend(ProviderImports, StoreSearch):
         for row in self.rows:
             if row.track.key == track.key:
                 row.track = replace(row.track, **changes)
-                player = self.services.player
-                if player.loaded and player.loaded.track.key == track.key:
+                player = self.services.current_player
+                if player and player.loaded and player.loaded.track.key == track.key:
                     self.publish_now_playing(row.track)
         self.send_rows(values['generation'])
 
@@ -2451,8 +2469,9 @@ class Backend(ProviderImports, StoreSearch):
             self.refresh_analysis_values()
         if changed_cover:
             await self.refresh_default_art()
-            if loaded := self.services.player.loaded:
-                await self.load_artwork(loaded, self.waveform_cancel)
+            player = self.services.current_player
+            if player and player.loaded:
+                await self.load_artwork(player.loaded, self.waveform_cancel)
             self.publish_browser()
         self.send('presentation', presentation)
         self.services.config.first_run = False
@@ -3002,7 +3021,7 @@ class Backend(ProviderImports, StoreSearch):
         except Exception as exc:
             LOGGER.warning('Waveform unavailable: %s', log_safe_text(exc))
             if not cancel.is_set():
-                self.send('error', {'text': 'Waveform unavailable: ' + log_safe_text(exc)})
+                self.send('error', {'text': 'The waveform is unavailable. {0}', 'args': [[log_safe_text(exc)]]})
         # Sent even when empty: the window stops waiting for it and shows the track.
         async with self.player_lock:
             if not cancel.is_set() and self.services.player.loaded is loaded:
@@ -3072,18 +3091,18 @@ class Backend(ProviderImports, StoreSearch):
         runs its own clock from ``at``."""
         if not self.browser_ready or getattr(self.services, 'browser_link', None) is None:
             return
-        p = self.services.player
+        p = self.services.current_player
         jobs = self.operation_progress or self.services.operations.snapshot()
         state = dict(title='', artist='', playing=False, position=0.0, duration=0.0, seed=cover_hash(''), artwork='',
                      jobs=jobs, needs=self.gates_waiting[1] if self.gates_waiting else 0, **self.browser_look)
-        if self.playback and p.loaded:
+        if self.playback and p and p.loaded:
             state.update(mutualPause=self.services.config.mutual_pause is True, startedAt=self.started_at,
                          skipToken=self.queue_position_token() or '')
         if self.skipped_token:
             state['skippedToken'] = self.skipped_token
         if self.browser_default_art:
             state['defaultArtwork'] = self.browser_default_art
-        if p.loaded:
+        if p and p.loaded:
             if self.playback_id:
                 state['playbackId'] = self.playback_id
             track, key = p.loaded.track, p.loaded.track.key

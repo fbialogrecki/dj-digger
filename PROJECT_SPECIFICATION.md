@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-18 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->5031<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->5112<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -53,68 +53,68 @@ text is never promoted into the map.
 | 2 | Product purpose and execution modes | 161–224 |
 | 2.1 | ↳ Problem and product boundary | 163–189 |
 | 2.2 | ↳ Execution modes | 190–224 |
-| 3 | User-visible capabilities | 225–2061 |
+| 3 | User-visible capabilities | 225–2079 |
 | 3.1 | ↳ Track collection | 227–259 |
 | 3.2 | ↳ Link classification and exports | 260–280 |
-| 3.3 | ↳ Track statuses | 281–315 |
-| 3.4 | ↳ Audio preview | 316–559 |
-| 3.5 | ↳ Downloads and local-file matching | 560–739 |
-| 3.6 | ↳ Store purchase assistance | 740–919 |
-| 3.7 | ↳ Local library, analysis and audio export | 920–1250 |
-| 3.8 | ↳ Qt Quick desktop | 1251–2061 |
-| 4 | System context and data flow | 2062–2110 |
-| 4.1 | ↳ Context diagram | 2064–2091 |
-| 4.2 | ↳ Collection-to-library flow | 2092–2110 |
-| 5 | Repository layout and component ownership | 2111–2217 |
-| 5.1 | ↳ Entry, orchestration, and models | 2113–2128 |
-| 5.2 | ↳ Network and external-system adapters | 2129–2168 |
-| 5.3 | ↳ Persistence, local media, and UI | 2169–2217 |
-| 6 | Runtime architecture and environments | 2218–2461 |
-| 6.1 | ↳ Runtime and dependencies | 2220–2248 |
-| 6.2 | ↳ Concurrency and lifecycle | 2249–2408 |
-| 6.3 | ↳ Local paths and environment variables | 2409–2461 |
-| 7 | Data model and persistence | 2462–2692 |
-| 7.1 | ↳ Domain objects and identity | 2464–2501 |
-| 7.2 | ↳ SQLite schema and invariants | 2502–2588 |
-| 7.3 | ↳ Crate persistence and deletion | 2589–2621 |
-| 7.4 | ↳ Configuration and credential stores | 2622–2692 |
-| 8 | Public interfaces and contracts | 2693–2861 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2695–2760 |
-| 8.2 | ↳ JSON and CSV summary input | 2761–2846 |
-| 8.3 | ↳ URL-opening contract | 2847–2861 |
-| 9 | Authentication and authorization | 2862–2955 |
-| 9.1 | ↳ SoundCloud authentication | 2864–2907 |
-| 9.2 | ↳ Gate action consent | 2908–2938 |
-| 9.3 | ↳ YouTube desktop authorization | 2939–2955 |
-| 10 | External integrations | 2956–4091 |
-| 10.1 | ↳ SoundCloud API and media | 2958–3081 |
-| 10.2 | ↳ Link hubs and download gates | 3082–3300 |
-| 10.2 · block | ↳ ↳ Hypeddit | 3096–3215 |
-| 10.2 · block | ↳ ↳ ToneDen | 3217–3281 |
-| 10.2 · block | ↳ ↳ Other resolvers | 3283–3292 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 3294–3300 |
-| 10.3 | ↳ Browsers and clipboard | 3301–3938 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3939–4044 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 4045–4091 |
-| 11 | Security requirements and threat model | 4092–4372 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4094–4112 |
-| 11.2 | ↳ Secret and personal-data handling | 4113–4131 |
-| 11.3 | ↳ File and mutation safety | 4132–4159 |
-| 11.4 | ↳ Browser-extension trust boundary | 4160–4372 |
-| 12 | Privacy, lifecycle, and retention | 4373–4528 |
-| 12.1 | ↳ Data stored locally | 4375–4434 |
-| 12.2 | ↳ Data sent to third parties | 4435–4497 |
-| 12.3 | ↳ User-controlled deletion | 4498–4528 |
-| 13 | Failure behavior and current limitations | 4529–4723 |
-| 13.1 | ↳ Error isolation and reporting | 4531–4558 |
-| 13.2 | ↳ Confirmed limitations | 4559–4723 |
-| 14 | Verification, CI, and release | 4724–4980 |
-| 14.1 | ↳ Offline and live test suites | 4726–4820 |
-| 14.2 | ↳ Continuous integration and publishing | 4821–4963 |
-| 14.3 | ↳ Specification-map verification | 4964–4980 |
-| 15 | References | 4981–5031 |
-| 15.1 | ↳ Primary implementation evidence | 4983–5013 |
-| 15.2 | ↳ User and historical documentation | 5014–5031 |
+| 3.3 | ↳ Track statuses | 281–318 |
+| 3.4 | ↳ Audio preview | 319–562 |
+| 3.5 | ↳ Downloads and local-file matching | 563–742 |
+| 3.6 | ↳ Store purchase assistance | 743–922 |
+| 3.7 | ↳ Local library, analysis and audio export | 923–1268 |
+| 3.8 | ↳ Qt Quick desktop | 1269–2079 |
+| 4 | System context and data flow | 2080–2132 |
+| 4.1 | ↳ Context diagram | 2082–2109 |
+| 4.2 | ↳ Collection-to-library flow | 2110–2132 |
+| 5 | Repository layout and component ownership | 2133–2239 |
+| 5.1 | ↳ Entry, orchestration, and models | 2135–2150 |
+| 5.2 | ↳ Network and external-system adapters | 2151–2190 |
+| 5.3 | ↳ Persistence, local media, and UI | 2191–2239 |
+| 6 | Runtime architecture and environments | 2240–2487 |
+| 6.1 | ↳ Runtime and dependencies | 2242–2270 |
+| 6.2 | ↳ Concurrency and lifecycle | 2271–2434 |
+| 6.3 | ↳ Local paths and environment variables | 2435–2487 |
+| 7 | Data model and persistence | 2488–2725 |
+| 7.1 | ↳ Domain objects and identity | 2490–2527 |
+| 7.2 | ↳ SQLite schema and invariants | 2528–2621 |
+| 7.3 | ↳ Crate persistence and deletion | 2622–2654 |
+| 7.4 | ↳ Configuration and credential stores | 2655–2725 |
+| 8 | Public interfaces and contracts | 2726–2894 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2728–2793 |
+| 8.2 | ↳ JSON and CSV summary input | 2794–2879 |
+| 8.3 | ↳ URL-opening contract | 2880–2894 |
+| 9 | Authentication and authorization | 2895–2988 |
+| 9.1 | ↳ SoundCloud authentication | 2897–2940 |
+| 9.2 | ↳ Gate action consent | 2941–2971 |
+| 9.3 | ↳ YouTube desktop authorization | 2972–2988 |
+| 10 | External integrations | 2989–4148 |
+| 10.1 | ↳ SoundCloud API and media | 2991–3114 |
+| 10.2 | ↳ Link hubs and download gates | 3115–3354 |
+| 10.2 · block | ↳ ↳ Hypeddit | 3129–3260 |
+| 10.2 · block | ↳ ↳ ToneDen | 3262–3326 |
+| 10.2 · block | ↳ ↳ Other resolvers | 3328–3337 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 3339–3354 |
+| 10.3 | ↳ Browsers and clipboard | 3355–3995 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3996–4101 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 4102–4148 |
+| 11 | Security requirements and threat model | 4149–4443 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4151–4169 |
+| 11.2 | ↳ Secret and personal-data handling | 4170–4188 |
+| 11.3 | ↳ File and mutation safety | 4189–4230 |
+| 11.4 | ↳ Browser-extension trust boundary | 4231–4443 |
+| 12 | Privacy, lifecycle, and retention | 4444–4599 |
+| 12.1 | ↳ Data stored locally | 4446–4505 |
+| 12.2 | ↳ Data sent to third parties | 4506–4568 |
+| 12.3 | ↳ User-controlled deletion | 4569–4599 |
+| 13 | Failure behavior and current limitations | 4600–4804 |
+| 13.1 | ↳ Error isolation and reporting | 4602–4639 |
+| 13.2 | ↳ Confirmed limitations | 4640–4804 |
+| 14 | Verification, CI, and release | 4805–5061 |
+| 14.1 | ↳ Offline and live test suites | 4807–4901 |
+| 14.2 | ↳ Continuous integration and publishing | 4902–5044 |
+| 14.3 | ↳ Specification-map verification | 5045–5061 |
+| 15 | References | 5062–5112 |
+| 15.1 | ↳ Primary implementation evidence | 5064–5094 |
+| 15.2 | ↳ User and historical documentation | 5095–5112 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -290,8 +290,11 @@ removes its skip and reveals the underlying status and file. Marking it got
 clears that skip and sets global ownership. Folder skips use the empty scope.
 Automatic played and opened promotions check the supplied scope.
 Scoped decisions return undo records containing the prior status, file path,
-manual provenance and skip. Undo checks the committed values, and undoing a
-skip alone preserves later global changes. Pending undo records for a legacy
+manual provenance and skip. For indexed paths they also retain the media ID
+on each side of the change. Undo resolves these IDs to the latest indexed paths
+before comparing and restoring values, even when the disk is offline. It skips a
+file change if either recorded ID no longer exists. Unindexed links retain their
+path. Undoing a skip alone preserves later global changes. Pending undo records for a legacy
 playlist follow its first resolved provider ID, even if its URL is reused after
 deletion. Deleting a legacy URL without resolving its identity invalidates
 those records. The database owner checks the original playlist generation for
@@ -924,6 +927,8 @@ appear under the sidebar only for folders above one page.
 Names load before metadata; no audio analysis or content hashing
 runs just because a directory is opened.
 Local rows do not require a `LinkRecord`. Send to creates a playlist from the selected rows or appends them to an existing destination.
+Local track hydration decodes the stored metadata once for both tag display
+and the fallback values for artist, BPM and key.
 A local track's name is its file name on disk without the extension, never a tag
 title. Its artist is, in order, the one set by hand (`manual_json` `artist`), the
 file's artist tag, or the text before the first ` - ` of the file name unless that
@@ -935,10 +940,18 @@ comes from the `genre` tag, its year from the first of `date`, `year`, `original
 a new name in its folder and keeps its extension: the name must be one visible path
 component of at most 240 UTF-8 bytes; symbolic links, files changed since they were
 indexed and files the player has loaded or prefetched are refused; the rename never
-replaces a file (a hard link that fails on an existing name, then unlink; on disks
-without hard links an existence check before `os.rename`). `Database.rename_media`
-moves the record's path and signature and carries the analysis, the cached waveform,
-`track_local_files` provenance and crate `local_path` values along.
+replaces another file. A destination reserved by an indexed file is refused
+even when that file is offline. A separate hard link or symbolic link is also
+refused. Only case changes of the same single directory entry use ordinary
+rename. Other names use an exclusive hard link followed by unlink, falling back
+to exclusive rename where hard links are unavailable. `Database.rename_media`
+stages the indexed path, linked track paths and crate edits in a write transaction.
+It checks the source ID, old path and signature before a filesystem callback
+revalidates and renames the file. The observed signature then updates the media
+record, matching analysis and cached waveform before commit.
+Both explicit renames and confirmed external moves update the live file map
+under the decision lock and invalidate pending scan results for the changed
+links. Manual provenance and playlist skips remain intact.
 Automatic scans skip inaccessible folders without an error banner; explicitly
 opening an inaccessible folder reports the access error.
 The clickable footer switches to local actions for folder/local-playlist views:
@@ -947,7 +960,9 @@ omitted when space is limited. The store legend and shop commands are hidden in
 this context; SoundCloud views restore them. Stop appears during an operation.
 
 Analyze BPM/key (toolbar, track context menu or `J`) analyzes the selected local files,
-including playlist tracks with a linked file. Analyze folder (the sidebar folder menu, or `Shift+J` for the open
+including playlist tracks with a linked file. Identical selected path strings
+are analyzed, counted and reported once in first occurrence order, including
+when analysis fails. Analyze folder (the sidebar folder menu, or `Shift+J` for the open
 folder) covers all immediate audio files in that folder, ignoring selection, filters and
 pagination; it does not recurse into subfolders. Before either starts, while
 `ask_before_analysis` is on, the desktop asks for the analysis settings: Lowest BPM and Highest BPM
@@ -975,6 +990,9 @@ deferred metadata patches, now-playing details and whole-folder export filters.
 `refresh_analysis_values()` republishes in-memory rows (including filtered-out
 tracks) and the loaded player details independently of the current view, without
 changing the playback queue. The table reapplies active filters and sorting.
+Refreshing metadata, analysis preferences or idle extension state reads an
+existing player without creating one. Closing unused local audio resources
+does not import NumPy for waveform calculation.
 The dialog loads through the application IO worker and ignores stale view results.
 
 Local folder and local-playlist views always show BPM and Key, including stored
@@ -2099,9 +2117,13 @@ validation and storage paths (§§3.8 and 8.2). Session metadata from YouTube is
 kept in memory under the retention rules in §10.5.
 
 `Backend.publish()` applies stored product decisions and builds one row per
-active occurrence in source order. Each row carries that occurrence's position,
+active occurrence in source order. When all objects remain in source order,
+positions come directly from enumeration. Reordered or filtered playlists use
+per-key occurrence positions. Each row carries that occurrence's position,
 track and categorized links. Duplicate keys can therefore have separate queue
-positions while sharing status within a playlist. Opening a flat link
+positions while sharing status within a playlist. Reloading metadata retains
+the original occurrence order within each key, including distinct
+metadata for repeated keys. Opening a flat link
 summary groups records by `Track.key` into one row per key. Rendering and
 filters use committed state without per-row SQLite queries. Stream URLs are
 resolved for playback separately from saved playlist data.
@@ -2258,11 +2280,15 @@ only after commit. Painting rows reads the mirrors, without per-row SQLite reads
 Missing-file observations carry a per-track revision: a stale scan cannot clear
 a newer completed download or manual status decision. Certain positive matches
 can record global `got` while a playlist skip remains in effect. Status actions run as workers so
-keyboard navigation remains available while a write waits. Mark actions retain
+keyboard navigation remains available while a write waits. Mark and global
+reset capture only keys before handing work to the worker. Mark actions retain
 their original sequence, including repeated-key undo and cursor advance. A
 queued mark captures the playlist view generation before waiting and is dropped
 if that view changes. Sidebar loads have a separate request generation so a
 slower previous selection cannot replace the latest selected playlist.
+A row refresh can finish only against its original row list and while it is
+the newest refresh request. A scan finishing during a playlist load cannot
+replace the newly published rows with data from the previous view.
 
 The desktop's mount metadata refresh runs independently of playlist startup.
 Linux mount-table events, macOS changes in `/Volumes`, Windows device-change
@@ -2512,7 +2538,9 @@ The default database is `digger.db`. `schema.open_database()` recognizes or crea
 `list_crate_headers()` returns source, title, updated, the `partial` flag
 (through `json_extract`) and `count`, the active occurrences including local
 additions, excluding removed keys and additions already in provider membership. `media_count` gives the
-active local file members of a local playlist. The sidebar never deserializes tracks.
+active local file members of a local playlist. SQLite groups file occurrences
+with removed keys in one pass over the removal list per playlist, preserving
+duplicate positions of active files. The sidebar never deserializes tracks.
 `rename_crate()` sets a title the user chose and marks the record
 `renamed`, so `remember_collection()` keeps it over the provider's title on refresh;
 `upsert_local_files()` writes scanner rows in one transaction.
@@ -2528,11 +2556,16 @@ file assignment batches can carry revisions to reject obsolete results.
 Schema 2 additionally contains `media_files`, `media_analysis`, ordered
 `local_playlist_items`, `playlist_aliases`, `media_operations`, and `media_roots`.
 Local playlist JSON keeps user edits while memberships refer to centrally stored
-file records; `media_analysis.manual_json` holds the values set by hand (`bpm`, `key`,
+file records. `Database.media_many(identity_only=True)` retrieves just IDs and
+paths in batches of up to 500 without loading metadata or analysis.
+`media_analysis.manual_json` holds the values set by hand (`bpm`, `key`,
 `artist`), and changing one keeps the others; `LibraryService.load` hydrates metadata and analysis on demand.
 Export copies have separate file IDs and a parent-file reference. Replacement
 preserves file identity and manual values. Confirmed same-inode renames on the
 same filesystem can relocate the record; similar titles never merge versions.
+If another media ID owns the destination, the repository refuses the move
+inside its write transaction. Folder browsing reports that entry as a failure
+and continues with the remaining files, leaving both identities and links intact.
 Filesystem device/inode IDs retain their full precision, including oversized
 Windows IDs. `media_roots` stores IDs outside signed 64-bit range as ASCII decimal
 BLOBs in its existing columns; repository reads return Python integers for both
@@ -3101,19 +3134,31 @@ flow. When the email slide also asks for a first name (`#email_name`), the email
 chosen and the profile has a real name (not the placeholder), the email and name are first posted to
 `/verifyEmailAddress` with the page's numeric `fan_gate_id`, `adcode` and `hypesource`, as
 the page's own script does, after the telemetry ping and before the unlock, under the same
-consent and profile-change guards; a reply other than `status` `T` is rejected and the unlock
-is not sent, and a page whose email attempts are over (`#captchalog` `data-attempts` `over`,
+consent and profile-change guards. An explicit CAPTCHA challenge takes precedence.
+Otherwise only `status` equal to `T` allows the unlock. `F` means refusal.
+Any other HTTP 200 reply to the email check yields `GateEffectUnknown` without
+an automatic retry or browser handoff in either download mode.
+A page whose email attempts are over (`#captchalog` `data-attempts` `over`,
 which needs reCAPTCHA) is typed CAPTCHA before any post. Without a real name nothing extra is
 sent, so the refused unlock reaches the browser pass. When the page offers alternatives (`steps_select`), the cheapest of each
 group is chosen: a direct download over a click-through step, a click-through
-over an email, an email over a provider login. Click-through steps are sent as
-skipped; a refused unlock is retried exactly once with `is_skippable=1`, the
+over an email, an email over a provider login. The HTTP flow keeps the chosen
+steps across telemetry and retries. The form retains the declared step list,
+but only a selected and declared email step sends the address or requests
+name verification. A selected email step missing from the declared list stops
+HTTP resolution before any POST.
+Only selected SoundCloud and YouTube steps with a required comment receive
+configured comment text. Click-through steps are sent as
+skipped. Only a boolean `download_status: false` without CAPTCHA permits the
+single retry for skipped steps with `is_skippable=1` (unless already set), the
 way the page's own skip buttons do, before it is typed as rejected. A direct URL is accepted only when safe to fetch. Typed failures distinguish
 profile, consent, provider login, CAPTCHA, unknown action, protocol change,
-rejection, transfer, and provider availability. Provider login, CAPTCHA,
-unknown action, protocol change, rejection, and disabled social actions fall
-back to the browser; a batch hands at most eight gates to it per run and leaves
-the rest new. Browser fallback runs in one work window of the user's own browser,
+rejection, transfer, and provider availability. Ordinary downloads can hand
+provider login, CAPTCHA, manual steps, protocol changes before submission,
+explicit refusal and disabled social actions to the browser. Combined acquisition
+allows only login, CAPTCHA and manual steps before a possible write (§3.5).
+An unconfirmed submission ends the attempt in either workflow. A batch hands
+at most eight gates to the browser per run and leaves the rest new. Browser fallback runs in one work window of the user's own browser,
 driven by the extension (§10.3), hidden first. In Chromium the hidden pass is
 offscreen: the gates are frames of the extension's offscreen document, with no browser
 window at all (the page is visible to itself, timers run at full speed, the user's
@@ -3292,10 +3337,19 @@ single source for `can_resolve()` and routing.
 
 <!-- spec-map-block: Network-write boundary -->
 Gate resolution sends provider-specific data only during an explicit download
-action. Droploud submits the configured email (with consent) and GateRush the configured
-email and real name, each only on a gate their HTTP resolver can finish;
-Hypeddit submits the configured email only when the manifest requires it and may
-submit configured random comment text for required comment fields. Provider
+action. Gate POSTs never follow redirects, including the best-effort visit ping.
+A submission expects HTTP 200. Providers handle 4xx responses as refusals
+except for 408. HTTP 408, other unexpected statuses, transport errors and
+unreadable required JSON yield `GateEffectUnknown`. So does a Hypeddit unlock
+without a boolean status or a CAPTCHA challenge.
+Neither the ordinary nor the combined download automatically sends that row
+to the browser or repeats the submission. Both workflows track whether the
+resolver may have sent a write. A subsequent protocol failure such as a
+missing or unsafe file URL then also ends the attempt as unconfirmed.
+Only combined acquisition records durable holds. Droploud submits the configured
+email (with consent) and GateRush the configured email and any required real
+name, each only on a gate their HTTP resolver can finish. Hypeddit sends profile
+fields only for the selected steps described above. Provider
 protocol errors do not silently become successful downloads.
 
 ### 10.3 Browsers and clipboard
@@ -3663,7 +3717,10 @@ open Connect browser, whose Check connection shows it. A command times out after
 (navigation 30); commands that wait for an element wait inside the extension for
 their own timeout and the application allows two seconds more. Commands for one
 tab run in order; cancelling a sent request sends a best-effort `cancel`, which
-stops its wait in the extension if still running.
+stops its wait in the extension if still running. Reads can retry across navigation.
+The worker sends each `dom.click` or `dom.fill` at most once in a tab or offscreen
+frame. Losing its reply after dispatch leaves the action unconfirmed and never
+replays it against a replacement document.
 A top-frame navigation that fails as superseded (Chromium `net::ERR_ABORTED`; Firefox
 `Error code` 2152398850 `NS_BINDING_ABORTED`, 2152398859 `NS_BINDING_REDIRECTED` or 2147500036
 `NS_ERROR_ABORT`) is reported only if no next navigation loads within three seconds; the tab is
@@ -4144,12 +4201,26 @@ partial files are removed on failure or cancellation. HTTP, browser and local
 copies share the name lock and check cancellation at final publication. Finished
 files are retained even when the subsequent library write fails;
 `PublishedFileUnrecorded` carries the published path and is never a transfer retry.
-Downloads have no filesystem/SQLite transaction or recovery journal; local replacement uses the journal in §3.7.
-Renaming a local file from the table (§3.7) stays in its folder, refuses links, changed and loaded files, and never
-replaces an existing file except on disks without hard links, where a file created between the check and the rename
-could be replaced.
-Declared and observed sizes are limited to
-2 GiB, and HTML bodies are rejected.
+Combined acquisition preserves this `unrecorded` event and its path even after
+a gate write, retaining the gate hold and omitting the path from the outcome log.
+Downloads have no filesystem/SQLite transaction or recovery journal. Declared
+and observed sizes are limited to 2 GiB, and HTML bodies are rejected.
+
+A table rename (§3.7) changes one name in the same folder and cannot move
+a file to another volume. Managed folder requests pass the mount guard before
+the rename. For a new name the app uses an exclusive hard link and checks
+both names still refer to the expected file before unlinking the old name.
+If linking fails, it attempts an exclusive rename. If the filesystem supports
+neither, the operation fails. A case-only change of the same single directory
+entry can use ordinary rename. A rejected SQLite path update leaves the file
+in place. Under the playback and decision locks the SQLite thread runs only the
+short filesystem checks and move between staging the paths and committing the
+actual signature. An interruption between link and unlink can leave both names.
+A failure after the move, including a failed commit, can leave the file under
+its new name and the library pointing to the old path. The app does not attempt
+an unverified reverse move. Reopening the folder can recover a same-inode move
+if the old name is still free (§7.2). The replacement journal in §3.7 covers
+audio replacement only.
 
 Store-cart writes require exact-item preflight and immediate revalidation.
 Network write calls
@@ -4538,6 +4609,16 @@ results leave the cached copy usable. Startup refresh diagnostics record the fai
 status at debug level, with no playlist URLs, credentials or exception tracebacks.
 Link-hub failures are warnings and do not sink a crate. Invalid summary structure
 fails loudly before any URL is opened.
+
+FFmpeg, ffprobe and the spawned analyzer fail with fixed `MediaError` catalog sentences
+in `media.py`. A missing tool gives “This action needs FFmpeg. Install FFmpeg and try
+again.” for either binary. A non-zero exit gives “Decoder failed”, and a decoder that
+closes its output without exiting within 5 s gives “Decoder stalled”. Their stderr
+goes directly to the null device, so it never reaches an exception or its chain, the log, the
+analysis report, a stored export result or the window. The analyzer's own messages
+still travel in its JSON result. These sentences reach the error banner, a playback
+event, an export result line or the waveform notice “The waveform is unavailable. {0}”
+and are translated there in all six catalogs.
 
 Gate failures remain typed so the desktop can distinguish a profile prompt,
 SoundCloud login, browser/manual completion, protocol failure, or terminal
