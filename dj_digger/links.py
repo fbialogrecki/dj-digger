@@ -17,7 +17,7 @@ from collections import Counter
 from collections.abc import Iterable, Sequence
 from itertools import chain
 from pathlib import Path
-from urllib.parse import urlparse, urlunparse
+from urllib.parse import urlparse, urlsplit, urlunparse
 
 from .http import is_fetchable, is_openable
 from .models import REMOTE_PROVIDERS, LinkRecord, Track
@@ -236,6 +236,20 @@ def store_for_url(url: str) -> str | None:
 
 def urls_in_text(text: str) -> list[str]:
     return [match.rstrip(TRAILING_PUNCTUATION) for match in URL_RE.findall(text or "")]
+
+
+def description_store_urls(description: str) -> Iterable[tuple[str, str]]:
+    """Identify shop links offline. Callers decide which URLs may be retained."""
+    for url in urls_in_text(description):
+        if len(url) > 2048 or not url.isprintable() or "\\" in url:
+            continue
+        try:
+            parts = urlsplit(url)
+            if (parts.hostname and parts.hostname.isascii() and parts.port is None
+                    and is_fetchable(url) and (category := store_for_url(url)) in SHOP_CATEGORIES):
+                yield category, url
+        except ValueError:
+            continue
 
 
 PURCHASE_FIELD = "purchase"

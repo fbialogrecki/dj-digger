@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-04 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->4461<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->4468<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -78,43 +78,43 @@ text is never promoted into the map.
 | 7.2 | ↳ SQLite schema and invariants | 2190–2276 |
 | 7.3 | ↳ Crate persistence and deletion | 2277–2309 |
 | 7.4 | ↳ Configuration and credential stores | 2310–2376 |
-| 8 | Public interfaces and contracts | 2377–2525 |
+| 8 | Public interfaces and contracts | 2377–2532 |
 | 8.1 | ↳ CLI arguments and exit behavior | 2379–2444 |
-| 8.2 | ↳ JSON and CSV summary input | 2445–2510 |
-| 8.3 | ↳ URL-opening contract | 2511–2525 |
-| 9 | Authentication and authorization | 2526–2619 |
-| 9.1 | ↳ SoundCloud authentication | 2528–2571 |
-| 9.2 | ↳ Gate action consent | 2572–2602 |
-| 9.3 | ↳ YouTube desktop authorization | 2603–2619 |
-| 10 | External integrations | 2620–3581 |
-| 10.1 | ↳ SoundCloud API and media | 2622–2694 |
-| 10.2 | ↳ Link hubs and download gates | 2695–2907 |
-| 10.2 · block | ↳ ↳ Hypeddit | 2709–2822 |
-| 10.2 · block | ↳ ↳ ToneDen | 2824–2888 |
-| 10.2 · block | ↳ ↳ Other resolvers | 2890–2899 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 2901–2907 |
-| 10.3 | ↳ Browsers and clipboard | 2908–3438 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3439–3540 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 3541–3581 |
-| 11 | Security requirements and threat model | 3582–3862 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3584–3602 |
-| 11.2 | ↳ Secret and personal-data handling | 3603–3621 |
-| 11.3 | ↳ File and mutation safety | 3622–3649 |
-| 11.4 | ↳ Browser-extension trust boundary | 3650–3862 |
-| 12 | Privacy, lifecycle, and retention | 3863–3990 |
-| 12.1 | ↳ Data stored locally | 3865–3923 |
-| 12.2 | ↳ Data sent to third parties | 3924–3967 |
-| 12.3 | ↳ User-controlled deletion | 3968–3990 |
-| 13 | Failure behavior and current limitations | 3991–4185 |
-| 13.1 | ↳ Error isolation and reporting | 3993–4020 |
-| 13.2 | ↳ Confirmed limitations | 4021–4185 |
-| 14 | Verification, CI, and release | 4186–4422 |
-| 14.1 | ↳ Offline and live test suites | 4188–4262 |
-| 14.2 | ↳ Continuous integration and publishing | 4263–4405 |
-| 14.3 | ↳ Specification-map verification | 4406–4422 |
-| 15 | References | 4423–4461 |
-| 15.1 | ↳ Primary implementation evidence | 4425–4446 |
-| 15.2 | ↳ User and historical documentation | 4447–4461 |
+| 8.2 | ↳ JSON and CSV summary input | 2445–2517 |
+| 8.3 | ↳ URL-opening contract | 2518–2532 |
+| 9 | Authentication and authorization | 2533–2626 |
+| 9.1 | ↳ SoundCloud authentication | 2535–2578 |
+| 9.2 | ↳ Gate action consent | 2579–2609 |
+| 9.3 | ↳ YouTube desktop authorization | 2610–2626 |
+| 10 | External integrations | 2627–3588 |
+| 10.1 | ↳ SoundCloud API and media | 2629–2701 |
+| 10.2 | ↳ Link hubs and download gates | 2702–2914 |
+| 10.2 · block | ↳ ↳ Hypeddit | 2716–2829 |
+| 10.2 · block | ↳ ↳ ToneDen | 2831–2895 |
+| 10.2 · block | ↳ ↳ Other resolvers | 2897–2906 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 2908–2914 |
+| 10.3 | ↳ Browsers and clipboard | 2915–3445 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3446–3547 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 3548–3588 |
+| 11 | Security requirements and threat model | 3589–3869 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3591–3609 |
+| 11.2 | ↳ Secret and personal-data handling | 3610–3628 |
+| 11.3 | ↳ File and mutation safety | 3629–3656 |
+| 11.4 | ↳ Browser-extension trust boundary | 3657–3869 |
+| 12 | Privacy, lifecycle, and retention | 3870–3997 |
+| 12.1 | ↳ Data stored locally | 3872–3930 |
+| 12.2 | ↳ Data sent to third parties | 3931–3974 |
+| 12.3 | ↳ User-controlled deletion | 3975–3997 |
+| 13 | Failure behavior and current limitations | 3998–4192 |
+| 13.1 | ↳ Error isolation and reporting | 4000–4027 |
+| 13.2 | ↳ Confirmed limitations | 4028–4192 |
+| 14 | Verification, CI, and release | 4193–4429 |
+| 14.1 | ↳ Offline and live test suites | 4195–4269 |
+| 14.2 | ↳ Continuous integration and publishing | 4270–4412 |
+| 14.3 | ↳ Specification-map verification | 4413–4429 |
+| 15 | References | 4430–4468 |
+| 15.1 | ↳ Primary implementation evidence | 4432–4453 |
+| 15.2 | ↳ User and historical documentation | 4454–4468 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -2475,16 +2475,23 @@ filters the loaded category labels. YAML filenames raise a legacy-format error.
 returns a saved `CrateRecord` for Spotify, YouTube, YouTube Music or Tidal.
 It reads a regular local `.csv` file (UTF-8 with optional BOM, comma, semicolon or tab,
 quoted fields and embedded newlines). Limits are 8 MiB, 20,000 tracks, 65,536 header
-characters, 256 columns and 4,096 characters per consumed field. Headers select
+characters, 256 columns and 4,096 characters per ordinary metadata field. Headers select
 columns independently of order. English Exportify headers and their German,
 French, Italian and Spanish equivalents are recognized. Each row needs a title
 and a provider ID, Spotify track URI or supported HTTPS track/video URL.
 ID-only exports require additional metadata. References must agree. Only canonical
-URLs rebuilt from validated IDs are stored. Optional fields include artist names,
+provider URLs rebuilt from validated IDs are stored. Optional fields include artist names,
 album, version, ISRC, duration in milliseconds (explicit ms header) or seconds
 or clock time (Duration). Without explicit YouTube artists the service uses a
-Topic channel, an artist/title split or the channel. No provider requests, media,
-description links, preview links, account columns or full CSV paths are imported.
+Topic channel, an artist/title split or the channel. Only YouTube reads an optional
+`Description` or `Video Description` field. Descriptions over 10,000 characters or
+with disallowed controls are ignored. Offline shop classification keeps distinct
+recognized product pages as HTTPS extra links without queries or fragments.
+Unsupported paths are ignored. Categorisation uses the first link per category
+(§3.2). Only tracks without a recognized link qualify for automatic YouTube CSV
+store search. YouTube Music, Spotify and Tidal ignore both headers. Import
+makes no provider requests and stores no raw
+descriptions, preview links, account columns, media or full CSV paths.
 
 New imports use `csv:<provider>:<uuid>` and the filename stem as title. An explicit
 existing CSV source of the same provider refreshes that playlist, keeping the
