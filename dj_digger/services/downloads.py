@@ -405,7 +405,7 @@ class DownloadWorkflow:
     def attempt(self, item):
         track, url = item
         changed = False
-        token = gate_models.gate_write_possible.set(False) if self.acquire else None
+        token = gate_models.gate_write_possible.set(False)
         observation = gate_models.gate_write_observer.set(
             lambda actual: self.send("gate_write", key=track.key, fields={"url": actual or url})
         ) if self.acquire else None
@@ -428,23 +428,24 @@ class DownloadWorkflow:
         except Cancelled:
             return track, url, "cancelled", None, changed
         except Exception as exc:
-            if self.acquire:
-                if gate_models.gate_write_possible.get() and not isinstance(exc, PublishedFileUnrecorded):
-                    exc = gate_models.GateEffectUnknown(str(exc))
-                elif isinstance(exc, gate_models.GateGone) and not (
-                    url and (links_module.store_for_url(url) == "gate" or can_resolve(url))
-                ):
-                    exc = gate_models.GateUnavailable(str(exc))
+            if gate_models.gate_write_possible.get() and (
+                isinstance(exc, gate_models.GateProtocolChanged)
+                or self.acquire and not isinstance(exc, PublishedFileUnrecorded)
+            ):
+                exc = gate_models.GateEffectUnknown(str(exc))
+            elif self.acquire and isinstance(exc, gate_models.GateGone) and not (
+                url and (links_module.store_for_url(url) == "gate" or can_resolve(url))
+            ):
+                exc = gate_models.GateUnavailable(str(exc))
             return track, url, "failed", exc, changed
         finally:
-            if token is not None:
-                try:
-                    if not gate_models.gate_write_possible.get():
-                        self.send("gate_no_write", key=track.key)
-                finally:
-                    gate_models.gate_page_observer.reset(page)
-                    gate_models.gate_write_observer.reset(observation)
-                    gate_models.gate_write_possible.reset(token)
+            possible = gate_models.gate_write_possible.get()
+            gate_models.gate_write_possible.reset(token)
+            if self.acquire:
+                gate_models.gate_page_observer.reset(page)
+                gate_models.gate_write_observer.reset(observation)
+                if not possible:
+                    self.send("gate_no_write", key=track.key)
 
     def run_batch(self, items, allow_retry=True):
         items = [item for item in items if downloadable(*item)]

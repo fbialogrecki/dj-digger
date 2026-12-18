@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-18 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->5038<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->5041<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -86,35 +86,35 @@ text is never promoted into the map.
 | 9.1 | ↳ SoundCloud authentication | 2862–2905 |
 | 9.2 | ↳ Gate action consent | 2906–2936 |
 | 9.3 | ↳ YouTube desktop authorization | 2937–2953 |
-| 10 | External integrations | 2954–4096 |
+| 10 | External integrations | 2954–4099 |
 | 10.1 | ↳ SoundCloud API and media | 2956–3079 |
-| 10.2 | ↳ Link hubs and download gates | 3080–3304 |
+| 10.2 | ↳ Link hubs and download gates | 3080–3307 |
 | 10.2 · block | ↳ ↳ Hypeddit | 3094–3214 |
 | 10.2 · block | ↳ ↳ ToneDen | 3216–3280 |
 | 10.2 · block | ↳ ↳ Other resolvers | 3282–3291 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 3293–3304 |
-| 10.3 | ↳ Browsers and clipboard | 3305–3945 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3946–4051 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 4052–4096 |
-| 11 | Security requirements and threat model | 4097–4379 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4099–4117 |
-| 11.2 | ↳ Secret and personal-data handling | 4118–4136 |
-| 11.3 | ↳ File and mutation safety | 4137–4166 |
-| 11.4 | ↳ Browser-extension trust boundary | 4167–4379 |
-| 12 | Privacy, lifecycle, and retention | 4380–4535 |
-| 12.1 | ↳ Data stored locally | 4382–4441 |
-| 12.2 | ↳ Data sent to third parties | 4442–4504 |
-| 12.3 | ↳ User-controlled deletion | 4505–4535 |
-| 13 | Failure behavior and current limitations | 4536–4730 |
-| 13.1 | ↳ Error isolation and reporting | 4538–4565 |
-| 13.2 | ↳ Confirmed limitations | 4566–4730 |
-| 14 | Verification, CI, and release | 4731–4987 |
-| 14.1 | ↳ Offline and live test suites | 4733–4827 |
-| 14.2 | ↳ Continuous integration and publishing | 4828–4970 |
-| 14.3 | ↳ Specification-map verification | 4971–4987 |
-| 15 | References | 4988–5038 |
-| 15.1 | ↳ Primary implementation evidence | 4990–5020 |
-| 15.2 | ↳ User and historical documentation | 5021–5038 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 3293–3307 |
+| 10.3 | ↳ Browsers and clipboard | 3308–3948 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3949–4054 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 4055–4099 |
+| 11 | Security requirements and threat model | 4100–4382 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4102–4120 |
+| 11.2 | ↳ Secret and personal-data handling | 4121–4139 |
+| 11.3 | ↳ File and mutation safety | 4140–4169 |
+| 11.4 | ↳ Browser-extension trust boundary | 4170–4382 |
+| 12 | Privacy, lifecycle, and retention | 4383–4538 |
+| 12.1 | ↳ Data stored locally | 4385–4444 |
+| 12.2 | ↳ Data sent to third parties | 4445–4507 |
+| 12.3 | ↳ User-controlled deletion | 4508–4538 |
+| 13 | Failure behavior and current limitations | 4539–4733 |
+| 13.1 | ↳ Error isolation and reporting | 4541–4568 |
+| 13.2 | ↳ Confirmed limitations | 4569–4733 |
+| 14 | Verification, CI, and release | 4734–4990 |
+| 14.1 | ↳ Offline and live test suites | 4736–4830 |
+| 14.2 | ↳ Continuous integration and publishing | 4831–4973 |
+| 14.3 | ↳ Specification-map verification | 4974–4990 |
+| 15 | References | 4991–5041 |
+| 15.1 | ↳ Primary implementation evidence | 4993–5023 |
+| 15.2 | ↳ User and historical documentation | 5024–5041 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -3296,7 +3296,10 @@ For submissions, a transport error, a status outside 200 and explicit client
 refusals (408 is ambiguous), unreadable JSON where required, or a Hypeddit
 unlock without a boolean status or CAPTCHA yields `GateEffectUnknown`.
 Neither the ordinary nor the combined download automatically sends that row
-to the browser or repeats the submission. Droploud submits the configured email (with consent) and GateRush the configured
+to the browser or repeats the submission. Both workflows track whether the
+resolver may have sent a write. A subsequent protocol failure such as a
+missing or unsafe file URL then also ends the attempt as unconfirmed.
+Only combined acquisition records durable holds. Droploud submits the configured email (with consent) and GateRush the configured
 email and real name, each only on a gate their HTTP resolver can finish;
 Hypeddit submits the configured email only when the manifest requires it and may
 submit configured random comment text for required comment fields. Provider
