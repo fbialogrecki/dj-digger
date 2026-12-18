@@ -151,19 +151,24 @@ def _execution_failure(store: str, item: CartItem, exc: Exception) -> CartResult
 
 
 async def _cart_scope(page: Any, store: str, *, product_page: bool = False) -> CartScope | None:
-    instance = getattr(getattr(page, "context", None), "browser_instance", None)
-    if not isinstance(instance, str) or not instance or not canonical_store_url(page.url, store):
+    context = getattr(page, "context", None)
+    if context is None:
         return None
-    path = urlparse(page.url).path
+    instance = getattr(context, "browser_instance", None)
+    if not isinstance(instance, str) or not instance or not canonical_store_url(page.url, store):
+        if store == "beatport":
+            raise AddIdentityConflict("Store cart changed before Add")
+        return None
     if store == "beatport":
-        if product_page:
-            href = await page.locator(beatport.CART_LINK).first.get_attribute("href")
-            cart_url = urljoin(page.url, href or "")
-            if not canonical_store_url(cart_url, store):
-                return None
-            path = urlparse(cart_url).path
-        match = re.fullmatch(r"/cart/cart/([0-9]+)/?", path)
-        return CartScope(instance, match[1]) if match else None
+        # A counter must refer to one cart, even on a cart page reached by redirect.
+        links = page.locator(beatport.CART_LINK)
+        href = await links.first.get_attribute("href") if await links.count() == 1 else None
+        cart_url = canonical_store_url(urljoin(page.url, href), store) if href else None
+        path = urlparse(cart_url).path if cart_url else ""
+        match = re.fullmatch(r"/cart/cart/([1-9][0-9]*)/?", path)
+        if not match or (not product_page and path.rstrip("/") != urlparse(page.url).path.rstrip("/")):
+            raise AddIdentityConflict("Store cart changed before Add")
+        return CartScope(instance, match[1])
     if store != "bandcamp" or (
         not product_page and not bandcamp._same_track_url(page.url, bandcamp.BANDCAMP_CART_URL)
     ):
@@ -180,6 +185,12 @@ async def _cart_scope(page: Any, store: str, *, product_page: bool = False) -> C
     except (KeyError, TypeError, ValueError):
         return None
     return CartScope(instance, fan_id) if re.fullmatch(r"[1-9][0-9]*", fan_id) else None
+
+
+async def _inspected_scope(page: Any, store: str, present: bool) -> CartScope | None:
+    # Beatport can prove membership on the product page without visiting /cart.
+    direct = present and store == "beatport" and urlparse(page.url).path.startswith("/track/")
+    return await _cart_scope(page, store, product_page=direct)
 
 
 ClickObserver = Callable[[CartItem, CartScope | None], None]
@@ -416,8 +427,7 @@ class CartBrowserSession:
                     item = await bandcamp._resolve_cart_item_async(
                         page, request.track, store, url, cancel
                     )
-                if not item.already_in_cart:
-                    item = replace(item, scope=await _cart_scope(page, store))
+                item = replace(item, scope=await _inspected_scope(page, store, item.already_in_cart))
             except ProductUnavailable as exc:
                 if store == "beatport":
                     return _beatport_fallback(request, label, url), page
@@ -524,12 +534,13 @@ class CartBrowserSession:
             if isinstance(current, CartResult):
                 return current, 0
             present = await bandcamp._cart_contains_async(page, current, cancel)
-            scope = await _cart_scope(page, store, product_page=present and store == "beatport"
-                                      and urlparse(page.url).path.startswith("/track/"))
+            scope = await _inspected_scope(page, store, present)
             if item.scope is not None and scope != item.scope:
                 raise AddIdentityConflict("Store cart changed after preflight")
             if present:
                 return CartResult(item.track_key, item.track_label, store, "already_in_cart"), 0
+            if item.already_in_cart:
+                raise AddIdentityConflict("Store cart changed after preflight")
             ready = await bandcamp._revalidated(
                 page, current, cancel, "product identity or price changed after cart inspection"
             )

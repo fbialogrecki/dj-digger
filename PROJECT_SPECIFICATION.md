@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-04 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->4500<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->4503<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -53,68 +53,68 @@ text is never promoted into the map.
 | 2 | Product purpose and execution modes | 163–218 |
 | 2.1 | ↳ Problem and product boundary | 165–185 |
 | 2.2 | ↳ Execution modes | 186–218 |
-| 3 | User-visible capabilities | 219–1791 |
+| 3 | User-visible capabilities | 219–1794 |
 | 3.1 | ↳ Track collection | 221–253 |
 | 3.2 | ↳ Link classification and exports | 254–274 |
 | 3.3 | ↳ Track statuses | 275–304 |
 | 3.4 | ↳ Audio preview | 305–514 |
 | 3.5 | ↳ Downloads and local-file matching | 515–689 |
-| 3.6 | ↳ Store purchase assistance | 690–854 |
-| 3.7 | ↳ Local library, analysis and audio export | 855–1111 |
-| 3.8 | ↳ Qt Quick desktop | 1112–1791 |
-| 4 | System context and data flow | 1792–1838 |
-| 4.1 | ↳ Context diagram | 1794–1820 |
-| 4.2 | ↳ Collection-to-library flow | 1821–1838 |
-| 5 | Repository layout and component ownership | 1839–1933 |
-| 5.1 | ↳ Entry, orchestration, and models | 1841–1852 |
-| 5.2 | ↳ Network and external-system adapters | 1853–1886 |
-| 5.3 | ↳ Persistence, local media, and UI | 1887–1933 |
-| 6 | Runtime architecture and environments | 1934–2173 |
-| 6.1 | ↳ Runtime and dependencies | 1936–1964 |
-| 6.2 | ↳ Concurrency and lifecycle | 1965–2120 |
-| 6.3 | ↳ Local paths and environment variables | 2121–2173 |
-| 7 | Data model and persistence | 2174–2400 |
-| 7.1 | ↳ Domain objects and identity | 2176–2213 |
-| 7.2 | ↳ SQLite schema and invariants | 2214–2300 |
-| 7.3 | ↳ Crate persistence and deletion | 2301–2333 |
-| 7.4 | ↳ Configuration and credential stores | 2334–2400 |
-| 8 | Public interfaces and contracts | 2401–2556 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2403–2468 |
-| 8.2 | ↳ JSON and CSV summary input | 2469–2541 |
-| 8.3 | ↳ URL-opening contract | 2542–2556 |
-| 9 | Authentication and authorization | 2557–2650 |
-| 9.1 | ↳ SoundCloud authentication | 2559–2602 |
-| 9.2 | ↳ Gate action consent | 2603–2633 |
-| 9.3 | ↳ YouTube desktop authorization | 2634–2650 |
-| 10 | External integrations | 2651–3617 |
-| 10.1 | ↳ SoundCloud API and media | 2653–2725 |
-| 10.2 | ↳ Link hubs and download gates | 2726–2938 |
-| 10.2 · block | ↳ ↳ Hypeddit | 2740–2853 |
-| 10.2 · block | ↳ ↳ ToneDen | 2855–2919 |
-| 10.2 · block | ↳ ↳ Other resolvers | 2921–2930 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 2932–2938 |
-| 10.3 | ↳ Browsers and clipboard | 2939–3474 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3475–3576 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 3577–3617 |
-| 11 | Security requirements and threat model | 3618–3898 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3620–3638 |
-| 11.2 | ↳ Secret and personal-data handling | 3639–3657 |
-| 11.3 | ↳ File and mutation safety | 3658–3685 |
-| 11.4 | ↳ Browser-extension trust boundary | 3686–3898 |
-| 12 | Privacy, lifecycle, and retention | 3899–4026 |
-| 12.1 | ↳ Data stored locally | 3901–3959 |
-| 12.2 | ↳ Data sent to third parties | 3960–4003 |
-| 12.3 | ↳ User-controlled deletion | 4004–4026 |
-| 13 | Failure behavior and current limitations | 4027–4221 |
-| 13.1 | ↳ Error isolation and reporting | 4029–4056 |
-| 13.2 | ↳ Confirmed limitations | 4057–4221 |
-| 14 | Verification, CI, and release | 4222–4461 |
-| 14.1 | ↳ Offline and live test suites | 4224–4301 |
-| 14.2 | ↳ Continuous integration and publishing | 4302–4444 |
-| 14.3 | ↳ Specification-map verification | 4445–4461 |
-| 15 | References | 4462–4500 |
-| 15.1 | ↳ Primary implementation evidence | 4464–4485 |
-| 15.2 | ↳ User and historical documentation | 4486–4500 |
+| 3.6 | ↳ Store purchase assistance | 690–857 |
+| 3.7 | ↳ Local library, analysis and audio export | 858–1114 |
+| 3.8 | ↳ Qt Quick desktop | 1115–1794 |
+| 4 | System context and data flow | 1795–1841 |
+| 4.1 | ↳ Context diagram | 1797–1823 |
+| 4.2 | ↳ Collection-to-library flow | 1824–1841 |
+| 5 | Repository layout and component ownership | 1842–1936 |
+| 5.1 | ↳ Entry, orchestration, and models | 1844–1855 |
+| 5.2 | ↳ Network and external-system adapters | 1856–1889 |
+| 5.3 | ↳ Persistence, local media, and UI | 1890–1936 |
+| 6 | Runtime architecture and environments | 1937–2176 |
+| 6.1 | ↳ Runtime and dependencies | 1939–1967 |
+| 6.2 | ↳ Concurrency and lifecycle | 1968–2123 |
+| 6.3 | ↳ Local paths and environment variables | 2124–2176 |
+| 7 | Data model and persistence | 2177–2403 |
+| 7.1 | ↳ Domain objects and identity | 2179–2216 |
+| 7.2 | ↳ SQLite schema and invariants | 2217–2303 |
+| 7.3 | ↳ Crate persistence and deletion | 2304–2336 |
+| 7.4 | ↳ Configuration and credential stores | 2337–2403 |
+| 8 | Public interfaces and contracts | 2404–2559 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2406–2471 |
+| 8.2 | ↳ JSON and CSV summary input | 2472–2544 |
+| 8.3 | ↳ URL-opening contract | 2545–2559 |
+| 9 | Authentication and authorization | 2560–2653 |
+| 9.1 | ↳ SoundCloud authentication | 2562–2605 |
+| 9.2 | ↳ Gate action consent | 2606–2636 |
+| 9.3 | ↳ YouTube desktop authorization | 2637–2653 |
+| 10 | External integrations | 2654–3620 |
+| 10.1 | ↳ SoundCloud API and media | 2656–2728 |
+| 10.2 | ↳ Link hubs and download gates | 2729–2941 |
+| 10.2 · block | ↳ ↳ Hypeddit | 2743–2856 |
+| 10.2 · block | ↳ ↳ ToneDen | 2858–2922 |
+| 10.2 · block | ↳ ↳ Other resolvers | 2924–2933 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 2935–2941 |
+| 10.3 | ↳ Browsers and clipboard | 2942–3477 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3478–3579 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 3580–3620 |
+| 11 | Security requirements and threat model | 3621–3901 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3623–3641 |
+| 11.2 | ↳ Secret and personal-data handling | 3642–3660 |
+| 11.3 | ↳ File and mutation safety | 3661–3688 |
+| 11.4 | ↳ Browser-extension trust boundary | 3689–3901 |
+| 12 | Privacy, lifecycle, and retention | 3902–4029 |
+| 12.1 | ↳ Data stored locally | 3904–3962 |
+| 12.2 | ↳ Data sent to third parties | 3963–4006 |
+| 12.3 | ↳ User-controlled deletion | 4007–4029 |
+| 13 | Failure behavior and current limitations | 4030–4224 |
+| 13.1 | ↳ Error isolation and reporting | 4032–4059 |
+| 13.2 | ↳ Confirmed limitations | 4060–4224 |
+| 14 | Verification, CI, and release | 4225–4464 |
+| 14.1 | ↳ Offline and live test suites | 4227–4304 |
+| 14.2 | ↳ Continuous integration and publishing | 4305–4447 |
+| 14.3 | ↳ Specification-map verification | 4448–4464 |
+| 15 | References | 4465–4503 |
+| 15.1 | ↳ Primary implementation evidence | 4467–4488 |
+| 15.2 | ↳ User and historical documentation | 4489–4503 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -773,7 +773,10 @@ is one, with artist/title metadata otherwise.
 Before each mutation the exact track page is reloaded and its identity and
 quote are compared with the preflight snapshot. The Add step checks the current
 product and offer again before clicking. The browser instance and any proven
-Beatport cart ID or Bandcamp fan ID stay in memory. A changed or lost identity
+Beatport cart ID or Bandcamp fan ID stay in memory. A connected Beatport
+session requires a unique cart link with a positive numeric ID matching the
+cart page, including during verification. A product already in the cart at
+preflight cannot be added if it later disappears. A changed or lost identity
 between preflight, cart inspection and the product page blocks Add. After
 dispatch, verification by counter or cart contents must still match that
 identity. A mismatch leaves the Add unconfirmed and the combined job keeps
