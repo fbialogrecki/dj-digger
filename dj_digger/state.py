@@ -14,7 +14,7 @@ import threading
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-from .db import database
+from .db import UndoScope, database
 from .models import GOT, NEW, OPENED, PLAYED, SKIP, STATUSES
 
 
@@ -35,6 +35,7 @@ class Decision:
     skipped: bool
     revision: int = field(compare=False)
     previous: "Decision | None" = field(default=None, compare=False)
+    origin: UndoScope | None = field(default=None, compare=False)
 
 
 @dataclass(frozen=True)
@@ -91,8 +92,9 @@ class TrackState:
 
     def _decision(self, key, scope):
         scope = self.db.scope_for(scope)
+        skipped = self.db.is_skipped(scope, key)
         return Decision(key, scope, self._statuses.get(key, NEW), self._files.get(key),
-                        key in self._manual, self.db.is_skipped(scope, key), self._revisions.get(key, 0))
+                        key in self._manual, skipped, self._revisions.get(key, 0))
 
     def _commit(self, decisions, *, expected_crate=None):
         if decisions and not self.db.apply_decisions(decisions, expected_crate=expected_crate):
@@ -134,6 +136,8 @@ class TrackState:
                     item = replace(current, status=status, skipped=False)
                 else:
                     item = replace(current, status=status, path=None, skipped=False)
+                if current.skipped and not item.skipped and current.scope.startswith("csv:"):
+                    item = replace(item, origin=self.db.undo_scope(current.scope))
                 decisions.append(replace(item, previous=current))
             return self._commit(decisions, expected_crate=expected_crate)
 

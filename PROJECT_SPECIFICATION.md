@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-18 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->4941<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->4945<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -101,20 +101,20 @@ text is never promoted into the map.
 | 11.2 | ↳ Secret and personal-data handling | 4027–4045 |
 | 11.3 | ↳ File and mutation safety | 4046–4073 |
 | 11.4 | ↳ Browser-extension trust boundary | 4074–4286 |
-| 12 | Privacy, lifecycle, and retention | 4287–4438 |
+| 12 | Privacy, lifecycle, and retention | 4287–4442 |
 | 12.1 | ↳ Data stored locally | 4289–4348 |
 | 12.2 | ↳ Data sent to third parties | 4349–4411 |
-| 12.3 | ↳ User-controlled deletion | 4412–4438 |
-| 13 | Failure behavior and current limitations | 4439–4633 |
-| 13.1 | ↳ Error isolation and reporting | 4441–4468 |
-| 13.2 | ↳ Confirmed limitations | 4469–4633 |
-| 14 | Verification, CI, and release | 4634–4890 |
-| 14.1 | ↳ Offline and live test suites | 4636–4730 |
-| 14.2 | ↳ Continuous integration and publishing | 4731–4873 |
-| 14.3 | ↳ Specification-map verification | 4874–4890 |
-| 15 | References | 4891–4941 |
-| 15.1 | ↳ Primary implementation evidence | 4893–4923 |
-| 15.2 | ↳ User and historical documentation | 4924–4941 |
+| 12.3 | ↳ User-controlled deletion | 4412–4442 |
+| 13 | Failure behavior and current limitations | 4443–4637 |
+| 13.1 | ↳ Error isolation and reporting | 4445–4472 |
+| 13.2 | ↳ Confirmed limitations | 4473–4637 |
+| 14 | Verification, CI, and release | 4638–4894 |
+| 14.1 | ↳ Offline and live test suites | 4640–4734 |
+| 14.2 | ↳ Continuous integration and publishing | 4735–4877 |
+| 14.3 | ↳ Specification-map verification | 4878–4894 |
+| 15 | References | 4895–4945 |
+| 15.1 | ↳ Primary implementation evidence | 4897–4927 |
+| 15.2 | ↳ User and historical documentation | 4928–4945 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -4420,7 +4420,11 @@ also clears its session overlay. A provider CSV list with skips retains its sour
 and a SHA-256 digest of the provider and ordered input keys, including locally
 removed rows and excluding local additions. No path, title or additional track
 metadata is retained in the recovery table. Restoring that scope or clearing
-its last skip removes the recovery entry.
+its last skip removes the recovery entry. If a pending undo can reinstate
+a cleared CSV skip, deletion keeps the digest of the last saved membership
+in memory for the lifetime of that undo history. Undoing the clearance after
+deletion restores the recovery entry and skip in one transaction. Reimport
+still requires an explicit recovery choice.
 
 `dj-digger browser unregister` (and Disconnect browsers in the desktop)
 removes the host manifests and registry keys; the extension is removed by the user

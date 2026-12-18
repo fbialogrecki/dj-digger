@@ -1,4 +1,6 @@
+import sqlite3
 import threading
+from contextlib import closing
 
 import pytest
 
@@ -351,3 +353,28 @@ def test_youtube_csv_description_limits_and_refresh(db, tmp_path):
     ]
     path.write_text(header + links + " " + "x" * 10000)
     assert not import_playlist_csv(db, path, "youtube", target=saved.source).tracks[0].extra_links
+
+
+def test_undo_after_delete_recovers_only_the_last_csv_membership(tmp_path):
+    state = TrackState(tmp_path / "db")
+    db = state.db
+    path = tmp_path / "list.csv"
+    path.write_text("ID,Title\n1,A")
+    crate = import_playlist_csv(db, path, "tidal")
+    state.set("tidal:1", "skip", crate.scope)
+    change = state.set("tidal:1", "new", crate.scope)
+    newer = "ID,Title\n2,B\n1,A"
+    path.write_text(newer)
+    import_playlist_csv(db, path, "tidal", target=crate.source)
+    db.delete_crate(crate.source)
+    with closing(sqlite3.connect(state.path)) as conn:
+        assert not conn.execute("SELECT * FROM csv_skip_recovery").fetchall()
+    assert state.undo(change)
+    db.close()
+    state = TrackState(tmp_path / "db")
+    path.write_text("ID,Title\n1,A")
+    assert import_playlist_csv(state.db, path, "tidal", offer_recovery=True).scope != crate.scope
+    path.write_text(newer)
+    pending = import_playlist_csv(state.db, path, "tidal", offer_recovery=True)
+    restored = pending.finish(state.db, {"restore": crate.source})
+    assert state.get("tidal:1", restored.scope) == "skip"
