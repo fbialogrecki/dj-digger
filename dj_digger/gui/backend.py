@@ -118,6 +118,7 @@ class Backend(ProviderImports, StoreSearch):
         self.started_at = 0
         self.play_stopped = 0
         self.playback = None
+        self.playback_id = None
         self.play_loading = False
         self.play_queue = None
         self.queue_token = None
@@ -2740,6 +2741,7 @@ class Backend(ProviderImports, StoreSearch):
                                 attempt[0], type(exc).__name__, time.monotonic() - requested)
                 raise
             if attempt is not None:
+                self.playback_id = uuid4().hex
                 self.playback_started(attempt, source, replay=replay)
             else:
                 self.confirm_start()
@@ -2957,6 +2959,7 @@ class Backend(ProviderImports, StoreSearch):
                     return
                 finally:
                     self.playback_ended(reason)
+                self.playback_id = uuid4().hex
                 prepared.source = None
                 self.play_queue = None
                 if generation != self.play_generation or self.closing:
@@ -3073,6 +3076,8 @@ class Backend(ProviderImports, StoreSearch):
         if self.browser_default_art:
             state['defaultArtwork'] = self.browser_default_art
         if p.loaded:
+            if self.playback_id:
+                state['playbackId'] = self.playback_id
             track, key = p.loaded.track, p.loaded.track.key
             shown = self.now_playing if self.now_playing.get('key') == key else {}
             state.update(title=shown.get('name') or track.title or track.label, artist=shown.get('artist', track.artist or ''),
@@ -3190,6 +3195,8 @@ class Backend(ProviderImports, StoreSearch):
         elif op in ('prev', 'next'):
             await self.action_step({'direction': -1 if op == 'prev' else 1})
         elif op == 'seek':
+            if 'playbackId' in values and (not self.playback_id or values['playbackId'] != self.playback_id):
+                return
             await self.action_transport({'operation': 'seek', 'value': values['fraction'] * player.duration})
 
     def publish_now_playing(self, track=None):
@@ -3340,25 +3347,28 @@ class Backend(ProviderImports, StoreSearch):
 
     async def apply_seek(self, operation, value):
         """Serve the newest seek; nudges that pile up behind it add together."""
+        player = self.services.player
+        loaded, playback_id = player.loaded, self.playback_id
         pending = self.seek_request
-        if operation == 'nudge' and pending is not None:
-            self.seek_request = (pending[0], pending[1] + value)
-        else:
-            self.seek_request = (operation, value)
+        if operation == 'nudge' and pending and pending[2] is loaded and pending[3] == playback_id:
+            operation, value = pending[0], pending[1] + value
+        self.seek_request = (operation, value, loaded, playback_id)
         if self.seeking:
             return
         self.seeking = True
         try:
-            player = self.services.player
             while self.seek_request is not None:
-                operation, value = self.seek_request
+                operation, value, loaded, playback_id = self.seek_request
                 self.seek_request = None
-                if operation == 'seek':
-                    await self.player_call(player.seek, max(0, min(value, player.duration)))
-                else:
-                    await self.player_call(player.nudge, value)
-                self.seeks += 1
-                self.publish_audio()
+                async with self.player_lock:
+                    if loaded is not player.loaded or playback_id != self.playback_id:
+                        continue
+                    if operation == 'seek':
+                        await self.io(player.seek, max(0, min(value, player.duration)))
+                    else:
+                        await self.io(player.nudge, value)
+                    self.seeks += 1
+                    self.publish_audio()
         finally:
             self.seeking = False
 

@@ -551,6 +551,7 @@ function playerState(a) {
     colors, dark: a.dark === true,
     jobs: jobState(a.jobs),
     needs: count(a.needs, 999),
+    ...(typeof a.playbackId === "string" && /^[a-f0-9]{32}$/.test(a.playbackId) ? { playbackId: a.playbackId } : {}),
     ...(typeof a.skipToken === "string" && /^[a-f0-9]{32}$/.test(a.skipToken) ? { skipToken: a.skipToken } : {}),
     ...(typeof a.skippedToken === "string" && /^[a-f0-9]{32}$/.test(a.skippedToken) ? { skippedToken: a.skippedToken } : {}),
   };
@@ -750,6 +751,7 @@ api.runtime.onMessage.addListener((m, sender, reply) => {
     return;
   }
   if (sender.url !== api.runtime.getURL("popup.html") || (sender.frameId !== undefined && sender.frameId !== 0)) return;
+  if ("playbackId" in m && (m.op !== "seek" || !desktop?.playbackId || m.playbackId !== desktop.playbackId)) return;
   if (m.op === "page" || m.op === "import") {
     const target = importTarget(m.url);
     const kind = isPlaylist(target) || target?.kind === "profile" ? target.kind : null;
@@ -779,6 +781,7 @@ api.runtime.onMessage.addListener((m, sender, reply) => {
   }
   if (m.op === "launch") return beginDesktopAction(null, reply);
   const c = command(m);
+  if (c && "playbackId" in m) c.playbackId = m.playbackId;
   if (c) send({ event: "player.command", ...c });
 });
 // Two entries: "page" is shown only where no link is under the pointer, so they never appear together.
@@ -886,7 +889,8 @@ function onMessage(m) {
     const startedAt = Number.isSafeInteger(m.args?.startedAt) && m.args.startedAt > 0 ? m.args.startedAt : 0;
     const mutualPause = m.args?.mutualPause === true;
     const sameStart = desktop?.playing && desktop.startedAt === startedAt && desktop.mutualPause === mutualPause;
-    desktop = { instance, jobs: state.jobs, playing: state.playing, skipToken: state.skipToken, startedAt, mutualPause,
+    desktop = { instance, jobs: state.jobs, playing: state.playing, playbackId: state.playbackId,
+      skipToken: state.skipToken, startedAt, mutualPause,
       pausing: sameStart && desktop.pausing };
     setPlayer(state);
     if (!sameStart && state.playing) quiet(reconcilePlayback());

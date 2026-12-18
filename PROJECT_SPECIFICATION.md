@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-18 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->4873<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->4888<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -53,7 +53,7 @@ text is never promoted into the map.
 | 2 | Product purpose and execution modes | 161–224 |
 | 2.1 | ↳ Problem and product boundary | 163–189 |
 | 2.2 | ↳ Execution modes | 190–224 |
-| 3 | User-visible capabilities | 225–2018 |
+| 3 | User-visible capabilities | 225–2021 |
 | 3.1 | ↳ Track collection | 227–259 |
 | 3.2 | ↳ Link classification and exports | 260–280 |
 | 3.3 | ↳ Track statuses | 281–310 |
@@ -61,60 +61,60 @@ text is never promoted into the map.
 | 3.5 | ↳ Downloads and local-file matching | 534–713 |
 | 3.6 | ↳ Store purchase assistance | 714–893 |
 | 3.7 | ↳ Local library, analysis and audio export | 894–1224 |
-| 3.8 | ↳ Qt Quick desktop | 1225–2018 |
-| 4 | System context and data flow | 2019–2067 |
-| 4.1 | ↳ Context diagram | 2021–2048 |
-| 4.2 | ↳ Collection-to-library flow | 2049–2067 |
-| 5 | Repository layout and component ownership | 2068–2174 |
-| 5.1 | ↳ Entry, orchestration, and models | 2070–2085 |
-| 5.2 | ↳ Network and external-system adapters | 2086–2125 |
-| 5.3 | ↳ Persistence, local media, and UI | 2126–2174 |
-| 6 | Runtime architecture and environments | 2175–2414 |
-| 6.1 | ↳ Runtime and dependencies | 2177–2205 |
-| 6.2 | ↳ Concurrency and lifecycle | 2206–2361 |
-| 6.3 | ↳ Local paths and environment variables | 2362–2414 |
-| 7 | Data model and persistence | 2415–2645 |
-| 7.1 | ↳ Domain objects and identity | 2417–2454 |
-| 7.2 | ↳ SQLite schema and invariants | 2455–2541 |
-| 7.3 | ↳ Crate persistence and deletion | 2542–2574 |
-| 7.4 | ↳ Configuration and credential stores | 2575–2645 |
-| 8 | Public interfaces and contracts | 2646–2814 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2648–2713 |
-| 8.2 | ↳ JSON and CSV summary input | 2714–2799 |
-| 8.3 | ↳ URL-opening contract | 2800–2814 |
-| 9 | Authentication and authorization | 2815–2908 |
-| 9.1 | ↳ SoundCloud authentication | 2817–2860 |
-| 9.2 | ↳ Gate action consent | 2861–2891 |
-| 9.3 | ↳ YouTube desktop authorization | 2892–2908 |
-| 10 | External integrations | 2909–3946 |
-| 10.1 | ↳ SoundCloud API and media | 2911–3022 |
-| 10.2 | ↳ Link hubs and download gates | 3023–3235 |
-| 10.2 · block | ↳ ↳ Hypeddit | 3037–3150 |
-| 10.2 · block | ↳ ↳ ToneDen | 3152–3216 |
-| 10.2 · block | ↳ ↳ Other resolvers | 3218–3227 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 3229–3235 |
-| 10.3 | ↳ Browsers and clipboard | 3236–3799 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3800–3901 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 3902–3946 |
-| 11 | Security requirements and threat model | 3947–4227 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3949–3967 |
-| 11.2 | ↳ Secret and personal-data handling | 3968–3986 |
-| 11.3 | ↳ File and mutation safety | 3987–4014 |
-| 11.4 | ↳ Browser-extension trust boundary | 4015–4227 |
-| 12 | Privacy, lifecycle, and retention | 4228–4379 |
-| 12.1 | ↳ Data stored locally | 4230–4289 |
-| 12.2 | ↳ Data sent to third parties | 4290–4352 |
-| 12.3 | ↳ User-controlled deletion | 4353–4379 |
-| 13 | Failure behavior and current limitations | 4380–4574 |
-| 13.1 | ↳ Error isolation and reporting | 4382–4409 |
-| 13.2 | ↳ Confirmed limitations | 4410–4574 |
-| 14 | Verification, CI, and release | 4575–4822 |
-| 14.1 | ↳ Offline and live test suites | 4577–4662 |
-| 14.2 | ↳ Continuous integration and publishing | 4663–4805 |
-| 14.3 | ↳ Specification-map verification | 4806–4822 |
-| 15 | References | 4823–4873 |
-| 15.1 | ↳ Primary implementation evidence | 4825–4855 |
-| 15.2 | ↳ User and historical documentation | 4856–4873 |
+| 3.8 | ↳ Qt Quick desktop | 1225–2021 |
+| 4 | System context and data flow | 2022–2070 |
+| 4.1 | ↳ Context diagram | 2024–2051 |
+| 4.2 | ↳ Collection-to-library flow | 2052–2070 |
+| 5 | Repository layout and component ownership | 2071–2177 |
+| 5.1 | ↳ Entry, orchestration, and models | 2073–2088 |
+| 5.2 | ↳ Network and external-system adapters | 2089–2128 |
+| 5.3 | ↳ Persistence, local media, and UI | 2129–2177 |
+| 6 | Runtime architecture and environments | 2178–2417 |
+| 6.1 | ↳ Runtime and dependencies | 2180–2208 |
+| 6.2 | ↳ Concurrency and lifecycle | 2209–2364 |
+| 6.3 | ↳ Local paths and environment variables | 2365–2417 |
+| 7 | Data model and persistence | 2418–2648 |
+| 7.1 | ↳ Domain objects and identity | 2420–2457 |
+| 7.2 | ↳ SQLite schema and invariants | 2458–2544 |
+| 7.3 | ↳ Crate persistence and deletion | 2545–2577 |
+| 7.4 | ↳ Configuration and credential stores | 2578–2648 |
+| 8 | Public interfaces and contracts | 2649–2817 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2651–2716 |
+| 8.2 | ↳ JSON and CSV summary input | 2717–2802 |
+| 8.3 | ↳ URL-opening contract | 2803–2817 |
+| 9 | Authentication and authorization | 2818–2911 |
+| 9.1 | ↳ SoundCloud authentication | 2820–2863 |
+| 9.2 | ↳ Gate action consent | 2864–2894 |
+| 9.3 | ↳ YouTube desktop authorization | 2895–2911 |
+| 10 | External integrations | 2912–3961 |
+| 10.1 | ↳ SoundCloud API and media | 2914–3025 |
+| 10.2 | ↳ Link hubs and download gates | 3026–3238 |
+| 10.2 · block | ↳ ↳ Hypeddit | 3040–3153 |
+| 10.2 · block | ↳ ↳ ToneDen | 3155–3219 |
+| 10.2 · block | ↳ ↳ Other resolvers | 3221–3230 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 3232–3238 |
+| 10.3 | ↳ Browsers and clipboard | 3239–3814 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3815–3916 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 3917–3961 |
+| 11 | Security requirements and threat model | 3962–4242 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3964–3982 |
+| 11.2 | ↳ Secret and personal-data handling | 3983–4001 |
+| 11.3 | ↳ File and mutation safety | 4002–4029 |
+| 11.4 | ↳ Browser-extension trust boundary | 4030–4242 |
+| 12 | Privacy, lifecycle, and retention | 4243–4394 |
+| 12.1 | ↳ Data stored locally | 4245–4304 |
+| 12.2 | ↳ Data sent to third parties | 4305–4367 |
+| 12.3 | ↳ User-controlled deletion | 4368–4394 |
+| 13 | Failure behavior and current limitations | 4395–4589 |
+| 13.1 | ↳ Error isolation and reporting | 4397–4424 |
+| 13.2 | ↳ Confirmed limitations | 4425–4589 |
+| 14 | Verification, CI, and release | 4590–4837 |
+| 14.1 | ↳ Offline and live test suites | 4592–4677 |
+| 14.2 | ↳ Continuous integration and publishing | 4678–4820 |
+| 14.3 | ↳ Specification-map verification | 4821–4837 |
+| 15 | References | 4838–4888 |
+| 15.1 | ↳ Primary implementation evidence | 4840–4870 |
+| 15.2 | ↳ User and historical documentation | 4871–4888 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -1646,7 +1646,10 @@ cursor. The 25 ms position snapshots carry only key, title, state, position and 
 notify audio bindings alone. Dragging on the waveform shows the pointer's time and sends one seek on
 release; the target stays displayed until the backend confirms the position or 1.5 s pass. Play/pause
 and seeks publish a snapshot as soon as they are applied; seeks arriving faster than the decoder serves
-them collapse to the newest, and nudges queued behind one add up.
+them collapse to the newest, and nudges queued behind one add up. The backend
+coalesces requests only within the same playback. It checks the loaded object
+and playback identifier again under the player lock before applying each seek
+or nudge, including those from the desktop and older extensions.
 Dialogs size to their content, sit on the elevated surface with a title one step above the body text, and place normal-sized buttons on the right (OK primary, Cancel secondary); Cancel and Close use the application catalog rather than the Qt base translation, which the frozen bundle does not carry. Forms use choice lists for enumerated values,
 numeric validators, framed multi-line editors, labelled checkboxes, inline
 folder/file pickers and a read-only view for logs and plans (in the UI font, which falls back for emoji); the
@@ -3485,7 +3488,19 @@ manifest entry is involved.
 Playback and gate commands use `{event: "player.command", op, ...}`.
 `link.py` validates `prev`, `toggle`, `next`, `cancel`, `seek {fraction}` (0–1)
 and `gates {choice: "open"|"skip"}`, then dispatches them on the desktop backend
-loop. Transport requires a loaded track. A gate choice answers the visible
+loop. Transport requires a loaded track. The desktop publishes an opaque
+`playbackId` of 32 random lowercase hexadecimal characters in `player.state`
+for each load or fresh playback session, including duplicate entries and
+sources without Skip. Pause, resume, seeking and queue token renewal preserve
+it. Only a desktop `seek` from the extension popup may carry this optional
+identifier. The background worker checks it against the latest desktop state,
+the native link validates its format, and the backend rejects stale requests
+before coalescing. A malformed or mismatched identifier never falls back to
+an unscoped seek. Older clients may omit it, in which case the backend binds
+the seek to the playback loaded at dispatch. SoundCloud tab commands use
+their own target independently.
+
+A gate choice answers the visible
 "Gates need you" question. For a structured job the background worker accepts
 `{op: "cancel", operationId}` only for the matching running, cancellable job.
 The native event carries this same 32-character lowercase hexadecimal
@@ -3519,7 +3534,7 @@ Skip does the desktop echo its original token as optional `player.state`
 field `skippedToken`. Later snapshots retain just that latest receipt in
 memory, including after the queue ends. The worker validates the same
 32 lowercase hex format for `djdPlayer`. Only `skipToken` authorizes a
-command. Dispatch and token expiry do not confirm a write.
+Skip command. Dispatch and token expiry do not confirm a write.
 
 The relay advertises `canLaunch` with `app-offline`. The background sends
 `desktop.launch` only in response to the user's Open or Import action. The relay
@@ -4184,7 +4199,7 @@ Python caller, enforces its own limits, whatever the application sends:
   10⁶ s, `at` a non-negative number, `seed` a non-negative 32-bit integer,
   `jobs.done`/`jobs.total` non-negative safe integers, `needs` 0–999, `artwork` and optional `defaultArtwork` only a
   `data:image/jpeg` or `png` base64 URL up to 48 KB, `colors` four `#rrggbb`; anything
-  else falls back to empty, with the optional validated queue token), kept in `storage.session` as `djdPlayer` (set to `null` on
+  else falls back to empty, with optional validated queue and playback identifiers), kept in `storage.session` as `djdPlayer` (set to `null` on
   `app-offline` and when the native port drops, which also clears the badge and hides
   the menu) and read by the panel; it is never sent to the network.
 - **SoundCloud import button and footer waveform.** The static `soundcloud.js` runs in the top frame's
