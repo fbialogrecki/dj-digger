@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-18 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->4847<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->4868<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -53,7 +53,7 @@ text is never promoted into the map.
 | 2 | Product purpose and execution modes | 161–224 |
 | 2.1 | ↳ Problem and product boundary | 163–189 |
 | 2.2 | ↳ Execution modes | 190–224 |
-| 3 | User-visible capabilities | 225–2013 |
+| 3 | User-visible capabilities | 225–2018 |
 | 3.1 | ↳ Track collection | 227–259 |
 | 3.2 | ↳ Link classification and exports | 260–280 |
 | 3.3 | ↳ Track statuses | 281–310 |
@@ -61,60 +61,60 @@ text is never promoted into the map.
 | 3.5 | ↳ Downloads and local-file matching | 534–713 |
 | 3.6 | ↳ Store purchase assistance | 714–893 |
 | 3.7 | ↳ Local library, analysis and audio export | 894–1224 |
-| 3.8 | ↳ Qt Quick desktop | 1225–2013 |
-| 4 | System context and data flow | 2014–2062 |
-| 4.1 | ↳ Context diagram | 2016–2043 |
-| 4.2 | ↳ Collection-to-library flow | 2044–2062 |
-| 5 | Repository layout and component ownership | 2063–2169 |
-| 5.1 | ↳ Entry, orchestration, and models | 2065–2080 |
-| 5.2 | ↳ Network and external-system adapters | 2081–2120 |
-| 5.3 | ↳ Persistence, local media, and UI | 2121–2169 |
-| 6 | Runtime architecture and environments | 2170–2409 |
-| 6.1 | ↳ Runtime and dependencies | 2172–2200 |
-| 6.2 | ↳ Concurrency and lifecycle | 2201–2356 |
-| 6.3 | ↳ Local paths and environment variables | 2357–2409 |
-| 7 | Data model and persistence | 2410–2640 |
-| 7.1 | ↳ Domain objects and identity | 2412–2449 |
-| 7.2 | ↳ SQLite schema and invariants | 2450–2536 |
-| 7.3 | ↳ Crate persistence and deletion | 2537–2569 |
-| 7.4 | ↳ Configuration and credential stores | 2570–2640 |
-| 8 | Public interfaces and contracts | 2641–2809 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2643–2708 |
-| 8.2 | ↳ JSON and CSV summary input | 2709–2794 |
-| 8.3 | ↳ URL-opening contract | 2795–2809 |
-| 9 | Authentication and authorization | 2810–2903 |
-| 9.1 | ↳ SoundCloud authentication | 2812–2855 |
-| 9.2 | ↳ Gate action consent | 2856–2886 |
-| 9.3 | ↳ YouTube desktop authorization | 2887–2903 |
-| 10 | External integrations | 2904–3916 |
-| 10.1 | ↳ SoundCloud API and media | 2906–2982 |
-| 10.2 | ↳ Link hubs and download gates | 2983–3195 |
-| 10.2 · block | ↳ ↳ Hypeddit | 2997–3110 |
-| 10.2 · block | ↳ ↳ ToneDen | 3112–3176 |
-| 10.2 · block | ↳ ↳ Other resolvers | 3178–3187 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 3189–3195 |
-| 10.3 | ↳ Browsers and clipboard | 3196–3769 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3770–3871 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 3872–3916 |
-| 11 | Security requirements and threat model | 3917–4197 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3919–3937 |
-| 11.2 | ↳ Secret and personal-data handling | 3938–3956 |
-| 11.3 | ↳ File and mutation safety | 3957–3984 |
-| 11.4 | ↳ Browser-extension trust boundary | 3985–4197 |
-| 12 | Privacy, lifecycle, and retention | 4198–4349 |
-| 12.1 | ↳ Data stored locally | 4200–4259 |
-| 12.2 | ↳ Data sent to third parties | 4260–4322 |
-| 12.3 | ↳ User-controlled deletion | 4323–4349 |
-| 13 | Failure behavior and current limitations | 4350–4544 |
-| 13.1 | ↳ Error isolation and reporting | 4352–4379 |
-| 13.2 | ↳ Confirmed limitations | 4380–4544 |
-| 14 | Verification, CI, and release | 4545–4796 |
-| 14.1 | ↳ Offline and live test suites | 4547–4636 |
-| 14.2 | ↳ Continuous integration and publishing | 4637–4779 |
-| 14.3 | ↳ Specification-map verification | 4780–4796 |
-| 15 | References | 4797–4847 |
-| 15.1 | ↳ Primary implementation evidence | 4799–4829 |
-| 15.2 | ↳ User and historical documentation | 4830–4847 |
+| 3.8 | ↳ Qt Quick desktop | 1225–2018 |
+| 4 | System context and data flow | 2019–2067 |
+| 4.1 | ↳ Context diagram | 2021–2048 |
+| 4.2 | ↳ Collection-to-library flow | 2049–2067 |
+| 5 | Repository layout and component ownership | 2068–2174 |
+| 5.1 | ↳ Entry, orchestration, and models | 2070–2085 |
+| 5.2 | ↳ Network and external-system adapters | 2086–2125 |
+| 5.3 | ↳ Persistence, local media, and UI | 2126–2174 |
+| 6 | Runtime architecture and environments | 2175–2414 |
+| 6.1 | ↳ Runtime and dependencies | 2177–2205 |
+| 6.2 | ↳ Concurrency and lifecycle | 2206–2361 |
+| 6.3 | ↳ Local paths and environment variables | 2362–2414 |
+| 7 | Data model and persistence | 2415–2645 |
+| 7.1 | ↳ Domain objects and identity | 2417–2454 |
+| 7.2 | ↳ SQLite schema and invariants | 2455–2541 |
+| 7.3 | ↳ Crate persistence and deletion | 2542–2574 |
+| 7.4 | ↳ Configuration and credential stores | 2575–2645 |
+| 8 | Public interfaces and contracts | 2646–2814 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2648–2713 |
+| 8.2 | ↳ JSON and CSV summary input | 2714–2799 |
+| 8.3 | ↳ URL-opening contract | 2800–2814 |
+| 9 | Authentication and authorization | 2815–2908 |
+| 9.1 | ↳ SoundCloud authentication | 2817–2860 |
+| 9.2 | ↳ Gate action consent | 2861–2891 |
+| 9.3 | ↳ YouTube desktop authorization | 2892–2908 |
+| 10 | External integrations | 2909–3937 |
+| 10.1 | ↳ SoundCloud API and media | 2911–3003 |
+| 10.2 | ↳ Link hubs and download gates | 3004–3216 |
+| 10.2 · block | ↳ ↳ Hypeddit | 3018–3131 |
+| 10.2 · block | ↳ ↳ ToneDen | 3133–3197 |
+| 10.2 · block | ↳ ↳ Other resolvers | 3199–3208 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 3210–3216 |
+| 10.3 | ↳ Browsers and clipboard | 3217–3790 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3791–3892 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 3893–3937 |
+| 11 | Security requirements and threat model | 3938–4218 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3940–3958 |
+| 11.2 | ↳ Secret and personal-data handling | 3959–3977 |
+| 11.3 | ↳ File and mutation safety | 3978–4005 |
+| 11.4 | ↳ Browser-extension trust boundary | 4006–4218 |
+| 12 | Privacy, lifecycle, and retention | 4219–4370 |
+| 12.1 | ↳ Data stored locally | 4221–4280 |
+| 12.2 | ↳ Data sent to third parties | 4281–4343 |
+| 12.3 | ↳ User-controlled deletion | 4344–4370 |
+| 13 | Failure behavior and current limitations | 4371–4565 |
+| 13.1 | ↳ Error isolation and reporting | 4373–4400 |
+| 13.2 | ↳ Confirmed limitations | 4401–4565 |
+| 14 | Verification, CI, and release | 4566–4817 |
+| 14.1 | ↳ Offline and live test suites | 4568–4657 |
+| 14.2 | ↳ Continuous integration and publishing | 4658–4800 |
+| 14.3 | ↳ Specification-map verification | 4801–4817 |
+| 15 | References | 4818–4868 |
+| 15.1 | ↳ Primary implementation evidence | 4820–4850 |
+| 15.2 | ↳ User and historical documentation | 4851–4868 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -1703,7 +1703,10 @@ Connect another browser… once one is connected). A long signed-in account name
 "Track version to add to the cart", Extended Mix (default) or Original Mix, saved as
 `cart_version` (§3.6, §7.4); a value outside those two is rejected with that label. It is followed by
 "Search Beatport and Bandcamp after an import": Ask each time (default), Always or Never, saved as
-`store_search` (§7.4); any other value is rejected with that label. Most
+`store_search` (§7.4); any other value is rejected with that label. Then "Undo reposts after downloads": Ask after the
+downloads (default), "Always, gate-confirmed reposts only" or Never, saved as `unshare` (§7.4, §10.1); its hint says no gate
+confirms its reposts yet, so new ones are undone only when ticked, and earlier reposts stay. Any other value is rejected with
+that label. Most
 fields carry a one-line plain-language hint. Its Browser automation note (the row's value names it) is read inside the Browser connection row rather than as a row of its own, the state
 of the extension: browser name and extension version with "connected", "missing
 site access", "out of date: reload it", or "not connected". A saved Open links in browser
@@ -1918,7 +1921,9 @@ sends nothing. Offers and results for another view are dropped and a new view
 clears them. The track menu, which is also More actions, has Find in stores
 (enabled while a selected row has `storeSearch`; otherwise it names why: YouTube
 titles stay in DJ Digger, or no title to look up) and, for rows with `storeSaved`,
-Store results…; the manual Find in submenu stays. `storeResults` replaces the
+Store results…; the manual Find in submenu stays. Outside local views it has Undo reposts… (`unshare`), enabled when
+every selected row has a canonical SoundCloud track link and nothing is running; otherwise it names why: select SoundCloud
+tracks only, or wait for the current task. `storeResults` replaces the
 banner's text with how the search went (found, to choose, not found, not checked),
 Resume when a token is offered, Connect browser… for `missing`, and Review….
 `busy` keeps the shown results, a waiting choice and an offer or Resume token with a
@@ -2979,6 +2984,22 @@ Manual fallback uses a separate open-only answer for validated links held
 by the worker. `unshareResult` carries the operation, mode, reason, items,
 removed, unknown and remaining IDs. Only operation progress reaches the
 browser panel. No browser command can answer a repost review.
+
+The window shows `unshareReview` through the ordinary question queue, after any
+question already waiting, such as a gate or cart approval. The bridge keeps the
+account ID, offered IDs and action. The dialog lists each repost as plain
+artist – title text with a tick box and returns only the ticked IDs. Ticks
+start on `selected` and `browser` rows, never on `unknown` rows in any mode.
+The removal dialog, “Undo reposts on SoundCloud?”, names the account and
+explains the new reposts and any prior count; in Always mode it says that none
+is gate-confirmed. Its red OK reads “Undo N reposts” for the current tick count
+and is disabled at none. The fallback, “Open tracks on SoundCloud?”, says DJ
+Digger undoes none and offers “Open N tracks”. Escape, no ticks or a worker
+dismissal closes the review without a removal or open answer, and a SoundCloud
+sign-out closes any open removal review. A second answer to the same review finds nothing. `unshareResult`
+shows SoundCloud's confirmed count, or that opened tracks were neither changed
+nor checked, in the notice. Unconfirmed or untouched tracks appear by name in
+an information dialog, and failures appear as errors.
 
 ### 10.2 Link hubs and download gates
 

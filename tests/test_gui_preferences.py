@@ -341,6 +341,35 @@ def test_an_account_action_returns_to_accounts_with_the_draft_kept(ui, monkeypat
     ui.save(user_name='Draft Digger')
 
 
+def test_undo_reposts_mode_survives_cancel_save_and_reopen(ui):
+    def mode(question):
+        return next(f for f in question['fields'] if f['name'] == 'unshare')
+    question = ui.open()
+    field = mode(question)
+    assert (field['kind'], field['value'], [o[0] for o in field['options']]) == ('choice', 'ask', ['ask', 'always', 'never'])
+    assert field['options'][1][1] == 'Always, gate-confirmed reposts only' and 'only undone when you tick them' in field['hint']
+    assert visible_in(ui, 'unshare') == ['section_gates']
+    ui.category('section_gates')
+    ui.tab_to('unshare')
+    ui.choose('never')
+    ui.key(Qt.Key_Escape)  # Cancel keeps the saved mode
+    assert ui.wait(lambda: not ui.qml('dialog.visible'))
+    assert json.loads(ui.config.read_text()).get('unshare', 'ask') == 'ask' and ui.bridge.backend.services.config.unshare == 'ask'
+    assert mode(ui.open())['value'] == 'ask'
+    ui.category('section_gates')
+    ui.tab_to('unshare')
+    ui.choose('always')
+    ui.save(unshare='always')
+    assert ui.bridge.backend.services.config.unshare == 'always'
+    assert mode(ui.open())['value'] == 'always'
+    ui.category('section_gates')
+    ui.tab_to('unshare')
+    assert ui.window.activeFocusItem().property('displayText') == 'Always, gate-confirmed reposts only'
+    ui.key(Qt.Key_Escape)
+    assert ui.wait(lambda: not ui.qml('dialog.visible'))
+    assert json.loads(ui.config.read_text())['unshare'] == 'always'
+
+
 def test_escape_leaves_the_config_and_presentation_untouched(ui):
     before = ui.config.read_bytes(), ui.config.stat().st_mtime_ns
     ui.open()
@@ -397,6 +426,7 @@ def test_a_rejected_save_opens_the_field_in_its_category_with_focus_and_keeps_dr
     ('log_level', 'TRACE', 'Log level', 'section_diagnostics', 'CRITICAL'),
     ('cart_version', 'remix', 'Track version to add to the cart', 'section_gates', 'extended'),
     ('playlist_sync', 'sometimes', 'SoundCloud playlist sync', 'section_browser', ''),
+    ('unshare', 'sometimes', 'Undo reposts after downloads', 'section_gates', 'ask'),
 ])
 def test_a_rejected_list_value_is_replaced_by_choosing_the_option_on_show(ui, name, value, error, category, first):
     minimum(ui)

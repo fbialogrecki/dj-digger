@@ -108,6 +108,11 @@ def reveal_in_file_manager(path):
         QDesktopServices.openUrl(QUrl.fromLocalFile(os.path.dirname(path)))
 
 
+def repost_name(item):
+    """Artist – title of a repost row as plain text, else its public link."""
+    return ' – '.join(part for part in (item.get('artist'), item.get('title')) if part) or item.get('url') or item['id']
+
+
 class Bridge(QObject):
     event = Signal(str, object)
     changed = Signal()
@@ -217,6 +222,8 @@ class Bridge(QObject):
         self._prompts = {}
         # Open csvRecovery questions: the backend's id -> its options, never shown by their source.
         self._recovery = {}
+        # Open repost reviews: the backend's id -> its account and offered IDs; the dialog only says which were ticked.
+        self._unshare = {}
         self._youtube = False
         # The YouTube playlist (provider, canonical source) that waited for a connection, offered again once connected.
         self._after_connect = None
@@ -532,6 +539,12 @@ class Bridge(QObject):
                 self.updateVersionChanged.emit()
             return
         elif kind == 'account':
+            if not values.get('signedIn'):
+                # Signed out: no removal review of that account stays open; an open-only fallback needs no login.
+                for ident in [i for i, asked in self._unshare.items() if asked['action'] == 'remove']:
+                    self._unshare.pop(ident)
+                    self.backend.answer(ident, None)
+                    self.dismiss.emit(ident)
             if values != self._account:
                 self._account = values
                 self.accountChanged.emit()
@@ -621,6 +634,7 @@ class Bridge(QObject):
             return
         elif kind == 'dismiss':
             self._recovery.pop(values['id'], None)
+            self._unshare.pop(values['id'], None)
             self.dismiss.emit(values['id'])
         elif kind == 'providerImport':
             self._provider_import(values)
@@ -628,6 +642,12 @@ class Bridge(QObject):
             self._youtube_state(bool(values.get('connected')))
         elif kind == 'csvRecovery':
             self._csv_recovery(values)
+            return
+        elif kind == 'unshareReview':
+            self._unshare_review(values)
+            return
+        elif kind == 'unshareResult':
+            self._unshare_result(values)
             return
         elif kind in ('storeOffer', 'storeResults', 'storeDecision', 'storeCover'):
             getattr(self, '_' + kind)(values)
@@ -1192,6 +1212,79 @@ class Bridge(QObject):
                     dict(name='choice', label=self.tr('Import'), kind='choice', value='new', hint='', options=choices)],
             ok=self.tr('Import'), cancel=self.tr('Cancel import'), error='', info=False))
 
+    def _unshare_review(self, values):
+        """One explicit pick of SoundCloud reposts to undo, or of public pages to open when they could not be checked."""
+        items = values.get('items') or []
+        opening = bool(values.get('reason'))
+        self._unshare[values['id']] = dict(accountId=values.get('accountId', ''), ids=[item['id'] for item in items],
+                                           action='open' if opening else 'remove')
+        # Titles and names are untrusted values, never templates; IDs stay the backend's strings.
+        options = [[item['id'], repost_name(item)] for item in items]
+        # Only rows the person picked start ticked; a new repost of unknown origin never does, in any mode.
+        ticked = [item['id'] for item in items if item.get('origin') in ('selected', 'browser')]
+        if opening:
+            title, label, cancel = self.tr('Open tracks on SoundCloud?'), self.tr('Tracks to open'), self.tr('Not now')
+            body = self.tr('DJ Digger could not check your reposts on SoundCloud, so it undoes none. It can open the ticked '
+                           'tracks on SoundCloud in your browser, where you undo a repost yourself.')
+            counts = [self.tr('Open 1 track') if n == 1 else self.tr('Open %n tracks', '', n) for n in range(len(items) + 1)]
+        else:
+            title, cancel = self.tr('Undo reposts on SoundCloud?'), self.tr('Keep reposts')
+            lines = [self.tr('SoundCloud account: {0}').format(values.get('username', ''))]
+            if values.get('mode') == 'manual':
+                label = self.tr('Selected tracks reposted on this account')
+                lines.append(self.tr('DJ Digger undoes only the ticked reposts, one at a time, then checks SoundCloud again.'))
+            else:
+                label = self.tr('New reposts')
+                lines.append(self.tr('These reposts appeared during the downloads. No gate confirms that it made them, so none '
+                                     'is ticked: some may be your own. DJ Digger undoes only the ones you tick, one at a time, '
+                                     'then checks SoundCloud again.'))
+                if values.get('mode') == 'always':
+                    lines.append(self.tr('Always undoes only reposts a gate confirms. None is confirmed, so each waits for you.'))
+                if existing := values.get('existingCount', 0):
+                    lines.append(self.tr('1 repost from before the downloads is not listed and stays.') if existing == 1 else
+                                 self.tr('%n reposts from before the downloads are not listed and stay.', '', existing))
+            body = '\n\n'.join(lines)
+            counts = [self.tr('Undo 1 repost') if n == 1 else self.tr('Undo %n reposts', '', n) for n in range(len(items) + 1)]
+        # okCounts names OK after the number ticked and disables it at none.
+        self.question.emit(dict(id=values['id'], title=title, body=body, okCounts=counts, danger=not opening,
+                                fields=[dict(name='ids', label=label, kind='checks', value=ticked, hint='', options=options)],
+                                ok=counts[0], cancel=cancel, error='', info=False))
+
+    def _unshare_result(self, values):
+        """How a repost review ended; tracks with an unconfirmed or no change are named in a dialog."""
+        reason, items = values.get('reason', ''), values.get('items') or []
+        names = {item['id']: repost_name(item) for item in items}
+        removed, unknown, remaining = (list(values.get(name) or []) for name in ('removed', 'unknown', 'remaining'))
+        texts = {
+            '': (self.tr('SoundCloud confirms 1 repost undone.') if len(removed) == 1 else
+                 self.tr('SoundCloud confirms %n reposts undone.', '', len(removed))),
+            'opened': self.tr('The tracks opened on SoundCloud in your browser. Undo the reposts there: '
+                              'DJ Digger did not change or check them.'),
+            'empty': self.tr('None of these tracks is reposted on your SoundCloud account.'),
+            'session': self.tr('Sign in to SoundCloud to check your reposts.'),
+            'account': self.tr('The SoundCloud account changed during the repost review.'),
+            'incomplete': self.tr('SoundCloud returned an incomplete list of your reposts.'),
+            'unavailable': (self.tr('The browser could not open the tracks.') if any(i.get('origin') == 'browser' for i in items)
+                            else self.tr('Your SoundCloud reposts could not be checked.')),
+            'rate_limit': self.tr('SoundCloud is limiting requests. Try again later.'),
+            'cancelled': self.tr('Repost review cancelled.'),
+            'consent': self.tr('Stopped before the next change: the repost review no longer applies.'),
+            'selection': self.tr('The ticked reposts no longer matched the review, so none was undone.'),
+            'unconfirmed': self.tr('SoundCloud did not confirm every change. DJ Digger did not try again.'),
+        }
+        text = texts.get(reason, texts['unavailable'])
+        if unknown or remaining:
+            def note(name, label, ids):
+                return dict(name=name, label=label.format(len(ids)), kind='note', value='\n'.join(names.get(i, i) for i in ids),
+                            hint='', options=[])
+            fields = [note(name, label, ids) for name, label, ids in (
+                ('removed', self.tr('Undone, confirmed by SoundCloud: {0}'), removed),
+                ('unknown', self.tr('Not confirmed, check these on SoundCloud: {0}'), unknown),
+                ('remaining', self.tr('Not changed: {0}'), remaining)) if ids]
+            self._prompt(self.tr('Repost review'), text, self.tr('Close'), lambda _: None, fields, info=True)
+        else:
+            self._notify(text, 'info' if reason in ('', 'opened', 'empty', 'cancelled') else 'error')
+
     def _youtube_notice(self):
         """DJ Digger's privacy notice for its YouTube connection, the same in the consent and in the read-only view."""
         def note(name, label, text):
@@ -1608,6 +1701,13 @@ class Bridge(QObject):
         if ident.startswith('import-'):
             if (act := self._prompts.pop(ident, None)) and accepted:
                 act(values)
+            return
+        if ident in self._unshare:
+            asked = self._unshare.pop(ident)  # one answer; a second click or key finds nothing
+            chosen = {str(key) for key in values.get('ids', ())} if accepted else set()
+            ids = [key for key in asked['ids'] if key in chosen]
+            # Account and IDs are the review's own, never the dialog's; nothing ticked closes it unchanged.
+            self.backend.answer(ident, dict(accountId=asked['accountId'], ids=ids, action=asked['action']) if ids else None)
             return
         if ident in self._recovery:
             options = self._recovery.pop(ident)
