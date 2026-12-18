@@ -3961,7 +3961,8 @@ ApplicationWindow {
             ListView {
                 id: storeList; objectName: "storeList"
                 Layout.fillWidth: true; Layout.fillHeight: true; Layout.minimumHeight: 120
-                clip: true; spacing: 6; model: desktop.storeResults
+                // Rows, and with them cover requests, exist only while the review is open.
+                clip: true; spacing: 6; model: storeDialog.visible ? desktop.storeResults : null
                 boundsBehavior: Flickable.StopAtBounds
                 ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
                 Accessible.role: Accessible.List; Accessible.name: storeDialog.title

@@ -4028,10 +4028,6 @@
       <translation>ya conseguida</translation>
     </message>
     <message>
-      <source>by hand</source>
-      <translation>a mano</translation>
-    </message>
-    <message>
       <source>cart step not started; Resume runs it</source>
       <translation>paso del carrito no iniciado; «Reanudar» lo ejecuta</translation>
     </message>
@@ -4102,6 +4098,38 @@
     <message>
       <source>{0}; the gate may have been used. Check it there; this action does not send it again</source>
       <translation>{0}; puede que el gate se haya usado. Compruébalo allí; esta acción no lo vuelve a enviar</translation>
+    </message>
+    <message>
+      <source>manual</source>
+      <translation>manual</translation>
+    </message>
+    <message>
+      <source>Product identity or listed price changed after the product check; nothing was added</source>
+      <translation>La identidad o el precio de lista del producto cambió tras comprobarlo; no se añadió nada</translation>
+    </message>
+    <message>
+      <source>product identity or price changed after preflight</source>
+      <translation>la identidad o el precio del producto cambió tras comprobarlo; no se añadió nada</translation>
+    </message>
+    <message>
+      <source>product identity or price changed after cart inspection</source>
+      <translation>la identidad o el precio del producto cambió tras comprobar el carrito; no se añadió nada</translation>
+    </message>
+    <message>
+      <source>cart state is uncertain after Add</source>
+      <translation>el estado del carrito tras añadir es incierto; compruébalo, no se vuelve a añadir automáticamente</translation>
+    </message>
+    <message>
+      <source>Previous attempt is held for review</source>
+      <translation>un intento anterior está retenido para revisar</translation>
+    </message>
+    <message>
+      <source>Previous gate attempt is held for review</source>
+      <translation>un intento anterior del gate está retenido para revisar</translation>
+    </message>
+    <message>
+      <source>Previous cart or gate attempt is held for review</source>
+      <translation>un intento anterior del carrito o del gate está retenido para revisar</translation>
     </message>
   </context>
   <context>

@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 from test_gui import app, backend, row, wait_event  # noqa: F401  (skips without PySide6; fixtures)
+from test_store_search import browser  # noqa: F401  (a fake extension session)
 
 from dj_digger.cart_models import CartResult
 from dj_digger.services.store_search import Result
@@ -144,8 +145,13 @@ def test_offer_is_a_banner_beside_import_questions_and_searches_only_when_asked(
     child(win, 'storeBannerSearch').clicked.emit()
     assert calls(bridge, 'store_search') == [dict(generation=1, source=SOURCE, token='t2')]
     assert not bridge.storeOffer
+    results(bridge, [], code='busy')
+    assert bridge.storeOffer['token'] == 't2' and banner.property('visible'), 'a busy worker leaves the offer open'
     bridge.acceptStoreOffer()
-    assert len(calls(bridge, 'store_search')) == 1, 'a token is sent once'
+    assert len(calls(bridge, 'store_search')) == 2
+    results(bridge, [result('a', 'beatport', 'none')])
+    bridge.acceptStoreOffer()
+    assert len(calls(bridge, 'store_search')) == 2, 'a token is sent once it is accepted'
 
 
 def test_long_results_list_only_what_is_shown_and_fetch_few_covers_at_a_time(window):
@@ -160,6 +166,7 @@ def test_long_results_list_only_what_is_shown_and_fetch_few_covers_at_a_time(win
     assert child(win, 'storeBanner').property('visible')
     assert 'To choose: 250' in child(win, 'storeBannerText').property('text')
     assert COVER not in json.dumps(bridge.storeResults.items), 'no cover address reaches QML'
+    assert calls(bridge, 'store_cover') == [], 'no cover is fetched before the review is open'
     child(win, 'storeBannerReview').clicked.emit()
     settle(win)
     assert qml(win, 'storeDialog.visible') and qml(win, 'storeList.count') == 500
@@ -267,6 +274,8 @@ def test_missing_extension_offers_connect_and_resume_and_a_new_view_clears_it(wi
     child(win, 'storeBannerResume').clicked.emit()
     assert calls(bridge, 'connect_browser') == [{}]
     assert calls(bridge, 'store_search') == [dict(generation=1, source=SOURCE, token='r1')], 'a resume token is used once'
+    results(bridge, [], code='busy')
+    assert bridge.storeReport['resume'] == 'r1', 'a busy worker keeps Resume'
     results(bridge, [result('a', 'beatport', 'none')], code='cancelled', resume='r2')
     assert 'Resume looks up the rest' in child(win, 'storeBannerText').property('text')
     view(bridge, [track('b', 'Halo')], generation=2)
@@ -379,9 +388,88 @@ def test_cart_safety_stops_read_in_every_language(app, code):  # noqa: F811
         tr('not added:') + ' ' + tr('Store price or currency changed before Add'))
 
 
-def test_cart_safety_words_cover_exactly_the_engine_stops():
+def test_cart_safety_words_match_the_engine_text_exactly():
     from dj_digger.gui.backend import CART_REASONS
     assert CART_REASONS['Store cart changed after Add'].endswith('it is not added again automatically')
-    assert set(CART_REASONS) == {'Store cart changed before Add', 'Store cart changed after preflight',
-                                 'Store cart changed after Add', 'Store product ID or identity changed before Add',
-                                 'Store price or currency changed before Add'}
+    assert {'Store cart changed before Add', 'Store cart changed after preflight', 'Store cart changed after Add',
+            'Store product ID or identity changed before Add', 'Store price or currency changed before Add'} <= set(CART_REASONS)
+    engine = ''.join(path.read_text(encoding='utf-8') for folder in ('dj_digger/services', 'dj_digger/stores')
+                     for path in Path(folder).glob('*.py'))
+    engine = engine.replace('{expected.store}', 'bandcamp') + engine.replace('{expected.store}', 'beatport')
+    for reason in CART_REASONS:
+        assert f'"{reason}"' in engine, f'{reason!r} is no longer raised word for word'
+
+
+def test_closing_waits_out_a_cover_in_flight_and_sends_nothing_after(backend, monkeypatch):  # noqa: F811
+    import threading
+
+    import dj_digger.stores.search as transport
+    worker, events = backend
+    started, release = threading.Event(), threading.Event()
+
+    def slow(url):
+        started.set()
+        release.wait(5)  # the real transport gives up within its own time limit
+        return png(10, 10)
+
+    monkeypatch.setattr(transport, 'artwork_bytes', slow)
+    worker.store_choices['tok'] = Result('k', 'beatport', 'choose', (
+        Candidate('beatport', 'https://www.beatport.com/track/x/1', 'X', artwork=COVER),))
+    worker.submit('store_cover', {'token': 'tok', 'index': 0})
+    assert started.wait(5)
+    worker.close()
+    threading.Timer(.3, release.set).start()
+    worker.thread.join(timeout=10)
+    assert not worker.thread.is_alive()
+    kinds = []
+    while not events.empty():
+        kinds.append(events.get_nowait()[0])
+    assert 'storeCover' not in kinds and 'closed' in kinds
+
+
+def test_real_worker_and_bridge_offer_search_decide_and_categories(app, backend, browser, tmp_path):  # noqa: F811
+    from test_backend_store_search import add_csv
+    from test_store_search import BANDCAMP, BC, BEATPORT, BP
+
+    from dj_digger.gui.bridge import Bridge
+    worker, events = backend
+
+    class Forward:
+        def __init__(self, emit):
+            pass
+
+        def submit(self, action, values=None):
+            if action != 'start':
+                worker.submit(action, values or {})
+
+    bridge = Bridge(None, backend_factory=Forward, home_path=tmp_path)
+
+    def pump(kind):
+        while True:
+            received, value = events.get(timeout=10)
+            if received == 'error':
+                pytest.fail(value['text'])
+            bridge.receive(received, value)
+            if received == kind:
+                return value
+
+    add_csv(worker, tmp_path)
+    pump('storeOffer')
+    assert bridge.storeOffer['count'] == 1 and not browser.visits
+    browser.pages = [(200, BEATPORT), (200, BANDCAMP)]
+    bridge.acceptStoreOffer()
+    pump('storeResults')
+    items = bridge.storeResults.items
+    assert sorted(item['store'] for item in items) == ['bandcamp', 'beatport']
+    assert BP not in json.dumps(items) and BC not in json.dumps(items)
+    assert {'beatport', 'bandcamp'} <= set(bridge.table.rows[0]['stores'].split(', ')), 'both stores become categories'
+    first, second = items[0]['store'], items[1]['store']
+    bridge.decideStore(0, 'reject')
+    assert pump('storeDecision')['status'] == 'rejected'
+    bridge.decideStore(1, 'forget')  # a sibling's token stays good after the first decision
+    assert pump('storeDecision')['status'] == ''
+    assert [item['decided'] for item in bridge.storeResults.items] == ['rejected', 'forgotten']
+    stores = set(bridge.table.rows[0]['stores'].split(', '))
+    assert first not in stores and second not in stores, 'rejected and forgotten matches leave the filters'
+    bridge.receive('view', dict(title='Other', source='sc:other', local=False, generation=worker.generation + 1, rows=[]))
+    assert not bridge.storeResults.items

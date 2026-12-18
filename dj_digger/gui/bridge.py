@@ -222,6 +222,8 @@ class Bridge(QObject):
         self._store_offer = {}
         self._store_report = {}
         self._store_asked = ''
+        # The offer or Resume token just sent, given back if the worker refuses it as busy.
+        self._store_sent = None
         self._store_covers = {}
         self._store_waiting = []
         self._store_flight = set()
@@ -722,7 +724,7 @@ class Bridge(QObject):
                 and values.get('source', '') == self._view.get('source', ''))
 
     def _store_clear(self):
-        self._store_offer, self._store_report, self._store_asked = {}, {}, ''
+        self._store_offer, self._store_report, self._store_asked, self._store_sent = {}, {}, '', None
         self._store_results.replace([])
         self._store_covers.clear()
         self._store_waiting.clear()
@@ -736,12 +738,17 @@ class Bridge(QObject):
     def _storeResults(self, values):
         if values.get('generation') != self._view['generation']:
             return
-        code, asked = values.get('code', ''), self._store_asked
-        self._store_asked = ''
-        if code == 'busy':  # refused before it ran: whatever is shown stays valid, a waiting choice too
+        code, asked, sent = values.get('code', ''), self._store_asked, self._store_sent
+        self._store_asked, self._store_sent = '', None
+        if code == 'busy':  # refused before it ran: whatever is shown stays valid, a waiting choice or token too
             for row, item in enumerate(self._store_results.items):
                 if item['pending']:
                     self._store_results.update(row, pending=False)
+            if sent and sent[0] == 'offer':
+                self._store_offer = sent[1]
+            elif sent:
+                self._store_report = dict(self._store_report, resume=sent[1])
+            self.storeChanged.emit()
             return self._store_notice(self.tr('Wait for the current task to finish, then try again.'))
         if code in ('stale', 'blocked') and asked == 'decide':
             # The choice was used up or changed meanwhile: show what is saved now, once.
@@ -840,7 +847,7 @@ class Bridge(QObject):
     @Slot()
     def acceptStoreOffer(self):
         if self._store_offer:
-            self._store_asked = 'store_search'
+            self._store_asked, self._store_sent = 'store_search', ('offer', self._store_offer)
             self.backend.submit('store_search', dict(self._store_scope(), token=self._store_offer['token']))
             self._store_offer = {}
             self.storeChanged.emit()
@@ -854,7 +861,7 @@ class Bridge(QObject):
     @Slot()
     def resumeStoreSearch(self):
         if token := self._store_report.get('resume'):
-            self._store_asked = 'store_search'
+            self._store_asked, self._store_sent = 'store_search', ('resume', token)
             self.backend.submit('store_search', dict(self._store_scope(), token=token))
             self._store_report = dict(self._store_report, resume='')
             self.storeChanged.emit()

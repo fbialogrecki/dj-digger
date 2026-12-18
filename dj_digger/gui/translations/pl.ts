@@ -1273,7 +1273,7 @@
     </message>
     <message>
       <source>Find in stores</source>
-      <translation>Szukaj w sklepach</translation>
+      <translation>Znajdź w sklepach</translation>
     </message>
     <message>
       <source>Forget result</source>
@@ -1305,7 +1305,7 @@
     </message>
     <message>
       <source>None of these</source>
-      <translation>Żaden z nich</translation>
+      <translation>Żaden</translation>
     </message>
     <message>
       <source>Not checked</source>
@@ -1337,7 +1337,7 @@
     </message>
     <message>
       <source>Saved: none of these. Remembered for 30 days; Search again looks now.</source>
-      <translation>Zapisano: żaden z nich. Pamiętane przez 30 dni; „Szukaj ponownie” sprawdza od razu.</translation>
+      <translation>Zapisano: żaden. Pamiętane przez 30 dni; „Szukaj ponownie” sprawdza od razu.</translation>
     </message>
     <message>
       <source>Saving…</source>
@@ -1349,11 +1349,11 @@
     </message>
     <message>
       <source>Search stores</source>
-      <translation>Szukaj w sklepach</translation>
+      <translation>Przeszukaj sklepy</translation>
     </message>
     <message>
       <source>Several tracks fit, or too little is known to be sure. Pick the right one, or None of these.</source>
-      <translation>Pasuje kilka utworów albo wiadomo za mało, by mieć pewność. Wybierz właściwy lub „Żaden z nich”.</translation>
+      <translation>Pasuje kilka utworów albo wiadomo za mało, by mieć pewność. Wybierz właściwy lub „Żaden”.</translation>
     </message>
     <message>
       <source>Stopped by the store</source>
@@ -1405,7 +1405,7 @@
     </message>
     <message>
       <source>You said none of these. Remembered for 30 days; Search again looks now.</source>
-      <translation>Wskazano „żaden z nich”. Pamiętane przez 30 dni; „Szukaj ponownie” sprawdza od razu.</translation>
+      <translation>Wybrano „Żaden”. Pamiętane przez 30 dni; „Szukaj ponownie” sprawdza od razu.</translation>
     </message>
     <message>
       <source>Your choice</source>
@@ -4000,7 +4000,7 @@
     </message>
     <message>
       <source>Looks up tracks without a store link in your browser, read only. Nothing is added to a cart; Find in stores in the track menu searches at any time.</source>
-      <translation>Wyszukuje w przeglądarce utwory bez linku do sklepu, tylko do odczytu. Nic nie trafia do koszyka; „Szukaj w sklepach” w menu utworu wyszukuje w każdej chwili.</translation>
+      <translation>Wyszukuje w przeglądarce utwory bez linku do sklepu, tylko do odczytu. Nic nie trafia do koszyka; „Znajdź w sklepach” w menu utworu wyszukuje w każdej chwili.</translation>
     </message>
     <message>
       <source>Never</source>
@@ -4037,10 +4037,6 @@
     <message>
       <source>already owned</source>
       <translation>już posiadane</translation>
-    </message>
-    <message>
-      <source>by hand</source>
-      <translation>ręcznie</translation>
     </message>
     <message>
       <source>cart step not started; Resume runs it</source>
@@ -4113,6 +4109,38 @@
     <message>
       <source>{0}; the gate may have been used. Check it there; this action does not send it again</source>
       <translation>{0}; bramka mogła zostać użyta. Sprawdź ją tam; ta akcja nie wyśle jej ponownie</translation>
+    </message>
+    <message>
+      <source>manual</source>
+      <translation>ręcznie</translation>
+    </message>
+    <message>
+      <source>Product identity or listed price changed after the product check; nothing was added</source>
+      <translation>Tożsamość produktu lub cena katalogowa zmieniły się po sprawdzeniu produktu; nic nie dodano</translation>
+    </message>
+    <message>
+      <source>product identity or price changed after preflight</source>
+      <translation>tożsamość produktu lub cena zmieniły się po sprawdzeniu produktu; nic nie dodano</translation>
+    </message>
+    <message>
+      <source>product identity or price changed after cart inspection</source>
+      <translation>tożsamość produktu lub cena zmieniły się po sprawdzeniu koszyka; nic nie dodano</translation>
+    </message>
+    <message>
+      <source>cart state is uncertain after Add</source>
+      <translation>stan koszyka po dodaniu jest niepewny; sprawdź koszyk, nie zostanie dodany ponownie automatycznie</translation>
+    </message>
+    <message>
+      <source>Previous attempt is held for review</source>
+      <translation>poprzednia próba jest wstrzymana do sprawdzenia</translation>
+    </message>
+    <message>
+      <source>Previous gate attempt is held for review</source>
+      <translation>poprzednia próba bramki jest wstrzymana do sprawdzenia</translation>
+    </message>
+    <message>
+      <source>Previous cart or gate attempt is held for review</source>
+      <translation>poprzednia próba koszyka lub bramki jest wstrzymana do sprawdzenia</translation>
     </message>
   </context>
   <context>

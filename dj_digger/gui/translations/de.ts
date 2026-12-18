@@ -4028,10 +4028,6 @@
       <translation>schon vorhanden</translation>
     </message>
     <message>
-      <source>by hand</source>
-      <translation>von Hand</translation>
-    </message>
-    <message>
       <source>cart step not started; Resume runs it</source>
       <translation>Warenkorb-Schritt nicht gestartet; „Fortsetzen“ führt ihn aus</translation>
     </message>
@@ -4102,6 +4098,38 @@
     <message>
       <source>{0}; the gate may have been used. Check it there; this action does not send it again</source>
       <translation>{0}; das Gate wurde vielleicht benutzt. Prüfe es dort; diese Aktion sendet es nicht erneut</translation>
+    </message>
+    <message>
+      <source>manual</source>
+      <translation>manuell</translation>
+    </message>
+    <message>
+      <source>Product identity or listed price changed after the product check; nothing was added</source>
+      <translation>Produktidentität oder Listenpreis hat sich nach der Produktprüfung geändert; nichts wurde hinzugefügt</translation>
+    </message>
+    <message>
+      <source>product identity or price changed after preflight</source>
+      <translation>Produktidentität oder Preis hat sich nach der Produktprüfung geändert; nichts wurde hinzugefügt</translation>
+    </message>
+    <message>
+      <source>product identity or price changed after cart inspection</source>
+      <translation>Produktidentität oder Preis hat sich nach der Warenkorbprüfung geändert; nichts wurde hinzugefügt</translation>
+    </message>
+    <message>
+      <source>cart state is uncertain after Add</source>
+      <translation>Warenkorb-Zustand nach dem Hinzufügen unklar; prüfe den Warenkorb, er wird nicht automatisch erneut hinzugefügt</translation>
+    </message>
+    <message>
+      <source>Previous attempt is held for review</source>
+      <translation>ein früherer Versuch ist zur Prüfung zurückgehalten</translation>
+    </message>
+    <message>
+      <source>Previous gate attempt is held for review</source>
+      <translation>ein früherer Gate-Versuch ist zur Prüfung zurückgehalten</translation>
+    </message>
+    <message>
+      <source>Previous cart or gate attempt is held for review</source>
+      <translation>ein früherer Warenkorb- oder Gate-Versuch ist zur Prüfung zurückgehalten</translation>
     </message>
   </context>
   <context>

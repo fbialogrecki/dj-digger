@@ -4169,10 +4169,11 @@ def cart_status(result):
     return [CART_STATUSES[result.status]] if result.status in CART_STATUSES else ['{0}', result.status]
 
 
-CART_STATUSES = {'playlist_ready': 'to playlist', 'skipped': 'skipped', 'failed': 'failed', 'manual': 'by hand'}
-# The cart's identity, price and continuity stops (services/purchases.py, services/acquire.py, stores/bandcamp.py),
-# in the person's language. Nothing was sent, except after Add, which is never sent again by itself.
-# Any other reason is a store's or a page's own text and is shown as it is.
+CART_STATUSES = {'playlist_ready': 'to playlist', 'skipped': 'skipped', 'failed': 'failed', 'manual': 'manual'}
+# The cart's identity, price, continuity and hold stops (services/purchases.py, services/acquire.py,
+# stores/bandcamp.py), in the person's language. Nothing was sent, except after Add, which is never sent again
+# by itself. Any other reason is a store's or a page's own text and is shown as it is.
+_LISTED_PRICE = 'Product identity or listed price changed after the product check; nothing was added'
 CART_REASONS = {
     'Store cart changed before Add': 'Store cart changed before Add; nothing was added',
     'Store cart changed after preflight': 'Store cart changed after the product check; nothing was added',
@@ -4180,6 +4181,14 @@ CART_REASONS = {
                                     'it is not added again automatically',
     'Store product ID or identity changed before Add': 'Store product ID or identity changed before Add',
     'Store price or currency changed before Add': 'Store price or currency changed before Add',
+    'product identity or price changed after preflight': 'product identity or price changed after preflight',
+    'product identity or price changed after cart inspection': 'product identity or price changed after cart inspection',
+    'bandcamp product identity or listed price changed after preflight': _LISTED_PRICE,
+    'beatport product identity or listed price changed after preflight': _LISTED_PRICE,
+    'cart state is uncertain after Add': 'cart state is uncertain after Add',
+    'Previous attempt is held for review': 'Previous attempt is held for review',
+    'Previous gate attempt is held for review': 'Previous gate attempt is held for review',
+    'Previous cart or gate attempt is held for review': 'Previous cart or gate attempt is held for review',
 }
 
 
@@ -4250,7 +4259,7 @@ def acquire_reason(disposition, failure=None):
     """Plain words for one combined-run row, from its gate or cart evidence, as [template, *values] for the
     bridge to translate; gate and store texts stay values, never templates."""
     if acquire_held(disposition):
-        return ['held, nothing sent: {0}', cart_reason(disposition.cart.reason) if disposition.cart else disposition.download.message]
+        return ['held, nothing sent: {0}', cart_reason(disposition.cart.reason if disposition.cart else disposition.download.message)]
     if disposition.unproven:
         # The gate's own error may say gone or changed, or carry transport detail; neither is proven here.
         event = disposition.download
