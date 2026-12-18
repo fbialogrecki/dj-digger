@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-04 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->4596<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->4598<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -86,35 +86,35 @@ text is never promoted into the map.
 | 9.1 | ↳ SoundCloud authentication | 2628–2671 |
 | 9.2 | ↳ Gate action consent | 2672–2702 |
 | 9.3 | ↳ YouTube desktop authorization | 2703–2719 |
-| 10 | External integrations | 2720–3702 |
+| 10 | External integrations | 2720–3704 |
 | 10.1 | ↳ SoundCloud API and media | 2722–2794 |
 | 10.2 | ↳ Link hubs and download gates | 2795–3007 |
 | 10.2 · block | ↳ ↳ Hypeddit | 2809–2922 |
 | 10.2 · block | ↳ ↳ ToneDen | 2924–2988 |
 | 10.2 · block | ↳ ↳ Other resolvers | 2990–2999 |
 | 10.2 · block | ↳ ↳ Network-write boundary | 3001–3007 |
-| 10.3 | ↳ Browsers and clipboard | 3008–3559 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3560–3661 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 3662–3702 |
-| 11 | Security requirements and threat model | 3703–3983 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3705–3723 |
-| 11.2 | ↳ Secret and personal-data handling | 3724–3742 |
-| 11.3 | ↳ File and mutation safety | 3743–3770 |
-| 11.4 | ↳ Browser-extension trust boundary | 3771–3983 |
-| 12 | Privacy, lifecycle, and retention | 3984–4117 |
-| 12.1 | ↳ Data stored locally | 3986–4044 |
-| 12.2 | ↳ Data sent to third parties | 4045–4094 |
-| 12.3 | ↳ User-controlled deletion | 4095–4117 |
-| 13 | Failure behavior and current limitations | 4118–4312 |
-| 13.1 | ↳ Error isolation and reporting | 4120–4147 |
-| 13.2 | ↳ Confirmed limitations | 4148–4312 |
-| 14 | Verification, CI, and release | 4313–4557 |
-| 14.1 | ↳ Offline and live test suites | 4315–4397 |
-| 14.2 | ↳ Continuous integration and publishing | 4398–4540 |
-| 14.3 | ↳ Specification-map verification | 4541–4557 |
-| 15 | References | 4558–4596 |
-| 15.1 | ↳ Primary implementation evidence | 4560–4581 |
-| 15.2 | ↳ User and historical documentation | 4582–4596 |
+| 10.3 | ↳ Browsers and clipboard | 3008–3561 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3562–3663 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 3664–3704 |
+| 11 | Security requirements and threat model | 3705–3985 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3707–3725 |
+| 11.2 | ↳ Secret and personal-data handling | 3726–3744 |
+| 11.3 | ↳ File and mutation safety | 3745–3772 |
+| 11.4 | ↳ Browser-extension trust boundary | 3773–3985 |
+| 12 | Privacy, lifecycle, and retention | 3986–4119 |
+| 12.1 | ↳ Data stored locally | 3988–4046 |
+| 12.2 | ↳ Data sent to third parties | 4047–4096 |
+| 12.3 | ↳ User-controlled deletion | 4097–4119 |
+| 13 | Failure behavior and current limitations | 4120–4314 |
+| 13.1 | ↳ Error isolation and reporting | 4122–4149 |
+| 13.2 | ↳ Confirmed limitations | 4150–4314 |
+| 14 | Verification, CI, and release | 4315–4559 |
+| 14.1 | ↳ Offline and live test suites | 4317–4399 |
+| 14.2 | ↳ Continuous integration and publishing | 4400–4542 |
+| 14.3 | ↳ Specification-map verification | 4543–4559 |
+| 15 | References | 4560–4598 |
+| 15.1 | ↳ Primary implementation evidence | 4562–4583 |
+| 15.2 | ↳ User and historical documentation | 4584–4598 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -3153,11 +3153,13 @@ while cancelling. With the
 desktop's source and a `skipToken`, a labelled "Skip track" key, outlined in the
 pair's neon foot in its own row under the transport (the desktop's Skip icon, never
 a fourth transport button), sends `{op: "skip-track", token}` once per token: like Cancel
-it names the queue position shown when the press began (pointer down, Enter or Space,
-a held key's repeats being no new press; an assistive click without a press, the position
-at the click) and sends nothing if the queue moved before the release, so a release, a held
-Space or Enter or a desktop session switch never skips a position the press did not begin
-on. It is `aria-disabled` until a different token arrives, and a double click's second
+it names the queue position shown when the press began (pointer down, Enter or Space;
+an assistive click without a press, the position at the click) and sends nothing if the
+queue moved before the release, so a release, a held Space or Enter or a desktop session
+switch never skips a position the press did not begin on. A press acts at most once (a
+held key's repeated clicks, even after a refusal re-armed the key, and repeats of a key
+pressed elsewhere do nothing) and ends only by its own release (a pointer's by the
+pointer, a key's by that key), as for Cancel. It is `aria-disabled` until a different token arrives, and a double click's second
 click sends nothing, whatever the queue did meanwhile. A skip the worker refuses says it
 could not skip and re-arms after 800 ms for an explicit retry. A forwarded skip is
 reported only from the desktop's state: a new or absent token (also one that arrived

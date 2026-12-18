@@ -354,6 +354,8 @@ def test_cancel_names_the_job_the_press_began_on_in_real_chromium(extension):
         browser.command("Page.bringToFront", page)
         store(first, 1)
         mouse("mousePressed")
+        for kind in ("rawKeyDown", "keyUp"):  # a release of something else ends no press
+            browser.command("Input.dispatchKeyEvent", page, type=kind, key="Shift", code="ShiftLeft", windowsVirtualKeyCode=16)
         store(second, 2)
         mouse("mouseReleased")
         time.sleep(.2)
@@ -658,7 +660,36 @@ def test_skip_track_names_the_queue_position_the_press_began_on_in_real_chromium
         browser.evaluate(page, "(document.getElementById('skipTrack').click(), true)")  # an assistive click: no press
         time.sleep(.3)
         got["new presses on the new positions"] = sent()
+        o = store()
+        mouse("mousePressed")
+        keys("Shift", "ShiftLeft", "", ("rawKeyDown", "keyUp"))  # a release of something else ends no press
+        store()
+        mouse("mouseReleased")
+        time.sleep(.3)
+        got["pointer held across another key's release"] = sent()
+        p = store()
+        keys("Enter", "Enter", "\r", ("rawKeyDown", "char"))
+        time.sleep(.3)
+        x, y = browser.evaluate(page, "(({x, y}) => [x + 4, y + 4])(document.getElementById('title').getBoundingClientRect())")
+        for kind in ("mousePressed", "mouseReleased"):  # a click elsewhere while Enter is held
+            browser.command("Input.dispatchMouseEvent", page, type=kind, x=x, y=y, button="left", clickCount=1)
+        browser.evaluate(page, "(document.getElementById('skipTrack').focus(), true)")
+        store()
+        for _ in range(4):
+            keys("Enter", "Enter", "\r", ("rawKeyDown", "char"), repeat=True)
+            time.sleep(.1)
+        keys("Enter", "Enter", "\r", ("keyUp",))
+        time.sleep(.3)
+        got["enter held across a click elsewhere"] = sent()
         browser.evaluate(page, "(djdReply = () => Promise.resolve(false), true)")
+        q = store()
+        keys("Enter", "Enter", "\r", ("rawKeyDown", "char"))
+        for _ in range(12):  # held past the 800 ms a refusal waits before it re-arms
+            keys("Enter", "Enter", "\r", ("rawKeyDown", "char"), repeat=True)
+            time.sleep(.1)
+        keys("Enter", "Enter", "\r", ("keyUp",))
+        time.sleep(.3)
+        got["enter held after a refusal"] = sent()
         i = store()
         mouse("mousePressed")
         mouse("mouseReleased")
@@ -694,8 +725,11 @@ def test_skip_track_names_the_queue_position_the_press_began_on_in_real_chromium
         "enter held across the move": [c],
         "double click across the move": [e],
         "new presses on the new positions": [f, g, h],
+        "pointer held across another key's release": [],
+        "enter held across a click elsewhere": [p],
+        "enter held after a refusal": [q],
         "refused, then retried": [[i, i], en["skip_failed"]["message"]],
         "reply lost": [[j], en["skip_unconfirmed"]["message"], "true"],
         "reply after the move": [[k], en["skipped"]["message"]],
-    }, (a, b, d)
+    }, (a, b, d, o)
     assert browser.requests == []

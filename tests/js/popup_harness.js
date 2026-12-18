@@ -39,7 +39,8 @@ function element(tag, attrs = "") {
     removeAttribute(name) { delete attributes[name]; },
     contains: () => false, // no focus moves in this stub (document.activeElement is null)
     addEventListener(type, fn) { (listeners[type] ??= []).push(fn); },
-    click() { if (!this.disabled) for (const fn of listeners.click ?? []) fn({}); },
+    // event.detail: a pointer's click counts its clicks; a keyboard's or an assistive one has none
+    click(event = {}) { if (!this.disabled) for (const fn of listeners.click ?? []) fn(event); },
     fire(type, event = {}) { for (const fn of listeners[type] ?? []) fn(event); },
     getContext: () => new Proxy({}, { get: () => () => ({ addColorStop() {} }), set: () => true }),
   };
@@ -115,7 +116,7 @@ async function open({ player, missing = false, status, replies = {}, approval = 
     later: async () => { for (const f of timers.splice(0)) f(); await tick(); },
     ops: (op) => sent.filter((m) => m.op === op),
     // a release reaches the document wherever it happens; the click, if any, comes right after it
-    release: (type) => { for (const fn of released[type] ?? []) fn({}); },
+    release: (type, event = {}) => { for (const fn of released[type] ?? []) fn(event); },
   };
 }
 
@@ -377,7 +378,7 @@ async function open({ player, missing = false, status, replies = {}, approval = 
   const run = (id, more = {}) => ({ busy: true, state: "running", id, name: "Scanning", stage: "", label: "Scanning",
     done: 3, total: 9, unit: "files", cancelled: false, cancellable: true, ...more });
   const shot = (jobs) => ({ ...PLAYER, jobs });
-  const pointer = (p) => { p.$("cancel").fire("pointerdown"); p.release("pointerup"); p.$("cancel").click(); };
+  const pointer = (p) => { p.$("cancel").fire("pointerdown"); p.release("pointerup"); p.$("cancel").click({ detail: 1 }); };
   p = await job(run(OP));
   pointer(p);
   await tick();
@@ -386,7 +387,7 @@ async function open({ player, missing = false, status, replies = {}, approval = 
   pointer(p);
   p.$("cancel").fire("keydown", { key: "Enter" });
   p.$("cancel").click();
-  p.release("keyup");
+  p.release("keyup", { key: "Enter" });
   await tick();
   assert.equal(p.ops("cancel").length, 1, "never sent twice");
   await p.connect(shot(run(OP, { state: "cancelling", cancelled: true })));
@@ -405,13 +406,13 @@ async function open({ player, missing = false, status, replies = {}, approval = 
   p.$("cancel").fire("pointerdown");
   await p.connect(shot(run(OP2)));
   p.release("pointerup");
-  p.$("cancel").click();
+  p.$("cancel").click({ detail: 1 });
   await tick();
   assert.equal(p.ops("cancel").length, 0, "a pointer press on one job never cancels the next");
   p.$("cancel").fire("keydown", { key: " " });
   await p.connect(shot(run(OP)));
   p.$("cancel").fire("keydown", { key: " ", repeat: true });
-  p.release("keyup");
+  p.release("keyup", { key: " " });
   p.$("cancel").click();
   await tick();
   assert.equal(p.ops("cancel").length, 0, "Space held over a change never cancels the next");
@@ -424,7 +425,7 @@ async function open({ player, missing = false, status, replies = {}, approval = 
   p.$("cancel").fire("pointerdown");
   await p.connect(shot(run(OP2)));
   p.release("pointerup");
-  p.$("cancel").click();
+  p.$("cancel").click({ detail: 1 });
   await tick();
   assert.equal(p.ops("cancel").length, 0);
   // An assistive click has no press: it names the job shown at that moment.
@@ -436,7 +437,7 @@ async function open({ player, missing = false, status, replies = {}, approval = 
   p.$("cancel").fire("keydown", { key: "Enter" });
   await p.connect(shot({ ...run(OP, { state: "idle" }), busy: false }));
   p.$("cancel").click();
-  p.release("keyup");
+  p.release("keyup", { key: "Enter" });
   await tick();
   assert.equal(p.ops("cancel").length, 0);
   // Without an id, or not cancellable (the background playlist refresh), there is no Cancel to press.
@@ -461,7 +462,7 @@ async function open({ player, missing = false, status, replies = {}, approval = 
   p.$("cancel").fire("pointerdown");
   await p.connect(shot(run(OP)));
   p.release("pointerup");
-  p.$("cancel").click();
+  p.$("cancel").click({ detail: 1 });
   await tick();
   assert.equal(p.ops("cancel").length, 2);
 

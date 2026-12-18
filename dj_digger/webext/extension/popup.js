@@ -118,7 +118,8 @@ let known = false; // storage is read: until then the app's state is unknown, so
 let commanding = false; // a SoundCloud command is on its way; its tab answers with a new target
 let skipSent = ""; // the queue token Skip track used: one skip per position, never two on a double click
 let skipWaiting = ""; // a sent skip until the app's state shows the queue moved on
-let press = null; // {id, target}: what Cancel or Skip track would act on when a press of it began; null: no press
+// What Cancel or Skip track would act on when a press of it began, per kind of press: {id, target, key, used, up}.
+const press = { pointer: null, key: null };
 let cancelSent = ""; // the operation already asked to cancel
 let notice = "", noticeTimer = 0;
 let room = MAX_HEIGHT; // the height the panel may take: lower once a short screen's toolbar container shows it
@@ -415,17 +416,31 @@ for (const op of ["prev", "toggle", "next"]) {
 // The queue position Skip track would skip: the app's current token while the app's track is shown.
 const skipTarget = () => (shownSource === "desktop" && state?.skipToken) || "";
 // Cancel and Skip track name the job or queue position they were pressed on, taken when the press begins
-// (pointer, Enter or Space; a held key's repeats are no new press) or, for an assistive click without a press,
-// at the click: a job or track that changed meanwhile is never acted on in its place.
+// (pointer, Enter or Space) or, for an assistive click without a press, at the click: a job or track that
+// changed meanwhile is never acted on in its place. A press acts once, so a held key's repeated clicks (also
+// once a refusal re-armed the button) do nothing, nor do repeats of a key pressed elsewhere.
 for (const [id, now] of [["cancel", cancelTarget], ["skipTrack", skipTarget]]) {
-  $(id).addEventListener("pointerdown", () => { press = { id, target: now() }; });
-  $(id).addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && !e.repeat) press = { id, target: now() }; });
+  $(id).addEventListener("pointerdown", () => { press.pointer = { id, target: now() }; });
+  $(id).addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    if (!e.repeat) press.key = { id, target: now(), key: e.key };
+    else if (press.key?.id !== id) press.key = { id, target: null, key: e.key };
+  });
 }
-const pressed = (id, now) => (press?.id === id ? press.target : now());
-// The click follows the release in the same task; the press ends after it, wherever the pointer was let go.
-for (const type of ["pointerup", "pointercancel", "keyup"]) document.addEventListener(type, () => setTimeout(() => { press = null; }));
-$("cancel").addEventListener("click", () => {
-  const target = pressed("cancel", cancelTarget), now = cancelTarget();
+// A press ends by its own release only (a pointer's by the pointer, a key's by that key), wherever it happens.
+for (const type of ["pointerup", "pointercancel"]) document.addEventListener(type, () => { if (press.pointer) press.pointer.up = true; });
+document.addEventListener("keyup", (e) => { if (press.key?.key === e.key) press.key.up = true; });
+// A keyboard's click has no detail, a pointer's one. Enter clicks while held, Space and a pointer on release; a
+// click once that press is over (released, and Enter's or a used one) is an assistive click without a press.
+function pressed(id, now, e) {
+  const p = e.detail ? press.pointer : press.key;
+  if (!p || (p.up && (p.used || p.key === "Enter"))) return now();
+  if (p.used) return null; // a held key's repeated click
+  p.used = true;
+  return p.id === id ? p.target : null;
+}
+$("cancel").addEventListener("click", (e) => {
+  const target = pressed("cancel", cancelTarget, e), now = cancelTarget();
   if (blocked($("cancel")) || !target || !now || target.operationId !== now.operationId) return;
   // Sent once: the app answers by showing the job cancelling; it is never re-sent, least of all without the id.
   if (now.operationId) cancelSent = now.operationId;
@@ -435,7 +450,7 @@ $("cancel").addEventListener("click", () => {
 // The token binds the click to the track the press began on, which must still be playing: the app refuses it
 // once the queue moved on. A double click's second click is no new press: one click skips one track.
 $("skipTrack").addEventListener("click", async (e) => {
-  const token = pressed("skipTrack", skipTarget);
+  const token = pressed("skipTrack", skipTarget, e);
   if (e.detail > 1 || !token || token !== skipTarget() || token === skipSent) return;
   skipSent = token;
   render(state);
