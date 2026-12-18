@@ -8,7 +8,7 @@ import re
 import time
 from collections import defaultdict
 from collections.abc import AsyncIterator, Callable, Iterable
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 from urllib.parse import urljoin, urlparse
@@ -32,6 +32,7 @@ from ..cart_models import (
     CartRequest,
     CartResult,
     CartResultCode,
+    CartScope,
     CartStatus,
     CartUnverified,
     ManualCallback,
@@ -45,7 +46,7 @@ from ..cart_models import (
     _display_text,
 )
 from ..config import CART_VERSIONS, AppConfig
-from ..links import redact_url
+from ..links import automatic_store_link, redact_url
 from ..store_urls import (
     _direct_beatport_track_url,
     canonical_store_url,
@@ -104,13 +105,14 @@ def _preflight_failure(
 ) -> CartResult:
     """The result for one link that could not be resolved.
 
-    Beatport is never a failure: its lookup is best effort and the playlist
+    Beatport lookup is best effort and the playlist
     matches by artist and title instead - unless the person stopped the batch
     or a manual step timed out, or the browser extension is missing, which end
-    every store the same way.
+    every store the same way. A contradicted discovery must not become an exact playlist link.
     """
 
-    if store == "beatport" and not isinstance(
+    conflict = isinstance(exc, UnsafeMatch) and automatic_store_link(request.track, url)
+    if store == "beatport" and not conflict and not isinstance(
         exc, (UserActionTimeout, CartCancelled, ExtensionMissing)
     ):
         reason = str(exc) if isinstance(exc, SecurityChallengeBlocked) else ""
@@ -148,34 +150,34 @@ def _execution_failure(store: str, item: CartItem, exc: Exception) -> CartResult
     return _failed(item, "unexpected store interaction failure", "browser_failure")
 
 
-@dataclass(frozen=True)
-class CartScope:
-    """In-memory browser instance and store account/cart proof for reconciliation."""
-
-    instance: str = field(repr=False)
-    account: str = field(repr=False)
-
-
 async def _cart_scope(page: Any, store: str, *, product_page: bool = False) -> CartScope | None:
-    instance = getattr(getattr(page, "context", None), "browser_instance", None)
-    path = urlparse(page.url).path
+    context = getattr(page, "context", None)
+    if context is None:
+        return None
+    instance = getattr(context, "browser_instance", None)
     if not isinstance(instance, str) or not instance or not canonical_store_url(page.url, store):
+        if store == "beatport":
+            raise AddIdentityConflict("Store cart changed before Add")
         return None
     if store == "beatport":
-        if product_page:
-            href = await page.locator(beatport.CART_LINK).first.get_attribute("href")
-            cart_url = urljoin(page.url, href or "")
-            if not canonical_store_url(cart_url, store):
-                return None
-            path = urlparse(cart_url).path
-        match = re.fullmatch(r"/cart/cart/([0-9]+)/?", path)
-        return CartScope(instance, match[1]) if match else None
+        # A counter must refer to one cart, even on a cart page reached by redirect.
+        links = page.locator(beatport.CART_LINK)
+        href = await links.first.get_attribute("href") if await links.count() == 1 else None
+        cart_url = canonical_store_url(urljoin(page.url, href), store) if href else None
+        path = urlparse(cart_url).path if cart_url else ""
+        match = re.fullmatch(r"/cart/cart/([1-9][0-9]*)/?", path)
+        if not match or (not product_page and path.rstrip("/") != urlparse(page.url).path.rstrip("/")):
+            raise AddIdentityConflict("Store cart changed before Add")
+        return CartScope(instance, match[1])
     if store != "bandcamp" or (
         not product_page and not bandcamp._same_track_url(page.url, bandcamp.BANDCAMP_CART_URL)
     ):
         return None
     try:
-        blob = await page.locator("#pagedata[data-blob]").first.get_attribute("data-blob")
+        data = page.locator("#pagedata[data-blob]")
+        if await data.count() != 1:
+            return None
+        blob = await data.first.get_attribute("data-blob")
         if not blob or len(blob) > bandcamp.MAX_HTML_BYTES:
             return None
         fan = json.loads(blob)["identities"]["fan"]
@@ -183,6 +185,12 @@ async def _cart_scope(page: Any, store: str, *, product_page: bool = False) -> C
     except (KeyError, TypeError, ValueError):
         return None
     return CartScope(instance, fan_id) if re.fullmatch(r"[1-9][0-9]*", fan_id) else None
+
+
+async def _inspected_scope(page: Any, store: str, present: bool) -> CartScope | None:
+    # Beatport can prove membership on the product page without visiting /cart.
+    direct = present and store == "beatport" and urlparse(page.url).path.startswith("/track/")
+    return await _cart_scope(page, store, product_page=direct)
 
 
 ClickObserver = Callable[[CartItem, CartScope | None], None]
@@ -419,6 +427,7 @@ class CartBrowserSession:
                     item = await bandcamp._resolve_cart_item_async(
                         page, request.track, store, url, cancel
                     )
+                item = replace(item, scope=await _inspected_scope(page, store, item.already_in_cart))
             except ProductUnavailable as exc:
                 if store == "beatport":
                     return _beatport_fallback(request, label, url), page
@@ -524,11 +533,14 @@ class CartBrowserSession:
             )
             if isinstance(current, CartResult):
                 return current, 0
-            if await bandcamp._cart_contains_async(page, current, cancel):
+            present = await bandcamp._cart_contains_async(page, current, cancel)
+            scope = await _inspected_scope(page, store, present)
+            if item.scope is not None and scope != item.scope:
+                raise AddIdentityConflict("Store cart changed after preflight")
+            if present:
                 return CartResult(item.track_key, item.track_label, store, "already_in_cart"), 0
-            if on_click is not None:
-                with contextlib.suppress(Exception):
-                    scope = await _cart_scope(page, store)
+            if item.already_in_cart:
+                raise AddIdentityConflict("Store cart changed after preflight")
             ready = await bandcamp._revalidated(
                 page, current, cancel, "product identity or price changed after cart inspection"
             )
@@ -537,28 +549,23 @@ class CartBrowserSession:
             if store == "beatport":
                 # the counter and the add control are right only once the account's cart has loaded
                 count_before = await beatport.settled_count_async(page)
-                if await beatport._in_cart_here(page, ready.product_id):
-                    return CartResult(item.track_key, item.track_label, store, "already_in_cart"), 0
             else:
                 count_before = await bandcamp._bandcamp_cart_count_async(page)
-            if scope is not None:
-                # An account change between cart inspection and Add invalidates the
-                # identity evidence, even when the original browser is still open.
-                previous_scope, scope = scope, None
-                with contextlib.suppress(Exception):
-                    if await _cart_scope(page, store, product_page=True) == previous_scope:
-                        scope = previous_scope
+            if await _cart_scope(page, store, product_page=True) != scope:
+                raise AddIdentityConflict("Store cart changed before Add")
+            if store == "beatport" and await beatport._in_cart_here(page, ready.product_id):
+                return CartResult(item.track_key, item.track_label, store, "already_in_cart"), 0
             await bandcamp._add_to_cart_async(page, ready, cancel, on_click=mark_clicked)
-            outcome = await asyncio.wait_for(
-                (
+            async with asyncio.timeout(VERIFY_BUDGET_SECONDS):
+                outcome = await (
                     bandcamp._verify_bandcamp_click_async
                     if store == "bandcamp"
                     else beatport.verify_click_async
-                )(page, ready, count_before),
-                timeout=VERIFY_BUDGET_SECONDS,
-            )
-            if outcome.verified:
-                return CartResult(item.track_key, item.track_label, store, "added", add_attempted=clicked), 0
+                )(page, ready, count_before)
+                if outcome.verified:
+                    if await _cart_scope(page, store, product_page=outcome.stage != "cart") != scope:
+                        raise CartUnverified("Store cart changed after Add")
+                    return CartResult(item.track_key, item.track_label, store, "added", add_attempted=clicked), 0
             raise CartUnverified(
                 f"cart click was not verified (gave up at the {outcome.stage} "
                 f"stage after {outcome.elapsed:.0f}s); it was not retried"

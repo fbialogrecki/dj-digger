@@ -2593,7 +2593,7 @@ def test_playback_logs_replacements_replay_failure_and_stop_once(backend, monkey
     from dj_digger.models import Track
     from dj_digger.player import PlaybackEvent
     from dj_digger.rows import Row
-    from dj_digger.services.playback import Stream
+    from dj_digger.services.playback import Prepared, Stream
 
     worker, _ = backend
     player = worker.services.player
@@ -2606,7 +2606,7 @@ def test_playback_logs_replacements_replay_failure_and_stop_once(backend, monkey
     async def prepare(track):
         if track.key == broken.key:
             raise ValueError(track.local_path)
-        return SimpleNamespace(source=None, stream=Stream('synthetic.mp3', duration=100))
+        return Prepared(track, Stream('synthetic.mp3', duration=100))
 
     async def noop(*args):
         pass

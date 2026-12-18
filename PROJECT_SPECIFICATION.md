@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-04 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->4535<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->4564<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -53,68 +53,68 @@ text is never promoted into the map.
 | 2 | Product purpose and execution modes | 163–218 |
 | 2.1 | ↳ Problem and product boundary | 165–185 |
 | 2.2 | ↳ Execution modes | 186–218 |
-| 3 | User-visible capabilities | 219–1826 |
+| 3 | User-visible capabilities | 219–1851 |
 | 3.1 | ↳ Track collection | 221–253 |
 | 3.2 | ↳ Link classification and exports | 254–274 |
 | 3.3 | ↳ Track statuses | 275–304 |
-| 3.4 | ↳ Audio preview | 305–514 |
-| 3.5 | ↳ Downloads and local-file matching | 515–687 |
-| 3.6 | ↳ Store purchase assistance | 688–838 |
-| 3.7 | ↳ Local library, analysis and audio export | 839–1145 |
-| 3.8 | ↳ Qt Quick desktop | 1146–1826 |
-| 4 | System context and data flow | 1827–1873 |
-| 4.1 | ↳ Context diagram | 1829–1855 |
-| 4.2 | ↳ Collection-to-library flow | 1856–1873 |
-| 5 | Repository layout and component ownership | 1874–1968 |
-| 5.1 | ↳ Entry, orchestration, and models | 1876–1887 |
-| 5.2 | ↳ Network and external-system adapters | 1888–1921 |
-| 5.3 | ↳ Persistence, local media, and UI | 1922–1968 |
-| 6 | Runtime architecture and environments | 1969–2208 |
-| 6.1 | ↳ Runtime and dependencies | 1971–1999 |
-| 6.2 | ↳ Concurrency and lifecycle | 2000–2155 |
-| 6.3 | ↳ Local paths and environment variables | 2156–2208 |
-| 7 | Data model and persistence | 2209–2435 |
-| 7.1 | ↳ Domain objects and identity | 2211–2248 |
-| 7.2 | ↳ SQLite schema and invariants | 2249–2335 |
-| 7.3 | ↳ Crate persistence and deletion | 2336–2368 |
-| 7.4 | ↳ Configuration and credential stores | 2369–2435 |
-| 8 | Public interfaces and contracts | 2436–2591 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2438–2503 |
-| 8.2 | ↳ JSON and CSV summary input | 2504–2576 |
-| 8.3 | ↳ URL-opening contract | 2577–2591 |
-| 9 | Authentication and authorization | 2592–2685 |
-| 9.1 | ↳ SoundCloud authentication | 2594–2637 |
-| 9.2 | ↳ Gate action consent | 2638–2668 |
-| 9.3 | ↳ YouTube desktop authorization | 2669–2685 |
-| 10 | External integrations | 2686–3652 |
-| 10.1 | ↳ SoundCloud API and media | 2688–2760 |
-| 10.2 | ↳ Link hubs and download gates | 2761–2973 |
-| 10.2 · block | ↳ ↳ Hypeddit | 2775–2888 |
-| 10.2 · block | ↳ ↳ ToneDen | 2890–2954 |
-| 10.2 · block | ↳ ↳ Other resolvers | 2956–2965 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 2967–2973 |
-| 10.3 | ↳ Browsers and clipboard | 2974–3509 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3510–3611 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 3612–3652 |
-| 11 | Security requirements and threat model | 3653–3933 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3655–3673 |
-| 11.2 | ↳ Secret and personal-data handling | 3674–3692 |
-| 11.3 | ↳ File and mutation safety | 3693–3720 |
-| 11.4 | ↳ Browser-extension trust boundary | 3721–3933 |
-| 12 | Privacy, lifecycle, and retention | 3934–4061 |
-| 12.1 | ↳ Data stored locally | 3936–3994 |
-| 12.2 | ↳ Data sent to third parties | 3995–4038 |
-| 12.3 | ↳ User-controlled deletion | 4039–4061 |
-| 13 | Failure behavior and current limitations | 4062–4256 |
-| 13.1 | ↳ Error isolation and reporting | 4064–4091 |
-| 13.2 | ↳ Confirmed limitations | 4092–4256 |
-| 14 | Verification, CI, and release | 4257–4496 |
-| 14.1 | ↳ Offline and live test suites | 4259–4336 |
-| 14.2 | ↳ Continuous integration and publishing | 4337–4479 |
-| 14.3 | ↳ Specification-map verification | 4480–4496 |
-| 15 | References | 4497–4535 |
-| 15.1 | ↳ Primary implementation evidence | 4499–4520 |
-| 15.2 | ↳ User and historical documentation | 4521–4535 |
+| 3.4 | ↳ Audio preview | 305–520 |
+| 3.5 | ↳ Downloads and local-file matching | 521–695 |
+| 3.6 | ↳ Store purchase assistance | 696–863 |
+| 3.7 | ↳ Local library, analysis and audio export | 864–1170 |
+| 3.8 | ↳ Qt Quick desktop | 1171–1851 |
+| 4 | System context and data flow | 1852–1898 |
+| 4.1 | ↳ Context diagram | 1854–1880 |
+| 4.2 | ↳ Collection-to-library flow | 1881–1898 |
+| 5 | Repository layout and component ownership | 1899–1993 |
+| 5.1 | ↳ Entry, orchestration, and models | 1901–1912 |
+| 5.2 | ↳ Network and external-system adapters | 1913–1946 |
+| 5.3 | ↳ Persistence, local media, and UI | 1947–1993 |
+| 6 | Runtime architecture and environments | 1994–2233 |
+| 6.1 | ↳ Runtime and dependencies | 1996–2024 |
+| 6.2 | ↳ Concurrency and lifecycle | 2025–2180 |
+| 6.3 | ↳ Local paths and environment variables | 2181–2233 |
+| 7 | Data model and persistence | 2234–2460 |
+| 7.1 | ↳ Domain objects and identity | 2236–2273 |
+| 7.2 | ↳ SQLite schema and invariants | 2274–2360 |
+| 7.3 | ↳ Crate persistence and deletion | 2361–2393 |
+| 7.4 | ↳ Configuration and credential stores | 2394–2460 |
+| 8 | Public interfaces and contracts | 2461–2616 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2463–2528 |
+| 8.2 | ↳ JSON and CSV summary input | 2529–2601 |
+| 8.3 | ↳ URL-opening contract | 2602–2616 |
+| 9 | Authentication and authorization | 2617–2710 |
+| 9.1 | ↳ SoundCloud authentication | 2619–2662 |
+| 9.2 | ↳ Gate action consent | 2663–2693 |
+| 9.3 | ↳ YouTube desktop authorization | 2694–2710 |
+| 10 | External integrations | 2711–3677 |
+| 10.1 | ↳ SoundCloud API and media | 2713–2785 |
+| 10.2 | ↳ Link hubs and download gates | 2786–2998 |
+| 10.2 · block | ↳ ↳ Hypeddit | 2800–2913 |
+| 10.2 · block | ↳ ↳ ToneDen | 2915–2979 |
+| 10.2 · block | ↳ ↳ Other resolvers | 2981–2990 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 2992–2998 |
+| 10.3 | ↳ Browsers and clipboard | 2999–3534 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3535–3636 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 3637–3677 |
+| 11 | Security requirements and threat model | 3678–3958 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3680–3698 |
+| 11.2 | ↳ Secret and personal-data handling | 3699–3717 |
+| 11.3 | ↳ File and mutation safety | 3718–3745 |
+| 11.4 | ↳ Browser-extension trust boundary | 3746–3958 |
+| 12 | Privacy, lifecycle, and retention | 3959–4086 |
+| 12.1 | ↳ Data stored locally | 3961–4019 |
+| 12.2 | ↳ Data sent to third parties | 4020–4063 |
+| 12.3 | ↳ User-controlled deletion | 4064–4086 |
+| 13 | Failure behavior and current limitations | 4087–4281 |
+| 13.1 | ↳ Error isolation and reporting | 4089–4116 |
+| 13.2 | ↳ Confirmed limitations | 4117–4281 |
+| 14 | Verification, CI, and release | 4282–4525 |
+| 14.1 | ↳ Offline and live test suites | 4284–4365 |
+| 14.2 | ↳ Continuous integration and publishing | 4366–4508 |
+| 14.3 | ↳ Specification-map verification | 4509–4525 |
+| 15 | References | 4526–4564 |
+| 15.1 | ↳ Primary implementation evidence | 4528–4549 |
+| 15.2 | ↳ User and historical documentation | 4550–4564 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -484,7 +484,13 @@ numbers (`positions`). Without those numbers repeated keys map in source
 order. Selecting the loaded occurrence again toggles it. Starting a different
 occurrence replaces the queue, even when both share a track key.
 Next, previous, automatic advance at EOF and preparation in the last 15 seconds
-use that same queue. A step skips failed source preparations once per occurrence
+use that same queue. Under the player lock, before handing a prepared source
+to the player, the backend rechecks the occurrence's current local file path.
+If it changed, the backend closes the obsolete source and prepares that
+occurrence once more outside the lock, unless superseded. A second change
+cancels a direct play or makes that occurrence unavailable during a step.
+Changing the binding does not interrupt an already loaded file.
+A step skips failed source preparations once per occurrence
 in the requested direction, emitting `queueUnavailable` with key and source
 row number. It stops at the boundary without wrapping. A successful step while
 the original view remains open emits `queueAdvanced` with the source, view
@@ -582,7 +588,9 @@ Every other gate outcome (refused, cancelled, browser lost, timed out, or possib
 already sent to the gate) is only reported. The store step reloads the tracks from the
 saved playlist, reads their statuses and local files again, and runs one cart pass
 (§3.6) that opens no cart tab and never reconnects the extension by itself; the status
-bar shows the phase and done/total counts. A track then in a cart counts as opened
+bar shows the phase and done/total counts. Immediately before dispatch the
+job rechecks global ownership and the original playlist's Skip. Either status
+blocks Add and releases the unstarted reservation. A track then in a cart counts as opened
 (§3.3). The report lists each selected track once, with its reason, in one of six
 sections, each in selection order: Done (downloaded or in a store cart), Skipped
 (owned, marked Skip, or no route), Not downloaded, Not added to a cart, Held for
@@ -711,9 +719,12 @@ the desktop shows the Connect browser dialog (§3.8) before retrying.
 `P` opens every exact Beatport track page among the targeted rows in the
 configured regular browser (release links are counted and skipped), with the
 same confirmation threshold as bulk open. With no store filter, Bandcamp is preferred and Beatport is the
-business-level fallback. When both filters are explicitly active, the desktop emits independent
+business-level fallback, regardless of link order. Add to store carts restricts
+the request to a single selected cart store. When both cart stores are explicitly
+selected, this command emits independent
 requests so a successful Bandcamp addition does not remove that track from the
-Beatport playlist.
+Beatport playlist. A repeated key or additional URLs for the same store do
+not generate additional requests. Distinct alternatives stay in one ordered request per store.
 
 Both cart actions use `CartProgress.stage` to report item counts by `CartPhase`.
 Keys are `cart_starting`, `cart_login`, `cart_preflight`, `cart_approval`, `cart_adding`,
@@ -734,7 +745,12 @@ version suffixes, requires the complete qualifier, matching artist credit, and
 release membership. A populated version field also has to agree with the
 product version and artist. A Bandcamp autocomplete track can lack release
 membership, but still requires verification on the exact product page.
-Direct product links retain their store-specific identity checks.
+Direct product links retain their store-specific identity checks. If an
+automatic search decision supplied the link, its candidate stays in memory
+with the track. Both the candidate and the first product page must independently
+meet the same exact search criteria against the current track before quoting.
+A conflict skips the product without forwarding its URL to the Beatport playlist.
+Manual choices and artist-provided direct links still pin their target.
 A possible Original/Extended pair with missing or
 conflicting evidence does not fall through to a looser cart match. The
 desktop adds the plan without a review screen (a cart is not a purchase; the cart
@@ -762,7 +778,15 @@ is one, with artist/title metadata otherwise.
 
 Before each mutation the exact track page is reloaded and its identity and
 quote are compared with the preflight snapshot. The Add step checks the current
-product and offer again before clicking. Ambiguous matches, version mismatch,
+product and offer again before clicking. The browser instance and any proven
+Beatport cart ID or Bandcamp fan ID stay in memory. A connected Beatport
+session requires a unique cart link with a positive numeric ID matching the
+cart page, including during verification. A product already in the cart at
+preflight cannot be added if it later disappears. A changed or lost identity
+between preflight, cart inspection and the product page blocks Add. After
+dispatch, verification by counter or cart contents must still match that
+identity. A mismatch leaves the Add unconfirmed and the combined job keeps
+its hold. Bandcamp guest carts need no fan ID. Ambiguous matches, version mismatch,
 changed price or product identity, unavailable controls, external redirects, or
 failed cart verification skip or fail the affected item. An add is not retried
 when its verification is uncertain. Beatport's header hydrates showing "0 items" and
@@ -829,7 +853,8 @@ and checkout remain manual.
 
 The combined Download or add to carts job (§3.5) uses the same preflight,
 revalidation, verification and circuit breakers, but its carts appear only through
-Show carts, and an unverified Add stays in its report as not confirmed.
+Show carts, and an unverified Add stays in its report as not confirmed. This
+job always uses one request per key with Bandcamp first and Beatport as fallback.
 
 Cart results translate internal statuses into readable labels while preserving
 machine-readable status/reason codes. Unknown statuses remain explicitly unknown.
@@ -4282,7 +4307,11 @@ uv run --extra dev pytest -m hypeddit_live
 ```
 
 The live SoundCloud suite checks client-ID discovery, long collection,
-50-ID hydration, media availability, and socket decoding. Store-live tests read
+50-ID hydration, and non-silent decoding and seeking with the selected
+progressive MP3, HLS MP3 or HLS fragmented MP4 AAC stream. Separate checks
+report missing progressive delivery or missing MP3 HLS on the reference track
+even if another format plays. The MP3 HLS check also decodes and seeks.
+Store-live tests read
 public Bandcamp/Beatport pages without logging in or changing a cart, through the
 connected browser extension: they skip without it and need the desktop closed,
 because they start their own extension listener.

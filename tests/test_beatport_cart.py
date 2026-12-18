@@ -442,3 +442,86 @@ def test_disconnect_after_add_is_uncertain_and_reconciliation_only_reads(monkeyp
         assert len(shop.clicked) == 1
 
     asyncio.run(check())
+
+
+@pytest.mark.parametrize("change", ["before", "counter", "row", "missing"])
+def test_account_change_cannot_authorise_or_confirm_add(change):
+    shop = Shop(update_count=change != "row")
+    page, item = resolve(shop, TRACK)
+    page.context = SimpleNamespace(browser_instance="original")
+    html = shop.html
+
+    def switched(url):
+        text = html(url.replace("/222", "/111"))
+        if change == "before" or shop.clicked:
+            return text.replace("/cart/cart/111", "" if change == "missing" else "/cart/cart/222")
+        return text
+
+    shop.html = switched
+    goto = page.goto
+
+    async def navigate(url, **options):
+        response = await goto(url, **options)
+        if page.url == CART and shop.clicked:
+            page.url = CART.replace("111", "222")
+        return response
+
+    page.goto = navigate
+    result, missed = asyncio.run(
+        cart.CartBrowserSession()._execute_item("beatport", item, page, asyncio.Event())
+    )
+    if change == "before":
+        assert not shop.clicked and not result.add_attempted
+    else:
+        assert len(shop.clicked) == missed == 1
+        assert result.add_attempted and result.code == "cart_unverified"
+
+
+@pytest.mark.parametrize("change", ["absent", "ambiguous", "conflict", "lost", "duplicated", "unknown"])
+def test_connected_beatport_requires_one_consistent_cart_reference(change):
+    shop = Shop(update_count=change != "lost")
+    page, item = resolve(shop, TRACK)
+    page.context = SimpleNamespace(browser_instance="original")
+    html = shop.html
+
+    def references(url):
+        text = html(url)
+        if change in ("absent", "unknown") or (change == "lost" and shop.clicked):
+            return text.replace('href="/cart/cart/111"', "")
+        if change == "ambiguous" or (change == "duplicated" and shop.clicked):
+            return text.replace("</header>", '<a data-testid="header-mainnav-link-cart" href="/cart/cart/222"></a></header>')
+        if change == "conflict" and url == CART:
+            return text.replace("/cart/cart/111", "/cart/cart/222")
+        return text
+
+    shop.html = references
+    goto = page.goto
+
+    async def navigate(url, **options):
+        response = await goto(url, **options)
+        if change == "unknown" and page.url == CART:
+            page.url = BASE + "/cart/unknown"
+        return response
+
+    page.goto = navigate
+    result, missed = asyncio.run(
+        cart.CartBrowserSession()._execute_item("beatport", item, page, asyncio.Event())
+    )
+    if change in ("lost", "duplicated"):
+        assert missed == len(shop.clicked) == 1
+        assert result.add_attempted and result.code == "cart_unverified"
+    else:
+        assert not shop.clicked and not result.add_attempted
+
+
+def test_item_already_in_cart_at_preflight_does_not_authorise_a_later_add():
+    shop = Shop()
+    shop.in_cart = True
+    page, item = resolve(shop, TRACK)
+    page.context = SimpleNamespace(browser_instance="original")
+    assert item.already_in_cart
+    shop.in_cart = False
+    result, _ = asyncio.run(
+        cart.CartBrowserSession()._execute_item("beatport", item, page, asyncio.Event())
+    )
+    assert not shop.clicked and not result.add_attempted
