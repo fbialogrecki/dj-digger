@@ -178,6 +178,10 @@ ACCOUNT_CHANGE = "document.querySelector('.header__userNavUsernameButton').href 
 ROUTE_CHANGE = "history.pushState(null, '', '/fixture-quick/elsewhere')"
 ADDED = [["a", P1, "add"], ["b", P1, "add"]]
 PARTIAL = "Dodano do „Druga”. Nie potwierdzono usunięcia z „Pierwsza”"
+# A move that will not happen says only what the script will not remove (audit W26), by name under the add's account
+# and page.
+NO_MOVE = "Tym razem bez przeniesienia. Z „Pierwsza” nic nie zostanie usunięte."
+NO_MOVE_PLAIN = "Tym razem bez przeniesienia. Nic nie zostanie usunięte."
 PANEL = """(() => { const m = document.querySelector('.modal:not(.closing)'), r = m?.getBoundingClientRect();
   return !!m && getComputedStyle(m).opacity !== '0' && getComputedStyle(m).pointerEvents !== 'none'
     && r.right > 0 && r.left < innerWidth; })()"""
@@ -328,7 +332,7 @@ def test_change_never_writes_for_another_tracks_panel(stream):
     change(page)
     click(page, '[data-track="c"]')  # meanwhile the user opens c's panel instead
     assert settle(page, 4.6) == ADDED  # past every wait: no write for c (nor b)
-    assert page.js("host.current") == "c" and page.js(PANEL) and page.js(NOTICE) is None
+    assert page.js("host.current") == "c" and page.js(PANEL) and page.js(NOTICE) == NO_MOVE
     click(page, row("Druga"))  # the user's own choice in c's panel is c's add, and only that
     assert settle(page, 1) == ADDED + [["c", P2, "add"]]
     assert page.js("[host.members.b, host.members.c]") == [[P1], [P1, P2]]
@@ -353,7 +357,7 @@ def test_change_ignores_a_panel_requested_before_it(stream):
     page.wait("host.current === 'c'")
     click(page, row("Druga"))  # the user's own add for c, in c's panel; b's panel comes later
     assert settle(page, 4.6) == ADDED + [["c", P2, "add"]]
-    assert page.js("[host.members.b, host.members.c]") == [[P1], [P1, P2]] and page.js(NOTICE) is None
+    assert page.js("[host.members.b, host.members.c]") == [[P1], [P1, P2]] and page.js(NOTICE) == NO_MOVE
 
 
 @pytest.mark.parametrize("case", ["slow-panel", "close", "own-toggle", "unconfirmed", "remove-fails", "account", "route",
@@ -377,8 +381,8 @@ def test_change_moves_only_after_the_same_panels_confirmed_choice(stream, case):
     page.wait(PANEL)
     assert settle(page, .2) == ADDED
     if case == "close":
-        click(page, ".modal__closeButton")
-        assert settle(page, 4.6) == ADDED and page.js("host.members.b") == [P1] and page.js(NOTICE) is None
+        click(page, ".modal__closeButton")  # the move is dropped, and the notice says nothing is removed
+        assert settle(page, 4.6) == ADDED and page.js("host.members.b") == [P1] and page.js(NOTICE) == NO_MOVE
         return
     if case == "own-toggle":  # the user's own click on the selected row is SoundCloud's removal; the script adds none
         click(page, row("Pierwsza"))
@@ -395,7 +399,9 @@ def test_change_moves_only_after_the_same_panels_confirmed_choice(stream, case):
         assert page.js("host.members.b") == [P1, P2] and page.js(NOTICE) == PARTIAL
         return
     assert writes == ADDED + [["b", P2, "add"]]
-    assert page.js(NOTICE) == (PARTIAL if case.startswith("route") else None)
+    # A route change after the choice keeps its partial notice. Another account sees no notice at all. An unconfirmed
+    # choice or a replaced panel is a move that will not happen, and says nothing is removed.
+    assert page.js(NOTICE) == (PARTIAL if case.startswith("route") else None if case.startswith("account") else NO_MOVE)
 
 
 # Reported 2026-12-18. After a manual add, a quick add to the same playlist showed a notice whose Zmień did nothing,
@@ -461,6 +467,8 @@ def test_change_reopens_the_panel_after_a_more_menu_quick_add(stream_more, case)
     press_change(page, keyboard=case == "keyboard")  # at once, while the closed panel still fades out
     page.wait(PANEL, 3)
     assert page.js("host.current") == "b" and settle(page, .3) == before  # b's own panel, visible, nothing written
+    if case == "already":  # nothing this page added can move, and the notice says so before the choice
+        assert page.js(NOTICE) == NO_MOVE
     click(page, row("Druga"))
     if case == "already":  # b was in Pierwsza before this page, so another choice adds and leaves it there
         assert settle(page, 1) == before + [["b", P2, "add"]] and page.js("host.members.b") == [P1, P2]
@@ -651,7 +659,8 @@ def test_a_click_while_zmien_s_panel_is_pending_starts_no_quick_add(stream):
     time.sleep(.15)
     click(page, '[data-track="c"]')
     page.wait("host.current === 'c'", 3)
-    assert settle(page, .5) == [["a", P1, "add"]] and page.js(NOTICE) is None and page.js(PANEL)
+    # Zmień for b, which was in Pierwsza already, could only open the panel, and said so
+    assert settle(page, .5) == [["a", P1, "add"]] and page.js(NOTICE) == NO_MOVE and page.js(PANEL)
     click(page, row("Druga"))  # the user's own choice in c's panel, and only that
     assert settle(page, 1) == [["a", P1, "add"], ["c", P2, "add"]]
     assert page.js("[host.members.b, host.members.c]") == [[P1], [P2]]
@@ -676,6 +685,10 @@ def test_change_names_no_playlist_once_account_or_page_changed(stream, context):
     page, _ = stream
     quick_add_b(page)
     page.js((ACCOUNT_CHANGE if context == "account" else ROUTE_CHANGE) + "; true")
+    if context == "account":  # the notice leaves with its account, so another one never sees its playlist
+        page.wait(f"{NOTICE} === null", 1)
+        assert settle(page, .3) == ADDED and not page.js(PANEL) and page.js("host.members.b") == [P1]
+        return
     press_change(page)
     page.wait(f"document.querySelector('.djd-notice span')?.textContent === {RECOVER_PLAIN!r}", 3)
     assert settle(page, .3) == ADDED and not page.js(PANEL) and page.js("host.members.b") == [P1]
@@ -904,3 +917,51 @@ def test_a_script_whose_extension_went_away_acts_no_more(stream, case):
         return
     assert page.js(PANEL) and page.js("host.current") == "b"  # SoundCloud's own panel, visible to the person
     assert page.js(GONE)
+
+
+# Audit W26 (P2). Every trusted click before Zmień counts, wherever it was, since anything in the page may have handled
+# it. Zmień then only opens the panel, and a move dropped later the same way removes nothing. Both say so.
+@pytest.mark.parametrize("stray", ["page", "notice-text"])
+def test_a_zmien_that_can_only_open_the_panel_says_so(stream, stray):
+    page, _ = stream
+    quick_add_b(page)
+    if stray == "page":
+        page.mouse("mousePressed", 700, 300)
+        page.mouse("mouseReleased", 700, 300, 0)
+    else:  # the notice's own text is no exception
+        click(page, ".djd-notice span")
+    click(page, ".djd-notice button")
+    page.wait(PANEL, 3)
+    assert page.js(NOTICE) == NO_MOVE and page.js("document.querySelector('.djd-notice button')") is None
+    assert settle(page, .3) == ADDED
+    click(page, row("Druga"))
+    assert settle(page, 1) == ADDED + [["b", P2, "add"]] and page.js("host.members.b") == [P1, P2]
+
+
+HEADING = "document.querySelector('.modal').insertAdjacentHTML('afterbegin', '<h2 class=\"heading\">Dodaj</h2>'); true"
+
+
+@pytest.mark.parametrize("context", ["same", "route"])
+def test_a_move_dropped_by_another_click_says_nothing_is_removed(stream, context):
+    """Zmień armed the move, then a click in the panel's window outside its list (the panel stays open) drops it. The
+    person's choice still adds. After a route change the notice names no playlist."""
+    page, _ = stream
+    change(page)
+    page.wait(PANEL, 3)
+    page.js(HEADING)
+    if context == "route":
+        page.js(ROUTE_CHANGE + "; true")
+    click(page, ".modal .heading")
+    assert page.js(NOTICE) == (NO_MOVE if context == "same" else NO_MOVE_PLAIN)
+    click(page, row("Druga"))
+    assert settle(page, 1) == ADDED + [["b", P2, "add"]] and page.js("host.members.b") == [P1, P2]
+
+
+def test_a_held_notice_leaves_when_the_account_changes(stream):
+    page, _ = stream
+    quick_add_b(page)
+    x, y = page.js(BUTTON_CENTRE)
+    page.mouse("mouseMoved", x, y, 0)
+    page.js(ACCOUNT_CHANGE + "; true")
+    page.wait(f"{NOTICE} === null", 1)
+    assert settle(page, .3) == ADDED and not page.js(PANEL)

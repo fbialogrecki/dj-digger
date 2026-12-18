@@ -406,5 +406,11 @@
  },
  "quick_reopen_failed_plain": {
   "message": "La fenêtre ne s'est pas rouverte. Utilisez le bouton d'ajout à une playlist du morceau."
+ },
+ "quick_no_move": {
+  "message": "Pas de déplacement cette fois. Rien ne sera retiré de « {source} »."
+ },
+ "quick_no_move_plain": {
+  "message": "Pas de déplacement cette fois. Rien ne sera retiré."
  }
 }

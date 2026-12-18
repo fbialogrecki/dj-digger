@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-18 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->5102<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->5110<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -86,35 +86,35 @@ text is never promoted into the map.
 | 9.1 | ↳ SoundCloud authentication | 2890–2933 |
 | 9.2 | ↳ Gate action consent | 2934–2964 |
 | 9.3 | ↳ YouTube desktop authorization | 2965–2981 |
-| 10 | External integrations | 2982–4148 |
+| 10 | External integrations | 2982–4156 |
 | 10.1 | ↳ SoundCloud API and media | 2984–3107 |
 | 10.2 | ↳ Link hubs and download gates | 3108–3344 |
 | 10.2 · block | ↳ ↳ Hypeddit | 3122–3250 |
 | 10.2 · block | ↳ ↳ ToneDen | 3252–3316 |
 | 10.2 · block | ↳ ↳ Other resolvers | 3318–3327 |
 | 10.2 · block | ↳ ↳ Network-write boundary | 3329–3344 |
-| 10.3 | ↳ Browsers and clipboard | 3345–3997 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3998–4103 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 4104–4148 |
-| 11 | Security requirements and threat model | 4149–4443 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4151–4169 |
-| 11.2 | ↳ Secret and personal-data handling | 4170–4188 |
-| 11.3 | ↳ File and mutation safety | 4189–4230 |
-| 11.4 | ↳ Browser-extension trust boundary | 4231–4443 |
-| 12 | Privacy, lifecycle, and retention | 4444–4599 |
-| 12.1 | ↳ Data stored locally | 4446–4505 |
-| 12.2 | ↳ Data sent to third parties | 4506–4568 |
-| 12.3 | ↳ User-controlled deletion | 4569–4599 |
-| 13 | Failure behavior and current limitations | 4600–4794 |
-| 13.1 | ↳ Error isolation and reporting | 4602–4629 |
-| 13.2 | ↳ Confirmed limitations | 4630–4794 |
-| 14 | Verification, CI, and release | 4795–5051 |
-| 14.1 | ↳ Offline and live test suites | 4797–4891 |
-| 14.2 | ↳ Continuous integration and publishing | 4892–5034 |
-| 14.3 | ↳ Specification-map verification | 5035–5051 |
-| 15 | References | 5052–5102 |
-| 15.1 | ↳ Primary implementation evidence | 5054–5084 |
-| 15.2 | ↳ User and historical documentation | 5085–5102 |
+| 10.3 | ↳ Browsers and clipboard | 3345–4005 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 4006–4111 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 4112–4156 |
+| 11 | Security requirements and threat model | 4157–4451 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4159–4177 |
+| 11.2 | ↳ Secret and personal-data handling | 4178–4196 |
+| 11.3 | ↳ File and mutation safety | 4197–4238 |
+| 11.4 | ↳ Browser-extension trust boundary | 4239–4451 |
+| 12 | Privacy, lifecycle, and retention | 4452–4607 |
+| 12.1 | ↳ Data stored locally | 4454–4513 |
+| 12.2 | ↳ Data sent to third parties | 4514–4576 |
+| 12.3 | ↳ User-controlled deletion | 4577–4607 |
+| 13 | Failure behavior and current limitations | 4608–4802 |
+| 13.1 | ↳ Error isolation and reporting | 4610–4637 |
+| 13.2 | ↳ Confirmed limitations | 4638–4802 |
+| 14 | Verification, CI, and release | 4803–5059 |
+| 14.1 | ↳ Offline and live test suites | 4805–4899 |
+| 14.2 | ↳ Continuous integration and publishing | 4900–5042 |
+| 14.3 | ↳ Specification-map verification | 5043–5059 |
+| 15 | References | 5060–5110 |
+| 15.1 | ↳ Primary implementation evidence | 5062–5092 |
+| 15.2 | ↳ User and historical documentation | 5093–5110 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -3962,7 +3962,8 @@ page URL are those of the add, and `Panel się nie otworzył. Użyj przycisku do
 otherwise.
 
 For an add this page made (never for `Już jest`), and only when `Zmień` is the user's one trusted click since the
-notice appeared (an earlier one may still be opening another panel), it arms a move. The panel's DOM never names its
+notice appeared (an earlier one may still be opening another panel, and one on the notice's own text counts as well),
+it arms a move. The panel's DOM never names its
 track, so the first visible panel element after the reopening click and within 4 s is taken as that track's, under the
 same account and page URL as the add. Any other trusted click (for example another track's add button or More menu,
 which then starts no quick add), another panel element, account or URL disarms it, as do closing the panel and a click
@@ -3970,7 +3971,14 @@ on the source row (the user's own SoundCloud toggle). Only when the user's own f
 track to another of the account's playlists and that row shows the selected state does the script click the source row
 once to undo the page's add, and `Przeniesiono do „<title>”` follows its confirmed free state. If the removal cannot be
 clicked or confirmed the new playlist stays, nothing is retried, and the notice says
-`Dodano do „<title>”. Nie potwierdzono usunięcia z „<source>”`. A different signed-in account, a missing or duplicated
+`Dodano do „<title>”. Nie potwierdzono usunięcia z „<source>”`. When `Zmień` arms nothing and can only open
+SoundCloud's panel, the notice says `Tym razem bez przeniesienia. Z „<source>” nic nie zostanie usunięte.` once the
+reopening click went out, so a choice made there adds the track and leaves the source playlist alone. An armed move
+that is dropped (by another trusted click, by a row click in its panel that makes no move, or by a choice that is not
+confirmed within 4 s) gets the same notice, or `Tym razem bez przeniesienia. Nic nie zostanie usunięte.` once the page
+URL is another one. Another account gets no such notice, and neither does the user's own click on the source row. A
+showing notice leaves as soon as the signed-in account changes, so another account never sees its playlist names.
+In the quick add itself a different signed-in account, a missing or duplicated
 row, an unknown row state, an unconfirmed click, any other trusted click during the hidden wait (which then starts no
 quick add of its own) or the timeout shows the normal panel without a notice. Nothing is clicked twice. Page clicks and
 the extension's own temporary write tabs (untrusted events) never start or record a quick add.

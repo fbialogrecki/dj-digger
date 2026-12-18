@@ -420,6 +420,7 @@ if (globalThis.document && window.top === window) {
     note?.();
     if (!text || !alive()) return;
     if (!NOTE.isConnected) document.head.append(NOTE);
+    const owner = djdAccount(); // another account sees none of this one's playlist names
     const shown = document.createElement("div");
     shown.className = "djd-notice";
     shown.setAttribute("role", "status");
@@ -453,7 +454,7 @@ if (globalThis.document && window.top === window) {
     const stop = () => { shown.style.top = `${shown.getBoundingClientRect().top}px`; };
     shown.addEventListener("pointerdown", stop);
     shown.addEventListener("focusin", stop);
-    const timer = setInterval(() => (shown.isConnected && alive() ? place() : close()), 100);
+    const timer = setInterval(() => (shown.isConnected && alive() && djdAccount() === owner ? place() : close()), 100);
     function close() {
       clearInterval(timer);
       shown.remove();
@@ -463,6 +464,18 @@ if (globalThis.document && window.top === window) {
     document.body.append(shown);
     place();
     shown.style.transition = "top .2s ease-out";
+  }
+  // A move that will not happen. Its panel may by now be another track's, so the notice says only what the script
+  // will not remove, by name on the add's page. Another account gets no notice, and neither does the user's own
+  // toggle of the source row, which is their removal.
+  function unmoved(from) {
+    if (djdAccount() !== from.account) return;
+    notice(location.href === from.page ? t("quick_no_move", { source: from.title }) : t("quick_no_move_plain"));
+  }
+  function drop(own) {
+    const was = pick;
+    pick = null;
+    if (was && !own) unmoved(was);
   }
   // The control that opens the track's panel again, or null. It is checked again before every click, under the same
   // account and page URL as the add. In the new layout the page is that one track, so it is the current frame's one
@@ -527,7 +540,10 @@ if (globalThis.document && window.top === window) {
       if (step === "closed") {
         const control = reopener(from);
         if (!control) return lost();
-        if (control !== from.more) return void (control.click(), pending = mine, step = "panel");
+        if (control !== from.more) {
+          control.click();
+          return opened();
+        }
         if (!control.matches(".sc-button-selected")) control.click();
         step = "menu";
       }
@@ -535,8 +551,13 @@ if (globalThis.document && window.top === window) {
       if (!item) return;
       if (reopener(from) !== from.more) return lost(); // the row may have changed while the dropdown loaded
       item.click();
+      opened();
+    };
+    // Without an armed move the panel is only SoundCloud's, and the notice says nothing will be removed.
+    const opened = () => {
       pending = mine;
       step = "panel";
+      if (!armed) unmoved(from);
     };
     const timer = setInterval(tick, 100);
     setTimeout(tick);
@@ -629,7 +650,7 @@ if (globalThis.document && window.top === window) {
     const move = pick?.panel === panel && !pick.chosen && before === "free" && destination &&
       destination !== pick.destination ? pick : null;
     if (move) move.chosen = true;
-    else pick = null;
+    else drop(pick?.panel === panel && !!destination && destination === pick.destination);
     if (!destination || !before) return;
     const title = (link.title || link.textContent).trim().slice(0, 200);
     follow(move?.panel, destination, before === "free" ? "added" : "free", () => {
@@ -637,7 +658,7 @@ if (globalThis.document && window.top === window) {
       if (before === "free") last = { account, destination, title };
       changed(destination);
       if (move) moved(move, title);
-    });
+    }, move && (() => pick === move && drop())); // an unconfirmed choice in its panel means no removal follows
   }
   function clicked(e) {
     if (!e.isTrusted) return; // our own clicks, and the page's, never start or record anything
@@ -652,7 +673,7 @@ if (globalThis.document && window.top === window) {
     const inPick = !!pick?.panel?.contains(e.target);
     const waiting = !!auto || !!pending || (!!pick && !inPick && pick.panel?.isConnected !== false);
     if (auto) reveal();
-    if (!inPick) pick = null;
+    if (!inPick) drop();
     const row = e.target.closest?.(".addToPlaylistTabs button.addToPlaylistButton");
     if (row) return void remember(row);
     const button = e.target.closest?.("button");

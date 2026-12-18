@@ -406,5 +406,11 @@
  },
  "quick_reopen_failed_plain": {
   "message": "Der Dialog ging nicht wieder auf. Nutze den Playlist-Button am Track."
+ },
+ "quick_no_move": {
+  "message": "Diesmal kein Verschieben. Aus „{source}“ wird nichts entfernt."
+ },
+ "quick_no_move_plain": {
+  "message": "Diesmal kein Verschieben. Es wird nichts entfernt."
  }
 }
