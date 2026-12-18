@@ -700,8 +700,8 @@ def test_export_decks_interleave_with_a_preferences_log_level_save(backend, tmp_
 
     review = wait_event(events, 'question')
     assert review['title'] == 'Review export'
-    lines = review['fields'][0]['value'].splitlines()
-    assert [line.split(':', 1)[0] for line in lines if line.endswith(': compatible')] == decks
+    lines = next(f for f in review['fields'] if f['name'] == 'decks')['value'].splitlines()
+    assert 'Plays on: ' + ', '.join(decks) in lines
     saved = json.loads(config.path.read_text())
     assert saved['export_decks'] == config.export_decks == (old_decks if fail_export else decks)
     assert saved['log_level'] == config.log_level == 'DEBUG' and handler.level == logging.DEBUG
@@ -1147,11 +1147,13 @@ def test_replace_export_needs_no_destination_folder(backend, tmp_path, monkeypat
     worker.answer(retry['id'], dict(none, decks=[newest]))
     review = wait_event(events, 'question')
     assert review['title'] == 'Review export'
-    summary = review['fields'][0]['value'].splitlines()
-    assert summary.pop(0).startswith('Warning: The destination drive uses NTFS')
-    assert summary[0].startswith('FLAC, up to 24-bit / 96 kHz')
+    # The drive warning comes first; the decks name the format converted files get, then where they play.
+    assert review['fields'][0]['label'] == 'Destination drive'
+    assert review['fields'][0]['value'].startswith('The destination drive uses NTFS')
+    summary = next(f for f in review['fields'] if f['name'] == 'decks')['value'].splitlines()
+    assert summary[0] == 'Converted files: FLAC, up to 24-bit / 96 kHz'
     newest_decks = ['CDJ-3000', 'CDJ-3000X', 'OPUS-QUAD', 'XDJ-AZ']
-    assert [line.split(':')[0] for line in summary[1:5]] == newest_decks
+    assert summary[1].split(': ', 1)[1].split(', ') == newest_decks
     assert worker.services.config.export_decks == newest_decks
     worker.answer(review['id'], None)
     assert wait_event(events, 'message')['text'] == 'Cancelled'
@@ -1286,14 +1288,15 @@ def test_refresh_keeps_a_locally_removed_row_and_shows_new_arrivals(backend, mon
 def test_export_notice_names_the_first_failure():
     from dj_digger.gui.backend import export_notice
     complete = {'status': 'complete', 'missing': [], 'results': [{'source': '/m/a.wav', 'status': 'complete'}]}
-    assert export_notice(complete) == ('message', {'text': 'Export: {0}; missing files: {1}', 'args': ['complete', 0]})
+    assert export_notice(complete) == ('message', {'text': 'Export: {0}; missing files: {1}', 'args': [['complete'], 0]})
     assert export_notice({'status': 'cancelled', 'missing': ['/m/a.wav'], 'results': []})[0] == 'message'
     partial = {'status': 'partial', 'missing': ['/m/a.wav', '/m/b.wav'], 'results': [
         {'source': '/m/a.wav', 'status': 'failed', 'error': 'Source changed since export was reviewed'},
         {'source': '/m/b.wav', 'status': 'failed', 'error': 'Destination already exists'}]}
     kind, payload = export_notice(partial)
     assert kind == 'error'
-    assert payload['args'] == ['partial', 2, 'a.wav', 'Source changed since export was reviewed (+1)']
+    # The status and the reason are words of the app's, sent to be translated; the file name is not.
+    assert payload['args'] == [['partial'], 2, 'a.wav', ['{0} (+{1})', ['Source changed since export was reviewed'], 1]]
 
 
 def test_finished_operation_label_is_cleared_but_results_stay(app, tmp_path, monkeypatch):
@@ -2590,7 +2593,7 @@ def test_playback_logs_replacements_replay_failure_and_stop_once(backend, monkey
     from dj_digger.models import Track
     from dj_digger.player import PlaybackEvent
     from dj_digger.rows import Row
-    from dj_digger.services.playback import Stream
+    from dj_digger.services.playback import Prepared, Stream
 
     worker, _ = backend
     player = worker.services.player
@@ -2603,7 +2606,7 @@ def test_playback_logs_replacements_replay_failure_and_stop_once(backend, monkey
     async def prepare(track):
         if track.key == broken.key:
             raise ValueError(track.local_path)
-        return SimpleNamespace(source=None, stream=Stream('synthetic.mp3', duration=100))
+        return Prepared(track, Stream('synthetic.mp3', duration=100))
 
     async def noop(*args):
         pass

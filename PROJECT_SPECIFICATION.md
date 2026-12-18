@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-04 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->4528<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->4569<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -53,68 +53,68 @@ text is never promoted into the map.
 | 2 | Product purpose and execution modes | 163–218 |
 | 2.1 | ↳ Problem and product boundary | 165–185 |
 | 2.2 | ↳ Execution modes | 186–218 |
-| 3 | User-visible capabilities | 219–1815 |
+| 3 | User-visible capabilities | 219–1856 |
 | 3.1 | ↳ Track collection | 221–253 |
 | 3.2 | ↳ Link classification and exports | 254–274 |
 | 3.3 | ↳ Track statuses | 275–304 |
 | 3.4 | ↳ Audio preview | 305–520 |
 | 3.5 | ↳ Downloads and local-file matching | 521–700 |
 | 3.6 | ↳ Store purchase assistance | 701–868 |
-| 3.7 | ↳ Local library, analysis and audio export | 869–1135 |
-| 3.8 | ↳ Qt Quick desktop | 1136–1815 |
-| 4 | System context and data flow | 1816–1862 |
-| 4.1 | ↳ Context diagram | 1818–1844 |
-| 4.2 | ↳ Collection-to-library flow | 1845–1862 |
-| 5 | Repository layout and component ownership | 1863–1957 |
-| 5.1 | ↳ Entry, orchestration, and models | 1865–1876 |
-| 5.2 | ↳ Network and external-system adapters | 1877–1910 |
-| 5.3 | ↳ Persistence, local media, and UI | 1911–1957 |
-| 6 | Runtime architecture and environments | 1958–2197 |
-| 6.1 | ↳ Runtime and dependencies | 1960–1988 |
-| 6.2 | ↳ Concurrency and lifecycle | 1989–2144 |
-| 6.3 | ↳ Local paths and environment variables | 2145–2197 |
-| 7 | Data model and persistence | 2198–2424 |
-| 7.1 | ↳ Domain objects and identity | 2200–2237 |
-| 7.2 | ↳ SQLite schema and invariants | 2238–2324 |
-| 7.3 | ↳ Crate persistence and deletion | 2325–2357 |
-| 7.4 | ↳ Configuration and credential stores | 2358–2424 |
-| 8 | Public interfaces and contracts | 2425–2580 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2427–2492 |
-| 8.2 | ↳ JSON and CSV summary input | 2493–2565 |
-| 8.3 | ↳ URL-opening contract | 2566–2580 |
-| 9 | Authentication and authorization | 2581–2674 |
-| 9.1 | ↳ SoundCloud authentication | 2583–2626 |
-| 9.2 | ↳ Gate action consent | 2627–2657 |
-| 9.3 | ↳ YouTube desktop authorization | 2658–2674 |
-| 10 | External integrations | 2675–3641 |
-| 10.1 | ↳ SoundCloud API and media | 2677–2749 |
-| 10.2 | ↳ Link hubs and download gates | 2750–2962 |
-| 10.2 · block | ↳ ↳ Hypeddit | 2764–2877 |
-| 10.2 · block | ↳ ↳ ToneDen | 2879–2943 |
-| 10.2 · block | ↳ ↳ Other resolvers | 2945–2954 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 2956–2962 |
-| 10.3 | ↳ Browsers and clipboard | 2963–3498 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3499–3600 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 3601–3641 |
-| 11 | Security requirements and threat model | 3642–3922 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3644–3662 |
-| 11.2 | ↳ Secret and personal-data handling | 3663–3681 |
-| 11.3 | ↳ File and mutation safety | 3682–3709 |
-| 11.4 | ↳ Browser-extension trust boundary | 3710–3922 |
-| 12 | Privacy, lifecycle, and retention | 3923–4050 |
-| 12.1 | ↳ Data stored locally | 3925–3983 |
-| 12.2 | ↳ Data sent to third parties | 3984–4027 |
-| 12.3 | ↳ User-controlled deletion | 4028–4050 |
-| 13 | Failure behavior and current limitations | 4051–4245 |
-| 13.1 | ↳ Error isolation and reporting | 4053–4080 |
-| 13.2 | ↳ Confirmed limitations | 4081–4245 |
-| 14 | Verification, CI, and release | 4246–4489 |
-| 14.1 | ↳ Offline and live test suites | 4248–4329 |
-| 14.2 | ↳ Continuous integration and publishing | 4330–4472 |
-| 14.3 | ↳ Specification-map verification | 4473–4489 |
-| 15 | References | 4490–4528 |
-| 15.1 | ↳ Primary implementation evidence | 4492–4513 |
-| 15.2 | ↳ User and historical documentation | 4514–4528 |
+| 3.7 | ↳ Local library, analysis and audio export | 869–1175 |
+| 3.8 | ↳ Qt Quick desktop | 1176–1856 |
+| 4 | System context and data flow | 1857–1903 |
+| 4.1 | ↳ Context diagram | 1859–1885 |
+| 4.2 | ↳ Collection-to-library flow | 1886–1903 |
+| 5 | Repository layout and component ownership | 1904–1998 |
+| 5.1 | ↳ Entry, orchestration, and models | 1906–1917 |
+| 5.2 | ↳ Network and external-system adapters | 1918–1951 |
+| 5.3 | ↳ Persistence, local media, and UI | 1952–1998 |
+| 6 | Runtime architecture and environments | 1999–2238 |
+| 6.1 | ↳ Runtime and dependencies | 2001–2029 |
+| 6.2 | ↳ Concurrency and lifecycle | 2030–2185 |
+| 6.3 | ↳ Local paths and environment variables | 2186–2238 |
+| 7 | Data model and persistence | 2239–2465 |
+| 7.1 | ↳ Domain objects and identity | 2241–2278 |
+| 7.2 | ↳ SQLite schema and invariants | 2279–2365 |
+| 7.3 | ↳ Crate persistence and deletion | 2366–2398 |
+| 7.4 | ↳ Configuration and credential stores | 2399–2465 |
+| 8 | Public interfaces and contracts | 2466–2621 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2468–2533 |
+| 8.2 | ↳ JSON and CSV summary input | 2534–2606 |
+| 8.3 | ↳ URL-opening contract | 2607–2621 |
+| 9 | Authentication and authorization | 2622–2715 |
+| 9.1 | ↳ SoundCloud authentication | 2624–2667 |
+| 9.2 | ↳ Gate action consent | 2668–2698 |
+| 9.3 | ↳ YouTube desktop authorization | 2699–2715 |
+| 10 | External integrations | 2716–3682 |
+| 10.1 | ↳ SoundCloud API and media | 2718–2790 |
+| 10.2 | ↳ Link hubs and download gates | 2791–3003 |
+| 10.2 · block | ↳ ↳ Hypeddit | 2805–2918 |
+| 10.2 · block | ↳ ↳ ToneDen | 2920–2984 |
+| 10.2 · block | ↳ ↳ Other resolvers | 2986–2995 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 2997–3003 |
+| 10.3 | ↳ Browsers and clipboard | 3004–3539 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3540–3641 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 3642–3682 |
+| 11 | Security requirements and threat model | 3683–3963 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3685–3703 |
+| 11.2 | ↳ Secret and personal-data handling | 3704–3722 |
+| 11.3 | ↳ File and mutation safety | 3723–3750 |
+| 11.4 | ↳ Browser-extension trust boundary | 3751–3963 |
+| 12 | Privacy, lifecycle, and retention | 3964–4091 |
+| 12.1 | ↳ Data stored locally | 3966–4024 |
+| 12.2 | ↳ Data sent to third parties | 4025–4068 |
+| 12.3 | ↳ User-controlled deletion | 4069–4091 |
+| 13 | Failure behavior and current limitations | 4092–4286 |
+| 13.1 | ↳ Error isolation and reporting | 4094–4121 |
+| 13.2 | ↳ Confirmed limitations | 4122–4286 |
+| 14 | Verification, CI, and release | 4287–4530 |
+| 14.1 | ↳ Offline and live test suites | 4289–4370 |
+| 14.2 | ↳ Continuous integration and publishing | 4371–4513 |
+| 14.3 | ↳ Specification-map verification | 4514–4530 |
+| 15 | References | 4531–4569 |
+| 15.1 | ↳ Primary implementation evidence | 4533–4554 |
+| 15.2 | ↳ User and historical documentation | 4555–4569 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -985,7 +985,10 @@ preserving playlist references and manual metadata. A database failure after
 unlink is reported explicitly; filesystem and database updates are not atomic.
 In saved playlists, Remove retains its existing playlist-only, undoable behavior.
 
-Convert (`ctrl+e`) asks which decks the files must play on, plus the destination,
+Export audio… (Tracks menu and track context menu; Ctrl+E) exports the selection or,
+with nothing selected, every exportable file in view, and is enabled while the
+selection or view holds a linked or local file (a folder view always). It asks
+which decks the files must play on, plus the destination,
 then constructs a frozen export plan and shows a review before execution. In default
 Auto mode, `decks.best_profile()` picks FLAC when every chosen
 deck reads FLAC and WAV otherwise, capped at the highest bit depth and sampling
@@ -1026,13 +1029,50 @@ remain attached and produce issues in Copy mode. The local playlist sidebar
 action loads active membership and assignments without opening the playlist.
 Its label counts local members and the action is disabled with none.
 An unselected folder covers all pages with explicit recursion and applies
-Skip and the supplied search, status, store, BPM, Camelot and genre filters.
+Skip and the supplied search, status, store, BPM, Camelot and genre filters;
+the bridge sends the table's BPM range, Camelot codes and genre with `export`.
 The worker rechecks scope, view generation, assignments, folder access and
 cancellation before execution. Both new exports and resumes report file stages
 through the operation coordinator. The `open_export` action accepts only the
 last copy result's operation ID, retrieves the path from the trusted journal,
 checks its directory components and available identity off-thread, then emits
-`exportFolder` with that path.
+`exportFolder` with that path. A finished copy also emits `exportFinished` with its
+folder; the bridge opens an `exportFolder` path only when it equals that folder.
+
+The copy form accepts only an absolute destination (after `~` expansion, no NUL);
+otherwise it reopens with “Enter the full path of a folder” on that field, and an
+existing file as destination ends the export off-thread with “The destination is a
+file, not a folder”. The review (`review_export`) opens with the destination-drive
+warnings when the plan has any, then counts (Copy unchanged, Convert to each output
+format, Skip, Problems; Skip excludes the problems), each problem file with its reason
+(plain text up to five, a scrolling box beyond), the converted-file format and the
+chosen decks grouped as Plays on / Not verified on / Does not play on, and the
+destination with Copy path. Every planned file (Copy, Convert to, Keep as is for an
+unchanged original under Replace, or Problem with its reason) sits under “Show
+details”, folded on opening. Replace originals keeps its warning text and adds, outside
+the fold, four safeguards (verification before removal, compatible files kept, playing
+files and links never replaced, interrupted replacements checked at the next start) and
+an unticked acknowledgement; Replace reopens the review with the focus on it until it
+is ticked, and ticking turns the button red. After execution a result dialog
+(`export_summary`, outside the job so neither the job nor its caller waits) titled
+Export finished, Export finished with problems or Export stopped counts copies,
+conversions per format, skips, failures and items not started, lists the failures
+with reasons and, for a copy, shows the folder with Open folder (only for the last
+copy) and Resume while a missing file was not planned as a problem (one planned as
+a problem would only fail again). Only an unfinished copy journal stored under its
+own plan's id (as every journal, legacy ones included, is) can be resumed; a row
+holding another id is never offered. That Resume sends its export's `id` and gets
+exactly that journal: an id that is finished, unknown, empty, null, not a string or
+names an inconsistent row offers nothing and says “This export is finished or no
+longer known, so it cannot be resumed”. Only Resume from the menu, which sends no
+`id`, takes the latest such journal. Both ask first, naming the exact folder and how
+many planned files are already exported, each counted once across a legacy
+journal's embedded results and the results table. Review and result rows travel as
+`lines` (`[template, *values]`, a nested list translated in turn) that the bridge
+renders in the window's language; file names and paths are never looked up or
+formatted as templates. Engine reasons are catalogued, and the drive warnings and
+the playback-copy reason are matched to templates in `backend.py`. The status-bar
+notice sends its status and reason the same way.
 Alongside Auto, the form offers WAV, AIFF, FLAC and MPEG-1 MP3 (320 kb/s CBR).
 Explicit formats convert lossless sources to the chosen format within the decks'
 shared limits. FLAC selection requires every selected deck to support FLAC.
@@ -1480,7 +1520,7 @@ folders, account and browser controls are grouped in the preferences dialog: a n
 controls of the chosen one in a panel on the right. Up/Down switch sections in the list, Tab and Shift+Tab move between the
 list and the panel (also out of the one-entry-per-line editors), and Enter in the list moves into the panel; the panel scrolls
 the focused control fully into view, and values edited in one section are kept while another is shown.
-Other dialogs keep their foldable sections. Help retains shortcuts, messages, diagnostics,
+Other dialogs keep their foldable sections and likewise scroll a control reached with Tab or Shift+Tab into view. Help retains shortcuts, messages, diagnostics,
 data/log folders, update checking and About. Account changes use the existing sign-in, sign-out and connection flows. Space is the shortcut of the Play / pause action. Single-key shortcuts (add, refresh, open, download, got/skip/reset, undo, remove, search, hide handled, seek, percentage jumps, next/previous, stop, volume, mute, sidebar) and Shift+S for Preferences are listed in a generated Help dialog; they are suppressed while text fields or modal dialogs have focus. Actions that need a selection are disabled without one;
 whole-view variants (open all visible, download all visible, cart for all
 visible) are separate explicit commands, and opening more than ten links or
@@ -1642,7 +1682,8 @@ reported as cancelled, not as an error. Playing a track with no SoundCloud id re
 Import saved summary asks for a JSON file. Export audio asks for decks in the
 same way, with one checkbox per deck group in two columns (a `checks` form
 field) and the last choice ticked, and its review
-lists the chosen format and per-deck compatibility before the plan. Its Mode comes first, Copy or Replace originals side by side; the destination folder shows only for Copy, the
+leads with counts, problems and deck compatibility and folds the per-file plan
+under Show details (§3.7). Its Mode comes first, Copy or Replace originals side by side; the destination folder shows only for Copy, the
 format hint sits under Output format, deck names never break at their hyphen, and choosing Replace originals turns the
 Export button and the Mode hint into the danger colour (“Overwrites the files in place. This cannot be undone.”). It requires a destination
 folder only for Copy; Replace originals works in place and uses the first source's

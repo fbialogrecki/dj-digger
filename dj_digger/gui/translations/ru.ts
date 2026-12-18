@@ -1139,6 +1139,10 @@
       <source>Cancel: %1</source>
       <translation>Отменить: %1</translation>
     </message>
+    <message>
+      <source>Copies or converts the audio files for your decks; with nothing selected, every file in view</source>
+      <translation>Копирует или преобразует аудиофайлы для ваших деков; без выделения — все файлы в списке</translation>
+    </message>
   </context>
   <context>
     <name>Bridge</name>
@@ -2885,6 +2889,366 @@
     <message>
       <source>Shows these settings before tracks or a folder are analyzed.</source>
       <translation>Показывает эти настройки перед анализом треков или папки.</translation>
+    </message>
+    <message>
+      <source>Destination drive</source>
+      <translation>Целевой накопитель</translation>
+    </message>
+    <message>
+      <source>Problems</source>
+      <translation>Проблемы</translation>
+    </message>
+    <message>
+      <source>Files are replaced in</source>
+      <translation>Файлы заменяются в</translation>
+    </message>
+    <message>
+      <source>Show details</source>
+      <translation>Показать подробности</translation>
+    </message>
+    <message>
+      <source>I understand the originals are replaced and cannot be restored</source>
+      <translation>Я понимаю, что оригиналы будут заменены и их нельзя будет восстановить</translation>
+    </message>
+    <message>
+      <source>Tick the box to replace the originals</source>
+      <translation>Отметьте флажок, чтобы заменить оригиналы</translation>
+    </message>
+    <message>
+      <source>Open folder</source>
+      <translation>Открыть папку</translation>
+    </message>
+    <message>
+      <source>Export finished</source>
+      <translation>Экспорт завершён</translation>
+    </message>
+    <message>
+      <source>Export finished with problems</source>
+      <translation>Экспорт завершён с проблемами</translation>
+    </message>
+    <message>
+      <source>Export stopped</source>
+      <translation>Экспорт остановлен</translation>
+    </message>
+    <message>
+      <source>The export folder changed after the export, so it was not opened</source>
+      <translation>Папка экспорта изменилась после экспорта, поэтому она не открыта</translation>
+    </message>
+    <message>
+      <source>The destination is a file, not a folder</source>
+      <translation>Место назначения — файл, а не папка</translation>
+    </message>
+    <message>
+      <source>Enter the full path of a folder</source>
+      <translation>Введите полный путь к папке</translation>
+    </message>
+    <message>
+      <source>Already exported: {0} of {1}</source>
+      <translation>Уже экспортировано: {0} из {1}</translation>
+    </message>
+    <message>
+      <source>The destination drive uses {0}, which {1} cannot read; FAT32 works on every deck.</source>
+      <translation>Целевой накопитель использует {0}, который {1} не читает; FAT32 работает на любом деке.</translation>
+    </message>
+    <message>
+      <source>Files more than {1} folders below the drive root, where decks do not show them: {0}</source>
+      <translation>Файлы глубже {1} папок от корня накопителя, где деки их не показывают: {0}</translation>
+    </message>
+    <message>
+      <source>Compatible {0} copy at {1} kHz; original kept</source>
+      <translation>Совместимая копия {0} с частотой {1} кГц; оригинал сохраняется</translation>
+    </message>
+    <message>
+      <source>Each new file is verified before its original is removed.</source>
+      <translation>Каждый новый файл проверяется до удаления оригинала.</translation>
+    </message>
+    <message>
+      <source>Files that already play on every chosen deck stay as they are.</source>
+      <translation>Файлы, которые уже воспроизводятся на всех выбранных деках, остаются как есть.</translation>
+    </message>
+    <message>
+      <source>Playing files, symbolic links and hard links are never replaced.</source>
+      <translation>Воспроизводимые файлы, символические и жёсткие ссылки никогда не заменяются.</translation>
+    </message>
+    <message>
+      <source>An interrupted replacement is checked at the next start; no file is removed without proof.</source>
+      <translation>Прерванная замена проверяется при следующем запуске; ни один файл не удаляется без доказательства.</translation>
+    </message>
+    <message>
+      <source>Copied: {0}</source>
+      <translation>Скопировано: {0}</translation>
+    </message>
+    <message>
+      <source>Copy unchanged: {0}</source>
+      <translation>Скопировать без изменений: {0}</translation>
+    </message>
+    <message>
+      <source>Converted to {0}: {1}</source>
+      <translation>Преобразовано в {0}: {1}</translation>
+    </message>
+    <message>
+      <source>Convert to {0}: {1}</source>
+      <translation>Преобразовать в {0}: {1}</translation>
+    </message>
+    <message>
+      <source>Replaced with {0}: {1}</source>
+      <translation>Заменено на {0}: {1}</translation>
+    </message>
+    <message>
+      <source>Replace with {0}: {1}</source>
+      <translation>Заменить на {0}: {1}</translation>
+    </message>
+    <message>
+      <source>Converted: {0}</source>
+      <translation>Преобразовано: {0}</translation>
+    </message>
+    <message>
+      <source>Convert: {0}</source>
+      <translation>Преобразовать: {0}</translation>
+    </message>
+    <message>
+      <source>Replaced: {0}</source>
+      <translation>Заменено: {0}</translation>
+    </message>
+    <message>
+      <source>Replace: {0}</source>
+      <translation>Заменить: {0}</translation>
+    </message>
+    <message>
+      <source>Skipped: {0}</source>
+      <translation>Пропущено: {0}</translation>
+    </message>
+    <message>
+      <source>Skip: {0}</source>
+      <translation>Пропустить: {0}</translation>
+    </message>
+    <message>
+      <source>Failed: {0}</source>
+      <translation>Не удалось: {0}</translation>
+    </message>
+    <message>
+      <source>Problems: {0}</source>
+      <translation>Проблемы: {0}</translation>
+    </message>
+    <message>
+      <source>Not started: {0}</source>
+      <translation>Не начато: {0}</translation>
+    </message>
+    <message>
+      <source>{0}: {1}</source>
+      <translation>{0}: {1}</translation>
+    </message>
+    <message>
+      <source>{0} (+{1})</source>
+      <translation>{0} (+{1})</translation>
+    </message>
+    <message>
+      <source>Converted files: {0}</source>
+      <translation>Преобразованные файлы: {0}</translation>
+    </message>
+    <message>
+      <source>{0}, 320 kb/s CBR, up to {1} kHz</source>
+      <translation>{0}, 320 кбит/с CBR, до {1} кГц</translation>
+    </message>
+    <message>
+      <source>{0}, up to {1}-bit / {2} kHz</source>
+      <translation>{0}, до {1} бит / {2} кГц</translation>
+    </message>
+    <message>
+      <source>Plays on: {0}</source>
+      <translation>Воспроизводится на: {0}</translation>
+    </message>
+    <message>
+      <source>Not verified on: {0}</source>
+      <translation>Не проверено на: {0}</translation>
+    </message>
+    <message>
+      <source>Does not play on: {0}</source>
+      <translation>Не воспроизводится на: {0}</translation>
+    </message>
+    <message>
+      <source>Problem: {0} ({1})</source>
+      <translation>Проблема: {0} ({1})</translation>
+    </message>
+    <message>
+      <source>Keep as is: {0}</source>
+      <translation>Без изменений: {0}</translation>
+    </message>
+    <message>
+      <source>Copy: {0} → {1}</source>
+      <translation>Копировать: {0} → {1}</translation>
+    </message>
+    <message>
+      <source>Convert to {2}: {0} → {1}</source>
+      <translation>Преобразовать в {2}: {0} → {1}</translation>
+    </message>
+    <message>
+      <source>Convert to {2}: {0} → {1} ({3})</source>
+      <translation>Преобразовать в {2}: {0} → {1} ({3})</translation>
+    </message>
+    <message>
+      <source>complete</source>
+      <translation>завершён</translation>
+    </message>
+    <message>
+      <source>partial</source>
+      <translation>частично</translation>
+    </message>
+    <message>
+      <source>cancelled</source>
+      <translation>отменён</translation>
+    </message>
+    <message>
+      <source>Cannot verify a lossless source for MP3 encoding</source>
+      <translation>Не удаётся подтвердить источник без потерь для кодирования в MP3</translation>
+    </message>
+    <message>
+      <source>Choose Copy to keep the lossy original and create a compatible file</source>
+      <translation>Выберите «Копировать», чтобы сохранить оригинал с потерями и создать совместимый файл</translation>
+    </message>
+    <message>
+      <source>Choose Copy to keep the original when encoding MP3</source>
+      <translation>Выберите «Копировать», чтобы сохранить оригинал при кодировании в MP3</translation>
+    </message>
+    <message>
+      <source>Converted audio does not match the reviewed parameters</source>
+      <translation>Преобразованный звук не совпадает с проверенными параметрами</translation>
+    </message>
+    <message>
+      <source>Converted audio length verification failed</source>
+      <translation>Проверка длительности преобразованного звука не пройдена</translation>
+    </message>
+    <message>
+      <source>Copy verification failed</source>
+      <translation>Проверка копии не пройдена</translation>
+    </message>
+    <message>
+      <source>Destination already exists</source>
+      <translation>Место назначения уже существует</translation>
+    </message>
+    <message>
+      <source>Destination appeared before installation; both files preserved</source>
+      <translation>Файл назначения появился до установки; оба файла сохранены</translation>
+    </message>
+    <message>
+      <source>Destination appeared during commit; recovery is required</source>
+      <translation>Файл назначения появился при фиксации; нужно восстановление</translation>
+    </message>
+    <message>
+      <source>Destination conflicts with another selected file</source>
+      <translation>Место назначения совпадает с другим выбранным файлом</translation>
+    </message>
+    <message>
+      <source>Empty audio stream</source>
+      <translation>Пустой аудиопоток</translation>
+    </message>
+    <message>
+      <source>Export directory changed; reconnect its original volume</source>
+      <translation>Папка экспорта изменилась; подключите исходный накопитель</translation>
+    </message>
+    <message>
+      <source>Export folder is unavailable; reconnect its volume</source>
+      <translation>Папка экспорта недоступна; подключите её накопитель</translation>
+    </message>
+    <message>
+      <source>Export rules changed; prepare a new plan</source>
+      <translation>Правила экспорта изменились; подготовьте новый экспорт</translation>
+    </message>
+    <message>
+      <source>File exceeds FAT32 file size limit</source>
+      <translation>Файл превышает предельный размер FAT32</translation>
+    </message>
+    <message>
+      <source>Lossless conversion changed audio samples</source>
+      <translation>Преобразование без потерь изменило аудиосэмплы</translation>
+    </message>
+    <message>
+      <source>Multichannel audio requires an explicit downmix decision</source>
+      <translation>Многоканальный звук требует явного решения о сведении в стерео</translation>
+    </message>
+    <message>
+      <source>No audio files selected</source>
+      <translation>Аудиофайлы не выбраны</translation>
+    </message>
+    <message>
+      <source>No matching trusted journal for this export</source>
+      <translation>Нет подходящего доверенного журнала для этого экспорта</translation>
+    </message>
+    <message>
+      <source>Non-finite audio samples</source>
+      <translation>Некорректные (бесконечные) аудиосэмплы</translation>
+    </message>
+    <message>
+      <source>Non-standard rate requires an explicit resampling decision</source>
+      <translation>Нестандартная частота требует явного решения о передискретизации</translation>
+    </message>
+    <message>
+      <source>Previously exported file changed; preserved for inspection</source>
+      <translation>Ранее экспортированный файл изменился; сохранён для проверки</translation>
+    </message>
+    <message>
+      <source>Previously exported file is missing or no longer regular</source>
+      <translation>Ранее экспортированный файл отсутствует или больше не обычный файл</translation>
+    </message>
+    <message>
+      <source>Replacement is disabled for symbolic and hard links</source>
+      <translation>Замена отключена для символических и жёстких ссылок</translation>
+    </message>
+    <message>
+      <source>Resampling would clip; automatic normalization is disabled</source>
+      <translation>Передискретизация вызовет перегрузку; автоматическая нормализация отключена</translation>
+    </message>
+    <message>
+      <source>Result exceeds the FAT32 / classic container size limit</source>
+      <translation>Результат превышает предельный размер FAT32 / классического контейнера</translation>
+    </message>
+    <message>
+      <source>Source changed during conversion</source>
+      <translation>Источник изменился во время преобразования</translation>
+    </message>
+    <message>
+      <source>Source changed during copy</source>
+      <translation>Источник изменился во время копирования</translation>
+    </message>
+    <message>
+      <source>Source changed or has links; replacement refused</source>
+      <translation>Источник изменился или имеет ссылки; замена отклонена</translation>
+    </message>
+    <message>
+      <source>Source changed since export was reviewed</source>
+      <translation>Источник изменился после проверки экспорта</translation>
+    </message>
+    <message>
+      <source>Source changed since review</source>
+      <translation>Источник изменился после проверки</translation>
+    </message>
+    <message>
+      <source>Source changed while planning</source>
+      <translation>Источник изменился во время планирования</translation>
+    </message>
+    <message>
+      <source>Source clips; choose an explicit level adjustment before export</source>
+      <translation>Источник перегружен; перед экспортом выберите явную регулировку уровня</translation>
+    </message>
+    <message>
+      <source>Source clips; explicit level adjustment is required</source>
+      <translation>Источник перегружен; нужна явная регулировка уровня</translation>
+    </message>
+    <message>
+      <source>Staged file changed; preserved for inspection</source>
+      <translation>Промежуточный файл изменился; сохранён для проверки</translation>
+    </message>
+    <message>
+      <source>Staging path changed; files preserved for inspection</source>
+      <translation>Промежуточный путь изменился; файлы сохранены для проверки</translation>
+    </message>
+    <message>
+      <source>Stop playback and release its prepared next track before replacement</source>
+      <translation>Перед заменой остановите воспроизведение и освободите подготовленный следующий трек</translation>
+    </message>
+    <message>
+      <source>This export is finished or no longer known, so it cannot be resumed</source>
+      <translation>Этот экспорт завершён или больше не известен, поэтому его нельзя возобновить</translation>
     </message>
   </context>
   <context>

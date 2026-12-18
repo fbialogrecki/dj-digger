@@ -1744,6 +1744,8 @@ class Backend(ProviderImports, StoreSearch):
             # A replacement plan only falls back to this folder when the sources share no root.
             destination = (Path(answer['folder']).expanduser() if answer['folder']
                            else Path(chosen[0]).parent if chosen else Path())
+            if answer['mode'] == 'copy' and await self.io(lambda: destination.exists() and not destination.is_dir()):
+                raise ValueError('The destination is a file, not a folder')
             plan = await self.io(plan_export, chosen, destination, decks=answer['decks'], requested_format=answer['format'],
                                  source_name=name, skipped=excluded, mode=answer['mode'],
                                  cancel=handle.cancel, report_progress=handle.report)
@@ -1776,16 +1778,72 @@ class Backend(ProviderImports, StoreSearch):
         await self.job('Exporting audio', work)
 
     async def review_export(self, plan, cancel):
-        summary = [*(f'Warning: {note}' for note in plan.notes), f'{plan.profile.label()}, for files that need converting',
-                   *(f'{deck}: {state}' for deck, state in plan.compatibility().items()), '']
-        await self.ask('Review export', 'Replacing originals permanently removes them after verification.' if plan.mode == 'replace' else '',
-                       [field('plan', '', '\n'.join([*summary, *(f'{i.action}: {i.source} → {i.destination} ({i.reason})' for i in plan.items)]), 'log')],
-                       cancel, ok='Replace' if plan.mode == 'replace' else 'Export')
+        """Counts and problems first, every file under a folded Show details; replacing needs a tick (§3.7)."""
+        replace = plan.mode == 'replace'
+        summary = plan.summary()
+        fields = [lines_field('notes', 'Destination drive', [engine_words(note) for note in plan.notes], 'note')] if plan.notes else []
+        fields.append(lines_field('summary', '', export_counts(summary, plan.mode), 'note'))
+        if summary['issues']:
+            fields.append(issues_field(summary['issues']))
+        fields += [lines_field('decks', 'Decks', deck_lines(plan), 'note'),
+                   field('folder', 'Files are replaced in' if replace else 'Destination folder', plan.folder, 'path'),
+                   dict(field('details', 'Show details', '', 'section'), collapsed=True),
+                   lines_field('operations', '', [operation_line(plan, item) for item in plan.items])]
+        if replace:
+            # A section without a title ends the folded details: the safeguards and the tick stay in view.
+            fields += [field('safety', '', '', 'section'),
+                       lines_field('safeguards', '', [[line] for line in REPLACE_SAFEGUARDS], 'note'),
+                       dict(field('confirm', 'I understand the originals are replaced and cannot be restored', False, 'bool'),
+                            danger='true')]
+
+        def confirmed(answer):
+            if replace and answer.get('confirm') is not True:
+                raise FieldError('Tick the box to replace the originals', 'confirm')
+            return answer
+        await self.form('Review export', 'Replacing originals permanently removes them after verification.' if replace else '',
+                        fields, confirmed, cancel, ok='Replace' if replace else 'Export')
 
     def export_result(self, report):
         plan = report['plan']
         self.last_export = plan['id'] if plan['mode'] == 'copy' else None
         self.send(*export_notice(report))
+        if self.last_export:
+            self.send('exportFinished', {'folder': plan['folder']})
+        # The result waits for the person without holding the job or its caller (cancel=None).
+        task = self.loop.create_task(self.export_summary(report))
+        self.tasks.add(task)
+        task.add_done_callback(self.tasks.discard)
+
+    async def export_summary(self, report):
+        """What was exported, what failed and why, then Open folder (a copy) or Resume (one cut short)."""
+        plan, summary, status = report['plan'], report['summary'], report['status']
+        copy = plan['mode'] == 'copy'
+        fields = [lines_field('summary', '', export_counts(summary, plan['mode'], report.get('missing', ())), 'note')]
+        if summary['issues']:
+            fields.append(issues_field(summary['issues']))
+        if copy:
+            fields.append(field('folder', 'Destination folder', plan['folder'], 'path'))
+        options = [['open', 'Open folder']] if copy and self.last_export == plan['id'] else []
+        # Resume only where it can change something: a file planned as an exception fails again.
+        missing = set(report.get('missing', ()))
+        if copy and any(item['source'] in missing and item['action'] != 'exception' for item in plan['items']):
+            options.append(['resume', 'Resume'])
+        if options:
+            fields.append(field('next', '', options[0][0], 'buttons', options))
+        title = {'complete': 'Export finished', 'partial': 'Export finished with problems'}.get(status, 'Export stopped')
+        try:
+            answer = await self.ask(title, '', fields, ok='' if options else 'Close', dismiss='Close' if options else '')
+        except (Dismissed, Cancelled):
+            return
+        if answer.get('next') == 'resume':
+            await self.dispatch('resume', {'id': plan['id']})
+        elif answer.get('next') == 'open':
+            try:
+                await self.action_open_export({'id': plan['id']})
+            except Cancelled:
+                self.send('error', {'text': 'The export folder changed after the export, so it was not opened'})
+            except MediaError as exc:
+                self.send('error', {'text': str(exc)})
 
     async def action_open_export(self, values):
         from ..export import _directory
@@ -1814,6 +1872,9 @@ class Backend(ProviderImports, StoreSearch):
             answer['folder'] = str(answer['folder']).strip()
             if answer['mode'] == 'copy' and not answer['folder']:
                 raise ValueError('This field is required')
+            # Only the text here; whether it is a folder is asked off this thread, when the export starts.
+            if answer['mode'] == 'copy' and ('\0' in answer['folder'] or not Path(answer['folder']).expanduser().is_absolute()):
+                raise FieldError('Enter the full path of a folder', 'folder')
             picked = {str(index) for index in answer.get('decks') or ()}
             decks = [name for index, group in enumerate(DECK_GROUPS) if str(index) in picked for name in group]
             if not decks:
@@ -3438,14 +3499,33 @@ class Backend(ProviderImports, StoreSearch):
 
     async def action_resume(self, values):
         from ..export import execute, resume_plan
-        records = await self.io(self.services.state.db.media_operations, unfinished=True)
-        plans = [resume_plan(r) for r in records.values() if r.get('kind') == 'copy' and r['stage'] != 'done']
-        if not plans:
+        db = self.services.state.db
+        records = await self.io(db.media_operations, unfinished=True)
+        # One export per journal: every journal, legacy ones included, is stored under its own plan's id,
+        # and the engine resumes only that row, so a row holding another id is never offered.
+        copies = {key: r for key, r in records.items() if r.get('kind') == 'copy' and r.get('stage') != 'done'
+                  and isinstance(r.get('plan'), dict) and r['plan'].get('id') == key}
+        if 'id' in values:  # a result's Resume: exactly that export, or nothing
+            record = copies.get(values['id']) if isinstance(values['id'], str) else None
+            if not record:
+                self.send('message', {'text': 'This export is finished or no longer known, so it cannot be resumed'})
+                return
+        elif copies:  # the menu: the latest
+            record = list(copies.values())[-1]
+        else:
             self.send('message', {'text': 'No unfinished folder exports'})
             return
-        plan = plans[-1]
+        plan = resume_plan(record)
+        # A file counts once, whether a legacy journal holds it or the results table (which wins), and only if planned.
+        sources = {item.source for item in plan.items}
+        results = {r.get('source'): r for r in record.get('results', ()) if isinstance(r, dict)}
+        results.update(await self.io(db.copy_results, plan.id))
+        done = sum(source in sources and result.get('status') == 'complete' for source, result in results.items())
+
         async def work(handle):
-            await self.ask('Resume export', plan.folder, cancel=handle.cancel, ok='Resume')
+            await self.ask('Resume export', plan.folder, [dict(field('progress', '', 'Already exported: {0} of {1}', 'note'),
+                                                              args=[done, len(plan.items)])],
+                           cancel=handle.cancel, ok='Resume')
             check_cancelled(handle.cancel)
             report = await self.io(execute, plan, self.services.state.db, resume=True, cancel=handle.cancel,
                                    report_progress=handle.report)
@@ -3951,16 +4031,106 @@ def media_allows(state, command):
     return command in ('toggle', 'play', 'pause') and bool(state.get('track'))
 
 
+# Engine sentences that carry values, as catalog templates and their values; others are looked up whole (§3.7).
+ENGINE_TEMPLATES = (
+    (re.compile(r'The destination drive uses (.+?), which (.+) cannot read; FAT32 works on every deck\.'),
+     'The destination drive uses {0}, which {1} cannot read; FAT32 works on every deck.'),
+    (re.compile(r'(\d+) (?:file sits|files sit) more than (\d+) folders below the drive root, where decks do not show them\.'),
+     'Files more than {1} folders below the drive root, where decks do not show them: {0}'),
+    (re.compile(r'Compatible (\w+) copy at ([\d.]+) kHz; original kept'), 'Compatible {0} copy at {1} kHz; original kept'),
+)
+REPLACE_SAFEGUARDS = (
+    'Each new file is verified before its original is removed.',
+    'Files that already play on every chosen deck stay as they are.',
+    'Playing files, symbolic links and hard links are never replaced.',
+    'An interrupted replacement is checked at the next start; no file is removed without proof.',
+)
+
+
+def engine_words(text):
+    """An engine message as [template, *values] for the bridge to translate."""
+    text = log_safe_text(text)
+    for pattern, template in ENGINE_TEMPLATES:  # whole: a drive warning can name every deck
+        if match := pattern.fullmatch(text):
+            return [template, *match.groups()]
+    return [text[:300]]
+
+
+def line_text(line, tr=lambda text: text):
+    """[template, *values] as text; a value that is itself a list is translated in turn, the others never."""
+    template, *values = line
+    text = tr(template)
+    return text.format(*(line_text(v, tr) if isinstance(v, list) else v for v in values)) if values else text
+
+
+def lines_field(name, label, lines, kind='log'):
+    """A read-only field the bridge rebuilds in the window's language from ``lines``; ``value`` is the English."""
+    return dict(field(name, label, '\n'.join(line_text(line) for line in lines), kind), lines=lines)
+
+
+def export_counts(summary, mode, missing=None):
+    """Copied, converted per output format, skipped and problems; with ``missing`` the result, else the plan."""
+    done, replace = missing is not None, mode == 'replace'
+    issues = len(summary['issues'])
+    lines = [] if replace else [['Copied: {0}' if done else 'Copy unchanged: {0}', summary['copied']]]
+    convert = (('Replaced with {0}: {1}' if done else 'Replace with {0}: {1}') if replace
+               else 'Converted to {0}: {1}' if done else 'Convert to {0}: {1}')
+    lines += ([[convert, fmt.upper(), count] for fmt, count in sorted(summary['formats'].items())]
+              or [['Replaced: {0}' if replace else 'Converted: {0}', 0] if done else ['Replace: {0}' if replace else 'Convert: {0}', 0]])
+    lines.append(['Skipped: {0}' if done else 'Skip: {0}', summary['skipped'] - issues])
+    if issues:
+        lines.append(['Failed: {0}' if done else 'Problems: {0}', issues])
+    if done and len(missing) > issues:  # cut short: what Resume would still export
+        lines.append(['Not started: {0}', len(missing) - issues])
+    return lines
+
+
+def issues_field(issues):
+    """Each problem file with its reason; a long list scrolls in its own box."""
+    lines = [['{0}: {1}', log_safe_text(Path(issue['source']).name), engine_words(issue['error'])] for issue in issues]
+    return lines_field('issues', 'Problems', lines, 'note' if len(lines) <= 5 else 'log')
+
+
+def deck_lines(plan):
+    """The format converted files get, then the chosen decks by whether they play every file."""
+    profile, rate = plan.profile, f'{plan.profile.rate / 1000:g}'
+    lines = [['Converted files: {0}', ['{0}, 320 kb/s CBR, up to {1} kHz', 'MP3', rate] if profile.format == 'mp3'
+              else ['{0}, up to {1}-bit / {2} kHz', profile.format.upper(), profile.bits, rate]]]
+    decks = defaultdict(list)
+    for deck, state in plan.compatibility().items():
+        decks[state].append(deck)
+    lines += [[template, ', '.join(decks[state])] for state, template in
+              (('compatible', 'Plays on: {0}'), ('unverified', 'Not verified on: {0}'), ('incompatible', 'Does not play on: {0}'))
+              if decks[state]]
+    return lines
+
+
+def operation_line(plan, item):
+    """One file of the plan: what happens to it and where it goes, below the export folder for a copy."""
+    source, target = log_safe_text(item.source), item.destination
+    if plan.mode == 'copy':
+        with suppress(ValueError):
+            target = str(Path(target).relative_to(plan.folder))
+    target = log_safe_text(target)
+    if item.action == 'exception':
+        return ['Problem: {0} ({1})', source, engine_words(item.reason)]
+    if item.action == 'copy':
+        return ['Keep as is: {0}', source] if plan.mode == 'replace' else ['Copy: {0} → {1}', source, target]
+    if item.reason:
+        return ['Convert to {2}: {0} → {1} ({3})', source, target, (item.output_format or plan.profile.format).upper(), engine_words(item.reason)]
+    return ['Convert to {2}: {0} → {1}', source, target, (item.output_format or plan.profile.format).upper()]
+
+
 def export_notice(report):
     """The event for a finished export; a partial one names its first failure."""
-    args = [report['status'], len(report.get('missing', []))]
+    args = [[report['status']], len(report.get('missing', []))]  # the status in the window's language
     failed = [result for result in report.get('results', []) if result.get('status') == 'failed']
     if not failed:
         return 'message', {'text': 'Export: {0}; missing files: {1}', 'args': args}
     first = failed[0]
-    reason = log_safe_text(first.get('error', ''))[:300]
+    reason = engine_words(first.get('error', ''))
     if len(failed) > 1:
-        reason += f' (+{len(failed) - 1})'
+        reason = ['{0} (+{1})', reason, len(failed) - 1]
     args += [log_safe_text(Path(first['source']).name), reason]
     return ('error' if report['status'] == 'partial' else 'message'), {'text': 'Export: {0}; missing files: {1}; {2}: {3}', 'args': args}
 
