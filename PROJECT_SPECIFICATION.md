@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-04 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->4579<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->4584<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -78,43 +78,43 @@ text is never promoted into the map.
 | 7.2 | ↳ SQLite schema and invariants | 2279–2365 |
 | 7.3 | ↳ Crate persistence and deletion | 2366–2398 |
 | 7.4 | ↳ Configuration and credential stores | 2399–2469 |
-| 8 | Public interfaces and contracts | 2470–2625 |
+| 8 | Public interfaces and contracts | 2470–2630 |
 | 8.1 | ↳ CLI arguments and exit behavior | 2472–2537 |
-| 8.2 | ↳ JSON and CSV summary input | 2538–2610 |
-| 8.3 | ↳ URL-opening contract | 2611–2625 |
-| 9 | Authentication and authorization | 2626–2719 |
-| 9.1 | ↳ SoundCloud authentication | 2628–2671 |
-| 9.2 | ↳ Gate action consent | 2672–2702 |
-| 9.3 | ↳ YouTube desktop authorization | 2703–2719 |
-| 10 | External integrations | 2720–3686 |
-| 10.1 | ↳ SoundCloud API and media | 2722–2794 |
-| 10.2 | ↳ Link hubs and download gates | 2795–3007 |
-| 10.2 · block | ↳ ↳ Hypeddit | 2809–2922 |
-| 10.2 · block | ↳ ↳ ToneDen | 2924–2988 |
-| 10.2 · block | ↳ ↳ Other resolvers | 2990–2999 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 3001–3007 |
-| 10.3 | ↳ Browsers and clipboard | 3008–3543 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3544–3645 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 3646–3686 |
-| 11 | Security requirements and threat model | 3687–3967 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3689–3707 |
-| 11.2 | ↳ Secret and personal-data handling | 3708–3726 |
-| 11.3 | ↳ File and mutation safety | 3727–3754 |
-| 11.4 | ↳ Browser-extension trust boundary | 3755–3967 |
-| 12 | Privacy, lifecycle, and retention | 3968–4101 |
-| 12.1 | ↳ Data stored locally | 3970–4028 |
-| 12.2 | ↳ Data sent to third parties | 4029–4078 |
-| 12.3 | ↳ User-controlled deletion | 4079–4101 |
-| 13 | Failure behavior and current limitations | 4102–4296 |
-| 13.1 | ↳ Error isolation and reporting | 4104–4131 |
-| 13.2 | ↳ Confirmed limitations | 4132–4296 |
-| 14 | Verification, CI, and release | 4297–4540 |
-| 14.1 | ↳ Offline and live test suites | 4299–4380 |
-| 14.2 | ↳ Continuous integration and publishing | 4381–4523 |
-| 14.3 | ↳ Specification-map verification | 4524–4540 |
-| 15 | References | 4541–4579 |
-| 15.1 | ↳ Primary implementation evidence | 4543–4564 |
-| 15.2 | ↳ User and historical documentation | 4565–4579 |
+| 8.2 | ↳ JSON and CSV summary input | 2538–2615 |
+| 8.3 | ↳ URL-opening contract | 2616–2630 |
+| 9 | Authentication and authorization | 2631–2724 |
+| 9.1 | ↳ SoundCloud authentication | 2633–2676 |
+| 9.2 | ↳ Gate action consent | 2677–2707 |
+| 9.3 | ↳ YouTube desktop authorization | 2708–2724 |
+| 10 | External integrations | 2725–3691 |
+| 10.1 | ↳ SoundCloud API and media | 2727–2799 |
+| 10.2 | ↳ Link hubs and download gates | 2800–3012 |
+| 10.2 · block | ↳ ↳ Hypeddit | 2814–2927 |
+| 10.2 · block | ↳ ↳ ToneDen | 2929–2993 |
+| 10.2 · block | ↳ ↳ Other resolvers | 2995–3004 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 3006–3012 |
+| 10.3 | ↳ Browsers and clipboard | 3013–3548 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3549–3650 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 3651–3691 |
+| 11 | Security requirements and threat model | 3692–3972 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3694–3712 |
+| 11.2 | ↳ Secret and personal-data handling | 3713–3731 |
+| 11.3 | ↳ File and mutation safety | 3732–3759 |
+| 11.4 | ↳ Browser-extension trust boundary | 3760–3972 |
+| 12 | Privacy, lifecycle, and retention | 3973–4106 |
+| 12.1 | ↳ Data stored locally | 3975–4033 |
+| 12.2 | ↳ Data sent to third parties | 4034–4083 |
+| 12.3 | ↳ User-controlled deletion | 4084–4106 |
+| 13 | Failure behavior and current limitations | 4107–4301 |
+| 13.1 | ↳ Error isolation and reporting | 4109–4136 |
+| 13.2 | ↳ Confirmed limitations | 4137–4301 |
+| 14 | Verification, CI, and release | 4302–4545 |
+| 14.1 | ↳ Offline and live test suites | 4304–4385 |
+| 14.2 | ↳ Continuous integration and publishing | 4386–4528 |
+| 14.3 | ↳ Specification-map verification | 4529–4545 |
+| 15 | References | 4546–4584 |
+| 15.1 | ↳ Primary implementation evidence | 4548–4569 |
+| 15.2 | ↳ User and historical documentation | 4570–4584 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -2555,7 +2555,12 @@ apostrophes with a single apostrophe. Only the extended schema removes that
 prefix. This reduces formula injection risk on initial spreadsheet import.
 Spreadsheet applications may reinterpret cells on opening or resaving.
 
-Both loaders check the whole summary before browser handoff. URLs exclude
+Both loaders require regular files and check the whole summary before browser
+handoff. Optional numbers may be absent, JSON null or empty CSV cells. Otherwise
+BPM must be a positive finite float, release years must be four-digit integers
+(1000–9999) and SoundCloud IDs positive signed 64-bit integers. JSON requires
+numeric types and excludes booleans. Unpaired surrogates in imported text or
+URLs and JSON decoder recursion failures raise `ValueError`. URLs exclude
 userinfo, whitespace, backslashes, controls and invalid ports. Explicit remote
 provider IDs must agree with supported track URLs. Without identity fields,
 recognized remote track URLs supply the provider and ID. SoundCloud uses its
