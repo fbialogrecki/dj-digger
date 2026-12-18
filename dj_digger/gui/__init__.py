@@ -23,9 +23,32 @@ def desktop_startup(phase):
                     startup, phase, time.monotonic() - started)
 
 
+def _install_close_signals(timer, close):
+    import signal
+
+    # A Python signal can interrupt folder submission while it owns the same
+    # executor lock that shutdown needs. Only close on a later event-loop tick.
+    requested = False
+
+    def request(*_):
+        nonlocal requested
+        requested = True
+
+    def tick():
+        nonlocal requested
+        if requested:
+            requested = False
+            close()
+
+    for name in ('SIGINT', 'SIGTERM'):
+        if hasattr(signal, name):
+            signal.signal(getattr(signal, name), request)
+    timer.timeout.connect(tick)
+    timer.start(200)
+
+
 def main():
     import os
-    import signal
     import sys
     from functools import partial
     from pathlib import Path
@@ -92,13 +115,8 @@ def main():
                     from .media_keys import MediaKeys, system_controls
 
                     window._media_keys = MediaKeys(window, bridge, system_controls(bridge, window))
-                # A timer returns control to Python so terminal signals can close the window normally.
-                for name in ('SIGINT', 'SIGTERM'):
-                    if hasattr(signal, name):
-                        signal.signal(getattr(signal, name), lambda *_: window.close())
                 keepalive = QTimer()
-                keepalive.timeout.connect(lambda: None)
-                keepalive.start(200)
+                _install_close_signals(keepalive, window.close)
                 if not interactive:
                     QTimer.singleShot(1000, window.close)
         except Exception as exc:
