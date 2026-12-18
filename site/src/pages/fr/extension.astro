@@ -15,8 +15,8 @@ const jobs = [
   ["lock-key-open", "Gates de téléchargement", "Termine les gates Hypeddit, GateRush et Droploud que l'application ne peut pas terminer seule. Le fichier part vers l'application."],
   ["shopping-cart", "Recherche en boutique et paniers", "Cherche vos morceaux sur Bandcamp et Beatport pour l'application et ajoute vos choix à vos paniers. Elle ne valide jamais de commande et ne paie jamais."],
   ["sign-in", "Connexion à SoundCloud", "Connecte l'application avec la session SoundCloud que votre navigateur a déjà."],
-  ["play-circle", "Le lecteur dans la barre d'outils", "Lisez, mettez en pause, changez de morceau et déplacez-vous dans le morceau de dj-digger ou l'onglet SoundCloud que vous écoutez, même application fermée. Lancer l'un met l'autre en pause, et rien ne reprend tout seul ; les Préférences de l'application permettent de le désactiver."],
-  ["skip-forward", "Passer le morceau et tâches", "Passer le morceau marque le morceau de l'application comme Passé dans sa playlist et lance le suivant ; vous pouvez l'annuler dans l'application. Suivez et annulez la tâche en cours de l'application, ouvrez ou passez les gates qui vous attendent."],
+  ["play-circle", "Le lecteur dans la barre d'outils", "Lisez, mettez en pause, changez de morceau et déplacez-vous dans le morceau de dj-digger ou l'onglet SoundCloud que vous écoutez, même application fermée. Lancer l'un met l'autre en pause, et rien ne reprend tout seul. Les Préférences de l'application permettent de le désactiver."],
+  ["skip-forward", "Passer le morceau et tâches", "Passer le morceau marque le morceau de l'application comme Passé dans sa playlist et lance le suivant. Vous pouvez l'annuler dans l'application. Suivez et annulez la tâche en cours de l'application, ouvrez ou passez les gates qui vous attendent."],
   ["soundcloud-logo", "Importer depuis SoundCloud", "Envoyez une playlist, un morceau ou un profil à l'application depuis le panneau, le menu du clic droit ou le bouton Import to DJ digger."],
 ];
 ---
@@ -26,7 +26,7 @@ const jobs = [
     <Fragment slot="heading">L'extension de navigateur</Fragment>
     <p class="lede">
       Les mains de l'application de bureau, dans le navigateur que vous utilisez déjà. Gates, boutiques, connexion et
-      imports demandent dj-digger sur le même ordinateur ; le lecteur de la barre d'outils pilote aussi les onglets
+      imports demandent dj-digger sur le même ordinateur. Le lecteur de la barre d'outils pilote aussi les onglets
       SoundCloud quand l'application est fermée.
     </p>
     <div class="cta">
@@ -66,7 +66,7 @@ const jobs = [
       <p class="copy">
         L'extension ne parle qu'à l'application dj-digger sur votre ordinateur. Dans les onglets SoundCloud que vous
         ouvrez, elle ajoute ses boutons d'import et une forme d'onde, et lit et pilote le lecteur pour son panneau. Ce
-        que vous y écoutez n'est jamais envoyé à l'application : un démarrage met au plus en pause l'application qui
+        que vous y écoutez n'est jamais envoyé à l'application, et un démarrage met au plus en pause l'application qui
         joue. Un lien de playlist n'atteint l'application que si vous l'importez ou y modifiez une de vos playlists
         pendant qu'elle tourne. Rien n'est envoyé au développeur : ni statistiques, ni publicité. Elle ne garde que des
         données de session, effacées à la fermeture du navigateur.
@@ -108,7 +108,7 @@ const jobs = [
     }
   }
 
-  /* The jobs in two columns; an odd one out takes the whole last row. */
+  /* The jobs sit in two columns, and an odd one out takes the whole last row. */
   @media (min-width: 40rem) {
     :global(#does) .cards {
       grid-template-columns: repeat(2, minmax(0, 1fr));

@@ -238,6 +238,17 @@
    ]
   },
   {
+   "name": "unshare",
+   "kind": "choice",
+   "label": "Undo reposts after downloads",
+   "hint": true,
+   "options": [
+    "ask",
+    "always",
+    "never"
+   ]
+  },
+  {
    "name": "section_folders",
    "kind": "section",
    "label": "Library folders",

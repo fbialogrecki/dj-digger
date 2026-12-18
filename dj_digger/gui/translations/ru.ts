@@ -1419,6 +1419,14 @@
       <source>no title to look up</source>
       <translation>нет названия для поиска</translation>
     </message>
+    <message>
+      <source>Undo reposts…</source>
+      <translation>Отменить репосты…</translation>
+    </message>
+    <message>
+      <source>select SoundCloud tracks only</source>
+      <translation>выберите только треки SoundCloud</translation>
+    </message>
   </context>
   <context>
     <name>Bridge</name>
@@ -4149,6 +4157,214 @@
     <message>
       <source>Previous cart or gate attempt is held for review</source>
       <translation>предыдущая попытка корзины или гейта задержана для проверки</translation>
+    </message>
+    <message>
+      <source>Open tracks on SoundCloud?</source>
+      <translation>Открыть треки на SoundCloud?</translation>
+    </message>
+    <message>
+      <source>Tracks to open</source>
+      <translation>Треки, которые нужно открыть</translation>
+    </message>
+    <message numerus="yes">
+      <source>Open %n tracks</source>
+      <translation>
+        <numerusform>Открыть %n трек</numerusform>
+        <numerusform>Открыть %n трека</numerusform>
+        <numerusform>Открыть %n треков</numerusform>
+      </translation>
+    </message>
+    <message>
+      <source>Undo reposts on SoundCloud?</source>
+      <translation>Отменить репосты на SoundCloud?</translation>
+    </message>
+    <message>
+      <source>Keep reposts</source>
+      <translation>Оставить репосты</translation>
+    </message>
+    <message>
+      <source>Selected tracks reposted on this account</source>
+      <translation>Выбранные треки с репостом на этом аккаунте</translation>
+    </message>
+    <message>
+      <source>New reposts</source>
+      <translation>Новые репосты</translation>
+    </message>
+    <message>
+      <source>Always undoes only reposts a gate confirms. None is confirmed, so each waits for you.</source>
+      <translation>«Всегда» отменяет только репосты, подтверждённые гейтом. Ни один не подтверждён, поэтому каждый ждёт вашего выбора.</translation>
+    </message>
+    <message numerus="yes">
+      <source>%n reposts from before the downloads are not listed and stay.</source>
+      <translation>
+        <numerusform>%n репост, сделанный до загрузок, не показан и останется.</numerusform>
+        <numerusform>%n репоста, сделанных до загрузок, не показаны и останутся.</numerusform>
+        <numerusform>%n репостов, сделанных до загрузок, не показаны и останутся.</numerusform>
+      </translation>
+    </message>
+    <message numerus="yes">
+      <source>Undo %n reposts</source>
+      <translation>
+        <numerusform>Отменить %n репост</numerusform>
+        <numerusform>Отменить %n репоста</numerusform>
+        <numerusform>Отменить %n репостов</numerusform>
+      </translation>
+    </message>
+    <message numerus="yes">
+      <source>SoundCloud confirms %n reposts undone.</source>
+      <translation>
+        <numerusform>SoundCloud подтверждает отмену %n репоста.</numerusform>
+        <numerusform>SoundCloud подтверждает отмену %n репостов.</numerusform>
+        <numerusform>SoundCloud подтверждает отмену %n репостов.</numerusform>
+      </translation>
+    </message>
+    <message>
+      <source>None of these tracks is reposted on your SoundCloud account.</source>
+      <translation>Ни один из этих треков не репостнут в вашем аккаунте SoundCloud.</translation>
+    </message>
+    <message>
+      <source>Sign in to SoundCloud to check your reposts.</source>
+      <translation>Войдите в SoundCloud, чтобы проверить репосты.</translation>
+    </message>
+    <message>
+      <source>The SoundCloud account changed during the repost review.</source>
+      <translation>Аккаунт SoundCloud сменился во время проверки репостов.</translation>
+    </message>
+    <message>
+      <source>SoundCloud returned an incomplete list of your reposts.</source>
+      <translation>SoundCloud вернул неполный список ваших репостов.</translation>
+    </message>
+    <message>
+      <source>The browser could not open the tracks.</source>
+      <translation>Браузеру не удалось открыть треки.</translation>
+    </message>
+    <message>
+      <source>Your SoundCloud reposts could not be checked.</source>
+      <translation>Не удалось проверить ваши репосты на SoundCloud.</translation>
+    </message>
+    <message>
+      <source>SoundCloud is limiting requests. Try again later.</source>
+      <translation>SoundCloud ограничивает запросы. Попробуйте позже.</translation>
+    </message>
+    <message>
+      <source>Repost review cancelled.</source>
+      <translation>Проверка репостов отменена.</translation>
+    </message>
+    <message>
+      <source>The ticked reposts no longer matched the review, so none was undone.</source>
+      <translation>Отмеченные репосты больше не совпадали с проверкой, поэтому ни один не отменён.</translation>
+    </message>
+    <message>
+      <source>SoundCloud did not confirm every change. DJ Digger did not try again.</source>
+      <translation>SoundCloud подтвердил не все изменения. DJ Digger не повторял попытку.</translation>
+    </message>
+    <message>
+      <source>Undo reposts after downloads</source>
+      <translation>Отменять репосты после загрузок</translation>
+    </message>
+    <message>
+      <source>Ask after the downloads</source>
+      <translation>Спрашивать после загрузок</translation>
+    </message>
+    <message>
+      <source>Always, gate-confirmed reposts only</source>
+      <translation>Всегда, только подтверждённые гейтом репосты</translation>
+    </message>
+    <message>
+      <source>Compares your SoundCloud reposts before and after the downloads. No gate confirms its reposts yet, so new ones are only undone when you tick them. Reposts you had before stay.</source>
+      <translation>Сравнивает ваши репосты на SoundCloud до и после загрузок. Пока ни один гейт не подтверждает свои репосты, поэтому новые отменяются, только если вы их отметите. Прежние репосты остаются.</translation>
+    </message>
+    <message>
+      <source>Open 1 track</source>
+      <translation>Открыть 1 трек</translation>
+    </message>
+    <message>
+      <source>1 repost from before the downloads is not listed and stays.</source>
+      <translation>1 репост, сделанный до загрузок, не показан и останется.</translation>
+    </message>
+    <message>
+      <source>Undo 1 repost</source>
+      <translation>Отменить 1 репост</translation>
+    </message>
+    <message>
+      <source>SoundCloud confirms 1 repost undone.</source>
+      <translation>SoundCloud подтверждает отмену 1 репоста.</translation>
+    </message>
+    <message>
+      <source>DJ Digger could not show each repost with its own SoundCloud link, so nothing changed.</source>
+      <translation>DJ Digger не смог показать каждый репост с его собственной ссылкой SoundCloud, поэтому ничего не изменил.</translation>
+    </message>
+    <message>
+      <source>Signed in to SoundCloud as {0} (account ID {1}).</source>
+      <translation>Вход в SoundCloud выполнен как {0} (ID аккаунта {1}).</translation>
+    </message>
+    <message>
+      <source>DJ Digger could not check your reposts on SoundCloud, so it undoes none. Each row shows the track and its own SoundCloud link. DJ Digger can open the ticked ones in your browser, where you undo a repost yourself.</source>
+      <translation>DJ Digger не смог проверить ваши репосты на SoundCloud, поэтому ничего не отменяет. В каждой строке показан трек и его собственная ссылка SoundCloud. DJ Digger может открыть отмеченные в браузере, где вы сами отмените репост.</translation>
+    </message>
+    <message>
+      <source>These reposts appeared during the downloads. No gate confirms that it made them, so none is ticked. Some may be your own.</source>
+      <translation>Эти репосты появились во время загрузок. Ни один гейт не подтверждает, что сделал их, поэтому ни один не отмечен. Часть может быть вашей.</translation>
+    </message>
+    <message>
+      <source>Each row shows the track and its own SoundCloud link. You confirm the ticked reposts on the next step.</source>
+      <translation>В каждой строке показан трек и его собственная ссылка SoundCloud. Отмеченные репосты вы подтвердите на следующем шаге.</translation>
+    </message>
+    <message>
+      <source>Undo 1 repost on SoundCloud?</source>
+      <translation>Отменить 1 репост на SoundCloud?</translation>
+    </message>
+    <message numerus="yes">
+      <source>Undo %n reposts on SoundCloud?</source>
+      <translation>
+        <numerusform>Отменить %n репост на SoundCloud?</numerusform>
+        <numerusform>Отменить %n репоста на SoundCloud?</numerusform>
+        <numerusform>Отменить %n репостов на SoundCloud?</numerusform>
+      </translation>
+    </message>
+    <message>
+      <source>DJ Digger undoes the reposts listed here one at a time and then checks SoundCloud again.</source>
+      <translation>DJ Digger отменяет перечисленные здесь репосты по одному, а затем снова проверяет SoundCloud.</translation>
+    </message>
+    <message>
+      <source>Reposts to undo</source>
+      <translation>Репосты для отмены</translation>
+    </message>
+    <message>
+      <source>Back</source>
+      <translation>Назад</translation>
+    </message>
+    <message>
+      <source>Continue with 1 repost</source>
+      <translation>Продолжить с 1 репостом</translation>
+    </message>
+    <message numerus="yes">
+      <source>Continue with %n reposts</source>
+      <translation>
+        <numerusform>Продолжить с %n репостом</numerusform>
+        <numerusform>Продолжить с %n репостами</numerusform>
+        <numerusform>Продолжить с %n репостами</numerusform>
+      </translation>
+    </message>
+    <message>
+      <source>The tracks opened on SoundCloud in your browser. Undo the reposts there. DJ Digger did not change or check them.</source>
+      <translation>Треки открыты на SoundCloud в браузере. Отмените репосты там. DJ Digger их не изменял и не проверял.</translation>
+    </message>
+    <message>
+      <source>Stopped before the next change because the repost review no longer applies.</source>
+      <translation>Остановлено перед следующим изменением, потому что проверка репостов больше не актуальна.</translation>
+    </message>
+    <message>
+      <source>Undone and confirmed by SoundCloud ({0})</source>
+      <translation>Отменены и подтверждены SoundCloud ({0})</translation>
+    </message>
+    <message>
+      <source>Not confirmed, so check these on SoundCloud ({0})</source>
+      <translation>Не подтверждены, поэтому проверьте их на SoundCloud ({0})</translation>
+    </message>
+    <message>
+      <source>Not changed ({0})</source>
+      <translation>Без изменений ({0})</translation>
     </message>
   </context>
   <context>

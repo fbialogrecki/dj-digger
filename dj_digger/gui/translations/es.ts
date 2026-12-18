@@ -1408,6 +1408,14 @@
       <source>no title to look up</source>
       <translation>sin título que buscar</translation>
     </message>
+    <message>
+      <source>Undo reposts…</source>
+      <translation>Deshacer reposts…</translation>
+    </message>
+    <message>
+      <source>select SoundCloud tracks only</source>
+      <translation>selecciona solo pistas de SoundCloud</translation>
+    </message>
   </context>
   <context>
     <name>Bridge</name>
@@ -4137,6 +4145,208 @@
     <message>
       <source>Previous cart or gate attempt is held for review</source>
       <translation>un intento anterior del carrito o del gate está retenido para revisar</translation>
+    </message>
+    <message>
+      <source>Open tracks on SoundCloud?</source>
+      <translation>¿Abrir las pistas en SoundCloud?</translation>
+    </message>
+    <message>
+      <source>Tracks to open</source>
+      <translation>Pistas que abrir</translation>
+    </message>
+    <message numerus="yes">
+      <source>Open %n tracks</source>
+      <translation>
+        <numerusform>Abrir %n pista</numerusform>
+        <numerusform>Abrir %n pistas</numerusform>
+      </translation>
+    </message>
+    <message>
+      <source>Undo reposts on SoundCloud?</source>
+      <translation>¿Deshacer reposts en SoundCloud?</translation>
+    </message>
+    <message>
+      <source>Keep reposts</source>
+      <translation>Mantener reposts</translation>
+    </message>
+    <message>
+      <source>Selected tracks reposted on this account</source>
+      <translation>Pistas seleccionadas con repost en esta cuenta</translation>
+    </message>
+    <message>
+      <source>New reposts</source>
+      <translation>Reposts nuevos</translation>
+    </message>
+    <message>
+      <source>Always undoes only reposts a gate confirms. None is confirmed, so each waits for you.</source>
+      <translation>«Siempre» solo deshace reposts que un gate confirma. Ninguno está confirmado, así que cada uno espera tu decisión.</translation>
+    </message>
+    <message numerus="yes">
+      <source>%n reposts from before the downloads are not listed and stay.</source>
+      <translation>
+        <numerusform>%n repost anterior a las descargas no aparece y se mantiene.</numerusform>
+        <numerusform>%n reposts anteriores a las descargas no aparecen y se mantienen.</numerusform>
+      </translation>
+    </message>
+    <message numerus="yes">
+      <source>Undo %n reposts</source>
+      <translation>
+        <numerusform>Deshacer %n repost</numerusform>
+        <numerusform>Deshacer %n reposts</numerusform>
+      </translation>
+    </message>
+    <message numerus="yes">
+      <source>SoundCloud confirms %n reposts undone.</source>
+      <translation>
+        <numerusform>SoundCloud confirma %n repost deshecho.</numerusform>
+        <numerusform>SoundCloud confirma %n reposts deshechos.</numerusform>
+      </translation>
+    </message>
+    <message>
+      <source>None of these tracks is reposted on your SoundCloud account.</source>
+      <translation>Ninguna de estas pistas tiene repost en tu cuenta de SoundCloud.</translation>
+    </message>
+    <message>
+      <source>Sign in to SoundCloud to check your reposts.</source>
+      <translation>Inicia sesión en SoundCloud para comprobar tus reposts.</translation>
+    </message>
+    <message>
+      <source>The SoundCloud account changed during the repost review.</source>
+      <translation>La cuenta de SoundCloud cambió durante la revisión de reposts.</translation>
+    </message>
+    <message>
+      <source>SoundCloud returned an incomplete list of your reposts.</source>
+      <translation>SoundCloud devolvió una lista incompleta de tus reposts.</translation>
+    </message>
+    <message>
+      <source>The browser could not open the tracks.</source>
+      <translation>El navegador no pudo abrir las pistas.</translation>
+    </message>
+    <message>
+      <source>Your SoundCloud reposts could not be checked.</source>
+      <translation>No se pudieron comprobar tus reposts de SoundCloud.</translation>
+    </message>
+    <message>
+      <source>SoundCloud is limiting requests. Try again later.</source>
+      <translation>SoundCloud está limitando las solicitudes. Inténtalo más tarde.</translation>
+    </message>
+    <message>
+      <source>Repost review cancelled.</source>
+      <translation>Revisión de reposts cancelada.</translation>
+    </message>
+    <message>
+      <source>The ticked reposts no longer matched the review, so none was undone.</source>
+      <translation>Los reposts marcados ya no coincidían con la revisión, así que no se deshizo ninguno.</translation>
+    </message>
+    <message>
+      <source>SoundCloud did not confirm every change. DJ Digger did not try again.</source>
+      <translation>SoundCloud no confirmó todos los cambios. DJ Digger no lo volvió a intentar.</translation>
+    </message>
+    <message>
+      <source>Undo reposts after downloads</source>
+      <translation>Deshacer reposts tras las descargas</translation>
+    </message>
+    <message>
+      <source>Ask after the downloads</source>
+      <translation>Preguntar tras las descargas</translation>
+    </message>
+    <message>
+      <source>Always, gate-confirmed reposts only</source>
+      <translation>Siempre, solo reposts confirmados por gates</translation>
+    </message>
+    <message>
+      <source>Compares your SoundCloud reposts before and after the downloads. No gate confirms its reposts yet, so new ones are only undone when you tick them. Reposts you had before stay.</source>
+      <translation>Compara tus reposts de SoundCloud antes y después de las descargas. Ningún gate confirma aún sus reposts, así que los nuevos solo se deshacen si los marcas. Los reposts que ya tenías se mantienen.</translation>
+    </message>
+    <message>
+      <source>Open 1 track</source>
+      <translation>Abrir 1 pista</translation>
+    </message>
+    <message>
+      <source>1 repost from before the downloads is not listed and stays.</source>
+      <translation>1 repost anterior a las descargas no aparece y se mantiene.</translation>
+    </message>
+    <message>
+      <source>Undo 1 repost</source>
+      <translation>Deshacer 1 repost</translation>
+    </message>
+    <message>
+      <source>SoundCloud confirms 1 repost undone.</source>
+      <translation>SoundCloud confirma 1 repost deshecho.</translation>
+    </message>
+    <message>
+      <source>DJ Digger could not show each repost with its own SoundCloud link, so nothing changed.</source>
+      <translation>DJ Digger no pudo mostrar cada repost con su propio enlace de SoundCloud, así que no cambió nada.</translation>
+    </message>
+    <message>
+      <source>Signed in to SoundCloud as {0} (account ID {1}).</source>
+      <translation>Sesión iniciada en SoundCloud como {0} (ID de cuenta {1}).</translation>
+    </message>
+    <message>
+      <source>DJ Digger could not check your reposts on SoundCloud, so it undoes none. Each row shows the track and its own SoundCloud link. DJ Digger can open the ticked ones in your browser, where you undo a repost yourself.</source>
+      <translation>DJ Digger no pudo comprobar tus reposts en SoundCloud, así que no deshace ninguno. Cada fila muestra la pista y su propio enlace de SoundCloud. DJ Digger puede abrir las marcadas en tu navegador, donde deshaces tú el repost.</translation>
+    </message>
+    <message>
+      <source>These reposts appeared during the downloads. No gate confirms that it made them, so none is ticked. Some may be your own.</source>
+      <translation>Estos reposts aparecieron durante las descargas. Ningún gate confirma que los hiciera, así que ninguno está marcado. Algunos pueden ser tuyos.</translation>
+    </message>
+    <message>
+      <source>Each row shows the track and its own SoundCloud link. You confirm the ticked reposts on the next step.</source>
+      <translation>Cada fila muestra la pista y su propio enlace de SoundCloud. Confirmas los reposts marcados en el siguiente paso.</translation>
+    </message>
+    <message>
+      <source>Undo 1 repost on SoundCloud?</source>
+      <translation>¿Deshacer 1 repost en SoundCloud?</translation>
+    </message>
+    <message numerus="yes">
+      <source>Undo %n reposts on SoundCloud?</source>
+      <translation>
+        <numerusform>¿Deshacer %n repost en SoundCloud?</numerusform>
+        <numerusform>¿Deshacer %n reposts en SoundCloud?</numerusform>
+      </translation>
+    </message>
+    <message>
+      <source>DJ Digger undoes the reposts listed here one at a time and then checks SoundCloud again.</source>
+      <translation>DJ Digger deshace los reposts de esta lista de uno en uno y después vuelve a comprobar SoundCloud.</translation>
+    </message>
+    <message>
+      <source>Reposts to undo</source>
+      <translation>Reposts que deshacer</translation>
+    </message>
+    <message>
+      <source>Back</source>
+      <translation>Atrás</translation>
+    </message>
+    <message>
+      <source>Continue with 1 repost</source>
+      <translation>Continuar con 1 repost</translation>
+    </message>
+    <message numerus="yes">
+      <source>Continue with %n reposts</source>
+      <translation>
+        <numerusform>Continuar con %n repost</numerusform>
+        <numerusform>Continuar con %n reposts</numerusform>
+      </translation>
+    </message>
+    <message>
+      <source>The tracks opened on SoundCloud in your browser. Undo the reposts there. DJ Digger did not change or check them.</source>
+      <translation>Las pistas se abrieron en SoundCloud en tu navegador. Deshaz allí los reposts. DJ Digger no los cambió ni los comprobó.</translation>
+    </message>
+    <message>
+      <source>Stopped before the next change because the repost review no longer applies.</source>
+      <translation>Detenido antes del siguiente cambio porque la revisión de reposts ya no es válida.</translation>
+    </message>
+    <message>
+      <source>Undone and confirmed by SoundCloud ({0})</source>
+      <translation>Deshechos y confirmados por SoundCloud ({0})</translation>
+    </message>
+    <message>
+      <source>Not confirmed, so check these on SoundCloud ({0})</source>
+      <translation>Sin confirmar, así que compruébalos en SoundCloud ({0})</translation>
+    </message>
+    <message>
+      <source>Not changed ({0})</source>
+      <translation>Sin cambios ({0})</translation>
     </message>
   </context>
   <context>

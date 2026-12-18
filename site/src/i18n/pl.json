@@ -108,7 +108,7 @@
   },
   "flow": {
     "title": "Dokąd trafiają dane rozszerzenia",
-    "desc": "Jedna ramka, Twój komputer, mieści aplikację desktopową dj-digger i Twoją przeglądarkę z rozszerzeniem dj-digger. Aplikację i rozszerzenie łączy native messaging, ich jedyny kanał. W przeglądarce rozszerzenie działa w kartach, które otworzyło dla aplikacji; w kartach SoundCloud otwartych przez Ciebie dodaje swoje przyciski importu i waveform, a także odczytuje odtwarzacz i nim steruje na potrzeby panelu. Strzałki wychodzą poza ramkę tylko z kart, które otworzyło, do sześciu serwisów, w których działa: Hypeddit, GateRush, Droploud, Bandcamp, Beatport i SoundCloud. Panel pobiera też z SoundCloud okładkę utworu z SoundCloud. Ramka twórcy stoi na zewnątrz bez żadnej strzałki: nic tam nie trafia.",
+    "desc": "Jedna ramka, Twój komputer, mieści aplikację desktopową dj-digger i Twoją przeglądarkę z rozszerzeniem dj-digger. Aplikację i rozszerzenie łączy native messaging, ich jedyny kanał. W przeglądarce rozszerzenie działa w kartach, które otworzyło dla aplikacji. W kartach SoundCloud otwartych przez Ciebie dodaje swoje przyciski importu i waveform, a także odczytuje odtwarzacz i nim steruje na potrzeby panelu. Strzałki wychodzą poza ramkę tylko z kart, które otworzyło, i prowadzą do sześciu serwisów, w których działa, czyli Hypeddit, GateRush, Droploud, Bandcamp, Beatport i SoundCloud. Panel pobiera też z SoundCloud okładkę utworu z SoundCloud. Ramka twórcy stoi na zewnątrz bez żadnej strzałki, bo nic tam nie trafia.",
     "computer": "Twój komputer",
     "app": "Aplikacja dj-digger",
     "appNote": "wysyła kroki przeglądarce",
