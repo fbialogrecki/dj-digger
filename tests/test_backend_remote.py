@@ -47,7 +47,14 @@ def remote(worker, tmp_path, monkeypatch):  # noqa: F811
         return p.loaded
 
     p.unload, p.load = unload, load
-    worker.prepare_track = lambda track: asyncio.sleep(0, Prepared(track, Stream('fixture', duration=100)))
+    prepare = worker.prepare_track
+
+    async def prepare_fixture(track):
+        if track.provider != 'soundcloud' and not track.local_path:
+            return await prepare(track)
+        return await asyncio.sleep(0, Prepared(track, Stream('fixture', duration=100)))
+
+    worker.prepare_track = prepare_fixture
     worker.load_waveform = worker.load_artwork = lambda *args: asyncio.sleep(0)
     monkeypatch.setattr('dj_digger.gui.backend.BROWSER_DEBOUNCE', 0)
     run(worker, worker.action_play(dict(generation=0, keys=['1'])))
@@ -268,5 +275,103 @@ def test_unbound_or_deleted_playlist_refuses_skip(remote):
         remote.provisional_scope = 'pending'
         remote.play_queue = remote.capture_queue(dict(generation=0, keys=['1']))
         assert not remote.queue_position_token()
+
+    run(remote, exercise())
+
+
+@pytest.mark.parametrize('length', [1, 2, 3, 1000])
+@pytest.mark.parametrize('direction', [1, -1])
+def test_metadata_gap_counts_occurrences_and_preserves_positions(remote, length, direction):
+    async def exercise():
+        missing = Track('No file', '', provider='spotify', provider_track_id='repeat')
+        tracks = [remote.rows[1].track, *([missing] * length), remote.rows[-1].track]
+        remote.rows = [Row(i, t, []) for i, t in enumerate(tracks)]
+        start = 0 if direction == 1 else len(tracks) - 1
+        await remote.action_play(dict(generation=0, keys=[tracks[start].key]))
+        remote.events.clear()
+        seq = remote.play_seq
+        await remote.action_step(dict(direction=direction))
+        assert remote.play_queue.index == len(tracks) - 1 - start
+        assert remote.play_seq == seq + 1
+        positions = [2, length + 1][::direction]
+        expected = [dict(key=missing.key, position=i) for i in positions[:length]]
+        if length >= 3:
+            expected = [dict(expected[0], count=length)]
+        assert [v for k, v in remote.events if k == 'queueUnavailable'] == expected
+        assert [v for k, v in remote.events if k == 'playLoading'] == [
+            dict(key=missing.key), dict(key=remote.play_queue.current[1].key), {}]
+
+    run(remote, exercise())
+
+
+@pytest.mark.parametrize('action', ['stop', 'replace'])
+def test_metadata_gap_yields_to_superseding_playback(remote, action):
+    async def exercise():
+        missing = Track('No file', '', provider='spotify', provider_track_id='repeat')
+        remote.rows = [remote.rows[0], *(Row(i, missing, []) for i in range(1, 1001)),
+                       Row(1001, remote.rows[-1].track, [])]
+        remote.play_queue = remote.capture_queue(dict(generation=0, keys=['1']))
+        remote.events.clear()
+        playable = remote.playable
+        checked = 0
+
+        def observe(track):
+            nonlocal checked
+            checked += 1
+            if checked == 1:
+                if action == 'stop':
+                    remote.submit('transport', dict(operation='stop'))
+                else:
+                    remote.submit('play', dict(generation=0, keys=['3'], order=['3']))
+            return playable(track)
+
+        remote.playable = observe
+        await remote.action_step(dict(direction=1))
+        async with asyncio.timeout(2):
+            while remote.play_loading or remote.tasks:
+                await asyncio.sleep(.01)
+        assert checked < 1000
+        assert not any(k in ('queueUnavailable', 'queueAdvanced') for k, _ in remote.events)
+        if action == 'stop':
+            assert not remote.services.player.loaded and remote.play_queue is None
+        else:
+            assert remote.services.player.loaded.track.key == '3'
+            assert len(remote.play_queue.entries) == 1
+
+    run(remote, exercise())
+
+
+def test_metadata_scan_rechecks_bindings_and_keeps_source_failures_separate(remote):
+    async def exercise():
+        missing = Track('No file', '', provider='spotify', provider_track_id='missing')
+        assigned = Track('Assigned', '', provider='spotify', provider_track_id='assigned')
+        stream = Track('Stream', '', id=77)
+        tracks = [remote.rows[0].track, missing, missing, missing, stream, assigned]
+        remote.rows = [Row(i, t, []) for i, t in enumerate(tracks)]
+        with pytest.raises(ValueError):
+            await remote.action_play(dict(generation=0, keys=[missing.key]))
+        assert not remote.play_loading
+        remote.play_queue = remote.capture_queue(dict(generation=0, keys=['1']))
+        state = remote.services.state
+        await remote.io(state.set_local_file, assigned.key, 'new.wav')
+        stale = Mock()
+        remote.prepared = Prepared(missing, Stream('fixture'), stale)
+        prepare = remote.prepare_track
+        attempts = []
+
+        async def prepare_source(track):
+            attempts.append((track.key, track.local_path))
+            if track.key == stream.key:
+                raise ValueError()
+            return await prepare(track)
+
+        remote.prepare_track = prepare_source
+        remote.events.clear()
+        await remote.action_step(dict(direction=1))
+        stale.close.assert_called_once_with()
+        assert attempts == [(stream.key, stream.local_path), (assigned.key, 'new.wav')]
+        assert remote.play_queue.index == 5
+        assert [v for k, v in remote.events if k == 'queueUnavailable'] == [
+            dict(key=missing.key, position=2, count=3), dict(key=stream.key, position=5)]
 
     run(remote, exercise())
