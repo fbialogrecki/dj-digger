@@ -3766,6 +3766,30 @@
       <source>Read how DJ Digger handles YouTube data, then tick the agreement at the end to continue in your browser.</source>
       <translation>Прочитайте, как DJ Digger обращается с данными YouTube, затем отметьте согласие в конце, чтобы продолжить в браузере.</translation>
     </message>
+    <message>
+      <source>Import into</source>
+      <translation>Импортировать в</translation>
+    </message>
+    <message>
+      <source>A new playlist</source>
+      <translation>Новый плейлист</translation>
+    </message>
+    <message>
+      <source>{0}. {1} · tracks: {2} · updated {3}</source>
+      <translation>{0}. {1} · треков: {2} · обновлён {3}</translation>
+    </message>
+    <message>
+      <source>{0}. {1} · tracks: {2}</source>
+      <translation>{0}. {1} · треков: {2}</translation>
+    </message>
+    <message>
+      <source>Choosing a saved playlist updates it: the file's tracks replace its tracks, in the file's order, and your statuses, linked files, removed tracks and its name stay. Saved playlists are numbered in sidebar order; a new playlist is separate.</source>
+      <translation>Если выбрать сохранённый плейлист, он обновится: треки из файла заменят его треки в порядке файла, а ваши статусы, связанные файлы, удалённые треки и его название сохранятся. Сохранённые плейлисты пронумерованы в порядке боковой панели; новый плейлист независим.</translation>
+    </message>
+    <message>
+      <source>Choose a new playlist or one of the saved playlists listed</source>
+      <translation>Выберите новый плейлист или один из перечисленных сохранённых</translation>
+    </message>
   </context>
   <context>
     <name>TrackModel</name>

@@ -3,6 +3,7 @@
 import io
 import os
 import re
+from datetime import datetime
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
@@ -182,23 +183,58 @@ class ProviderImports:
                     return await self.action_import_summary({"path": str(csv_path(path))})
             except PlaylistCsvError as error:
                 return self.import_event(provider, error.code, line=error.line)
-            answer = await self.form(*self.csv_form(provider, path, target), ok="Update" if target else "Import")
+            generation = self.generation
+            # A new import may go into a saved CSV playlist of the same service instead (not for a Refresh).
+            lists = {} if target else await self.io(self.csv_targets)
+            answer = await self.form(*self.csv_form(provider, path, target, lists), ok="Update" if target else "Import")
+            if generation != self.generation:
+                return  # the view changed meanwhile: nothing is written over it
             provider, path = answer["provider"], answer["path"].strip()
             try:
                 if await self.io(summary_csv, csv_path(path)):
                     return self.send("error", {"text": "This file is a DJ Digger link summary. Open it with Import saved summary."})
             except PlaylistCsvError as error:
                 return self.import_event(provider, error.code, line=error.line)
-            values = dict(values, provider=provider, path=path)
+            if (chosen := answer.get("target_" + provider, "new")) != "new":
+                # Still listed for this service now, or the file goes nowhere.
+                if chosen not in {option[0] for option in (await self.io(self.csv_targets)).get(provider, [])}:
+                    return self.import_event(provider, "conflict")
+                target = chosen
+            values = dict(values, provider=provider, path=path, target=target)
         await self.provider_job(provider, values, csv=True)
 
+    def csv_targets(self):
+        """Saved CSV playlists of each service as choice options, in sidebar order: the source is only the value."""
+        lists = {}
+        for header in self.services.library.headers():
+            provider = header.provider
+            if header.source.startswith(f"csv:{provider}:") and provider in dict(CSV_PROVIDERS):
+                options = lists.setdefault(provider, [])
+                try:
+                    updated = datetime.fromisoformat(header.updated).astimezone().strftime("%Y-%m-%d %H:%M")
+                except (TypeError, ValueError):
+                    updated = ""
+                # Numbered first, so two lists of one title stay apart even when a long title is cut.
+                number, title = len(options) + 1, header.title
+                options.append([header.source, "{0}. {1} · tracks: {2} · updated {3}", number, title, header.count, updated]
+                               if updated else [header.source, "{0}. {1} · tracks: {2}", number, title, header.count])
+        return lists
+
     @staticmethod
-    def csv_form(provider, path, target):
+    def csv_form(provider, path, target, lists=None):
         """Title, body, fields and validation of the CSV import form."""
         from .backend import FieldError, field, required
         names = dict(CSV_PROVIDERS)
+        lists = lists or {}
         fields = [] if provider else [field("provider", "Playlist from", "spotify", "segment", CSV_PROVIDERS)]
         fields.append(dict(field("path", "CSV file", path, "file"), filters=[["CSV", "*.csv *.CSV"]]))
+        for name, options in lists.items():
+            if provider in ("", name):
+                fields.append(dict(field("target_" + name, "Import into", "new", "choice", [["new", "A new playlist"], *options]),
+                                   hint="Choosing a saved playlist updates it: the file's tracks replace its tracks, in the "
+                                        "file's order, and your statuses, linked files, removed tracks and its name stay. "
+                                        "Saved playlists are numbered in sidebar order; a new playlist is separate.",
+                                   **({} if provider else dict(requires="provider", requiresValue=name))))
         for name, hint in CSV_HINTS.items():
             if provider in ("", name):
                 fields.append(dict(field("how_" + name, "", hint, "note"), **({} if provider else dict(requires="provider", requiresValue=name))))
@@ -210,6 +246,10 @@ class ProviderImports:
             answer = dict(answer, provider=answer.get("provider", provider))
             if answer["provider"] not in names:
                 raise FieldError("Choose where the playlist comes from", "provider")
+            # Only the chosen service's own lists count; another service's hidden choice is ignored.
+            chosen = answer.get("target_" + answer["provider"], "new")
+            if chosen != "new" and chosen not in {option[0] for option in lists.get(answer["provider"], [])}:
+                raise FieldError("Choose a new playlist or one of the saved playlists listed", "target_" + answer["provider"])
             return required("path")(answer)
         title = ("Update playlist from CSV file" if target else
                  {"spotify": "Import Spotify playlist", "tidal": "Import TIDAL playlist"}.get(provider, "Import playlist from CSV file"))

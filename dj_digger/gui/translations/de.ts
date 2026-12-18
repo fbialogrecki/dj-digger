@@ -3756,6 +3756,30 @@
       <source>Read how DJ Digger handles YouTube data, then tick the agreement at the end to continue in your browser.</source>
       <translation>Lies, wie DJ Digger mit YouTube-Daten umgeht, und setze dann am Ende das Häkchen, um im Browser fortzufahren.</translation>
     </message>
+    <message>
+      <source>Import into</source>
+      <translation>Importieren in</translation>
+    </message>
+    <message>
+      <source>A new playlist</source>
+      <translation>Eine neue Playlist</translation>
+    </message>
+    <message>
+      <source>{0}. {1} · tracks: {2} · updated {3}</source>
+      <translation>{0}. {1} · Tracks: {2} · aktualisiert {3}</translation>
+    </message>
+    <message>
+      <source>{0}. {1} · tracks: {2}</source>
+      <translation>{0}. {1} · Tracks: {2}</translation>
+    </message>
+    <message>
+      <source>Choosing a saved playlist updates it: the file's tracks replace its tracks, in the file's order, and your statuses, linked files, removed tracks and its name stay. Saved playlists are numbered in sidebar order; a new playlist is separate.</source>
+      <translation>Wählst du eine gespeicherte Playlist, wird sie aktualisiert: Die Tracks der Datei ersetzen ihre Tracks in der Reihenfolge der Datei; deine Status, verknüpften Dateien, entfernten Tracks und ihr Name bleiben. Gespeicherte Playlists sind in der Reihenfolge der Seitenleiste nummeriert; eine neue Playlist ist davon unabhängig.</translation>
+    </message>
+    <message>
+      <source>Choose a new playlist or one of the saved playlists listed</source>
+      <translation>Wähle eine neue Playlist oder eine der aufgeführten gespeicherten Playlists</translation>
+    </message>
   </context>
   <context>
     <name>TrackModel</name>
