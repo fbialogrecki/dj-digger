@@ -7,13 +7,13 @@ import threading
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager, nullcontext
-from dataclasses import asdict
+from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from functools import wraps
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
-from weakref import WeakSet
+from weakref import WeakSet, WeakValueDictionary
 
 from .models import REMOTE_PROVIDERS, provider_key, track_key
 from .paths import data_dir
@@ -23,6 +23,13 @@ from .schema import open_database
 def _csv_digest(record):
     keys = [track_key(track) for track in record["tracks"]]
     return hashlib.sha256(json.dumps([record["provider"], keys]).encode()).digest()
+
+
+@dataclass
+class UndoScope:
+    """Shared only by live undo records. Never retain deleted playlist contents."""
+    scope: str | None
+    csv_digest: bytes | None = None
 
 
 _DATABASES = WeakSet()
@@ -75,6 +82,7 @@ class Database:
         self._owner = None
         self._closed = False
         self._store_revisions = {}
+        self._undo_scopes: WeakValueDictionary[str, UndoScope] = WeakValueDictionary()
         self._generations: dict[str, str] = {}
         self._last_stem_miss_version = None
         self._searchable_stems = None
@@ -101,6 +109,11 @@ class Database:
     def scope_for(self, source):
         return self._scopes.get(source, source)
 
+    def undo_scope(self, scope):
+        with self._generation_lock:
+            scope = self.scope_for(scope)
+            return self._undo_scopes.setdefault(scope, UndoScope(scope))
+
     def is_skipped(self, scope, key):
         return (self.scope_for(scope), key) in self._skips
 
@@ -118,7 +131,11 @@ class Database:
         scope = self._alias_scope(alias)
         for key in keys:
             self._skips.add((scope, key))
-        self._scopes[source] = scope
+        with self._generation_lock:
+            self._scopes[source] = scope
+            if origin := self._undo_scopes.pop(source, None):
+                # Pin legacy URL decisions to the first resolved ID, even after deletion.
+                origin.scope = scope
         for key in keys:
             self._skips.discard((source, key))
 
@@ -211,8 +228,10 @@ class Database:
                 source, generation = expected_crate
                 if self.crate_generation(source) != generation:
                     return False
+            if any(item.resolved_scope is None for item in decisions):
+                return False
             for item in decisions:
-                scope = self.scope_for(item.scope)
+                scope = item.resolved_scope
                 if not item.previous or (item.status, item.path, item.manual) != (
                         item.previous.status, item.previous.path, item.previous.manual):
                     self.set_track_state(item.key, item.status, item.path)
@@ -223,12 +242,19 @@ class Database:
                 else:
                     conn.execute("DELETE FROM playlist_skips WHERE scope=? AND key=?", (scope, item.key))
 
-            for scope in {item.scope for item in decisions if not item.skipped and item.scope.startswith("csv:")}:
+            for scope in {item.scope for item in decisions if item.scope.startswith("csv:")}:
+                origin = self._undo_scopes.get(scope)
+                if origin and origin.csv_digest:
+                    # An undo can restore a skip after deletion, but never offer an active list.
+                    conn.execute("""INSERT OR IGNORE INTO csv_skip_recovery
+                                    SELECT ?, ? WHERE NOT EXISTS (SELECT 1 FROM crates WHERE source=?)
+                                    AND EXISTS (SELECT 1 FROM playlist_skips WHERE scope=?)""",
+                                 (scope, origin.csv_digest, scope, scope))
                 conn.execute("""DELETE FROM csv_skip_recovery WHERE source=?
                                 AND NOT EXISTS (SELECT 1 FROM playlist_skips WHERE scope=?)""", (scope, scope))
 
         for item in decisions:
-            pair = (self.scope_for(item.scope), item.key)
+            pair = (item.resolved_scope, item.key)
             if item.skipped:
                 self._skips.add(pair)
             else:
@@ -597,18 +623,32 @@ class Database:
         if generations is not None and any(
                 self.crate_generation(s) != generations.get(s, "initial") for s in sources):
             return False
+        pending = []
         with self.connection(write=True) as conn:
             for source in sources:
-                if source.startswith("csv:") and conn.execute(
-                        "SELECT 1 FROM playlist_skips WHERE scope=?", (source,)).fetchone():
-                    record = self.load_crate(source)
-                    if record and record.get("provider") in REMOTE_PROVIDERS:
-                        conn.execute("INSERT OR REPLACE INTO csv_skip_recovery VALUES(?, ?)",
-                                     (source, _csv_digest(record)))
+                if not source.startswith("csv:"):
+                    continue
+                origin = self._undo_scopes.get(source)
+                skipped = conn.execute("SELECT 1 FROM playlist_skips WHERE scope=?", (source,)).fetchone()
+                if not skipped and not origin:
+                    continue
+                record = self.load_crate(source)
+                if record and record.get("provider") in REMOTE_PROVIDERS:
+                    digest = _csv_digest(record)
+                    if skipped:
+                        conn.execute("INSERT OR REPLACE INTO csv_skip_recovery VALUES(?, ?)", (source, digest))
+                    if origin:
+                        pending.append((origin, digest))
             conn.executemany("DELETE FROM crates WHERE source = ?", ((source,) for source in sources))
+        for origin, digest in pending:
+            origin.csv_digest = digest
         with self._generation_lock:
             for source in sources:
                 self._scopes.pop(source, None)
+                if not source.startswith(("csv:", "local-playlist:", "sc-snapshot:")):
+                    if origin := self._undo_scopes.pop(source, None):
+                        # No provider ID was established before deletion. A reused URL is ambiguous.
+                        origin.scope = None
                 self._generations[source] = uuid4().hex
         return True
 

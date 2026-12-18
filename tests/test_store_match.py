@@ -64,3 +64,26 @@ def test_pure_promotional_tag_and_artist_list_separators_are_still_compatible():
     track.version = ""
     item = Candidate("beatport", item.url, "Orbit [R.X Remix]", item.artist)
     assert match_search(track, [item])[0] == "choose"
+
+
+def test_structured_artist_and_title_prefix_must_agree_even_with_matching_isrc():
+    item = Candidate("beatport", "https://www.beatport.com/track/orbit/1", "Orbit", "Supra",
+                     "Original Mix", isrc="GBABC1234567")
+    for dash, artist in (("-", "Another DJ"), ("–", "Supra & Guest"), ("—", "S.u.p.r.a.")):
+        track = Track(f"Supra {dash} Orbit (Original Mix)", "", artist=artist, isrc=item.isrc,
+                      provider="spotify", provider_track_id="0123456789abcdefghijAB")
+        assert match_search(track, [item]) == ("choose", (item,))
+    track.artist = ""
+    assert match_search(track, [item])[0] == "certain"
+    uploader = Track(track.title, "", artist="Another DJ")
+    assert match_search(uploader, [item])[0] == "certain"
+
+
+def test_structured_artist_preserves_a_dash_in_the_title_and_equivalent_credits():
+    item = Candidate("beatport", "https://www.beatport.com/track/orbit/1", "Earth - Orbit",
+                     "Mira, Supra", "Original Mix")
+    track = Track("Earth - Orbit (Original Mix)", "", artist="Mira & Supra",
+                  provider="tidal", provider_track_id="123")
+    assert match_search(track, [item])[0] == "certain"
+    track.title = "PREMIERE: Mira, Supra – Earth - Orbit (Original Mix) [Free DL]"
+    assert match_search(track, [item])[0] == "certain"

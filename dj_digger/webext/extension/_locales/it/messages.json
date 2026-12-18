@@ -382,5 +382,8 @@
  },
  "w_privacy": {
   "message": "L'estensione comunica solo con l'app dj-digger su questo computer e con i siti che apre per lei. Allo sviluppatore non arriva nulla: niente analisi, niente tracciamento, niente pubblicità."
+ },
+ "ext_description": {
+  "message": "Permette all'app desktop dj-digger di gestire i download gate e i carrelli degli store nel tuo browser."
  }
 }

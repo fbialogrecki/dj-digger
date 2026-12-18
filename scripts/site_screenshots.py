@@ -1,20 +1,23 @@
 """Screenshots of the real desktop app and extension panel for the project website.
 
-Everything runs offline against an isolated demo profile: a fixed folder under /tmp stands in
-for HOME and every XDG/AppData directory, so the user's library, settings, keyring and music
-are never read. The track that plays is a real one, "Drift Away" by JMHBM (CC BY 4.0), given
-with --track or DJD_SITE_TRACK and never downloaded here; the other tracks and artists are
+Everything runs offline against an isolated demo profile. Each run makes a new private folder in
+the system's temporary directory, which stands in for HOME and every XDG/AppData directory and
+is removed when the run ends, so the user's library, settings, keyring and music are never read
+and no earlier folder is ever reused or deleted. The track that plays is a real one, "Drift Away"
+by JMHBM (CC BY 4.0), given with --track or DJD_SITE_TRACK and never downloaded here; the other tracks and artists are
 invented and their audio synthesised (kick, hats, bass and pads, encoded to FLAC with the system
 ffmpeg). No track has artwork, so the record shows its plain label.
 The desktop is the real QML window with the real backend and player (on miniaudio's silent
 null device); only the browser cart and the gate pass are replaced by the fakes the tests use,
-since those need a live browser. The panel is the real popup.html with a stubbed chrome.*,
-fed the state the backend publishes for it, shot with headless Chromium.
+since those need a live browser. The panel is the real popup.html with a stubbed chrome.* that
+reads the extension's own manifest and English messages, fed the state the backend publishes for
+it and shot with headless Chromium. Any script error, missing element or empty label stops the run.
 
     uv run --extra gui --extra analyze python scripts/site_screenshots.py --track drift-away.mp3 [de|es|fr|it|pl|ru]
 
 With a language, the app runs in it and only the window shots and crops are written, under
-screenshots/<language>/; the panels (the extension has no translations) are shared. Without one (English), writes, dark theme throughout:
+screenshots/<language>/. The panels are shared and shot in English, the language the site shows
+them in. Without one (English), writes, dark theme throughout:
 - site/src/assets/screenshots/*.png: eight whole windows at 2x (1280x800 logical), and the panel
   playing (extension-panel.png) and during the cart job (extension-panel-job.png);
 - site/src/assets/screenshots/crops/*.png: parts of those same frames at 2x, cut along the scene
@@ -22,6 +25,7 @@ screenshots/<language>/; the panels (the extension has no translations) are shar
   decisions, cart, gates, library, sidebar, export, connect).
 """
 import argparse
+import html as html_text
 import json
 import math
 import os
@@ -29,7 +33,9 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
+import traceback
 import wave
 import webbrowser
 from pathlib import Path
@@ -48,16 +54,20 @@ LANGUAGE = ARGS.language
 OUT = REPO / 'site' / 'src' / 'assets' / 'screenshots'
 OUT = OUT if LANGUAGE == 'en' else OUT / LANGUAGE
 CROPS = OUT / 'crops'
-# A fixed, neutral path: folders shown in the dialogs read /tmp/dj-digger-demo/..., never a real home.
-DEMO = Path('/tmp/dj-digger-demo')
+# A new private folder (mode 0700) for every run. Paths in the dialogs read .../dj-digger-demo-*/home/..., and this
+# folder is the only one the script ever removes. Inside the account's home it would put that path in the shots.
+try:
+    import pwd
+    ACCOUNT_HOME = Path(pwd.getpwuid(os.getuid()).pw_dir)
+except (ImportError, KeyError):  # no account entry, as in a sandbox, so no real home to show
+    ACCOUNT_HOME = None
+if ACCOUNT_HOME and Path(tempfile.gettempdir()).resolve().is_relative_to(ACCOUNT_HOME.resolve()):
+    raise SystemExit(f'The temporary folder {tempfile.gettempdir()} is inside your home, which the dialogs would show. '
+                     'Run with TMPDIR set to a folder outside it, such as /tmp.')
+DEMO = Path(tempfile.mkdtemp(prefix='dj-digger-demo-'))
 HOME = DEMO / 'home'
 WIDTH, HEIGHT = 1280, 800
 TITLE, ARTIST = 'Drift Away', 'JMHBM'
-
-if (DEMO / '.demo').is_file():
-    shutil.rmtree(DEMO)
-DEMO.mkdir(parents=True)  # refuses to reuse a folder this script did not make
-(DEMO / '.demo').touch()
 # A Chrome profile folder, so Connect browser finds a browser to register with (inside the demo HOME).
 for name in ('Music', 'Downloads', '.config/google-chrome'):
     (HOME / name).mkdir(parents=True)
@@ -77,7 +87,7 @@ for name in ('SOUNDCLOUD_OAUTH_TOKEN', 'DBUS_SESSION_BUS_ADDRESS', 'DISPLAY', 'W
 
 import numpy as np  # noqa: E402
 import requests  # noqa: E402
-from PySide6.QtCore import QUrl  # noqa: E402
+from PySide6.QtCore import QRectF, QUrl  # noqa: E402
 from PySide6.QtGui import QGuiApplication, QImage  # noqa: E402
 from PySide6.QtQml import QQmlApplicationEngine, QQmlEngine, QQmlExpression  # noqa: E402
 from PySide6.QtQuickControls2 import QQuickStyle  # noqa: E402
@@ -96,7 +106,7 @@ _device = miniaudio.PlaybackDevice
 # The real player and decoder, heard by nobody.
 miniaudio.PlaybackDevice = lambda **kw: _device(backends=[miniaudio.Backend.NULL], **kw)
 
-from dj_digger.cart_models import CartBatchOutcome, CartResult  # noqa: E402
+from dj_digger.cart_models import CartBatchOutcome, CartProgress, CartResult  # noqa: E402
 from dj_digger.config import AppConfig  # noqa: E402
 from dj_digger.crate_models import CrateRecord  # noqa: E402
 from dj_digger.gate_models import GateCaptchaRequired  # noqa: E402
@@ -231,13 +241,15 @@ def wait(condition, what, timeout=30):
 
 class Cart:
     """The browser cart session, as tests/test_gui.py fakes it: no browser, no store."""
-    async def run_batch(self, requests, cancel, *, approve, nyp_price, manual=None):
+    async def run_batch(self, requests, cancel, *, approve, nyp_price, op, progress, manual=None):
         results = []
         for n, request in enumerate(requests):
             store, url = request.links[0]
+            progress(CartProgress('adding', n + 1, len(requests), store))  # the panel's job card counts these
             status, code = (('playlist_ready', 'playlist_ready') if store == 'beatport'
                             else ('already_in_cart', '') if n == 1 else ('added', ''))
             results.append(CartResult(request.track.key, request.track.label, store, status, code=code, url=url))
+        progress(CartProgress('ready', len(requests), len(requests)))  # where the real session ends, with its results
         return CartBatchOutcome(tuple(results), ('bandcamp',))
 
     async def focus_carts(self):
@@ -274,6 +286,8 @@ def desktop(files):
     (HOME / '.config/dj-digger').mkdir(parents=True, exist_ok=True)
     (HOME / '.config/dj-digger/gui.json').write_text(json.dumps(dict(width=WIDTH, height=HEIGHT, theme='dark', animations=False, language=LANGUAGE)))
     engine = QQmlApplicationEngine()
+    warnings = []
+    engine.warnings.connect(lambda found: warnings.extend(w.toString() for w in found))
     questions = []
     bridge = Bridge(engine, backend_factory=lambda emit: Backend(emit, connect_browser=False))
     bridge.question.connect(lambda values: questions.append(values['title']))
@@ -282,10 +296,20 @@ def desktop(files):
     engine.load(QUrl.fromLocalFile(str(REPO / 'dj_digger/gui/qml/Main.qml')))
     window = engine.rootObjects()[0]
     window.show()
-    qml = lambda expression: QQmlExpression(QQmlEngine.contextForObject(window), window, expression).evaluate()[0]  # noqa: E731
+
+    def qml(expression):
+        """Evaluates in the window. A name or item the window no longer has stops the run with both named."""
+        found = QQmlExpression(QQmlEngine.contextForObject(window), window, expression)
+        value = found.evaluate()[0]
+        if found.hasError():
+            raise SystemExit(f'Main.qml no longer fits this script: {expression[-160:]!r}: {found.error().toString()}')
+        return value
+
     backend, model = bridge.backend, bridge.table
     wait(lambda: bridge.property('ready') and len(bridge.property('playlists')) == 3, 'the sidebar')
     assert (window.width(), window.height()) == (WIDTH, HEIGHT)
+    # The section handle dragged down to the last playlist, so Folders follows the three without a gap.
+    qml('root.sidebarSplit = (sidebarSections.headerSize + playlistList.contentHeight + 4) / sidebarSections.available')
 
     def box(margin, *rects):
         """The union of QML rectangles in window coordinates (logical px), grown by margin, within the window."""
@@ -293,21 +317,55 @@ def desktop(files):
         rects = [re.sub(r'column\("([^"]+)"\)', lambda m: f'column({json.dumps(model.headerName(HEADERS.index(m[1])))})', r)
                  for r in rects]
         found = qml(f'(() => {{ {GEOMETRY}; return [{", ".join(rects)}] }})()').toVariant()
+        for spec, r in zip(rects, found):
+            # A hidden or collapsed item has no size, so its crop would show something else.
+            if not (len(r) == 4 and all(map(math.isfinite, r)) and r[2] - r[0] >= 4 and r[3] - r[1] >= 4
+                    and r[0] < WIDTH and r[1] < HEIGHT and r[2] > 0 and r[3] > 0):
+                raise SystemExit(f'Nothing to crop at {spec}: {r}')
         left, top = (min(r[k] for r in found) - margin for k in (0, 1))
         right, bottom = (max(r[k] for r in found) + margin for k in (2, 3))
         return max(0, int(left)), max(0, int(top)), min(WIDTH, math.ceil(right)), min(HEIGHT, math.ceil(bottom))
 
+    def varied(image, what, least):
+        """A frame of one colour, or nearly, is a blank or unpainted window."""
+        colours = {image.pixel(image.width() * x // 41, image.height() * y // 41) for x in range(1, 41) for y in range(1, 41)}
+        if len(colours) < least:
+            raise SystemExit(f'{what} looks blank: {len(colours)} colours')
+
+    def words(crop):
+        """The visible texts wholly inside a crop, each once, with dialogs and popups before the window under them."""
+        found = {}
+
+        def walk(i):
+            if not i.isVisible() or i.opacity() == 0:
+                return
+            for child in reversed(i.childItems()):
+                walk(child)
+            text = i.property('text')
+            if isinstance(text, str) and text.strip() and crop.contains(i.mapRectToScene(QRectF(0, 0, i.width(), i.height()))):
+                found.setdefault(' '.join(text.split())[:60])
+        walk(window.contentItem())
+        return list(found)
+
     def shoot(name, settle=700, **crops):
         """The whole window, then each crop: (margin, *rects) cut from the same frame at 2x, so always even."""
         QTest.qWait(settle)
+        if errors := [w for w in warnings if 'Error' in w]:
+            raise SystemExit(f'QML errors before {name}: ' + ' | '.join(e[:200] for e in errors[:5]))
         image = window.grabWindow()
         assert (image.width(), image.height()) == (WIDTH * 2, HEIGHT * 2), (image.width(), image.height())
+        varied(image, name, 40)
         image.save(str(OUT / f'{name}.png'))
         print(OUT / f'{name}.png')
         for crop, (margin, *rects) in crops.items():
             left, top, right, bottom = box(margin, *rects)
-            image.copy(left * 2, top * 2, (right - left) * 2, (bottom - top) * 2).save(str(CROPS / f'{crop}.png'))
-            print(CROPS / f'{crop}.png')
+            part = image.copy(left * 2, top * 2, (right - left) * 2, (bottom - top) * 2)
+            varied(part, crop, 8)
+            labels = words(QRectF(left, top, right - left, bottom - top))
+            if not labels:
+                raise SystemExit(f'No text in the {crop} crop')
+            part.save(str(CROPS / f'{crop}.png'))
+            print(CROPS / f'{crop}.png', f'[{left},{top} {right - left}x{bottom - top}]', json.dumps(labels[:30], ensure_ascii=False)[:1200])
 
     def select(*titles):
         model.clearSelection()
@@ -319,6 +377,7 @@ def desktop(files):
         del questions[:]
         action(*args)
         wait(lambda: bridge.tr(title) in questions, title)  # the bridge translates the question it shows
+        wait(lambda: qml('dialog.opened && dialog.title') == bridge.tr(title), f'the {title} dialog')
 
     def dismiss():
         qml('dialog.reject()')
@@ -355,7 +414,7 @@ def desktop(files):
     qml('root.toggleStore("bandcamp"); root.toggleStore("beatport")')
     wait(lambda: model.rowCount() < len(tracks), 'the store filter')
     model.clearSelection()
-    shoot('desktop-store-links', stores=(8, 'rect(storePills)', 'rect(moreFilters)', 'down(column("Status"))', 'down(column("Stores"))'))
+    shoot('desktop-store-links', stores=(8, 'rect(storeFilterButton)', 'rect(moreFilters)', 'down(column("Status"))', 'down(column("Stores"))'))
     qml('root.resetFilters(true)')
 
     select('Sodium Lights')
@@ -374,7 +433,7 @@ def desktop(files):
 
     backend.services._client = Client()
 
-    def finish_gates(items, directory, cancel, *, config, status=None, attend=None):
+    def finish_gates(items, directory, cancel, *, config, status=None, attend=None, progress=None, bind=None):
         attend({key: 'the gate wants a CAPTCHA solved' for key in (t.key for t, _url in items)})
         return FileBatchResult()
 
@@ -384,7 +443,10 @@ def desktop(files):
     shoot('desktop-jobs-gates', gates=(24, 'rect(dialog.background)'))
     dismiss()
 
-    item(window.contentItem(), 'root-music').parentItem().setProperty('expanded', True)  # its chevron
+    music = item(window.contentItem(), 'root-music')
+    if music is None or music.parentItem().property('expandable') is not True:
+        raise SystemExit('Main.qml no longer fits this script: no Music folder to unfold in the sidebar')
+    music.parentItem().setProperty('expanded', True)  # its chevron
     bridge.openFolder(str(MUSIC), 0)
     # The synthesised files carry BPM and key tags; the real track has only its title and artist.
     wait(lambda: model.rowCount() == len(files) and sum(bool(r['bpm']) for r in model.visible) == len(files) - 1, 'the folder')
@@ -409,30 +471,76 @@ def desktop(files):
     return playing, job
 
 
+# The chrome.* the popup uses, answered as the browser would for a connected app. A call it does not cover
+# throws, and every error, missing element or empty label goes into data-report for the run to stop on.
+STUB = """
+const djdErrors = [], djdState = %(state)s, djdMessages = %(messages)s, djdManifest = %(manifest)s;
+djdState.at = Date.now() / 1000;
+addEventListener("error", (e) => djdErrors.push("error: " + e.message));
+addEventListener("unhandledrejection", (e) => djdErrors.push("rejection: " + (e.reason?.message ?? e.reason)));
+const djdConsole = console.error.bind(console);
+console.error = (...a) => { djdErrors.push("console: " + a.join(" ")); djdConsole(...a); };
+const djdEvent = { addListener() {} };
+globalThis.chrome = {
+  runtime: { getManifest: () => djdManifest, sendMessage: async () => undefined },
+  i18n: { getMessage: (key) => djdMessages[key]?.message ?? "" },
+  permissions: { contains: async () => true, request: async () => true, onAdded: djdEvent, onRemoved: djdEvent },
+  tabs: { query: async () => [{ url: "https://example.com/" }], create: async () => { throw new Error("tabs.create"); } },
+  storage: { session: { get: async () => ({ djdPlayer: djdState, djdStatus: { connected: true } }), set: async () => {},
+                        onChanged: djdEvent } },
+};
+"""
+MEASURE = """
+setTimeout(() => {
+  const el = (id) => document.getElementById(id) ?? void djdErrors.push("missing #" + id);
+  const text = (id) => el(id)?.textContent.trim() ?? "";
+  const expect = (what, found, wanted) => found === wanted || djdErrors.push(`${what}: ${JSON.stringify(found)}`);
+  expect("title", text("title"), djdState.title);
+  expect("artist", text("artist"), djdState.artist);
+  expect("link", text("linkText"), djdMessages.link_running.message);
+  expect("toggle", el("toggle")?.title, djdMessages[djdState.playing ? "pause" : "play"].message);
+  expect("job card", !el("job")?.hidden, !!djdState.jobs?.busy);
+  if (djdState.jobs?.busy) expect("job label", !!text("jobLabel") && !!text("jobCount"), true);
+  for (const node of document.querySelectorAll("#panel [data-i18n], #panel button, #panel p"))
+    if (node.getClientRects().length && !node.textContent.trim() && !node.getAttribute("aria-label"))
+      djdErrors.push("empty " + (node.id || node.dataset.i18n || node.tagName));
+  document.body.dataset.report = JSON.stringify({ errors: djdErrors, height: Math.ceil(document.body.getBoundingClientRect().height),
+    title: text("title"), link: text("linkText"), job: el("job")?.hidden ? "" : text("jobLabel") + " " + text("jobCount") });
+}, 1000);
+"""
+
+
 def extension(state, name):
     """The real popup at 2x on its own dark background, sized to its content."""
     ext, work = REPO / 'dj_digger/webext/extension', DEMO / 'popup'
-    shutil.rmtree(work, ignore_errors=True)
+    shutil.rmtree(work, ignore_errors=True)  # the previous panel's copy, inside this run's own folder
     shutil.copytree(ext, work)
-    stub = ('const djdState = ' + json.dumps(state) + '; djdState.at = Date.now() / 1000;'
-            'globalThis.chrome = {runtime: {sendMessage: async () => undefined},'
-            ' tabs: {query: async () => [{url: "https://example.com/"}]},'
-            ' storage: {session: {get: async () => ({djdPlayer: djdState}), onChanged: {addListener() {}}}}};')
-    measure = 'setTimeout(() => document.body.dataset.height = Math.ceil(document.body.getBoundingClientRect().height), 1000);'
-    (work / 'stub.js').write_text(stub)
-    (work / 'measure.js').write_text(measure)
+    (work / 'stub.js').write_text(STUB % dict(state=json.dumps(state), manifest=(ext / 'manifest.json').read_text(),
+                                              messages=(ext / '_locales/en/messages.json').read_text()))
+    (work / 'measure.js').write_text(MEASURE)
     html = (ext / 'popup.html').read_text()
     page = work / 'shot.html'
+    for old in ('<script src="popup.js">', '</body>'):
+        if html.count(old) != 1:
+            raise SystemExit(f'popup.html no longer fits this script: {old!r}')
+    page.write_text(html.replace('<script src="popup.js">', '<script src="stub.js"></script><script src="popup.js">')
+                    .replace('</body>', '<script src="measure.js"></script></body>'))
     chromium = shutil.which('chromium-browser') or shutil.which('chromium') or shutil.which('google-chrome')
+    if not chromium:
+        raise SystemExit('No Chromium for the extension panel')
     flags = [chromium, '--headless', '--disable-gpu', '--hide-scrollbars', '--force-device-scale-factor=2',
              '--disable-background-networking', '--no-first-run',
              '--allow-file-access-from-files', f'--user-data-dir={DEMO / "chromium"}', '--virtual-time-budget=3000']
-    page.write_text(html.replace('<script src="popup.js">', '<script src="stub.js"></script><script src="popup.js">')
-                    .replace('</body>', '<script src="measure.js"></script></body>'))
-    dom = subprocess.run([*flags, '--window-size=320,1000', '--dump-dom', page.as_uri()],
-                         check=True, capture_output=True, text=True, timeout=60).stdout
-    height = int(re.search(r'data-height="(\d+)"', dom).group(1))
-    target = OUT / name
+    run = subprocess.run([*flags, '--window-size=320,1000', '--dump-dom', page.as_uri()],
+                         capture_output=True, text=True, timeout=60)
+    found = re.search(r'data-report="([^"]*)"', run.stdout)
+    if run.returncode or not found:
+        raise SystemExit(f'Chromium gave no panel ({run.returncode}): {run.stderr[-600:]}')
+    report = json.loads(html_text.unescape(found[1]))
+    print(name, json.dumps({k: v for k, v in report.items() if k != 'errors'}))
+    if report['errors']:
+        raise SystemExit(f'The panel for {name} is wrong: ' + ' | '.join(e[:200] for e in report['errors'][:8]))
+    height, target = report['height'], OUT / name
     subprocess.run([*flags, f'--window-size=320,{height}', f'--screenshot={target}', page.as_uri()],
                    check=True, capture_output=True, timeout=60)
     image = QImage(str(target))
@@ -442,13 +550,24 @@ def extension(state, name):
 
 def main():
     CROPS.mkdir(parents=True, exist_ok=True)
+    started = time.monotonic()
     files = library()
+    print(f'library {time.monotonic() - started:.0f} s')
     playing, job = desktop(files)
+    print(f'desktop {time.monotonic() - started:.0f} s')
     if LANGUAGE == 'en':
         extension(playing, 'extension-panel.png')
         extension(job, 'extension-panel-job.png')
-    shutil.rmtree(DEMO)
+        print(f'panels {time.monotonic() - started:.0f} s')
 
 
 if __name__ == '__main__':
-    main()
+    try:
+        main()
+    except BaseException:
+        traceback.print_exc()
+        sys.stdout.flush()
+        sys.stderr.flush()
+        shutil.rmtree(DEMO, ignore_errors=True)
+        os._exit(1)  # the app's own threads would keep a failed run waiting
+    shutil.rmtree(DEMO)

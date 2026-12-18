@@ -132,6 +132,18 @@ class LocalSource:
                 return array.array('h')
             if not self._eof:
                 chunk += bytes(frames * BYTES_PER_FRAME - count)
+        return self._samples(chunk)
+
+    def kick_context(self, frames):
+        """Already retained PCM immediately before the last take, without moving the head."""
+        with self._lock:
+            end = self._position - self._base - self.last_frames * BYTES_PER_FRAME
+            start = end - frames * BYTES_PER_FRAME
+            if start >= 0:
+                return self._samples(self._buffer[start:end])
+
+    @staticmethod
+    def _samples(chunk):
         result = array.array('h')
         result.frombytes(chunk)
         import sys
@@ -140,7 +152,8 @@ class LocalSource:
         return result
 
     def stream(self, seek_frame):
-        if seek_frame:
+        # A fresh source and an explicit replay already start at zero.
+        if seek_frame or self._position:
             self.restart(seek_frame / 44100)
         frames = 1024
         while True:

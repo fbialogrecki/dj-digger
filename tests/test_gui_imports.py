@@ -237,28 +237,52 @@ def test_every_file_import_offers_the_services_own_saved_lists(libraries, tmp_pa
     assert dismissed == {'id': form['id']} and everything(worker) == before
 
 
-def test_an_update_goes_into_the_chosen_one_of_two_same_named_lists(libraries, tmp_path):
-    worker, events = libraries
+def test_an_update_goes_into_the_chosen_one_of_two_same_named_lists(backend, tmp_path, monkeypatch):
+    from datetime import UTC, datetime
+    from unittest.mock import Mock
+
+    worker, events = backend
     db = worker.services.state.db
-    first, second = listed(worker, 'spotify')
-    tidal, = listed(worker, 'tidal')
-    before = {source: db.load_crate(source) for source in (first, tidal)}
+    # Same-title ties follow descending update time. Give each write its own second.
+    clock = Mock()
+    clock.now.side_effect = (datetime(2026, 1, 1, 0, 0, i, tzinfo=UTC) for i in range(60))
+    monkeypatch.setattr('dj_digger.crate_models.datetime', clock)
+    monkeypatch.setattr('dj_digger.db.datetime', clock)
+    chosen = saved_csv(worker, tmp_path, 'spotify')
+    other = saved_csv(worker, tmp_path, 'spotify')
+    tidal = saved_csv(worker, tmp_path, 'tidal')
+    assert listed(worker, 'spotify') == [other, chosen]
+    before = {source: db.load_crate(source) for source in (other, tidal)}
+    original = db.load_crate(chosen)
+    assert original['title'] == before[other]['title'] == 'Same'
+    assert original['imported_at'] < before[other]['imported_at']
+    assert original['tracks'][0]['title'] == 'Track'
     run(worker, 'import_csv')
     _, form, _ = until(events, 'question')
     # Another service's hidden choice is ignored; only the chosen service's own one counts.
     worker.answer(form['id'], {'provider': 'spotify', 'path': str(spotify_csv(tmp_path / 'set.csv', 'Revised')),
-                               'target_spotify': second, 'target_tidal': tidal})
+                               'target_spotify': chosen, 'target_tidal': tidal})
     _, view, _ = until(events, 'view')
-    assert view['source'] == second and view['rows'][0]['title'] == 'Revised'
+    assert view['source'] == chosen and view['rows'][0]['title'] == 'Revised'
     assert until(events, 'providerImport')[1]['code'] == 'ok'
-    assert listed(worker, 'spotify') == [first, second] and db.load_crate(second)['title'] == 'Same', 'its name stays'
-    assert {source: db.load_crate(source) for source in (first, tidal)} == before
+    assert listed(worker, 'spotify') == [chosen, other]
+    revised = db.load_crate(chosen)
+    assert revised['title'] == 'Same' and revised['source'] == chosen
+    assert [track['title'] for track in revised['tracks']] == ['Revised']
+    assert revised['imported_at'] == original['imported_at']
+    assert revised['refreshed_at'] > before[other]['imported_at']
+    assert {source: db.load_crate(source) for source in (other, tidal)} == before
     # New is a separate list; nothing else is touched.
     run(worker, 'import_csv', provider='spotify')
     _, form, _ = until(events, 'question')
     worker.answer(form['id'], {'path': str(tmp_path / 'set.csv'), 'target_spotify': 'new'})
     _, view, _ = until(events, 'view')
-    assert view['source'] not in (first, second) and len(listed(worker, 'spotify')) == 3
+    new = view['source']
+    assert new not in (other, chosen)
+    assert listed(worker, 'spotify') == [chosen, other, new]
+    assert db.load_crate(new)['title'] == 'set'
+    assert db.load_crate(chosen) == revised
+    assert {source: db.load_crate(source) for source in (other, tidal)} == before
 
 
 @pytest.mark.parametrize('forged', ['local-playlist:same', 'https://soundcloud.com/a/sets/b', URL, 'tidal', 'csv:spotify:x', 7])

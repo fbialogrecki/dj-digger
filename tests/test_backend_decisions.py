@@ -388,3 +388,36 @@ def test_mixed_row_positions_links_and_preview_revision(worker):
     state.set_local_file(remote.key, 'other.wav')
     fields = worker.file_fields(worker.rows[0])
     assert not fields['playable'] and not fields['path']
+
+
+@pytest.mark.parametrize("during", ["selection", "commit"])
+@pytest.mark.parametrize("action", ["mark", "reset_global", "detach_file"])
+def test_decisions_and_queue_reject_a_replacement_at_the_same_url(worker, monkeypatch, during, action):
+    from dj_digger.models import Crate
+    from dj_digger.services.collection import CollectionService
+
+    state = worker.services.state
+    service = CollectionService(lambda: state.db)
+    source = 'https://soundcloud.com/artist/sets/mix'
+    tracks = [worker.rows[0].track]
+    worker.record = service.remember(Crate(source, tracks))
+    selection = {'generation': 0, 'keys': ['1']}
+    worker.play_queue = worker.capture_queue(selection)
+    worker.playback = True
+    token = worker.queue_position_token()
+    state.set_many([('1', GOT)], worker.record.scope, files={'1': 'pinned.wav'})
+    obj, name = (worker, "targets") if during == "selection" else (state.db, "apply_decisions")
+    original = getattr(obj, name)
+
+    def replace_list(*args, **kwargs):
+        service.remember(Crate(source, tracks, provider_id=42))
+        state.db.delete_crate(source)
+        service.remember(Crate(source, tracks, provider_id=43))
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(obj, name, replace_list)
+    run(worker, getattr(worker, 'action_' + action)(dict(selection, status=SKIP)))
+    assert not run(worker, worker.mark_queue_skip(token))
+    assert state.get('1', 'soundcloud:43') == GOT
+    assert state.local_file('1') == 'pinned.wav' and state.is_manual('1')
+    assert not worker.undo

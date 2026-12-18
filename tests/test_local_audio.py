@@ -72,6 +72,7 @@ def test_seeks_inside_retained_audio_need_no_decoder(tmp_path, monkeypatch):
         source.restart(30)  # beyond what is held: a decoder from there
         settled(source)
         assert source.take(10)[0] == 3000 and seeks == [0.0, 30]
+        assert source.kick_context(1) is None  # No audio retained before the new decoder.
         source.restart(2)  # dropped when the head jumped forward
         settled(source)
         assert source.take(10)[0] == 200 and seeks == [0.0, 30, 2]
@@ -88,5 +89,8 @@ def test_seeks_inside_retained_audio_need_no_decoder(tmp_path, monkeypatch):
         assert source.take(10)[0] == 8 and seeks == [0.0]
         source.restart(1)
         assert take_when_ready(source, 10)[0] == 100 and seeks == [0.0, 1]
+        stream = source.stream(0)
+        assert not any(next(stream))  # silence until frame zero arrives
+        assert take_when_ready(source, 10)[0] == 0 and seeks == [0.0, 1, 0.0]
     finally:
         source.join()

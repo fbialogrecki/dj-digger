@@ -185,3 +185,45 @@ def test_missing_index_entry_only_clears_the_track_linked_to_it(tmp_path):
     assert state.get(linked.key) == NEW and state.local_file(linked.key) is None
     assert state.get(unlinked.key, "B") == SKIP
     assert state.get(unlinked.key, "A") == GOT and state.local_file(unlinked.key) is None
+
+
+@pytest.mark.parametrize("promote", [True, False])
+def test_undo_never_follows_a_reused_url(tmp_path, promote):
+    state = TrackState(tmp_path / "db")
+    service = CollectionService(lambda: state.db)
+    source = "https://soundcloud.com/artist/sets/mix"
+    track = Track("One", "https://soundcloud.com/artist/one", id=1)
+    old = service.remember(Crate(source, [track]))
+    state.set(track.key, SKIP, old.scope)
+    change = state.set(track.key, NEW, old.scope)
+    if promote:
+        service.remember(Crate(source, [track], provider_id=42))
+    state.db.delete_crate(source)
+    other = service.remember(Crate(source, [track], provider_id=43))
+    state.undo(change)
+    assert state.get(track.key, other.scope) == NEW
+    assert state.get(track.key, "soundcloud:42") == (SKIP if promote else NEW)
+
+
+def test_undo_pins_promoted_scope_even_during_commit(tmp_path, monkeypatch):
+    state = TrackState(tmp_path / "db")
+    service = CollectionService(lambda: state.db)
+    source = "https://soundcloud.com/artist/sets/mix"
+    track = Track("One", "https://soundcloud.com/artist/one", id=1)
+    old = service.remember(Crate(source, [track]))
+    state.set_many([(track.key, GOT)], old.scope, files={track.key: "earlier.wav"})
+    state.set(track.key, SKIP, old.scope)
+    change = state.set_many([(track.key, GOT)], old.scope, files={track.key: "later.wav"})
+    commit = state.db.apply_decisions
+
+    def reuse(*args, **kwargs):
+        service.remember(Crate(source, [track], provider_id=42))
+        state.db.delete_crate(source)
+        service.remember(Crate(source, [track], provider_id=43))
+        return commit(*args, **kwargs)
+
+    monkeypatch.setattr(state.db, "apply_decisions", reuse)
+    assert state.undo(change)
+    assert state.get(track.key, "soundcloud:43") == GOT
+    assert state.get(track.key, "soundcloud:42") == SKIP
+    assert state.local_file(track.key) == "earlier.wav" and state.is_manual(track.key)

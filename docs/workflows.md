@@ -49,6 +49,8 @@ Use `F` to choose or change one file. **Detach file…** (`Shift+F`) leaves the 
 
 Check the source name in the extension panel. Previous, Play/Pause, Next and seeking work on a supported SoundCloud player even with the desktop closed. When both players are active the panel favors the desktop. **Preferences → Accounts → Mutual pause with SoundCloud in the browser** lets starting one pause the other. Neither resumes automatically.
 
+Focus the seek slider in the panel. Arrow keys move five seconds, Page Up and Page Down move 10% of the track, Home jumps to the start and End jumps to one second before the end.
+
 **Next** advances without a Skip mark. **Skip track** marks the playing track in its original saved desktop playlist and advances when possible, even if another playlist is open. Undo restores the status and leaves the queue in place. The panel also shows job progress and offers cancellation while available.
 
 ### Narrow the table
@@ -82,6 +84,14 @@ dj-digger auth logout
 ```
 
 Login checks for a valid existing credential, then a readable Firefox session, then the connected browser. With no connected browser the CLI can prompt for a token using hidden input. Verified credentials live in the system keyring when available, with an owner-only configuration file as fallback. An explicitly set `SOUNDCLOUD_OAUTH_TOKEN` takes precedence. Unset or update it if SoundCloud rejects it.
+
+### Undo SoundCloud reposts
+
+Sign in to SoundCloud in the desktop app. When the app is idle, select only SoundCloud tracks with public track links, then right-click the selection or open **More actions**. Choose **Undo reposts…**. DJ Digger needs a verified account and a complete list of your reposts. Check the account name, ID and links. Matching reposts start ticked. For one track, choose **Continue with 1 repost**, check the account and link again, then choose **Undo 1 repost**. To cancel, choose **Back** and then **Keep reposts**.
+
+If **Open tracks on SoundCloud?** appears instead, the app can only open the ticked pages. Lists of five or fewer pages start with every page ticked. Longer lists start with no ticks. Choose **Not now** to leave them closed. If a removal result is uncertain, check SoundCloud before doing anything else. DJ Digger never retries it automatically.
+
+Under **Preferences → Gates and carts → Undo reposts after downloads**, **Ask after the downloads** is the default. With a valid session, the app compares reposts before and after downloads, including the download pass of **Download or add to carts**. Earlier reposts stay. No current gate can prove it made a new repost, so even **Always, gate-confirmed reposts only** leaves new reposts unticked for you to review and confirm. **Never** skips both reads. Manual review remains available.
 
 ### Download or add to carts
 

@@ -31,7 +31,7 @@ from typing import Literal
 
 import numpy as np
 
-from .beats import CHANNELS, SAMPLE_RATE, KickEnergy
+from .beats import CHANNELS, SAMPLE_RATE, SEEK_CONTEXT_FRAMES, KickEnergy
 from .models import Track, is_cancelled
 from .services.playback import Stream
 
@@ -560,6 +560,10 @@ class Player:
                 while ended is None and len(queued) < (frames + LOOKAHEAD_FRAMES) * CHANNELS:
                     want = min(MAX_READ_FRAMES, frames + LOOKAHEAD_FRAMES - len(queued) // CHANNELS)
                     chunk = next(stream) if first else stream.send(want)
+                    if first and decoded > 0 and hasattr(self._source, "kick_context"):
+                        context = self._source.kick_context(SEEK_CONTEXT_FRAMES)
+                        if context:
+                            kicks.prime(context, decoded)
                     first = False
                     if not len(chunk):
                         raise StopIteration

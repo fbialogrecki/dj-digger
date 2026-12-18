@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-18 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->4905<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->4972<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -53,68 +53,68 @@ text is never promoted into the map.
 | 2 | Product purpose and execution modes | 161–224 |
 | 2.1 | ↳ Problem and product boundary | 163–189 |
 | 2.2 | ↳ Execution modes | 190–224 |
-| 3 | User-visible capabilities | 225–2021 |
+| 3 | User-visible capabilities | 225–2043 |
 | 3.1 | ↳ Track collection | 227–259 |
 | 3.2 | ↳ Link classification and exports | 260–280 |
-| 3.3 | ↳ Track statuses | 281–310 |
-| 3.4 | ↳ Audio preview | 311–533 |
-| 3.5 | ↳ Downloads and local-file matching | 534–713 |
-| 3.6 | ↳ Store purchase assistance | 714–893 |
-| 3.7 | ↳ Local library, analysis and audio export | 894–1224 |
-| 3.8 | ↳ Qt Quick desktop | 1225–2021 |
-| 4 | System context and data flow | 2022–2070 |
-| 4.1 | ↳ Context diagram | 2024–2051 |
-| 4.2 | ↳ Collection-to-library flow | 2052–2070 |
-| 5 | Repository layout and component ownership | 2071–2177 |
-| 5.1 | ↳ Entry, orchestration, and models | 2073–2088 |
-| 5.2 | ↳ Network and external-system adapters | 2089–2128 |
-| 5.3 | ↳ Persistence, local media, and UI | 2129–2177 |
-| 6 | Runtime architecture and environments | 2178–2420 |
-| 6.1 | ↳ Runtime and dependencies | 2180–2208 |
-| 6.2 | ↳ Concurrency and lifecycle | 2209–2367 |
-| 6.3 | ↳ Local paths and environment variables | 2368–2420 |
-| 7 | Data model and persistence | 2421–2651 |
-| 7.1 | ↳ Domain objects and identity | 2423–2460 |
-| 7.2 | ↳ SQLite schema and invariants | 2461–2547 |
-| 7.3 | ↳ Crate persistence and deletion | 2548–2580 |
-| 7.4 | ↳ Configuration and credential stores | 2581–2651 |
-| 8 | Public interfaces and contracts | 2652–2820 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2654–2719 |
-| 8.2 | ↳ JSON and CSV summary input | 2720–2805 |
-| 8.3 | ↳ URL-opening contract | 2806–2820 |
-| 9 | Authentication and authorization | 2821–2914 |
-| 9.1 | ↳ SoundCloud authentication | 2823–2866 |
-| 9.2 | ↳ Gate action consent | 2867–2897 |
-| 9.3 | ↳ YouTube desktop authorization | 2898–2914 |
-| 10 | External integrations | 2915–3978 |
-| 10.1 | ↳ SoundCloud API and media | 2917–3036 |
-| 10.2 | ↳ Link hubs and download gates | 3037–3255 |
-| 10.2 · block | ↳ ↳ Hypeddit | 3051–3170 |
-| 10.2 · block | ↳ ↳ ToneDen | 3172–3236 |
-| 10.2 · block | ↳ ↳ Other resolvers | 3238–3247 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 3249–3255 |
-| 10.3 | ↳ Browsers and clipboard | 3256–3831 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3832–3933 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 3934–3978 |
-| 11 | Security requirements and threat model | 3979–4259 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3981–3999 |
-| 11.2 | ↳ Secret and personal-data handling | 4000–4018 |
-| 11.3 | ↳ File and mutation safety | 4019–4046 |
-| 11.4 | ↳ Browser-extension trust boundary | 4047–4259 |
-| 12 | Privacy, lifecycle, and retention | 4260–4411 |
-| 12.1 | ↳ Data stored locally | 4262–4321 |
-| 12.2 | ↳ Data sent to third parties | 4322–4384 |
-| 12.3 | ↳ User-controlled deletion | 4385–4411 |
-| 13 | Failure behavior and current limitations | 4412–4606 |
-| 13.1 | ↳ Error isolation and reporting | 4414–4441 |
-| 13.2 | ↳ Confirmed limitations | 4442–4606 |
-| 14 | Verification, CI, and release | 4607–4854 |
-| 14.1 | ↳ Offline and live test suites | 4609–4694 |
-| 14.2 | ↳ Continuous integration and publishing | 4695–4837 |
-| 14.3 | ↳ Specification-map verification | 4838–4854 |
-| 15 | References | 4855–4905 |
-| 15.1 | ↳ Primary implementation evidence | 4857–4887 |
-| 15.2 | ↳ User and historical documentation | 4888–4905 |
+| 3.3 | ↳ Track statuses | 281–315 |
+| 3.4 | ↳ Audio preview | 316–555 |
+| 3.5 | ↳ Downloads and local-file matching | 556–735 |
+| 3.6 | ↳ Store purchase assistance | 736–915 |
+| 3.7 | ↳ Local library, analysis and audio export | 916–1246 |
+| 3.8 | ↳ Qt Quick desktop | 1247–2043 |
+| 4 | System context and data flow | 2044–2092 |
+| 4.1 | ↳ Context diagram | 2046–2073 |
+| 4.2 | ↳ Collection-to-library flow | 2074–2092 |
+| 5 | Repository layout and component ownership | 2093–2199 |
+| 5.1 | ↳ Entry, orchestration, and models | 2095–2110 |
+| 5.2 | ↳ Network and external-system adapters | 2111–2150 |
+| 5.3 | ↳ Persistence, local media, and UI | 2151–2199 |
+| 6 | Runtime architecture and environments | 2200–2443 |
+| 6.1 | ↳ Runtime and dependencies | 2202–2230 |
+| 6.2 | ↳ Concurrency and lifecycle | 2231–2390 |
+| 6.3 | ↳ Local paths and environment variables | 2391–2443 |
+| 7 | Data model and persistence | 2444–2674 |
+| 7.1 | ↳ Domain objects and identity | 2446–2483 |
+| 7.2 | ↳ SQLite schema and invariants | 2484–2570 |
+| 7.3 | ↳ Crate persistence and deletion | 2571–2603 |
+| 7.4 | ↳ Configuration and credential stores | 2604–2674 |
+| 8 | Public interfaces and contracts | 2675–2843 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2677–2742 |
+| 8.2 | ↳ JSON and CSV summary input | 2743–2828 |
+| 8.3 | ↳ URL-opening contract | 2829–2843 |
+| 9 | Authentication and authorization | 2844–2937 |
+| 9.1 | ↳ SoundCloud authentication | 2846–2889 |
+| 9.2 | ↳ Gate action consent | 2890–2920 |
+| 9.3 | ↳ YouTube desktop authorization | 2921–2937 |
+| 10 | External integrations | 2938–4032 |
+| 10.1 | ↳ SoundCloud API and media | 2940–3059 |
+| 10.2 | ↳ Link hubs and download gates | 3060–3278 |
+| 10.2 · block | ↳ ↳ Hypeddit | 3074–3193 |
+| 10.2 · block | ↳ ↳ ToneDen | 3195–3259 |
+| 10.2 · block | ↳ ↳ Other resolvers | 3261–3270 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 3272–3278 |
+| 10.3 | ↳ Browsers and clipboard | 3279–3881 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3882–3987 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 3988–4032 |
+| 11 | Security requirements and threat model | 4033–4313 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4035–4053 |
+| 11.2 | ↳ Secret and personal-data handling | 4054–4072 |
+| 11.3 | ↳ File and mutation safety | 4073–4100 |
+| 11.4 | ↳ Browser-extension trust boundary | 4101–4313 |
+| 12 | Privacy, lifecycle, and retention | 4314–4469 |
+| 12.1 | ↳ Data stored locally | 4316–4375 |
+| 12.2 | ↳ Data sent to third parties | 4376–4438 |
+| 12.3 | ↳ User-controlled deletion | 4439–4469 |
+| 13 | Failure behavior and current limitations | 4470–4664 |
+| 13.1 | ↳ Error isolation and reporting | 4472–4499 |
+| 13.2 | ↳ Confirmed limitations | 4500–4664 |
+| 14 | Verification, CI, and release | 4665–4921 |
+| 14.1 | ↳ Offline and live test suites | 4667–4761 |
+| 14.2 | ↳ Continuous integration and publishing | 4762–4904 |
+| 14.3 | ↳ Specification-map verification | 4905–4921 |
+| 15 | References | 4922–4972 |
+| 15.1 | ↳ Primary implementation evidence | 4924–4954 |
+| 15.2 | ↳ User and historical documentation | 4955–4972 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -291,7 +291,12 @@ clears that skip and sets global ownership. Folder skips use the empty scope.
 Automatic played and opened promotions check the supplied scope.
 Scoped decisions return undo records containing the prior status, file path,
 manual provenance and skip. Undo checks the committed values, and undoing a
-skip alone preserves later global changes. Global reset preserves skips and
+skip alone preserves later global changes. Pending undo records for a legacy
+playlist follow its first resolved provider ID, even if its URL is reused after
+deletion. Deleting a legacy URL without resolving its identity invalidates
+those records. The database owner checks the original playlist generation for
+manual marks, resets, file assignment and detachment before committing.
+Global reset preserves skips and
 file links by default. Detach removes the link without changing the status
 or deleting audio.
 The desktop backend captures the playlist scope before starting open, download,
@@ -315,8 +320,8 @@ download or a title-only match). Otherwise it resolves a SoundCloud stream.
 Local playback uses FFmpeg to produce 44.1 kHz stereo signed-16 PCM. Decoded
 audio is retained in memory, up to 64 MB per source (about six minutes); once
 that cap is reached the oldest audio more than 30 s behind the read head is
-dropped first. A seek into retained audio moves the read head without a new
-decoder; only a seek outside it starts FFmpeg again. A single decoder-control
+dropped first. Seeks, including a return to frame zero, move the read head
+and restart FFmpeg only outside the retained PCM. A single decoder-control
 thread handles repeated seeks; old generations cannot fill the new buffer. Its
 underrun is padding the player drops: the device hears silence and the media
 position does not advance, while EOF and decoder failures remain distinct. Playback sources hold leases
@@ -373,8 +378,9 @@ after the jump. The queue lives and dies with its generator.
 0-1 every 10 ms (`KickEnergy`), one per track. The light follows this
 continuous level. `KickEnergy.feed(chunk, start)` takes contiguous stereo s16
 PCM. The first call after `seeked()` sets the first frame's track time.
-Only at time zero, five silent hops precede the opening attack so levels
-start near 0 ms. Every 10 ms it takes a 512-point Hann FFT after averaging to
+Only at time zero, six silent hops precede the opening attack. The detector
+uses the rise one hop before zero for spacing only. Levels start near 0 ms.
+Every 10 ms it takes a 512-point Hann FFT after averaging to
 11.025 kHz (46 ms window), combining channel powers without cancelling opposite
 stereo phases, and keeps 21-215 Hz (ten bins). Each bin's magnitude is compared
 with its median over the surrounding ±12 hops: what holds there (a sustained
@@ -406,7 +412,15 @@ above it counts. The level of a hop is then built in five steps:
   kick-like onset, 97–113 Hz for the mean residual centroid at +10 and +20 ms,
   and 0.92–1 similarity to the learned kick (zero until learned). Substantial
   onsets need generic similarity ≥0.45 and peak band energy over eight hops
-  ≥30 % of the fast reference and ≥0.05. It expires 80 ms after the last such onset.
+  ≥30 % of the fast reference and ≥0.05. The multiplier expires 80 ms after
+  the last such onset. Before hop 13 at track start, only a substantial onset
+  with full generic weight (similarity ≥0.8) and a high attack (mean residual
+  centroid of its first two hops ≥113 Hz) can start the spacing measurement.
+  During warm-up and while the last substantial onset was in warm-up, a full
+  generic match also uses this two-hop centroid in the same attack ramp,
+  taking the higher response so fast repeats stay bright.
+  Subsequent substantial onsets update spacing as usual. After a mid-track seek,
+  spacing measurement waits until hop 13 of the available PCM.
 - **Curve:** a 10 % knee, then linear, so a low hit shows in proportion to its
   share of the kick's weighted energy.
 
@@ -417,8 +431,8 @@ beyond the device position.
 
 The track's kick is learned from onsets:
 - An onset is the largest summed rise of the log residual within ±3 hops, at
-  least 2.6, from the 13th hop of an analysis on. Only onsets with a
-  spacing/attack/similarity multiplier of at least 0.8 can teach or refine the kick.
+  least 2.6. Only onsets from hop 13 onward with a spacing/attack/similarity
+  multiplier of at least 0.8 can teach or refine the kick.
 - The pool keeps the last 16 onsets matching `GENERIC` at 0.6 or more.
   A match to `HIGH_ATTACK` at 0.6 also qualifies if the mean centroid of
   hops 4–6 is below 113 Hz, the upper end of the attack ramp. Once five
@@ -435,6 +449,14 @@ bass stabs, plucked bass) glow dimmer, in proportion.
 `KickEnergy` publishes one immutable snapshot of the last 3 s of levels. Its
 learned kick and loudness outlive a seek; `seeked()` clears the levels and
 restarts the analysis, and a pause retains queued audio and its levels.
+On a nonzero seek, only a local source with all 17,600 preceding stereo
+frames already in its PCM buffer supplies them to `KickEnergy.prime` on
+the first device callback. These 40 hops (about 399 ms) restore spectral,
+spacing and loudness context. Only windows starting at or after the target
+can publish levels or teach the kick. Earlier frames never enter the device
+queue. This adds no decoder read, connection or wait for missing frames.
+Streams and seeks without that complete history start detection at the
+target, where a bass note can still cause an extra pulse during warm-up.
 `Player.kicks()` returns `(time of the first level, seconds between levels,
 levels)`, the levels as plain Python floats (Qt cannot pass a numpy float to
 the window), from 0.3 s behind the device position to as far ahead as decoded audio
@@ -2256,8 +2278,9 @@ OS lock for segment selection, ordinary writes and retention, even when sessions
 use different data directories. Open segments are protected from pruning until
 their writers close them or exit.
 
-Desktop startup starts reading `gui.json` on a daemon thread before it imports Qt. The checked
-values reach the window through the bridge's queued event signal, and the Qt thread never opens the file.
+Desktop startup starts reading `gui.json` on a daemon thread before it imports Qt. The window
+takes the checked values from the bridge as it is created when the read has finished. A later
+result is announced through the bridge's queued event signal. The Qt thread never opens the file.
 
 `OperationCoordinator` admits one main operation, one background scan
 and one independent saved-playlist refresh, with no task queue or scheduler. Main operations include manual playlist
@@ -3366,7 +3389,20 @@ false, a command blocks the transport until its reply (with `aria-disabled`, so
 keyboard focus stays), the tab is read again right after it, and a `false` reply
 says "The SoundCloud tab changed. Try again." without retrying; a successful one is read once
 more 300 ms later. A tab's cover is fetched only while that tab is the shown source. The seek
-bar's `aria-valuetext` is "elapsed / total".
+bar's `aria-valuetext` is "elapsed / total". Its arrow keys move 5 s, Page Up and Page Down a tenth
+of the track, and Home and End go to its ends, each key from where the last one left the bar, so quick
+presses add up whatever state arrives meanwhile. Keys stop a second before the end, so a held arrow never
+ends the track. The bar shows the position asked for, from a key or a drag's release, for 1.5 s after the
+last one, and a reply still on its way never pulls it back. The source hears the first key at once and then
+the latest position at most every 250 ms. A key press or a drag belongs to the target it began on. A drag
+begins with the press on the bar, even on the thumb where nothing moves until the pointer does, and a release
+or a cancelled pointer ends it even when the bar is back where it began and sends nothing. For the
+desktop that is its `playbackId`, which every seek of the gesture carries, and an older desktop that sends
+none is matched by its cover seed, title and length. For a tab it is its target, title and length. When the
+shown source, its occurrence or the link changes, or the bar turns off, a due key position is dropped, a key
+still held does nothing more until it is released, and a drag in hand is cancelled so its release sends
+nothing and the bar shows the new position. A renewed `skipToken`, a pause or a late reply leave the gesture
+alone. Keys pressed during a drag do nothing and the drag's release says where.
 A tab's small public artwork is read from a canonical SoundCloud CDN JPEG
 without credentials, redirects or referrer, up to 48 KiB. The toolbar displays
 it on the vinyl label, falling back to the desktop's optional checked
@@ -3407,7 +3443,11 @@ queue moved before the release, so a release, a held Space or Enter or a desktop
 switch never skips a position the press did not begin on. A press acts at most once (a
 held key's repeated clicks, even after a refusal re-armed the key, and repeats of a key
 pressed elsewhere do nothing) and ends only by its own release (a pointer's by the
-pointer, a key's by that key), as for Cancel. It is `aria-disabled` until a different token arrives, and a double click's second
+pointer, a key's by that key), as for Cancel. Enter and Space count as held from their keydown until their own
+keyup whether or not the browser flags the repeats (Firefox on X11 flags none). A held Enter clicks no control
+at all after its first press, so one hold never reaches a second position, job or session, nor the record
+that takes the focus when its control goes. A keyup the panel never saw leaves the key held until the next
+press of it comes up, so that press of Enter does nothing. It is `aria-disabled` until a different token arrives, and a double click's second
 click sends nothing, whatever the queue did meanwhile. A skip the worker refuses says it
 could not skip and re-arms after 800 ms for an explicit retry. The worker's `true` only
 means the command was forwarded: "Skipped" with its Undo hint ("You can undo it in
@@ -3424,11 +3464,16 @@ no Skip track. The header names the link beside a dot (never the colour alone):
 Connected (`djdPlayer` present), App closed (relay connected, desktop offline), App
 not installed (`missing`), Not connected (its redacted error on hover) or
 Connecting…. The panel is 320 px wide and fits the browser's popup height: 600 px, or
-the toolbar container's height once a short screen stops it growing with the panel
-(a resize that still leaves the page taller than its window; this limit is only ever
-lowered). The record steps from 288 to 200 px, then to a 72 px thumbnail beside the
+the toolbar container's height once a short screen stops it growing with the panel.
+A window height becomes that limit once it has held for 300 ms with the page still taller
+than its window. The lower heights Firefox passes through for well under 100 ms as it opens
+or grows the panel (8 px, or the height before its content grew) never become it, and a
+later window taller than the limit lifts it again. The record steps from 288 to 200 px, then to a 72 px thumbnail beside the
 title with tighter rows, then to 48 px with the tightest rows and a 44 px play button,
 whichever first fits the visible cards; past that the panel scrolls, never clips.
+While Skip track shows or a SoundCloud tab is the source, the size is chosen with the
+language's longest notice in place (Skip track's outcomes and the changed tab's). The notice
+shows last, below the job card, so one coming or going changes no size and moves no control.
 Keyboard focus rings take the theme's text colour, never the app's pair. A focused
 control that a new state hides or disables (a finished job's Cancel, answered gates,
 Skip track at the end of the queue, an import on its way) hands the focus to the seek
@@ -3674,17 +3719,21 @@ Firefox; `dj-digger browser register` prints the store link and the folder;
 `welcome.html` shows the link state and can request the host permissions again; it
 also says what the app and the extension do, the three setup steps (install the app,
 start it once, Sign in to SoundCloud) and the privacy line, and its record (the site's)
-turns while `djdStatus.connected`, at rest under reduced motion. It follows the
+turns while `djdStatus.connected`, at rest under reduced motion. In one column, below 880 px, the
+record sits below the status card, centred in the text column. It follows the
 system's light or dark theme with the site's tokens and keys, uses system fonts,
 names the link as running, closed, not installed or not connected (with the
 browser's reason), and its header has three keys opening in a new tab:
 `https://djdigger.app/`, `https://github.com/fbialogrecki/dj-digger` and
-`https://www.instagram.com/peregrin.bonheur/`. It explains the panel's two sources,
+`https://www.instagram.com/peregrin.bonheur/`. A held Enter opens one tab or asks once,
+since its later keydowns, flagged as repeats or not, click nothing. It explains the panel's two sources,
 mutual pause (off in the desktop's Preferences) and Skip track against Next. The
 panel and the welcome page take their words from `_locales/` (`default_locale` en;
 de, es, fr, it, pl and ru), English for a missing message, through
 `i18n.getMessage`; `{name}` placeholders are filled by the page, so no message
-carries Chrome's `$` substitutions.
+carries Chrome's `$` substitutions. The manifest's description is `__MSG_ext_description__`, so the
+stores and the browser's extension list show it in the browser's language, each at most 132 characters
+and the English one the Chrome Web Store listing's short description.
 The background opens `welcome.html` once, on install. It keeps the link state in
 `storage.session` (`djdStatus`): `connected` when it opens the native port, and on a
 disconnect `connected: false`, the redacted `error` and `missing` when the error says
@@ -3697,7 +3746,8 @@ answers; an installed host whose app is not running stays connected (the relay s
 `welcome.html` and the panel show "The dj-digger desktop app is not installed" with a
 Download link (the panel: a button, `tabs.create`) that opens
 `https://github.com/fbialogrecki/dj-digger/releases/latest` in a new tab; nothing opens
-on its own.
+on its own. The panel closes once that tab is open, in Firefox too, which would otherwise leave it
+over the new tab.
 `scripts/package_extension.py` (stdlib) builds the store uploads
 `dist/extension/dj-digger-chrome-<version>.zip` and `dj-digger-firefox-<version>.zip`
 from the same folder: every file except `selftest.html`/`selftest.js`, sorted entries
@@ -3848,6 +3898,10 @@ Only standalone promotional tags are discarded. Additional text in a
 promotional tag can contain a guest or version credit and prevents certainty
 and automatic release selection. Artist and remixer punctuation must agree
 apart from equivalent artist-list separators and featuring abbreviations.
+An artist prefix in a title can replace a SoundCloud uploader or supply a
+missing artist. For other sources a different artist field stays in the query
+alongside the full title. A match on the prefix alone requires review even
+with the same ISRC. A dash inside an otherwise matching title is preserved.
 Version placeholders such as TBD and null do not establish a version.
 Repeated occurrences of a track key share one search per store. Every occurrence
 must independently confirm the same unique product before an automatic match
@@ -4393,7 +4447,11 @@ also clears its session overlay. A provider CSV list with skips retains its sour
 and a SHA-256 digest of the provider and ordered input keys, including locally
 removed rows and excluding local additions. No path, title or additional track
 metadata is retained in the recovery table. Restoring that scope or clearing
-its last skip removes the recovery entry.
+its last skip removes the recovery entry. If a pending undo can reinstate
+a cleared CSV skip, deletion keeps the digest of the last saved membership
+in memory for the lifetime of that undo history. Undoing the clearance after
+deletion restores the recovery entry and skip in one transaction. Reimport
+still requires an explicit recovery choice.
 
 `dj-digger browser unregister` (and Disconnect browsers in the desktop)
 removes the host manifests and registry keys; the extension is removed by the user
@@ -4662,14 +4720,23 @@ import sender checks and permission changes) and exercises `soundcloud.js` on an
 with playlist, Daily Drops, Weekly Wave, recycled and ambiguous tiles.
 `tests/js/popup_harness.js` covers the panel (Open and Show, the link, translations, both sources and
 which one Play acts on, Skip track tokens, job progress, every cart phase, accepted and stale
-cancellation and legacy jobs).
+cancellation, legacy jobs, keys held without the `repeat` flag, keyboard seeking and seek gestures bound to
+their `playbackId`, source and link).
 `tests/test_webext_popup_chromium.py` loads the unpacked extension in offline Chromium and checks,
 in every language and both themes, that the panel with every card fits 320 × 600 px without a
-clipped control and that the welcome page never scrolls sideways, with no network request; and,
+clipped control and that the welcome page never scrolls sideways (its record centred in one column),
+with no network request, that a
+notice moves no control in any language, that a passing low window height never becomes the panel's
+limit while a lasting one does, that five openings of the real toolbar container look alike, and that
+real arrow keys on the seek bar add up, outlast a late state and never seek a track that replaced theirs, and
+real keys and drags carry the `playbackId` they began with and never reach another occurrence of the same
+recording; and,
 with the real worker woken before the relay's replay, that a stored playing desktop hides a playing
 tab and outranks a remembered SoundCloud source, the link states, Tab order and Enter on Skip track;
 and, with real pointer and key events, that Cancel never names a job that replaced the pressed one
-and Skip track never skips a queue position that replaced the pressed one; and that only the
+and Skip track never skips a queue position that replaced the pressed one, also when a held Enter or Space
+repeats with or without the browser's `repeat` flag across a new position, session or job, and that such a
+hold opens neither the app nor a second welcome-page tab; and that only the
 desktop's receipt of the pressed token says "Skipped", in either order against the worker's reply,
 while a disconnect, a new token, another session, another item's receipt or an older press's
 reply leaves the skip not confirmed and never failed.

@@ -6,6 +6,7 @@
 - Mark tracks owned with or without audio, match a folder, change or detach files and undo the change. Skip now applies to one playlist. Matching deleted CSV playlists offer a choice to recover skips.
 - Keep listening to the original queue while browsing elsewhere. The table follows playback without disturbing a separate selection. The waveform keeps played sections bright while loading, and the player light responds to kick attacks.
 - Filter by several store logos, review Beatport and Bandcamp matches and save choices separately from artist links. The combined download and cart command holds uncertain actions for review across restarts.
+- Review and undo selected SoundCloud reposts from the track menu or after downloads. Check the account and track links before confirming. Even Always requires manual selection while gates cannot confirm which reposts they made.
 - Control SoundCloud tabs from the browser toolbar even with the desktop closed. Mutual pause coordinates the two players. Skip track marks the playing desktop playlist while Next just advances.
 - Check progress in the desktop status bar and extension panel. The welcome page shows the browser connection and privacy information.
 - Choose BPM bounds and key notation before analysis. Review export counts, problems and deck compatibility, inspect individual files and resume interrupted copies.

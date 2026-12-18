@@ -153,15 +153,21 @@ uv run --extra gui --extra analyze python scripts/site_screenshots.py --track PA
 ```
 
 `PATH` (or `DJD_SITE_TRACK`) is the MP3 of "Drift Away" by JMHBM, the demo track that plays in
-the screenshots; the script never downloads it. It runs the real app against an isolated demo
-profile under `/tmp/dj-digger-demo` and writes, under `site/src/assets/` of that tree (copy them
-back here):
+the screenshots. The script never downloads it. It runs the real app against an isolated demo
+profile in a new private folder, which it makes in the system's temporary directory for each run
+and removes at the end. The folder's random name shows in the paths of the Connect browser
+dialog. The run stops with a message naming the cause when the window or the panel no longer
+matches the script, such as a renamed QML item, a script error in the panel or an empty label,
+and `tests/test_site_screenshots.py` checks the same names offline. It writes, under
+`site/src/assets/` of that tree (copy them back here):
 
 - `screenshots/*.png`: eight whole windows at 2x and the extension panel (playing, and
   during a cart job); `screenshots/crops/*.png`: tight crops of those windows.
 
 With a language code (`de`, `es`, `fr`, `it`, `pl`, `ru`) the app runs in that language and
-only its window shots and crops are written, to `screenshots/<code>/`; the panel is shared.
+only its window shots and crops are written, to `screenshots/<code>/`. The extension is
+translated as well, and every page of the site shows the same English panel, so only an English
+run shoots the panels.
 Nothing there is drawn by hand. "Drift Away" is by JMHBM (Johnathon M. Horner, Beat Mekanik),
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), via
 [Free Music Archive](https://freemusicarchive.org/music/beat-mekanik/single/drift-away/); the

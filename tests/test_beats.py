@@ -250,6 +250,26 @@ def test_falling_sixteenths_do_not_relight_the_kick_tail(kick):
     assert matched(pulses, hits, tolerance=.05)[:3] == (len(hits), 0, 0)
 
 
+@pytest.mark.parametrize('kick, offset', [('punch', 0.), ('plain', .03), ('punch', .09)])
+@pytest.mark.parametrize('frames', [1024, RATE])
+def test_opening_kick_stays_bright_without_retriggering_on_sixteenths(kick, offset, frames):
+    audio, hits = sixteenths(KICKS[kick], offset=offset)
+    times, values = levels(audio[:2 * RATE], chunk=2 * frames)
+    assert at_kicks(times, values, hits[:1])[0] > .9
+    tail = values[(times > offset + .07) & (times <= offset + .15)]
+    assert tail.max() < .15
+
+
+@pytest.mark.parametrize('kick', [KICKS['punch'], KICKS['808'], KICKS['deep'], kick_sound(130, 52, 40, 15)])
+def test_quick_opening_double_before_learning(kick):
+    hits = [.035, .155]
+    mix = np.zeros(RATE)
+    for hit in hits:
+        add(mix, hit, kick, .5)
+    pulses = peaks(list(zip(*levels(stereo(mix)))))
+    assert matched(pulses, hits, tolerance=.05)[:3] == (2, 0, 0)
+
+
 @pytest.mark.parametrize('start, decay, gain', [(200, 13, .9), (260, 24, .55)])
 def test_fast_sweeps_stand_out_before_the_track_is_learned(start, decay, gain):
     kick = kick_sound(start, 58, 65, decay, click=.2)
@@ -317,3 +337,24 @@ def test_short_high_attack_with_a_low_tail_teaches_the_kick_over_sixteenths():
     pulses = peaks(list(zip(*levels(audio, energy))))
     assert matched(pulses, hits, tolerance=.05)[:3] == (len(hits), 0, 0)
     assert energy.kick_print is not None
+
+
+def test_seek_context_cannot_light_silence_or_change_the_next_track_start():
+    energy = KickEnergy()
+    context = drums([.395], .4)[-2 * beats.SEEK_CONTEXT_FRAMES:]
+    energy.prime(context, 2.)
+    assert not energy.levels(-1., 3.)[2]
+    times, values = levels(array.array('h', [0]) * RATE, energy, 2.)
+    assert times.min() >= 2. and values.max() == 0.
+    energy.seeked()
+    times, _ = levels(drums([0.], .5), energy)
+    assert 0. <= times.min() < .001
+
+
+@pytest.mark.parametrize('bpm', [128, 145, 174, 210])
+def test_seek_context_keeps_a_kick_at_the_exact_target(bpm):
+    energy = KickEnergy()
+    audio = drums([1. - 60 / bpm, 1., 1. + 60 / bpm], 2.)
+    energy.prime(audio[2 * (RATE - beats.SEEK_CONTEXT_FRAMES):2 * RATE], 1.)
+    times, values = levels(audio[2 * RATE:], energy, 1.)
+    assert at_kicks(times, values, [1., 1. + 60 / bpm]).min() > .8
