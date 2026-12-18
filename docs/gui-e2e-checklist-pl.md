@@ -401,10 +401,11 @@ Korzystaj wyłącznie z profili testowych. Zapisuj wyniki osobno dla każdego sy
 - [ ] **W21 — Wzajemna pauza.** Sprawdź oba kierunki z kilkoma kartami. Po pauzie brak automatycznego wznowienia. Wyłącz Mutual pause w Preferences → Accounts i porównaj wynik.
 - [ ] **W22 — Next i Skip track.** Podczas odsłuchu P1 przejdź do P2. Next zmienia pozycję bez oznaczania. Skip track pomija bieżący utwór w P1 i przechodzi dalej lub kończy odsłuch. Ctrl+Z przywraca status bez cofnięcia kolejki. Sprawdź brak Skip track przy sterowaniu kartą SoundCloud i folderem. W trakcie pracy porównaj postęp i możliwość anulowania w aplikacji i panelu.
 - [ ] **W23 — Zmień po szybkim dodaniu.** Użyj atrapy SoundCloud z dwiema własnymi playlistami A i B oraz trzema utworami poza nimi.
-  1. Ręcznie dodaj pierwszy utwór do A w panelu SoundCloud. Bez przeładowania strony kliknij dodawanie przy drugim utworze. Sprawdź pojedyncze dodanie do A, położenie komunikatu `Dodano do „A”` względem odtwarzacza i dostępność przycisku „Zmień”.
-  2. Od razu kliknij „Zmień”. Powinien otworzyć się panel drugiego utworu. Zamknij go bez wyboru. Drugi utwór ma pozostać tylko w A.
+  1. Ręcznie dodaj pierwszy utwór do A w panelu SoundCloud. Bez przeładowania strony kliknij dodawanie przy drugim utworze. Sprawdź, czy drugi utwór trafił do A tylko raz. W prawym górnym rogu pod powiadomieniami SoundCloud powinien pojawić się komunikat `Dodano do „A”` z przyciskiem „Zmień”.
+  2. Od razu kliknij „Zmień”. Powinien otworzyć się panel drugiego utworu bez zmian na playlistach. Zamknij go bez wyboru. Drugi utwór ma pozostać tylko w A.
   3. Powtórz szybkie dodanie z trzecim utworem. Od razu wybierz „Zmień”, potem B. Dopiero po potwierdzeniu dodania do B może nastąpić usunięcie z A. Przy niepewnym wyniku przerwij próbę bez ponawiania.
   4. Przeładuj stronę i ręcznie dodaj trzeci utwór do A, aby ponownie zapamiętać A. Przy drugim wybierz dodawanie. Po komunikacie `Już jest w „A”` kliknij „Zmień” i wybierz B. Drugi utwór ma pozostać w obu playlistach bez duplikatów.
+  5. Powtórz krok 1 na świeżej atrapie. Przed kliknięciem „Zmień” podmień w tym samym wierszu odnośnik drugiego utworu na odnośnik trzeciego. Rozszerzenie powinno wskazać ręczny wybór przez „Dodaj do playlisty” przy właściwym utworze. Nie może otworzyć panelu trzeciego utworu ani zmienić playlist.
 
 Dodatkowo: `npx web-ext lint` w `dj_digger/webext/extension` bez błędów (lokalnie, przed podpisem XPI) i zielony domyślny pytest w CI na trzech systemach.
 

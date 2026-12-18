@@ -6,6 +6,12 @@ Press `A` in the desktop app to import a SoundCloud link. The command is **Libra
 
 During import, tracks appear in playlist order. The playlist is saved when collection succeeds. Refresh a saved SoundCloud playlist to bring new tracks to the top with a **NEW** marker. A refresh preserves your decisions and the tracks you removed locally.
 
+### Quick add on SoundCloud
+
+After updating the extension, open SoundCloud in a new tab. Add a track to one of your playlists manually. Until you reload the page, **Add to playlist** on another track in that tab can reuse your last choice.
+
+Choose **Change** in the top-right notice to reopen that track’s panel. Closing it without choosing leaves the playlists unchanged. If you choose another playlist right away, the extension waits for SoundCloud to confirm the new addition before undoing its own quick add. **Already in** means the track stays on the original playlist too. If the extension cannot identify the track, find that track and use **Add to playlist** to choose manually.
+
 ### Other playlist sources
 
 - **Spotify and TIDAL** accept your own CSV files only. Use `Shift+A` or drop one local CSV onto the window and choose its service. A Spotify Exportify track list works after unzipping. Use UTF-8 with commas, semicolons or tabs, up to 8 MiB and 20,000 tracks. Include the title, artist and a catalog track link or ID. A Spotify local URI cannot identify a catalog track.
