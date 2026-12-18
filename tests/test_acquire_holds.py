@@ -15,7 +15,12 @@ from test_cart_versions import shop as release_shop
 
 from dj_digger.automation_errors import AutomationError
 from dj_digger.cart_models import CartBatchOutcome, CartPlan
-from dj_digger.gate_models import GateAuthenticationRequired, GateGone, GateSocialActionsDisabled, mark_gate_write
+from dj_digger.gate_models import (
+    GateAuthenticationRequired,
+    GateGone,
+    GateSocialActionsDisabled,
+    mark_gate_write,
+)
 from dj_digger.gates import browser
 from dj_digger.gates.providers import _post_unlock
 from dj_digger.models import NEW, Cancelled, LinkRecord

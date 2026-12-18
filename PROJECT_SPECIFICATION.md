@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-18 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->5032<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->5038<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -86,35 +86,35 @@ text is never promoted into the map.
 | 9.1 | ↳ SoundCloud authentication | 2862–2905 |
 | 9.2 | ↳ Gate action consent | 2906–2936 |
 | 9.3 | ↳ YouTube desktop authorization | 2937–2953 |
-| 10 | External integrations | 2954–4090 |
+| 10 | External integrations | 2954–4096 |
 | 10.1 | ↳ SoundCloud API and media | 2956–3079 |
-| 10.2 | ↳ Link hubs and download gates | 3080–3298 |
-| 10.2 · block | ↳ ↳ Hypeddit | 3094–3213 |
-| 10.2 · block | ↳ ↳ ToneDen | 3215–3279 |
-| 10.2 · block | ↳ ↳ Other resolvers | 3281–3290 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 3292–3298 |
-| 10.3 | ↳ Browsers and clipboard | 3299–3939 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3940–4045 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 4046–4090 |
-| 11 | Security requirements and threat model | 4091–4373 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4093–4111 |
-| 11.2 | ↳ Secret and personal-data handling | 4112–4130 |
-| 11.3 | ↳ File and mutation safety | 4131–4160 |
-| 11.4 | ↳ Browser-extension trust boundary | 4161–4373 |
-| 12 | Privacy, lifecycle, and retention | 4374–4529 |
-| 12.1 | ↳ Data stored locally | 4376–4435 |
-| 12.2 | ↳ Data sent to third parties | 4436–4498 |
-| 12.3 | ↳ User-controlled deletion | 4499–4529 |
-| 13 | Failure behavior and current limitations | 4530–4724 |
-| 13.1 | ↳ Error isolation and reporting | 4532–4559 |
-| 13.2 | ↳ Confirmed limitations | 4560–4724 |
-| 14 | Verification, CI, and release | 4725–4981 |
-| 14.1 | ↳ Offline and live test suites | 4727–4821 |
-| 14.2 | ↳ Continuous integration and publishing | 4822–4964 |
-| 14.3 | ↳ Specification-map verification | 4965–4981 |
-| 15 | References | 4982–5032 |
-| 15.1 | ↳ Primary implementation evidence | 4984–5014 |
-| 15.2 | ↳ User and historical documentation | 5015–5032 |
+| 10.2 | ↳ Link hubs and download gates | 3080–3304 |
+| 10.2 · block | ↳ ↳ Hypeddit | 3094–3214 |
+| 10.2 · block | ↳ ↳ ToneDen | 3216–3280 |
+| 10.2 · block | ↳ ↳ Other resolvers | 3282–3291 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 3293–3304 |
+| 10.3 | ↳ Browsers and clipboard | 3305–3945 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3946–4051 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 4052–4096 |
+| 11 | Security requirements and threat model | 4097–4379 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4099–4117 |
+| 11.2 | ↳ Secret and personal-data handling | 4118–4136 |
+| 11.3 | ↳ File and mutation safety | 4137–4166 |
+| 11.4 | ↳ Browser-extension trust boundary | 4167–4379 |
+| 12 | Privacy, lifecycle, and retention | 4380–4535 |
+| 12.1 | ↳ Data stored locally | 4382–4441 |
+| 12.2 | ↳ Data sent to third parties | 4442–4504 |
+| 12.3 | ↳ User-controlled deletion | 4505–4535 |
+| 13 | Failure behavior and current limitations | 4536–4730 |
+| 13.1 | ↳ Error isolation and reporting | 4538–4565 |
+| 13.2 | ↳ Confirmed limitations | 4566–4730 |
+| 14 | Verification, CI, and release | 4731–4987 |
+| 14.1 | ↳ Offline and live test suites | 4733–4827 |
+| 14.2 | ↳ Continuous integration and publishing | 4828–4970 |
+| 14.3 | ↳ Specification-map verification | 4971–4987 |
+| 15 | References | 4988–5038 |
+| 15.1 | ↳ Primary implementation evidence | 4990–5020 |
+| 15.2 | ↳ User and historical documentation | 5021–5038 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -3105,7 +3105,8 @@ which needs reCAPTCHA) is typed CAPTCHA before any post. Without a real name not
 sent, so the refused unlock reaches the browser pass. When the page offers alternatives (`steps_select`), the cheapest of each
 group is chosen: a direct download over a click-through step, a click-through
 over an email, an email over a provider login. Click-through steps are sent as
-skipped; a refused unlock is retried exactly once with `is_skippable=1`, the
+skipped. Only a boolean `download_status: false` without CAPTCHA permits the
+single retry for skipped steps with `is_skippable=1` (unless already set), the
 way the page's own skip buttons do, before it is typed as rejected. A direct URL is accepted only when safe to fetch. Typed failures distinguish
 profile, consent, provider login, CAPTCHA, unknown action, protocol change,
 rejection, transfer, and provider availability. Provider login, CAPTCHA,
@@ -3290,7 +3291,12 @@ single source for `can_resolve()` and routing.
 
 <!-- spec-map-block: Network-write boundary -->
 Gate resolution sends provider-specific data only during an explicit download
-action. Droploud submits the configured email (with consent) and GateRush the configured
+action. Gate POSTs never follow redirects, including the best-effort visit ping.
+For submissions, a transport error, a status outside 200 and explicit client
+refusals (408 is ambiguous), unreadable JSON where required, or a Hypeddit
+unlock without a boolean status or CAPTCHA yields `GateEffectUnknown`.
+Neither the ordinary nor the combined download automatically sends that row
+to the browser or repeats the submission. Droploud submits the configured email (with consent) and GateRush the configured
 email and real name, each only on a gate their HTTP resolver can finish;
 Hypeddit submits the configured email only when the manifest requires it and may
 submit configured random comment text for required comment fields. Provider

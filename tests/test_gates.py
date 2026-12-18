@@ -317,6 +317,30 @@ def test_email_is_submitted_only_in_the_single_desktop_download_post():
     assert payloads[0]["email"] == "dj@example.com"
 
 
+@pytest.mark.parametrize("reply", [
+    {}, [], None, {"download_status": 0}, {"download_status": "false"},
+    ValueError(), requests.Timeout(), 301, 302, 303, 307, 308, 408, 503,
+])
+def test_ambiguous_unlock_is_never_replayed_or_handed_to_the_browser(reply):
+    session = session_for_gate(gate_html(steps="sc"))
+
+    def post(url, **kwargs):
+        assert url.endswith("/gate/download/ul")
+        if isinstance(reply, requests.Timeout):
+            raise reply
+        response = MagicMock(status_code=reply if isinstance(reply, int) else 200)
+        if isinstance(reply, ValueError):
+            response.json.side_effect = reply
+        response.json.return_value = reply
+        return response
+
+    session.post.side_effect = post
+    with pytest.raises(gate_models.GateEffectUnknown) as error:
+        resolve_hypeddit_download_url("https://hypeddit.com/track/retry", session, config=StubConfig("dj@example.com"))
+    assert not isinstance(error.value, gate_models.BROWSER_REQUIRED_ERRORS)
+    assert session.post.call_count == 1
+
+
 def test_a_refused_unlock_is_retried_once_as_skippable():
     """The page's skipper buttons send is_skippable=1; a refusal earns one such retry."""
 
@@ -2204,6 +2228,7 @@ def test_a_name_gate_gets_the_email_and_name_verified_before_the_unlock():
     )
 
     assert result == "https://hypeddit.com/download/fixture-name.wav"
+    assert all(call.kwargs["allow_redirects"] is False for call in session.post.call_args_list)
     assert [call.args[0].rsplit("/", 1)[-1] for call in session.post.call_args_list] == [
         "ge", "verifyEmailAddress", "ul",
     ]
