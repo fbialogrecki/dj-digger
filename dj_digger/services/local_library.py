@@ -6,7 +6,7 @@ import re
 import sys
 from pathlib import Path
 
-from ..config import AppConfig, valid_bpm_range
+from ..config import DEFAULT_BPM_RANGE, AppConfig, valid_bpm_range
 from ..media import FORMATS, MediaError, probe, signature
 from ..models import Track, _year, check_cancelled
 
@@ -24,12 +24,13 @@ class _EstimatedBpm(float):
     """Keep provenance through track copies and file assignment, serialize as a plain number."""
 
 
-def resolved_bpm(track: Track, config: AppConfig) -> float | None:
+def resolved_bpm(track: Track, config: AppConfig | None) -> float | None:
     """Read the estimate in the preferred octave without changing the track or its cache."""
     raw = track.bpm
     if not isinstance(raw, _EstimatedBpm):
         return raw
-    low, high = config.analysis_bpm_min, config.analysis_bpm_max
+    low = getattr(config, 'analysis_bpm_min', DEFAULT_BPM_RANGE[0])
+    high = getattr(config, 'analysis_bpm_max', DEFAULT_BPM_RANGE[1])
     if not valid_bpm_range(low, high):
         return float(raw)
     bpm = float(raw)

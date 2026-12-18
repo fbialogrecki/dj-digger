@@ -1,0 +1,185 @@
+"""Offline desktop worker boundaries for local audio exports."""
+import json
+import wave
+from pathlib import Path
+from threading import Event
+
+import pytest
+
+pytest.importorskip('PySide6')
+
+from dj_digger import export
+from dj_digger.crate_models import CrateRecord
+from dj_digger.decks import DEFAULT_DECKS, Profile
+from dj_digger.models import GOT, SKIP, Cancelled, Track
+from dj_digger.services.operations import OperationHandle
+from tests.test_gui import backend, run_in, wait_event  # noqa: F401
+
+
+@pytest.fixture
+def desktop(backend, tmp_path, monkeypatch):  # noqa: F811
+    worker, events = backend
+    music = tmp_path / 'music'
+    music.mkdir()
+    audio = music / 'fixture.wav'
+    with wave.open(str(audio), 'wb') as stream:
+        stream.setparams((2, 2, 44100, 0, 'NONE', 'not compressed'))
+        stream.writeframes(b'\0' * 1764)
+    monkeypatch.setattr(export, 'probe', lambda *_: dict(Profile('wav', 16, 44100).media(), duration=.01))
+    monkeypatch.setattr(export, 'pcm_summary', lambda *args, **kw: ('', 882, 0))
+
+    async def options(config):
+        return dict(folder=str(tmp_path / 'out'), decks=list(DEFAULT_DECKS), format='auto', mode='copy', recursive=True)
+
+    async def review(plan, cancel):
+        assert plan.summary()['copied'] == 1
+
+    monkeypatch.setattr(worker, 'export_form', options)
+    monkeypatch.setattr(worker, 'review_export', review)
+    return worker, events, audio
+
+
+def test_playlist_assignments_skip_duplicates_offline_and_progress(desktop, monkeypatch):
+    worker, events, audio = desktop
+    state = worker.services.state
+    tracks = [Track(str(i), '', provider='spotify', provider_track_id=str(i)) for i in range(5)]
+    record = CrateRecord('csv:spotify:test', 'Night / Shift', [*tracks, tracks[0]], provider='spotify')
+    state.db.save_crate(record.to_json())
+    for i in (0, 1, 2, 3):
+        path = audio if i == 0 else audio.with_name(str(i) + '.wav')
+        state.set_many([(tracks[i].key, GOT)], record.scope, files={tracks[i].key: path})
+    state.set(tracks[1].key, SKIP, record.scope)
+    worker.submit('load', dict(source=record.source))
+    view = wait_event(events, 'view')
+    stages = []
+    original = OperationHandle.report
+
+    def observe(self, *args):
+        stages.append(args)
+        original(self, *args)
+
+    monkeypatch.setattr(OperationHandle, 'report', observe)
+    keys = [t.key for i, t in enumerate(tracks) if i != 3]
+    run_in(worker, worker.action_export(dict(generation=view['generation'], keys=keys))).result(10)
+    path = audio.parents[1] / 'out' / 'Night _ Shift' / 'dj-digger-report.json'
+    result = json.loads(path.read_text())
+    assert result['summary']['skipped'] == 4  # duplicate, Skip, unassigned, offline
+    assert result['summary']['copied'] == 1
+    assert result['missing'] == [str(audio.with_name('2.wav'))]
+    assert state.is_manual(tracks[2].key)
+    assert ('checking', 2, 2, 'files') in stages and ('writing', 2, 2, 'files') in stages
+    # Consume the expected partial-result notification before checking the folder action.
+    while (event := events.get(timeout=10))[0] != 'error':
+        pass
+    assert event[1]['args'][:2] == ['partial', 1]
+    ident = result['plan']['id']
+    run_in(worker, worker.action_open_export(dict(id=ident, path='ignored'))).result(10)
+    assert wait_event(events, 'exportFolder') == dict(path=str(path.parent))
+    path.parent.rename(path.parent.with_name('moved'))
+    path.parent.mkdir()
+    with pytest.raises(Cancelled):
+        run_in(worker, worker.action_open_export(dict(id=ident))).result(10)
+
+
+@pytest.mark.parametrize('change', ['view', 'detach', 'skip', 'cancel', 'deleted'])
+def test_review_changes_refuse_export(desktop, monkeypatch, change):
+    worker, events, audio = desktop
+    state = worker.services.state
+    record = CrateRecord('sc-snapshot:1', 'Set', [Track('Track', '', id=1)])
+    state.db.save_crate(record.to_json())
+    state.set_local_file('1', audio)
+    worker.submit('load', dict(source=record.source))
+    view = wait_event(events, 'view')
+
+    async def mutate(plan, cancel):
+        if change == 'view':
+            worker.new_view()
+        elif change == 'detach':
+            state.detach(['1'], record.scope)
+        elif change == 'skip':
+            state.set('1', SKIP, record.scope)
+        elif change == 'deleted':
+            state.db.delete_crate(record.source)
+        else:
+            cancel.set()
+
+    monkeypatch.setattr(worker, 'review_export', mutate)
+    with pytest.raises(Cancelled):
+        run_in(worker, worker.action_export(dict(generation=view['generation'], keys=['1']))).result(10)
+    assert not (audio.parents[1] / 'out').exists()
+
+
+def test_youtube_api_overlay_only_exports_local_audio(desktop, monkeypatch):
+    worker, events, audio = desktop
+    source = 'https://www.youtube.com/playlist?list=SecretId'
+    track = Track('Secret track', '', provider='youtube', provider_track_id='api:SecretVideo', local_path=str(audio))
+    record = CrateRecord(source, 'Secret playlist', [track], provider='youtube', provider_id='SecretId')
+    monkeypatch.setattr(worker, 'load_with_providers', lambda source: record)
+    worker.submit('load', dict(source=source))
+    view = wait_event(events, 'view')
+    run_in(worker, worker.action_export(dict(generation=view['generation'], keys=[track.key]))).result(10)
+    report = audio.parents[1] / 'out' / 'music' / 'dj-digger-report.json'
+    assert 'Secret' not in report.read_text()
+    assert 'Secret' not in json.dumps(worker.services.state.db.media_operations())
+
+
+def test_resume_old_journal_uses_exact_folder_and_writing_stage(desktop, monkeypatch):
+    worker, events, audio = desktop
+    db = worker.services.state.db
+    plan = export.plan_export([audio], audio.parents[1], source_name='dj-digger-abcdef123456')
+    cancel = Event()
+    cancel.set()
+    export.execute(plan, db, cancel=cancel)
+    record = db.media_operations()[plan.id]
+    del record['folder_identity'], record['plan']['destination_identity'], record['plan']['skipped']
+    db.record_media_operation(plan.id, record)
+    worker.submit('resume')
+    question = wait_event(events, 'question')
+    assert question['body'] == plan.folder
+    worker.answer(question['id'], {})
+    while (value := wait_event(events, 'operationProgress'))['state'] != 'finished':
+        pass
+    assert value['stage'] == 'writing' and value['done'] == value['total'] == 1
+    assert (Path(plan.folder) / audio.name).read_bytes() == audio.read_bytes()
+    assert worker.last_export == plan.id
+
+
+def test_whole_folder_applies_skip_and_filter(desktop):
+    worker, events, audio = desktop
+    for name in ('fixture2.wav', 'other.wav'):
+        audio.with_name(name).write_bytes(audio.read_bytes())
+    worker.submit('folder', {'path': str(audio.parent)})
+    view = wait_event(events, 'view')
+    skipped = next(row for row in view['rows'] if row['path'].endswith('fixture2.wav'))
+    worker.services.state.set(skipped['key'], SKIP)
+    run_in(worker, worker.action_export(dict(generation=view['generation'], keys=[], search='fixture'))).result(10)
+    report = json.loads((audio.parents[1] / 'out' / 'music' / 'dj-digger-report.json').read_text())
+    assert report['summary']['skipped'] == report['summary']['copied'] == 1
+    assert report['results'][0]['source'] == str(audio)
+
+
+def test_analysis_range_reapplies_active_filter_and_matches_folder_export(desktop):
+    from dj_digger.gui.model import TrackModel
+    from dj_digger.media import signature
+
+    worker, events, path = desktop
+    local = worker.local.register(path)
+    db = worker.services.state.db
+    db.update_media_metadata(local.local_id, signature(path), {'duration': 1, 'tags': {'bpm': '64'}})
+    db.save_analysis(local.local_id, signature(path), 'test', {'bpm': 64})
+
+    def selected():
+        return worker.export_paths(path.parent, {'bpm': (125, 130)}, {'recursive': False}, None)[0]
+
+    worker.submit('folder', {'path': str(path.parent)})
+    model = TrackModel()
+    model.replace(wait_event(events, 'view')['rows'])
+    model.filter('', {'bpmMin': 125, 'bpmMax': 130})
+    assert not model.visible and selected() == ()
+    assert worker.services.accounts.save_preferences({'analysis_bpm_min': 110})
+    worker.loop.call_soon_threadsafe(worker.refresh_analysis_values)
+    model.update_rows(wait_event(events, 'rows')['rows'])
+    assert [row['bpm'] for row in model.visible] == [128]
+    assert selected() == (path,)
+    db.set_media_manual(local.local_id, {'bpm': 64})
+    assert selected() == ()

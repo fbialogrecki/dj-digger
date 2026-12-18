@@ -194,3 +194,112 @@ def test_reimport_between_token_check_and_skip_commit_is_rejected(worker, monkey
     assert state.get('1', worker.record.scope) == NEW
     db.close()
     assert TrackState(state.path).get('1', worker.record.scope) == NEW
+
+
+def test_mixed_folder_confirmation_includes_native_media_once_and_undo_restores_skips(worker, tmp_path):
+    state = worker.services.state
+    folder = tmp_path / 'matches'
+    folder.mkdir()
+    original = tmp_path / 'DJ - Native.wav'
+    original.write_bytes(b'original')
+    native = worker.local.register(original)
+    # A same-name file in the chosen folder must never replace a native media identity.
+    (folder / original.name).write_bytes(b'different')
+    linked = Track('Manual', '', provider='spotify', provider_track_id='x')
+    missing = Track('No match', '', provider='tidal', provider_track_id='y')
+    source = 'local-playlist:mixed'
+    tracks = [native, linked, missing, native]
+    state.db.save_local_playlist(source, 'Mixed', tracks, preserve_duplicates=True)
+    state.set_many([(linked.key, GOT)], source, files={linked.key: 'offline.wav'})
+    state.set(native.key, SKIP)  # folder overlay
+    state.set(missing.key, SKIP, 'other')
+    worker.record = worker.services.library.load(source)
+    worker.rows = [Row(i, track, []) for i, track in enumerate(worker.record.active_tracks)]
+    values = {'generation': 0, 'keys': [track.key for track in tracks], 'folder': str(folder)}
+    run(worker, worker.action_mark(dict(values, status=SKIP)))
+    run(worker, worker.action_scan_owned(values))
+    result = last(worker, 'ownedMatches')
+    assert (result['matched'], result['ambiguous'], result['missing']) == (2, 0, 1)
+    assert all(state.get(key, source) == SKIP for key in values['keys'])
+    run(worker, worker.action_apply_owned(result))
+    assert len(worker.undo) == 2 and len(worker.undo[-1]) == 3
+    assert all(state.get(key, source) == GOT for key in values['keys'])
+    assert state.get(native.key) == SKIP and state.get(missing.key, 'other') == SKIP
+    assert state.db.all_track_local_files() == {linked.key: 'offline.wav'}
+    assert state.is_manual(linked.key) and state.db.media(native.local_id)['path'] == str(original)
+    run(worker, worker.action_apply_owned(result))
+    assert last(worker, 'ownedError')['code'] == 'stale' and len(worker.undo) == 2
+    run(worker, worker.action_undo({}))
+    assert all(state.get(key, source) == SKIP for key in values['keys'])
+    assert state.get(native.key, 'other') == NEW
+    run(worker, worker.action_mark(dict(values, status=NEW)))
+    assert state.get(linked.key, source) == GOT and state.local_file(linked.key) == 'offline.wav'
+    assert state.get(native.key, source) == NEW and state.get(native.key) == SKIP
+    run(worker, worker.action_undo({}))
+    run(worker, worker.action_undo({}))
+    assert not worker.undo and state.get(native.key, source) == NEW
+    assert state.get(linked.key, source) == GOT and state.is_manual(linked.key)
+
+
+@pytest.mark.parametrize('during_commit', [False, True])
+def test_folder_confirmation_cannot_mark_a_recreated_playlist(worker, tmp_path, monkeypatch, during_commit):
+    state = worker.services.state
+    state.db.save_crate(worker.record.to_json())
+    run(worker, worker.action_scan_owned(dict(generation=0, keys=['1'], folder=str(tmp_path))))
+    result = last(worker, 'ownedMatches')
+    apply_decisions = state.db.apply_decisions
+
+    def reimport(*args, **kwargs):
+        state.db.delete_crate(worker.record.source)
+        state.db.save_crate(worker.record.to_json())
+        if args:
+            return apply_decisions(*args, **kwargs)
+
+    if during_commit:
+        monkeypatch.setattr(state.db, 'apply_decisions', reimport)
+    else:
+        reimport()
+    run(worker, worker.action_apply_owned(result))
+    assert state.get('1') == NEW and not worker.undo
+    assert last(worker, 'ownedError')['code'] == 'stale'
+
+
+def test_folder_confirmation_preserves_an_existing_nonmanual_link(worker, tmp_path):
+    state = worker.services.state
+    worker.record = None
+    state.set_local_file('1', 'download.wav')
+    run(worker, worker.action_scan_owned(dict(generation=0, keys=['1'], folder=str(tmp_path))))
+    run(worker, worker.action_apply_owned(last(worker, 'ownedMatches')))
+    assert state.local_file('1') == 'download.wav' and not state.is_manual('1')
+
+
+def test_analysis_preferences_refresh_assigned_player_and_rows(worker, tmp_path, monkeypatch):
+    from dj_digger.config import AppConfig
+    from dj_digger.media import signature
+
+    db = worker.services.state.db
+    config = worker.services.config = AppConfig(tmp_path / 'config.json')
+    path = tmp_path / 'track.wav'
+    path.write_bytes(b'fixture')
+    local = worker.local.register(path)
+    assigned = Track('assigned', '', id=5, bpm=77)
+    worker.services.state.set_local_file(assigned.key, path)
+    worker.record = CrateRecord('A', 'List', [assigned, Track('other', '', id=6, bpm=64)])
+    db.save_crate(worker.record.to_json())
+    worker.rows = [Row(i, t, []) for i, t in enumerate(worker.record.tracks)]
+    worker.services.player.loaded = SimpleNamespace(track=assigned)
+    worker.publish_now_playing()
+    assert last(worker, 'nowPlaying')['bpm'] == 77
+    db.save_analysis(local.local_id, signature(path), 'test', {'bpm': 64, 'key': 'Cm'})
+    run(worker, worker.refresh_rows())
+    assert last(worker, 'nowPlaying')['bpm'] == 64
+    monkeypatch.setattr(db, 'media_many', lambda *_a, **_kw: pytest.fail('unnecessary reload'))
+    config.analysis_bpm_min = 110
+    worker.refresh_analysis_values()
+    assert [r['bpm'] for r in last(worker, 'rows')['rows']] == [128, 64]
+    assert last(worker, 'nowPlaying')['bpm'] == 128
+    worker.rows = []
+    config.analysis_bpm_min = 60
+    worker.refresh_analysis_values()
+    assert last(worker, 'nowPlaying')['bpm'] == 64
+    assert assigned.bpm == 77

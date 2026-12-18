@@ -19,6 +19,7 @@ from .volumes import valid_binding
 
 LOGGER = logging.getLogger(__name__)
 
+DEFAULT_BPM_RANGE = (60.0, 200.0)
 DEFAULT_NAME = "Music Listener"
 # ``gates`` submits this address to third-party download gates automatically, so
 # the default must not be deliverable to anybody. RFC 2606 reserves .invalid for
@@ -136,8 +137,7 @@ class AppConfig:
         # Playback level shared by every player; mute is not kept.
         self.volume: float = 0.8
         self.mutual_pause = True
-        self.analysis_bpm_min = 60.0
-        self.analysis_bpm_max = 200.0
+        self.analysis_bpm_min, self.analysis_bpm_max = DEFAULT_BPM_RANGE
         self.ask_before_analysis = True
         # Decks the last audio export was for, in deck order; the export format follows from them.
         self.export_decks: list[str] = list(DEFAULT_DECKS)
