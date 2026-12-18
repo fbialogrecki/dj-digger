@@ -1427,6 +1427,14 @@
       <source>select SoundCloud tracks only</source>
       <translation>выберите только треки SoundCloud</translation>
     </message>
+    <message>
+      <source>%1 of %2</source>
+      <translation>%1 из %2</translation>
+    </message>
+    <message>
+      <source>selected</source>
+      <translation>выбран</translation>
+    </message>
   </context>
   <context>
     <name>Bridge</name>
@@ -4473,6 +4481,138 @@
     <message>
       <source>the provider</source>
       <translation>провайдер</translation>
+    </message>
+    <message>
+      <source>Media identity changed before replacement commit</source>
+      <translation>Файл изменился до подтверждения замены</translation>
+    </message>
+    <message>
+      <source>Decoder output limit or timeout exceeded</source>
+      <translation>Превышен лимит вывода или времени декодера</translation>
+    </message>
+    <message>
+      <source>Decoder stalled</source>
+      <translation>Декодер завис</translation>
+    </message>
+    <message>
+      <source>Exactly one audio stream is required</source>
+      <translation>Файл должен содержать ровно одну звуковую дорожку</translation>
+    </message>
+    <message>
+      <source>File changed during inspection</source>
+      <translation>Файл изменился во время проверки</translation>
+    </message>
+    <message>
+      <source>Select a regular audio file</source>
+      <translation>Выберите обычный аудиофайл</translation>
+    </message>
+    <message>
+      <source>This filesystem does not support exclusive rename; original preserved</source>
+      <translation>Эта файловая система не поддерживает монопольное переименование. Оригинал сохранён</translation>
+    </message>
+    <message>
+      <source>This platform cannot guarantee exclusive file installation</source>
+      <translation>Эта платформа не может гарантировать монопольную установку файла</translation>
+    </message>
+    <message>
+      <source>Unsupported local audio container</source>
+      <translation>Неподдерживаемый контейнер локального аудио</translation>
+    </message>
+    <message>
+      <source>Ambiguous valid bits or channel layout</source>
+      <translation>Неоднозначная разрядность или раскладка каналов</translation>
+    </message>
+    <message>
+      <source>Audio exceeds classic RIFF size limit</source>
+      <translation>Аудио превышает предельный размер классического RIFF</translation>
+    </message>
+    <message>
+      <source>Invalid RIFF size</source>
+      <translation>Недопустимый размер RIFF</translation>
+    </message>
+    <message>
+      <source>Invalid or repeated WAV fmt chunk</source>
+      <translation>Недопустимый или повторный блок fmt в WAV</translation>
+    </message>
+    <message>
+      <source>Malformed WAV INFO metadata</source>
+      <translation>Повреждённые метаданные INFO в WAV</translation>
+    </message>
+    <message>
+      <source>Missing or misaligned PCM data</source>
+      <translation>Данные PCM отсутствуют или смещены</translation>
+    </message>
+    <message>
+      <source>Only RIFF/WAVE is supported; RF64 is not a club export</source>
+      <translation>Поддерживается только RIFF/WAVE. RF64 не подходит для клубного экспорта</translation>
+    </message>
+    <message>
+      <source>RIFF chunk outside file</source>
+      <translation>Блок RIFF выходит за пределы файла</translation>
+    </message>
+    <message>
+      <source>Repeated WAV data chunk</source>
+      <translation>Повторный блок data в WAV</translation>
+    </message>
+    <message>
+      <source>Source changed during WAV repair</source>
+      <translation>Исходный файл изменился во время исправления WAV</translation>
+    </message>
+    <message>
+      <source>Truncated RIFF chunk</source>
+      <translation>Обрезанный блок RIFF</translation>
+    </message>
+    <message>
+      <source>Unsupported EXTENSIBLE PCM subtype</source>
+      <translation>Неподдерживаемый подтип PCM EXTENSIBLE</translation>
+    </message>
+    <message>
+      <source>Unsupported PCM layout</source>
+      <translation>Неподдерживаемая структура PCM</translation>
+    </message>
+    <message>
+      <source>WAV is not integer PCM</source>
+      <translation>WAV не в целочисленном PCM</translation>
+    </message>
+    <message>
+      <source>Close the player before deleting a loaded or prefetched file</source>
+      <translation>Закройте плеер перед удалением загруженного или предзагруженного файла</translation>
+    </message>
+    <message>
+      <source>File deleted, but the library could not be updated; reopen its folder</source>
+      <translation>Файл удалён, но библиотеку не удалось обновить. Откройте его папку заново</translation>
+    </message>
+    <message>
+      <source>Unsupported audio file</source>
+      <translation>Неподдерживаемый аудиофайл</translation>
+    </message>
+    <message>
+      <source>Changed file</source>
+      <translation>Файл изменился</translation>
+    </message>
+    <message>
+      <source>Unsupported or changed file</source>
+      <translation>Файл не поддерживается или изменился</translation>
+    </message>
+    <message>
+      <source>Analysis needs the optional extra: pip install 'dj-sc-digger[analyze]'</source>
+      <translation>Для анализа нужен дополнительный пакет analyze. Установите его командой pip install 'dj-sc-digger[analyze]'</translation>
+    </message>
+    <message>
+      <source>Analyze mono or stereo audio; select a downmix explicitly for multichannel files</source>
+      <translation>Анализируйте моно- или стереозвук. Для многоканальных файлов явно выберите сведение</translation>
+    </message>
+    <message>
+      <source>Audio changed during analysis</source>
+      <translation>Аудио изменилось во время анализа</translation>
+    </message>
+    <message>
+      <source>File changed; stale analysis discarded</source>
+      <translation>Файл изменился. Устаревший анализ отброшен</translation>
+    </message>
+    <message>
+      <source>Local file is not indexed</source>
+      <translation>Локальный файл не проиндексирован</translation>
     </message>
   </context>
   <context>

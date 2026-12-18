@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-18 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->5022<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->5026<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -86,35 +86,35 @@ text is never promoted into the map.
 | 9.1 | ↳ SoundCloud authentication | 2861–2904 |
 | 9.2 | ↳ Gate action consent | 2905–2935 |
 | 9.3 | ↳ YouTube desktop authorization | 2936–2952 |
-| 10 | External integrations | 2953–4082 |
-| 10.1 | ↳ SoundCloud API and media | 2955–3074 |
-| 10.2 | ↳ Link hubs and download gates | 3075–3293 |
-| 10.2 · block | ↳ ↳ Hypeddit | 3089–3208 |
-| 10.2 · block | ↳ ↳ ToneDen | 3210–3274 |
-| 10.2 · block | ↳ ↳ Other resolvers | 3276–3285 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 3287–3293 |
-| 10.3 | ↳ Browsers and clipboard | 3294–3931 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3932–4037 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 4038–4082 |
-| 11 | Security requirements and threat model | 4083–4363 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4085–4103 |
-| 11.2 | ↳ Secret and personal-data handling | 4104–4122 |
-| 11.3 | ↳ File and mutation safety | 4123–4150 |
-| 11.4 | ↳ Browser-extension trust boundary | 4151–4363 |
-| 12 | Privacy, lifecycle, and retention | 4364–4519 |
-| 12.1 | ↳ Data stored locally | 4366–4425 |
-| 12.2 | ↳ Data sent to third parties | 4426–4488 |
-| 12.3 | ↳ User-controlled deletion | 4489–4519 |
-| 13 | Failure behavior and current limitations | 4520–4714 |
-| 13.1 | ↳ Error isolation and reporting | 4522–4549 |
-| 13.2 | ↳ Confirmed limitations | 4550–4714 |
-| 14 | Verification, CI, and release | 4715–4971 |
-| 14.1 | ↳ Offline and live test suites | 4717–4811 |
-| 14.2 | ↳ Continuous integration and publishing | 4812–4954 |
-| 14.3 | ↳ Specification-map verification | 4955–4971 |
-| 15 | References | 4972–5022 |
-| 15.1 | ↳ Primary implementation evidence | 4974–5004 |
-| 15.2 | ↳ User and historical documentation | 5005–5022 |
+| 10 | External integrations | 2953–4086 |
+| 10.1 | ↳ SoundCloud API and media | 2955–3078 |
+| 10.2 | ↳ Link hubs and download gates | 3079–3297 |
+| 10.2 · block | ↳ ↳ Hypeddit | 3093–3212 |
+| 10.2 · block | ↳ ↳ ToneDen | 3214–3278 |
+| 10.2 · block | ↳ ↳ Other resolvers | 3280–3289 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 3291–3297 |
+| 10.3 | ↳ Browsers and clipboard | 3298–3935 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3936–4041 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 4042–4086 |
+| 11 | Security requirements and threat model | 4087–4367 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4089–4107 |
+| 11.2 | ↳ Secret and personal-data handling | 4108–4126 |
+| 11.3 | ↳ File and mutation safety | 4127–4154 |
+| 11.4 | ↳ Browser-extension trust boundary | 4155–4367 |
+| 12 | Privacy, lifecycle, and retention | 4368–4523 |
+| 12.1 | ↳ Data stored locally | 4370–4429 |
+| 12.2 | ↳ Data sent to third parties | 4430–4492 |
+| 12.3 | ↳ User-controlled deletion | 4493–4523 |
+| 13 | Failure behavior and current limitations | 4524–4718 |
+| 13.1 | ↳ Error isolation and reporting | 4526–4553 |
+| 13.2 | ↳ Confirmed limitations | 4554–4718 |
+| 14 | Verification, CI, and release | 4719–4975 |
+| 14.1 | ↳ Offline and live test suites | 4721–4815 |
+| 14.2 | ↳ Continuous integration and publishing | 4816–4958 |
+| 14.3 | ↳ Specification-map verification | 4959–4975 |
+| 15 | References | 4976–5026 |
+| 15.1 | ↳ Primary implementation evidence | 4978–5008 |
+| 15.2 | ↳ User and historical documentation | 5009–5026 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -1367,7 +1367,7 @@ colour) sit on the panel colour, and the loaded-track bar (half opacity while pa
 download fill and a focus ring or drop outline take that text colour. The store filter or Filters while on, menu,
 combo and Preferences rows use the pair's first resting colour faded into the panel (40 % dark, 30 % light) with white
 (dark) or near-black (light) text; clocks, BPM and
-counts use tabular digits. Secondary (silver) text keeps 4.5:1 against the panel (light `#666a73`), and disabled
+counts use tabular digits. Secondary (silver) text keeps 4.5:1 on every row surface, hover and the playing tint included (light `#5a5e67`), and disabled
 text and icons are clearly dimmer than muted text (dark `#5f626b`, light `#9a9da5`); a disabled menu entry that names
 why it is disabled shows that label in the muted colour instead. Keyboard focus shows as one 2 px ring in the accent
 colour inside whichever control Tab, an arrow move between folder roots or a shortcut focused (Qt `visualFocus`), never after a
@@ -1513,14 +1513,14 @@ share the status, including filtered rows, and unrelated download progress is pr
 Status cells read `New`, `Played`, `Opened`, `Owned` and `Skipped`, the decided ones after a 12 px icon in the same colour (play,
 link, owned and skip icons; New has none), muted for new and played, green for owned, orange for skipped and blue for
 opened, the same whatever the colour pair (dark `#6fd08c`, `#ffa04d`, `#5db2ff`; light `#176634`, `#984207`, `#1d4ed8`;
-at least 4.5:1 on the window, panel and hover surfaces, the gate warning colour staying yellow), so
+at least 4.5:1 on the window, panel and hover surfaces and on the playing row's tint, the gate warning colour staying yellow), so
 only decided tracks stand out; the status filter, the toolbar and the status bar use the same words.
 Durations read m:ss, or h:mm:ss from an hour, in the table and the transport. Store cells render one badge style
 for every store: the store's 16 px mark (the SoundCloud, Bandcamp, Beatport, Traxsource and Apple Music logos from Simple Icons
 on their brand colour, a J on Juno Download's tile, a download icon for a gate, a play icon for Streaming and a link icon for
 Shop, Hub and Others) before its name, with download gates in the warning colour; a gate badge names its site (Hypeddit, ToneDen, GateRush, …, or Gate for a site without a name) and every other category reads by its display name (SoundCloud, Bandcamp, Beatport, Traxsource, Juno Download, Apple Music, Shop, Hub, Streaming, Others, No link; one table in `gui/model.py`, the generic words translated, store and site names not), and the store filter's rows and counts name and mark them the same way; `no-link` leaves the cell empty. A Hub (`smartlink`) badge shows only on a row with no shop, gate or SoundCloud download; beside one it is left out of the cell, the store count and the store filter alike. Outside local views a
 folder icon (tooltip “Found in your local files”, or “A file you linked” for a manual link) before the name marks a track with a local file; the
-loaded track's row has an accent tint and a 3 px accent bar at its left edge (fainter tint and a muted bar while paused) and a play or pause icon in a fixed 18 px slot before the name, so the name never shifts or changes weight. A press selects (Ctrl toggles, Shift selects the range from the anchor to the row and replaces the selection, Ctrl+Shift adds that range); dragging across rows selects the range and scrolls a row per move past the top or bottom edge; a plain press on an already selected row waits for the release. The anchor and the keyboard row are track keys, so sorting or filtering never moves them to another track; the keyboard row also keeps its source row number, so it stays on the copy of a repeated track it was put on. Selection is by track, like statuses and Remove, so every copy of a selected track shows selected. Play starts the first selected track on the keyboard row's copy when that copy is of it, and sends the visible order with every row's source number (§3.4). After a successful queue step (`queueAdvanced` of the open view's generation and source), the selection moves to the new occurrence only when it was exactly the finished occurrence (its track alone, the keyboard row on that copy), nothing changed it since the step began loading, and the new row is visible; then the anchor and keyboard row move with it and the list scrolls to it only if the finished row was in sight. Filters, sorting and the open view never change. A `queueUnavailable` for one occurrence shows an info toast naming the artist and title when that row is in the open view, otherwise a generic one. A grouped one (with `count`, §3.4) shows a single info toast with only that number, in the language's plural form and grouped like the window's other counts, whatever view is open and in either direction. Without a visible anchor (after Select all, a filter or in a new view) a range starts at the keyboard row. Up/Down, Home/End and Page Up/Down (by the rows that fit) move the keyboard row, with Shift extending and Ctrl+Shift adding; with no keyboard row, Down starts at the first row and Up at the last. Rows are 28 px; View → Compact rows switches to 24 px rows and persists. BPM and key chips are 20 px high (18 px compact). A double click always plays. In local views F2 edits the name in place, and a second, slow click on the only selected artist or name edits it once the double-click interval has passed:
+loaded track's row has an accent tint with no hover surface under it and a 3 px accent bar at its left edge (fainter tint and a muted bar while paused) and a play or pause icon in a fixed 18 px slot before the name, so the name never shifts or changes weight. A press selects (Ctrl toggles, Shift selects the range from the anchor to the row and replaces the selection, Ctrl+Shift adds that range); dragging across rows selects the range and scrolls a row per move past the top or bottom edge; a plain press on an already selected row waits for the release. The anchor and the keyboard row are track keys, so sorting or filtering never moves them to another track; the keyboard row also keeps its source row number, so it stays on the copy of a repeated track it was put on. Selection is by track, like statuses and Remove, so every copy of a selected track shows selected. Play starts the first selected track on the keyboard row's copy when that copy is of it, and sends the visible order with every row's source number (§3.4). After a successful queue step (`queueAdvanced` of the open view's generation and source), the selection moves to the new occurrence only when it was exactly the finished occurrence (its track alone, the keyboard row on that copy), nothing changed it since the step began loading, and the new row is visible; then the anchor and keyboard row move with it and the list scrolls to it only if the finished row was in sight. Filters, sorting and the open view never change. A `queueUnavailable` for one occurrence shows an info toast naming the artist and title when that row is in the open view, otherwise a generic one. A grouped one (with `count`, §3.4) shows a single info toast with only that number, in the language's plural form and grouped like the window's other counts, whatever view is open and in either direction. Without a visible anchor (after Select all, a filter or in a new view) a range starts at the keyboard row. Up/Down, Home/End and Page Up/Down (by the rows that fit) move the keyboard row, with Shift extending and Ctrl+Shift adding; with no keyboard row, Down starts at the first row and Up at the last. The table's accessible description names the keyboard row's artist, name and status, whether it is selected and its place (“3 of 60”), so screen readers can query the row the drawn cells show. Another playlist or folder opens scrolled to its top, while a refresh of the open one keeps its place. Rows are 28 px; View → Compact rows switches to 24 px rows and persists. BPM and key chips are 20 px high (18 px compact). A double click always plays. In local views F2 edits the name in place, and a second, slow click on the only selected artist or name edits it once the double-click interval has passed:
 Enter or leaving the field saves, Esc cancels and no shortcut fires while typing; a new name renames the file
 (see §3.7) and re-reads the artist from it, and an empty artist goes back to the tag or the file name. Selection changes repaint only the rows that flipped. The keyboard row carries one accent outline around the whole row. A
 continuous progress fill spans the full row background while downloading, with
@@ -3046,7 +3046,11 @@ reposts opens in about one second offline. Ticks start on `selected` rows. They
 start on `browser` rows only when the fallback lists five tracks or fewer, and
 never on `unknown` rows in any mode.
 
-Removal takes two steps under the same question ID. “Undo reposts on
+Removal takes two steps under the same question ID.
+The bridge accepts a positive answer to the read-only confirmation only with an
+empty map. It ignores repeated selection payloads without reopening the
+confirmation, even after the half-second delay.
+“Undo reposts on
 SoundCloud?” names the account as “Signed in to SoundCloud as name (account ID
 n)”, explains the new reposts and any prior count, and in Always mode says that
 none is gate-confirmed. Its OK reads “Continue with N reposts” and is disabled at

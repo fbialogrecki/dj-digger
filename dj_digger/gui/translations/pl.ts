@@ -1427,6 +1427,14 @@
       <source>select SoundCloud tracks only</source>
       <translation>zaznacz tylko utwory z SoundClouda</translation>
     </message>
+    <message>
+      <source>%1 of %2</source>
+      <translation>%1 z %2</translation>
+    </message>
+    <message>
+      <source>selected</source>
+      <translation>zaznaczony</translation>
+    </message>
   </context>
   <context>
     <name>Bridge</name>
@@ -4473,6 +4481,138 @@
     <message>
       <source>the provider</source>
       <translation>dostawca</translation>
+    </message>
+    <message>
+      <source>Media identity changed before replacement commit</source>
+      <translation>Tożsamość pliku zmieniła się przed zatwierdzeniem zamiany</translation>
+    </message>
+    <message>
+      <source>Decoder output limit or timeout exceeded</source>
+      <translation>Przekroczono limit danych lub czasu dekodera</translation>
+    </message>
+    <message>
+      <source>Decoder stalled</source>
+      <translation>Dekoder przestał odpowiadać</translation>
+    </message>
+    <message>
+      <source>Exactly one audio stream is required</source>
+      <translation>Plik musi zawierać dokładnie jedną ścieżkę dźwiękową</translation>
+    </message>
+    <message>
+      <source>File changed during inspection</source>
+      <translation>Plik zmienił się podczas sprawdzania</translation>
+    </message>
+    <message>
+      <source>Select a regular audio file</source>
+      <translation>Wybierz zwykły plik audio</translation>
+    </message>
+    <message>
+      <source>This filesystem does not support exclusive rename; original preserved</source>
+      <translation>Ten system plików nie obsługuje wyłącznej zmiany nazwy. Oryginał zachowano</translation>
+    </message>
+    <message>
+      <source>This platform cannot guarantee exclusive file installation</source>
+      <translation>Ten system nie gwarantuje wyłącznego zapisania pliku</translation>
+    </message>
+    <message>
+      <source>Unsupported local audio container</source>
+      <translation>Nieobsługiwany kontener pliku audio</translation>
+    </message>
+    <message>
+      <source>Ambiguous valid bits or channel layout</source>
+      <translation>Niejednoznaczna liczba bitów lub układ kanałów</translation>
+    </message>
+    <message>
+      <source>Audio exceeds classic RIFF size limit</source>
+      <translation>Dźwięk przekracza limit rozmiaru klasycznego RIFF</translation>
+    </message>
+    <message>
+      <source>Invalid RIFF size</source>
+      <translation>Nieprawidłowy rozmiar RIFF</translation>
+    </message>
+    <message>
+      <source>Invalid or repeated WAV fmt chunk</source>
+      <translation>Nieprawidłowy lub powtórzony blok fmt w WAV</translation>
+    </message>
+    <message>
+      <source>Malformed WAV INFO metadata</source>
+      <translation>Uszkodzone metadane INFO w WAV</translation>
+    </message>
+    <message>
+      <source>Missing or misaligned PCM data</source>
+      <translation>Brak danych PCM lub są źle wyrównane</translation>
+    </message>
+    <message>
+      <source>Only RIFF/WAVE is supported; RF64 is not a club export</source>
+      <translation>Obsługiwany jest tylko RIFF/WAVE. RF64 nie nadaje się do eksportu klubowego</translation>
+    </message>
+    <message>
+      <source>RIFF chunk outside file</source>
+      <translation>Blok RIFF wykracza poza plik</translation>
+    </message>
+    <message>
+      <source>Repeated WAV data chunk</source>
+      <translation>Powtórzony blok data w WAV</translation>
+    </message>
+    <message>
+      <source>Source changed during WAV repair</source>
+      <translation>Plik źródłowy zmienił się podczas naprawy WAV</translation>
+    </message>
+    <message>
+      <source>Truncated RIFF chunk</source>
+      <translation>Ucięty blok RIFF</translation>
+    </message>
+    <message>
+      <source>Unsupported EXTENSIBLE PCM subtype</source>
+      <translation>Nieobsługiwany podtyp PCM EXTENSIBLE</translation>
+    </message>
+    <message>
+      <source>Unsupported PCM layout</source>
+      <translation>Nieobsługiwany układ PCM</translation>
+    </message>
+    <message>
+      <source>WAV is not integer PCM</source>
+      <translation>WAV nie zawiera całkowitoliczbowego PCM</translation>
+    </message>
+    <message>
+      <source>Close the player before deleting a loaded or prefetched file</source>
+      <translation>Zamknij odtwarzacz przed usunięciem wczytanego lub buforowanego pliku</translation>
+    </message>
+    <message>
+      <source>File deleted, but the library could not be updated; reopen its folder</source>
+      <translation>Plik usunięto, ale nie udało się zaktualizować biblioteki. Otwórz jego folder ponownie</translation>
+    </message>
+    <message>
+      <source>Unsupported audio file</source>
+      <translation>Nieobsługiwany plik audio</translation>
+    </message>
+    <message>
+      <source>Changed file</source>
+      <translation>Plik się zmienił</translation>
+    </message>
+    <message>
+      <source>Unsupported or changed file</source>
+      <translation>Plik nieobsługiwany lub zmieniony</translation>
+    </message>
+    <message>
+      <source>Analysis needs the optional extra: pip install 'dj-sc-digger[analyze]'</source>
+      <translation>Analiza wymaga dodatku analyze. Zainstaluj go poleceniem pip install 'dj-sc-digger[analyze]'</translation>
+    </message>
+    <message>
+      <source>Analyze mono or stereo audio; select a downmix explicitly for multichannel files</source>
+      <translation>Analizuj dźwięk mono lub stereo. W plikach wielokanałowych wybierz wprost sposób zmiksowania kanałów</translation>
+    </message>
+    <message>
+      <source>Audio changed during analysis</source>
+      <translation>Dźwięk zmienił się podczas analizy</translation>
+    </message>
+    <message>
+      <source>File changed; stale analysis discarded</source>
+      <translation>Plik się zmienił. Nieaktualną analizę odrzucono</translation>
+    </message>
+    <message>
+      <source>Local file is not indexed</source>
+      <translation>Plik lokalny nie jest zindeksowany</translation>
     </message>
   </context>
   <context>

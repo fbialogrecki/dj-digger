@@ -1465,6 +1465,31 @@ def test_presentation_settings_keep_only_known_keys(app, tmp_path):
     assert bridge._settings == settings
 
 
+@pytest.mark.parametrize('delay', [0, 0.6])
+def test_unshare_selection_cannot_confirm_removal(app, tmp_path, monkeypatch, delay):
+    from unittest.mock import Mock
+
+    from dj_digger.gui.bridge import Bridge
+
+    bridge = Bridge(None, backend_factory=Mock(), home_path=tmp_path)
+    questions = []
+    bridge.question.connect(questions.append)
+    item = dict(id='4', title='Track', artist='DJ', url='https://soundcloud.com/dj/track')
+    bridge.receive('unshareReview', dict(id='r', accountId='7', mode='manual', items=[item]))
+    selection = {'ids': {'4': True}}
+    bridge.answer('r', selection, True)
+    monkeypatch.setattr('dj_digger.gui.bridge.monotonic', lambda: 0)
+    bridge.reviewShown('r')
+    monkeypatch.setattr('dj_digger.gui.bridge.monotonic', lambda: delay)
+    bridge.answer('r', selection, True)
+    bridge.backend.answer.assert_not_called()
+    assert len(questions) == 2
+
+    monkeypatch.setattr('dj_digger.gui.bridge.monotonic', lambda: 1)
+    bridge.answer('r', {}, True)
+    bridge.backend.answer.assert_called_once_with('r', dict(accountId='7', ids=['4'], action='remove'))
+
+
 def test_summary_overwrite_needs_separate_confirmation(backend, tmp_path):
     worker, events = backend
     worker.rows = online_rows(1)

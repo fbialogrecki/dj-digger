@@ -37,8 +37,8 @@ ApplicationWindow {
     property color rowSelectionText: onColor(rowSelection)
     property color accent: dark ? waveNeonFoot : Qt.darker(waveRestFoot, 1.45)
     property color accent2: dark ? "#c02a4e" : "#8c1a36"
-    // Secondary text (the artist): 4.5:1 against the panel in both themes.
-    property color silver: highContrast ? "#e2e3e6" : dark ? "#c9ccd3" : "#666a73"
+    // Secondary text, the artist, holds 4.5:1 on every row surface in both themes, hover and playing tint included.
+    property color silver: highContrast ? "#e2e3e6" : dark ? "#c9ccd3" : "#5a5e67"
     property color success: dark ? "#6fd08c" : "#1c7a3c"
     property color warning: dark ? "#e3b85c" : "#8a5a00"
     property color danger: dark ? "#ff7088" : "#a3122f"
@@ -2922,6 +2922,9 @@ ApplicationWindow {
                     id: table; objectName: "trackTable"
                     // The model keeps the keyboard row as a track key, so a sort or filter never moves it to another track.
                     readonly property int keyboardRow: desktop.model.cursorRow
+                    // Another list or folder opens at its top; a refresh of the open one keeps its place.
+                    readonly property string openedKey: root.recentKey
+                    onOpenedKeyChanged: if (openedKey) contentY = originY
                     // The selection follows the queue to the next track; the list scrolls with it only while the finished row was in sight.
                     Connections {
                         target: desktop
@@ -2999,8 +3002,10 @@ ApplicationWindow {
                         TableView.onPooled: recycled = true
                         TableView.onReused: Qt.callLater(() => recycled = false)
                         Rectangle {
+                            objectName: "hoverShade"
                             anchors.fill: parent; color: root.hoverSurface
-                            opacity: !cell.chosen && cell.row === table.hoverRow ? 1 : 0
+                            // Never under the playing tint, which with it would take muted words below 4.5:1.
+                            opacity: !cell.chosen && !cell.playing && cell.row === table.hoverRow ? 1 : 0
                             Behavior on opacity { enabled: root.motion && !cell.recycled; NumberAnimation { duration: 120 } }
                         }
                         Rectangle {
@@ -3010,9 +3015,10 @@ ApplicationWindow {
                         }
                         // The loaded track's row: an accent tint and a bar at its left edge, both quieter while paused.
                         Rectangle {
+                            objectName: "playingTint"
                             visible: cell.playing; anchors.fill: parent; color: root.accent
-                            // Light: kept faint so it never reads as the selection colour.
-                            opacity: desktop.playing ? (root.dark ? .22 : .09) : (root.dark ? .08 : .04)
+                            // Light: kept faint so it never reads as the selection colour. Dark: muted words keep 4.5:1 on it.
+                            opacity: desktop.playing ? (root.dark ? .18 : .09) : (root.dark ? .08 : .04)
                         }
                         Rectangle {
                             objectName: "nowPlayingBar"
@@ -3317,6 +3323,15 @@ ApplicationWindow {
                     ScrollBar.vertical: ScrollBar {}
                     ScrollBar.horizontal: ScrollBar {}
                     Accessible.name: qsTr("Tracks")
+                    // The rows are drawn cells, so screen readers learn the keyboard row from here.
+                    Accessible.description: {
+                        void desktop.model.selectionKinds  // read again when the selection changes
+                        if (keyboardRow < 0 || keyboardRow >= rows) return ""
+                        let index = column => desktop.model.index(keyboardRow, column)
+                        let words = [1, 2, 0].map(column => desktop.model.data(index(column)) || "").filter(text => text)
+                        if (desktop.model.data(index(0), Qt.UserRole + 1)) words.push(qsTr("selected"))
+                        return words.concat(qsTr("%1 of %2").arg(keyboardRow + 1).arg(rows)).join(", ")
+                    }
                 }
                 ColumnLayout {
                     id: emptyState; objectName: "emptyState"

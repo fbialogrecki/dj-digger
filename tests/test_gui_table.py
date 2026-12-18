@@ -259,6 +259,13 @@ def test_qml_table_keyboard_drag_density_and_now_playing(app, tmp_path, monkeypa
         assert bridge.table.keys() == ['0', '1', '2']
         QTest.keyClick(window, Qt.Key_Up, Qt.ShiftModifier)
         assert bridge.table.keys() == ['0', '1']
+        # Screen readers read the keyboard row, its selection and its place from the table.
+        from PySide6.QtGui import QAccessible
+        described = lambda: QAccessible.queryAccessibleInterface(table).text(QAccessible.Description)  # noqa: E731
+        assert described() == 'Track 1, New, selected, 2 of 60'
+        bridge.table.select(1, True)
+        assert described() == 'Track 1, New, 2 of 60'
+        bridge.table.select(1, True)
         # Press on one row and drag to another: the rows between are selected.
         x = qml('table.columnWidth(0) + table.columnWidth(1) + 40')
         start = table.mapToScene(QPointF(x, qml('rowHeight') * 4.5)).toPoint()
@@ -301,20 +308,44 @@ def test_qml_table_keyboard_drag_density_and_now_playing(app, tmp_path, monkeypa
         assert cell.findChild(QQuickItem, 'nowPlayingBar').property('color') == window.property('rowSelectionText')
         assert cell.findChild(QQuickItem, 'keyboardRow').property('edge') == window.property('rowSelectionText')
         assert not qml('table.itemAtIndex(desktop.model.index(1, 0))').findChild(QQuickItem, 'statusPill').isVisible()
-        # Status words hold 4.5:1 on every row surface, and selected text on the accent, for every pair and theme.
+        # Status words and the artist hold 4.5:1 on every row surface, the playing track's tint included,
+        # and selected text on the accent, for every pair and theme.
         worst = qml('''(function() {
             let ratio = (a, b) => { let x = luminance(Qt.lighter(a, 1)), y = luminance(Qt.lighter(b, 1)); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05) }
+            let tint = Array.prototype.find.call(table.itemAtIndex(desktop.model.index(0, 0)).children, item => item.objectName === "playingTint")
+            if (!tint.visible) return 0
+            let tinted = surface => Qt.tint(surface, Qt.rgba(accent.r, accent.g, accent.b, tint.opacity))
             let worst = 99, pair = colorPair, theme = themeChoice
             for (let t of ["dark", "light", "contrast"]) for (let p of Object.keys(colorPairs)) {
                 themeChoice = t; colorPair = p
-                for (let s of ["new", "played", "opened", "got", "skip"]) for (let surface of [bg, panel, hoverSurface])
-                    worst = Math.min(worst, ratio(statusColor(s), surface))
+                for (let text of ["new", "played", "opened", "got", "skip"].map(statusColor).concat([silver]))
+                    for (let surface of [bg, panel, hoverSurface, tinted(bg), tinted(panel)])
+                        worst = Math.min(worst, ratio(text, surface))
                 worst = Math.min(worst, ratio(rowSelectionText, rowSelection))
             }
             themeChoice = theme; colorPair = pair
             return worst
         })()''')
         assert worst >= 4.5
+        # The hover shade never stacks under that tint, where it would take the words below 4.5:1.
+        bridge.receive('audio', dict(key='1', title='Track 1', playing=True, duration=180, position=3))
+        settle()
+        QTest.mouseMove(window, table.mapToScene(QPointF(x, qml('rowHeight') * 1.5)).toPoint())
+        settle()
+        assert qml('table.hoverRow') == 1
+        hovered = qml('table.itemAtIndex(desktop.model.index(1, 0))')
+        assert hovered.findChild(QQuickItem, 'playingTint').isVisible()
+        assert hovered.findChild(QQuickItem, 'hoverShade').property('opacity') == 0
+        # A refresh of the open list keeps its place; another list opens at its top.
+        tracks = [row(str(i), f'Track {i}') for i in range(60)]
+        qml('table.positionViewAtRow(59, TableView.Contain)')
+        settle()
+        bridge.receive('view', dict(title='Local', source='fixture', local=True, generation=2, rows=tracks))
+        settle()
+        assert qml('table.topRow') > 30
+        bridge.receive('view', dict(title='Other', source='other', local=True, generation=3, rows=tracks))
+        settle()
+        assert qml('table.topRow') == 0
         assert not warnings, warnings
     finally:
         shiboken6.delete(engine)
