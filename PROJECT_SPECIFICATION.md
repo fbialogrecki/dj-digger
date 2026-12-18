@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-04 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->4569<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->4573<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -73,48 +73,48 @@ text is never promoted into the map.
 | 6.1 | ↳ Runtime and dependencies | 2001–2029 |
 | 6.2 | ↳ Concurrency and lifecycle | 2030–2185 |
 | 6.3 | ↳ Local paths and environment variables | 2186–2238 |
-| 7 | Data model and persistence | 2239–2465 |
+| 7 | Data model and persistence | 2239–2469 |
 | 7.1 | ↳ Domain objects and identity | 2241–2278 |
 | 7.2 | ↳ SQLite schema and invariants | 2279–2365 |
 | 7.3 | ↳ Crate persistence and deletion | 2366–2398 |
-| 7.4 | ↳ Configuration and credential stores | 2399–2465 |
-| 8 | Public interfaces and contracts | 2466–2621 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2468–2533 |
-| 8.2 | ↳ JSON and CSV summary input | 2534–2606 |
-| 8.3 | ↳ URL-opening contract | 2607–2621 |
-| 9 | Authentication and authorization | 2622–2715 |
-| 9.1 | ↳ SoundCloud authentication | 2624–2667 |
-| 9.2 | ↳ Gate action consent | 2668–2698 |
-| 9.3 | ↳ YouTube desktop authorization | 2699–2715 |
-| 10 | External integrations | 2716–3682 |
-| 10.1 | ↳ SoundCloud API and media | 2718–2790 |
-| 10.2 | ↳ Link hubs and download gates | 2791–3003 |
-| 10.2 · block | ↳ ↳ Hypeddit | 2805–2918 |
-| 10.2 · block | ↳ ↳ ToneDen | 2920–2984 |
-| 10.2 · block | ↳ ↳ Other resolvers | 2986–2995 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 2997–3003 |
-| 10.3 | ↳ Browsers and clipboard | 3004–3539 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3540–3641 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 3642–3682 |
-| 11 | Security requirements and threat model | 3683–3963 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3685–3703 |
-| 11.2 | ↳ Secret and personal-data handling | 3704–3722 |
-| 11.3 | ↳ File and mutation safety | 3723–3750 |
-| 11.4 | ↳ Browser-extension trust boundary | 3751–3963 |
-| 12 | Privacy, lifecycle, and retention | 3964–4091 |
-| 12.1 | ↳ Data stored locally | 3966–4024 |
-| 12.2 | ↳ Data sent to third parties | 4025–4068 |
-| 12.3 | ↳ User-controlled deletion | 4069–4091 |
-| 13 | Failure behavior and current limitations | 4092–4286 |
-| 13.1 | ↳ Error isolation and reporting | 4094–4121 |
-| 13.2 | ↳ Confirmed limitations | 4122–4286 |
-| 14 | Verification, CI, and release | 4287–4530 |
-| 14.1 | ↳ Offline and live test suites | 4289–4370 |
-| 14.2 | ↳ Continuous integration and publishing | 4371–4513 |
-| 14.3 | ↳ Specification-map verification | 4514–4530 |
-| 15 | References | 4531–4569 |
-| 15.1 | ↳ Primary implementation evidence | 4533–4554 |
-| 15.2 | ↳ User and historical documentation | 4555–4569 |
+| 7.4 | ↳ Configuration and credential stores | 2399–2469 |
+| 8 | Public interfaces and contracts | 2470–2625 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2472–2537 |
+| 8.2 | ↳ JSON and CSV summary input | 2538–2610 |
+| 8.3 | ↳ URL-opening contract | 2611–2625 |
+| 9 | Authentication and authorization | 2626–2719 |
+| 9.1 | ↳ SoundCloud authentication | 2628–2671 |
+| 9.2 | ↳ Gate action consent | 2672–2702 |
+| 9.3 | ↳ YouTube desktop authorization | 2703–2719 |
+| 10 | External integrations | 2720–3686 |
+| 10.1 | ↳ SoundCloud API and media | 2722–2794 |
+| 10.2 | ↳ Link hubs and download gates | 2795–3007 |
+| 10.2 · block | ↳ ↳ Hypeddit | 2809–2922 |
+| 10.2 · block | ↳ ↳ ToneDen | 2924–2988 |
+| 10.2 · block | ↳ ↳ Other resolvers | 2990–2999 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 3001–3007 |
+| 10.3 | ↳ Browsers and clipboard | 3008–3543 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3544–3645 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 3646–3686 |
+| 11 | Security requirements and threat model | 3687–3967 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3689–3707 |
+| 11.2 | ↳ Secret and personal-data handling | 3708–3726 |
+| 11.3 | ↳ File and mutation safety | 3727–3754 |
+| 11.4 | ↳ Browser-extension trust boundary | 3755–3967 |
+| 12 | Privacy, lifecycle, and retention | 3968–4095 |
+| 12.1 | ↳ Data stored locally | 3970–4028 |
+| 12.2 | ↳ Data sent to third parties | 4029–4072 |
+| 12.3 | ↳ User-controlled deletion | 4073–4095 |
+| 13 | Failure behavior and current limitations | 4096–4290 |
+| 13.1 | ↳ Error isolation and reporting | 4098–4125 |
+| 13.2 | ↳ Confirmed limitations | 4126–4290 |
+| 14 | Verification, CI, and release | 4291–4534 |
+| 14.1 | ↳ Offline and live test suites | 4293–4374 |
+| 14.2 | ↳ Continuous integration and publishing | 4375–4517 |
+| 14.3 | ↳ Specification-map verification | 4518–4534 |
+| 15 | References | 4535–4573 |
+| 15.1 | ↳ Primary implementation evidence | 4537–4558 |
+| 15.2 | ↳ User and historical documentation | 4559–4573 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -2424,6 +2424,10 @@ fields to the current configuration. A failed save leaves memory and the running
 log as they were. A failed Preferences save shows "Could not save preferences".
 An explicit save writes the supplied values even when they equal the loaded
 defaults, and applies any supplied log level to the running logger.
+The saved numeric playback `volume` is clamped to 0–1 before conversion to float.
+Missing `gate_social_actions` and `mutual_pause` default to enabled. For either
+field, only an explicit JSON `true` enables the action when the key is present.
+A save with a non-boolean value for either field rejects the entire change.
 The default email uses the reserved `.invalid` domain. A first missing config is
 created and marks the launch as first-run. `onboarded` is true once the desktop's
 Welcome steps were finished or skipped (§3.8); only `true` is read as true. `name_asked`
