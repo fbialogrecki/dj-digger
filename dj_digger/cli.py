@@ -43,6 +43,11 @@ SUBCOMMANDS = {"dig", "open", "auth", "browser"}
 HELP_FLAGS = {"-h", "--help", "-v", "--version"}
 
 LOGGER = logging.getLogger("dj_digger")
+SUMMARY_CSV_LIMIT = (
+    "CSV export stopped. No CSV file was written or replaced. A CSV summary holds up to 8 MiB "
+    "in the final file, 20,000 link rows and 4096 characters per original cell. To export a "
+    "larger summary, run the command again with --export json and an output filename ending in .json."
+)
 
 
 def _add_shared_arguments(parser: argparse.ArgumentParser) -> None:
@@ -507,7 +512,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     except (FileNotFoundError, ValueError, RuntimeError) as exc:
         exit_status, failure = 2, type(exc).__name__
         LOGGER.exception("Command failed")
-        Console(stderr=True).print(log_safe_text(exc), markup=False)
+        text = SUMMARY_CSV_LIMIT if str(exc) == "summary_csv_limit" else log_safe_text(exc)
+        Console(stderr=True).print(text, markup=False)
     except KeyboardInterrupt:
         exit_status, failure = 130, "KeyboardInterrupt"
         LOGGER.info("Interrupted.")

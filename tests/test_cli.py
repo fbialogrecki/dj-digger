@@ -410,6 +410,30 @@ def test_cli_limited_alias_exports_slice_and_keeps_full_library(tmp_path, monkey
     assert library.load(original) == before and library.load(alias) is None
 
 
+@pytest.mark.parametrize('title', ['=' + 'ż' * 4096, 'summary_csv_limit x'], ids=['limit', 'generic'])
+def test_cli_explains_the_csv_summary_limit(tmp_path, monkeypatch, capsys, title):
+    monkeypatch.chdir(tmp_path)
+    out = tmp_path / 'out'
+    out.mkdir()
+    (out / 'out.csv').write_bytes(b'previous')
+    def collect(target, **kwargs):
+        if title.startswith('summary'):
+            raise ValueError(title)
+        return Crate(target, [Track(title=title, permalink_url='https://soundcloud.com/a/t', id=1)], 'Playlist')
+    monkeypatch.setattr('dj_digger.services.collection.dig', collect)
+
+    assert cli.main(['https://soundcloud.com/a/sets/b', '-f', 'csv', '-o', 'out/out.csv']) == 2
+    err = ' '.join(capsys.readouterr().err.split())
+    assert list(out.iterdir()) == [out / 'out.csv'] and (out / 'out.csv').read_bytes() == b'previous'
+    if title.startswith('summary'):
+        assert err == title
+        return
+    assert err == cli.SUMMARY_CSV_LIMIT
+    for part in ('8 MiB', '20,000 link rows', '4096 characters', 'No CSV file was written or replaced', '--export json', '.json'):
+        assert part in err
+    assert not any(part in err for part in ('summary_csv_limit', 'out.csv', 'ż', '[', ';'))
+
+
 @pytest.mark.parametrize(('outcome', 'line'), [
     (None, 'exit=0'),
     (ValueError('dj.person@example.com'), 'exit=2 type=ValueError'),
