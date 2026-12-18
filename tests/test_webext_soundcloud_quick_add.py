@@ -185,7 +185,7 @@ NO_MOVE_PLAIN = "Tym razem bez przeniesienia. Nic nie zostanie usunięte."
 PANEL = """(() => { const m = document.querySelector('.modal:not(.closing)'), r = m?.getBoundingClientRect();
   return !!m && getComputedStyle(m).opacity !== '0' && getComputedStyle(m).pointerEvents !== 'none'
     && r.right > 0 && r.left < innerWidth; })()"""
-NOTICE = "document.querySelector('.djd-notice span')?.textContent ?? null"
+NOTICE = "(document.querySelector('.djd-notice span')?.textContent ?? null)"
 
 
 def click(page, selector, frame=False):
