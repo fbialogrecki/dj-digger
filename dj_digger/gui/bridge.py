@@ -122,6 +122,11 @@ def repost_name(item):
     return ' – '.join(part for part in (item.get('artist'), item.get('title')) if part) or item.get('url') or item['id']
 
 
+def _current_kicks(audio, kicks):
+    return (audio.get('key') == kicks.get('key') and audio.get('playbackId') == kicks.get('playbackId')
+            and audio.get('seeks') == kicks.get('seeks'))
+
+
 class Bridge(QObject):
     event = Signal(str, object)
     changed = Signal()
@@ -289,7 +294,7 @@ class Bridge(QObject):
     nowPlaying = Property('QVariantMap', lambda self: self._now_playing, notify=nowPlayingChanged)
     # Kick levels (0-1) around the playing position, including audio decoded but
     # not yet heard: the track time of the first, seconds between them, and the
-    # levels; empty once another track loads.
+    # levels. A seek or new playback invalidates the previous packet.
     kicks = Property('QVariantMap', lambda self: self._kicks, notify=kicksChanged)
     # Stage, done and total of a playlist import while it runs; empty otherwise.
     importProgress = Property('QVariantMap', lambda self: self._import, notify=importChanged)
@@ -511,6 +516,9 @@ class Bridge(QObject):
         elif kind == 'audio':
             before = (self._audio.get('key', ''), bool(self._audio.get('playing')))
             self._audio = values
+            if self._kicks and not _current_kicks(values, self._kicks):
+                self._kicks = {}
+                self.kicksChanged.emit()
             if values.get('key', '') != self._waveform_key:
                 self._set_waveform('', [])
             if self._artwork and values.get('key', '') != self._artwork['key']:
@@ -519,9 +527,6 @@ class Bridge(QObject):
             if self._now_playing and values.get('key', '') != self._now_playing['key']:
                 self._now_playing = {}
                 self.nowPlayingChanged.emit()
-            if self._kicks and values.get('key', '') != self._kicks['key']:
-                self._kicks = {}
-                self.kicksChanged.emit()
             if before != (values.get('key', ''), bool(values.get('playing'))):
                 self.playingChanged.emit()
             self.audioChanged.emit()
@@ -565,7 +570,7 @@ class Bridge(QObject):
                 self.accountChanged.emit()
             return
         elif kind == 'kicks':
-            if values != self._kicks:
+            if _current_kicks(self._audio, values) and values != self._kicks:
                 self._kicks = values
                 self.kicksChanged.emit()
             return

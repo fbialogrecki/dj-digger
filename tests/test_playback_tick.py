@@ -63,3 +63,70 @@ def test_paused_ticker_does_not_keep_playing_cadence(remote):  # noqa: F811
             await asyncio.wait_for(idle.wait(), .12)
 
     run(remote, exercise())
+
+
+def test_identical_levels_once_per_seek_and_playback(remote):  # noqa: F811
+    async def exercise():
+        player = remote.services.player
+        packets = []
+        ticks = asyncio.Queue()
+
+        def levels():
+            ticks.put_nowait(None)
+            return 0, .01, [0., 1.]
+
+        def observe(kind, data):
+            if kind == 'kicks':
+                packets.append(data)
+
+        async def sample():
+            for _ in range(2):
+                await asyncio.wait_for(ticks.get(), 1)
+
+        remote.emit = observe
+        player.kicks = levels
+        await sample()
+        first = remote.playback_id
+        await remote.apply_seek('seek', 0)
+        await sample()
+        await remote.action_transport({'operation': 'pause'})
+        await remote.action_transport({'operation': 'play'})
+        await sample()
+        remote.playable = lambda track: track  # Keep the fixture path on reload.
+        await remote.start_queue(remote.play_queue)
+        await sample()
+        assert first != remote.playback_id
+        assert [(p['key'], p['seeks'], p['playbackId']) for p in packets] == [
+            ('1', 0, first), ('1', 1, first), ('1', 1, remote.playback_id),
+        ]
+
+    run(remote, exercise())
+
+
+def test_kicks_match_announced_playback_and_seek():
+    pytest.importorskip('PySide6.QtCore')
+    from PySide6.QtCore import QObject
+
+    from dj_digger.gui.bridge import Bridge
+
+    bridge = Bridge.__new__(Bridge)
+    QObject.__init__(bridge)
+    bridge._audio = bridge._kicks = bridge._artwork = bridge._now_playing = {}
+    bridge._waveform_key = 'a'
+    observed = []
+    bridge.audioChanged.connect(lambda: observed.append(bridge.kicks))
+
+    old = dict(key='a', playbackId='first', seeks=0)
+    levels = dict(old, start=1., step=.01, levels=[1.])
+    bridge.receive('audio', dict(old, playing=True))
+    bridge.receive('kicks', levels)
+    bridge.receive('audio', dict(old, playing=False))
+    assert observed[-1] == levels
+    for current in (dict(old, seeks=1), dict(old, playbackId='second', seeks=1)):
+        bridge.receive('audio', current)
+        assert observed[-1] == {}
+        bridge.receive('kicks', levels)
+        assert bridge.kicks == {}
+        levels = dict(levels, **current)
+        bridge.receive('kicks', levels)
+        assert bridge.kicks == levels

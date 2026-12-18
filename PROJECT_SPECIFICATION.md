@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-18 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->4983<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->4987<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -53,7 +53,7 @@ text is never promoted into the map.
 | 2 | Product purpose and execution modes | 161–224 |
 | 2.1 | ↳ Problem and product boundary | 163–189 |
 | 2.2 | ↳ Execution modes | 190–224 |
-| 3 | User-visible capabilities | 225–2054 |
+| 3 | User-visible capabilities | 225–2058 |
 | 3.1 | ↳ Track collection | 227–259 |
 | 3.2 | ↳ Link classification and exports | 260–280 |
 | 3.3 | ↳ Track statuses | 281–315 |
@@ -61,60 +61,60 @@ text is never promoted into the map.
 | 3.5 | ↳ Downloads and local-file matching | 560–739 |
 | 3.6 | ↳ Store purchase assistance | 740–919 |
 | 3.7 | ↳ Local library, analysis and audio export | 920–1250 |
-| 3.8 | ↳ Qt Quick desktop | 1251–2054 |
-| 4 | System context and data flow | 2055–2103 |
-| 4.1 | ↳ Context diagram | 2057–2084 |
-| 4.2 | ↳ Collection-to-library flow | 2085–2103 |
-| 5 | Repository layout and component ownership | 2104–2210 |
-| 5.1 | ↳ Entry, orchestration, and models | 2106–2121 |
-| 5.2 | ↳ Network and external-system adapters | 2122–2161 |
-| 5.3 | ↳ Persistence, local media, and UI | 2162–2210 |
-| 6 | Runtime architecture and environments | 2211–2454 |
-| 6.1 | ↳ Runtime and dependencies | 2213–2241 |
-| 6.2 | ↳ Concurrency and lifecycle | 2242–2401 |
-| 6.3 | ↳ Local paths and environment variables | 2402–2454 |
-| 7 | Data model and persistence | 2455–2685 |
-| 7.1 | ↳ Domain objects and identity | 2457–2494 |
-| 7.2 | ↳ SQLite schema and invariants | 2495–2581 |
-| 7.3 | ↳ Crate persistence and deletion | 2582–2614 |
-| 7.4 | ↳ Configuration and credential stores | 2615–2685 |
-| 8 | Public interfaces and contracts | 2686–2854 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2688–2753 |
-| 8.2 | ↳ JSON and CSV summary input | 2754–2839 |
-| 8.3 | ↳ URL-opening contract | 2840–2854 |
-| 9 | Authentication and authorization | 2855–2948 |
-| 9.1 | ↳ SoundCloud authentication | 2857–2900 |
-| 9.2 | ↳ Gate action consent | 2901–2931 |
-| 9.3 | ↳ YouTube desktop authorization | 2932–2948 |
-| 10 | External integrations | 2949–4043 |
-| 10.1 | ↳ SoundCloud API and media | 2951–3070 |
-| 10.2 | ↳ Link hubs and download gates | 3071–3289 |
-| 10.2 · block | ↳ ↳ Hypeddit | 3085–3204 |
-| 10.2 · block | ↳ ↳ ToneDen | 3206–3270 |
-| 10.2 · block | ↳ ↳ Other resolvers | 3272–3281 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 3283–3289 |
-| 10.3 | ↳ Browsers and clipboard | 3290–3892 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3893–3998 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 3999–4043 |
-| 11 | Security requirements and threat model | 4044–4324 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4046–4064 |
-| 11.2 | ↳ Secret and personal-data handling | 4065–4083 |
-| 11.3 | ↳ File and mutation safety | 4084–4111 |
-| 11.4 | ↳ Browser-extension trust boundary | 4112–4324 |
-| 12 | Privacy, lifecycle, and retention | 4325–4480 |
-| 12.1 | ↳ Data stored locally | 4327–4386 |
-| 12.2 | ↳ Data sent to third parties | 4387–4449 |
-| 12.3 | ↳ User-controlled deletion | 4450–4480 |
-| 13 | Failure behavior and current limitations | 4481–4675 |
-| 13.1 | ↳ Error isolation and reporting | 4483–4510 |
-| 13.2 | ↳ Confirmed limitations | 4511–4675 |
-| 14 | Verification, CI, and release | 4676–4932 |
-| 14.1 | ↳ Offline and live test suites | 4678–4772 |
-| 14.2 | ↳ Continuous integration and publishing | 4773–4915 |
-| 14.3 | ↳ Specification-map verification | 4916–4932 |
-| 15 | References | 4933–4983 |
-| 15.1 | ↳ Primary implementation evidence | 4935–4965 |
-| 15.2 | ↳ User and historical documentation | 4966–4983 |
+| 3.8 | ↳ Qt Quick desktop | 1251–2058 |
+| 4 | System context and data flow | 2059–2107 |
+| 4.1 | ↳ Context diagram | 2061–2088 |
+| 4.2 | ↳ Collection-to-library flow | 2089–2107 |
+| 5 | Repository layout and component ownership | 2108–2214 |
+| 5.1 | ↳ Entry, orchestration, and models | 2110–2125 |
+| 5.2 | ↳ Network and external-system adapters | 2126–2165 |
+| 5.3 | ↳ Persistence, local media, and UI | 2166–2214 |
+| 6 | Runtime architecture and environments | 2215–2458 |
+| 6.1 | ↳ Runtime and dependencies | 2217–2245 |
+| 6.2 | ↳ Concurrency and lifecycle | 2246–2405 |
+| 6.3 | ↳ Local paths and environment variables | 2406–2458 |
+| 7 | Data model and persistence | 2459–2689 |
+| 7.1 | ↳ Domain objects and identity | 2461–2498 |
+| 7.2 | ↳ SQLite schema and invariants | 2499–2585 |
+| 7.3 | ↳ Crate persistence and deletion | 2586–2618 |
+| 7.4 | ↳ Configuration and credential stores | 2619–2689 |
+| 8 | Public interfaces and contracts | 2690–2858 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2692–2757 |
+| 8.2 | ↳ JSON and CSV summary input | 2758–2843 |
+| 8.3 | ↳ URL-opening contract | 2844–2858 |
+| 9 | Authentication and authorization | 2859–2952 |
+| 9.1 | ↳ SoundCloud authentication | 2861–2904 |
+| 9.2 | ↳ Gate action consent | 2905–2935 |
+| 9.3 | ↳ YouTube desktop authorization | 2936–2952 |
+| 10 | External integrations | 2953–4047 |
+| 10.1 | ↳ SoundCloud API and media | 2955–3074 |
+| 10.2 | ↳ Link hubs and download gates | 3075–3293 |
+| 10.2 · block | ↳ ↳ Hypeddit | 3089–3208 |
+| 10.2 · block | ↳ ↳ ToneDen | 3210–3274 |
+| 10.2 · block | ↳ ↳ Other resolvers | 3276–3285 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 3287–3293 |
+| 10.3 | ↳ Browsers and clipboard | 3294–3896 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3897–4002 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 4003–4047 |
+| 11 | Security requirements and threat model | 4048–4328 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4050–4068 |
+| 11.2 | ↳ Secret and personal-data handling | 4069–4087 |
+| 11.3 | ↳ File and mutation safety | 4088–4115 |
+| 11.4 | ↳ Browser-extension trust boundary | 4116–4328 |
+| 12 | Privacy, lifecycle, and retention | 4329–4484 |
+| 12.1 | ↳ Data stored locally | 4331–4390 |
+| 12.2 | ↳ Data sent to third parties | 4391–4453 |
+| 12.3 | ↳ User-controlled deletion | 4454–4484 |
+| 13 | Failure behavior and current limitations | 4485–4679 |
+| 13.1 | ↳ Error isolation and reporting | 4487–4514 |
+| 13.2 | ↳ Confirmed limitations | 4515–4679 |
+| 14 | Verification, CI, and release | 4680–4936 |
+| 14.1 | ↳ Offline and live test suites | 4682–4776 |
+| 14.2 | ↳ Continuous integration and publishing | 4777–4919 |
+| 14.3 | ↳ Specification-map verification | 4920–4936 |
+| 15 | References | 4937–4987 |
+| 15.1 | ↳ Primary implementation evidence | 4939–4969 |
+| 15.2 | ↳ User and historical documentation | 4970–4987 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -1264,10 +1264,14 @@ playhead in the foreground colour is placed at subpixel precision.
 When a loaded track is paused or has ended, the backend checks playback every
 500 ms. A confirmed start, including resume or automatic advance, wakes the
 ticker immediately, as does shutdown. While a track plays, a 25 ms backend tick sends a
-small audio snapshot and, when it differs from the last one sent, a `kicks` event (key, start, step, levels) containing the
+small audio snapshot and, when it differs from the last one sent, a `kicks` event (key, playbackId, seeks, start, step, levels) containing the
 kick levels around the device position, including those decoded but not yet heard. The snapshot carries `heard`, the
 track time reaching the speaker (`Player.heard()`), `at`, the epoch time it was taken, and `seeks`, how many seeks
-the backend has served. Table cells and transport state bind to the
+the backend has served. Both events carry the same `playbackId`, renewed when
+playback starts afresh even for the same key. The bridge clears levels before
+announcing a new key, playback ID or seek count and accepts levels only for the
+current combination. Identical levels are sent again after a seek or a new
+playback. Pause and resume alone retain them. Table cells and transport state bind to the
 bridge's `audioKey` and `playing`, which change only when the track or play state does, and the waveform bar levels
 and band shares (`waveformColumns`, read from the waveform the bridge holds) follow the bar count (one per 3 px)
 during resizing. The canvases repaint at the current width with horizontal edges snapped to device pixels and nearest filtering.

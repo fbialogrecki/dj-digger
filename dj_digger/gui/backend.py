@@ -3058,7 +3058,8 @@ class Backend(ProviderImports, StoreSearch):
         # so the window can run its clock from there without the delivery delay.
         # ``seeks`` counts the seeks served, so the window tells a jump from a late snapshot.
         snapshot = dict(key=p.loaded.track.key, title=p.loaded.track.label, playing=p.playing, position=p.position,
-                        duration=p.duration, heard=p.heard(), at=time.time(), seeks=self.seeks) if p.loaded else {}
+                        duration=p.duration, heard=p.heard(), at=time.time(), seeks=self.seeks,
+                        playbackId=self.playback_id) if p.loaded else {}
         self.send('audio', snapshot)
         self.publish_browser()
         return snapshot
@@ -3280,7 +3281,8 @@ class Backend(ProviderImports, StoreSearch):
                     # Kick levels come from decoded audio before the device takes it,
                     # so they reach the window ahead of the speakers.
                     start, step, levels = p.kicks()
-                    kicks = dict(key=snapshot['key'], start=start, step=step, levels=levels)
+                    kicks = dict(key=snapshot['key'], playbackId=snapshot['playbackId'], seeks=snapshot['seeks'],
+                                 start=start, step=step, levels=levels)
                     # Forty ticks a second; only new levels are worth crossing to the window.
                     if kicks != sent_kicks:
                         sent_kicks = kicks
