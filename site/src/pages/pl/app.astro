@@ -74,14 +74,14 @@ const description =
   </Track>
 
   <Track id="decide" title="Decyzje" heading="Skrzynki, które pamiętają, co już masz, a co odpada">
-    <p class="lede">Każdy utwór zachowuje swój status: Mam, odtworzony i otwarty idą za nim na każdą playlistę, a pominięty obowiązuje tylko na playliście, na której go oznaczysz.</p>
+    <p class="lede">Każdy utwór zachowuje swój status. Mam, odtworzony i otwarty idą za nim na każdą playlistę, a pominięty obowiązuje tylko na playliście, na której go oznaczysz.</p>
     <Shot
       src={decisions}
       full={decisionsWindow}
       alt="Tabela utworów z otwartym filtrem statusu, z opcjami Wszystkie statusy, Nieobsłużone, Nowy, Otwarte, Posiadane i Pominięte. Kolumna Status pokazuje Mam, Mam, Odtworzony, Mam, Otwarty i Nowy obok Nightglass, Coral Engine, Sable Fern, Tidewell, Ostra Lumen i Pale Circuit; nad tabelą przyciski sklepów, takie jak Bandcamp 4 i Beatport 3."
     />
     <ul class="ticks">
-      <li>Skanuje Twoje foldery z muzyką: pewne dopasowanie wykonawcy i tytułu dostaje status Mam i gra z dysku; plik utworu możesz też wskazać ręcznie</li>
+      <li>Skanuje Twoje foldery z muzyką i przy pewnym dopasowaniu wykonawcy i tytułu daje utworowi status Mam, więc gra on z dysku, a plik utworu możesz też wskazać ręcznie</li>
       <li><kbd>H</kbd> pokazuje tylko utwory do obsłużenia, a potem znowu wszystko</li>
       <li>Filtruj po statusie, sklepie, gatunku i nie tylko</li>
     </ul>
@@ -120,6 +120,16 @@ const description =
         aplikacji. Kroki społecznościowe zależą od opcji <em>Zezwalaj na działania społecznościowe</em> w Ustawieniach,
         domyślnie włączonej; wyłącz ją, a takie bramki zostaną dla Ciebie do zrobienia ręcznie.
       </p>
+      <p class="copy">
+        Krok bramki może zostawić repost na Twoim koncie SoundCloud. Gdy aplikacja jest zalogowana do SoundCloud,
+        zaznacz utwory i wybierz „Cofnij reposty…” w menu utworu. Aplikacja pokaże te, które masz w repostach, i cofnie
+        tylko reposty, które zaznaczysz. Utworów bez publicznego linku nie da się zaznaczyć. Po pobieraniu aplikacja
+        może też pokazać reposty, które pojawiły się w międzyczasie. Żaden nie jest zaznaczony za Ciebie, bo żadna
+        bramka nie potwierdza, które reposty zrobiła, a część może być Twoja. Reposty sprzed pobierania zostają. Potem
+        aplikacja ponownie sprawdza SoundCloud i wymienia każdy utwór, którego nie mogła potwierdzić. Jeśli nie może
+        sprawdzić Twoich repostów, może otworzyć utwory na SoundCloud. Samo otwarcie strony zostawia repost na miejscu,
+        a cofasz go tam samodzielnie.
+      </p>
       <p class="manual"><strong>Zostaje po Twojej stronie</strong> CAPTCHA, logowanie u dostawców i pierwsze zgody. Aplikacja najpierw pyta, a okno przeglądarki otwiera się tylko wtedy, gdy tak wybierzesz.</p>
       <Shot
         src={gates}
@@ -153,7 +163,7 @@ const description =
       <p class="copy">
         Przeglądaj foldery obok playlist i twórz z nich lokalne playlisty. BPM i tonacja są szacowane na Twoim
         komputerze, w ustawionym przez Ciebie zakresie BPM i w zapisie Camelot lub klasycznym, i można je poprawić
-        ręcznie; analiza nigdy nie zapisuje tagów audio ani danych rekordbox. WAV, AIFF, FLAC, MP3, AAC i M4A.
+        ręcznie. Analiza nigdy nie zapisuje tagów audio ani danych rekordbox. WAV, AIFF, FLAC, MP3, AAC i M4A.
       </p>
       <p class="copy"><a href="/guides/organize-downloaded-dj-tracks/" hreflang="en">Jak uporządkować pobrane utwory do setów (po angielsku)</a></p>
       <Shot
@@ -168,9 +178,9 @@ const description =
       <p class="copy">
         Zaznacz decki, na których pliki mają grać, a aplikacja wybierze najlepszy format, który wszystkie odczytają:
         FLAC, gdy czyta go każdy wybrany deck, a w przeciwnym razie WAV, z najwyższą głębią bitową i częstotliwością
-        próbkowania, które obsługują wszystkie. Pliki, które decki już odtwarzają, są kopiowane bez zmian; tylko reszta
-        jest konwertowana, do nowego folderu nazwanego jak playlista lub folder. „Wznów przerwany eksport…” kończy
-        eksport, który został przerwany.
+        próbkowania, które obsługują wszystkie. Pliki, które decki już odtwarzają, są kopiowane bez zmian, a
+        konwertowana jest tylko reszta. Wszystko trafia do nowego folderu nazwanego jak playlista lub folder. „Wznów
+        przerwany eksport…” kończy eksport, który został przerwany.
       </p>
       <p class="manual"><strong>Gdzie to się kończy</strong> Reguły pochodzą z instrukcji każdego decka: to zgodność plików audio, a nie testy sprzętu ani eksport do rekordbox. Nigdy nie podnosi częstotliwości próbkowania i nigdy nie formatuje dysku.</p>
       <p class="copy"><a href="/guides/flac-vs-wav-for-djs/" hreflang="en">Jak wybrać FLAC lub WAV do swoich odtwarzaczy (po angielsku)</a></p>

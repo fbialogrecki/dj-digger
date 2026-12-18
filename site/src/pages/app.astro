@@ -74,14 +74,14 @@ const description =
   </Track>
 
   <Track id="decide" title="Decide" heading="Crates that remember what you got and skipped">
-    <p class="lede">Every track keeps its status: got, played and opened follow it into every playlist, a skip stays in the playlist where you made it.</p>
+    <p class="lede">Every track keeps its status. Got, played and opened follow it into every playlist, and a skip stays in the playlist where you made it.</p>
     <Shot
       src={decisions}
       full={decisionsWindow}
       alt="The track table with its status filter open, offering All statuses, Unhandled, New, Opened, Owned and Skipped. The Status column reads Got, Got, Played, Got, Opened and New beside Nightglass, Coral Engine, Sable Fern, Tidewell, Ostra Lumen and Pale Circuit; above the table, store pills such as Bandcamp 4 and Beatport 3."
     />
     <ul class="ticks">
-      <li>Scans your music folders: a confident artist-and-title match is marked got and plays from disk; you can also choose a track's file by hand</li>
+      <li>Scans your music folders and marks a confident artist-and-title match got so it plays from disk, and you can also choose a track's file by hand</li>
       <li><kbd>H</kbd> shows only the tracks still to handle, and everything again</li>
       <li>Filter by status, store, genre and more</li>
     </ul>
@@ -119,6 +119,15 @@ const description =
         app. Social steps follow <em>Allow social actions</em> in Settings, on by default; switch it off and those
         gates stay manual.
       </p>
+      <p class="copy">
+        A gate step can leave a repost on your SoundCloud account. Once the app is signed in to SoundCloud, select
+        tracks and choose <strong>Undo reposts…</strong> in the track menu. The app lists the ones you have reposted,
+        and only the reposts you tick are undone. Tracks without a public link cannot be ticked. After downloads the app
+        can also list reposts that appeared in the meantime. None of them is ticked for you, because no gate confirms
+        which reposts it made and some may be your own. Reposts from before the downloads stay. Afterwards the app
+        checks SoundCloud again and names any track it could not confirm. If it cannot check your reposts, it can open
+        the tracks on SoundCloud instead. Opening a page leaves the repost in place, and you undo it there yourself.
+      </p>
       <p class="manual"><strong>Stays with you</strong> CAPTCHAs, provider sign-ins and first approvals. The app asks first, and a browser window opens only if you choose to.</p>
       <Shot
         src={gates}
@@ -150,8 +159,8 @@ const description =
       <h3>Your local library</h3>
       <p class="copy">
         Browse folders beside your playlists and build local playlists from them. BPM and key are estimated on your
-        computer, within the BPM range you set and in Camelot or classic notation, and can be corrected by hand;
-        analysis never writes audio tags or rekordbox data. WAV, AIFF, FLAC, MP3, AAC and M4A.
+        computer, within the BPM range you set and in Camelot or classic notation, and can be corrected by hand.
+        Analysis never writes audio tags or rekordbox data. WAV, AIFF, FLAC, MP3, AAC and M4A.
       </p>
       <p class="copy"><a href="/guides/organize-downloaded-dj-tracks/">How to organize downloaded DJ tracks</a></p>
       <Shot
@@ -166,8 +175,8 @@ const description =
       <p class="copy">
         Tick the decks the files must play on and the app picks the best format they all read: FLAC when every chosen
         deck reads it, otherwise WAV, at the highest bit depth and sample rate they share. Files the decks already play
-        are copied as they are; only the rest are converted, into a new folder named after the playlist or folder.
-        <strong>Resume interrupted export…</strong> finishes one that was cut short.
+        are copied as they are and only the rest are converted. Everything goes into a new folder named after the
+        playlist or folder. <strong>Resume interrupted export…</strong> finishes one that was cut short.
       </p>
       <p class="manual"><strong>Where it stops</strong> The rules come from each deck's manual: this is audio-file compatibility, not hardware testing or a rekordbox export. It never upsamples and never formats a drive.</p>
       <p class="copy"><a href="/guides/flac-vs-wav-for-djs/">Choosing FLAC or WAV for your decks</a></p>

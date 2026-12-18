@@ -74,14 +74,14 @@ const description =
   </Track>
 
   <Track id="decide" title="Decidir" heading="Cajas que recuerdan lo que tienes y lo que descartaste">
-    <p class="lede">Cada pista conserva su estado: la tengo, reproducida y abierta la acompañan a todas las playlists; omitida se queda en la playlist donde la marcaste.</p>
+    <p class="lede">Cada pista conserva su estado. La tengo, reproducida y abierta la acompañan a todas las playlists, y omitida se queda en la playlist donde la marcaste.</p>
     <Shot
       src={decisions}
       full={decisionsWindow}
       alt="La tabla de pistas con su filtro de estado abierto, que ofrece Todos los estados, Sin gestionar, Nueva, Abiertas, Conseguidas y Omitidas. La columna Estado indica La tengo, La tengo, Reproducida, La tengo, Abierta y Nueva junto a Nightglass, Coral Engine, Sable Fern, Tidewell, Ostra Lumen y Pale Circuit; sobre la tabla, píldoras de tiendas como Bandcamp 4 y Beatport 3."
     />
     <ul class="ticks">
-      <li>Escanea tus carpetas de música: una coincidencia segura de artista y título se marca como conseguida y suena desde el disco; también puedes elegir a mano el archivo de una pista</li>
+      <li>Escanea tus carpetas de música y marca como conseguida una coincidencia segura de artista y título, que así suena desde el disco, y también puedes elegir a mano el archivo de una pista</li>
       <li><kbd>H</kbd> muestra solo las pistas sin gestionar, y de nuevo todas</li>
       <li>Filtra por estado, tienda, género y más</li>
     </ul>
@@ -121,6 +121,16 @@ const description =
         archivo llega a la app. Los pasos sociales dependen de <em>Permitir acciones sociales</em> en Ajustes, activado
         por defecto; si lo desactivas, esos gates quedan en tus manos.
       </p>
+      <p class="copy">
+        Un paso de un gate puede dejar un repost en tu cuenta de SoundCloud. Con la sesión de SoundCloud iniciada en la
+        app, selecciona pistas y elige «Deshacer reposts…» en el menú de la pista. La app muestra las que has reposteado
+        y solo deshace los reposts que marques. Las pistas sin enlace público no se pueden marcar. Después de las
+        descargas, la app también puede mostrar los reposts que aparecieron mientras tanto. Ninguno viene marcado,
+        porque ningún gate confirma qué reposts hizo y algunos pueden ser tuyos. Los reposts anteriores a las descargas
+        se quedan. Después la app vuelve a comprobar SoundCloud y nombra cada pista que no pudo confirmar. Si no puede
+        comprobar tus reposts, puede abrir las pistas en SoundCloud. Abrir una página deja el repost como está, y lo
+        deshaces tú allí.
+      </p>
       <p class="manual"><strong>Queda en tus manos</strong> Los CAPTCHA, los inicios de sesión en los proveedores y las primeras aprobaciones. La app pregunta antes, y una ventana del navegador solo se abre si tú lo eliges.</p>
       <Shot
         src={gates}
@@ -154,7 +164,7 @@ const description =
       <p class="copy">
         Explora carpetas junto a tus playlists y crea playlists locales a partir de ellas. El BPM y la tonalidad se
         estiman en tu equipo, dentro del rango de BPM que fijes y en notación Camelot o clásica, y puedes corregirlos a
-        mano; el análisis nunca escribe etiquetas de audio ni datos de rekordbox. WAV, AIFF, FLAC, MP3, AAC y M4A.
+        mano. El análisis nunca escribe etiquetas de audio ni datos de rekordbox. WAV, AIFF, FLAC, MP3, AAC y M4A.
       </p>
       <p class="copy"><a href="/guides/organize-downloaded-dj-tracks/" hreflang="en">Cómo organizar las pistas descargadas para tus sesiones (en inglés)</a></p>
       <Shot
@@ -169,9 +179,9 @@ const description =
       <p class="copy">
         Marca los decks en los que deben sonar los archivos y la app elige el mejor formato que leen todos: FLAC cuando
         todos los decks elegidos lo leen, si no WAV, con la mayor profundidad de bits y frecuencia de muestreo que
-        compartan. Los archivos que los decks ya reproducen se copian tal cual; solo el resto se convierte, en una
-        carpeta nueva con el nombre de la playlist o de la carpeta. «Reanudar exportación interrumpida…» termina una que
-        se cortó.
+        compartan. Los archivos que los decks ya reproducen se copian tal cual y solo el resto se convierte. Todo va a
+        una carpeta nueva con el nombre de la playlist o de la carpeta. «Reanudar exportación interrumpida…» termina una
+        que se cortó.
       </p>
       <p class="manual"><strong>Dónde se detiene</strong> Las reglas salen del manual de cada deck: es compatibilidad de archivos de audio, no pruebas en hardware ni una exportación de rekordbox. Nunca sube la frecuencia de muestreo y nunca formatea una unidad.</p>
       <p class="copy"><a href="/guides/flac-vs-wav-for-djs/" hreflang="en">Cómo elegir entre FLAC y WAV para tus reproductores (en inglés)</a></p>

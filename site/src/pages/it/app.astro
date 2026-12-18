@@ -74,14 +74,14 @@ const description =
   </Track>
 
   <Track id="decide" title="Decidi" heading="Crate che ricordano cosa hai e cosa hai scartato">
-    <p class="lede">Ogni brano conserva il suo stato: ce l'ho, ascoltato e aperto lo seguono in ogni playlist, saltato resta nella playlist in cui l'hai segnato.</p>
+    <p class="lede">Ogni brano conserva il suo stato. Ce l'ho, ascoltato e aperto lo seguono in ogni playlist, e saltato resta nella playlist in cui l'hai segnato.</p>
     <Shot
       src={decisions}
       full={decisionsWindow}
       alt="La tabella dei brani con il filtro di stato aperto, che offre «Tutti gli stati», «Non gestiti», «Nuovo», «Aperti», «Posseduti» e «Saltati». La colonna Stato riporta «Ce l'ho», «Ce l'ho», «Ascoltato», «Ce l'ho», «Aperto» e «Nuovo» accanto a Nightglass, Coral Engine, Sable Fern, Tidewell, Ostra Lumen e Pale Circuit; sopra la tabella, i filtri degli store come Bandcamp 4 e Beatport 3."
     />
     <ul class="ticks">
-      <li>Scansiona le tue cartelle musicali: una corrispondenza sicura di artista e titolo viene segnata come posseduta e suona dal disco; puoi anche scegliere a mano il file di un brano</li>
+      <li>Scansiona le tue cartelle musicali e segna come posseduta una corrispondenza sicura di artista e titolo, che così suona dal disco, e puoi anche scegliere a mano il file di un brano</li>
       <li><kbd>H</kbd> mostra solo i brani ancora da gestire, e poi di nuovo tutti</li>
       <li>Filtra per stato, store, genere e altro</li>
     </ul>
@@ -121,6 +121,15 @@ const description =
         arriva nell'app. I passaggi social seguono <em>Consenti azioni social</em> nelle Impostazioni, attivo di
         default; se lo disattivi, quei gate restano manuali.
       </p>
+      <p class="copy">
+        Un passaggio di un gate può lasciare un repost sul tuo account SoundCloud. Con l'app collegata a SoundCloud,
+        seleziona i brani e scegli «Annulla i repost…» nel menu del brano. L'app elenca quelli che hai ripostato e
+        annulla solo i repost che spunti. I brani senza link pubblico non si possono spuntare. Dopo i download l'app può
+        anche elencare i repost comparsi nel frattempo. Nessuno è spuntato al posto tuo, perché nessun gate conferma
+        quali repost ha fatto e alcuni potrebbero essere tuoi. I repost precedenti ai download restano. Poi l'app
+        ricontrolla SoundCloud e nomina ogni brano che non ha potuto confermare. Se non riesce a controllare i tuoi
+        repost, può aprire i brani su SoundCloud. Aprire una pagina lascia il repost dov'è, e lo annulli tu lì.
+      </p>
       <p class="manual"><strong>Resta a te</strong> CAPTCHA, accessi ai provider e prime approvazioni. L'app chiede prima, e una finestra del browser si apre solo se lo scegli tu.</p>
       <Shot
         src={gates}
@@ -153,7 +162,7 @@ const description =
       <p class="copy">
         Sfoglia le cartelle accanto alle tue playlist e crea da esse playlist locali. BPM e tonalità vengono stimati sul
         tuo computer, nell'intervallo di BPM che imposti e in notazione Camelot o classica, e si possono correggere a
-        mano; l'analisi non scrive mai tag audio né dati rekordbox. WAV, AIFF, FLAC, MP3, AAC e M4A.
+        mano. L'analisi non scrive mai tag audio né dati rekordbox. WAV, AIFF, FLAC, MP3, AAC e M4A.
       </p>
       <p class="copy"><a href="/guides/organize-downloaded-dj-tracks/" hreflang="en">Come organizzare le tracce scaricate per i tuoi set (in inglese)</a></p>
       <Shot
@@ -168,9 +177,9 @@ const description =
       <p class="copy">
         Spunta i deck su cui i file devono suonare e l'app sceglie il formato migliore che leggono tutti: FLAC se ogni
         deck scelto lo legge, altrimenti WAV, alla profondità di bit e frequenza di campionamento più alte che hanno in
-        comune. I file che i deck già riproducono vengono copiati così come sono; solo gli altri vengono convertiti, in
-        una nuova cartella con il nome della playlist o della cartella. «Riprendi esportazione interrotta…» completa
-        un'esportazione rimasta a metà.
+        comune. I file che i deck già riproducono vengono copiati così come sono e solo gli altri vengono convertiti.
+        Tutto finisce in una nuova cartella con il nome della playlist o della cartella. «Riprendi esportazione
+        interrotta…» completa un'esportazione rimasta a metà.
       </p>
       <p class="manual"><strong>Dove si ferma</strong> Le regole vengono dal manuale di ogni deck: è compatibilità dei file audio, non un test sull'hardware né un'esportazione rekordbox. Non fa mai upsampling e non formatta mai un drive.</p>
       <p class="copy"><a href="/guides/flac-vs-wav-for-djs/" hreflang="en">Come scegliere tra FLAC e WAV per i tuoi lettori (in inglese)</a></p>

@@ -6,13 +6,14 @@ export const GET = ({ site }) => {
   return new Response(
     `# dj-digger
 
-> dj-digger is a free, open-source (Apache 2.0), local-first crate-digging app for DJs on Windows, macOS and Linux. It imports whole SoundCloud playlists, likes, reposts and artist profiles into a library you can audition, remembers which tracks you got or skipped, and finds where to buy each track (Bandcamp, Beatport, Traxsource, Juno Download, Apple, record shops) or download it free through gates such as Hypeddit, GateRush and Droploud. It also imports Spotify, TIDAL, YouTube and YouTube Music playlists from CSV files; those tracks play only from a linked local file. It runs on your computer: no account, no dj-digger server.
+> dj-digger is a free, open-source (Apache 2.0), local-first crate-digging app for DJs on Windows, macOS and Linux. It imports whole SoundCloud playlists, likes, reposts and artist profiles into a library you can audition, remembers which tracks you got or skipped, and finds where to buy each track (Bandcamp, Beatport, Traxsource, Juno Download, Apple, record shops) or download it free through gates such as Hypeddit, GateRush and Droploud. It also imports Spotify, TIDAL, YouTube and YouTube Music playlists from CSV files, and those tracks play only from a linked local file. It runs on your computer: no account, no dj-digger server.
 
 The Python package is \`dj-sc-digger\`; the unrelated PyPI package named "dj-digger" is not this project.
 
 - Current version: ${version}. Windows 10 (1809 or newer) and 11, macOS 15 or newer (Apple Silicon and Intel), Linux.
 - The browser extension for Chrome, Edge and Brave finishes download gates, looks tracks up on Bandcamp and Beatport for the app, and adds tracks to Bandcamp and Beatport carts in the user's own browser. Its toolbar panel controls the app's player or a SoundCloud tab. It never checks out or pays and talks only to the app on the same computer.
 - BPM and key are estimated on the computer. Local files: WAV, AIFF, FLAC, MP3, AAC and M4A; it exports copies in a format the chosen DJ decks read (FLAC or WAV). Never writes audio tags or rekordbox data.
+- Undo reposts… in the desktop undoes only the SoundCloud reposts the user ticks after signing in, and opening a track page leaves a repost in place.
 
 ## Pages
 

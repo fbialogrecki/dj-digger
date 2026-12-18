@@ -108,7 +108,7 @@
   },
   "flow": {
     "title": "Adónde van los datos de la extensión",
-    "desc": "Un recuadro, tu equipo, contiene la app de escritorio dj-digger y tu navegador con la extensión dj-digger. La app y la extensión se comunican por mensajería nativa, su único canal. En el navegador, la extensión trabaja en las pestañas que abrió para la app; en las pestañas de SoundCloud que abriste tú añade sus botones de importación y una forma de onda, y lee y controla el reproductor para su panel. Las flechas salen del recuadro solo desde las pestañas que abrió, hacia los seis sitios donde trabaja: Hypeddit, GateRush, Droploud, Bandcamp, Beatport y SoundCloud. El panel también carga desde SoundCloud la portada de una pista de SoundCloud. Fuera hay un recuadro para el desarrollador sin ninguna flecha: no se le envía nada.",
+    "desc": "Un recuadro, tu equipo, contiene la app de escritorio dj-digger y tu navegador con la extensión dj-digger. La app y la extensión se comunican por mensajería nativa, su único canal. En el navegador, la extensión trabaja en las pestañas que abrió para la app. En las pestañas de SoundCloud que abriste tú añade sus botones de importación y una forma de onda, y lee y controla el reproductor para su panel. Las flechas salen del recuadro solo desde las pestañas que abrió y apuntan a los seis sitios donde trabaja, que son Hypeddit, GateRush, Droploud, Bandcamp, Beatport y SoundCloud. El panel también carga desde SoundCloud la portada de una pista de SoundCloud. Fuera hay un recuadro para el desarrollador sin ninguna flecha, porque no se le envía nada.",
     "computer": "Tu equipo",
     "app": "App dj-digger",
     "appNote": "envía pasos al navegador",

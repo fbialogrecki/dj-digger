@@ -74,14 +74,14 @@ const description =
   </Track>
 
   <Track id="decide" title="Décider" heading="Des crates qui retiennent ce que vous avez et ce que vous avez écarté">
-    <p class="lede">Chaque morceau garde son statut : je l'ai, écouté et ouvert le suivent dans toutes les playlists, passé reste dans la playlist où vous l'avez marqué.</p>
+    <p class="lede">Chaque morceau garde son statut. Je l'ai, écouté et ouvert le suivent dans toutes les playlists, et passé reste dans la playlist où vous l'avez marqué.</p>
     <Shot
       src={decisions}
       full={decisionsWindow}
       alt="Le tableau des morceaux avec son filtre de statut ouvert, qui propose Tous les statuts, Non traités, Nouveau, Ouverts, Possédés et Passés. La colonne Statut indique Je l'ai, Je l'ai, Écouté, Je l'ai, Ouvert et Nouveau à côté de Nightglass, Coral Engine, Sable Fern, Tidewell, Ostra Lumen et Pale Circuit ; au-dessus du tableau, des pastilles de boutiques comme Bandcamp 4 et Beatport 3."
     />
     <ul class="ticks">
-      <li>Analyse vos dossiers de musique : une correspondance sûre sur l'artiste et le titre est marquée comme possédée et se lit depuis le disque ; vous pouvez aussi choisir à la main le fichier d'un morceau</li>
+      <li>Analyse vos dossiers de musique et marque comme possédée une correspondance sûre sur l'artiste et le titre, qui se lit alors depuis le disque, et vous pouvez aussi choisir à la main le fichier d'un morceau</li>
       <li><kbd>H</kbd> n'affiche que les morceaux encore à traiter, puis tout à nouveau</li>
       <li>Filtrez par statut, boutique, genre et plus encore</li>
     </ul>
@@ -122,6 +122,17 @@ const description =
         le fichier arrive dans l'application. Les étapes sociales suivent <em>Autoriser les actions sociales</em> dans les
         Paramètres, activé par défaut ; désactivez-le et ces gates restent manuels.
       </p>
+      <p class="copy">
+        Une étape de gate peut laisser un repost sur votre compte SoundCloud. Une fois l'application connectée à
+        SoundCloud, sélectionnez des morceaux et choisissez « Annuler les reposts… » dans le menu du morceau. Elle liste
+        ceux que vous avez repostés et n'annule que les reposts que vous cochez. Les morceaux sans lien public ne
+        peuvent pas être cochés. Après des téléchargements, l'application peut aussi lister les reposts apparus
+        entre-temps. Aucun n'est coché pour vous, car aucun gate ne confirme quels reposts il a faits et certains
+        peuvent être les vôtres. Les reposts antérieurs aux téléchargements restent. Ensuite l'application vérifie de
+        nouveau SoundCloud et nomme chaque morceau qu'elle n'a pas pu confirmer. Si elle ne peut pas vérifier vos
+        reposts, elle peut ouvrir les morceaux sur SoundCloud. Ouvrir une page laisse le repost en place, et c'est à
+        vous de l'annuler là-bas.
+      </p>
       <p class="manual"><strong>Reste entre vos mains</strong> Les CAPTCHA, les connexions aux fournisseurs et les premières autorisations. L'application demande d'abord, et une fenêtre de navigateur ne s'ouvre que si vous le choisissez.</p>
       <Shot
         src={gates}
@@ -155,7 +166,7 @@ const description =
       <p class="copy">
         Parcourez vos dossiers à côté de vos playlists et créez-en des playlists locales. Le BPM et la tonalité sont
         estimés sur votre ordinateur, dans la plage de BPM que vous fixez et en notation Camelot ou classique, et se
-        corrigent à la main ; l'analyse n'écrit jamais de tags audio ni de données rekordbox. WAV, AIFF, FLAC, MP3, AAC
+        corrigent à la main. L'analyse n'écrit jamais de tags audio ni de données rekordbox. WAV, AIFF, FLAC, MP3, AAC
         et M4A.
       </p>
       <p class="copy"><a href="/guides/organize-downloaded-dj-tracks/" hreflang="en">Organiser ses morceaux téléchargés pour un set (en anglais)</a></p>
@@ -172,8 +183,8 @@ const description =
         Cochez les platines sur lesquelles les fichiers doivent être lus et l'application choisit le meilleur format
         qu'elles lisent toutes : FLAC quand chaque platine choisie le lit, sinon WAV, à la plus haute profondeur de bits
         et fréquence d'échantillonnage qu'elles partagent. Les fichiers que les platines lisent déjà sont copiés tels
-        quels ; seuls les autres sont convertis, dans un nouveau dossier au nom de la playlist ou du dossier.
-        « Reprendre l'export interrompu… » termine un export coupé en route.
+        quels et seuls les autres sont convertis. Tout va dans un nouveau dossier au nom de la playlist ou du dossier. «
+        Reprendre l'export interrompu… » termine un export coupé en route.
       </p>
       <p class="manual"><strong>Ses limites</strong> Les règles viennent du manuel de chaque platine : il s'agit de compatibilité des fichiers audio, pas de tests sur le matériel ni d'un export rekordbox. L'export ne suréchantillonne jamais et ne formate jamais de disque.</p>
       <p class="copy"><a href="/guides/flac-vs-wav-for-djs/" hreflang="en">Choisir entre FLAC et WAV pour ses platines (en anglais)</a></p>
