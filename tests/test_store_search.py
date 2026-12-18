@@ -367,3 +367,12 @@ def test_conflicting_prefix_invalidates_an_old_automatic_choice_only(db, browser
     service.decide(db, *pair, candidate)
     service.apply_decisions([track], service.decisions(db, [track]))
     assert track.store_links == ((BP, "manual"),)
+
+
+def test_overlay_reuses_only_unchanged_validated_products():
+    item = service.Candidate("beatport", BP, "Orbit", "Supra", "Original Mix")
+    assert service._validated("beatport", item) is item
+    dirty = replace(item, url=BP + "/", artwork="https://other.invalid/image.jpg")
+    assert service._validated("beatport", dirty) == item
+    with pytest.raises(ValueError):
+        service._validated("beatport", replace(item, url=BC))

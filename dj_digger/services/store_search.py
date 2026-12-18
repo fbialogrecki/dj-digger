@@ -29,8 +29,12 @@ def _validated(store, item):
     if (item.store != store or not item.title.strip() or item.duration < 0
             or max(map(len, (item.title, item.artist, item.version, item.isrc))) > 500):
         raise ValueError
-    return replace(item, url=product_url(store, item.url), artwork=artwork_url(item.artwork),
-                   version=item.version or _search_identity(item.title, "")[1])
+    url = product_url(store, item.url)
+    artwork = artwork_url(item.artwork)
+    version = item.version or _search_identity(item.title, "")[1]
+    if url == item.url and artwork == item.artwork and version == item.version:
+        return item
+    return replace(item, url=url, artwork=artwork, version=version)
 
 
 def _occurrences(tracks):
