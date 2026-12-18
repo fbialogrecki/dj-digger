@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-04 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->4614<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->4619<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -86,35 +86,35 @@ text is never promoted into the map.
 | 9.1 | ↳ SoundCloud authentication | 2663–2706 |
 | 9.2 | ↳ Gate action consent | 2707–2737 |
 | 9.3 | ↳ YouTube desktop authorization | 2738–2754 |
-| 10 | External integrations | 2755–3721 |
+| 10 | External integrations | 2755–3726 |
 | 10.1 | ↳ SoundCloud API and media | 2757–2829 |
 | 10.2 | ↳ Link hubs and download gates | 2830–3042 |
 | 10.2 · block | ↳ ↳ Hypeddit | 2844–2957 |
 | 10.2 · block | ↳ ↳ ToneDen | 2959–3023 |
 | 10.2 · block | ↳ ↳ Other resolvers | 3025–3034 |
 | 10.2 · block | ↳ ↳ Network-write boundary | 3036–3042 |
-| 10.3 | ↳ Browsers and clipboard | 3043–3578 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3579–3680 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 3681–3721 |
-| 11 | Security requirements and threat model | 3722–4002 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3724–3742 |
-| 11.2 | ↳ Secret and personal-data handling | 3743–3761 |
-| 11.3 | ↳ File and mutation safety | 3762–3789 |
-| 11.4 | ↳ Browser-extension trust boundary | 3790–4002 |
-| 12 | Privacy, lifecycle, and retention | 4003–4136 |
-| 12.1 | ↳ Data stored locally | 4005–4063 |
-| 12.2 | ↳ Data sent to third parties | 4064–4113 |
-| 12.3 | ↳ User-controlled deletion | 4114–4136 |
-| 13 | Failure behavior and current limitations | 4137–4331 |
-| 13.1 | ↳ Error isolation and reporting | 4139–4166 |
-| 13.2 | ↳ Confirmed limitations | 4167–4331 |
-| 14 | Verification, CI, and release | 4332–4575 |
-| 14.1 | ↳ Offline and live test suites | 4334–4415 |
-| 14.2 | ↳ Continuous integration and publishing | 4416–4558 |
-| 14.3 | ↳ Specification-map verification | 4559–4575 |
-| 15 | References | 4576–4614 |
-| 15.1 | ↳ Primary implementation evidence | 4578–4599 |
-| 15.2 | ↳ User and historical documentation | 4600–4614 |
+| 10.3 | ↳ Browsers and clipboard | 3043–3583 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3584–3685 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 3686–3726 |
+| 11 | Security requirements and threat model | 3727–4007 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3729–3747 |
+| 11.2 | ↳ Secret and personal-data handling | 3748–3766 |
+| 11.3 | ↳ File and mutation safety | 3767–3794 |
+| 11.4 | ↳ Browser-extension trust boundary | 3795–4007 |
+| 12 | Privacy, lifecycle, and retention | 4008–4141 |
+| 12.1 | ↳ Data stored locally | 4010–4068 |
+| 12.2 | ↳ Data sent to third parties | 4069–4118 |
+| 12.3 | ↳ User-controlled deletion | 4119–4141 |
+| 13 | Failure behavior and current limitations | 4142–4336 |
+| 13.1 | ↳ Error isolation and reporting | 4144–4171 |
+| 13.2 | ↳ Confirmed limitations | 4172–4336 |
+| 14 | Verification, CI, and release | 4337–4580 |
+| 14.1 | ↳ Offline and live test suites | 4339–4420 |
+| 14.2 | ↳ Continuous integration and publishing | 4421–4563 |
+| 14.3 | ↳ Specification-map verification | 4564–4580 |
+| 15 | References | 4581–4619 |
+| 15.1 | ↳ Primary implementation evidence | 4583–4604 |
+| 15.2 | ↳ User and historical documentation | 4605–4619 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -3298,7 +3298,12 @@ Only the extension popup may request `skip-track` with the current desktop
 queue token (32 lowercase hex characters). The worker suppresses repeats and
 rapid double clicks. The native link accepts player commands only after a
 compatible hello and forwards only the checked arguments. The backend owns
-the final start and queue-position checks.
+the final start and queue-position checks. Only after committing a remote
+Skip does the desktop echo its original token as optional `player.state`
+field `skippedToken`. Later snapshots retain just that latest receipt in
+memory, including after the queue ends. The worker validates the same
+32 lowercase hex format for `djdPlayer`. Only `skipToken` authorizes a
+command. Dispatch and token expiry do not confirm a write.
 
 The relay advertises `canLaunch` with `app-offline`. The background sends
 `desktop.launch` only in response to the user's Open or Import action. The relay

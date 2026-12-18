@@ -552,6 +552,7 @@ function playerState(a) {
     jobs: jobState(a.jobs),
     needs: count(a.needs, 999),
     ...(typeof a.skipToken === "string" && /^[a-f0-9]{32}$/.test(a.skipToken) ? { skipToken: a.skipToken } : {}),
+    ...(typeof a.skippedToken === "string" && /^[a-f0-9]{32}$/.test(a.skippedToken) ? { skippedToken: a.skippedToken } : {}),
   };
 }
 const quiet = (p) => Promise.resolve(p).catch(() => {}); // Chrome before 123 answers some of these with no promise
