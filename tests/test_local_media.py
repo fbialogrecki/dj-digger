@@ -1312,3 +1312,75 @@ def test_replacement_scratch_ownership(tmp_path, db, monkeypatch, case):
         if case == 'redirect':
             assert other.is_dir()
         assert all(p.read_bytes() == data for p, data in before.items())
+
+
+@pytest.mark.parametrize('case', ['extra', 'extra-cancel', 'cancel', 'substitute', 'same', 'hardlink', 'link',
+                                  'legacy', 'resume-swap', 'resume-hardlink', 'resume-folder', 'resume-link'])
+def test_copy_checkpoints_protect_foreign_entries(tmp_path, db, monkeypatch, case):
+    from threading import Event
+
+    from dj_digger.media import digest
+
+    source = audio(tmp_path, 'track.wav', 'pcm_s16le', 44100)
+    plan = plan_export([source], tmp_path / 'out')
+    item, = plan.items
+    assert item.action == 'copy'
+    target = Path(item.destination)
+    stop = Event()
+    checkpoint = db.record_copy_result
+
+    def intercept(operation, row):
+        if row['status'] != 'prepared':
+            return checkpoint(operation, row)
+        if case == 'legacy':
+            row = {k: v for k, v in row.items() if k not in ('working_identity', 'result_signature')}
+        checkpoint(operation, row)
+        path = Path(row['temporary'])
+        if case.startswith('extra'):
+            (path.parent / 'extra').write_bytes(b'other')
+        if case in ('substitute', 'same', 'link'):
+            moved = path.rename(tmp_path / 'kept.wav')
+            if case == 'link':
+                make_symlink(path, moved)
+            else:
+                path.write_bytes(b'other' if case == 'substitute' else moved.read_bytes())
+        if case == 'hardlink':
+            (tmp_path / 'alias').hardlink_to(path)
+        if case in ('cancel', 'extra-cancel', 'legacy') or case.startswith('resume-'):
+            stop.set()
+
+    with monkeypatch.context() as patch:
+        patch.setattr(db, 'record_copy_result', intercept)
+        first = execute(plan, db, cancel=stop)
+    row = db.copy_results(plan.id)[str(source)]
+    if case.startswith('extra'):
+        extra, = target.parent.glob('.dj-digger-*/extra')
+        assert extra.read_bytes() == b'other'
+    if stop.is_set():
+        assert first['status'] == 'cancelled' and not target.exists()
+        path = Path(row['temporary'])
+        assert digest(path) == item.sha256
+        if case == 'resume-folder':
+            moved = path.parent.rename(tmp_path / 'moved')
+            path.parent.mkdir()
+            (moved / path.name).rename(path)
+        elif case == 'resume-swap':
+            kept = path.rename(tmp_path / 'kept.wav')
+            shutil.copyfile(kept, path)
+        elif case == 'resume-hardlink':
+            (tmp_path / 'alias').hardlink_to(path)
+        elif case == 'resume-link':
+            kept = path.rename(tmp_path / 'kept.wav')
+            make_symlink(path, kept)
+        source.rename(tmp_path / 'offline.wav')
+        first = execute(plan, db, resume=True)
+    if case in ('cancel', 'extra', 'extra-cancel', 'legacy'):
+        assert first['status'] == 'complete' and digest(target) == item.sha256
+        assert not db.media_operations(unfinished=True)
+        assert not set(first['results'][0]) & {'temporary', 'result_signature', 'working_identity', 'parent_id'}
+        if case.startswith('extra'):
+            assert extra.read_bytes() == b'other'
+    else:
+        assert first['status'] == 'partial'
+        assert db.media_operations(unfinished=True) and not target.exists() and not target.is_symlink()
+        assert Path(row['temporary']).exists()

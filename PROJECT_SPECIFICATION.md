@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-04 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->4730<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->4738<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -53,68 +53,68 @@ text is never promoted into the map.
 | 2 | Product purpose and execution modes | 163–218 |
 | 2.1 | ↳ Problem and product boundary | 165–185 |
 | 2.2 | ↳ Execution modes | 186–218 |
-| 3 | User-visible capabilities | 219–1961 |
+| 3 | User-visible capabilities | 219–1969 |
 | 3.1 | ↳ Track collection | 221–253 |
 | 3.2 | ↳ Link classification and exports | 254–274 |
 | 3.3 | ↳ Track statuses | 275–304 |
 | 3.4 | ↳ Audio preview | 305–520 |
 | 3.5 | ↳ Downloads and local-file matching | 521–700 |
 | 3.6 | ↳ Store purchase assistance | 701–880 |
-| 3.7 | ↳ Local library, analysis and audio export | 881–1198 |
-| 3.8 | ↳ Qt Quick desktop | 1199–1961 |
-| 4 | System context and data flow | 1962–2008 |
-| 4.1 | ↳ Context diagram | 1964–1990 |
-| 4.2 | ↳ Collection-to-library flow | 1991–2008 |
-| 5 | Repository layout and component ownership | 2009–2103 |
-| 5.1 | ↳ Entry, orchestration, and models | 2011–2022 |
-| 5.2 | ↳ Network and external-system adapters | 2023–2056 |
-| 5.3 | ↳ Persistence, local media, and UI | 2057–2103 |
-| 6 | Runtime architecture and environments | 2104–2343 |
-| 6.1 | ↳ Runtime and dependencies | 2106–2134 |
-| 6.2 | ↳ Concurrency and lifecycle | 2135–2290 |
-| 6.3 | ↳ Local paths and environment variables | 2291–2343 |
-| 7 | Data model and persistence | 2344–2574 |
-| 7.1 | ↳ Domain objects and identity | 2346–2383 |
-| 7.2 | ↳ SQLite schema and invariants | 2384–2470 |
-| 7.3 | ↳ Crate persistence and deletion | 2471–2503 |
-| 7.4 | ↳ Configuration and credential stores | 2504–2574 |
-| 8 | Public interfaces and contracts | 2575–2737 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2577–2642 |
-| 8.2 | ↳ JSON and CSV summary input | 2643–2722 |
-| 8.3 | ↳ URL-opening contract | 2723–2737 |
-| 9 | Authentication and authorization | 2738–2831 |
-| 9.1 | ↳ SoundCloud authentication | 2740–2783 |
-| 9.2 | ↳ Gate action consent | 2784–2814 |
-| 9.3 | ↳ YouTube desktop authorization | 2815–2831 |
-| 10 | External integrations | 2832–3830 |
-| 10.1 | ↳ SoundCloud API and media | 2834–2910 |
-| 10.2 | ↳ Link hubs and download gates | 2911–3123 |
-| 10.2 · block | ↳ ↳ Hypeddit | 2925–3038 |
-| 10.2 · block | ↳ ↳ ToneDen | 3040–3104 |
-| 10.2 · block | ↳ ↳ Other resolvers | 3106–3115 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 3117–3123 |
-| 10.3 | ↳ Browsers and clipboard | 3124–3687 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3688–3789 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 3790–3830 |
-| 11 | Security requirements and threat model | 3831–4111 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3833–3851 |
-| 11.2 | ↳ Secret and personal-data handling | 3852–3870 |
-| 11.3 | ↳ File and mutation safety | 3871–3898 |
-| 11.4 | ↳ Browser-extension trust boundary | 3899–4111 |
-| 12 | Privacy, lifecycle, and retention | 4112–4248 |
-| 12.1 | ↳ Data stored locally | 4114–4172 |
-| 12.2 | ↳ Data sent to third parties | 4173–4225 |
-| 12.3 | ↳ User-controlled deletion | 4226–4248 |
-| 13 | Failure behavior and current limitations | 4249–4443 |
-| 13.1 | ↳ Error isolation and reporting | 4251–4278 |
-| 13.2 | ↳ Confirmed limitations | 4279–4443 |
-| 14 | Verification, CI, and release | 4444–4691 |
-| 14.1 | ↳ Offline and live test suites | 4446–4531 |
-| 14.2 | ↳ Continuous integration and publishing | 4532–4674 |
-| 14.3 | ↳ Specification-map verification | 4675–4691 |
-| 15 | References | 4692–4730 |
-| 15.1 | ↳ Primary implementation evidence | 4694–4715 |
-| 15.2 | ↳ User and historical documentation | 4716–4730 |
+| 3.7 | ↳ Local library, analysis and audio export | 881–1206 |
+| 3.8 | ↳ Qt Quick desktop | 1207–1969 |
+| 4 | System context and data flow | 1970–2016 |
+| 4.1 | ↳ Context diagram | 1972–1998 |
+| 4.2 | ↳ Collection-to-library flow | 1999–2016 |
+| 5 | Repository layout and component ownership | 2017–2111 |
+| 5.1 | ↳ Entry, orchestration, and models | 2019–2030 |
+| 5.2 | ↳ Network and external-system adapters | 2031–2064 |
+| 5.3 | ↳ Persistence, local media, and UI | 2065–2111 |
+| 6 | Runtime architecture and environments | 2112–2351 |
+| 6.1 | ↳ Runtime and dependencies | 2114–2142 |
+| 6.2 | ↳ Concurrency and lifecycle | 2143–2298 |
+| 6.3 | ↳ Local paths and environment variables | 2299–2351 |
+| 7 | Data model and persistence | 2352–2582 |
+| 7.1 | ↳ Domain objects and identity | 2354–2391 |
+| 7.2 | ↳ SQLite schema and invariants | 2392–2478 |
+| 7.3 | ↳ Crate persistence and deletion | 2479–2511 |
+| 7.4 | ↳ Configuration and credential stores | 2512–2582 |
+| 8 | Public interfaces and contracts | 2583–2745 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2585–2650 |
+| 8.2 | ↳ JSON and CSV summary input | 2651–2730 |
+| 8.3 | ↳ URL-opening contract | 2731–2745 |
+| 9 | Authentication and authorization | 2746–2839 |
+| 9.1 | ↳ SoundCloud authentication | 2748–2791 |
+| 9.2 | ↳ Gate action consent | 2792–2822 |
+| 9.3 | ↳ YouTube desktop authorization | 2823–2839 |
+| 10 | External integrations | 2840–3838 |
+| 10.1 | ↳ SoundCloud API and media | 2842–2918 |
+| 10.2 | ↳ Link hubs and download gates | 2919–3131 |
+| 10.2 · block | ↳ ↳ Hypeddit | 2933–3046 |
+| 10.2 · block | ↳ ↳ ToneDen | 3048–3112 |
+| 10.2 · block | ↳ ↳ Other resolvers | 3114–3123 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 3125–3131 |
+| 10.3 | ↳ Browsers and clipboard | 3132–3695 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3696–3797 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 3798–3838 |
+| 11 | Security requirements and threat model | 3839–4119 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3841–3859 |
+| 11.2 | ↳ Secret and personal-data handling | 3860–3878 |
+| 11.3 | ↳ File and mutation safety | 3879–3906 |
+| 11.4 | ↳ Browser-extension trust boundary | 3907–4119 |
+| 12 | Privacy, lifecycle, and retention | 4120–4256 |
+| 12.1 | ↳ Data stored locally | 4122–4180 |
+| 12.2 | ↳ Data sent to third parties | 4181–4233 |
+| 12.3 | ↳ User-controlled deletion | 4234–4256 |
+| 13 | Failure behavior and current limitations | 4257–4451 |
+| 13.1 | ↳ Error isolation and reporting | 4259–4286 |
+| 13.2 | ↳ Confirmed limitations | 4287–4451 |
+| 14 | Verification, CI, and release | 4452–4699 |
+| 14.1 | ↳ Offline and live test suites | 4454–4539 |
+| 14.2 | ↳ Continuous integration and publishing | 4540–4682 |
+| 14.3 | ↳ Specification-map verification | 4683–4699 |
+| 15 | References | 4700–4738 |
+| 15.1 | ↳ Primary implementation evidence | 4702–4723 |
+| 15.2 | ↳ User and historical documentation | 4724–4738 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -1168,7 +1168,15 @@ cross-filesystem transaction or guarantee against storage power loss. New-folder
 exports keep partial results and a complete report; `ctrl+u` resumes the most
 recent unfinished operation from the application's trusted SQLite journal. Copy exports store the
 reviewed plan once and checkpoint each file separately. Its SHA-256 is recorded before
-exclusive installation. Registration of the published copy and its completed checkpoint
+exclusive installation. After that checkpoint, cancellation leaves the verified
+staged copy resumable even without the source. New prepared records also identify
+the staging directory and file signature. Initial publication and resume check
+the staged hash and regular single-link file, and recheck the published output.
+Legacy checkpoints without identity use path and hash checks. Missing legacy
+staging files can be prepared again from the source. Copy cleanup removes only
+empty verified scratch directories and preserves other entries. A crash before
+the prepared checkpoint can leave untracked staging data.
+Registration of the published copy and its completed checkpoint
 share one transaction. Resume verifies existing outputs, retains conflicting files and
 requires the exact recorded export folder, including legacy UUID-named folders,
 to be present. Directory checks reject symlink and Windows reparse components.

@@ -7,7 +7,6 @@ import json
 import math
 import os
 import re
-import shutil
 import stat
 import subprocess
 import sys
@@ -732,34 +731,60 @@ def _check_folder(folder, identity):
         raise MediaError('Export directory changed; reconnect its original volume')
 
 
-def _published_copy(plan, db, item, previous, cancel):
-    """Reconcile an exclusive rename that may have happened before the database commit."""
+def _published_copy(plan, db, item, previous, cancel, identity):
+    """Use the same publication checks for a new checkpoint and a restart."""
     target = Path(item.destination)
-    if previous['status'] == 'prepared':
-        staged = Path(previous['temporary']) if previous.get('temporary') else None
-        if staged and (staged.parent.parent != target.parent or staged.name != target.name
-                       or not staged.parent.name.startswith(f'.dj-digger-{plan.id}-')
-                       or staged.parent.is_symlink() or staged.parent.is_junction() or staged.is_symlink()):
+    folder = Path(plan.folder)
+    _check_folder(folder, identity)
+    parent = _directory(target.parent)
+    prepared = previous['status'] == 'prepared'
+    expected = tuple(previous.get('result_signature', ()))
+    working = tuple(previous.get('working_identity', ()))
+    staged = Path(previous['temporary']) if prepared and previous.get('temporary') else None
+    actual = None
+    if staged:
+        if (staged.parent.parent != target.parent or staged.name != target.name
+                or not staged.parent.name.startswith(f'.dj-digger-{plan.id}-')):
             raise MediaError('Staging path changed; files preserved for inspection')
-        if staged and staged.exists() and os.path.lexists(target):
-            raise MediaError('Destination appeared before installation; both files preserved')
-        if not os.path.lexists(target):
-            if not staged or not staged.is_file():
-                return None
-            if digest(staged, cancel) != previous['sha256']:
-                raise MediaError('Staged file changed; preserved for inspection')
-            install_new(staged, target)
-        if staged and staged.parent.exists() and not any(staged.parent.iterdir()):
-            staged.parent.rmdir()
-    if target.is_symlink() or not target.is_file():
+        if os.path.lexists(staged.parent):
+            actual = _directory(staged.parent)
+            if working and actual != working:
+                raise MediaError('Staging path changed; files preserved for inspection')
+    if prepared and not os.path.lexists(target):
+        current = _single_file(staged) if actual else None
+        if not current:
+            return None  # Older versions discarded temporary output on cancellation.
+        if (expected and current != expected) or digest(staged, cancel) != previous['sha256']:
+            raise MediaError('Staged file changed; preserved for inspection')
+        check_cancelled(cancel)
+        _check_folder(folder, identity)
+        _check_folder(target.parent, parent)
+        _check_folder(staged.parent, actual)
+        if _single_file(staged) != current:
+            raise MediaError('Staged file changed; preserved for inspection')
+        install_new(staged, target)
+        # Once installed, finish this item even if cancellation arrives.
+        cancel = None
+    elif staged and os.path.lexists(staged):
+        raise MediaError('Destination appeared before installation; both files preserved')
+    published = _single_file(target)
+    if not published or (expected and published[:2] != expected[:2]):
         raise MediaError('Previously exported file is missing or no longer regular')
     observed = signature(target)
-    if digest(target, cancel) != previous['sha256'] or signature(target) != observed:
+    if digest(target, cancel) != previous['sha256'] or _single_file(target) != published:
         raise MediaError('Previously exported file changed; preserved for inspection')
-    if previous['status'] == 'prepared':
+    _check_folder(folder, identity)
+    _check_folder(target.parent, parent)
+    result = {k: v for k, v in previous.items() if k not in ('working_identity', 'result_signature', 'temporary')}
+    if prepared:
+        if staged and working and os.path.lexists(staged.parent):
+            _check_folder(staged.parent, working)
+            if not any(staged.parent.iterdir()):
+                staged.parent.rmdir()
         fsync_directory(target.parent)
-        db.finish_copy_item(plan.id, previous, str(target), observed)
-    return {key: value for key, value in dict(previous, status='complete').items() if key not in ('parent_id', 'temporary')}
+        db.finish_copy_item(plan.id, result, str(target), observed)
+    result.pop('parent_id', None)
+    return dict(result, status='complete')
 
 
 def _export_item(plan: ExportPlan, db, index, item: Item, report, completed, cancel, protected, progress, identity) -> bool:
@@ -787,7 +812,7 @@ def _export_item(plan: ExportPlan, db, index, item: Item, report, completed, can
                     raise MediaError('Export directory changed; reconnect its original volume')
         previous = completed.get(item.source, {})
         if previous.get('status') in ('complete', 'prepared'):
-            result = _published_copy(plan, db, item, previous, cancel)
+            result = _published_copy(plan, db, item, previous, cancel, identity)
             if result is not None:
                 report['results'].append(result)
                 return True
@@ -826,18 +851,20 @@ def _export_item(plan: ExportPlan, db, index, item: Item, report, completed, can
             if os.path.lexists(target):
                 raise MediaError('Destination already exists')
             parent = db.register_media(str(Path(item.source).resolve()), item.signature)
+            prepared = _single_file(temporary)
             checksum = item.sha256 if item.action == 'copy' else digest(temporary, cancel)
+            if not prepared or prepared != _single_file(temporary):
+                raise MediaError('Staged file changed; preserved for inspection')
             result = dict(source=item.source, status='prepared', sha256=checksum,
+                          working_identity=working_identity, result_signature=prepared,
                           parent_id=parent['id'], temporary=str(temporary), **details)
             db.record_copy_result(plan.id, result)
             completed[item.source] = result
             check_cancelled(cancel)
-            _check_folder(folder, identity)
-            _check_folder(working_directory, working_identity)
-            install_new(temporary, target)
-            fsync_directory(target.parent)
-            db.finish_copy_item(plan.id, result, str(target), signature(target))
-            report['results'].append(dict(source=item.source, status='complete', sha256=result['sha256'], **details))
+            published = _published_copy(plan, db, item, result, cancel, identity)
+            if published is None:
+                raise MediaError('Staged file changed; preserved for inspection')
+            report['results'].append(published)
             return True
         report['results'].append({'source': item.source, 'status': 'complete', 'sha256': digest(target), **details})
     except Cancelled:
@@ -849,13 +876,10 @@ def _export_item(plan: ExportPlan, db, index, item: Item, report, completed, can
         if plan.mode == 'copy' and completed.get(item.source, {}).get('status') not in ('prepared', 'complete'):
             db.record_copy_result(plan.id, failure)
     finally:
-        # A replacement journal may own this path after a failed commit.
-        if working_identity and not commit_started:
+        # Checkpoints and foreign files can both survive cancellation.
+        if working_identity and not commit_started and os.path.lexists(working_directory):
             _check_folder(working_directory, working_identity)
-            if plan.mode == 'copy':
-                _check_folder(folder, identity)
-                shutil.rmtree(working_directory)
-            elif not any(working_directory.iterdir()):
+            if not any(working_directory.iterdir()):
                 working_directory.rmdir()
         if report['status'] != 'cancelled':
             progress(index + 1, len(plan.items))
