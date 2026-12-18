@@ -1195,11 +1195,14 @@ def test_playing_sends_the_kick_levels_ahead(backend):
             self.loaded = None  # One tick, then the loop ends.
 
     worker.services._player = Playing()
+    worker.playback_id = 'started'  # as a play request would set it
     try:
         asyncio.run_coroutine_threadsafe(worker.tick(), worker.loop).result(timeout=5)
         audio = wait_event(events, 'audio')
         assert audio['heard'] == 9.93 and abs(audio['at'] - time.time()) < 5
-        assert wait_event(events, 'kicks') == dict(key='k', start=9.7, step=.01, levels=[0.0, .5, 1.0])
+        assert audio['playbackId'] == 'started' and audio['seeks'] == 0
+        assert wait_event(events, 'kicks') == dict(key='k', playbackId='started', seeks=0, start=9.7, step=.01,
+                                                   levels=[0.0, .5, 1.0])
     finally:
         worker.services._player = None
 
@@ -1731,7 +1734,8 @@ def test_qml_folder_roots_leaves_and_one_sided_waveform(app, tmp_path, monkeypat
         phase = backdrop.property('phase')
         QTest.qWait(40)
         assert backdrop.property('phase') == phase
-        bridge.receive('audio', dict(key='w', title='Local fixture.wav', playing=True, position=1, duration=4))
+        playback = dict(playbackId='w-1', seeks=0)  # one playback of w, kept by its pauses
+        bridge.receive('audio', dict(key='w', title='Local fixture.wav', playing=True, position=1, duration=4, **playback))
         bridge.receive('playLoading', {})
         assert named('cover').property('idle') is False and named('cursor').isVisible()
         # Until its waveform arrives the track shows placeholder bars and a blank record.
@@ -1739,14 +1743,14 @@ def test_qml_folder_roots_leaves_and_one_sided_waveform(app, tmp_path, monkeypat
         # The placeholder bars left of the playhead are lit, the rest stay dim; the edge is the real position.
         lit = named('noisePlayed')
         assert lit.isVisible() and lit.width() == pytest.approx(loading.width() / 4, abs=1)
-        bridge.receive('audio', dict(key='w', title='Local fixture.wav', playing=True, position=2, duration=4))
+        bridge.receive('audio', dict(key='w', title='Local fixture.wav', playing=True, position=2, duration=4, **playback))
         assert lit.width() == pytest.approx(loading.width() / 2, abs=1)
         # An unknown length shows no position at all, not even the pointer's while scrubbing.
         bridge.receive('audio', dict(key='w', title='Local fixture.wav', playing=True, position=2, duration=0))
         loading.setProperty('scrub', .5)
         assert not lit.isVisible() and not named('cursor').isVisible()
         loading.setProperty('scrub', -1)
-        bridge.receive('audio', dict(key='w', title='Local fixture.wav', playing=True, position=1, duration=4))
+        bridge.receive('audio', dict(key='w', title='Local fixture.wav', playing=True, position=1, duration=4, **playback))
         assert not loading.property('ready') and blank.property('reveal') == 0
         bridge.receive('waveform', dict(key='w', samples=[1000] * 512 + [200] * 512))
         assert loading.property('ready') and blank.property('reveal') == 1 and backdrop.property('opacity') == 0
@@ -1895,11 +1899,11 @@ def test_qml_folder_roots_leaves_and_one_sided_waveform(app, tmp_path, monkeypat
         QTest.mouseRelease(window, Qt.LeftButton, pos=canvas.mapToScene(QPointF(canvas.width() * .75, 5)).toPoint())
         assert len(seeks()) == 1 and abs(seeks()[0] - 3) < .05
         assert abs(canvas.property('fraction') - .75) < .01
-        bridge.receive('audio', dict(key='w', title='Local fixture.wav', playing=True, position=1, duration=4))
+        bridge.receive('audio', dict(key='w', title='Local fixture.wav', playing=True, position=1, duration=4, **playback))
         assert abs(canvas.property('fraction') - .75) < .01
-        bridge.receive('audio', dict(key='w', title='Local fixture.wav', playing=True, position=3, duration=4))
+        bridge.receive('audio', dict(key='w', title='Local fixture.wav', playing=True, position=3, duration=4, **playback))
         assert abs(canvas.property('fraction') - .75) < .01
-        bridge.receive('audio', dict(key='w', title='Local fixture.wav', playing=True, position=3.2, duration=4))
+        bridge.receive('audio', dict(key='w', title='Local fixture.wav', playing=True, position=3.2, duration=4, **playback))
         assert abs(canvas.property('fraction') - .8) < .01
         assert len(bridge.waveform) == 1024
         # The light follows the kick levels the player computed ahead of the speaker.
@@ -1919,7 +1923,7 @@ def test_qml_folder_roots_leaves_and_one_sided_waveform(app, tmp_path, monkeypat
         # Levels every 10 ms from 1.0 s: a kick peaking at 1.09 s. The light samples
         # them 40 ms ahead of the heard time, for the frames still on their way to the eye.
         assert window.property('displayLead') == pytest.approx(.04)
-        bridge.receive('kicks', dict(key='w', start=1.0, step=.01, levels=[0] * 8 + [.5, 1, .6, .2] + [0] * 8))
+        bridge.receive('kicks', dict(key='w', **playback, start=1.0, step=.01, levels=[0] * 8 + [.5, 1, .6, .2] + [0] * 8))
         qml('lastTick = 5010; pulseTick(5010)')
         assert window.property('flash') == 0
         # It jumps up with the kick, sampled between levels, and is never late;
@@ -1949,11 +1953,11 @@ def test_qml_folder_roots_leaves_and_one_sided_waveform(app, tmp_path, monkeypat
         qml('pulseTick(5200)')
         assert window.property('flash') == pytest.approx(math.exp(-2)) and window.property('glow') == 0
         # Levels of another track are ignored.
-        bridge.receive('kicks', dict(key='wrong', start=1.4, step=.01, levels=[1] * 30))
+        bridge.receive('kicks', dict(key='wrong', playbackId='wrong-1', seeks=0, start=1.4, step=.01, levels=[1] * 30))
         qml('pulseTick(6050)')
         assert window.property('flash') == 0
         # The clock never runs past the handed position (1.5 s here).
-        bridge.receive('kicks', dict(key='w', start=1.4, step=.01, levels=[1] * 30))
+        bridge.receive('kicks', dict(key='w', **playback, start=1.4, step=.01, levels=[1] * 30))
         qml('pulseTick(6060)')
         assert qml('playhead') == pytest.approx(1.5) and window.property('flash') == pytest.approx(1)
         # A late snapshot re-anchors the clock without cutting the light; another track clears it.
@@ -1961,13 +1965,13 @@ def test_qml_folder_roots_leaves_and_one_sided_waveform(app, tmp_path, monkeypat
         assert qml('audioClock') == pytest.approx(1.4) and window.property('flash') == pytest.approx(1)
         qml('clockKey = "other"; syncClock(1.4, 6080, 1.55, 6080)')
         assert window.property('flash') == 0
-        bridge.receive('kicks', dict(key='w', start=0, step=.01, levels=[]))
+        bridge.receive('kicks', dict(key='w', **playback, start=0, step=.01, levels=[]))
         QTest.qWait(250)
         assert kick.property('opacity') == 0  # Nothing lingers in a break.
-        bridge.receive('audio', dict(key='w', title='Local fixture.wav', playing=False, position=3.2, duration=4))
+        bridge.receive('audio', dict(key='w', title='Local fixture.wav', playing=False, position=3.2, duration=4, **playback))
         assert canvas.property('opacity') == 1 and cover.property('opacity') == 1
         # While playing with motion on, the playhead follows the interpolated heard clock, at subpixel x.
-        bridge.receive('audio', dict(key='w', title='Local fixture.wav', playing=True, position=3.2, duration=4))
+        bridge.receive('audio', dict(key='w', title='Local fixture.wav', playing=True, position=3.2, duration=4, **playback))
         qml('audioClock = 2; clockAt = 1000; lastPosition = 3')
         qml('pulseTick(1250)')
         assert window.property('playhead') == pytest.approx(2.25)
@@ -1975,7 +1979,7 @@ def test_qml_folder_roots_leaves_and_one_sided_waveform(app, tmp_path, monkeypat
         cursor = find_item(canvas, 'cursor')
         assert cursor.property('x') == pytest.approx(canvas.width() * 2.25 / 4)
         # Pausing hands the playhead back to the snapshot position.
-        bridge.receive('audio', dict(key='w', title='Local fixture.wav', playing=False, position=3.2, duration=4))
+        bridge.receive('audio', dict(key='w', title='Local fixture.wav', playing=False, position=3.2, duration=4, **playback))
         assert window.property('playhead') == -1 and canvas.property('fraction') == pytest.approx(.8)
         # The peak colours stay under the WCAG 2.3.1 general and red flash thresholds
         # at the layers' full crossfade, in both themes and for every artwork tone.

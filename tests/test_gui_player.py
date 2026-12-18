@@ -81,8 +81,15 @@ def seeks(bridge):
     return [c[1]['value'] for c in bridge.backend.calls if c[0] == 'transport' and c[1]['operation'] == 'seek']
 
 
-def audio(key, position=0, seeks=0, playing=True):
-    return dict(key=key, title=key, playing=playing, position=position, duration=100, seeks=seeks)
+def audio(key, position=0, seeks=0, playing=True, playback=1):
+    # One playbackId per start of a track; pause and seek keep it.
+    return dict(key=key, title=key, playing=playing, position=position, duration=100, seeks=seeks,
+                playbackId=f'{key}-{playback}')
+
+
+def kicks(key, start, levels, seeks=0, playback=1, step=.01):
+    # The levels of that playback and served seek, as Backend.tick sends them.
+    return dict(key=key, playbackId=f'{key}-{playback}', seeks=seeks, start=start, step=step, levels=levels)
 
 
 @pytest.mark.parametrize('playing', [False, True])
@@ -323,7 +330,7 @@ KICK_AT_20MS = [0, .5, 1, 1, .4, .1] + [0] * 20
 def next_track(root, bridge, levels):
     """The window as the previous track left it (its last frame sampled 1.24 s), then track b starting."""
     bridge.receive('audio', audio('b', 0))
-    bridge.receive('kicks', dict(key='b', start=0, step=.01, levels=levels))
+    bridge.receive('kicks', kicks('b', 0, levels))
     root.setProperty('animations', True)  # after the snapshot, so each test hands the clock its own times
     qml(root, 'clockKey = "a"; audioClock = 1.2; clockAt = 900; lastPosition = 1.3; lastTick = 990; lastSample = 1.24')
     qml(root, 'syncClock(0, 1000, 0, 1005)')  # the first snapshot of b, taken before its audio was heard
@@ -342,7 +349,7 @@ def test_the_first_kick_never_shows_more_than_50_ms_after_its_sample(window):
     root, bridge = window
     next_track(root, bridge, [])
     qml(root, 'syncClock(.08, 1080, .2, 1085); pulseTick(1085)')
-    bridge.receive('kicks', dict(key='b', start=0, step=.01, levels=KICK_AT_20MS))
+    bridge.receive('kicks', kicks('b', 0, KICK_AT_20MS))
     qml(root, 'pulseTick(1086)')  # the sample is at 126 ms, too far past the kick at 20-30 ms
     assert root.property('flash') == 0
 
@@ -352,7 +359,7 @@ def test_a_served_seek_never_shows_a_kick_from_before_its_target(window, before)
     root, bridge = window
     levels = [0] * 7 + [.5, 1, 1, .1] + [0] * 18 + [1, 1] + [0] * 10  # levels from 1.9 s with kicks at 1.98 s and 2.19 s
     bridge.receive('audio', audio('b', 2.1, seeks=1))
-    bridge.receive('kicks', dict(key='b', start=1.9, step=.01, levels=levels))
+    bridge.receive('kicks', kicks('b', 1.9, levels, seeks=1))
     root.setProperty('animations', True)
     qml(root, 'clockKey = "b"; clockSeeks = 0; audioClock = 1.2; clockAt = 1900; lastPosition = 1.3; lastTick = 1990; '
               f'lastSample = {before}')  # a seek forward or back
@@ -365,7 +372,7 @@ def test_a_served_seek_never_shows_a_kick_from_before_its_target(window, before)
 def test_a_resume_does_not_light_a_kick_shown_before_the_pause_again(window):
     root, bridge = window
     bridge.receive('audio', audio('b', 1.1))
-    bridge.receive('kicks', dict(key='b', start=1.0, step=.01, levels=[.5, 1, 1] + [0] * 20))
+    bridge.receive('kicks', kicks('b', 1.0, [.5, 1, 1] + [0] * 20))
     root.setProperty('animations', True)
     qml(root, 'audioClock = -1; syncClock(.99, 1000, 1.1, 1000); pulseTick(1000)')
     assert root.property('flash') == pytest.approx(1)  # 40 ms ahead of the speaker
@@ -729,8 +736,8 @@ def frames_over(root, bridge, audio, *, phase=0., jitter=False):
     for offset in range(0, len(audio), RATE):
         energy.feed(audio[offset:offset + RATE], offset / 2 / RATE)
     start, step, levels = energy.levels(-1, 1e9)
-    bridge.event.emit('audio', dict(key='k', title='Kick', playing=True, position=1e3, duration=1e3))
-    bridge.event.emit('kicks', dict(key='k', start=start, step=step, levels=levels))
+    bridge.event.emit('audio', dict(key='k', title='Kick', playing=True, position=1e3, duration=1e3, seeks=0, playbackId='k-1'))
+    bridge.event.emit('kicks', kicks('k', start, levels, step=step))
     # Plain numbers on the QML side; a numpy float would reach it as an opaque object.
     assert qml(root, 'typeof kickStart === "number" && typeof kickStep === "number"'
                      ' && kickLevels.every(level => typeof level === "number")')
