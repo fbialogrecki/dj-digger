@@ -1488,3 +1488,62 @@ def test_rename_keeps_live_file_decisions_and_rejects_stale_matches(tmp_path, ex
     assert reopened.get('42', 'A') == GOT and reopened.get('42', 'B') == SKIP
     assert reopened.is_manual('42') and not reopened.is_manual('43')
     assert reopened.db.all_track_local_files() == {'42': str(new), '43': str(new)}
+
+
+@pytest.mark.parametrize('conflict', ['missing-indexed', 'hardlink', 'symlink'])
+def test_rename_refuses_another_identity_or_directory_entry(tmp_path, db, conflict):
+    from dj_digger.media import MediaError
+
+    old, new = tmp_path / 'old.wav', tmp_path / 'new.wav'
+    old.write_bytes(b'old')
+    library = LocalLibrary(db)
+    track = library.register(old)
+    if conflict == 'missing-indexed':
+        new.write_bytes(b'other')
+        other = library.register(new)
+        db.set_media_manual(other.local_id, {'bpm': 128})
+        library.delete(other.local_id, new, signature(new))
+    elif conflict == 'symlink':
+        make_symlink(new, old)
+    else:
+        new.hardlink_to(old)
+        track = library.register(old)  # Link creation changes ctime.
+    with pytest.raises(MediaError, match='already exists'):
+        library.rename(track, 'new')
+    assert old.read_bytes() == b'old' and db.media(track.local_id)['path'] == str(old)
+    if conflict == 'missing-indexed':
+        assert not new.exists() and not db.media(other.local_id)['available']
+        assert media_track(db, db.media(other.local_id)).bpm == 128
+    else:
+        assert new.samefile(old) and new.is_symlink() == (conflict == 'symlink')
+
+
+def test_rename_never_overwrites_a_concurrent_destination(tmp_path, db, monkeypatch):
+    import os
+
+    from dj_digger.media import MediaError
+
+    old, new = tmp_path / 'old.wav', tmp_path / 'new.wav'
+    old.write_bytes(b'old')
+    library = LocalLibrary(db)
+    track = library.register(old)
+
+    def unsupported(*args):
+        new.write_bytes(b'other')
+        raise OSError('no hardlinks')
+
+    monkeypatch.setattr(os, 'link', unsupported)
+    with pytest.raises(MediaError, match='already exists'):
+        library.rename(track, 'new')
+    assert old.read_bytes() == b'old' and new.read_bytes() == b'other'
+    assert db.media(track.local_id)['path'] == str(old)
+
+
+def test_rename_can_change_only_letter_case(tmp_path, db):
+    old = tmp_path / 'song.wav'
+    old.write_bytes(b'old')
+    library = LocalLibrary(db)
+    track = library.register(old)
+    new = library.rename(track, 'Song')
+    assert new.name == 'Song.wav' and new.read_bytes() == b'old'
+    assert db.media(track.local_id)['path'] == str(new)

@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 from ..config import DEFAULT_BPM_RANGE, AppConfig, valid_bpm_range
-from ..media import FORMATS, MediaError, probe, signature
+from ..media import FORMATS, MediaError, install_new, probe, signature
 from ..models import Track, _year, check_cancelled
 
 PAGE_SIZE = 250
@@ -189,23 +189,27 @@ class LocalLibrary:
             if old in LEASES or path in LEASES:
                 raise MediaError('Stop playback before renaming a loaded or prefetched file')
             new = old.with_name(name + old.suffix)
-            if new == old:
+            if new.name == old.name:
                 return old
-            if new.exists() and not os.path.samefile(old, new):
+            # An offline entry still owns its path and manual corrections.
+            if self.db.media_many([str(new)], by_path=True):
                 raise MediaError('A file with this name already exists')
             try:
-                # A hard link fails rather than replace a file created since the check.
-                os.link(old, new)
+                if new.exists():
+                    # Only a spelling change of the same directory entry may use rename.
+                    if (old.name.casefold() != new.name.casefold() or new.is_symlink()
+                            or old.stat().st_nlink != 1 or not old.samefile(new)):
+                        raise MediaError('A file with this name already exists')
+                    os.rename(old, new)
+                else:
+                    try:
+                        os.link(old, new)
+                    except OSError:
+                        install_new(old, new)
+                    else:
+                        os.unlink(old)
             except FileExistsError:
-                if not os.path.samefile(old, new):
-                    raise MediaError('A file with this name already exists') from None
-                os.rename(old, new)  # Only the letter case changed, on a case-insensitive disk.
-            except OSError:
-                # ponytail: check-then-rename on disks without hard links (FAT, exFAT); a file
-                # appearing between the check and the rename would be replaced.
-                os.rename(old, new)
-            else:
-                os.unlink(old)
+                raise MediaError('A file with this name already exists') from None
             self._move(self.db.rename_media, record, new, signature(new))
         return new
 
