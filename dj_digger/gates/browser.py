@@ -206,7 +206,7 @@ def _drive_gate_steps(
     name: str | None,
     attended: bool,
     on_write: Callable[[], None],
-    check_page: Callable[[], None],
+    guard: Callable[..., None],
     config=None,
     turn: "_DownloadTurn | None" = None,
     key: str = "",
@@ -222,13 +222,6 @@ def _drive_gate_steps(
     says who wants the person. False means the page did not look like a gate
     this knows: the caller then just watches for a download, as it always has.
     """
-
-    def guard(*, profile=False):
-        check_page()
-        if is_cancelled(cancel):
-            raise GateManualActionRequired(CANCELLED)
-        if config is not None:
-            check_gate_action(config, social=True, profile=profile)
 
     if not social:
         return False
@@ -248,11 +241,9 @@ def _drive_gate_steps(
         guard()
         kind = slide.kind
         if kind == DIRECT_STEP:
-            if not (yield from _click_gate_download(
+            return (yield from _click_gate_download(
                 page, turn=turn, key=key, cancel=cancel, guard=guard, on_write=on_write,
-            )):
-                raise _NeedsPerson("the gate's download button is not where it was")
-            return True
+            ))
         if kind in GATE_CONNECT_STEPS:
             if getattr(context, "offscreen", False) and kind != "sp":
                 # a provider login is a popup window; offscreen, only Spotify's opens (as a background tab)
@@ -519,11 +510,11 @@ def _click_gate_download(
     page: Any, *, turn: _DownloadTurn | None, key: str, cancel: Any, guard, on_write,
     selector: str = HYPEDDIT_DOWNLOAD_BUTTON, cookie: str | None = GATE_DOWNLOAD_COOKIE,
 ) -> Generator[None, None, bool]:
-    """Press the gate's Download once it is this row's turn; False if there is no button."""
+    """Press the gate's Download once it is this row's turn."""
 
     button = page.locator(selector).first
     if not button.is_visible():
-        return False
+        raise _NeedsPerson("the gate's download button is not where it was")
     if turn is not None:
         yield from turn.acquire(key, page, cancel)
     try:
@@ -623,17 +614,10 @@ def _gaterush_home(url: str) -> bool:
 
 def _drive_gaterush_steps(
     context: Any, page: Any, cancel: Any, status: StatusCallback | None, *, social: bool, attended: bool,
-    on_write: Callable[[], None], check_page: Callable[[], None], config=None,
+    on_write: Callable[[], None], guard: Callable[..., None], config=None,
     turn: _DownloadTurn | None = None, key: str = "",
 ) -> Generator[None, None, bool]:
     """Walk a GateRush gate's steps the way a fan does, then press its Download (see GATERUSH_STEP)."""
-
-    def guard(*, profile=False):
-        check_page()
-        if is_cancelled(cancel):
-            raise GateManualActionRequired(CANCELLED)
-        if config is not None:
-            check_gate_action(config, social=True, profile=profile)
 
     def done() -> bool:
         return bool(page.locator(GATERUSH_DOWNLOAD).first.is_visible())
@@ -643,12 +627,10 @@ def _drive_gaterush_steps(
     for _ in range(MAX_GATE_STEPS):
         guard()
         if done():
-            if not (yield from _click_gate_download(
+            return (yield from _click_gate_download(
                 page, turn=turn, key=key, cancel=cancel, guard=guard, on_write=on_write,
                 selector=GATERUSH_DOWNLOAD, cookie=None,
-            )):
-                raise _NeedsPerson("the gate's download button is not where it was")
-            return True
+            ))
         progress = page.locator(GATERUSH_PROGRESS).first
         if not progress.count():
             return False
@@ -683,17 +665,10 @@ def _droploud_home(url: str) -> bool:
 
 def _drive_droploud_steps(
     context: Any, page: Any, cancel: Any, status: StatusCallback | None, *, social: bool, attended: bool,
-    on_write: Callable[[], None], check_page: Callable[[], None], bind_page: Callable[[], None], config=None,
+    on_write: Callable[[], None], guard: Callable[..., None], bind_page: Callable[[], None], config=None,
     turn: _DownloadTurn | None = None, key: str = "",
 ) -> Generator[None, None, bool]:
     """Walk a Droploud gate card by card the way a fan does, then press its Download (see DROPLOUD_TITLE)."""
-
-    def guard(*, profile=False):
-        check_page()
-        if is_cancelled(cancel):
-            raise GateManualActionRequired(CANCELLED)
-        if config is not None:
-            check_gate_action(config, social=True, profile=profile)
 
     def card() -> tuple:
         title = page.locator(DROPLOUD_TITLE)
@@ -712,12 +687,10 @@ def _drive_droploud_steps(
             return card() != before
 
         if title == DROPLOUD_UNLOCKED:
-            if not (yield from _click_gate_download(
+            return (yield from _click_gate_download(
                 page, turn=turn, key=key, cancel=cancel, guard=guard, on_write=on_write,
                 selector=DROPLOUD_OPEN, cookie=None,
-            )):
-                raise _NeedsPerson("the gate's download button is not where it was")
-            return True
+            ))
         if title in DROPLOUD_REPOST:
             raise _KnownManualStep("Droploud wants the track reposted on SoundCloud by hand")
         if email:  # also the gate's first card when it has an email step
@@ -1097,6 +1070,13 @@ def _drive_tab(
         if str(page.url) != landing:
             raise GateProtocolChanged("The gate page changed before a browser action")
 
+    def guard(*, profile=False):
+        check_page()
+        if is_cancelled(watch.cancel):
+            raise GateManualActionRequired(CANCELLED)
+        if watch.config is not None:
+            check_gate_action(watch.config, social=True, profile=profile)
+
     def on_write():
         check_page()
         if is_cancelled(watch.cancel):
@@ -1117,18 +1097,18 @@ def _drive_tab(
         if site == "GateRush":
             steps = _drive_gaterush_steps(
                 context, page, watch.cancel, status, social=social, attended=attended, config=watch.config,
-                on_write=on_write, check_page=check_page, turn=watch.turn, key=key,
+                on_write=on_write, guard=guard, turn=watch.turn, key=key,
             )
         elif site == "Droploud":
             steps = _drive_droploud_steps(
                 context, page, watch.cancel, status, social=social, attended=attended, config=watch.config,
-                on_write=on_write, check_page=check_page, bind_page=bind_page, turn=watch.turn, key=key,
+                on_write=on_write, guard=guard, bind_page=bind_page, turn=watch.turn, key=key,
             )
         else:
             steps = _drive_gate_steps(
                 context, page, watch.cancel, status, social=social, email=email, name=name,
                 attended=attended, config=watch.config, turn=watch.turn, key=key,
-                on_write=on_write, check_page=check_page,
+                on_write=on_write, guard=guard,
             )
         if not (yield from steps) and not attended:
             raise _NeedsPerson("the gate page has no step controls this program knows")
