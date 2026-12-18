@@ -4130,7 +4130,8 @@ ApplicationWindow {
                             storeList.step(event.key === Qt.Key_Home ? -storeList.count : storeList.count); event.accepted = true
                         }
                     }
-                    TapHandler { onTapped: storeList.currentIndex = storeRow.index }
+                    // A click makes the row current the way Up and Down do, so the keyboard leaves the old row's buttons first.
+                    TapHandler { onTapped: storeList.step(storeRow.index - storeList.currentIndex) }
                     // A row's buttons are in the Tab order only while it is the current row.
                     ColumnLayout {
                         id: rowColumn

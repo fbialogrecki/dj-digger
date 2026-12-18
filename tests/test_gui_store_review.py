@@ -574,3 +574,94 @@ def test_real_worker_and_bridge_offer_search_decide_and_categories(app, backend,
     assert first not in stores and second not in stores, 'rejected and forgotten matches leave the filters'
     bridge.receive('view', dict(title='Other', source='sc:other', local=False, generation=worker.generation + 1, rows=[]))
     assert not bridge.storeResults.items
+
+
+def item_text(win, row, name):
+    """Window coordinates just inside the left of the first item called ``name`` in result ``row``."""
+    found = qml(win, f'JSON.stringify((function() {{ let item = (function find(item) {{ if (item.objectName === "{name}") return item;'
+                     f' for (let c of item.children) {{ let f = find(c); if (f) return f }} return null }})(storeList.itemAtIndex({row}));'
+                     ' let p = item.mapToItem(null, 4, item.height / 2); return [Math.round(p.x), Math.round(p.y)] })())')
+    from PySide6.QtCore import QPoint
+    return QPoint(*json.loads(found))
+
+
+INSIDE = '(function(row) { let i = activeFocusItem; while (i && i !== storeList.itemAtIndex(row)) i = i.parent; return !!i })'
+TABBED = ('(function(row) { let out = []; (function walk(item) { if (item.activeFocusOnTab && item.visible)'
+          ' out.push(item.objectName); for (let c of item.children) walk(c) })(storeList.itemAtIndex(row)); return JSON.stringify(out) })')
+
+
+def two_to_choose(win, bridge, code):
+    """Two results to choose with the keyboard on the first one's second choice, reached by Tab."""
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+    bridge.language(code)
+    view(bridge, [track('a', 'Orbit'), track('b', 'Halo')])
+    results(bridge, [result(name, 'beatport', 'choose', [candidate(title, artwork=''), candidate(title, 'Extended Mix', artwork='')])
+                     for name, title in (('a', 'Orbit'), ('b', 'Halo'))])
+    child(win, 'storeBannerReview').clicked.emit()
+    settle(win)
+    QTest.keyClick(win, Qt.Key_Tab)
+    assert win.activeFocusItem().objectName() == 'storeChoose' and qml(win, INSIDE + '(0)')
+    assert 'Extended Mix' in qml(win, 'activeFocusItem.Accessible.name')
+    assert qml(win, 'storeList.itemAtIndex(0).entry.token') == 'a-beatport'
+
+
+@pytest.mark.parametrize('code', ['pl', 'ru'])
+@pytest.mark.parametrize('key', ['Space', 'Enter', 'Tab', 'Backtab'])
+def test_a_click_on_another_result_takes_the_keyboard_with_it(window, code, key):
+    """A button of one result has the keyboard when a click on the text of another result makes that one current.
+    The next key acts there, nothing reaches the result left behind, and Qt reports no focus conflict."""
+    from PySide6.QtCore import Qt, qInstallMessageHandler
+    from PySide6.QtTest import QTest
+    win, bridge = window
+    messages = []
+    try:
+        two_to_choose(win, bridge, code)
+        previous = qInstallMessageHandler(lambda kind, context, text: messages.append(text))
+        try:
+            QTest.mouseClick(win, Qt.LeftButton, Qt.NoModifier, item_text(win, 1, 'storeHint'))
+            settle(win)
+            assert qml(win, 'storeList.currentIndex') == 1 and qml(win, INSIDE + '(1)'), 'the keyboard went with the click'
+            assert win.activeFocusItem().objectName() == 'storeChoose' and 'Extended Mix' not in qml(win, 'activeFocusItem.Accessible.name')
+            assert json.loads(qml(win, TABBED + '(0)')) == [], 'the old result leaves the Tab order'
+            assert json.loads(qml(win, TABBED + '(1)')) == ['storeChoose', 'storeChoose', 'storeReject']
+            if key == 'Backtab':
+                QTest.keyClick(win, Qt.Key_Tab, Qt.ShiftModifier)
+                assert not qml(win, INSIDE + '(0)'), 'Shift+Tab never lands on the old result'
+                QTest.keyClick(win, Qt.Key_Space)
+            else:
+                QTest.keyClick(win, {'Space': Qt.Key_Space, 'Enter': Qt.Key_Return, 'Tab': Qt.Key_Tab}[key])
+            settle(win)
+        finally:
+            qInstallMessageHandler(previous)
+        decided = calls(bridge, 'store_decide')
+        if key == 'Space':
+            assert decided == [dict(generation=1, source=SOURCE, token='b-beatport', choice=0)]
+        else:
+            assert not decided, decided
+        if key == 'Tab':
+            assert qml(win, INSIDE + '(1)') and 'Extended Mix' in qml(win, 'activeFocusItem.Accessible.name')
+        assert not [text for text in messages if 'focus' in text.casefold()], messages
+    finally:
+        bridge.language('en')
+
+
+def test_a_click_on_another_results_button_decides_that_result(window):
+    from PySide6.QtCore import Qt, qInstallMessageHandler
+    from PySide6.QtTest import QTest
+    win, bridge = window
+    messages = []
+    try:
+        two_to_choose(win, bridge, 'pl')
+        previous = qInstallMessageHandler(lambda kind, context, text: messages.append(text))
+        try:
+            QTest.mouseClick(win, Qt.LeftButton, Qt.NoModifier, item_text(win, 1, 'storeReject'))
+            settle(win)
+        finally:
+            qInstallMessageHandler(previous)
+        assert calls(bridge, 'store_decide') == [dict(generation=1, source=SOURCE, token='b-beatport', choice='reject')]
+        assert qml(win, 'storeList.currentIndex') == 1 and qml(win, INSIDE + '(1)')
+        assert json.loads(qml(win, TABBED + '(0)')) == []
+        assert not [text for text in messages if 'focus' in text.casefold()], messages
+    finally:
+        bridge.language('en')
