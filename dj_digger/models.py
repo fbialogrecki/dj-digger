@@ -91,30 +91,38 @@ class Playlist:
         return (self.provider in {"youtube", "youtube_music"} and bool(self.provider_id)
                 and self.source == f"https://www.youtube.com/playlist?list={self.provider_id}")
 
+    def playlist_actions(self) -> tuple[bool, bool]:
+        """Refresh and sync availability depend only on the playlist itself."""
+        sc = self.provider == "soundcloud" and not self.source.startswith("sc-snapshot:")
+        return sc or self.youtube_api, sc and bool(self.owner_id and self.provider_id)
+
     @property
     def capabilities(self):
-        sc = self.provider == "soundcloud" and not self.source.startswith("sc-snapshot:")
+        refresh, sync = self.playlist_actions()
         items = [track.capabilities for track in self.tracks]
         return Capabilities(
             playback=any(item.playback for item in items),
             download=any(item.download for item in items),
             analysis=any(item.analysis for item in items),
             export=any(item.export for item in items),
-            refresh=sc or self.youtube_api,
-            sync=sc and bool(self.owner_id and self.provider_id),
+            refresh=refresh,
+            sync=sync,
         )
 
 
 def track_key(value) -> str:
     """One identity rule for live tracks and persisted snapshots."""
     get = value.get if isinstance(value, dict) else lambda name, default=None: getattr(value, name, default)
-    local_id = get("local_id")
+    return _identity(get("local_id"), get("provider", "soundcloud"), get("provider_track_id"),
+                     get("id"), get("permalink_url"))
+
+
+def _identity(local_id, provider, provider_track_id, soundcloud_id, permalink_url) -> str:
     if local_id:
         return f"local:{local_id}"
-    provider = get("provider", "soundcloud")
     if provider != "soundcloud":
-        return provider_key(provider, get("provider_track_id"))
-    return str(get("id")) if get("id") else (get("permalink_url") or "")
+        return provider_key(provider, provider_track_id)
+    return str(soundcloud_id) if soundcloud_id else (permalink_url or "")
 
 
 @dataclass
@@ -181,7 +189,7 @@ class Track:
     def key(self) -> str:
         """Stable identity used for persisted status, across playlists."""
 
-        return track_key(self)
+        return _identity(self.local_id, self.provider, self.provider_track_id, self.id, self.permalink_url)
 
     @property
     def youtube_api(self):

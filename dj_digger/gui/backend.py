@@ -569,12 +569,12 @@ class Backend(ProviderImports, StoreSearch):
                      for i, t in enumerate(tracks)]
         local_playlist = source.startswith('local-playlist:')
         has_streams = any(not track.local_id for track in tracks)
-        capabilities = self.record.capabilities if self.record else None
+        refreshable, syncable = self.record.playlist_actions() if self.record else (False, False)
         self.send('view', {'generation': generation, 'title': title, 'source': source,
                           'provider': self.record.provider if self.record else 'local',
                           'youtubeApi': bool(self.record and self.record.youtube_api), 'csv': source.startswith("csv:"),
-                          'refreshable': bool(capabilities and capabilities.refresh),
-                          'syncable': bool(capabilities and capabilities.sync and self.record.owner_id == self.playlist_owner),
+                          'refreshable': refreshable,
+                          'syncable': syncable and self.record.owner_id == self.playlist_owner,
                           'localPlaylist': local_playlist,
                           'mixedPlaylist': self.record is not None and (has_streams or not local_playlist)
                                            and any(track.local_id for track in tracks),

@@ -275,3 +275,20 @@ def test_playlist_transfer_does_not_replace_artist_metadata(db, track):
                                            "", "playlist_ready", BP),))
     db.remember_beatport("saved", db.crate_generation("saved"), outcome)
     assert db.load_crate("saved")["tracks"][0]["purchase_url"] == BP + "4"
+
+
+def test_empty_overlay_clears_stale_state_without_reading_keys(track, monkeypatch):
+    track.store_saved = True
+    track.store_links = ((BC, "manual"),)
+    monkeypatch.setattr(Track, "key", property(lambda self: pytest.fail("No decisions to look up")))
+    service.apply_decisions([track], {})
+    assert not track.store_saved and track.store_links == ()
+
+
+def test_nonempty_overlay_reads_key_once_across_stores(track, monkeypatch):
+    reads = []
+    key = track.key
+    monkeypatch.setattr(Track, "key", property(lambda self: reads.append(self) or key))
+    service.apply_decisions([track], {(key, "bandcamp"): service.Result(key, "bandcamp", "none")})
+    assert reads == [track]
+    assert track.store_saved and track.store_links == ()

@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-04 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->4322<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->4330<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -73,48 +73,48 @@ text is never promoted into the map.
 | 6.1 | ↳ Runtime and dependencies | 1848–1876 |
 | 6.2 | ↳ Concurrency and lifecycle | 1877–2017 |
 | 6.3 | ↳ Local paths and environment variables | 2018–2070 |
-| 7 | Data model and persistence | 2071–2284 |
-| 7.1 | ↳ Domain objects and identity | 2073–2105 |
-| 7.2 | ↳ SQLite schema and invariants | 2106–2184 |
-| 7.3 | ↳ Crate persistence and deletion | 2185–2217 |
-| 7.4 | ↳ Configuration and credential stores | 2218–2284 |
-| 8 | Public interfaces and contracts | 2285–2412 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2287–2352 |
-| 8.2 | ↳ JSON and CSV summary input | 2353–2397 |
-| 8.3 | ↳ URL-opening contract | 2398–2412 |
-| 9 | Authentication and authorization | 2413–2506 |
-| 9.1 | ↳ SoundCloud authentication | 2415–2458 |
-| 9.2 | ↳ Gate action consent | 2459–2489 |
-| 9.3 | ↳ YouTube desktop authorization | 2490–2506 |
-| 10 | External integrations | 2507–3446 |
-| 10.1 | ↳ SoundCloud API and media | 2509–2577 |
-| 10.2 | ↳ Link hubs and download gates | 2578–2790 |
-| 10.2 · block | ↳ ↳ Hypeddit | 2592–2705 |
-| 10.2 · block | ↳ ↳ ToneDen | 2707–2771 |
-| 10.2 · block | ↳ ↳ Other resolvers | 2773–2782 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 2784–2790 |
-| 10.3 | ↳ Browsers and clipboard | 2791–3312 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3313–3405 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 3406–3446 |
-| 11 | Security requirements and threat model | 3447–3727 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3449–3467 |
-| 11.2 | ↳ Secret and personal-data handling | 3468–3486 |
-| 11.3 | ↳ File and mutation safety | 3487–3514 |
-| 11.4 | ↳ Browser-extension trust boundary | 3515–3727 |
-| 12 | Privacy, lifecycle, and retention | 3728–3851 |
-| 12.1 | ↳ Data stored locally | 3730–3788 |
-| 12.2 | ↳ Data sent to third parties | 3789–3832 |
-| 12.3 | ↳ User-controlled deletion | 3833–3851 |
-| 13 | Failure behavior and current limitations | 3852–4046 |
-| 13.1 | ↳ Error isolation and reporting | 3854–3881 |
-| 13.2 | ↳ Confirmed limitations | 3882–4046 |
-| 14 | Verification, CI, and release | 4047–4283 |
-| 14.1 | ↳ Offline and live test suites | 4049–4123 |
-| 14.2 | ↳ Continuous integration and publishing | 4124–4266 |
-| 14.3 | ↳ Specification-map verification | 4267–4283 |
-| 15 | References | 4284–4322 |
-| 15.1 | ↳ Primary implementation evidence | 4286–4307 |
-| 15.2 | ↳ User and historical documentation | 4308–4322 |
+| 7 | Data model and persistence | 2071–2292 |
+| 7.1 | ↳ Domain objects and identity | 2073–2110 |
+| 7.2 | ↳ SQLite schema and invariants | 2111–2192 |
+| 7.3 | ↳ Crate persistence and deletion | 2193–2225 |
+| 7.4 | ↳ Configuration and credential stores | 2226–2292 |
+| 8 | Public interfaces and contracts | 2293–2420 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2295–2360 |
+| 8.2 | ↳ JSON and CSV summary input | 2361–2405 |
+| 8.3 | ↳ URL-opening contract | 2406–2420 |
+| 9 | Authentication and authorization | 2421–2514 |
+| 9.1 | ↳ SoundCloud authentication | 2423–2466 |
+| 9.2 | ↳ Gate action consent | 2467–2497 |
+| 9.3 | ↳ YouTube desktop authorization | 2498–2514 |
+| 10 | External integrations | 2515–3454 |
+| 10.1 | ↳ SoundCloud API and media | 2517–2585 |
+| 10.2 | ↳ Link hubs and download gates | 2586–2798 |
+| 10.2 · block | ↳ ↳ Hypeddit | 2600–2713 |
+| 10.2 · block | ↳ ↳ ToneDen | 2715–2779 |
+| 10.2 · block | ↳ ↳ Other resolvers | 2781–2790 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 2792–2798 |
+| 10.3 | ↳ Browsers and clipboard | 2799–3320 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3321–3413 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 3414–3454 |
+| 11 | Security requirements and threat model | 3455–3735 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3457–3475 |
+| 11.2 | ↳ Secret and personal-data handling | 3476–3494 |
+| 11.3 | ↳ File and mutation safety | 3495–3522 |
+| 11.4 | ↳ Browser-extension trust boundary | 3523–3735 |
+| 12 | Privacy, lifecycle, and retention | 3736–3859 |
+| 12.1 | ↳ Data stored locally | 3738–3796 |
+| 12.2 | ↳ Data sent to third parties | 3797–3840 |
+| 12.3 | ↳ User-controlled deletion | 3841–3859 |
+| 13 | Failure behavior and current limitations | 3860–4054 |
+| 13.1 | ↳ Error isolation and reporting | 3862–3889 |
+| 13.2 | ↳ Confirmed limitations | 3890–4054 |
+| 14 | Verification, CI, and release | 4055–4291 |
+| 14.1 | ↳ Offline and live test suites | 4057–4131 |
+| 14.2 | ↳ Continuous integration and publishing | 4132–4274 |
+| 14.3 | ↳ Specification-map verification | 4275–4291 |
+| 15 | References | 4292–4330 |
+| 15.1 | ↳ Primary implementation evidence | 4294–4315 |
+| 15.2 | ↳ User and historical documentation | 4316–4330 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -2075,7 +2075,9 @@ internal environment handoff used to keep a URL out of PowerShell source text.
 `Track` stores SoundCloud identity and metadata, purchase/download attributes,
 description-derived links, an optional local path, and the optional DJ fields
 `bpm`, `key_signature`, `release_year` (from the release date, else the upload
-date), and `label_name`, each empty when SoundCloud has none; local files also fill `audio_format` (extension and probed bitrate) and `comment` (the comment tag). A shared `track_key` helper preserves existing SoundCloud ID/permalink keys.
+date), and `label_name`, each empty when SoundCloud has none; local files also fill `audio_format` (extension and probed bitrate) and `comment` (the comment tag). `Track.key` reads current attributes directly and `track_key` accepts snapshots
+and track-like objects. Both use the same identity rules without caching a
+key across changes to the track, preserving SoundCloud ID/permalink keys.
 A registered local file uses `local:<uuid>`, independent of its path or title. A free
 download requires both `downloadable` and `has_downloads_left`; a direct download
 additionally requires `download_url`.
@@ -2091,7 +2093,10 @@ Remote JSON summary records include provider and provider track ID.
 `Crate` is a source, title, optional declared count, and ordered tracks.
 It and `CrateRecord` expose playback, download, analysis and audio export
 capabilities aggregated over tracks, plus refresh and sync for applicable
-SoundCloud sources and refresh for canonical YouTube playlist references (§10.5). Playlist records and headers expose `provider` and `scope`.
+SoundCloud sources and refresh for canonical YouTube playlist references (§10.5).
+`Playlist.playlist_actions()` returns the refresh and sync flags without
+traversing the tracks. The desktop backend also checks the active playlist
+owner before exposing sync. Playlist records and headers expose `provider` and `scope`.
 Scope uses the provider namespace and playlist ID when known (integer ID for
 SoundCloud, string for other providers), otherwise the stable source including
 the UUID of a local playlist. A title change never changes scope.
@@ -2148,6 +2153,9 @@ New libraries use `PRAGMA user_version=7`. Version 7 adds
 `store_decisions(key, store, status, candidates, updated)` keyed by track and
 store independently of playlist lifetimes. Candidates are JSON and updated
 is Unix time in seconds. A late search cannot replace a newer decision.
+Applying an empty decision set clears previous in-memory store links and
+saved flags without looking up track keys. A nonempty set uses one key per
+track across stores.
 
 Version 6 adds
 `playlist_skips(scope, key)` without a cascading playlist reference and
