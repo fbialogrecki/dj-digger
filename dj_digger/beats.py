@@ -99,8 +99,8 @@ def _ramp(similarity, ramp) -> float:
     return min(1., max(0., (similarity - low) / (high - low)))
 
 
-def _generic_kick():
-    """The mean fingerprint of a few synthetic kicks: plain, 808, clicky, driven, deep."""
+def _generic_kicks():
+    """A mean fingerprint and the highest attack among the same synthetic kicks."""
     prints = []
     for start, end, sweep, decay, click, drive, length in (
             (150, 50, 40, 12, 0, 1, .5), (110, 45, 25, 3, 0, 1, .9), (220, 55, 60, 18, .3, 1, .5),
@@ -117,11 +117,12 @@ def _generic_kick():
         flux = np.r_[0, np.maximum(0, np.diff(rise, axis=0)).sum(axis=1)]
         onset = int(np.argmax(flux))
         prints.append(_unit(residual[onset:onset + PRINT].ravel()))
-    return _unit(np.mean(prints, axis=0))
+    # The mean blurs fast sweeps enough to miss short kicks until the track is learned.
+    return _unit(np.mean(prints, axis=0)), max(prints, key=lambda p: _centroid(p)[:2].mean())
 
 
 _HANN = np.hanning(WINDOW)[None, :, None]
-GENERIC = _generic_kick()
+GENERIC, HIGH_ATTACK = _generic_kicks()
 
 
 class KickEnergy:
@@ -207,7 +208,7 @@ class KickEnergy:
             fingerprint = _unit(tail.ravel())
             weight = 0.
             if fingerprint is not None:
-                generic = float(fingerprint @ GENERIC)
+                generic = max(float(fingerprint @ GENERIC), float(fingerprint @ HIGH_ATTACK))
                 track = float(fingerprint @ self.kick_print) if self.kick_print is not None else None
                 weight = max(WEIGHT_FLOOR, _ramp(track, TRACK_RAMP) if track is not None else _ramp(generic, GENERIC_RAMP))
                 if hop >= WARM_UP and flux >= FLUX and flux >= max(f for _, f, _, _ in list(pending)[:2 * PEAK + 1]):
