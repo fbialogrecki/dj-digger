@@ -86,11 +86,12 @@ def _videos(get, provider, ids):
             raise YouTubeError("incomplete")
         seen.add(key)
         status = video["status"]
-        if (status["privacyStatus"] == "private"
-                or status["uploadStatus"] in {"deleted", "failed", "rejected"}):
-            continue
-        if status["privacyStatus"] not in {"public", "unlisted"}:
+        privacy, upload = status["privacyStatus"], status["uploadStatus"]
+        if (privacy not in ("public", "unlisted", "private")
+                or upload not in ("uploaded", "processed", "deleted", "failed", "rejected")):
             raise YouTubeError("incomplete")
+        if privacy == "private" or upload in ("deleted", "failed", "rejected"):
+            continue
         fields = video["snippet"]
         host = _MUSIC if music else "www.youtube.com"
         # Only a stable local decision key may outlive this session.

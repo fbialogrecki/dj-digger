@@ -3469,9 +3469,9 @@ background sync, media stream access or playlist writes.
 
 With §9.3 authorization, the service reads public and unlisted metadata via
 Data API v3 playlists.list, playlistItems.list (up to 100 pages of 50) and
-videos.list (unique IDs in batches of 50). It checks counts, positions and
-membership IDs before committing, preserves repeated occurrences and reports
-omitted private, deleted or unavailable videos by occurrence. Invalid pages,
+videos.list (50 unique IDs per batch). It checks counts, positions, membership
+IDs, video privacy and upload statuses before saving. It preserves duplicates
+and counts private or unavailable videos per occurrence. Invalid pages,
 cancellation, conflicts, quota and connection errors leave the saved reference
 unchanged. Music excludes descriptions from the requested fields. YouTube
 retains only validated shop URLs from descriptions and does not fetch them.
