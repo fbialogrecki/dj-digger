@@ -27,7 +27,7 @@ PLAYER = dict(
     title="Midnight Groove (Extended Club Mix) [Remastered 2026 Edition] feat. Somebody",
     artist="DJ Example & The Very Long Collective Name", playing=True, position=83.0, duration=312.0,
     at=time.time(), seed=926833366, artwork="", colors=None, needs=12, skipToken="a" * 32,
-    jobs=dict(busy=True, state="running", id="", name="Opening failed pages in the browser",
+    jobs=dict(busy=True, state="running", id="e" * 32, name="Opening failed pages in the browser",
               stage="Opening failed pages in the browser", label="Opening failed pages in the browser",
               done=1234567, total=MAX, unit="links", cancelled=False, cancellable=True),
 )
@@ -307,4 +307,59 @@ def test_the_desktop_wins_and_the_panel_works_from_the_keyboard_with_the_real_wo
     assert paused == {"title": "Tab Track", "name": "SoundCloud", "skip": True, "tab": "Tab Track"}
     # Closed, not installed (with the download offer), no link (its reason on hover); the tab plays on, no Skip track.
     assert gone == [["soundcloud", True, False, ""], ["soundcloud", True, True, ""], ["soundcloud", True, False, "relay gone"]]
+    assert browser.requests == []
+
+
+def test_cancel_names_the_job_the_press_began_on_in_real_chromium(extension):
+    """Real pointer and key events: a job replaced between press and release is not cancelled, nor the one
+    that replaced it; a whole click or Enter sends the shown job's id once. The panel's messages are recorded
+    before the worker, which here has no app to pass them to."""
+    browser, worker, identifier = extension
+    first, second = "1" * 32, "2" * 32
+    def store(op, done):
+        state = dict(PLAYER, at=time.time(), jobs=dict(PLAYER["jobs"], id=op, done=done, total=9, unit="files"))
+        browser.evaluate(worker, f"djdTestSet({{djdPlayer: {json.dumps(state)}, djdStatus: {{connected: true}}}}).then(() => true)")
+        browser.wait(page, f"document.getElementById('jobCount').textContent.startsWith('Files: {done} /')", f"job {done} never showed")
+    record = """const djdSend = chrome.runtime.sendMessage.bind(chrome.runtime); globalThis.djdSent = [];
+      chrome.runtime.sendMessage = (m) => (m?.op === "cancel" && djdSent.push(m), djdSend(m));"""
+    browser.evaluate(worker, "djdTestSet({djdPlayer: null, djdStatus: {connected: true}}).then(() => true)")
+    target, page = open_page(browser, f"chrome-extension://{identifier}/popup.html", "en", True, 320, 600, record)
+    def mouse(kind):
+        box = browser.evaluate(page, "(({x, y, width, height}) => [x + width / 2, y + height / 2])(document.getElementById('cancel').getBoundingClientRect())")
+        browser.command("Input.dispatchMouseEvent", page, type=kind, x=box[0], y=box[1], button="left", clickCount=1)
+    def space(kind):
+        browser.command("Input.dispatchKeyEvent", page, type=kind, key=" ", code="Space", windowsVirtualKeyCode=32,
+                        **({"text": " "} if kind == "char" else {}))
+    sent = lambda: browser.evaluate(page, "djdSent")  # noqa: E731
+    try:
+        browser.command("Page.bringToFront", page)
+        store(first, 1)
+        mouse("mousePressed")
+        store(second, 2)
+        mouse("mouseReleased")
+        time.sleep(.2)
+        stale_pointer = sent()
+        browser.evaluate(page, "(document.getElementById('cancel').focus(), true)")
+        space("rawKeyDown")
+        space("char")
+        store(first, 3)
+        space("keyUp")
+        time.sleep(.2)
+        stale_key = sent()
+        mouse("mousePressed")
+        mouse("mouseReleased")
+        browser.wait(page, "djdSent.length === 1", "a whole click sent nothing")
+        held = browser.evaluate(page, "document.getElementById('cancel').getAttribute('aria-disabled')")
+        mouse("mousePressed")
+        mouse("mouseReleased")
+        store(second, 4)
+        key(browser, page, "Enter")
+        browser.wait(page, "djdSent.length === 2", "Enter sent nothing")
+        time.sleep(.2)
+        result = sent()
+    finally:
+        browser.command("Target.closeTarget", targetId=target)
+    assert stale_pointer == [] and stale_key == []
+    assert held == "true"
+    assert result == [{"op": "cancel", "operationId": first}, {"op": "cancel", "operationId": second}]
     assert browser.requests == []

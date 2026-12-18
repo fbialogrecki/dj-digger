@@ -239,6 +239,27 @@
  "job_sign_out": {
   "message": "Se déconnecter"
  },
+ "job_cart_starting": {
+  "message": "Préparation des paniers"
+ },
+ "job_cart_login": {
+  "message": "Connexion à la boutique"
+ },
+ "job_cart_preflight": {
+  "message": "Vérification des pages des boutiques"
+ },
+ "job_cart_approval": {
+  "message": "En attente de votre accord"
+ },
+ "job_cart_adding": {
+  "message": "Ajout aux paniers"
+ },
+ "job_cart_manual": {
+  "message": "Terminez dans le navigateur"
+ },
+ "job_cart_ready": {
+  "message": "Résultats du panier"
+ },
  "links_label": {
   "message": "dj-digger en ligne"
  },

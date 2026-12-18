@@ -239,6 +239,27 @@
  "job_sign_out": {
   "message": "Выйти из аккаунта"
  },
+ "job_cart_starting": {
+  "message": "Подготовка корзин"
+ },
+ "job_cart_login": {
+  "message": "Вход в магазин"
+ },
+ "job_cart_preflight": {
+  "message": "Проверка страниц магазинов"
+ },
+ "job_cart_approval": {
+  "message": "Ожидание вашего подтверждения"
+ },
+ "job_cart_adding": {
+  "message": "Добавление в корзины"
+ },
+ "job_cart_manual": {
+  "message": "Завершите в браузере"
+ },
+ "job_cart_ready": {
+  "message": "Результаты корзины"
+ },
  "links_label": {
   "message": "dj-digger в сети"
  },

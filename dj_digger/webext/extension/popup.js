@@ -118,6 +118,8 @@ let known = false; // storage is read: until then the app's state is unknown, so
 let commanding = false; // a SoundCloud command is on its way; its tab answers with a new target
 let skipSent = ""; // the queue token Skip track used: one skip per position, never two on a double click
 let skipWaiting = ""; // a sent skip until the app's state shows the queue moved on
+let pressed; // Cancel's operation while a press is under way (null: pressed with nothing to cancel); undefined: no press
+let cancelSent = ""; // the operation already asked to cancel
 let notice = "", noticeTimer = 0;
 const ACTION_CODES = ["accepted", "sent", "busy", "update", "launch-failed", "timeout", "interrupted", "attention", "unavailable", "invalid"];
 let missing = false; // the background found no usable native host (djdStatus.missing): offer the app's download
@@ -145,6 +147,9 @@ function say(text) {
 // aria-disabled, not disabled: a button that waits keeps the focus a keyboard gave it.
 const block = (el, on) => (on ? el.setAttribute("aria-disabled", "true") : el.removeAttribute("aria-disabled"));
 const blocked = (el) => el.getAttribute("aria-disabled") === "true";
+// What Cancel would name: a running, cancellable job by its id; an older app's job (no state) by none; else nothing.
+const cancelTarget = (j = state?.jobs) => !j?.busy ? null : !j.state ? {} :
+  j.state === "running" && j.cancellable && j.id ? { operationId: j.id } : null;
 // The app's job and stage names are English words or machine keys (unshare_read); the known ones are
 // translated here, other words shown as sent, and an unknown key never: "" lets the job's name stand in.
 const jobName = (label) => t("job_" + label.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "")) ||
@@ -238,9 +243,10 @@ function render(s) {
     $("jobCount").textContent = counts({ done: part, total, unit: job.unit });
     $("jobPercent").textContent = total ? percent.format(Math.floor((part / total) * 100) / 100) : "";
     $("jobCounts").hidden = !$("jobCount").textContent;
-    // Older apps send no cancellable: their jobs could always be cancelled.
-    $("cancel").hidden = job.cancellable === false && !cancelling;
-    block($("cancel"), cancelling);
+    // Cancel only what the app says can be: inert while cancelling or once asked; an older app's job always.
+    const target = cancelTarget(job);
+    $("cancel").hidden = !target && !cancelling;
+    block($("cancel"), cancelling || (!!target?.operationId && target.operationId === cancelSent));
   }
 
   // Skip track: the app's playlist that can mark it Skipped, one queue position per click.
@@ -387,7 +393,20 @@ for (const op of ["prev", "toggle", "next"]) {
     ask({ op });
   });
 }
-$("cancel").addEventListener("click", () => blocked($("cancel")) || ask({ op: "cancel" }));
+// Cancel names the operation it was pressed on, taken when the press begins (pointer, Enter or Space) or, for an
+// assistive click without a press, at the click; a job that changed meanwhile is never cancelled in its place.
+$("cancel").addEventListener("pointerdown", () => { pressed = cancelTarget(); });
+$("cancel").addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && !e.repeat) pressed = cancelTarget(); });
+// The click follows the release in the same task; the press ends after it, wherever the pointer was let go.
+for (const type of ["pointerup", "pointercancel", "keyup"]) document.addEventListener(type, () => setTimeout(() => { pressed = undefined; }));
+$("cancel").addEventListener("click", () => {
+  const target = pressed === undefined ? cancelTarget() : pressed, now = cancelTarget();
+  if (blocked($("cancel")) || !target || !now || target.operationId !== now.operationId) return;
+  // Sent once: the app answers by showing the job cancelling; it is never re-sent, least of all without the id.
+  if (now.operationId) cancelSent = now.operationId;
+  render(state);
+  ask({ op: "cancel", ...now });
+});
 // The token binds the click to the track now playing: the app refuses it once the queue moved on.
 $("skipTrack").addEventListener("click", async () => {
   const token = shownSource === "desktop" ? state?.skipToken : "";

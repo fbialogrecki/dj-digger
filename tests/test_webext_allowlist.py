@@ -7,12 +7,14 @@ import json
 import re
 import shutil
 import subprocess
+import typing
 from pathlib import Path
 from urllib.parse import urlparse
 
 import pytest
 
 from dj_digger import links, store_urls
+from dj_digger.cart_models import CartPhase, CartProgress
 from dj_digger.webext.handoff import handoff_key
 
 EXTENSION = Path(__file__).parents[1] / "dj_digger" / "webext" / "extension"
@@ -245,7 +247,8 @@ def test_locales_are_complete_plain_and_cover_the_pages():
 
 def test_the_desktops_job_names_are_translated_in_the_panel():
     """The app sends its own job and stage names (popup.js jobName): English words, shown in English as
-    they are, and machine keys such as unshare_read, which every locale, English included, puts into words."""
+    they are, and machine keys such as unshare_read, which every locale, English included, puts into words.
+    Constructed keys the scan cannot see are listed: both carts' stages, one per CartPhase."""
     root = Path(__file__).parents[1] / "dj_digger"
     # Every literal first argument of a job, a stage report or a progress callback, in either quote style.
     call = re.compile(r"""(?:\.job|\.report|\breport_progress|\bself\.progress|\bupdate)\(\s*(['"])([^'"\n]+)\1""")
@@ -254,6 +257,10 @@ def test_the_desktops_job_names_are_translated_in_the_panel():
     # The scan reaches the sources that use double quotes, machine keys and export's callbacks.
     assert {"unshare", "unshare_read", "unshare_review", "unshare_remove", "unshare_open", "store_search", "checking",
             "writing", "Sign out", "Collecting tracks", "Downloading gates in the background", "Reading the link"} <= names
+    cart = {f"cart_{phase}" for phase in typing.get_args(CartPhase)}
+    assert cart == {CartProgress(phase, 0, 0).stage for phase in typing.get_args(CartPhase)}
+    assert len(cart) == 7 and "cart_login" in cart and "cart_" not in names
+    names |= cart
     locales = {p.name: json.loads((p / "messages.json").read_text(encoding="utf-8")) for p in (EXTENSION / "_locales").iterdir()}
     for name in names:
         key = "job_" + re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_")
@@ -265,6 +272,10 @@ def test_the_desktops_job_names_are_translated_in_the_panel():
             assert locales["en"][key]["message"] != name, name
         else:
             assert locales["en"][key]["message"] == name, (name, "English keeps the app's words")
+    # No phantom: the bare prefix is no stage, and no cart label exists for a phase the app does not have.
+    for lang, messages in locales.items():
+        assert "job_cart" not in messages, lang
+        assert {k for k in messages if k.startswith("job_cart_")} == {f"job_{c}" for c in cart}, lang
 
 
 def test_the_popup_fetches_only_the_canonical_soundcloud_thumbnail():

@@ -17,7 +17,7 @@ const messages = (lang) => JSON.parse(fs.readFileSync(path.join(dir, "_locales",
 const tick = () => new Promise((r) => setTimeout(r, 10));
 const PLAYER = { title: "", artist: "", playing: false, position: 0, duration: 0, at: 0, seed: 7, dark: true, needs: 0 };
 const TRACK = { ...PLAYER, title: "Desk Track", artist: "Desk Artist", position: 30, duration: 300, at: Date.now() / 1000 };
-const TOKEN = "a".repeat(32), TOKEN2 = "b".repeat(32);
+const TOKEN = "a".repeat(32), TOKEN2 = "b".repeat(32), OP = "c".repeat(32), OP2 = "d".repeat(32);
 const WEB = {
   source: "soundcloud", target: "t1", startedAt: 1, title: "Cloud Track", artist: "Cloud Artist", artwork: "",
   playing: true, duration: 200, position: 10, at: Date.now() / 1000, seekable: false, canToggle: true, canPrev: false, canNext: true,
@@ -39,7 +39,7 @@ function element(tag, attrs = "") {
     removeAttribute(name) { delete attributes[name]; },
     addEventListener(type, fn) { (listeners[type] ??= []).push(fn); },
     click() { if (!this.disabled) for (const fn of listeners.click ?? []) fn({}); },
-    fire(type) { for (const fn of listeners[type] ?? []) fn({}); },
+    fire(type, event = {}) { for (const fn of listeners[type] ?? []) fn(event); },
     getContext: () => new Proxy({}, { get: () => () => ({ addColorStop() {} }), set: () => true }),
   };
 }
@@ -95,12 +95,13 @@ async function open({ player, missing = false, status, replies = {}, approval = 
     const name = /^\[data-([\w-]+)\]$/.exec(selector)[1].replace(/-(\w)/g, (_, c) => c.toUpperCase());
     return all.filter((el) => name in el.dataset);
   };
-  const timers = [];
+  const timers = [], released = {};
   const context = {
     chrome: api, console, Promise, Math, Date, String, Number, Blob, AbortController, Intl, URL,
     setTimeout: (f, ms) => (ms >= 700 ? timers.push(f) : setTimeout(f, ms)), clearTimeout() {},
     setInterval() {}, matchMedia: () => ({ matches: true }), devicePixelRatio: 1,
-    document: { getElementById: (id) => elements[id], querySelectorAll: select, documentElement: { dataset: {}, style: { setProperty() {} } } },
+    document: { getElementById: (id) => elements[id], querySelectorAll: select, documentElement: { dataset: {}, style: { setProperty() {} } },
+      addEventListener: (type, fn) => (released[type] ??= []).push(fn) },
     window: { close: () => { closed = true; } },
   };
   context.globalThis = context;
@@ -112,6 +113,8 @@ async function open({ player, missing = false, status, replies = {}, approval = 
     connect: async (next) => { for (const f of changed) f({ djdPlayer: { newValue: next } }); await tick(); },
     later: async () => { for (const f of timers.splice(0)) f(); await tick(); },
     ops: (op) => sent.filter((m) => m.op === op),
+    // a release reaches the document wherever it happens; the click, if any, comes right after it
+    release: (type) => { for (const fn of released[type] ?? []) fn({}); },
   };
 }
 
@@ -306,7 +309,7 @@ async function open({ player, missing = false, status, replies = {}, approval = 
 
   // The job: a known total gives a bar and a share, an unknown one a moving bar and no share.
   const job = (jobs) => open({ player: { ...PLAYER, jobs } });
-  p = await job({ busy: true, state: "running", name: "Scanning", stage: "", label: "Scanning", done: 1204, total: 3512, unit: "files", cancellable: true });
+  p = await job({ busy: true, state: "running", id: OP, name: "Scanning", stage: "", label: "Scanning", done: 1204, total: 3512, unit: "files", cancellable: true });
   assert.equal(p.$("job").hidden, false);
   assert.equal(p.$("jobLabel").textContent, "Scanning");
   assert.ok(Math.abs(p.$("jobBar").value - 1204 / 3512) < 1e-9);
@@ -315,7 +318,7 @@ async function open({ player, missing = false, status, replies = {}, approval = 
   assert.equal(p.$("cancel").hidden, false);
   p.$("cancel").click();
   await tick();
-  assert.deepEqual(p.sent.at(-1), { op: "cancel" });
+  assert.deepEqual(p.sent.at(-1), { op: "cancel", operationId: OP });
   p = await job({ busy: true, state: "running", name: "Downloading", stage: "", label: "Downloading", done: 12, total: 0, unit: "tracks", cancellable: true });
   assert.equal(p.$("jobBar").getAttribute("value"), null, "indeterminate");
   assert.equal(p.$("jobCount").textContent, "Tracks: 12");
@@ -366,6 +369,119 @@ async function open({ player, missing = false, status, replies = {}, approval = 
   assert.equal(p.$("cancel").hidden, false);
   p = await job({ busy: false, state: "finished", label: "Scanning", done: 5, total: 5 });
   assert.equal(p.$("job").hidden, true);
+
+  // Cancel names the operation the press began on. Accepted: sent once with its id, inert until the app
+  // shows it cancelling, gone once it ends; the next operation can be cancelled in its turn.
+  const run = (id, more = {}) => ({ busy: true, state: "running", id, name: "Scanning", stage: "", label: "Scanning",
+    done: 3, total: 9, unit: "files", cancelled: false, cancellable: true, ...more });
+  const shot = (jobs) => ({ ...PLAYER, jobs });
+  const pointer = (p) => { p.$("cancel").fire("pointerdown"); p.release("pointerup"); p.$("cancel").click(); };
+  p = await job(run(OP));
+  pointer(p);
+  await tick();
+  assert.deepEqual(p.ops("cancel"), [{ op: "cancel", operationId: OP }]);
+  assert.equal(p.$("cancel").getAttribute("aria-disabled"), "true", "asked once: inert, focus kept");
+  pointer(p);
+  p.$("cancel").fire("keydown", { key: "Enter" });
+  p.$("cancel").click();
+  p.release("keyup");
+  await tick();
+  assert.equal(p.ops("cancel").length, 1, "never sent twice");
+  await p.connect(shot(run(OP, { state: "cancelling", cancelled: true })));
+  assert.equal(p.$("jobLabel").textContent, "Cancelling…");
+  assert.equal(p.$("cancel").getAttribute("aria-disabled"), "true");
+  await p.connect(shot({ ...run(OP, { state: "finished", cancelled: true, cancellable: false }), busy: false }));
+  assert.equal(p.$("job").hidden, true);
+  await p.connect(shot(run(OP2)));
+  assert.equal(p.$("cancel").getAttribute("aria-disabled"), null);
+  pointer(p);
+  await tick();
+  assert.deepEqual(p.ops("cancel").at(-1), { op: "cancel", operationId: OP2 });
+  // Stale: the job changes between press and release, by pointer or by Space (clicked on keyup): nothing is
+  // sent, not the new job's id either, and no id-less retry; a fresh press then cancels the new job.
+  p = await job(run(OP));
+  p.$("cancel").fire("pointerdown");
+  await p.connect(shot(run(OP2)));
+  p.release("pointerup");
+  p.$("cancel").click();
+  await tick();
+  assert.equal(p.ops("cancel").length, 0, "a pointer press on one job never cancels the next");
+  p.$("cancel").fire("keydown", { key: " " });
+  await p.connect(shot(run(OP)));
+  p.$("cancel").fire("keydown", { key: " ", repeat: true });
+  p.release("keyup");
+  p.$("cancel").click();
+  await tick();
+  assert.equal(p.ops("cancel").length, 0, "Space held over a change never cancels the next");
+  assert.equal(p.$("cancel").getAttribute("aria-disabled"), null);
+  pointer(p);
+  await tick();
+  assert.deepEqual(p.ops("cancel"), [{ op: "cancel", operationId: OP }]);
+  // A press that began with nothing to cancel (while cancelling) cancels nothing it released over.
+  p = await job(run(OP, { state: "cancelling", cancelled: true }));
+  p.$("cancel").fire("pointerdown");
+  await p.connect(shot(run(OP2)));
+  p.release("pointerup");
+  p.$("cancel").click();
+  await tick();
+  assert.equal(p.ops("cancel").length, 0);
+  // An assistive click has no press: it names the job shown at that moment.
+  p.$("cancel").click();
+  await tick();
+  assert.deepEqual(p.ops("cancel"), [{ op: "cancel", operationId: OP2 }]);
+  // The job ended under the press: nothing.
+  p = await job(run(OP));
+  p.$("cancel").fire("keydown", { key: "Enter" });
+  await p.connect(shot({ ...run(OP, { state: "idle" }), busy: false }));
+  p.$("cancel").click();
+  p.release("keyup");
+  await tick();
+  assert.equal(p.ops("cancel").length, 0);
+  // Without an id, or not cancellable (the background playlist refresh), there is no Cancel to press.
+  for (const jobs of [run(""), run(OP, { name: "Collecting tracks", label: "Collecting tracks", unit: "playlists", done: 3, total: 12, cancellable: false })]) {
+    p = await job(jobs);
+    assert.equal(p.$("cancel").hidden, true);
+    p.$("cancel").click();
+    await tick();
+    assert.equal(p.ops("cancel").length, 0);
+  }
+  assert.equal(p.$("jobLabel").textContent, "Collecting tracks");
+  assert.equal(p.$("jobCount").textContent, "Playlists: 3 / 12");
+  assert.equal(p.$("jobPercent").textContent, "25%");
+  // An older app (no state, no id): cancelled without one, as before, each click; a press on it never
+  // cancels a newer app's job that replaced it.
+  p = await job({ busy: true, label: "Importing 2/5", done: 2, total: 5 });
+  p.$("cancel").click();
+  pointer(p);
+  await tick();
+  assert.deepEqual(p.ops("cancel"), [{ op: "cancel" }, { op: "cancel" }]);
+  assert.equal("operationId" in p.ops("cancel")[0], false);
+  p.$("cancel").fire("pointerdown");
+  await p.connect(shot(run(OP)));
+  p.release("pointerup");
+  p.$("cancel").click();
+  await tick();
+  assert.equal(p.ops("cancel").length, 2);
+
+  // Both store carts: every phase has its own words, counted in items local to the phase; ready may stop
+  // short of the total (finished is no promise of success) and an unknown total shows no share.
+  const CART = { starting: "Preparing the carts", login: "Signing in to the store", preflight: "Checking the store pages",
+    approval: "Waiting for your approval", adding: "Adding to carts", manual: "Finish in the browser", ready: "Cart results" };
+  for (const [phase, words] of Object.entries(CART)) {
+    p = await job(run(OP, { name: "Adding to store carts", stage: `cart_${phase}`, label: `cart_${phase}`, unit: "items", done: 3, total: 5 }));
+    assert.equal(p.$("jobLabel").textContent, words, phase);
+    assert.equal(p.$("jobCount").textContent, "Items: 3 / 5");
+    assert.equal(p.$("jobPercent").textContent, "60%");
+  }
+  p = await job(run(OP, { name: "Downloading or adding to carts", stage: "cart_adding", label: "cart_adding", unit: "items", done: 4, total: 0 }));
+  assert.equal(p.$("jobCount").textContent, "Items: 4");
+  assert.equal(p.$("jobBar").getAttribute("value"), null);
+  assert.equal(p.$("jobPercent").textContent, "");
+  p = await job(run(OP, { name: "Adding to store carts", stage: "cart_", label: "cart_", unit: "items" }));
+  assert.equal(p.$("jobLabel").textContent, "Adding to store carts", "the bare prefix is no stage");
+  p = await open({ player: shot(run(OP, { name: "Adding to store carts", stage: "cart_manual", label: "cart_manual", unit: "items" })), lang: "pl" });
+  assert.equal(p.$("jobLabel").textContent, "Dokończ w przeglądarce");
+  assert.equal(p.$("jobCount").textContent, "Pozycje: 3 / 9");
 })().catch((error) => {
   console.error(error);
   process.exit(1);
