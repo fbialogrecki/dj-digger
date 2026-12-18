@@ -1820,7 +1820,9 @@ class Backend(ProviderImports, StoreSearch):
         if copy:
             fields.append(field('folder', 'Destination folder', plan['folder'], 'path'))
         options = [['open', 'Open folder']] if copy and self.last_export == plan['id'] else []
-        if copy and status != 'complete':
+        # Resume only where it can change something: a file planned as an exception fails again.
+        missing = set(report.get('missing', ()))
+        if copy and any(item['source'] in missing and item['action'] != 'exception' for item in plan['items']):
             options.append(['resume', 'Resume'])
         if options:
             fields.append(field('next', '', options[0][0], 'buttons', options))
@@ -3486,11 +3488,11 @@ class Backend(ProviderImports, StoreSearch):
         from ..export import execute, resume_plan
         records = await self.io(self.services.state.db.media_operations, unfinished=True)
         copies = {key: r for key, r in records.items() if r.get('kind') == 'copy' and r['stage'] != 'done'}
-        if not copies:
+        # A result's Resume names its own export, never another; the menu takes the latest.
+        record = copies.get(values['id']) if values.get('id') else list(copies.values())[-1] if copies else None
+        if not record:
             self.send('message', {'text': 'No unfinished folder exports'})
             return
-        # A result's Resume names its own export; the menu takes the latest.
-        record = copies.get(values.get('id')) or list(copies.values())[-1]
         plan = resume_plan(record)
         done = sum(result.get('status') == 'complete' for result in
                    [*(await self.io(self.services.state.db.copy_results, plan.id)).values(), *record.get('results', ())])
@@ -4022,11 +4024,11 @@ REPLACE_SAFEGUARDS = (
 
 def engine_words(text):
     """An engine message as [template, *values] for the bridge to translate."""
-    text = log_safe_text(text)[:300]
-    for pattern, template in ENGINE_TEMPLATES:
+    text = log_safe_text(text)
+    for pattern, template in ENGINE_TEMPLATES:  # whole: a drive warning can name every deck
         if match := pattern.fullmatch(text):
             return [template, *match.groups()]
-    return [text]
+    return [text[:300]]
 
 
 def line_text(line, tr=lambda text: text):

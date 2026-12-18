@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-04 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->4528<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->4529<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -53,68 +53,68 @@ text is never promoted into the map.
 | 2 | Product purpose and execution modes | 163–218 |
 | 2.1 | ↳ Problem and product boundary | 165–185 |
 | 2.2 | ↳ Execution modes | 186–218 |
-| 3 | User-visible capabilities | 219–1819 |
+| 3 | User-visible capabilities | 219–1820 |
 | 3.1 | ↳ Track collection | 221–253 |
 | 3.2 | ↳ Link classification and exports | 254–274 |
 | 3.3 | ↳ Track statuses | 275–304 |
 | 3.4 | ↳ Audio preview | 305–514 |
 | 3.5 | ↳ Downloads and local-file matching | 515–687 |
 | 3.6 | ↳ Store purchase assistance | 688–838 |
-| 3.7 | ↳ Local library, analysis and audio export | 839–1138 |
-| 3.8 | ↳ Qt Quick desktop | 1139–1819 |
-| 4 | System context and data flow | 1820–1866 |
-| 4.1 | ↳ Context diagram | 1822–1848 |
-| 4.2 | ↳ Collection-to-library flow | 1849–1866 |
-| 5 | Repository layout and component ownership | 1867–1961 |
-| 5.1 | ↳ Entry, orchestration, and models | 1869–1880 |
-| 5.2 | ↳ Network and external-system adapters | 1881–1914 |
-| 5.3 | ↳ Persistence, local media, and UI | 1915–1961 |
-| 6 | Runtime architecture and environments | 1962–2201 |
-| 6.1 | ↳ Runtime and dependencies | 1964–1992 |
-| 6.2 | ↳ Concurrency and lifecycle | 1993–2148 |
-| 6.3 | ↳ Local paths and environment variables | 2149–2201 |
-| 7 | Data model and persistence | 2202–2428 |
-| 7.1 | ↳ Domain objects and identity | 2204–2241 |
-| 7.2 | ↳ SQLite schema and invariants | 2242–2328 |
-| 7.3 | ↳ Crate persistence and deletion | 2329–2361 |
-| 7.4 | ↳ Configuration and credential stores | 2362–2428 |
-| 8 | Public interfaces and contracts | 2429–2584 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2431–2496 |
-| 8.2 | ↳ JSON and CSV summary input | 2497–2569 |
-| 8.3 | ↳ URL-opening contract | 2570–2584 |
-| 9 | Authentication and authorization | 2585–2678 |
-| 9.1 | ↳ SoundCloud authentication | 2587–2630 |
-| 9.2 | ↳ Gate action consent | 2631–2661 |
-| 9.3 | ↳ YouTube desktop authorization | 2662–2678 |
-| 10 | External integrations | 2679–3645 |
-| 10.1 | ↳ SoundCloud API and media | 2681–2753 |
-| 10.2 | ↳ Link hubs and download gates | 2754–2966 |
-| 10.2 · block | ↳ ↳ Hypeddit | 2768–2881 |
-| 10.2 · block | ↳ ↳ ToneDen | 2883–2947 |
-| 10.2 · block | ↳ ↳ Other resolvers | 2949–2958 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 2960–2966 |
-| 10.3 | ↳ Browsers and clipboard | 2967–3502 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3503–3604 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 3605–3645 |
-| 11 | Security requirements and threat model | 3646–3926 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3648–3666 |
-| 11.2 | ↳ Secret and personal-data handling | 3667–3685 |
-| 11.3 | ↳ File and mutation safety | 3686–3713 |
-| 11.4 | ↳ Browser-extension trust boundary | 3714–3926 |
-| 12 | Privacy, lifecycle, and retention | 3927–4054 |
-| 12.1 | ↳ Data stored locally | 3929–3987 |
-| 12.2 | ↳ Data sent to third parties | 3988–4031 |
-| 12.3 | ↳ User-controlled deletion | 4032–4054 |
-| 13 | Failure behavior and current limitations | 4055–4249 |
-| 13.1 | ↳ Error isolation and reporting | 4057–4084 |
-| 13.2 | ↳ Confirmed limitations | 4085–4249 |
-| 14 | Verification, CI, and release | 4250–4489 |
-| 14.1 | ↳ Offline and live test suites | 4252–4329 |
-| 14.2 | ↳ Continuous integration and publishing | 4330–4472 |
-| 14.3 | ↳ Specification-map verification | 4473–4489 |
-| 15 | References | 4490–4528 |
-| 15.1 | ↳ Primary implementation evidence | 4492–4513 |
-| 15.2 | ↳ User and historical documentation | 4514–4528 |
+| 3.7 | ↳ Local library, analysis and audio export | 839–1139 |
+| 3.8 | ↳ Qt Quick desktop | 1140–1820 |
+| 4 | System context and data flow | 1821–1867 |
+| 4.1 | ↳ Context diagram | 1823–1849 |
+| 4.2 | ↳ Collection-to-library flow | 1850–1867 |
+| 5 | Repository layout and component ownership | 1868–1962 |
+| 5.1 | ↳ Entry, orchestration, and models | 1870–1881 |
+| 5.2 | ↳ Network and external-system adapters | 1882–1915 |
+| 5.3 | ↳ Persistence, local media, and UI | 1916–1962 |
+| 6 | Runtime architecture and environments | 1963–2202 |
+| 6.1 | ↳ Runtime and dependencies | 1965–1993 |
+| 6.2 | ↳ Concurrency and lifecycle | 1994–2149 |
+| 6.3 | ↳ Local paths and environment variables | 2150–2202 |
+| 7 | Data model and persistence | 2203–2429 |
+| 7.1 | ↳ Domain objects and identity | 2205–2242 |
+| 7.2 | ↳ SQLite schema and invariants | 2243–2329 |
+| 7.3 | ↳ Crate persistence and deletion | 2330–2362 |
+| 7.4 | ↳ Configuration and credential stores | 2363–2429 |
+| 8 | Public interfaces and contracts | 2430–2585 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2432–2497 |
+| 8.2 | ↳ JSON and CSV summary input | 2498–2570 |
+| 8.3 | ↳ URL-opening contract | 2571–2585 |
+| 9 | Authentication and authorization | 2586–2679 |
+| 9.1 | ↳ SoundCloud authentication | 2588–2631 |
+| 9.2 | ↳ Gate action consent | 2632–2662 |
+| 9.3 | ↳ YouTube desktop authorization | 2663–2679 |
+| 10 | External integrations | 2680–3646 |
+| 10.1 | ↳ SoundCloud API and media | 2682–2754 |
+| 10.2 | ↳ Link hubs and download gates | 2755–2967 |
+| 10.2 · block | ↳ ↳ Hypeddit | 2769–2882 |
+| 10.2 · block | ↳ ↳ ToneDen | 2884–2948 |
+| 10.2 · block | ↳ ↳ Other resolvers | 2950–2959 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 2961–2967 |
+| 10.3 | ↳ Browsers and clipboard | 2968–3503 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3504–3605 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 3606–3646 |
+| 11 | Security requirements and threat model | 3647–3927 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3649–3667 |
+| 11.2 | ↳ Secret and personal-data handling | 3668–3686 |
+| 11.3 | ↳ File and mutation safety | 3687–3714 |
+| 11.4 | ↳ Browser-extension trust boundary | 3715–3927 |
+| 12 | Privacy, lifecycle, and retention | 3928–4055 |
+| 12.1 | ↳ Data stored locally | 3930–3988 |
+| 12.2 | ↳ Data sent to third parties | 3989–4032 |
+| 12.3 | ↳ User-controlled deletion | 4033–4055 |
+| 13 | Failure behavior and current limitations | 4056–4250 |
+| 13.1 | ↳ Error isolation and reporting | 4058–4085 |
+| 13.2 | ↳ Confirmed limitations | 4086–4250 |
+| 14 | Verification, CI, and release | 4251–4490 |
+| 14.1 | ↳ Offline and live test suites | 4253–4330 |
+| 14.2 | ↳ Continuous integration and publishing | 4331–4473 |
+| 14.3 | ↳ Specification-map verification | 4474–4490 |
+| 15 | References | 4491–4529 |
+| 15.1 | ↳ Primary implementation evidence | 4493–4514 |
+| 15.2 | ↳ User and historical documentation | 4515–4529 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -1028,9 +1028,10 @@ is ticked, and ticking turns the button red. After execution a result dialog
 Export finished, Export finished with problems or Export stopped counts copies,
 conversions per format, skips, failures and items not started, lists the failures
 with reasons and, for a copy, shows the folder with Open folder (only for the last
-copy) and, when cut short, Resume, which resumes that export's own journal. Resume
-from the menu takes the latest unfinished copy; both ask first, naming the exact
-folder and how many files are already exported. Review and result rows travel as
+copy) and Resume while a missing file was not planned as a problem (one planned as
+a problem would only fail again). That Resume names its own journal and resumes
+nothing once it is finished; Resume from the menu takes the latest unfinished copy.
+Both ask first, naming the exact folder and how many files are already exported. Review and result rows travel as
 `lines` (`[template, *values]`, a nested list translated in turn) that the bridge
 renders in the window's language; file names and paths are never looked up or
 formatted as templates. Engine reasons are catalogued, and the drive warnings and
@@ -1483,7 +1484,7 @@ folders, account and browser controls are grouped in the preferences dialog: a n
 controls of the chosen one in a panel on the right. Up/Down switch sections in the list, Tab and Shift+Tab move between the
 list and the panel (also out of the one-entry-per-line editors), and Enter in the list moves into the panel; the panel scrolls
 the focused control fully into view, and values edited in one section are kept while another is shown.
-Other dialogs keep their foldable sections. Help retains shortcuts, messages, diagnostics,
+Other dialogs keep their foldable sections and likewise scroll a control reached with Tab or Shift+Tab into view. Help retains shortcuts, messages, diagnostics,
 data/log folders, update checking and About. Account changes use the existing sign-in, sign-out and connection flows. Space is the shortcut of the Play / pause action. Single-key shortcuts (add, refresh, open, download, got/skip/reset, undo, remove, search, hide handled, seek, percentage jumps, next/previous, stop, volume, mute, sidebar) and Shift+S for Preferences are listed in a generated Help dialog; they are suppressed while text fields or modal dialogs have focus. Actions that need a selection are disabled without one;
 whole-view variants (open all visible, download all visible, cart for all
 visible) are separate explicit commands, and opening more than ten links or

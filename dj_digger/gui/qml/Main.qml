@@ -3763,7 +3763,7 @@ ApplicationWindow {
         function reveal(item) {
             let inside = item
             while (inside && inside !== dialogColumn) inside = inside.parent
-            if (!categories || !inside) return
+            if (!inside) return
             // The ScrollView's own height: its Flickable takes a new height only after heightChanged.
             let flick = dialogScroll.contentItem, view = dialogScroll.height, top = item.mapToItem(dialogColumn, 0, 0).y
             if (top < flick.contentY || item.height > view) flick.contentY = Math.max(0, top)

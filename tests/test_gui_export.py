@@ -189,7 +189,8 @@ def test_linked_playlist_review_details_result_and_open_folder(library):
     assert found['issues']['value'] == 'c.wav: Multichannel audio requires an explicit downmix decision'
     folder = ui.out / 'Peak Time_ Techno'
     assert sorted(p.name for p in folder.iterdir()) == ['a.wav', 'b.flac', 'dj-digger-report.json']
-    assert ui.item('choice-open').property('primary') and ui.item('choice-resume').isVisible()
+    # c.wav was planned as a problem and would fail again: no Resume.
+    assert ui.item('choice-open').property('primary') and not ui.item('choice-resume')
     # Open folder answers with a choice, never a path: the worker checks its journalled folder and names it.
     press(ui, 'choice-open')
     assert ui.wait(lambda: ui.opened == [str(folder)])
@@ -246,6 +247,10 @@ def test_filtered_folder_cancel_and_resume(library):
     assert fields(done)['summary']['value'].splitlines() == ['Copied: 1', 'Converted to FLAC: 1', 'Skipped: 0']
     assert sorted(p.name for p in folder.iterdir()) == ['a.wav', 'b.flac', 'dj-digger-report.json']
     assert ui.qml('dialog.cancelText') == 'Close' and not ui.item('choice-resume')
+    # Resume names its own export: once finished, it resumes nothing else.
+    seen = len(ui.notices)
+    ui.bridge.backend.submit('resume', {'id': ui.bridge.backend.last_export})
+    assert ui.wait(lambda: ('No unfinished folder exports', 'info') in ui.notices[seen:])
     ui.key(Qt.Key_Escape)
     assert ui.wait(lambda: not ui.qml('dialog.visible'))
     assert ui.opened == []
@@ -294,12 +299,18 @@ def test_replace_needs_its_own_tick_and_keeps_the_safety_notices(library):
     assert [p.read_bytes() for p in ui.files] == before and not list(ui.music.glob('.dj-digger-*'))
 
 
-def test_long_translations_fit_a_small_window(library):
+def test_long_translations_fit_a_small_window(library, monkeypatch):
     from PySide6.QtCore import QTranslator
 
+    from dj_digger import export
+    from dj_digger.decks import DECK_GROUPS
     from dj_digger.gui.backend import REPLACE_SAFEGUARDS
     from dj_digger.gui.bridge import LANGUAGES
     ui = library
+    # Every deck on an NTFS stick: the longest drive warning, naming all of them.
+    decks = [name for group in DECK_GROUPS for name in group]
+    assert ui.bridge.backend.services.accounts.save_preferences({'export_decks': decks})
+    monkeypatch.setattr(export, 'destination_drive', lambda folder: (ui.out.parent, 'ntfs'))
     for code in LANGUAGES:
         translator = QTranslator()
         assert translator.load(f'dj_digger/gui/translations/{code}.qm')
@@ -315,6 +326,8 @@ def test_long_translations_fit_a_small_window(library):
         seen = destination(ui, str(ui.out / code))
         review = asked(ui, seen)
         assert review['title'] != 'Review export'
+        warning = fields(review)['notes']['value']
+        assert not warning.startswith('The destination') and decks[-1] in warning and 'FAT32' in warning
         press(ui, 'section-details')
         shot(ui, f'review-{code}')
         assert ui.qml('dialog.x >= 0 && dialog.y >= 0 && dialog.x + dialog.width <= root.width && dialog.y + dialog.height <= root.height')
@@ -326,7 +339,23 @@ def test_long_translations_fit_a_small_window(library):
         assert result['title'] not in ('Export finished with problems', 'Export finished')
         assert ui.qml('dialog.x + dialog.width <= root.width && dialog.y + dialog.height <= root.height')
         assert ui.qml('dialog.footer.x + dialog.footer.implicitWidth <= dialog.width')
-        assert ui.item('choice-open').isVisible() and ui.item('choice-resume').isVisible()
+        assert ui.item('choice-open').isVisible()
+        ui.key(Qt.Key_Escape)
+        assert ui.wait(lambda: not ui.qml('dialog.visible'))
+        # Replace: its safeguards and the acknowledgement wrap inside the dialog.
+        export_view(ui)
+        press(ui, 'segment-mode-replace')
+        seen = len(ui.questions)
+        ui.press_ok()
+        asked(ui, seen)
+        focus_on(ui, 'bool-confirm')
+        shot(ui, f'review-replace-{code}')
+        # Tab brought the tick into view and it wraps inside the panel.
+        box, panel = ui.item('bool-confirm'), ui.qml('dialogScroll')
+        assert preferences.shown(box, panel)
+        assert not box.property('contentItem').property('truncated')
+        assert ui.qml('dialog.x + dialog.width <= root.width && dialog.y + dialog.height <= root.height')
+        assert ui.qml('dialog.footer.x + dialog.footer.implicitWidth <= dialog.width')
         ui.key(Qt.Key_Escape)
         assert ui.wait(lambda: not ui.qml('dialog.visible'))
     ui.bridge.language('en')
