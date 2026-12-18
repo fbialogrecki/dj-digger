@@ -32,6 +32,9 @@ def test_provider_keys_capabilities_and_summary(tmp_path):
     assert not acquisition_download_link(track, [])
     track.local_path = "file.wav"
     assert track.capabilities.playback and track.capabilities.analysis and track.capabilities.export
+    identifier = "a" * 22
+    track = Track("Song", f"https://open.spotify.com/track/{identifier}",
+                  provider="spotify", provider_track_id=identifier, local_path="file.wav")
     path = links.export_records(links.categorise(track), "json", tmp_path / "summary.json")
     assert links.load_summary(path)[0].track.key == track.key
 

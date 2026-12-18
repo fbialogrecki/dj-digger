@@ -8,8 +8,10 @@ store category by matching a known domain. Anything else falls back to
 """
 
 import csv
+import io
 import json
 import logging
+import math
 import re
 from collections import Counter
 from collections.abc import Iterable, Sequence
@@ -18,8 +20,9 @@ from pathlib import Path
 from urllib.parse import urlparse, urlunparse
 
 from .http import is_fetchable, is_openable
-from .models import LinkRecord, Track
+from .models import REMOTE_PROVIDERS, LinkRecord, Track
 from .private_json import atomic_csv, write_json_atomic
+from .services.playlist_csv import MAX_TRACKS, provider_identity, read_csv_text
 
 # Domains grouped by where a link actually takes you. The membership here comes
 # from surveying purchase_url across 53 playlists / 3497 tracks rather than from
@@ -382,6 +385,64 @@ def present_categories(records: Sequence[LinkRecord]) -> list[str]:
     return [name for name in CATEGORY_NAMES if counts[name]]
 
 
+_CSV_FIELDS = ["category", "artist", "title", "track_url", "shop_link", "bpm", "key", "release_year",
+               "label", "track_id", "provider", "provider_track_id", "link_text"]
+
+
+def _csv_cell(value):
+    # Quote every field in the writer, prefix formula candidates and escape literal
+    # apostrophes too. Only the extended schema opts into this convention.
+    if isinstance(value, str) and re.match(r"[\s\ufeff]*[=+@'\-＝＋＠－\t\r\n]", value):
+        return "'" + value
+    return value
+
+
+def _load_csv(path: Path) -> list[LinkRecord]:
+    stream = io.StringIO(read_csv_text(path), newline="")
+    header = stream.readline(1024)
+    for delimiter in ",;\t":
+        try:
+            fields = next(csv.reader([header], delimiter=delimiter, strict=True))
+        except csv.Error:
+            continue
+        if fields in (_CSV_FIELDS[:5], _CSV_FIELDS[:9], _CSV_FIELDS):
+            break
+    else:
+        raise ValueError("Invalid summary CSV header")
+    records = []
+    reader = csv.reader(stream, delimiter=delimiter, strict=True)
+    try:
+        for row in reader:
+            if not row:
+                continue
+            if fields == _CSV_FIELDS:
+                row = [cell.removeprefix("'") for cell in row]
+            if len(records) >= MAX_TRACKS or any(len(cell) > 4096 for cell in row):
+                raise ValueError
+            item = dict(zip(fields, row, strict=True))
+            if item.get("track_id"):
+                if not re.fullmatch(r"[1-9][0-9]{0,18}", item["track_id"]):
+                    raise ValueError
+                item["track_id"] = int(item["track_id"])
+            else:
+                item["track_id"] = None
+            if item.get("bpm"):
+                if not re.fullmatch(r"[0-9]+(?:[.][0-9]+)?(?:e[+-]?[0-9]+)?", item["bpm"], re.I):
+                    raise ValueError
+                bpm = float(item["bpm"])
+                if not math.isfinite(bpm) or bpm <= 0:
+                    raise ValueError
+                item["bpm"] = bpm
+            if item.get("release_year"):
+                if not re.fullmatch(r"[0-9]{4}", item["release_year"]):
+                    raise ValueError
+                item["release_year"] = int(item["release_year"])
+            records.append(_record_from_item(item.pop("category"), item))
+    except (csv.Error, ValueError):
+        raise ValueError(f"Invalid summary CSV record ending on line {reader.line_num + 1}") from None
+    return records
+
+
 def export_records(
     records: Sequence[LinkRecord],
     export_format: str,
@@ -400,26 +461,12 @@ def export_records(
 
     if export_format == "csv":
         with atomic_csv(path) as handle:
-            writer = csv.writer(handle)
-            # New columns go on the end: a script reading this by position
-            # still finds what it read before.
-            writer.writerow(
-                ["category", "artist", "title", "track_url", "shop_link", "bpm", "key", "release_year", "label"]
-            )
+            writer = csv.writer(handle, quoting=csv.QUOTE_ALL)
+            writer.writerow(_CSV_FIELDS)
             for record in records:
-                writer.writerow(
-                    [
-                        record.category,
-                        record.track.artist,
-                        record.track.title,
-                        record.track.permalink_url,
-                        record.link_url,
-                        record.track.bpm_label,
-                        record.track.key_signature,
-                        record.track.release_year or "",
-                        record.track.label_name,
-                    ]
-                )
+                item = record.as_dict()
+                item.update(category=record.category, provider=record.track.provider, bpm=record.track.bpm_label)
+                writer.writerow(_csv_cell(item.get(field)) for field in _CSV_FIELDS)
         LOGGER.info("Saved %s links to %s", len(records), path)
         return path
 
@@ -435,7 +482,7 @@ def export_records(
 
 
 def load_summary(path: Path) -> list[LinkRecord]:
-    """Read a previously exported JSON summary back into records."""
+    """Read a previously exported JSON or CSV summary back into records."""
 
     path = Path(path)
     if not path.exists():
@@ -449,7 +496,7 @@ def load_summary(path: Path) -> list[LinkRecord]:
             "JSON, or re-dig the source."
         )
     if path.suffix.lower() == ".csv":
-        raise ValueError(f"{path} is a CSV export, which is output-only. Import the JSON export instead.")
+        return _load_csv(path)
 
     text = path.read_text(encoding="utf-8")
     try:
@@ -468,32 +515,60 @@ def load_summary(path: Path) -> list[LinkRecord]:
     return records
 
 
+def _summary_identity(item: dict, track_url: str) -> tuple[str, str]:
+    provider = item.get("provider", "soundcloud")
+    identifier = item.get("provider_track_id", "")
+    track_id = item.get("track_id")
+    host = host_of(track_url)
+    # Legacy flat exports had no identity columns. Recover provider IDs only
+    # from a validated track URL, never from a store link or artist metadata.
+    remote = next((name for domain, name in (
+        ("spotify.com", "spotify"), ("tidal.com", "tidal"), ("youtu.be", "youtube"),
+        ("music.youtube.com", "youtube_music"), ("youtube.com", "youtube"),
+    ) if host_matches(host, domain)), None)
+    if remote and "provider" not in item and track_id is None and not identifier:
+        provider = remote
+        identifier, _ = provider_identity(provider, track_url)
+    if provider == "soundcloud":
+        if remote or identifier != "" or (track_id is not None and (type(track_id) is not int or track_id <= 0)):
+            raise ValueError("Invalid SoundCloud identity")
+    elif (not isinstance(provider, str) or provider not in REMOTE_PROVIDERS
+          or provider_identity(provider, track_url)[0] != identifier):
+        raise ValueError("Conflicting provider identity")
+    return provider, identifier
+
+
 def _record_from_item(category: str, item: object) -> LinkRecord:
     """One summary entry validated into a record; raises on anything off-shape."""
 
     if not isinstance(item, dict):
         raise ValueError(f"Items in category '{category}' should be mappings")
+    if not category.strip() or any(
+        value is not None and (not isinstance(value, str) or re.search(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]", value))
+        for value in (category, *(item.get(k) for k in ("artist", "title", "key", "label", "link_text", "shop_link")))
+    ):
+        raise ValueError("Invalid summary text")
     track_url = item.get("track_url")
-    if not track_url:
-        raise ValueError(f"Items in category '{category}' need a 'track_url'")
     link_url = item.get("shop_link") or track_url
-    # Categorisation is skipped for a summary - the category is read off
-    # the file - so this is the only place these two are checked before
-    # they reach the browser. Loud rather than quiet: this file is
-    # written by the digger itself, so anything else in it is either
-    # corruption or someone hoping you will press 'o'.
     for field, value in (("track_url", track_url), ("shop_link", link_url)):
-        if not is_openable(value):
-            raise ValueError(
-                f"'{field}' in category '{category}' is not an http or https "
-                f"link: {value!r}"
-            )
+        if (not isinstance(value, str) or not is_openable(value)
+                or re.search(r"[\s\\\x00-\x1f\x7f]", value)):
+            raise ValueError(f"Invalid '{field}'")
+        parsed = urlparse(value)
+        try:
+            port = parsed.port
+        except ValueError:
+            raise ValueError(f"Invalid '{field}'") from None
+        if not parsed.hostname or parsed.username is not None or port == 0:
+            raise ValueError(f"Invalid '{field}'")
+
+    provider, identifier = _summary_identity(item, track_url)
     track = Track(
         title=item.get("title") or "Unknown title",
         permalink_url=track_url,
         id=item.get("track_id"),
-        provider=item.get("provider", "soundcloud"),
-        provider_track_id=item.get("provider_track_id", ""),
+        provider=provider,
+        provider_track_id=identifier,
         artist=item.get("artist") or "",
         bpm=item.get("bpm") if isinstance(item.get("bpm"), (int, float)) else None,
         key_signature=str(item.get("key") or ""),

@@ -457,3 +457,21 @@ def test_cli_logging_ignores_the_desktop_level(tmp_path, monkeypatch, saved, fla
     assert 'Command started: dig' in content
     assert ('app-debug' in content, 'dependency-debug' in content) == (shown, shown)
     assert json.loads(config.default_config_path().read_text())['log_level'] == saved
+
+
+def test_open_csv_validates_whole_file_before_handoff(tmp_path, monkeypatch):
+    path = tmp_path / "summary.csv"
+    header = "category,artist,title,track_url,shop_link\n"
+    rows = "".join(f"bandcamp,A,T,https://soundcloud.com/a/t,https://a.bandcamp.com/track/{i}\n"
+                   for i in range(3))
+    args = cli.parse_cli_args(["open", str(path), "--category", "bandcamp", "--skip", "1", "--limit", "1"])
+    monkeypatch.setattr("dj_digger.config.default_config_path", lambda: tmp_path / "settings.json")
+    opened = []
+    monkeypatch.setattr("dj_digger.browser.open_urls", lambda urls, chosen: opened.extend(urls) or len(urls))
+    path.write_text(header + rows + "others,A,T,https://soundcloud.com/a/t,file:///bad\n")
+    with pytest.raises(ValueError):
+        cli.handle_open(args)
+    assert opened == []
+    path.write_text(header + rows)
+    assert cli.handle_open(args) == 0
+    assert opened == ["https://a.bandcamp.com/track/1"]

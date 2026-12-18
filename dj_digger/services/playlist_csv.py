@@ -129,7 +129,7 @@ def _track(provider, row, line):
                  duration=_duration(row, line))
 
 
-def _read(path):
+def read_csv_text(path):
     try:
         if path.suffix.lower() != ".csv" or not path.is_file():
             raise PlaylistCsvError("file")
@@ -217,7 +217,7 @@ def import_playlist_csv(db, path, provider: str, *, target: str | None = None, c
         if not source.startswith(prefix) or not previous or previous.get("provider") != provider:
             raise PlaylistCsvError("target")
         title = previous["title"]
-    tracks = _tracks(_read(path), provider, cancel)
+    tracks = _tracks(read_csv_text(path), provider, cancel)
     incoming = CrateRecord.from_crate(Crate(source, tracks, title, provider=provider)).to_json()
     check_cancelled(cancel)
     saved = db.remember_collection(incoming, generation, unchanged=previous)
