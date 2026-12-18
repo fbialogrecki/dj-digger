@@ -4477,6 +4477,18 @@
       <translation>Der Decoder reagiert nicht mehr</translation>
     </message>
     <message>
+      <source>Decoder failed</source>
+      <translation>Der Decoder ist fehlgeschlagen</translation>
+    </message>
+    <message>
+      <source>This action needs FFmpeg. Install FFmpeg and try again.</source>
+      <translation>Diese Aktion benötigt FFmpeg. Installiere FFmpeg und versuche es erneut.</translation>
+    </message>
+    <message>
+      <source>The waveform is unavailable. {0}</source>
+      <translation>Die Wellenform ist nicht verfügbar. {0}</translation>
+    </message>
+    <message>
       <source>Exactly one audio stream is required</source>
       <translation>Die Datei muss genau eine Audiospur enthalten</translation>
     </message>

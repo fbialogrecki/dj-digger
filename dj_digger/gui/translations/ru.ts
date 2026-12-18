@@ -4495,6 +4495,18 @@
       <translation>Декодер завис</translation>
     </message>
     <message>
+      <source>Decoder failed</source>
+      <translation>Ошибка декодера</translation>
+    </message>
+    <message>
+      <source>This action needs FFmpeg. Install FFmpeg and try again.</source>
+      <translation>Для этого действия нужен FFmpeg. Установите FFmpeg и повторите попытку.</translation>
+    </message>
+    <message>
+      <source>The waveform is unavailable. {0}</source>
+      <translation>Форма волны недоступна. {0}</translation>
+    </message>
+    <message>
       <source>Exactly one audio stream is required</source>
       <translation>Файл должен содержать ровно одну звуковую дорожку</translation>
     </message>

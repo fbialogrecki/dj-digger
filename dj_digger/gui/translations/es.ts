@@ -4477,6 +4477,18 @@
       <translation>El decodificador se detuvo</translation>
     </message>
     <message>
+      <source>Decoder failed</source>
+      <translation>El decodificador falló</translation>
+    </message>
+    <message>
+      <source>This action needs FFmpeg. Install FFmpeg and try again.</source>
+      <translation>Esta acción necesita FFmpeg. Instala FFmpeg y vuelve a intentarlo.</translation>
+    </message>
+    <message>
+      <source>The waveform is unavailable. {0}</source>
+      <translation>La forma de onda no está disponible. {0}</translation>
+    </message>
+    <message>
       <source>Exactly one audio stream is required</source>
       <translation>El archivo debe tener exactamente una pista de audio</translation>
     </message>

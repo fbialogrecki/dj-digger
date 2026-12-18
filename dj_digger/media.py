@@ -43,7 +43,7 @@ def binary(name: str) -> str:
     bundled = tool(name)
     found = str(bundled) if bundled else shutil.which(name)
     if not found:
-        raise MediaError(f'{name} is required for this action; install FFmpeg')
+        raise MediaError('This action needs FFmpeg. Install FFmpeg and try again.')
     return found
 
 
@@ -57,13 +57,15 @@ def input_args(path: Path) -> list[str]:
 
 
 def run(args: list[str], *, cancel=None, timeout=300, output_limit=2 * 1024 * 1024, process_tree=False) -> bytes:
-    """Bounded output, cooperative cancellation and unconditional process reaping."""
+    """Bounded output, cooperative cancellation and unconditional process reaping.
+
+    Failures never quote stderr, which may hold private paths or file contents."""
     process = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                stderr=subprocess.PIPE,
                                creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
                                start_new_session=os.name != "nt" and (process_tree or os.environ.get("DJ_DIGGER_ANALYSIS_CHILD") != "1"))
     register(process)
-    output, errors = bytearray(), bytearray()
+    output = bytearray()
     overflow = threading.Event()
 
     def drain(pipe, target, limit, fail):
@@ -76,7 +78,7 @@ def run(args: list[str], *, cancel=None, timeout=300, output_limit=2 * 1024 * 10
                 target.extend(chunk)
 
     readers = [threading.Thread(target=drain, args=(process.stdout, output, output_limit, True)),
-               threading.Thread(target=drain, args=(process.stderr, errors, 65536, False))]
+               threading.Thread(target=drain, args=(process.stderr, bytearray(), 0, False))]  # drained and dropped
     for reader in readers:
         reader.start()
     deadline = time.monotonic() + timeout
@@ -90,7 +92,7 @@ def run(args: list[str], *, cancel=None, timeout=300, output_limit=2 * 1024 * 10
             reader.join()
         check_cancelled(cancel)
         if process.returncode or overflow.is_set():
-            raise MediaError(errors.decode(errors='replace')[-2000:] or 'Decoder failed')
+            raise MediaError('Decoder failed')
         return bytes(output)
     finally:
         if process.poll() is None:
@@ -160,7 +162,6 @@ def pcm_blocks(path: Path | None, *, rate=None, sample_format='f64le', filters=N
     register(process)
     chunks = queue.Queue(maxsize=8)
     stopped = threading.Event()
-    errors = bytearray()
 
     def write():
         try:
@@ -195,10 +196,9 @@ def pcm_blocks(path: Path | None, *, rate=None, sample_format='f64le', filters=N
         finally:
             process.stdout.close()
 
-    def drain():
-        while chunk := process.stderr.read(4096):
-            errors.extend(chunk)
-            del errors[:-65536]
+    def drain():  # dropped because stderr may quote private paths or file contents
+        while process.stderr.read(4096):
+            pass
         process.stderr.close()
 
     readers = [threading.Thread(target=produce), threading.Thread(target=drain)]
@@ -218,10 +218,15 @@ def pcm_blocks(path: Path | None, *, rate=None, sample_format='f64le', filters=N
             if not chunk:
                 break
             yield chunk
-        process.wait(timeout=5)
+        try:
+            process.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            pass  # raised below because its text quotes the command line and file path
+        if process.poll() is None:
+            raise MediaError('Decoder stalled')
         readers[1].join()
         if process.returncode:
-            raise MediaError(errors.decode(errors='replace')[-2000:] or 'Decoder failed')
+            raise MediaError('Decoder failed')
     finally:
         stopped.set()
         if process.poll() is None:
