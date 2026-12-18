@@ -248,10 +248,13 @@ checkout. Store and release versions may differ.
    Flatpak and Snap browsers cannot start the host. Registration covers both
    the legacy and XDG Firefox host directories for detected Firefox profiles.
 
+If the toolbar offers **Download dj-digger**, it could not find a working host.
+If you already installed the app, start it once and check the connection again.
+
 The toolbar can control SoundCloud playback with the app closed. With the host
 registered it can launch the desktop for imports. With the app running, the
 two players can pause each other. You can disable mutual pause in Preferences.
-See [playlist workflows](workflows.md#import-and-organize-playlists).
+See [browser playback controls](workflows.md#browser-playback).
 
 For private playlists and account-only artist downloads, choose **Sign in…**
 beside SoundCloud in **Accounts**. Check the displayed account before changes.
