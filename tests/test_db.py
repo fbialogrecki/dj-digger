@@ -230,8 +230,8 @@ def test_legacy_cache_migration_preserves_library_and_backup(legacy_cache_databa
     assert db.load_crate('playlist') == {'source': 'playlist', 'title': 'Saved', 'tracks': []}
     db.upsert_local_files([('C:/Music/two.mp3', 2.0, 'two')])
     db.close()
-    assert writer.execute('PRAGMA user_version').fetchone()[0] == 7
-    assert signature(writer) == expected_signature(7)
+    assert writer.execute('PRAGMA user_version').fetchone()[0] == 8
+    assert signature(writer) == expected_signature(8)
     copies = list((path.parent / 'backups').glob('*.db'))
     assert len(copies) == 1
     with closing(sqlite3.connect(copies[0])) as saved:
@@ -274,7 +274,7 @@ def test_legacy_cache_with_unknown_constraint_is_rejected(legacy_cache_database)
     assert not (path.parent / 'backups').exists()
 
 
-@pytest.mark.parametrize('version', [-1, 2, 3, 4, 99])
+@pytest.mark.parametrize('version', [-1, 2, 3, 4, 7, 8, 9, 99])
 def test_unknown_version_leaves_database_unchanged(tmp_path, version):
     import sqlite3
     from contextlib import closing
@@ -435,7 +435,50 @@ def test_store_migration_from_v6_with_wal_and_rollback(tmp_path, monkeypatch):
                 schema.open_database(path)
         assert list(writer.iterdump()) == before
         with closing(schema.open_database(path)) as migrated:
-            assert schema.recognize(migrated)[0] == 7
+            assert schema.recognize(migrated)[0] == 8
             assert migrated.execute("SELECT key FROM playlist_skips").fetchone()[0] == "1"
         with closing(sqlite3.connect(next((tmp_path / "backups").glob("*.db")))) as saved:
             assert list(saved.iterdump()) == before
+
+
+@pytest.mark.parametrize("version", [5, 6, 7])
+def test_csv_recovery_migration_wal_and_rollback(tmp_path, monkeypatch, version):
+    import sqlite3
+    from contextlib import closing
+
+    from dj_digger import schema
+
+    path = tmp_path / "db"
+    with closing(sqlite3.connect(path, isolation_level=None)) as writer:
+        writer.execute("PRAGMA journal_mode=WAL")
+        for sql in schema.DDL + schema.MEDIA_DDL + schema.WAVEFORM_DDL + schema.PLAYLIST_DDL + schema.COPY_DDL:
+            writer.execute(sql)
+        writer.execute("INSERT INTO track_states VALUES('1','got','now')")
+        if version >= 6:
+            for sql in schema.DECISION_DDL:
+                writer.execute(sql)
+            schema.migrate_skips(writer)
+            writer.execute("INSERT INTO playlist_skips VALUES('csv:tidal:orphan','tidal:1')")
+        if version >= 7:
+            for sql in schema.STORE_DDL:
+                writer.execute(sql)
+            writer.execute("INSERT INTO store_decisions VALUES('1','a','none','[]',0)")
+        writer.execute(f"PRAGMA user_version={version}")
+        before = list(writer.iterdump())
+        with monkeypatch.context() as patch:
+            patch.setattr(schema, "RECOVERY_DDL", schema.RECOVERY_DDL + ("invalid SQL",))
+            with pytest.raises(sqlite3.OperationalError):
+                schema.open_database(path)
+        assert list(writer.iterdump()) == before
+        assert schema.recognize(writer)[0] == version
+        with closing(schema.open_database(path)) as migrated:
+            assert schema.recognize(migrated)[0] == 8
+            assert not migrated.execute("SELECT * FROM csv_skip_recovery").fetchall()
+            assert migrated.execute("SELECT status FROM track_states").fetchone()[0] == "got"
+            assert migrated.execute("SELECT COUNT(*) FROM playlist_skips").fetchone()[0] == (version >= 6)
+            assert migrated.execute("SELECT COUNT(*) FROM store_decisions").fetchone()[0] == (version >= 7)
+            assert migrated.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+            assert not migrated.execute("PRAGMA foreign_key_check").fetchall()
+        for backup in (tmp_path / "backups").glob("*.db"):
+            with closing(sqlite3.connect(backup)) as saved:
+                assert list(saved.iterdump()) == before

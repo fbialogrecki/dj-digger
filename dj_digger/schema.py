@@ -49,6 +49,9 @@ STORE_DDL = (
     "CREATE TABLE store_decisions (key TEXT NOT NULL, store TEXT NOT NULL, "
     "status TEXT NOT NULL, candidates TEXT NOT NULL, updated REAL NOT NULL, PRIMARY KEY(key,store))",
 )
+RECOVERY_DDL = (
+    "CREATE TABLE csv_skip_recovery (source TEXT PRIMARY KEY, digest BLOB NOT NULL)",
+)
 BACKUP_TIMEOUT = 30.0
 
 
@@ -71,7 +74,8 @@ def expected_signature(version=1, *, legacy_local_files=False) -> tuple:
     with closing(sqlite3.connect(':memory:')) as conn:
         for statement in (DDL + (MEDIA_DDL if version >= 2 else ()) + (WAVEFORM_DDL if version >= 3 else ())
                           + (PLAYLIST_DDL if version >= 4 else ()) + (COPY_DDL if version >= 5 else ())
-                          + (DECISION_DDL if version >= 6 else ()) + (STORE_DDL if version >= 7 else ())):
+                          + (DECISION_DDL if version >= 6 else ()) + (STORE_DDL if version >= 7 else ())
+                          + (RECOVERY_DDL if version >= 8 else ())):
             if legacy_local_files and statement == DDL[1]:
                 statement = LEGACY_LOCAL_FILES_DDL
             conn.execute(statement)
@@ -81,7 +85,7 @@ def expected_signature(version=1, *, legacy_local_files=False) -> tuple:
 def recognize(conn: sqlite3.Connection) -> tuple:
     version = conn.execute('PRAGMA user_version').fetchone()[0]
     shape = signature(conn)
-    supported = version in (0, 1, 2, 3, 4, 5, 6, 7) and shape == expected_signature(max(1, version))
+    supported = version in (0, 1, 2, 3, 4, 5, 6, 7, 8) and shape == expected_signature(max(1, version))
     if not supported and version in (0, 1):
         supported = shape == expected_signature(legacy_local_files=True)
     if not supported:
@@ -155,13 +159,13 @@ def open_database(path: Path) -> sqlite3.Connection:
         if observed is None:
             if signature(conn) or conn.execute('PRAGMA user_version').fetchone()[0]:
                 raise UnsupportedSchema('Library changed while opening it')
-            for statement in DDL + MEDIA_DDL + WAVEFORM_DDL + PLAYLIST_DDL + COPY_DDL + DECISION_DDL + STORE_DDL:
+            for statement in DDL + MEDIA_DDL + WAVEFORM_DDL + PLAYLIST_DDL + COPY_DDL + DECISION_DDL + STORE_DDL + RECOVERY_DDL:
                 conn.execute(statement)
         else:
             current = recognize(conn)
             if current != observed:
                 raise UnsupportedSchema('Library schema changed while opening it')
-            if current[0] < 7:
+            if current[0] < 8:
                 with closing(sqlite3.connect(path.resolve().as_uri()+'?mode=ro', uri=True)) as reader:
                     backup(reader, path)
             if current[0] < 2:
@@ -186,10 +190,13 @@ def open_database(path: Path) -> sqlite3.Connection:
             if current[0] < 7:
                 for statement in STORE_DDL:
                     conn.execute(statement)
+            if current[0] < 8:
+                for statement in RECOVERY_DDL:
+                    conn.execute(statement)
                 if (conn.execute('PRAGMA integrity_check').fetchone()[0] != 'ok'
                         or conn.execute('PRAGMA foreign_key_check').fetchone()):
                     raise UnsupportedSchema('Migrated library failed integrity check')
-        conn.execute('PRAGMA user_version=7')
+        conn.execute('PRAGMA user_version=8')
         conn.commit()
         conn.execute('PRAGMA journal_mode=WAL')
         conn.execute('PRAGMA foreign_keys=ON')
