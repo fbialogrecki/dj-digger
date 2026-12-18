@@ -10,12 +10,13 @@ import { chromeStore } from "../../site.config.mjs";
 const description =
   "Chrome, Edge and Brave extension for dj-digger: finishes Hypeddit download gates and fills your Bandcamp and Beatport carts. Checkout stays yours.";
 
-// The five jobs of extension 1.4.4 (dj-digger 1.6.0).
+// What the extension does for the app, and in its panel even while the app is closed.
 const jobs = [
-  ["lock-key-open", "Download gates", "Finishes the Hypeddit gates the app cannot finish alone. The file goes to the app."],
-  ["shopping-cart", "Store carts", "Adds your picks to your Bandcamp and Beatport carts. It never checks out or pays."],
+  ["lock-key-open", "Download gates", "Finishes the Hypeddit, GateRush and Droploud gates the app cannot finish alone. The file goes to the app."],
+  ["shopping-cart", "Store search and carts", "Looks your tracks up on Bandcamp and Beatport for the app and adds your picks to your carts. It never checks out or pays."],
   ["sign-in", "SoundCloud sign-in", "Signs the app in with the SoundCloud session your browser already has."],
-  ["play-circle", "Player in your toolbar", "Play, pause, skip and seek the app's track, follow its running job, answer when gates need you."],
+  ["play-circle", "Player in your toolbar", "Play, pause, change tracks and seek the dj-digger track or the SoundCloud tab you play, even while the app is closed. Playing one pauses the other and nothing resumes on its own; the app's Preferences turn that off."],
+  ["skip-forward", "Skip track and jobs", "Skip track marks the app's track Skipped in its playlist and plays the next one; you can undo it in the app. Follow and cancel the app's running job, and open or skip gates that wait for you."],
   ["soundcloud-logo", "Import from SoundCloud", "Send a playlist, track or profile to the app from the panel, the right-click menu or the Import to DJ digger button."],
 ];
 ---
@@ -24,7 +25,8 @@ const jobs = [
   <Track hero sub id="overview" title="The browser extension">
     <Fragment slot="heading">The browser extension</Fragment>
     <p class="lede">
-      The desktop app's hands in the browser you already use. It works while dj-digger runs on the same computer.
+      The desktop app's hands in the browser you already use. Gates, stores, sign-in and imports need dj-digger on the
+      same computer; the toolbar player also controls SoundCloud tabs while the app is closed.
     </p>
     <div class="cta">
       <a class="button primary" href={chromeStore}><Icon name="google-chrome-logo" />Add from Chrome Web Store</a>
@@ -39,7 +41,7 @@ const jobs = [
     </div>
   </Track>
 
-  <Track id="does" title="Five jobs in your browser">
+  <Track id="does" title="Six jobs in your browser">
     <ul class="cards">
       {
         jobs.map(([icon, name, text]) => (
@@ -61,14 +63,17 @@ const jobs = [
     <div class="split">
       <DataFlow />
       <p class="copy">
-        The extension talks only to the dj-digger app on your computer. Nothing is sent to the developer: no analytics,
-        no ads. It keeps only session data, cleared when the browser closes.
+        The extension talks only to the dj-digger app on your computer. In the SoundCloud tabs you open it adds its
+        import buttons and a waveform, and reads and controls the player for its panel. What you play there is never
+        sent to the app: a start at most pauses a playing app. A playlist link reaches the app only when you import it,
+        or change one of your playlists there while the app runs. Nothing is sent to the developer: no analytics, no
+        ads. It keeps only session data, cleared when the browser closes.
       </p>
     </div>
   </Track>
 
   <Track id="end" title="Start with the app">
-    <p class="copy">The extension waits for the desktop app. Install it and start it once.</p>
+    <p class="copy">Gates, carts and imports run through the desktop app. Install it and start it once.</p>
     <div class="cta">
       <a class="button primary" href="/download/"><Icon name="download-simple" />Get the desktop app</a>
     </div>
@@ -99,7 +104,7 @@ const jobs = [
     }
   }
 
-  /* Five jobs in two columns; the odd one out takes the whole last row. */
+  /* The jobs in two columns; an odd one out takes the whole last row. */
   @media (min-width: 40rem) {
     :global(#does) .cards {
       grid-template-columns: repeat(2, minmax(0, 1fr));

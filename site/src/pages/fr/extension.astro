@@ -10,12 +10,13 @@ import { chromeStore } from "../../../site.config.mjs";
 const description =
   "Extension pour Chrome, Edge et Brave : termine les gates de téléchargement Hypeddit et remplit vos paniers Bandcamp et Beatport. Le paiement reste à vous.";
 
-// The five jobs of extension 1.4.4 (dj-digger 1.6.0).
+// What the extension does for the app, and in its panel even while the app is closed.
 const jobs = [
-  ["lock-key-open", "Gates de téléchargement", "Termine les gates Hypeddit que l'application ne peut pas terminer seule. Le fichier part vers l'application."],
-  ["shopping-cart", "Paniers des boutiques", "Ajoute vos choix à vos paniers Bandcamp et Beatport. Elle ne valide jamais de commande et ne paie jamais."],
+  ["lock-key-open", "Gates de téléchargement", "Termine les gates Hypeddit, GateRush et Droploud que l'application ne peut pas terminer seule. Le fichier part vers l'application."],
+  ["shopping-cart", "Recherche en boutique et paniers", "Cherche vos morceaux sur Bandcamp et Beatport pour l'application et ajoute vos choix à vos paniers. Elle ne valide jamais de commande et ne paie jamais."],
   ["sign-in", "Connexion à SoundCloud", "Connecte l'application avec la session SoundCloud que votre navigateur a déjà."],
-  ["play-circle", "Le lecteur dans la barre d'outils", "Lisez, mettez en pause, passez et déplacez-vous dans le morceau de l'application, suivez sa tâche en cours, répondez quand des gates ont besoin de vous."],
+  ["play-circle", "Le lecteur dans la barre d'outils", "Lisez, mettez en pause, changez de morceau et déplacez-vous dans le morceau de dj-digger ou l'onglet SoundCloud que vous écoutez, même application fermée. Lancer l'un met l'autre en pause, et rien ne reprend tout seul ; les Préférences de l'application permettent de le désactiver."],
+  ["skip-forward", "Passer le morceau et tâches", "Passer le morceau marque le morceau de l'application comme Passé dans sa playlist et lance le suivant ; vous pouvez l'annuler dans l'application. Suivez et annulez la tâche en cours de l'application, ouvrez ou passez les gates qui vous attendent."],
   ["soundcloud-logo", "Importer depuis SoundCloud", "Envoyez une playlist, un morceau ou un profil à l'application depuis le panneau, le menu du clic droit ou le bouton Import to DJ digger."],
 ];
 ---
@@ -24,8 +25,9 @@ const jobs = [
   <Track hero sub id="overview" title="L'extension de navigateur">
     <Fragment slot="heading">L'extension de navigateur</Fragment>
     <p class="lede">
-      Les mains de l'application de bureau, dans le navigateur que vous utilisez déjà. Elle fonctionne tant que
-      dj-digger tourne sur le même ordinateur.
+      Les mains de l'application de bureau, dans le navigateur que vous utilisez déjà. Gates, boutiques, connexion et
+      imports demandent dj-digger sur le même ordinateur ; le lecteur de la barre d'outils pilote aussi les onglets
+      SoundCloud quand l'application est fermée.
     </p>
     <div class="cta">
       <a class="button primary" href={chromeStore}><Icon name="google-chrome-logo" />Ajouter depuis le Chrome Web Store</a>
@@ -40,7 +42,7 @@ const jobs = [
     </div>
   </Track>
 
-  <Track id="does" title="Cinq tâches dans votre navigateur">
+  <Track id="does" title="Six tâches dans votre navigateur">
     <ul class="cards">
       {
         jobs.map(([icon, name, text]) => (
@@ -62,14 +64,20 @@ const jobs = [
     <div class="split">
       <DataFlow />
       <p class="copy">
-        L'extension ne parle qu'à l'application dj-digger sur votre ordinateur. Rien n'est envoyé au développeur : ni
-        statistiques, ni publicité. Elle ne garde que des données de session, effacées à la fermeture du navigateur.
+        L'extension ne parle qu'à l'application dj-digger sur votre ordinateur. Dans les onglets SoundCloud que vous
+        ouvrez, elle ajoute ses boutons d'import et une forme d'onde, et lit et pilote le lecteur pour son panneau. Ce
+        que vous y écoutez n'est jamais envoyé à l'application : un démarrage met au plus en pause l'application qui
+        joue. Un lien de playlist n'atteint l'application que si vous l'importez ou y modifiez une de vos playlists
+        pendant qu'elle tourne. Rien n'est envoyé au développeur : ni statistiques, ni publicité. Elle ne garde que des
+        données de session, effacées à la fermeture du navigateur.
       </p>
     </div>
   </Track>
 
   <Track id="end" title="Commencez par l'application">
-    <p class="copy">L'extension attend l'application de bureau. Installez-la et lancez-la une fois.</p>
+    <p class="copy">
+      Gates, paniers et imports passent par l'application de bureau. Installez-la et lancez-la une fois.
+    </p>
     <div class="cta">
       <a class="button primary" href="/fr/download/"><Icon name="download-simple" />Obtenir l'application de bureau</a>
     </div>
@@ -100,7 +108,7 @@ const jobs = [
     }
   }
 
-  /* Five jobs in two columns; the odd one out takes the whole last row. */
+  /* The jobs in two columns; an odd one out takes the whole last row. */
   @media (min-width: 40rem) {
     :global(#does) .cards {
       grid-template-columns: repeat(2, minmax(0, 1fr));

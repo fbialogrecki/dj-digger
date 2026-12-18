@@ -10,12 +10,13 @@ import { chromeStore } from "../../../site.config.mjs";
 const description =
   "Extensión para Chrome, Edge y Brave: completa los gates de descarga de Hypeddit y llena tus carritos de Bandcamp y Beatport. El pago sigue siendo cosa tuya.";
 
-// The five jobs of extension 1.4.4 (dj-digger 1.6.0).
+// What the extension does for the app, and in its panel even while the app is closed.
 const jobs = [
-  ["lock-key-open", "Gates de descarga", "Completa los gates de Hypeddit que la app no puede terminar sola. El archivo va a la app."],
-  ["shopping-cart", "Carritos de tiendas", "Añade lo que eliges a tus carritos de Bandcamp y Beatport. Nunca finaliza la compra ni paga."],
+  ["lock-key-open", "Gates de descarga", "Completa los gates de Hypeddit, GateRush y Droploud que la app no puede terminar sola. El archivo va a la app."],
+  ["shopping-cart", "Búsqueda en tiendas y carritos", "Busca tus pistas en Bandcamp y Beatport para la app y añade lo que eliges a tus carritos. Nunca finaliza la compra ni paga."],
   ["sign-in", "Inicio de sesión en SoundCloud", "Inicia la sesión de la app con la sesión de SoundCloud que ya tiene tu navegador."],
-  ["play-circle", "Reproductor en tu barra de herramientas", "Reproduce, pausa, salta y busca en la pista de la app, sigue su tarea en curso y responde cuando los gates te necesitan."],
+  ["play-circle", "Reproductor en tu barra de herramientas", "Reproduce, pausa, cambia de pista y busca en la pista de dj-digger o en la pestaña de SoundCloud que escuchas, incluso con la app cerrada. Lo que inicias pausa lo otro y nada se reanuda solo; puedes desactivarlo en las Preferencias de la app."],
+  ["skip-forward", "Omitir pista y tareas", "Omitir pista marca la pista de la app como Omitida en su playlist y reproduce la siguiente; puedes deshacerlo en la app. Sigue y cancela la tarea en curso de la app, y abre u omite los gates que te esperan."],
   ["soundcloud-logo", "Importar desde SoundCloud", "Envía una playlist, una pista o un perfil a la app desde el panel, el menú contextual o el botón «Import to DJ digger»."],
 ];
 ---
@@ -24,8 +25,9 @@ const jobs = [
   <Track hero sub id="overview" title="La extensión del navegador">
     <Fragment slot="heading">La extensión del navegador</Fragment>
     <p class="lede">
-      Las manos de la app de escritorio en el navegador que ya usas. Funciona mientras dj-digger está abierto en el
-      mismo equipo.
+      Las manos de la app de escritorio en el navegador que ya usas. Los gates, las tiendas, el inicio de sesión y las
+      importaciones necesitan dj-digger en el mismo equipo; el reproductor de la barra también controla pestañas de
+      SoundCloud con la app cerrada.
     </p>
     <div class="cta">
       <a class="button primary" href={chromeStore}><Icon name="google-chrome-logo" />Añadir desde Chrome Web Store</a>
@@ -40,7 +42,7 @@ const jobs = [
     </div>
   </Track>
 
-  <Track id="does" title="Cinco tareas en tu navegador">
+  <Track id="does" title="Seis tareas en tu navegador">
     <ul class="cards">
       {
         jobs.map(([icon, name, text]) => (
@@ -62,14 +64,19 @@ const jobs = [
     <div class="split">
       <DataFlow />
       <p class="copy">
-        La extensión solo se comunica con la app dj-digger de tu equipo. No se envía nada al desarrollador: ni
-        analíticas ni anuncios. Solo guarda datos de sesión, que se borran al cerrar el navegador.
+        La extensión solo se comunica con la app dj-digger de tu equipo. En las pestañas de SoundCloud que abres añade
+        sus botones de importación y una forma de onda, y lee y controla el reproductor para su panel. Lo que escuchas
+        ahí nunca se envía a la app: un inicio, como mucho, pausa la app si está sonando. Un enlace de playlist solo
+        llega a la app cuando lo importas o cuando cambias ahí una de tus playlists con la app abierta. No se envía nada
+        al desarrollador: ni analíticas ni anuncios. Solo guarda datos de sesión, que se borran al cerrar el navegador.
       </p>
     </div>
   </Track>
 
   <Track id="end" title="Empieza por la app">
-    <p class="copy">La extensión espera a la app de escritorio. Instálala y ábrela una vez.</p>
+    <p class="copy">
+      Los gates, los carritos y las importaciones pasan por la app de escritorio. Instálala y ábrela una vez.
+    </p>
     <div class="cta">
       <a class="button primary" href="/es/download/"><Icon name="download-simple" />Consigue la app de escritorio</a>
     </div>
@@ -100,7 +107,7 @@ const jobs = [
     }
   }
 
-  /* Five jobs in two columns; the odd one out takes the whole last row. */
+  /* The jobs in two columns; an odd one out takes the whole last row. */
   @media (min-width: 40rem) {
     :global(#does) .cards {
       grid-template-columns: repeat(2, minmax(0, 1fr));

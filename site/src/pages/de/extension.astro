@@ -10,12 +10,13 @@ import { chromeStore } from "../../../site.config.mjs";
 const description =
   "Erweiterung für Chrome, Edge und Brave: schließt Download-Gates bei Hypeddit ab und füllt deine Warenkörbe bei Bandcamp und Beatport. Bezahlen bleibt bei dir.";
 
-// The five jobs of extension 1.4.4 (dj-digger 1.6.0).
+// What the extension does for the app, and in its panel even while the app is closed.
 const jobs = [
-  ["lock-key-open", "Download-Gates", "Schließt die Hypeddit-Gates ab, die die App allein nicht schafft. Die Datei geht an die App."],
-  ["shopping-cart", "Shop-Warenkörbe", "Legt deine Auswahl in deine Bandcamp- und Beatport-Warenkörbe. Sie geht nie zur Kasse und bezahlt nie."],
+  ["lock-key-open", "Download-Gates", "Schließt die Hypeddit-, GateRush- und Droploud-Gates ab, die die App allein nicht schafft. Die Datei geht an die App."],
+  ["shopping-cart", "Shop-Suche und Warenkörbe", "Sucht deine Tracks für die App bei Bandcamp und Beatport und legt deine Auswahl in deine Warenkörbe. Sie geht nie zur Kasse und bezahlt nie."],
   ["sign-in", "SoundCloud-Anmeldung", "Meldet die App mit der SoundCloud-Sitzung an, die dein Browser schon hat."],
-  ["play-circle", "Player in deiner Symbolleiste", "Spielen, pausieren, überspringen und spulen im Track der App, ihren laufenden Auftrag verfolgen, antworten, wenn Gates dich brauchen."],
+  ["play-circle", "Player in deiner Symbolleiste", "Spielen, pausieren, Track wechseln und spulen im dj-digger-Track oder im SoundCloud-Tab, den du hörst, auch bei geschlossener App. Was du startest, pausiert das andere, und nichts setzt von selbst fort; abschalten lässt sich das in den Einstellungen der App."],
+  ["skip-forward", "Track überspringen und Aufträge", "„Track überspringen“ markiert den Track der App in seiner Playlist als Übersprungen und spielt den nächsten; rückgängig machst du das in der App. Verfolge den laufenden Auftrag der App und brich ihn ab, öffne oder überspringe Gates, die auf dich warten."],
   ["soundcloud-logo", "Import von SoundCloud", "Schick eine Playlist, einen Track oder ein Profil an die App: aus dem Panel, dem Rechtsklickmenü oder mit der Schaltfläche „Import to DJ digger“."],
 ];
 ---
@@ -24,8 +25,9 @@ const jobs = [
   <Track hero sub id="overview" title="Die Browser-Erweiterung">
     <Fragment slot="heading">Die Browser-Erweiterung</Fragment>
     <p class="lede">
-      Die Hände der Desktop-App in dem Browser, den du schon nutzt. Sie arbeitet, während dj-digger auf demselben
-      Computer läuft.
+      Die Hände der Desktop-App in dem Browser, den du schon nutzt. Gates, Shops, Anmeldung und Importe brauchen
+      dj-digger auf demselben Computer; der Player in der Symbolleiste steuert SoundCloud-Tabs auch bei geschlossener
+      App.
     </p>
     <div class="cta">
       <a class="button primary" href={chromeStore}><Icon name="google-chrome-logo" />Im Chrome Web Store hinzufügen</a>
@@ -40,7 +42,7 @@ const jobs = [
     </div>
   </Track>
 
-  <Track id="does" title="Fünf Aufgaben in deinem Browser">
+  <Track id="does" title="Sechs Aufgaben in deinem Browser">
     <ul class="cards">
       {
         jobs.map(([icon, name, text]) => (
@@ -62,15 +64,20 @@ const jobs = [
     <div class="split">
       <DataFlow />
       <p class="copy">
-        Die Erweiterung spricht nur mit der dj-digger-App auf deinem Computer. An den Entwickler wird nichts gesendet:
-        keine Analyse-Tools, keine Werbung. Sie speichert nur Sitzungsdaten, die beim Schließen des Browsers gelöscht
-        werden.
+        Die Erweiterung spricht nur mit der dj-digger-App auf deinem Computer. In den SoundCloud-Tabs, die du öffnest,
+        fügt sie ihre Import-Schaltflächen und eine Wellenform hinzu und liest und steuert den Player für ihr Panel. Was
+        du dort hörst, geht nie an die App: Ein Start pausiert höchstens die spielende App. Ein Playlist-Link erreicht
+        die App nur, wenn du ihn importierst oder dort eine deiner Playlists änderst, während die App läuft. An den
+        Entwickler wird nichts gesendet: keine Analyse-Tools, keine Werbung. Sie speichert nur Sitzungsdaten, die beim
+        Schließen des Browsers gelöscht werden.
       </p>
     </div>
   </Track>
 
   <Track id="end" title="Fang mit der App an">
-    <p class="copy">Die Erweiterung wartet auf die Desktop-App. Installiere sie und starte sie einmal.</p>
+    <p class="copy">
+      Gates, Warenkörbe und Importe laufen über die Desktop-App. Installiere sie und starte sie einmal.
+    </p>
     <div class="cta">
       <a class="button primary" href="/de/download/"><Icon name="download-simple" />Die Desktop-App holen</a>
     </div>
@@ -101,7 +108,7 @@ const jobs = [
     }
   }
 
-  /* Five jobs in two columns; the odd one out takes the whole last row. */
+  /* The jobs in two columns; an odd one out takes the whole last row. */
   @media (min-width: 40rem) {
     :global(#does) .cards {
       grid-template-columns: repeat(2, minmax(0, 1fr));
