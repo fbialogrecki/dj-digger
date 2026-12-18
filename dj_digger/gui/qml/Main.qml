@@ -4567,7 +4567,7 @@ ApplicationWindow {
                                 implicitHeight: Math.min(contentHeight, Math.max(120, root.height - 380))
                                 clip: true; activeFocusOnTab: true; boundsBehavior: Flickable.StopAtBounds; reuseItems: true
                                 highlightMoveDuration: 0; highlightResizeDuration: 0
-                                ScrollBar.vertical: ScrollBar { id: trackScroll; policy: trackList.contentHeight > trackList.height ? ScrollBar.AlwaysOn : ScrollBar.AsNeeded }
+                                ScrollBar.vertical: ScrollBar { id: trackScroll; policy: trackList.contentHeight > trackList.height + 1 ? ScrollBar.AlwaysOn : ScrollBar.AsNeeded }
                                 Accessible.role: Accessible.List; Accessible.name: fieldItem.modelData.label
                                 highlight: Rectangle { color: "transparent"; radius: 4; border.width: 2; border.color: root.accent; visible: trackList.activeFocus }
                                 function toggle(index) { if (picks && index >= 0 && index < count) dialog.pick(field, model[index][0]) }
@@ -4593,12 +4593,25 @@ ApplicationWindow {
                                     indicator.visible: trackList.picks
                                     checked: trackList.picks && dialog.pickRevision >= 0 && !!(dialog.values[trackList.field] ?? {})[modelData[0]]
                                     text: modelData[1]
+                                    // Same names happen: the track's own SoundCloud link, always whole, tells it apart.
+                                    Accessible.name: modelData[1] + ", " + modelData[2]
                                     Accessible.checkable: trackList.picks; Accessible.checked: checked
                                     onClicked: { trackList.currentIndex = index; trackList.toggle(index) }
-                                    contentItem: Label {
+                                    contentItem: Column {
                                         leftPadding: trackList.picks ? trackRow.indicator.width + trackRow.spacing : 0
-                                        text: trackRow.text; textFormat: Text.PlainText; wrapMode: Text.Wrap; maximumLineCount: 2
-                                        elide: Text.ElideRight; verticalAlignment: Text.AlignVCenter; color: root.fg
+                                        spacing: 2
+                                        Label {
+                                            width: parent.width - parent.leftPadding
+                                            text: trackRow.text; textFormat: Text.PlainText; wrapMode: Text.Wrap; maximumLineCount: 2
+                                            elide: Text.ElideRight; color: root.fg
+                                        }
+                                        // Plain text, never a link: nothing opens from here.
+                                        Label {
+                                            objectName: "link"
+                                            width: parent.width - parent.leftPadding
+                                            text: trackRow.modelData[2]; textFormat: Text.PlainText; wrapMode: Text.WrapAnywhere
+                                            color: root.muted; font.pixelSize: root.fontSmall
+                                        }
                                     }
                                 }
                             }
