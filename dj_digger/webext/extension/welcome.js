@@ -30,6 +30,16 @@ async function render() {
   $("consentBox").hidden = approving;
 }
 
+// One press of Enter is one click. Enter is held from its keydown until its keyup, whatever `repeat` says
+// (Firefox on X11 flags none), so a held key opens no second tab and asks for no permission twice.
+let enter = false;
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Enter") return;
+  if (e.repeat || enter) e.preventDefault();
+  enter = true;
+}, true);
+document.addEventListener("keyup", (e) => { if (e.key === "Enter") enter = false; }, true);
+
 $("grant").addEventListener("click", async () => {
   await api.permissions.request({ origins });
   render();

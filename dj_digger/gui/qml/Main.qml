@@ -4251,7 +4251,7 @@ ApplicationWindow {
         onCancelTextChanged: { let cancel = standardButton(Dialog.Cancel); if (cancel) cancel.text = cancelText || qsTr("Cancel") }
         onAccepted: desktop.answer(ident, values, true)
         onRejected: desktop.answer(ident, {}, false)
-        onClosed: Qt.callLater(root.nextQuestion)
+        onClosed: { presenting = false; Qt.callLater(root.nextQuestion) }
         function dressButtons() {
             let ok = standardButton(Dialog.Ok)
             dressOk()
@@ -4262,13 +4262,35 @@ ApplicationWindow {
         // Again once settled: a change of standardButtons recreates the buttons after this point.
         // A dialog that starts with a typed value opens with the cursor in it.
         readonly property bool typedFirst: ["text", "number", "folder", "file", "savefile", "image"].indexOf(fields[0]?.kind) >= 0
-        onOpened: { dressButtons(); Qt.callLater(dressButtons); if (categories || focusName || typedFirst) Qt.callLater(focusField) }
+        onOpened: {
+            dressButtons(); Qt.callLater(dressButtons); if (categories || focusName || typedFirst) Qt.callLater(focusField)
+            presenting = danger
+        }
+        // A danger question's settle time starts in the bridge with the first frame laid out after it opened, so a long
+        // list's layout and the clicks and keys queued meanwhile all come first.
+        property bool presenting: false
+        Connections {
+            target: root; enabled: dialog.presenting
+            function onAfterAnimating() { dialog.presenting = false; desktop.reviewShown(dialog.ident) }
+        }
+        // Return accepts only as OK would: once per real press, and never while OK is disabled.
+        function submitKey(event) {
+            if (root.activeFocusItem && "textDocument" in root.activeFocusItem) { event.accepted = false; return }
+            let ok = standardButton(Dialog.Ok)
+            if (!event.isAutoRepeat && (!ok || ok.enabled)) accept()
+        }
         footer: DialogButtonBox {
             visible: count > 0
             alignment: Qt.AlignRight; spacing: 8
             padding: 16; topPadding: 8
             background: null
-            delegate: AppButton { implicitWidth: Math.max(88, implicitContentWidth + 28) }
+            // A held key repeats as press and release pairs, and only the real press and release may click.
+            delegate: AppButton {
+                implicitWidth: Math.max(88, implicitContentWidth + 28)
+                function repeated(event) { return event.isAutoRepeat && [Qt.Key_Space, Qt.Key_Return, Qt.Key_Enter, Qt.Key_Select].includes(event.key) }
+                Keys.onPressed: event => { event.accepted = repeated(event) }
+                Keys.onReleased: event => { event.accepted = repeated(event) }
+            }
             Repeater {
                 model: dialog.choiceField ? dialog.choiceField.options : []
                 AppButton {
@@ -4339,8 +4361,8 @@ ApplicationWindow {
             onHeightChanged: if (dialog.opened) dialog.reveal(root.activeFocusItem)
             clip: true
             // Enter submits unless a multi-line editor has focus.
-            Keys.onReturnPressed: event => { if (root.activeFocusItem && "textDocument" in root.activeFocusItem) event.accepted = false; else dialog.accept() }
-            Keys.onEnterPressed: event => { if (root.activeFocusItem && "textDocument" in root.activeFocusItem) event.accepted = false; else dialog.accept() }
+            Keys.onReturnPressed: event => dialog.submitKey(event)
+            Keys.onEnterPressed: event => dialog.submitKey(event)
             // One height for every category, so the dialog does not jump while switching.
             implicitHeight: Math.min(root.height - 160, dialog.categories ? 560 : dialogColumn.implicitHeight + 8)
             // A page longer than the panel says so with a scroll bar that stays in view.
@@ -4597,6 +4619,13 @@ ApplicationWindow {
                                     Accessible.name: modelData[1] + ", " + modelData[2]
                                     Accessible.checkable: trackList.picks; Accessible.checked: checked
                                     onClicked: { trackList.currentIndex = index; trackList.toggle(index) }
+                                    // The row is a button and has the keys first. Return submits here as in the rest of the
+                                    // dialog (some desktops make it a press key), and a held Space ticks once.
+                                    Keys.onPressed: event => {
+                                        if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) dialog.submitKey(event)
+                                        else event.accepted = event.isAutoRepeat && event.key === Qt.Key_Space
+                                    }
+                                    Keys.onReleased: event => { event.accepted = event.isAutoRepeat && event.key === Qt.Key_Space }
                                     contentItem: Column {
                                         leftPadding: trackList.picks ? trackRow.indicator.width + trackRow.spacing : 0
                                         spacing: 2

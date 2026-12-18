@@ -382,5 +382,8 @@
  },
  "w_privacy": {
   "message": "Die Erweiterung spricht nur mit der dj-digger-App auf diesem Computer und den Seiten, die sie für sie öffnet. An den Entwickler geht nichts: keine Analyse, kein Tracking, keine Werbung."
+ },
+ "ext_description": {
+  "message": "Lässt die Desktop-App dj-digger Download-Gates und Shop-Warenkörbe in deinem eigenen Browser bedienen."
  }
 }

@@ -71,7 +71,6 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5 L13 12 L5 19 Z M15 5 H18 V19 H15 Z"/></svg>
       <span data-i18n="skip_track">Skip track</span>
     </button>
-    <p id="notice" class="note" role="status" hidden></p>
     <section id="job" class="card" hidden>
       <div class="row">
         <p id="jobLabel" class="job" role="status"></p>
@@ -80,6 +79,8 @@
       <progress id="jobBar" max="1" aria-labelledby="jobLabel"></progress>
       <p id="jobCounts" class="counts"><span id="jobCount"></span><span id="jobPercent"></span></p>
     </section>
+    <!-- Last, so nothing moves as it comes and goes. -->
+    <p id="notice" class="note" role="status" hidden></p>
   </main>
   <script src="popup.js"></script>
 </body>

@@ -83,12 +83,15 @@ IMPORT_REQUEST_ID = re.compile(r"[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}")
 def player_command(frame: dict) -> dict | None:
     """The extension's command with only the arguments its op takes, checked; None for anything else.
 
-    ``prev``/``toggle``/``next`` take none, ``cancel`` an optional operationId, ``seek`` a ``fraction`` in [0, 1], ``gates`` a
+    ``prev``/``toggle``/``next`` take none, ``cancel`` an optional operationId,
+    ``seek`` a ``fraction`` in [0, 1] and optional ``playbackId``, ``gates`` a
     ``choice`` of ``open``/``skip`` and ``import`` a ``url`` string of at most ``MAX_IMPORT_URL``
     characters (the desktop checks what it points at, ``backend.import_target``). The desktop
     rechecks ``pause`` against its start and ``skip-track`` against its live queue token."""
 
     op = frame.get("op")
+    if "playbackId" in frame and op != "seek":
+        return None
     if op == "cancel" and "operationId" in frame:
         operation = frame["operationId"]
         if isinstance(operation, str) and re.fullmatch(r"[a-f0-9]{32}", operation):
@@ -102,7 +105,13 @@ def player_command(frame: dict) -> dict | None:
     if op == "skip-track" and isinstance(token, str) and re.fullmatch(r"[a-f0-9]{32}", token):
         return {"op": op, "token": token}
     if op == "seek" and type(frame.get("fraction")) in (int, float) and 0 <= frame["fraction"] <= 1:
-        return {"op": op, "fraction": float(frame["fraction"])}
+        command = {"op": op, "fraction": float(frame["fraction"])}
+        if "playbackId" in frame:
+            playback = frame["playbackId"]
+            if not isinstance(playback, str) or not re.fullmatch(r"[a-f0-9]{32}", playback):
+                return None
+            command["playbackId"] = playback
+        return command
     if op == "gates" and frame.get("choice") in ("open", "skip"):
         return {"op": op, "choice": frame["choice"]}
     if op == "import" and isinstance(frame.get("url"), str) and len(frame["url"]) <= MAX_IMPORT_URL:

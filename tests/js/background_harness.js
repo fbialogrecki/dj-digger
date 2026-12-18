@@ -1652,6 +1652,27 @@ async function testDownloadsAndPanel() {
     assert.equal(await content({op: "browser-playing"}, {}), "unanswered");
     assert.equal(await content(browserCommand, {}), "unanswered");
     const frame = (args) => x.port.onMessage.fire({cmd: "player.state", args});
+    const playbackId = "c".repeat(32);
+    const seek = {op: "seek", fraction: 0.3, playbackId};
+    const sendSeek = (m, sender = popup) => x.e["runtime.onMessage"].fire(m, sender, () => {});
+    const beforeSeek = x.events("player.command").length;
+    for (const invalid of [null, "A".repeat(32), [playbackId], playbackId + "0"]) {
+      frame({playbackId: invalid});
+      assert.equal("playbackId" in x.session.djdPlayer, false);
+      sendSeek({...seek, playbackId: invalid});
+      sendSeek(seek);
+    }
+    frame({playbackId});
+    assert.equal(x.session.djdPlayer.playbackId, playbackId);
+    await content(seek, {});
+    sendSeek(seek, {...popup, frameId: 1});
+    sendSeek({...seek, op: "next"});
+    sendSeek({...seek, playbackId: "a".repeat(32)});
+    sendSeek({...seek, fraction: -1});
+    sendSeek(seek);
+    frame({playbackId: "a".repeat(32)});
+    sendSeek(seek);
+    assert.deepEqual(x.events("player.command").slice(beforeSeek), [{event: "player.command", ...seek}]);
     const skipToken = "f".repeat(32);
     const skip = { op: "skip-track", token: skipToken };
     assert.equal(await ask(skip), false); // old app

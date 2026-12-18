@@ -382,5 +382,8 @@
  },
  "w_privacy": {
   "message": "The extension talks only to the dj-digger app on this computer and the sites it opens for it. Nothing is sent to the developer: no analytics, no tracking, no ads."
+ },
+ "ext_description": {
+  "message": "Lets the dj-digger desktop app drive download gates and store carts in your own browser."
  }
 }
