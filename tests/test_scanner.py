@@ -278,6 +278,9 @@ def test_nothing_to_copy_is_not_a_copy() -> None:
     ("Song Title", "Extended Mix", "Artist - Song Title - Radio Edit"),
     ("Song Title", "Extended Mix", "Artist - Song Title Radio Edit"),
     ("Song Title (Extended Mix)", "", "Artist - Song Title (Extended Mix) (Radio Edit)"),
+    ("Song Title Extended Mix", "", "Artist - Song Title Extended Mix (Radio Edit)"),
+    ("Song Title – Radio Edit", "", "Artist - Song Title – Radio Edit (Extended Mix)"),
+    ("Song Title [Radio Edit]", "", "Artist - Song Title [Radio Edit] (Extended Mix)"),
 ])
 def test_conflicting_mix_is_not_a_file_match(tmp_path, title, version, filename):
     local = scanner_over(tmp_path, filename + ".wav")
