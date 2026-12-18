@@ -3170,7 +3170,7 @@ ApplicationWindow {
                                     anchors.verticalCenter: parent ? parent.verticalCenter : undefined
                                     color: cell.chosen ? root.panel : root.alternate
                                     StoreMark { x: 3; anchors.verticalCenter: parent.verticalCenter; category: parent.modelData.category || ""; scale: root.compactRows ? .875 : 1 }
-                                    Label { id: badge; x: 23; anchors.verticalCenter: parent.verticalCenter; text: parent.modelData.name; font.pixelSize: root.fontCaption; color: root.storeColor(parent.modelData.category) }
+                                    Label { id: badge; x: 23; anchors.verticalCenter: parent.verticalCenter; text: parent.modelData.name; textFormat: Text.PlainText; font.pixelSize: root.fontCaption; color: root.storeColor(parent.modelData.category) }
                                 }
                             }
                         }

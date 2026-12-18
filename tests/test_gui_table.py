@@ -1,6 +1,7 @@
 """Track table: selection, keyboard row, sorting, columns and the QML interactions on top of them."""
 import json
 import os
+from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
@@ -712,3 +713,58 @@ def test_the_table_scrolls_with_a_queue_step_only_while_the_finished_row_is_in_s
         assert not warnings, warnings
     finally:
         shiboken6.delete(engine)
+
+
+@contextmanager
+def table_window(tmp_path, monkeypatch, width=1400):
+    """Main.qml over a passive backend: the bridge, a QML evaluator and every QML warning while the window lives."""
+    import shiboken6
+    from PySide6.QtCore import QUrl
+    from PySide6.QtQml import QQmlApplicationEngine, QQmlEngine, QQmlExpression
+
+    from dj_digger.gui.bridge import Bridge
+
+    class PassiveBackend:
+        def __init__(self, emit):
+            pass
+
+        def submit(self, *args):
+            pass
+
+    monkeypatch.setenv('XDG_CONFIG_HOME', str(tmp_path / 'config'))
+    engine = QQmlApplicationEngine()
+    warnings = []
+    engine.warnings.connect(lambda items: warnings.extend(str(w) for w in items))
+    bridge = Bridge(engine, backend_factory=PassiveBackend, home_path=tmp_path)
+    engine.rootContext().setContextProperty('desktop', bridge)
+    engine.rootContext().setContextProperty('systemLanguage', 'en')
+    engine.load(QUrl.fromLocalFile(str(Path('dj_digger/gui/qml/Main.qml').resolve())))
+    try:
+        window = engine.rootObjects()[0]
+        window.setProperty('animations', False)
+        window.setWidth(width)
+        bridge.receive('ready', {})
+
+        def qml(expression):
+            result = QQmlExpression(QQmlEngine.contextForObject(window), window, expression)
+            value, _ = result.evaluate()
+            assert not result.hasError(), result.error().toString()
+            return value
+        yield bridge, qml, warnings
+    finally:
+        shiboken6.delete(engine)
+
+
+def test_store_badges_show_their_names_as_plain_text(app, tmp_path, monkeypatch):
+    from PySide6.QtTest import QTest
+    name = '<b>Gate</b> & Co'
+    with table_window(tmp_path, monkeypatch) as (bridge, qml, warnings):
+        bridge.receive('view', dict(source='playlist', title='Set', local=False, generation=1,
+                                    rows=[dict(row('a', 'T'), stores='gate', storeNames=name)]))
+        QTest.qWait(80)
+        found = json.loads(qml(f'JSON.stringify((function find(item) {{ let out = []; for (let c of item.children) {{'
+                               f' if (c.visible && c.text === {json.dumps(name)} && c.textFormat !== undefined)'
+                               ' out.push([c.textFormat, c.implicitWidth, badgeMetrics.advanceWidth(c.text)]);'
+                               ' out = out.concat(find(c)) } return out })(table.contentItem))'))
+        assert found and all(text_format == 0 and abs(width - advance) < 1 for text_format, width, advance in found), found
+        assert not warnings, warnings
