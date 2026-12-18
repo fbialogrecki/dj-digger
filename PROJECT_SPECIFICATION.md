@@ -3619,7 +3619,7 @@ Firefox; `dj-digger browser register` prints the store link and the folder;
 also says what the app and the extension do, the three setup steps (install the app,
 start it once, Sign in to SoundCloud) and the privacy line, and its record (the site's)
 turns while `djdStatus.connected`, at rest under reduced motion. In one column, below 880 px, the
-record sits centred under the status card. It follows the
+record sits below the status card, centred in the text column. It follows the
 system's light or dark theme with the site's tokens and keys, uses system fonts,
 names the link as running, closed, not installed or not connected (with the
 browser's reason), and its header has three keys opening in a new tab:

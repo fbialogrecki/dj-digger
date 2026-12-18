@@ -242,9 +242,9 @@ def test_the_welcome_page_reads_in_every_language_without_sideways_scrolling(ext
 
 
 @pytest.mark.parametrize("width", [360, 510, 800])
-def test_the_welcome_record_sits_centred_under_the_status_on_a_narrow_page(extension, width):
-    """In one column (Firefox's narrowest options tab is 510 px) the record sits centred under the status card,
-    as wide as the text column it shares."""
+def test_the_welcome_record_sits_centred_below_the_status_on_a_narrow_page(extension, width):
+    """In one column (Firefox's narrowest options tab is 510 px) the record sits below the status card, centred in
+    the text column they share."""
     browser, worker, identifier = extension
     browser.evaluate(worker, "djdTestSet({djdPlayer: null, djdStatus: {connected: true}}).then(() => true)")
     target, page = open_page(browser, f"chrome-extension://{identifier}/welcome.html", "en", True, width, 900)
