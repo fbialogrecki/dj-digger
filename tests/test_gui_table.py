@@ -716,7 +716,7 @@ def test_the_table_scrolls_with_a_queue_step_only_while_the_finished_row_is_in_s
 
 
 @contextmanager
-def table_window(tmp_path, monkeypatch, width=1400):
+def table_window(tmp_path, monkeypatch, width=1400, bridge_class=None):
     """Main.qml over a passive backend: the bridge, a QML evaluator and every QML warning while the window lives."""
     import shiboken6
     from PySide6.QtCore import QUrl
@@ -735,7 +735,7 @@ def table_window(tmp_path, monkeypatch, width=1400):
     engine = QQmlApplicationEngine()
     warnings = []
     engine.warnings.connect(lambda items: warnings.extend(str(w) for w in items))
-    bridge = Bridge(engine, backend_factory=PassiveBackend, home_path=tmp_path)
+    bridge = (bridge_class or Bridge)(engine, backend_factory=PassiveBackend, home_path=tmp_path)
     engine.rootContext().setContextProperty('desktop', bridge)
     engine.rootContext().setContextProperty('systemLanguage', 'en')
     engine.load(QUrl.fromLocalFile(str(Path('dj_digger/gui/qml/Main.qml').resolve())))
@@ -871,3 +871,45 @@ def test_a_click_reads_the_rows_fewer_times(app):
         model.counts, model.selectionKinds, model.firstSelectedKey, model.cursorRow
         # The flipped rows, the first selected key, the keyboard row, the picked rows and the selected keys.
         assert len(passes) <= 5, passes
+
+
+def test_cells_follow_folder_and_playlist_views_without_reading_the_view_each(app, tmp_path, monkeypatch):
+    from PySide6.QtCore import Property
+    from PySide6.QtTest import QTest
+
+    from dj_digger.gui.bridge import Bridge
+    reads = []
+
+    class CountingBridge(Bridge):
+        view = Property('QVariantMap', lambda self: reads.append(1) or self._view, notify=Bridge.changed)
+
+    rows = [dict(named(str(i), f'Title {i}', 'Artist'), local=i % 2 == 0, media=i % 2 == 0) for i in range(30)]
+    folder = dict(source='folder:/music', title='Music', local=True, generation=1, rows=rows)
+    mixed = dict(source='local-playlist:1', title='Mix', local=False, localPlaylist=True, mixedPlaylist=True, generation=2, rows=rows)
+    marks = ['skip', 'got']
+    with table_window(tmp_path, monkeypatch, bridge_class=CountingBridge) as (bridge, qml, warnings):
+        def cells():
+            return json.loads(qml('JSON.stringify(Array.from(table.contentItem.children).filter(c => c.visible && c.column !== undefined'
+                                  ' && [1, 2, 6].indexOf(c.column) >= 0).map(c => [c.row, c.column, c.local, c.found, c.editable]))'))
+        # The same pooled cells switch between a folder, a mixed playlist and the folder again.
+        for view in (folder, mixed, folder):
+            bridge.receive('view', view)
+            QTest.qWait(80)
+            shown = cells()
+            assert len(shown) > 30
+            for _, column, local, found, editable in shown:
+                assert found == (column == 2 and local and not view['local'])
+                assert editable == (view['local'] and column in (1, 2))
+        # A status mark and its notice read the view as often with twice the cells in sight (440 and more before).
+        counted_reads = []
+        for height in (500, 1000):
+            qml(f'height = {height}')
+            QTest.qWait(80)
+            reads.clear()
+            bridge.receive('rowPatch', dict(generation=1, patches={'0': {'status': marks.pop()}}))
+            bridge.receive('message', dict(text='Marked as Skipped'))
+            QTest.qWait(50)
+            counted_reads.append((len(cells()), len(reads)))
+        (few, first), (many, second) = counted_reads
+        assert many > few and first == second, counted_reads
+        assert not warnings, warnings

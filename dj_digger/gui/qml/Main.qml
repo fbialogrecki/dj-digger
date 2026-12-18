@@ -3077,7 +3077,7 @@ ApplicationWindow {
                             Rectangle { visible: cell.column === root.lastVisibleColumn; anchors.right: parent.right; width: 1; height: parent.height; color: parent.edge }
                         }
                         // In a playlist, a folder before the name says the track is on this computer.
-                        readonly property bool found: cell.titleCell && cell.local && !desktop.view.local
+                        readonly property bool found: cell.titleCell && cell.local && !table.localView
                         // A YouTube API video carries the YouTube mark before its title, as YouTube published it.
                         required property bool youtubeApi
                         readonly property bool fromYouTube: cell.titleCell && cell.youtubeApi
@@ -3242,7 +3242,7 @@ ApplicationWindow {
                         }
                         // In folder views the artist and the file's name are edited in place;
                         // a new name renames the file on disk.
-                        readonly property bool editable: !!desktop.view.local && (cell.column === 1 || cell.column === root.titleColumn)
+                        readonly property bool editable: table.localView && (cell.column === 1 || cell.column === root.titleColumn)
                         Loader {
                             active: cell.editable && table.editKey === cell.trackKey && table.editColumn === cell.column
                             anchors.fill: parent; anchors.margins: 2; z: 2
