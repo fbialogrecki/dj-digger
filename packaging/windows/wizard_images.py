@@ -38,7 +38,7 @@ def record(width: int, height: int) -> QImage:
     painter.setRenderHint(QPainter.RenderHint.Antialiasing)
     painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
     radius = width * .86
-    centre = QPointF(width * .10, height * .58)
+    centre = QPointF(width * .10, height * .5)  # vertical margin on both sides: only the left edge hides it
     # The icon's disc is .84 of its tile: draw a tile that large and keep only the disc.
     tile = round(2 * radius / .84)
     disc = QPainterPath()
