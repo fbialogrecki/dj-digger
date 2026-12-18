@@ -951,8 +951,13 @@ class Backend(ProviderImports, StoreSearch):
             self.undo.append(decisions)
             self.send_statuses((item.key for item in decisions), self.changed_files(decisions))
 
-    def owned_tracks(self, values):
-        return {r.track.key: r.track for r in self.targets(values) if not r.track.local_id}
+    def owned_tracks(self, values, *, include_media=False):
+        return {r.track.key: r.track for r in self.targets(values) if include_media or not r.track.local_id}
+
+    def owned_crate(self):
+        if self.record:
+            source = self.record.source
+            return source, self.services.state.db.crate_generation(source)
 
     def owned_error(self, code):
         self.send('ownedError', {'code': code})
@@ -965,15 +970,16 @@ class Backend(ProviderImports, StoreSearch):
         if not values.get('path'):
             return self.owned_error('invalid_file')
         revisions = {key: self.services.state.observe_file(key).revision}
-        await self.assign_owned(values['generation'], revisions, {key: (Path(values['path']), None)})
+        await self.assign_owned(values['generation'], self.owned_crate(), revisions, {key: (Path(values['path']), None)})
 
     async def action_scan_owned(self, values):
-        tracks = self.owned_tracks(values)
+        tracks = self.owned_tracks(values, include_media=True)
         if not tracks:
             return self.owned_error('invalid_selection')
         if not values.get('folder'):
             return self.owned_error('invalid_folder')
         generation = self.generation
+        crate = self.owned_crate()
         self.owned_pending = None
 
         async def scan(handle):
@@ -983,10 +989,10 @@ class Backend(ProviderImports, StoreSearch):
             except (OSError, ValueError, MediaError):
                 return self.owned_error('invalid_folder')
             check_cancelled(handle.cancel)
-            if generation != self.generation:
+            if generation != self.generation or crate != self.owned_crate():
                 return self.owned_error('stale')
             token = uuid4().hex
-            self.owned_pending = token, generation, result
+            self.owned_pending = token, generation, crate, result
             self.send('ownedMatches', dict(generation=generation, token=token, matched=result.matched,
                                            ambiguous=result.ambiguous, missing=result.missing))
 
@@ -999,11 +1005,14 @@ class Backend(ProviderImports, StoreSearch):
     async def action_apply_owned(self, values):
         if not self.owned_pending or self.owned_pending[:2] != (values.get('token'), values.get('generation')):
             return self.owned_error('stale')
-        _, generation, result = self.owned_pending
+        _, generation, crate, result = self.owned_pending
         self.owned_pending = None
-        await self.assign_owned(generation, result.revisions, result.files)
+        await self.assign_owned(generation, crate, result.revisions, result.files)
 
-    async def assign_owned(self, generation, revisions, files):
+    async def assign_owned(self, generation, crate, revisions, files):
+        if generation != self.generation or crate != self.owned_crate():
+            return self.owned_error('stale')
+
         async def assign(handle):
             try:
                 paths = await self.io(self.services.library.register_owned, files, handle.cancel, progress=handle.files)
@@ -1011,10 +1020,10 @@ class Backend(ProviderImports, StoreSearch):
                 return self.owned_error('invalid_file')
             async with self.mark_lock:
                 check_cancelled(handle.cancel)
-                if self.generation != generation:
+                if generation != self.generation or crate != self.owned_crate():
                     return self.owned_error('stale')
                 decisions = await self.io(self.services.state.set_many, [(key, GOT) for key in revisions],
-                                          self.view_scope(), files=paths, revisions=revisions)
+                                          self.view_scope(), files=paths, revisions=revisions, expected_crate=crate)
                 self.publish_decisions(decisions)
                 if paths and decisions:
                     await self.refresh_rows()

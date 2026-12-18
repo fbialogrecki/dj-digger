@@ -95,7 +95,10 @@ class LibraryService:
     def scan_owned(self, tracks, folder, cancel, *, progress=None):
         observations = {t.key: self.state.observe_file(t.key) for t in tracks}
         revisions = {key: value.revision for key, value in observations.items()}
-        missing = [t for t in tracks if not observations[t.key].path]
+        # Native media are already identified by their own file ID, even on a disconnected drive.
+        missing = [t for t in tracks if not t.local_id and not observations[t.key].path]
+        if not missing:
+            return OwnedMatches(revisions, {}, len(tracks), 0, 0)
         folder = folder.resolve(strict=True)
         paths = LocalLibrary(self.state.db).selection(folder, recursive=True, cancel=cancel)
         matches, ambiguous = LocalScanner.match_selection(missing, (p for p in paths if not p.is_symlink()),
