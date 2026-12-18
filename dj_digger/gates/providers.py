@@ -21,6 +21,7 @@ from ..config import AppConfig, real_name
 from ..gate_models import (
     GateAuthenticationRequired,
     GateCaptchaRequired,
+    GateEffectUnknown,
     GateGone,
     GateManualActionRequired,
     GateProfileRequired,
@@ -97,15 +98,6 @@ def _clean_url(raw_url: str | None) -> str | None:
     if cleaned.startswith(("http://", "https://")):
         return cleaned
     return None
-
-
-def _log_gate_failure(provider: str, url: str, exc: Exception) -> None:
-    LOGGER.debug(
-        "%s gate resolution failed for %s (%s)",
-        provider,
-        redact_url(url),
-        type(exc).__name__,
-    )
 
 
 # Steps the desktop flow reports as done without calling the provider. "sp" is
@@ -454,6 +446,8 @@ def _unlock_hypeddit(
     if not manifest.file_id or not manifest.steps:
         raise GateProtocolChanged("Hypeddit gate manifest is incomplete")
     steps = _select_steps(manifest, config)
+    if "email" in steps and "email" not in manifest.steps:
+        raise GateProtocolChanged("Hypeddit email step is missing from the declared list")
     if "email" in steps and not config.has_real_email():
         raise GateProfileRequired(
             "Hypeddit requires a real email; set it in Settings before downloading"
@@ -471,7 +465,7 @@ def _unlock_hypeddit(
 
     skipped = _complete_social_steps(manifest, social_steps)
     return _post_download(
-        session, manifest, config, skipped, social, headers, url, timeout, cancel
+        session, manifest, config, steps, skipped, social, headers, url, timeout, cancel
     )
 
 
@@ -479,6 +473,18 @@ def _verifies_email(manifest: HypedditManifest, steps: list[str], config: Any) -
     """A gate whose email slide asks for a name checks email and name first; without a real
     name nothing is sent, the unlock is refused and the browser pass leaves the name to a person."""
     return manifest.wants_name and "email" in steps and bool(real_name(getattr(config, "user_name", "")))
+
+
+def _gate_post(session: requests.Session, url: str, **kwargs: Any) -> requests.Response:
+    """A lost reply cannot authorize a second submission, even through the browser."""
+    try:
+        reply = session.post(url, allow_redirects=False, **kwargs)
+    except requests.RequestException:
+        raise GateEffectUnknown("Gate submission was not confirmed") from None
+    status = reply.status_code
+    if status == 200 or (400 <= status < 500 and status != 408):
+        return reply  # A client refusal is handled by the provider.
+    raise GateEffectUnknown(f"Gate submission was not confirmed (HTTP {status})")
 
 
 def _verify_email(
@@ -502,8 +508,8 @@ def _verify_email(
 
     guard()
     mark_gate_write(url, guard=guard)
-    reply = session.post(
-        "https://hypeddit.com/verifyEmailAddress",
+    reply = _gate_post(
+        session, "https://hypeddit.com/verifyEmailAddress",
         data={
             "validateEmailAddress": email,
             "fan_gate_id": manifest.fan_gate_id,
@@ -519,7 +525,7 @@ def _verify_email(
     try:
         result = reply.json()
     except ValueError as exc:
-        raise GateProtocolChanged("Hypeddit returned an unreadable email check reply") from exc
+        raise GateEffectUnknown("Hypeddit returned an unreadable email check reply") from exc
     if isinstance(result, dict) and _reply_requests_captcha(result):
         raise GateCaptchaRequired("Hypeddit CAPTCHA requires browser completion")
     if not isinstance(result, dict) or result.get("status") != "T":
@@ -573,11 +579,13 @@ def _complete_social_steps(manifest: HypedditManifest, social_steps: list[str]) 
 
 
 def _unlock_payload(
-    manifest: HypedditManifest, config: Any, skipped: list[str], social: bool
+    manifest: HypedditManifest, config: Any, skipped: list[str], *, email: bool
 ) -> dict[str, Any]:
     """The /gate/download/ul form, exactly as the desktop web flow sends it."""
 
-    comment = config.random_comment() if social else ""
+    sc = manifest.sc_comment_required and "sc" in skipped
+    yt = manifest.yt_comment_required and "yt" in skipped
+    comment = config.random_comment() if sc or yt else ""
     # The fixed values below ("time": 0, "page": "nonsingle" - not a typo,
     # "download_visit": "true") mirror what the desktop web flow sends verbatim;
     # the endpoint rejects requests that deviate from them.
@@ -586,12 +594,12 @@ def _unlock_payload(
         "download_visit": "true",
         "profile_downloads": "true",
         "time": 0,
-        "sc_comment_text": comment if manifest.sc_comment_required else "",
-        "yt_comment_text": comment if manifest.yt_comment_required else "",
+        "sc_comment_text": comment if sc else "",
+        "yt_comment_text": comment if yt else "",
         "page": "nonsingle",
         "is_skippable": manifest.is_skippable,
         "steps": ",".join(manifest.steps),
-        "email": config.user_email if "email" in manifest.steps else "",
+        "email": config.user_email if email else "",
         "download_action": "DOWNLOAD",
         "skip_gate_steps[]": skipped,
         "wrndk": manifest.wrndk,
@@ -620,7 +628,7 @@ def _ping_telemetry(
         return
     try:
         session.post(
-            "https://hypeddit.com/gate/ge",
+            "https://hypeddit.com/gate/ge", allow_redirects=False,
             data={"vt": manifest.gvt, "uid": manifest.file_id},
             headers=headers,
             timeout=timeout,
@@ -633,6 +641,7 @@ def _post_download(
     session: requests.Session,
     manifest: HypedditManifest,
     config: Any,
+    steps: list[str],
     skipped: list[str],
     social: bool,
     headers: dict[str, str],
@@ -657,16 +666,20 @@ def _post_download(
     if manifest.csrf:
         ajax_headers["X-CSRF-TOKEN"] = manifest.csrf
 
-    def current_payload():
-        check_gate_action(config, cancel, social=social,
-                          profile="email" in _select_steps(manifest, config))
-        return _unlock_payload(manifest, config, skipped, social)
+    email = "email" in steps
 
-    def dispatch(payload):
+    def check():
+        check_gate_action(config, cancel, social=social, profile=email)
+
+    def dispatch(*, retry=False):
+        check()
+        payload = _unlock_payload(manifest, config, skipped, email=email)
+        if retry:
+            payload["is_skippable"] = "1"
+
         def guard():
-            check_gate_action(config, cancel, social=social,
-                              profile="email" in _select_steps(manifest, config))
-            if payload["email"] and payload["email"] != config.user_email:
+            check()
+            if email and payload["email"] != config.user_email:
                 raise GateProfileRequired("The gate profile changed before submission")
 
         return _post_unlock(
@@ -674,21 +687,15 @@ def _post_download(
             alias="https://hypeddit.com/gate/download/id/" + urllib.parse.quote(manifest.file_id, safe=""),
         )
 
-    payload = current_payload()
-    try:
-        _ping_telemetry(session, manifest, ajax_headers, url, timeout)
-        if _verifies_email(manifest, _select_steps(manifest, config), config):
-            _verify_email(session, manifest, config, ajax_headers, url, timeout, social, cancel)
-        payload = current_payload()
-        result = dispatch(payload)
-        if _refused(result) and skipped and payload["is_skippable"] != "1":
-            LOGGER.debug("Hypeddit refused %s; retrying as a skipped gate", redact_url(url))
-            result = dispatch({**current_payload(), "is_skippable": "1"})
-    except requests.RequestException as exc:
-        raise GateRejected("Hypeddit download request failed") from exc
-    if isinstance(result, dict) and _reply_requests_captcha(result):
-        raise GateCaptchaRequired("Hypeddit CAPTCHA requires browser completion")
-    if _refused(result):
+    check()
+    _ping_telemetry(session, manifest, ajax_headers, url, timeout)
+    if _verifies_email(manifest, steps, config):
+        _verify_email(session, manifest, config, ajax_headers, url, timeout, social, cancel)
+    result = dispatch()
+    if not result["download_status"] and skipped and manifest.is_skippable != "1":
+        LOGGER.debug("Hypeddit refused %s; retrying as a skipped gate", redact_url(url))
+        result = dispatch(retry=True)
+    if not result["download_status"]:
         raise GateRejected("Hypeddit did not unlock the download")
     cleaned = _clean_url(result.get("URL") or result.get("url"))
     if not cleaned or not is_fetchable(cleaned):
@@ -699,10 +706,10 @@ def _post_download(
 def _post_unlock(
     session: requests.Session, payload: dict[str, Any], headers: dict[str, str], timeout: float,
     *, gate_url: str | None = None, alias: str | None = None, guard: Callable[[], None] | None = None,
-) -> Any:
+) -> dict[str, Any]:
     mark_gate_write(gate_url, alias=alias, guard=guard)
-    download = session.post(
-        "https://hypeddit.com/gate/download/ul",
+    download = _gate_post(
+        session, "https://hypeddit.com/gate/download/ul",
         data=payload,
         headers=headers,
         timeout=timeout,
@@ -710,15 +717,14 @@ def _post_unlock(
     if download.status_code != 200:
         raise GateRejected(f"Hypeddit download returned HTTP {download.status_code}")
     try:
-        return download.json()
+        result = download.json()
     except ValueError as exc:
-        raise GateProtocolChanged("Hypeddit returned an unreadable download reply") from exc
-
-
-def _refused(result: Any) -> bool:
+        raise GateEffectUnknown("Hypeddit returned an unreadable download reply") from exc
     if isinstance(result, dict) and _reply_requests_captcha(result):
-        return False
-    return not isinstance(result, dict) or not result.get("download_status")
+        raise GateCaptchaRequired("Hypeddit CAPTCHA requires browser completion")
+    if not isinstance(result, dict) or type(result.get("download_status")) is not bool:
+        raise GateEffectUnknown("Hypeddit did not confirm the unlock result")
+    return result
 
 
 def resolve_toneden_download_url(
@@ -828,27 +834,24 @@ def resolve_droploud_download_url(
     session_id = str(uuid.uuid4())  # the page's own is a random UUID kept in sessionStorage
     headers = {**REQUEST_HEADERS, "Accept": "application/json", "Origin": "https://droploud.com", "Referer": url}
     api = f"{DROPLOUD_API}/gate/{track_id}"
-    try:
-        if kinds:
-            guard()
-            mark_gate_write(url, guard=guard)
-            reply = session.post(
-                f"{api}/step", json={"session_id": session_id, "step": "email", "value": email, "consent": True},
-                headers=headers, timeout=timeout,
-            )
-            if reply.status_code != 200:
-                raise GateRejected(f"Droploud refused the email step (HTTP {reply.status_code})")
+    if kinds:
         guard()
         mark_gate_write(url, guard=guard)
-        reply = session.post(f"{api}/download", json={"session_id": session_id}, headers=headers, timeout=timeout)
-    except requests.RequestException as exc:
-        raise GateRejected("Droploud download request failed") from exc
+        reply = _gate_post(
+            session, f"{api}/step", json={"session_id": session_id, "step": "email", "value": email, "consent": True},
+            headers=headers, timeout=timeout,
+        )
+        if reply.status_code != 200:
+            raise GateRejected(f"Droploud refused the email step (HTTP {reply.status_code})")
+    guard()
+    mark_gate_write(url, guard=guard)
+    reply = _gate_post(session, f"{api}/download", json={"session_id": session_id}, headers=headers, timeout=timeout)
     if reply.status_code != 200:
         raise GateRejected(f"Droploud did not unlock the download (HTTP {reply.status_code})")
     try:
         body = reply.json()
     except ValueError as exc:
-        raise GateProtocolChanged("Droploud returned an unreadable download reply") from exc
+        raise GateEffectUnknown("Droploud returned an unreadable download reply") from exc
     cleaned = _clean_url(body.get("download_url")) if isinstance(body, dict) else None
     if not cleaned or not is_fetchable(cleaned):
         raise GateProtocolChanged("Droploud returned an unsafe download URL")
@@ -922,7 +925,7 @@ def resolve_gaterush_download_url(
     def post(path, data, guard):
         guard()
         mark_gate_write(url, guard=guard)
-        reply = session.post(f"https://gaterush.me/{path}/{slug}", data=data, headers=form_headers, timeout=timeout)
+        reply = _gate_post(session, f"https://gaterush.me/{path}/{slug}", data=data, headers=form_headers, timeout=timeout)
         if reply.status_code != 200:
             raise GateRejected(f"GateRush refused a step (HTTP {reply.status_code})")
 

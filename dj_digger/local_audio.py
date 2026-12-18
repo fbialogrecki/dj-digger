@@ -3,8 +3,6 @@ import array
 import threading
 from pathlib import Path
 
-import numpy as np
-
 from .media import MediaError, pcm_blocks, probe, signature
 from .services.playback import Prepared, Stream
 
@@ -202,6 +200,8 @@ def close_all():
 def _fold_peaks(peaks, block, frame, frames_per_bin):
     """Fold one s16le stereo block into the per-bin peaks; returns the next frame number."""
 
+    import numpy as np
+
     # int32 before abs: -32768 has no positive int16.
     samples = np.frombuffer(block, dtype='<i2', count=len(block) // 4 * 2).astype(np.int32)
     loudest = np.abs(samples).reshape(-1, 2).max(axis=1, initial=0)
@@ -212,6 +212,8 @@ def _fold_peaks(peaks, block, frame, frames_per_bin):
 
 def waveform(path, cancel=None, *, metadata=None):
     """Independent low-resolution envelope; never a playback gate. The library keeps it."""
+    import numpy as np
+
     path = Path(path)
     before = signature(path)
     metadata = _metadata(path, metadata, cancel)
@@ -226,6 +228,8 @@ def waveform(path, cancel=None, *, metadata=None):
 def encoded_waveform(data):
     """The same 1024 peaks from a whole encoded file held in memory: a
     streamed MP3, or SoundCloud's AAC in fragmented MP4 through FFmpeg."""
+    import numpy as np
+
     if bytes(data[4:8]) == b'ftyp':
         pcm = b''.join(pcm_blocks(None, rate=4000, channels=2, sample_format='s16le', feed=[bytes(data)]))
         frames = len(pcm) // 4

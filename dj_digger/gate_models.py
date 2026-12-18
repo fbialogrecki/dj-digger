@@ -54,7 +54,7 @@ class GateEffectUnknown(GateError):
     """A gate request may have submitted data before the attempt stopped."""
 
 
-# Only the combined download workflow opts into recording possible writes.
+# Both workflows track possible writes. Only combined acquisition binds durable holds.
 gate_write_possible: ContextVar[bool | None] = ContextVar("gate_write_possible", default=None)
 gate_write_observer: ContextVar[Callable[[str | None], None] | None] = ContextVar(
     "gate_write_observer", default=None,
