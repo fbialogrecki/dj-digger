@@ -110,7 +110,7 @@ class LibraryService:
 
     def register_owned(self, files, cancel=None, *, progress=None):
         """Validate selected media and pin batch matches to the files the user reviewed."""
-        local = LocalLibrary(self.state.db)
+        local = LocalLibrary(self.state.db, state=self.state)
         result = {}
         if progress:
             progress(0, len(files))
