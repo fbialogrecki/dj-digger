@@ -151,3 +151,38 @@ def test_analysis_preferences_are_validated_before_commit(tmp_path):
         assert current.ask_before_analysis is False
     assert accounts.save_preferences(dict(ask_before_analysis=True))
     assert AppConfig(path).ask_before_analysis is True
+
+
+@pytest.mark.parametrize('flag', ['gate_social_actions', 'mutual_pause'])
+def test_automatic_actions_require_boolean_preferences(tmp_path, flag):
+    from contextlib import nullcontext
+
+    from dj_digger.services.accounts import AccountService
+
+    path = tmp_path / 'config.json'
+    path.write_text('{}')
+    config = AppConfig(path)
+    assert getattr(config, flag) is True
+    accounts = AccountService(config, None, nullcontext)
+    assert accounts.save_preferences({flag: False})
+    saved = path.read_bytes()
+    for bad in ('false', 'true', 1, 0, None, [True], {'enabled': True}):
+        assert not accounts.save_preferences({flag: bad, 'volume': 0.1})
+        assert path.read_bytes() == saved
+        assert getattr(config, flag) is False and config.volume == 0.8
+        malformed = tmp_path / 'malformed.json'
+        malformed.write_text(json.dumps({flag: bad}))
+        assert getattr(AppConfig(malformed), flag) is False
+    assert accounts.save_preferences({flag: True})
+    assert getattr(AppConfig(path), flag) is True
+
+
+@pytest.mark.parametrize(('volume', 'expected'), [(10**400, 1.0), (-10**400, 0.0)], ids=['high', 'low'])
+def test_extreme_volume_does_not_block_preference_loading(tmp_path, volume, expected):
+    path = tmp_path / 'config.json'
+    path.write_text(json.dumps(dict(volume=volume, gate_social_actions=False, mutual_pause=False,
+                                    check_updates=False, playlist_sync='off')))
+    config = AppConfig(path)
+    assert config.volume == expected
+    assert config.gate_social_actions is False and config.mutual_pause is False
+    assert config.check_updates is False and config.playlist_sync == 'off'

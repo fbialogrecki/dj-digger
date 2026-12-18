@@ -25,6 +25,7 @@ from typing import Literal
 from ..automation_errors import AutomationError
 from ..cart_models import (
     MANUAL_TABS_MAX,
+    CartCancelled,
     CartItem,
     CartPlan,
     CartRequest,
@@ -60,13 +61,27 @@ DispositionKind = Literal[
     "store_not_started", "store_report", "cart_uncertain", "in_cart", "duplicate",
 ]
 
-def cart_requests(rows: Iterable[Row]) -> list[CartRequest]:
-    """Build the same Bandcamp/Beatport requests used by the standalone Cart action."""
-    return [
-        CartRequest(row.track, tuple((r.category, r.link_url) for r in row.records
-                                     if r.category in {"bandcamp", "beatport"}))
-        for row in rows
-    ]
+def cart_requests(rows: Iterable[Row], stores: Iterable[str] = ()) -> list[CartRequest]:
+    """Only explicit store filters on the standalone action request separate adds."""
+    selected = set(stores) & {"bandcamp", "beatport"}
+    requests = []
+    seen = set()
+    for row in rows:
+        if row.track.key in seen:
+            continue
+        seen.add(row.track.key)
+        groups = []
+        for store in ("bandcamp", "beatport"):
+            if selected and store not in selected:
+                continue
+            links = tuple(dict.fromkeys((store, r.link_url) for r in row.records if r.category == store))
+            if links:
+                groups.append(links)
+        if selected and groups:
+            requests.extend(CartRequest(row.track, group) for group in groups)
+        else:
+            requests.append(CartRequest(row.track, tuple(link for group in groups for link in group)))
+    return requests
 
 
 def route(row: Row, status: str) -> Role:
@@ -541,6 +556,11 @@ class AcquireRun:
             return plan
 
         def on_click(item, scope):
+            # Both adapters call this synchronously immediately before dispatch.
+            latest = status(item.track_key)
+            if latest in {GOT, SKIP}:
+                self.dispositions[item.track_key] = Disposition("skip" if latest == SKIP else "owned")
+                raise CartCancelled
             attempt = reservations[item.track_key, item.store]
             attempt.scope = scope
             attempt.dispatched = True
@@ -566,6 +586,9 @@ class AcquireRun:
                 self._handoff[item.track_key] = (item.product_url, aliases)
             if not attempt.dispatched and not result.add_attempted and result.status != "already_in_cart":
                 del self.ledger._attempts[_identity(attempt.item)]
+                if released and self.dispositions[item.track_key].kind in {"skip", "owned"}:
+                    reported.add(item.track_key)
+                    return
             self._record_cart(result)
             reported.add(result.track_key)
 

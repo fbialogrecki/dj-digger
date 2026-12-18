@@ -4,13 +4,14 @@ import asyncio
 import time
 from contextlib import nullcontext
 from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pytest
 from test_backend_decisions import run, worker  # noqa: F401
 
 from dj_digger.config import AppConfig
 from dj_digger.crate_models import CrateRecord
-from dj_digger.models import SKIP, Track
+from dj_digger.models import GOT, SKIP, Track
 from dj_digger.rows import Row
 from dj_digger.services.accounts import AccountService
 from dj_digger.services.playback import Prepared, Stream
@@ -130,6 +131,68 @@ def test_skip_exhausts_unavailable_tail(remote):
     run(remote, command(remote, 'skip-track', token=remote.browser_state['skipToken']))
     assert [v['position'] for k, v in remote.events if k == 'queueUnavailable'] == [2, 3]
     assert not remote.services.player.loaded and remote.play_queue is None
+
+
+@pytest.mark.parametrize('change_again', [False, True])
+def test_replacement_while_prepared_track_waits_for_player(remote, change_again):
+    async def exercise():
+        state = remote.services.state
+        ready, stale = asyncio.Event(), []
+        prepare = remote.prepare_track
+
+        async def prepared(track):
+            result = await prepare(track)
+            if track.key == '2' and (not stale or change_again):
+                if stale:
+                    assert not remote.player_lock.locked()
+                    await remote.io(state.set_many, [('2', GOT)], files={'2': 'third.wav'})
+                result.source = Mock()
+                stale.append(result.source)
+                ready.set()
+            return result
+
+        remote.prepare_track = prepared
+        async with remote.player_lock:
+            pending = asyncio.create_task(command(remote, 'next'))
+            await ready.wait()
+            await remote.io(state.set_many, [('2', GOT)], files={'2': 'new.wav'})
+        await pending
+        loaded = remote.services.player.loaded.track
+        if change_again:
+            assert loaded.key == '3' and len(stale) == 2
+            assert [v['position'] for k, v in remote.events if k == 'queueUnavailable'] == [2]
+        else:
+            assert loaded.local_path == 'new.wav' and len(stale) == 1
+        for source in stale:
+            source.close.assert_called_once_with()
+
+    run(remote, exercise())
+
+
+def test_skip_exhausts_tail_detached_during_preparation(remote):
+    async def exercise():
+        state = remote.services.state
+        last = Track('Last', '', provider='spotify', provider_track_id='last')
+        remote.rows[-1] = Row(2, last, [])
+        await remote.io(state.set_many, [(last.key, GOT)], files={last.key: 'old.wav'})
+        await remote.action_play(dict(generation=0, keys=['2']))
+        scope = remote.play_queue.scope
+        stale = Mock()
+
+        async def prepare(track):
+            if not track.local_path:
+                return await type(remote).prepare_track(remote, track)
+            await remote.io(state.detach, [track.key], scope)
+            return Prepared(track, Stream('fixture', duration=100), stale)
+
+        remote.prepare_track = prepare
+        await command(remote, 'skip-track', token=remote.browser_state['skipToken'])
+        assert state.get('2', scope) == SKIP and len(remote.undo) == 1
+        assert not remote.services.player.loaded and remote.play_queue is None
+        assert [v['position'] for k, v in remote.events if k == 'queueUnavailable'] == [3]
+        stale.close.assert_called_once_with()
+
+    run(remote, exercise())
 
 
 @pytest.mark.parametrize('eof', [True, False])

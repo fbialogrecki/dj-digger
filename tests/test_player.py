@@ -634,6 +634,28 @@ def unbuffered(session):
     return player.HttpSourceMixin(session, URL, max_buffer=0)
 
 
+def test_progressive_audio_probe_rewinds_and_seeks_over_the_socket(monkeypatch):
+    import miniaudio
+    from stream_probe import check_audio
+
+    session = FakeSession(b"ab")
+    session.declare_length = False
+    frames = []
+
+    def decode(source, *, source_format, frames_to_read, seek_frame):
+        assert source_format == miniaudio.FileFormat.MP3
+        frames.append(seek_frame)
+        if seek_frame:
+            assert source.offset == 0
+            assert source.seek(1, 0)
+        yield source.read(1)
+
+    monkeypatch.setattr(miniaudio, "stream_any", decode)
+    check_audio(session, playback.Stream(URL, duration=40))
+    assert frames == [0, 30 * player.SAMPLE_RATE]
+    assert session.requests == [(URL, {}), (URL, {}), (URL, {"Range": "bytes=1-"})]
+
+
 def test_the_source_reads_the_bytes_in_order():
     session = FakeSession(b"0123456789")
     source = player.HttpSourceMixin(session, URL)

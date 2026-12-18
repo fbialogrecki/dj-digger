@@ -6,7 +6,7 @@ runner can both import it without a cycle.
 
 from collections import defaultdict
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Literal
 
@@ -108,6 +108,14 @@ class CartRequest:
 
 
 @dataclass(frozen=True)
+class CartScope:
+    """In-memory browser instance and store account/cart proof for reconciliation."""
+
+    instance: str = field(repr=False)
+    account: str = field(repr=False)
+
+
+@dataclass(frozen=True)
 class CartItem:
     track_key: str
     track_label: str
@@ -127,6 +135,7 @@ class CartItem:
     require_own_track: bool = False
     quoted_price: Decimal | None = None
     listed_price: Decimal | None = None
+    scope: CartScope | None = field(default=None, repr=False)
 
 
 CartStatus = Literal[

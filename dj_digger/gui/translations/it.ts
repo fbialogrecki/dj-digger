@@ -1129,6 +1129,10 @@
       <source>Cancel: %1</source>
       <translation>Annulla: %1</translation>
     </message>
+    <message>
+      <source>Copies or converts the audio files for your decks; with nothing selected, every file in view</source>
+      <translation>Copia o converte i file audio per i tuoi deck; senza selezione, tutti i file in vista</translation>
+    </message>
   </context>
   <context>
     <name>Bridge</name>
@@ -2875,6 +2879,366 @@
     <message>
       <source>Shows these settings before tracks or a folder are analyzed.</source>
       <translation>Mostra queste impostazioni prima di analizzare brani o una cartella.</translation>
+    </message>
+    <message>
+      <source>Destination drive</source>
+      <translation>Unità di destinazione</translation>
+    </message>
+    <message>
+      <source>Problems</source>
+      <translation>Problemi</translation>
+    </message>
+    <message>
+      <source>Files are replaced in</source>
+      <translation>I file vengono sostituiti in</translation>
+    </message>
+    <message>
+      <source>Show details</source>
+      <translation>Mostra dettagli</translation>
+    </message>
+    <message>
+      <source>I understand the originals are replaced and cannot be restored</source>
+      <translation>Ho capito che gli originali vengono sostituiti e non possono essere ripristinati</translation>
+    </message>
+    <message>
+      <source>Tick the box to replace the originals</source>
+      <translation>Spunta la casella per sostituire gli originali</translation>
+    </message>
+    <message>
+      <source>Open folder</source>
+      <translation>Apri cartella</translation>
+    </message>
+    <message>
+      <source>Export finished</source>
+      <translation>Esportazione completata</translation>
+    </message>
+    <message>
+      <source>Export finished with problems</source>
+      <translation>Esportazione completata con problemi</translation>
+    </message>
+    <message>
+      <source>Export stopped</source>
+      <translation>Esportazione interrotta</translation>
+    </message>
+    <message>
+      <source>The export folder changed after the export, so it was not opened</source>
+      <translation>La cartella di esportazione è cambiata dopo l’esportazione, quindi non è stata aperta</translation>
+    </message>
+    <message>
+      <source>The destination is a file, not a folder</source>
+      <translation>La destinazione è un file, non una cartella</translation>
+    </message>
+    <message>
+      <source>Enter the full path of a folder</source>
+      <translation>Inserisci il percorso completo di una cartella</translation>
+    </message>
+    <message>
+      <source>Already exported: {0} of {1}</source>
+      <translation>Già esportati: {0} su {1}</translation>
+    </message>
+    <message>
+      <source>The destination drive uses {0}, which {1} cannot read; FAT32 works on every deck.</source>
+      <translation>L’unità di destinazione usa {0}, che {1} non riesce a leggere; FAT32 funziona su ogni deck.</translation>
+    </message>
+    <message>
+      <source>Files more than {1} folders below the drive root, where decks do not show them: {0}</source>
+      <translation>File a più di {1} cartelle sotto la radice dell’unità, dove i deck non li mostrano: {0}</translation>
+    </message>
+    <message>
+      <source>Compatible {0} copy at {1} kHz; original kept</source>
+      <translation>Copia {0} compatibile a {1} kHz; originale conservato</translation>
+    </message>
+    <message>
+      <source>Each new file is verified before its original is removed.</source>
+      <translation>Ogni nuovo file viene verificato prima di rimuoverne l’originale.</translation>
+    </message>
+    <message>
+      <source>Files that already play on every chosen deck stay as they are.</source>
+      <translation>I file che già funzionano su tutti i deck scelti restano come sono.</translation>
+    </message>
+    <message>
+      <source>Playing files, symbolic links and hard links are never replaced.</source>
+      <translation>File in riproduzione, collegamenti simbolici e collegamenti fisici non vengono mai sostituiti.</translation>
+    </message>
+    <message>
+      <source>An interrupted replacement is checked at the next start; no file is removed without proof.</source>
+      <translation>Una sostituzione interrotta viene controllata al successivo avvio; nessun file viene rimosso senza prova.</translation>
+    </message>
+    <message>
+      <source>Copied: {0}</source>
+      <translation>Copiati: {0}</translation>
+    </message>
+    <message>
+      <source>Copy unchanged: {0}</source>
+      <translation>Copiare invariati: {0}</translation>
+    </message>
+    <message>
+      <source>Converted to {0}: {1}</source>
+      <translation>Convertiti in {0}: {1}</translation>
+    </message>
+    <message>
+      <source>Convert to {0}: {1}</source>
+      <translation>Convertire in {0}: {1}</translation>
+    </message>
+    <message>
+      <source>Replaced with {0}: {1}</source>
+      <translation>Sostituiti con {0}: {1}</translation>
+    </message>
+    <message>
+      <source>Replace with {0}: {1}</source>
+      <translation>Sostituire con {0}: {1}</translation>
+    </message>
+    <message>
+      <source>Converted: {0}</source>
+      <translation>Convertiti: {0}</translation>
+    </message>
+    <message>
+      <source>Convert: {0}</source>
+      <translation>Da convertire: {0}</translation>
+    </message>
+    <message>
+      <source>Replaced: {0}</source>
+      <translation>Sostituiti: {0}</translation>
+    </message>
+    <message>
+      <source>Replace: {0}</source>
+      <translation>Da sostituire: {0}</translation>
+    </message>
+    <message>
+      <source>Skipped: {0}</source>
+      <translation>Saltati: {0}</translation>
+    </message>
+    <message>
+      <source>Skip: {0}</source>
+      <translation>Da saltare: {0}</translation>
+    </message>
+    <message>
+      <source>Failed: {0}</source>
+      <translation>Non riusciti: {0}</translation>
+    </message>
+    <message>
+      <source>Problems: {0}</source>
+      <translation>Problemi: {0}</translation>
+    </message>
+    <message>
+      <source>Not started: {0}</source>
+      <translation>Non iniziati: {0}</translation>
+    </message>
+    <message>
+      <source>{0}: {1}</source>
+      <translation>{0}: {1}</translation>
+    </message>
+    <message>
+      <source>{0} (+{1})</source>
+      <translation>{0} (+{1})</translation>
+    </message>
+    <message>
+      <source>Converted files: {0}</source>
+      <translation>File convertiti: {0}</translation>
+    </message>
+    <message>
+      <source>{0}, 320 kb/s CBR, up to {1} kHz</source>
+      <translation>{0}, 320 kb/s CBR, fino a {1} kHz</translation>
+    </message>
+    <message>
+      <source>{0}, up to {1}-bit / {2} kHz</source>
+      <translation>{0}, fino a {1} bit / {2} kHz</translation>
+    </message>
+    <message>
+      <source>Plays on: {0}</source>
+      <translation>Funziona su: {0}</translation>
+    </message>
+    <message>
+      <source>Not verified on: {0}</source>
+      <translation>Non verificato su: {0}</translation>
+    </message>
+    <message>
+      <source>Does not play on: {0}</source>
+      <translation>Non funziona su: {0}</translation>
+    </message>
+    <message>
+      <source>Problem: {0} ({1})</source>
+      <translation>Problema: {0} ({1})</translation>
+    </message>
+    <message>
+      <source>Keep as is: {0}</source>
+      <translation>Resta com’è: {0}</translation>
+    </message>
+    <message>
+      <source>Copy: {0} → {1}</source>
+      <translation>Copia: {0} → {1}</translation>
+    </message>
+    <message>
+      <source>Convert to {2}: {0} → {1}</source>
+      <translation>Converti in {2}: {0} → {1}</translation>
+    </message>
+    <message>
+      <source>Convert to {2}: {0} → {1} ({3})</source>
+      <translation>Converti in {2}: {0} → {1} ({3})</translation>
+    </message>
+    <message>
+      <source>complete</source>
+      <translation>completata</translation>
+    </message>
+    <message>
+      <source>partial</source>
+      <translation>parziale</translation>
+    </message>
+    <message>
+      <source>cancelled</source>
+      <translation>annullata</translation>
+    </message>
+    <message>
+      <source>Cannot verify a lossless source for MP3 encoding</source>
+      <translation>Impossibile verificare una sorgente lossless per la codifica MP3</translation>
+    </message>
+    <message>
+      <source>Choose Copy to keep the lossy original and create a compatible file</source>
+      <translation>Scegli Copia per mantenere l’originale lossy e creare un file compatibile</translation>
+    </message>
+    <message>
+      <source>Choose Copy to keep the original when encoding MP3</source>
+      <translation>Scegli Copia per mantenere l’originale durante la codifica MP3</translation>
+    </message>
+    <message>
+      <source>Converted audio does not match the reviewed parameters</source>
+      <translation>L’audio convertito non corrisponde ai parametri rivisti</translation>
+    </message>
+    <message>
+      <source>Converted audio length verification failed</source>
+      <translation>La verifica della durata dell’audio convertito non è riuscita</translation>
+    </message>
+    <message>
+      <source>Copy verification failed</source>
+      <translation>Verifica della copia non riuscita</translation>
+    </message>
+    <message>
+      <source>Destination already exists</source>
+      <translation>La destinazione esiste già</translation>
+    </message>
+    <message>
+      <source>Destination appeared before installation; both files preserved</source>
+      <translation>La destinazione è comparsa prima dell’installazione; entrambi i file sono conservati</translation>
+    </message>
+    <message>
+      <source>Destination appeared during commit; recovery is required</source>
+      <translation>La destinazione è comparsa durante il commit; serve un ripristino</translation>
+    </message>
+    <message>
+      <source>Destination conflicts with another selected file</source>
+      <translation>La destinazione è in conflitto con un altro file selezionato</translation>
+    </message>
+    <message>
+      <source>Empty audio stream</source>
+      <translation>Flusso audio vuoto</translation>
+    </message>
+    <message>
+      <source>Export directory changed; reconnect its original volume</source>
+      <translation>La cartella di esportazione è cambiata; ricollega il volume originale</translation>
+    </message>
+    <message>
+      <source>Export folder is unavailable; reconnect its volume</source>
+      <translation>La cartella di esportazione non è disponibile; ricollega il suo volume</translation>
+    </message>
+    <message>
+      <source>Export rules changed; prepare a new plan</source>
+      <translation>Le regole di esportazione sono cambiate; prepara una nuova esportazione</translation>
+    </message>
+    <message>
+      <source>File exceeds FAT32 file size limit</source>
+      <translation>Il file supera il limite di dimensione di FAT32</translation>
+    </message>
+    <message>
+      <source>Lossless conversion changed audio samples</source>
+      <translation>La conversione lossless ha modificato i campioni audio</translation>
+    </message>
+    <message>
+      <source>Multichannel audio requires an explicit downmix decision</source>
+      <translation>L’audio multicanale richiede una decisione esplicita sul downmix</translation>
+    </message>
+    <message>
+      <source>No audio files selected</source>
+      <translation>Nessun file audio selezionato</translation>
+    </message>
+    <message>
+      <source>No matching trusted journal for this export</source>
+      <translation>Nessun registro attendibile corrisponde a questa esportazione</translation>
+    </message>
+    <message>
+      <source>Non-finite audio samples</source>
+      <translation>Campioni audio non finiti</translation>
+    </message>
+    <message>
+      <source>Non-standard rate requires an explicit resampling decision</source>
+      <translation>Una frequenza non standard richiede una decisione esplicita sul ricampionamento</translation>
+    </message>
+    <message>
+      <source>Previously exported file changed; preserved for inspection</source>
+      <translation>Il file esportato in precedenza è cambiato; conservato per un controllo</translation>
+    </message>
+    <message>
+      <source>Previously exported file is missing or no longer regular</source>
+      <translation>Il file esportato in precedenza manca o non è più un file normale</translation>
+    </message>
+    <message>
+      <source>Replacement is disabled for symbolic and hard links</source>
+      <translation>La sostituzione è disattivata per i collegamenti simbolici e fisici</translation>
+    </message>
+    <message>
+      <source>Resampling would clip; automatic normalization is disabled</source>
+      <translation>Il ricampionamento andrebbe in clipping; la normalizzazione automatica è disattivata</translation>
+    </message>
+    <message>
+      <source>Result exceeds the FAT32 / classic container size limit</source>
+      <translation>Il risultato supera il limite di dimensione di FAT32 / del contenitore classico</translation>
+    </message>
+    <message>
+      <source>Source changed during conversion</source>
+      <translation>La sorgente è cambiata durante la conversione</translation>
+    </message>
+    <message>
+      <source>Source changed during copy</source>
+      <translation>La sorgente è cambiata durante la copia</translation>
+    </message>
+    <message>
+      <source>Source changed or has links; replacement refused</source>
+      <translation>La sorgente è cambiata o ha collegamenti; sostituzione rifiutata</translation>
+    </message>
+    <message>
+      <source>Source changed since export was reviewed</source>
+      <translation>La sorgente è cambiata da quando l’esportazione è stata rivista</translation>
+    </message>
+    <message>
+      <source>Source changed since review</source>
+      <translation>La sorgente è cambiata dopo la revisione</translation>
+    </message>
+    <message>
+      <source>Source changed while planning</source>
+      <translation>La sorgente è cambiata durante la pianificazione</translation>
+    </message>
+    <message>
+      <source>Source clips; choose an explicit level adjustment before export</source>
+      <translation>La sorgente va in clipping; scegli una regolazione di livello esplicita prima di esportare</translation>
+    </message>
+    <message>
+      <source>Source clips; explicit level adjustment is required</source>
+      <translation>La sorgente va in clipping; serve una regolazione di livello esplicita</translation>
+    </message>
+    <message>
+      <source>Staged file changed; preserved for inspection</source>
+      <translation>Il file temporaneo è cambiato; conservato per un controllo</translation>
+    </message>
+    <message>
+      <source>Staging path changed; files preserved for inspection</source>
+      <translation>Il percorso temporaneo è cambiato; file conservati per un controllo</translation>
+    </message>
+    <message>
+      <source>Stop playback and release its prepared next track before replacement</source>
+      <translation>Ferma la riproduzione e libera il brano successivo preparato prima della sostituzione</translation>
+    </message>
+    <message>
+      <source>This export is finished or no longer known, so it cannot be resumed</source>
+      <translation>Questa esportazione è terminata o non è più nota, quindi non può essere ripresa</translation>
     </message>
   </context>
   <context>

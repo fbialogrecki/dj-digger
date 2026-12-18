@@ -289,6 +289,13 @@ def candidate_links(track: Track) -> list[tuple[str, str, str]]:
     return candidates
 
 
+def automatic_store_link(track: Track, url: str) -> bool:
+    """An artist link can win even when discovery supplied the same URL."""
+    return bool(track.store_links) and any(
+        candidate == url and source == "certain" for candidate, _, source in candidate_links(track)
+    )
+
+
 def hub_links(track: Track) -> list[str]:
     """Purchase links worth opening to see whether they are a shop list.
 

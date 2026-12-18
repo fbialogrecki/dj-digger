@@ -662,3 +662,25 @@ def test_csv_version_autocomplete_confirms_on_track_page_only(shop, monkeypatch)
     ))
     assert (item.product_url, item.product_id) == (shop.tracks[1], "100002")
     assert shop.visited == [gone, shop.tracks[1], bandcamp.BANDCAMP_CART_URL] and not shop.added_ids
+
+
+@pytest.mark.parametrize("source", ["certain", "manual", "artist"])
+def test_only_automatic_store_choice_requires_search_evidence_on_first_page(shop, monkeypatch, tmp_path, source):
+    from dj_digger.services.store_search import Result, apply_decisions
+    from dj_digger.store_match import Candidate
+
+    requested = track("Signal (Original Mix)", artist="Test Artist")
+    url = shop.tracks[0]
+    if source == "artist":
+        requested.purchase_url = url
+    candidate = Candidate(shop.store, url, "Signal", "Test Artist", "Original Mix")
+    decision = Result(requested.key, shop.store, "manual" if source == "manual" else "certain", (candidate,))
+    apply_decisions([requested], {(requested.key, shop.store): decision})
+    shop.mixes[0] = "Rido Remix"
+    _, outcome = batch(shop, monkeypatch, AppConfig(tmp_path / "settings"), requested,
+                       approve=approve_unchanged, url=url)
+    if source == "certain":
+        assert not shop.clicked and not shop.added_ids
+        assert outcome.results[0].code == "unsafe_match"
+    else:
+        assert shop.added_ids == ["100001"]

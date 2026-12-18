@@ -7,6 +7,7 @@ import threading
 from contextlib import closing
 from pathlib import Path
 
+import pytest
 from conftest import make_symlink
 
 from dj_digger import clipboard, scanner
@@ -268,3 +269,37 @@ def test_copy_to_clipboard_stops_at_the_first_tool_that_takes_it(monkeypatch) ->
 
 def test_nothing_to_copy_is_not_a_copy() -> None:
     assert copy_to_clipboard("") is False
+
+
+@pytest.mark.parametrize("title,version,filename", [
+    ("Song Title", "Extended Mix", "Artist - Song Title (Radio Edit)"),
+    ("Song Title", "Radio Edit", "Artist - Song Title [Extended Mix]"),
+    ("Song Title", "Alex Remix", "01 - Artist - Song Title (Alix Remix)"),
+    ("Song Title", "Extended Mix", "Artist - Song Title - Radio Edit"),
+    ("Song Title", "Extended Mix", "Artist - Song Title Radio Edit"),
+    ("Song Title (Extended Mix)", "", "Artist - Song Title (Extended Mix) (Radio Edit)"),
+    ("Song Title Extended Mix", "", "Artist - Song Title Extended Mix (Radio Edit)"),
+    ("Song Title – Radio Edit", "", "Artist - Song Title – Radio Edit (Extended Mix)"),
+    ("Song Title [Radio Edit]", "", "Artist - Song Title [Radio Edit] (Extended Mix)"),
+])
+def test_conflicting_mix_is_not_a_file_match(tmp_path, title, version, filename):
+    local = scanner_over(tmp_path, filename + ".wav")
+    track = Track(title, "", artist="Artist", version=version)
+    assert local.match_track(track) is None
+    assert local.match_selection([track], (tmp_path / "Music").iterdir()) == ({}, {track.key})
+
+
+@pytest.mark.parametrize("version,suffix", [
+    ("Extended Mix", " (Extended Version)"),
+    ("Radio Edit", " (Radio Edit)"),
+    ("Radio Edit", " [CAT123] (Radio Edit) [HQ]"),
+    ("Extended Mix", " [CAT123]"),
+    ("Unknown", " (Radio Edit)"),
+    ("", " (Extended Mix)"),
+])
+def test_compatible_or_unstated_mix_keeps_decorated_match(tmp_path, version, suffix):
+    local = scanner_over(tmp_path, "01 - Artist - Song Title" + suffix + ".wav")
+    track = Track("Song Title", "", artist="Artist", version=version)
+    path, confident = local.match_track(track)
+    assert confident
+    assert local.match_selection([track], [Path(path)]) == ({track.key: Path(path)}, set())

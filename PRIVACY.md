@@ -106,7 +106,11 @@ file hosts can have different addresses from the gate itself.
 - **Store search.** Manual searches and searches after import can send
   artist, title and version to Bandcamp and Beatport in your browser. The
   desktop asks by default and lets you change that preference. Search reads
-  product details and artwork links. Adding to a cart is a separate action.
+  product details and artwork links. When you review results, the desktop
+  can request covers directly from f4.bcbits.com or geo-media.beatport.com.
+  The image host receives your IP address and the requested image path.
+  The desktop sends no cookies or account credentials and keeps the image
+  bytes in memory only. Adding to a cart is a separate action.
 - **Carts.** The extension handles product IDs, prices, currencies, cart
   contents and indicators such as Beatport's previous purchase warning.
   A requested addition sends the product and applicable price to the store

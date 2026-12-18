@@ -1,10 +1,14 @@
 """Read-only, track-only search pages in an extension session."""
 
 import re
+from contextlib import closing
+from http.client import HTTPException, HTTPSConnection
+from time import monotonic
 from urllib.parse import parse_qs, urlencode, urljoin, urlsplit
 
 from bs4 import BeautifulSoup
 
+from ..http import USER_AGENT
 from ..store_match import Candidate
 from ..store_urls import is_store_url
 from .beatport import ADD_LABEL, ROWS
@@ -33,11 +37,56 @@ def product_url(store, url):
 
 
 def artwork_url(url):
-    if len(url) <= 1024 and re.fullmatch(
-        r"https://(?:f4\.bcbits\.com/img|geo-media\.beatport\.com/image_size)/[\w/.-]+", url
+    if isinstance(url, str) and len(url) <= 1024 and re.fullmatch(
+        r"https://(?:f4\.bcbits\.com/img|geo-media\.beatport\.com/image_size)"
+        r"(?:/[\w-][\w.-]*)+", url, re.ASCII
     ) and ".." not in url:
         return url
     return ""
+
+
+_MAX_COVER = 1024 * 1024
+_COVER_SIGNATURES = {"image/jpeg": b"\xff\xd8\xff", "image/png": b"\x89PNG\r\n\x1a\n",
+                     "image/webp": b"RIFF"}
+
+
+def artwork_bytes(url: str) -> bytes:
+    """Fetch one public search cover on a worker. The decoder must still check dimensions."""
+    if not artwork_url(url):
+        return b""
+    target = urlsplit(url)
+    headers = {"User-Agent": USER_AGENT, "Accept": ", ".join(_COVER_SIGNATURES),
+               "Accept-Encoding": "identity"}
+    deadline = monotonic() + 6
+    try:
+        # A fresh direct connection has no cookie jar, netrc, redirects or retries.
+        with closing(HTTPSConnection(target.netloc, timeout=4)) as connection:
+            connection.request("GET", target.path, headers=headers)
+            with connection.getresponse() as response:
+                mime = response.getheader("Content-Type", "").partition(";")[0].strip().lower()
+                size = response.getheader("Content-Length")
+                if (response.status != 200 or mime not in _COVER_SIGNATURES
+                        or response.getheader("Content-Encoding", "identity").lower() != "identity"
+                        or response.getheader("Transfer-Encoding", "").lower() not in ("", "chunked")
+                        or size is not None and (not size.isdecimal() or int(size) > _MAX_COVER)):
+                    return b""
+                data = bytearray()
+                while monotonic() < deadline:
+                    chunk = response.read1(min(65536, _MAX_COVER + 1 - len(data)))
+                    if not chunk:
+                        break
+                    data.extend(chunk)
+                    if len(data) > _MAX_COVER:
+                        return b""
+                else:
+                    return b""
+                if size is not None and len(data) != int(size):
+                    return b""
+                if mime == "image/webp" and data[8:16] not in (b"WEBPVP8 ", b"WEBPVP8L", b"WEBPVP8X"):
+                    return b""
+                return bytes(data) if data.startswith(_COVER_SIGNATURES[mime]) else b""
+    except (OSError, HTTPException, ValueError, OverflowError):
+        return b""
 
 
 def _candidate(store, row):

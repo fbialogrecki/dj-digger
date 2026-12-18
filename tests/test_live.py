@@ -11,8 +11,9 @@ disappears.
 import os
 
 import pytest
+from stream_probe import check_audio
 
-from dj_digger import links, player, soundcloud
+from dj_digger import links, soundcloud
 from dj_digger.services import playback
 
 LIVE_URL = os.environ.get("DJ_DIGGER_LIVE_URL") or "https://soundcloud.com/antarcticae/sets/techno-vinyl"
@@ -53,7 +54,7 @@ def test_batch_hydration_still_caps_at_fifty():
 
 
 def test_a_track_still_offers_a_plain_mp3():
-    """Audio preview rests on this; SoundCloud could drop it."""
+    """Monitor loss of progressive delivery even when HLS still plays."""
 
     client = soundcloud.SoundCloudClient()
     try:
@@ -74,9 +75,7 @@ def test_a_track_still_offers_a_plain_mp3():
 
 
 def test_audio_decodes_straight_off_the_socket():
-    """No file is written, so this is the whole playback path bar the sound card."""
-
-    import miniaudio
+    """Check actual playback independently of the two MP3 availability alarms."""
 
     client = soundcloud.SoundCloudClient()
     try:
@@ -84,26 +83,7 @@ def test_audio_decodes_straight_off_the_socket():
         stream = playback.resolve_stream(client, track_id)
         assert stream.duration > 30
 
-        source = player.http_source_type(miniaudio)(client.session, stream.url)
-        try:
-            audio = miniaudio.stream_any(
-                source, source_format=miniaudio.FileFormat.MP3, frames_to_read=1024
-            )
-            chunk = next(audio)
-            assert len(chunk) > 0
-            assert max(abs(sample) for sample in chunk) > 0, "decoded silence"
-
-            # And a Range seek lands on real audio further in.
-            source.seek(0, 0)
-            seeked = miniaudio.stream_any(
-                source,
-                source_format=miniaudio.FileFormat.MP3,
-                frames_to_read=1024,
-                seek_frame=int(30 * player.SAMPLE_RATE),
-            )
-            assert max(abs(sample) for sample in next(seeked)) > 0
-        finally:
-            source.close()
+        check_audio(client.session, stream)
     finally:
         client.close()
 
@@ -120,20 +100,7 @@ def test_mp3_hls_decodes_and_seeks_when_progressive_is_absent(monkeypatch):
         monkeypatch.setattr(client, "fetch_track", lambda _id: payload)
         stream = playback.resolve_stream(client, track_id)
         assert stream.protocol == "hls"
-        source = player.open_source(client.session, stream.url, stream.protocol)
-        try:
-            for seconds in (0, 30, 5):
-                decoder = source.stream(seconds * player.SAMPLE_RATE)
-                try:
-                    chunk = next(decoder)
-                    assert len(chunk) > 0
-                    assert max(map(abs, chunk)) > 0
-                finally:
-                    decoder.close()
-        finally:
-            source.close()
-            source._thread.join(35)
-        assert not source._thread.is_alive()
+        check_audio(client.session, stream)
 
 
 def test_a_full_dig_produces_store_links():
