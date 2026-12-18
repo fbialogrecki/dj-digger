@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-04 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.5.2 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->4217<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->4237<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -86,35 +86,35 @@ text is never promoted into the map.
 | 9.1 | ↳ SoundCloud authentication | 2389–2432 |
 | 9.2 | ↳ Gate action consent | 2433–2463 |
 | 9.3 | ↳ YouTube desktop authorization | 2464–2480 |
-| 10 | External integrations | 2481–3352 |
-| 10.1 | ↳ SoundCloud API and media | 2483–2531 |
-| 10.2 | ↳ Link hubs and download gates | 2532–2744 |
-| 10.2 · block | ↳ ↳ Hypeddit | 2546–2659 |
-| 10.2 · block | ↳ ↳ ToneDen | 2661–2725 |
-| 10.2 · block | ↳ ↳ Other resolvers | 2727–2736 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 2738–2744 |
-| 10.3 | ↳ Browsers and clipboard | 2745–3222 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3223–3315 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 3316–3352 |
-| 11 | Security requirements and threat model | 3353–3632 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3355–3373 |
-| 11.2 | ↳ Secret and personal-data handling | 3374–3392 |
-| 11.3 | ↳ File and mutation safety | 3393–3420 |
-| 11.4 | ↳ Browser-extension trust boundary | 3421–3632 |
-| 12 | Privacy, lifecycle, and retention | 3633–3756 |
-| 12.1 | ↳ Data stored locally | 3635–3693 |
-| 12.2 | ↳ Data sent to third parties | 3694–3737 |
-| 12.3 | ↳ User-controlled deletion | 3738–3756 |
-| 13 | Failure behavior and current limitations | 3757–3951 |
-| 13.1 | ↳ Error isolation and reporting | 3759–3786 |
-| 13.2 | ↳ Confirmed limitations | 3787–3951 |
-| 14 | Verification, CI, and release | 3952–4178 |
-| 14.1 | ↳ Offline and live test suites | 3954–4018 |
-| 14.2 | ↳ Continuous integration and publishing | 4019–4161 |
-| 14.3 | ↳ Specification-map verification | 4162–4178 |
-| 15 | References | 4179–4217 |
-| 15.1 | ↳ Primary implementation evidence | 4181–4202 |
-| 15.2 | ↳ User and historical documentation | 4203–4217 |
+| 10 | External integrations | 2481–3372 |
+| 10.1 | ↳ SoundCloud API and media | 2483–2551 |
+| 10.2 | ↳ Link hubs and download gates | 2552–2764 |
+| 10.2 · block | ↳ ↳ Hypeddit | 2566–2679 |
+| 10.2 · block | ↳ ↳ ToneDen | 2681–2745 |
+| 10.2 · block | ↳ ↳ Other resolvers | 2747–2756 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 2758–2764 |
+| 10.3 | ↳ Browsers and clipboard | 2765–3242 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3243–3335 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 3336–3372 |
+| 11 | Security requirements and threat model | 3373–3652 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3375–3393 |
+| 11.2 | ↳ Secret and personal-data handling | 3394–3412 |
+| 11.3 | ↳ File and mutation safety | 3413–3440 |
+| 11.4 | ↳ Browser-extension trust boundary | 3441–3652 |
+| 12 | Privacy, lifecycle, and retention | 3653–3776 |
+| 12.1 | ↳ Data stored locally | 3655–3713 |
+| 12.2 | ↳ Data sent to third parties | 3714–3757 |
+| 12.3 | ↳ User-controlled deletion | 3758–3776 |
+| 13 | Failure behavior and current limitations | 3777–3971 |
+| 13.1 | ↳ Error isolation and reporting | 3779–3806 |
+| 13.2 | ↳ Confirmed limitations | 3807–3971 |
+| 14 | Verification, CI, and release | 3972–4198 |
+| 14.1 | ↳ Offline and live test suites | 3974–4038 |
+| 14.2 | ↳ Continuous integration and publishing | 4039–4181 |
+| 14.3 | ↳ Specification-map verification | 4182–4198 |
+| 15 | References | 4199–4237 |
+| 15.1 | ↳ Primary implementation evidence | 4201–4222 |
+| 15.2 | ↳ User and historical documentation | 4223–4237 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -2193,7 +2193,7 @@ a preview but never automatically marks the track as owned.
 
 `config.json` contains `user_name`, `user_email`, custom gate comments, scan
 directories, browser choice, download directory, `gate_social_actions`,
-`store_search` (ask, always or never, default ask even on malformed input),
+`store_search` and `unshare` (each ask, always or never, default ask even on malformed input),
 `mutual_pause` (boolean, enabled by default for desktop and SoundCloud playback),
 `analysis_bpm_min` and `analysis_bpm_max` (positive finite numbers, minimum
 strictly below maximum, defaulting together to 60 and 200 on invalid input),
@@ -2528,6 +2528,26 @@ each attempt when the session and cancellation permit. Lost replies stop the
 batch even if absence is verified. Results separate confirmed absence, attempts
 without confirmed absence, and untouched IDs. No writes are retried or sent
 to API v2. No repost history is saved.
+
+The desktop backend admits manual `unshare` for selected SoundCloud rows
+in the current view, independently of the batch preference. Repeated entries
+with the same SoundCloud ID and canonical link collapse to one candidate.
+Conflicting identifiers or links invalidate the selection. Download and
+combined acquisition jobs in ask or always mode take one baseline before
+the download pass and compare once after all retries and resumes. Never
+skips both reads. Missing login skips batch review without starting sign-in.
+Cancellation, interrupted downloads, a stale view or a changed mode invalidate
+pending batch approval. A failed repost read does not block downloads.
+
+`unshareReview` carries a one-use desktop question ID, operation ID,
+mode, account ID and name, prior count, reason and the exact candidate rows.
+IDs cross the desktop boundary as strings. Only a matching account and a
+nonempty distinct subset of those IDs can authorize removal. The worker
+checks operation ownership, cancellation and view validity before each write.
+Manual fallback uses a separate open-only answer for validated links held
+by the worker. `unshareResult` carries the operation, mode, reason, items,
+removed, unknown and remaining IDs. Only operation progress reaches the
+browser panel. No browser command can answer a repost review.
 
 ### 10.2 Link hubs and download gates
 

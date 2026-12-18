@@ -36,6 +36,7 @@ from ..soundcloud_errors import SoundCloudError
 from . import desktop_startup
 from .provider_imports import ProviderImports, playback_identity, provider_url
 from .store_search import StoreSearch
+from .unshare import RepostReview
 from .volume_folders import VolumeFolders, binding_key
 
 LOGGER = logging.getLogger(__name__)
@@ -205,16 +206,20 @@ class Backend(ProviderImports, StoreSearch):
         """``dismiss`` names the Cancel button; answering with it raises Cancelled, or Dismissed for a
         dialog of no running job (no ``cancel``). ``opened`` is told the question's id once it is asked.
         ``categories`` lists the sections at the side and shows one at a time; ``focus`` names the field to open with focus."""
+        payload = dict(title=title, body=body, fields=list(fields), ok=ok, error=error, cancel=dismiss,
+                       categories=categories, focus=focus)
+        return await self.request_answer('question', payload, cancel, opened)
+
+    async def request_answer(self, kind, payload, cancel, opened=None, current=None):
         ident = uuid4().hex
         future = self.loop.create_future()
         self.questions[ident] = future
-        self.send('question', dict(id=ident, title=title, body=body, fields=list(fields), ok=ok, error=error, cancel=dismiss,
-                                   categories=categories, focus=focus))
+        self.send(kind, dict(payload, id=ident))
         if opened:
             opened(ident)
         try:
             while not future.done():
-                if self.closing or (is_cancelled(cancel)):
+                if self.closing or is_cancelled(cancel) or (current and not current()):
                     raise Cancelled()
                 await asyncio.wait({future}, timeout=.1)
             answer = future.result()
@@ -1247,6 +1252,14 @@ class Backend(ProviderImports, StoreSearch):
             self.send('error', {'text': 'SoundCloud no longer lists {0} other tracks of this playlist. Check it on SoundCloud.',
                                 'args': [len(lost)]})
 
+    async def action_unshare(self, values):
+        tracks = [r.track for r in self.targets(values) if r.track.provider == "soundcloud"
+                  and not r.track.local_id and type(r.track.id) is int and r.track.id > 0]
+        if tracks:
+            async def work(handle):
+                await RepostReview(self, handle, manual=True).finish(tracks)
+            await self.job('unshare', work)
+
     async def action_download(self, values):
         scope = self.view_scope()
         rows = [r for r in self.unskipped(values) if r.track.local_path or r.track.provider == "soundcloud"]
@@ -1258,7 +1271,11 @@ class Backend(ProviderImports, StoreSearch):
             if len(rows) > CONFIRM_ABOVE:
                 await self.ask('Download', '', [dict(field('count', '', 'Download {0} tracks?', 'note'), args=[len(rows)])],
                                handle.cancel, ok='Download')
-            workflow, flushing, failed, waiting, settled, browser = self.download_workflow(handle, request, rows, values)
+            review = RepostReview(self, handle)
+            workflow, flushing, failed, waiting, settled, browser = self.download_workflow(
+                handle, request, rows, values, observe=review.observe)
+            if any(not row.track.local_path for row in rows):
+                await review.before()
             remote = await self.settle_local(rows, request.directory, handle)
             while remote:
                 async with flushing():
@@ -1271,6 +1288,7 @@ class Backend(ProviderImports, StoreSearch):
                 for seen in (failed, waiting, settled):
                     seen.clear()
             await self.refresh_rows()
+            await review.finish()
         if any(r.track.provider == "soundcloud" and not r.track.local_path for r in rows):
             self.services.client
         await self.job('Downloading', work)
@@ -3317,12 +3335,17 @@ class Backend(ProviderImports, StoreSearch):
                 await self.ask('Download or add to carts', '',
                                [dict(field('count', '', 'Download or add {0} tracks to the store carts?', 'note'),
                                      args=[len(rows)])], handle.cancel, ok='Continue')
+            review = RepostReview(self, handle)
+            def observe(event):
+                review.observe(event)
+                run.record_download(event)
             workflow, flushing, failed, *_ = self.download_workflow(handle, request, rows, values, acquire=True,
-                                                                     observe=run.record_download)
+                                                                     observe=observe)
             async def gates(resume):
                 items = run.download_items(resume=resume)
                 if not items:
                     return
+                await review.before()
                 self.send('busy', {'value': True, 'text': 'Downloading'})
                 try:
                     async with flushing():
@@ -3380,6 +3403,7 @@ class Backend(ProviderImports, StoreSearch):
                     check_cancelled(handle.cancel)
                     await gates(True)
                     await carts(resume=True)
+                await review.finish()
             finally:
                 await self.refresh_rows()
         if any(r.track.provider == "soundcloud" and not r.track.local_path for r in rows):
