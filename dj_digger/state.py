@@ -242,7 +242,7 @@ class TrackState:
                     paths[key] = path
                 if path and confident:
                     updates.append((key, GOT, path))
-                elif stale and (key in self._files or self.get(key) == GOT):
+                elif stale and key in self._files:
                     status = self._statuses.get(key, NEW)
                     if status == GOT:
                         status = NEW

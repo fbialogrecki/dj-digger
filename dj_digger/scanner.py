@@ -18,6 +18,7 @@ from typing import NamedTuple
 
 from .db import Database, database
 from .models import Track, check_cancelled, is_cancelled
+from .store_match import _search_identity, _track_title
 
 LOGGER = logging.getLogger(__name__)
 
@@ -31,6 +32,37 @@ def normalize_string(text: str) -> str:
     text = (text or "").lower()
     text = re.sub(r"[^\w]+", "", text, flags=re.UNICODE)
     return text
+
+
+def _conflicting_mix(track: Track, path: Path | str) -> bool:
+    """Compare explicit qualifiers only. Extra filename text need not be a version."""
+    # Plain titles cannot carry a bracketed, dash-separated or trailing mix/version qualifier.
+    title, embedded = track.title, ""
+    if re.search(r"[)\]–—-]|(?:mix|version)\s*$", title, re.I):
+        title = _track_title(title, track.artist)
+        _, embedded, _ = _search_identity(title, "")
+    elif not track.version:
+        return False
+    separate = _search_identity("", track.version)[1] if track.version else ""
+    requested = normalize_string(embedded or separate)
+    normalized_title = normalize_string(title)
+    if not requested or not normalized_title:
+        return False
+    if separate and normalize_string(separate) != requested:
+        return True
+    # Match the scanner's punctuation-insensitive title, keeping the raw suffix
+    # for the version parser. Artist and catalogue prefixes are not mix credits.
+    stem = Path(path).stem.lower()
+    _, matched, after = normalize_string(stem).rpartition(normalized_title)
+    if not matched or not after:
+        return False
+    positions = [m.start() for m in re.finditer(r"\w", stem)]
+    for suffix in re.split(r"[()\[\]]", stem[positions[-len(after)]:]):
+        if suffix.strip():
+            _, actual, _ = _search_identity(f"{matched} - {suffix}", "")
+            if actual and normalize_string(actual) != requested:
+                return True
+    return False
 
 
 class LocalMatch(NamedTuple):
@@ -177,6 +209,8 @@ class LocalScanner:
             else:
                 path = self._existing_match(stem, self.db.find_unique_local_match, decorated)
             if path:
+                if _conflicting_mix(track, path):
+                    return None
                 return LocalMatch(path, confident)
         return None
 
@@ -208,6 +242,8 @@ class LocalScanner:
                 if candidates:
                     if confident and len(candidates) == 1:
                         matches[track.key] = candidates[0]
+                        if _conflicting_mix(track, candidates[0]):
+                            ambiguous.add(track.key)
                         if version:
                             versions[candidates[0]].add(version)
                     else:

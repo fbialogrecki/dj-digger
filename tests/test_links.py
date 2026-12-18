@@ -579,3 +579,66 @@ def test_csv_summary_bounds(tmp_path, monkeypatch):
         stream.write("\n")
     with pytest.raises(ValueError, match="size"):
         links.load_summary(path)
+
+
+@pytest.mark.parametrize("fields", [
+    {"bpm": 10**400}, {"bpm": float("nan")}, {"bpm": float("inf")},
+    {"bpm": True}, {"bpm": "120"}, {"bpm": 0}, {"bpm": -1},
+    {"release_year": 10**400}, {"release_year": True}, {"release_year": 2024.5},
+    {"release_year": "2024"}, {"track_id": 10**400}, {"track_id": 2**63}, {"track_id": True},
+    {"title": "\ud800"}, {"track_url": "https://example.org/\udfff"},
+    {"shop_link": "https://example.org/\ud800"},
+])
+def test_invalid_json_metadata(tmp_path, fields):
+    path = tmp_path / "bad.json"
+    item = {"track_url": "https://soundcloud.com/a/t", **fields}
+    path.write_text(json.dumps({"no-link": [item]}))
+    with pytest.raises(ValueError):
+        links.load_summary(path)
+
+
+@pytest.mark.parametrize("field,value", [
+    ("bpm", "1e400"), ("release_year", "0000"), ("track_id", str(2**63)),
+])
+def test_invalid_csv_metadata(tmp_path, field, value):
+    path = tmp_path / "bad.csv"
+    with path.open("w", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=links._CSV_FIELDS)
+        writer.writeheader()
+        writer.writerow({"category": "no-link", "track_url": "https://soundcloud.com/a/t",
+                         "provider": "soundcloud", field: value})
+    with pytest.raises(ValueError, match="CSV"):
+        links.load_summary(path)
+
+
+def test_summary_rejects_excessive_json_nesting(tmp_path):
+    path = tmp_path / "bad.json"
+    depth = 10_000
+    path.write_text("[" * depth + "]" * depth)
+    with pytest.raises(ValueError):
+        links.load_summary(path)
+
+
+@pytest.mark.parametrize("suffix", ["json", "csv"])
+def test_summary_requires_regular_file(tmp_path, suffix):
+    path = tmp_path / f"bad.{suffix}"
+    path.mkdir()
+    with pytest.raises(ValueError):
+        links.load_summary(path)
+
+
+def test_legacy_json_nullable_metadata_and_unicode(tmp_path):
+    path = tmp_path / "old.json"
+    item = {"track_url": "https://soundcloud.com/a/t", "title": "🎵", "artist": None,
+            "track_id": None, "release_year": None, "bpm": None, "shop_link": None}
+    path.write_text(json.dumps({"no-link": [item]}))
+    track = links.load_summary(path)[0].track
+    assert (track.title, track.bpm, track.release_year, track.id) == ("🎵", None, None, None)
+
+
+@pytest.mark.parametrize("fmt", ["json", "csv"])
+def test_summary_preserves_finite_provider_bpm_above_editor_limit(tmp_path, fmt):
+    track = Track("Song", "https://soundcloud.com/a/t", bpm=1200, id=2**63 - 1)
+    path = links.export_records(links.categorise(track), fmt, tmp_path / f"summary.{fmt}")
+    loaded = links.load_summary(path)[0].track
+    assert (loaded.bpm, loaded.id) == (1200, track.id)

@@ -185,8 +185,7 @@ class AppConfig:
                 download_dir = str(raw.get("download_directory") or "").strip()
                 if download_dir:
                     self.download_directory = download_dir
-                if "gate_social_actions" in raw:
-                    self.gate_social_actions = bool(raw["gate_social_actions"])
+                self.gate_social_actions = raw.get("gate_social_actions", True) is True
                 self.pinned_directories = [str(value) for value in raw.get('pinned_directories', []) if isinstance(value, str)] if isinstance(raw.get('pinned_directories'), list) else []
                 bindings = raw.get('pinned_volumes', {})
                 if isinstance(bindings, dict):
@@ -200,7 +199,7 @@ class AppConfig:
                     self.pinned_volumes = dict.fromkeys(self.pinned_directories)
                 self.hidden_directories = [str(value) for value in raw.get('hidden_directories', []) if isinstance(value, str)] if isinstance(raw.get('hidden_directories'), list) else []
                 if isinstance(raw.get("volume"), (int, float)) and not isinstance(raw.get("volume"), bool):
-                    self.volume = max(0.0, min(1.0, float(raw["volume"])))
+                    self.volume = float(max(0.0, min(1.0, raw["volume"])))
                 self.mutual_pause = raw.get("mutual_pause", True) is True
                 low, high = raw.get("analysis_bpm_min"), raw.get("analysis_bpm_max")
                 if valid_bpm_range(low, high):
@@ -240,6 +239,8 @@ class AppConfig:
             LOGGER.warning("Could not load config from %s: %s", self.path, exc)
 
     def save(self) -> bool:
+        if type(self.gate_social_actions) is not bool or type(self.mutual_pause) is not bool:
+            return False
         if self.store_search not in STORE_SEARCH_MODES or self.unshare not in UNSHARE_MODES:
             return False
         if not valid_bpm_range(self.analysis_bpm_min, self.analysis_bpm_max) or type(self.ask_before_analysis) is not bool:

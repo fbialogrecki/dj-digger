@@ -11,8 +11,8 @@ import csv
 import io
 import json
 import logging
-import math
 import re
+import sys
 from collections import Counter
 from collections.abc import Iterable, Sequence
 from itertools import chain
@@ -450,14 +450,15 @@ def _load_csv(path: Path) -> list[LinkRecord]:
             if item.get("bpm"):
                 if not re.fullmatch(r"[0-9]+(?:[.][0-9]+)?(?:e[+-]?[0-9]+)?", item["bpm"], re.I):
                     raise ValueError
-                bpm = float(item["bpm"])
-                if not math.isfinite(bpm) or bpm <= 0:
-                    raise ValueError
-                item["bpm"] = bpm
+                item["bpm"] = float(item["bpm"])
+            else:
+                item["bpm"] = None
             if item.get("release_year"):
                 if not re.fullmatch(r"[0-9]{4}", item["release_year"]):
                     raise ValueError
                 item["release_year"] = int(item["release_year"])
+            else:
+                item["release_year"] = None
             records.append(_record_from_item(item.pop("category"), item))
     except (csv.Error, ValueError):
         raise ValueError(f"Invalid summary CSV record ending on line {reader.line_num + 1}") from None
@@ -519,10 +520,12 @@ def load_summary(path: Path) -> list[LinkRecord]:
     if path.suffix.lower() == ".csv":
         return _load_csv(path)
 
+    if not path.is_file():
+        raise ValueError(f"Invalid JSON in {path}")
     text = path.read_text(encoding="utf-8")
     try:
         data = json.loads(text)
-    except json.JSONDecodeError as exc:
+    except (json.JSONDecodeError, RecursionError) as exc:
         raise ValueError(f"Invalid JSON in {path}: {exc}") from exc
 
     if not isinstance(data, dict):
@@ -530,6 +533,8 @@ def load_summary(path: Path) -> list[LinkRecord]:
 
     records: list[LinkRecord] = []
     for category, items in data.items():
+        if re.search(r"[\ud800-\udfff]", category):
+            raise ValueError("Invalid summary text")
         if not isinstance(items, list):
             raise ValueError(f"Category '{category}' in {path} should contain a list")
         records.extend(_record_from_item(category, item) for item in items)
@@ -551,7 +556,9 @@ def _summary_identity(item: dict, track_url: str) -> tuple[str, str]:
         provider = remote
         identifier, _ = provider_identity(provider, track_url)
     if provider == "soundcloud":
-        if remote or identifier != "" or (track_id is not None and (type(track_id) is not int or track_id <= 0)):
+        if remote or identifier != "":
+            raise ValueError("Invalid SoundCloud identity")
+        if track_id is not None and (type(track_id) is not int or not 0 < track_id < 2**63):
             raise ValueError("Invalid SoundCloud identity")
     elif (not isinstance(provider, str) or provider not in REMOTE_PROVIDERS
           or provider_identity(provider, track_url)[0] != identifier):
@@ -565,15 +572,26 @@ def _record_from_item(category: str, item: object) -> LinkRecord:
     if not isinstance(item, dict):
         raise ValueError(f"Items in category '{category}' should be mappings")
     if not category.strip() or any(
-        value is not None and (not isinstance(value, str) or re.search(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]", value))
+        value is not None and (
+            not isinstance(value, str) or re.search(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\ud800-\udfff]", value)
+        )
         for value in (category, *(item.get(k) for k in ("artist", "title", "key", "label", "link_text", "shop_link")))
     ):
+        raise ValueError("Invalid summary text")
+    bpm = item.get("bpm")
+    year = item.get("release_year")
+    if bpm is not None:
+        # Check before casting: a JSON integer can overflow even math.isfinite().
+        if type(bpm) not in (int, float) or not 0 < bpm <= sys.float_info.max:
+            raise ValueError("Invalid summary text")
+        bpm = float(bpm)
+    if year is not None and (type(year) is not int or not 1000 <= year <= 9999):
         raise ValueError("Invalid summary text")
     track_url = item.get("track_url")
     link_url = item.get("shop_link") or track_url
     for field, value in (("track_url", track_url), ("shop_link", link_url)):
-        if (not isinstance(value, str) or not is_openable(value)
-                or re.search(r"[\s\\\x00-\x1f\x7f]", value)):
+        if (not isinstance(value, str) or re.search(r"[\s\\\x00-\x1f\x7f\ud800-\udfff]", value)
+                or not is_openable(value)):
             raise ValueError(f"Invalid '{field}'")
         parsed = urlparse(value)
         try:
@@ -591,9 +609,9 @@ def _record_from_item(category: str, item: object) -> LinkRecord:
         provider=provider,
         provider_track_id=identifier,
         artist=item.get("artist") or "",
-        bpm=item.get("bpm") if isinstance(item.get("bpm"), (int, float)) else None,
+        bpm=bpm,
         key_signature=str(item.get("key") or ""),
-        release_year=item.get("release_year") if isinstance(item.get("release_year"), int) else None,
+        release_year=year,
         label_name=str(item.get("label") or ""),
         # Carried on the track so a summary can round-trip into a crate
         # and still categorise the same way.
