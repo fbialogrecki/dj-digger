@@ -46,6 +46,42 @@ def test_scoped_skip_path_undo_and_stale_scan(tmp_path):
     assert state.local_file("one") == "old.wav"
 
 
+def test_undo_checks_both_renamed_files_and_preserves_a_later_assignment(tmp_path):
+    from dj_digger.services.local_library import LocalLibrary
+
+    state = TrackState(tmp_path / "db")
+    library = LocalLibrary(state.db, state=state)
+    first, second = tmp_path / "first.wav", tmp_path / "second.wav"
+    first.write_bytes(b"first")
+    second.write_bytes(b"second")
+    a, b = library.register(first), library.register(second)
+    initial = state.set_many([("1", GOT)], "A", files={"1": first})
+    replaced = state.set_many([("1", GOT)], "A", files={"1": second})
+    moved_a = first.rename(tmp_path / "moved.wav")
+    assert library.register(moved_a).local_id == a.local_id
+    moved_b = library.rename(b, "latest")
+    second.write_bytes(b"foreign")
+    assert library.register(second).local_id != b.local_id
+    later = state.set_many([("1", GOT)], "A", files={"1": second})
+    assert not state.undo(replaced)
+    assert state.local_file("1") == str(second)
+    assert state.undo(later) and state.local_file("1") == str(moved_b)
+    assert state.undo(replaced) and state.local_file("1") == str(moved_a)
+    assert state.undo(initial) and state.local_file("1") is None
+
+
+def test_undo_never_falls_back_to_a_path_with_a_different_id(tmp_path):
+    state = TrackState(tmp_path / "db")
+    path = str(tmp_path / "old.wav")
+    state.db.register_media(path, "[1,2,3,4,5]")
+    state.set_many([("1", GOT)], "A", files={"1": path})
+    detached = state.detach(["1"], "A")
+    with closing(sqlite3.connect(state.path)) as conn, conn:
+        conn.execute("UPDATE media_files SET id='other' WHERE path=?", (path,))
+    assert not state.undo(detached)
+    assert state.local_file("1") is None and not state.is_manual("1")
+
+
 def test_skip_not_replaced_by_automatic_marks_or_late_undo(tmp_path):
     state = TrackState(tmp_path / "db")
     state.set("one", SKIP, "A")

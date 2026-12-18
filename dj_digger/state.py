@@ -36,6 +36,7 @@ class Decision:
     revision: int = field(compare=False)
     previous: "Decision | None" = field(default=None, compare=False)
     origin: UndoScope | None = field(default=None, compare=False)
+    media_id: str | None = field(default=None, compare=False)
 
     @property
     def resolved_scope(self):
@@ -102,6 +103,15 @@ class TrackState:
                         key in self._manual, skipped, self._revisions.get(key, 0), origin=origin)
 
     def _commit(self, decisions, *, expected_crate=None):
+        # Pin both sides of each undoable decision while moves hold the same lock.
+        paths = {path for item in decisions if item.previous
+                 for path in (item.path, item.previous.path) if path}
+        if paths:
+            indexed = self.db.media_many(paths, by_path=True, identity_only=True)
+            ids = {path: row['id'] for path, row in indexed.items()}
+            decisions = [replace(item, media_id=ids.get(item.path),
+                                 previous=replace(item.previous, media_id=ids.get(item.previous.path)))
+                         if item.previous else item for item in decisions]
         if decisions and not self.db.apply_decisions(decisions, expected_crate=expected_crate):
             return ()
         for item in decisions:
@@ -169,6 +179,9 @@ class TrackState:
         """Compare the committed values, allowing stacked undo without rewinding scan revisions."""
         with self._lock:
             self._load()
+            decisions = tuple(decisions)
+            ids = {d.media_id for item in decisions for d in (item, item.previous) if d and d.media_id}
+            indexed = self.db.media_many(ids, identity_only=True) if ids else {}
             restored = []
             for item in decisions:
                 before = item.previous
@@ -183,7 +196,14 @@ class TrackState:
                     # An unrelated global mark in B cannot prevent undoing a skip in A.
                     if current.skipped == item.skipped:
                         restored.append(replace(current, skipped=before.skipped, origin=item.origin))
-                elif current == item:
+                    continue
+                if any(d.media_id and d.media_id not in indexed for d in (item, before)):
+                    continue
+                if item.media_id:
+                    item = replace(item, path=indexed[item.media_id]['path'])
+                if current == item:
+                    if before.media_id:
+                        before = replace(before, path=indexed[before.media_id]['path'])
                     restored.append(before)
             return self._commit(restored)
 

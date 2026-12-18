@@ -163,6 +163,41 @@ def test_provider_assignment_replacement_detach_and_reopen(worker, tmp_path):
     assert state.get(track.key, record.scope) == SKIP and not state.observe_file(track.key).manual
 
 
+@pytest.mark.parametrize("replacement", [False, True])
+@pytest.mark.parametrize("old_name", ["free", "reused", "offline"])
+def test_undo_follows_renamed_assignment(worker, tmp_path, replacement, old_name):
+    state = worker.services.state
+    library = LocalLibrary(state.db, state=state)
+    record = CrateRecord('A', 'List', [Track('One', '', id=1)])
+    state.db.save_crate(record.to_json())
+    run(worker, worker.action_load({'source': 'A'}))
+    selection = {'generation': worker.generation, 'keys': ['1']}
+    old = tmp_path / 'old.wav'
+    run(worker, worker.action_assign_file(dict(selection, path=audio(old))))
+    original = library.register(old)
+    if replacement:
+        run(worker, worker.action_assign_file(dict(selection, path=audio(tmp_path / 'other.wav'))))
+    else:
+        run(worker, worker.action_detach_file(selection))
+    moved = library.rename(original, 'moved')
+    if old_name == "reused":
+        old.write_bytes(b'unrelated')
+        assert library.register(old).local_id != original.local_id
+    elif old_name == "offline":
+        moved.rename(tmp_path / 'offline.wav')
+    run(worker, worker.action_undo({}))
+    assert state.local_file('1') == str(moved)
+    assert worker.rows[0].track.local_path == str(moved)
+    state.db.close()
+    reopened = TrackState(state.path)
+    try:
+        assert reopened.get('1') == GOT and reopened.is_manual('1')
+        assert reopened.local_file('1') == reopened.db.media(original.local_id)['path'] == str(moved)
+        assert LibraryService(reopened).load('A').tracks[0].local_path == str(moved)
+    finally:
+        reopened.db.close()
+
+
 def test_folder_preview_requires_confirmation_and_preserves_later_decisions(worker, tmp_path):
     tracks = [Track(name, '', artist='DJ', id=i) for i, name in enumerate(
         ['Match', 'Two files', 'Missing', 'Loose title', 'Late'], 1)]
