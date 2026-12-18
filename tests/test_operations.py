@@ -29,6 +29,8 @@ def test_cancel_keeps_slot_until_thread_settles_and_late_events_are_ignored():
 
 def test_scan_is_independent_and_visible_again_after_main_settles():
     operations = OperationCoordinator()
+    refresh = operations.start('Collecting tracks', lane='refresh', cancellable=False)
+    assert operations.visible is refresh and not operations.cancel(refresh)
     scan = operations.start('Scanning', lane='scan')
     main = operations.start('Digging')
     assert operations.visible is main
@@ -37,7 +39,7 @@ def test_scan_is_independent_and_visible_again_after_main_settles():
     operations.finish(main)
     assert operations.visible is scan
     operations.stop_accepting()
-    assert scan.cancel.is_set()
+    assert scan.cancel.is_set() and refresh.cancel.is_set()
     with pytest.raises(OperationBusy):
         operations.start('Downloading')
 

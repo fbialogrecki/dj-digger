@@ -25,7 +25,7 @@ class OperationHandle:
     done: int = 0
     failed: int = 0
     id: str = field(default_factory=lambda: uuid4().hex)
-    lane: Literal['main', 'scan'] = 'main'
+    lane: Literal['main', 'scan', 'refresh'] = 'main'
     state: Literal['running', 'cancelling', 'finished'] = 'running'
     unit: str = 'items'
     cancellable: bool = True
@@ -47,7 +47,7 @@ def _counter(value):
 
 
 class OperationCoordinator:
-    """Two independent slots; cancellation requests never release a slot."""
+    """Independent slots; cancellation requests never release a slot."""
 
     def __init__(self):
         self._lock = RLock()
@@ -57,7 +57,7 @@ class OperationCoordinator:
     @property
     def visible(self) -> OperationHandle | None:
         with self._lock:
-            return self._slots.get('main') or self._slots.get('scan')
+            return self._slots.get('main') or self._slots.get('scan') or self._slots.get('refresh')
 
     def active(self, lane='main'):
         with self._lock:

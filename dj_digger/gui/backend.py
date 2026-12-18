@@ -419,7 +419,9 @@ class Backend(ProviderImports, StoreSearch):
                 return self.services.guard_soundcloud_session(client, token, self.refresh_cancel)
 
             confirmed = set()
-            with SavedSetClient(client, token, check) as reader:
+            async def refresh(handle):
+                nonlocal changed
+                handle.report('', 0, len(groups), 'playlists')
                 for position, (identity, group) in enumerate(groups.items(), 1):
                     for attempt in range(2):
                         await self.wait_for_refresh_cooldown(self.refresh_cancel)
@@ -441,6 +443,10 @@ class Backend(ProviderImports, StoreSearch):
                                 if attempt == 0:
                                     continue
                         break
+                    handle.report('', position, len(groups), 'playlists')
+
+            with SavedSetClient(client, token, check) as reader:
+                await self.job('Collecting tracks', refresh, lane='refresh', cancellable=False)
         except Cancelled:
             pass
         except Exception as exc:
@@ -503,9 +509,14 @@ class Backend(ProviderImports, StoreSearch):
                         async with self.refresh_lock:
                             # A read queued ahead of this one may have met a 429 and set a new pause meanwhile.
                             if self.refresh_deadline <= monotonic():
-                                changed |= await self.io(refresh_saved_group, reader, db, group, identity, groups,
-                                                         confirmed, generations, session_guard,
-                                                         accept_empty=accept_empty)
+                                async def pull(handle):
+                                    handle.report('', 0, 1, 'playlists')
+                                    updated = await self.io(refresh_saved_group, reader, db, group, identity, groups,
+                                                            confirmed, generations, session_guard,
+                                                            accept_empty=accept_empty)
+                                    handle.report('', 1, 1, 'playlists')
+                                    return updated
+                                changed |= await self.job('Collecting tracks', pull, lane='refresh', cancellable=False)
                                 break
         except Cancelled:
             return False
@@ -822,7 +833,8 @@ class Backend(ProviderImports, StoreSearch):
         outcome, failure = 'returned', ''
         try:
             if operations.visible is handle:
-                self.send('busy', {'value': True, 'text': name})
+                if lane != 'refresh':
+                    self.send('busy', {'value': True, 'text': name})
                 self.show_progress()
             return await work(handle)
         except (Cancelled, CartCancelled, asyncio.CancelledError) as exc:
@@ -843,7 +855,10 @@ class Backend(ProviderImports, StoreSearch):
             if visible:
                 self.show_progress(handle)
                 self.show_progress()
-                self.send('busy', {'value': operations.visible is not None, 'text': self.operation_progress['label']})
+                if lane != 'refresh':
+                    current = operations.visible
+                    busy = current is not None and current.lane != 'refresh'
+                    self.send('busy', {'value': busy, 'text': self.operation_progress['label'] if busy else ''})
 
     def import_progress(self, handle):
         # Keep the original desktop import events alongside the shared state.

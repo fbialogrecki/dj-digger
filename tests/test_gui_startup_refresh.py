@@ -190,6 +190,11 @@ def test_startup_cache_is_immediate_and_failures_share_the_cooldown(library, mon
         release.set()
         settle()
         assert [value for kind, value in emitted if kind == 'view'] == [view]
+        progress = [value for kind, value in emitted if kind == "operationProgress"]
+        assert progress[0]["cancellable"] is False
+        assert progress[-2]["state"] == "finished" and progress[-2]["unit"] == "playlists"
+        assert progress[-2]["done"] == progress[-2]["total"] == 6
+        assert progress[-1]["state"] == "idle"
         # Only the mark's own toast speaks; the background refresh stays silent.
         assert [value['text'] for kind, value in emitted if kind == 'message'] == ['Marked as Owned: {0} · {1} undoes it']
         assert not {kind for kind, _ in emitted} & {'busy', 'error', 'question'}
@@ -1404,6 +1409,8 @@ def test_page_hint_pulls_only_that_saved_set_once_and_keeps_local_edits(library,
         assert [item['id'] for item in saved['tracks']] == [1, 2, 3]  # added on SoundCloud
         assert saved['removed_track_keys'] == ['2']  # removed here, and still removed here
         assert len([url for url in calls if not url.endswith('/tracks')]) == 1  # three hints, one pull
+        finals = [v for k, v in emitted if k == "operationProgress" and v["state"] == "finished"]
+        assert [(f["unit"], f["done"], f["total"]) for f in finals] == [("playlists", 1, 1)]
         assert db.load_crate(SOURCES[1]) == other
         assert [kind for kind, _ in emitted].count('sidebar') == 2
 
