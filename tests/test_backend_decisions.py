@@ -362,3 +362,29 @@ def test_scan_owned_keeps_conflicting_occurrences_until_matching(worker, tmp_pat
     assert (result['matched'], result['ambiguous'], result['missing']) == (0, 1, 0)
     run(worker, worker.action_apply_owned(result))
     assert state.get('tidal:1') == GOT and not state.local_file('tidal:1')
+
+
+def test_mixed_row_positions_links_and_preview_revision(worker):
+    valid = Track('Valid', 'https://soundcloud.com/a/one', id=1)
+    spoof = Track('Spoof', 'https://soundcloud.com.evil/a/one', id=1)
+    local = Track('Local', '', local_id='1')
+    identifier = 'a' * 22
+    remote = Track('Spotify', f'https://open.spotify.com/track/{identifier}',
+                   provider='spotify', provider_track_id=identifier)
+    no_id = Track('Link only', 'https://soundcloud.com/a/two')
+    worker.record.tracks = [valid, local, spoof, remote]
+    state = worker.services.state
+    state.set_many([('1', SKIP)], worker.record.scope)
+    worker.preview_paths[remote.key] = ('preview.wav', state.observe_file(remote.key).revision)
+
+    run(worker, worker.publish([remote, valid, spoof, local, no_id, valid], 'List', worker.generation))
+    rows = last(worker, 'view')['rows']
+    assert [r['position'] for r in rows] == [4, 1, 3, 2, 5, 6]
+    assert [r['status'] for r in rows] == [NEW, SKIP, SKIP, NEW, NEW, SKIP]
+    assert [r['openable'] for r in rows] == [True, True, False, False, True, True]
+    assert [r['publishable'] for r in rows] == [False, True, False, False, False, True]
+    assert rows[0]['playable'] and rows[0]['path'] == 'preview.wav'
+    assert not any(rows[0][field] for field in ('local', 'assigned', 'analyzable', 'exportable'))
+    state.set_local_file(remote.key, 'other.wav')
+    fields = worker.file_fields(worker.rows[0])
+    assert not fields['playable'] and not fields['path']

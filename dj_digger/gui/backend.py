@@ -6,7 +6,7 @@ import os
 import re
 import threading
 import time
-from collections import defaultdict, deque
+from collections import defaultdict
 from contextlib import asynccontextmanager, suppress
 from copy import deepcopy
 from dataclasses import replace
@@ -24,6 +24,7 @@ from ..media import MediaError
 from ..models import GOT, NEW, SKIP, Cancelled, Crate, check_cancelled, is_cancelled
 from ..paths import playlist_download_directory
 from ..services.collection import DigOptions
+from ..services.downloads import acquisition_download_link
 from ..services.local_library import LocalLibrary, media_tracks, resolved_bpm
 from ..services.opening import soundcloud_track_url
 from ..services.operations import OperationBusy
@@ -579,11 +580,13 @@ class Backend(ProviderImports, StoreSearch):
             if generation != self.generation:
                 return
         self.store_context = generation, source, revision
-        positions = defaultdict(deque)
+        # Small stacks keep each occurrence in source order without a deque per key.
+        positions = defaultdict(list)
         if self.record:
-            for i, track in enumerate(self.record.tracks):
-                positions[track.key].append(i)
-        self.rows = [Row(positions[t.key].popleft() if positions.get(t.key) else i, t, links.categorise(t))
+            source_tracks = self.record.tracks
+            for i in reversed(range(len(source_tracks))):
+                positions[source_tracks[i].key].append(i)
+        self.rows = [Row(stack.pop() if (stack := positions.get(t.key)) else i, t, links.categorise(t))
                      for i, t in enumerate(tracks)]
         local_playlist = source.startswith('local-playlist:')
         has_streams = any(not track.local_id for track in tracks)
@@ -607,15 +610,16 @@ class Backend(ProviderImports, StoreSearch):
         return [r for r in self.targets(values) if self.services.state.get(r.track.key, scope) != SKIP]
 
     def file_fields(self, row):
-        from ..services.downloads import acquisition_download_link
         track = row.track
         caps = track.capabilities
+        key = track.key
+        path = track.local_path or self.preview_path(key)
         return dict(assigned=bool(not track.local_id and track.local_path),
-                    manual=self.services.state.is_manual(track.key),
-                    playable=bool(track.local_path or self.preview_path(track.key) or track.provider == "soundcloud" and track.id),
+                    manual=self.services.state.is_manual(key),
+                    playable=bool(path or track.provider == "soundcloud" and track.id),
                     analyzable=caps.analysis, exportable=caps.export,
                     downloadable=caps.download or bool(acquisition_download_link(track, row.records)),
-                    local=bool(track.local_path), path=track.local_path or self.preview_path(track.key))
+                    local=bool(track.local_path), path=path)
 
     def effective_bpm(self, track):
         return resolved_bpm(track, getattr(self.services, 'config', None))
@@ -635,14 +639,16 @@ class Backend(ProviderImports, StoreSearch):
     def row_value(self, row):
         t = row.track
         classic, camelot = key_names(t.key_signature) or ('', '')
-        return dict(key=t.key, position=row.position + 1, title=t.title, artist=t.artist, genre=t.genre_label,
+        key = t.key
+        openable = bool(provider_url(t))
+        return dict(key=key, position=row.position + 1, title=t.title, artist=t.artist, genre=t.genre_label,
                     bpm=self.effective_bpm(t) or '', keySignature=t.key_signature, classicKey=classic, camelot=camelot, year=t.release_year or '',
-                    label=t.label_name, duration=t.duration, status=self.services.state.get(t.key, self.view_scope()),
+                    label=t.label_name, duration=t.duration, status=self.services.state.get(key, self.view_scope()),
                     format=t.audio_format, comment=t.comment,
                     stores=', '.join(row.categories), storeNames=', '.join(row.names), url=t.permalink_url,
-                    media=bool(t.local_id), publishable=soundcloud_playlist_track(t), provider=t.provider, **self.file_fields(row),
+                    media=bool(t.local_id), publishable=openable and _has_soundcloud_id(t), provider=t.provider, **self.file_fields(row),
                     storeSearch=self.store_allowed(t), storeSaved=t.store_saved,
-                    youtubeApi=t.youtube_api, openable=bool(provider_url(t)), search=row.haystack)
+                    youtubeApi=t.youtube_api, openable=openable, search=row.haystack)
 
     async def refresh_rows(self):
         generation = self.generation
@@ -4002,9 +4008,12 @@ def soundcloud_set_source(source):
             or bool(plain) and import_target(plain) == ('set', plain) and bool(re.fullmatch(r'[\w-]+', token, re.ASCII)))
 
 
+def _has_soundcloud_id(track):
+    return track.provider == "soundcloud" and not track.local_id and type(track.id) is int and track.id > 0
+
+
 def soundcloud_playlist_track(track):
-    return (track.provider == "soundcloud" and not track.local_id and type(track.id) is int and track.id > 0
-            and bool(soundcloud_track_url(track.permalink_url)))
+    return _has_soundcloud_id(track) and bool(soundcloud_track_url(track.permalink_url))
 
 
 MARKED = {GOT: 'Marked as Owned: {0} · {1} undoes it', SKIP: 'Marked as Skipped: {0} · {1} undoes it',
