@@ -17,6 +17,8 @@ PLURAL_FORMS = {'pl': 3, 'ru': 3}
 QS_TR = re.compile(r'qsTr\(\s*"((?:[^"\\]|\\.)*)"')
 # self.tr('...') in the bridge, including literals continued over several lines.
 SELF_TR = re.compile(r"self\.tr\(\s*((?:'(?:[^'\\]|\\.)*'\s*)+)")
+# MediaError('...') or MediaError("...") with a literal message; f-strings carry their own values.
+MEDIA_ERROR = re.compile(r"""MediaError\(\s*(?:'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)")\s*[,)]""")
 
 
 def messages(code):
@@ -59,6 +61,14 @@ def test_every_bridge_string_is_in_the_catalog():
     source = Path('dj_digger/gui/bridge.py').read_text(encoding='utf-8')
     used = {''.join(re.findall(r"'((?:[^'\\]|\\.)*)'", match)) for match in SELF_TR.findall(source)}
     assert 'Mark without file' in used
+    assert used - {source for context, source, _, _ in messages('pl') if context == 'Bridge'} == set()
+
+
+def test_every_media_error_is_in_the_catalog():
+    """A file or export failure reaches the error banner or the export notice through Bridge.tr (§3.7)."""
+    used = {single or double for path in Path('dj_digger').rglob('*.py')
+            for single, double in MEDIA_ERROR.findall(path.read_text(encoding='utf-8'))}
+    assert 'Media identity changed before replacement commit' in used
     assert used - {source for context, source, _, _ in messages('pl') if context == 'Bridge'} == set()
 
 

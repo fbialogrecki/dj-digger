@@ -4456,6 +4456,138 @@
       <source>the provider</source>
       <translation>il provider</translation>
     </message>
+    <message>
+      <source>Media identity changed before replacement commit</source>
+      <translation>L'identità del file è cambiata prima della conferma della sostituzione</translation>
+    </message>
+    <message>
+      <source>Decoder output limit or timeout exceeded</source>
+      <translation>Superato il limite di output o di tempo del decoder</translation>
+    </message>
+    <message>
+      <source>Decoder stalled</source>
+      <translation>Il decoder si è bloccato</translation>
+    </message>
+    <message>
+      <source>Exactly one audio stream is required</source>
+      <translation>Il file deve contenere esattamente una traccia audio</translation>
+    </message>
+    <message>
+      <source>File changed during inspection</source>
+      <translation>Il file è cambiato durante il controllo</translation>
+    </message>
+    <message>
+      <source>Select a regular audio file</source>
+      <translation>Seleziona un normale file audio</translation>
+    </message>
+    <message>
+      <source>This filesystem does not support exclusive rename; original preserved</source>
+      <translation>Questo file system non supporta la rinomina esclusiva. L'originale è stato conservato</translation>
+    </message>
+    <message>
+      <source>This platform cannot guarantee exclusive file installation</source>
+      <translation>Questa piattaforma non può garantire l'installazione esclusiva del file</translation>
+    </message>
+    <message>
+      <source>Unsupported local audio container</source>
+      <translation>Contenitore audio locale non supportato</translation>
+    </message>
+    <message>
+      <source>Ambiguous valid bits or channel layout</source>
+      <translation>Bit validi o disposizione dei canali ambigui</translation>
+    </message>
+    <message>
+      <source>Audio exceeds classic RIFF size limit</source>
+      <translation>L'audio supera il limite di dimensione del RIFF classico</translation>
+    </message>
+    <message>
+      <source>Invalid RIFF size</source>
+      <translation>Dimensione RIFF non valida</translation>
+    </message>
+    <message>
+      <source>Invalid or repeated WAV fmt chunk</source>
+      <translation>Blocco fmt WAV non valido o ripetuto</translation>
+    </message>
+    <message>
+      <source>Malformed WAV INFO metadata</source>
+      <translation>Metadati INFO WAV malformati</translation>
+    </message>
+    <message>
+      <source>Missing or misaligned PCM data</source>
+      <translation>Dati PCM mancanti o non allineati</translation>
+    </message>
+    <message>
+      <source>Only RIFF/WAVE is supported; RF64 is not a club export</source>
+      <translation>È supportato solo RIFF/WAVE. RF64 non è adatto a un export da club</translation>
+    </message>
+    <message>
+      <source>RIFF chunk outside file</source>
+      <translation>Blocco RIFF fuori dal file</translation>
+    </message>
+    <message>
+      <source>Repeated WAV data chunk</source>
+      <translation>Blocco data WAV ripetuto</translation>
+    </message>
+    <message>
+      <source>Source changed during WAV repair</source>
+      <translation>Il file di origine è cambiato durante la riparazione del WAV</translation>
+    </message>
+    <message>
+      <source>Truncated RIFF chunk</source>
+      <translation>Blocco RIFF troncato</translation>
+    </message>
+    <message>
+      <source>Unsupported EXTENSIBLE PCM subtype</source>
+      <translation>Sottotipo PCM EXTENSIBLE non supportato</translation>
+    </message>
+    <message>
+      <source>Unsupported PCM layout</source>
+      <translation>Disposizione PCM non supportata</translation>
+    </message>
+    <message>
+      <source>WAV is not integer PCM</source>
+      <translation>Il WAV non è PCM intero</translation>
+    </message>
+    <message>
+      <source>Close the player before deleting a loaded or prefetched file</source>
+      <translation>Chiudi il lettore prima di eliminare un file caricato o precaricato</translation>
+    </message>
+    <message>
+      <source>File deleted, but the library could not be updated; reopen its folder</source>
+      <translation>File eliminato, ma non è stato possibile aggiornare la libreria. Riapri la sua cartella</translation>
+    </message>
+    <message>
+      <source>Unsupported audio file</source>
+      <translation>File audio non supportato</translation>
+    </message>
+    <message>
+      <source>Changed file</source>
+      <translation>Il file è cambiato</translation>
+    </message>
+    <message>
+      <source>Unsupported or changed file</source>
+      <translation>File non supportato o modificato</translation>
+    </message>
+    <message>
+      <source>Analysis needs the optional extra: pip install 'dj-sc-digger[analyze]'</source>
+      <translation>L'analisi richiede l'extra opzionale analyze. Installalo con pip install 'dj-sc-digger[analyze]'</translation>
+    </message>
+    <message>
+      <source>Analyze mono or stereo audio; select a downmix explicitly for multichannel files</source>
+      <translation>Analizza audio mono o stereo. Per i file multicanale scegli esplicitamente un downmix</translation>
+    </message>
+    <message>
+      <source>Audio changed during analysis</source>
+      <translation>L'audio è cambiato durante l'analisi</translation>
+    </message>
+    <message>
+      <source>File changed; stale analysis discarded</source>
+      <translation>Il file è cambiato. L'analisi obsoleta è stata scartata</translation>
+    </message>
+    <message>
+      <source>Local file is not indexed</source>
+      <translation>Il file locale non è indicizzato</translation>
+    </message>
   </context>
   <context>
     <name>TrackModel</name>
