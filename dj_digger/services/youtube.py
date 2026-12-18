@@ -8,8 +8,7 @@ from dataclasses import replace
 from urllib.parse import parse_qs, urlsplit
 
 from ..crate_models import CrateRecord
-from ..http import is_fetchable
-from ..links import SHOP_CATEGORIES, store_for_url, urls_in_text
+from ..links import description_store_urls
 from ..models import Crate, Track, check_cancelled, is_cancelled
 from . import youtube_auth
 from .youtube_auth import YouTubeError
@@ -57,16 +56,7 @@ def _text(value):
 def _store_links(description):
     if not isinstance(description, str) or len(description) > 10000:
         raise YouTubeError("incomplete")
-    for url in urls_in_text(description):
-        if len(url) > 2048 or not url.isprintable() or "\\" in url:
-            continue
-        try:
-            parts = urlsplit(url)
-            if (parts.hostname and parts.hostname.isascii() and parts.port is None
-                    and is_fetchable(url) and store_for_url(url) in SHOP_CATEGORIES):
-                yield url, ""
-        except ValueError:
-            continue
+    return [(url, "") for _, url in description_store_urls(description)]
 
 
 def _videos(get, provider, ids):
@@ -100,7 +90,7 @@ def _videos(get, provider, ids):
             _text(fields["title"]), f"https://{host}/watch?v={key}",
             artist=_text(fields["channelTitle"]), provider=provider, provider_track_id=identity,
             duration=_duration(video["contentDetails"]["duration"]),
-            extra_links=[] if music else list(_store_links(fields.get("description", ""))),
+            extra_links=[] if music else _store_links(fields.get("description", "")),
         )
     return found
 

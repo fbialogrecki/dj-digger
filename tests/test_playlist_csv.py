@@ -296,3 +296,58 @@ def test_recovery_uses_last_complete_input_in_exact_provider_namespace(tmp_path)
     assert pending.options == [dict(source=record.scope, count=1, matches=25, positions=list(range(1, 21)))]
     path.write_text(first)
     assert import_playlist_csv(db, path, "youtube", offer_recovery=True).scope != record.scope
+
+
+@pytest.mark.parametrize("header", ["Description", "Video Description"])
+def test_youtube_csv_store_links_after_reopen(header, db, tmp_path, monkeypatch):
+    from dj_digger.crate_models import CrateRecord
+    from dj_digger.links import categorise
+    from dj_digger.services.store_search import eligible
+
+    monkeypatch.setattr("socket.getaddrinfo", lambda *a, **k: pytest.fail("unexpected DNS"))
+    path = tmp_path / "list.csv"
+    path.write_text(
+        f"ID,Title,{header},Preview URL\n"
+        f'{VIDEO},Song,"private text https://dj.bandcamp.com/track/song?ref=private\n'
+        'https://www.beatport.com/track/song/12#private",https://private.bandcamp.com/track/sample\n'
+        '01234567890,Other,"https://private@bandcamp.com/track/song https://beatport.com:80/track/b/1 '
+        'https://[bad https://beatport.com.evil/track/a/2 https://private.test/ '
+        'https://dj.bandcamp.com/preview/private.mp3 https://127.0.0.1/ https://hypeddit.com/private",\n'
+    )
+    source = import_playlist_csv(db, path, "youtube").source
+    db.close()
+    reopened = TrackState(tmp_path / "test.db").db
+    saved = reopened.load_crate(source)
+    assert "private" not in repr(saved)
+    linked, missing = CrateRecord.from_json(saved).active_tracks
+    assert linked.extra_links == [("https://dj.bandcamp.com/track/song", ""),
+                                  ("https://www.beatport.com/track/song/12", "")]
+    assert not linked.description and not linked.capabilities.playback and not linked.capabilities.download
+    assert [r.category for r in categorise(linked)] == ["bandcamp", "beatport"]
+    assert [r.category for r in categorise(missing)] == ["no-link"]
+    assert not eligible(reopened, [linked, missing])
+    assert {(t.key, s) for t, s in eligible(reopened, [linked, missing], user_supplied=True)} == {
+        (missing.key, "bandcamp"), (missing.key, "beatport")
+    }
+
+
+@pytest.mark.parametrize("provider,identifier", [("youtube_music", VIDEO), ("tidal", "123"), ("spotify", SPOTIFY)])
+def test_other_csv_providers_ignore_descriptions(provider, identifier, db, tmp_path):
+    path = tmp_path / "list.csv"
+    path.write_text(f"ID,Title,Video Description,Description\n{identifier},Song,"
+                    f"https://dj.bandcamp.com/track/song,{'x' * 4097}\n")
+    track, = import_playlist_csv(db, path, provider).tracks
+    assert not track.description and not track.extra_links
+
+
+def test_youtube_csv_description_limits_and_refresh(db, tmp_path):
+    path = tmp_path / "list.csv"
+    header = f"ID,Title,Description\n{VIDEO},Song,"
+    links = "https://dj.bandcamp.com/album/a http://dj.bandcamp.com/album/a/?ref=x https://dj.bandcamp.com/track/b"
+    path.write_text(header + links + " " + "x" * 5000)
+    saved = import_playlist_csv(db, path, "youtube")
+    assert saved.tracks[0].extra_links == [
+        ("https://dj.bandcamp.com/album/a", ""), ("https://dj.bandcamp.com/track/b", "")
+    ]
+    path.write_text(header + links + " " + "x" * 10000)
+    assert not import_playlist_csv(db, path, "youtube", target=saved.source).tracks[0].extra_links

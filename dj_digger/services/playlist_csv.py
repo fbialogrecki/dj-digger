@@ -15,6 +15,7 @@ from ..models import REMOTE_PROVIDERS, Cancelled, Crate, Track, check_cancelled
 
 MAX_BYTES = 8 * 1024 * 1024
 MAX_TRACKS = 20_000
+_CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 
 # Exportify's column names depend on its language. Ignore unrelated columns
 # (including preview, artwork, added-by and album/artist URIs).
@@ -101,6 +102,30 @@ def _duration(row, line):
     return ms
 
 
+# Only persist product pages, never account, redirect or media URLs on shop hosts.
+_PRODUCT_PAGES = {
+    "bandcamp": r"(?:[a-z0-9-]+\.)?bandcamp\.com/(?:track|album)/[\w-]+",
+    "beatport": r"(?:www\.)?beatport\.com/(?:track|release)/[\w-]+/[0-9]+",
+    "traxsource": r"(?:www\.)?traxsource\.com/(?:track|title)/[\w-]+(?:/[\w-]+)?",
+    "junodownload": r"(?:www\.)?junodownload\.com/products/[\w-]+(?:/[\w-]+)?",
+    "apple": r"music\.apple\.com/(?:[a-z]{2}/)?(?:album|song)/[\w-]+(?:/[0-9]+)?",
+    "shop": r"(?:www\.)?[a-z0-9-]+\.[a-z.]+/products/[\w-]+",
+}
+
+
+def _description_links(description):
+    # links also uses the CSV reader for summary imports.
+    from ..links import description_store_urls
+
+    seen = set()
+    for category, url in description_store_urls(description):
+        parts = urlsplit(url)
+        page = parts.hostname + parts.path.removesuffix("/")
+        if page not in seen and re.fullmatch(_PRODUCT_PAGES[category], page):
+            seen.add(page)
+            yield "https://" + page, ""
+
+
 def _track(provider, row, line):
     try:
         # Validate every supplied reference. Never store the input URL or query.
@@ -170,7 +195,8 @@ def _tracks(text, provider, cancel):
         except csv.Error:
             continue
         labels = [" ".join(n.casefold().replace("_", " ").replace("-", " ").split()) for n in names]
-        fields = [_FIELDS.get(label) for label in labels]
+        fields = ["description" if provider == "youtube" and label in {"description", "video description"}
+                  else _FIELDS.get(label) for label in labels]
         if "title" in fields and {"id", "url", "uri"}.intersection(fields):
             break
     else:
@@ -201,9 +227,15 @@ def _tracks(text, provider, cancel):
         if len(values) != len(fields):
             raise PlaylistCsvError("columns", line)
         row = {field: value.strip() for field, value in zip(fields, values) if field}
-        if any(len(value) > 4096 or re.search(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]", value) for value in row.values()):
+        # Optional descriptions may exceed the ordinary metadata field limit.
+        # Skip oversized text entirely so a truncated URL can never be accepted.
+        description = row.pop("description", "")
+        if any(len(value) > 4096 or _CONTROL.search(value) for value in row.values()):
             raise PlaylistCsvError("field", line)
-        tracks.append(_track(provider, row, line))
+        track = _track(provider, row, line)
+        if description and len(description) <= 10000 and not _CONTROL.search(description):
+            track.extra_links = list(_description_links(description))
+        tracks.append(track)
     if not tracks:
         raise PlaylistCsvError("empty")
     return tracks
