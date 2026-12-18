@@ -70,7 +70,10 @@ def test_menu_entries_follow_the_view_and_name_counts(window):
     bridge.table.selectAll()
     qml(win, 'contextMenu.open()')
     settle(win)
-    assert shown(win) == ['play', 'findInStores', 'open', 'reset', 'resetGlobal', 'assignFile', 'detachFile', 'copy', 'copyLink', 'cart', 'acquire', 'remove']
+    assert shown(win) == ['play', 'unshare', 'findInStores', 'open', 'reset', 'resetGlobal', 'assignFile', 'detachFile', 'copy', 'copyLink',
+                          'cart', 'acquire', 'remove']
+    # Rows without a SoundCloud track link cannot have their reposts undone.
+    assert qml(win, entry(win, 'unshare') + '.enabled') is False and qml(win, entry(win, 'unshare') + '.reason')
     # Translations may already be installed by another test, so labels are checked by what they carry.
     assert '3' in qml(win, entry(win, 'remove') + '.text')
     assert qml(win, entry(win, 'remove') + '.destructive') is True

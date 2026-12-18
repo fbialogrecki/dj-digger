@@ -1408,6 +1408,14 @@
       <source>no title to look up</source>
       <translation>nessun titolo da cercare</translation>
     </message>
+    <message>
+      <source>Undo reposts…</source>
+      <translation>Annulla i repost…</translation>
+    </message>
+    <message>
+      <source>select SoundCloud tracks only</source>
+      <translation>seleziona solo brani SoundCloud</translation>
+    </message>
   </context>
   <context>
     <name>Bridge</name>
@@ -4137,6 +4145,170 @@
     <message>
       <source>Previous cart or gate attempt is held for review</source>
       <translation>un tentativo precedente del carrello o del gate è in attesa di verifica</translation>
+    </message>
+    <message>
+      <source>Open tracks on SoundCloud?</source>
+      <translation>Aprire i brani su SoundCloud?</translation>
+    </message>
+    <message>
+      <source>Tracks to open</source>
+      <translation>Brani da aprire</translation>
+    </message>
+    <message>
+      <source>DJ Digger could not check your reposts on SoundCloud, so it undoes none. It can open the ticked tracks on SoundCloud in your browser, where you undo a repost yourself.</source>
+      <translation>DJ Digger non ha potuto controllare i tuoi repost su SoundCloud, quindi non ne annulla nessuno. Può aprire i brani spuntati su SoundCloud nel browser, dove annulli tu il repost.</translation>
+    </message>
+    <message numerus="yes">
+      <source>Open %n tracks</source>
+      <translation>
+        <numerusform>Apri %n brano</numerusform>
+        <numerusform>Apri %n brani</numerusform>
+      </translation>
+    </message>
+    <message>
+      <source>Undo reposts on SoundCloud?</source>
+      <translation>Annullare i repost su SoundCloud?</translation>
+    </message>
+    <message>
+      <source>Keep reposts</source>
+      <translation>Mantieni i repost</translation>
+    </message>
+    <message>
+      <source>SoundCloud account: {0}</source>
+      <translation>Account SoundCloud: {0}</translation>
+    </message>
+    <message>
+      <source>Selected tracks reposted on this account</source>
+      <translation>Brani selezionati ripostati da questo account</translation>
+    </message>
+    <message>
+      <source>DJ Digger undoes only the ticked reposts, one at a time, then checks SoundCloud again.</source>
+      <translation>DJ Digger annulla solo i repost spuntati, uno alla volta, poi ricontrolla SoundCloud.</translation>
+    </message>
+    <message>
+      <source>New reposts</source>
+      <translation>Nuovi repost</translation>
+    </message>
+    <message>
+      <source>These reposts appeared during the downloads. No gate confirms that it made them, so none is ticked: some may be your own. DJ Digger undoes only the ones you tick, one at a time, then checks SoundCloud again.</source>
+      <translation>Questi repost sono comparsi durante i download. Nessun gate conferma di averli fatti, quindi nessuno è spuntato: alcuni potrebbero essere tuoi. DJ Digger annulla solo quelli che spunti, uno alla volta, poi ricontrolla SoundCloud.</translation>
+    </message>
+    <message>
+      <source>Always undoes only reposts a gate confirms. None is confirmed, so each waits for you.</source>
+      <translation>«Sempre» annulla solo i repost confermati da un gate. Nessuno è confermato, quindi ognuno attende la tua scelta.</translation>
+    </message>
+    <message numerus="yes">
+      <source>%n reposts from before the downloads are not listed and stay.</source>
+      <translation>
+        <numerusform>%n repost precedente ai download non è elencato e resta.</numerusform>
+        <numerusform>%n repost precedenti ai download non sono elencati e restano.</numerusform>
+      </translation>
+    </message>
+    <message numerus="yes">
+      <source>Undo %n reposts</source>
+      <translation>
+        <numerusform>Annulla %n repost</numerusform>
+        <numerusform>Annulla %n repost</numerusform>
+      </translation>
+    </message>
+    <message numerus="yes">
+      <source>SoundCloud confirms %n reposts undone.</source>
+      <translation>
+        <numerusform>SoundCloud conferma %n repost annullato.</numerusform>
+        <numerusform>SoundCloud conferma %n repost annullati.</numerusform>
+      </translation>
+    </message>
+    <message>
+      <source>The tracks opened on SoundCloud in your browser. Undo the reposts there: DJ Digger did not change or check them.</source>
+      <translation>I brani si sono aperti su SoundCloud nel browser. Annulla lì i repost: DJ Digger non li ha modificati né controllati.</translation>
+    </message>
+    <message>
+      <source>None of these tracks is reposted on your SoundCloud account.</source>
+      <translation>Nessuno di questi brani è ripostato sul tuo account SoundCloud.</translation>
+    </message>
+    <message>
+      <source>Sign in to SoundCloud to check your reposts.</source>
+      <translation>Accedi a SoundCloud per controllare i tuoi repost.</translation>
+    </message>
+    <message>
+      <source>The SoundCloud account changed during the repost review.</source>
+      <translation>L'account SoundCloud è cambiato durante la revisione dei repost.</translation>
+    </message>
+    <message>
+      <source>SoundCloud returned an incomplete list of your reposts.</source>
+      <translation>SoundCloud ha restituito un elenco incompleto dei tuoi repost.</translation>
+    </message>
+    <message>
+      <source>The browser could not open the tracks.</source>
+      <translation>Il browser non è riuscito ad aprire i brani.</translation>
+    </message>
+    <message>
+      <source>Your SoundCloud reposts could not be checked.</source>
+      <translation>Non è stato possibile controllare i tuoi repost su SoundCloud.</translation>
+    </message>
+    <message>
+      <source>SoundCloud is limiting requests. Try again later.</source>
+      <translation>SoundCloud sta limitando le richieste. Riprova più tardi.</translation>
+    </message>
+    <message>
+      <source>Repost review cancelled.</source>
+      <translation>Revisione dei repost annullata.</translation>
+    </message>
+    <message>
+      <source>Stopped before the next change: the repost review no longer applies.</source>
+      <translation>Interrotto prima della modifica successiva: la revisione dei repost non è più valida.</translation>
+    </message>
+    <message>
+      <source>The ticked reposts no longer matched the review, so none was undone.</source>
+      <translation>I repost spuntati non corrispondevano più alla revisione, quindi nessuno è stato annullato.</translation>
+    </message>
+    <message>
+      <source>SoundCloud did not confirm every change. DJ Digger did not try again.</source>
+      <translation>SoundCloud non ha confermato tutte le modifiche. DJ Digger non ha riprovato.</translation>
+    </message>
+    <message>
+      <source>Undone, confirmed by SoundCloud: {0}</source>
+      <translation>Annullati, confermati da SoundCloud: {0}</translation>
+    </message>
+    <message>
+      <source>Not confirmed, check these on SoundCloud: {0}</source>
+      <translation>Non confermati, controllali su SoundCloud: {0}</translation>
+    </message>
+    <message>
+      <source>Not changed: {0}</source>
+      <translation>Non modificati: {0}</translation>
+    </message>
+    <message>
+      <source>Undo reposts after downloads</source>
+      <translation>Annulla i repost dopo i download</translation>
+    </message>
+    <message>
+      <source>Ask after the downloads</source>
+      <translation>Chiedi dopo i download</translation>
+    </message>
+    <message>
+      <source>Always, gate-confirmed reposts only</source>
+      <translation>Sempre, solo repost confermati da un gate</translation>
+    </message>
+    <message>
+      <source>Compares your SoundCloud reposts before and after the downloads. No gate confirms its reposts yet, so new ones are only undone when you tick them. Reposts you had before stay.</source>
+      <translation>Confronta i tuoi repost su SoundCloud prima e dopo i download. Nessun gate conferma ancora i propri repost, quindi i nuovi vengono annullati solo se li spunti. I repost che avevi già restano.</translation>
+    </message>
+    <message>
+      <source>Open 1 track</source>
+      <translation>Apri 1 brano</translation>
+    </message>
+    <message>
+      <source>1 repost from before the downloads is not listed and stays.</source>
+      <translation>1 repost precedente ai download non è elencato e resta.</translation>
+    </message>
+    <message>
+      <source>Undo 1 repost</source>
+      <translation>Annulla 1 repost</translation>
+    </message>
+    <message>
+      <source>SoundCloud confirms 1 repost undone.</source>
+      <translation>SoundCloud conferma 1 repost annullato.</translation>
     </message>
   </context>
   <context>

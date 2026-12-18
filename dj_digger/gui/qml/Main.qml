@@ -700,6 +700,7 @@ ApplicationWindow {
         let sections = q.fields.filter(f => f.kind === "section"), index = q.fields.findIndex(f => f.name === dialog.focusName)
         dialog.category = !dialog.categories ? "" : index >= 0 ? dialog.fieldSection(index)
             : (sections.find(f => f.expanded) ?? sections[0] ?? {name: ""}).name
+        dialog.okCounts = q.okCounts || []; dialog.danger = q.danger === true
         dialog.okText = q.ok || ""; dialog.cancelText = q.cancel || ""; dialog.info = !!q.info
         dialogScroll.contentItem.contentY = 0  // a new question starts at its top, not where the last one was left
         dialog.open()
@@ -790,6 +791,8 @@ ApplicationWindow {
     Action { id: cartAction; text: qsTr("Add to store carts…"); shortcut: "C"; enabled: root.hasSelection && !desktop.busy && root.selectionShareable; onTriggered: desktop.action("cart") }
     // One job for the selection: download what has a download, else add it to the store carts (Ctrl+A selects all).
     Action { id: acquireAction; text: qsTr("Download or add to carts"); enabled: root.hasSelection && !desktop.busy && root.selectionShareable; onTriggered: desktop.action("acquire") }
+    // SoundCloud's own repost list decides; the review dialog names the account and each repost before anything changes.
+    Action { id: unshareAction; text: qsTr("Undo reposts…"); enabled: root.hasSelection && !desktop.busy && desktop.model.selectionKinds.soundcloud; onTriggered: desktop.action("unshare") }
     Action { id: removeAction; text: qsTr("Remove from playlist…"); shortcut: "X"; enabled: root.hasSelection && root.removableView; onTriggered: desktop.action("remove") }
     // Space always belongs to playback: it pauses or resumes the loaded track, whatever is selected;
     // only with nothing loaded does it start the selected track. Enter starts the selected track.
@@ -3791,6 +3794,11 @@ ApplicationWindow {
             visible: desktop.model.selectionKinds.soundcloud && contextMenu.selected === 1
             onTriggered: desktop.trackLink("SoundCloud")
         }
+        AppMenuItem {
+            objectName: "unshare"; action: unshareAction; visible: !desktop.view.local
+            reason: !root.hasSelection ? "" : desktop.busy ? contextMenu.busyReason
+                  : !desktop.model.selectionKinds.soundcloud ? qsTr("select SoundCloud tracks only") : ""
+        }
         AppMenu {
             id: searchProviderMenu
             title: qsTr("Find in")
@@ -4155,6 +4163,14 @@ ApplicationWindow {
         property string okText: ""
         property string cancelText: ""
         property bool info: false
+        // A pick (repost review): OK named after the number of ticks, one label per count, disabled at none.
+        property var okCounts: []
+        property bool danger: false
+        readonly property int ticked: { let f = fields.find(f => f.kind === "checks"); return f ? (values[f.name] ?? f.value).length : 0 }
+        readonly property string okLabel: okCounts.length ? okCounts[Math.min(ticked, okCounts.length - 1)] : okText
+        function dressOk() { let ok = standardButton(Dialog.Ok); if (ok) { ok.text = okLabel || qsTr("OK"); ok.enabled = !okCounts.length || ticked > 0 } }
+        onOkLabelChanged: dressOk()
+        onTickedChanged: dressOk()
         property var fields: []
         property var values: ({})
         property var collapsed: ({})
@@ -4198,7 +4214,7 @@ ApplicationWindow {
         // A `buttons` field puts one footer button per option in place of OK.
         readonly property var choiceField: fields.find(f => f.kind === "buttons") ?? null
         // A field whose `danger` value is chosen (Export → Replace originals) turns OK into a red button.
-        readonly property bool dangerous: fields.some(f => f.danger !== undefined && String(values[f.name] ?? f.value) === f.danger)
+        readonly property bool dangerous: danger || fields.some(f => f.danger !== undefined && String(values[f.name] ?? f.value) === f.danger)
         onDangerousChanged: { let ok = standardButton(Dialog.Ok); if (ok) ok.danger = dangerous }
         // A row shows only while the field it `requires` is ticked, or holds `requiresValue`.
         function shown(field) {
@@ -4217,14 +4233,14 @@ ApplicationWindow {
         anchors.centerIn: parent; width: Math.min(Math.max(categories ? 860 : 650, footer.implicitWidth), root.width - 50)
         height: Math.min(root.height - 50, implicitHeight)
         standardButtons: info ? Dialog.Ok : choiceField ? Dialog.Cancel : Dialog.Ok | Dialog.Cancel
-        onOkTextChanged: { let ok = standardButton(Dialog.Ok); if (ok) ok.text = okText || qsTr("OK") }
         onCancelTextChanged: { let cancel = standardButton(Dialog.Cancel); if (cancel) cancel.text = cancelText || qsTr("Cancel") }
         onAccepted: desktop.answer(ident, values, true)
         onRejected: desktop.answer(ident, {}, false)
         onClosed: Qt.callLater(root.nextQuestion)
         function dressButtons() {
             let ok = standardButton(Dialog.Ok)
-            if (ok) { ok.text = okText || qsTr("OK"); ok.primary = true; ok.danger = dangerous; if (fields.length === 0) ok.forceActiveFocus() }
+            dressOk()
+            if (ok) { ok.primary = true; ok.danger = dangerous; if (fields.length === 0) ok.forceActiveFocus() }
             let cancel = standardButton(Dialog.Cancel)
             if (cancel) cancel.text = cancelText || qsTr("Cancel")
         }
@@ -4538,7 +4554,7 @@ ApplicationWindow {
                                     onToggled: {
                                         let chosen = (dialog.values[fieldItem.modelData.name] ?? fieldItem.modelData.value).filter(v => v !== modelData[0])
                                         if (checked) chosen.push(modelData[0])
-                                        dialog.values[fieldItem.modelData.name] = chosen
+                                        dialog.setValue(fieldItem.modelData.name, chosen)  // a new map, so the OK count follows
                                     }
                                 }
                             }
