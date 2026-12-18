@@ -1398,7 +1398,7 @@ class Backend(ProviderImports, StoreSearch):
         def attend(reasons):
             # Nothing of the browser is shown unless the person asks for it here (plan Z2).
             async def question():
-                gates = '\n'.join(labels.get(key, key) + ': ' + reason for key, reason in reasons.items())
+                gates = [['{0}: {1}', labels.get(key, key), gate_reason(reason)] for key, reason in reasons.items()]
                 def waiting(ident):
                     # The browser panel shows how many and may answer this question (action_remote).
                     self.gates_waiting = (ident, len(reasons))
@@ -1406,7 +1406,7 @@ class Backend(ProviderImports, StoreSearch):
                 try:
                     answer = await self.ask('Gates need you', 'These gates want something only you can do, '
                                             'such as a login or a CAPTCHA.',
-                                            [field('gates', '', gates, 'log'),
+                                            [lines_field('gates', '', gates),
                                              field('next', '', 'open', 'buttons',
                                                    [['open', 'Open in browser'], ['skip', 'Skip these']])],
                                             handle.cancel, dismiss='Stop download', opened=waiting)
@@ -4259,6 +4259,44 @@ CART_REASONS = {
 
 def cart_reason(reason):
     return [CART_REASONS[reason]] if reason in CART_REASONS else reason
+
+
+# Why a gate waits for a person, as gates/browser.py says it word for word, in the person's language.
+# Captured values (a host, a site, a step) are never looked up. Any other text is shown as it came.
+GATE_REASONS = frozenset({
+    'the gate wants a CAPTCHA solved', 'the gate wants a provider login (Connect)',
+    'the gate wants an email address and the profile has none', 'the gate wants a name and the profile has none',
+    'Droploud wants the track reposted on SoundCloud by hand', "the gate's download button is not where it was",
+    'the gate did not reach its download button', 'the gate did not reach its download', "the gate's link did not open",
+    "the gate's step is not one this program knows", "the gate's next step is not one this program knows",
+    'the gate page has no step controls this program knows', 'Hypeddit returned to its poll instead of the gate',
+    "the gate's step did not clear", "the gate's next step did not clear", 'the next step did not clear',
+    'The browser did not confirm the gate step', 'the hidden browser could not open the gate',
+    'the browser is asking where to save the download', 'the browser flagged the download as unsafe',
+})
+GATE_TEMPLATES = (  # in order: the longer sign-in reason first
+    (re.compile(r"(\S+|the provider) wants you to sign in or to allow (\w+); turn on SoundCloud approval in the "
+                r"dj-digger browser extension's panel or options to let it allow \2 for you"),
+     "{0} wants you to sign in or to allow {1}. Turn on SoundCloud approval in the dj-digger browser extension's "
+     "panel or options so it can allow {1} for you"),
+    (re.compile(r'(\S+|the provider) wants you to sign in or to allow (\w+)'), '{0} wants you to sign in or to allow {1}'),
+    (re.compile(r'(\w+) did not confirm SoundCloud after its consent was approved or may have been'),
+     '{0} did not confirm SoundCloud after its consent was approved or may have been'),
+    (re.compile(r"the gate's (\w+) step is not one this program knows"), "the gate's {0} step is not one this program knows"),
+    (re.compile(r"the gate's (.+) step did not clear"), "the gate's {0} step did not clear"),
+    (re.compile(r'the (.+) step did not clear'), 'the {0} step did not clear'),
+)
+
+
+def gate_reason(reason):
+    """A gate's reason as [template, *values] for the bridge to translate, or the text as it came."""
+    if reason in GATE_REASONS:
+        return [reason]
+    for pattern, template in GATE_TEMPLATES:
+        if match := pattern.fullmatch(reason):
+            # The driver's own word for a provider without a host is translated too.
+            return [template, *([value] if value == 'the provider' else value for value in match.groups())]
+    return log_safe_text(reason)
 
 
 # The combined run's report line for each disposition (services/acquire.py).

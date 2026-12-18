@@ -4348,6 +4348,114 @@
       <source>Not changed ({0})</source>
       <translation>Non modificati ({0})</translation>
     </message>
+    <message>
+      <source>the gate wants a CAPTCHA solved</source>
+      <translation>il gate chiede di risolvere un CAPTCHA</translation>
+    </message>
+    <message>
+      <source>the gate wants a provider login (Connect)</source>
+      <translation>il gate chiede un accesso presso un provider (Connect)</translation>
+    </message>
+    <message>
+      <source>the gate wants an email address and the profile has none</source>
+      <translation>il gate chiede un indirizzo email e il profilo non ne ha</translation>
+    </message>
+    <message>
+      <source>the gate wants a name and the profile has none</source>
+      <translation>il gate chiede un nome e il profilo non ne ha</translation>
+    </message>
+    <message>
+      <source>Droploud wants the track reposted on SoundCloud by hand</source>
+      <translation>Droploud chiede di fare il repost del brano su SoundCloud a mano</translation>
+    </message>
+    <message>
+      <source>the gate's download button is not where it was</source>
+      <translation>il pulsante di download del gate non è più dove era</translation>
+    </message>
+    <message>
+      <source>the gate did not reach its download button</source>
+      <translation>il gate non è arrivato al suo pulsante di download</translation>
+    </message>
+    <message>
+      <source>the gate did not reach its download</source>
+      <translation>il gate non è arrivato al download</translation>
+    </message>
+    <message>
+      <source>the gate's link did not open</source>
+      <translation>il link del gate non si è aperto</translation>
+    </message>
+    <message>
+      <source>the gate's step is not one this program knows</source>
+      <translation>questo programma non conosce questo passaggio del gate</translation>
+    </message>
+    <message>
+      <source>the gate's next step is not one this program knows</source>
+      <translation>questo programma non conosce il passaggio successivo del gate</translation>
+    </message>
+    <message>
+      <source>the gate page has no step controls this program knows</source>
+      <translation>la pagina del gate non ha controlli dei passaggi noti a questo programma</translation>
+    </message>
+    <message>
+      <source>Hypeddit returned to its poll instead of the gate</source>
+      <translation>Hypeddit è tornato al suo sondaggio invece che al gate</translation>
+    </message>
+    <message>
+      <source>the gate's step did not clear</source>
+      <translation>il passaggio del gate non si è completato</translation>
+    </message>
+    <message>
+      <source>the gate's next step did not clear</source>
+      <translation>il passaggio successivo del gate non si è completato</translation>
+    </message>
+    <message>
+      <source>the next step did not clear</source>
+      <translation>il passaggio successivo non si è completato</translation>
+    </message>
+    <message>
+      <source>The browser did not confirm the gate step</source>
+      <translation>Il browser non ha confermato il passaggio del gate</translation>
+    </message>
+    <message>
+      <source>the hidden browser could not open the gate</source>
+      <translation>il browser nascosto non è riuscito ad aprire il gate</translation>
+    </message>
+    <message>
+      <source>the browser is asking where to save the download</source>
+      <translation>il browser chiede dove salvare il download</translation>
+    </message>
+    <message>
+      <source>the browser flagged the download as unsafe</source>
+      <translation>il browser ha segnalato il download come non sicuro</translation>
+    </message>
+    <message>
+      <source>{0} wants you to sign in or to allow {1}. Turn on SoundCloud approval in the dj-digger browser extension's panel or options so it can allow {1} for you</source>
+      <translation>{0} chiede di accedere o di autorizzare {1}. Attiva l'autorizzazione SoundCloud nel pannello o nelle opzioni dell'estensione dj-digger perché possa autorizzare {1} al posto tuo</translation>
+    </message>
+    <message>
+      <source>{0} wants you to sign in or to allow {1}</source>
+      <translation>{0} chiede di accedere o di autorizzare {1}</translation>
+    </message>
+    <message>
+      <source>{0} did not confirm SoundCloud after its consent was approved or may have been</source>
+      <translation>{0} non ha confermato SoundCloud anche se il consenso è stato o potrebbe essere stato approvato</translation>
+    </message>
+    <message>
+      <source>the gate's {0} step is not one this program knows</source>
+      <translation>questo programma non conosce il passaggio {0} del gate</translation>
+    </message>
+    <message>
+      <source>the gate's {0} step did not clear</source>
+      <translation>il passaggio {0} del gate non si è completato</translation>
+    </message>
+    <message>
+      <source>the {0} step did not clear</source>
+      <translation>il passaggio {0} non si è completato</translation>
+    </message>
+    <message>
+      <source>the provider</source>
+      <translation>il provider</translation>
+    </message>
   </context>
   <context>
     <name>TrackModel</name>

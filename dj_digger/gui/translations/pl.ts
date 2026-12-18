@@ -4366,6 +4366,114 @@
       <source>Not changed ({0})</source>
       <translation>Bez zmian ({0})</translation>
     </message>
+    <message>
+      <source>the gate wants a CAPTCHA solved</source>
+      <translation>bramka wymaga rozwiązania CAPTCHA</translation>
+    </message>
+    <message>
+      <source>the gate wants a provider login (Connect)</source>
+      <translation>bramka wymaga logowania u dostawcy (Connect)</translation>
+    </message>
+    <message>
+      <source>the gate wants an email address and the profile has none</source>
+      <translation>bramka wymaga adresu e-mail, a w profilu go nie ma</translation>
+    </message>
+    <message>
+      <source>the gate wants a name and the profile has none</source>
+      <translation>bramka wymaga imienia, a w profilu go nie ma</translation>
+    </message>
+    <message>
+      <source>Droploud wants the track reposted on SoundCloud by hand</source>
+      <translation>Droploud wymaga ręcznego repostu utworu na SoundCloudzie</translation>
+    </message>
+    <message>
+      <source>the gate's download button is not where it was</source>
+      <translation>przycisk pobierania bramki nie jest tam, gdzie był</translation>
+    </message>
+    <message>
+      <source>the gate did not reach its download button</source>
+      <translation>bramka nie doszła do przycisku pobierania</translation>
+    </message>
+    <message>
+      <source>the gate did not reach its download</source>
+      <translation>bramka nie doszła do pobrania</translation>
+    </message>
+    <message>
+      <source>the gate's link did not open</source>
+      <translation>link bramki się nie otworzył</translation>
+    </message>
+    <message>
+      <source>the gate's step is not one this program knows</source>
+      <translation>ten program nie zna tego kroku bramki</translation>
+    </message>
+    <message>
+      <source>the gate's next step is not one this program knows</source>
+      <translation>ten program nie zna następnego kroku bramki</translation>
+    </message>
+    <message>
+      <source>the gate page has no step controls this program knows</source>
+      <translation>strona bramki nie ma przycisków kroków znanych temu programowi</translation>
+    </message>
+    <message>
+      <source>Hypeddit returned to its poll instead of the gate</source>
+      <translation>Hypeddit wrócił do ankiety zamiast do bramki</translation>
+    </message>
+    <message>
+      <source>the gate's step did not clear</source>
+      <translation>krok bramki się nie zakończył</translation>
+    </message>
+    <message>
+      <source>the gate's next step did not clear</source>
+      <translation>następny krok bramki się nie zakończył</translation>
+    </message>
+    <message>
+      <source>the next step did not clear</source>
+      <translation>następny krok się nie zakończył</translation>
+    </message>
+    <message>
+      <source>The browser did not confirm the gate step</source>
+      <translation>Przeglądarka nie potwierdziła kroku bramki</translation>
+    </message>
+    <message>
+      <source>the hidden browser could not open the gate</source>
+      <translation>ukryta przeglądarka nie mogła otworzyć bramki</translation>
+    </message>
+    <message>
+      <source>the browser is asking where to save the download</source>
+      <translation>przeglądarka pyta, gdzie zapisać pobierany plik</translation>
+    </message>
+    <message>
+      <source>the browser flagged the download as unsafe</source>
+      <translation>przeglądarka oznaczyła pobierany plik jako niebezpieczny</translation>
+    </message>
+    <message>
+      <source>{0} wants you to sign in or to allow {1}. Turn on SoundCloud approval in the dj-digger browser extension's panel or options so it can allow {1} for you</source>
+      <translation>{0} prosi o zalogowanie się lub zgodę dla {1}. Włącz „Zgoda w SoundCloud” w panelu lub opcjach rozszerzenia dj-digger, aby mogło udzielać zgody dla {1} za Ciebie</translation>
+    </message>
+    <message>
+      <source>{0} wants you to sign in or to allow {1}</source>
+      <translation>{0} prosi o zalogowanie się lub zgodę dla {1}</translation>
+    </message>
+    <message>
+      <source>{0} did not confirm SoundCloud after its consent was approved or may have been</source>
+      <translation>{0} nie potwierdził połączenia z SoundCloud, choć zgoda została lub mogła zostać udzielona</translation>
+    </message>
+    <message>
+      <source>the gate's {0} step is not one this program knows</source>
+      <translation>ten program nie zna kroku bramki {0}</translation>
+    </message>
+    <message>
+      <source>the gate's {0} step did not clear</source>
+      <translation>krok bramki {0} się nie zakończył</translation>
+    </message>
+    <message>
+      <source>the {0} step did not clear</source>
+      <translation>krok {0} się nie zakończył</translation>
+    </message>
+    <message>
+      <source>the provider</source>
+      <translation>dostawca</translation>
+    </message>
   </context>
   <context>
     <name>TrackModel</name>

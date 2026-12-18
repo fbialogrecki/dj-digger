@@ -4366,6 +4366,114 @@
       <source>Not changed ({0})</source>
       <translation>Без изменений ({0})</translation>
     </message>
+    <message>
+      <source>the gate wants a CAPTCHA solved</source>
+      <translation>гейт требует пройти CAPTCHA</translation>
+    </message>
+    <message>
+      <source>the gate wants a provider login (Connect)</source>
+      <translation>гейт требует войти через провайдера (Connect)</translation>
+    </message>
+    <message>
+      <source>the gate wants an email address and the profile has none</source>
+      <translation>гейт требует адрес электронной почты, а в профиле его нет</translation>
+    </message>
+    <message>
+      <source>the gate wants a name and the profile has none</source>
+      <translation>гейт требует имя, а в профиле его нет</translation>
+    </message>
+    <message>
+      <source>Droploud wants the track reposted on SoundCloud by hand</source>
+      <translation>Droploud требует сделать репост трека в SoundCloud вручную</translation>
+    </message>
+    <message>
+      <source>the gate's download button is not where it was</source>
+      <translation>кнопка скачивания гейта уже не на прежнем месте</translation>
+    </message>
+    <message>
+      <source>the gate did not reach its download button</source>
+      <translation>гейт не дошёл до кнопки скачивания</translation>
+    </message>
+    <message>
+      <source>the gate did not reach its download</source>
+      <translation>гейт не дошёл до скачивания</translation>
+    </message>
+    <message>
+      <source>the gate's link did not open</source>
+      <translation>ссылка гейта не открылась</translation>
+    </message>
+    <message>
+      <source>the gate's step is not one this program knows</source>
+      <translation>программа не знает этот шаг гейта</translation>
+    </message>
+    <message>
+      <source>the gate's next step is not one this program knows</source>
+      <translation>программа не знает следующий шаг гейта</translation>
+    </message>
+    <message>
+      <source>the gate page has no step controls this program knows</source>
+      <translation>на странице гейта нет известных программе элементов шагов</translation>
+    </message>
+    <message>
+      <source>Hypeddit returned to its poll instead of the gate</source>
+      <translation>Hypeddit вернулся к своему опросу вместо гейта</translation>
+    </message>
+    <message>
+      <source>the gate's step did not clear</source>
+      <translation>шаг гейта не завершился</translation>
+    </message>
+    <message>
+      <source>the gate's next step did not clear</source>
+      <translation>следующий шаг гейта не завершился</translation>
+    </message>
+    <message>
+      <source>the next step did not clear</source>
+      <translation>следующий шаг не завершился</translation>
+    </message>
+    <message>
+      <source>The browser did not confirm the gate step</source>
+      <translation>Браузер не подтвердил шаг гейта</translation>
+    </message>
+    <message>
+      <source>the hidden browser could not open the gate</source>
+      <translation>скрытый браузер не смог открыть гейт</translation>
+    </message>
+    <message>
+      <source>the browser is asking where to save the download</source>
+      <translation>браузер спрашивает, куда сохранить загрузку</translation>
+    </message>
+    <message>
+      <source>the browser flagged the download as unsafe</source>
+      <translation>браузер пометил загрузку как небезопасную</translation>
+    </message>
+    <message>
+      <source>{0} wants you to sign in or to allow {1}. Turn on SoundCloud approval in the dj-digger browser extension's panel or options so it can allow {1} for you</source>
+      <translation>{0} просит войти или разрешить доступ {1}. Включите одобрение в SoundCloud в панели или настройках расширения dj-digger, чтобы оно могло разрешать {1} доступ за вас</translation>
+    </message>
+    <message>
+      <source>{0} wants you to sign in or to allow {1}</source>
+      <translation>{0} просит войти или разрешить доступ {1}</translation>
+    </message>
+    <message>
+      <source>{0} did not confirm SoundCloud after its consent was approved or may have been</source>
+      <translation>{0} не подтвердил SoundCloud, хотя согласие было или могло быть дано</translation>
+    </message>
+    <message>
+      <source>the gate's {0} step is not one this program knows</source>
+      <translation>программа не знает шаг гейта {0}</translation>
+    </message>
+    <message>
+      <source>the gate's {0} step did not clear</source>
+      <translation>шаг гейта {0} не завершился</translation>
+    </message>
+    <message>
+      <source>the {0} step did not clear</source>
+      <translation>шаг {0} не завершился</translation>
+    </message>
+    <message>
+      <source>the provider</source>
+      <translation>провайдер</translation>
+    </message>
   </context>
   <context>
     <name>TrackModel</name>
