@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-18 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->5033<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->5035<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -73,48 +73,48 @@ text is never promoted into the map.
 | 6.1 | ↳ Runtime and dependencies | 2224–2252 |
 | 6.2 | ↳ Concurrency and lifecycle | 2253–2412 |
 | 6.3 | ↳ Local paths and environment variables | 2413–2465 |
-| 7 | Data model and persistence | 2466–2696 |
+| 7 | Data model and persistence | 2466–2698 |
 | 7.1 | ↳ Domain objects and identity | 2468–2505 |
-| 7.2 | ↳ SQLite schema and invariants | 2506–2592 |
-| 7.3 | ↳ Crate persistence and deletion | 2593–2625 |
-| 7.4 | ↳ Configuration and credential stores | 2626–2696 |
-| 8 | Public interfaces and contracts | 2697–2865 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2699–2764 |
-| 8.2 | ↳ JSON and CSV summary input | 2765–2850 |
-| 8.3 | ↳ URL-opening contract | 2851–2865 |
-| 9 | Authentication and authorization | 2866–2959 |
-| 9.1 | ↳ SoundCloud authentication | 2868–2911 |
-| 9.2 | ↳ Gate action consent | 2912–2942 |
-| 9.3 | ↳ YouTube desktop authorization | 2943–2959 |
-| 10 | External integrations | 2960–4093 |
-| 10.1 | ↳ SoundCloud API and media | 2962–3085 |
-| 10.2 | ↳ Link hubs and download gates | 3086–3304 |
-| 10.2 · block | ↳ ↳ Hypeddit | 3100–3219 |
-| 10.2 · block | ↳ ↳ ToneDen | 3221–3285 |
-| 10.2 · block | ↳ ↳ Other resolvers | 3287–3296 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 3298–3304 |
-| 10.3 | ↳ Browsers and clipboard | 3305–3942 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3943–4048 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 4049–4093 |
-| 11 | Security requirements and threat model | 4094–4374 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4096–4114 |
-| 11.2 | ↳ Secret and personal-data handling | 4115–4133 |
-| 11.3 | ↳ File and mutation safety | 4134–4161 |
-| 11.4 | ↳ Browser-extension trust boundary | 4162–4374 |
-| 12 | Privacy, lifecycle, and retention | 4375–4530 |
-| 12.1 | ↳ Data stored locally | 4377–4436 |
-| 12.2 | ↳ Data sent to third parties | 4437–4499 |
-| 12.3 | ↳ User-controlled deletion | 4500–4530 |
-| 13 | Failure behavior and current limitations | 4531–4725 |
-| 13.1 | ↳ Error isolation and reporting | 4533–4560 |
-| 13.2 | ↳ Confirmed limitations | 4561–4725 |
-| 14 | Verification, CI, and release | 4726–4982 |
-| 14.1 | ↳ Offline and live test suites | 4728–4822 |
-| 14.2 | ↳ Continuous integration and publishing | 4823–4965 |
-| 14.3 | ↳ Specification-map verification | 4966–4982 |
-| 15 | References | 4983–5033 |
-| 15.1 | ↳ Primary implementation evidence | 4985–5015 |
-| 15.2 | ↳ User and historical documentation | 5016–5033 |
+| 7.2 | ↳ SQLite schema and invariants | 2506–2594 |
+| 7.3 | ↳ Crate persistence and deletion | 2595–2627 |
+| 7.4 | ↳ Configuration and credential stores | 2628–2698 |
+| 8 | Public interfaces and contracts | 2699–2867 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2701–2766 |
+| 8.2 | ↳ JSON and CSV summary input | 2767–2852 |
+| 8.3 | ↳ URL-opening contract | 2853–2867 |
+| 9 | Authentication and authorization | 2868–2961 |
+| 9.1 | ↳ SoundCloud authentication | 2870–2913 |
+| 9.2 | ↳ Gate action consent | 2914–2944 |
+| 9.3 | ↳ YouTube desktop authorization | 2945–2961 |
+| 10 | External integrations | 2962–4095 |
+| 10.1 | ↳ SoundCloud API and media | 2964–3087 |
+| 10.2 | ↳ Link hubs and download gates | 3088–3306 |
+| 10.2 · block | ↳ ↳ Hypeddit | 3102–3221 |
+| 10.2 · block | ↳ ↳ ToneDen | 3223–3287 |
+| 10.2 · block | ↳ ↳ Other resolvers | 3289–3298 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 3300–3306 |
+| 10.3 | ↳ Browsers and clipboard | 3307–3944 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3945–4050 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 4051–4095 |
+| 11 | Security requirements and threat model | 4096–4376 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4098–4116 |
+| 11.2 | ↳ Secret and personal-data handling | 4117–4135 |
+| 11.3 | ↳ File and mutation safety | 4136–4163 |
+| 11.4 | ↳ Browser-extension trust boundary | 4164–4376 |
+| 12 | Privacy, lifecycle, and retention | 4377–4532 |
+| 12.1 | ↳ Data stored locally | 4379–4438 |
+| 12.2 | ↳ Data sent to third parties | 4439–4501 |
+| 12.3 | ↳ User-controlled deletion | 4502–4532 |
+| 13 | Failure behavior and current limitations | 4533–4727 |
+| 13.1 | ↳ Error isolation and reporting | 4535–4562 |
+| 13.2 | ↳ Confirmed limitations | 4563–4727 |
+| 14 | Verification, CI, and release | 4728–4984 |
+| 14.1 | ↳ Offline and live test suites | 4730–4824 |
+| 14.2 | ↳ Continuous integration and publishing | 4825–4967 |
+| 14.3 | ↳ Specification-map verification | 4968–4984 |
+| 15 | References | 4985–5035 |
+| 15.1 | ↳ Primary implementation evidence | 4987–5017 |
+| 15.2 | ↳ User and historical documentation | 5018–5035 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -2516,7 +2516,9 @@ The default database is `digger.db`. `schema.open_database()` recognizes or crea
 `list_crate_headers()` returns source, title, updated, the `partial` flag
 (through `json_extract`) and `count`, the active occurrences including local
 additions, excluding removed keys and additions already in provider membership. `media_count` gives the
-active local file members of a local playlist. The sidebar never deserializes tracks.
+active local file members of a local playlist. SQLite groups file occurrences
+with removed keys in one pass over the removal list per playlist, preserving
+duplicate positions of active files. The sidebar never deserializes tracks.
 `rename_crate()` sets a title the user chose and marks the record
 `renamed`, so `remember_collection()` keeps it over the provider's title on refresh;
 `upsert_local_files()` writes scanner rows in one transaction.

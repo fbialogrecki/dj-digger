@@ -529,9 +529,13 @@ class Database:
                           json_extract(record_json, '$.provider_id') AS provider_id,
                           COALESCE(json_extract(record_json, '$.provider'), CASE WHEN source LIKE 'local-playlist:%'
                                    THEN 'local' ELSE 'soundcloud' END) AS provider,
-                          (SELECT COUNT(*) FROM local_playlist_items p
-                           WHERE p.source = crates.source AND ('local:' || p.media_id) NOT IN
-                           (SELECT value FROM json_each(crates.record_json, '$.removed_track_keys'))) AS media_count,
+                          (SELECT COALESCE(SUM(n), 0) FROM (
+                               SELECT COUNT(*) AS n FROM (
+                                   SELECT 'local:' || media_id AS key, 0 AS removed
+                                   FROM local_playlist_items WHERE source = crates.source
+                                   UNION ALL SELECT value, 1 FROM json_each(crates.record_json, '$.removed_track_keys')
+                               ) GROUP BY key HAVING MAX(removed) = 0
+                          )) AS media_count,
                           CASE WHEN NOT EXISTS (SELECT 1 FROM local_playlist_soundcloud_items p
                                                 WHERE p.source = crates.source)
                                     AND COALESCE(json_array_length(record_json, '$.removed_track_keys'), 0) = 0

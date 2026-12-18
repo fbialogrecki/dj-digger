@@ -1547,3 +1547,31 @@ def test_rename_can_change_only_letter_case(tmp_path, db):
     new = library.rename(track, 'Song')
     assert new.name == 'Song.wav' and new.read_bytes() == b'old'
     assert db.media(track.local_id)['path'] == str(new)
+
+
+def test_local_header_work_does_not_multiply_members_by_removed_keys(db, tmp_path):
+    ids = [db.register_media(str(tmp_path / f'{i}.wav'), '[1,2]')['id'] for i in range(256)]
+
+    def steps(size):
+        source = 'local-playlist:many'
+        db.save_local_playlist(source, 'Many', ids[:size] * 2, preserve_duplicates=True)
+        db.set_removed_tracks(source, db.crate_generation(source),
+                              ['local:' + key for key in ids[:size // 2]], True)
+        ticks = 0
+
+        def tick():
+            nonlocal ticks
+            ticks += 1
+            return 0
+
+        db._executor.submit(db._conn.set_progress_handler, tick, 100).result()
+        try:
+            header, = db.list_crate_headers()
+        finally:
+            db._executor.submit(db._conn.set_progress_handler, None, 0).result()
+        assert header['media_count'] == header['count'] == size
+        db.delete_crate(source)
+        return ticks
+
+    # Count VM work, not wall time. A fourfold input permits ample margin for sorting.
+    assert steps(256) < 8 * steps(64)
