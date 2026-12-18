@@ -794,3 +794,80 @@ def test_a_status_patch_keeps_the_store_counts_and_a_store_patch_renews_them(app
     model.patch_rows({'c': {'stores': 'traxsource', 'storeNames': 'traxsource'}})
     assert renewed and {s['name']: s['count'] for s in model.stores} == {'bandcamp': 1, 'beatport': 1, 'traxsource': 1}
     assert len(calls) == 2
+
+
+def mixed_rows(rng, count=40):
+    """Rows of several providers in which some tracks repeat at another position."""
+    tracks = {}
+    for i in range(count // 2):
+        provider = rng.choice(['soundcloud', 'spotify', 'youtube', 'tidal', 'local'])
+        local = provider == 'local' or rng.random() < .2
+        tracks[f'k{i}'] = dict(row(f'k{i}', f'Title {i % 7}'), provider=provider, openable=rng.random() < .6,
+                               url=f'https://soundcloud.com/a/t{i}' if provider == 'soundcloud' else f'https://example.com/{i}',
+                               youtubeApi=provider == 'youtube' and rng.random() < .5, media=local and rng.random() < .7,
+                               local=local, analyzable=local and rng.random() < .8, exportable=local and rng.random() < .8,
+                               assigned=rng.random() < .2, storeSearch=rng.random() < .5, storeSaved=rng.random() < .2,
+                               playable=rng.random() < .9, stores=rng.choice(['bandcamp', 'beatport', 'gate', 'no-link']),
+                               status=rng.choice(['new', 'got', 'skip', 'opened', 'played']))
+    keys = list(tracks)
+    return [dict(tracks[rng.choice(keys)], position=i) for i in range(count)]
+
+
+def recounted(model):
+    """The values QML reads, from a model with the same state and nothing cached."""
+    fresh = TrackModel()
+    fresh.rows, fresh.visible, fresh.selected = model.rows, model.visible, model.selected
+    fresh.cursor, fresh.cursor_position, fresh.progress = model.cursor, model.cursor_position, model.progress
+    return [fresh.counts, fresh.selectionKinds, fresh.stores, fresh.cursorRow, fresh.firstSelectedKey]
+
+
+def test_cached_counters_match_a_recount_after_every_change(app):
+    import random
+    rng = random.Random(7)
+    model = TrackModel()
+    model.replace(mixed_rows(rng))
+    fields = ['status', 'media', 'local', 'exportable', 'youtubeApi', 'assigned', 'storeSearch', 'stores']
+    for step in range(600):
+        size = len(model.visible)
+        action = rng.randrange(12)
+        if action < 4 and size:
+            model.select(rng.randrange(size), rng.random() < .4, rng.random() < .3)
+        elif action == 4:
+            rng.choice([model.selectAll, model.invertSelection, model.clearSelection])()
+        elif action == 5:  # often hides selected rows and repeats of selected tracks
+            model.filter(rng.choice(['', 'title 1', 'title', '3']),
+                         rng.choice([{}, {'statuses': ['new', 'skip']}, {'stores': ['Bandcamp']}]))
+        elif action == 6:
+            model.sortBy(rng.choice([1, 2, 6, 12]))
+        elif action in (7, 8) and model.rows:
+            name = rng.choice(fields)
+            value = rng.choice(['new', 'got', 'skip']) if name == 'status' else rng.choice(['beatport', 'gate']) \
+                if name == 'stores' else rng.random() < .5
+            model.patch_rows({rng.choice(model.rows)['key']: {name: value}})
+        elif action == 9:  # a refresh with the same tracks, some of them changed
+            model.update_rows([dict(r, status=rng.choice(['new', 'got'])) if rng.random() < .2 else dict(r) for r in model.rows])
+        elif action == 10:
+            model.replace(mixed_rows(rng, rng.choice([0, 12, 40])) if rng.random() < .2 else [dict(r) for r in model.rows])
+        else:
+            model._changed(stores=True)  # a language change
+        reads = [model.counts, model.selectionKinds, model.stores, model.cursorRow, model.firstSelectedKey]
+        assert reads == recounted(model), (step, action)
+
+
+def test_a_click_reads_the_rows_fewer_times(app):
+    class Passes(list):
+        def __iter__(self):
+            passes.append(1)
+            return super().__iter__()
+    import random
+    model = TrackModel()
+    model.replace(mixed_rows(random.Random(3), 1000))
+    model.rows, model.visible = Passes(model.rows), Passes(model.visible)
+    passes = []
+    model.counts, model.selectionKinds
+    for index in range(5):
+        passes.clear()
+        model.select(index * 7, index % 2 == 1, False)
+        model.counts, model.selectionKinds, model.firstSelectedKey, model.cursorRow
+        # The flipped rows, the first selected key, the keyboard row, the picked rows and the selected keys.
+        assert len(passes) <= 5, passes
