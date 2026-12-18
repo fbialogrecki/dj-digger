@@ -1,0 +1,24 @@
+Playlist provider marks: provider-spotify.svg, provider-youtube.svg,
+provider-youtube_music.svg, provider-tidal.svg
+
+Source: path data unchanged from Simple Icons 16.41.0 (slugs spotify, youtube,
+youtubemusic, tidal), https://simpleicons.org, released under CC0 1.0. The
+store-*.svg marks, including store-soundcloud.svg (the current 7-bar
+Cloudmark), come from the same collection.
+
+Spotify, YouTube, YouTube Music and TIDAL are trademarks of their owners. The
+marks only identify where a playlist came from; they do not imply endorsement
+by or affiliation with those services.
+
+Each file is one alpha-only path on a 24 x 24 canvas with the inner details
+knocked out, meant to be tinted. Brand rules checked on 2026-12-18:
+- Spotify: green #1ED760 only on black or white; otherwise black or white.
+  Icon at least 21 px. https://developer.spotify.com/documentation/design
+- YouTube: no custom colours (red #FF0033 with a white triangle, #212121 or
+  white with the triangle knocked out). Data API icon at least 12 px high.
+  https://developers.google.com/youtube/terms/branding-guidelines
+  https://brand.youtube/youtube-icon
+- TIDAL: black on light, white on dark; at least 13 px high; the word TIDAL
+  must appear with the diamond. https://developer.tidal.com/documentation/guidelines/guidelines-design-guidelines
+- YouTube Music: no public guideline found; follow the YouTube rules.
+Never stretch, rotate, outline or shadow a mark.

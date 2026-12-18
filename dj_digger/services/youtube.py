@@ -230,9 +230,22 @@ class YouTubeSession:
             known = {track.key for track in tracks}
             additions = [t for t in record.tracks if t.key not in known]
             if any(t.youtube_api for t in additions):
-                lookup = {t.key: t for _, group in self._lists.values() for t in group}
-                additions = [replace(lookup[t.key], local_path=files.get(t.key)) if t.key in lookup else t
-                             for t in additions]
+                lookup = {(t.key, t.provider): t for _, group in self._lists.values() for t in group}
+                for index, track in enumerate(additions):
+                    if not track.youtube_api:
+                        continue
+                    video = lookup.get((track.key, track.provider))
+                    if not video:
+                        # The same video may now be loaded only in the other mode.
+                        music = track.provider == "youtube_music"
+                        other = "youtube" if music else "youtube_music"
+                        video = lookup.get((track.key, other))
+                        if not video:
+                            continue
+                        host = _MUSIC if music else "www.youtube.com"
+                        url = urlsplit(video.permalink_url)._replace(netloc=host).geturl()
+                        video = replace(video, provider=track.provider, permalink_url=url, extra_links=[])
+                    additions[index] = replace(video, local_path=files.get(track.key))
             return replace(record, title=record.title if record.renamed else title, tracks=tracks + additions)
 
     def refresh(self, db, source, *, cancel=None, progress=None):

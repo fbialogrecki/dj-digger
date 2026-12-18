@@ -684,7 +684,9 @@ async function players(statusOnly = false, senderId) {
   return results.filter(p => p.state);
 }
 async function browserPlaying(request) {
-  if (desktop?.playing) return null;
+  // A popup message can wake the worker before the relay replays player.state.
+  // An offline event or native disconnect clears this session snapshot.
+  if (desktop?.playing ?? (await api.storage.session.get("djdPlayer")).djdPlayer?.playing) return null;
   const candidates = await players();
   const { djdLastTab } = await api.storage.session.get("djdLastTab");
   candidates.sort((a, b) => Number(b.state.playing) - Number(a.state.playing) ||

@@ -19,6 +19,7 @@ from .volumes import valid_binding
 
 LOGGER = logging.getLogger(__name__)
 
+DEFAULT_BPM_RANGE = (60.0, 200.0)
 DEFAULT_NAME = "Music Listener"
 # ``gates`` submits this address to third-party download gates automatically, so
 # the default must not be deliverable to anybody. RFC 2606 reserves .invalid for
@@ -52,6 +53,8 @@ PERSISTED_FIELDS = (
     "artwork_crop",
     "nyp_price",
     "cart_version",
+    "store_search",
+    "unshare",
     "onboarded",
     "name_asked",
     "playlist_sync",
@@ -63,6 +66,7 @@ PERSISTED_FIELDS = (
 # What a Bandcamp "name your price" item goes into the cart at: its minimum, or the price the
 # artist suggests (owner's decision 2026-10-07: minimum unless changed in Settings).
 NYP_PRICES = ("minimum", "suggested")
+STORE_SEARCH_MODES = UNSHARE_MODES = ("ask", "always", "never")
 CART_VERSIONS = ("extended", "original")
 # The CLI's --log-level choices and the desktop's saved Diagnostics level.
 LOG_LEVELS = ["CRITICAL", "ERROR", "WARNING", "INFO", "DEBUG"]
@@ -133,8 +137,7 @@ class AppConfig:
         # Playback level shared by every player; mute is not kept.
         self.volume: float = 0.8
         self.mutual_pause = True
-        self.analysis_bpm_min = 60.0
-        self.analysis_bpm_max = 200.0
+        self.analysis_bpm_min, self.analysis_bpm_max = DEFAULT_BPM_RANGE
         self.ask_before_analysis = True
         # Decks the last audio export was for, in deck order; the export format follows from them.
         self.export_decks: list[str] = list(DEFAULT_DECKS)
@@ -142,6 +145,8 @@ class AppConfig:
         self.default_artwork: str = ""
         self.artwork_crop = 0.5
         self.nyp_price: str = NYP_PRICES[0]
+        self.store_search = "ask"
+        self.unshare = "ask"
         self.cart_version: str = CART_VERSIONS[0]
         # True when there was no config file to read, i.e. this is the first
         # launch. The desktop uses it to ask for the settings before anything needs
@@ -210,6 +215,10 @@ class AppConfig:
                     self.artwork_crop = crop
                 if raw.get("nyp_price") in NYP_PRICES:
                     self.nyp_price = raw["nyp_price"]
+                mode = raw.get("store_search")
+                self.store_search = mode if mode in STORE_SEARCH_MODES else "ask"
+                mode = raw.get("unshare")
+                self.unshare = mode if mode in UNSHARE_MODES else "ask"
                 cart_version = raw.get("cart_version")
                 self.cart_version = cart_version if cart_version in CART_VERSIONS else CART_VERSIONS[0]
                 mode = raw.get("playlist_sync")
@@ -231,6 +240,8 @@ class AppConfig:
             LOGGER.warning("Could not load config from %s: %s", self.path, exc)
 
     def save(self) -> bool:
+        if self.store_search not in STORE_SEARCH_MODES or self.unshare not in UNSHARE_MODES:
+            return False
         if not valid_bpm_range(self.analysis_bpm_min, self.analysis_bpm_max) or type(self.ask_before_analysis) is not bool:
             return False
         payload = {name: getattr(self, name) for name in PERSISTED_FIELDS}
