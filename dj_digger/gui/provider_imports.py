@@ -1,9 +1,10 @@
 """Non-SoundCloud commands for the desktop orchestration thread."""
 
 import csv
+import os
+import re
 from pathlib import Path
-from urllib.parse import urlsplit
-from urllib.request import url2pathname
+from urllib.parse import unquote, urlsplit
 
 from .. import browser, links
 from ..models import REMOTE_PROVIDERS, Track
@@ -19,20 +20,26 @@ from ..services.youtube import YouTubeError, playlist_reference, video_identity
 
 
 def csv_path(value):
-    if not isinstance(value, str):
+    if not isinstance(value, str) or not value.isprintable():
         raise PlaylistCsvError("file")
-    try:
-        if value.lower().startswith("file:"):
-            parts = urlsplit(value)
-            if parts.netloc not in {"", "localhost"} or parts.query or parts.fragment:
-                raise PlaylistCsvError("file")
-            value = url2pathname(parts.path)
-        if (not Path(value).is_absolute() or value.startswith(("//", "\\\\"))
-                or not value.isprintable()):
+    if value.lower().startswith("file:"):
+        # Decode the path only. url2pathname can reinterpret a leading // as an authority.
+        if re.search(r"[\s?#\\]|%(?![0-9a-f]{2})|%2f|%5c", value, re.I):
             raise PlaylistCsvError("file")
-        return Path(value)
-    except ValueError:
-        raise PlaylistCsvError("file") from None
+        try:
+            parts = urlsplit(value)
+            value = unquote(parts.path, errors="strict")
+        except ValueError:
+            raise PlaylistCsvError("file") from None
+        if parts.netloc not in {"", "localhost"} or not value.startswith("/"):
+            raise PlaylistCsvError("file")
+        if os.name == "nt" and re.match(r"/[A-Za-z]:/", value):
+            value = value[1:]
+    path = Path(value)
+    if (not value.isprintable() or value.replace("\\", "/").startswith("//")
+            or not path.is_absolute()):
+        raise PlaylistCsvError("file")
+    return path
 
 
 # Hosts whose playlist links the desktop routes itself; anything else is not a provider link.

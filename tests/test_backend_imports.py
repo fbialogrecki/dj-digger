@@ -21,11 +21,26 @@ def dispatch(worker, action, **values):
     asyncio.run_coroutine_threadsafe(worker.dispatch(action, values), worker.loop).result(timeout=5)
 
 
-@pytest.mark.parametrize("path", ["relative.csv", "file://evil/share/file.csv", "file:///a%00.csv",
-                                  "https://evil/file.csv", "file:////evil/share/foo.csv", None])
+@pytest.mark.parametrize("path", [
+    None, "relative.csv", "https://evil/file.csv", "//evil/share/foo.csv", r"\\evil\share\foo.csv",
+    "file://evil/share/file.csv", "file:////evil/share/foo.csv", "file://///evil/share/foo.csv",
+    "file://////evil/share/foo.csv", "file://localhost//evil/share/foo.csv",
+    "file:///%2Fevil/share/foo.csv", "file:///%5cevil/share/foo.csv", r"file:///\evil/share/foo.csv",
+    "file:///a%00.csv", "file:///a%ff.csv", "file:///a%2.csv", "file://[bad/foo.csv",
+    "file://local\nhost/foo.csv", "file:///a\tb.csv", "file:///a.csv ", "file:relative.csv",
+    "file:///a.csv?redirect=https://evil/", "file:///a.csv#x", "file:///a.csv?", "file:///a.csv#",
+])
 def test_local_files_only(path):
-    with pytest.raises(PlaylistCsvError, match="file"):
+    with pytest.raises(PlaylistCsvError) as error:
         csv_path(path)
+    assert error.value.args == ("file", 0)
+
+
+def test_local_csv_filename_decodes_once(tmp_path):
+    path = tmp_path / "ż & #%20.csv"
+    assert csv_path(str(path)) == path
+    assert csv_path(path.as_uri()) == path
+    assert csv_path(path.as_uri().replace("file:///", "file://localhost/")) == path
 
 
 def test_csv_routes_progress_and_explicit_replacement(backend, tmp_path, monkeypatch):  # noqa: F811
