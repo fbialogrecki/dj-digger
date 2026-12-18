@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-04 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->4725<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->4756<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -53,68 +53,68 @@ text is never promoted into the map.
 | 2 | Product purpose and execution modes | 163–218 |
 | 2.1 | ↳ Problem and product boundary | 165–185 |
 | 2.2 | ↳ Execution modes | 186–218 |
-| 3 | User-visible capabilities | 219–1950 |
+| 3 | User-visible capabilities | 219–1981 |
 | 3.1 | ↳ Track collection | 221–253 |
 | 3.2 | ↳ Link classification and exports | 254–274 |
 | 3.3 | ↳ Track statuses | 275–304 |
-| 3.4 | ↳ Audio preview | 305–520 |
-| 3.5 | ↳ Downloads and local-file matching | 521–700 |
-| 3.6 | ↳ Store purchase assistance | 701–880 |
-| 3.7 | ↳ Local library, analysis and audio export | 881–1187 |
-| 3.8 | ↳ Qt Quick desktop | 1188–1950 |
-| 4 | System context and data flow | 1951–1997 |
-| 4.1 | ↳ Context diagram | 1953–1979 |
-| 4.2 | ↳ Collection-to-library flow | 1980–1997 |
-| 5 | Repository layout and component ownership | 1998–2092 |
-| 5.1 | ↳ Entry, orchestration, and models | 2000–2011 |
-| 5.2 | ↳ Network and external-system adapters | 2012–2045 |
-| 5.3 | ↳ Persistence, local media, and UI | 2046–2092 |
-| 6 | Runtime architecture and environments | 2093–2332 |
-| 6.1 | ↳ Runtime and dependencies | 2095–2123 |
-| 6.2 | ↳ Concurrency and lifecycle | 2124–2279 |
-| 6.3 | ↳ Local paths and environment variables | 2280–2332 |
-| 7 | Data model and persistence | 2333–2563 |
-| 7.1 | ↳ Domain objects and identity | 2335–2372 |
-| 7.2 | ↳ SQLite schema and invariants | 2373–2459 |
-| 7.3 | ↳ Crate persistence and deletion | 2460–2492 |
-| 7.4 | ↳ Configuration and credential stores | 2493–2563 |
-| 8 | Public interfaces and contracts | 2564–2732 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2566–2631 |
-| 8.2 | ↳ JSON and CSV summary input | 2632–2717 |
-| 8.3 | ↳ URL-opening contract | 2718–2732 |
-| 9 | Authentication and authorization | 2733–2826 |
-| 9.1 | ↳ SoundCloud authentication | 2735–2778 |
-| 9.2 | ↳ Gate action consent | 2779–2809 |
-| 9.3 | ↳ YouTube desktop authorization | 2810–2826 |
-| 10 | External integrations | 2827–3825 |
-| 10.1 | ↳ SoundCloud API and media | 2829–2905 |
-| 10.2 | ↳ Link hubs and download gates | 2906–3118 |
-| 10.2 · block | ↳ ↳ Hypeddit | 2920–3033 |
-| 10.2 · block | ↳ ↳ ToneDen | 3035–3099 |
-| 10.2 · block | ↳ ↳ Other resolvers | 3101–3110 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 3112–3118 |
-| 10.3 | ↳ Browsers and clipboard | 3119–3682 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3683–3784 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 3785–3825 |
-| 11 | Security requirements and threat model | 3826–4106 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3828–3846 |
-| 11.2 | ↳ Secret and personal-data handling | 3847–3865 |
-| 11.3 | ↳ File and mutation safety | 3866–3893 |
-| 11.4 | ↳ Browser-extension trust boundary | 3894–4106 |
-| 12 | Privacy, lifecycle, and retention | 4107–4243 |
-| 12.1 | ↳ Data stored locally | 4109–4167 |
-| 12.2 | ↳ Data sent to third parties | 4168–4220 |
-| 12.3 | ↳ User-controlled deletion | 4221–4243 |
-| 13 | Failure behavior and current limitations | 4244–4438 |
-| 13.1 | ↳ Error isolation and reporting | 4246–4273 |
-| 13.2 | ↳ Confirmed limitations | 4274–4438 |
-| 14 | Verification, CI, and release | 4439–4686 |
-| 14.1 | ↳ Offline and live test suites | 4441–4526 |
-| 14.2 | ↳ Continuous integration and publishing | 4527–4669 |
-| 14.3 | ↳ Specification-map verification | 4670–4686 |
-| 15 | References | 4687–4725 |
-| 15.1 | ↳ Primary implementation evidence | 4689–4710 |
-| 15.2 | ↳ User and historical documentation | 4711–4725 |
+| 3.4 | ↳ Audio preview | 305–527 |
+| 3.5 | ↳ Downloads and local-file matching | 528–707 |
+| 3.6 | ↳ Store purchase assistance | 708–887 |
+| 3.7 | ↳ Local library, analysis and audio export | 888–1218 |
+| 3.8 | ↳ Qt Quick desktop | 1219–1981 |
+| 4 | System context and data flow | 1982–2028 |
+| 4.1 | ↳ Context diagram | 1984–2010 |
+| 4.2 | ↳ Collection-to-library flow | 2011–2028 |
+| 5 | Repository layout and component ownership | 2029–2123 |
+| 5.1 | ↳ Entry, orchestration, and models | 2031–2042 |
+| 5.2 | ↳ Network and external-system adapters | 2043–2076 |
+| 5.3 | ↳ Persistence, local media, and UI | 2077–2123 |
+| 6 | Runtime architecture and environments | 2124–2363 |
+| 6.1 | ↳ Runtime and dependencies | 2126–2154 |
+| 6.2 | ↳ Concurrency and lifecycle | 2155–2310 |
+| 6.3 | ↳ Local paths and environment variables | 2311–2363 |
+| 7 | Data model and persistence | 2364–2594 |
+| 7.1 | ↳ Domain objects and identity | 2366–2403 |
+| 7.2 | ↳ SQLite schema and invariants | 2404–2490 |
+| 7.3 | ↳ Crate persistence and deletion | 2491–2523 |
+| 7.4 | ↳ Configuration and credential stores | 2524–2594 |
+| 8 | Public interfaces and contracts | 2595–2763 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2597–2662 |
+| 8.2 | ↳ JSON and CSV summary input | 2663–2748 |
+| 8.3 | ↳ URL-opening contract | 2749–2763 |
+| 9 | Authentication and authorization | 2764–2857 |
+| 9.1 | ↳ SoundCloud authentication | 2766–2809 |
+| 9.2 | ↳ Gate action consent | 2810–2840 |
+| 9.3 | ↳ YouTube desktop authorization | 2841–2857 |
+| 10 | External integrations | 2858–3856 |
+| 10.1 | ↳ SoundCloud API and media | 2860–2936 |
+| 10.2 | ↳ Link hubs and download gates | 2937–3149 |
+| 10.2 · block | ↳ ↳ Hypeddit | 2951–3064 |
+| 10.2 · block | ↳ ↳ ToneDen | 3066–3130 |
+| 10.2 · block | ↳ ↳ Other resolvers | 3132–3141 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 3143–3149 |
+| 10.3 | ↳ Browsers and clipboard | 3150–3713 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3714–3815 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 3816–3856 |
+| 11 | Security requirements and threat model | 3857–4137 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3859–3877 |
+| 11.2 | ↳ Secret and personal-data handling | 3878–3896 |
+| 11.3 | ↳ File and mutation safety | 3897–3924 |
+| 11.4 | ↳ Browser-extension trust boundary | 3925–4137 |
+| 12 | Privacy, lifecycle, and retention | 4138–4274 |
+| 12.1 | ↳ Data stored locally | 4140–4198 |
+| 12.2 | ↳ Data sent to third parties | 4199–4251 |
+| 12.3 | ↳ User-controlled deletion | 4252–4274 |
+| 13 | Failure behavior and current limitations | 4275–4469 |
+| 13.1 | ↳ Error isolation and reporting | 4277–4304 |
+| 13.2 | ↳ Confirmed limitations | 4305–4469 |
+| 14 | Verification, CI, and release | 4470–4717 |
+| 14.1 | ↳ Offline and live test suites | 4472–4557 |
+| 14.2 | ↳ Continuous integration and publishing | 4558–4700 |
+| 14.3 | ↳ Specification-map verification | 4701–4717 |
+| 15 | References | 4718–4756 |
+| 15.1 | ↳ Primary implementation evidence | 4720–4741 |
+| 15.2 | ↳ User and historical documentation | 4742–4756 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -490,9 +490,16 @@ If it changed, the backend closes the obsolete source and prepares that
 occurrence once more outside the lock, unless superseded. A second change
 cancels a direct play or makes that occurrence unavailable during a step.
 Changing the binding does not interrupt an already loaded file.
-A step skips failed source preparations once per occurrence
-in the requested direction, emitting `queueUnavailable` with key and source
-row number. It stops at the boundary without wrapping. A successful step while
+A step skips failed source preparations once per occurrence in the requested
+direction, emitting `queueUnavailable` with `key` and one-based source
+`position`. For consecutive non-SoundCloud occurrences without a current
+local or preview file the backend signals `playLoading` for the first,
+checks each binding without starting playback attempts and yields during
+the scan so Stop or replacement can supersede it. One or two such occurrences
+retain individual notices. For three or more, one `queueUnavailable` carries
+the first occurrence's `key` and `position` in traversal order and integer
+`count` including duplicates. A superseded scan emits no pending notice.
+A step stops at the boundary without wrapping. A successful step while
 the original view remains open emits `queueAdvanced` with the source, view
 generation and both occurrences' keys and source row numbers. Stop discards
 the queue. While a saved playlist occurrence is loaded and eligible for Skip,
@@ -1144,20 +1151,44 @@ preparation, temporary-original preservation, installation, database commit and
 cleanup. Installation uses platform-exclusive rename rather than overwriting
 foreign files. Symbolic/hard links and playback leases prevent replacement.
 Cancellation is cooperative during preparation and between files; commit settles
-without interruption. Startup recovery compares content hashes, completes or
+without interruption. On cooperative cancellation before the prepared checkpoint,
+the active exporter can discard its own verified output and close the replacement
+journal when staging is empty, without starting replacement. A cancelled
+or failed byte-for-byte copy can remove its partial write after checking the exclusively
+created file identity and hash of the bytes written. Unknown outputs or neighbours
+are preserved. Startup recovery compares content hashes, completes or
 restores unambiguous states and preserves ambiguous ones. Replacement checks
 the reviewed parent directory, refuses symlinks, reparse points and multiply
 linked files, and preserves the saved original when a different file occupies
 the old source path. New replacement journals identify the directory and both
-renamed files by device and inode. Older records retain path and hash checks.
+renamed files by device and inode. On rollback, a verified original can acquire a
+new ctime. Recovery reconciles its signature and matching analysis and local
+waveform without changing the media ID, links or manual metadata, including
+after a second interruption following restoration of the original name.
+Older hash-only records retain path and hash checks without rebinding signatures.
 Commit and recovery recheck both hashes before updating media and recheck
 file identities and signatures before removing the saved original. Successful replacement
-leaves no lasting backup. Directory fsync is used where supported; this is not a
+leaves no lasting backup. Before marking a replacement done, the exporter and
+recovery remove only a verified operation-specific scratch directory. A remaining
+staged output is removable on rollback only as its sole entry with the recorded
+identity, signature and SHA-256. Unverified contents (including output interrupted
+before the prepared checkpoint) stay on disk with a recovery diagnostic and an
+open journal. Legacy and caller-supplied staging paths are left alone. An
+interruption before journalling the directory can leave an empty directory.
+Directory fsync is used where supported; this is not a
 cross-filesystem transaction or guarantee against storage power loss. New-folder
 exports keep partial results and a complete report; `ctrl+u` resumes the most
 recent unfinished operation from the application's trusted SQLite journal. Copy exports store the
 reviewed plan once and checkpoint each file separately. Its SHA-256 is recorded before
-exclusive installation. Registration of the published copy and its completed checkpoint
+exclusive installation. After that checkpoint, cancellation leaves the verified
+staged copy resumable even without the source. New prepared records also identify
+the staging directory and file signature. Initial publication and resume check
+the staged hash and regular single-link file, and recheck the published output.
+Legacy checkpoints without identity use path and hash checks. Missing legacy
+staging files can be prepared again from the source. Copy cleanup removes only
+empty verified scratch directories and preserves other entries. A crash before
+the prepared checkpoint can leave untracked staging data.
+Registration of the published copy and its completed checkpoint
 share one transaction. Resume verifies existing outputs, retains conflicting files and
 requires the exact recorded export folder, including legacy UUID-named folders,
 to be present. Directory checks reject symlink and Windows reparse components.

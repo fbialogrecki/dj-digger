@@ -2806,6 +2806,32 @@ class Backend(ProviderImports, StoreSearch):
             return
         await self.start_queue(queue)
 
+    async def skip_metadata_gap(self, queue, direction, generation):
+        # Only metadata with no possible stream or current file can bypass preparation.
+        if self.prepared:
+            stale, self.prepared = self.prepared, None
+            await self.io(stale.close)
+        notices = []
+        count = 0
+        while queue and generation == self.play_generation and not self.closing:
+            position, track = queue.current
+            if track.provider == 'soundcloud' or self.playable(track).local_path:
+                break
+            if count < 2:
+                notices.append(dict(key=track.key, position=position))
+            count += 1
+            queue = queue.step(direction)
+            # A timer also gives other threads time to submit Stop or replacement.
+            if count == 3 or count % 256 == 0:
+                await asyncio.sleep(.001)
+        if generation == self.play_generation and not self.closing:
+            if count >= 3:
+                self.send('queueUnavailable', dict(notices[0], count=count))
+            else:
+                for notice in notices:
+                    self.send('queueUnavailable', notice)
+        return queue
+
     async def start_queue(self, queue, direction=0, *, stop_at_end=False):
         self.play_generation += 1
         generation = self.play_generation
@@ -2817,9 +2843,13 @@ class Backend(ProviderImports, StoreSearch):
         try:
             while queue and generation == self.play_generation and not self.closing:
                 position, original = queue.current
-                track = self.playable(deepcopy(original))
+                track = self.playable(original)
                 self.send('playLoading', {'key': track.key})
                 self.publish_media()
+                if direction and track.provider != 'soundcloud' and not track.local_path:
+                    queue = await self.skip_metadata_gap(queue, direction, generation)
+                    continue
+                track = deepcopy(track)
                 source = 'local' if track.local_path else 'soundcloud'
                 attempt = self.playback_requested(source)
                 prepared, self.prepared = self.prepared, None
