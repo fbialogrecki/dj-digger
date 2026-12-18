@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-04 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.5.2 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->4258<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->4262<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -86,7 +86,7 @@ text is never promoted into the map.
 | 9.1 | ↳ SoundCloud authentication | 2410–2453 |
 | 9.2 | ↳ Gate action consent | 2454–2484 |
 | 9.3 | ↳ YouTube desktop authorization | 2485–2501 |
-| 10 | External integrations | 2502–3393 |
+| 10 | External integrations | 2502–3397 |
 | 10.1 | ↳ SoundCloud API and media | 2504–2572 |
 | 10.2 | ↳ Link hubs and download gates | 2573–2785 |
 | 10.2 · block | ↳ ↳ Hypeddit | 2587–2700 |
@@ -95,26 +95,26 @@ text is never promoted into the map.
 | 10.2 · block | ↳ ↳ Network-write boundary | 2779–2785 |
 | 10.3 | ↳ Browsers and clipboard | 2786–3263 |
 | 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3264–3356 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 3357–3393 |
-| 11 | Security requirements and threat model | 3394–3673 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3396–3414 |
-| 11.2 | ↳ Secret and personal-data handling | 3415–3433 |
-| 11.3 | ↳ File and mutation safety | 3434–3461 |
-| 11.4 | ↳ Browser-extension trust boundary | 3462–3673 |
-| 12 | Privacy, lifecycle, and retention | 3674–3797 |
-| 12.1 | ↳ Data stored locally | 3676–3734 |
-| 12.2 | ↳ Data sent to third parties | 3735–3778 |
-| 12.3 | ↳ User-controlled deletion | 3779–3797 |
-| 13 | Failure behavior and current limitations | 3798–3992 |
-| 13.1 | ↳ Error isolation and reporting | 3800–3827 |
-| 13.2 | ↳ Confirmed limitations | 3828–3992 |
-| 14 | Verification, CI, and release | 3993–4219 |
-| 14.1 | ↳ Offline and live test suites | 3995–4059 |
-| 14.2 | ↳ Continuous integration and publishing | 4060–4202 |
-| 14.3 | ↳ Specification-map verification | 4203–4219 |
-| 15 | References | 4220–4258 |
-| 15.1 | ↳ Primary implementation evidence | 4222–4243 |
-| 15.2 | ↳ User and historical documentation | 4244–4258 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 3357–3397 |
+| 11 | Security requirements and threat model | 3398–3677 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3400–3418 |
+| 11.2 | ↳ Secret and personal-data handling | 3419–3437 |
+| 11.3 | ↳ File and mutation safety | 3438–3465 |
+| 11.4 | ↳ Browser-extension trust boundary | 3466–3677 |
+| 12 | Privacy, lifecycle, and retention | 3678–3801 |
+| 12.1 | ↳ Data stored locally | 3680–3738 |
+| 12.2 | ↳ Data sent to third parties | 3739–3782 |
+| 12.3 | ↳ User-controlled deletion | 3783–3801 |
+| 13 | Failure behavior and current limitations | 3802–3996 |
+| 13.1 | ↳ Error isolation and reporting | 3804–3831 |
+| 13.2 | ↳ Confirmed limitations | 3832–3996 |
+| 14 | Verification, CI, and release | 3997–4223 |
+| 14.1 | ↳ Offline and live test suites | 3999–4063 |
+| 14.2 | ↳ Continuous integration and publishing | 4064–4206 |
+| 14.3 | ↳ Specification-map verification | 4207–4223 |
+| 15 | References | 4224–4262 |
+| 15.1 | ↳ Primary implementation evidence | 4226–4247 |
+| 15.2 | ↳ User and historical documentation | 4248–4262 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -3386,6 +3386,10 @@ membership, titles and links are excluded. The local decision key is
 `youtube:api:` plus the SHA-256 digest of the video ID. Local playlist
 additions store only provider and opaque identity. `overlay` combines fresh
 repository records with session metadata and current local file assignments.
+An addition keeps its original provider and watch domain when a video is
+available only through the other mode. Description links stay in YouTube
+mode. Store discovery rejects manual decisions for API keys at the service
+boundary, including metadata supplied alongside CSV tracks.
 Reopening after restart requires explicit authorization and refresh to restore
 the API metadata.
 

@@ -63,7 +63,7 @@ def apply_decisions(tracks, decisions):
 
 
 def decide(db, key, store, candidate, *, expected=..., current=None):
-    if not key or store not in PAGES:
+    if not isinstance(key, str) or not key or key.startswith("youtube:api:") or store not in PAGES:
         raise ValueError
     items = [] if candidate is None else [asdict(_validated(store, candidate))]
     return db.save_store_decision(key, store, "manual" if items else "rejected", items, time.time(),
