@@ -47,6 +47,7 @@ const description =
             <li>Playlist e set, like, repost, profili di artisti e singoli brani</li>
             <li>L'importazione riempie la tabella a blocchi e viene salvata quando è arrivato tutto</li>
             <li>Accedi a SoundCloud per leggere le tue playlist private</li>
+            <li>Playlist di Spotify, TIDAL, YouTube e YouTube Music da un file CSV che hai esportato, letto sul tuo computer senza accesso, fino a 8 MiB e 20.000 brani</li>
             <li>Aggiornando una playlist, i brani nuovi finiscono in cima, segnati <code>Nuovo</code></li>
           </ul>
         </div>
@@ -61,7 +62,7 @@ const description =
   </Track>
 
   <Track id="audition" title="Ascolta" heading="Un'anteprima su una forma d'onda che sente la cassa">
-    <p class="lede">Ascolta l'anteprima da SoundCloud, o il file su disco quando ce l'hai.</p>
+    <p class="lede">Ascolta l'anteprima da SoundCloud, o il file su disco quando ce l'hai. I brani delle playlist CSV suonano solo da un file che colleghi.</p>
     <Loop />
     <ul class="ticks">
       <li>Salta nel brano dalla forma d'onda; il brano successivo viene preparato in anticipo</li>
@@ -73,14 +74,14 @@ const description =
   </Track>
 
   <Track id="decide" title="Decidi" heading="Crate che ricordano cosa hai e cosa hai scartato">
-    <p class="lede">Ce l'ho, saltato, ascoltato e aperto: ogni brano conserva il suo stato.</p>
+    <p class="lede">Ogni brano conserva il suo stato: ce l'ho, ascoltato e aperto lo seguono in ogni playlist, saltato resta nella playlist in cui l'hai segnato.</p>
     <Shot
       src={decisions}
       full={decisionsWindow}
       alt="La tabella dei brani con il filtro di stato aperto, che offre «Tutti gli stati», «Non gestiti», «Nuovo», «Aperti», «Posseduti» e «Saltati». La colonna Stato riporta «Ce l'ho», «Ce l'ho», «Ascoltato», «Ce l'ho», «Aperto» e «Nuovo» accanto a Nightglass, Coral Engine, Sable Fern, Tidewell, Ostra Lumen e Pale Circuit; sopra la tabella, i filtri degli store come Bandcamp 4 e Beatport 3."
     />
     <ul class="ticks">
-      <li>Scansiona le tue cartelle musicali: una corrispondenza sicura di artista e titolo viene segnata come posseduta e suona dal disco</li>
+      <li>Scansiona le tue cartelle musicali: una corrispondenza sicura di artista e titolo viene segnata come posseduta e suona dal disco; puoi anche scegliere a mano il file di un brano</li>
       <li><kbd>H</kbd> mostra solo i brani ancora da gestire, e poi di nuovo tutti</li>
       <li>Filtra per stato, store, genere e altro</li>
     </ul>
@@ -96,6 +97,13 @@ const description =
         Traxsource, Juno Download, Apple, negozi di dischi, gate di download e download gratuiti da
         SoundCloud. Un link che si rivela un elenco di negozi viene aperto, e i link Bandcamp e Beatport che contiene
         finiscono sul brano.
+      </p>
+      <p class="copy">
+        Nessun link a uno store? «Cerca negli store» nel menu del brano, o la ricerca che l'app propone dopo
+        un'importazione, cerca il brano su Bandcamp e Beatport tramite l'estensione nel tuo browser e legge solo i
+        risultati. Una corrispondenza chiara finisce sul brano, tra quelle simili scegli tu e puoi rifiutarne qualsiasi,
+        e un CAPTCHA o un blocco ferma quello store. Mentre esamini i risultati, l'app carica le copertine direttamente
+        dai server di immagini degli store, senza cookie.
       </p>
       <p class="manual"><strong>Resta a te</strong> Quale link aprire: <kbd>O</kbd> o <kbd>Invio</kbd> apre nel browser i link dei brani selezionati.</p>
       <Shot
@@ -144,8 +152,8 @@ const description =
       <h3>La tua libreria locale</h3>
       <p class="copy">
         Sfoglia le cartelle accanto alle tue playlist e crea da esse playlist locali. BPM e tonalità vengono stimati sul
-        tuo computer e si possono correggere a mano; l'analisi non scrive mai tag audio né dati rekordbox. WAV, AIFF,
-        FLAC, MP3, AAC e M4A.
+        tuo computer, nell'intervallo di BPM che imposti e in notazione Camelot o classica, e si possono correggere a
+        mano; l'analisi non scrive mai tag audio né dati rekordbox. WAV, AIFF, FLAC, MP3, AAC e M4A.
       </p>
       <p class="copy"><a href="/guides/organize-downloaded-dj-tracks/" hreflang="en">Come organizzare le tracce scaricate per i tuoi set (in inglese)</a></p>
       <Shot
@@ -161,7 +169,8 @@ const description =
         Spunta i deck su cui i file devono suonare e l'app sceglie il formato migliore che leggono tutti: FLAC se ogni
         deck scelto lo legge, altrimenti WAV, alla profondità di bit e frequenza di campionamento più alte che hanno in
         comune. I file che i deck già riproducono vengono copiati così come sono; solo gli altri vengono convertiti, in
-        una nuova cartella.
+        una nuova cartella con il nome della playlist o della cartella. «Riprendi esportazione interrotta…» completa
+        un'esportazione rimasta a metà.
       </p>
       <p class="manual"><strong>Dove si ferma</strong> Le regole vengono dal manuale di ogni deck: è compatibilità dei file audio, non un test sull'hardware né un'esportazione rekordbox. Non fa mai upsampling e non formatta mai un drive.</p>
       <p class="copy"><a href="/guides/flac-vs-wav-for-djs/" hreflang="en">Come scegliere tra FLAC e WAV per i tuoi lettori (in inglese)</a></p>

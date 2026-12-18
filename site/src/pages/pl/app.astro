@@ -47,6 +47,7 @@ const description =
             <li>Playlisty i sety, polubienia, reposty, profile wykonawców i pojedyncze utwory</li>
             <li>Import wypełnia tabelę partia po partii i zapisuje się, gdy dotrze całość</li>
             <li>Zaloguj się do SoundCloud, by czytać swoje prywatne playlisty</li>
+            <li>Playlisty Spotify, TIDAL, YouTube i YouTube Music z wyeksportowanego pliku CSV, czytane na Twoim komputerze bez logowania, do 8 MiB i 20 000 utworów</li>
             <li>Odświeżona playlista pokazuje na górze to, co doszło, ze statusem <code>Nowy</code></li>
           </ul>
         </div>
@@ -61,7 +62,7 @@ const description =
   </Track>
 
   <Track id="audition" title="Odsłuch" heading="Odsłuch z waveformem, który czuje stopę">
-    <p class="lede">Słuchaj podglądu prosto z SoundCloud albo graj plik z dysku, jeśli go masz.</p>
+    <p class="lede">Słuchaj podglądu prosto z SoundCloud albo graj plik z dysku, jeśli go masz. Utwory z playlist CSV grają tylko z pliku, który do nich przypiszesz.</p>
     <Loop />
     <ul class="ticks">
       <li>Przewijaj po przebiegu dźwięku; następny utwór jest przygotowywany z wyprzedzeniem</li>
@@ -73,14 +74,14 @@ const description =
   </Track>
 
   <Track id="decide" title="Decyzje" heading="Skrzynki, które pamiętają, co już masz, a co odpada">
-    <p class="lede">Mam, pominięty, odtworzony i otwarty: każdy utwór zachowuje swój status.</p>
+    <p class="lede">Każdy utwór zachowuje swój status: Mam, odtworzony i otwarty idą za nim na każdą playlistę, a pominięty obowiązuje tylko na playliście, na której go oznaczysz.</p>
     <Shot
       src={decisions}
       full={decisionsWindow}
       alt="Tabela utworów z otwartym filtrem statusu, z opcjami Wszystkie statusy, Nieobsłużone, Nowy, Otwarte, Posiadane i Pominięte. Kolumna Status pokazuje Mam, Mam, Odtworzony, Mam, Otwarty i Nowy obok Nightglass, Coral Engine, Sable Fern, Tidewell, Ostra Lumen i Pale Circuit; nad tabelą przyciski sklepów, takie jak Bandcamp 4 i Beatport 3."
     />
     <ul class="ticks">
-      <li>Skanuje Twoje foldery z muzyką: pewne dopasowanie wykonawcy i tytułu dostaje status Mam i gra z dysku</li>
+      <li>Skanuje Twoje foldery z muzyką: pewne dopasowanie wykonawcy i tytułu dostaje status Mam i gra z dysku; plik utworu możesz też wskazać ręcznie</li>
       <li><kbd>H</kbd> pokazuje tylko utwory do obsłużenia, a potem znowu wszystko</li>
       <li>Filtruj po statusie, sklepie, gatunku i nie tylko</li>
     </ul>
@@ -95,6 +96,13 @@ const description =
         Linki do zakupu i pobrania są klasyfikowane po ścisłym dopasowaniu domeny: Bandcamp, Beatport, Traxsource, Juno
         Download, Apple, sklepy z płytami, bramki pobierania i darmowe pobrania z SoundCloud; smart linki pokazuje jako jeden znacznik Hub. Link, który
         okazuje się listą sklepów, zostaje otwarty, a stojące za nim linki Bandcamp i Beatport trafiają do utworu.
+      </p>
+      <p class="copy">
+        Brak linku do sklepu? „Znajdź w sklepach” w menu utworu albo wyszukiwanie, które aplikacja proponuje po
+        imporcie, szuka utworu na Bandcamp i Beatport przez rozszerzenie w Twojej przeglądarce i tylko czyta wyniki.
+        Wyraźne dopasowanie trafia do utworu, spośród podobnych wybór należy do Ciebie i każde możesz odrzucić, a
+        CAPTCHA lub blokada zatrzymuje dany sklep. Gdy przeglądasz wyniki, aplikacja pobiera ich okładki prosto z
+        serwerów obrazów sklepów, bez ciasteczek.
       </p>
       <p class="manual"><strong>Zostaje po Twojej stronie</strong> Który link otworzyć: <kbd>O</kbd> lub <kbd>Enter</kbd> otwiera linki zaznaczonych utworów w Twojej przeglądarce.</p>
       <Shot
@@ -144,8 +152,8 @@ const description =
       <h3>Twoja lokalna biblioteka</h3>
       <p class="copy">
         Przeglądaj foldery obok playlist i twórz z nich lokalne playlisty. BPM i tonacja są szacowane na Twoim
-        komputerze i można je poprawić ręcznie; analiza nigdy nie zapisuje tagów audio ani danych rekordbox. WAV, AIFF,
-        FLAC, MP3, AAC i M4A.
+        komputerze, w ustawionym przez Ciebie zakresie BPM i w zapisie Camelot lub klasycznym, i można je poprawić
+        ręcznie; analiza nigdy nie zapisuje tagów audio ani danych rekordbox. WAV, AIFF, FLAC, MP3, AAC i M4A.
       </p>
       <p class="copy"><a href="/guides/organize-downloaded-dj-tracks/" hreflang="en">Jak uporządkować pobrane utwory do setów (po angielsku)</a></p>
       <Shot
@@ -161,7 +169,8 @@ const description =
         Zaznacz decki, na których pliki mają grać, a aplikacja wybierze najlepszy format, który wszystkie odczytają:
         FLAC, gdy czyta go każdy wybrany deck, a w przeciwnym razie WAV, z najwyższą głębią bitową i częstotliwością
         próbkowania, które obsługują wszystkie. Pliki, które decki już odtwarzają, są kopiowane bez zmian; tylko reszta
-        jest konwertowana, do nowego folderu.
+        jest konwertowana, do nowego folderu nazwanego jak playlista lub folder. „Wznów przerwany eksport…” kończy
+        eksport, który został przerwany.
       </p>
       <p class="manual"><strong>Gdzie to się kończy</strong> Reguły pochodzą z instrukcji każdego decka: to zgodność plików audio, a nie testy sprzętu ani eksport do rekordbox. Nigdy nie podnosi częstotliwości próbkowania i nigdy nie formatuje dysku.</p>
       <p class="copy"><a href="/guides/flac-vs-wav-for-djs/" hreflang="en">Jak wybrać FLAC lub WAV do swoich odtwarzaczy (po angielsku)</a></p>

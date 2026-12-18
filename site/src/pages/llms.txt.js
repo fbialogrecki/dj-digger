@@ -6,19 +6,19 @@ export const GET = ({ site }) => {
   return new Response(
     `# dj-digger
 
-> dj-digger is a free, open-source (Apache 2.0), local-first crate-digging app for DJs on Windows, macOS and Linux. It imports whole SoundCloud playlists, likes, reposts and artist profiles into a library you can audition, remembers which tracks you got or skipped, and finds where to buy each track (Bandcamp, Beatport, Traxsource, Juno Download, Apple, record shops) or download it free through gates such as Hypeddit, GateRush and Droploud. It runs on your computer: no account, no dj-digger server.
+> dj-digger is a free, open-source (Apache 2.0), local-first crate-digging app for DJs on Windows, macOS and Linux. It imports whole SoundCloud playlists, likes, reposts and artist profiles into a library you can audition, remembers which tracks you got or skipped, and finds where to buy each track (Bandcamp, Beatport, Traxsource, Juno Download, Apple, record shops) or download it free through gates such as Hypeddit, GateRush and Droploud. It also imports Spotify, TIDAL, YouTube and YouTube Music playlists from CSV files; those tracks play only from a local file the user links. It runs on your computer: no account, no dj-digger server.
 
 The Python package is \`dj-sc-digger\`; the unrelated PyPI package named "dj-digger" is not this project.
 
 - Current version: ${version}. Windows 10 (1809 or newer) and 11, macOS 15 or newer (Apple Silicon and Intel), Linux.
-- The browser extension for Chrome, Edge and Brave finishes download gates and adds tracks to Bandcamp and Beatport carts in the user's own browser. It never checks out or pays and talks only to the app on the same computer.
+- The browser extension for Chrome, Edge and Brave finishes download gates, searches Bandcamp and Beatport for tracks without a store link, and adds tracks to Bandcamp and Beatport carts in the user's own browser. Its toolbar panel controls the app's player or a SoundCloud tab. It never checks out or pays and talks only to the app on the same computer.
 - BPM and key are estimated on the computer. Local files: WAV, AIFF, FLAC, MP3, AAC and M4A; it exports copies in a format the chosen DJ decks read (FLAC or WAV). Never writes audio tags or rekordbox data.
 
 ## Pages
 
 - [Home](${url("/")}): what dj-digger does: collect, decide, buy or download
 - [Desktop app](${url("/app/")}): import, preview, crates, store links, download gates, carts, local library, export for the decks
-- [Browser extension](${url("/extension/")}): download gates, carts, SoundCloud sign-in, supported browsers, data
+- [Browser extension](${url("/extension/")}): download gates, store search and carts, SoundCloud sign-in, the toolbar player, supported browsers, data
 - [Download](${url("/download/")}): installers, the Linux install command, checksums
 - [About](${url("/about/")}): how it works, where data goes, credits
 - [Privacy](${url("/privacy/")}): what the website measures, with consent

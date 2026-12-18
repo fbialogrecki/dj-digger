@@ -47,6 +47,7 @@ const description =
             <li>Playlists und Sets, Likes, Reposts, Künstlerprofile und einzelne Tracks</li>
             <li>Der Import füllt die Tabelle Stapel für Stapel und wird gespeichert, sobald alles angekommen ist</li>
             <li>Melde dich bei SoundCloud an, um deine eigenen privaten Playlists zu lesen</li>
+            <li>Spotify-, TIDAL-, YouTube- und YouTube-Music-Playlists aus einer exportierten CSV-Datei, auf deinem Computer gelesen, ohne Anmeldung, bis 8 MiB und 20.000 Tracks</li>
             <li>Beim Aktualisieren einer Playlist landet alles Neue oben, markiert als <code>Neu</code></li>
           </ul>
         </div>
@@ -61,7 +62,7 @@ const description =
   </Track>
 
   <Track id="audition" title="Vorhören" heading="Vorhören auf einer Wellenform, die die Kick spürt">
-    <p class="lede">Streame eine SoundCloud-Vorschau oder spiel die Datei von der Festplatte, wenn du sie hast.</p>
+    <p class="lede">Streame eine SoundCloud-Vorschau oder spiel die Datei von der Festplatte, wenn du sie hast. Tracks aus CSV-Playlists spielen nur von einer Datei, die du verknüpfst.</p>
     <Loop />
     <ul class="ticks">
       <li>Spule auf der Wellenform; der nächste Track wird vorab vorbereitet</li>
@@ -73,14 +74,14 @@ const description =
   </Track>
 
   <Track id="decide" title="Entscheiden" heading="Crates, die sich merken, was du hast und was nicht">
-    <p class="lede">Vorhanden, übersprungen, gespielt und geöffnet: Jeder Track behält seinen Status.</p>
+    <p class="lede">Jeder Track behält seinen Status: Vorhanden, gespielt und geöffnet folgen ihm in jede Playlist, übersprungen gilt nur in der Playlist, in der du es gesetzt hast.</p>
     <Shot
       src={decisions}
       full={decisionsWindow}
       alt="Die Tracktabelle mit geöffnetem Statusfilter, der „Alle Status“, „Unerledigt“, „Neu“, „Geöffnet“, „Vorhanden“ und „Übersprungen“ anbietet. In der Spalte Status steht „Habe ich“, „Habe ich“, „Gespielt“, „Habe ich“, „Geöffnet“ und „Neu“ neben Nightglass, Coral Engine, Sable Fern, Tidewell, Ostra Lumen und Pale Circuit; über der Tabelle Shop-Filter wie Bandcamp 4 und Beatport 3."
     />
     <ul class="ticks">
-      <li>Durchsucht deine Musikordner: Passen Interpret und Titel eindeutig, wird der Track als vorhanden markiert und von der Festplatte gespielt</li>
+      <li>Durchsucht deine Musikordner: Passen Interpret und Titel eindeutig, wird der Track als vorhanden markiert und von der Festplatte gespielt; die Datei eines Tracks kannst du auch von Hand wählen</li>
       <li><kbd>H</kbd> zeigt nur die Tracks, die noch zu erledigen sind, und dann wieder alle</li>
       <li>Filter nach Status, Shop, Genre und mehr</li>
     </ul>
@@ -95,6 +96,13 @@ const description =
         Kauf- und Download-Links werden über strikten Domainabgleich eingeordnet: Bandcamp, Beatport, Traxsource, Juno
         Download, Apple, Plattenläden, Download-Gates und kostenlose SoundCloud-Downloads; Smart Links erscheinen als ein Hub-Badge. Ein Link, der sich
         als Liste von Shops entpuppt, wird geöffnet, und die Bandcamp- und Beatport-Links dahinter landen beim Track.
+      </p>
+      <p class="copy">
+        Kein Shop-Link? „In Shops suchen“ im Track-Menü oder die Suche, die die App nach einem Import anbietet, schlägt
+        den Track über die Erweiterung in deinem Browser bei Bandcamp und Beatport nach und liest dabei nur die
+        Ergebnisse. Ein eindeutiger Treffer landet beim Track, unter ähnlichen wählst du selbst und kannst jeden
+        ablehnen; ein CAPTCHA oder eine Sperre stoppt diesen Shop. Während du die Ergebnisse prüfst, lädt die App ihre
+        Cover direkt von den Bildservern der Shops, ohne Cookies.
       </p>
       <p class="manual"><strong>Bleibt bei dir</strong> Welcher Link geöffnet wird: <kbd>O</kbd> oder <kbd>Enter</kbd> öffnet die Links der ausgewählten Tracks in deinem Browser.</p>
       <Shot
@@ -144,8 +152,9 @@ const description =
       <h3>Deine lokale Bibliothek</h3>
       <p class="copy">
         Durchstöbere Ordner neben deinen Playlists und bau daraus lokale Playlists. BPM und Tonart werden auf deinem
-        Computer geschätzt und lassen sich von Hand korrigieren; die Analyse schreibt nie Audio-Tags oder rekordbox-Daten.
-        WAV, AIFF, FLAC, MP3, AAC und M4A.
+        Computer geschätzt, im BPM-Bereich, den du festlegst, und in Camelot- oder klassischer Notation, und lassen sich
+        von Hand korrigieren; die Analyse schreibt nie Audio-Tags oder rekordbox-Daten. WAV, AIFF, FLAC, MP3, AAC und
+        M4A.
       </p>
       <p class="copy"><a href="/guides/organize-downloaded-dj-tracks/" hreflang="en">Heruntergeladene DJ-Tracks organisieren (auf Englisch)</a></p>
       <Shot
@@ -160,8 +169,9 @@ const description =
       <p class="copy">
         Hak die Decks an, auf denen die Dateien laufen müssen, und die App wählt das beste Format, das alle lesen: FLAC,
         wenn jedes gewählte Deck es liest, sonst WAV, mit der höchsten Bittiefe und Samplerate, die sie gemeinsam haben.
-        Dateien, die die Decks schon abspielen, werden unverändert kopiert; nur der Rest wird umgewandelt, in einen neuen
-        Ordner.
+        Dateien, die die Decks schon abspielen, werden unverändert kopiert; nur der Rest wird umgewandelt, in einen
+        neuen Ordner mit dem Namen der Playlist oder des Ordners. „Unterbrochenen Export fortsetzen…“ beendet einen
+        abgebrochenen Export.
       </p>
       <p class="manual"><strong>Wo es aufhört</strong> Die Regeln stammen aus dem Handbuch jedes Decks: Es geht um Kompatibilität von Audiodateien, nicht um Hardwaretests oder einen rekordbox-Export. Es wird nie hochgesampelt und nie ein Laufwerk formatiert.</p>
       <p class="copy"><a href="/guides/flac-vs-wav-for-djs/" hreflang="en">FLAC oder WAV für deine Player wählen (auf Englisch)</a></p>

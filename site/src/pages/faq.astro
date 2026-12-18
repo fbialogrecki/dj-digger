@@ -20,7 +20,8 @@ const description =
         dj-digger is a free, open-source crate-digging app for DJs on Windows, macOS and Linux, with a browser
         extension. Paste a SoundCloud playlist, likes, reposts or a profile and it imports every track into a library
         you can audition. You mark each track got or skipped, and it finds where to buy it (Bandcamp, Beatport,
-        Traxsource, Juno Download, Apple, record shops) or how to download it free.
+        Traxsource, Juno Download, Apple, record shops) or how to download it free. It also imports Spotify, TIDAL,
+        YouTube and YouTube Music playlists from CSV files; those tracks play from a file you link.
       </p>
     </div>
     <div class="stack">
@@ -40,8 +41,9 @@ const description =
     <div class="stack">
       <h3>Does it know which tracks I already own?</h3>
       <p class="copy">
-        It scans the music folders you choose. A confident artist-and-title match marks the track got and plays it
-        from disk, and that mark follows the track into every playlist it appears in.
+        It scans the music folders you choose. A confident artist-and-title match marks the track got and plays it from
+        disk, and that mark follows the track into every playlist it appears in. You can also choose a track's file by
+        hand. A skip, by contrast, applies only to the playlist where you made it.
       </p>
     </div>
   </Track>
@@ -90,8 +92,10 @@ const description =
     <div class="stack">
       <h3>Where does my data go?</h3>
       <p class="copy">
-        Your library, decisions and preferences stay on your computer: there is no dj-digger server. The extension
-        talks only to the app on the same computer, and nothing is sent to the developer.
+        Your library, decisions and preferences stay on your computer: there is no dj-digger server. The extension talks
+        only to the app on the same computer, and nothing is sent to the developer. The app connects to the services you
+        use, such as SoundCloud, gates and stores, and to GitHub for update checks. While you review store search
+        results, it loads their covers from Bandcamp's and Beatport's image servers, without cookies.
       </p>
     </div>
   </Track>
