@@ -130,7 +130,7 @@ class TrackState:
                     item = replace(current, skipped=False)
                 elif status == GOT and files and files.get(key):
                     item = replace(current, status=GOT, path=str(files[key]), manual=True, skipped=False)
-                elif scope or current.manual:
+                elif scope or current.manual or (status == GOT and files is not None):
                     item = replace(current, status=status, skipped=False)
                 else:
                     item = replace(current, status=status, path=None, skipped=False)

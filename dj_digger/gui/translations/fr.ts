@@ -244,10 +244,6 @@
       <translation>Rechercher des morceaux</translation>
     </message>
     <message>
-      <source>All stores</source>
-      <translation>Toutes les boutiques</translation>
-    </message>
-    <message>
       <source>Hide handled</source>
       <translation>Masquer les traités</translation>
     </message>
@@ -1019,12 +1015,9 @@
       <source>Show tracks by store</source>
       <translation>Afficher les morceaux par boutique</translation>
     </message>
-    <message numerus="yes">
-      <source>%n stores</source>
-      <translation>
-        <numerusform>%n boutique</numerusform>
-        <numerusform>%n boutiques</numerusform>
-      </translation>
+    <message>
+      <source>Peregrin on Instagram</source>
+      <translation>Peregrin sur Instagram</translation>
     </message>
   </context>
   <context>
@@ -2528,6 +2521,14 @@
     <message>
       <source>Status reset: {0} · {1} undoes it</source>
       <translation>Statut réinitialisé : {0} · {1} pour annuler</translation>
+    </message>
+    <message>
+      <source>Skipped an unplayable track: {0}</source>
+      <translation>Morceau illisible sauté : {0}</translation>
+    </message>
+    <message>
+      <source>Skipped an unplayable track</source>
+      <translation>Morceau illisible sauté</translation>
     </message>
   </context>
   <context>

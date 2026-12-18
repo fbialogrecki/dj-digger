@@ -32,6 +32,9 @@ ApplicationWindow {
     // surfaces for every pair.
     property color selection: Qt.tint(panel, Qt.rgba(waveRestFoot.r, waveRestFoot.g, waveRestFoot.b, dark ? .4 : .3))
     property color selectionText: dark ? "#ffffff" : "#111217"
+    // Selected tracks, playlists and folders fill with the accent; their text and icons read on it.
+    property color rowSelection: accent
+    property color rowSelectionText: onColor(rowSelection)
     property color accent: dark ? waveNeonFoot : Qt.darker(waveRestFoot, 1.45)
     property color accent2: dark ? "#c02a4e" : "#8c1a36"
     // Secondary text (the artist): 4.5:1 against the panel in both themes.
@@ -155,13 +158,27 @@ ApplicationWindow {
         if (i < 0 || i >= levels.length) return 0
         return i + 1 < levels.length ? levels[i] + (levels[i + 1] - levels[i]) * (x - i) : levels[i]
     }
+    // The highest level a frame passed over since the last one, so a kick peaking between two
+    // frames still shows at full strength. At most 50 ms back: after a stall or a seek the light
+    // shows the sound now, not one already heard.
+    property real lastSample: 0
+    function kickPeak(from, to) {
+        if (kickKey !== clockKey) return 0
+        let peak = kickLevel(to), levels = kickLevels
+        let last = Math.min(Math.floor((to - kickStart) / kickStep), levels.length - 1)
+        for (let i = Math.max(0, Math.ceil((Math.max(from, to - .05) - kickStart) / kickStep)); i <= last; i++)
+            peak = Math.max(peak, levels[i])
+        return peak
+    }
     function pulseTick(now) {
         if (!pulsing || audioClock < 0) return
         let heard = Math.min(lastPosition, audioClock + (now - clockAt) / 1000)
         playhead = Math.max(0, heard)
         let elapsed = Math.max(0, now - lastTick)
         lastTick = now
-        flash = Math.max(kickLevel(heard + displayLead), flash * Math.exp(-elapsed / decay))
+        let sample = heard + displayLead
+        flash = Math.max(kickPeak(lastSample, sample), flash * Math.exp(-elapsed / decay))
+        lastSample = sample
         if (flash < .005) flash = 0
     }
     // One shared sweep for every download fill, running only while something is busy.
@@ -407,8 +424,9 @@ ApplicationWindow {
     }
     function tempoMatch(bpm, other) { return bpm > 0 && other > 0 && Math.abs(bpm - other) <= other * .03 }
     function statusColor(status) {
-        // New is the quiet default; only decided tracks take a colour.
-        return status === "got" ? success : status === "skip" || status === "played" || status === "new" ? muted : status === "opened" ? warning : fg
+        // New and played stay quiet; decided tracks take a fixed colour whatever the pair, at least 4.5:1 on every row surface.
+        return status === "got" ? (dark ? "#6fd08c" : "#176634") : status === "skip" ? (dark ? "#ffa04d" : "#984207") : status === "opened" ? (dark ? "#5db2ff" : "#1d4ed8")
+             : status === "played" || status === "new" ? muted : fg
     }
     function note(text, level) {
         messages = [(new Date()).toLocaleTimeString(Qt.locale(), Locale.ShortFormat) + (level === "error" ? " ! " : "   ") + text].concat(messages).slice(0, 50)
@@ -1082,13 +1100,13 @@ ApplicationWindow {
     component FolderCount: Label {
         text: desktop.folder.total || ""
         visible: !!desktop.folder.total
-        font.pixelSize: root.fontCaption; font.features: root.tabular; color: root.selectionText
+        font.pixelSize: root.fontCaption; font.features: root.tabular; color: root.rowSelectionText
     }
     // Marks a folder the user pinned (Add folder…, Pin folder).
     component PinMark: ColorImage {
         property bool selected: false
         width: 12; height: 12; sourceSize: Qt.size(12, 12); source: "icons/pin.svg"
-        color: selected ? root.selectionText : root.muted
+        color: selected ? root.rowSelectionText : root.muted
         Accessible.name: qsTr("Pinned")
     }
     // A quiet full-width "+ Import playlist from link…" row right under the last entry of a sidebar
@@ -1386,7 +1404,7 @@ ApplicationWindow {
     component FolderIcon: ColorImage {
         property bool selected: false
         width: 16; height: 16; sourceSize: Qt.size(16, 16); source: "icons/folder.svg"
-        color: selected ? root.selectionText : root.muted
+        color: selected ? root.rowSelectionText : root.muted
     }
 
     ColumnLayout {
@@ -1496,9 +1514,9 @@ ApplicationWindow {
                                 padding: 0; leftPadding: 10; rightPadding: 8
                                 highlighted: root.selectedPlaylists.length ? root.selectedPlaylists.includes(modelData.source) : modelData.source === desktop.view.source
                                 background: Rectangle {
-                                    color: playlistItem.highlighted ? root.selection : playlistItem.hovered ? root.hoverSurface : "transparent"
+                                    color: playlistItem.highlighted ? root.rowSelection : playlistItem.hovered ? root.hoverSurface : "transparent"
                                     border.width: playlistDrop.containsDrag || (playlistItem.ListView.isCurrentItem && playlistList.activeFocus && playlistList.keyboardFocus) ? 2 : 0
-                                    border.color: root.accent
+                                    border.color: playlistItem.highlighted ? root.rowSelectionText : root.accent
                                 }
                                 contentItem: RowLayout {
                                     spacing: 6
@@ -1506,21 +1524,21 @@ ApplicationWindow {
                                         visible: !playlistItem.pending
                                         width: 14; height: 14; sourceSize: Qt.size(14, 14)
                                         source: playlistItem.local ? "icons/playlist.svg" : "icons/cloud.svg"
-                                        color: playlistItem.highlighted ? root.selectionText : root.muted
+                                        color: playlistItem.highlighted ? root.rowSelectionText : root.muted
                                         Accessible.name: playlistItem.local ? qsTr("Local playlist") : qsTr("SoundCloud playlist")
                                     }
                                     BusyIndicator {
                                         visible: playlistItem.pending; running: visible
                                         implicitWidth: 16; implicitHeight: 16; padding: 0
-                                        palette.dark: playlistItem.highlighted ? root.selectionText : root.accent
+                                        palette.dark: playlistItem.highlighted ? root.rowSelectionText : root.accent
                                     }
-                                    Label { Layout.fillWidth: true; text: modelData.title; textFormat: Text.PlainText; elide: Text.ElideRight; color: playlistItem.highlighted ? root.selectionText : root.fg }
+                                    Label { Layout.fillWidth: true; text: modelData.title; textFormat: Text.PlainText; elide: Text.ElideRight; color: playlistItem.highlighted ? root.rowSelectionText : root.fg }
                                     Label {
                                         objectName: "playlistCount"
                                         visible: !playlistItem.pending && modelData.count !== undefined
                                         text: modelData.count !== undefined ? modelData.count : ""
                                         font.pixelSize: root.fontCaption; font.features: root.tabular
-                                        color: playlistItem.highlighted ? root.selectionText : root.muted
+                                        color: playlistItem.highlighted ? root.rowSelectionText : root.muted
                                     }
                                 }
                                 Accessible.name: modelData.title
@@ -1651,8 +1669,9 @@ ApplicationWindow {
                                                 // The same path can be a detached pin and a live foreign device: only the opened route lights.
                                                 highlighted: !folderRoot.inactive && root.folderView && desktop.samePath(desktop.folder.path, folderRoot.modelData.path)
                                                     && (desktop.folder.token || "") === folderRoot.token
+                                                readonly property color focusRingColor: highlighted ? root.rowSelectionText : root.accent
                                                 background: Rectangle {
-                                                    color: rootItem.highlighted ? root.selection : rootItem.hovered ? root.hoverSurface : "transparent"
+                                                    color: rootItem.highlighted ? root.rowSelection : rootItem.hovered ? root.hoverSurface : "transparent"
                                                 }
                                                 contentItem: RowLayout {
                                                     spacing: 4
@@ -1665,7 +1684,7 @@ ApplicationWindow {
                                                             enabled: folderRoot.expandable; visible: enabled
                                                             text: folderRoot.expanded ? qsTr("Collapse") : qsTr("Expand")
                                                             icon.source: "icons/chevron.svg"; icon.width: 10; icon.height: 10
-                                                            icon.color: rootItem.highlighted ? root.selectionText : root.muted
+                                                            icon.color: rootItem.highlighted ? root.rowSelectionText : root.muted
                                                             rotation: folderRoot.expanded ? 90 : 0
                                                             focusPolicy: Qt.NoFocus
                                                             Accessible.name: text + " " + folderRoot.name
@@ -1676,12 +1695,12 @@ ApplicationWindow {
                                                         objectName: "rootIcon"
                                                         source: folderRoot.modelData.kind === "device" ? "icons/drive.svg" : "icons/folder.svg"
                                                         selected: rootItem.highlighted
-                                                        color: folderRoot.inactive ? root.disabledFg : selected ? root.selectionText : root.muted
+                                                        color: folderRoot.inactive ? root.disabledFg : selected ? root.rowSelectionText : root.muted
                                                     }
                                                     Label {
                                                         Layout.fillWidth: true; text: folderRoot.name
                                                         textFormat: Text.PlainText; elide: Text.ElideMiddle
-                                                        color: folderRoot.inactive ? root.disabledFg : rootItem.highlighted ? root.selectionText : root.fg
+                                                        color: folderRoot.inactive ? root.disabledFg : rootItem.highlighted ? root.rowSelectionText : root.fg
                                                     }
                                                     Label {
                                                         objectName: "rootStatus"
@@ -1691,7 +1710,7 @@ ApplicationWindow {
                                                     FolderCount { visible: rootItem.highlighted }
                                                     PinMark {
                                                         visible: folderRoot.modelData.kind === "custom"; selected: rootItem.highlighted
-                                                        color: folderRoot.inactive ? root.disabledFg : selected ? root.selectionText : root.muted
+                                                        color: folderRoot.inactive ? root.disabledFg : selected ? root.rowSelectionText : root.muted
                                                     }
                                                 }
                                                 readonly property string status: folderRoot.modelData.kind === "device" ? qsTr("Device")
@@ -1774,7 +1793,7 @@ ApplicationWindow {
                                                         ColorImage {
                                                             anchors.centerIn: parent; width: 10; height: 10; sourceSize: Qt.size(10, 10)
                                                             source: "icons/chevron.svg"; rotation: directoryDelegate.expanded ? 90 : 0
-                                                            color: directoryDelegate.highlighted ? root.selectionText : root.muted
+                                                            color: directoryDelegate.highlighted ? root.rowSelectionText : root.muted
                                                         }
                                                     }
                                                     // An unread device folder may have subfolders: in the indicator's place (which the
@@ -1788,25 +1807,25 @@ ApplicationWindow {
                                                         ColorImage {
                                                             anchors.centerIn: parent; width: 10; height: 10; sourceSize: Qt.size(10, 10)
                                                             source: "icons/chevron.svg"
-                                                            color: directoryDelegate.highlighted ? root.selectionText : root.muted
+                                                            color: directoryDelegate.highlighted ? root.rowSelectionText : root.muted
                                                         }
                                                     }
                                                     background: Rectangle {
-                                                        color: directoryDelegate.highlighted ? root.selection : directoryDelegate.hovered ? root.hoverSurface : root.bg
+                                                        color: directoryDelegate.highlighted ? root.rowSelection : directoryDelegate.hovered ? root.hoverSurface : root.bg
                                                         border.width: directoryDelegate.current && directoryTree.activeFocus && directoryTree.keyboardFocus ? 2 : 0
-                                                        border.color: root.accent
+                                                        border.color: directoryDelegate.highlighted ? root.rowSelectionText : root.accent
                                                     }
                                                     contentItem: RowLayout {
                                                         spacing: 6
                                                         FolderIcon { selected: directoryDelegate.highlighted }
-                                                        Label { Layout.fillWidth: true; text: directoryDelegate.fileName; textFormat: Text.PlainText; elide: Text.ElideRight; color: directoryDelegate.highlighted ? root.selectionText : root.fg }
+                                                        Label { Layout.fillWidth: true; text: directoryDelegate.fileName; textFormat: Text.PlainText; elide: Text.ElideRight; color: directoryDelegate.highlighted ? root.rowSelectionText : root.fg }
                                                         FolderCount { visible: directoryDelegate.highlighted }
                                                         PinMark {
                                                             visible: (desktop.pinnedFolders, desktop.isPinned(directoryDelegate.filePath))
                                                             selected: directoryDelegate.highlighted
                                                         }
                                                     }
-                                                    palette.windowText: highlighted ? root.selectionText : root.fg
+                                                    palette.windowText: highlighted ? root.rowSelectionText : root.fg
                                                     onExpandedChanged: if (expanded && !folderRoot.managed) Qt.callLater(() => { if (expanded) desktop.expandDirectory(filePath) })
                                                     onHasChildrenChanged: if (!folderRoot.managed && hasChildren && directoryTree.requested[filePath])
                                                         Qt.callLater(directoryTree.branchLoaded, filePath)
@@ -2027,8 +2046,12 @@ ApplicationWindow {
                         property real pending: -1
                         // While audio plays with motion on, the playhead follows the interpolated clock of heard audio.
                         readonly property real heard: root.playhead >= 0 ? root.playhead : position
-                        readonly property real fraction: scrub >= 0 ? scrub : pending >= 0 ? pending : duration > 0 ? Math.min(1, heard / duration) : 0
+                        // Without a known length there is no position to show, not even the pointer's.
+                        readonly property real fraction: duration <= 0 ? 0 : scrub >= 0 ? scrub : pending >= 0 ? pending : Math.min(1, heard / duration)
                         onPositionChanged: if (pending >= 0 && Math.abs(position / Math.max(1, duration) - pending) < 0.02) pending = -1
+                        // A seek target belongs to its track.
+                        readonly property string track: desktop.audioKey
+                        onTrackChanged: pending = -1
                         Timer { id: pendingTimer; interval: 1500; onTriggered: waveform.pending = -1 }
                         function gradient(ctx, height, foot, top) {
                             let gradient = ctx.createLinearGradient(0, height, 0, 0)
@@ -2069,6 +2092,20 @@ ApplicationWindow {
                                 gradient: Gradient {
                                     GradientStop { position: 0; color: root.waveRestTop }
                                     GradientStop { position: 1; color: root.waveRestFoot }
+                                }
+                            }
+                            // Left of the playhead the moving bars are lit like the settled played side; the
+                            // covers below mask both layers, so the edge moves with no extra work per bar.
+                            Item {
+                                objectName: "noisePlayed"
+                                width: waveform.fraction * waveform.width; height: parent.height; clip: true
+                                visible: root.loaded && width > 0
+                                Rectangle {
+                                    width: noiseBars.width; height: parent.height
+                                    gradient: Gradient {
+                                        GradientStop { position: 0; color: root.waveRestTop }
+                                        GradientStop { position: 1; color: root.waveRestFoot }
+                                    }
                                 }
                             }
                             Repeater {
@@ -2135,7 +2172,7 @@ ApplicationWindow {
                         }
                         // Subpixel position: the playhead slides instead of stepping a pixel at a time.
                         Rectangle {
-                            objectName: "cursor"; antialiasing: true; visible: root.loaded
+                            objectName: "cursor"; antialiasing: true; visible: root.loaded && waveform.duration > 0
                             x: Math.min(waveform.width - 2, waveform.fraction * waveform.width); width: 2; height: parent.height
                             color: Qt.tint(root.fg, Qt.rgba(root.waveNeonTop.r, root.waveNeonTop.g, root.waveNeonTop.b, root.glow))
                         }
@@ -2248,7 +2285,8 @@ ApplicationWindow {
                     id: toolbar
                     Layout.fillWidth: true; Layout.minimumWidth: 0; Layout.rightMargin: root.edge
                     spacing: 8
-                    readonly property bool compactActions: width < Math.max(560, statusBox.implicitWidth + moreFilters.implicitWidth + (storeFilterButton.visible ? storeFilterButton.implicitWidth : 0) + 225)
+                    readonly property bool compactActions: width < Math.max(560, statusBox.implicitWidth + moreFilters.implicitWidth + (storeFilterButton.visible ? storeFilterButton.implicitWidth : 0)
+                                                                       + (clearAllFilters.visible ? clearAllFilters.implicitWidth + 6 : 0) + 225)
                     readonly property bool localActions: root.hasSelection ? root.selectionLocal : !!desktop.view.local || !!desktop.view.mixedPlaylist
                     readonly property bool remoteActions: root.hasSelection ? root.selectionRemote : !desktop.view.local
                     // Download, Mark owned and Skip say their names where there is room; narrower, only icons.
@@ -2355,27 +2393,73 @@ ApplicationWindow {
                             Accessible.role: Accessible.CheckBox; Accessible.checked: checked
                             Keys.onDownPressed: nextItemInFocusChain(true).forceActiveFocus(Qt.TabFocusReason)
                             Keys.onUpPressed: nextItemInFocusChain(false).forceActiveFocus(Qt.TabFocusReason)
+                            // Space belongs to playback while a track is loaded; Return always ticks.
+                            Keys.onReturnPressed: clicked()
+                            Keys.onEnterPressed: clicked()
                         }
                         Item { Layout.fillWidth: true; Layout.minimumWidth: 0 }
+                        // One click back to every track; left of the filters so they never shift when it appears.
+                        ActionButton {
+                            id: clearAllFilters; objectName: "clearAllFilters"
+                            visible: root.filtersActive
+                            text: qsTr("Clear filters"); icon.source: "icons/close.svg"
+                            onClicked: { root.resetFilters(true); table.forceActiveFocus() }
+                            Keys.onReturnPressed: clicked()
+                            Keys.onEnterPressed: clicked()
+                        }
                         Toggle {
                             id: storeFilterButton; objectName: "storeFilter"
                             visible: !desktop.view.local && desktop.model.stores.length > 0
                             readonly property var chosen: desktop.model.stores.filter(s => root.storeFilter.indexOf(s.name) >= 0)
+                            readonly property string names: chosen.map(s => s.label).join(", ")
                             checked: root.storeFilter.length > 0
-                            text: chosen.length === 0 ? qsTr("All stores") : chosen.length === 1 ? chosen[0].label : qsTr("%n stores", "", chosen.length)
+                            // The name for screen readers; the button itself shows the chosen marks.
+                            text: qsTranslate("TrackModel", "Stores") + (chosen.length ? ": " + names : "")
                             rightPadding: 30
+                            // Nothing ticked reads "Stores"; ticked stores show their marks, three at most, then +N.
+                            contentItem: RowLayout {
+                                spacing: 4
+                                Label {
+                                    visible: !storeFilterButton.chosen.length
+                                    text: qsTranslate("TrackModel", "Stores"); textFormat: Text.PlainText
+                                    color: storeFilterButton.enabled ? root.fg : root.disabledFg
+                                }
+                                Repeater {
+                                    model: storeFilterButton.chosen.slice(0, 3)
+                                    StoreMark { required property var modelData; objectName: "storeFilterMark"; category: modelData.category }
+                                }
+                                Label {
+                                    objectName: "storeFilterMore"
+                                    visible: storeFilterButton.chosen.length > 3
+                                    text: "+" + (storeFilterButton.chosen.length - 3); font.features: root.tabular; color: root.selectionText
+                                }
+                            }
                             ColorImage {
                                 x: parent.width - width - 12; anchors.verticalCenter: parent.verticalCenter
                                 width: 12; height: 12; sourceSize: Qt.size(12, 12); rotation: storePopup.visible ? -90 : 90
                                 source: "icons/chevron.svg"; color: storeFilterButton.checked ? root.selectionText : root.muted
                             }
-                            onClicked: storePopup.visible ? storePopup.close() : storePopup.open()
-                            ToolTip.visible: hovered && !storePopup.visible; ToolTip.delay: root.tipDelay; ToolTip.text: qsTr("Show tracks by store")
+                            // Opening takes focus from the button, so whether a key opened it is read first.
+                            function toggleList(byKeyboard) { storePopup.byKeyboard = byKeyboard; storePopup.visible ? storePopup.close() : storePopup.open() }
+                            onClicked: toggleList(visualFocus)
+                            Keys.onReturnPressed: toggleList(true)
+                            Keys.onEnterPressed: toggleList(true)
+                            ToolTip.visible: hovered && !storePopup.visible; ToolTip.delay: root.tipDelay
+                            ToolTip.text: qsTr("Show tracks by store") + (chosen.length ? ": " + names : "")
                             Accessible.role: Accessible.ButtonDropDown
                             Popup {
                                 id: storePopup; objectName: "storePopup"
                                 focus: true
-                                onOpened: allStores.forceActiveFocus(storeFilterButton.visualFocus ? Qt.TabFocusReason : Qt.PopupFocusReason)  // the ring only by keyboard
+                                // The first store takes focus; the ring shows only when opened by keyboard. The popup
+                                // may already have focused it for its own reason, which only the property overrides.
+                                property bool byKeyboard: false
+                                // Esc hands focus back with the popup's reason; a keyboard user keeps the ring.
+                                onClosed: if (byKeyboard && storeFilterButton.activeFocus) storeFilterButton.focusReason = Qt.TabFocusReason
+                                onOpened: if (storeOptions.count) {
+                                    let first = storeOptions.itemAt(0)
+                                    first.forceActiveFocus()
+                                    first.focusReason = byKeyboard ? Qt.TabFocusReason : Qt.PopupFocusReason
+                                }
                                 y: parent.height + 4; x: parent.width - width; padding: 4
                                 width: Math.max(240, storeColumn.implicitWidth + leftPadding + rightPadding)
                                 // Never past the window's bottom edge: the rest scrolls. Measured again on each opening.
@@ -2391,13 +2475,8 @@ ApplicationWindow {
                                         // Clear of the scroll bar, so the counts stay readable.
                                         width: storeScroll.availableWidth - (storeScroll.ScrollBar.vertical.policy === ScrollBar.AlwaysOn ? storeScroll.ScrollBar.vertical.width + 4 : 0)
                                         spacing: 0
-                                        StoreOption {
-                                            id: allStores; objectName: "storeOption-all"
-                                            text: qsTr("All stores"); checked: root.storeFilter.length === 0; count: desktop.model.counts.total
-                                            onClicked: { root.storeFilter = []; filterTimer.restart() }
-                                        }
-                                        Rectangle { Layout.fillWidth: true; Layout.topMargin: 4; Layout.bottomMargin: 4; height: 1; color: root.elevatedBorder }
                                         Repeater {
+                                            id: storeOptions
                                             model: desktop.model.stores
                                             StoreOption {
                                                 required property var modelData
@@ -2576,6 +2655,13 @@ ApplicationWindow {
                     id: table; objectName: "trackTable"
                     // The model keeps the keyboard row as a track key, so a sort or filter never moves it to another track.
                     readonly property int keyboardRow: desktop.model.cursorRow
+                    // The selection follows the queue to the next track; the list scrolls with it only while the finished row was in sight.
+                    Connections {
+                        target: desktop
+                        function onQueueFollowed(previousRow, row) {
+                            if (previousRow >= table.topRow && previousRow <= table.bottomRow) table.positionViewAtRow(row, TableView.Contain)
+                        }
+                    }
                     anchors.fill: parent
                     rowHeightProvider: () => root.rowHeight
                     property int rowHeight: root.rowHeight
@@ -2638,7 +2724,7 @@ ApplicationWindow {
                         readonly property bool playing: desktop.audioKey === trackKey
                         readonly property bool titleCell: column === root.titleColumn
                         implicitHeight: root.rowHeight; implicitWidth: 100
-                        color: chosen ? root.selection : (row % 2 ? root.panel : root.bg)
+                        color: chosen ? root.rowSelection : (row % 2 ? root.panel : root.bg)
                         // Only the hover layer fades; theme and selection colours switch at once.
                         // A delegate taken from the pool shows its new row's state without fading into it.
                         property bool recycled: false
@@ -2663,7 +2749,9 @@ ApplicationWindow {
                         Rectangle {
                             objectName: "nowPlayingBar"
                             visible: cell.playing && cell.column === root.firstVisibleColumn
-                            width: 3; height: parent.height; color: desktop.playing ? root.accent : root.muted
+                            width: 3; height: parent.height
+                            color: cell.chosen ? root.rowSelectionText : desktop.playing ? root.accent : root.muted
+                            opacity: cell.chosen && !desktop.playing ? .5 : 1
                         }
                         readonly property string flashStatus: root.flashKeys[trackKey] || ""
                         onFlashStatusChanged: if (flashStatus) flash.restart()
@@ -2676,7 +2764,7 @@ ApplicationWindow {
                         Rectangle {
                             id: flashOverlay
                             anchors.fill: parent; opacity: 0
-                            color: cell.flashStatus === "got" ? root.success : cell.flashStatus === "skip" ? root.muted : root.accent
+                            color: ["got", "skip", "opened"].indexOf(cell.flashStatus) >= 0 ? root.statusColor(cell.flashStatus) : cell.chosen ? root.rowSelectionText : root.accent
                         }
                         Rectangle {
                             visible: cell.progress >= 0
@@ -2684,8 +2772,8 @@ ApplicationWindow {
                             width: Math.max(0, Math.min(cell.width,
                                 table.contentWidth * Math.max(0, Math.min(1, cell.progress)) - cell.x))
                             height: parent.height
-                            color: cell.chosen ? root.fg : root.accent
-                            opacity: cell.chosen ? 0.16 : root.dark ? 0.28 : 0.20
+                            color: cell.chosen ? root.rowSelectionText : root.accent
+                            opacity: cell.chosen ? 0.2 : root.dark ? 0.28 : 0.20
                             clip: true
                             // The sweep binding lives inside the loaded item, so idle cells never evaluate it.
                             Loader {
@@ -2706,11 +2794,13 @@ ApplicationWindow {
                         // One outline around the whole keyboard row: each cell draws its top and bottom edge,
                         // and only the outermost visible columns draw the sides.
                         Item {
+                            objectName: "keyboardRow"
                             visible: row === table.keyboardRow && table.activeFocus; anchors.fill: parent
-                            Rectangle { width: parent.width; height: 1; color: root.accent }
-                            Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: root.accent }
-                            Rectangle { visible: cell.column === root.firstVisibleColumn; width: 1; height: parent.height; color: root.accent }
-                            Rectangle { visible: cell.column === root.lastVisibleColumn; anchors.right: parent.right; width: 1; height: parent.height; color: root.accent }
+                            readonly property color edge: cell.chosen ? root.rowSelectionText : root.accent
+                            Rectangle { width: parent.width; height: 1; color: parent.edge }
+                            Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: parent.edge }
+                            Rectangle { visible: cell.column === root.firstVisibleColumn; width: 1; height: parent.height; color: parent.edge }
+                            Rectangle { visible: cell.column === root.lastVisibleColumn; anchors.right: parent.right; width: 1; height: parent.height; color: parent.edge }
                         }
                         // In a playlist, a folder before the name says the track is on this computer.
                         readonly property bool found: cell.titleCell && cell.local && !desktop.view.local
@@ -2721,26 +2811,37 @@ ApplicationWindow {
                             x: 7; anchors.verticalCenter: parent.verticalCenter
                             width: 12; height: 12; sourceSize: Qt.size(12, 12)
                             source: desktop.playing ? "icons/play.svg" : "icons/pause.svg"
-                            color: cell.chosen ? root.selectionText : desktop.playing ? root.accent : root.muted
+                            color: cell.chosen ? root.rowSelectionText : desktop.playing ? root.accent : root.muted
                         }
                         ColorImage {
                             objectName: "foundLocally"
                             visible: cell.found
                             x: 25; anchors.verticalCenter: parent.verticalCenter
                             width: 14; height: 14; sourceSize: Qt.size(14, 14); source: "icons/folder.svg"
-                            color: cell.chosen ? root.selectionText : root.silver
+                            color: cell.chosen ? root.rowSelectionText : root.silver
                             HoverHandler { id: foundHover }
                             ToolTip.visible: foundHover.hovered; ToolTip.delay: root.tipDelay; ToolTip.text: qsTr("Found in your local files")
                         }
+                        // On a selected row the status keeps its colour on a panel pill, like the chips and store badges.
+                        Rectangle {
+                            objectName: "statusPill"
+                            visible: cell.chosen && cell.column === 0 && cell.progress < 0 && cell.display !== ""
+                            // Clear of the loaded-track bar, which takes the same colour family on a selected row.
+                            readonly property real inset: (statusIcon.visible ? 3 : 21) + (cell.playing && cell.column === root.firstVisibleColumn ? 2 : 0)
+                            x: inset; anchors.verticalCenter: parent.verticalCenter
+                            width: cellText.x + Math.min(cellText.contentWidth, cellText.width) + 4 - inset
+                            height: root.compactRows ? 18 : 20; radius: 4; color: root.panel
+                        }
                         // The status as a small icon before its word; New has none, so decided tracks stand out.
                         ColorImage {
+                            id: statusIcon
                             objectName: "statusIcon"
                             readonly property string icon: cell.progress >= 0 ? "" : ({ got: "owned", skip: "skip", opened: "link", played: "play" })[cell.status] || ""
                             visible: cell.column === 0 && icon !== ""
                             x: 7; anchors.verticalCenter: parent.verticalCenter
                             width: 12; height: 12; sourceSize: Qt.size(12, 12)
                             source: icon ? "icons/" + icon + ".svg" : ""
-                            color: cell.chosen ? root.selectionText : root.statusColor(cell.status)
+                            color: root.statusColor(cell.status)
                         }
                         readonly property bool chipColumn: cell.column === 4 || cell.column === 5
                         Chip {
@@ -2764,8 +2865,8 @@ ApplicationWindow {
                             horizontalAlignment: [4, 6, 8, 12].indexOf(cell.column) >= 0 ? Text.AlignRight : Text.AlignLeft
                             font.features: root.tabular
                             text: cell.display
-                            color: cell.chosen ? root.selectionText : cell.progress >= 0 ? root.fg : cell.column === 0 ? root.statusColor(cell.status)
-                                 : [3, 7, 8, 10, 11].indexOf(cell.column) >= 0 ? root.muted : root.fg
+                            color: cell.column === 0 && cell.progress < 0 ? root.statusColor(cell.status) : cell.chosen ? root.rowSelectionText
+                                 : cell.progress >= 0 ? root.fg : [3, 7, 8, 10, 11].indexOf(cell.column) >= 0 ? root.muted : root.fg
                         }
                         Row {
                             visible: cell.column === 9
@@ -3069,6 +3170,25 @@ ApplicationWindow {
                     font.features: root.tabular
                     Accessible.name: qsTranslate("Bridge", "Version") + " " + text
                 }
+                // The author's signature opens Peregrin's Instagram; a narrow window keeps only the icon, none while busy.
+                FlatButton {
+                    objectName: "signature"
+                    // Narrow and busy, the operation and Cancel need the room.
+                    visible: !(desktop.busy && parent.width < 900)
+                    onVisibleChanged: if (!visible && activeFocus) table.forceActiveFocus()
+                    focusPolicy: Qt.StrongFocus
+                    implicitHeight: 24
+                    display: parent.width < 900 ? AbstractButton.IconOnly : AbstractButton.TextBesideIcon
+                    text: "Peregrin"
+                    icon.source: "icons/instagram.svg"; icon.color: root.muted
+                    // Basic paints a focused label in the highlight role, too faint here; focus brightens it instead.
+                    palette.buttonText: root.muted; palette.highlight: root.fg
+                    ToolTip.text: qsTr("Peregrin on Instagram")
+                    Accessible.name: ToolTip.text
+                    onClicked: desktop.openProfile()
+                    Keys.onReturnPressed: clicked()
+                    Keys.onEnterPressed: clicked()
+                }
             }
         }
     }
@@ -3082,7 +3202,9 @@ ApplicationWindow {
         parent: shown ? target : root.contentItem
         visible: shown
         anchors.fill: parent; z: 1000
-        color: "transparent"; border.width: 2; border.color: root.accent
+        // A control filled with the accent (a selected folder root) names the colour that reads on it.
+        color: "transparent"; border.width: 2
+        border.color: shown && target.focusRingColor !== undefined ? target.focusRingColor : root.accent
         radius: shown && target.background && typeof target.background.radius === "number" ? target.background.radius : 0
     }
     // Short confirmations (copied, added, downloaded, imported…) in the bottom-right corner: three at

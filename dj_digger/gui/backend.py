@@ -24,15 +24,19 @@ from ..media import MediaError
 from ..models import GOT, NEW, SKIP, Cancelled, Crate, check_cancelled, is_cancelled
 from ..paths import playlist_download_directory
 from ..services.collection import DigOptions
-from ..services.local_library import LocalLibrary, media_tracks
+from ..services.local_library import LocalLibrary, media_tracks, resolved_bpm
 from ..services.opening import soundcloud_track_url
 from ..services.operations import OperationBusy
 from ..services.playback import PlaybackQueue
 from ..services.runtime import ApplicationServices
 from ..services.soundcloud_playlists import SavedSetClient, refresh_saved_group, saved_set_sources
+from ..services.youtube import YouTubeSession
 from ..soundcloud import is_soundcloud_url
 from ..soundcloud_errors import SoundCloudError
 from . import desktop_startup
+from .provider_imports import ProviderImports, playback_identity, provider_url
+from .store_search import StoreSearch
+from .unshare import RepostReview
 from .volume_folders import VolumeFolders, binding_key
 
 LOGGER = logging.getLogger(__name__)
@@ -72,10 +76,12 @@ class Dismissed(Cancelled):
     """A dialog of no running job closed with Cancel or Escape: nothing was cancelled."""
 
 
-class Backend:
+class Backend(ProviderImports, StoreSearch):
     def __init__(self, emit, services_factory=ApplicationServices, connect_browser=False, check_updates=False,
                  refresh_playlists=False, watch_volumes=False):
         self.emit = emit
+        self.provider_revision = 0
+        self.youtube = YouTubeSession(lambda: self.submit("youtube_disconnected"))
         self.factory = services_factory
         # Only the desktop, holding the instance lock, opens the extension channel.
         self.connect_browser_link = connect_browser
@@ -98,6 +104,8 @@ class Backend:
         self.volumes = VolumeFolders(self, watch_volumes)
         self.offset = 0
         self.generation = 0
+        self.store_lock = asyncio.Lock()
+        self.reset_stores()
         self.folder_cancel = threading.Event()
         self.folder_probe_lock = asyncio.Lock()
         self.play_generation = 0
@@ -114,6 +122,7 @@ class Backend:
         self.prefetch_task = None
         self.prefetch_attempt = None
         self.undo = []
+        self.last_export = None
         self.owned_pending = None
         self.provisional_scope = ""
         # Title-only scan matches: local preview only, never ownership, download or export.
@@ -142,6 +151,7 @@ class Backend:
         # the details last shown, the small cover for the loaded key, and what was last queued.
         self.browser_look = {}
         self.now_playing = {}
+        self.now_playing_track = None
         self.browser_artwork = ('', '')
         self.browser_default_art = ''
         self.browser_state = None
@@ -198,16 +208,20 @@ class Backend:
         """``dismiss`` names the Cancel button; answering with it raises Cancelled, or Dismissed for a
         dialog of no running job (no ``cancel``). ``opened`` is told the question's id once it is asked.
         ``categories`` lists the sections at the side and shows one at a time; ``focus`` names the field to open with focus."""
+        payload = dict(title=title, body=body, fields=list(fields), ok=ok, error=error, cancel=dismiss,
+                       categories=categories, focus=focus)
+        return await self.request_answer('question', payload, cancel, opened)
+
+    async def request_answer(self, kind, payload, cancel, opened=None, current=None):
         ident = uuid4().hex
         future = self.loop.create_future()
         self.questions[ident] = future
-        self.send('question', dict(id=ident, title=title, body=body, fields=list(fields), ok=ok, error=error, cancel=dismiss,
-                                   categories=categories, focus=focus))
+        self.send(kind, dict(payload, id=ident))
         if opened:
             opened(ident)
         try:
             while not future.done():
-                if self.closing or (is_cancelled(cancel)):
+                if self.closing or is_cancelled(cancel) or (current and not current()):
                     raise Cancelled()
                 await asyncio.wait({future}, timeout=.1)
             answer = future.result()
@@ -250,10 +264,19 @@ class Backend:
                         self.services.operations.cancel(handle)
                         self.show_progress()
                 return
+            if action in {"summary", "track_link", "cart", "acquire", "download", "open"}:
+                keys = set(values.get("keys", ()))
+                if any(isinstance(key, str) and key.startswith("youtube:api:") for key in keys):
+                    return self.import_event("youtube", "blocked")
             handler = getattr(self, 'action_' + action, None)
             if handler is None:
                 raise ValueError('Unknown desktop action')
-            if action in {'mark', 'undo', 'reset_global', 'detach_file'}:
+            if action in {"store_review", "store_search", "store_decide"}:
+                if self.store_lock.locked() or self.services.operations.active():
+                    return self.store_results("busy")
+                async with self.store_lock:
+                    await handler(values)
+            elif action in {'mark', 'undo', 'reset_global', 'detach_file'}:
                 async with self.mark_lock:
                     await handler(values)
             else:
@@ -298,6 +321,7 @@ class Backend:
         await self.refresh_default_art()
         welcome = not config.onboarded and (config.first_run or not self.saved_playlists)
         # An install from before Welcome asked (or that kept the placeholder) is asked once for the name gates submit.
+        self.send("youtubeState", {"connected": False})
         self.send('ready', {'volume': config.volume, 'welcome': welcome,
                             'askName': not welcome and not config.name_asked and not real_name(config.user_name)})
         if self.refresh_claimed is not None:
@@ -318,9 +342,11 @@ class Backend:
         self.plan_update_check()
 
     async def sidebar(self, *, quiet=False):
-        headers, self.playlist_owner = await self.io(lambda: (self.services.library.headers(), self.soundcloud_account()[2]))
+        headers, self.playlist_owner = await self.provider_read(lambda: (self.provider_headers(), self.soundcloud_account()[2]))
         self.saved_playlists = [
             dict(title=h.title, source=h.source, count=h.count, mediaCount=h.media_count, provider=h.provider,
+                 youtubeApi=h.youtube_api, csv=h.source.startswith("csv:"),
+                 refreshable=h.youtube_api or h.provider == "soundcloud" and not h.source.startswith("sc-snapshot:"),
                  owned=bool(h.provider == "soundcloud" and self.playlist_owner and h.owner_id == self.playlist_owner and h.provider_id
                             and soundcloud_set_source(h.source)),
                  verifyOwner=bool(h.provider == "soundcloud" and self.playlist_owner and h.owner_id in (None, self.playlist_owner)
@@ -528,18 +554,25 @@ class Backend:
         from ..rows import Row
         if generation != self.generation:
             return
+        source = self.store_source()
+        revision = self.services.state.db.store_revision(source)
+        if tracks:
+            await self.overlay_stores(tracks)
+            if generation != self.generation:
+                return
+        self.store_context = generation, source, revision
         positions = defaultdict(deque)
         if self.record:
             for i, track in enumerate(self.record.tracks):
                 positions[track.key].append(i)
         self.rows = [Row(positions[t.key].popleft() if positions.get(t.key) else i, t, links.categorise(t))
                      for i, t in enumerate(tracks)]
-        source = self.record.source if self.record else ''
         local_playlist = source.startswith('local-playlist:')
         has_streams = any(not track.local_id for track in tracks)
         capabilities = self.record.capabilities if self.record else None
         self.send('view', {'generation': generation, 'title': title, 'source': source,
                           'provider': self.record.provider if self.record else 'local',
+                          'youtubeApi': bool(self.record and self.record.youtube_api), 'csv': source.startswith("csv:"),
                           'refreshable': bool(capabilities and capabilities.refresh),
                           'syncable': bool(capabilities and capabilities.sync and self.record.owner_id == self.playlist_owner),
                           'localPlaylist': local_playlist,
@@ -566,21 +599,46 @@ class Backend:
                     downloadable=caps.download or bool(acquisition_download_link(track, row.records)),
                     local=bool(track.local_path), path=track.local_path or self.preview_path(track.key))
 
+    def effective_bpm(self, track):
+        return resolved_bpm(track, getattr(self.services, 'config', None))
+
+    def refresh_analysis_values(self):
+        """Reapply saved preferences to in-memory rows and the independent player."""
+        if self.closing:
+            return
+        if self.rows:
+            self.send_rows(self.generation)
+        loaded = self.services.player.loaded
+        if loaded:
+            # A later edit or analysis may have replaced the row since playback began.
+            track = self.now_playing_track
+            self.publish_now_playing(track if track and track.key == loaded.track.key else loaded.track)
+
     def row_value(self, row):
         t = row.track
         classic, camelot = key_names(t.key_signature) or ('', '')
         return dict(key=t.key, position=row.position + 1, title=t.title, artist=t.artist, genre=t.genre_label,
-                    bpm=t.bpm or '', keySignature=t.key_signature, classicKey=classic, camelot=camelot, year=t.release_year or '',
+                    bpm=self.effective_bpm(t) or '', keySignature=t.key_signature, classicKey=classic, camelot=camelot, year=t.release_year or '',
                     label=t.label_name, duration=t.duration, status=self.services.state.get(t.key, self.view_scope()),
                     format=t.audio_format, comment=t.comment,
                     stores=', '.join(row.categories), storeNames=', '.join(row.names), url=t.permalink_url,
                     media=bool(t.local_id), publishable=soundcloud_playlist_track(t), provider=t.provider, **self.file_fields(row),
-                    search=row.haystack)
+                    storeSearch=self.store_allowed(t), storeSaved=t.store_saved,
+                    youtubeApi=t.youtube_api, openable=bool(provider_url(t)), search=row.haystack)
 
     async def refresh_rows(self):
         generation = self.generation
+        source = self.store_source()
+        revision = self.services.state.db.store_revision(source)
         rows = await self.reloaded(self.rows, self.record)
         if generation == self.generation:
+            if self.store_context and (revision != self.store_context[2] or any(
+                (a.track.key, a.track.title, a.track.artist, a.track.version, a.track.duration, a.track.isrc)
+                != (b.track.key, b.track.title, b.track.artist, b.track.version, b.track.duration, b.track.isrc)
+                for a, b in zip(self.rows, rows)
+            )):
+                self.reset_stores()
+                self.store_context = generation, source, revision
             self.rows = rows
             self.send('rows', {'generation': generation, 'rows': [self.row_value(r) for r in rows]}, copy=False)
             player = self.services.player
@@ -591,12 +649,11 @@ class Backend:
     async def reloaded(self, rows, record):
         """Copies of ``rows`` with the saved metadata of ``record`` and their current local files."""
         rows = deepcopy(rows)
-        fresh = await self.io(self.services.library.load, record.source) if record else None
+        fresh = await self.provider_read(self.load_with_providers, record.source) if record else None
         by_key = {track.key: track for track in fresh.active_tracks} if fresh else {}
         for row in rows:
             if row.track.key in by_key:
                 row.track = by_key[row.track.key]
-                row.records = links.categorise(row.track)
         local_ids = [row.track.local_id for row in rows if row.track.local_id and row.track.key not in by_key]
         local = await self.io(media_tracks, self.services.state.db, local_ids) if local_ids else {}
         for row in rows:
@@ -604,6 +661,10 @@ class Backend:
                 row.track = local.get(row.track.local_id, row.track)
             elif path := self.services.state.local_file(row.track.key):
                 row.track.local_path = path
+        if rows and (record or self.folder):
+            await self.overlay_stores([r.track for r in rows])
+            for row in rows:
+                row.records = links.categorise(row.track)
         return rows
 
     def targets(self, values):
@@ -613,6 +674,7 @@ class Backend:
         return deepcopy([row for row in self.rows if row.track.key in keys])
 
     def new_view(self):
+        self.reset_stores()
         self.owned_pending = None
         self.provisional_scope = ""
         self.folder_request = None
@@ -624,7 +686,7 @@ class Backend:
     async def action_load(self, values):
         self.new_view()
         generation = self.generation
-        record = await self.io(self.services.library.load, values['source'])
+        record = await self.provider_read(self.load_with_providers, values['source'])
         if generation != self.generation or record is None:
             return
         self.record, self.folder = record, None
@@ -670,8 +732,14 @@ class Backend:
         def flush():
             nonlocal last_flush
             if generation == self.generation and pending:
-                patches = {track.key: fields for index, (track, fields) in pending.items()
-                           if index < len(self.rows) and self.rows[index].track is track}
+                # The analysis range may change between probing and this delayed flush.
+                patches = {}
+                for index, track in pending.items():
+                    if index < len(self.rows) and self.rows[index].track is track:
+                        fields = self.row_value(self.rows[index])
+                        patches[track.key] = {k: fields[k] for k in (
+                            'artist', 'genre', 'bpm', 'keySignature', 'classicKey', 'camelot', 'year',
+                            'label', 'duration', 'format', 'comment', 'search')}
                 if patches:
                     self.send('rowPatch', dict(generation=generation, patches=patches), copy=False)
             pending.clear()
@@ -707,10 +775,7 @@ class Backend:
                     if row.track is not original or track.local_id != original.local_id:
                         continue  # A newer edit, refresh or replacement owns the row.
                     row.track = track
-                    fields = self.row_value(row)
-                    pending[index] = track, {k: fields[k] for k in (
-                        'artist', 'genre', 'bpm', 'keySignature', 'classicKey', 'camelot', 'year',
-                        'label', 'duration', 'format', 'comment', 'search')}
+                    pending[index] = track
                     if time.monotonic() - last_flush >= .1:
                         if timer:
                             timer.cancel()
@@ -793,6 +858,8 @@ class Backend:
         if adding:
             target = target or (await self.form('Import playlist from link', '', [field('target', 'Paste a link to your SoundCloud playlist')],
                                                 soundcloud_link('target'), ok='Import'))['target'].strip()
+        if not is_soundcloud_url(target):
+            return await self.provider_link(target)
         snapshot = {}
         if (parsed := import_target(target)) and parsed[0] == 'system-set':
             target = parsed[1]
@@ -836,6 +903,10 @@ class Backend:
                     self.record, self.folder = result.record, None
                     self.new_view()
                     await self.publish(result.record.active_tracks, result.record.title, self.generation)
+                if result.record and not result.record.partial and not handle.cancel.is_set():
+                    self.send("playlistImported", {"provider": result.record.provider, "source": result.record.source})
+                    if adding:
+                        return result.record
             finally:
                 if adding and generation == self.generation:
                     # Nothing was saved (failed, cancelled or empty): withdraw the half-filled view.
@@ -846,7 +917,9 @@ class Backend:
                 self.send('importProgress', {})
                 await self.sidebar()
 
-        await self.job('Collecting tracks', work, operation=None if adding else 'Collection sync')
+        imported = await self.job('Collecting tracks', work, operation=None if adding else 'Collection sync')
+        if imported:
+            await self.store_imported(imported)
 
     def show_import(self, crate, generation):
         """The tracks of an import so far, shown under its provisional sidebar entry; not saved yet."""
@@ -870,6 +943,10 @@ class Backend:
         if values.get('source') and not (self.record and self.record.source == source):
             await self.action_load({'source': source})
         if self.record and self.record.source == source:
+            if self.record.youtube_api:
+                return await self.provider_job(self.record.provider, values, source=source, refresh=True)
+            if source.startswith("csv:"):
+                return self.import_event(self.record.provider, "csv", source)
             if self.record.provider != "soundcloud":
                 await self.action_load({'source': source})
                 return
@@ -896,6 +973,11 @@ class Backend:
     def owned_tracks(self, values):
         return {r.track.key: r.track for r in self.targets(values) if not r.track.local_id}
 
+    def owned_crate(self):
+        if self.record:
+            source = self.record.source
+            return source, self.services.state.db.crate_generation(source)
+
     def owned_error(self, code):
         self.send('ownedError', {'code': code})
 
@@ -907,28 +989,29 @@ class Backend:
         if not values.get('path'):
             return self.owned_error('invalid_file')
         revisions = {key: self.services.state.observe_file(key).revision}
-        await self.assign_owned(values['generation'], revisions, {key: (Path(values['path']), None)})
+        await self.assign_owned(values['generation'], self.owned_crate(), revisions, {key: (Path(values['path']), None)})
 
     async def action_scan_owned(self, values):
-        tracks = self.owned_tracks(values)
+        tracks = [r.track for r in self.targets(values)]
         if not tracks:
             return self.owned_error('invalid_selection')
         if not values.get('folder'):
             return self.owned_error('invalid_folder')
         generation = self.generation
+        crate = self.owned_crate()
         self.owned_pending = None
 
         async def scan(handle):
             try:
-                result = await self.io(self.services.library.scan_owned, list(tracks.values()),
+                result = await self.io(self.services.library.scan_owned, tracks,
                                        Path(values['folder']), handle.cancel, progress=lambda n, total: handle.report('', n, total))
             except (OSError, ValueError, MediaError):
                 return self.owned_error('invalid_folder')
             check_cancelled(handle.cancel)
-            if generation != self.generation:
+            if generation != self.generation or crate != self.owned_crate():
                 return self.owned_error('stale')
             token = uuid4().hex
-            self.owned_pending = token, generation, result
+            self.owned_pending = token, generation, crate, result
             self.send('ownedMatches', dict(generation=generation, token=token, matched=result.matched,
                                            ambiguous=result.ambiguous, missing=result.missing))
 
@@ -941,11 +1024,14 @@ class Backend:
     async def action_apply_owned(self, values):
         if not self.owned_pending or self.owned_pending[:2] != (values.get('token'), values.get('generation')):
             return self.owned_error('stale')
-        _, generation, result = self.owned_pending
+        _, generation, crate, result = self.owned_pending
         self.owned_pending = None
-        await self.assign_owned(generation, result.revisions, result.files)
+        await self.assign_owned(generation, crate, result.revisions, result.files)
 
-    async def assign_owned(self, generation, revisions, files):
+    async def assign_owned(self, generation, crate, revisions, files):
+        if generation != self.generation or crate != self.owned_crate():
+            return self.owned_error('stale')
+
         async def assign(handle):
             try:
                 paths = await self.io(self.services.library.register_owned, files, handle.cancel, progress=handle.files)
@@ -953,10 +1039,10 @@ class Backend:
                 return self.owned_error('invalid_file')
             async with self.mark_lock:
                 check_cancelled(handle.cancel)
-                if self.generation != generation:
+                if generation != self.generation or crate != self.owned_crate():
                     return self.owned_error('stale')
                 decisions = await self.io(self.services.state.set_many, [(key, GOT) for key in revisions],
-                                          self.view_scope(), files=paths, revisions=revisions)
+                                          self.view_scope(), files=paths, revisions=revisions, expected_crate=crate)
                 self.publish_decisions(decisions)
                 if paths and decisions:
                     await self.refresh_rows()
@@ -1056,6 +1142,8 @@ class Backend:
             raise ValueError('Select one track')
         track = rows[0].track
         provider = values['provider']
+        if provider == "SoundCloud" and track.provider != "soundcloud":
+            return self.import_event(track.provider, "blocked")
         url = (soundcloud_track_url(track.permalink_url) if provider == 'SoundCloud'
                else track_search_url(provider, track.artist, track.title))
         if not url or not await self.io(self.services.opening.open_one, url, None, self.services.config.browser):
@@ -1193,6 +1281,14 @@ class Backend:
             self.send('error', {'text': 'SoundCloud no longer lists {0} other tracks of this playlist. Check it on SoundCloud.',
                                 'args': [len(lost)]})
 
+    async def action_unshare(self, values):
+        tracks = [r.track for r in self.targets(values) if r.track.provider == "soundcloud"
+                  and not r.track.local_id and type(r.track.id) is int and r.track.id > 0]
+        if tracks:
+            async def work(handle):
+                await RepostReview(self, handle, manual=True).finish(tracks)
+            await self.job('unshare', work)
+
     async def action_download(self, values):
         scope = self.view_scope()
         rows = [r for r in self.unskipped(values) if r.track.local_path or r.track.provider == "soundcloud"]
@@ -1204,7 +1300,11 @@ class Backend:
             if len(rows) > CONFIRM_ABOVE:
                 await self.ask('Download', '', [dict(field('count', '', 'Download {0} tracks?', 'note'), args=[len(rows)])],
                                handle.cancel, ok='Download')
-            workflow, flushing, failed, waiting, settled, browser = self.download_workflow(handle, request, rows, values)
+            review = RepostReview(self, handle)
+            workflow, flushing, failed, waiting, settled, browser = self.download_workflow(
+                handle, request, rows, values, observe=review.observe)
+            if any(not row.track.local_path for row in rows):
+                await review.before()
             remote = await self.settle_local(rows, request.directory, handle)
             while remote:
                 async with flushing():
@@ -1217,6 +1317,7 @@ class Backend:
                 for seen in (failed, waiting, settled):
                     seen.clear()
             await self.refresh_rows()
+            await review.finish()
         if any(r.track.provider == "soundcloud" and not r.track.local_path for r in rows):
             self.services.client
         await self.job('Downloading', work)
@@ -1234,7 +1335,7 @@ class Backend:
                 self.send('message', {'text': 'Downloading to {0}; change the folder in Settings',
                                       'args': [self.services.config.download_directory]})
         directory = playlist_download_directory(self.services.config.download_directory,
-                                                record.title if record else '')
+                                                record.title if record and not record.youtube_api else '')
         return DownloadRequest(source, generation, directory, 20)
 
     def download_workflow(self, handle, request, rows, values, *, acquire=False, observe=None):
@@ -1509,53 +1610,126 @@ class Backend:
 
     async def action_export(self, values):
         from ..export import execute, plan_export
-        if source := values.get('source'):
-            # A local playlist from the sidebar exports all of its files, opened or not.
-            if not source.startswith('local-playlist:'):
-                raise ValueError('Only local playlists can be exported')
-            record = await self.io(self.services.library.load, source)
-            tracks = [t.local_path for t in record.active_tracks
-                      if t.local_path and self.services.state.get(t.key, record.scope) != SKIP] if record else []
-            folder = None
-            request = None
-        else:
-            tracks = [r.track.local_path for r in self.unskipped(values) if r.track.local_path]
-            folder = self.folder
-            request = self.folder_request
-        if not tracks and folder is None:
+
+        sidebar = values.get('source')
+        folder = None if sidebar else self.folder
+        request = None if sidebar else self.folder_request
+        source = sidebar or (self.record.source if self.record else '')
+        if sidebar and not sidebar.startswith('local-playlist:'):
+            raise ValueError('Only local playlists can be exported')
+        state = self.services.state
+        generation = state.db.crate_generation(source)
+        provider_revision = self.provider_revision
+        keys = set(values.get('keys', ()))
+        if not sidebar and not keys and not values.get('selected'):
+            keys.update(values.get('order', ()))
+
+        def current():
+            if ((not sidebar and values.get('generation') != self.generation)
+                    or source and state.db.crate_generation(source) != generation
+                    or self.provider_revision != provider_revision):
+                raise Cancelled()
+
+        async def selection():
+            current()
+            if source:
+                record = await self.provider_read(self.load_with_providers, source)
+                current()
+                if not record:
+                    raise Cancelled()
+                # Provider metadata is display-only for API imports. Fall back to the local directory.
+                name = '' if record.youtube_api and not record.renamed else record.title
+                scope = record.scope
+                tracks = [t for t in record.active_tracks if sidebar or t.key in keys]
+            else:
+                name, scope = folder.name if folder else '', self.view_scope()
+                tracks = [row.track for row in self.targets(values)]
+            paths = tuple(t.local_path for t in tracks if t.local_path and state.get(t.key, scope) != SKIP)
+            return name, paths, len(tracks) - len(paths)
+
+        whole_folder = folder and not values.get('selected')
+        snapshot = await selection()
+        name, paths, skipped = snapshot
+        if not paths and not whole_folder:
             return
         answer = await self.export_form(self.services.config)
+        current()
         await self.io(self.services.accounts.save_preferences, {'export_decks': answer['decks']})
+
         async def work(handle):
             access = await self.volumes.guard(request) if request else None
-            paths = await self.export_paths(tracks, folder, values, answer, handle.cancel, access=access)
+            current()
+            chosen, excluded = paths, skipped
+            if whole_folder:
+                chosen, excluded = await self.folder_io(self.export_paths, folder, values, answer, handle.cancel, access=access)
+            elif snapshot != await selection():
+                raise Cancelled()
+            check_cancelled(handle.cancel)
             # A replacement plan only falls back to this folder when the sources share no root.
             destination = (Path(answer['folder']).expanduser() if answer['folder']
-                           else paths[0].parent if paths else Path())
-            plan = await self.io(plan_export, paths, destination, decks=answer['decks'], requested_format=answer['format'], mode=answer['mode'],
-                                 cancel=handle.cancel, progress=handle.files)
-            summary = [*(f'Warning: {note}' for note in plan.notes), f'{plan.profile.label()}, for files that need converting',
-                       *(f'{deck}: {state}' for deck, state in plan.compatibility().items()), '']
-            await self.ask('Review export', 'Replacing originals permanently removes them after verification.' if plan.mode == 'replace' else '',
-                           [field('plan', '', '\n'.join([*summary, *(f'{i.action}: {i.source} → {i.destination} ({i.reason})' for i in plan.items)]), 'log')],
-                           handle.cancel, ok='Replace' if plan.mode == 'replace' else 'Export')
+                           else Path(chosen[0]).parent if chosen else Path())
+            plan = await self.io(plan_export, chosen, destination, decks=answer['decks'], requested_format=answer['format'],
+                                 source_name=name, skipped=excluded, mode=answer['mode'],
+                                 cancel=handle.cancel, report_progress=handle.report)
+            current()
+            check_cancelled(handle.cancel)
+            await self.review_export(plan, handle.cancel)
             from ..local_audio import LEASE_LOCK, LEASES
             def protected():
                 with LEASE_LOCK:
                     return tuple(LEASES)
             if request:
-                await self.volumes.guard(request)
-            handle.files(0, len(plan.items))
-            report = await self.io(execute, plan, self.services.state.db, cancel=handle.cancel, protected=protected,
-                                   progress=handle.files)
-            await self.io(self.services.state.reload_file_paths)
+                access = await self.volumes.guard(request)
+            if whole_folder:
+                latest = await self.folder_io(self.export_paths, folder, values, answer, handle.cancel, access=access)
+                if (chosen, excluded) != latest:
+                    raise Cancelled()
+            elif snapshot != await selection():
+                raise Cancelled()
+            current()
+            check_cancelled(handle.cancel)
+            report = await self.io(execute, plan, state.db, cancel=handle.cancel, protected=protected,
+                                   report_progress=handle.report)
+            await self.io(state.reload_file_paths)
             if plan.mode == 'replace':
                 from ..paths import data_dir
                 from ..private_json import write_private_json
                 await self.io(write_private_json, data_dir() / ('export-' + plan.id + '.json'), report, durable=True)
-            self.send(*export_notice(report))
+            self.export_result(report)
             await self.refresh_rows()
         await self.job('Exporting audio', work)
+
+    async def review_export(self, plan, cancel):
+        summary = [*(f'Warning: {note}' for note in plan.notes), f'{plan.profile.label()}, for files that need converting',
+                   *(f'{deck}: {state}' for deck, state in plan.compatibility().items()), '']
+        await self.ask('Review export', 'Replacing originals permanently removes them after verification.' if plan.mode == 'replace' else '',
+                       [field('plan', '', '\n'.join([*summary, *(f'{i.action}: {i.source} → {i.destination} ({i.reason})' for i in plan.items)]), 'log')],
+                       cancel, ok='Replace' if plan.mode == 'replace' else 'Export')
+
+    def export_result(self, report):
+        plan = report['plan']
+        self.last_export = plan['id'] if plan['mode'] == 'copy' else None
+        self.send(*export_notice(report))
+
+    async def action_open_export(self, values):
+        from ..export import _directory
+        operation = values.get('id')
+        if not operation or operation != self.last_export:
+            raise Cancelled()
+
+        def verified_folder():
+            record = self.services.state.db.media_operations().get(operation)
+            if not record or record.get('kind') != 'copy':
+                raise Cancelled()
+            folder = record['plan']['folder']
+            identity = _directory(Path(folder))
+            if tuple(record.get('folder_identity', identity)) != identity:
+                raise Cancelled()
+            return folder
+
+        folder = await self.io(verified_folder)
+        if operation == self.last_export:
+            self.send('exportFolder', dict(path=folder))
 
     async def export_form(self, config):
         from ..decks import DECK_GROUPS, best_profile
@@ -1585,22 +1759,58 @@ class Backend:
                    hint='Auto chooses a format supported by every selected deck. Compatible MP3 and AAC files keep their original encoding.'),
              field('recursive', 'Include subfolders', False, 'bool')], validate, ok='Export')
 
-    async def export_paths(self, tracks, folder, values, answer, cancel, *, access=None):
-        """The chosen files, or the whole folder view narrowed by its search and hide filters."""
-        paths = tuple(Path(path) for path in tracks)
-        if folder and not values.get('selected'):
-            paths = await self.folder_io(self.local.selection, folder, access=access,
-                                         recursive=answer['recursive'], cancel=cancel)
-            if values.get('search') or values.get('statuses'):
-                from ..playlist import filter_rows
-                from ..rows import Row
-                matching = []
-                for path in paths:
-                    track = await self.io(self.local.register, path, inspect=bool(values.get('search')), cancel=cancel)
-                    if filter_rows([Row(0, track, [])], values.get('search', ''), values.get('statuses', ()), lambda row: self.services.state.get(row.track.key)):
-                        matching.append(path)
-                paths = tuple(matching)
-        return paths
+    def export_paths(self, folder, values, answer, cancel, *, access=None):
+        """Apply folder filters and Skip across every page in one worker call."""
+        from ..rows import Row
+
+        paths = self.local.selection(folder, access=access, recursive=answer['recursive'], cancel=cancel)
+        state = self.services.state
+        search = values.get('search', '').casefold().split()
+        statuses = values.get('statuses')
+        low, high = values.get('bpm', (0, 0))
+        keys, genre = values.get('keyCodes'), values.get('genre', '').casefold()
+        store_filter = set(values.get('stores', ()))
+        inspect = bool(search or genre or keys or low or high)
+        if store_filter or inspect:
+            tracks = []
+            for path in paths:
+                check_cancelled(cancel)
+                tracks.append(self.local.register(path, inspect=inspect, cancel=cancel))
+            if store_filter:
+                from ..services import store_search
+                store_search.apply_decisions(tracks, store_search.decisions(state.db, tracks))
+        else:
+            resolved = []
+            for path in paths:
+                check_cancelled(cancel)
+                resolved.append(str(path.resolve()))
+            known = state.db.media_many(resolved, by_path=True)
+        matching, skipped = [], 0
+        for index, path in enumerate(paths):
+            check_cancelled(cancel)
+            if store_filter or inspect:
+                track = tracks[index]
+                if store_filter and store_filter.isdisjoint(Row(0, track, links.categorise(track)).names):
+                    continue
+                bpm = self.effective_bpm(track) or 0
+                if ((low and bpm < low) or (high and not 0 < bpm <= high)
+                        or keys and (key_names(track.key_signature) or ('', ''))[1] not in keys
+                        or genre not in track.genre_label.casefold()):
+                    continue
+                text = Row(0, track, []).haystack.casefold()
+                if not all(token in text for token in search):
+                    continue
+                status = state.get(track.key)
+            else:
+                record = known.get(resolved[index])
+                status = state.get('local:' + record['id']) if record else NEW
+            if statuses and status not in statuses:
+                continue
+            if status == SKIP:
+                skipped += 1
+            else:
+                matching.append(path)
+        return tuple(matching), skipped
 
     def playlist_tracks(self, values):
         selected = {row.track.key: row.track for row in self.targets(values)}
@@ -1879,7 +2089,14 @@ class Backend:
                        '\n'.join(h.title for h in headers), counts, ok='Delete')
         if not await self.io(db.delete_crates, sources, generations):
             raise ValueError('Playlist selection changed. Select the playlists again.')
+        for header in headers:
+            if header.youtube_api:
+                self.provider_revision += 1
+                self.youtube.forget(header.source)
         await self.sidebar()
+        if (self.record and self.record.source not in sources and any(h.youtube_api for h in headers)
+                and any(t.youtube_api for t in self.record.tracks)):
+            await self.action_load({"source": self.record.source})
         if self.record and self.record.source in sources:
             self.record = None
             self.new_view()
@@ -2390,7 +2607,8 @@ class Backend:
         source = record.source if record else ''
         scope = self.view_scope()
         revision = self.services.state.db.crate_generation(source) if source else ''
-        return PlaybackQueue(source, scope, revision, self.generation, tuple(entries), index)
+        entries = tuple((position, playback_identity(track)) for position, track in entries)
+        return PlaybackQueue(source, scope, revision, self.generation, entries, index)
 
     def queue_position_token(self):
         """One short-lived capability for the live occurrence and playlist incarnation."""
@@ -2761,10 +2979,11 @@ class Backend:
         p = self.services.player
         if not p.loaded:
             return
-        t = track or p.loaded.track
+        t = playback_identity(track or p.loaded.track)
+        self.now_playing_track = t
         classic, camelot = key_names(t.key_signature) or ('', '')
         self.now_playing = dict(key=p.loaded.track.key, artist=t.artist or '', name=t.title or t.label,
-                                bpm=float(t.bpm or 0), classicKey=classic, camelot=camelot)
+                                bpm=float(self.effective_bpm(t) or 0), classicKey=classic, camelot=camelot)
         self.send('nowPlaying', self.now_playing)
         self.publish_browser()
 
@@ -3098,7 +3317,7 @@ class Backend:
                 await self.action_load({'source': record.source})
 
     async def action_scan(self, values):
-        tracks = deepcopy([r.track for r in self.rows])
+        tracks = deepcopy([r.track for r in self.rows if not r.track.youtube_api])
         observations = {track.key: self.services.state.observe_file(track.key) for track in tracks}
 
         async def work(handle):
@@ -3127,10 +3346,10 @@ class Backend:
         plan = plans[-1]
         async def work(handle):
             await self.ask('Resume export', plan.folder, cancel=handle.cancel, ok='Resume')
-            handle.files(0, len(plan.items))
+            check_cancelled(handle.cancel)
             report = await self.io(execute, plan, self.services.state.db, resume=True, cancel=handle.cancel,
-                                   progress=handle.files)
-            self.send(*export_notice(report))
+                                   report_progress=handle.report)
+            self.export_result(report)
         await self.job('Exporting audio', work)
 
     async def action_cart(self, values):
@@ -3214,7 +3433,7 @@ class Backend:
                             await self.io(self.services.opening.open_one, url, result.track_key, self.services.config.browser, scope)
                 if answer.get('playlist'):
                     from ..services.purchases import prepare_playlist
-                    exported = await prepare_playlist(requests, outcome, record.title if record else '',
+                    exported = await prepare_playlist(requests, outcome, record.title if record and not record.youtube_api else '',
                                                       Path(self.services.config.download_directory),
                                                       self.services.config.browser, io=self.io)
                     if exported.limit_exceeded:
@@ -3255,12 +3474,17 @@ class Backend:
                 await self.ask('Download or add to carts', '',
                                [dict(field('count', '', 'Download or add {0} tracks to the store carts?', 'note'),
                                      args=[len(rows)])], handle.cancel, ok='Continue')
+            review = RepostReview(self, handle)
+            def observe(event):
+                review.observe(event)
+                run.record_download(event)
             workflow, flushing, failed, *_ = self.download_workflow(handle, request, rows, values, acquire=True,
-                                                                     observe=run.record_download)
+                                                                     observe=observe)
             async def gates(resume):
                 items = run.download_items(resume=resume)
                 if not items:
                     return
+                await review.before()
                 self.send('busy', {'value': True, 'text': 'Downloading'})
                 try:
                     async with flushing():
@@ -3318,6 +3542,7 @@ class Backend:
                     check_cancelled(handle.cancel)
                     await gates(True)
                     await carts(resume=True)
+                await review.finish()
             finally:
                 await self.refresh_rows()
         if any(r.track.provider == "soundcloud" and not r.track.local_path for r in rows):
@@ -3599,6 +3824,9 @@ class Backend:
             if not future.done():
                 future.set_result(None)
         await asyncio.gather(*tuple(self.tasks), return_exceptions=True)
+        self.youtube.close()
+        self.record, self.rows = None, []
+        self.saved_playlists, self.sidebar_payload = [], None
         if hasattr(self, 'ticker'):
             await self.ticker
         async with self.player_lock:

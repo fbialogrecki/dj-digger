@@ -34,6 +34,8 @@ from .model import TrackModel
 # Catalogs in translations/; English is the source language and needs none.
 LANGUAGES = ('de', 'es', 'fr', 'it', 'pl', 'ru')
 MEDIA_HANDOVER_SECONDS = 0.2
+# The status bar's signature.
+PROFILE_URL = 'https://www.instagram.com/peregrin.bonheur/'
 
 
 class WindowsVolumeEvents(QAbstractNativeEventFilter):
@@ -90,6 +92,8 @@ class Bridge(QObject):
     question = Signal('QVariantMap')
     dismiss = Signal(str)
     notice = Signal(str, str)
+    # A queue step moved the selection: the visible rows of the finished and the new occurrence.
+    queueFollowed = Signal(int, int)
     closed = Signal()
 
     def __init__(self, engine, *, backend_factory=Backend, home_path=None, watch_native=False):
@@ -129,6 +133,8 @@ class Bridge(QObject):
         self.media_closing = False
         self._media_inputs = {}
         self._loading_track_key = ''
+        # The table's selection serial when the current load began; a queue step follows only an untouched selection.
+        self._loading_selection = -1
         self._waveform = []
         self._waveform_key = ''
         self._muted = False
@@ -341,8 +347,25 @@ class Bridge(QObject):
         elif kind == 'folder':
             self._folder = values
         elif kind == 'playLoading':
+            if values.get('key') and not self._loading_track_key:
+                self._loading_selection = self.table.selection_serial
             self._set_play_loading(values.get('key', ''))
             return
+        elif kind == 'queueAdvanced':
+            if (values['generation'] == self._view['generation'] and values['source'] == self._view.get('source', '')
+                    and self._loading_selection == self.table.selection_serial):
+                before = self.table.occurrence_row(values['previousKey'], values['previousPosition'])
+                row = self.table.follow(values['previousKey'], values['previousPosition'], values['key'], values['position'])
+                if row >= 0:
+                    self.queueFollowed.emit(before, row)
+            return
+        elif kind == 'queueUnavailable':
+            # The event names no view: the title shows only while the queue's row is still in the table.
+            row = next((r for r in self.table.rows if r['key'] == values['key'] and r.get('position') == values['position']), None)
+            name = row and ' – '.join(part for part in (row.get('artist'), row.get('title')) if part)
+            self._message, self._level = (self.tr('Skipped an unplayable track: {0}').format(name) if name
+                                          else self.tr('Skipped an unplayable track')), 'info'
+            self.notice.emit(self._message, self._level)
         elif kind == 'media':
             if not self.media_closing:
                 self.media = values
@@ -501,8 +524,20 @@ class Bridge(QObject):
         selected = bool(keys) and not everything
         if everything:
             keys = [row['key'] for row in self.table.visible]
-        self.backend.submit(name, dict(keys=keys, order=[r['key'] for r in self.table.visible], selected=selected, search=self.table.search,
-                                       statuses=sorted(self.table.statuses), stores=sorted(self.table.store_filter), generation=self._view['generation']))
+        values = dict(keys=keys, order=[r['key'] for r in self.table.visible], selected=selected, search=self.table.search,
+                      statuses=sorted(self.table.statuses), stores=sorted(self.table.store_filter), generation=self._view['generation'])
+        if name == 'play' and not everything:
+            values.update(self.table.play_request())
+        self.backend.submit(name, values)
+
+    @Slot()
+    def openProfile(self):
+        """The author's Instagram, in the "Open links in" browser (the system one until the library has loaded)."""
+        from ..browser import SYSTEM_DEFAULT, open_url
+        services = getattr(self.backend, 'services', None)
+        browser = services.config.browser if services else SYSTEM_DEFAULT
+        # Starting a browser can block, so it never runs on the UI thread.
+        threading.Thread(target=open_url, args=(PROFILE_URL, browser), daemon=True).start()
 
     @Slot()
     def checkForUpdates(self):

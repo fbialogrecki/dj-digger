@@ -26,7 +26,14 @@ OutputBaseFilename=dj-digger-{#AppVersion}-windows-x64-test
 Compression=lzma2/normal
 LZMANumBlockThreads=2
 SolidCompression=yes
-WizardStyle=modern
+; DJ Digger is dark only: the background is the app's; the record and the icon are wizard\*.png
+; (packaging/windows/wizard_images.py), one per DPI image area Setup picks from.
+WizardStyle=modern dark hidebevels
+WizardBackColor=#0b0b0e
+WizardImageFile=wizard\record-*.png
+WizardImageBackColor=#0b0b0e
+WizardSmallImageFile=wizard\icon-*.png
+WizardSmallImageBackColor=#0b0b0e
 SetupIconFile=icon.ico
 UninstallDisplayIcon={app}\dj-digger-gui.exe
 ; Tells Explorer to refresh its icon cache, so an upgrade with a new app icon updates existing shortcuts.
@@ -36,9 +43,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "polish"; MessagesFile: "compiler:Languages\Polish.isl"
 [CustomMessages]
 HostNotStopped=The dj-digger browser-extension host in this folder could not be moved aside or stopped. Close the browser and try again.
-#ifexist "installer-messages.iss"
-  #include "installer-messages.iss"
-#endif
+#include "installer-messages.iss"
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 [Files]
@@ -87,13 +92,7 @@ begin
   Result := not FromDesktop or IsUpgrade;
 end;
 
-#ifexist "installer-ui.iss"
-  #include "installer-ui.iss"
-#else
-procedure InstallerProgress(Stage: String; Percent: Integer);
-begin
-end;
-#endif
+#include "installer-ui.iss"
 
 procedure Report(Stage: String; Percent: Integer);
 begin

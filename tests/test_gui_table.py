@@ -289,6 +289,30 @@ def test_qml_table_keyboard_drag_density_and_now_playing(app, tmp_path, monkeypa
             return found
         assert len(visible_items('nowPlayingBar')) == 1
         assert len(visible_items('playState')) == 1
+        # A selected row fills with the accent; its marks take the colour that reads on it, and the
+        # status keeps its own colour on a panel pill.
+        qml('desktop.model.select(0, false, false)')
+        settle()
+        cell = qml('table.itemAtIndex(desktop.model.index(0, 0))')
+        assert cell.property('color') == window.property('rowSelection') == window.property('accent')
+        assert cell.findChild(QQuickItem, 'statusPill').isVisible()
+        assert cell.findChild(QQuickItem, 'nowPlayingBar').property('color') == window.property('rowSelectionText')
+        assert cell.findChild(QQuickItem, 'keyboardRow').property('edge') == window.property('rowSelectionText')
+        assert not qml('table.itemAtIndex(desktop.model.index(1, 0))').findChild(QQuickItem, 'statusPill').isVisible()
+        # Status words hold 4.5:1 on every row surface, and selected text on the accent, for every pair and theme.
+        worst = qml('''(function() {
+            let ratio = (a, b) => { let x = luminance(Qt.lighter(a, 1)), y = luminance(Qt.lighter(b, 1)); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05) }
+            let worst = 99, pair = colorPair, theme = themeChoice
+            for (let t of ["dark", "light", "contrast"]) for (let p of Object.keys(colorPairs)) {
+                themeChoice = t; colorPair = p
+                for (let s of ["new", "played", "opened", "got", "skip"]) for (let surface of [bg, panel, hoverSurface])
+                    worst = Math.min(worst, ratio(statusColor(s), surface))
+                worst = Math.min(worst, ratio(rowSelectionText, rowSelection))
+            }
+            themeChoice = theme; colorPair = pair
+            return worst
+        })()''')
+        assert worst >= 4.5
         assert not warnings, warnings
     finally:
         shiboken6.delete(engine)
@@ -413,4 +437,176 @@ def test_fit_leaves_room_for_status_icons_and_header_insets_in_long_languages(ap
             assert all(needed <= width for _, needed, width in headers), (language, headers)
     finally:
         bridge.language('en')
+        shiboken6.delete(engine)
+
+
+def queue_view(count=200, repeat=None):
+    """A view whose rows carry source row numbers; ``repeat`` makes row 150 a second copy of that row's track."""
+    rows = [dict(named(str(i), f'Track {i}', 'Artist'), position=i + 1) for i in range(count)]
+    if repeat is not None:
+        rows[150] = dict(rows[repeat], position=151)
+    return dict(title='Set', source='set', local=False, generation=4, rows=rows)
+
+
+def advanced(previous, before, key, position, generation=4, source='set'):
+    return dict(generation=generation, source=source, previousKey=previous, previousPosition=before, key=key, position=position)
+
+
+def test_a_queue_step_moves_only_a_lone_selection_of_the_finished_copy(app):
+    from dj_digger.gui.bridge import Bridge
+
+    class PassiveBackend:
+        def __init__(self, emit):
+            self.calls = []
+        def submit(self, *args):
+            self.calls.append(args)
+
+    bridge = Bridge(None, backend_factory=PassiveBackend)
+    table = bridge.table
+    bridge.receive('view', queue_view(repeat=3))
+    followed = []
+    bridge.queueFollowed.connect(lambda before, row: followed.append((before, row)))
+
+    def start(row, *, step=None):
+        table.select(row)
+        bridge.action('play')
+        bridge.receive('playLoading', {'key': table.visible[row]['key']})
+        bridge.receive('playLoading', {})
+
+    def step(event):
+        bridge.receive('playLoading', {'key': event['key']})
+        bridge.receive('queueAdvanced', event)
+        bridge.receive('playLoading', {})
+
+    # Play submits the clicked copy of a repeated track; the keyboard row stays on it.
+    start(150)
+    assert bridge.backend.calls[-1][1]['position'] == 150 and len(bridge.backend.calls[-1][1]['positions']) == 200
+    assert table.cursorRow == 150
+    step(advanced('3', 151, '151', 152))
+    assert table.keys() == ['151'] and table.cursorRow == 151 and followed == [(150, 151)]
+    # Into a repeated track: the keyboard row lands on the copy that plays, not the first one.
+    table.select(149)
+    step(advanced('149', 150, '3', 151))
+    # Both copies show selected (selection is by track, as statuses and Remove are); the keyboard row tells them apart.
+    assert table.selected == {'3'} and table.cursorRow == 150 and (table.cursor, table.cursor_position) == ('3', 151)
+    # The same track but another copy selected stays put; so do several rows and another track.
+    table.select(3)
+    step(advanced('3', 151, '151', 152))
+    assert table.selected == {'3'} and table.cursorRow == 3
+    table.select(10)
+    table.select(11, True)
+    step(advanced('10', 11, '11', 12))
+    assert table.keys() == ['10', '11']
+    table.select(20)
+    step(advanced('19', 20, '20', 21))
+    assert table.keys() == ['20']
+    # Another view generation or source, a pick made while the step loaded, or a filtered-out row keep the selection.
+    step(advanced('20', 21, '21', 22, generation=3))
+    step(advanced('20', 21, '21', 22, source='other'))
+    assert table.keys() == ['20']
+    bridge.receive('playLoading', {'key': '21'})
+    table.select(20)
+    bridge.receive('queueAdvanced', advanced('20', 21, '21', 22))
+    bridge.receive('playLoading', {})
+    assert table.cursorRow == 20
+    table.filter('Track 2', {})
+    table.select(table.row_of('20'))
+    step(advanced('20', 21, '30', 31))
+    assert table.keys() == ['20'] and len(followed) == 2
+    # Skipped candidates load in turn; the follow still counts from the first of them.
+    table.filter('', {})
+    table.select(40)
+    bridge.receive('playLoading', {'key': '41'})
+    bridge.receive('playLoading', {'key': '42'})
+    bridge.receive('queueAdvanced', advanced('40', 41, '42', 43))
+    assert table.keys() == ['42'] and followed[-1] == (40, 42)
+
+
+def test_an_unplayable_queue_entry_is_named_in_a_translated_notice(app):
+    from PySide6.QtCore import QTranslator
+
+    from dj_digger.gui.bridge import Bridge
+
+    class PassiveBackend:
+        def __init__(self, emit):
+            pass
+        def submit(self, *args):
+            pass
+
+    bridge = Bridge(None, backend_factory=PassiveBackend)
+    bridge.receive('view', queue_view(5))
+    notices = []
+    bridge.notice.connect(lambda text, level: notices.append((text, level)))
+    bridge.receive('queueUnavailable', dict(key='2', position=3))
+    # A row of another view, or with the same key at another place, is not named.
+    bridge.receive('queueUnavailable', dict(key='2', position=4))
+    assert notices == [('Skipped an unplayable track: Artist – Track 2', 'info'), ('Skipped an unplayable track', 'info')]
+    translator = QTranslator()
+    assert translator.load('dj_digger/gui/translations/pl.qm')
+    app.installTranslator(translator)
+    try:
+        bridge.receive('queueUnavailable', dict(key='2', position=3))
+    finally:
+        app.removeTranslator(translator)
+    assert notices[-1] == ('Pominięto utwór, którego nie da się odtworzyć: Artist – Track 2', 'info')
+    assert bridge.message == notices[-1][0]
+
+
+def test_the_table_scrolls_with_a_queue_step_only_while_the_finished_row_is_in_sight(app, tmp_path, monkeypatch):
+    import shiboken6
+    from PySide6.QtCore import QUrl
+    from PySide6.QtQml import QQmlApplicationEngine, QQmlEngine, QQmlExpression
+    from PySide6.QtTest import QSignalSpy
+
+    from dj_digger.gui.bridge import Bridge
+
+    class PassiveBackend:
+        def __init__(self, emit):
+            pass
+        def submit(self, *args):
+            pass
+
+    monkeypatch.setenv('XDG_CONFIG_HOME', str(tmp_path / 'config'))
+    engine = QQmlApplicationEngine()
+    warnings = []
+    engine.warnings.connect(lambda items: warnings.extend(str(w) for w in items))
+    bridge = Bridge(engine, backend_factory=PassiveBackend, home_path=tmp_path)
+    engine.rootContext().setContextProperty('desktop', bridge)
+    engine.rootContext().setContextProperty('systemLanguage', 'en')
+    engine.load(QUrl.fromLocalFile(str(Path('dj_digger/gui/qml/Main.qml').resolve())))
+    try:
+        window = engine.rootObjects()[0]
+        window.setProperty('animations', False)
+        bridge.receive('ready', {})
+        bridge.receive('view', queue_view())
+
+        def qml(expression):
+            return QQmlExpression(QQmlEngine.contextForObject(window), window, expression).evaluate()[0]
+
+        def settle():
+            painted = QSignalSpy(window.frameSwapped)
+            window.update()
+            assert painted.wait(3000)
+
+        def step(previous, key):
+            bridge.receive('playLoading', {'key': key})
+            bridge.receive('queueAdvanced', advanced(previous, int(previous) + 1, key, int(key) + 1))
+            bridge.receive('playLoading', {})
+            settle()
+
+        settle()
+        bottom = qml('table.bottomRow')
+        assert 5 < bottom < 150
+        # The finished track is the last row in sight: the view moves on with the selection.
+        qml(f'desktop.model.select({bottom}, false, false)')
+        step(str(bottom), str(bottom + 1))
+        assert qml('table.bottomRow') == bottom + 1 and qml('table.keyboardRow') == bottom + 1
+        # Scrolled away from it, the selection still follows but the view stays where the person left it.
+        qml('table.contentY = 120 * table.rowHeight')
+        settle()
+        top = qml('table.topRow')
+        step(str(bottom + 1), str(bottom + 2))
+        assert bridge.table.keys() == [str(bottom + 2)] and qml('table.topRow') == top
+        assert not warnings, warnings
+    finally:
         shiboken6.delete(engine)

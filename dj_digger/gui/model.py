@@ -72,6 +72,10 @@ class TrackModel(QAbstractTableModel):
         # so a sort or a filter never leaves them on another track.
         self.anchor = ''
         self.cursor = ''
+        # The keyboard row's source row number: which copy of a repeated track it is on.
+        self.cursor_position = 0
+        # Counts selection changes, so a queue step can tell the person picked something meanwhile.
+        self.selection_serial = 0
         self.progress = {}
         self.key_notation = 'camelot'
         # Bindings read counts and stores many times per change; each is computed once per change.
@@ -274,10 +278,42 @@ class TrackModel(QAbstractTableModel):
     sortColumn = Property(int, lambda self: self.sort_column, notify=changed)
     sortReverse = Property(bool, lambda self: self.reverse, notify=changed)
     # The keyboard row's index among the visible rows; -1 without one or while its track is filtered out.
-    cursorRow = Property(int, lambda self: self._cached('cursor', lambda: self.row_of(self.cursor)), notify=changed)
+    cursorRow = Property(int, lambda self: self._cached('cursor', self.cursor_row), notify=changed)
 
     def row_of(self, key):
         return next((i for i, r in enumerate(self.visible) if r['key'] == key), -1) if key else -1
+
+    def occurrence_row(self, key, position):
+        return next((i for i, r in enumerate(self.visible) if r['key'] == key and r.get('position') == position), -1)
+
+    def cursor_row(self):
+        """The keyboard row's own copy of its track, else the track's first visible copy."""
+        row = self.occurrence_row(self.cursor, self.cursor_position)
+        return row if row >= 0 else self.row_of(self.cursor)
+
+    def play_request(self):
+        """The visible index to start and every visible row's source number, for the backend's queue.
+
+        Play starts the first selected track as before, but on the copy the keyboard row is on."""
+        index = next((i for i, r in enumerate(self.visible) if r['key'] in self.selected), -1)
+        if index < 0:
+            return {}
+        cursor = self.cursor_row()
+        if cursor >= 0 and self.visible[cursor]['key'] == self.visible[index]['key']:
+            index = cursor
+        positions = [r.get('position') for r in self.visible]
+        return dict(position=index, positions=positions) if None not in positions else dict(position=index)
+
+    def follow(self, previous_key, previous_position, key, position):
+        """Move a selection of only the finished occurrence to the next one; its visible row, or -1."""
+        if self.selected != {previous_key} or (self.cursor, self.cursor_position) != (previous_key, previous_position):
+            return -1
+        row = self.occurrence_row(key, position)
+        if row >= 0:
+            before = set(self.selected)
+            self.selected, self.anchor, self.cursor, self.cursor_position = {key}, key, key, position
+            self.selection_changed(before)
+        return row
 
     @Slot(str, 'QVariantMap')
     def filter(self, text, options):
@@ -340,7 +376,7 @@ class TrackModel(QAbstractTableModel):
         else:
             self.selected = {key}
             self.anchor = key
-        self.cursor = key
+        self.cursor, self.cursor_position = key, self.visible[row].get('position', 0)
         self.selection_changed(before)
 
     @Slot()
@@ -348,7 +384,7 @@ class TrackModel(QAbstractTableModel):
         before = set(self.selected)
         self.selected = {r['key'] for r in self.visible}
         if self.row_of(self.cursor) < 0 and self.visible:
-            self.cursor = self.visible[0]['key']
+            self.cursor, self.cursor_position = self.visible[0]['key'], self.visible[0].get('position', 0)
         self.anchor = self.cursor
         self.selection_changed(before)
 
@@ -368,6 +404,7 @@ class TrackModel(QAbstractTableModel):
     def selection_changed(self, before):
         # Only rows whose selection flipped repaint, with one signal per contiguous run of them.
         flipped = before ^ self.selected
+        self.selection_serial += 1
         if flipped:
             for hit, run in groupby(enumerate(self.visible), key=lambda item: item[1]['key'] in flipped):
                 if hit:

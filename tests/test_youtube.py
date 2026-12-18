@@ -213,3 +213,67 @@ def test_csv_is_never_an_api_refresh_target(setup):
     with pytest.raises(YouTubeError, match="conflict"):
         session.import_playlist(db, MUSIC, target=source)
     assert not api.calls
+
+
+def test_mixed_csv_api_local_decisions_after_restart_and_mode_change(setup, tmp_path):
+    from dj_digger.models import GOT, SKIP
+    from dj_digger.services import store_search
+    from dj_digger.services.library import LibraryService
+    from dj_digger.services.playlist_csv import import_playlist_csv
+    from dj_digger.store_match import Candidate
+
+    session, db, _ = setup
+    path = tmp_path / "source.csv"
+    path.write_text(f"Video ID,Title\n{VIDEO},Own metadata\n{VIDEO},Own metadata\n")
+    csv = import_playlist_csv(db, path, "youtube")
+    api, _ = session.import_playlist(db, MUSIC)
+    own, music = csv.tracks[0], api.tracks[0]
+    assert own.key != music.key
+    local = "local-playlist:mixed"
+    assert db.save_local_playlist(local, "Mixed", [own, music, own], preserve_duplicates=True) == (3, 0)
+    state = TrackState(db.path)
+    state.set_many([(own.key, GOT)], csv.scope, files={own.key: "selected.wav"})
+    state.set(own.key, SKIP, local)
+    state.set(music.key, SKIP, api.scope)
+    candidate = Candidate("bandcamp", "https://dj.bandcamp.com/track/song", "Song")
+    assert store_search.decide(db, own.key, "bandcamp", candidate)
+    assert db.rename_crate(csv.source, "Renamed CSV")
+    library = LibraryService(state)
+    library.remove_tracks(csv.source, db.crate_generation(csv.source), [own.key], removed=True)
+    path.write_text(f"Video ID,Title\n{VIDEO},Updated\n{VIDEO},Updated\n")
+    refreshed = import_playlist_csv(db, path, "youtube", target=csv.source)
+    assert refreshed.title == "Renamed CSV" and not refreshed.active_tracks and len(refreshed.tracks) == 2
+    session.logout()
+    db.close()
+    state = TrackState(db.path)
+    db = state.db
+    library = LibraryService(state)
+    mixed = library.load(local)
+    assert [t.title for t in mixed.active_tracks] == ["Own metadata", "", "Own metadata"]
+    assert [t.local_path for t in mixed.active_tracks] == ["selected.wav", None, "selected.wav"]
+    assert state.get(own.key, csv.scope) == GOT and state.get(own.key, local) == SKIP
+    assert state.get(music.key, api.scope) == SKIP and state.get(music.key, local) != SKIP
+    saved = store_search.decisions(db, mixed.tracks)
+    assert list(saved) == [(own.key, "bandcamp")]
+    assert "Secret" not in repr(db.load_local_playlist(local))
+    session.authorize(None)
+    session.import_playlist(db, URL, target=URL)
+    resolved = session.overlay(library.load(local), db.all_track_local_files())
+    first, added, last = resolved.active_tracks
+    assert first.title == last.title == "Own metadata"
+    assert added.provider == music.provider and added.permalink_url == music.permalink_url
+    assert not added.extra_links
+    db.close()
+
+
+def test_manual_store_decision_cannot_persist_api_metadata(setup):
+    from dj_digger.services import store_search
+    from dj_digger.store_match import Candidate
+
+    session, db, _ = setup
+    api, _ = session.import_playlist(db, URL)
+    track = api.tracks[0]
+    candidate = Candidate("bandcamp", "https://dj.bandcamp.com/track/song", track.title)
+    with pytest.raises(ValueError):
+        store_search.decide(db, track.key, "bandcamp", candidate)
+    assert not db.store_decisions([track.key])

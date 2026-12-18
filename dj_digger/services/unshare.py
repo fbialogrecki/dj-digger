@@ -77,7 +77,7 @@ def _identifier(row, kind):
     return value
 
 
-def _label(value):
+def repost_label(value):
     if not isinstance(value, str):
         return ""
     return "".join(c if c.isprintable() else " " for c in value[:256]).strip()
@@ -173,7 +173,7 @@ class Unshare:
         profile = _request("GET", _API + "/me", self._check(cancel))
         if _identifier(profile, "users") != self._owner:
             raise UnshareError("account")
-        username = _label(profile.get("username"))
+        username = repost_label(profile.get("username"))
         if not username:
             raise UnshareError("incomplete")
         self._check(cancel)
@@ -212,8 +212,8 @@ class Unshare:
                     raise UnshareError("incomplete")
                 rows[key] = Repost(
                     key,
-                    _label(row.get("title")),
-                    _label(user.get("username")) if isinstance(user, dict) else "",
+                    repost_label(row.get("title")),
+                    repost_label(user.get("username")) if isinstance(user, dict) else "",
                     soundcloud_track_url(row.get("permalink_url")) or "",
                     origin,
                 )

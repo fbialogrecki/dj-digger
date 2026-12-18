@@ -227,22 +227,22 @@ def test_the_generic_kick_drops_in_pitch():
     assert beats._falls(GENERIC)
 
 
-def sixteenths(with_kick=True, kick='driven'):
+def sixteenths(kick=None, bass_start=100, gain=.75, offset=.25):
     beat = 60 / 145
-    hits = .25 + np.arange(32) * beat
+    hits = offset + np.arange(32) * beat
     mix = np.zeros(int((hits[-1] + .8) * RATE))
-    bass = kick_sound(100, 54, 35, 18, length=.095)
+    bass = kick_sound(bass_start, 54, 35, 18, length=.095)
     for hit in hits:
-        if with_kick:
-            add(mix, hit, KICKS[kick], .5)
-        for i in range(1 if with_kick else 0, 4):
-            add(mix, hit + i * beat / 4, bass, .75)
+        if kick is not None:
+            add(mix, hit, kick, .5)
+        for i in range(1 if kick is not None else 0, 4):
+            add(mix, hit + i * beat / 4, bass, gain)
     return stereo(mix), hits
 
 
-@pytest.mark.parametrize('kick', ['driven', 'plain'])
+@pytest.mark.parametrize('kick', ['driven', 'plain', 'punch'])
 def test_falling_sixteenths_do_not_relight_the_kick_tail(kick):
-    audio, hits = sixteenths(kick=kick)
+    audio, hits = sixteenths(KICKS[kick])
     times, values = levels(audio)
     pulses = peaks(list(zip(times, values)))
     # Include the first 150 ms, where the next sixteenth can retrigger the light.
@@ -250,9 +250,17 @@ def test_falling_sixteenths_do_not_relight_the_kick_tail(kick):
     assert matched(pulses, hits, tolerance=.05)[:3] == (len(hits), 0, 0)
 
 
+@pytest.mark.parametrize('start, decay, gain', [(200, 13, .9), (260, 24, .55)])
+def test_fast_sweeps_stand_out_before_the_track_is_learned(start, decay, gain):
+    kick = kick_sound(start, 58, 65, decay, click=.2)
+    audio, hits = sixteenths(kick, bass_start=90, gain=gain, offset=.253)
+    pulses = peaks(list(zip(*levels(audio))))
+    assert matched(pulses, hits, tolerance=.05)[:3] == (len(hits), 0, 0)
+
+
 def test_falling_sixteenths_alone_do_not_teach_a_kick():
     energy = KickEnergy()
-    times, values = levels(sixteenths(False)[0], energy)
+    times, values = levels(sixteenths()[0], energy)
     assert energy.kick_print is None
     assert values[times > 1].max() < .15
 

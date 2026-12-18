@@ -678,3 +678,32 @@ def check_wire():
 if __name__ == '__main__' and sys.argv[1:] == ['--wire']:
     check_wire()
     print('Private MPRIS wire checks passed')
+
+
+def test_the_window_play_request_starts_the_picked_copy_in_a_sorted_view(backend, app):  # noqa: F811
+    """What the table submits on Play, read by the real backend: a repeated track starts where it was picked."""
+    from dj_digger.crate_models import CrateRecord
+    from dj_digger.gui.model import COLUMNS, TrackModel
+    from dj_digger.models import Track
+    from dj_digger.rows import Row
+
+    worker, _ = backend
+    a, b, c = [Track(title, f'https://soundcloud.com/x/{title}', id=i) for i, title in enumerate('acb', 1)]
+    worker.rows = [Row(i, track, []) for i, track in enumerate([a, b, a, c, a])]
+    worker.record = CrateRecord('one', 'Set', [a, b, a, c, a], provider_id=1)
+    run = lambda call: asyncio.run_coroutine_threadsafe(asyncio.to_thread(call), worker.loop).result(timeout=5)  # noqa: E731
+    model = TrackModel()
+    model.replace(run(lambda: [worker.row_value(r) for r in worker.rows]))
+    # Title descending: c, b, then the three copies of a in source order (rows 1, 3, 5).
+    model.setSort(COLUMNS.index('title'), True)
+    assert [(r['key'], r['position']) for r in model.visible] == [
+        (b.key, 2), (c.key, 4), (a.key, 1), (a.key, 3), (a.key, 5)]
+    for row, position in ((3, 3), (4, 5), (2, 1)):
+        model.select(row)
+        request = dict(keys=model.keys(), order=[r['key'] for r in model.visible], generation=worker.generation,
+                       **model.play_request())
+        assert request['position'] == row and request['positions'] == [2, 4, 1, 3, 5]
+        queue = run(lambda: worker.capture_queue(request))
+        assert queue.current[0] == position and queue.current[1].key == a.key
+        # The queue keeps the visible order: after the picked copy come the copies below it.
+        assert [p for p, _ in queue.entries] == [2, 4, 1, 3, 5]

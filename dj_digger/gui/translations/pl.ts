@@ -244,10 +244,6 @@
       <translation>Szukaj utworów</translation>
     </message>
     <message>
-      <source>All stores</source>
-      <translation>Wszystkie sklepy</translation>
-    </message>
-    <message>
       <source>Hide handled</source>
       <translation>Ukryj obsłużone</translation>
     </message>
@@ -1023,13 +1019,9 @@
       <source>Show tracks by store</source>
       <translation>Pokaż utwory według sklepu</translation>
     </message>
-    <message numerus="yes">
-      <source>%n stores</source>
-      <translation>
-        <numerusform>%n sklep</numerusform>
-        <numerusform>%n sklepy</numerusform>
-        <numerusform>%n sklepów</numerusform>
-      </translation>
+    <message>
+      <source>Peregrin on Instagram</source>
+      <translation>Peregrin na Instagramie</translation>
     </message>
   </context>
   <context>
@@ -2533,6 +2525,14 @@
     <message>
       <source>Status reset: {0} · {1} undoes it</source>
       <translation>Zresetowano status: {0} · {1} cofa</translation>
+    </message>
+    <message>
+      <source>Skipped an unplayable track: {0}</source>
+      <translation>Pominięto utwór, którego nie da się odtworzyć: {0}</translation>
+    </message>
+    <message>
+      <source>Skipped an unplayable track</source>
+      <translation>Pominięto utwór, którego nie da się odtworzyć</translation>
     </message>
   </context>
   <context>

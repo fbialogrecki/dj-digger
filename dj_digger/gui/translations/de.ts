@@ -244,10 +244,6 @@
       <translation>Tracks durchsuchen</translation>
     </message>
     <message>
-      <source>All stores</source>
-      <translation>Alle Shops</translation>
-    </message>
-    <message>
       <source>Hide handled</source>
       <translation>Erledigte ausblenden</translation>
     </message>
@@ -1019,12 +1015,9 @@
       <source>Show tracks by store</source>
       <translation>Tracks nach Shop anzeigen</translation>
     </message>
-    <message numerus="yes">
-      <source>%n stores</source>
-      <translation>
-        <numerusform>%n Shop</numerusform>
-        <numerusform>%n Shops</numerusform>
-      </translation>
+    <message>
+      <source>Peregrin on Instagram</source>
+      <translation>Peregrin auf Instagram</translation>
     </message>
   </context>
   <context>
@@ -2528,6 +2521,14 @@
     <message>
       <source>Status reset: {0} · {1} undoes it</source>
       <translation>Status zurückgesetzt: {0} · {1} macht es rückgängig</translation>
+    </message>
+    <message>
+      <source>Skipped an unplayable track: {0}</source>
+      <translation>Nicht abspielbarer Titel übersprungen: {0}</translation>
+    </message>
+    <message>
+      <source>Skipped an unplayable track</source>
+      <translation>Nicht abspielbarer Titel übersprungen</translation>
     </message>
   </context>
   <context>

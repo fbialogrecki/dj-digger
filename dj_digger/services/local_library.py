@@ -3,8 +3,10 @@
 import json
 import os
 import re
+import sys
 from pathlib import Path
 
+from ..config import DEFAULT_BPM_RANGE, AppConfig, valid_bpm_range
 from ..media import FORMATS, MediaError, probe, signature
 from ..models import Track, _year, check_cancelled
 
@@ -16,6 +18,29 @@ def _is_audio_entry(entry):
     return (entry.name.lower().endswith(tuple(FORMATS))
             and not re.search(r'\.[0-9a-f]{32}\.partial\.', entry.name)
             and entry.is_file())
+
+
+class _EstimatedBpm(float):
+    """Keep provenance through track copies and file assignment, serialize as a plain number."""
+
+
+def resolved_bpm(track: Track, config: AppConfig | None) -> float | None:
+    """Read the estimate in the preferred octave without changing the track or its cache."""
+    raw = track.bpm
+    if not isinstance(raw, _EstimatedBpm):
+        return raw
+    low = getattr(config, 'analysis_bpm_min', DEFAULT_BPM_RANGE[0])
+    high = getattr(config, 'analysis_bpm_max', DEFAULT_BPM_RANGE[1])
+    if not valid_bpm_range(low, high):
+        return float(raw)
+    bpm = float(raw)
+    if bpm < low:
+        while bpm < low:
+            bpm *= 2
+    else:
+        while bpm > high:
+            bpm /= 2
+    return bpm if low <= bpm <= high else float(raw)
 
 
 def media_analysis_values(db, record: dict) -> dict:
@@ -33,6 +58,10 @@ def _media_values(db, record: dict):
         analysis_signature = values.get('signature')
     manual = json.loads(values.get('manual_json') or '{}')
     analysis = json.loads(values.get('result_json') or '{}') if analysis_signature == record['signature'] else {}
+    if 'bpm' in analysis:
+        estimate = analysis['bpm']
+        analysis['bpm'] = (_EstimatedBpm(estimate) if type(estimate) in (int, float)
+                           and 0 < estimate <= sys.float_info.max else None)
     tags = metadata.get('tags', {})
     try:
         bpm = float(tags.get('bpm') or tags.get('tbpm') or 0) or None
