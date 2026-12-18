@@ -942,14 +942,14 @@ class Bridge(QObject):
         """A new CSV import matching deleted playlists: one explicit choice, a new playlist by default."""
         options = values.get('options') or []
         self._recovery[values['id']] = options
-        lines, choices = [], [['new', self.tr('Import as a new playlist, without earlier marks')]]
+        lines, choices = [], [['new', self.tr('New playlist, no earlier marks')]]
         for number, option in enumerate(options, 1):
             positions = ', '.join(str(p) for p in option.get('positions', []))
             if option.get('matches', 0) > len(option.get('positions', [])):
                 positions += ', …'
             lines.append(self.tr('Deleted playlist {0}: Skip marks {1}; marked rows in this file {2}').format(
                 number, option.get('count', 0), option.get('matches', 0)) + (f' ({positions})' if positions else ''))
-            choices.append([str(number - 1), self.tr('Bring back the Skip marks of deleted playlist {0}').format(number)])
+            choices.append([str(number - 1), self.tr('Skip marks of deleted playlist {0}').format(number)])
         name = PROVIDER_NAMES.get(values.get('provider'), '')
         self.question.emit(dict(
             id=values['id'], title=self.tr('Bring back earlier Skip marks?'),

@@ -2661,6 +2661,7 @@ ApplicationWindow {
                         id: youtubeRow
                         anchors.fill: parent; anchors.margins: 6; anchors.leftMargin: 10; spacing: 10
                         ColorImage {
+                            objectName: "youtubeBannerMark"
                             Layout.preferredWidth: 21; Layout.preferredHeight: 21; sourceSize: Qt.size(21, 21)
                             source: "icons/provider-youtube.svg"; color: root.brandMono(false, "youtube")
                             Accessible.role: Accessible.Graphic; Accessible.name: "YouTube"

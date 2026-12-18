@@ -3605,16 +3605,16 @@
       <translation>Importare ora la playlist che hai incollato?</translation>
     </message>
     <message>
-      <source>Import as a new playlist, without earlier marks</source>
-      <translation>Importa come nuova playlist, senza segni precedenti</translation>
+      <source>New playlist, no earlier marks</source>
+      <translation>Nuova playlist, senza segni precedenti</translation>
     </message>
     <message>
       <source>Deleted playlist {0}: Skip marks {1}; marked rows in this file {2}</source>
       <translation>Playlist eliminata {0}: segni «Salta» {1}; righe segnate in questo file {2}</translation>
     </message>
     <message>
-      <source>Bring back the Skip marks of deleted playlist {0}</source>
-      <translation>Recupera i segni «Salta» della playlist eliminata {0}</translation>
+      <source>Skip marks of deleted playlist {0}</source>
+      <translation>Segni della playlist eliminata {0}</translation>
     </message>
     <message>
       <source>Bring back earlier Skip marks?</source>

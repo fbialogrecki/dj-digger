@@ -3605,16 +3605,16 @@
       <translation>Die eingefügte Playlist jetzt importieren?</translation>
     </message>
     <message>
-      <source>Import as a new playlist, without earlier marks</source>
-      <translation>Als neue Playlist importieren, ohne frühere Markierungen</translation>
+      <source>New playlist, no earlier marks</source>
+      <translation>Neue Playlist, ohne frühere Markierungen</translation>
     </message>
     <message>
       <source>Deleted playlist {0}: Skip marks {1}; marked rows in this file {2}</source>
       <translation>Gelöschte Playlist {0}: Markierungen „Überspringen“ {1}; markierte Zeilen in dieser Datei {2}</translation>
     </message>
     <message>
-      <source>Bring back the Skip marks of deleted playlist {0}</source>
-      <translation>Markierungen „Überspringen“ der gelöschten Playlist {0} zurückholen</translation>
+      <source>Skip marks of deleted playlist {0}</source>
+      <translation>Markierungen der gelöschten Playlist {0}</translation>
     </message>
     <message>
       <source>Bring back earlier Skip marks?</source>

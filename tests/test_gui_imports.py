@@ -294,6 +294,7 @@ def test_every_playlist_names_its_source_with_a_permitted_mark(ui):
         found[item['source']] = (ui.qml(delegate + '.kindName'), ui.qml(delegate + '.provider'))
         mark = ui.item('playlist-' + item['source'])
         image = ui.item('playlistMark', mark).childItems()[0]
+        assert image.property('implicitWidth') > 0, 'the mark file is packaged and loads'
         assert image.property('width') == (21 if item['provider'] not in ('local', 'soundcloud') else 14)
         if ui.qml(delegate + '.provider'):
             assert str(image.property('source').toString()).endswith(f"provider-{item['provider']}.svg")
@@ -342,6 +343,7 @@ def test_youtube_rows_carry_their_mark_and_open_only_at_youtube(ui):
             collect(child)
     collect(ui.item('trackTable'))
     assert len(marks) == 1, 'one YouTube video in view, one mark'
+    assert marks[0].property('implicitWidth') > 0 and ui.item('youtubeBannerMark').property('implicitWidth') > 0
     ui.bridge.model.select(0)
     ui.settle()
     kinds = ui.qml('desktop.model.selectionKinds')
@@ -373,6 +375,12 @@ def test_youtube_rows_carry_their_mark_and_open_only_at_youtube(ui):
     kept = json.dumps([ui.qml('JSON.stringify(root.messages)'), ui.qml('root.errorMessage'), ui.bridge.message,
                        [q for q in ui.questions], list(ui.bridge._prompts), ui.bridge._after_connect])
     assert MARKER not in kept and 'Channel One' not in kept
+    reloaded = [dict(test_gui.row('youtube:api:' + 'a' * 64, ''), provider='youtube', youtubeApi=True, openable=True,
+                     playable=False, url='https://www.youtube.com/watch?v=0123456789A', search='')]
+    ui.bridge.receive('view', dict(generation=4, title='Playlist', source=URL, provider='youtube', youtubeApi=True,
+                                   csv=False, refreshable=True, local=False, rows=reloaded))
+    ui.bridge.model.filter(MARKER, {})
+    assert ui.bridge.model.rowCount() == 0, 'search finds nothing of a cleared title'
 
 
 @pytest.mark.parametrize('code, line, text', [
@@ -427,9 +435,12 @@ def test_youtube_consent_comes_first_and_nothing_imports_without_a_fresh_choice(
     ui.settle()
     button = ui.item('open-security')
     assert button.isVisible()
-    ui.qml('dialog.contentItem.children')  # laid out
-    from PySide6.QtTest import QTest
-    QTest.mouseClick(ui.window, Qt.LeftButton, Qt.NoModifier, button.mapToScene(QPointF(button.width() / 2, button.height() / 2)).toPoint())
+    for _ in range(12):
+        if ui.window.activeFocusItem() == button:
+            break
+        ui.key(Qt.Key_Tab)
+    assert ui.window.activeFocusItem() == button, 'Tab reaches each policy link'
+    ui.key(Qt.Key_Space)
     ui.bridge.openPolicy('https://evil.example/')
     assert ui.wait(lambda: opened == ['https://security.google.com/settings/security/permissions'])
     ui.qml('dialog.accept()')
@@ -533,8 +544,8 @@ def test_dropped_files_choose_their_import(ui, tmp_path):
 
 def test_menu_commands_and_preferences_offer_the_way_in_and_out(ui):
     assert ui.qml('menuBar.menuAt(0).itemAt(1).text') == 'Import playlist from CSV file…'
-    ui.qml('menuBar.menuAt(0).itemAt(1).action.trigger()')
-    assert ui.calls('import_csv')[-1] == {}
+    ui.key(Qt.Key_A, Qt.ShiftModifier)
+    assert ui.calls('import_csv') == [{}]
     ui.bridge.receive('youtubeState', {'connected': True})
     ui.settle()
     assert ui.qml('menuBar.menuAt(0).itemAt(5).text') == 'Disconnect YouTube'
@@ -556,6 +567,7 @@ def test_every_import_sentence_is_translated(code):
             'Playlist from', 'CSV file', 'Choose where the playlist comes from', 'Update playlist from CSV file',
             'Import Spotify playlist', 'Import TIDAL playlist', 'Import playlist from CSV file',
             'This file is a DJ Digger link summary. Open it with Import saved summary.',
+            'Drop one CSV or JSON file: a playlist export or a DJ Digger link summary.',
             "The file's tracks replace this playlist's tracks, in the file's order. Your statuses, linked files, removed tracks "
             "and the playlist's name stay."]
     from dj_digger.services.playlist_csv import PlaylistCsvError
@@ -568,7 +580,7 @@ def test_every_import_sentence_is_translated(code):
         assert translator.translate('Bridge', text) not in ('', text), (code, text)
 
 
-@pytest.mark.parametrize('code', ('de', 'ru', 'pl'))
+@pytest.mark.parametrize('code', LANGUAGES)
 def test_long_translations_fit_the_smallest_window(ui, code):
     ui.window.setWidth(760)
     ui.window.setHeight(520)
@@ -582,6 +594,19 @@ def test_long_translations_fit_the_smallest_window(ui, code):
     ui.qml('dialog.reject()')
     recovery(ui, 'fit', [dict(source='csv:spotify:' + '1' * 32, count=2, positions=list(range(1, 21)), matches=40)] * 2)
     assert ui.qml('dialog.title') != 'Bring back earlier Skip marks?' and ui.fits()
+    combos = []
+    def find(item):
+        combos.extend([item] if item.inherits('QQuickComboBox') and item.isVisible() else [])
+        for child in item.childItems():
+            find(child)
+    find(ui.qml('dialog.contentItem'))
+    assert len(combos) == 1 and combos[0].property('count') == 3
+    for index in range(3):
+        combos[0].setProperty('currentIndex', index)
+        ui.settle()
+        text = combos[0].property('contentItem')  # a clipping text field, so compare widths, not `truncated`
+        assert text.property('contentWidth') <= text.property('width') - text.property('leftPadding') - text.property('rightPadding'), (
+            code, combos[0].property('displayText'))
     ui.qml('dialog.reject()')
     youtube_view(ui, connected=False)
     banner = ui.item('youtubeAttribution')
@@ -590,3 +615,9 @@ def test_long_translations_fit_the_smallest_window(ui, code):
     ui.bridge.receive('sidebar', dict(items=playlists(), pinned=[], hidden=[]))
     ui.settle()
     assert ui.qml('playlistList.itemAtIndex(0).kindName') != 'Spotify playlist from a CSV file'
+    # A summary error, nested sentence included, reaches the window in the chosen language.
+    from dj_digger.gui.backend import summary_error
+    from dj_digger.services.playlist_csv import PlaylistCsvError
+    ui.bridge.receive('error', summary_error(PlaylistCsvError('encoding', 4)))
+    shown = ui.qml('root.errorMessage')
+    assert '4' in shown and 'Line' not in shown and 'UTF-8 text' not in shown, shown

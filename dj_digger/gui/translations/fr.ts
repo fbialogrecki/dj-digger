@@ -3605,16 +3605,16 @@
       <translation>Importer maintenant la playlist collée ?</translation>
     </message>
     <message>
-      <source>Import as a new playlist, without earlier marks</source>
-      <translation>Importer comme nouvelle playlist, sans les marques précédentes</translation>
+      <source>New playlist, no earlier marks</source>
+      <translation>Nouvelle playlist, sans marques précédentes</translation>
     </message>
     <message>
       <source>Deleted playlist {0}: Skip marks {1}; marked rows in this file {2}</source>
       <translation>Playlist supprimée {0} : marques « Passer » {1} ; lignes marquées dans ce fichier {2}</translation>
     </message>
     <message>
-      <source>Bring back the Skip marks of deleted playlist {0}</source>
-      <translation>Rétablir les marques « Passer » de la playlist supprimée {0}</translation>
+      <source>Skip marks of deleted playlist {0}</source>
+      <translation>Marques de la playlist supprimée {0}</translation>
     </message>
     <message>
       <source>Bring back earlier Skip marks?</source>

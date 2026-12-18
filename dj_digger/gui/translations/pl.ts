@@ -3615,16 +3615,16 @@
       <translation>Zaimportować teraz wklejoną playlistę?</translation>
     </message>
     <message>
-      <source>Import as a new playlist, without earlier marks</source>
-      <translation>Importuj jako nową playlistę, bez wcześniejszych oznaczeń</translation>
+      <source>New playlist, no earlier marks</source>
+      <translation>Nowa playlista, bez wcześniejszych oznaczeń</translation>
     </message>
     <message>
       <source>Deleted playlist {0}: Skip marks {1}; marked rows in this file {2}</source>
       <translation>Usunięta playlista {0}: oznaczenia „Pomiń” {1}; oznaczone wiersze w tym pliku {2}</translation>
     </message>
     <message>
-      <source>Bring back the Skip marks of deleted playlist {0}</source>
-      <translation>Przywróć oznaczenia „Pomiń” z usuniętej playlisty {0}</translation>
+      <source>Skip marks of deleted playlist {0}</source>
+      <translation>Oznaczenia z usuniętej playlisty {0}</translation>
     </message>
     <message>
       <source>Bring back earlier Skip marks?</source>

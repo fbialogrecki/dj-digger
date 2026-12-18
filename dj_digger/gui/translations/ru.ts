@@ -3615,16 +3615,16 @@
       <translation>Импортировать вставленный плейлист сейчас?</translation>
     </message>
     <message>
-      <source>Import as a new playlist, without earlier marks</source>
-      <translation>Импортировать как новый плейлист, без прежних отметок</translation>
+      <source>New playlist, no earlier marks</source>
+      <translation>Новый плейлист, без прежних отметок</translation>
     </message>
     <message>
       <source>Deleted playlist {0}: Skip marks {1}; marked rows in this file {2}</source>
       <translation>Удалённый плейлист {0}: отметки «Пропустить» {1}; отмеченные строки в этом файле {2}</translation>
     </message>
     <message>
-      <source>Bring back the Skip marks of deleted playlist {0}</source>
-      <translation>Вернуть отметки «Пропустить» удалённого плейлиста {0}</translation>
+      <source>Skip marks of deleted playlist {0}</source>
+      <translation>Отметки удалённого плейлиста {0}</translation>
     </message>
     <message>
       <source>Bring back earlier Skip marks?</source>
