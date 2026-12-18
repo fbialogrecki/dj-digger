@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-18 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->5070<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->5080<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -86,35 +86,35 @@ text is never promoted into the map.
 | 9.1 | ↳ SoundCloud authentication | 2885–2928 |
 | 9.2 | ↳ Gate action consent | 2929–2959 |
 | 9.3 | ↳ YouTube desktop authorization | 2960–2976 |
-| 10 | External integrations | 2977–4128 |
+| 10 | External integrations | 2977–4131 |
 | 10.1 | ↳ SoundCloud API and media | 2979–3102 |
-| 10.2 | ↳ Link hubs and download gates | 3103–3336 |
-| 10.2 · block | ↳ ↳ Hypeddit | 3117–3243 |
-| 10.2 · block | ↳ ↳ ToneDen | 3245–3309 |
-| 10.2 · block | ↳ ↳ Other resolvers | 3311–3320 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 3322–3336 |
-| 10.3 | ↳ Browsers and clipboard | 3337–3977 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3978–4083 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 4084–4128 |
-| 11 | Security requirements and threat model | 4129–4411 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4131–4149 |
-| 11.2 | ↳ Secret and personal-data handling | 4150–4168 |
-| 11.3 | ↳ File and mutation safety | 4169–4198 |
-| 11.4 | ↳ Browser-extension trust boundary | 4199–4411 |
-| 12 | Privacy, lifecycle, and retention | 4412–4567 |
-| 12.1 | ↳ Data stored locally | 4414–4473 |
-| 12.2 | ↳ Data sent to third parties | 4474–4536 |
-| 12.3 | ↳ User-controlled deletion | 4537–4567 |
-| 13 | Failure behavior and current limitations | 4568–4762 |
-| 13.1 | ↳ Error isolation and reporting | 4570–4597 |
-| 13.2 | ↳ Confirmed limitations | 4598–4762 |
-| 14 | Verification, CI, and release | 4763–5019 |
-| 14.1 | ↳ Offline and live test suites | 4765–4859 |
-| 14.2 | ↳ Continuous integration and publishing | 4860–5002 |
-| 14.3 | ↳ Specification-map verification | 5003–5019 |
-| 15 | References | 5020–5070 |
-| 15.1 | ↳ Primary implementation evidence | 5022–5052 |
-| 15.2 | ↳ User and historical documentation | 5053–5070 |
+| 10.2 | ↳ Link hubs and download gates | 3103–3339 |
+| 10.2 · block | ↳ ↳ Hypeddit | 3117–3245 |
+| 10.2 · block | ↳ ↳ ToneDen | 3247–3311 |
+| 10.2 · block | ↳ ↳ Other resolvers | 3313–3322 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 3324–3339 |
+| 10.3 | ↳ Browsers and clipboard | 3340–3980 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3981–4086 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 4087–4131 |
+| 11 | Security requirements and threat model | 4132–4421 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4134–4152 |
+| 11.2 | ↳ Secret and personal-data handling | 4153–4171 |
+| 11.3 | ↳ File and mutation safety | 4172–4208 |
+| 11.4 | ↳ Browser-extension trust boundary | 4209–4421 |
+| 12 | Privacy, lifecycle, and retention | 4422–4577 |
+| 12.1 | ↳ Data stored locally | 4424–4483 |
+| 12.2 | ↳ Data sent to third parties | 4484–4546 |
+| 12.3 | ↳ User-controlled deletion | 4547–4577 |
+| 13 | Failure behavior and current limitations | 4578–4772 |
+| 13.1 | ↳ Error isolation and reporting | 4580–4607 |
+| 13.2 | ↳ Confirmed limitations | 4608–4772 |
+| 14 | Verification, CI, and release | 4773–5029 |
+| 14.1 | ↳ Offline and live test suites | 4775–4869 |
+| 14.2 | ↳ Continuous integration and publishing | 4870–5012 |
+| 14.3 | ↳ Specification-map verification | 5013–5029 |
+| 15 | References | 5030–5080 |
+| 15.1 | ↳ Primary implementation evidence | 5032–5062 |
+| 15.2 | ↳ User and historical documentation | 5063–5080 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -3138,10 +3138,12 @@ skipped. Only a boolean `download_status: false` without CAPTCHA permits the
 single retry for skipped steps with `is_skippable=1` (unless already set), the
 way the page's own skip buttons do, before it is typed as rejected. A direct URL is accepted only when safe to fetch. Typed failures distinguish
 profile, consent, provider login, CAPTCHA, unknown action, protocol change,
-rejection, transfer, and provider availability. Provider login, CAPTCHA,
-unknown action, protocol change, rejection, and disabled social actions fall
-back to the browser; a batch hands at most eight gates to it per run and leaves
-the rest new. Browser fallback runs in one work window of the user's own browser,
+rejection, transfer, and provider availability. Ordinary downloads can hand
+provider login, CAPTCHA, manual steps, protocol changes before submission,
+explicit refusal and disabled social actions to the browser. Combined acquisition
+allows only login, CAPTCHA and manual steps before a possible write (§3.5).
+An unconfirmed submission ends the attempt in either workflow. A batch hands
+at most eight gates to the browser per run and leaves the rest new. Browser fallback runs in one work window of the user's own browser,
 driven by the extension (§10.3), hidden first. In Chromium the hidden pass is
 offscreen: the gates are frames of the extension's offscreen document, with no browser
 window at all (the page is visible to itself, timers run at full speed, the user's
@@ -3321,17 +3323,18 @@ single source for `can_resolve()` and routing.
 <!-- spec-map-block: Network-write boundary -->
 Gate resolution sends provider-specific data only during an explicit download
 action. Gate POSTs never follow redirects, including the best-effort visit ping.
-For submissions, a transport error, a status outside 200 and explicit client
-refusals (408 is ambiguous), unreadable JSON where required, or a Hypeddit
-unlock without a boolean status or CAPTCHA yields `GateEffectUnknown`.
+A submission expects HTTP 200. Providers handle 4xx responses as refusals
+except for 408. HTTP 408, other unexpected statuses, transport errors and
+unreadable required JSON yield `GateEffectUnknown`. So does a Hypeddit unlock
+without a boolean status or a CAPTCHA challenge.
 Neither the ordinary nor the combined download automatically sends that row
 to the browser or repeats the submission. Both workflows track whether the
 resolver may have sent a write. A subsequent protocol failure such as a
 missing or unsafe file URL then also ends the attempt as unconfirmed.
-Only combined acquisition records durable holds. Droploud submits the configured email (with consent) and GateRush the configured
-email and real name, each only on a gate their HTTP resolver can finish;
-Hypeddit submits the configured email only when the manifest requires it and may
-submit configured random comment text for required comment fields. Provider
+Only combined acquisition records durable holds. Droploud submits the configured
+email (with consent) and GateRush the configured email and any required real
+name, each only on a gate their HTTP resolver can finish. Hypeddit sends profile
+fields only for the selected steps described above. Provider
 protocol errors do not silently become successful downloads.
 
 ### 10.3 Browsers and clipboard
@@ -4183,12 +4186,19 @@ files are retained even when the subsequent library write fails;
 `PublishedFileUnrecorded` carries the published path and is never a transfer retry.
 Combined acquisition preserves this `unrecorded` event and its path even after
 a gate write, retaining the gate hold and omitting the path from the outcome log.
-Downloads have no filesystem/SQLite transaction or recovery journal; local replacement uses the journal in §3.7.
-Renaming a local file from the table (§3.7) stays in its folder, refuses links, changed and loaded files, and never
-replaces an existing file except on disks without hard links, where a file created between the check and the rename
-could be replaced.
-Declared and observed sizes are limited to
-2 GiB, and HTML bodies are rejected.
+Downloads have no filesystem/SQLite transaction or recovery journal. Declared
+and observed sizes are limited to 2 GiB, and HTML bodies are rejected.
+
+A table rename (§3.7) changes one name in the same folder and cannot move
+a file to another volume. Managed folder requests pass the mount guard before
+the rename. For a new name the app uses an exclusive hard link followed by
+unlink, or an exclusive rename if linking fails. If the filesystem supports
+neither, the operation fails. A case-only change of the same single directory
+entry can use ordinary rename. The filesystem change precedes the SQLite
+transaction. An interruption between link and unlink can leave both names.
+A failed database commit can leave the file under its new name and the library
+pointing to the old path. The replacement journal in §3.7 covers audio
+replacement only.
 
 Store-cart writes require exact-item preflight and immediate revalidation.
 Network write calls
