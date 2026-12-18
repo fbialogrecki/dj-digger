@@ -435,7 +435,6 @@ class TrackModel(QAbstractTableModel):
         # Each track once: a repeated track is one decision and one file.
         tracks = list({r['key']: r for r in picked}.values())
         return dict(files=sum(bool(r.get('media')) for r in picked),
-                    publishable=bool(picked) and all(r.get('publishable') for r in picked),
                     visibleFiles=sum(bool(r.get('media')) for r in self.visible),
                     soundcloud=bool(picked) and all(soundcloud_track_url(r.get('url')) for r in picked),
                     tracks=len(tracks), sources=sum(not r.get('media') for r in tracks),
@@ -444,7 +443,6 @@ class TrackModel(QAbstractTableModel):
                     exportable=sum(bool(r.get('exportable', r.get('local'))) for r in tracks),
                     visibleExportable=sum(bool(r.get('exportable', r.get('local'))) for r in self.visible),
                     assigned=sum(bool(r.get('assigned')) for r in tracks),
-                    manual=sum(bool(r.get('manual')) for r in tracks),
                     # Rows from before these flags existed play as they always did.
                     playable=sum(r.get('playable', True) is not False for r in tracks),
                     # YouTube API videos: their titles and links stay in the app (§10.5).
