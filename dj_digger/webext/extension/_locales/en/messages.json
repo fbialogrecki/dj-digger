@@ -1,0 +1,362 @@
+{
+ "locale": {
+  "message": "en"
+ },
+ "link_checking": {
+  "message": "Connecting…"
+ },
+ "link_running": {
+  "message": "Connected"
+ },
+ "link_closed": {
+  "message": "App closed"
+ },
+ "link_missing": {
+  "message": "App not installed"
+ },
+ "link_offline": {
+  "message": "Not connected"
+ },
+ "gates_waiting": {
+  "message": "Gates waiting for you: {n}"
+ },
+ "gates_open": {
+  "message": "Open them"
+ },
+ "gates_skip": {
+  "message": "Skip them"
+ },
+ "consent_button": {
+  "message": "Let dj-digger allow GateRush and Droploud on SoundCloud"
+ },
+ "install_text": {
+  "message": "The dj-digger desktop app is not installed. Install it and start it once."
+ },
+ "download": {
+  "message": "Download dj-digger"
+ },
+ "open_app": {
+  "message": "Open dj-digger"
+ },
+ "show_app": {
+  "message": "Show dj-digger"
+ },
+ "import_profile": {
+  "message": "Import all playlists of this profile"
+ },
+ "import_playlist": {
+  "message": "Import this playlist into dj-digger"
+ },
+ "action_accepted": {
+  "message": "Importing in dj-digger…"
+ },
+ "action_sent": {
+  "message": "Sent to dj-digger"
+ },
+ "action_busy": {
+  "message": "dj-digger is busy. Try again."
+ },
+ "action_update": {
+  "message": "Update dj-digger to use this action."
+ },
+ "action_launch_failed": {
+  "message": "Could not start dj-digger."
+ },
+ "action_timeout": {
+  "message": "dj-digger did not respond. Try again."
+ },
+ "action_interrupted": {
+  "message": "dj-digger restarted. Try again."
+ },
+ "action_attention": {
+  "message": "dj-digger is open. Select its window in your taskbar or overview."
+ },
+ "action_unavailable": {
+  "message": "Could not send to dj-digger. Try again."
+ },
+ "action_invalid": {
+  "message": "This page could not be imported."
+ },
+ "opening_app": {
+  "message": "Opening dj-digger…"
+ },
+ "sending_import": {
+  "message": "Sending to dj-digger…"
+ },
+ "nothing_playing": {
+  "message": "Nothing playing"
+ },
+ "nothing_open": {
+  "message": "Play in dj-digger or on SoundCloud to control it here"
+ },
+ "seek": {
+  "message": "Seek"
+ },
+ "seek_unavailable": {
+  "message": "This SoundCloud page does not allow seeking"
+ },
+ "source": {
+  "message": "Playing from"
+ },
+ "previous": {
+  "message": "Previous track"
+ },
+ "next": {
+  "message": "Next track"
+ },
+ "play": {
+  "message": "Play"
+ },
+ "pause": {
+  "message": "Pause"
+ },
+ "skip_track": {
+  "message": "Skip track"
+ },
+ "skip_track_hint": {
+  "message": "Mark this track Skipped in its playlist and play the next one"
+ },
+ "skipped": {
+  "message": "Skipped. You can undo it in dj-digger."
+ },
+ "skip_failed": {
+  "message": "Could not skip this track. Try again."
+ },
+ "tab_changed": {
+  "message": "The SoundCloud tab changed. Try again."
+ },
+ "cancel": {
+  "message": "Cancel"
+ },
+ "job_working": {
+  "message": "Working…"
+ },
+ "job_cancelling": {
+  "message": "Cancelling…"
+ },
+ "count": {
+  "message": "{unit}: {n}"
+ },
+ "unit_tracks": {
+  "message": "Tracks"
+ },
+ "unit_files": {
+  "message": "Files"
+ },
+ "unit_playlists": {
+  "message": "Playlists"
+ },
+ "unit_items": {
+  "message": "Items"
+ },
+ "unit_links": {
+  "message": "Links"
+ },
+ "unit_gates": {
+  "message": "Gates"
+ },
+ "job_importing_playlists": {
+  "message": "Importing playlists"
+ },
+ "job_analyzing_audio": {
+  "message": "Analyzing audio"
+ },
+ "job_collecting_tracks": {
+  "message": "Collecting tracks"
+ },
+ "job_deleting_files": {
+  "message": "Deleting files"
+ },
+ "job_downloading_desktop_update": {
+  "message": "Downloading desktop update"
+ },
+ "job_downloading_or_adding_to_carts": {
+  "message": "Downloading or adding to carts"
+ },
+ "job_downloading": {
+  "message": "Downloading"
+ },
+ "job_exporting_audio": {
+  "message": "Exporting audio"
+ },
+ "job_open_links": {
+  "message": "Open links"
+ },
+ "job_removing_from_soundcloud": {
+  "message": "Removing from SoundCloud"
+ },
+ "job_saving_on_soundcloud": {
+  "message": "Saving on SoundCloud"
+ },
+ "job_scanning": {
+  "message": "Scanning"
+ },
+ "job_signing_in": {
+  "message": "Signing in"
+ },
+ "job_adding_to_store_carts": {
+  "message": "Adding to store carts"
+ },
+ "job_opening_failed_pages_in_the_browser": {
+  "message": "Opening failed pages in the browser"
+ },
+ "job_reading_the_link": {
+  "message": "Reading the link"
+ },
+ "job_fetching_tracks": {
+  "message": "Fetching tracks"
+ },
+ "job_opening_link_hubs": {
+  "message": "Opening link hubs"
+ },
+ "job_downloading_gates_in_the_background": {
+  "message": "Downloading gates in the background"
+ },
+ "job_unshare": {
+  "message": "Repost review"
+ },
+ "job_unshare_read": {
+  "message": "Checking your reposts"
+ },
+ "job_unshare_review": {
+  "message": "Waiting for your choice"
+ },
+ "job_unshare_remove": {
+  "message": "Removing reposts"
+ },
+ "job_unshare_open": {
+  "message": "Opening reposts in the browser"
+ },
+ "job_store_search": {
+  "message": "Searching stores"
+ },
+ "job_checking": {
+  "message": "Checking files"
+ },
+ "job_writing": {
+  "message": "Writing files"
+ },
+ "job_sign_out": {
+  "message": "Sign out"
+ },
+ "links_label": {
+  "message": "dj-digger online"
+ },
+ "link_site": {
+  "message": "dj-digger website"
+ },
+ "w_eyebrow": {
+  "message": "Browser extension"
+ },
+ "w_title": {
+  "message": "The desktop app's hands in your browser"
+ },
+ "w_lede": {
+  "message": "dj-digger finds the free downloads and store links behind the SoundCloud tracks you dig. This extension lets the desktop app finish download gates, fill your Bandcamp and Beatport carts and sign in to SoundCloud, right here, with the accounts you already use."
+ },
+ "w_status": {
+  "message": "Status"
+ },
+ "w_row_app": {
+  "message": "Desktop app"
+ },
+ "w_row_access": {
+  "message": "Site access"
+ },
+ "w_row_consent": {
+  "message": "SoundCloud approval"
+ },
+ "w_link_running": {
+  "message": "Connected, dj-digger is running"
+ },
+ "w_link_closed": {
+  "message": "Connected, start dj-digger to use it"
+ },
+ "w_link_missing": {
+  "message": "dj-digger desktop app not installed (or out of date)"
+ },
+ "w_link_offline": {
+  "message": "Not connected. Is dj-digger installed and has it been started once?"
+ },
+ "w_access_on": {
+  "message": "Granted"
+ },
+ "w_access_off": {
+  "message": "Missing"
+ },
+ "w_consent_on": {
+  "message": "On: GateRush and Droploud only"
+ },
+ "w_consent_off": {
+  "message": "Off (optional)"
+ },
+ "w_install_title": {
+  "message": "The dj-digger desktop app is not installed."
+ },
+ "w_install_text": {
+  "message": "Install it (or update it), start it once, then come back here."
+ },
+ "w_grant_hint": {
+  "message": "dj-digger needs access to the gate, store and SoundCloud sign-in sites. Grant it here or in the browser's extension settings."
+ },
+ "w_grant": {
+  "message": "Grant site access"
+ },
+ "w_consent_hint": {
+  "message": "Optional: GateRush and Droploud gates ask SoundCloud to allow their app every time. Turn this on and dj-digger presses Allow on that page for those two gates only, while it finishes them for you."
+ },
+ "w_consent_grant": {
+  "message": "Turn on SoundCloud approval"
+ },
+ "w_steps": {
+  "message": "Three steps to start digging"
+ },
+ "w_step1": {
+  "message": "Install the desktop app"
+ },
+ "w_step1_text": {
+  "message": "dj-digger is free for Windows, macOS and Linux. The extension only works together with it."
+ },
+ "w_step2": {
+  "message": "Start it once"
+ },
+ "w_step2_text": {
+  "message": "The app registers itself with this browser. The status above then shows that it is connected."
+ },
+ "w_step3": {
+  "message": "Sign in to SoundCloud"
+ },
+ "w_step3_text": {
+  "message": "In dj-digger choose “Sign in…”. The extension uses the session this browser already has, or opens SoundCloud's sign-in page. Your password stays with SoundCloud."
+ },
+ "w_tips": {
+  "message": "Good to know"
+ },
+ "w_tip_panel": {
+  "message": "Pin dj-digger to the toolbar."
+ },
+ "w_tip_panel_text": {
+  "message": "Its panel plays, pauses, skips and seeks the dj-digger track or the SoundCloud tab you play, even while the app is closed. It shows the app's running job and imports the SoundCloud playlist or profile you are looking at."
+ },
+ "w_tip_pause": {
+  "message": "One player at a time."
+ },
+ "w_tip_pause_text": {
+  "message": "Playing in dj-digger pauses SoundCloud tabs, and playing on SoundCloud pauses dj-digger. Nothing resumes on its own. Turn this off in dj-digger's Preferences."
+ },
+ "w_tip_skip": {
+  "message": "Skip track is not Next."
+ },
+ "w_tip_skip_text": {
+  "message": "Next only moves on. Skip track first marks the track Skipped in its dj-digger playlist, and you can undo that in the app."
+ },
+ "w_tip_enabled": {
+  "message": "Leave the extension enabled."
+ },
+ "w_tip_enabled_text": {
+  "message": "dj-digger runs browser tasks in its own tabs. It adds to your carts but never checks out or pays."
+ },
+ "w_privacy": {
+  "message": "The extension talks only to the dj-digger app on this computer and the sites it opens for it. Nothing is sent to the developer: no analytics, no tracking, no ads."
+ }
+}

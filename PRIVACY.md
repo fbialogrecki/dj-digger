@@ -1,121 +1,159 @@
-# Privacy Policy for the dj-digger browser extension
+# Privacy policy for the dj-digger browser extension
 
-Last updated: 2026-11-20
+Updated 2026-12-18 for extension 1.6.0 (unreleased).
 
-The SoundCloud playback preview described below applies to extension 1.4.5 (unreleased).
+The extension connects your browser to DJ Digger on the same computer. It can
+also control SoundCloud playback without the desktop app. This policy covers
+the extension and explains what the desktop does with the data they exchange.
 
-The dj-digger browser extension (Chrome, Chromium, Brave, Edge, Firefox) is the
-companion of the dj-digger desktop app. It lets the app complete browser steps
-in your own browser and lets you control the app from the toolbar. This policy
-covers the extension. The developer runs no server for it: **the extension
-sends nothing to the developer**, has no analytics, no tracking and no ads.
+The extension has no analytics, advertising or developer-operated backend.
+It does not sell personal data or use it for profiling, credit decisions or
+lending. Websites you visit and services you use receive requests as described
+below. They can see your IP address and ordinary request information and may
+associate actions with your signed-in account. Their own privacy policies apply.
 
-## Where data goes
+## SoundCloud pages and the toolbar
 
-The extension exchanges data only with:
+- **Playback.** A bundled script on `https://soundcloud.com` observes the
+  player, including track changes and playback starts. It can copy the page's
+  waveform to the footer on that page. The toolbar checks eligible SoundCloud
+  tabs, including paused ones, for the current player, title, artist, artwork,
+  timing and available controls. It can operate previous, play/pause, next and
+  seek directly on the selected page. These actions affect SoundCloud playback.
+  The extension excludes its automation tabs from these controls.
+- **Cover art.** When showing a browser track, the toolbar may request its
+  public thumbnail from `i1.sndcdn.com`. This reveals the artwork identifier
+  to SoundCloud's CDN. The request omits cookies and referrer, bypasses the
+  browser cache and refuses redirects. The desktop supplies its own player
+  thumbnail and can supply a fallback from the picture you chose locally.
+- **Mutual pause.** Enabled by default in desktop preferences, this works
+  even with the toolbar closed. A playback-start signal prompts the extension
+  to check the tab and player. A newer audible start can pause the desktop,
+  and a desktop start can pause older playback in SoundCloud tabs. Neither
+  source resumes automatically. The extension sends the desktop a pause command
+  tied to its own playback session, without the browser track or tab details.
+  It keeps no listening history.
+- **Desktop controls.** The app shares current player and appearance settings,
+  job progress and pending gate counts locally. You can control playback,
+  cancel a job or answer a gate prompt in the toolbar. Next advances playback.
+  Skip track uses a one-time queue token to mark the current track skipped in
+  the source playlist on this computer and advance. You can undo that mark in
+  the app. A SoundCloud page cannot issue Skip or arbitrary desktop commands.
+- **Import.** Opening the toolbar checks your active tab's URL for a supported
+  playlist or profile. You can also import from a playlist header or tile, or
+  use the SoundCloud page or link context menu, which also supports tracks.
+  Import sends the canonical SoundCloud URL without query or fragment to
+  the app, with a local date and request ID for imports through the toolbar or page button. Open and Import can start the
+  registered app. Collection and refresh send requests to SoundCloud.
+- **Quick add.** After you add a track through SoundCloud's playlist panel,
+  the script remembers the playlist name and address in that page until
+  reload or close. It can reuse that choice on your next add and offers a
+  way to change it. A playlist change can send its URL to an already running
+  app to refresh that saved playlist.
 
-1. **The dj-digger desktop app on your own computer**, through the browser's
-   Native Messaging channel (a program the app registers with your browser). This
-   data never leaves your computer through the extension.
-2. **The website you are completing a step on**, in a tab the extension opened
-   for the app, exactly as if you used that website yourself: Hypeddit
-   (hypeddit.com, hypd.it), Droploud (droploud.com),
-   GateRush (gaterush.me), Bandcamp (bandcamp.com),
-   Beatport (beatport.com) and SoundCloud (soundcloud.com for sign-in and the
-   playlist form described below). SoundCloud playlist headers and tiles on the
-   pages you open also get an "Import to DJ digger" button when their playlist
-   link can be verified.
+## Sign-in and changes to your account
 
-The toolbar can request a small public track thumbnail from SoundCloud’s artwork CDN (i1.sndcdn.com), without cookies, a referring page, or redirects. It does not work on
-any other website. When the desktop app is not installed, the status page and the
-toolbar panel show a Download button; it only opens the app's releases page on
-GitHub (https://github.com/fbialogrecki/dj-digger/releases/latest) in a new tab,
-like any link you click, and sends nothing with it. The welcome page also links to
-the project website (https://djdigger.app), which has its own privacy notice and
-consent-based analytics; opening it is like any link you click.
+For desktop SoundCloud sign-in, the extension reads the `oauth_token` cookie
+and passes it through Native Messaging to the local app. The app stores the
+token in the system keyring or a private file and uses it with SoundCloud.
+The only other direct cookie operation removes Hypeddit's `filedownloading`
+flag between downloads. The extension does not fill passwords.
 
-## What data is handled, and why
+You can keep additions local, ask each time or sync to owned SoundCloud
+playlists automatically. For a remote addition or confirmed removal the app
+can send the ordered track IDs to SoundCloud. For creation or a supported
+fallback, the extension checks the browser account against the app's account
+and uses SoundCloud's playlist form in a temporary track tab. Creation sends
+the chosen name and visibility. Local audio files stay local.
 
-- **Pages of its own tabs on the sites above** (text and page content): read to
-  find and press the right buttons on download gates and in store carts. Results
-  go to the desktop app. When an add-to-cart click cannot be verified, the app
-  saves a screenshot and a copy of the page locally for troubleshooting (e-mail
-  addresses and link parameters removed; the last ten are kept in the app's data
-  folder).
-- **Your SoundCloud sign-in cookie** (`oauth_token`): read only when you sign the
-  desktop app in to SoundCloud, and handed to the app, which stores it locally and
-  uses it with SoundCloud's own API (reading, and the changes to your own playlists
-  that you make in the app). No other cookie is read. The extension also
-  deletes one Hypeddit cookie (`filedownloading`) between gate downloads, because
-  while it is set Hypeddit refuses the next download.
-- **Your name, e-mail address and comment texts** that you entered in the
-  desktop app's Settings: filled into a download gate's form when the gate asks
-  for them, and so sent to that gate's site (Hypeddit, Droploud or GateRush), which may pass
-  them to the artist as the gate's terms say. Follow, like, repost and comment
-  steps, and connecting SoundCloud, Spotify, Deezer or Apple Music to a gate, are done on the
-  accounts signed in to your browser only while "Allow social actions" is on in
-  the app; turn it off to do those steps yourself.
-- **Downloads started by its own gate tabs**: the file location is given to the
-  app, which copies the file to your crate folder; the browser's copy and its
-  download-history entry are then removed. Your other downloads are ignored.
-- **The address of your current tab**: read once when you open the toolbar
-  panel, to see whether it is a SoundCloud playlist or profile. Only if you then
-  choose Import (or "Dig in dj-digger" in the right-click menu) is a clean
-  `https://soundcloud.com/...` link sent to the app.
-- **The playlist link from a SoundCloud header or tile**: clicking "Import to DJ
-  digger" sends the clean `https://soundcloud.com/...` playlist address and
-  the date of your click to the desktop app. Selecting Import or "Open dj-digger"
-  can start the registered desktop app on your computer.
-- **The SoundCloud player on the page you are viewing**: to draw the track's waveform behind the
-  footer seek bar once you scroll past it, the bundled soundcloud.com script compares the footer
-  player's track link with the page's own waveform and copies that already drawn waveform. This
-  stays on the page; nothing is stored or sent, not even to the desktop app.
-- **Quick add on soundcloud.com**: after you add a track to one of your playlists in SoundCloud's own
-  panel, the script remembers that playlist's address and name in the open page only (until it reloads)
-  and adds the next track you add the same way to it, with a "Zmień" option to choose again. When you
-  change a playlist in that panel and the desktop app is already running, the extension tells the app
-  that playlist's address so the app can re-read it; it never starts the app for this.
-- **SoundCloud playlist edits**: adding tracks to an imported playlist saves them locally first. You can enable automatic syncing of SoundCloud tracks to playlists you own, ask before each addition, or keep additions local. Change the setting under Preferences → Accounts and browser. Local audio files stay on your computer. For a remote edit, the extension
-  opens a temporary SoundCloud track tab and checks that the signed-in browser
-  account matches the app's account. It operates SoundCloud's Add to playlist
-  form for the chosen track and playlist or uses the name and visibility you
-  selected to create a playlist. If you choose Remove from SoundCloud playlist…
-  in the desktop and confirm the named track and playlist, it uses the same form
-  to deselect that one playlist for that track. The tab closes after the operation.
-- **SoundCloud playback in your browser**: while the toolbar is open and the desktop is paused or disconnected, it checks audible top-level soundcloud.com tabs for the current track title, artist, and artwork. It prefers your current playing tab, then the most recently active playing tab. This information stays in the popup, is never sent to the desktop, and creates no listening history.
-- **Player state from the app** (track title, artist, position, a small cover
-  picture, colours, the running job and how many gates need you): shown in the
-  toolbar panel.
+Repost review is a separate desktop function. The app checks the account and
+repost list with SoundCloud and can request removal of selected reposts.
+Batch comparisons stay in memory. Newly observed reposts require your choice
+because current gates cannot prove which ones they caused.
 
-Apart from these SoundCloud checks, the extension never reads or changes your other tabs, never opens checkout or
-payment pages, and never fills password or payment fields.
+## Downloads and store activity
 
-## How data is stored
+The app can open temporary tabs, windows or hidden frames. The extension
+reads page content, navigation and response information to carry out the
+following steps and return results to the app. Provider sign-in windows and
+file hosts can have different addresses from the gate itself.
 
-The extension keeps only temporary session data in the browser (the list of its
-own tabs, the link status and the player state), which the browser deletes when it
-closes. Nothing is synced to your browser account. What the desktop app stores
-on your computer is described in its documentation; the app also sends nothing to
-the developer.
+- **Download gates.** Hypeddit (including hypd.it), Droploud and GateRush
+  may receive your configured name, email and comments. A gate may share
+  submitted details with the artist. Turning off social actions still allows
+  email-only steps. With **Allow social actions** enabled (the desktop
+  default), steps can include follows, likes, reposts, saves, comments and
+  account connections. A comment may be selected from the app's list and
+  posted without a separate prompt for each message or recipient. Some steps
+  simply register a click with the gate. Others use your signed-in accounts,
+  including SoundCloud, Spotify, Deezer, Apple Music or Threads. Previous
+  authorization can let a gate act without a new prompt.
+- **Optional SoundCloud approval.** Granting separate access to
+  `secure.soundcloud.com` in the toolbar or welcome page lets the extension
+  press Allow for GateRush or Droploud while social actions are enabled.
+  It verifies the gate's navigation, authorization request and form in its
+  own tab. SoundCloud can then send the gate an authorization code for the
+  account signed in to the browser. Leave this permission off for manual
+  approval. You can revoke site access in extension settings. To withdraw
+  an existing grant to a gate, review connected applications at the provider.
+- **Downloads.** The extension compares new download URLs and referrers with
+  its work tabs. It reports attributed downloads, including safety status and
+  completed file paths, to the app. After the app copies the file to your
+  crate folder, the extension attempts to remove the browser copy and its
+  download history entry. Unmatched downloads are ignored.
+- **Store search.** Manual searches and searches after import can send
+  artist, title and version to Bandcamp and Beatport in your browser. The
+  desktop asks by default and lets you change that preference. Search reads
+  product details and artwork links. Adding to a cart is a separate action.
+- **Carts.** The extension handles product IDs, prices, currencies, cart
+  contents and indicators such as Beatport's previous purchase warning.
+  A requested addition sends the product and applicable price to the store
+  using your browser session. The app checks the product, price and cart,
+  and does not retry an uncertain addition automatically. Automation blocks
+  known checkout and payment routes and does not enter payment details or
+  place orders. Once a cart is handed over, you control it.
 
-## Data sharing
+## Other connections
 
-Data is not sold, not shared with anyone, and not used for advertising,
-profiling, creditworthiness or any purpose other than the features above. The
-only third parties that receive anything are the sites listed above, and only
-what you would send them yourself when using the same step in your browser.
+Native Messaging uses an installed local relay and an authenticated connection
+to the app. The relay does not upload data. The desktop makes its own network
+requests, including for SoundCloud media, linked sites and downloads. Spotify
+and Tidal CSV imports are local. Optional YouTube and YouTube Music playlist
+access uses the desktop's read-only Google authorization. API metadata stays
+in memory for the session (at most one hour) and is excluded from store search.
+Your supplied playlist reference and local decisions can persist. These imports
+require no extension access to those services.
 
-## Data retention and deletion
+Links to [the project website](https://djdigger.app/), GitHub releases and
+repository, or Instagram open those sites when you choose them. The website
+has its own privacy notice.
 
-Session data is gone when the browser closes, or when you remove the extension.
-Downloaded gate files stay where the app saved them. To stop the extension from
-working entirely, disable or remove it in your browser's extension settings, or
-choose "Disconnect browsers" in the desktop app.
+## Retention and deletion
 
-## Changes to this policy
-
-Changes are published in this file, in the project's public repository, with a
-new "Last updated" date; the extension's version history notes them.
+- The extension keeps temporary player lookups in memory. Browser session
+  storage holds work tab, window and download IDs, connection status, desktop
+  player and job snapshots, the last controlled tab ID and the selected player
+  source. This ends with the browser session. The extension does not sync these
+  records. Browser history, cookies, site permissions and provider records are
+  separate.
+- The desktop retains its library, status decisions, search results, preferences,
+  credentials and downloads locally across sessions. A negative store decision
+  suppresses automatic search for 30 days and can remain stored afterward.
+  An uncertain download or cart action can leave a local hold without expiry
+  to prevent unintended repetition.
+- For a failed cart check or unexpected page structure, the desktop keeps up
+  to ten diagnostic sets under `cart-diagnostics` in its data folder. They can
+  include a note, a page copy stripped of scripts' contents, URL queries and
+  email addresses, and a screenshot when available. A screenshot may show
+  account or transaction details. Review diagnostics before sharing them.
+- To stop browser features, disable or remove the extension. Choosing
+  **Disconnect browsers** in the desktop removes the host registration. Browser-only features
+  can still work with the extension enabled. Sign out in the app to remove
+  its saved SoundCloud login. Remove unwanted playlists in the app and manage
+  saved files and diagnostics separately. Removing the extension does not
+  erase desktop data, reverse website actions or revoke provider access.
+  See [desktop retention and deletion](PROJECT_SPECIFICATION.md#12-privacy-lifecycle-and-retention)
+  for details.
 
 ## Contact
 

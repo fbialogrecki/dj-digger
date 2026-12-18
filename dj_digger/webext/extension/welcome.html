@@ -6,11 +6,11 @@
   <title>dj-digger</title>
   <style>
     /* The site's tokens (site/src/styles/global.css), day and night as the system says. Spacing
-       is a 4 px grid (8 / 16 / 32 / 64), type steps 1.25 from 16 px. */
+       is a 4 px grid (8 / 16 / 32 / 64), type steps 1.25 from 16 px. System fonts: nothing is fetched. */
     :root {
       --bg: #eceef1; --panel: #fafafb; --raise: #dfe2e7; --fg: #111217; --muted: #50535c;
-      --line: #cfd3da; --edge: #7d818b; --accent: #b0175d; --accent-2: #2a56d6; --on-accent: #fff;
-      --ok: #1a7f37; --neon-foot: #ff2fa8; --neon-top: #1e9bff; --label-from: #ff2fa8; --label-to: #3a5fd6;
+      --line: #cfd3da; --edge: #7d818b; --control: #868990; --accent: #b0175d; --accent-2: #2a56d6; --on-accent: #fff;
+      --ok: #1a7f37; --neon-foot: #d4127f; --neon-top: #0075c9;
       --sans: system-ui, -apple-system, "Segoe UI", sans-serif;
       --mono: ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
       color-scheme: light;
@@ -18,25 +18,27 @@
     @media (prefers-color-scheme: dark) {
       :root {
         --bg: #0b0b0e; --panel: #141418; --raise: #1e1e24; --fg: #ececef; --muted: #a3a6ad;
-        --line: #2b2b33; --edge: #6a6d76; --accent: #ff2fa8; --accent-2: #1e9bff; --on-accent: #0b0b0e;
-        --ok: #3fb950;
+        --line: #2b2b33; --edge: #6a6d76; --control: #5d5d66; --accent: #ff2fa8; --accent-2: #1e9bff; --on-accent: #0b0b0e;
+        --ok: #3fb950; --neon-foot: #ff2fa8; --neon-top: #1e9bff;
         color-scheme: dark;
       }
     }
     * { box-sizing: border-box; }
     html { background: var(--bg); }
-    body { margin: 0; font: 16px/24px var(--sans); color: var(--fg); }
+    body { margin: 0; font: 16px/24px var(--sans); color: var(--fg); overflow-wrap: break-word; }
     h1, h2, h3, p, ol, dl, dd { margin: 0; }
     ol { padding: 0; list-style: none; }
     a { color: inherit; text-underline-offset: .2em; }
     :focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; border-radius: 4px; }
     [hidden] { display: none !important; }
+    .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
     .wrap { width: min(100% - 48px, 1120px); margin-inline: auto; }
     .mono { font: 600 12px/16px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
 
-    .top { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-block: 24px; }
+    .top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; padding-block: 24px; }
     .brand { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 20px; line-height: 28px; }
+    .links { display: flex; flex-wrap: wrap; gap: 8px; }
 
     /* Hero: what it is and the live status beside the record, which plays while the app is linked. */
     .hero {
@@ -44,14 +46,13 @@
       gap: 64px; padding-block: 32px 64px;
     }
     .copy { display: grid; gap: 24px; }
-    h1 { font-size: clamp(31px, 4.4vw, 48px); line-height: 1.1; font-weight: 800; letter-spacing: -.02em; text-wrap: balance; }
+    h1 { font-size: clamp(31px, 4.4vw, 48px); line-height: 1.1; font-weight: 800; letter-spacing: -.02em; text-wrap: balance; hyphens: auto; }
     .lede { max-width: 36rem; font-size: 20px; line-height: 28px; color: var(--muted); }
-    .lede strong { color: var(--fg); font-weight: 600; }
 
     .card { border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
     .status { display: grid; gap: 16px; max-width: 36rem; padding: 24px; }
     .status dl { display: grid; gap: 8px; }
-    .status dl > div { display: grid; grid-template-columns: 8rem minmax(0, 1fr); gap: 16px; }
+    .status dl > div { display: grid; grid-template-columns: 10rem minmax(0, 1fr); gap: 16px; }
     .status dt { color: var(--muted); }
     .status dd { display: flex; align-items: flex-start; gap: 8px; font-weight: 600; }
     /* State as a dot and the words beside it, never the colour alone. */
@@ -66,18 +67,21 @@
     /* Keys, as on the site: a flat key with an LED edge; the one magenta key is the main action. */
     .button {
       --bar: color-mix(in srgb, var(--accent-2) 25%, var(--line));
-      display: inline-flex; align-items: center; justify-content: center; min-height: 48px;
-      padding: 12px 20px; border: 1px solid var(--line); border-radius: 4px;
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px;
+      padding: 12px 20px; border: 1px solid var(--control); border-radius: 4px;
       background: var(--panel); color: var(--fg); box-shadow: inset 0 -3px 0 var(--bar);
-      font: 600 12px/16px var(--mono); letter-spacing: .12em; text-transform: uppercase;
+      font: 600 12px/16px var(--mono); letter-spacing: .12em; text-transform: uppercase; text-align: center;
       text-decoration: none; cursor: pointer; transition: box-shadow .1s, translate .1s;
     }
-    .button:hover, .button:focus-visible { --bar: var(--accent-2); }
+    .button:hover, .button:focus-visible { --bar: var(--accent-2); translate: 0 -1px; box-shadow: inset 0 -3px 0 var(--bar), 0 6px 16px -10px var(--neon-top); }
     .button:active { translate: 0 1px; box-shadow: inset 0 -1px 0 var(--bar); }
     .button.primary { --bar: color-mix(in srgb, var(--accent) 55%, #000); border-color: transparent; background: var(--accent); color: var(--on-accent); }
-    .button.primary:hover, .button.primary:focus-visible { box-shadow: inset 0 -3px 0 var(--bar), 0 8px 24px -12px var(--neon-foot); }
+    .button.primary:hover, .button.primary:focus-visible { box-shadow: inset 0 -3px 0 var(--bar), 0 6px 18px -8px var(--neon-foot); }
+    /* The header's smaller keys: 44 px, the smallest thing to tap. */
+    .button.compact { min-height: 44px; padding: 8px 12px; }
+    .button svg { flex: none; width: 20px; height: 20px; fill: currentColor; }
     /* One magenta key a card: while the download shows, granting access steps back. */
-    #install:not([hidden]) ~ #grantBox .button { --bar: color-mix(in srgb, var(--accent-2) 25%, var(--line)); border-color: var(--line); background: var(--panel); color: var(--fg); }
+    #install:not([hidden]) ~ #grantBox .button { --bar: color-mix(in srgb, var(--accent-2) 25%, var(--line)); border-color: var(--control); background: var(--panel); color: var(--fg); }
     #install:not([hidden]) ~ #grantBox .button:hover, #install:not([hidden]) ~ #grantBox .button:focus-visible { --bar: var(--accent-2); box-shadow: inset 0 -3px 0 var(--bar); }
 
     .deck { position: relative; }
@@ -103,15 +107,14 @@
     .steps ol { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; counter-reset: step; }
     .steps li { display: grid; align-content: start; gap: 16px; padding: 24px; counter-increment: step; }
     .steps li::before { content: counter(step, decimal-leading-zero); font: 600 12px/16px var(--mono); letter-spacing: .12em; color: var(--accent); }
-    h3 { font-size: 20px; line-height: 28px; font-weight: 600; }
+    h3 { font-size: 20px; line-height: 28px; font-weight: 600; hyphens: auto; }
     .steps p { color: var(--muted); }
-    .steps p b { color: var(--fg); font-weight: 600; }
 
     .tips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 32px; padding-block: 32px 64px; border-top: 1px solid var(--line); }
     .tips p { color: var(--muted); }
-    .tips p b { color: var(--fg); font-weight: 600; }
+    .tips b { color: var(--fg); font-weight: 600; }
 
-    footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; padding-block: 24px 48px; border-top: 1px solid var(--line); color: var(--muted); }
+    footer { padding-block: 24px 48px; border-top: 1px solid var(--line); color: var(--muted); }
 
     @media (max-width: 880px) {
       .hero { grid-template-columns: minmax(0, 1fr); gap: 32px; padding-top: 8px; }
@@ -123,7 +126,7 @@
       .deck { width: 12rem; }
       .status { padding: 16px; }
       .status dl > div { grid-template-columns: minmax(0, 1fr); gap: 0; }
-      .button { width: 100%; }
+      .actions .button { width: 100%; }
     }
     @media (prefers-reduced-motion: reduce) {
       .button, .record .neon { transition: none; }
@@ -133,35 +136,48 @@
 <body>
   <header class="top wrap">
     <span class="brand"><img src="icons/icon-32.png" alt="" width="32" height="32">dj-digger</span>
-    <a class="mono" href="https://djdigger.app/" target="_blank" rel="noopener">djdigger.app</a>
+    <!-- Phosphor icons (MIT), as on the site. -->
+    <nav class="links" aria-label="dj-digger online" data-i18n-aria="links_label">
+      <a class="button compact" href="https://djdigger.app/" target="_blank" rel="noopener noreferrer">
+        <svg viewBox="0 0 256 256" aria-hidden="true"><path d="M128,24h0A104,104,0,1,0,232,128,104.12,104.12,0,0,0,128,24Zm87.62,96H175.79C174,83.49,159.94,57.67,148.41,42.4A88.19,88.19,0,0,1,215.63,120ZM96.23,136h63.54c-2.31,41.61-22.23,67.11-31.77,77C118.45,203.1,98.54,177.6,96.23,136Zm0-16C98.54,78.39,118.46,52.89,128,43c9.55,9.93,29.46,35.43,31.77,77Zm11.36-77.6C96.06,57.67,82,83.49,80.21,120H40.37A88.19,88.19,0,0,1,107.59,42.4ZM40.37,136H80.21c1.82,36.51,15.85,62.33,27.38,77.6A88.19,88.19,0,0,1,40.37,136Zm108,77.6c11.53-15.27,25.56-41.09,27.38-77.6h39.84A88.19,88.19,0,0,1,148.41,213.6Z"/></svg>
+        <span data-i18n="link_site">dj-digger website</span>
+      </a>
+      <a class="button compact" href="https://github.com/fbialogrecki/dj-digger" target="_blank" rel="noopener noreferrer">
+        <svg viewBox="0 0 256 256" aria-hidden="true"><path d="M208.31,75.68A59.78,59.78,0,0,0,202.93,28,8,8,0,0,0,196,24a59.75,59.75,0,0,0-48,24H124A59.75,59.75,0,0,0,76,24a8,8,0,0,0-6.93,4,59.78,59.78,0,0,0-5.38,47.68A58.14,58.14,0,0,0,56,104v8a56.06,56.06,0,0,0,48.44,55.47A39.8,39.8,0,0,0,96,192v8H72a24,24,0,0,1-24-24A40,40,0,0,0,8,136a8,8,0,0,0,0,16,24,24,0,0,1,24,24,40,40,0,0,0,40,40H96v16a8,8,0,0,0,16,0V192a24,24,0,0,1,48,0v40a8,8,0,0,0,16,0V192a39.8,39.8,0,0,0-8.44-24.53A56.06,56.06,0,0,0,216,112v-8A58.14,58.14,0,0,0,208.31,75.68ZM200,112a40,40,0,0,1-40,40H112a40,40,0,0,1-40-40v-8a41.74,41.74,0,0,1,6.9-22.48A8,8,0,0,0,80,73.83a43.81,43.81,0,0,1,.79-33.58,43.88,43.88,0,0,1,32.32,20.06A8,8,0,0,0,119.82,64h32.35a8,8,0,0,0,6.74-3.69,43.87,43.87,0,0,1,32.32-20.06A43.81,43.81,0,0,1,192,73.83a8.09,8.09,0,0,0,1,7.65A41.72,41.72,0,0,1,200,104Z"/></svg>
+        <span>GitHub</span>
+      </a>
+      <a class="button compact" href="https://www.instagram.com/peregrin.bonheur/" target="_blank" rel="noopener noreferrer">
+        <svg viewBox="0 0 256 256" aria-hidden="true"><path d="M128,80a48,48,0,1,0,48,48A48.05,48.05,0,0,0,128,80Zm0,80a32,32,0,1,1,32-32A32,32,0,0,1,128,160ZM176,24H80A56.06,56.06,0,0,0,24,80v96a56.06,56.06,0,0,0,56,56h96a56.06,56.06,0,0,0,56-56V80A56.06,56.06,0,0,0,176,24Zm40,152a40,40,0,0,1-40,40H80a40,40,0,0,1-40-40V80A40,40,0,0,1,80,40h96a40,40,0,0,1,40,40ZM192,76a12,12,0,1,1-12-12A12,12,0,0,1,192,76Z"/></svg>
+        <span>Instagram</span>
+      </a>
+    </nav>
   </header>
 
   <main class="wrap">
     <section class="hero" aria-labelledby="hero-title">
       <div class="copy">
-        <p class="mono">Browser extension</p>
-        <h1 id="hero-title">The desktop app's hands in your browser</h1>
-        <p class="lede"><strong>dj-digger</strong> finds the free downloads and store links behind the SoundCloud tracks you dig.
-          This extension lets the desktop app finish download gates, fill your Bandcamp and Beatport carts and sign in to SoundCloud, right here, with the accounts you already use.</p>
+        <p class="mono" data-i18n="w_eyebrow">Browser extension</p>
+        <h1 id="hero-title" data-i18n="w_title">The desktop app's hands in your browser</h1>
+        <p class="lede" data-i18n="w_lede">dj-digger finds the free downloads and store links behind the SoundCloud tracks you dig. This extension lets the desktop app finish download gates, fill your Bandcamp and Beatport carts and sign in to SoundCloud, right here, with the accounts you already use.</p>
 
         <section class="status card" aria-labelledby="status-title">
-          <h2 id="status-title" class="mono">Status</h2>
+          <h2 id="status-title" class="mono" data-i18n="w_status">Status</h2>
           <dl aria-live="polite">
-            <div><dt>Desktop app</dt><dd id="linkRow"><span class="dot"></span><span id="link">checking...</span></dd></div>
-            <div><dt>Site access</dt><dd id="accessRow"><span class="dot"></span><span id="access">checking...</span></dd></div>
-            <div><dt>SoundCloud approval</dt><dd id="consentRow"><span class="dot"></span><span id="consent">checking...</span></dd></div>
+            <div><dt data-i18n="w_row_app">Desktop app</dt><dd id="linkRow"><span class="dot"></span><span id="link">Connecting…</span></dd></div>
+            <div><dt data-i18n="w_row_access">Site access</dt><dd id="accessRow"><span class="dot"></span><span id="access"></span></dd></div>
+            <div><dt data-i18n="w_row_consent">SoundCloud approval</dt><dd id="consentRow"><span class="dot"></span><span id="consent"></span></dd></div>
           </dl>
           <div id="install" class="alert" hidden>
-            <p><strong>The dj-digger desktop app is not installed.</strong> Install it (or update it), start it once, then come back here.</p>
-            <div class="actions"><a class="button primary" href="https://github.com/fbialogrecki/dj-digger/releases/latest" target="_blank" rel="noopener">Download dj-digger</a></div>
+            <p><strong data-i18n="w_install_title">The dj-digger desktop app is not installed.</strong> <span data-i18n="w_install_text">Install it (or update it), start it once, then come back here.</span></p>
+            <div class="actions"><a class="button primary" href="https://github.com/fbialogrecki/dj-digger/releases/latest" target="_blank" rel="noopener noreferrer" data-i18n="download">Download dj-digger</a></div>
           </div>
           <div id="grantBox" class="alert" hidden>
-            <p class="hint">dj-digger needs access to the gate, store and SoundCloud sign-in sites. Grant it here or in the browser's extension settings.</p>
-            <div class="actions"><button id="grant" class="button primary" type="button">Grant site access</button></div>
+            <p class="hint" data-i18n="w_grant_hint">dj-digger needs access to the gate, store and SoundCloud sign-in sites. Grant it here or in the browser's extension settings.</p>
+            <div class="actions"><button id="grant" class="button primary" type="button" data-i18n="w_grant">Grant site access</button></div>
           </div>
           <div id="consentBox" class="alert" hidden>
-            <p class="hint">Optional: GateRush and Droploud gates ask SoundCloud to allow their app every time. Turn this on and dj-digger presses Allow on that page for those two gates only, while it finishes them for you.</p>
-            <div class="actions"><button id="consentGrant" class="button" type="button">Turn on SoundCloud approval</button></div>
+            <p class="hint" data-i18n="w_consent_hint">Optional: GateRush and Droploud gates ask SoundCloud to allow their app every time. Turn this on and dj-digger presses Allow on that page for those two gates only, while it finishes them for you.</p>
+            <div class="actions"><button id="consentGrant" class="button" type="button" data-i18n="w_consent_grant">Turn on SoundCloud approval</button></div>
           </div>
         </section>
       </div>
@@ -199,32 +215,35 @@
     </section>
 
     <section class="steps" aria-labelledby="steps-title">
-      <h2 id="steps-title">Three steps to start digging</h2>
+      <h2 id="steps-title" data-i18n="w_steps">Three steps to start digging</h2>
       <ol>
         <li class="card">
-          <h3>Install the desktop app</h3>
-          <p>dj-digger is free for Windows, macOS and Linux. The extension only works together with it. Install guides are on <a href="https://djdigger.app/" target="_blank" rel="noopener">djdigger.app</a>.</p>
-          <div class="actions"><a class="button" href="https://github.com/fbialogrecki/dj-digger/releases/latest" target="_blank" rel="noopener">Download dj-digger</a></div>
+          <h3 data-i18n="w_step1">Install the desktop app</h3>
+          <p data-i18n="w_step1_text">dj-digger is free for Windows, macOS and Linux. The extension only works together with it.</p>
+          <div class="actions"><a class="button" href="https://github.com/fbialogrecki/dj-digger/releases/latest" target="_blank" rel="noopener noreferrer" data-i18n="download">Download dj-digger</a></div>
         </li>
         <li class="card">
-          <h3>Start it once</h3>
-          <p>The app registers itself with this browser. The status above then shows <b>connected</b>.</p>
+          <h3 data-i18n="w_step2">Start it once</h3>
+          <p data-i18n="w_step2_text">The app registers itself with this browser. The status above then shows that it is connected.</p>
         </li>
         <li class="card">
-          <h3>Sign in to SoundCloud</h3>
-          <p>In dj-digger choose <b>Sign in to SoundCloud</b>. The extension uses the session this browser already has, or opens SoundCloud's sign-in page. Your password stays with SoundCloud.</p>
+          <h3 data-i18n="w_step3">Sign in to SoundCloud</h3>
+          <p data-i18n="w_step3_text">In dj-digger choose Sign in to SoundCloud. The extension uses the session this browser already has, or opens SoundCloud's sign-in page. Your password stays with SoundCloud.</p>
         </li>
       </ol>
     </section>
 
-    <section class="tips" aria-label="Good to know">
-      <p><b>Pin dj-digger to the toolbar.</b> Its panel plays, pauses and skips the app's track, shows the running job and imports the SoundCloud playlist or profile you are looking at.</p>
-      <p><b>Leave the extension enabled.</b> dj-digger runs browser tasks in its own tabs. It adds to your carts but never checks out or pays.</p>
+    <section class="tips" aria-labelledby="tips-title">
+      <h2 id="tips-title" class="sr" data-i18n="w_tips">Good to know</h2>
+      <p><b data-i18n="w_tip_panel">Pin dj-digger to the toolbar.</b> <span data-i18n="w_tip_panel_text">Its panel plays, pauses, skips and seeks the dj-digger track or the SoundCloud tab you play, even while the app is closed. It shows the app's running job and imports the SoundCloud playlist or profile you are looking at.</span></p>
+      <p><b data-i18n="w_tip_pause">One player at a time.</b> <span data-i18n="w_tip_pause_text">Playing in dj-digger pauses SoundCloud tabs, and playing on SoundCloud pauses dj-digger. Nothing resumes on its own. Turn this off in dj-digger's Preferences.</span></p>
+      <p><b data-i18n="w_tip_skip">Skip track is not Next.</b> <span data-i18n="w_tip_skip_text">Next only moves on. Skip track first marks the track Skipped in its dj-digger playlist, and you can undo that in the app.</span></p>
+      <p><b data-i18n="w_tip_enabled">Leave the extension enabled.</b> <span data-i18n="w_tip_enabled_text">dj-digger runs browser tasks in its own tabs. It adds to your carts but never checks out or pays.</span></p>
     </section>
   </main>
 
   <footer class="wrap">
-    <p>The extension talks only to the dj-digger app on this computer and the sites it opens for it. Nothing is sent to the developer: no analytics, no tracking, no ads.</p>
+    <p data-i18n="w_privacy">The extension talks only to the dj-digger app on this computer and the sites it opens for it. Nothing is sent to the developer: no analytics, no tracking, no ads.</p>
   </footer>
   <script src="welcome.js"></script>
 </body>

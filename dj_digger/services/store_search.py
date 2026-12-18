@@ -55,10 +55,15 @@ def decisions(db, tracks):
 def apply_decisions(tracks, decisions):
     """Memory only. Reapply after loading or changing a playlist."""
     for track in tracks:
-        track.store_saved = any((track.key, store) in decisions for store in PAGES)
+        if not decisions:
+            track.store_saved = False
+            track.store_links = ()
+            continue
+        key = track.key
+        track.store_saved = any((key, store) in decisions for store in PAGES)
         track.store_links = tuple(
             (result.candidates[0].url, result.status) for store in PAGES
-            if (result := decisions.get((track.key, store))) and result.status in ("manual", "certain")
+            if (result := decisions.get((key, store))) and result.status in ("manual", "certain")
         )
 
 

@@ -1,17 +1,29 @@
-// popup.js - the toolbar panel: the desktop app's player as its record, with previous, play/pause, next and
-// a seek bar; the app's running job with Cancel; the gates waiting for a person; and the import of the
-// SoundCloud set or profile this panel was opened over. It reads what the background keeps in
-// storage.session (djdPlayer: the app's checked player.state, null while the app is gone) and asks the
-// background, which alone talks to the app and checks every ask again.
+// popup.js - the toolbar panel: one player for two sources, the desktop app (djdPlayer in storage.session,
+// null while the app is gone) or the SoundCloud tab the background picks (browser-playing), with previous,
+// play/pause, next, a seek bar and, for the app's playlists, Skip track; the link to the app; the app's
+// running job with its progress and Cancel; the gates waiting for a person; and the import of the
+// SoundCloud set or profile this panel was opened over. It only asks the background, which alone talks to
+// the app and to SoundCloud tabs and checks every ask again.
 "use strict";
 const api = globalThis.browser ?? globalThis.chrome;
 const $ = (id) => document.getElementById(id);
+// The browser's language from _locales (English where a message is missing); {name} is filled in here.
+const t = (key, values = {}) => (api.i18n?.getMessage?.(key) || "").replace(/\{(\w+)\}/g, (_, k) => values[k] ?? "");
+const LOCALE = t("locale") || "en";
+document.documentElement.lang = LOCALE;
+for (const el of document.querySelectorAll("[data-i18n]")) el.textContent = t(el.dataset.i18n) || el.textContent;
+for (const el of document.querySelectorAll("[data-i18n-title]")) el.title = t(el.dataset.i18nTitle) || el.title;
+for (const el of document.querySelectorAll("[data-i18n-label]")) {
+  const text = t(el.dataset.i18nLabel);
+  if (text) el.setAttribute("aria-label", (el.title = text));
+}
 // Main.qml's default pair (magenta-blue) per theme: rest foot, rest top, neon foot, neon top.
 const DEFAULT_PAIR = { dark: ["#b8286a", "#3a5fd6", "#ff2fa8", "#1e9bff"], light: ["#ff2187", "#4d77ff", "#ff0094", "#42b1ff"] };
 const PLAY = "M7 4 L21 12 L7 20 Z";
 const PAUSE = "M6 4 H10 V20 H6 Z M14 4 H18 V20 H14 Z";
 const EMPTY_SEED = 7; // cover.hash of no track
 const DOWNLOAD = "https://github.com/fbialogrecki/dj-digger/releases/latest";
+const MAX_HEIGHT = 600; // the browser's popup limit; past it the panel would scroll
 // The optional SoundCloud approval (tab.approveSoundCloud), offered with the gates that need a person.
 const CONSENT = { origins: api.runtime.getManifest().optional_host_permissions };
 
@@ -84,12 +96,16 @@ const darker = (hex) =>
   "#" + [1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * 0.8).toString(16).padStart(2, "0")).join("");
 
 const clock = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
-// The track time now: the app's position runs on from when it was read while playing.
+// The track time now: the source's position runs on from when it was read while playing.
 const elapsed = (s) => Math.min(s.duration, s.position + (s.playing && s.at ? Math.max(0, Date.now() / 1000 - s.at) : 0));
+const number = new Intl.NumberFormat(LOCALE);
+const percent = new Intl.NumberFormat(LOCALE, { style: "percent" });
 
-let state = null;
-let webTrack = null;
-let readingTabs = false;
+let state = null; // djdPlayer
+let status = null; // djdStatus: the native link
+let webTrack = null; // the SoundCloud tab's player, as browser-playing last answered
+let source = ""; // what Play last acted on or was last seen playing: "desktop" or "soundcloud" (djdPanelSource)
+let shown = null, shownSource = ""; // the snapshot the transport acts on now
 let coverRequest = null;
 let coverSource = "";
 let coverObject = "";
@@ -99,23 +115,71 @@ let pageUrl = "";
 let waiting = ""; // the op of the click the background is still answering
 let result = "";
 let known = false; // storage is read: until then the app's state is unknown, so Open is not flashed
-const actionStatus = {
-  accepted: "Importing in dj-digger…", sent: "Sent to dj-digger", busy: "dj-digger is busy. Try again.",
-  update: "Update dj-digger to use this action.", "launch-failed": "Could not start dj-digger.",
-  timeout: "dj-digger did not respond. Try again.", interrupted: "dj-digger restarted. Try again.",
-  attention: "dj-digger is open. Select its window in your taskbar or overview.",
-  unavailable: "Could not send to dj-digger. Try again.", invalid: "This page could not be imported.",
-};
+let commanding = false; // a SoundCloud command is on its way; its tab answers with a new target
+let skipSent = ""; // the queue token Skip track used: one skip per position, never two on a double click
+let skipWaiting = ""; // a sent skip until the app's state shows the queue moved on
+let notice = "", noticeTimer = 0;
+const ACTION_CODES = ["accepted", "sent", "busy", "update", "launch-failed", "timeout", "interrupted", "attention", "unavailable", "invalid"];
 let missing = false; // the background found no usable native host (djdStatus.missing): offer the app's download
 let approving = true; // the SoundCloud approval is on; until it is read no button shows
+
+// Playing wins; with both at rest Play stays with the source it last acted on, so a poll never moves it.
+function pick() {
+  if (state?.playing) return "desktop";
+  if (webTrack?.playing) return "soundcloud";
+  if (source === "soundcloud" && webTrack) return "soundcloud";
+  if (state?.title) return "desktop";
+  return webTrack ? "soundcloud" : "";
+}
+function remember(which) {
+  if (!which || which === source) return;
+  source = which;
+  Promise.resolve(api.storage.session.set?.({ djdPanelSource: which })).catch(() => {});
+}
+function say(text) {
+  notice = text;
+  clearTimeout(noticeTimer);
+  noticeTimer = setTimeout(() => { notice = ""; render(state); }, 4000);
+  render(state);
+}
+// aria-disabled, not disabled: a button that waits keeps the focus a keyboard gave it.
+const block = (el, on) => (on ? el.setAttribute("aria-disabled", "true") : el.removeAttribute("aria-disabled"));
+const blocked = (el) => el.getAttribute("aria-disabled") === "true";
+// The app's job and stage names are English words or machine keys (unshare_read); the known ones are
+// translated here, other words shown as sent, and an unknown key never: "" lets the job's name stand in.
+const jobName = (label) => t("job_" + label.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "")) ||
+  (/^[a-z0-9_]+$/.test(label) ? "" : label);
+function bytes(n, scale) {
+  const unit = scale >= 1e9 ? "gigabyte" : scale >= 1e6 ? "megabyte" : "kilobyte";
+  const size = { gigabyte: 1e9, megabyte: 1e6, kilobyte: 1e3 }[unit];
+  return new Intl.NumberFormat(LOCALE, { style: "unit", unit, maximumFractionDigits: 1 }).format(n / size);
+}
+function counts({ done, total, unit }) {
+  if (!done && !total) return "";
+  if (unit === "bytes") return total ? `${bytes(done, total)} / ${bytes(total, total)}` : bytes(done, done);
+  const n = total ? `${number.format(done)} / ${number.format(total)}` : number.format(done);
+  const name = unit ? t("unit_" + unit) : "";
+  return name ? t("count", { unit: name, n }) : n;
+}
+
 function tickSeek() {
-  const on = !webTrack && !!state?.title && state.duration > 0;
+  const on = !!shown && shown.duration > 0 && (shownSource === "desktop" || shown.seekable === true);
   $("seek").disabled = !on;
+  $("seek").title = shown && !on && shownSource === "soundcloud" ? t("seek_unavailable") : t("seek");
   if (dragging) return;
-  const t = on ? elapsed(state) : 0;
-  $("seek").value = on ? Math.round((t / state.duration) * 1000) : 0;
-  $("elapsed").textContent = clock(t);
-  $("total").textContent = clock(on ? state.duration : 0);
+  const time = shown?.duration > 0 ? elapsed(shown) : 0;
+  $("seek").value = shown?.duration > 0 ? Math.round((time / shown.duration) * 1000) : 0;
+  $("elapsed").textContent = clock(time);
+  $("total").textContent = clock(shown?.duration > 0 ? shown.duration : 0);
+  $("seek").setAttribute("aria-valuetext", `${$("elapsed").textContent} / ${$("total").textContent}`);
+}
+
+// Each size is tried until the panel fits; a fake DOM without layout keeps the full one.
+function fit() {
+  for (const size of ["full", "medium", "mini"]) {
+    $("panel").dataset.size = size;
+    if (!($("panel").offsetHeight > MAX_HEIGHT)) return;
+  }
 }
 
 let drawn = "";
@@ -125,39 +189,87 @@ function render(s) {
     webTrack = null;
     updateWebCover("");
   }
+  shownSource = pick();
+  if (s?.playing || webTrack?.playing) remember(shownSource);
+  shown = shownSource === "desktop" ? s : shownSource === "soundcloud" ? webTrack : null;
+  const desk = shownSource === "desktop", web = shownSource === "soundcloud";
+
+  // The link: the app running, its relay waiting for it, no app, or no link.
+  const link = s ? ["ok", "link_running"] : missing ? ["bad", "link_missing"] : status?.connected ? ["wait", "link_closed"] :
+    status ? ["bad", "link_offline"] : ["wait", "link_checking"];
+  $("link").dataset.state = link[0];
+  $("linkText").textContent = t(link[1]);
+  $("link").title = !s && !missing && status && !status.connected && status.error ? status.error : "";
+
   // The cards: gates waiting for a person, the import this page offers, the running job.
   const needs = s?.needs ?? 0;
   $("gates").hidden = !needs;
-  $("gatesText").textContent = needs === 1 ? "1 gate needs you" : `${needs} gates need you`;
+  $("gatesText").textContent = t("gates_waiting", { n: number.format(needs) });
   $("consentButton").hidden = approving;
   $("install").hidden = !missing;
   const done = result === "accepted" || result === "sent";
   // Open only while the app is gone; once it runs, the record is the way to it.
   $("launchButton").hidden = !known || !!s;
   $("launchButton").disabled = !!waiting;
-  const go = s ? "Show dj-digger" : "Open dj-digger";
+  const go = s ? t("show_app") : t("open_app");
   $("record").setAttribute("aria-label", go);
   $("record").title = go;
   $("record").disabled = !!waiting || missing;
-  $("importButton").textContent = offer === "profile" ? "Import all playlists of this profile" : "Import this playlist into dj-digger";
+  $("importButton").textContent = offer === "profile" ? t("import_profile") : t("import_playlist");
   $("importButton").hidden = !offer || done;
   $("importButton").disabled = !!waiting;
   // Showing a running app says nothing while it waits: a card would shrink the record under the pointer.
-  const note = !waiting ? actionStatus[result] ?? "" : !s ? "Opening dj-digger…" : waiting === "import" ? "Sending to dj-digger…" : "";
+  const note = !waiting ? (ACTION_CODES.includes(result) ? t("action_" + result.replace("-", "_")) : "") :
+    !s ? t("opening_app") : waiting === "import" ? t("sending_import") : "";
   $("importDone").textContent = note;
   $("importDone").hidden = !note;
   $("import").hidden = missing || ["launchButton", "importButton", "importDone"].every((id) => $(id).hidden);
+
+  // The job: its name, how far (a bar without a made-up share while the total is unknown) and Cancel.
   const job = s?.jobs;
   $("job").hidden = !job?.busy;
   if (job?.busy) {
-    const label = job.label || "Working…";
-    $("jobLabel").textContent = job.total ? `${label} ${job.done} / ${job.total}` : label;
-    $("jobBar").hidden = !job.total;
-    $("jobBar").value = job.total ? Math.min(1, job.done / job.total) : 0;
+    const cancelling = job.state === "cancelling";
+    const total = job.total || 0, part = total ? Math.min(job.done, total) : job.done || 0;
+    $("jobLabel").textContent = $("jobLabel").title = cancelling ? t("job_cancelling") :
+      jobName(job.label || "") || jobName(job.name || "") || t("job_working");
+    if (total) $("jobBar").value = part / total;
+    else $("jobBar").removeAttribute("value");
+    $("jobCount").textContent = counts({ done: part, total, unit: job.unit });
+    $("jobPercent").textContent = total ? percent.format(Math.floor((part / total) * 100) / 100) : "";
+    $("jobCounts").hidden = !$("jobCount").textContent;
+    // Older apps send no cancellable: their jobs could always be cancelled.
+    $("cancel").hidden = job.cancellable === false && !cancelling;
+    block($("cancel"), cancelling);
   }
-  $("panel").classList.toggle("extra", ["install", "gates", "import", "job"].some((id) => !$(id).hidden));
+
+  // Skip track: the app's playlist that can mark it Skipped, one queue position per click.
+  const token = desk ? s.skipToken ?? "" : "";
+  $("skipTrack").hidden = !token;
+  block($("skipTrack"), !!token && token === skipSent);
+  $("notice").textContent = notice;
+  $("notice").hidden = !notice;
+
+  const loaded = desk && !!s.title;
+  $("panel").classList.toggle("idle", !loaded && !web);
+  $("panel").classList.toggle("playing", !!shown?.playing);
+  $("source").hidden = !shown;
+  $("source").dataset.source = shownSource;
+  $("sourceName").textContent = web ? "SoundCloud" : "dj-digger";
+  $("title").textContent = shown ? shown.title : s ? t("nothing_playing") : t("nothing_open");
+  $("title").title = shown?.title ?? "";
+  $("artist").textContent = shown?.artist ?? "";
+  const verb = shown?.playing ? t("pause") : t("play");
+  $("toggleIcon").setAttribute("d", shown?.playing ? PAUSE : PLAY);
+  $("toggle").setAttribute("aria-label", verb);
+  $("toggle").title = verb;
+  const can = { prev: web ? webTrack.canPrev : loaded, toggle: web ? webTrack.canToggle : loaded, next: web ? webTrack.canNext : loaded };
+  for (const id of ["prev", "toggle", "next"]) {
+    $(id).disabled = !can[id];
+    block($(id), commanding);
+  }
+  fit(); // with every word in place, before the record is drawn at the size that fits
   tickSeek();
-  const loaded = !!s?.title && !webTrack;
   const dark = s ? s.dark : matchMedia("(prefers-color-scheme: dark)").matches;
   const pair = s?.colors ?? DEFAULT_PAIR[dark ? "dark" : "light"];
   const seed = loaded ? s.seed : EMPTY_SEED;
@@ -165,29 +277,19 @@ function render(s) {
   root.dataset.theme = dark ? "dark" : "light";
   pair.forEach((c, i) => root.style.setProperty(`--c${i + 1}`, c));
   root.style.setProperty("--label", darker((seed >> 5) % 2 ? pair[0] : pair[1]));
-  const look = `${seed}|${pair}|${$("backdrop").clientWidth}`; // the record shrinks while a card shows
+  const look = `${seed}|${pair}|${$("backdrop").clientWidth}`; // the record shrinks while cards show
   if (look !== drawn) {
     drawn = look;
     drawBackdrop(seed, pair[0], pair[1]);
     drawCode(seed);
   }
   const art = $("art");
-  const picture = loaded ? s.artwork : coverObject || (webTrack ? s?.defaultArtwork : "") || "";
+  const picture = loaded ? s.artwork : web ? coverObject || s?.defaultArtwork || "" : "";
   if (art.getAttribute("src") !== picture) {
     art.classList.remove("ready");
     if (picture) art.src = picture;
     else art.removeAttribute("src");
   }
-  $("panel").classList.toggle("idle", !loaded && !webTrack);
-  $("panel").classList.toggle("playing", loaded ? s.playing : !!webTrack);
-  $("title").textContent = loaded ? s.title : webTrack?.title ?? (s ? "Nothing playing" : "Open dj-digger to control playback");
-  $("title").title = loaded ? s.title : webTrack?.title ?? "";
-  $("artist").textContent = loaded ? s.artist : webTrack ? [webTrack.artist, "SoundCloud"].filter(Boolean).join(" · ") : "";
-  const verb = loaded && s.playing ? "Pause" : "Play";
-  $("toggleIcon").setAttribute("d", verb === "Pause" ? PAUSE : PLAY);
-  $("toggle").setAttribute("aria-label", verb);
-  $("toggle").title = verb;
-  for (const id of ["prev", "toggle", "next"]) $(id).disabled = !loaded;
 }
 
 const ask = (m) => Promise.resolve(api.runtime.sendMessage(m)).catch(() => {});
@@ -220,16 +322,41 @@ async function updateWebCover(src) {
   } catch { /* A blocked or missing cover leaves the vinyl label visible. */ }
   finally { clearTimeout(timer); }
 }
-async function refreshTabs() {
-  if (readingTabs || state?.playing) return;
-  readingTabs = true;
-  try {
-    const track = await ask({ op: "browser-playing" });
-    if (state?.playing) return;
-    webTrack = track?.title ? track : null;
-    updateWebCover(webTrack?.artwork || "");
-    render(state);
-  } finally { readingTabs = false; }
+// One read at a time; a read asked for meanwhile (after a command) runs once the current one ends, so
+// the panel never keeps the snapshot from before the command.
+let reading = null, readAgain = false;
+function refreshTabs() {
+  if (state?.playing) return Promise.resolve();
+  if (reading) {
+    readAgain = true;
+    return reading;
+  }
+  reading = (async () => {
+    try {
+      do {
+        readAgain = false;
+        const track = await ask({ op: "browser-playing" });
+        if (state?.playing) return;
+        webTrack = track?.title && typeof track.target === "string" ? track : null;
+      } while (readAgain);
+      render(state);
+      updateWebCover(shownSource === "soundcloud" ? webTrack.artwork || "" : ""); // no fetch for a tab not shown
+    } finally { reading = null; }
+  })();
+  return reading;
+}
+// A SoundCloud command names the tab's current target; a changed tab refuses it and nothing is retried.
+async function webCommand(action, fraction) {
+  if (!webTrack || commanding) return;
+  commanding = true;
+  remember("soundcloud");
+  render(state);
+  const ok = await ask({ op: "browser-command", action, target: webTrack.target, ...(action === "seek" ? { fraction } : {}) });
+  await refreshTabs();
+  commanding = false;
+  if (!ok) say(t("tab_changed"));
+  else setTimeout(refreshTabs, 300); // SoundCloud can flip its button a moment after the click
+  render(state);
 }
 async function act(request) {
   waiting = request.op;
@@ -252,7 +379,34 @@ $("art").addEventListener("error", () => {
     render(state);
   }
 });
-for (const op of ["prev", "toggle", "next", "cancel"]) $(op).addEventListener("click", () => ask({ op }));
+for (const op of ["prev", "toggle", "next"]) {
+  $(op).addEventListener("click", () => {
+    if (blocked($(op))) return;
+    if (shownSource === "soundcloud") return void webCommand(op);
+    remember("desktop");
+    ask({ op });
+  });
+}
+$("cancel").addEventListener("click", () => blocked($("cancel")) || ask({ op: "cancel" }));
+// The token binds the click to the track now playing: the app refuses it once the queue moved on.
+$("skipTrack").addEventListener("click", async () => {
+  const token = shownSource === "desktop" ? state?.skipToken : "";
+  if (!token || token === skipSent) return;
+  skipSent = token;
+  render(state);
+  if (await ask({ op: "skip-track", token })) {
+    // Sent is not done: the app may still refuse an expired token. The worker never sends this one again.
+    skipWaiting = token;
+    setTimeout(() => {
+      if (skipWaiting !== token) return;
+      skipWaiting = "";
+      say(t("skip_failed"));
+    }, 2000);
+    return;
+  }
+  say(t("skip_failed"));
+  setTimeout(() => { if (skipSent === token) { skipSent = ""; render(state); } }, 800); // past the worker's 700 ms guard
+});
 $("gatesOpen").addEventListener("click", () => ask({ op: "gates", choice: "open" }));
 $("gatesSkip").addEventListener("click", () => ask({ op: "gates", choice: "skip" }));
 const readApproval = () => api.permissions.contains(CONSENT).then((on) => { approving = on; render(state); }, () => {});
@@ -263,11 +417,13 @@ api.permissions.onRemoved.addListener(readApproval);
 readApproval();
 $("seek").addEventListener("input", () => {
   dragging = true;
-  $("elapsed").textContent = clock((state?.duration ?? 0) * ($("seek").value / 1000));
+  $("elapsed").textContent = clock((shown?.duration ?? 0) * ($("seek").value / 1000));
+  $("seek").setAttribute("aria-valuetext", `${$("elapsed").textContent} / ${$("total").textContent}`);
 });
 $("seek").addEventListener("change", () => {
   const fraction = $("seek").value / 1000;
   dragging = false;
+  if (shownSource === "soundcloud") return void webCommand("seek", fraction);
   if (state?.duration) state = { ...state, position: fraction * state.duration, at: Date.now() / 1000 }; // until the app says
   ask({ op: "seek", fraction });
 });
@@ -275,12 +431,21 @@ setInterval(tickSeek, 250);
 setInterval(refreshTabs, 2000);
 $("download").addEventListener("click", () => api.tabs.create({ url: DOWNLOAD }));
 api.storage.session.onChanged.addListener((changes) => {
-  if (changes.djdStatus) missing = !!changes.djdStatus.newValue?.missing;
+  if (changes.djdStatus) {
+    status = changes.djdStatus.newValue ?? null;
+    missing = !!status?.missing;
+  }
+  if (changes.djdPlayer && skipWaiting && changes.djdPlayer.newValue?.skipToken !== skipWaiting) {
+    skipWaiting = "";
+    say(t("skipped"));
+  }
   if (changes.djdPlayer || changes.djdStatus) render(changes.djdPlayer ? changes.djdPlayer.newValue : state);
 });
 render(null);
-api.storage.session.get(["djdPlayer", "djdStatus"]).then(({ djdPlayer, djdStatus }) => {
+api.storage.session.get(["djdPlayer", "djdStatus", "djdPanelSource"]).then(({ djdPlayer, djdStatus, djdPanelSource }) => {
+  status = djdStatus ?? null;
   missing = !!djdStatus?.missing;
+  source = djdPanelSource === "desktop" || djdPanelSource === "soundcloud" ? djdPanelSource : "";
   known = true;
   render(djdPlayer);
   refreshTabs();

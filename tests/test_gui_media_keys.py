@@ -682,8 +682,7 @@ if __name__ == '__main__' and sys.argv[1:] == ['--wire']:
 
 def test_the_window_play_request_starts_the_picked_copy_in_a_sorted_view(backend, app):  # noqa: F811
     """What the table submits on Play, read by the real backend: a repeated track starts where it was picked."""
-    from types import SimpleNamespace
-
+    from dj_digger.crate_models import CrateRecord
     from dj_digger.gui.model import COLUMNS, TrackModel
     from dj_digger.models import Track
     from dj_digger.rows import Row
@@ -691,7 +690,7 @@ def test_the_window_play_request_starts_the_picked_copy_in_a_sorted_view(backend
     worker, _ = backend
     a, b, c = [Track(title, f'https://soundcloud.com/x/{title}', id=i) for i, title in enumerate('acb', 1)]
     worker.rows = [Row(i, track, []) for i, track in enumerate([a, b, a, c, a])]
-    worker.record = SimpleNamespace(source='one', scope='scope1', youtube_api=False, tracks=[])
+    worker.record = CrateRecord('one', 'Set', [a, b, a, c, a], provider_id=1)
     run = lambda call: asyncio.run_coroutine_threadsafe(asyncio.to_thread(call), worker.loop).result(timeout=5)  # noqa: E731
     model = TrackModel()
     model.replace(run(lambda: [worker.row_value(r) for r in worker.rows]))

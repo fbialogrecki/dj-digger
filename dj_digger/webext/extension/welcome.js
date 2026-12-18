@@ -2,28 +2,30 @@
 // the host permissions and the optional SoundCloud approval; it has no way to send a command.
 "use strict";
 const api = globalThis.browser ?? globalThis.chrome;
+// The browser's language from _locales (English where a message is missing); {name} is filled in here.
+const t = (key, values = {}) => (api.i18n?.getMessage?.(key) || "").replace(/\{(\w+)\}/g, (_, k) => values[k] ?? "");
+document.documentElement.lang = t("locale") || "en";
+for (const el of document.querySelectorAll("[data-i18n]")) el.textContent = t(el.dataset.i18n) || el.textContent;
+for (const el of document.querySelectorAll("[data-i18n-aria]")) el.setAttribute("aria-label", t(el.dataset.i18nAria) || el.getAttribute("aria-label"));
 const origins = api.runtime.getManifest().host_permissions;
 const consent = { origins: api.runtime.getManifest().optional_host_permissions };
 const $ = (id) => document.getElementById(id);
 
 async function render() {
-  const { djdStatus: s } = await api.storage.session.get("djdStatus");
-  $("link").textContent = !s
-    ? "not started yet"
-    : s.connected
-      ? "connected, waiting for the app"
-      : s.missing
-        ? "dj-digger desktop app not installed (or out of date)"
-        : `not connected${s.error ? ` (${s.error})` : ""}. Is dj-digger installed and has it been started once?`;
-  $("linkRow").dataset.state = !s ? "wait" : s.connected ? "ok" : "bad";
+  const { djdStatus: s, djdPlayer: app } = await api.storage.session.get(["djdStatus", "djdPlayer"]);
+  // The app running, its relay waiting for it, no app, or no link (with the browser's reason).
+  const [state, key] = app ? ["ok", "w_link_running"] : s?.missing ? ["bad", "w_link_missing"] :
+    s?.connected ? ["wait", "w_link_closed"] : s ? ["bad", "w_link_offline"] : ["wait", "link_checking"];
+  $("link").textContent = t(key) + (key === "w_link_offline" && s.error ? ` (${s.error})` : "");
+  $("linkRow").dataset.state = state;
   document.body.classList.toggle("linked", !!s?.connected); // the record plays while the app is linked
   $("install").hidden = !s?.missing;
   const granted = await api.permissions.contains({ origins });
-  $("access").textContent = granted ? "granted" : "missing";
+  $("access").textContent = t(granted ? "w_access_on" : "w_access_off");
   $("accessRow").dataset.state = granted ? "ok" : "bad";
   $("grantBox").hidden = granted;
   const approving = await api.permissions.contains(consent);
-  $("consent").textContent = approving ? "on: GateRush and Droploud only" : "off (optional)";
+  $("consent").textContent = t(approving ? "w_consent_on" : "w_consent_off");
   $("consentRow").dataset.state = approving ? "ok" : "wait";
   $("consentBox").hidden = approving;
 }

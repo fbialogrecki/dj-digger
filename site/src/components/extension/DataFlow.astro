@@ -1,14 +1,15 @@
 ---
 // Where the extension's data goes: everything inside one box, "your computer"; the only
-// arrows that leave it reach the four sites. Drawn narrow on purpose so it reads at 328px.
+// arrows that leave it reach the six sites. Drawn narrow on purpose so it reads at 328px.
+// The SoundCloud tabs the user opened hang off the extension with no arrow of their own.
 import { ui } from "../../i18n/index.mjs";
 
 const t = ui(Astro.url.pathname).flow;
-const sites = ["Hypeddit", "Bandcamp", "Beatport", "SoundCloud"];
-const top = (i) => 150 + i * 40;
+const sites = ["Hypeddit", "GateRush", "Droploud", "Bandcamp", "Beatport", "SoundCloud"];
+const top = (i) => 150 + i * 38;
 ---
 
-<svg class="flow" viewBox="0 0 340 336" role="img" aria-labelledby="df-title df-desc">
+<svg class="flow" viewBox="0 0 340 392" role="img" aria-labelledby="df-title df-desc">
   <title id="df-title">{t.title}</title>
   <desc id="df-desc">{t.desc}</desc>
   <defs>
@@ -20,7 +21,7 @@ const top = (i) => 150 + i * 40;
     </marker>
   </defs>
 
-  <rect class="computer" x="1" y="1" width="214" height="334" rx="16"></rect>
+  <rect class="computer" x="1" y="1" width="214" height="390" rx="16"></rect>
   <text class="cap" x="18" y="26">{t.computer}</text>
 
   <rect class="node" x="16" y="40" width="184" height="58" rx="10"></rect>
@@ -31,14 +32,17 @@ const top = (i) => 150 + i * 40;
   <text class="name" x="64" y="126">{t.native}</text>
   <text class="note" x="64" y="144">{t.nativeNote}</text>
 
-  <rect class="browser" x="16" y="160" width="184" height="160" rx="10"></rect>
+  <rect class="browser" x="16" y="160" width="184" height="218" rx="10"></rect>
   <text class="name" x="32" y="184">{t.browser}</text>
   <rect class="node ext" x="24" y="198" width="168" height="44" rx="8"></rect>
   <text class="name" x="36" y="225">{t.extension}</text>
-  <line class="step" x1="108" y1="242" x2="108" y2="256"></line>
-  <rect class="node" x="24" y="256" width="168" height="48" rx="8"></rect>
-  <text class="name" x="36" y="277">{t.tabs}</text>
-  <text class="note" x="36" y="295">{t.tabsNote}</text>
+  <path class="step" d="M28 242V342H32M28 280H32"></path>
+  <rect class="node" x="32" y="256" width="160" height="48" rx="8"></rect>
+  <text class="name" x="42" y="277">{t.tabs}</text>
+  <text class="note" x="42" y="295">{t.tabsNote}</text>
+  <rect class="node" x="32" y="318" width="160" height="48" rx="8"></rect>
+  <text class="name" x="42" y="339">{t.ownTabs}</text>
+  <text class="note" x="42" y="357">{t.ownTabsNote}</text>
 
   <rect class="dev" x="236" y="40" width="102" height="58" rx="10"></rect>
   <text class="name dim" x="287" y="65" text-anchor="middle">{t.developer}</text>

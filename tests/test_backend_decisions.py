@@ -17,6 +17,48 @@ from dj_digger.services.operations import OperationCoordinator
 from dj_digger.state import TrackState
 
 
+@pytest.mark.parametrize("method,args", [("submit", ("gate_name",)), ("answer", ("late", {})), ("close", ())])
+def test_delivery_racing_early_shutdown(monkeypatch, method, args):
+    backend = Backend(lambda *_: None)
+    post = backend.loop.call_soon_threadsafe
+
+    def close_before_post(*params):
+        post(lambda: backend.loop.create_task(backend._close()))
+        backend.thread.join(5)
+        assert backend.loop.is_closed()
+        post(*params)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(backend.loop, "call_soon_threadsafe", close_before_post)
+        getattr(backend, method)(*args)
+    getattr(backend, method)(*args)  # Another queued event after shutdown.
+
+
+def test_overlapping_close_requests_run_teardown_once(monkeypatch):
+    backend = Backend(lambda *_: None)
+    closed = []
+    monkeypatch.setattr(backend.youtube, "close", lambda: closed.append(True))
+
+    def close_twice():
+        backend.close()
+        backend.close()
+
+    backend.loop.call_soon_threadsafe(close_twice)
+    backend.thread.join(5)
+    assert backend.loop.is_closed()
+    assert closed == [True]
+
+
+def test_open_loop_scheduling_errors_propagate(monkeypatch, worker):
+    def fail(*args):
+        raise RuntimeError("scheduling failed")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(worker.loop, "call_soon_threadsafe", fail)
+        with pytest.raises(RuntimeError, match="scheduling failed"):
+            worker.submit("gate_name")
+
+
 @pytest.fixture
 def worker(tmp_path):
     events = []

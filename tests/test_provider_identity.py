@@ -1,7 +1,9 @@
+from types import SimpleNamespace
+
 import pytest
 
 from dj_digger import links
-from dj_digger.models import Crate, Track
+from dj_digger.models import Crate, Track, track_key
 from dj_digger.services.collection import CollectionService
 from dj_digger.services.downloads import acquisition_download_link, downloadable
 from dj_digger.services.library import LibraryService
@@ -64,3 +66,37 @@ def test_namespaced_aliases_duplicates_mixed_members_and_partial_refresh(tmp_pat
     assert local.provider == "local" and local.tracks == [first, sc, first]
     assert not local.capabilities.sync and not local.capabilities.refresh
     assert service.remember(Crate("sc", [first], provider="youtube", provider_id="2")) is None
+
+
+@pytest.mark.parametrize("source, provider, owner, expected", [
+    ("sc", "soundcloud", 7, (True, True)),
+    ("sc", "soundcloud", None, (True, False)),
+    ("sc-snapshot:1", "soundcloud", 7, (False, False)),
+    ("https://www.youtube.com/playlist?list=1", "youtube", None, (True, False)),
+    ("yt", "youtube", None, (False, False)),
+])
+def test_playlist_actions_do_not_read_tracks(source, provider, owner, expected):
+    crate = Crate(source, [object()], provider=provider, provider_id="1", owner_id=owner)
+    assert crate.playlist_actions() == expected
+    crate.tracks = [Track("SC", "", id=1)]
+    caps = crate.capabilities
+    assert caps.playback and (caps.refresh, caps.sync) == expected
+
+
+def test_track_key_follows_identity_changes_and_snapshot_defaults():
+    track = Track("SC", "https://soundcloud.com/a/track")
+    for fields, expected in [
+        ({}, track.permalink_url),
+        ({"id": 3}, "3"),
+        ({"id": None, "provider": "youtube_music", "provider_track_id": "abc"}, "youtube:abc"),
+        ({"local_id": "file"}, "local:file"),
+    ]:
+        vars(track).update(fields)
+        assert track.key == track_key(track) == track_key(vars(track)) == expected
+    assert track_key({"id": 3}) == track_key(SimpleNamespace(id=3)) == "3"
+    track.local_id = track.provider_track_id = ""
+    for value in (track, vars(track)):
+        with pytest.raises(ValueError):
+            track_key(value)
+    with pytest.raises(ValueError):
+        _ = track.key

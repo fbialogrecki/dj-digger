@@ -243,3 +243,15 @@ def test_refreshed_metadata_invalidates_old_automatic_match(backend, browser, tm
     path.write_text(f"ID,Title,Artist\n{ID},Orbit (Radio Edit),Supra\n")
     dispatch(worker, "import_csv", path=str(path), provider="spotify", target=scope["source"])
     assert worker.rows[0].categories == ["no-link"] and not worker.store_pending
+
+
+def test_load_checks_owner_without_aggregating_track_capabilities(backend, monkeypatch):  # noqa: F811
+    worker, events = backend
+    record = CrateRecord("sc", "Saved", [Track("Song", "", id=1)], provider_id=3, owner_id=7)
+    worker.services.state.db.save_crate(record.to_json())
+    monkeypatch.setattr(CrateRecord, "capabilities", property(lambda self: pytest.fail("Scanned playlist")))
+    for owner in (8, 7):
+        worker.playlist_owner = owner
+        dispatch(worker, "load", source=record.source)
+        view = wait_event(events, "view")
+        assert view["refreshable"] and view["syncable"] is (owner == 7)

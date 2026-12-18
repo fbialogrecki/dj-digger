@@ -567,7 +567,7 @@ def test_the_light_shows_each_kick_once_at_its_own_strength_at_any_frame_rate(wi
     soft, strengths = np.zeros(4 * RATE), [.25, .75, 1.25, 1.75, 2.25, 2.75]
     for hit, gain in zip(strengths, [.6, .3, .15] * 2):
         add(soft, hit, KICKS['plain'], gain)
-    for audio, hits in (sixteenths(kick='plain'), sixteenths(kick='driven'), (stereo(soft), strengths)):
+    for audio, hits in (*(sixteenths(KICKS[kick]) for kick in ('plain', 'driven', 'punch')), (stereo(soft), strengths)):
         times, levels, shown = frames_over(root, bridge, audio, phase=phase, jitter=jitter)
         at, flash = shown[:, 0], shown[:, 1]
         kicks = [k for k in hits if at[0] + .05 < k < at[-1] - .2]
@@ -578,7 +578,8 @@ def test_the_light_shows_each_kick_once_at_its_own_strength_at_any_frame_rate(wi
         assert all(any(-.03 < peak - k < .06 for k in kicks) for peak in lit), 'no light from a tail or the bass'
         for k in kicks:
             near = (at > k - .03) & (at < k + .06)
-            assert sum(-.03 < peak - k < .06 for peak in lit) <= 1
+            # Exactly one lit peak: every kick shows past the gate, and only once.
+            assert sum(-.03 < peak - k < .06 for peak in lit) == 1
             # The frame that passes the kick shows its full level, whichever 10 ms level fell between frames.
             assert flash[near].max() == pytest.approx(levels[(times > k - .03) & (times < k + .06)].max(), abs=.01)
     # The three strengths stay apart on the light, as on the levels.

@@ -1,5 +1,7 @@
-// Runs the real popup.js against a stub DOM built from popup.html's ids and a fake browser API, and checks
-// the Open button and the record: Open only while the app is gone, the record asks the app to show itself.
+// Runs the real popup.js against a stub DOM built from popup.html and a fake browser API (with the
+// extension's own _locales as browser.i18n), and checks the panel: Open and the record, the link to the
+// app, translations, the SoundCloud tab as a second source, which source Play acts on, Skip track and
+// the running job's progress.
 // Usage: node popup_harness.js <extension dir>; exits non-zero with the failed assertion.
 "use strict";
 const assert = require("node:assert/strict");
@@ -11,13 +13,23 @@ const dir = process.argv[2];
 const html = fs.readFileSync(path.join(dir, "popup.html"), "utf8");
 const source = fs.readFileSync(path.join(dir, "popup.js"), "utf8");
 const manifest = JSON.parse(fs.readFileSync(path.join(dir, "manifest.json"), "utf8"));
+const messages = (lang) => JSON.parse(fs.readFileSync(path.join(dir, "_locales", lang, "messages.json"), "utf8"));
 const tick = () => new Promise((r) => setTimeout(r, 10));
 const PLAYER = { title: "", artist: "", playing: false, position: 0, duration: 0, at: 0, seed: 7, dark: true, needs: 0 };
+const TRACK = { ...PLAYER, title: "Desk Track", artist: "Desk Artist", position: 30, duration: 300, at: Date.now() / 1000 };
+const TOKEN = "a".repeat(32), TOKEN2 = "b".repeat(32);
+const WEB = {
+  source: "soundcloud", target: "t1", startedAt: 1, title: "Cloud Track", artist: "Cloud Artist", artwork: "",
+  playing: true, duration: 200, position: 10, at: Date.now() / 1000, seekable: false, canToggle: true, canPrev: false, canNext: true,
+};
 
-function element(tag, id, hidden) {
-  const classes = new Set(), listeners = {}, attributes = {};
+function element(tag, attrs = "") {
+  const classes = new Set(), listeners = {}, attributes = {}, dataset = {};
+  for (const [, name, value] of attrs.matchAll(/\sdata-([\w-]+)="([^"]*)"/g)) dataset[name.replace(/-(\w)/g, (_, c) => c.toUpperCase())] = value;
+  for (const [, name, value] of attrs.matchAll(/\s(aria-label|title|value)="([^"]*)"/g)) attributes[name] = value;
   return {
-    tag, id, hidden, disabled: false, textContent: "", title: "", value: 0, clientWidth: 288, style: {}, attributes,
+    tag, id: /\bid="([^"]+)"/.exec(attrs)?.[1], hidden: /\shidden(\s|$|=)/.test(attrs), disabled: /\sdisabled(\s|$|=)/.test(attrs),
+    textContent: "", title: attributes.title ?? "", value: 0, clientWidth: 288, style: {}, attributes, dataset,
     classList: {
       add: (c) => classes.add(c), remove: (c) => classes.delete(c), contains: (c) => classes.has(c),
       toggle: (c, on) => (on ?? !classes.has(c)) ? classes.add(c) : classes.delete(c),
@@ -27,22 +39,27 @@ function element(tag, id, hidden) {
     removeAttribute(name) { delete attributes[name]; },
     addEventListener(type, fn) { (listeners[type] ??= []).push(fn); },
     click() { if (!this.disabled) for (const fn of listeners.click ?? []) fn({}); },
+    fire(type) { for (const fn of listeners[type] ?? []) fn({}); },
     getContext: () => new Proxy({}, { get: () => () => ({ addColorStop() {} }), set: () => true }),
   };
 }
 
-// One popup opened over `tabUrl` with the background's stored `player` (null: the app is gone).
-async function open({ player, missing = false, replies = {}, approval = { on: false } }) {
-  const elements = {};
-  for (const [, tag, attrs] of html.matchAll(/<(\w+)([^>]*\bid="[^"]+"[^>]*)>/g)) {
-    const id = /\bid="([^"]+)"/.exec(attrs)[1];
-    elements[id] = element(tag, id, /\shidden(\s|$|=)/.test(attrs));
+// One popup opened with the background's stored `player` (null: the app is gone), the SoundCloud tab
+// browser-playing answers with (`web`, a value or a function of the call count) and the browser's language.
+async function open({ player, missing = false, status, replies = {}, approval = { on: false }, web = null, lang = "en", stored = {} }) {
+  const elements = {}, all = [];
+  for (const [, tag, attrs] of html.matchAll(/<(\w+)((?:\s[^>]*)?)>/g)) {
+    if (!/\b(id|data-i18n[\w-]*)="/.test(attrs)) continue;
+    const el = element(tag, attrs);
+    all.push(el);
+    if (el.id) elements[el.id] = el;
   }
-  const sent = [], pending = [];
-  let closed = false;
+  const sent = [], pending = [], saved = [];
+  let closed = false, reads = 0;
   const changed = [];
   const permissionChanged = [];
   const requested = [];
+  const local = messages(lang), english = messages("en");
   const api = {
     // the optional SoundCloud approval: the person accepts what is requested
     permissions: {
@@ -55,31 +72,46 @@ async function open({ player, missing = false, replies = {}, approval = { on: fa
       },
       onAdded: { addListener: (f) => permissionChanged.push(f) }, onRemoved: { addListener() {} },
     },
+    // chrome.i18n: the browser's language, English for a missing message, "" for an unknown one
+    i18n: { getMessage: (key) => (local[key] ?? english[key])?.message ?? "" },
     runtime: {
       getManifest: () => manifest,
       sendMessage(m) {
         sent.push(JSON.parse(JSON.stringify(m)));
         if (m.op === "page") return Promise.resolve({ kind: null });
-        if (m.op === "browser-playing") return Promise.resolve(null);
+        if (m.op === "browser-playing") return Promise.resolve(typeof web === "function" ? web(++reads) : web);
+        if (m.op === "browser-command" || m.op === "skip-track") return Promise.resolve(replies[m.op]);
         return new Promise((resolve) => pending.push(() => resolve(replies[m.op])));
       },
     },
-    storage: { session: { get: async () => ({ djdPlayer: player, djdStatus: { missing } }), onChanged: { addListener: (f) => changed.push(f) } } },
+    storage: { session: {
+      get: async () => ({ djdPlayer: player, djdStatus: status ?? { missing }, ...stored }),
+      set: async (v) => void saved.push(JSON.parse(JSON.stringify(v))),
+      onChanged: { addListener: (f) => changed.push(f) },
+    } },
     tabs: { query: async () => [{ url: "https://example.com/" }], create() {} },
   };
+  const select = (selector) => {
+    const name = /^\[data-([\w-]+)\]$/.exec(selector)[1].replace(/-(\w)/g, (_, c) => c.toUpperCase());
+    return all.filter((el) => name in el.dataset);
+  };
+  const timers = [];
   const context = {
-    chrome: api, console, Promise, Math, Date, String, Number, Blob, AbortController, setTimeout, clearTimeout,
-    setInterval() {}, matchMedia: () => ({ matches: true }), devicePixelRatio: 1, URL,
-    document: { getElementById: (id) => elements[id], documentElement: { dataset: {}, style: { setProperty() {} } } },
+    chrome: api, console, Promise, Math, Date, String, Number, Blob, AbortController, Intl, URL,
+    setTimeout: (f, ms) => (ms >= 700 ? timers.push(f) : setTimeout(f, ms)), clearTimeout() {},
+    setInterval() {}, matchMedia: () => ({ matches: true }), devicePixelRatio: 1,
+    document: { getElementById: (id) => elements[id], querySelectorAll: select, documentElement: { dataset: {}, style: { setProperty() {} } } },
     window: { close: () => { closed = true; } },
   };
   context.globalThis = context;
   vm.runInNewContext(source, context);
   await tick();
   return {
-    $: (id) => elements[id], sent, closed: () => closed, requested,
+    $: (id) => elements[id], all, sent, saved, closed: () => closed, requested, lang: () => context.document.documentElement.lang,
     answer: async () => { pending.shift()(); await tick(); },
     connect: async (next) => { for (const f of changed) f({ djdPlayer: { newValue: next } }); await tick(); },
+    later: async () => { for (const f of timers.splice(0)) f(); await tick(); },
+    ops: (op) => sent.filter((m) => m.op === op),
   };
 }
 
@@ -98,6 +130,7 @@ async function open({ player, missing = false, replies = {}, approval = { on: fa
   assert.equal(p.$("import").hidden, false);
   assert.equal(p.$("record").getAttribute("aria-label"), "Open dj-digger");
   assert.equal(p.$("record").title, "Open dj-digger");
+  assert.equal(p.$("title").textContent, "Play in dj-digger or on SoundCloud to control it here");
   p.$("record").click();
   await tick();
   assert.deepEqual(p.sent.at(-1), { op: "launch" });
@@ -109,9 +142,11 @@ async function open({ player, missing = false, replies = {}, approval = { on: fa
   p = await open({ player: PLAYER, replies: { launch: { ok: true, code: "opened" } } });
   assert.equal(p.$("launchButton").hidden, true);
   assert.equal(p.$("import").hidden, true, "no empty card");
-  assert.equal(p.$("panel").classList.contains("extra"), false, "the record keeps its full size");
+  assert.equal(p.$("panel").dataset.size, "full", "the record keeps its full size");
   assert.equal(p.$("record").getAttribute("aria-label"), "Show dj-digger");
   assert.equal(p.$("record").title, "Show dj-digger");
+  assert.equal(p.$("title").textContent, "Nothing playing");
+  assert.equal(p.$("source").hidden, true, "no source without a track");
   p.$("record").click();
   await tick();
   assert.deepEqual(p.sent.at(-1), { op: "launch" });
@@ -138,6 +173,7 @@ async function open({ player, missing = false, replies = {}, approval = { on: fa
   // Gates waiting for a person: SoundCloud approval is offered with them while it is off, asked in the click.
   p = await open({ player: { ...PLAYER, needs: 2 } });
   assert.equal(p.$("gates").hidden, false);
+  assert.equal(p.$("gatesText").textContent, "Gates waiting for you: 2");
   assert.equal(p.$("consentButton").hidden, false);
   p.$("consentButton").click();
   await tick();
@@ -150,6 +186,186 @@ async function open({ player, missing = false, replies = {}, approval = { on: fa
   p = await open({ player: null, missing: true });
   assert.equal(p.$("record").disabled, true);
   assert.equal(p.$("install").hidden, false);
+
+  // The link to the app, in words beside the dot: running, relay waiting, missing, failing, unknown.
+  for (const [player, status, state, text] of [
+    [PLAYER, { connected: true }, "ok", "Connected"],
+    [null, { connected: true }, "wait", "App closed"],
+    [null, { connected: false, missing: true }, "bad", "App not installed"],
+    [null, { connected: false, error: "Native host has exited." }, "bad", "Not connected"],
+  ]) {
+    p = await open({ player, status });
+    assert.equal(p.$("link").dataset.state, state, text);
+    assert.equal(p.$("linkText").textContent, text);
+  }
+  assert.equal(p.$("link").title, "Native host has exited.", "the browser's reason on hover");
+
+  // Every visible word comes from _locales: Polish throughout, English for nothing, the page in Polish.
+  p = await open({ player: { ...TRACK, needs: 3, jobs: { busy: true, state: "running", label: "Importing playlists", name: "Importing playlists",
+    stage: "", done: 1204, total: 3512, unit: "tracks", cancellable: true } }, lang: "pl" });
+  assert.equal(p.lang(), "pl");
+  assert.equal(p.$("gatesOpen").textContent, "Otwórz je");
+  assert.equal(p.$("gatesText").textContent, "Gate'y czekające na Ciebie: 3");
+  assert.equal(p.$("record").getAttribute("aria-label"), "Pokaż dj-digger");
+  assert.equal(p.$("prev").getAttribute("aria-label"), "Poprzedni utwór");
+  assert.equal(p.$("toggle").getAttribute("aria-label"), "Odtwórz");
+  assert.equal(p.$("jobLabel").textContent, "Importowanie playlist");
+  assert.equal(p.$("jobCount").textContent, `Utwory: ${new Intl.NumberFormat("pl").format(1204)} / ${new Intl.NumberFormat("pl").format(3512)}`);
+  assert.equal(p.$("cancel").textContent, "Anuluj");
+  for (const el of p.all) {
+    const key = el.dataset.i18n;
+    if (key) assert.equal(el.textContent, messages("pl")[key].message, key);
+  }
+
+  // A SoundCloud tab while the app is gone: its track, its source, its own transport by target.
+  p = await open({ player: null, web: WEB, replies: { "browser-command": false } });
+  assert.equal(p.$("title").textContent, "Cloud Track");
+  assert.equal(p.$("artist").textContent, "Cloud Artist");
+  assert.equal(p.$("source").hidden, false);
+  assert.equal(p.$("source").dataset.source, "soundcloud");
+  assert.equal(p.$("sourceName").textContent, "SoundCloud");
+  assert.equal(p.$("panel").classList.contains("playing"), true);
+  assert.equal(p.$("toggle").getAttribute("aria-label"), "Pause");
+  assert.equal(p.$("prev").disabled, true, "the page's own previous is unavailable");
+  assert.equal(p.$("next").disabled, false);
+  assert.equal(p.$("seek").disabled, true, "this page cannot seek");
+  assert.equal(p.$("seek").title, "This SoundCloud page does not allow seeking");
+  assert.match(p.$("seek").getAttribute("aria-valuetext"), /^0:1\d \/ 3:20$/);
+  assert.equal(p.$("skipTrack").hidden, true, "Skip track is the app's only");
+  assert.deepEqual(p.saved.at(-1), { djdPanelSource: "soundcloud" }, "seen playing: Play stays with it");
+  const reads = p.ops("browser-playing").length;
+  p.$("toggle").click();
+  await tick();
+  assert.deepEqual(p.ops("browser-command").at(-1), { op: "browser-command", action: "toggle", target: "t1" });
+  assert.ok(p.ops("browser-playing").length > reads, "a command is followed by a fresh read");
+  assert.equal(p.$("notice").textContent, "The SoundCloud tab changed. Try again.", "a refused command is said, never retried");
+  assert.equal(p.ops("browser-command").length, 1);
+
+  // A seekable tab: the seek bar sends the fraction with the target.
+  p = await open({ player: null, web: { ...WEB, seekable: true }, replies: { "browser-command": true } });
+  assert.equal(p.$("seek").disabled, false);
+  p.$("seek").value = 500;
+  p.$("seek").fire("change");
+  await tick();
+  assert.deepEqual(p.ops("browser-command").at(-1), { op: "browser-command", action: "seek", target: "t1", fraction: 0.5 });
+  assert.equal(p.ops("seek").length, 0, "the app's seek is not touched");
+
+  // Both at rest: Play stays where it last acted (stored), else with the app; playing always wins.
+  const resting = { ...WEB, playing: false };
+  p = await open({ player: TRACK, web: resting, stored: { djdPanelSource: "soundcloud" } });
+  assert.equal(p.$("source").dataset.source, "soundcloud");
+  p = await open({ player: TRACK, web: resting });
+  assert.equal(p.$("source").dataset.source, "desktop");
+  assert.equal(p.$("title").textContent, "Desk Track");
+  p.$("toggle").click();
+  await tick();
+  assert.deepEqual(p.sent.at(-1), { op: "toggle" });
+  assert.deepEqual(p.saved.at(-1), { djdPanelSource: "desktop" });
+  p = await open({ player: TRACK, web: WEB });
+  assert.equal(p.$("source").dataset.source, "soundcloud", "a playing tab beats a paused app");
+  p = await open({ player: { ...TRACK, playing: true }, web: WEB, stored: { djdPanelSource: "soundcloud" } });
+  assert.equal(p.$("source").dataset.source, "desktop", "the playing app beats everything");
+  assert.equal(p.ops("browser-playing").length, 0, "no tab is read while the app plays");
+
+  // Skip track: the app's playlist with a queue token, one send per token however often it is clicked.
+  p = await open({ player: { ...TRACK, playing: true, skipToken: TOKEN }, replies: { "skip-track": true } });
+  assert.equal(p.$("skipTrack").hidden, false);
+  p.$("skipTrack").click();
+  p.$("skipTrack").click();
+  await tick();
+  assert.deepEqual(p.ops("skip-track"), [{ op: "skip-track", token: TOKEN }]);
+  assert.equal(p.$("skipTrack").getAttribute("aria-disabled"), "true", "it keeps focus but waits");
+  assert.equal(p.$("notice").textContent, "", "sent is not skipped: the app may still refuse it");
+  p.$("skipTrack").click();
+  await tick();
+  assert.equal(p.ops("skip-track").length, 1, "a used token is never sent again");
+  await p.connect({ ...TRACK, playing: true, title: "Next One", skipToken: TOKEN2 });
+  assert.equal(p.$("notice").textContent, "Skipped. You can undo it in dj-digger.", "the queue moved on");
+  assert.equal(p.$("skipTrack").getAttribute("aria-disabled"), null, "the next position can be skipped");
+  p.$("skipTrack").click();
+  await tick();
+  assert.deepEqual(p.ops("skip-track").at(-1), { op: "skip-track", token: TOKEN2 });
+  await p.connect({ ...TRACK, playing: false, skipToken: undefined });
+  assert.equal(p.$("skipTrack").hidden, true, "no token, no Skip track (other playlists, the end of the queue)");
+  // Sent, but the app kept the track (an expired token): said after 2 s; that token is never sent again.
+  p = await open({ player: { ...TRACK, playing: true, skipToken: TOKEN }, replies: { "skip-track": true } });
+  p.$("skipTrack").click();
+  await tick();
+  await p.later();
+  assert.equal(p.$("notice").textContent, "Could not skip this track. Try again.");
+  assert.equal(p.$("skipTrack").getAttribute("aria-disabled"), "true");
+  assert.equal(p.ops("skip-track").length, 1);
+  // A refused skip says so and re-arms after the worker's double-click guard.
+  p = await open({ player: { ...TRACK, playing: true, skipToken: TOKEN }, replies: { "skip-track": false } });
+  p.$("skipTrack").click();
+  await tick();
+  assert.equal(p.$("notice").textContent, "Could not skip this track. Try again.");
+  assert.equal(p.$("skipTrack").getAttribute("aria-disabled"), "true");
+  await p.later();
+  assert.equal(p.$("skipTrack").getAttribute("aria-disabled"), null);
+
+  // The job: a known total gives a bar and a share, an unknown one a moving bar and no share.
+  const job = (jobs) => open({ player: { ...PLAYER, jobs } });
+  p = await job({ busy: true, state: "running", name: "Scanning", stage: "", label: "Scanning", done: 1204, total: 3512, unit: "files", cancellable: true });
+  assert.equal(p.$("job").hidden, false);
+  assert.equal(p.$("jobLabel").textContent, "Scanning");
+  assert.ok(Math.abs(p.$("jobBar").value - 1204 / 3512) < 1e-9);
+  assert.equal(p.$("jobCount").textContent, "Files: 1,204 / 3,512");
+  assert.equal(p.$("jobPercent").textContent, "34%");
+  assert.equal(p.$("cancel").hidden, false);
+  p.$("cancel").click();
+  await tick();
+  assert.deepEqual(p.sent.at(-1), { op: "cancel" });
+  p = await job({ busy: true, state: "running", name: "Downloading", stage: "", label: "Downloading", done: 12, total: 0, unit: "tracks", cancellable: true });
+  assert.equal(p.$("jobBar").getAttribute("value"), null, "indeterminate");
+  assert.equal(p.$("jobCount").textContent, "Tracks: 12");
+  assert.equal(p.$("jobPercent").textContent, "");
+  p = await job({ busy: true, state: "running", name: "Downloading desktop update", stage: "", label: "Downloading desktop update",
+    done: 2_500_000, total: 80_000_000, unit: "bytes", cancellable: true });
+  assert.equal(p.$("jobCount").textContent, "2.5 MB / 80 MB");
+  p = await job({ busy: true, state: "running", name: "Scanning", stage: "", label: "Scanning", done: 0, total: 0, unit: "", cancellable: false });
+  assert.equal(p.$("jobCounts").hidden, true, "nothing counted yet: no empty line");
+  assert.equal(p.$("cancel").hidden, true, "this job cannot be cancelled");
+  p = await job({ busy: true, state: "cancelling", name: "Scanning", stage: "", label: "Scanning", done: 3, total: 9, unit: "files", cancelled: true, cancellable: false });
+  assert.equal(p.$("jobLabel").textContent, "Cancelling…");
+  assert.equal(p.$("cancel").hidden, false);
+  assert.equal(p.$("cancel").getAttribute("aria-disabled"), "true");
+  p.$("cancel").click();
+  await tick();
+  assert.equal(p.ops("cancel").length, 0, "cancelling once is enough");
+  const max = Number.MAX_SAFE_INTEGER;
+  p = await job({ busy: true, state: "running", name: "Collecting tracks", stage: "Fetching tracks", label: "Fetching tracks", done: max, total: max, unit: "tracks", cancellable: true });
+  assert.equal(p.$("jobLabel").textContent, "Fetching tracks");
+  assert.equal(p.$("jobCount").textContent, `Tracks: ${max.toLocaleString("en")} / ${max.toLocaleString("en")}`);
+  assert.equal(p.$("jobPercent").textContent, "100%");
+  // Machine keys are put into words, in every language; an unknown key never shows, the job's name stands in.
+  const stage = (name, stage, more = {}) => ({ busy: true, state: "running", name, stage, label: stage || name, done: 2, total: 9,
+    unit: "links", cancellable: true, ...more });
+  p = await job(stage("unshare", "unshare_open"));
+  assert.equal(p.$("jobLabel").textContent, "Opening reposts in the browser");
+  assert.equal(p.$("jobCount").textContent, "Links: 2 / 9");
+  p = await job(stage("unshare", ""));
+  assert.equal(p.$("jobLabel").textContent, "Repost review");
+  p = await job(stage("Exporting audio", "writing", { unit: "files" }));
+  assert.equal(p.$("jobLabel").textContent, "Writing files");
+  p = await job(stage("store_search", "store_search", { unit: "items" }));
+  assert.equal(p.$("jobLabel").textContent, "Searching stores");
+  p = await job(stage("unshare", "unshare_someday"));
+  assert.equal(p.$("jobLabel").textContent, "Repost review", "an unknown stage key falls back to the name");
+  p = await job(stage("future_job", "future_stage"));
+  assert.equal(p.$("jobLabel").textContent, "Working…", "no machine key on screen");
+  p = await open({ player: { ...PLAYER, jobs: stage("unshare", "unshare_read") }, lang: "ru" });
+  assert.equal(p.$("jobLabel").textContent, "Проверка ваших репостов");
+  p = await open({ player: { ...PLAYER, jobs: stage("Exporting audio", "checking", { unit: "files" }) }, lang: "de" });
+  assert.equal(p.$("jobLabel").textContent, "Dateien werden geprüft");
+  assert.equal(p.$("jobCount").textContent, "Dateien: 2 / 9");
+  // An older app: four fields, its own label, always cancellable.
+  p = await job({ busy: true, label: "Importing 2/5", done: 2, total: 5 });
+  assert.equal(p.$("jobLabel").textContent, "Importing 2/5");
+  assert.equal(p.$("jobCount").textContent, "2 / 5");
+  assert.equal(p.$("cancel").hidden, false);
+  p = await job({ busy: false, state: "finished", label: "Scanning", done: 5, total: 5 });
+  assert.equal(p.$("job").hidden, true);
 })().catch((error) => {
   console.error(error);
   process.exit(1);
