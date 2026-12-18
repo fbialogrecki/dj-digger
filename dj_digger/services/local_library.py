@@ -48,6 +48,15 @@ def media_analysis_values(db, record: dict) -> dict:
     return _media_values(db, record)[0]
 
 
+def _positive_bpm(value, *, tag=False):
+    if tag and isinstance(value, str):
+        try:
+            value = float(value)
+        except ValueError:
+            return None
+    return value if type(value) in (int, float) and 0 < value <= sys.float_info.max else None
+
+
 def _media_values(db, record: dict):
     """The resolved BPM and key with their sources, and the artist: set by hand, else tagged."""
     metadata = json.loads(record['metadata_json'])
@@ -58,15 +67,11 @@ def _media_values(db, record: dict):
         analysis_signature = values.get('signature')
     manual = json.loads(values.get('manual_json') or '{}')
     analysis = json.loads(values.get('result_json') or '{}') if analysis_signature == record['signature'] else {}
-    if 'bpm' in analysis:
-        estimate = analysis['bpm']
-        analysis['bpm'] = (_EstimatedBpm(estimate) if type(estimate) in (int, float)
-                           and 0 < estimate <= sys.float_info.max else None)
+    manual['bpm'] = _positive_bpm(manual.get('bpm'))
+    estimate = _positive_bpm(analysis.get('bpm'))
+    analysis['bpm'] = _EstimatedBpm(estimate) if estimate is not None else None
     tags = metadata.get('tags', {})
-    try:
-        bpm = float(tags.get('bpm') or tags.get('tbpm') or 0) or None
-    except (TypeError, ValueError):
-        bpm = None
+    bpm = _positive_bpm(tags.get('bpm'), tag=True) or _positive_bpm(tags.get('tbpm'), tag=True)
     embedded = {'bpm': bpm, 'key': tags.get('initialkey', '')}
     resolved = {}
     for field in ('bpm', 'key'):

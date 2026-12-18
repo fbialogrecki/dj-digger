@@ -951,10 +951,10 @@ Channel powers are combined before
 feature aggregation to avoid anti-phase cancellation. Feature envelopes use a
 temporary disk file rather than keeping decoded audio in RAM. Automatic results
 are estimates; no confidence percentage is claimed. `ctrl+k` edits BPM/key and
-supports tempo ×2/÷2 plus classical/Camelot choices. Manual values, current
-analysis, and source tags are stored separately with that priority. Cache checks
-include file signature, SHA-256, algorithm version and parameters. Audio tags and
-rekordbox data are never written by analysis.
+supports tempo ×2/÷2 plus classical/Camelot choices. Separately stored manual values, current analysis
+and file tags take priority in that order. Local BPM must be positive and finite. Only tags accept text
+(BPM first, then TBPM). Invalid values fall through to the next source. Cache checks include file
+signature, SHA-256, algorithm version and parameters. Analysis never writes audio tags or rekordbox data.
 Results include separate missing-key and missing-tempo reason codes. Analysis
 version `onset-chroma-3` invalidates older cache entries when analysis is requested
 so these reasons can be recomputed. Per-file errors retain the analyzer traceback
