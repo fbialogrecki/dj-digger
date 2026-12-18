@@ -163,3 +163,25 @@ def test_v6_failure_rolls_back_skip_migration(tmp_path, monkeypatch):
             schema.open_database(path)
         assert writer.execute("PRAGMA user_version").fetchone()[0] == 5
         assert list(writer.iterdump()) == before
+
+
+def test_missing_index_entry_only_clears_the_track_linked_to_it(tmp_path):
+    state = TrackState(tmp_path / "db")
+    library = LibraryService(state)
+    linked, unlinked = [Track("Song Title", "", artist="Artist", id=i) for i in (1, 2)]
+    path = tmp_path / "Artist - Song Title.wav"
+    path.touch()
+    scanner = library.scanner([tmp_path])
+    scanner.scan()
+    library.match_tracks([linked], scanner)
+    assert state.local_file(linked.key) == str(path)
+    state.set_many([(unlinked.key, GOT)], "A", files={})
+    state.set(unlinked.key, SKIP, "B")
+
+    path.unlink()
+    scanner = library.scanner([tmp_path])
+    scanner.scan()
+    library.match_tracks([linked, unlinked], scanner)
+    assert state.get(linked.key) == NEW and state.local_file(linked.key) is None
+    assert state.get(unlinked.key, "B") == SKIP
+    assert state.get(unlinked.key, "A") == GOT and state.local_file(unlinked.key) is None
