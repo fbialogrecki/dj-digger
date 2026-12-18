@@ -37,6 +37,7 @@ function element(tag, attrs = "") {
     setAttribute(name, value) { attributes[name] = String(value); },
     getAttribute(name) { return attributes[name] ?? null; },
     removeAttribute(name) { delete attributes[name]; },
+    contains: () => false, // no focus moves in this stub (document.activeElement is null)
     addEventListener(type, fn) { (listeners[type] ??= []).push(fn); },
     click() { if (!this.disabled) for (const fn of listeners.click ?? []) fn({}); },
     fire(type, event = {}) { for (const fn of listeners[type] ?? []) fn(event); },
@@ -99,8 +100,8 @@ async function open({ player, missing = false, status, replies = {}, approval = 
   const context = {
     chrome: api, console, Promise, Math, Date, String, Number, Blob, AbortController, Intl, URL,
     setTimeout: (f, ms) => (ms >= 700 ? timers.push(f) : setTimeout(f, ms)), clearTimeout() {},
-    setInterval() {}, matchMedia: () => ({ matches: true }), devicePixelRatio: 1,
-    document: { getElementById: (id) => elements[id], querySelectorAll: select, documentElement: { dataset: {}, style: { setProperty() {} } },
+    setInterval() {}, matchMedia: () => ({ matches: true }), devicePixelRatio: 1, addEventListener() {},
+    document: { getElementById: (id) => elements[id], querySelectorAll: select, activeElement: null, documentElement: { dataset: {}, style: { setProperty() {} } },
       addEventListener: (type, fn) => (released[type] ??= []).push(fn) },
     window: { close: () => { closed = true; } },
   };
@@ -290,19 +291,20 @@ async function open({ player, missing = false, status, replies = {}, approval = 
   assert.deepEqual(p.ops("skip-track").at(-1), { op: "skip-track", token: TOKEN2 });
   await p.connect({ ...TRACK, playing: false, skipToken: undefined });
   assert.equal(p.$("skipTrack").hidden, true, "no token, no Skip track (other playlists, the end of the queue)");
-  // Sent, but the app kept the track (an expired token): said after 2 s; that token is never sent again.
+  // Sent, but the app still shows the track after 2 s: it may yet land, so it is neither called failed nor
+  // offered again (that token is never sent again); dj-digger is where to look.
   p = await open({ player: { ...TRACK, playing: true, skipToken: TOKEN }, replies: { "skip-track": true } });
   p.$("skipTrack").click();
   await tick();
   await p.later();
-  assert.equal(p.$("notice").textContent, "Could not skip this track. Try again.");
+  assert.equal(p.$("notice").textContent, "The skip is not confirmed yet. Check the track in dj-digger.");
   assert.equal(p.$("skipTrack").getAttribute("aria-disabled"), "true");
   assert.equal(p.ops("skip-track").length, 1);
   // A refused skip says so and re-arms after the worker's double-click guard.
   p = await open({ player: { ...TRACK, playing: true, skipToken: TOKEN }, replies: { "skip-track": false } });
   p.$("skipTrack").click();
   await tick();
-  assert.equal(p.$("notice").textContent, "Could not skip this track. Try again.");
+  assert.equal(p.$("notice").textContent, "Could not skip this track.");
   assert.equal(p.$("skipTrack").getAttribute("aria-disabled"), "true");
   await p.later();
   assert.equal(p.$("skipTrack").getAttribute("aria-disabled"), null);
@@ -465,7 +467,7 @@ async function open({ player, missing = false, status, replies = {}, approval = 
 
   // Both store carts: every phase has its own words, counted in items local to the phase; ready may stop
   // short of the total (finished is no promise of success) and an unknown total shows no share.
-  const CART = { starting: "Preparing the carts", login: "Signing in to the store", preflight: "Checking the store pages",
+  const CART = { starting: "Preparing the carts", login: "Waiting for a store sign-in", preflight: "Checking the store pages",
     approval: "Waiting for your approval", adding: "Adding to carts", manual: "Finish in the browser", ready: "Cart results" };
   for (const [phase, words] of Object.entries(CART)) {
     p = await job(run(OP, { name: "Adding to store carts", stage: `cart_${phase}`, label: `cart_${phase}`, unit: "items", done: 3, total: 5 }));

@@ -1,11 +1,12 @@
 """The unpacked extension's real popup and welcome page in sandboxed, offline Chromium.
 
 Every language in ``_locales`` and both themes: the toolbar panel with every card showing fits
-320 x 600 px without clipping a control, the welcome page never scrolls sideways, and neither page
-asks the network for anything. The stored player state is synthetic; ``chrome.i18n.getMessage`` is
+320 x 600 px without clipping a control, and the browser's own toolbar container on a short screen,
+the welcome page never scrolls sideways, and neither page asks the network for anything. The stored player state is synthetic; ``chrome.i18n.getMessage`` is
 pointed at each language's own messages before the page's scripts run.
 """
 
+import base64
 import json
 import os
 import select
@@ -31,12 +32,16 @@ PLAYER = dict(
               stage="Opening failed pages in the browser", label="Opening failed pages in the browser",
               done=1234567, total=MAX, unit="links", cancelled=False, cancellable=True),
 )
+# A pair the app may send that is too pale to ring a focused control with.
+PALE = ["#ffd6ea", "#d6e0ff", "#ffe0f4", "#e0f2ff"]
+SET = "https://soundcloud.com/someone/sets/a-set"
 LINKS = ["https://djdigger.app/", "https://github.com/fbialogrecki/dj-digger", "https://www.instagram.com/peregrin.bonheur/"]
 
 
 class Browser:
     def __init__(self, process):
         self.process, self.pending, self.serial, self.requests = process, b"", 0, []
+        self.pages = {}  # url -> a synthetic document served in place of the network
 
     def send(self, method, session=None, **params):
         self.serial += 1
@@ -58,8 +63,13 @@ class Browser:
             frame, self.pending = self.pending.split(b"\0", 1)
             message = json.loads(frame)
             if message.get("method") == "Fetch.requestPaused":  # nothing leaves this browser
-                self.requests.append(message["params"]["request"]["url"])
-                self.send("Fetch.failRequest", requestId=message["params"]["requestId"], errorReason="BlockedByClient")
+                url, request = message["params"]["request"]["url"], message["params"]["requestId"]
+                if url in self.pages:
+                    self.send("Fetch.fulfillRequest", requestId=request, responseCode=200, body=self.pages[url],
+                              responseHeaders=[{"name": "Content-Type", "value": "text/html; charset=utf-8"}])
+                    continue
+                self.requests.append(url)
+                self.send("Fetch.failRequest", requestId=request, errorReason="BlockedByClient")
             elif message.get("id") == wanted:
                 assert "error" not in message, (method, message["error"])
                 return message["result"]
@@ -131,6 +141,11 @@ def messages(lang):
     return {**read("en"), **read(lang)}
 
 
+def longest_job(lang):
+    """The language's longest job or stage name, as the app's machine key that popup.js jobName translates."""
+    return max((k for k in messages(lang) if k.startswith("job_")), key=lambda k: len(messages(lang)[k]["message"]))[4:]
+
+
 def open_page(browser, url, lang, dark, width, height, prelude=""):
     # Start in the extension's own origin: a process swap on the way from about:blank can drop the prelude.
     target = browser.command("Target.createTarget", url=url.rsplit("/", 1)[0] + "/icons/icon-16.png")["targetId"]
@@ -154,7 +169,8 @@ def open_page(browser, url, lang, dark, width, height, prelude=""):
 def test_the_popup_fits_with_every_card_in_every_language(extension, lang, dark):
     browser, worker, identifier = extension
     pair = ["#b8286a", "#3a5fd6", "#ff2fa8", "#1e9bff"] if dark else ["#ff2187", "#4d77ff", "#ff0094", "#42b1ff"]
-    state = dict(PLAYER, colors=pair, dark=dark, at=time.time())
+    stage = longest_job(lang)  # it wraps beside Cancel: the tallest job card
+    state = dict(PLAYER, colors=pair, dark=dark, at=time.time(), jobs=dict(PLAYER["jobs"], stage=stage, label=stage))
     browser.evaluate(worker, f"djdTestSet({{djdPlayer: {json.dumps(state)}, djdStatus: {{connected: true}}}}).then(() => true)")
     # The panel opened over a SoundCloud playlist: the background still decides what the URL is.
     over = "chrome.tabs.query = async () => [{url: 'https://soundcloud.com/someone/sets/a-set'}];"
@@ -182,7 +198,7 @@ def test_the_popup_fits_with_every_card_in_every_language(extension, lang, dark)
     assert result["width"] <= 320, result
     assert result["outside"] == [] and result["clipped"] == [], result
     assert result["untranslated"] == []
-    assert result["job"] == messages(lang)["job_opening_failed_pages_in_the_browser"]["message"]
+    assert result["job"] == messages(lang)["job_" + stage]["message"]
     assert "9" in result["count"] and "/" in result["count"], result["count"]  # 2^53 - 1, grouped for the language
     assert browser.requests == []
 
@@ -284,7 +300,8 @@ def test_the_desktop_wins_and_the_panel_works_from_the_keyboard_with_the_real_wo
         browser.evaluate(worker, f"djdTestSet({{djdPlayer: {json.dumps(dict(state, playing=False))}}}).then(() => true)")
         browser.wait(page, "document.getElementById('source').dataset.source === 'soundcloud'", "the playing tab never took over")
         paused = browser.evaluate(page, """({title: document.getElementById("title").textContent,
-          name: document.getElementById("sourceName").textContent, skip: document.getElementById("skipTrack").hidden})""")
+          name: document.getElementById("sourceName").textContent, skip: document.getElementById("skipTrack").hidden,
+          focus: document.activeElement.id})""")
         paused["tab"] = browser.evaluate(page, "chrome.runtime.sendMessage({op: 'browser-playing'}).then((t) => t?.title)")
         gone = []
         for status, text in (({"connected": True}, "link_closed"), ({"connected": False, "missing": True}, "link_missing"),
@@ -304,7 +321,8 @@ def test_the_desktop_wins_and_the_panel_works_from_the_keyboard_with_the_real_wo
                      "prev", "toggle", "next", "skipTrack", "cancel"], order
     assert refused == {"notice": en["skip_failed"]["message"], "held": "true", "focus": "skipTrack"}
     assert again == "skipTrack"
-    assert paused == {"title": "Tab Track", "name": "SoundCloud", "skip": True, "tab": "Tab Track"}
+    # Skip track went away under the focus: Next, the control before it, keeps the keyboard in the panel.
+    assert paused == {"title": "Tab Track", "name": "SoundCloud", "skip": True, "tab": "Tab Track", "focus": "next"}
     # Closed, not installed (with the download offer), no link (its reason on hover); the tab plays on, no Skip track.
     assert gone == [["soundcloud", True, False, ""], ["soundcloud", True, True, ""], ["soundcloud", True, False, "relay gone"]]
     assert browser.requests == []
@@ -362,4 +380,186 @@ def test_cancel_names_the_job_the_press_began_on_in_real_chromium(extension):
     assert stale_pointer == [] and stale_key == []
     assert held == "true"
     assert result == [{"op": "cancel", "operationId": first}, {"op": "cancel", "operationId": second}]
+    assert browser.requests == []
+
+
+def luminance(color):
+    channels = [int(c) / 255 for c in color[color.index("(") + 1:color.index(")")].split(",")[:3]]
+    r, g, b = [c / 12.92 if c <= .04045 else ((c + .055) / 1.055) ** 2.4 for c in channels]
+    return .2126 * r + .7152 * g + .0722 * b
+
+
+def contrast(a, b):
+    high, low = sorted((luminance(a), luminance(b)), reverse=True)
+    return (high + .05) / (low + .05)
+
+
+def tab_to(browser, page, wanted, tries=20):
+    for _ in range(tries):
+        if browser.evaluate(page, "document.activeElement.id") == wanted:
+            return
+        key(browser, page, "Tab")
+    pytest.fail(f"Tab never reached {wanted}")
+
+
+@pytest.mark.parametrize("pair", ["default", "pale"])
+@pytest.mark.parametrize("dark", [True, False], ids=["dark", "light"])
+def test_the_focus_ring_stands_out_on_the_panel_and_its_cards(extension, dark, pair):
+    """WCAG 2.2 SC 1.4.11: a keyboard's focus ring keeps 3:1 against what is around it, on the panel and on a
+    card, in both themes and whatever colour pair the app sends."""
+    browser, worker, identifier = extension
+    colors = PALE if pair == "pale" else ["#b8286a", "#3a5fd6", "#ff2fa8", "#1e9bff"] if dark else ["#ff2187", "#4d77ff", "#ff0094", "#42b1ff"]
+    state = dict(PLAYER, colors=colors, dark=dark, at=time.time())
+    browser.evaluate(worker, f"djdTestSet({{djdPlayer: {json.dumps(state)}, djdStatus: {{connected: true}}}}).then(() => true)")
+    target, page = open_page(browser, f"chrome-extension://{identifier}/popup.html", "en", dark, 320, 600)
+    rings = {}
+    try:
+        browser.wait(page, "!document.getElementById('gates').hidden && !document.getElementById('job').hidden", "the cards never showed")
+        browser.command("Page.bringToFront", page)
+        for wanted in ("gatesOpen", "seek", "toggle", "skipTrack", "cancel"):
+            tab_to(browser, page, wanted)
+            rings[wanted] = browser.evaluate(page, """(() => { const e = document.activeElement, ring = getComputedStyle(e);
+              const under = e.closest(".card") ?? document.body;
+              return [e.matches(":focus-visible"), ring.outlineStyle, parseFloat(ring.outlineWidth), ring.outlineColor,
+                      getComputedStyle(under).backgroundColor]; })()""")
+    finally:
+        browser.command("Target.closeTarget", targetId=target)
+    for wanted, (visible, style, width, ring, under) in rings.items():
+        assert visible and style == "solid" and width >= 2, (wanted, rings[wanted])
+        assert contrast(ring, under) >= 3, (wanted, ring, under, round(contrast(ring, under), 2))
+    assert browser.requests == []
+
+
+def test_the_focus_stays_in_the_panel_when_its_control_goes_away(extension):
+    """A focused control the app's state hides (a finished job's Cancel, answered gates, Skip track at the
+    queue's end) hands the keyboard to its nearest control in reading order, never to the page."""
+    browser, worker, identifier = extension
+    state = dict(PLAYER, colors=["#b8286a", "#3a5fd6", "#ff2fa8", "#1e9bff"], dark=True, needs=3)
+    def store(**changes):
+        browser.evaluate(worker, f"djdTestSet({{djdPlayer: {json.dumps(dict(state, at=time.time(), **changes))},"
+                                 " djdStatus: {connected: true}}).then(() => true)")
+    store()
+    target, page = open_page(browser, f"chrome-extension://{identifier}/popup.html", "en", True, 320, 600)
+    focus = lambda: browser.evaluate(page, "document.activeElement.id || document.activeElement.tagName")  # noqa: E731
+    try:
+        browser.wait(page, "!document.getElementById('job').hidden && !document.getElementById('gates').hidden", "the cards never showed")
+        browser.command("Page.bringToFront", page)
+        tab_to(browser, page, "cancel")
+        store(jobs=dict(PLAYER["jobs"], busy=False, state="finished"))
+        browser.wait(page, "document.getElementById('job').hidden", "the job never ended")
+        after_job = focus()
+        tab_to(browser, page, "gatesSkip")
+        store(jobs=dict(PLAYER["jobs"], busy=False, state="finished"), needs=0)
+        browser.wait(page, "document.getElementById('gates').hidden", "the gates never went")
+        after_gates = focus()
+        tab_to(browser, page, "skipTrack")
+        store(jobs=dict(PLAYER["jobs"], busy=False, state="finished"), needs=0, skipToken="")
+        browser.wait(page, "document.getElementById('skipTrack').hidden", "Skip track never went")
+        after_skip = focus()
+    finally:
+        browser.command("Target.closeTarget", targetId=target)
+    assert (after_job, after_gates, after_skip) == ("skipTrack", "record", "next")
+    assert browser.requests == []
+
+
+def test_a_skip_sent_but_never_confirmed_does_not_ask_to_try_again(extension):
+    """The worker forwarded the skip, but the app's state still shows the same token after 2 s: the skip
+    may yet have landed, and this token is never sent again, so the panel neither says it failed nor offers
+    a retry. The key stays inert and a second press sends nothing."""
+    browser, worker, identifier = extension
+    stub = """globalThis.djdSkips = []; const djdSend = chrome.runtime.sendMessage.bind(chrome.runtime);
+      chrome.runtime.sendMessage = (m) => m?.op === "skip-track" ? (djdSkips.push(m), Promise.resolve(true)) : djdSend(m);"""
+    state = dict(PLAYER, colors=["#b8286a", "#3a5fd6", "#ff2fa8", "#1e9bff"], dark=True, at=time.time(), needs=0)
+    browser.evaluate(worker, f"djdTestSet({{djdPlayer: {json.dumps(state)}, djdStatus: {{connected: true}}}}).then(() => true)")
+    target, page = open_page(browser, f"chrome-extension://{identifier}/popup.html", "en", True, 320, 600, stub)
+    en = messages("en")
+    try:
+        browser.wait(page, "!document.getElementById('skipTrack').hidden", "Skip track never showed")
+        browser.command("Page.bringToFront", page)
+        tab_to(browser, page, "skipTrack")
+        key(browser, page, "Enter")
+        browser.wait(page, "djdSkips.length === 1", "Enter on Skip track sent nothing")
+        early = browser.evaluate(page, "document.getElementById('notice').textContent")
+        time.sleep(2.3)
+        key(browser, page, "Enter")
+        time.sleep(.3)
+        result = browser.evaluate(page, """({notice: document.getElementById("notice").textContent, sent: djdSkips.length,
+          held: document.getElementById("skipTrack").getAttribute("aria-disabled"), focus: document.activeElement.id})""")
+    finally:
+        browser.command("Target.closeTarget", targetId=target)
+    assert early == ""  # nothing is claimed before the app's state says
+    assert result["notice"] != en["skip_failed"]["message"], result
+    assert result["notice"] == en.get("skip_unconfirmed", {}).get("message"), result
+    assert {k: result[k] for k in ("sent", "held", "focus")} == {"sent": 1, "held": "true", "focus": "skipTrack"}
+    assert browser.requests == []
+
+
+@pytest.mark.parametrize("lang", LANGS)
+def test_every_job_and_stage_name_reads_whole_beside_cancel(extension, lang):
+    """Every job and stage name the panel can show (and Cancelling…) fits the job card beside Cancel without
+    an ellipsis: it may take more lines, never a cut."""
+    browser, worker, identifier = extension
+    names = [entry["message"] for k, entry in messages(lang).items() if k.startswith("job_")]
+    state = dict(PLAYER, colors=["#b8286a", "#3a5fd6", "#ff2fa8", "#1e9bff"], dark=True, at=time.time())
+    browser.evaluate(worker, f"djdTestSet({{djdPlayer: {json.dumps(state)}, djdStatus: {{connected: true}}}}).then(() => true)")
+    target, page = open_page(browser, f"chrome-extension://{identifier}/popup.html", lang, True, 320, 600)
+    try:
+        browser.wait(page, "!document.getElementById('job').hidden", "the job never showed")
+        cut = browser.evaluate(page, f"""{json.dumps(names)}.filter((text) => {{
+          const e = document.getElementById("jobLabel");
+          e.textContent = text;
+          return e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1;
+        }})""")
+    finally:
+        browser.command("Target.closeTarget", targetId=target)
+    assert len(names) > 30 and cut == [], cut
+
+
+@pytest.mark.parametrize("cards", ["none", "all"])
+def test_the_real_toolbar_panel_fits_a_short_screen(extension, cards):
+    """The browser's own toolbar container (action.openPopup over a SoundCloud set) on headless Chromium's
+    800 x 600 screen is shorter than 600 px: the panel fits it, Cancel included, without scrolling."""
+    browser, worker, identifier = extension
+    stage = longest_job("en")
+    state = dict(PLAYER, colors=["#b8286a", "#3a5fd6", "#ff2fa8", "#1e9bff"], dark=True, at=time.time(),
+                 jobs=dict(PLAYER["jobs"], stage=stage, label=stage))
+    if cards == "none":
+        state.update(needs=0, jobs=None)
+    browser.evaluate(worker, f"djdTestSet({{djdPlayer: {json.dumps(state)}, djdStatus: {{connected: true}}}}).then(() => true)")
+    browser.pages[SET] = base64.b64encode(b"<!doctype html><title>A synthetic set</title><p>A synthetic page.").decode()
+    browser.pages["https://soundcloud.com/favicon.ico"] = ""  # the tab's own icon, asked by the browser
+    tab = browser.command("Target.createTarget", url=SET)["targetId"]
+    popup = None
+    try:
+        for _ in range(100):
+            if browser.evaluate(worker, f"chrome.tabs.query({{url: {json.dumps(SET)}}}).then(([t]) => t?.status === 'complete')"):
+                break
+            time.sleep(.05)
+        reply = browser.evaluate(worker, f"chrome.tabs.query({{url: {json.dumps(SET)}}}).then(([t]) => chrome.action.openPopup("
+                                         "{windowId: t.windowId})).then(() => 'ok', (e) => String(e?.message ?? e))")
+        if reply != "ok":
+            pytest.skip(f"this Chromium cannot open the toolbar panel: {reply}")
+        for _ in range(100):
+            popup = next((t["targetId"] for t in browser.command("Target.getTargets")["targetInfos"]
+                          if t["url"] == f"chrome-extension://{identifier}/popup.html"), None)
+            if popup:
+                break
+            time.sleep(.05)
+        assert popup, "the toolbar panel never opened"
+        page = browser.command("Target.attachToTarget", targetId=popup, flatten=True)["sessionId"]
+        shown = "['gates', 'import', 'job', 'skipTrack']" if cards == "all" else "['import', 'skipTrack']"
+        browser.wait(page, f"document.readyState === 'complete' && {shown}.every(id => !document.getElementById(id).hidden)",
+                     lambda: "cards: " + json.dumps(browser.evaluate(page, "[...document.querySelectorAll('main > *')].filter(e => !e.hidden).map(e => e.id || e.tagName)")))
+        time.sleep(1)  # the container settles on its size
+        box = browser.evaluate(page, """({inner: [innerWidth, innerHeight], scroll: document.documentElement.scrollHeight,
+          size: document.getElementById("panel").dataset.size, screen: screen.availHeight,
+          cancel: document.getElementById("cancel").hidden ? 0 : document.getElementById("cancel").getBoundingClientRect().bottom})""")
+    finally:
+        if popup:
+            browser.command("Target.closeTarget", targetId=popup)
+        browser.command("Target.closeTarget", targetId=tab)
+        browser.pages.clear()
+    assert box["inner"][1] < 600, box  # the short container is what this checks
+    assert box["scroll"] <= box["inner"][1] + 1 and box["inner"][0] == 320, box  # no scroll bar; 1 px of rounding
+    assert box["cancel"] <= box["inner"][1], box
     assert browser.requests == []

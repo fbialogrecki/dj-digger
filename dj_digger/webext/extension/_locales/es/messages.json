@@ -120,7 +120,10 @@
   "message": "Omitida. Puedes deshacerlo en dj-digger."
  },
  "skip_failed": {
-  "message": "No se pudo omitir la pista. Vuelve a intentarlo."
+  "message": "No se pudo omitir la pista."
+ },
+ "skip_unconfirmed": {
+  "message": "La omisión aún no está confirmada. Comprueba la pista en dj-digger."
  },
  "tab_changed": {
   "message": "La pestaña de SoundCloud cambió. Vuelve a intentarlo."
@@ -243,7 +246,7 @@
   "message": "Preparando los carritos"
  },
  "job_cart_login": {
-  "message": "Iniciando sesión en la tienda"
+  "message": "Esperando el inicio de sesión en la tienda"
  },
  "job_cart_preflight": {
   "message": "Comprobando las páginas de las tiendas"

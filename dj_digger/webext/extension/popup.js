@@ -121,6 +121,7 @@ let skipWaiting = ""; // a sent skip until the app's state shows the queue moved
 let pressed; // Cancel's operation while a press is under way (null: pressed with nothing to cancel); undefined: no press
 let cancelSent = ""; // the operation already asked to cancel
 let notice = "", noticeTimer = 0;
+let room = MAX_HEIGHT; // the height the panel may take: lower once a short screen's toolbar container shows it
 const ACTION_CODES = ["accepted", "sent", "busy", "update", "launch-failed", "timeout", "interrupted", "attention", "unavailable", "invalid"];
 let missing = false; // the background found no usable native host (djdStatus.missing): offer the app's download
 let approving = true; // the SoundCloud approval is on; until it is read no button shows
@@ -181,14 +182,32 @@ function tickSeek() {
 
 // Each size is tried until the panel fits; a fake DOM without layout keeps the full one.
 function fit() {
-  for (const size of ["full", "medium", "mini"]) {
+  for (const size of ["full", "medium", "mini", "tight"]) {
     $("panel").dataset.size = size;
-    if (!($("panel").offsetHeight > MAX_HEIGHT)) return;
+    if (!($("panel").offsetHeight > room)) return;
   }
+}
+// The container grows with the panel up to the browser's limit, which a short screen puts under 600 px: a
+// resize that still leaves the page taller than its window has met that limit. Only ever lowered, since a
+// smaller panel shrinks the container too; past the tightest size the page scrolls, never clips.
+addEventListener("resize", () => {
+  if (innerHeight > 0 && innerHeight < room && document.documentElement.scrollHeight > innerHeight + 1) {
+    room = innerHeight;
+    render(state);
+  }
+});
+// A focused control this render hid (a finished job's Cancel, answered gates, Skip track at the queue's end)
+// hands the keyboard to its nearest usable control in reading order, never to the page.
+function keepFocus(was) {
+  if (!$("panel").contains(was) || was.getClientRects().length) return;
+  const all = [...$("panel").querySelectorAll("button, input")], at = all.indexOf(was);
+  const usable = (el) => !el.disabled && el.getClientRects().length > 0;
+  (all.slice(0, at).reverse().find(usable) ?? all.slice(at + 1).find(usable))?.focus();
 }
 
 let drawn = "";
 function render(s) {
+  const focused = document.activeElement; // before anything hides: the browser drops a hidden focus on layout
   state = s;
   if (s?.playing && webTrack) {
     webTrack = null;
@@ -275,6 +294,7 @@ function render(s) {
     block($(id), commanding);
   }
   fit(); // with every word in place, before the record is drawn at the size that fits
+  keepFocus(focused);
   tickSeek();
   const dark = s ? s.dark : matchMedia("(prefers-color-scheme: dark)").matches;
   const pair = s?.colors ?? DEFAULT_PAIR[dark ? "dark" : "light"];
@@ -414,12 +434,13 @@ $("skipTrack").addEventListener("click", async () => {
   skipSent = token;
   render(state);
   if (await ask({ op: "skip-track", token })) {
-    // Sent is not done: the app may still refuse an expired token. The worker never sends this one again.
+    // Sent is not done: the app may still refuse an expired token. The worker never sends this one again,
+    // so a skip the app has not confirmed is neither called failed nor offered again: dj-digger knows.
     skipWaiting = token;
     setTimeout(() => {
       if (skipWaiting !== token) return;
       skipWaiting = "";
-      say(t("skip_failed"));
+      say(t("skip_unconfirmed"));
     }, 2000);
     return;
   }

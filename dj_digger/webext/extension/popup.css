@@ -28,16 +28,22 @@ header { display: flex; align-items: center; justify-content: space-between; gap
 .link[data-state="bad"] .dot { background: var(--bad); }
 
 /* The cover: the pair's colours behind a record whose label carries the artwork. It steps back to
-   200 px, then to a 72 px thumbnail beside the title, while cards would push the panel past 600 px. */
+   200 px, then to a 72 px thumbnail beside the title, while cards would push the panel past 600 px
+   (or past the shorter toolbar container a short screen gives it), then to a 48 px one. */
 .now { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-items: center; }
 .tile { position: relative; width: 288px; height: 288px; border-radius: 12px; overflow: hidden; }
 [data-size="medium"] .tile { width: 200px; height: 200px; margin: 0 auto; }
-[data-size="mini"] .now { grid-template-columns: 72px minmax(0, 1fr); gap: 12px; }
-[data-size="mini"] .tile { width: 72px; height: 72px; border-radius: 8px; }
-[data-size="mini"] .meta { text-align: start; }
-/* The smallest size also packs the rows and cards closer. */
+.now:is([data-size="mini"] *, [data-size="tight"] *) { grid-template-columns: 72px minmax(0, 1fr); gap: 12px; }
+.tile:is([data-size="mini"] *, [data-size="tight"] *) { width: 72px; height: 72px; border-radius: 8px; }
+.meta:is([data-size="mini"] *, [data-size="tight"] *) { text-align: start; }
+/* The smaller sizes also pack the rows and cards closer; the tightest one, for a short screen, more so. */
 [data-size="mini"] { gap: 10px; padding-block: 10px 12px; }
 [data-size="mini"] .card { gap: 6px; padding: 8px 10px; }
+[data-size="tight"] { gap: 6px; padding-block: 6px; }
+[data-size="tight"] .card { gap: 4px; padding: 6px 10px; }
+[data-size="tight"] .now { grid-template-columns: 48px minmax(0, 1fr); }
+[data-size="tight"] .tile { width: 48px; height: 48px; }
+[data-size="tight"] button.play { width: 44px; height: 44px; }
 #backdrop { position: absolute; inset: 0; width: 100%; height: 100%; }
 .disc {
   position: absolute; left: 8%; top: 8%; width: 84%; height: 84%; border-radius: 50%;
@@ -74,7 +80,8 @@ button:hover:not(:disabled, [aria-disabled="true"]) { background: var(--hover); 
 button:active:not(:disabled, [aria-disabled="true"]) { background: var(--press); transform: scale(.94); }
 /* aria-disabled: a control that waits for the app keeps the keyboard focus it has. */
 button:disabled, button[aria-disabled="true"] { color: var(--disabled); cursor: default; }
-button:focus-visible, input:focus-visible { outline: 2px solid var(--c4); outline-offset: 2px; }
+/* The theme's text colour, as on the welcome page: the app's pair may be too pale to ring a control with. */
+button:focus-visible, input:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
 /* Play/pause: the theme's text colour inside a ring of the pair, glowing while it plays. */
 button.play {
   width: 58px; height: 58px; border: 3px solid transparent; color: var(--bg);
@@ -90,7 +97,7 @@ button.play:disabled { background: var(--hover); color: var(--disabled); }
 [hidden] { display: none !important; }
 /* The record is the button to the app: no hover fill, its own corners for the focus ring. */
 button.tile, button.tile:hover:not(:disabled), button.tile:active:not(:disabled) { display: block; background: none; border-radius: 12px; }
-[data-size="mini"] button.tile { border-radius: 8px; }
+button.tile:is([data-size="mini"] *, [data-size="tight"] *) { border-radius: 8px; }
 button.tile:active:not(:disabled) { transform: scale(.98); }
 button.tile:disabled { cursor: default; }
 
@@ -115,7 +122,8 @@ button.tile:disabled { cursor: default; }
 .card.alert { box-shadow: inset 0 0 0 2px var(--c3); }
 .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .row.actions { justify-content: flex-start; flex-wrap: wrap; }
-.job { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* A job or stage name wraps beside Cancel rather than end in an ellipsis; only text past three lines is cut. */
+.job { flex: 1; min-width: 0; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 .counts { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .note { color: var(--muted); text-align: center; }
 progress { width: 100%; height: 6px; accent-color: var(--c3); }
