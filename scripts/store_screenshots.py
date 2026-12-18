@@ -165,11 +165,12 @@ def popup_shot(name, title, text, scale, expect, session, **page_args):
     shot(name, title, text, src, 320, check(src, *expect), scale)
 
 
+# Ids and tokens are 32 lowercase hex digits, as the worker's playerState() keeps them.
 # 1. The desktop's track playing, from a playlist that can mark it Skipped.
 popup_shot('1-player', 'Control the desktop player from your toolbar',
            'Play, pause, skip and seek the track playing in the dj-digger desktop app without leaving the browser.',
            1.25, ['Connected', 'Skip track', 'Midnight Groove'],
-           {'djdPlayer': track(True, skipToken='q-1-sample'), 'djdStatus': {'connected': True}})
+           {'djdPlayer': track(True, skipToken='5a' * 16), 'djdStatus': {'connected': True}})
 # 2. Over a SoundCloud playlist whose tab plays while the desktop's track is paused: the panel controls the
 # tab and offers the import. The tab's artwork is never fetched here, so the desktop's default artwork shows.
 web = dict(source='soundcloud', title='Night Bus Home', artist='Sample Collective', playing=True, position=146.0,
@@ -192,7 +193,7 @@ popup_shot('3-jobs-gates', 'See jobs and gates waiting for you',
            'Follow import and download progress, cancel a job, and decide what to do with download gates that need you.',
            1.15, ['Gates waiting for you: 3', 'Downloading gates in the background', 'Gates: 9 / 12', 'Cancel'],
            {'djdPlayer': track(True, title='Low Tide Dub', seed=318840121, jobs=gates_job, needs=3,
-                               skipToken='q-2-sample'), 'djdStatus': {'connected': True}},
+                               skipToken='6b' * 16), 'djdStatus': {'connected': True}},
            approved=True)
 # 4. The status page itself right after installing, the desktop app running and the optional SoundCloud approval
 # still off. Its hero is taller than 800 px, so a 1408 x 880 window is shot at 1280 x 800.
