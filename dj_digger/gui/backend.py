@@ -122,6 +122,7 @@ class Backend(ProviderImports, StoreSearch):
         self.prefetch_task = None
         self.prefetch_attempt = None
         self.undo = []
+        self.last_export = None
         self.owned_pending = None
         self.provisional_scope = ""
         # Title-only scan matches: local preview only, never ownership, download or export.
@@ -1581,53 +1582,126 @@ class Backend(ProviderImports, StoreSearch):
 
     async def action_export(self, values):
         from ..export import execute, plan_export
-        if source := values.get('source'):
-            # A local playlist from the sidebar exports all of its files, opened or not.
-            if not source.startswith('local-playlist:'):
-                raise ValueError('Only local playlists can be exported')
-            record = await self.io(self.services.library.load, source)
-            tracks = [t.local_path for t in record.active_tracks
-                      if t.local_path and self.services.state.get(t.key, record.scope) != SKIP] if record else []
-            folder = None
-            request = None
-        else:
-            tracks = [r.track.local_path for r in self.unskipped(values) if r.track.local_path]
-            folder = self.folder
-            request = self.folder_request
-        if not tracks and folder is None:
+
+        sidebar = values.get('source')
+        folder = None if sidebar else self.folder
+        request = None if sidebar else self.folder_request
+        source = sidebar or (self.record.source if self.record else '')
+        if sidebar and not sidebar.startswith('local-playlist:'):
+            raise ValueError('Only local playlists can be exported')
+        state = self.services.state
+        generation = state.db.crate_generation(source)
+        provider_revision = self.provider_revision
+        keys = set(values.get('keys', ()))
+        if not sidebar and not keys and not values.get('selected'):
+            keys.update(values.get('order', ()))
+
+        def current():
+            if ((not sidebar and values.get('generation') != self.generation)
+                    or source and state.db.crate_generation(source) != generation
+                    or self.provider_revision != provider_revision):
+                raise Cancelled()
+
+        async def selection():
+            current()
+            if source:
+                record = await self.provider_read(self.load_with_providers, source)
+                current()
+                if not record:
+                    raise Cancelled()
+                # Provider metadata is display-only for API imports. Fall back to the local directory.
+                name = '' if record.youtube_api and not record.renamed else record.title
+                scope = record.scope
+                tracks = [t for t in record.active_tracks if sidebar or t.key in keys]
+            else:
+                name, scope = folder.name if folder else '', self.view_scope()
+                tracks = [row.track for row in self.targets(values)]
+            paths = tuple(t.local_path for t in tracks if t.local_path and state.get(t.key, scope) != SKIP)
+            return name, paths, len(tracks) - len(paths)
+
+        whole_folder = folder and not values.get('selected')
+        snapshot = await selection()
+        name, paths, skipped = snapshot
+        if not paths and not whole_folder:
             return
         answer = await self.export_form(self.services.config)
+        current()
         await self.io(self.services.accounts.save_preferences, {'export_decks': answer['decks']})
+
         async def work(handle):
             access = await self.volumes.guard(request) if request else None
-            paths = await self.export_paths(tracks, folder, values, answer, handle.cancel, access=access)
+            current()
+            chosen, excluded = paths, skipped
+            if whole_folder:
+                chosen, excluded = await self.folder_io(self.export_paths, folder, values, answer, handle.cancel, access=access)
+            elif snapshot != await selection():
+                raise Cancelled()
+            check_cancelled(handle.cancel)
             # A replacement plan only falls back to this folder when the sources share no root.
             destination = (Path(answer['folder']).expanduser() if answer['folder']
-                           else paths[0].parent if paths else Path())
-            plan = await self.io(plan_export, paths, destination, decks=answer['decks'], requested_format=answer['format'], mode=answer['mode'],
-                                 cancel=handle.cancel, progress=handle.files)
-            summary = [*(f'Warning: {note}' for note in plan.notes), f'{plan.profile.label()}, for files that need converting',
-                       *(f'{deck}: {state}' for deck, state in plan.compatibility().items()), '']
-            await self.ask('Review export', 'Replacing originals permanently removes them after verification.' if plan.mode == 'replace' else '',
-                           [field('plan', '', '\n'.join([*summary, *(f'{i.action}: {i.source} → {i.destination} ({i.reason})' for i in plan.items)]), 'log')],
-                           handle.cancel, ok='Replace' if plan.mode == 'replace' else 'Export')
+                           else Path(chosen[0]).parent if chosen else Path())
+            plan = await self.io(plan_export, chosen, destination, decks=answer['decks'], requested_format=answer['format'],
+                                 source_name=name, skipped=excluded, mode=answer['mode'],
+                                 cancel=handle.cancel, report_progress=handle.report)
+            current()
+            check_cancelled(handle.cancel)
+            await self.review_export(plan, handle.cancel)
             from ..local_audio import LEASE_LOCK, LEASES
             def protected():
                 with LEASE_LOCK:
                     return tuple(LEASES)
             if request:
-                await self.volumes.guard(request)
-            handle.files(0, len(plan.items))
-            report = await self.io(execute, plan, self.services.state.db, cancel=handle.cancel, protected=protected,
-                                   progress=handle.files)
-            await self.io(self.services.state.reload_file_paths)
+                access = await self.volumes.guard(request)
+            if whole_folder:
+                latest = await self.folder_io(self.export_paths, folder, values, answer, handle.cancel, access=access)
+                if (chosen, excluded) != latest:
+                    raise Cancelled()
+            elif snapshot != await selection():
+                raise Cancelled()
+            current()
+            check_cancelled(handle.cancel)
+            report = await self.io(execute, plan, state.db, cancel=handle.cancel, protected=protected,
+                                   report_progress=handle.report)
+            await self.io(state.reload_file_paths)
             if plan.mode == 'replace':
                 from ..paths import data_dir
                 from ..private_json import write_private_json
                 await self.io(write_private_json, data_dir() / ('export-' + plan.id + '.json'), report, durable=True)
-            self.send(*export_notice(report))
+            self.export_result(report)
             await self.refresh_rows()
         await self.job('Exporting audio', work)
+
+    async def review_export(self, plan, cancel):
+        summary = [*(f'Warning: {note}' for note in plan.notes), f'{plan.profile.label()}, for files that need converting',
+                   *(f'{deck}: {state}' for deck, state in plan.compatibility().items()), '']
+        await self.ask('Review export', 'Replacing originals permanently removes them after verification.' if plan.mode == 'replace' else '',
+                       [field('plan', '', '\n'.join([*summary, *(f'{i.action}: {i.source} → {i.destination} ({i.reason})' for i in plan.items)]), 'log')],
+                       cancel, ok='Replace' if plan.mode == 'replace' else 'Export')
+
+    def export_result(self, report):
+        plan = report['plan']
+        self.last_export = plan['id'] if plan['mode'] == 'copy' else None
+        self.send(*export_notice(report))
+
+    async def action_open_export(self, values):
+        from ..export import _directory
+        operation = values.get('id')
+        if not operation or operation != self.last_export:
+            raise Cancelled()
+
+        def verified_folder():
+            record = self.services.state.db.media_operations().get(operation)
+            if not record or record.get('kind') != 'copy':
+                raise Cancelled()
+            folder = record['plan']['folder']
+            identity = _directory(Path(folder))
+            if tuple(record.get('folder_identity', identity)) != identity:
+                raise Cancelled()
+            return folder
+
+        folder = await self.io(verified_folder)
+        if operation == self.last_export:
+            self.send('exportFolder', dict(path=folder))
 
     async def export_form(self, config):
         from ..decks import DECK_GROUPS, best_profile
@@ -1657,22 +1731,58 @@ class Backend(ProviderImports, StoreSearch):
                    hint='Auto chooses a format supported by every selected deck. Compatible MP3 and AAC files keep their original encoding.'),
              field('recursive', 'Include subfolders', False, 'bool')], validate, ok='Export')
 
-    async def export_paths(self, tracks, folder, values, answer, cancel, *, access=None):
-        """The chosen files, or the whole folder view narrowed by its search and hide filters."""
-        paths = tuple(Path(path) for path in tracks)
-        if folder and not values.get('selected'):
-            paths = await self.folder_io(self.local.selection, folder, access=access,
-                                         recursive=answer['recursive'], cancel=cancel)
-            if values.get('search') or values.get('statuses'):
-                from ..playlist import filter_rows
-                from ..rows import Row
-                matching = []
-                for path in paths:
-                    track = await self.io(self.local.register, path, inspect=bool(values.get('search')), cancel=cancel)
-                    if filter_rows([Row(0, track, [])], values.get('search', ''), values.get('statuses', ()), lambda row: self.services.state.get(row.track.key)):
-                        matching.append(path)
-                paths = tuple(matching)
-        return paths
+    def export_paths(self, folder, values, answer, cancel, *, access=None):
+        """Apply folder filters and Skip across every page in one worker call."""
+        from ..rows import Row
+
+        paths = self.local.selection(folder, access=access, recursive=answer['recursive'], cancel=cancel)
+        state = self.services.state
+        search = values.get('search', '').casefold().split()
+        statuses = values.get('statuses')
+        low, high = values.get('bpm', (0, 0))
+        keys, genre = values.get('keyCodes'), values.get('genre', '').casefold()
+        store_filter = set(values.get('stores', ()))
+        inspect = bool(search or genre or keys or low or high)
+        if store_filter or inspect:
+            tracks = []
+            for path in paths:
+                check_cancelled(cancel)
+                tracks.append(self.local.register(path, inspect=inspect, cancel=cancel))
+            if store_filter:
+                from ..services import store_search
+                store_search.apply_decisions(tracks, store_search.decisions(state.db, tracks))
+        else:
+            resolved = []
+            for path in paths:
+                check_cancelled(cancel)
+                resolved.append(str(path.resolve()))
+            known = state.db.media_many(resolved, by_path=True)
+        matching, skipped = [], 0
+        for index, path in enumerate(paths):
+            check_cancelled(cancel)
+            if store_filter or inspect:
+                track = tracks[index]
+                if store_filter and store_filter.isdisjoint(Row(0, track, links.categorise(track)).names):
+                    continue
+                bpm = track.bpm or 0
+                if ((low and bpm < low) or (high and not 0 < bpm <= high)
+                        or keys and (key_names(track.key_signature) or ('', ''))[1] not in keys
+                        or genre not in track.genre_label.casefold()):
+                    continue
+                text = Row(0, track, []).haystack.casefold()
+                if not all(token in text for token in search):
+                    continue
+                status = state.get(track.key)
+            else:
+                record = known.get(resolved[index])
+                status = state.get('local:' + record['id']) if record else NEW
+            if statuses and status not in statuses:
+                continue
+            if status == SKIP:
+                skipped += 1
+            else:
+                matching.append(path)
+        return tuple(matching), skipped
 
     def playlist_tracks(self, values):
         selected = {row.track.key: row.track for row in self.targets(values)}
@@ -3207,10 +3317,10 @@ class Backend(ProviderImports, StoreSearch):
         plan = plans[-1]
         async def work(handle):
             await self.ask('Resume export', plan.folder, cancel=handle.cancel, ok='Resume')
-            handle.files(0, len(plan.items))
+            check_cancelled(handle.cancel)
             report = await self.io(execute, plan, self.services.state.db, resume=True, cancel=handle.cancel,
-                                   progress=handle.files)
-            self.send(*export_notice(report))
+                                   report_progress=handle.report)
+            self.export_result(report)
         await self.job('Exporting audio', work)
 
     async def action_cart(self, values):
