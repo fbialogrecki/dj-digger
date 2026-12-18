@@ -62,7 +62,7 @@ async function open({ player, missing = false, status, replies = {}, approval = 
     all.push(el);
     if (el.id) elements[el.id] = el;
   }
-  const sent = [], pending = [], saved = [];
+  const sent = [], pending = [], saved = [], created = [];
   let closed = false, reads = 0;
   const changed = [];
   const permissionChanged = [];
@@ -97,7 +97,7 @@ async function open({ player, missing = false, status, replies = {}, approval = 
       set: async (v) => void saved.push(JSON.parse(JSON.stringify(v))),
       onChanged: { addListener: (f) => changed.push(f) },
     } },
-    tabs: { query: async () => [{ url: "https://example.com/" }], create() {} },
+    tabs: { query: async () => [{ url: "https://example.com/" }], create: ({ url }) => void created.push(url) },
   };
   const select = (selector) => {
     const name = /^\[data-([\w-]+)\]$/.exec(selector)[1].replace(/-(\w)/g, (_, c) => c.toUpperCase());
@@ -116,7 +116,7 @@ async function open({ player, missing = false, status, replies = {}, approval = 
   vm.runInNewContext(source, context);
   await tick();
   return {
-    $: (id) => elements[id], all, sent, saved, closed: () => closed, requested, lang: () => context.document.documentElement.lang,
+    $: (id) => elements[id], all, sent, saved, closed: () => closed, created: () => created, requested, lang: () => context.document.documentElement.lang,
     answer: async () => { pending.shift()(); await tick(); },
     connect: async (next) => { for (const f of changed) f({ djdPlayer: { newValue: next } }); await tick(); },
     later: async () => { for (const f of timers.splice(0)) f(); await tick(); },
@@ -197,6 +197,11 @@ async function open({ player, missing = false, status, replies = {}, approval = 
   p = await open({ player: null, missing: true });
   assert.equal(p.$("record").disabled, true);
   assert.equal(p.$("install").hidden, false);
+  // Download opens the latest release in a tab, and the panel goes once the tab is there.
+  p.$("download").click();
+  await tick();
+  assert.deepEqual(p.created(), ["https://github.com/fbialogrecki/dj-digger/releases/latest"]);
+  assert.equal(p.closed(), true);
 
   // The link to the app, in words beside the dot: running, relay waiting, missing, failing, unknown.
   for (const [player, status, state, text] of [

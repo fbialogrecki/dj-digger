@@ -569,7 +569,8 @@ $("seek").addEventListener("keydown", (e) => {
 });
 setInterval(tickSeek, 250);
 setInterval(refreshTabs, 2000);
-$("download").addEventListener("click", () => api.tabs.create({ url: DOWNLOAD }));
+// The release page opens in a tab of its own, and the panel goes once it has (Firefox would leave it over the tab).
+$("download").addEventListener("click", () => Promise.resolve(api.tabs.create({ url: DOWNLOAD })).then(() => window.close(), () => {}));
 api.storage.session.onChanged.addListener((changes) => {
   if (changes.djdStatus) {
     status = changes.djdStatus.newValue ?? null;

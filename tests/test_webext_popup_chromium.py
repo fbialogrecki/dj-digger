@@ -241,6 +241,24 @@ def test_the_welcome_page_reads_in_every_language_without_sideways_scrolling(ext
     assert browser.requests == []
 
 
+@pytest.mark.parametrize("width", [360, 510, 800])
+def test_the_welcome_record_sits_centred_under_the_status_on_a_narrow_page(extension, width):
+    """In one column (Firefox's narrowest options tab is 510 px) the record sits centred under the status card,
+    as wide as the text column it shares."""
+    browser, worker, identifier = extension
+    browser.evaluate(worker, "djdTestSet({djdPlayer: null, djdStatus: {connected: true}}).then(() => true)")
+    target, page = open_page(browser, f"chrome-extension://{identifier}/welcome.html", "en", True, width, 900)
+    try:
+        browser.wait(page, "document.readyState === 'complete' && !!document.getElementById('access').textContent", "the status never rendered")
+        box = browser.evaluate(page, """(() => { const r = (s) => document.querySelector(s).getBoundingClientRect();
+          return {deck: [r(".deck").left, r(".deck").right], column: [r(".hero").left, r(".hero").right], status: r(".status").bottom, top: r(".deck").top}; })()""")
+    finally:
+        browser.command("Target.closeTarget", targetId=target)
+    left, right = box["deck"][0] - box["column"][0], box["column"][1] - box["deck"][1]
+    assert abs(left - right) <= 1 and box["top"] >= box["status"], box
+    assert browser.requests == []
+
+
 def test_the_popup_reads_the_browsers_own_catalogue(extension):
     """No stand-in: the packaged _locales through the real chrome.i18n, in the browser's language."""
     browser, worker, identifier = extension

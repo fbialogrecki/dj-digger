@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-18 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->4857<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->4860<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -86,35 +86,35 @@ text is never promoted into the map.
 | 9.1 | ↳ SoundCloud authentication | 2812–2855 |
 | 9.2 | ↳ Gate action consent | 2856–2886 |
 | 9.3 | ↳ YouTube desktop authorization | 2887–2903 |
-| 10 | External integrations | 2904–3925 |
+| 10 | External integrations | 2904–3927 |
 | 10.1 | ↳ SoundCloud API and media | 2906–2982 |
 | 10.2 | ↳ Link hubs and download gates | 2983–3195 |
 | 10.2 · block | ↳ ↳ Hypeddit | 2997–3110 |
 | 10.2 · block | ↳ ↳ ToneDen | 3112–3176 |
 | 10.2 · block | ↳ ↳ Other resolvers | 3178–3187 |
 | 10.2 · block | ↳ ↳ Network-write boundary | 3189–3195 |
-| 10.3 | ↳ Browsers and clipboard | 3196–3778 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3779–3880 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 3881–3925 |
-| 11 | Security requirements and threat model | 3926–4206 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3928–3946 |
-| 11.2 | ↳ Secret and personal-data handling | 3947–3965 |
-| 11.3 | ↳ File and mutation safety | 3966–3993 |
-| 11.4 | ↳ Browser-extension trust boundary | 3994–4206 |
-| 12 | Privacy, lifecycle, and retention | 4207–4358 |
-| 12.1 | ↳ Data stored locally | 4209–4268 |
-| 12.2 | ↳ Data sent to third parties | 4269–4331 |
-| 12.3 | ↳ User-controlled deletion | 4332–4358 |
-| 13 | Failure behavior and current limitations | 4359–4553 |
-| 13.1 | ↳ Error isolation and reporting | 4361–4388 |
-| 13.2 | ↳ Confirmed limitations | 4389–4553 |
-| 14 | Verification, CI, and release | 4554–4806 |
-| 14.1 | ↳ Offline and live test suites | 4556–4646 |
-| 14.2 | ↳ Continuous integration and publishing | 4647–4789 |
-| 14.3 | ↳ Specification-map verification | 4790–4806 |
-| 15 | References | 4807–4857 |
-| 15.1 | ↳ Primary implementation evidence | 4809–4839 |
-| 15.2 | ↳ User and historical documentation | 4840–4857 |
+| 10.3 | ↳ Browsers and clipboard | 3196–3780 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3781–3882 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 3883–3927 |
+| 11 | Security requirements and threat model | 3928–4208 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3930–3948 |
+| 11.2 | ↳ Secret and personal-data handling | 3949–3967 |
+| 11.3 | ↳ File and mutation safety | 3968–3995 |
+| 11.4 | ↳ Browser-extension trust boundary | 3996–4208 |
+| 12 | Privacy, lifecycle, and retention | 4209–4360 |
+| 12.1 | ↳ Data stored locally | 4211–4270 |
+| 12.2 | ↳ Data sent to third parties | 4271–4333 |
+| 12.3 | ↳ User-controlled deletion | 4334–4360 |
+| 13 | Failure behavior and current limitations | 4361–4555 |
+| 13.1 | ↳ Error isolation and reporting | 4363–4390 |
+| 13.2 | ↳ Confirmed limitations | 4391–4555 |
+| 14 | Verification, CI, and release | 4556–4809 |
+| 14.1 | ↳ Offline and live test suites | 4558–4649 |
+| 14.2 | ↳ Continuous integration and publishing | 4650–4792 |
+| 14.3 | ↳ Specification-map verification | 4793–4809 |
+| 15 | References | 4810–4860 |
+| 15.1 | ↳ Primary implementation evidence | 4812–4842 |
+| 15.2 | ↳ User and historical documentation | 4843–4860 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -3618,7 +3618,8 @@ Firefox; `dj-digger browser register` prints the store link and the folder;
 `welcome.html` shows the link state and can request the host permissions again; it
 also says what the app and the extension do, the three setup steps (install the app,
 start it once, Sign in to SoundCloud) and the privacy line, and its record (the site's)
-turns while `djdStatus.connected`, at rest under reduced motion. It follows the
+turns while `djdStatus.connected`, at rest under reduced motion. In one column, below 880 px, the
+record sits centred under the status card. It follows the
 system's light or dark theme with the site's tokens and keys, uses system fonts,
 names the link as running, closed, not installed or not connected (with the
 browser's reason), and its header has three keys opening in a new tab:
@@ -3644,7 +3645,8 @@ answers; an installed host whose app is not running stays connected (the relay s
 `welcome.html` and the panel show "The dj-digger desktop app is not installed" with a
 Download link (the panel: a button, `tabs.create`) that opens
 `https://github.com/fbialogrecki/dj-digger/releases/latest` in a new tab; nothing opens
-on its own.
+on its own. The panel closes once that tab is open, in Firefox too, which would otherwise leave it
+over the new tab.
 `scripts/package_extension.py` (stdlib) builds the store uploads
 `dist/extension/dj-digger-chrome-<version>.zip` and `dj-digger-firefox-<version>.zip`
 from the same folder: every file except `selftest.html`/`selftest.js`, sorted entries
@@ -4612,7 +4614,8 @@ which one Play acts on, Skip track tokens, job progress, every cart phase, accep
 cancellation, legacy jobs, keys held without the `repeat` flag and keyboard seeking).
 `tests/test_webext_popup_chromium.py` loads the unpacked extension in offline Chromium and checks,
 in every language and both themes, that the panel with every card fits 320 × 600 px without a
-clipped control and that the welcome page never scrolls sideways, with no network request, that a
+clipped control and that the welcome page never scrolls sideways (its record centred in one column),
+with no network request, that a
 notice moves no control in any language, that a passing low window height never becomes the panel's
 limit while a lasting one does, that five openings of the real toolbar container look alike, and that
 real arrow keys on the seek bar add up, outlast a late state and never seek a track that replaced theirs; and,
