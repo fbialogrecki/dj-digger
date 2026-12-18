@@ -8,7 +8,7 @@ import pytest
 
 pytest.importorskip("PySide6")
 
-from dj_digger.gui.provider_imports import csv_path, provider_url
+from dj_digger.gui.provider_imports import csv_path, provider_url, summary_csv
 from dj_digger.services import youtube_auth
 from dj_digger.services.playlist_csv import PlaylistCsvError
 from tests.test_gui import backend, wait_event  # noqa: F401
@@ -21,11 +21,38 @@ def dispatch(worker, action, **values):
     asyncio.run_coroutine_threadsafe(worker.dispatch(action, values), worker.loop).result(timeout=5)
 
 
-@pytest.mark.parametrize("path", ["relative.csv", "file://evil/share/file.csv", "file:///a%00.csv",
-                                  "https://evil/file.csv", "file:////evil/share/foo.csv", None])
+@pytest.mark.parametrize("path", [
+    None, "relative.csv", "https://evil/file.csv", "//evil/share/foo.csv", r"\\evil\share\foo.csv",
+    "file://evil/share/file.csv", "file:////evil/share/foo.csv", "file://///evil/share/foo.csv",
+    "file://////evil/share/foo.csv", "file://localhost//evil/share/foo.csv",
+    "file:///%2Fevil/share/foo.csv", "file:///%5cevil/share/foo.csv", r"file:///\evil/share/foo.csv",
+    "file:///a%00.csv", "file:///a%ff.csv", "file:///a%2.csv", "file://[bad/foo.csv",
+    "file://local\nhost/foo.csv", "file:///a\tb.csv", "file:///a.csv ", "file:relative.csv",
+    "file:///a.csv?redirect=https://evil/", "file:///a.csv#x", "file:///a.csv?", "file:///a.csv#",
+])
 def test_local_files_only(path):
-    with pytest.raises(PlaylistCsvError, match="file"):
+    with pytest.raises(PlaylistCsvError) as error:
         csv_path(path)
+    assert error.value.args == ("file", 0)
+
+
+@pytest.mark.parametrize(("header", "expected"), [
+    ('"category";artist;title;track_url;shop_link', True),
+    ("Track Name,Track URI", False),
+    ('category,artist,title,track_url,"shop_link', False),
+    ("x" * 131073, False),
+], ids=["summary", "playlist", "missing-quote", "oversized"])
+def test_summary_csv_checks_only_the_first_physical_line(tmp_path, header, expected):
+    path = tmp_path / "drop.csv"
+    path.write_bytes((header + "\rA,B\r").encode("utf-8-sig"))
+    assert summary_csv(path) is expected
+
+
+def test_local_csv_filename_decodes_once(tmp_path):
+    path = tmp_path / "ż & #%20.csv"
+    assert csv_path(str(path)) == path
+    assert csv_path(path.as_uri()) == path
+    assert csv_path(path.as_uri().replace("file:///", "file://localhost/")) == path
 
 
 def test_csv_routes_progress_and_explicit_replacement(backend, tmp_path, monkeypatch):  # noqa: F811

@@ -35,7 +35,7 @@ from ..services.youtube import YouTubeSession
 from ..soundcloud import is_soundcloud_url
 from ..soundcloud_errors import SoundCloudError
 from . import desktop_startup
-from .provider_imports import ProviderImports, playback_identity, provider_url
+from .provider_imports import ProviderImports, playback_identity, provider_host, provider_url
 from .store_search import StoreSearch
 from .unshare import RepostReview
 from .volume_folders import VolumeFolders, binding_key
@@ -160,6 +160,7 @@ class Backend(ProviderImports, StoreSearch):
         self.browser_artwork = ('', '')
         self.browser_default_art = ''
         self.browser_state = None
+        self.skipped_token = None
         self.browser_timer = None
         # What changed the panel last (its state with no position, the seeks served) and when it went.
         self.browser_key = None
@@ -888,8 +889,10 @@ class Backend(ProviderImports, StoreSearch):
         # ``add`` is a link the browser extension handed over, already checked (action_remote).
         adding = not target or values.get('add')
         if adding:
-            target = target or (await self.form('Import playlist from link', '', [field('target', 'Paste a link to your SoundCloud playlist')],
-                                                soundcloud_link('target'), ok='Import'))['target'].strip()
+            target = target or (await self.form('Import playlist from link', '', [
+                field('target', 'Paste a playlist link from SoundCloud, YouTube or YouTube Music',
+                      hint='Spotify and TIDAL playlists come in as a CSV file; paste their link to see how.')],
+                playlist_link('target'), ok='Import'))['target'].strip()
         if not is_soundcloud_url(target):
             return await self.provider_link(target)
         snapshot = {}
@@ -3014,6 +3017,8 @@ class Backend(ProviderImports, StoreSearch):
         if self.playback and p.loaded:
             state.update(mutualPause=self.services.config.mutual_pause is True, startedAt=self.started_at,
                          skipToken=self.queue_position_token() or '')
+        if self.skipped_token:
+            state['skippedToken'] = self.skipped_token
         if self.browser_default_art:
             state['defaultArtwork'] = self.browser_default_art
         if p.loaded:
@@ -3123,6 +3128,8 @@ class Backend(ProviderImports, StoreSearch):
             if not await self.mark_queue_skip(values.get('token')):
                 self.publish_browser()
                 return
+            self.skipped_token = values['token']
+            self.publish_browser()
             # A user selection or EOF can win the race with the database write.
             if (not self.closing and generation == self.play_generation
                     and self.play_queue is queue and self.playback is playback):
@@ -3334,27 +3341,35 @@ class Backend(ProviderImports, StoreSearch):
 
     async def action_summary(self, values):
         rows = self.unskipped(values)
-        answer = await self.form('Export links', '', [field('path', 'Output file', kind='savefile'),
-                                                     field('format', 'Format', 'json', 'choice', [['json', 'JSON'], ['csv', 'CSV']])], required('path'), ok='Export')
-        path = Path(answer['path']).expanduser()
+        answer = await self.form('Export links', '', [dict(field('path', 'Output file', kind='savefile'), filters=SUMMARY_FILTERS),
+                                                     field('format', 'Format', 'json', 'choice', [['json', 'JSON'], ['csv', 'CSV']])],
+                                 summary_path, ok='Export')
+        path = answer['path']
         if await self.io(path.exists):
             await self.ask('Replace existing file', str(path), ok='Replace')
         await self.io(links.export_records, [record for row in rows for record in row.records], answer['format'], path)
 
     async def action_import_summary(self, values):
-        answer = await self.form('Import saved summary', '', [field('path', 'JSON file', kind='file')], required('path'), ok='Import')
-        self.new_view()
+        # A dropped file arrives with its path; the menu asks for one.
+        path = values.get('path') or (await self.form('Import saved summary', '', [
+            dict(field('path', 'Summary file (JSON or CSV)', kind='file'), filters=SUMMARY_FILTERS)], required('path'), ok='Import'))['path']
+        # The open view and its context stay usable until a valid file is read for this same view.
         generation = self.generation
-        records = await self.io(links.load_summary, Path(answer['path']).expanduser())
+        try:
+            records = await self.io(links.load_summary, Path(path).expanduser())
+        except (OSError, ValueError) as exc:
+            return self.send('error', summary_error(exc))
         if generation != self.generation:
             return
+        self.new_view()
+        generation = self.generation
         from ..rows import Row
         grouped = {}
         for record in records:
             grouped.setdefault(record.track.key, []).append(record)
         self.record, self.folder = None, None
         self.rows = [Row(i, group[0].track, group) for i, group in enumerate(grouped.values())]
-        self.send('view', {'generation': generation, 'title': Path(answer['path']).name, 'local': False,
+        self.send('view', {'generation': generation, 'title': Path(path).name, 'local': False,
                           'rows': [self.row_value(r) for r in self.rows]}, copy=False)
 
     async def folder_io(self, operation, *args, access, **kwargs):
@@ -4371,6 +4386,18 @@ def soundcloud_link(name):
     return validate
 
 
+def playlist_link(name):
+    """A SoundCloud link, or a YouTube, YouTube Music, Spotify or TIDAL one for provider_link to route."""
+    def validate(answer):
+        value = str(answer.get(name, '')).strip()
+        if not value:
+            raise ValueError('This field is required')
+        if not is_soundcloud_url(value) and not provider_host(value):
+            raise ValueError('Paste a playlist link from SoundCloud, YouTube, YouTube Music, Spotify or TIDAL')
+        return answer
+    return validate
+
+
 class FieldError(ValueError):
     """A validation message that names the form field to correct."""
     def __init__(self, message, field):
@@ -4413,3 +4440,50 @@ def required(name):
             raise ValueError('This field is required')
         return answer
     return validate
+
+
+# The file picker's choices for link summaries; load_summary tells the two apart by the extension.
+SUMMARY_FILTERS = [['Link summaries', '*.json *.csv *.JSON *.CSV'], ['JSON', '*.json *.JSON'], ['CSV', '*.csv *.CSV']]
+
+
+def summary_path(answer):
+    """The export path, given the chosen format's extension when it has none; a different one is refused,
+    because the summary would not open again as what it is."""
+    required('path')(answer)
+    path = Path(answer['path'].strip()).expanduser()
+    suffix = '.' + answer.get('format', 'json')
+    if not path.suffix:
+        path = path.with_name(path.name + suffix)
+    elif path.suffix.lower() != suffix:
+        raise FieldError('A CSV summary needs a file name ending in .csv' if suffix == '.csv'
+                         else 'A JSON summary needs a file name ending in .json', 'path')
+    return dict(answer, path=path)
+
+
+def summary_error(exc):
+    """A summary that could not be read, as a catalog sentence and its line; never its path or contents."""
+    from ..services.playlist_csv import PlaylistCsvError
+    cause, text = exc.__cause__, str(exc)
+    if isinstance(exc, PlaylistCsvError):
+        line = exc.line
+        text = {'size': 'The summary file is larger than 8 MiB.',
+                'encoding': 'The summary file is not UTF-8 text.'}.get(exc.code, 'The summary file could not be read.')
+    elif isinstance(exc, FileNotFoundError):
+        line, text = 0, 'The summary file is no longer there.'
+    elif isinstance(exc, OSError):
+        line, text = 0, 'The summary file could not be read.'
+    elif isinstance(exc, UnicodeDecodeError):
+        line, text = 0, 'The summary file is not UTF-8 text.'
+    elif isinstance(cause, json.JSONDecodeError):
+        line, text = cause.lineno, 'This JSON summary is damaged.'
+    elif match := re.fullmatch(r'Invalid summary CSV record ending on line (\d+)', text):
+        line, text = int(match[1]), 'This row of the summary is not a valid track link.'
+    elif text == 'Invalid summary CSV header':
+        line, text = 1, ('This CSV file is not a DJ Digger link summary. Import playlist exports from Spotify, '
+                         'TIDAL or YouTube with Import playlist from CSV file.')
+    elif 'YAML' in text:
+        line, text = 0, 'Summaries saved as YAML are no longer read. Export the links again as JSON or CSV.'
+    else:
+        line, text = 0, 'This file is not a DJ Digger link summary, or one of its links is not allowed.'
+    # The sentence is translated in its own right inside the line template.
+    return dict(text='Line {0}: {1}', args=[line, [text]]) if line else dict(text=text)

@@ -185,12 +185,13 @@ def test_qml_menu_bar(app, tmp_path, monkeypatch):
                                                                'Seek backward 10 s', 'Seek forward 10 s', 'Seek backward 30 s',
                                                                'Seek forward 30 s', 'Volume down', 'Volume up', 'Mute']
         library = texts('menuBar.menuAt(0)')
-        assert [name for name in library if name] == ['Import playlist from link…', 'Add folder…', 'Import profile playlists…',
-                                                       'Import saved summary…', 'Open recent', 'Refresh', 'Scan local library',
+        assert [name for name in library if name] == ['Import playlist from link…', 'Import playlist from CSV file…', 'Add folder…',
+                                                       'Import profile playlists…', 'Import saved summary…', 'Connect YouTube…', 'YouTube privacy notice…',
+                                                       'Open recent', 'Refresh', 'Scan local library',
                                                        'Resume interrupted export…', 'Quit']
-        assert qml('menuBar.menuAt(0).itemAt(2).tip').startswith('Add every playlist')
+        assert qml('menuBar.menuAt(0).itemAt(3).tip').startswith('Add every playlist')
         bridge.receive('busy', {'value': True, 'text': ''})
-        assert qml('menuBar.menuAt(0).itemAt(2).enabled') is False
+        assert qml('menuBar.menuAt(0).itemAt(3).enabled') is False
         bridge.receive('busy', {'value': False, 'text': ''})
         assert texts('menuBar.menuAt(4)') == ['Preferences…']
         assert [name for name in texts('menuBar.menuAt(3)') if name] == ['Show sidebar', 'Full screen', 'Columns', 'Compact rows', 'Reset layout']

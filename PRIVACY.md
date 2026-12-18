@@ -1,10 +1,10 @@
-# Privacy policy for the dj-digger browser extension
+# Privacy policy for the DJ Digger desktop app and browser extension
 
-Updated 2026-12-18 for extension 1.6.0 (unreleased).
+Updated 2026-12-18. Includes extension 1.6.0 (unreleased).
 
-The extension connects your browser to DJ Digger on the same computer. It can
-also control SoundCloud playback without the desktop app. This policy covers
-the extension and explains what the desktop does with the data they exchange.
+DJ Digger keeps your music library on your computer. The optional extension
+connects your browser to the desktop app on that computer. It can also control
+SoundCloud playback without the desktop app.
 
 The extension has no analytics, advertising or developer-operated backend.
 It does not sell personal data or use it for profiling, credit decisions or
@@ -119,31 +119,61 @@ file hosts can have different addresses from the gate itself.
   known checkout and payment routes and does not enter payment details or
   place orders. Once a cart is handed over, you control it.
 
+## Playlist files and YouTube links
+
+**CSV files.** The desktop reads Spotify, TIDAL, YouTube and YouTube Music
+playlist files locally without signing in to those providers. Imported rows
+stay in your library. Store searches can use information from these files.
+Neither CSV import nor a YouTube connection requires the extension.
+
+**Optional YouTube connection.** DJ Digger uses YouTube API Services for
+YouTube and YouTube Music playlist links. By using this feature you agree
+to the [YouTube Terms of Service](https://www.youtube.com/t/terms).
+The [Google Privacy Policy](https://policies.google.com/privacy) describes
+how Google handles your data.
+
+- **Connect.** If a desktop OAuth client is configured locally, you can
+  choose **Connect YouTube** in the Library menu or when importing a link.
+  If you continue, Google handles sign-in and consent in your browser.
+  The desktop requests read-only YouTube account access (`youtube.readonly`).
+  It receives an authorization code on this computer and exchanges it with
+  Google for an access token.
+- **Import and refresh.** When you request either action, the desktop sends
+  the token, playlist ID and video IDs to the YouTube Data API. It checks
+  visibility and availability and reads public or unlisted playlists to
+  show the playlist title, video order, titles, channels, durations and links.
+  YouTube mode checks video descriptions for shop links without visiting
+  them. YouTube Music mode skips descriptions. The app does not search
+  stores or export summaries for API tracks, stream or download YouTube
+  media, or change your YouTube playlists. Opening a video takes you to
+  YouTube or YouTube Music in your browser.
+- **Disconnect.** The desktop keeps the token and retrieved playlist data
+  in memory only, until you disconnect, quit or the token expires (at most one
+  hour). It discards refresh tokens. **Disconnect YouTube** in the Library
+  menu clears the session and requests revocation from Google once. If that
+  request fails, the local session still ends. Quitting or letting the
+  session expire does not revoke consent. You can revoke access directly
+  in [Google security settings](https://security.google.com/settings/security/permissions).
+- **Saved choices.** Disconnecting or revoking access leaves the normalized
+  playlist link you supplied, import mode, timestamps, custom names, statuses,
+  local additions and removals, and file assignments on this computer.
+  DJ Digger uses SHA-256 hashes of video IDs to match your choices when you
+  reconnect and refresh. Remove a saved playlist in the app to delete its
+  library entry. Some choices can survive deletion as described below.
+
 ## Other connections
 
 Native Messaging uses an installed local relay and an authenticated connection
 to the app. The relay does not upload data. The desktop makes its own network
 requests, including for SoundCloud media, linked sites and downloads.
 Desktop update checks contact GitHub. They run daily by default and can be
-disabled in Preferences.
+disabled in Preferences. Installing an update can contact GitHub or PyPI.
 
-**Playlist files.** The desktop reads Spotify, Tidal, YouTube and YouTube
-Music CSV files locally without signing in to those providers. A separate
-store search can use information from these files.
-
-**YouTube links.** For YouTube and YouTube Music, the desktop opens Google
-sign-in in your browser and requests read-only access. It sends the playlist
-ID and video IDs to the YouTube Data API. The access token, API playlist
-membership, titles, channels and extracted shop links stay in memory for the
-session (at most one hour). YouTube mode checks descriptions for links.
-Music mode omits descriptions. API tracks are excluded from store search
-and summary exports. Signing out clears the session and requests revocation
-once. You can also [review or revoke access at Google](https://myaccount.google.com/permissions).
-
-The desktop can retain the normalized playlist reference you supplied, import
-mode, timestamps, custom names, local decisions and file assignments. It uses
-SHA-256 hashes of video IDs to match decisions after you reconnect and refresh.
-Neither import method needs extension access to those providers.
+**Find in** sends the selected artist and title to the search service you
+choose, such as Spotify or Bandcamp, through your browser. A requested
+Beatport playlist transfer saves a text file locally and sends the playlist
+name and accepted track titles and artists to Soundiiz. On success, the app
+tries to copy the track list to your clipboard and open the review page.
 
 Links to [the project website](https://djdigger.app/), GitHub releases and
 repository, or Instagram open those sites when you choose them. The website
@@ -158,8 +188,10 @@ has its own privacy notice.
   records. Browser history, cookies, site permissions and provider records are
   separate.
 - The desktop retains its library, status decisions, search results, preferences,
-  credentials and downloads locally across sessions. A negative store decision
-  suppresses automatic search for 30 days and can remain stored afterward.
+  credentials and downloads locally across sessions without a general expiry.
+  Logs and audio analysis reports can contain file names and paths.
+  A negative store decision suppresses automatic search for 30 days and can
+  remain stored afterward.
   An uncertain download or cart action can leave a local hold without expiry
   to prevent unintended repetition.
 - Removing a playlist can leave global decisions, file links and playlist
@@ -180,6 +212,7 @@ has its own privacy notice.
   its saved SoundCloud login. Remove unwanted playlists in the app and manage
   saved files and diagnostics separately. Removing the extension does not
   erase desktop data, reverse website actions or revoke provider access.
+  The app has no single command to erase all local data or backups.
   See [desktop retention and deletion](PROJECT_SPECIFICATION.md#12-privacy-lifecycle-and-retention)
   for details.
 

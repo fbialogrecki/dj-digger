@@ -106,6 +106,7 @@ def test_paused_token_renews_and_skip_follows_the_original_playlist(remote):
                 await asyncio.sleep(.01)
         await command(remote, 'skip-track', token=token)
         assert remote.play_queue.index == 0 and not remote.undo
+        assert 'skippedToken' not in remote.browser_state
         remote.record = CrateRecord('B', 'Other', provider_id=2)
         token = remote.browser_state['skipToken']
         await asyncio.gather(*(command(remote, 'skip-track', token=token) for _ in range(2)))
@@ -114,11 +115,33 @@ def test_paused_token_renews_and_skip_follows_the_original_playlist(remote):
         assert remote.browser_state['skipToken'] != token
         await command(remote, 'next')
         assert state.get('2', scope) != SKIP and remote.play_queue.index == 2
-        await command(remote, 'skip-track', token=remote.browser_state['skipToken'])
+        assert remote.browser_state['skippedToken'] == token
+        last = remote.browser_state['skipToken']
+        await command(remote, 'skip-track', token=last)
+        assert remote.browser_state['skippedToken'] == last
         assert state.get('3', scope) == SKIP and remote.play_queue is None
         assert not remote.services.player.loaded and not remote.browser_state.get('skipToken')
         await remote.action_undo({})
         assert state.get('3', scope) != SKIP and not remote.services.player.playing
+
+    run(remote, exercise())
+
+
+def test_skip_receipt_survives_coalesced_browser_updates(remote, monkeypatch):
+    monkeypatch.setattr('dj_digger.gui.backend.BROWSER_DEBOUNCE', 60)
+
+    async def exercise():
+        token = remote.browser_state['skipToken']
+        await command(remote, 'skip-track', token=token)
+        await command(remote, 'next')
+        remote.browser_timer.cancel()
+        frame = remote.browser_state
+        remote.flush_browser()
+        async with asyncio.timeout(2):
+            while not remote.frames or remote.frames[-1] is not frame:
+                await asyncio.sleep(.01)
+        assert remote.frames[-1]['skippedToken'] == token
+        assert remote.frames[-1]['skipToken'] != token
 
     run(remote, exercise())
 
@@ -208,7 +231,8 @@ def test_one_advance_when_playback_moves_during_skip(remote, eof):
             return await io(function, *args, **kwargs)
 
         remote.io = hold
-        pending = asyncio.create_task(command(remote, 'skip-track', token=remote.browser_state['skipToken']))
+        token = remote.browser_state['skipToken']
+        pending = asyncio.create_task(command(remote, 'skip-track', token=token))
         await entered.wait()
         if eof:
             p = remote.services.player
@@ -220,8 +244,12 @@ def test_one_advance_when_playback_moves_during_skip(remote, eof):
                     await asyncio.sleep(.01)
         else:
             await command(remote, 'next')
+        assert 'skippedToken' not in remote.browser_state
+        current = remote.browser_state['skipToken']
         release.set()
         await pending
+        assert remote.browser_state['skippedToken'] == token
+        assert remote.browser_state['skipToken'] == current != token
         assert remote.play_queue.index == 1 and len(remote.undo) == 1
         assert remote.services.state.get('1', remote.play_queue.scope) == SKIP
 
@@ -234,6 +262,7 @@ def test_unbound_or_deleted_playlist_refuses_skip(remote):
         await remote.io(remote.services.state.db.delete_crate, remote.record.source)
         await command(remote, 'skip-track', token=token)
         assert not remote.browser_state['skipToken'] and not remote.undo
+        assert 'skippedToken' not in remote.browser_state
         assert remote.services.player.playing and remote.play_queue.index == 0
         remote.record = None
         remote.provisional_scope = 'pending'

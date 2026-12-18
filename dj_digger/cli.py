@@ -133,7 +133,7 @@ def _add_open_command(subparsers) -> None:
         "open",
         help="Reopen a previously exported summary.",
     )
-    open_cmd.add_argument("summary_file", type=Path, help="Path to an exported JSON summary")
+    open_cmd.add_argument("summary_file", type=Path, help="Path to an exported JSON or CSV summary")
     open_cmd.add_argument(
         "--category",
         choices=links.CATEGORY_CHOICES,

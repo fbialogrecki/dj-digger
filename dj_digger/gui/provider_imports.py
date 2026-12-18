@@ -1,10 +1,12 @@
 """Non-SoundCloud commands for the desktop orchestration thread."""
 
+import io
+import os
+import re
 from pathlib import Path
-from urllib.parse import urlsplit
-from urllib.request import url2pathname
+from urllib.parse import unquote, urlsplit
 
-from .. import browser
+from .. import browser, links
 from ..models import REMOTE_PROVIDERS, Track
 from ..services.opening import soundcloud_track_url
 from ..services.playlist_csv import (
@@ -12,25 +14,68 @@ from ..services.playlist_csv import (
     PlaylistCsvError,
     import_playlist_csv,
     provider_identity,
+    read_csv_text,
 )
 from ..services.youtube import YouTubeError, playlist_reference, video_identity
 
 
 def csv_path(value):
-    if not isinstance(value, str):
+    if not isinstance(value, str) or not value.isprintable():
         raise PlaylistCsvError("file")
-    try:
-        if value.lower().startswith("file:"):
-            parts = urlsplit(value)
-            if parts.netloc not in {"", "localhost"} or parts.query or parts.fragment:
-                raise PlaylistCsvError("file")
-            value = url2pathname(parts.path)
-        if (not Path(value).is_absolute() or value.startswith(("//", "\\\\"))
-                or not value.isprintable()):
+    if value.lower().startswith("file:"):
+        # Decode the path only. url2pathname can reinterpret a leading // as an authority.
+        if re.search(r"[\s?#\\]|%(?![0-9a-f]{2})|%2f|%5c", value, re.I):
             raise PlaylistCsvError("file")
-        return Path(value)
+        try:
+            parts = urlsplit(value)
+            value = unquote(parts.path, errors="strict")
+        except ValueError:
+            raise PlaylistCsvError("file") from None
+        if parts.netloc not in {"", "localhost"} or not value.startswith("/"):
+            raise PlaylistCsvError("file")
+        if os.name == "nt" and re.match(r"/[A-Za-z]:/", value):
+            value = value[1:]
+    path = Path(value)
+    if (not value.isprintable() or value.replace("\\", "/").startswith("//")
+            or not path.is_absolute()):
+        raise PlaylistCsvError("file")
+    return path
+
+
+# Hosts whose playlist links the desktop routes itself; anything else is not a provider link.
+PROVIDER_HOSTS = {"spotify.com": "spotify", "www.spotify.com": "spotify", "open.spotify.com": "spotify",
+                  "tidal.com": "tidal", "www.tidal.com": "tidal", "listen.tidal.com": "tidal",
+                  "www.youtube.com": "youtube", "youtube.com": "youtube", "m.youtube.com": "youtube",
+                  "music.youtube.com": "youtube_music"}
+CSV_PROVIDERS = [("spotify", "Spotify"), ("tidal", "TIDAL"), ("youtube", "YouTube"), ("youtube_music", "YouTube Music")]
+# What each provider's CSV needs, shown in the import form (§8.2).
+CSV_HINTS = {
+    "spotify": "Export the playlist as a CSV file, for example with Exportify. Each row needs a track name "
+               "and a Spotify track ID, URI or link.",
+    "tidal": "DJ Digger does not sign in to TIDAL. Export the playlist as a CSV file with a tool you trust; "
+             "each row needs a track name and a TIDAL track ID or link.",
+    "youtube": "Each row needs a video title and a video ID or link. Store links in a Description column "
+               "are recognised without opening them.",
+    "youtube_music": "Each row needs a title and a video ID or link.",
+}
+
+
+def provider_host(target):
+    """The provider a pasted link belongs to by its host ('' for none); the service checks the rest."""
+    if not isinstance(target, str):
+        return ""
+    if target.startswith("spotify:"):
+        return "spotify"
+    try:
+        parts = urlsplit(target)
     except ValueError:
-        raise PlaylistCsvError("file") from None
+        return ""
+    return PROVIDER_HOSTS.get(parts.hostname or "", "") if parts.scheme in {"http", "https"} else ""
+
+
+def summary_csv(path):
+    """Whether a CSV file starts with a DJ Digger link-summary header, which links.load_summary reads."""
+    return links.summary_csv_header(io.StringIO(read_csv_text(path), newline="")) is not None
 
 
 def provider_url(track):
@@ -126,10 +171,49 @@ class ProviderImports:
         await self.job("Sign out", work, cancellable=False)
 
     async def action_import_csv(self, values):
-        provider = values.get("provider", "")
-        if not isinstance(provider, str) or provider not in REMOTE_PROVIDERS:
+        """With provider and path, import at once; otherwise ask for what is missing (menu, drop, refresh, link)."""
+        provider, path, target = values.get("provider") or "", values.get("path") or "", values.get("target") or ""
+        if not isinstance(provider, str) or provider and provider not in REMOTE_PROVIDERS:
             return self.import_event("", "provider")
+        if not provider or not path:
+            try:
+                # A dropped DJ Digger link summary opens as one; it names no provider.
+                if path and not provider and await self.io(summary_csv, csv_path(path)):
+                    return await self.action_import_summary({"path": str(csv_path(path))})
+            except PlaylistCsvError as error:
+                return self.import_event(provider, error.code, line=error.line)
+            answer = await self.form(*self.csv_form(provider, path, target), ok="Update" if target else "Import")
+            provider, path = answer["provider"], answer["path"].strip()
+            try:
+                if await self.io(summary_csv, csv_path(path)):
+                    return self.send("error", {"text": "This file is a DJ Digger link summary. Open it with Import saved summary."})
+            except PlaylistCsvError as error:
+                return self.import_event(provider, error.code, line=error.line)
+            values = dict(values, provider=provider, path=path)
         await self.provider_job(provider, values, csv=True)
+
+    @staticmethod
+    def csv_form(provider, path, target):
+        """Title, body, fields and validation of the CSV import form."""
+        from .backend import FieldError, field, required
+        names = dict(CSV_PROVIDERS)
+        fields = [] if provider else [field("provider", "Playlist from", "spotify", "segment", CSV_PROVIDERS)]
+        fields.append(dict(field("path", "CSV file", path, "file"), filters=[["CSV", "*.csv *.CSV"]]))
+        for name, hint in CSV_HINTS.items():
+            if provider in ("", name):
+                fields.append(dict(field("how_" + name, "", hint, "note"), **({} if provider else dict(requires="provider", requiresValue=name))))
+        if target:
+            fields.append(field("how_update", "", "The file's tracks replace this playlist's tracks, in the file's order. "
+                                "Your statuses, linked files, removed tracks and the playlist's name stay.", "note"))
+
+        def validate(answer):
+            answer = dict(answer, provider=answer.get("provider", provider))
+            if answer["provider"] not in names:
+                raise FieldError("Choose where the playlist comes from", "provider")
+            return required("path")(answer)
+        title = ("Update playlist from CSV file" if target else
+                 {"spotify": "Import Spotify playlist", "tidal": "Import TIDAL playlist"}.get(provider, "Import playlist from CSV file"))
+        return title, "", fields, validate
 
     async def action_import_youtube(self, values):
         try:
@@ -195,15 +279,10 @@ class ProviderImports:
             self.import_event(next(iter(tracks.values())).provider, "browser")
 
     async def provider_link(self, target):
-        try:
-            host = urlsplit(target).hostname
-        except ValueError:
-            host = None
-        if host in {"spotify.com", "www.spotify.com", "open.spotify.com"} or target.startswith("spotify:"):
-            self.import_event("spotify", "csv")
-        elif host in {"tidal.com", "www.tidal.com", "listen.tidal.com"}:
-            self.import_event("tidal", "csv")
-        elif host in {"www.youtube.com", "youtube.com", "music.youtube.com", "m.youtube.com"}:
+        provider = provider_host(target)
+        if provider in {"spotify", "tidal"}:
+            self.import_event(provider, "csv")
+        elif provider:
             await self.action_import_youtube({"url": target})
         else:
             self.import_event("", "invalid")
