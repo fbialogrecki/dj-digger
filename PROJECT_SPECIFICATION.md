@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-04 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.5.2 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->4316<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->4322<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -86,35 +86,35 @@ text is never promoted into the map.
 | 9.1 | ↳ SoundCloud authentication | 2415–2458 |
 | 9.2 | ↳ Gate action consent | 2459–2489 |
 | 9.3 | ↳ YouTube desktop authorization | 2490–2506 |
-| 10 | External integrations | 2507–3443 |
+| 10 | External integrations | 2507–3446 |
 | 10.1 | ↳ SoundCloud API and media | 2509–2577 |
 | 10.2 | ↳ Link hubs and download gates | 2578–2790 |
 | 10.2 · block | ↳ ↳ Hypeddit | 2592–2705 |
 | 10.2 · block | ↳ ↳ ToneDen | 2707–2771 |
 | 10.2 · block | ↳ ↳ Other resolvers | 2773–2782 |
 | 10.2 · block | ↳ ↳ Network-write boundary | 2784–2790 |
-| 10.3 | ↳ Browsers and clipboard | 2791–3309 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3310–3402 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 3403–3443 |
-| 11 | Security requirements and threat model | 3444–3724 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3446–3464 |
-| 11.2 | ↳ Secret and personal-data handling | 3465–3483 |
-| 11.3 | ↳ File and mutation safety | 3484–3511 |
-| 11.4 | ↳ Browser-extension trust boundary | 3512–3724 |
-| 12 | Privacy, lifecycle, and retention | 3725–3848 |
-| 12.1 | ↳ Data stored locally | 3727–3785 |
-| 12.2 | ↳ Data sent to third parties | 3786–3829 |
-| 12.3 | ↳ User-controlled deletion | 3830–3848 |
-| 13 | Failure behavior and current limitations | 3849–4043 |
-| 13.1 | ↳ Error isolation and reporting | 3851–3878 |
-| 13.2 | ↳ Confirmed limitations | 3879–4043 |
-| 14 | Verification, CI, and release | 4044–4277 |
-| 14.1 | ↳ Offline and live test suites | 4046–4117 |
-| 14.2 | ↳ Continuous integration and publishing | 4118–4260 |
-| 14.3 | ↳ Specification-map verification | 4261–4277 |
-| 15 | References | 4278–4316 |
-| 15.1 | ↳ Primary implementation evidence | 4280–4301 |
-| 15.2 | ↳ User and historical documentation | 4302–4316 |
+| 10.3 | ↳ Browsers and clipboard | 2791–3312 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3313–3405 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 3406–3446 |
+| 11 | Security requirements and threat model | 3447–3727 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3449–3467 |
+| 11.2 | ↳ Secret and personal-data handling | 3468–3486 |
+| 11.3 | ↳ File and mutation safety | 3487–3514 |
+| 11.4 | ↳ Browser-extension trust boundary | 3515–3727 |
+| 12 | Privacy, lifecycle, and retention | 3728–3851 |
+| 12.1 | ↳ Data stored locally | 3730–3788 |
+| 12.2 | ↳ Data sent to third parties | 3789–3832 |
+| 12.3 | ↳ User-controlled deletion | 3833–3851 |
+| 13 | Failure behavior and current limitations | 3852–4046 |
+| 13.1 | ↳ Error isolation and reporting | 3854–3881 |
+| 13.2 | ↳ Confirmed limitations | 3882–4046 |
+| 14 | Verification, CI, and release | 4047–4283 |
+| 14.1 | ↳ Offline and live test suites | 4049–4123 |
+| 14.2 | ↳ Continuous integration and publishing | 4124–4266 |
+| 14.3 | ↳ Specification-map verification | 4267–4283 |
+| 15 | References | 4284–4322 |
+| 15.1 | ↳ Primary implementation evidence | 4286–4307 |
+| 15.2 | ↳ User and historical documentation | 4308–4322 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -2918,8 +2918,11 @@ integers capped at 2^53 − 1. Zero total means unknown. The browser publisher
 flushes the visible job's terminal frame before the restored scan or idle.
 Job fields omit track metadata, paths and provider messages. Older desktop
 snapshots retain their four original job fields.
-A busy job shows its label in a card: a known `name` or `stage` translated, others
-as sent, "Cancelling…" while `state` is cancelling. A known `total` gives a progress
+A busy job shows its label in a card: a known `name` or `stage` translated (English
+words and machine keys such as `unshare_read` or `store_search` alike, each with a
+readable label in every locale), another English word as sent, an unknown machine key
+never: the stage falls back to the job's name, then "Working…"; "Cancelling…" while
+`state` is cancelling. A known `total` gives a progress
 bar, "Unit: done / total" (grouped for the language; bytes as kB, MB or GB) and a
 whole percentage; an unknown total gives the native indeterminate bar and only the
 count, never a share. Cancel shows unless `cancellable` is false (older desktops
@@ -4097,10 +4100,13 @@ with playlist, Daily Drops, Weekly Wave, recycled and ambiguous tiles.
 which one Play acts on, Skip track tokens, job progress and legacy jobs).
 `tests/test_webext_popup_chromium.py` loads the unpacked extension in offline Chromium and checks,
 in every language and both themes, that the panel with every card fits 320 × 600 px without a
-clipped control and that the welcome page never scrolls sideways, with no network request.
+clipped control and that the welcome page never scrolls sideways, with no network request; and,
+with the real worker woken before the relay's replay, that a stored playing desktop hides a playing
+tab and outranks a remembered SoundCloud source, the link states, Tab order and Enter on Skip track.
 `tests/test_webext_allowlist.py` pins the pages' exact external links, keeps fonts, styles and
-scripts local, and checks that every locale has English's keys and placeholders and that the
-desktop's job names are translated. The Chromium fixtures
+scripts local, and checks that every locale has English's keys and placeholders and that every job
+name and stage the desktop sends (literals in either quote style anywhere in `dj_digger/`, and the
+collection stages) has a readable label in every locale, English words unchanged in English. The Chromium fixtures
 exercise `dom.js`, including the consent-button selector in Polish and English.
 The extension's `selftest.html` also runs synthetic DOM cases in a browser.
 Unavailable Hypeddit fixtures are skipped, not passed. The current

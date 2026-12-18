@@ -213,7 +213,31 @@
   "message": "Скачивание гейтов в фоне"
  },
  "job_unshare": {
+  "message": "Проверка репостов"
+ },
+ "job_unshare_read": {
+  "message": "Проверка ваших репостов"
+ },
+ "job_unshare_review": {
+  "message": "Ожидание вашего выбора"
+ },
+ "job_unshare_remove": {
   "message": "Удаление репостов"
+ },
+ "job_unshare_open": {
+  "message": "Открытие репостов в браузере"
+ },
+ "job_store_search": {
+  "message": "Поиск в магазинах"
+ },
+ "job_checking": {
+  "message": "Проверка файлов"
+ },
+ "job_writing": {
+  "message": "Запись файлов"
+ },
+ "job_sign_out": {
+  "message": "Выйти из аккаунта"
  },
  "links_label": {
   "message": "dj-digger в сети"

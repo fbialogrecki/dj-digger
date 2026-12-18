@@ -338,6 +338,27 @@ async function open({ player, missing = false, status, replies = {}, approval = 
   assert.equal(p.$("jobLabel").textContent, "Fetching tracks");
   assert.equal(p.$("jobCount").textContent, `Tracks: ${max.toLocaleString("en")} / ${max.toLocaleString("en")}`);
   assert.equal(p.$("jobPercent").textContent, "100%");
+  // Machine keys are put into words, in every language; an unknown key never shows, the job's name stands in.
+  const stage = (name, stage, more = {}) => ({ busy: true, state: "running", name, stage, label: stage || name, done: 2, total: 9,
+    unit: "links", cancellable: true, ...more });
+  p = await job(stage("unshare", "unshare_open"));
+  assert.equal(p.$("jobLabel").textContent, "Opening reposts in the browser");
+  assert.equal(p.$("jobCount").textContent, "Links: 2 / 9");
+  p = await job(stage("unshare", ""));
+  assert.equal(p.$("jobLabel").textContent, "Repost review");
+  p = await job(stage("Exporting audio", "writing", { unit: "files" }));
+  assert.equal(p.$("jobLabel").textContent, "Writing files");
+  p = await job(stage("store_search", "store_search", { unit: "items" }));
+  assert.equal(p.$("jobLabel").textContent, "Searching stores");
+  p = await job(stage("unshare", "unshare_someday"));
+  assert.equal(p.$("jobLabel").textContent, "Repost review", "an unknown stage key falls back to the name");
+  p = await job(stage("future_job", "future_stage"));
+  assert.equal(p.$("jobLabel").textContent, "Working…", "no machine key on screen");
+  p = await open({ player: { ...PLAYER, jobs: stage("unshare", "unshare_read") }, lang: "ru" });
+  assert.equal(p.$("jobLabel").textContent, "Проверка ваших репостов");
+  p = await open({ player: { ...PLAYER, jobs: stage("Exporting audio", "checking", { unit: "files" }) }, lang: "de" });
+  assert.equal(p.$("jobLabel").textContent, "Dateien werden geprüft");
+  assert.equal(p.$("jobCount").textContent, "Dateien: 2 / 9");
   // An older app: four fields, its own label, always cancellable.
   p = await job({ busy: true, label: "Importing 2/5", done: 2, total: 5 });
   assert.equal(p.$("jobLabel").textContent, "Importing 2/5");

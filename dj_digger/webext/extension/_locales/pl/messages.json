@@ -213,7 +213,31 @@
   "message": "Pobieranie z bramek w tle"
  },
  "job_unshare": {
+  "message": "Przegląd repostów"
+ },
+ "job_unshare_read": {
+  "message": "Sprawdzanie Twoich repostów"
+ },
+ "job_unshare_review": {
+  "message": "Czekanie na Twój wybór"
+ },
+ "job_unshare_remove": {
   "message": "Usuwanie repostów"
+ },
+ "job_unshare_open": {
+  "message": "Otwieranie repostów w przeglądarce"
+ },
+ "job_store_search": {
+  "message": "Wyszukiwanie w sklepach"
+ },
+ "job_checking": {
+  "message": "Sprawdzanie plików"
+ },
+ "job_writing": {
+  "message": "Zapisywanie plików"
+ },
+ "job_sign_out": {
+  "message": "Wyloguj"
  },
  "links_label": {
   "message": "dj-digger w sieci"

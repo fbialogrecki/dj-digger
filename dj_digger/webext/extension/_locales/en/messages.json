@@ -213,7 +213,31 @@
   "message": "Downloading gates in the background"
  },
  "job_unshare": {
+  "message": "Repost review"
+ },
+ "job_unshare_read": {
+  "message": "Checking your reposts"
+ },
+ "job_unshare_review": {
+  "message": "Waiting for your choice"
+ },
+ "job_unshare_remove": {
   "message": "Removing reposts"
+ },
+ "job_unshare_open": {
+  "message": "Opening reposts in the browser"
+ },
+ "job_store_search": {
+  "message": "Searching stores"
+ },
+ "job_checking": {
+  "message": "Checking files"
+ },
+ "job_writing": {
+  "message": "Writing files"
+ },
+ "job_sign_out": {
+  "message": "Sign out"
  },
  "links_label": {
   "message": "dj-digger online"
