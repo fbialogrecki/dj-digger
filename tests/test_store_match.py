@@ -42,3 +42,25 @@ def test_promo_cannot_hide_a_version_or_supply_an_unknown_one():
     track.title = "Orbit"
     track.version = "Unknown"
     assert match_search(track, [Candidate("beatport", item.url, "Orbit", "Supra", "Unknown")])[0] == "choose"
+
+
+def test_ambiguous_credit_and_version_are_suggestions_only():
+    for artist, other, version, mix in (
+        ("Mira", "Mira", "TBD", "TBD"),
+        ("Mira", "Mira", "null", "Null"),
+        ("Mira", "Mira", "R+X Remix", "R.X Remix"),
+        ("Mira + Alba", "Mira / Alba", "Dub", "Dub"),
+    ):
+        track = Track("Orbit", "", artist=artist, version=version)
+        item = Candidate("beatport", "https://www.beatport.com/track/orbit/1", "Orbit", other, mix)
+        assert match_search(track, [item])[0] == "choose"
+
+
+def test_pure_promotional_tag_and_artist_list_separators_are_still_compatible():
+    track = Track("Orbit [Free DL]", "", artist="Mira & Alba", version="Original Mix [Out Now]")
+    item = Candidate("beatport", "https://www.beatport.com/track/orbit/1", "Orbit", "Mira, Alba", "Original")
+    assert match_search(track, [item])[0] == "certain"
+    track.title = "Orbit (R+X Remix)"
+    track.version = ""
+    item = Candidate("beatport", item.url, "Orbit [R.X Remix]", item.artist)
+    assert match_search(track, [item])[0] == "choose"

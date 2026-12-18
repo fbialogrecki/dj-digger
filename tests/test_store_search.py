@@ -292,3 +292,23 @@ def test_nonempty_overlay_reads_key_once_across_stores(track, monkeypatch):
     service.apply_decisions([track], {(key, "bandcamp"): service.Result(key, "bandcamp", "none")})
     assert reads == [track]
     assert track.store_saved and track.store_links == ()
+
+
+@pytest.mark.parametrize("source, version, product, mix", [
+    ("Orbit [Free DL - Extended]", "Original Mix", "Orbit", "Original Mix"),
+    ("Orbit [Premiere: Vocal]", "Instrumental", "Orbit", "Instrumental"),
+    ("Orbit", "Extended Mix", "Orbit [OUT NOW - Original]", "Extended Mix"),
+    ("Orbit", "Original Mix [Free DL - Radio Edit]", "Orbit", "Original Mix"),
+    ("Orbit", "Jade Remix", "Orbit", "Jade Remix [PREMIERE - Iko Dub]"),
+    ("Orbit [Free DL feat. Jade]", "Original Mix", "Orbit [Free DL feat. Iko]", "Original Mix"),
+])
+def test_mixed_promo_is_not_proof_in_html_or_saved_results(
+    db, browser, track, source, version, product, mix
+):
+    track.title, track.version = source, version
+    item = service.Candidate("beatport", BP, product, "Supra", mix)
+    db.save_store_decision(track.key, "beatport", "certain", [asdict(item)], 1)
+    browser.pages = [(200, BEATPORT.replace("Orbit", product).replace("Original Mix", mix))]
+    result = service._lookup(Tab(browser), "beatport", track, Event(), "extended", None)
+    assert result.status != "certain"
+    assert not service.decisions(db, [track])

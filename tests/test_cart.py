@@ -2048,3 +2048,32 @@ def test_cart_batch_logs_one_correlated_result(monkeypatch, caplog, phase):
         assert "type=ValueError" in ends[0]
     if phase in {"preflight-only", "finished"}:
         assert "failed=1" in ends[0]
+
+
+@pytest.mark.parametrize("source, title", [
+    ("Signal [Free DL - Extended]", "Signal"),
+    ("Signal", "Signal [OUT NOW - Original]"),
+    ("Signal [Premiere: Vocal]", "Signal"),
+    ("Signal [Free DL feat. Ella]", "Signal [Free DL feat. Isa]"),
+])
+def test_release_match_does_not_discard_credits_inside_promo_tags(source, title):
+    with pytest.raises((cart_models.UnsafeMatch, cart_models.ProductUnavailable)):
+        store_match.match_release_product(track(source), [product(title)])
+
+
+def test_release_preference_does_not_override_a_mixed_promo_tag():
+    url = "https://artist.bandcamp.com/album/signal"
+    original = replace(product("Signal (Original Mix)"), release_member=True)
+    with pytest.raises(cart_models.UnsafeMatch):
+        store_match._release_choice(track("Signal [Free DL - Extended]"), [original], "original", url, url)
+
+
+def test_release_preference_requires_consistent_separate_version_fields():
+    url = "https://artist.bandcamp.com/album/signal"
+    original = replace(product("Signal (Original Mix)"), release_member=True)
+    with pytest.raises(cart_models.UnsafeMatch):
+        store_match._release_choice(replace(track("Signal"), version="Extended Mix"),
+                                    [original], "original", url, url)
+    with pytest.raises(cart_models.UnsafeMatch):
+        store_match._release_choice(track("Signal"), [replace(original, mix="Extended Mix")],
+                                    "extended", url, url)

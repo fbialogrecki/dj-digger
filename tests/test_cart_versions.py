@@ -626,3 +626,39 @@ def test_bandcamp_reconciliation_checks_account_product_id_and_exact_row_without
         assert shop.clicked == []
 
     asyncio.run(check())
+
+
+def test_csv_version_reaches_preflight_on_exact_track_and_linked_release(shop):
+    request = replace(track("Signal (Extended Mix)", artist="Test Artist"),
+                      provider="spotify", id=None, provider_track_id="0123456789abcdefghijAB",
+                      version="Extended Mix")
+    for url in (shop.tracks[1], shop.release):
+        item = asyncio.run(bandcamp._resolve_cart_item_async(
+            ReleasePage(shop), request, shop.store, url, asyncio.Event()
+        ))
+        assert (item.product_url, item.product_id) == (shop.tracks[1], "100002")
+    assert not shop.added_ids
+
+
+@pytest.mark.parametrize("shop", ["bandcamp"], indirect=True)
+def test_csv_version_autocomplete_confirms_on_track_page_only(shop, monkeypatch):
+    from dj_digger.cart_models import StoreProduct
+    from dj_digger.store_match import match_release_product
+
+    request = replace(track("Signal (Extended Mix)", artist="Test Artist"),
+                      provider="spotify", id=None, provider_track_id="0123456789abcdefghijAB",
+                      version="Extended Mix")
+    hit = StoreProduct("bandcamp", shop.tracks[1], "", request.title, request.artist)
+    with pytest.raises(UnsafeMatch):
+        match_release_product(request, [hit])
+
+    async def autocomplete(_page, _track, _cancel):
+        return [hit], []
+
+    monkeypatch.setattr(bandcamp, "_bandcamp_search_candidates_async", autocomplete)
+    gone = f"{shop.base}/album/gone"
+    item = asyncio.run(bandcamp._resolve_cart_item_async(
+        ReleasePage(shop), request, shop.store, gone, asyncio.Event()
+    ))
+    assert (item.product_url, item.product_id) == (shop.tracks[1], "100002")
+    assert shop.visited == [gone, shop.tracks[1], bandcamp.BANDCAMP_CART_URL] and not shop.added_ids
