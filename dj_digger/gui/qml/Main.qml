@@ -3017,7 +3017,7 @@ ApplicationWindow {
                         Rectangle {
                             objectName: "playingTint"
                             visible: cell.playing; anchors.fill: parent; color: root.accent
-                            // Light: kept faint so it never reads as the selection colour. Dark: muted words keep 4.5:1 on it.
+                            // Kept faint in the light theme so it never reads as the selection colour, and in the dark one so muted words keep 4.5:1 on it.
                             opacity: desktop.playing ? (root.dark ? .18 : .09) : (root.dark ? .08 : .04)
                         }
                         Rectangle {

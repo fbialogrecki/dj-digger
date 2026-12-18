@@ -17,7 +17,7 @@ PLURAL_FORMS = {'pl': 3, 'ru': 3}
 QS_TR = re.compile(r'qsTr\(\s*"((?:[^"\\]|\\.)*)"')
 # self.tr('...') in the bridge, including literals continued over several lines.
 SELF_TR = re.compile(r"self\.tr\(\s*((?:'(?:[^'\\]|\\.)*'\s*)+)")
-# MediaError('...') or MediaError("...") with a literal message; f-strings carry their own values.
+# MediaError('...') or MediaError("...") with a literal message. F-strings carry their own values.
 MEDIA_ERROR = re.compile(r"""MediaError\(\s*(?:'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)")\s*[,)]""")
 
 
