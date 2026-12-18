@@ -3631,7 +3631,7 @@ on its own.
 from the same folder: every file except `selftest.html`/`selftest.js`, sorted entries
 with fixed timestamps, and a per-browser `manifest.json` without `key` (the Chrome
 one also without `browser_specific_settings` and `background.scripts`, the Firefox
-one without `background.service_worker`), otherwise unchanged. The listing,
+one without `background.service_worker` or the Chromium-only `offscreen` permission), otherwise unchanged. The listing,
 permission justifications and data disclosures live in `CHROMEWEBSTORE.md`, the
 extension's privacy policy in `PRIVACY.md`.
 
