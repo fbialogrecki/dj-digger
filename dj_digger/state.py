@@ -37,6 +37,10 @@ class Decision:
     previous: "Decision | None" = field(default=None, compare=False)
     origin: UndoScope | None = field(default=None, compare=False)
 
+    @property
+    def resolved_scope(self):
+        return self.origin.scope if self.origin else self.scope
+
 
 @dataclass(frozen=True)
 class FileMatch:
@@ -91,10 +95,11 @@ class TrackState:
         return NEW if scope and status == SKIP else status
 
     def _decision(self, key, scope):
-        scope = self.db.scope_for(scope)
+        origin = self.db.undo_scope(scope) if scope and not scope.startswith("csv:") else None
+        scope = origin.scope if origin and origin.scope else scope
         skipped = self.db.is_skipped(scope, key)
         return Decision(key, scope, self._statuses.get(key, NEW), self._files.get(key),
-                        key in self._manual, skipped, self._revisions.get(key, 0))
+                        key in self._manual, skipped, self._revisions.get(key, 0), origin=origin)
 
     def _commit(self, decisions, *, expected_crate=None):
         if decisions and not self.db.apply_decisions(decisions, expected_crate=expected_crate):
@@ -141,7 +146,7 @@ class TrackState:
                 decisions.append(replace(item, previous=current))
             return self._commit(decisions, expected_crate=expected_crate)
 
-    def reset_global(self, keys, scope="", *, detach=False):
+    def reset_global(self, keys, scope="", *, detach=False, expected_crate=None):
         with self._lock:
             self._load()
             decisions = []
@@ -149,16 +154,16 @@ class TrackState:
                 current = self._decision(key, scope)
                 decisions.append(replace(current, status=NEW, path=None if detach else current.path,
                                          manual=current.manual and not detach, previous=current))
-            return self._commit(decisions)
+            return self._commit(decisions, expected_crate=expected_crate)
 
-    def detach(self, keys, scope=""):
+    def detach(self, keys, scope="", *, expected_crate=None):
         with self._lock:
             self._load()
             decisions = []
             for key in dict.fromkeys(keys):
                 current = self._decision(key, scope)
                 decisions.append(replace(current, path=None, manual=False, previous=current))
-            return self._commit(decisions)
+            return self._commit(decisions, expected_crate=expected_crate)
 
     def undo(self, decisions):
         """Compare the committed values, allowing stacked undo without rewinding scan revisions."""
@@ -166,14 +171,18 @@ class TrackState:
             self._load()
             restored = []
             for item in decisions:
-                current = self._decision(item.key, item.scope)
                 before = item.previous
-                if before is None:
+                scope = item.resolved_scope
+                if before is None or scope is None:
                     continue
+                if scope != item.scope:
+                    before = replace(before, scope=scope)
+                    item = replace(item, scope=scope)
+                current = self._decision(item.key, scope)
                 if replace(item, skipped=before.skipped) == before:
                     # An unrelated global mark in B cannot prevent undoing a skip in A.
                     if current.skipped == item.skipped:
-                        restored.append(replace(current, skipped=before.skipped))
+                        restored.append(replace(current, skipped=before.skipped, origin=item.origin))
                 elif current == item:
                     restored.append(before)
             return self._commit(restored)

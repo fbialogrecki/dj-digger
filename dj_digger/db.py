@@ -28,6 +28,7 @@ def _csv_digest(record):
 @dataclass
 class UndoScope:
     """Shared only by live undo records. Never retain deleted playlist contents."""
+    scope: str | None
     csv_digest: bytes | None = None
 
 
@@ -110,7 +111,8 @@ class Database:
 
     def undo_scope(self, scope):
         with self._generation_lock:
-            return self._undo_scopes.setdefault(scope, UndoScope())
+            scope = self.scope_for(scope)
+            return self._undo_scopes.setdefault(scope, UndoScope(scope))
 
     def is_skipped(self, scope, key):
         return (self.scope_for(scope), key) in self._skips
@@ -129,7 +131,11 @@ class Database:
         scope = self._alias_scope(alias)
         for key in keys:
             self._skips.add((scope, key))
-        self._scopes[source] = scope
+        with self._generation_lock:
+            self._scopes[source] = scope
+            if origin := self._undo_scopes.pop(source, None):
+                # Pin legacy URL decisions to the first resolved ID, even after deletion.
+                origin.scope = scope
         for key in keys:
             self._skips.discard((source, key))
 
@@ -222,8 +228,10 @@ class Database:
                 source, generation = expected_crate
                 if self.crate_generation(source) != generation:
                     return False
+            if any(item.resolved_scope is None for item in decisions):
+                return False
             for item in decisions:
-                scope = self.scope_for(item.scope)
+                scope = item.resolved_scope
                 if not item.previous or (item.status, item.path, item.manual) != (
                         item.previous.status, item.previous.path, item.previous.manual):
                     self.set_track_state(item.key, item.status, item.path)
@@ -246,7 +254,7 @@ class Database:
                                 AND NOT EXISTS (SELECT 1 FROM playlist_skips WHERE scope=?)""", (scope, scope))
 
         for item in decisions:
-            pair = (self.scope_for(item.scope), item.key)
+            pair = (item.resolved_scope, item.key)
             if item.skipped:
                 self._skips.add(pair)
             else:
@@ -637,6 +645,10 @@ class Database:
         with self._generation_lock:
             for source in sources:
                 self._scopes.pop(source, None)
+                if not source.startswith(("csv:", "local-playlist:", "sc-snapshot:")):
+                    if origin := self._undo_scopes.pop(source, None):
+                        # No provider ID was established before deletion. A reused URL is ambiguous.
+                        origin.scope = None
                 self._generations[source] = uuid4().hex
         return True
 
