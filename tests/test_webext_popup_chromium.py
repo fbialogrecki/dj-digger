@@ -321,8 +321,8 @@ def test_the_desktop_wins_and_the_panel_works_from_the_keyboard_with_the_real_wo
                      "prev", "toggle", "next", "skipTrack", "cancel"], order
     assert refused == {"notice": en["skip_failed"]["message"], "held": "true", "focus": "skipTrack"}
     assert again == "skipTrack"
-    # Skip track went away under the focus: Next, the control before it, keeps the keyboard in the panel.
-    assert paused == {"title": "Tab Track", "name": "SoundCloud", "skip": True, "tab": "Tab Track", "focus": "next"}
+    # Skip track went away under the focus: the seek bar, which a stray Enter leaves alone, keeps the keyboard.
+    assert paused == {"title": "Tab Track", "name": "SoundCloud", "skip": True, "tab": "Tab Track", "focus": "seek"}
     # Closed, not installed (with the download offer), no link (its reason on hover); the tab plays on, no Skip track.
     assert gone == [["soundcloud", True, False, ""], ["soundcloud", True, True, ""], ["soundcloud", True, False, "relay gone"]]
     assert browser.requests == []
@@ -432,15 +432,22 @@ def test_the_focus_ring_stands_out_on_the_panel_and_its_cards(extension, dark, p
 
 def test_the_focus_stays_in_the_panel_when_its_control_goes_away(extension):
     """A focused control the app's state hides (a finished job's Cancel, answered gates, Skip track at the
-    queue's end) hands the keyboard to its nearest control in reading order, never to the page."""
+    queue's end) hands the keyboard to the seek bar, never to the page: a held or second Enter or Space
+    meant for the control that went neither skips, cancels, answers the gates nor changes the track."""
     browser, worker, identifier = extension
     state = dict(PLAYER, colors=["#b8286a", "#3a5fd6", "#ff2fa8", "#1e9bff"], dark=True, needs=3)
     def store(**changes):
         browser.evaluate(worker, f"djdTestSet({{djdPlayer: {json.dumps(dict(state, at=time.time(), **changes))},"
                                  " djdStatus: {connected: true}}).then(() => true)")
     store()
-    target, page = open_page(browser, f"chrome-extension://{identifier}/popup.html", "en", True, 320, 600)
+    record = """const djdSend = chrome.runtime.sendMessage.bind(chrome.runtime); globalThis.djdSent = [];
+      chrome.runtime.sendMessage = (m) => (["browser-playing", "page"].includes(m?.op) || djdSent.push(m.op), djdSend(m));"""
+    target, page = open_page(browser, f"chrome-extension://{identifier}/popup.html", "en", True, 320, 600, record)
     focus = lambda: browser.evaluate(page, "document.activeElement.id || document.activeElement.tagName")  # noqa: E731
+    def press(name, code, text, held=False):
+        for kind in ("rawKeyDown", "char", "rawKeyDown", "char", "keyUp") if held else ("rawKeyDown", "char", "keyUp"):
+            browser.command("Input.dispatchKeyEvent", page, type=kind, key=name, code=code, windowsVirtualKeyCode=ord(text) if text == " " else 13,
+                            autoRepeat=held and kind != "keyUp", **({"text": text} if kind == "char" else {}))
     try:
         browser.wait(page, "!document.getElementById('job').hidden && !document.getElementById('gates').hidden", "the cards never showed")
         browser.command("Page.bringToFront", page)
@@ -448,6 +455,11 @@ def test_the_focus_stays_in_the_panel_when_its_control_goes_away(extension):
         store(jobs=dict(PLAYER["jobs"], busy=False, state="finished"))
         browser.wait(page, "document.getElementById('job').hidden", "the job never ended")
         after_job = focus()
+        press("Enter", "Enter", "\r", held=True)
+        press("Enter", "Enter", "\r")
+        press(" ", "Space", " ")
+        time.sleep(.3)
+        stray = browser.evaluate(page, "djdSent")
         tab_to(browser, page, "gatesSkip")
         store(jobs=dict(PLAYER["jobs"], busy=False, state="finished"), needs=0)
         browser.wait(page, "document.getElementById('gates').hidden", "the gates never went")
@@ -458,7 +470,8 @@ def test_the_focus_stays_in_the_panel_when_its_control_goes_away(extension):
         after_skip = focus()
     finally:
         browser.command("Target.closeTarget", targetId=target)
-    assert (after_job, after_gates, after_skip) == ("skipTrack", "record", "next")
+    assert stray == []
+    assert (after_job, after_gates, after_skip) == ("seek", "seek", "seek")
     assert browser.requests == []
 
 
@@ -503,16 +516,21 @@ def test_every_job_and_stage_name_reads_whole_beside_cancel(extension, lang):
     state = dict(PLAYER, colors=["#b8286a", "#3a5fd6", "#ff2fa8", "#1e9bff"], dark=True, at=time.time())
     browser.evaluate(worker, f"djdTestSet({{djdPlayer: {json.dumps(state)}, djdStatus: {{connected: true}}}}).then(() => true)")
     target, page = open_page(browser, f"chrome-extension://{identifier}/popup.html", lang, True, 320, 600)
+    measure = f"""[document.getElementById("panel").dataset.size, {json.dumps(names)}.filter((text) => {{
+      const e = document.getElementById("jobLabel");
+      e.textContent = text;
+      return e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1;
+    }})]"""
     try:
         browser.wait(page, "!document.getElementById('job').hidden", "the job never showed")
-        cut = browser.evaluate(page, f"""{json.dumps(names)}.filter((text) => {{
-          const e = document.getElementById("jobLabel");
-          e.textContent = text;
-          return e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1;
-        }})""")
+        crowded = browser.evaluate(page, measure)
+        alone = dict(state, needs=0, skipToken="", at=time.time())
+        browser.evaluate(worker, f"djdTestSet({{djdPlayer: {json.dumps(alone)}}}).then(() => true)")
+        browser.wait(page, "document.getElementById('gates').hidden && document.getElementById('panel').dataset.size !== 'mini'", "the cards never went")
+        roomy = browser.evaluate(page, measure)
     finally:
         browser.command("Target.closeTarget", targetId=target)
-    assert len(names) > 30 and cut == [], cut
+    assert len(names) > 30 and crowded == ["mini", []] and roomy[1] == [], (crowded, roomy)
 
 
 @pytest.mark.parametrize("cards", ["none", "all"])
@@ -551,7 +569,7 @@ def test_the_real_toolbar_panel_fits_a_short_screen(extension, cards):
         browser.wait(page, f"document.readyState === 'complete' && {shown}.every(id => !document.getElementById(id).hidden)",
                      lambda: "cards: " + json.dumps(browser.evaluate(page, "[...document.querySelectorAll('main > *')].filter(e => !e.hidden).map(e => e.id || e.tagName)")))
         time.sleep(1)  # the container settles on its size
-        box = browser.evaluate(page, """({inner: [innerWidth, innerHeight], scroll: document.documentElement.scrollHeight,
+        box = browser.evaluate(page, """({inner: [innerWidth, innerHeight], scroll: document.documentElement.scrollHeight, room,
           size: document.getElementById("panel").dataset.size, screen: screen.availHeight,
           cancel: document.getElementById("cancel").hidden ? 0 : document.getElementById("cancel").getBoundingClientRect().bottom})""")
     finally:
@@ -559,7 +577,7 @@ def test_the_real_toolbar_panel_fits_a_short_screen(extension, cards):
             browser.command("Target.closeTarget", targetId=popup)
         browser.command("Target.closeTarget", targetId=tab)
         browser.pages.clear()
-    assert box["inner"][1] < 600, box  # the short container is what this checks
+    assert box["inner"][1] < 600 and box["inner"][1] <= box["room"] < 600, box  # the short container, learned
     assert box["scroll"] <= box["inner"][1] + 1 and box["inner"][0] == 320, box  # no scroll bar; 1 px of rounding
     assert box["cancel"] <= box["inner"][1], box
     assert browser.requests == []

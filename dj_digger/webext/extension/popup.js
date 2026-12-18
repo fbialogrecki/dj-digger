@@ -191,18 +191,17 @@ function fit() {
 // resize that still leaves the page taller than its window has met that limit. Only ever lowered, since a
 // smaller panel shrinks the container too; past the tightest size the page scrolls, never clips.
 addEventListener("resize", () => {
-  if (innerHeight > 0 && innerHeight < room && document.documentElement.scrollHeight > innerHeight + 1) {
+  if (innerHeight > 0 && innerHeight < room && $("panel").getBoundingClientRect().height > innerHeight + 1) {
     room = innerHeight;
     render(state);
   }
 });
-// A focused control this render hid (a finished job's Cancel, answered gates, Skip track at the queue's end)
-// hands the keyboard to its nearest usable control in reading order, never to the page.
+// A focused control this render hid or disabled (a finished job's Cancel, answered gates, Skip track at the
+// queue's end, an import on its way) hands the keyboard to the seek bar, whose Enter and Space do nothing, so
+// a key meant for the control that went changes nothing; with nothing to seek, to the record.
 function keepFocus(was) {
-  if (!$("panel").contains(was) || was.getClientRects().length) return;
-  const all = [...$("panel").querySelectorAll("button, input")], at = all.indexOf(was);
-  const usable = (el) => !el.disabled && el.getClientRects().length > 0;
-  (all.slice(0, at).reverse().find(usable) ?? all.slice(at + 1).find(usable))?.focus();
+  if (!$("panel").contains(was) || (!was.disabled && was.getClientRects().length)) return;
+  ($("seek").disabled ? $("record") : $("seek")).focus();
 }
 
 let drawn = "";

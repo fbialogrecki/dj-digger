@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-04 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->4503<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->4504<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -86,35 +86,35 @@ text is never promoted into the map.
 | 9.1 | ↳ SoundCloud authentication | 2553–2596 |
 | 9.2 | ↳ Gate action consent | 2597–2627 |
 | 9.3 | ↳ YouTube desktop authorization | 2628–2644 |
-| 10 | External integrations | 2645–3620 |
+| 10 | External integrations | 2645–3621 |
 | 10.1 | ↳ SoundCloud API and media | 2647–2719 |
 | 10.2 | ↳ Link hubs and download gates | 2720–2932 |
 | 10.2 · block | ↳ ↳ Hypeddit | 2734–2847 |
 | 10.2 · block | ↳ ↳ ToneDen | 2849–2913 |
 | 10.2 · block | ↳ ↳ Other resolvers | 2915–2924 |
 | 10.2 · block | ↳ ↳ Network-write boundary | 2926–2932 |
-| 10.3 | ↳ Browsers and clipboard | 2933–3477 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3478–3579 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 3580–3620 |
-| 11 | Security requirements and threat model | 3621–3901 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3623–3641 |
-| 11.2 | ↳ Secret and personal-data handling | 3642–3660 |
-| 11.3 | ↳ File and mutation safety | 3661–3688 |
-| 11.4 | ↳ Browser-extension trust boundary | 3689–3901 |
-| 12 | Privacy, lifecycle, and retention | 3902–4029 |
-| 12.1 | ↳ Data stored locally | 3904–3962 |
-| 12.2 | ↳ Data sent to third parties | 3963–4006 |
-| 12.3 | ↳ User-controlled deletion | 4007–4029 |
-| 13 | Failure behavior and current limitations | 4030–4224 |
-| 13.1 | ↳ Error isolation and reporting | 4032–4059 |
-| 13.2 | ↳ Confirmed limitations | 4060–4224 |
-| 14 | Verification, CI, and release | 4225–4464 |
-| 14.1 | ↳ Offline and live test suites | 4227–4304 |
-| 14.2 | ↳ Continuous integration and publishing | 4305–4447 |
-| 14.3 | ↳ Specification-map verification | 4448–4464 |
-| 15 | References | 4465–4503 |
-| 15.1 | ↳ Primary implementation evidence | 4467–4488 |
-| 15.2 | ↳ User and historical documentation | 4489–4503 |
+| 10.3 | ↳ Browsers and clipboard | 2933–3478 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3479–3580 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 3581–3621 |
+| 11 | Security requirements and threat model | 3622–3902 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3624–3642 |
+| 11.2 | ↳ Secret and personal-data handling | 3643–3661 |
+| 11.3 | ↳ File and mutation safety | 3662–3689 |
+| 11.4 | ↳ Browser-extension trust boundary | 3690–3902 |
+| 12 | Privacy, lifecycle, and retention | 3903–4030 |
+| 12.1 | ↳ Data stored locally | 3905–3963 |
+| 12.2 | ↳ Data sent to third parties | 3964–4007 |
+| 12.3 | ↳ User-controlled deletion | 4008–4030 |
+| 13 | Failure behavior and current limitations | 4031–4225 |
+| 13.1 | ↳ Error isolation and reporting | 4033–4060 |
+| 13.2 | ↳ Confirmed limitations | 4061–4225 |
+| 14 | Verification, CI, and release | 4226–4465 |
+| 14.1 | ↳ Offline and live test suites | 4228–4305 |
+| 14.2 | ↳ Continuous integration and publishing | 4306–4448 |
+| 14.3 | ↳ Specification-map verification | 4449–4465 |
+| 15 | References | 4466–4504 |
+| 15.1 | ↳ Primary implementation evidence | 4468–4489 |
+| 15.2 | ↳ User and historical documentation | 4490–4504 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -3094,9 +3094,10 @@ lowered). The record steps from 288 to 200 px, then to a 72 px thumbnail beside 
 title with tighter rows, then to 48 px with the tightest rows and a 44 px play button,
 whichever first fits the visible cards; past that the panel scrolls, never clips.
 Keyboard focus rings take the theme's text colour, never the app's pair. A focused
-control that a new state hides (a finished job's Cancel, answered gates, Skip track at
-the end of the queue) hands the focus to the nearest usable control before it in
-reading order, else after it, never to the page. `needs` > 0 shows "Gates waiting
+control that a new state hides or disables (a finished job's Cancel, answered gates,
+Skip track at the end of the queue, an import on its way) hands the focus to the seek
+bar, whose Enter and Space do nothing, so a held or repeated key meant for it changes
+nothing; with nothing to seek, to the record. `needs` > 0 shows "Gates waiting
 for you: N" with Open them / Skip them and is the action's badge text (in the pair's neon foot colour; cleared at 0 and when the app is
 gone). The record is a native button (`#record`, keyboard Enter/Space, focus ring)
 named and titled "Open dj-digger" while the desktop is closed and "Show dj-digger"
