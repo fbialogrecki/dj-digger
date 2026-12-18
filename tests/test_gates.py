@@ -2119,14 +2119,12 @@ def test_browser_cancellation_keeps_completed_files_and_real_errors_only(tmp_pat
     with pytest.raises(Cancelled):
         adapter.download_hypeddit_in_browser(*items[0], tmp_path, cancel)
 
-    watch = adapter._TabWatch({track.key: (track, url) for track, url in items}, tmp_path, cancel, {})
+    watch = adapter._TabWatch({track.key: (track, url) for track, url in items}, tmp_path, cancel, {}, social=False)
     finished = tmp_path / 'complete.wav'
     finished.write_bytes(b'audio')
     watch.completed['1'] = finished
     watch.failures['2'] = adapter.GateDownloadError('real failure')
-    stopped = adapter._await_downloads(SimpleNamespace(pages=[]), [], watch, None,
-                                      social=False, email=None, name=None,
-                                      attended=False, time_limit=1)
+    stopped = adapter._await_downloads(SimpleNamespace(pages=[]), [], watch, time_limit=1)
     result = watch.result(stopped)
     assert result.cancelled
     assert result.completed == (('1', finished),)
@@ -2391,3 +2389,38 @@ def test_a_smart_link_that_lands_on_a_hypeddit_gate_gives_up_that_gate():
     inspection = inspect_link_page("https://smarturl.it/starry", session)
     assert inspection.keep_original is True and inspection.recognized is True
     assert inspection.gate_urls == (gate,)
+
+
+@pytest.mark.parametrize('change', ['none', 'consent', 'email', 'name'])
+def test_browser_default_profile_is_loaded_once_and_rechecked_after_fill(tmp_path, monkeypatch, change):
+    profile = _Profile("dj@example.com")
+    loaded = []
+
+    def config():
+        loaded.append(profile)
+        return profile
+
+    class Page(_GatePage):
+        def fill(self, selector, value):
+            super().fill(selector, value)
+            if selector == gate_browser.GATE_EMAIL_INPUT:
+                if change == 'consent':
+                    profile.gate_social_actions = False
+                elif change == 'email':
+                    profile.user_email = 'other@example.com'
+                elif change == 'name':
+                    profile.user_name = 'Other'
+
+    monkeypatch.setattr(gates, 'AppConfig', config)
+    launches = _gate_browser(monkeypatch, lambda ctx: Page(ctx, steps=('email', 'dw'), asks_name=True))
+    result = gate_browser.download_hypeddit_batch_in_browser([(_track(), _GATE)], tmp_path, None, config=None)
+    page = launches[0][1].pages[0]
+    assert (page.name, page.email) == ('DJ Seven', 'dj@example.com')
+    clicks = [selector for _, selector in page.clicked]
+    if change == 'none':
+        assert result.completed and clicks.count(gate_browser.GATE_EMAIL_SUBMIT) == 1
+    else:
+        expected = gate_models.GateSocialActionsDisabled if change == 'consent' else gate_models.GateProfileRequired
+        assert isinstance(result.failures[0][1], expected)
+        assert gate_browser.GATE_EMAIL_SUBMIT not in clicks
+    assert len(launches) == 1 and loaded == [profile]
