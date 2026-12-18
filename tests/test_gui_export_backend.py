@@ -156,3 +156,30 @@ def test_whole_folder_applies_skip_and_filter(desktop):
     report = json.loads((audio.parents[1] / 'out' / 'music' / 'dj-digger-report.json').read_text())
     assert report['summary']['skipped'] == report['summary']['copied'] == 1
     assert report['results'][0]['source'] == str(audio)
+
+
+def test_analysis_range_reapplies_active_filter_and_matches_folder_export(desktop):
+    from dj_digger.gui.model import TrackModel
+    from dj_digger.media import signature
+
+    worker, events, path = desktop
+    local = worker.local.register(path)
+    db = worker.services.state.db
+    db.update_media_metadata(local.local_id, signature(path), {'duration': 1, 'tags': {'bpm': '64'}})
+    db.save_analysis(local.local_id, signature(path), 'test', {'bpm': 64})
+
+    def selected():
+        return worker.export_paths(path.parent, {'bpm': (125, 130)}, {'recursive': False}, None)[0]
+
+    worker.submit('folder', {'path': str(path.parent)})
+    model = TrackModel()
+    model.replace(wait_event(events, 'view')['rows'])
+    model.filter('', {'bpmMin': 125, 'bpmMax': 130})
+    assert not model.visible and selected() == ()
+    assert worker.services.accounts.save_preferences({'analysis_bpm_min': 110})
+    worker.loop.call_soon_threadsafe(worker.refresh_analysis_values)
+    model.update_rows(wait_event(events, 'rows')['rows'])
+    assert [row['bpm'] for row in model.visible] == [128]
+    assert selected() == (path,)
+    db.set_media_manual(local.local_id, {'bpm': 64})
+    assert selected() == ()

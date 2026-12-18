@@ -24,7 +24,7 @@ from ..media import MediaError
 from ..models import GOT, NEW, SKIP, Cancelled, Crate, check_cancelled, is_cancelled
 from ..paths import playlist_download_directory
 from ..services.collection import DigOptions
-from ..services.local_library import LocalLibrary, media_tracks
+from ..services.local_library import LocalLibrary, media_tracks, resolved_bpm
 from ..services.opening import soundcloud_track_url
 from ..services.operations import OperationBusy
 from ..services.playback import PlaybackQueue
@@ -151,6 +151,7 @@ class Backend(ProviderImports, StoreSearch):
         # the details last shown, the small cover for the loaded key, and what was last queued.
         self.browser_look = {}
         self.now_playing = {}
+        self.now_playing_track = None
         self.browser_artwork = ('', '')
         self.browser_default_art = ''
         self.browser_state = None
@@ -598,11 +599,26 @@ class Backend(ProviderImports, StoreSearch):
                     downloadable=caps.download or bool(acquisition_download_link(track, row.records)),
                     local=bool(track.local_path), path=track.local_path or self.preview_path(track.key))
 
+    def effective_bpm(self, track):
+        return resolved_bpm(track, getattr(self.services, 'config', None))
+
+    def refresh_analysis_values(self):
+        """Reapply saved preferences to in-memory rows and the independent player."""
+        if self.closing:
+            return
+        if self.rows:
+            self.send_rows(self.generation)
+        loaded = self.services.player.loaded
+        if loaded:
+            # A later edit or analysis may have replaced the row since playback began.
+            track = self.now_playing_track
+            self.publish_now_playing(track if track and track.key == loaded.track.key else loaded.track)
+
     def row_value(self, row):
         t = row.track
         classic, camelot = key_names(t.key_signature) or ('', '')
         return dict(key=t.key, position=row.position + 1, title=t.title, artist=t.artist, genre=t.genre_label,
-                    bpm=t.bpm or '', keySignature=t.key_signature, classicKey=classic, camelot=camelot, year=t.release_year or '',
+                    bpm=self.effective_bpm(t) or '', keySignature=t.key_signature, classicKey=classic, camelot=camelot, year=t.release_year or '',
                     label=t.label_name, duration=t.duration, status=self.services.state.get(t.key, self.view_scope()),
                     format=t.audio_format, comment=t.comment,
                     stores=', '.join(row.categories), storeNames=', '.join(row.names), url=t.permalink_url,
@@ -716,8 +732,14 @@ class Backend(ProviderImports, StoreSearch):
         def flush():
             nonlocal last_flush
             if generation == self.generation and pending:
-                patches = {track.key: fields for index, (track, fields) in pending.items()
-                           if index < len(self.rows) and self.rows[index].track is track}
+                # The analysis range may change between probing and this delayed flush.
+                patches = {}
+                for index, track in pending.items():
+                    if index < len(self.rows) and self.rows[index].track is track:
+                        fields = self.row_value(self.rows[index])
+                        patches[track.key] = {k: fields[k] for k in (
+                            'artist', 'genre', 'bpm', 'keySignature', 'classicKey', 'camelot', 'year',
+                            'label', 'duration', 'format', 'comment', 'search')}
                 if patches:
                     self.send('rowPatch', dict(generation=generation, patches=patches), copy=False)
             pending.clear()
@@ -753,10 +775,7 @@ class Backend(ProviderImports, StoreSearch):
                     if row.track is not original or track.local_id != original.local_id:
                         continue  # A newer edit, refresh or replacement owns the row.
                     row.track = track
-                    fields = self.row_value(row)
-                    pending[index] = track, {k: fields[k] for k in (
-                        'artist', 'genre', 'bpm', 'keySignature', 'classicKey', 'camelot', 'year',
-                        'label', 'duration', 'format', 'comment', 'search')}
+                    pending[index] = track
                     if time.monotonic() - last_flush >= .1:
                         if timer:
                             timer.cancel()
@@ -1773,7 +1792,7 @@ class Backend(ProviderImports, StoreSearch):
                 track = tracks[index]
                 if store_filter and store_filter.isdisjoint(Row(0, track, links.categorise(track)).names):
                     continue
-                bpm = track.bpm or 0
+                bpm = self.effective_bpm(track) or 0
                 if ((low and bpm < low) or (high and not 0 < bpm <= high)
                         or keys and (key_names(track.key_signature) or ('', ''))[1] not in keys
                         or genre not in track.genre_label.casefold()):
@@ -2961,9 +2980,10 @@ class Backend(ProviderImports, StoreSearch):
         if not p.loaded:
             return
         t = playback_identity(track or p.loaded.track)
+        self.now_playing_track = t
         classic, camelot = key_names(t.key_signature) or ('', '')
         self.now_playing = dict(key=p.loaded.track.key, artist=t.artist or '', name=t.title or t.label,
-                                bpm=float(t.bpm or 0), classicKey=classic, camelot=camelot)
+                                bpm=float(self.effective_bpm(t) or 0), classicKey=classic, camelot=camelot)
         self.send('nowPlaying', self.now_playing)
         self.publish_browser()
 

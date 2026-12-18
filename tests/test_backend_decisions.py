@@ -271,3 +271,35 @@ def test_folder_confirmation_preserves_an_existing_nonmanual_link(worker, tmp_pa
     run(worker, worker.action_scan_owned(dict(generation=0, keys=['1'], folder=str(tmp_path))))
     run(worker, worker.action_apply_owned(last(worker, 'ownedMatches')))
     assert state.local_file('1') == 'download.wav' and not state.is_manual('1')
+
+
+def test_analysis_preferences_refresh_assigned_player_and_rows(worker, tmp_path, monkeypatch):
+    from dj_digger.config import AppConfig
+    from dj_digger.media import signature
+
+    db = worker.services.state.db
+    config = worker.services.config = AppConfig(tmp_path / 'config.json')
+    path = tmp_path / 'track.wav'
+    path.write_bytes(b'fixture')
+    local = worker.local.register(path)
+    assigned = Track('assigned', '', id=5, bpm=77)
+    worker.services.state.set_local_file(assigned.key, path)
+    worker.record = CrateRecord('A', 'List', [assigned, Track('other', '', id=6, bpm=64)])
+    db.save_crate(worker.record.to_json())
+    worker.rows = [Row(i, t, []) for i, t in enumerate(worker.record.tracks)]
+    worker.services.player.loaded = SimpleNamespace(track=assigned)
+    worker.publish_now_playing()
+    assert last(worker, 'nowPlaying')['bpm'] == 77
+    db.save_analysis(local.local_id, signature(path), 'test', {'bpm': 64, 'key': 'Cm'})
+    run(worker, worker.refresh_rows())
+    assert last(worker, 'nowPlaying')['bpm'] == 64
+    monkeypatch.setattr(db, 'media_many', lambda *_a, **_kw: pytest.fail('unnecessary reload'))
+    config.analysis_bpm_min = 110
+    worker.refresh_analysis_values()
+    assert [r['bpm'] for r in last(worker, 'rows')['rows']] == [128, 64]
+    assert last(worker, 'nowPlaying')['bpm'] == 128
+    worker.rows = []
+    config.analysis_bpm_min = 60
+    worker.refresh_analysis_values()
+    assert last(worker, 'nowPlaying')['bpm'] == 64
+    assert assigned.bpm == 77
