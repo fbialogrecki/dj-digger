@@ -11,6 +11,7 @@ import csv
 import io
 import json
 import logging
+import os
 import re
 import sys
 from collections import Counter
@@ -22,7 +23,7 @@ from urllib.parse import urlparse, urlsplit, urlunparse
 from .http import is_fetchable, is_openable
 from .models import REMOTE_PROVIDERS, LinkRecord, Track
 from .private_json import atomic_csv, write_json_atomic
-from .services.playlist_csv import MAX_TRACKS, provider_identity, read_csv_text
+from .services.playlist_csv import MAX_BYTES, MAX_TRACKS, provider_identity, read_csv_text
 
 # Domains grouped by where a link actually takes you. The membership here comes
 # from surveying purchase_url across 53 playlists / 3497 tracks rather than from
@@ -406,11 +407,14 @@ def present_categories(records: Sequence[LinkRecord]) -> list[str]:
     return [name for name in CATEGORY_NAMES if counts[name]]
 
 
+_MAX_CSV_CELL = 4096
 _CSV_FIELDS = ["category", "artist", "title", "track_url", "shop_link", "bpm", "key", "release_year",
                "label", "track_id", "provider", "provider_track_id", "link_text"]
 
 
 def _csv_cell(value):
+    if isinstance(value, str) and len(value) > _MAX_CSV_CELL:
+        raise ValueError("summary_csv_limit")
     # Quote every field in the writer, prefix formula candidates and escape literal
     # apostrophes too. Only the extended schema opts into this convention.
     if isinstance(value, str) and re.match(r"[\s\ufeff]*[=+@'\-＝＋＠－\t\r\n]", value):
@@ -445,7 +449,7 @@ def _load_csv(path: Path) -> list[LinkRecord]:
                 continue
             if fields == _CSV_FIELDS:
                 row = [cell.removeprefix("'") for cell in row]
-            if len(records) >= MAX_TRACKS or any(len(cell) > 4096 for cell in row):
+            if len(records) >= MAX_TRACKS or any(len(cell) > _MAX_CSV_CELL for cell in row):
                 raise ValueError
             item = dict(zip(fields, row, strict=True))
             if item.get("track_id"):
@@ -489,13 +493,21 @@ def export_records(
         path.parent.mkdir(parents=True, exist_ok=True)
 
     if export_format == "csv":
+        if len(records) > MAX_TRACKS:
+            raise ValueError("summary_csv_limit")
         with atomic_csv(path) as handle:
             writer = csv.writer(handle, quoting=csv.QUOTE_ALL)
-            writer.writerow(_CSV_FIELDS)
+            characters = writer.writerow(_CSV_FIELDS)
             for record in records:
                 item = record.as_dict()
                 item.update(category=record.category, provider=record.track.provider, bpm=record.track.bpm_label)
-                writer.writerow(_csv_cell(item.get(field)) for field in _CSV_FIELDS)
+                characters += writer.writerow(_csv_cell(item.get(field)) for field in _CSV_FIELDS)
+                # Bound temporary writes before measuring the exact UTF-8 byte count.
+                if characters > MAX_BYTES:
+                    raise ValueError("summary_csv_limit")
+            handle.flush()
+            if os.fstat(handle.fileno()).st_size > MAX_BYTES:
+                raise ValueError("summary_csv_limit")
         LOGGER.info("Saved %s links to %s", len(records), path)
         return path
 
