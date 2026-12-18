@@ -336,6 +336,16 @@ def test_qml_table_keyboard_drag_density_and_now_playing(app, tmp_path, monkeypa
         hovered = qml('table.itemAtIndex(desktop.model.index(1, 0))')
         assert hovered.findChild(QQuickItem, 'playingTint').isVisible()
         assert hovered.findChild(QQuickItem, 'hoverShade').property('opacity') == 0
+        # A refresh of the open list keeps its place; another list opens at its top.
+        tracks = [row(str(i), f'Track {i}') for i in range(60)]
+        qml('table.positionViewAtRow(59, TableView.Contain)')
+        settle()
+        bridge.receive('view', dict(title='Local', source='fixture', local=True, generation=2, rows=tracks))
+        settle()
+        assert qml('table.topRow') > 30
+        bridge.receive('view', dict(title='Other', source='other', local=True, generation=3, rows=tracks))
+        settle()
+        assert qml('table.topRow') == 0
         assert not warnings, warnings
     finally:
         shiboken6.delete(engine)
