@@ -17,7 +17,11 @@ NEW_FRAME = "https://soundcloud.com/n/fixture/d?embedded=true"
 ACCOUNT = "https://soundcloud.com/konto-testowe"
 P1, P2 = f"{ACCOUNT}/sets/p1", f"{ACCOUNT}/sets/p2"
 
-HOST = f"""<style>.modal{{position:fixed;left:0;right:0;bottom:0;z-index:10;background:#eee}}</style>
+HOST = f"""<style>.modal{{position:fixed;left:0;right:0;bottom:0;z-index:10;background:#eee}}.modal.invisible{{opacity:0}}
+/* SoundCloud's own notices, from its shipped CSS (gritter, position "top-right", 2026-12-18) */
+#gritter-notice-wrapper{{position:fixed;top:60px;right:30px;width:301px;z-index:9999}}
+.gritter-item-wrapper{{box-sizing:border-box;position:relative;margin:0 0 10px;width:300px;height:66px;padding:8px;
+  border-radius:4px;border:1px solid rgba(18,18,18,.15);background:#f3f3f3}}</style>
 <header><a class="header__userNavUsernameButton" href="/konto-testowe">Konto</a></header>
 <script>
 const playlists = [['Pierwsza', '{P1}'], ['Druga', '{P2}']];
@@ -27,6 +31,29 @@ window.host = {{
   members: {{}}, writes: [], toggle: true, current: null, rows: playlists, lang: 'pl',
   // A track whose panel opens late, whether a newer open cancels it, the server's delay, removals that fail.
   slow: {{}}, queue: false, lag: 50, failRemove: false,
+  // SoundCloud's timing, which stays off unless a test asks. A closing modal fades for 500 ms before it leaves the
+  // DOM, a click outside the open modal closes it, each confirmed add shows a native notice for `toastMs`, and
+  // `after(track)` runs after each confirmed change (a remount of the track's controls).
+  fade: false, outside: false, toastMs: 0, after: null, serial: 0, opening: null,
+  close() {{
+    const modal = document.querySelector('.modal:not(.closing)');
+    if (!modal || !this.fade) return modal?.remove();
+    modal.classList.add('closing', 'invisible');
+    setTimeout(() => modal.remove(), 500);
+  }},
+  closeMenu() {{
+    document.querySelector('.dropdownMenu')?.remove();
+    for (const more of document.querySelectorAll('.sc-button-more[aria-owns]')) {{
+      more.removeAttribute('aria-owns');
+      more.classList.remove('sc-button-selected');
+    }}
+  }},
+  toast(text) {{  // gritter appends items to its wrapper and removes the wrapper with its last item
+    let wrapper = document.getElementById('gritter-notice-wrapper');
+    if (!wrapper) wrapper = Object.assign(document.body.appendChild(document.createElement('div')), {{id: 'gritter-notice-wrapper', className: 'top-right'}});
+    const item = Object.assign(wrapper.appendChild(document.createElement('div')), {{className: 'gritter-item-wrapper', textContent: text}});
+    setTimeout(() => {{ item.remove(); wrapper.children.length || wrapper.remove(); }}, this.toastMs);
+  }},
   state(track, href) {{ return (this.members[track] ?? []).includes(href); }},
   button(track, href) {{
     const [added, remove, add] = labels[this.lang];
@@ -37,7 +64,7 @@ window.host = {{
         `<span class="sc-button-label">${{add}}</span></button>`;
   }},
   open(track) {{
-    document.querySelector('.modal')?.remove();
+    document.querySelector('.modal:not(.closing)')?.remove();
     this.current = track;
     const rows = this.rows.map(([name, href]) => `<li class="addToPlaylistList__item">
       <a class="addToPlaylistItem__titleLink" href="${{href}}" title="${{name}}">${{name}}</a>
@@ -48,13 +75,30 @@ window.host = {{
 }};
 // Bubble phase and a delayed redraw, like a server round trip: the script's capture listener sees the old state.
 document.addEventListener('click', (event) => {{
+  // The stream's More opens a dropdown appended to the body that it owns through aria-owns. Any click closes it.
+  const more = event.target.closest('.sc-button-more');
+  if (more) {{
+    const open = more.classList.contains('sc-button-selected');
+    host.closeMenu();
+    if (open) return;
+    host.opening = event;
+    const id = `dropdown-button-${{++host.serial}}`, r = more.getBoundingClientRect();
+    more.setAttribute('aria-owns', id);
+    more.classList.add('sc-button-selected');
+    return document.body.insertAdjacentHTML('beforeend', `<div id="${{id}}" class="dropdownMenu"
+      style="position:absolute;left:${{r.left}}px;top:${{r.bottom + scrollY}}px;background:#fff"><div class="moreActions">
+      <button type="button" class="sc-button sc-button-addtoset moreActions__button" data-track="${{more.dataset.more}}">Dodaj do playlisty</button>
+      </div></div>`);
+  }}
   const opener = event.target.closest('.sc-button-addtoset');
   if (opener) {{  // a newer opener click wins over a panel still loading
+    host.opening = event;
+    host.closeMenu();
     if (!host.queue) clearTimeout(host.later);
     const track = opener.dataset.track;
     return host.slow[track] ? void (host.later = setTimeout(() => host.open(track), host.slow[track])) : host.open(track);
   }}
-  if (event.target.closest('.modal__closeButton')) return document.querySelector('.modal').remove();
+  if (event.target.closest('.modal__closeButton')) return host.close();
   const row = event.target.closest('.addToPlaylistButton');
   if (!row) return;
   event.preventDefault();
@@ -65,7 +109,15 @@ document.addEventListener('click', (event) => {{
     const list = host.members[track] ??= [];
     host.state(track, href) ? list.splice(list.indexOf(href), 1) : list.push(href);
     row.closest('.addToPlaylistItem__actions').innerHTML = host.button(track, href);
+    if (host.toastMs && host.state(track, href)) host.toast(`${{track}} was added to ${{href}}`);
+    host.after?.(track);
   }}, host.lag);
+}});
+// SoundCloud closes an open modal or dropdown on a click outside it (the click that opened it excepted).
+document.addEventListener('click', (event) => {{
+  if (event === host.opening) return;
+  if (!event.target.closest('.dropdownMenu')) host.closeMenu();
+  if (host.outside && !event.target.closest('.modal, .dropdownMenu, #gritter-notice-wrapper')) host.close();
 }});
 </script>"""
 
@@ -80,14 +132,31 @@ PAGES[NEW] = f"""<!doctype html><html><body style="margin:0">{HOST}
 PAGES[NEW_FRAME] = """<!doctype html><html><body style="margin:0;padding:40px">
 <button type="button" aria-label="Dodaj do playlisty" style="width:40px;height:40px"><svg viewBox="0 0 24 24"
   aria-hidden="true" width="24" height="24"><path d="M12 3.75V12M12 12V20.25M12 12H3.75M12 12H20.25"/></svg></button>
-<script>document.querySelector('button').addEventListener('click', () => parent.host.open('d'));</script>
+<script>
+const wire = (button) => button.addEventListener('click', () => parent.host.open('d'));
+wire(document.querySelector('button'));
+// React may draw the "+" anew after an add, in the same place with the same label as another element.
+window.remount = () => {
+  const old = document.querySelector('button'), fresh = old.cloneNode(true);
+  wire(fresh);
+  old.replaceWith(fresh);
+};
+</script>
 </body></html>"""
+# In the classic stream "Dodaj do playlisty" sits in the dropdown of each track's More (the surface playlist-write.js uses).
+STREAM_MORE = "https://soundcloud.com/fixture-more"
+PAGES[STREAM_MORE] = f"""<!doctype html><html><body style="margin:0;font:14px sans-serif">{HOST}
+<ul style="list-style:none;padding:60px 20px">
+{"".join(f'<li class="soundList__item" style="height:40px"><a class="soundTitle__title" href="/fixture/{t}">{t}</a> '
+         f'<button type="button" class="sc-button sc-button-more" aria-haspopup="true" data-more="{t}">Więcej {t}</button></li>'
+         for t in "abc")}
+</ul></body></html>"""
 
 ACCOUNT_CHANGE = "document.querySelector('.header__userNavUsernameButton').href = '/someone-else'"
 ROUTE_CHANGE = "history.pushState(null, '', '/fixture-quick/elsewhere')"
 ADDED = [["a", P1, "add"], ["b", P1, "add"]]
 PARTIAL = "Dodano do „Druga”; nie potwierdzono usunięcia z „Pierwsza”"
-PANEL = """(() => { const m = document.querySelector('.modal');
+PANEL = """(() => { const m = document.querySelector('.modal:not(.closing)');
   return !!m && getComputedStyle(m).opacity !== '0' && getComputedStyle(m).pointerEvents !== 'none'; })()"""
 NOTICE = "document.querySelector('.djd-notice span')?.textContent ?? null"
 
@@ -103,7 +172,7 @@ def click(page, selector, frame=False):
 
 
 def row(name):
-    return f".modal li:nth-child({1 if name == 'Pierwsza' else 2}) .addToPlaylistButton"
+    return f".modal:not(.closing) li:nth-child({1 if name == 'Pierwsza' else 2}) .addToPlaylistButton"
 
 
 def settle(page, seconds=0.6):
@@ -303,3 +372,151 @@ def test_change_moves_only_after_the_same_panels_confirmed_choice(stream, case):
         return
     assert writes == ADDED + [["b", P2, "add"]]
     assert page.js(NOTICE) == (PARTIAL if case.startswith("route") else None)
+
+
+# Reported 2026-12-18. After a manual add, a quick add to the same playlist showed a notice whose Zmień did nothing,
+# away from SoundCloud's own notices. The cases below turn on SoundCloud's timing from its shipped code.
+REAL = "host.fade = true; host.outside = true; host.toastMs = 1500"
+RECOVER = ("Nie udało się ponownie otworzyć panelu. Utwór jest w „Pierwsza”, zmienisz to przyciskiem "
+           "„Dodaj do playlisty” przy utworze.")
+MOVED = [["b", P2, "add"], ["b", P1, "remove"]]
+
+
+@pytest.fixture
+def stream_more(chromium):
+    browser, _ = chromium
+    page = Page(browser, STREAM_MORE)
+    page.wait("!!window.host")
+    return page
+
+
+def more(page, track):
+    """The user's trusted clicks on the track's More and then on "Dodaj do playlisty" in the dropdown it owns."""
+    click(page, f'[data-more="{track}"]')
+    page.wait("!!document.querySelector('.dropdownMenu .moreActions__button')")
+    click(page, ".dropdownMenu .moreActions__button")
+
+
+def choose_first_in_more(page):
+    more(page, "a")
+    page.wait(PANEL)
+    click(page, row("Pierwsza"))
+    assert settle(page) == [["a", P1, "add"]]
+    click(page, ".modal:not(.closing) .modal__closeButton")
+
+
+def press_change(page, keyboard=False):
+    if not keyboard:
+        return click(page, ".djd-notice button")
+    page.js("document.querySelector('.djd-notice button').focus(); true")
+    for kind in ("keyDown", "keyUp"):
+        page.browser.command("Input.dispatchKeyEvent", page.session, type=kind, key="Enter", code="Enter",
+                             windowsVirtualKeyCode=13, **({"text": "\r"} if kind == "keyDown" else {}))
+
+
+@pytest.mark.parametrize("case", ["added", "already", "keyboard"])
+def test_change_reopens_the_panel_after_a_more_menu_quick_add(stream_more, case):
+    """The reported sequence in one tab, a manual add and a quick add from the stream's More menu, then Zmień."""
+    page = stream_more
+    page.js(REAL + (f"; host.members.b = ['{P1}']" if case == "already" else "") + "; true")
+    choose_first_in_more(page)
+    more(page, "b")  # the dropdown, and with it the clicked opener, leaves the page
+    page.wait("!!document.querySelector('.djd-notice button')")
+    before = [["a", P1, "add"]] + ([] if case == "already" else [["b", P1, "add"]])
+    assert page.js("host.writes") == before
+    assert page.js(NOTICE) == ("Już jest w „Pierwsza”" if case == "already" else "Dodano do „Pierwsza”")
+    press_change(page, keyboard=case == "keyboard")  # at once, while the closed panel still fades out
+    page.wait(PANEL, 3)
+    assert page.js("host.current") == "b" and settle(page, .3) == before  # b's own panel, visible, nothing written
+    click(page, row("Druga"))
+    if case == "already":  # b was in Pierwsza before this page, so another choice adds and leaves it there
+        assert settle(page, 1) == before + [["b", P2, "add"]] and page.js("host.members.b") == [P1, P2]
+        return
+    assert settle(page, 1) == before + MOVED
+    assert page.js("host.members.b") == [P2] and page.js(NOTICE) == "Przeniesiono do „Druga”"
+
+
+@pytest.mark.parametrize("case", ["button", "frame"])
+def test_change_reopens_the_new_layouts_plus_after_it_is_redrawn(chromium, case):
+    """The "+" drawn anew in its frame, or the frame element itself replaced by a fresh document of the same page."""
+    browser, _ = chromium
+    page = Page(browser, NEW)
+    page.wait("!!window.host && !!document.getElementById('__WEBI_IFRAME_PRELOADED__').contentDocument?.querySelector('button')")
+    page.js(REAL + "; host.after = (track) => { const f = document.getElementById('__WEBI_IFRAME_PRELOADED__');"
+            + (" f.contentWindow.remount(); }; true" if case == "button" else " if (track === 'd') f.replaceWith(f.cloneNode()); }; true"))
+    page.js("host.members.x = []; host.open('x'); true")
+    click(page, row("Pierwsza"))
+    settle(page)
+    click(page, ".modal__closeButton")
+    page.wait("!document.querySelector('.modal')")
+    click(page, "button", frame=True)
+    page.wait("!!document.querySelector('.djd-notice button')")
+    before = [["x", P1, "add"], ["d", P1, "add"]]
+    assert page.js("host.writes") == before and page.js(NOTICE) == "Dodano do „Pierwsza”"
+    if case == "frame":
+        page.wait("document.getElementById('__WEBI_IFRAME_PRELOADED__').contentDocument?.readyState === 'complete'")
+    press_change(page)
+    page.wait(PANEL, 3)
+    assert page.js("host.current") == "d" and settle(page, .3) == before
+    click(page, row("Druga"))
+    assert settle(page, 1) == before + [["d", P2, "add"], ["d", P1, "remove"]]
+    assert page.js(NOTICE) == "Przeniesiono do „Druga”"
+
+
+@pytest.mark.parametrize("case", ["outside-click", "still-closing"])
+def test_change_survives_soundclouds_modal_timing(stream, case):
+    """SoundCloud closes its modal on any click outside it, and a closed modal stays in the DOM for 500 ms."""
+    page, _ = stream
+    page.js(("host.outside = true" if case == "outside-click" else "host.fade = true") + "; true")
+    change(page)
+    page.wait(PANEL, 3)
+    time.sleep(.3)  # the panel Zmień opened stays open
+    assert page.js(PANEL) and page.js("host.current") == "b" and page.js("host.writes") == ADDED
+    click(page, row("Druga"))
+    assert settle(page, 1) == ADDED + MOVED and page.js(NOTICE) == "Przeniesiono do „Druga”"
+
+
+@pytest.mark.parametrize("case", ["redrawn", "reused"])
+def test_change_says_so_when_the_tracks_opener_cannot_be_proven(stream_more, case):
+    """After the add the stream draws b's row anew, or reuses its elements for another track. No element is provably
+    b's any more, so nothing is clicked."""
+    page = stream_more
+    redraw = {"redrawn": "row.replaceWith(row.cloneNode(true));",
+              "reused": "row.querySelector('a').href = '/fixture/x'; row.querySelector('button').dataset.more = 'x';"}[case]
+    page.js(REAL + "; host.after = (track) => { if (track !== 'b') return;"
+            f" const row = document.querySelector('[data-more=\"b\"]').closest('li'); {redraw} }}; true")
+    choose_first_in_more(page)
+    more(page, "b")
+    page.wait("!!document.querySelector('.djd-notice button')")
+    press_change(page)
+    page.wait(f"document.querySelector('.djd-notice span')?.textContent === {RECOVER!r}", 3)
+    assert settle(page, .5) == ADDED and not page.js(PANEL) and not page.js("document.querySelector('.dropdownMenu')")
+    assert page.js("document.querySelector('.djd-notice button')") is None
+
+
+GEOMETRY = """(() => { const n = document.querySelector('.djd-notice'), g = document.getElementById('gritter-notice-wrapper');
+  if (!n) return null;
+  const r = n.getBoundingClientRect(), q = g?.getBoundingClientRect();
+  return {top: r.top, bottom: r.bottom, left: r.left, right: r.right, width: innerWidth,
+    native: q && q.height ? [q.top, q.bottom] : null,
+    shown: n.contains(document.elementFromPoint(r.left + 8, r.top + r.height / 2))}; })()"""
+
+
+def test_notice_joins_soundclouds_notification_column(stream):
+    """Top right under the header, right-aligned with SoundCloud's notices, below them while they show."""
+    page, _ = stream
+    page.js("host.toastMs = 2500; true")
+    quick_add_b(page)
+    page.wait("!!document.getElementById('gritter-notice-wrapper')")
+    time.sleep(.3)
+    at = page.js(GEOMETRY)
+    assert at["shown"] and abs(at["right"] - (at["width"] - 30)) <= 1
+    assert at["native"] and at["top"] >= at["native"][1] - 0.5  # never over SoundCloud's own notice
+    page.wait("!document.getElementById('gritter-notice-wrapper')", 4)
+    page.wait(f"Math.abs(({GEOMETRY}).top - 60) <= 1", 2)  # it moves up into their place and stays
+    assert page.js(GEOMETRY)["shown"]
+    page.browser.command("Emulation.setDeviceMetricsOverride", page.session, width=340, height=640,
+                         deviceScaleFactor=1, mobile=False)
+    time.sleep(.3)
+    at = page.js(GEOMETRY)
+    assert at["shown"] and at["left"] >= 0 and at["right"] <= at["width"] and at["width"] == 340
