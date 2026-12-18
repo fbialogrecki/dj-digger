@@ -462,6 +462,7 @@ class CartBrowserSession:
         outcomes: list[CartItem | CartResult | None] = [None] * len(requests)
         failures = _StructureFailures()
         completed = 0
+        bandcamp._emit_progress(progress, CartProgress("preflight", 0, len(requests)))
 
         async def worker(worker_index: int, page: Any) -> None:
             nonlocal completed
@@ -482,17 +483,12 @@ class CartBrowserSession:
                             outcome.price,
                             outcome.currency,
                         )
+                    if not isinstance(outcome, CartResult) or outcome.code != "cancelled":
+                        completed += 1
+                        bandcamp._emit_progress(progress, CartProgress(
+                            "preflight", completed, len(requests), track_label=_display_text(request.track.label),
+                        ))
                 finally:
-                    completed += 1
-                    bandcamp._emit_progress(
-                        progress,
-                        CartProgress(
-                            "preflight",
-                            completed,
-                            len(requests),
-                            track_label=_display_text(request.track.label),
-                        ),
-                    )
                     queue.task_done()
             queue.task_done()
 
@@ -621,26 +617,19 @@ class CartBrowserSession:
                     for result in pending_results:
                         on_result(result)
                 break
+            result, missed = await self._execute_item(store, item, page, cancel, on_click=on_click)
+            unverified += missed
+            results.append(result)
             try:
-                result, missed = await self._execute_item(store, item, page, cancel, on_click=on_click)
-                unverified += missed
-                results.append(result)
                 if on_result is not None:
                     on_result(result)
             finally:
-                if results and results[-1].track_key == item.track_key:
-                    bandcamp._log_cart_result("execution", results[-1])
-                progress_state[0] += 1
-                bandcamp._emit_progress(
-                    progress,
-                    CartProgress(
-                        "adding",
-                        progress_state[0],
-                        total,
-                        store,
-                        item.track_label,
-                    ),
-                )
+                bandcamp._log_cart_result("execution", result)
+                if result.code != "cancelled":
+                    progress_state[0] += 1
+                    bandcamp._emit_progress(progress, CartProgress(
+                        "adding", progress_state[0], total, store, item.track_label,
+                    ))
         return results
 
     async def _show_store_cart(
@@ -790,6 +779,7 @@ class CartBrowserSession:
             for index, store in enumerate(by_store)
         }
         progress_state = [0]
+        bandcamp._emit_progress(progress, CartProgress("adding", 0, len(approved.items)))
         all_results = list(approved.results)
         tasks = [
             asyncio.create_task(self._execute_store(
@@ -826,7 +816,7 @@ class CartBrowserSession:
         else:
             opened = tuple(dict.fromkeys((*successful, *uncertain)))
             self._cart_stores = tuple(dict.fromkeys((*self._cart_stores, *opened)))
-        bandcamp._emit_progress(progress, CartProgress("ready", len(approved.items), len(approved.items)))
+        bandcamp._emit_progress(progress, CartProgress("ready", progress_state[0], len(approved.items)))
         candidates = tuple(item for items in uncertain.values() for item in items)
         return CartBatchOutcome(tuple(all_results), opened, cancel.is_set(), candidates)
 
@@ -983,8 +973,12 @@ class CartBrowserSession:
                 await staged[0][1].bring_to_front()
         done = await manual([item for item, _page in staged])
         results: list[CartResult] = []
+        completed = 0
         for item, page in staged:
             results.append(await _manual_result(item, page, done, cancel))
+            if results[-1].code in {"manual_verified", "manual_unverified"}:
+                completed += 1
+                bandcamp._emit_progress(progress, CartProgress("manual", completed, len(items)))
             with contextlib.suppress(Exception):
                 if not page.is_closed():
                     await page.close()
@@ -993,7 +987,7 @@ class CartBrowserSession:
         return results
 
     async def finish_manually(
-        self, items: list[CartItem], manual: ManualCallback, cancel: asyncio.Event
+        self, items: list[CartItem], manual: ManualCallback, cancel: asyncio.Event, *, progress: ProgressCallback | None = None
     ) -> list[CartResult]:
         """The result screen's 'Finish in browser' for items a batch left uncertain."""
 
@@ -1001,7 +995,7 @@ class CartBrowserSession:
         for item in items:
             by_store[item.store].append(item)
         async with self._batch():
-            return await self._finish_manually(by_store, manual, cancel, None)
+            return await self._finish_manually(by_store, manual, cancel, progress)
 
     async def focus_carts(self) -> None:
         """The result screen's 'Show carts': the cart tabs were handed over, so each opens afresh."""

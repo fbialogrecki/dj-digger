@@ -723,6 +723,16 @@ def test_async_preflight_has_two_real_workers_not_one_task_per_track(monkeypatch
     assert peak == 2
 
 
+def test_cancel_before_preflight_does_not_count_untouched_requests():
+    cancel = asyncio.Event()
+    cancel.set()
+    updates = []
+    session = cart.CartBrowserSession()
+    plan = asyncio.run(session._preflight(async_requests(3), [object()], cancel, updates.append))
+    assert len(plan.results) == 3
+    assert [(p.phase, p.completed, p.total) for p in updates] == [("preflight", 0, 3)]
+
+
 def test_two_distinct_structural_failures_stop_pending_navigation(monkeypatch):
     calls = []
 
@@ -1887,7 +1897,9 @@ def test_manual_completion_records_manual_results_without_clicking(monkeypatch):
     monkeypatch.setattr(bandcamp_adapter, "_only_visible_async", nothing_visible)
     monkeypatch.setattr(bandcamp_adapter, "_cart_contains_async", contains)
 
-    results = asyncio.run(session.finish_manually([item], manual, asyncio.Event()))
+    updates = []
+    results = asyncio.run(session.finish_manually([item], manual, asyncio.Event(), progress=updates.append))
+    assert [(p.phase, p.completed, p.total) for p in updates] == [("manual", 0, 1), ("manual", 1, 1)]
 
     assert [(r.status, r.code) for r in results] == [("manual", "manual_verified")]
 
@@ -1932,6 +1944,25 @@ def test_cancel_after_a_cart_click_finishes_verification_instead_of_clicking_aga
 
     assert clicks == 1
     assert results[0].status == "added"
+
+
+def test_cancel_after_first_cart_item_does_not_count_the_rest(monkeypatch):
+    item = resolved_item("bandcamp")
+    plan = cart_models.CartPlan((item, replace(item, track_key="20")))
+    session = cart.CartBrowserSession()
+    updates = []
+
+    async def execute(store, item, page, cancel, **kwargs):
+        cancel.set()
+        return cart_models.CartResult(item.track_key, item.track_label, store, "added"), 0
+
+    monkeypatch.setattr(session, "_execute_item", execute)
+    outcome = asyncio.run(session._execute_approved(
+        plan, [None], asyncio.Event(), updates.append, None,
+        on_click=None, on_result=None, show_carts=False,
+    ))
+    assert outcome.cancelled and len(outcome.results) == 2
+    assert [(p.phase, p.completed, p.total) for p in updates] == [("adding", 0, 2), ("adding", 1, 2), ("ready", 1, 2)]
 
 
 def test_soundiiz_limit_is_reported_apart_from_import_failures(tmp_path, monkeypatch):

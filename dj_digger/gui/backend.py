@@ -3393,7 +3393,7 @@ class Backend(ProviderImports, StoreSearch):
                 await self.ask('Finish in browser', '\n'.join(i.track_label for i in items), cancel=handle.cancel)
                 return True
             def progress(update):
-                handle.report('', update.completed, update.total, 'items')
+                handle.report('cart_' + update.phase, update.completed, update.total, 'items')
             def batch(requests):
                 # manual=None: an uncertain click is offered below, never opened in a window unasked (Z1)
                 return self.with_extension(lambda: session.run_batch(requests, handle.cancel, approve=approve, progress=progress,
@@ -3452,7 +3452,7 @@ class Backend(ProviderImports, StoreSearch):
                     else:
                         self.send('message', {'text': str(exported.path or '') + (' — Soundiiz import failed' if exported.import_failed else '')})
                 if answer.get('manual'):
-                    results = await session.finish_manually(list(outcome.manual_candidates), manual, handle.cancel)
+                    results = await session.finish_manually(list(outcome.manual_candidates), manual, handle.cancel, progress=progress)
                     await self.io(mark_in_cart, results)
                     self.send('message', {'text': '\n'.join(r.track_label + ': ' + r.status for r in results)})
                 if not answer.get('retry'):
@@ -3506,7 +3506,7 @@ class Backend(ProviderImports, StoreSearch):
             last = None
             def progress(update):
                 nonlocal last
-                handle.report('Adding to store carts', update.completed, update.total, 'items')
+                handle.report('cart_' + update.phase, update.completed, update.total, 'items')
                 now = time.monotonic()
                 if last is not None and update.completed != update.total and now - last < .1:
                     return

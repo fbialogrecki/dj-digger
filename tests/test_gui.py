@@ -2448,6 +2448,7 @@ def test_cart_runs_without_review_and_offers_the_links_it_could_not_add(backend)
             progress(CartProgress('preflight', 1, 2, track_label='private'))
             frame = worker.services.operations.snapshot()
             assert frame['done'] == 1 and frame['total'] == 2 and 'private' not in str(frame)
+            assert frame['stage'] == 'cart_preflight'
             seen.append(([r.track.key for r in requests], nyp_price, manual))
             first, second = requests
             return CartBatchOutcome((
