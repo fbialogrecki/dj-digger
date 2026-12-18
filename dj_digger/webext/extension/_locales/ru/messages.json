@@ -1,0 +1,335 @@
+{
+ "locale": {
+  "message": "ru"
+ },
+ "link_checking": {
+  "message": "Подключение…"
+ },
+ "link_running": {
+  "message": "Подключено"
+ },
+ "link_closed": {
+  "message": "Приложение закрыто"
+ },
+ "link_missing": {
+  "message": "Приложение не установлено"
+ },
+ "link_offline": {
+  "message": "Нет подключения"
+ },
+ "gates_waiting": {
+  "message": "Гейты ждут вас: {n}"
+ },
+ "gates_open": {
+  "message": "Открыть"
+ },
+ "gates_skip": {
+  "message": "Пропустить"
+ },
+ "consent_button": {
+  "message": "Разрешить dj-digger одобрять GateRush и Droploud в SoundCloud"
+ },
+ "install_text": {
+  "message": "Приложение dj-digger не установлено. Установите его и запустите один раз."
+ },
+ "download": {
+  "message": "Скачать dj-digger"
+ },
+ "open_app": {
+  "message": "Открыть dj-digger"
+ },
+ "show_app": {
+  "message": "Показать dj-digger"
+ },
+ "import_profile": {
+  "message": "Импортировать все плейлисты профиля"
+ },
+ "import_playlist": {
+  "message": "Импортировать плейлист"
+ },
+ "action_accepted": {
+  "message": "Импорт в dj-digger…"
+ },
+ "action_sent": {
+  "message": "Отправлено в dj-digger"
+ },
+ "action_busy": {
+  "message": "dj-digger занят. Попробуйте ещё раз."
+ },
+ "action_update": {
+  "message": "Обновите dj-digger, чтобы использовать это действие."
+ },
+ "action_launch_failed": {
+  "message": "Не удалось запустить dj-digger."
+ },
+ "action_timeout": {
+  "message": "dj-digger не ответил. Попробуйте ещё раз."
+ },
+ "action_interrupted": {
+  "message": "dj-digger перезапустился. Попробуйте ещё раз."
+ },
+ "action_attention": {
+  "message": "dj-digger открыт. Выберите его окно на панели задач или в обзоре."
+ },
+ "action_unavailable": {
+  "message": "Не удалось отправить в dj-digger. Попробуйте ещё раз."
+ },
+ "action_invalid": {
+  "message": "Эту страницу нельзя импортировать."
+ },
+ "opening_app": {
+  "message": "Открытие dj-digger…"
+ },
+ "sending_import": {
+  "message": "Отправка в dj-digger…"
+ },
+ "nothing_playing": {
+  "message": "Ничего не играет"
+ },
+ "nothing_open": {
+  "message": "Включите трек в dj-digger или SoundCloud, чтобы управлять им здесь"
+ },
+ "seek": {
+  "message": "Перемотка"
+ },
+ "seek_unavailable": {
+  "message": "Эта страница SoundCloud не позволяет перематывать"
+ },
+ "source": {
+  "message": "Источник:"
+ },
+ "previous": {
+  "message": "Предыдущий трек"
+ },
+ "next": {
+  "message": "Следующий трек"
+ },
+ "play": {
+  "message": "Воспроизвести"
+ },
+ "pause": {
+  "message": "Пауза"
+ },
+ "skip_track": {
+  "message": "Пропустить трек"
+ },
+ "skip_track_hint": {
+  "message": "Отметить трек как пропущенный в его плейлисте и включить следующий"
+ },
+ "skipped": {
+  "message": "Пропущено. Это можно отменить в dj-digger."
+ },
+ "skip_failed": {
+  "message": "Не удалось пропустить трек. Попробуйте ещё раз."
+ },
+ "tab_changed": {
+  "message": "Вкладка SoundCloud изменилась. Попробуйте ещё раз."
+ },
+ "cancel": {
+  "message": "Отмена"
+ },
+ "job_working": {
+  "message": "Выполняется…"
+ },
+ "job_cancelling": {
+  "message": "Отмена…"
+ },
+ "count": {
+  "message": "{unit}: {n}"
+ },
+ "unit_tracks": {
+  "message": "Треки"
+ },
+ "unit_files": {
+  "message": "Файлы"
+ },
+ "unit_playlists": {
+  "message": "Плейлисты"
+ },
+ "unit_items": {
+  "message": "Элементы"
+ },
+ "unit_links": {
+  "message": "Ссылки"
+ },
+ "unit_gates": {
+  "message": "Гейты"
+ },
+ "job_importing_playlists": {
+  "message": "Импорт плейлистов"
+ },
+ "job_analyzing_audio": {
+  "message": "Анализ аудио"
+ },
+ "job_collecting_tracks": {
+  "message": "Сбор треков"
+ },
+ "job_deleting_files": {
+  "message": "Удаление файлов"
+ },
+ "job_downloading_desktop_update": {
+  "message": "Загрузка обновления приложения"
+ },
+ "job_downloading_or_adding_to_carts": {
+  "message": "Скачивание или добавление в корзины"
+ },
+ "job_downloading": {
+  "message": "Скачивание"
+ },
+ "job_exporting_audio": {
+  "message": "Экспорт аудио"
+ },
+ "job_open_links": {
+  "message": "Открыть ссылки"
+ },
+ "job_removing_from_soundcloud": {
+  "message": "Удаление из SoundCloud"
+ },
+ "job_saving_on_soundcloud": {
+  "message": "Сохранение в SoundCloud"
+ },
+ "job_scanning": {
+  "message": "Сканирование"
+ },
+ "job_signing_in": {
+  "message": "Вход"
+ },
+ "job_adding_to_store_carts": {
+  "message": "Добавление в корзины магазинов"
+ },
+ "job_opening_failed_pages_in_the_browser": {
+  "message": "Открытие неудавшихся страниц в браузере"
+ },
+ "job_reading_the_link": {
+  "message": "Чтение ссылки"
+ },
+ "job_fetching_tracks": {
+  "message": "Получение треков"
+ },
+ "job_opening_link_hubs": {
+  "message": "Открытие хабов ссылок"
+ },
+ "job_downloading_gates_in_the_background": {
+  "message": "Скачивание гейтов в фоне"
+ },
+ "links_label": {
+  "message": "dj-digger в сети"
+ },
+ "link_site": {
+  "message": "Сайт dj-digger"
+ },
+ "w_eyebrow": {
+  "message": "Расширение браузера"
+ },
+ "w_title": {
+  "message": "Руки приложения в вашем браузере"
+ },
+ "w_lede": {
+  "message": "dj-digger находит бесплатные загрузки и ссылки на магазины за треками SoundCloud, которые вы откапываете. Это расширение позволяет приложению проходить гейты загрузки, наполнять ваши корзины Bandcamp и Beatport и входить в SoundCloud прямо здесь, с аккаунтами, которыми вы уже пользуетесь."
+ },
+ "w_status": {
+  "message": "Состояние"
+ },
+ "w_row_app": {
+  "message": "Приложение"
+ },
+ "w_row_access": {
+  "message": "Доступ к сайтам"
+ },
+ "w_row_consent": {
+  "message": "Одобрение в SoundCloud"
+ },
+ "w_link_running": {
+  "message": "Подключено, dj-digger запущен"
+ },
+ "w_link_closed": {
+  "message": "Подключено, запустите dj-digger, чтобы им пользоваться"
+ },
+ "w_link_missing": {
+  "message": "Приложение dj-digger не установлено (или устарело)"
+ },
+ "w_link_offline": {
+  "message": "Нет подключения. Установлен ли dj-digger и запускался ли он хотя бы раз?"
+ },
+ "w_access_on": {
+  "message": "Предоставлен"
+ },
+ "w_access_off": {
+  "message": "Отсутствует"
+ },
+ "w_consent_on": {
+  "message": "Включено: только GateRush и Droploud"
+ },
+ "w_consent_off": {
+  "message": "Выключено (необязательно)"
+ },
+ "w_install_title": {
+  "message": "Приложение dj-digger не установлено."
+ },
+ "w_install_text": {
+  "message": "Установите (или обновите) его, запустите один раз и вернитесь сюда."
+ },
+ "w_grant_hint": {
+  "message": "dj-digger нужен доступ к сайтам гейтов, магазинов и входа в SoundCloud. Предоставьте его здесь или в настройках расширений браузера."
+ },
+ "w_grant": {
+  "message": "Предоставить доступ"
+ },
+ "w_consent_hint": {
+  "message": "Необязательно: гейты GateRush и Droploud каждый раз просят SoundCloud разрешить их приложение. Включите это, и dj-digger будет нажимать «Разрешить» на этой странице только для этих двух гейтов, пока проходит их за вас."
+ },
+ "w_consent_grant": {
+  "message": "Включить одобрение в SoundCloud"
+ },
+ "w_steps": {
+  "message": "Три шага, чтобы начать диггинг"
+ },
+ "w_step1": {
+  "message": "Установите приложение"
+ },
+ "w_step1_text": {
+  "message": "dj-digger бесплатен для Windows, macOS и Linux. Расширение работает только вместе с ним."
+ },
+ "w_step2": {
+  "message": "Запустите его один раз"
+ },
+ "w_step2_text": {
+  "message": "Приложение регистрируется в этом браузере. После этого состояние выше покажет подключение."
+ },
+ "w_step3": {
+  "message": "Войдите в SoundCloud"
+ },
+ "w_step3_text": {
+  "message": "В dj-digger выберите «Войти…». Расширение использует сеанс, который уже есть в этом браузере, или откроет страницу входа SoundCloud. Ваш пароль остаётся у SoundCloud."
+ },
+ "w_tips": {
+  "message": "Полезно знать"
+ },
+ "w_tip_panel": {
+  "message": "Закрепите dj-digger на панели инструментов."
+ },
+ "w_tip_panel_text": {
+  "message": "Его панель запускает, ставит на паузу, переключает и перематывает трек в dj-digger или вкладку SoundCloud, которую вы слушаете, даже при закрытом приложении. Она показывает текущую задачу приложения и импортирует открытый плейлист или профиль SoundCloud."
+ },
+ "w_tip_pause": {
+  "message": "Один плеер за раз."
+ },
+ "w_tip_pause_text": {
+  "message": "Воспроизведение в dj-digger ставит на паузу вкладки SoundCloud, а воспроизведение в SoundCloud — dj-digger. Ничего не продолжается само. Это можно отключить в настройках dj-digger."
+ },
+ "w_tip_skip": {
+  "message": "«Пропустить трек» — не «Следующий»."
+ },
+ "w_tip_skip_text": {
+  "message": "«Следующий» просто переходит дальше. «Пропустить трек» сначала отмечает трек как пропущенный в его плейлисте dj-digger; это можно отменить в приложении."
+ },
+ "w_tip_enabled": {
+  "message": "Не отключайте расширение."
+ },
+ "w_tip_enabled_text": {
+  "message": "dj-digger выполняет задачи браузера в собственных вкладках. Он добавляет в корзины, но никогда не оформляет заказ и не платит."
+ },
+ "w_privacy": {
+  "message": "Расширение общается только с приложением dj-digger на этом компьютере и с сайтами, которые открывает для него. Разработчику ничего не отправляется: ни аналитики, ни отслеживания, ни рекламы."
+ }
+}

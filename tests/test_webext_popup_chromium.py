@@ -1,0 +1,213 @@
+"""The unpacked extension's real popup and welcome page in sandboxed, offline Chromium.
+
+Every language in ``_locales`` and both themes: the toolbar panel with every card showing fits
+320 x 600 px without clipping a control, the welcome page never scrolls sideways, and neither page
+asks the network for anything. The stored player state is synthetic; ``chrome.i18n.getMessage`` is
+pointed at each language's own messages before the page's scripts run.
+"""
+
+import json
+import os
+import select
+import shutil
+import subprocess
+import tempfile
+import time
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+EXTENSION = ROOT / "dj_digger" / "webext" / "extension"
+CHROMIUM = shutil.which("chromium") or shutil.which("chromium-browser")
+LANGS = sorted(p.name for p in (EXTENSION / "_locales").iterdir())
+MAX = 9007199254740991
+# Every card at once, with long names: gates with the approval offer, the page's import, a huge job, Skip track.
+PLAYER = dict(
+    title="Midnight Groove (Extended Club Mix) [Remastered 2026 Edition] feat. Somebody",
+    artist="DJ Example & The Very Long Collective Name", playing=True, position=83.0, duration=312.0,
+    at=time.time(), seed=926833366, artwork="", colors=None, needs=12, skipToken="a" * 32,
+    jobs=dict(busy=True, state="running", id="", name="Opening failed pages in the browser",
+              stage="Opening failed pages in the browser", label="Opening failed pages in the browser",
+              done=1234567, total=MAX, unit="links", cancelled=False, cancellable=True),
+)
+LINKS = ["https://djdigger.app/", "https://github.com/fbialogrecki/dj-digger", "https://www.instagram.com/peregrin.bonheur/"]
+
+
+class Browser:
+    def __init__(self, process):
+        self.process, self.pending, self.serial, self.requests = process, b"", 0, []
+
+    def send(self, method, session=None, **params):
+        self.serial += 1
+        message = {"id": self.serial, "method": method, "params": params}
+        if session:
+            message["sessionId"] = session
+        self.process.stdin.write(json.dumps(message).encode() + b"\0")
+        return self.serial
+
+    def command(self, method, session=None, **params):
+        wanted = self.send(method, session, **params)
+        deadline = time.monotonic() + 30
+        while True:
+            while b"\0" not in self.pending:
+                assert select.select([self.process.stdout], [], [], 5)[0] and time.monotonic() < deadline, method
+                chunk = os.read(self.process.stdout.fileno(), 65536)
+                assert chunk, f"Chromium exited during {method}"
+                self.pending += chunk
+            frame, self.pending = self.pending.split(b"\0", 1)
+            message = json.loads(frame)
+            if message.get("method") == "Fetch.requestPaused":  # nothing leaves this browser
+                self.requests.append(message["params"]["request"]["url"])
+                self.send("Fetch.failRequest", requestId=message["params"]["requestId"], errorReason="BlockedByClient")
+            elif message.get("id") == wanted:
+                assert "error" not in message, (method, message["error"])
+                return message["result"]
+
+    def evaluate(self, session, expression):
+        reply = self.command("Runtime.evaluate", session, expression=expression, awaitPromise=True, returnByValue=True)
+        assert "exceptionDetails" not in reply, reply["exceptionDetails"]
+        return reply["result"].get("value")
+
+    def wait(self, session, expression, what):
+        for _ in range(200):
+            if self.evaluate(session, expression):
+                return
+            time.sleep(.025)
+        pytest.fail(what() if callable(what) else what)
+
+
+@pytest.fixture(scope="module")
+def extension():
+    if not CHROMIUM or os.name != "posix":
+        pytest.skip("requires Chromium with a POSIX debugging pipe")
+    profile = tempfile.mkdtemp(prefix="djd-pop-")
+    env = {k: v for k, v in os.environ.items() if k not in ("TMPDIR", "DBUS_SESSION_BUS_ADDRESS")}
+    env.update(HOME=profile, XDG_CONFIG_HOME=f"{profile}/config", XDG_CACHE_HOME=f"{profile}/cache",
+               XDG_DATA_HOME=f"{profile}/data")
+    with subprocess.Popen(
+        ["sh", "-c", 'exec "$@" 3<&0 4>&1 </dev/null >/dev/null', "cdp", CHROMIUM,
+         "--headless", "--remote-debugging-pipe", "--enable-unsafe-extension-debugging", "--no-first-run",
+         "--disable-background-networking", "--host-resolver-rules=MAP * ~NOTFOUND",
+         "--proxy-server=http://127.0.0.1:9", f"--user-data-dir={profile}", "about:blank"],
+        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=0, env=env,
+    ) as process:
+        browser = Browser(process)
+        try:
+            browser.command("Fetch.enable", patterns=[{"urlPattern": "http://*"}, {"urlPattern": "https://*"}])
+            try:
+                identifier = browser.command("Extensions.loadUnpacked", path=str(EXTENSION))["id"]
+            except AssertionError as error:
+                pytest.skip(f"this Chromium cannot load an unpacked extension over CDP: {error}")
+            worker = None
+            for _ in range(100):
+                worker = next((t for t in browser.command("Target.getTargets")["targetInfos"]
+                               if t["type"] == "service_worker" and identifier in t["url"]), None)
+                if worker:
+                    break
+                time.sleep(.05)
+            assert worker, "extension worker did not start"
+            session = browser.command("Target.attachToTarget", targetId=worker["targetId"], flatten=True)["sessionId"]
+            browser.wait(session, "typeof ready !== 'undefined'", "the extension worker did not initialize")
+            browser.evaluate(session, "ready.then(() => true)")
+            # No native host here: once that is reported, the worker stops retrying, and a retry it already
+            # scheduled can no longer overwrite the state the tests store (djdTestSet).
+            browser.wait(session, "missing && port === null && (connect = () => {}, true)", "no missing-host report")
+            browser.evaluate(session, """(() => {
+                globalThis.djdTestSet = api.storage.session.set.bind(api.storage.session);
+                Object.defineProperty(api.storage.session, "set", { value: () => Promise.resolve() });
+                return true;
+            })()""")
+            yield browser, session, identifier
+        finally:
+            if process.poll() is None:
+                process.kill()
+            shutil.rmtree(profile, ignore_errors=True)
+
+
+def messages(lang):
+    def read(name):
+        return json.loads((EXTENSION / "_locales" / name / "messages.json").read_text(encoding="utf-8"))
+    return {**read("en"), **read(lang)}
+
+
+def open_page(browser, url, lang, dark, width, height, prelude=""):
+    # Start in the extension's own origin: a process swap on the way from about:blank can drop the prelude.
+    target = browser.command("Target.createTarget", url=url.rsplit("/", 1)[0] + "/icons/icon-16.png")["targetId"]
+    page = browser.command("Target.attachToTarget", targetId=target, flatten=True)["sessionId"]
+    browser.command("Page.enable", page)
+    browser.wait(page, "document.readyState === 'complete' && location.protocol === 'chrome-extension:'", "the tab did not open")
+    browser.command("Emulation.setDeviceMetricsOverride", page, width=width, height=height, deviceScaleFactor=1, mobile=False)
+    browser.command("Emulation.setEmulatedMedia", page, features=[{"name": "prefers-color-scheme", "value": "dark" if dark else "light"}])
+    script = f"const djdMessages = {json.dumps(messages(lang))};" \
+             "Object.defineProperty(chrome.i18n, 'getMessage', {value: (k) => djdMessages[k]?.message ?? ''});" + prelude
+    browser.command("Page.addScriptToEvaluateOnNewDocument", page, source=script)
+    browser.command("Page.navigate", page, url=url)
+    browser.wait(page, "typeof djdMessages === 'object' && document.readyState !== 'loading'", "the prelude did not run")
+    return target, page
+
+
+@pytest.mark.parametrize("dark", [True, False], ids=["dark", "light"])
+@pytest.mark.parametrize("lang", LANGS)
+def test_the_popup_fits_with_every_card_in_every_language(extension, lang, dark):
+    browser, worker, identifier = extension
+    pair = ["#b8286a", "#3a5fd6", "#ff2fa8", "#1e9bff"] if dark else ["#ff2187", "#4d77ff", "#ff0094", "#42b1ff"]
+    state = dict(PLAYER, colors=pair, dark=dark, at=time.time())
+    browser.evaluate(worker, f"djdTestSet({{djdPlayer: {json.dumps(state)}, djdStatus: {{connected: true}}}}).then(() => true)")
+    # The panel opened over a SoundCloud playlist: the background still decides what the URL is.
+    over = "chrome.tabs.query = async () => [{url: 'https://soundcloud.com/someone/sets/a-set'}];"
+    target, page = open_page(browser, f"chrome-extension://{identifier}/popup.html", lang, dark, 320, 600, over)
+    try:
+        browser.wait(page, "['gates', 'import', 'job', 'skipTrack', 'consentButton'].every(id => !document.getElementById(id)?.hidden)",
+                     lambda: "not every card showed: " + json.dumps(browser.evaluate(page, "[...document.querySelectorAll('main > *, #consentButton')].filter(e => e.hidden).map(e => e.id)")))
+        result = browser.evaluate(page, """(() => {
+          const main = document.getElementById("panel"), shown = (e) => e.getClientRects().length > 0;
+          const visible = [...main.querySelectorAll("*")].filter(shown);
+          return {
+            height: main.getBoundingClientRect().height, size: main.dataset.size, lang: document.documentElement.lang,
+            theme: document.documentElement.dataset.theme, width: document.documentElement.scrollWidth,
+            outside: visible.filter((e) => e.getBoundingClientRect().right > 320.5 || e.getBoundingClientRect().left < -0.5).map((e) => e.id || e.className || e.tagName),
+            clipped: [...main.querySelectorAll("button")].filter(shown).filter((b) => b.scrollWidth > b.clientWidth + 1 || b.scrollHeight > b.clientHeight + 1).map((b) => b.id),
+            untranslated: [...document.querySelectorAll("[data-i18n]")].filter((e) => !e.textContent.trim()).map((e) => e.dataset.i18n),
+            job: document.getElementById("jobLabel").textContent, count: document.getElementById("jobCount").textContent,
+          };
+        })()""")
+    finally:
+        browser.command("Target.closeTarget", targetId=target)
+    assert result["lang"] == messages(lang)["locale"]["message"]
+    assert result["theme"] == ("dark" if dark else "light")
+    assert result["height"] <= 600, result
+    assert result["width"] <= 320, result
+    assert result["outside"] == [] and result["clipped"] == [], result
+    assert result["untranslated"] == []
+    assert result["job"] == messages(lang)["job_opening_failed_pages_in_the_browser"]["message"]
+    assert "9" in result["count"] and "/" in result["count"], result["count"]  # 2^53 - 1, grouped for the language
+    assert browser.requests == []
+
+
+@pytest.mark.parametrize("width", [1280, 360])
+@pytest.mark.parametrize("dark", [True, False], ids=["dark", "light"])
+@pytest.mark.parametrize("lang", LANGS)
+def test_the_welcome_page_reads_in_every_language_without_sideways_scrolling(extension, lang, dark, width):
+    browser, worker, identifier = extension
+    browser.evaluate(worker, "djdTestSet({djdPlayer: null, djdStatus: {connected: false, missing: true}}).then(() => true)")
+    target, page = open_page(browser, f"chrome-extension://{identifier}/welcome.html", lang, dark, width, 900)
+    try:
+        browser.wait(page, "document.readyState === 'complete' && !!document.getElementById('access').textContent", "the status never rendered")
+        result = browser.evaluate(page, """(() => ({
+          width: document.documentElement.scrollWidth, inner: innerWidth, lang: document.documentElement.lang,
+          links: [...document.querySelectorAll(".links a")].map((a) => [a.href, a.target, a.rel, a.textContent.trim()]),
+          install: !document.getElementById("install").hidden, link: document.getElementById("link").textContent,
+          untranslated: [...document.querySelectorAll("[data-i18n]")].filter((e) => !e.textContent.trim()).map((e) => e.dataset.i18n),
+          dark: getComputedStyle(document.body).color === "rgb(236, 236, 239)",
+        }))()""")
+    finally:
+        browser.command("Target.closeTarget", targetId=target)
+    assert result["width"] <= result["inner"], result
+    assert result["lang"] == messages(lang)["locale"]["message"]
+    assert [link[0] for link in result["links"]] == LINKS
+    assert all(link[1] == "_blank" and link[2] == "noopener noreferrer" and link[3] for link in result["links"])
+    assert result["install"] and result["link"] == messages(lang)["w_link_missing"]["message"]
+    assert result["untranslated"] == []
+    assert result["dark"] == dark
+    assert browser.requests == []
