@@ -108,7 +108,7 @@
   },
   "flow": {
     "title": "Dove vanno i dati dell'estensione",
-    "desc": "Un riquadro, il tuo computer, contiene l'app desktop dj-digger e il tuo browser con l'estensione dj-digger. App ed estensione sono unite dal native messaging, il loro unico canale. Nel browser l'estensione lavora nelle schede che ha aperto per l'app, e nelle tue schede SoundCloud si limita a leggere e comandare il player, per il suo pannello. Le uniche frecce che escono dal riquadro vanno dalle schede che ha aperto a sei siti: Hypeddit, GateRush, Droploud, Bandcamp, Beatport e SoundCloud. Fuori c'è un riquadro per lo sviluppatore, senza frecce: lì non viene inviato nulla.",
+    "desc": "Un riquadro, il tuo computer, contiene l'app desktop dj-digger e il tuo browser con l'estensione dj-digger. App ed estensione sono unite dal native messaging, il loro unico canale. Nel browser l'estensione lavora nelle schede che ha aperto per l'app; nelle schede SoundCloud aperte da te aggiunge i suoi pulsanti di importazione e una forma d'onda, e legge e comanda il player per il suo pannello. Le frecce escono dal riquadro solo dalle schede che ha aperto, verso i sei siti su cui lavora: Hypeddit, GateRush, Droploud, Bandcamp, Beatport e SoundCloud. Il pannello carica anche da SoundCloud la copertina di un brano SoundCloud. Fuori c'è un riquadro per lo sviluppatore, senza frecce: lì non viene inviato nulla.",
     "computer": "Il tuo computer",
     "app": "app dj-digger",
     "appNote": "invia i passi al browser",
@@ -119,7 +119,7 @@
     "tabs": "Schede aperte",
     "tabsNote": "per l'app",
     "ownTabs": "Schede SoundCloud",
-    "ownTabsNote": "le tue: solo il player",
+    "ownTabsNote": "aperte da te",
     "developer": "Sviluppatore",
     "developerNote": "nulla inviato",
     "sites": "Siti"

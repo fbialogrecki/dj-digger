@@ -63,10 +63,11 @@ const jobs = [
     <div class="split">
       <DataFlow />
       <p class="copy">
-        The extension talks only to the dj-digger app on your computer and works only on the sites shown. In your own
-        SoundCloud tabs it only reads and controls the player, for its panel: the app never learns what you play there
-        and is at most told to pause. Nothing is sent to the developer: no analytics, no ads. It keeps only session
-        data, cleared when the browser closes.
+        The extension talks only to the dj-digger app on your computer. In the SoundCloud tabs you open it adds its
+        import buttons and a waveform, and reads and controls the player for its panel. What you play there is never
+        sent to the app: a start at most pauses a playing app. A playlist link reaches the app only when you import it,
+        or change one of your playlists there while the app runs. Nothing is sent to the developer: no analytics, no
+        ads. It keeps only session data, cleared when the browser closes.
       </p>
     </div>
   </Track>
@@ -103,7 +104,7 @@ const jobs = [
     }
   }
 
-  /* Five jobs in two columns; the odd one out takes the whole last row. */
+  /* The jobs in two columns; an odd one out takes the whole last row. */
   @media (min-width: 40rem) {
     :global(#does) .cards {
       grid-template-columns: repeat(2, minmax(0, 1fr));

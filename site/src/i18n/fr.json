@@ -108,7 +108,7 @@
   },
   "flow": {
     "title": "Où vont les données de l'extension",
-    "desc": "Un cadre, votre ordinateur, contient l'application de bureau dj-digger et votre navigateur avec l'extension dj-digger. L'application et l'extension sont reliées par la messagerie native, leur seul canal. Dans le navigateur, l'extension travaille dans les onglets qu'elle a ouverts pour l'application, et dans vos propres onglets SoundCloud elle ne fait que lire et piloter le lecteur, pour son panneau. Les seules flèches qui sortent du cadre partent des onglets qu'elle a ouverts vers six sites : Hypeddit, GateRush, Droploud, Bandcamp, Beatport et SoundCloud. Un cadre pour le développeur se trouve à l'extérieur, sans flèche : rien ne lui est envoyé.",
+    "desc": "Un cadre, votre ordinateur, contient l'application de bureau dj-digger et votre navigateur avec l'extension dj-digger. L'application et l'extension sont reliées par la messagerie native, leur seul canal. Dans le navigateur, l'extension travaille dans les onglets qu'elle a ouverts pour l'application ; dans les onglets SoundCloud que vous avez ouverts, elle ajoute ses boutons d'import et une forme d'onde, et lit et pilote le lecteur pour son panneau. Les flèches ne sortent du cadre que depuis les onglets qu'elle a ouverts, vers les six sites où elle travaille : Hypeddit, GateRush, Droploud, Bandcamp, Beatport et SoundCloud. Le panneau charge aussi depuis SoundCloud la pochette d'un morceau SoundCloud. Un cadre pour le développeur se trouve à l'extérieur, sans flèche : rien ne lui est envoyé.",
     "computer": "Votre ordinateur",
     "app": "Appli dj-digger",
     "appNote": "pilote le navigateur",
@@ -119,7 +119,7 @@
     "tabs": "Onglets ouverts",
     "tabsNote": "pour l'appli",
     "ownTabs": "Onglets SoundCloud",
-    "ownTabsNote": "les vôtres : lecteur seul",
+    "ownTabsNote": "ouverts par vous",
     "developer": "Développeur",
     "developerNote": "rien d'envoyé",
     "sites": "Sites"

@@ -64,10 +64,11 @@ const jobs = [
     <div class="split">
       <DataFlow />
       <p class="copy">
-        La extensión solo se comunica con la app dj-digger de tu equipo y solo trabaja en los sitios del diagrama. En
-        tus propias pestañas de SoundCloud solo lee y controla el reproductor, para su panel: la app nunca sabe qué
-        escuchas ahí y, como mucho, recibe una pausa. No se envía nada al desarrollador: ni analíticas ni anuncios. Solo
-        guarda datos de sesión, que se borran al cerrar el navegador.
+        La extensión solo se comunica con la app dj-digger de tu equipo. En las pestañas de SoundCloud que abres añade
+        sus botones de importación y una forma de onda, y lee y controla el reproductor para su panel. Lo que escuchas
+        ahí nunca se envía a la app: un inicio, como mucho, pausa la app si está sonando. Un enlace de playlist solo
+        llega a la app cuando lo importas o cuando cambias ahí una de tus playlists con la app abierta. No se envía nada
+        al desarrollador: ni analíticas ni anuncios. Solo guarda datos de sesión, que se borran al cerrar el navegador.
       </p>
     </div>
   </Track>
@@ -106,7 +107,7 @@ const jobs = [
     }
   }
 
-  /* Five jobs in two columns; the odd one out takes the whole last row. */
+  /* The jobs in two columns; an odd one out takes the whole last row. */
   @media (min-width: 40rem) {
     :global(#does) .cards {
       grid-template-columns: repeat(2, minmax(0, 1fr));

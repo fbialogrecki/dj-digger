@@ -108,7 +108,7 @@
   },
   "flow": {
     "title": "Where the extension's data goes",
-    "desc": "One box, your computer, holds the dj-digger desktop app and your browser with the dj-digger extension. App and extension are joined by native messaging, their only channel. In the browser the extension works in the tabs it opened for the app, and in your own SoundCloud tabs it only reads and controls the player, for its panel. The only arrows that leave the box run from the tabs it opened to six sites: Hypeddit, GateRush, Droploud, Bandcamp, Beatport and SoundCloud. A box for the developer stands outside with no arrow: nothing is sent there.",
+    "desc": "One box, your computer, holds the dj-digger desktop app and your browser with the dj-digger extension. App and extension are joined by native messaging, their only channel. In the browser the extension works in the tabs it opened for the app; in the SoundCloud tabs you opened it adds its import buttons and a waveform, and reads and controls the player for its panel. Arrows leave the box only from the tabs it opened, to the six sites it works on: Hypeddit, GateRush, Droploud, Bandcamp, Beatport and SoundCloud. The panel also loads the cover of a SoundCloud track from SoundCloud. A box for the developer stands outside with no arrow: nothing is sent there.",
     "computer": "Your computer",
     "app": "dj-digger app",
     "appNote": "sends the browser steps",
@@ -119,7 +119,7 @@
     "tabs": "Tabs it opened",
     "tabsNote": "for the app",
     "ownTabs": "SoundCloud tabs",
-    "ownTabsNote": "yours: player only",
+    "ownTabsNote": "opened by you",
     "developer": "Developer",
     "developerNote": "nothing sent",
     "sites": "Sites"

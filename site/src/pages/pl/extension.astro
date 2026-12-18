@@ -64,10 +64,12 @@ const jobs = [
     <div class="split">
       <DataFlow />
       <p class="copy">
-        Rozszerzenie rozmawia tylko z aplikacją dj-digger na Twoim komputerze i działa tylko w serwisach ze schematu. W
-        Twoich własnych kartach SoundCloud tylko odczytuje odtwarzacz i nim steruje, na potrzeby panelu: aplikacja nigdy
-        nie wie, czego tam słuchasz, a najwyżej dostaje polecenie pauzy. Nic nie trafia do twórcy: żadnej analityki,
-        żadnych reklam. Przechowuje tylko dane sesji, czyszczone po zamknięciu przeglądarki.
+        Rozszerzenie rozmawia tylko z aplikacją dj-digger na Twoim komputerze. W kartach SoundCloud, które otwierasz,
+        dodaje swoje przyciski importu i waveform, a także odczytuje odtwarzacz i nim steruje na potrzeby panelu. To,
+        czego tam słuchasz, nigdy nie trafia do aplikacji: start najwyżej pauzuje grającą aplikację. Link do playlisty
+        trafia do aplikacji tylko wtedy, gdy go importujesz albo zmieniasz tam jedną ze swoich playlist przy
+        uruchomionej aplikacji. Nic nie trafia do twórcy: żadnej analityki, żadnych reklam. Przechowuje tylko dane
+        sesji, czyszczone po zamknięciu przeglądarki.
       </p>
     </div>
   </Track>
@@ -104,7 +106,7 @@ const jobs = [
     }
   }
 
-  /* Five jobs in two columns; the odd one out takes the whole last row. */
+  /* The jobs in two columns; an odd one out takes the whole last row. */
   @media (min-width: 40rem) {
     :global(#does) .cards {
       grid-template-columns: repeat(2, minmax(0, 1fr));
