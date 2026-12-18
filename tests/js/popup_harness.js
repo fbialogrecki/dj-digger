@@ -418,6 +418,42 @@ async function open({ player, missing = false, status, replies = {}, approval = 
   p.$("seek").fire("input");
   p.$("seek").fire("change");
   assert.deepEqual(seeks(p), [{ op: "seek", fraction: 65 }, { op: "seek", fraction: 150 }]);
+  // A press on the thumb itself moves nothing, so no input comes until the pointer moves. The press already
+  // belongs to the occurrence it began on, and its release on the next one sends nothing.
+  const move = (p, ...values) => { for (const value of values) { p.$("seek").value = value; p.$("seek").fire("input"); } };
+  const drag = (p, ...values) => { p.$("seek").fire("pointerdown"); move(p, ...values); };
+  p = await open({ player: once });
+  drag(p);
+  await p.connect(again);
+  move(p, 400);
+  p.release("pointerup");
+  p.$("seek").fire("change");
+  await wait(300);
+  assert.deepEqual(seeks(p), [], "a press on the thumb never reaches the next occurrence");
+  // A release where the drag began (or a cancelled pointer) brings no change, and the drag still ends with it.
+  for (const end of ["pointerup", "pointercancel"]) {
+    p = await open({ player: once });
+    drag(p, 400, 200);
+    p.release(end);
+    await wait(10);
+    arrow(p, "ArrowRight");
+    assert.deepEqual(seeks(p), [{ op: "seek", fraction: 65, playbackId: P1 }], `keys work after a ${end} without a change`);
+    p.release("keyup", { key: "ArrowRight" });
+    await wait(1600); // past the 1.5 s the bar holds a key's position
+    await p.connect({ ...once, playing: true, position: 100, at: Date.now() / 1000 });
+    assert.equal(p.$("elapsed").textContent, "1:40", `the bar follows the app after a ${end}`);
+  }
+  // A drag cancelled by the next occurrence and ended without a change leaves the next drag its own.
+  p = await open({ player: once });
+  drag(p, 400);
+  await p.connect(again);
+  move(p, 0);
+  p.release("pointercancel");
+  await wait(10);
+  drag(p, 100);
+  p.release("pointerup");
+  p.$("seek").fire("change");
+  assert.deepEqual(seeks(p), [{ op: "seek", fraction: 30, playbackId: P2 }]);
 
   // Both at rest: Play stays where it last acted (stored), else with the app; playing always wins.
   const resting = { ...WEB, playing: false };

@@ -560,8 +560,18 @@ $("seek").addEventListener("change", () => {
   hold = { track: begun.track, playbackId: begun.playbackId, fraction, at: Date.now(), sent: fraction };
   seekTo(fraction, begun.playbackId);
 });
-// A cancelled drag lasts until its release (whose change it drops) or the next press on the bar.
-$("seek").addEventListener("pointerdown", () => { if (drag?.cancelled) drag = null; });
+// A press on the bar begins its drag, even on the thumb where nothing moves until the pointer does. A release
+// that changed nothing (back where it began, or cancelled) ends it a moment later, after any change it brings.
+$("seek").addEventListener("pointerdown", () => { drag = { track: trackKey(), playbackId: shown?.playbackId }; });
+for (const type of ["pointerup", "pointercancel"]) document.addEventListener(type, () => {
+  const ended = drag;
+  if (ended) setTimeout(() => {
+    if (drag !== ended) return;
+    drag = null;
+    dragging = false;
+    tickSeek();
+  });
+});
 // The keyboard moves STEP seconds an arrow, a tenth of the track a page and to its ends with Home and End, each
 // key from where the last one left the bar, so quick presses add up whatever state arrives meanwhile. Keys stop
 // a second before the end, so a held arrow never ends the track. The source hears the first key at once, then

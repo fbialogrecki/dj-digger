@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-18 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->4922<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->4924<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -86,35 +86,35 @@ text is never promoted into the map.
 | 9.1 | ↳ SoundCloud authentication | 2820–2863 |
 | 9.2 | ↳ Gate action consent | 2864–2894 |
 | 9.3 | ↳ YouTube desktop authorization | 2895–2911 |
-| 10 | External integrations | 2912–3986 |
+| 10 | External integrations | 2912–3988 |
 | 10.1 | ↳ SoundCloud API and media | 2914–3025 |
 | 10.2 | ↳ Link hubs and download gates | 3026–3238 |
 | 10.2 · block | ↳ ↳ Hypeddit | 3040–3153 |
 | 10.2 · block | ↳ ↳ ToneDen | 3155–3219 |
 | 10.2 · block | ↳ ↳ Other resolvers | 3221–3230 |
 | 10.2 · block | ↳ ↳ Network-write boundary | 3232–3238 |
-| 10.3 | ↳ Browsers and clipboard | 3239–3839 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3840–3941 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 3942–3986 |
-| 11 | Security requirements and threat model | 3987–4267 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3989–4007 |
-| 11.2 | ↳ Secret and personal-data handling | 4008–4026 |
-| 11.3 | ↳ File and mutation safety | 4027–4054 |
-| 11.4 | ↳ Browser-extension trust boundary | 4055–4267 |
-| 12 | Privacy, lifecycle, and retention | 4268–4419 |
-| 12.1 | ↳ Data stored locally | 4270–4329 |
-| 12.2 | ↳ Data sent to third parties | 4330–4392 |
-| 12.3 | ↳ User-controlled deletion | 4393–4419 |
-| 13 | Failure behavior and current limitations | 4420–4614 |
-| 13.1 | ↳ Error isolation and reporting | 4422–4449 |
-| 13.2 | ↳ Confirmed limitations | 4450–4614 |
-| 14 | Verification, CI, and release | 4615–4871 |
-| 14.1 | ↳ Offline and live test suites | 4617–4711 |
-| 14.2 | ↳ Continuous integration and publishing | 4712–4854 |
-| 14.3 | ↳ Specification-map verification | 4855–4871 |
-| 15 | References | 4872–4922 |
-| 15.1 | ↳ Primary implementation evidence | 4874–4904 |
-| 15.2 | ↳ User and historical documentation | 4905–4922 |
+| 10.3 | ↳ Browsers and clipboard | 3239–3841 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3842–3943 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 3944–3988 |
+| 11 | Security requirements and threat model | 3989–4269 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3991–4009 |
+| 11.2 | ↳ Secret and personal-data handling | 4010–4028 |
+| 11.3 | ↳ File and mutation safety | 4029–4056 |
+| 11.4 | ↳ Browser-extension trust boundary | 4057–4269 |
+| 12 | Privacy, lifecycle, and retention | 4270–4421 |
+| 12.1 | ↳ Data stored locally | 4272–4331 |
+| 12.2 | ↳ Data sent to third parties | 4332–4394 |
+| 12.3 | ↳ User-controlled deletion | 4395–4421 |
+| 13 | Failure behavior and current limitations | 4422–4616 |
+| 13.1 | ↳ Error isolation and reporting | 4424–4451 |
+| 13.2 | ↳ Confirmed limitations | 4452–4616 |
+| 14 | Verification, CI, and release | 4617–4873 |
+| 14.1 | ↳ Offline and live test suites | 4619–4713 |
+| 14.2 | ↳ Continuous integration and publishing | 4714–4856 |
+| 14.3 | ↳ Specification-map verification | 4857–4873 |
+| 15 | References | 4874–4924 |
+| 15.1 | ↳ Primary implementation evidence | 4876–4906 |
+| 15.2 | ↳ User and historical documentation | 4907–4924 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -3354,7 +3354,9 @@ of the track, and Home and End go to its ends, each key from where the last one 
 presses add up whatever state arrives meanwhile. Keys stop a second before the end, so a held arrow never
 ends the track. The bar shows the position asked for, from a key or a drag's release, for 1.5 s after the
 last one, and a reply still on its way never pulls it back. The source hears the first key at once and then
-the latest position at most every 250 ms. A key press or a drag belongs to the target it began on. For the
+the latest position at most every 250 ms. A key press or a drag belongs to the target it began on. A drag
+begins with the press on the bar, even on the thumb where nothing moves until the pointer does, and a release
+or a cancelled pointer ends it even when the bar is back where it began and sends nothing. For the
 desktop that is its `playbackId`, which every seek of the gesture carries, and an older desktop that sends
 none is matched by its cover seed, title and length. For a tab it is its target, title and length. When the
 shown source, its occurrence or the link changes, or the bar turns off, a due key position is dropped, a key
