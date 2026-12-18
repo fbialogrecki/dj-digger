@@ -1085,3 +1085,47 @@ def test_local_seek_uses_retained_bass_context_without_playing_it(monkeypatch, t
         assert max(v for t, v in series if abs(t - hits[5]) < .03) > .75
     finally:
         source.join()
+
+
+@pytest.mark.parametrize("action", ["seek", "paused", "nudge", "replay"])
+def test_local_return_to_zero_replays_the_first_samples(monkeypatch, tmp_path, action):
+    from dj_digger import local_audio
+
+    path = tmp_path / "marked.wav"
+    path.touch()
+    pcm = b"".join(bytes([n, 0]) * (44100 * 2) for n in (1, 2, 3))
+    monkeypatch.setattr(local_audio, "pcm_blocks", lambda *args, **kw: [pcm])
+    source = local_audio.LocalSource(path)
+    try:
+        with source._lock:
+            assert source._lock.wait_for(lambda: source._eof, timeout=3)
+        subject = player.Player()
+        device = FakeDevice()
+        monkeypatch.setattr(subject, "_device_for", lambda rate, channels: device)
+        subject.load(Track(title="t", permalink_url="u"), playback.Stream(url=URL, duration=3.), None, source)
+        subject.set_volume(1.)
+        subject.play()
+        first = device.started_with.send(2205)
+        assert first[-1] == 1
+        subject.seek(2.)
+        assert device.started_with.send(2205)[-1] == 3
+        if action == "replay":
+            for _ in range(19):
+                device.started_with.send(2205)
+            with pytest.raises(StopIteration):
+                device.started_with.send(2205)
+            assert subject.play()
+        elif action == "nudge":
+            subject.nudge(-10.)
+        elif action == "paused":
+            subject.pause()
+            subject.seek(0.)
+            assert not subject.playing
+            subject.play()
+        else:
+            subject.seek(0.)
+        assert device.started_with.send(2205) == first
+        assert subject.position == pytest.approx(.05)
+        assert source.decodes == 1
+    finally:
+        source.join()

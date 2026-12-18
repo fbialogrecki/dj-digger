@@ -320,8 +320,8 @@ download or a title-only match). Otherwise it resolves a SoundCloud stream.
 Local playback uses FFmpeg to produce 44.1 kHz stereo signed-16 PCM. Decoded
 audio is retained in memory, up to 64 MB per source (about six minutes); once
 that cap is reached the oldest audio more than 30 s behind the read head is
-dropped first. A seek into retained audio moves the read head without a new
-decoder; only a seek outside it starts FFmpeg again. A single decoder-control
+dropped first. Seeks, including a return to frame zero, move the read head
+and restart FFmpeg only outside the retained PCM. A single decoder-control
 thread handles repeated seeks; old generations cannot fill the new buffer. Its
 underrun is padding the player drops: the device hears silence and the media
 position does not advance, while EOF and decoder failures remain distinct. Playback sources hold leases

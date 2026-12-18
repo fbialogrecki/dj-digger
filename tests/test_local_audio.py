@@ -89,5 +89,8 @@ def test_seeks_inside_retained_audio_need_no_decoder(tmp_path, monkeypatch):
         assert source.take(10)[0] == 8 and seeks == [0.0]
         source.restart(1)
         assert take_when_ready(source, 10)[0] == 100 and seeks == [0.0, 1]
+        stream = source.stream(0)
+        assert not any(next(stream))  # silence until frame zero arrives
+        assert take_when_ready(source, 10)[0] == 0 and seeks == [0.0, 1, 0.0]
     finally:
         source.join()

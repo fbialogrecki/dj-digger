@@ -152,7 +152,8 @@ class LocalSource:
         return result
 
     def stream(self, seek_frame):
-        if seek_frame:
+        # A fresh source and an explicit replay already start at zero.
+        if seek_frame or self._position:
             self.restart(seek_frame / 44100)
         frames = 1024
         while True:
