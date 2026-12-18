@@ -201,8 +201,8 @@ def bar_tops(root, waveform):
 @pytest.mark.parametrize('painted', [True, False])
 def test_a_track_change_shows_every_bar_in_its_first_frame(window, painted, motion):
     """The first frame after a track change shows every bar, also after a theme and width change while the noise
-    was hidden. With motion it is still the settled waveform the bars scatter from (one frame of the eased
-    scatter moves no bar by a pixel), without motion the noise."""
+    was hidden. With motion it is the settled waveform the bars scatter from, without motion the noise. The
+    scatter is held at its start, because a first frame that takes 50 ms already moves bars by a pixel."""
     root, bridge = window
     root.setWidth(1200)
     waveform = find(root.contentItem(), 'waveform')
@@ -216,10 +216,14 @@ def test_a_track_change_shows_every_bar_in_its_first_frame(window, painted, moti
     settle(root)
     root.setProperty('animations', motion)
     bridge.receive('audio', audio('b', 0))
+    if motion:
+        assert qml(root, 'blendAnimation.running && blendAnimation.duration === 450 && waveform.blend === 0')
+        qml(root, 'blendAnimation.pause()')
     settle(root)
     tops = bar_tops(root, waveform)[1:]  # the first run holds the cursor at the start
     assert find(root.contentItem(), 'noiseBars').isVisible() and len(tops) >= waveform.property('columns') - 1
-    assert len(set(tops)) == 1 if motion else len(set(tops)) > 10
+    shown = f"tops {sorted(set(tops))} at blend {waveform.property('blend')}"
+    assert len(set(tops)) == 1 if motion else len(set(tops)) > 10, shown
     gap_columns(root, waveform)
     root.setProperty('animations', False)
 
