@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-18 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->4950<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->4954<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -86,7 +86,7 @@ text is never promoted into the map.
 | 9.1 | ↳ SoundCloud authentication | 2834–2877 |
 | 9.2 | ↳ Gate action consent | 2878–2908 |
 | 9.3 | ↳ YouTube desktop authorization | 2909–2925 |
-| 10 | External integrations | 2926–4010 |
+| 10 | External integrations | 2926–4014 |
 | 10.1 | ↳ SoundCloud API and media | 2928–3047 |
 | 10.2 | ↳ Link hubs and download gates | 3048–3260 |
 | 10.2 · block | ↳ ↳ Hypeddit | 3062–3175 |
@@ -94,27 +94,27 @@ text is never promoted into the map.
 | 10.2 · block | ↳ ↳ Other resolvers | 3243–3252 |
 | 10.2 · block | ↳ ↳ Network-write boundary | 3254–3260 |
 | 10.3 | ↳ Browsers and clipboard | 3261–3863 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3864–3965 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 3966–4010 |
-| 11 | Security requirements and threat model | 4011–4291 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4013–4031 |
-| 11.2 | ↳ Secret and personal-data handling | 4032–4050 |
-| 11.3 | ↳ File and mutation safety | 4051–4078 |
-| 11.4 | ↳ Browser-extension trust boundary | 4079–4291 |
-| 12 | Privacy, lifecycle, and retention | 4292–4447 |
-| 12.1 | ↳ Data stored locally | 4294–4353 |
-| 12.2 | ↳ Data sent to third parties | 4354–4416 |
-| 12.3 | ↳ User-controlled deletion | 4417–4447 |
-| 13 | Failure behavior and current limitations | 4448–4642 |
-| 13.1 | ↳ Error isolation and reporting | 4450–4477 |
-| 13.2 | ↳ Confirmed limitations | 4478–4642 |
-| 14 | Verification, CI, and release | 4643–4899 |
-| 14.1 | ↳ Offline and live test suites | 4645–4739 |
-| 14.2 | ↳ Continuous integration and publishing | 4740–4882 |
-| 14.3 | ↳ Specification-map verification | 4883–4899 |
-| 15 | References | 4900–4950 |
-| 15.1 | ↳ Primary implementation evidence | 4902–4932 |
-| 15.2 | ↳ User and historical documentation | 4933–4950 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3864–3969 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 3970–4014 |
+| 11 | Security requirements and threat model | 4015–4295 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4017–4035 |
+| 11.2 | ↳ Secret and personal-data handling | 4036–4054 |
+| 11.3 | ↳ File and mutation safety | 4055–4082 |
+| 11.4 | ↳ Browser-extension trust boundary | 4083–4295 |
+| 12 | Privacy, lifecycle, and retention | 4296–4451 |
+| 12.1 | ↳ Data stored locally | 4298–4357 |
+| 12.2 | ↳ Data sent to third parties | 4358–4420 |
+| 12.3 | ↳ User-controlled deletion | 4421–4451 |
+| 13 | Failure behavior and current limitations | 4452–4646 |
+| 13.1 | ↳ Error isolation and reporting | 4454–4481 |
+| 13.2 | ↳ Confirmed limitations | 4482–4646 |
+| 14 | Verification, CI, and release | 4647–4903 |
+| 14.1 | ↳ Offline and live test suites | 4649–4743 |
+| 14.2 | ↳ Continuous integration and publishing | 4744–4886 |
+| 14.3 | ↳ Specification-map verification | 4887–4903 |
+| 15 | References | 4904–4954 |
+| 15.1 | ↳ Primary implementation evidence | 4906–4936 |
+| 15.2 | ↳ User and historical documentation | 4937–4954 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -3880,6 +3880,10 @@ Only standalone promotional tags are discarded. Additional text in a
 promotional tag can contain a guest or version credit and prevents certainty
 and automatic release selection. Artist and remixer punctuation must agree
 apart from equivalent artist-list separators and featuring abbreviations.
+An artist prefix in a title can replace a SoundCloud uploader or supply a
+missing artist. For other sources a different artist field stays in the query
+alongside the full title. A match on the prefix alone requires review even
+with the same ISRC. A dash inside an otherwise matching title is preserved.
 Version placeholders such as TBD and null do not establish a version.
 Repeated occurrences of a track key share one search per store. Every occurrence
 must independently confirm the same unique product before an automatic match
