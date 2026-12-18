@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-04 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->4719<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->4726<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -53,68 +53,68 @@ text is never promoted into the map.
 | 2 | Product purpose and execution modes | 163–218 |
 | 2.1 | ↳ Problem and product boundary | 165–185 |
 | 2.2 | ↳ Execution modes | 186–218 |
-| 3 | User-visible capabilities | 219–1950 |
+| 3 | User-visible capabilities | 219–1957 |
 | 3.1 | ↳ Track collection | 221–253 |
 | 3.2 | ↳ Link classification and exports | 254–274 |
 | 3.3 | ↳ Track statuses | 275–304 |
-| 3.4 | ↳ Audio preview | 305–520 |
-| 3.5 | ↳ Downloads and local-file matching | 521–700 |
-| 3.6 | ↳ Store purchase assistance | 701–880 |
-| 3.7 | ↳ Local library, analysis and audio export | 881–1187 |
-| 3.8 | ↳ Qt Quick desktop | 1188–1950 |
-| 4 | System context and data flow | 1951–1997 |
-| 4.1 | ↳ Context diagram | 1953–1979 |
-| 4.2 | ↳ Collection-to-library flow | 1980–1997 |
-| 5 | Repository layout and component ownership | 1998–2092 |
-| 5.1 | ↳ Entry, orchestration, and models | 2000–2011 |
-| 5.2 | ↳ Network and external-system adapters | 2012–2045 |
-| 5.3 | ↳ Persistence, local media, and UI | 2046–2092 |
-| 6 | Runtime architecture and environments | 2093–2332 |
-| 6.1 | ↳ Runtime and dependencies | 2095–2123 |
-| 6.2 | ↳ Concurrency and lifecycle | 2124–2279 |
-| 6.3 | ↳ Local paths and environment variables | 2280–2332 |
-| 7 | Data model and persistence | 2333–2563 |
-| 7.1 | ↳ Domain objects and identity | 2335–2372 |
-| 7.2 | ↳ SQLite schema and invariants | 2373–2459 |
-| 7.3 | ↳ Crate persistence and deletion | 2460–2492 |
-| 7.4 | ↳ Configuration and credential stores | 2493–2563 |
-| 8 | Public interfaces and contracts | 2564–2726 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2566–2631 |
-| 8.2 | ↳ JSON and CSV summary input | 2632–2711 |
-| 8.3 | ↳ URL-opening contract | 2712–2726 |
-| 9 | Authentication and authorization | 2727–2820 |
-| 9.1 | ↳ SoundCloud authentication | 2729–2772 |
-| 9.2 | ↳ Gate action consent | 2773–2803 |
-| 9.3 | ↳ YouTube desktop authorization | 2804–2820 |
-| 10 | External integrations | 2821–3819 |
-| 10.1 | ↳ SoundCloud API and media | 2823–2899 |
-| 10.2 | ↳ Link hubs and download gates | 2900–3112 |
-| 10.2 · block | ↳ ↳ Hypeddit | 2914–3027 |
-| 10.2 · block | ↳ ↳ ToneDen | 3029–3093 |
-| 10.2 · block | ↳ ↳ Other resolvers | 3095–3104 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 3106–3112 |
-| 10.3 | ↳ Browsers and clipboard | 3113–3676 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3677–3778 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 3779–3819 |
-| 11 | Security requirements and threat model | 3820–4100 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3822–3840 |
-| 11.2 | ↳ Secret and personal-data handling | 3841–3859 |
-| 11.3 | ↳ File and mutation safety | 3860–3887 |
-| 11.4 | ↳ Browser-extension trust boundary | 3888–4100 |
-| 12 | Privacy, lifecycle, and retention | 4101–4237 |
-| 12.1 | ↳ Data stored locally | 4103–4161 |
-| 12.2 | ↳ Data sent to third parties | 4162–4214 |
-| 12.3 | ↳ User-controlled deletion | 4215–4237 |
-| 13 | Failure behavior and current limitations | 4238–4432 |
-| 13.1 | ↳ Error isolation and reporting | 4240–4267 |
-| 13.2 | ↳ Confirmed limitations | 4268–4432 |
-| 14 | Verification, CI, and release | 4433–4680 |
-| 14.1 | ↳ Offline and live test suites | 4435–4520 |
-| 14.2 | ↳ Continuous integration and publishing | 4521–4663 |
-| 14.3 | ↳ Specification-map verification | 4664–4680 |
-| 15 | References | 4681–4719 |
-| 15.1 | ↳ Primary implementation evidence | 4683–4704 |
-| 15.2 | ↳ User and historical documentation | 4705–4719 |
+| 3.4 | ↳ Audio preview | 305–527 |
+| 3.5 | ↳ Downloads and local-file matching | 528–707 |
+| 3.6 | ↳ Store purchase assistance | 708–887 |
+| 3.7 | ↳ Local library, analysis and audio export | 888–1194 |
+| 3.8 | ↳ Qt Quick desktop | 1195–1957 |
+| 4 | System context and data flow | 1958–2004 |
+| 4.1 | ↳ Context diagram | 1960–1986 |
+| 4.2 | ↳ Collection-to-library flow | 1987–2004 |
+| 5 | Repository layout and component ownership | 2005–2099 |
+| 5.1 | ↳ Entry, orchestration, and models | 2007–2018 |
+| 5.2 | ↳ Network and external-system adapters | 2019–2052 |
+| 5.3 | ↳ Persistence, local media, and UI | 2053–2099 |
+| 6 | Runtime architecture and environments | 2100–2339 |
+| 6.1 | ↳ Runtime and dependencies | 2102–2130 |
+| 6.2 | ↳ Concurrency and lifecycle | 2131–2286 |
+| 6.3 | ↳ Local paths and environment variables | 2287–2339 |
+| 7 | Data model and persistence | 2340–2570 |
+| 7.1 | ↳ Domain objects and identity | 2342–2379 |
+| 7.2 | ↳ SQLite schema and invariants | 2380–2466 |
+| 7.3 | ↳ Crate persistence and deletion | 2467–2499 |
+| 7.4 | ↳ Configuration and credential stores | 2500–2570 |
+| 8 | Public interfaces and contracts | 2571–2733 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2573–2638 |
+| 8.2 | ↳ JSON and CSV summary input | 2639–2718 |
+| 8.3 | ↳ URL-opening contract | 2719–2733 |
+| 9 | Authentication and authorization | 2734–2827 |
+| 9.1 | ↳ SoundCloud authentication | 2736–2779 |
+| 9.2 | ↳ Gate action consent | 2780–2810 |
+| 9.3 | ↳ YouTube desktop authorization | 2811–2827 |
+| 10 | External integrations | 2828–3826 |
+| 10.1 | ↳ SoundCloud API and media | 2830–2906 |
+| 10.2 | ↳ Link hubs and download gates | 2907–3119 |
+| 10.2 · block | ↳ ↳ Hypeddit | 2921–3034 |
+| 10.2 · block | ↳ ↳ ToneDen | 3036–3100 |
+| 10.2 · block | ↳ ↳ Other resolvers | 3102–3111 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 3113–3119 |
+| 10.3 | ↳ Browsers and clipboard | 3120–3683 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3684–3785 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 3786–3826 |
+| 11 | Security requirements and threat model | 3827–4107 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3829–3847 |
+| 11.2 | ↳ Secret and personal-data handling | 3848–3866 |
+| 11.3 | ↳ File and mutation safety | 3867–3894 |
+| 11.4 | ↳ Browser-extension trust boundary | 3895–4107 |
+| 12 | Privacy, lifecycle, and retention | 4108–4244 |
+| 12.1 | ↳ Data stored locally | 4110–4168 |
+| 12.2 | ↳ Data sent to third parties | 4169–4221 |
+| 12.3 | ↳ User-controlled deletion | 4222–4244 |
+| 13 | Failure behavior and current limitations | 4245–4439 |
+| 13.1 | ↳ Error isolation and reporting | 4247–4274 |
+| 13.2 | ↳ Confirmed limitations | 4275–4439 |
+| 14 | Verification, CI, and release | 4440–4687 |
+| 14.1 | ↳ Offline and live test suites | 4442–4527 |
+| 14.2 | ↳ Continuous integration and publishing | 4528–4670 |
+| 14.3 | ↳ Specification-map verification | 4671–4687 |
+| 15 | References | 4688–4726 |
+| 15.1 | ↳ Primary implementation evidence | 4690–4711 |
+| 15.2 | ↳ User and historical documentation | 4712–4726 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -490,9 +490,16 @@ If it changed, the backend closes the obsolete source and prepares that
 occurrence once more outside the lock, unless superseded. A second change
 cancels a direct play or makes that occurrence unavailable during a step.
 Changing the binding does not interrupt an already loaded file.
-A step skips failed source preparations once per occurrence
-in the requested direction, emitting `queueUnavailable` with key and source
-row number. It stops at the boundary without wrapping. A successful step while
+A step skips failed source preparations once per occurrence in the requested
+direction, emitting `queueUnavailable` with `key` and one-based source
+`position`. For consecutive non-SoundCloud occurrences without a current
+local or preview file the backend signals `playLoading` for the first,
+checks each binding without starting playback attempts and yields during
+the scan so Stop or replacement can supersede it. One or two such occurrences
+retain individual notices. For three or more, one `queueUnavailable` carries
+the first occurrence's `key` and `position` in traversal order and integer
+`count` including duplicates. A superseded scan emits no pending notice.
+A step stops at the boundary without wrapping. A successful step while
 the original view remains open emits `queueAdvanced` with the source, view
 generation and both occurrences' keys and source row numbers. Stop discards
 the queue. While a saved playlist occurrence is loaded and eligible for Skip,
