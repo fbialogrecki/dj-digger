@@ -690,8 +690,15 @@ ApplicationWindow {
         dialog.ident = q.id; dialog.title = q.title; dialog.body = q.body; dialog.error = q.error || ""
         // Read-only rows and section headers are not answers; a folded section starts folded.
         let values = {}, collapsed = {}
+        let picked = 0
         for (let f of q.fields) {
-            if (["note", "path", "copy", "section", "connections", "link"].indexOf(f.kind) < 0) values[f.name] = f.value
+            // A pick's starting ticks come apart from its value, which every field's controls read as text.
+            if (f.kind === "picks") {
+                let ticks = {}
+                for (let v of f.ticked) ticks[v] = true
+                values[f.name] = ticks; picked = Object.keys(ticks).length
+            }
+            else if (["note", "path", "copy", "section", "connections", "link", "tracks"].indexOf(f.kind) < 0) values[f.name] = f.value
             if (f.kind === "section" && f.collapsed === true && !f.expanded) collapsed[f.name] = true
         }
         dialog.categories = q.categories === true; dialog.focusName = q.focus || ""
@@ -700,7 +707,8 @@ ApplicationWindow {
         let sections = q.fields.filter(f => f.kind === "section"), index = q.fields.findIndex(f => f.name === dialog.focusName)
         dialog.category = !dialog.categories ? "" : index >= 0 ? dialog.fieldSection(index)
             : (sections.find(f => f.expanded) ?? sections[0] ?? {name: ""}).name
-        dialog.okCounts = q.okCounts || []; dialog.danger = q.danger === true
+        dialog.pickedCount = picked; dialog.pickRevision++
+        dialog.countOk = q.countOk === true; dialog.danger = q.danger === true
         dialog.okText = q.ok || ""; dialog.cancelText = q.cancel || ""; dialog.info = !!q.info
         dialogScroll.contentItem.contentY = 0  // a new question starts at its top, not where the last one was left
         dialog.open()
@@ -4163,14 +4171,21 @@ ApplicationWindow {
         property string okText: ""
         property string cancelText: ""
         property bool info: false
-        // A pick (repost review): OK named after the number of ticks, one label per count, disabled at none.
-        property var okCounts: []
+        // A pick (repost review): the ticks live in a map by id, so a long list costs one lookup per row on show.
+        // OK is named by the bridge after the number ticked and is disabled at none.
+        property bool countOk: false
         property bool danger: false
-        readonly property int ticked: { let f = fields.find(f => f.kind === "checks"); return f ? (values[f.name] ?? f.value).length : 0 }
-        readonly property string okLabel: okCounts.length ? okCounts[Math.min(ticked, okCounts.length - 1)] : okText
-        function dressOk() { let ok = standardButton(Dialog.Ok); if (ok) { ok.text = okLabel || qsTr("OK"); ok.enabled = !okCounts.length || ticked > 0 } }
+        property int pickedCount: 0
+        property int pickRevision: 0
+        function pick(name, id) {
+            let ticks = values[name]
+            if (ticks[id]) { delete ticks[id]; pickedCount-- } else { ticks[id] = true; pickedCount++ }
+            pickRevision++
+        }
+        readonly property string okLabel: countOk ? desktop.reviewOk(ident, pickedCount) : okText
+        function dressOk() { let ok = standardButton(Dialog.Ok); if (ok) { ok.text = okLabel || qsTr("OK"); ok.enabled = !countOk || pickedCount > 0 } }
         onOkLabelChanged: dressOk()
-        onTickedChanged: dressOk()
+        onPickedCountChanged: dressOk()
         property var fields: []
         property var values: ({})
         property var collapsed: ({})
@@ -4535,6 +4550,69 @@ ApplicationWindow {
                                     Keys.onTabPressed: event => { if (dialog.categories) nextItemInFocusChain(true).forceActiveFocus(Qt.TabFocusReason); else event.accepted = false }
                                     Keys.onBacktabPressed: event => { if (dialog.categories) nextItemInFocusChain(false).forceActiveFocus(Qt.BacktabFocusReason); else event.accepted = false }
                                     Accessible.name: fieldItem.modelData.label
+                                }
+                            }
+                        }
+                        // A list of tracks to tick (picks) or to read (tracks), of any length. Only the rows in view exist, the
+                        // list is one tab stop, the arrows, Home, End and the page keys move in it and Space ticks.
+                        Loader {
+                            active: fieldItem.modelData.kind === "picks" || fieldItem.modelData.kind === "tracks"
+                            visible: active; Layout.fillWidth: true
+                            sourceComponent: ListView {
+                                id: trackList
+                                objectName: "list-" + fieldItem.modelData.name
+                                readonly property bool picks: fieldItem.modelData.kind === "picks"
+                                readonly property string field: fieldItem.modelData.name
+                                model: fieldItem.modelData.options
+                                implicitHeight: Math.min(contentHeight, Math.max(120, root.height - 380))
+                                clip: true; activeFocusOnTab: true; boundsBehavior: Flickable.StopAtBounds; reuseItems: true
+                                highlightMoveDuration: 0; highlightResizeDuration: 0
+                                ScrollBar.vertical: ScrollBar { id: trackScroll; policy: trackList.contentHeight > trackList.height + 1 ? ScrollBar.AlwaysOn : ScrollBar.AsNeeded }
+                                Accessible.role: Accessible.List; Accessible.name: fieldItem.modelData.label
+                                highlight: Rectangle { color: "transparent"; radius: 4; border.width: 2; border.color: root.accent; visible: trackList.activeFocus }
+                                function toggle(index) { if (picks && index >= 0 && index < count) dialog.pick(field, model[index][0]) }
+                                // Space ticks here, before the window's Space shortcut for playback.
+                                Keys.onShortcutOverride: event => event.accepted = picks && event.key === Qt.Key_Space
+                                Keys.onSpacePressed: event => { toggle(currentIndex); event.accepted = picks }
+                                Keys.onPressed: event => {
+                                    let page = Math.max(1, Math.floor(height / 40))
+                                    if (event.key === Qt.Key_Home) currentIndex = 0
+                                    else if (event.key === Qt.Key_End) currentIndex = count - 1
+                                    else if (event.key === Qt.Key_PageDown) currentIndex = Math.min(count - 1, currentIndex + page)
+                                    else if (event.key === Qt.Key_PageUp) currentIndex = Math.max(0, currentIndex - page)
+                                    else return
+                                    event.accepted = true
+                                }
+                                delegate: AppCheck {
+                                    id: trackRow
+                                    required property var modelData
+                                    required property int index
+                                    objectName: "check-" + trackList.field + "-" + modelData[0]
+                                    width: trackList.width - (trackScroll.visible ? trackScroll.width : 0)
+                                    focusPolicy: Qt.NoFocus; checkable: false
+                                    indicator.visible: trackList.picks
+                                    checked: trackList.picks && dialog.pickRevision >= 0 && !!(dialog.values[trackList.field] ?? {})[modelData[0]]
+                                    text: modelData[1]
+                                    // Same names happen: the track's own SoundCloud link, always whole, tells it apart.
+                                    Accessible.name: modelData[1] + ", " + modelData[2]
+                                    Accessible.checkable: trackList.picks; Accessible.checked: checked
+                                    onClicked: { trackList.currentIndex = index; trackList.toggle(index) }
+                                    contentItem: Column {
+                                        leftPadding: trackList.picks ? trackRow.indicator.width + trackRow.spacing : 0
+                                        spacing: 2
+                                        Label {
+                                            width: parent.width - parent.leftPadding
+                                            text: trackRow.text; textFormat: Text.PlainText; wrapMode: Text.Wrap; maximumLineCount: 2
+                                            elide: Text.ElideRight; color: root.fg
+                                        }
+                                        // Plain text, never a link: nothing opens from here.
+                                        Label {
+                                            objectName: "link"
+                                            width: parent.width - parent.leftPadding
+                                            text: trackRow.modelData[2]; textFormat: Text.PlainText; wrapMode: Text.WrapAnywhere
+                                            color: root.muted; font.pixelSize: root.fontSmall
+                                        }
+                                    }
                                 }
                             }
                         }

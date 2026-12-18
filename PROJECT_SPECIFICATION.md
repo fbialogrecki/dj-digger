@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-18 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->4854<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->4873<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -86,35 +86,35 @@ text is never promoted into the map.
 | 9.1 | ↳ SoundCloud authentication | 2817–2860 |
 | 9.2 | ↳ Gate action consent | 2861–2891 |
 | 9.3 | ↳ YouTube desktop authorization | 2892–2908 |
-| 10 | External integrations | 2909–3927 |
-| 10.1 | ↳ SoundCloud API and media | 2911–3003 |
-| 10.2 | ↳ Link hubs and download gates | 3004–3216 |
-| 10.2 · block | ↳ ↳ Hypeddit | 3018–3131 |
-| 10.2 · block | ↳ ↳ ToneDen | 3133–3197 |
-| 10.2 · block | ↳ ↳ Other resolvers | 3199–3208 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 3210–3216 |
-| 10.3 | ↳ Browsers and clipboard | 3217–3780 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3781–3882 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 3883–3927 |
-| 11 | Security requirements and threat model | 3928–4208 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3930–3948 |
-| 11.2 | ↳ Secret and personal-data handling | 3949–3967 |
-| 11.3 | ↳ File and mutation safety | 3968–3995 |
-| 11.4 | ↳ Browser-extension trust boundary | 3996–4208 |
-| 12 | Privacy, lifecycle, and retention | 4209–4360 |
-| 12.1 | ↳ Data stored locally | 4211–4270 |
-| 12.2 | ↳ Data sent to third parties | 4271–4333 |
-| 12.3 | ↳ User-controlled deletion | 4334–4360 |
-| 13 | Failure behavior and current limitations | 4361–4555 |
-| 13.1 | ↳ Error isolation and reporting | 4363–4390 |
-| 13.2 | ↳ Confirmed limitations | 4391–4555 |
-| 14 | Verification, CI, and release | 4556–4803 |
-| 14.1 | ↳ Offline and live test suites | 4558–4643 |
-| 14.2 | ↳ Continuous integration and publishing | 4644–4786 |
-| 14.3 | ↳ Specification-map verification | 4787–4803 |
-| 15 | References | 4804–4854 |
-| 15.1 | ↳ Primary implementation evidence | 4806–4836 |
-| 15.2 | ↳ User and historical documentation | 4837–4854 |
+| 10 | External integrations | 2909–3946 |
+| 10.1 | ↳ SoundCloud API and media | 2911–3022 |
+| 10.2 | ↳ Link hubs and download gates | 3023–3235 |
+| 10.2 · block | ↳ ↳ Hypeddit | 3037–3150 |
+| 10.2 · block | ↳ ↳ ToneDen | 3152–3216 |
+| 10.2 · block | ↳ ↳ Other resolvers | 3218–3227 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 3229–3235 |
+| 10.3 | ↳ Browsers and clipboard | 3236–3799 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3800–3901 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 3902–3946 |
+| 11 | Security requirements and threat model | 3947–4227 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3949–3967 |
+| 11.2 | ↳ Secret and personal-data handling | 3968–3986 |
+| 11.3 | ↳ File and mutation safety | 3987–4014 |
+| 11.4 | ↳ Browser-extension trust boundary | 4015–4227 |
+| 12 | Privacy, lifecycle, and retention | 4228–4379 |
+| 12.1 | ↳ Data stored locally | 4230–4289 |
+| 12.2 | ↳ Data sent to third parties | 4290–4352 |
+| 12.3 | ↳ User-controlled deletion | 4353–4379 |
+| 13 | Failure behavior and current limitations | 4380–4574 |
+| 13.1 | ↳ Error isolation and reporting | 4382–4409 |
+| 13.2 | ↳ Confirmed limitations | 4410–4574 |
+| 14 | Verification, CI, and release | 4575–4822 |
+| 14.1 | ↳ Offline and live test suites | 4577–4662 |
+| 14.2 | ↳ Continuous integration and publishing | 4663–4805 |
+| 14.3 | ↳ Specification-map verification | 4806–4822 |
+| 15 | References | 4823–4873 |
+| 15.1 | ↳ Primary implementation evidence | 4825–4855 |
+| 15.2 | ↳ User and historical documentation | 4856–4873 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -2987,19 +2987,38 @@ browser panel. No browser command can answer a repost review.
 
 The window shows `unshareReview` through the ordinary question queue, after any
 question already waiting, such as a gate or cart approval. The bridge keeps the
-account ID, offered IDs and action. The dialog lists each repost as plain
-artist – title text with a tick box and returns only the ticked IDs. Ticks
-start on `selected` and `browser` rows, never on `unknown` rows in any mode.
-The removal dialog, “Undo reposts on SoundCloud?”, names the account and
-explains the new reposts and any prior count; in Always mode it says that none
-is gate-confirmed. Its red OK reads “Undo N reposts” for the current tick count
-and is disabled at none. The fallback, “Open tracks on SoundCloud?”, says DJ
-Digger undoes none and offers “Open N tracks”. Escape, no ticks or a worker
+account ID and name, the offered IDs and the action. It refuses a review whose
+rows lack distinct string IDs or distinct `https://soundcloud.com/` links. Such a
+review is answered as closed and reported as an error, and nothing changes.
+
+Each row reads as plain artist – title text, clamped to two lines, above the
+track's whole SoundCloud link. The link is plain text that wraps anywhere and is
+never elided or clickable, so tracks with the same name stay apart. The row's
+accessible name carries both. The list builds only the rows in view and is one
+tab stop. The arrows, Home, End and the page keys move in it and Space ticks the
+current row. Ticks are kept in a map by ID and the bridge names OK for each
+count through `reviewOk`. A review at the service's upper bound of 100,000
+reposts opens in about one second offline. Ticks start on `selected` rows. They
+start on `browser` rows only when the fallback lists five tracks or fewer, and
+never on `unknown` rows in any mode.
+
+Removal takes two steps under the same question ID. “Undo reposts on
+SoundCloud?” names the account as “Signed in to SoundCloud as name (account ID
+n)”, explains the new reposts and any prior count, and in Always mode says that
+none is gate-confirmed. Its OK reads “Continue with N reposts” and is disabled at
+none. The confirmation “Undo N reposts on SoundCloud?” repeats the account line
+and lists only the ticked reposts with their links. Its red OK reads “Undo N
+reposts” and Back returns to the same ticks. An accept that arrives within half
+a second of the confirmation being shown shows it again, so a double click on
+the first step never confirms. Only the confirmation sends `remove`. The
+fallback “Open tracks on SoundCloud?” takes one step. It says DJ Digger undoes
+none and offers “Open N tracks”. Escape on the first step, no ticks or a worker
 dismissal closes the review without a removal or open answer, and a SoundCloud
-sign-out closes any open removal review. A second answer to the same review finds nothing. `unshareResult`
-shows SoundCloud's confirmed count, or that opened tracks were neither changed
-nor checked, in the notice. Unconfirmed or untouched tracks appear by name in
-an information dialog, and failures appear as errors.
+sign-out closes any open removal review. A second answer to the same review finds
+nothing. `unshareResult` shows SoundCloud's confirmed count, or that opened
+tracks were neither changed nor checked, in the notice. Unconfirmed or untouched
+tracks appear in an information dialog in the same list, each with its link,
+and failures appear as errors.
 
 ### 10.2 Link hubs and download gates
 
@@ -3652,7 +3671,7 @@ on its own.
 from the same folder: every file except `selftest.html`/`selftest.js`, sorted entries
 with fixed timestamps, and a per-browser `manifest.json` without `key` (the Chrome
 one also without `browser_specific_settings` and `background.scripts`, the Firefox
-one without `background.service_worker`), otherwise unchanged. The listing,
+one without `background.service_worker` or the Chromium-only `offscreen` permission), otherwise unchanged. The listing,
 permission justifications and data disclosures live in `CHROMEWEBSTORE.md`, the
 extension's privacy policy in `PRIVACY.md`.
 
