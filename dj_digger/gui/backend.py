@@ -712,11 +712,13 @@ class Backend(ProviderImports, StoreSearch):
                 row.records = links.categorise(row.track)
         return rows
 
-    def targets(self, values):
+    def targets(self, values, *, snapshot=True):
+        """Only synchronous readers may borrow rows before their first await."""
         if values.get('generation') != self.generation:
             raise Cancelled()
         keys = set(values.get('keys', []))
-        return deepcopy([row for row in self.rows if row.track.key in keys])
+        rows = [row for row in self.rows if row.track.key in keys]
+        return deepcopy(rows) if snapshot else rows
 
     def new_view(self):
         self.reset_stores()
@@ -1007,7 +1009,7 @@ class Backend(ProviderImports, StoreSearch):
 
     async def action_mark(self, values):
         crate = self.owned_crate()
-        rows = self.targets(values)
+        rows = self.targets(values, snapshot=False)
         status = values['status']
         if status not in {NEW, GOT, SKIP}:
             raise ValueError('Invalid status')
@@ -1115,7 +1117,7 @@ class Backend(ProviderImports, StoreSearch):
 
     async def action_reset_global(self, values):
         crate = self.owned_crate()
-        keys = [r.track.key for r in self.targets(values)]
+        keys = [r.track.key for r in self.targets(values, snapshot=False)]
         self.publish_decisions(await self.io(self.services.state.reset_global, keys, self.view_scope(),
                                              expected_crate=crate))
 
@@ -1565,7 +1567,7 @@ class Backend(ProviderImports, StoreSearch):
         return remote
 
     async def action_analyze(self, values):
-        selected = dict.fromkeys(r.track.local_path for r in self.targets(values) if r.track.local_path)
+        selected = dict.fromkeys(r.track.local_path for r in self.targets(values, snapshot=False) if r.track.local_path)
         request = self.folder_request
         if request:
             await self.volumes.guard(request)

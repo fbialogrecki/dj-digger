@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-18 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->5037<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->5038<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -69,52 +69,52 @@ text is never promoted into the map.
 | 5.1 | ↳ Entry, orchestration, and models | 2118–2133 |
 | 5.2 | ↳ Network and external-system adapters | 2134–2173 |
 | 5.3 | ↳ Persistence, local media, and UI | 2174–2222 |
-| 6 | Runtime architecture and environments | 2223–2469 |
+| 6 | Runtime architecture and environments | 2223–2470 |
 | 6.1 | ↳ Runtime and dependencies | 2225–2253 |
-| 6.2 | ↳ Concurrency and lifecycle | 2254–2416 |
-| 6.3 | ↳ Local paths and environment variables | 2417–2469 |
-| 7 | Data model and persistence | 2470–2700 |
-| 7.1 | ↳ Domain objects and identity | 2472–2509 |
-| 7.2 | ↳ SQLite schema and invariants | 2510–2596 |
-| 7.3 | ↳ Crate persistence and deletion | 2597–2629 |
-| 7.4 | ↳ Configuration and credential stores | 2630–2700 |
-| 8 | Public interfaces and contracts | 2701–2869 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2703–2768 |
-| 8.2 | ↳ JSON and CSV summary input | 2769–2854 |
-| 8.3 | ↳ URL-opening contract | 2855–2869 |
-| 9 | Authentication and authorization | 2870–2963 |
-| 9.1 | ↳ SoundCloud authentication | 2872–2915 |
-| 9.2 | ↳ Gate action consent | 2916–2946 |
-| 9.3 | ↳ YouTube desktop authorization | 2947–2963 |
-| 10 | External integrations | 2964–4097 |
-| 10.1 | ↳ SoundCloud API and media | 2966–3089 |
-| 10.2 | ↳ Link hubs and download gates | 3090–3308 |
-| 10.2 · block | ↳ ↳ Hypeddit | 3104–3223 |
-| 10.2 · block | ↳ ↳ ToneDen | 3225–3289 |
-| 10.2 · block | ↳ ↳ Other resolvers | 3291–3300 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 3302–3308 |
-| 10.3 | ↳ Browsers and clipboard | 3309–3946 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3947–4052 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 4053–4097 |
-| 11 | Security requirements and threat model | 4098–4378 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4100–4118 |
-| 11.2 | ↳ Secret and personal-data handling | 4119–4137 |
-| 11.3 | ↳ File and mutation safety | 4138–4165 |
-| 11.4 | ↳ Browser-extension trust boundary | 4166–4378 |
-| 12 | Privacy, lifecycle, and retention | 4379–4534 |
-| 12.1 | ↳ Data stored locally | 4381–4440 |
-| 12.2 | ↳ Data sent to third parties | 4441–4503 |
-| 12.3 | ↳ User-controlled deletion | 4504–4534 |
-| 13 | Failure behavior and current limitations | 4535–4729 |
-| 13.1 | ↳ Error isolation and reporting | 4537–4564 |
-| 13.2 | ↳ Confirmed limitations | 4565–4729 |
-| 14 | Verification, CI, and release | 4730–4986 |
-| 14.1 | ↳ Offline and live test suites | 4732–4826 |
-| 14.2 | ↳ Continuous integration and publishing | 4827–4969 |
-| 14.3 | ↳ Specification-map verification | 4970–4986 |
-| 15 | References | 4987–5037 |
-| 15.1 | ↳ Primary implementation evidence | 4989–5019 |
-| 15.2 | ↳ User and historical documentation | 5020–5037 |
+| 6.2 | ↳ Concurrency and lifecycle | 2254–2417 |
+| 6.3 | ↳ Local paths and environment variables | 2418–2470 |
+| 7 | Data model and persistence | 2471–2701 |
+| 7.1 | ↳ Domain objects and identity | 2473–2510 |
+| 7.2 | ↳ SQLite schema and invariants | 2511–2597 |
+| 7.3 | ↳ Crate persistence and deletion | 2598–2630 |
+| 7.4 | ↳ Configuration and credential stores | 2631–2701 |
+| 8 | Public interfaces and contracts | 2702–2870 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2704–2769 |
+| 8.2 | ↳ JSON and CSV summary input | 2770–2855 |
+| 8.3 | ↳ URL-opening contract | 2856–2870 |
+| 9 | Authentication and authorization | 2871–2964 |
+| 9.1 | ↳ SoundCloud authentication | 2873–2916 |
+| 9.2 | ↳ Gate action consent | 2917–2947 |
+| 9.3 | ↳ YouTube desktop authorization | 2948–2964 |
+| 10 | External integrations | 2965–4098 |
+| 10.1 | ↳ SoundCloud API and media | 2967–3090 |
+| 10.2 | ↳ Link hubs and download gates | 3091–3309 |
+| 10.2 · block | ↳ ↳ Hypeddit | 3105–3224 |
+| 10.2 · block | ↳ ↳ ToneDen | 3226–3290 |
+| 10.2 · block | ↳ ↳ Other resolvers | 3292–3301 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 3303–3309 |
+| 10.3 | ↳ Browsers and clipboard | 3310–3947 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3948–4053 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 4054–4098 |
+| 11 | Security requirements and threat model | 4099–4379 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4101–4119 |
+| 11.2 | ↳ Secret and personal-data handling | 4120–4138 |
+| 11.3 | ↳ File and mutation safety | 4139–4166 |
+| 11.4 | ↳ Browser-extension trust boundary | 4167–4379 |
+| 12 | Privacy, lifecycle, and retention | 4380–4535 |
+| 12.1 | ↳ Data stored locally | 4382–4441 |
+| 12.2 | ↳ Data sent to third parties | 4442–4504 |
+| 12.3 | ↳ User-controlled deletion | 4505–4535 |
+| 13 | Failure behavior and current limitations | 4536–4730 |
+| 13.1 | ↳ Error isolation and reporting | 4538–4565 |
+| 13.2 | ↳ Confirmed limitations | 4566–4730 |
+| 14 | Verification, CI, and release | 4731–4987 |
+| 14.1 | ↳ Offline and live test suites | 4733–4827 |
+| 14.2 | ↳ Continuous integration and publishing | 4828–4970 |
+| 14.3 | ↳ Specification-map verification | 4971–4987 |
+| 15 | References | 4988–5038 |
+| 15.1 | ↳ Primary implementation evidence | 4990–5020 |
+| 15.2 | ↳ User and historical documentation | 5021–5038 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -2263,7 +2263,8 @@ only after commit. Painting rows reads the mirrors, without per-row SQLite reads
 Missing-file observations carry a per-track revision: a stale scan cannot clear
 a newer completed download or manual status decision. Certain positive matches
 can record global `got` while a playlist skip remains in effect. Status actions run as workers so
-keyboard navigation remains available while a write waits. Mark actions retain
+keyboard navigation remains available while a write waits. Mark and global
+reset capture only keys before handing work to the worker. Mark actions retain
 their original sequence, including repeated-key undo and cursor advance. A
 queued mark captures the playlist view generation before waiting and is dropped
 if that view changes. Sidebar loads have a separate request generation so a

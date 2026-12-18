@@ -492,3 +492,16 @@ def test_analysis_keeps_first_path_order_and_counts_each_file_once(worker, tmp_p
     monkeypatch.setattr(worker, 'analyze_paths', analyze)
     run(worker, worker.action_analyze({'generation': 0, 'keys': ['3', '2', '1']}))
     assert calls == [(first, second)]
+
+
+def test_status_commands_need_only_keys_and_leave_row_snapshots_to_workers(worker, monkeypatch):
+    def no_copy(*args):
+        pytest.fail('A status-only command copied the track')
+
+    monkeypatch.setattr(Track, '__deepcopy__', no_copy, raising=False)
+    selection = {'generation': worker.generation, 'keys': ['1']}
+    run(worker, worker.action_mark(dict(selection, status=GOT)))
+    run(worker, worker.action_reset_global(selection))
+    assert worker.services.state.get('1') == NEW
+    run(worker, worker.action_undo({}))
+    assert worker.services.state.get('1') == GOT
