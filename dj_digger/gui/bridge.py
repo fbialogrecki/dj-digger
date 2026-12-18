@@ -32,7 +32,7 @@ from ..private_json import write_private_json
 from ..volumes import absolute, within
 from .backend import Backend, line_text, media_allows
 from .directories import DirectoryModel, MusicFolders, VolumeDirectoryModel
-from .model import TrackModel
+from .model import StoreResults, TrackModel
 
 # Catalogs in translations/; English is the source language and needs none.
 LANGUAGES = ('de', 'es', 'fr', 'it', 'pl', 'ru')
@@ -54,6 +54,12 @@ YOUTUBE_POLICIES = {'terms': 'https://www.youtube.com/t/terms',
 PRIVACY_CONTACT = 'fbialogrecki@gmail.com'
 # Sign-in failures: a pending import that waited for the connection is dropped with them.
 YOUTUBE_SIGN_IN_CODES = {'client', 'browser', 'callback', 'timeout', 'denied'}
+# Store search results: the ones to act on first, then what was found, then what was not.
+STORE_ORDER = ('choose', 'blocked', 'unverified', 'certain', 'manual', 'none', 'rejected')
+STORE_NAMES = {'beatport': 'Beatport', 'bandcamp': 'Bandcamp'}
+# Store covers: requests in flight to the worker, and thumbnails kept for the shown results.
+STORE_COVERS_IN_FLIGHT = 3
+STORE_COVERS_KEPT = 120
 
 
 def operation_snapshot(values):
@@ -129,6 +135,11 @@ class Bridge(QObject):
     queueFollowed = Signal(int, int)
     # 'file' or 'folder' with the folder to start in: the window opens that picker; '' closes an open one.
     ownedPick = Signal(str, str)
+    # The store search offer, results and report changed; one candidate's cover (a data URL, '' for none) arrived.
+    storeChanged = Signal()
+    storeCover = Signal(str, int, str)
+    # Saved store results to review arrived: the window opens the review.
+    storeReview = Signal()
     closed = Signal()
 
     def __init__(self, engine, *, backend_factory=Backend, home_path=None, watch_native=False):
@@ -206,6 +217,16 @@ class Bridge(QObject):
         self._youtube = False
         # The YouTube playlist (provider, canonical source) that waited for a connection, offered again once connected.
         self._after_connect = None
+        # Store search (§3.8): the open offer, the results' list and report, the last request, covers.
+        self._store_results = StoreResults(self)
+        self._store_offer = {}
+        self._store_report = {}
+        self._store_asked = ''
+        # The offer or Resume token just sent, given back if the worker refuses it as busy.
+        self._store_sent = None
+        self._store_covers = {}
+        self._store_waiting = []
+        self._store_flight = set()
         self.event.connect(self.receive)
         self.backend = backend_factory(self.event.emit)
         self.backend.submit('start')
@@ -255,6 +276,11 @@ class Bridge(QObject):
     busy = Property(bool, lambda self: self._busy, notify=changed)
     # A YouTube session for this run (§10.5); titles and channels exist only while it is true.
     youtubeConnected = Property(bool, lambda self: self._youtube, notify=changed)
+    # A complete import's offer to search the stores: count, or empty.
+    storeOffer = Property('QVariantMap', lambda self: self._store_offer, notify=storeChanged)
+    # The last store search or review: code, review, resume, counts per status; empty once dismissed.
+    storeReport = Property('QVariantMap', lambda self: self._store_report, notify=storeChanged)
+    storeResults = Property(QObject, lambda self: self._store_results, constant=True)
     ready = Property(bool, lambda self: self._ready, notify=changed)
     volume = Property(float, lambda self: self._volume, notify=changed)
     # Mute as the player reports it, the one place it lives.
@@ -366,6 +392,7 @@ class Bridge(QObject):
         if kind == 'view':
             if values['generation'] != self._view['generation']:
                 self._drop_owned()
+                self._store_clear()
             self._view = {k: v for k, v in values.items() if k != 'rows'}
             self.table.replace(values['rows'])
         elif kind == 'rowPatch':
@@ -592,6 +619,9 @@ class Bridge(QObject):
         elif kind == 'csvRecovery':
             self._csv_recovery(values)
             return
+        elif kind in ('storeOffer', 'storeResults', 'storeDecision', 'storeCover'):
+            getattr(self, '_' + kind)(values)
+            return
         elif kind == 'ready':
             self._ready = True
             self._volume = values.get('volume', self._volume)
@@ -631,6 +661,8 @@ class Bridge(QObject):
             values.update(bpm=list(self.table.bpm), keyCodes=sorted(self.table.key_codes), genre=self.table.genre)
         if name in ('analyze', 'analyze_folder'):  # the settings asked before analysis open on the notation the table shows
             values['keyNotation'] = self.table.key_notation
+        if name in ('store_search', 'store_review'):
+            self._store_asked = name
         self.backend.submit(name, values)
 
     def job_text(self, key):
@@ -681,6 +713,194 @@ class Bridge(QObject):
     @Slot('QVariantMap')
     def preferences(self, values):
         self.backend.submit('settings', values)
+
+    # Store search (§3.8). The window gets plain values and opaque tokens: no product or cover address,
+    # and nothing here adds to a cart. Every request names the view it was made in.
+    def _store_scope(self):
+        return dict(generation=self._view['generation'], source=self._view.get('source', ''))
+
+    def _store_current(self, values):
+        return (values.get('generation') == self._view['generation']
+                and values.get('source', '') == self._view.get('source', ''))
+
+    def _store_clear(self):
+        self._store_offer, self._store_report, self._store_asked, self._store_sent = {}, {}, '', None
+        self._store_results.replace([])
+        self._store_covers.clear()
+        self._store_waiting.clear()
+        self.storeChanged.emit()
+
+    def _storeOffer(self, values):
+        if self._store_current(values) and type(values.get('count')) is int and values['count'] > 0:
+            self._store_offer = dict(token=values['token'], count=values['count'])
+            self.storeChanged.emit()
+
+    def _storeResults(self, values):
+        if values.get('generation') != self._view['generation']:
+            return
+        code, asked, sent = values.get('code', ''), self._store_asked, self._store_sent
+        self._store_asked, self._store_sent = '', None
+        if code == 'busy':  # refused before it ran: whatever is shown stays valid, a waiting choice or token too
+            for row, item in enumerate(self._store_results.items):
+                if item['pending']:
+                    self._store_results.update(row, pending=False)
+            if sent and sent[0] == 'offer':
+                self._store_offer = sent[1]
+            elif sent:
+                self._store_report = dict(self._store_report, resume=sent[1])
+            self.storeChanged.emit()
+            return self._store_notice(self.tr('Wait for the current task to finish, then try again.'))
+        if code in ('stale', 'blocked') and asked == 'decide':
+            # The choice was used up or changed meanwhile: show what is saved now, once.
+            return self._store_reload()
+        if code in ('stale', 'blocked', 'empty'):
+            self._store_offer = {}
+            if asked == 'reload':  # nothing saved is left to show for the list a refused choice was in
+                self._store_report = {}
+                self._store_results.replace([])
+            self.storeChanged.emit()
+            return self._store_notice({
+                'stale': self.tr('The playlist changed since then. Search the stores again.'),
+                'blocked': self.tr('These tracks cannot be looked up in the stores.'),
+                'empty': self.tr('No saved store results for the selection.') if asked in ('store_review', 'reload')
+                else self.tr('Nothing to look up: these tracks already have store links or results.')}[code])
+        rows = {row['key']: row for row in self.table.rows}
+        items = []
+        for result in values.get('results', []):
+            row = rows.get(result['key'], {})
+            candidates = [dict(title=c.get('title', ''), artist=c.get('artist', ''), version=c.get('version', ''),
+                               duration=c.get('duration', 0), isrc=c.get('isrc', ''), cover=bool(c.get('artwork')))
+                          for c in result.get('candidates', [])]
+            items.append(dict(key=result['key'], store=result['store'], storeName=STORE_NAMES.get(result['store'], ''),
+                              token=result['token'], status=result['status'], saved=result.get('saved', ''),
+                              decided='', pending=False, title=row.get('title', ''), artist=row.get('artist', ''),
+                              candidates=candidates))
+        items.sort(key=lambda item: STORE_ORDER.index(item['status']) if item['status'] in STORE_ORDER else len(STORE_ORDER))
+        counts = {status: sum(item['status'] == status for item in items) for status in STORE_ORDER}
+        self._store_offer = {}
+        self._store_covers.clear()
+        self._store_waiting.clear()
+        self._store_results.replace(items)
+        self._store_report = dict(code=code, review=asked in ('store_review', 'reload'), resume=values.get('resume', ''),
+                                  total=len(items), **counts)
+        self.storeChanged.emit()
+        if asked in ('store_review', 'reload') and items:
+            self.storeReview.emit()
+
+    def _store_notice(self, text):
+        self._message, self._level = text, 'info'
+        self.notice.emit(text, 'info')
+        self.changed.emit()
+
+    def _store_reload(self):
+        keys = list(dict.fromkeys(item['key'] for item in self._store_results.items))
+        if keys:
+            self._store_asked = 'reload'
+            self.backend.submit('store_review', dict(self._store_scope(), keys=keys))
+
+    def _storeDecision(self, values):
+        if self._store_current(values):
+            for row, item in enumerate(self._store_results.items):
+                if (item['key'], item['store']) == (values.get('key'), values.get('store')):
+                    self._store_results.update(row, decided=values.get('status') or 'forgotten',
+                                               saved=values.get('status', ''), pending=False)
+
+    def _storeCover(self, values):
+        pair = values.get('token'), values.get('index')
+        self._store_flight.discard(pair)
+        image = values.get('image')
+        # Only a picture the worker made goes to QML; an address there could be loaded by QML itself.
+        if (pair[0] in {item['token'] for item in self._store_results.items} and isinstance(image, str)
+                and (not image or image.startswith('data:image/png;base64,'))):
+            self._store_covers.pop(pair, None)
+            self._store_covers[pair] = image
+            while len(self._store_covers) > STORE_COVERS_KEPT:
+                del self._store_covers[next(iter(self._store_covers))]
+            self.storeCover.emit(pair[0], pair[1], image)
+        self._store_pump()
+
+    def _store_pump(self):
+        while self._store_waiting and len(self._store_flight) < STORE_COVERS_IN_FLIGHT:
+            pair = self._store_waiting.pop()  # the latest shown first
+            self._store_flight.add(pair)
+            self.backend.submit('store_cover', dict(token=pair[0], index=pair[1]))
+
+    @Slot(str, int, result=str)
+    def storeCoverFor(self, token, index):
+        """A cover already here for a shown candidate, '' while none is."""
+        return self._store_covers.get((token, index), '')
+
+    @Slot(str, int)
+    def requestStoreCover(self, token, index):
+        """Only shown candidates ask, a few at a time; a request for a list no longer shown is never sent."""
+        pair = token, index
+        if (pair not in self._store_covers and pair not in self._store_flight and pair not in self._store_waiting
+                and any(item['token'] == token for item in self._store_results.items)):
+            self._store_waiting.append(pair)
+            self._store_pump()
+
+    @Slot(str, int)
+    def releaseStoreCover(self, token, index):
+        if (token, index) in self._store_waiting:
+            self._store_waiting.remove((token, index))
+
+    @Slot()
+    def acceptStoreOffer(self):
+        if self._store_offer:
+            self._store_asked, self._store_sent = 'store_search', ('offer', self._store_offer)
+            self.backend.submit('store_search', dict(self._store_scope(), token=self._store_offer['token']))
+            self._store_offer = {}
+            self.storeChanged.emit()
+
+    @Slot()
+    def dismissStore(self):
+        """Not now: the offer, or the report banner, goes; nothing is sent."""
+        self._store_offer, self._store_report = {}, {}
+        self.storeChanged.emit()
+
+    @Slot()
+    def resumeStoreSearch(self):
+        if token := self._store_report.get('resume'):
+            self._store_asked, self._store_sent = 'store_search', ('resume', token)
+            self.backend.submit('store_search', dict(self._store_scope(), token=token))
+            self._store_report = dict(self._store_report, resume='')
+            self.storeChanged.emit()
+
+    @Slot(int, 'QVariant')
+    def decideStore(self, row, choice):
+        """This one (a candidate index), None of these ('reject') or Forget ('forget') for one shown result."""
+        if not 0 <= row < len(self._store_results.items):
+            return
+        item = self._store_results.items[row]
+        if isinstance(choice, float) and choice.is_integer():
+            choice = int(choice)  # a QML number
+        if item['pending'] or item['decided'] or not (
+                choice in ('reject', 'forget') or type(choice) is int and 0 <= choice < len(item['candidates'])):
+            return
+        self._store_results.update(row, pending=True)
+        self._store_asked = 'decide'
+        self.backend.submit('store_decide', dict(self._store_scope(), token=item['token'], choice=choice))
+
+    @Slot(int)
+    def searchStoreAgain(self, row):
+        """Find in stores for this result's track only, past any remembered result."""
+        if 0 <= row < len(self._store_results.items):
+            self._store_asked = 'store_search'
+            self.backend.submit('store_search', dict(generation=self._view['generation'],
+                                                     keys=[self._store_results.items[row]['key']]))
+
+    @Slot(int)
+    def findStoreByHand(self, row):
+        """The store's own search page for this result's track, in the browser, as Find in does."""
+        if 0 <= row < len(self._store_results.items):
+            item = self._store_results.items[row]
+            if item['storeName']:
+                self.backend.submit('track_link', dict(provider=item['storeName'], keys=[item['key']],
+                                                       generation=self._view['generation']))
+
+    @Slot()
+    def connectStoreBrowser(self):
+        self.backend.submit('connect_browser', {})
 
     @Slot(str)
     def trackLink(self, provider):

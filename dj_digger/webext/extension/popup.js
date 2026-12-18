@@ -117,10 +117,12 @@ let result = "";
 let known = false; // storage is read: until then the app's state is unknown, so Open is not flashed
 let commanding = false; // a SoundCloud command is on its way; its tab answers with a new target
 let skipSent = ""; // the queue token Skip track used: one skip per position, never two on a double click
-let skipWaiting = ""; // a sent skip until the app's state shows the queue moved on
-let pressed; // Cancel's operation while a press is under way (null: pressed with nothing to cancel); undefined: no press
+let skipWaiting = ""; // the newest skip sent, until the app's receipt of that very token (skippedToken)
+// What Cancel or Skip track would act on when a press of it began, per kind of press: {id, target, key, used, up}.
+const press = { pointer: null, key: null };
 let cancelSent = ""; // the operation already asked to cancel
 let notice = "", noticeTimer = 0;
+let room = MAX_HEIGHT; // the height the panel may take: lower once a short screen's toolbar container shows it
 const ACTION_CODES = ["accepted", "sent", "busy", "update", "launch-failed", "timeout", "interrupted", "attention", "unavailable", "invalid"];
 let missing = false; // the background found no usable native host (djdStatus.missing): offer the app's download
 let approving = true; // the SoundCloud approval is on; until it is read no button shows
@@ -181,14 +183,31 @@ function tickSeek() {
 
 // Each size is tried until the panel fits; a fake DOM without layout keeps the full one.
 function fit() {
-  for (const size of ["full", "medium", "mini"]) {
+  for (const size of ["full", "medium", "mini", "tight"]) {
     $("panel").dataset.size = size;
-    if (!($("panel").offsetHeight > MAX_HEIGHT)) return;
+    if (!($("panel").offsetHeight > room)) return;
   }
+}
+// The container grows with the panel up to the browser's limit, which a short screen puts under 600 px: a
+// resize that still leaves the page taller than its window has met that limit. Only ever lowered, since a
+// smaller panel shrinks the container too; past the tightest size the page scrolls, never clips.
+addEventListener("resize", () => {
+  if (innerHeight > 0 && innerHeight < room && $("panel").getBoundingClientRect().height > innerHeight + 1) {
+    room = innerHeight;
+    render(state);
+  }
+});
+// A focused control this render hid or disabled (a finished job's Cancel, answered gates, Skip track at the
+// queue's end, an import on its way) hands the keyboard to the seek bar, whose Enter and Space do nothing, so
+// a key meant for the control that went changes nothing; with nothing to seek, to the record.
+function keepFocus(was) {
+  if (!$("panel").contains(was) || (!was.disabled && was.getClientRects().length)) return;
+  ($("seek").disabled ? $("record") : $("seek")).focus();
 }
 
 let drawn = "";
 function render(s) {
+  const focused = document.activeElement; // before anything hides: the browser drops a hidden focus on layout
   state = s;
   if (s?.playing && webTrack) {
     webTrack = null;
@@ -253,7 +272,7 @@ function render(s) {
   const token = desk ? s.skipToken ?? "" : "";
   $("skipTrack").hidden = !token;
   block($("skipTrack"), !!token && token === skipSent);
-  $("notice").textContent = notice;
+  $("notice").textContent = notice.replaceAll("dj-digger", "dj-\u2060digger"); // a word joiner: never "dj-" / "digger"
   $("notice").hidden = !notice;
 
   const loaded = desk && !!s.title;
@@ -275,6 +294,7 @@ function render(s) {
     block($(id), commanding);
   }
   fit(); // with every word in place, before the record is drawn at the size that fits
+  keepFocus(focused);
   tickSeek();
   const dark = s ? s.dark : matchMedia("(prefers-color-scheme: dark)").matches;
   const pair = s?.colors ?? DEFAULT_PAIR[dark ? "dark" : "light"];
@@ -393,38 +413,61 @@ for (const op of ["prev", "toggle", "next"]) {
     ask({ op });
   });
 }
-// Cancel names the operation it was pressed on, taken when the press begins (pointer, Enter or Space) or, for an
-// assistive click without a press, at the click; a job that changed meanwhile is never cancelled in its place.
-$("cancel").addEventListener("pointerdown", () => { pressed = cancelTarget(); });
-$("cancel").addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && !e.repeat) pressed = cancelTarget(); });
-// The click follows the release in the same task; the press ends after it, wherever the pointer was let go.
-for (const type of ["pointerup", "pointercancel", "keyup"]) document.addEventListener(type, () => setTimeout(() => { pressed = undefined; }));
-$("cancel").addEventListener("click", () => {
-  const target = pressed === undefined ? cancelTarget() : pressed, now = cancelTarget();
+// The queue position Skip track would skip: the app's current token while the app's track is shown.
+const skipTarget = () => (shownSource === "desktop" && state?.skipToken) || "";
+// Cancel and Skip track name the job or queue position they were pressed on, taken when the press begins
+// (pointer, Enter or Space) or, for an assistive click without a press, at the click: a job or track that
+// changed meanwhile is never acted on in its place. A press acts once, so a held key's repeated clicks (also
+// once a refusal re-armed the button) do nothing, nor do repeats of a key pressed elsewhere.
+for (const [id, now] of [["cancel", cancelTarget], ["skipTrack", skipTarget]]) {
+  $(id).addEventListener("pointerdown", () => { press.pointer = { id, target: now() }; });
+  $(id).addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    if (!e.repeat) press.key = { id, target: now(), key: e.key };
+    else if (press.key?.id !== id) press.key = { id, target: null, key: e.key };
+  });
+}
+// A press ends by its own release only (a pointer's by the pointer, a key's by that key), wherever it happens.
+for (const type of ["pointerup", "pointercancel"]) document.addEventListener(type, () => { if (press.pointer) press.pointer.up = true; });
+document.addEventListener("keyup", (e) => { if (press.key?.key === e.key) press.key.up = true; });
+// A keyboard's click has no detail, a pointer's one. Enter clicks while held, Space and a pointer on release; a
+// click once that press is over (released, and Enter's or a used one) is an assistive click without a press.
+function pressed(id, now, e) {
+  const p = e.detail ? press.pointer : press.key;
+  if (!p || (p.up && (p.used || p.key === "Enter"))) return now();
+  if (p.used) return null; // a held key's repeated click
+  p.used = true;
+  return p.id === id ? p.target : null;
+}
+$("cancel").addEventListener("click", (e) => {
+  const target = pressed("cancel", cancelTarget, e), now = cancelTarget();
   if (blocked($("cancel")) || !target || !now || target.operationId !== now.operationId) return;
   // Sent once: the app answers by showing the job cancelling; it is never re-sent, least of all without the id.
   if (now.operationId) cancelSent = now.operationId;
   render(state);
   ask({ op: "cancel", ...now });
 });
-// The token binds the click to the track now playing: the app refuses it once the queue moved on.
-$("skipTrack").addEventListener("click", async () => {
-  const token = shownSource === "desktop" ? state?.skipToken : "";
-  if (!token || token === skipSent) return;
-  skipSent = token;
+// The token binds the click to the track the press began on, which must still be playing: the app refuses it
+// once the queue moved on. A double click's second click is no new press: one click skips one track.
+$("skipTrack").addEventListener("click", async (e) => {
+  const token = pressed("skipTrack", skipTarget, e);
+  if (e.detail > 1 || !token || token !== skipTarget() || token === skipSent) return;
+  skipSent = skipWaiting = token; // before the reply: the receipt may come first
   render(state);
-  if (await ask({ op: "skip-track", token })) {
-    // Sent is not done: the app may still refuse an expired token. The worker never sends this one again.
-    skipWaiting = token;
-    setTimeout(() => {
-      if (skipWaiting !== token) return;
-      skipWaiting = "";
-      say(t("skip_failed"));
-    }, 2000);
+  const answer = await ask({ op: "skip-track", token });
+  if (skipWaiting !== token) return; // the receipt said it already, or a newer skip owns the notice
+  if (answer === false) { // refused, so never sent: an explicit retry may follow, past the worker's 700 ms guard
+    skipWaiting = "";
+    say(t("skip_failed"));
+    setTimeout(() => { if (skipSent === token) { skipSent = ""; render(state); } }, 800);
     return;
   }
-  say(t("skip_failed"));
-  setTimeout(() => { if (skipSent === token) { skipSent = ""; render(state); } }, 800); // past the worker's 700 ms guard
+  // Sent is not written: only the app's receipt says Skipped. A new token, no app or another session's state
+  // may follow a write or none (expiry, a natural advance, the app refusing it, a desktop that sends no
+  // receipt). A lost reply may have been sent too. The worker never sends a token twice, so a skip without
+  // a receipt is neither called failed nor offered again; a receipt that comes later still says Skipped.
+  if (answer !== true) return void say(t("skip_unconfirmed"));
+  setTimeout(() => { if (skipWaiting === token) say(t("skip_unconfirmed")); }, 2000);
 });
 $("gatesOpen").addEventListener("click", () => ask({ op: "gates", choice: "open" }));
 $("gatesSkip").addEventListener("click", () => ask({ op: "gates", choice: "skip" }));
@@ -454,7 +497,7 @@ api.storage.session.onChanged.addListener((changes) => {
     status = changes.djdStatus.newValue ?? null;
     missing = !!status?.missing;
   }
-  if (changes.djdPlayer && skipWaiting && changes.djdPlayer.newValue?.skipToken !== skipWaiting) {
+  if (changes.djdPlayer && skipWaiting && changes.djdPlayer.newValue?.skippedToken === skipWaiting) {
     skipWaiting = "";
     say(t("skipped"));
   }

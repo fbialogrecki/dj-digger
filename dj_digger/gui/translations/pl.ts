@@ -1243,6 +1243,182 @@
       <source>YouTube privacy notice</source>
       <translation>Informacja o prywatności YouTube</translation>
     </message>
+    <message>
+      <source>A store stopped answering, so its remaining tracks were not checked. Find in still opens its search.</source>
+      <translation>Sklep przestał odpowiadać, więc pozostałe utwory nie zostały w nim sprawdzone. „Szukaj w” nadal otwiera jego wyszukiwarkę.</translation>
+    </message>
+    <message>
+      <source>Choose the right track</source>
+      <translation>Wybierz właściwy utwór</translation>
+    </message>
+    <message>
+      <source>Choosing here adds nothing to a cart: Add to store carts checks the product, price and cart again.</source>
+      <translation>Wybór tutaj niczego nie dodaje do koszyka: „Dodaj do koszyków w sklepach” ponownie sprawdza produkt, cenę i koszyk.</translation>
+    </message>
+    <message>
+      <source>Connect the dj-digger browser extension to look tracks up in the stores, then Resume.</source>
+      <translation>Połącz rozszerzenie dj-digger w przeglądarce, aby wyszukać utwory w sklepach, a potem wybierz Wznów.</translation>
+    </message>
+    <message>
+      <source>Dismiss</source>
+      <translation>Ukryj</translation>
+    </message>
+    <message>
+      <source>Exactly one track with the same artist, title, version and length. It counts as a %1 link.</source>
+      <translation>Dokładnie jeden utwór z tym samym wykonawcą, tytułem, wersją i długością. Liczy się jako link do %1.</translation>
+    </message>
+    <message>
+      <source>Find in %1</source>
+      <translation>Szukaj w %1</translation>
+    </message>
+    <message>
+      <source>Find in stores</source>
+      <translation>Znajdź w sklepach</translation>
+    </message>
+    <message>
+      <source>Forget result</source>
+      <translation>Zapomnij wynik</translation>
+    </message>
+    <message>
+      <source>Forgotten. The track shows its own links again.</source>
+      <translation>Zapomniane. Utwór znów pokazuje własne linki.</translation>
+    </message>
+    <message>
+      <source>Found: %1. To choose: %2. Not found: %3. Not checked: %4.</source>
+      <translation>Znalezione: %1. Do wyboru: %2. Nieznalezione: %3. Niesprawdzone: %4.</translation>
+    </message>
+    <message numerus="yes">
+      <source>Look up %n tracks without a store link on Beatport and Bandcamp? The search runs in your browser and adds nothing to a cart.</source>
+      <translation>
+        <numerusform>Wyszukać %n utwór bez linku do sklepu w Beatporcie i Bandcampie? Wyszukiwanie działa w przeglądarce i niczego nie dodaje do koszyka.</numerusform>
+        <numerusform>Wyszukać %n utwory bez linku do sklepu w Beatporcie i Bandcampie? Wyszukiwanie działa w przeglądarce i niczego nie dodaje do koszyka.</numerusform>
+        <numerusform>Wyszukać %n utworów bez linku do sklepu w Beatporcie i Bandcampie? Wyszukiwanie działa w przeglądarce i niczego nie dodaje do koszyka.</numerusform>
+      </translation>
+    </message>
+    <message>
+      <source>Matched</source>
+      <translation>Dopasowany</translation>
+    </message>
+    <message>
+      <source>No store results to show.</source>
+      <translation>Brak wyników ze sklepów do pokazania.</translation>
+    </message>
+    <message>
+      <source>None of these</source>
+      <translation>Żaden</translation>
+    </message>
+    <message>
+      <source>Not checked</source>
+      <translation>Niesprawdzone</translation>
+    </message>
+    <message>
+      <source>Not found</source>
+      <translation>Nie znaleziono</translation>
+    </message>
+    <message>
+      <source>Not now</source>
+      <translation>Nie teraz</translation>
+    </message>
+    <message>
+      <source>Not this track</source>
+      <translation>To nie ten utwór</translation>
+    </message>
+    <message>
+      <source>Resume</source>
+      <translation>Wznów</translation>
+    </message>
+    <message>
+      <source>Review…</source>
+      <translation>Przejrzyj…</translation>
+    </message>
+    <message>
+      <source>Saved. It now counts as a %1 link.</source>
+      <translation>Zapisano. Teraz liczy się jako link do %1.</translation>
+    </message>
+    <message>
+      <source>Saved: none of these. Remembered for 30 days. Search again looks now.</source>
+      <translation>Zapisano: żaden. Pamiętane przez 30 dni. „Szukaj ponownie” sprawdza od razu.</translation>
+    </message>
+    <message>
+      <source>Saving…</source>
+      <translation>Zapisywanie…</translation>
+    </message>
+    <message>
+      <source>Search again</source>
+      <translation>Szukaj ponownie</translation>
+    </message>
+    <message>
+      <source>Search stores</source>
+      <translation>Przeszukaj sklepy</translation>
+    </message>
+    <message>
+      <source>Several tracks fit, or too little is known to be sure. Pick the right one, or None of these.</source>
+      <translation>Pasuje kilka utworów albo wiadomo za mało, by mieć pewność. Wybierz właściwy lub „Żaden”.</translation>
+    </message>
+    <message>
+      <source>Stopped by the store</source>
+      <translation>Zatrzymane przez sklep</translation>
+    </message>
+    <message>
+      <source>Store results</source>
+      <translation>Wyniki ze sklepów</translation>
+    </message>
+    <message>
+      <source>Store results…</source>
+      <translation>Wyniki ze sklepów…</translation>
+    </message>
+    <message>
+      <source>Store search finished.</source>
+      <translation>Wyszukiwanie w sklepach zakończone.</translation>
+    </message>
+    <message>
+      <source>Store search results</source>
+      <translation>Wyniki wyszukiwania w sklepach</translation>
+    </message>
+    <message>
+      <source>Store search stopped. Resume looks up the rest.</source>
+      <translation>Wyszukiwanie w sklepach przerwane. „Wznów” wyszuka resztę.</translation>
+    </message>
+    <message>
+      <source>The page did not load completely, so nothing is known yet. Nothing was saved. Search again or look it up yourself.</source>
+      <translation>Strona nie wczytała się w całości, więc jeszcze nic nie wiadomo. Nic nie zapisano. Szukaj ponownie lub sprawdź samodzielnie.</translation>
+    </message>
+    <message>
+      <source>The store answered without a matching track. Remembered for 30 days. Search again looks now.</source>
+      <translation>Sklep odpowiedział bez pasującego utworu. Pamiętane przez 30 dni. „Szukaj ponownie” sprawdza od razu.</translation>
+    </message>
+    <message>
+      <source>The store asked for a sign-in or a CAPTCHA, or limited searches, so it was not searched further. Nothing was saved. Look it up yourself with Find in.</source>
+      <translation>Sklep poprosił o logowanie lub CAPTCHA albo ograniczył wyszukiwania, więc nie szukano w nim dalej. Nic nie zapisano. Sprawdź samodzielnie przez „Szukaj w”.</translation>
+    </message>
+    <message>
+      <source>This one</source>
+      <translation>To ten</translation>
+    </message>
+    <message>
+      <source>This one: %1, %2, %3</source>
+      <translation>To ten: %1, %2, %3</translation>
+    </message>
+    <message>
+      <source>You picked this track. It comes before automatic results and the artist's links.</source>
+      <translation>Ten utwór wybrano ręcznie. Ma pierwszeństwo przed wynikami automatycznymi i linkami artysty.</translation>
+    </message>
+    <message>
+      <source>You said none of these. Remembered for 30 days. Search again looks now.</source>
+      <translation>Wybrano „Żaden”. Pamiętane przez 30 dni. „Szukaj ponownie” sprawdza od razu.</translation>
+    </message>
+    <message>
+      <source>Your choice</source>
+      <translation>Twój wybór</translation>
+    </message>
+    <message>
+      <source>length unknown</source>
+      <translation>długość nieznana</translation>
+    </message>
+    <message>
+      <source>no title to look up</source>
+      <translation>brak tytułu do wyszukania</translation>
+    </message>
   </context>
   <context>
     <name>Bridge</name>
@@ -3789,6 +3965,182 @@
     <message>
       <source>Choose a new playlist or one of the saved playlists listed</source>
       <translation>Wybierz nową playlistę albo jedną z wymienionych zapisanych playlist</translation>
+    </message>
+    <message>
+      <source>No saved store results for the selection.</source>
+      <translation>Brak zapisanych wyników ze sklepów dla zaznaczenia.</translation>
+    </message>
+    <message>
+      <source>Nothing to look up: these tracks already have store links or results.</source>
+      <translation>Nie ma czego szukać: te utwory mają już linki lub wyniki ze sklepów.</translation>
+    </message>
+    <message>
+      <source>The playlist changed since then. Search the stores again.</source>
+      <translation>Playlista zmieniła się w międzyczasie. Wyszukaj w sklepach ponownie.</translation>
+    </message>
+    <message>
+      <source>These tracks cannot be looked up in the stores.</source>
+      <translation>Tych utworów nie można wyszukać w sklepach.</translation>
+    </message>
+    <message>
+      <source>Wait for the current task to finish, then try again.</source>
+      <translation>Poczekaj na zakończenie bieżącego zadania i spróbuj ponownie.</translation>
+    </message>
+    <message>
+      <source>Add to cart sent but not confirmed; check the cart, it is never sent again</source>
+      <translation>Dodanie do koszyka wysłane, ale niepotwierdzone. Sprawdź koszyk. Nie zostanie wysłane ponownie</translation>
+    </message>
+    <message>
+      <source>Always</source>
+      <translation>Zawsze</translation>
+    </message>
+    <message>
+      <source>Ask each time</source>
+      <translation>Pytaj</translation>
+    </message>
+    <message>
+      <source>Looks up tracks without a store link in your browser, read only. Nothing is added to a cart. Find in stores in the track menu searches at any time.</source>
+      <translation>Wyszukuje w przeglądarce utwory bez linku do sklepu, tylko do odczytu. Nic nie trafia do koszyka. „Znajdź w sklepach” w menu utworu wyszukuje w każdej chwili.</translation>
+    </message>
+    <message>
+      <source>Never</source>
+      <translation>Nigdy</translation>
+    </message>
+    <message>
+      <source>Search Beatport and Bandcamp after an import</source>
+      <translation>Wyszukiwanie w Beatporcie i Bandcampie po imporcie</translation>
+    </message>
+    <message>
+      <source>Store cart changed after Add. The track may be in the cart. Check the cart in the store. It is not added again automatically</source>
+      <translation>Koszyk sklepu zmienił się po dodaniu. Utwór może być w koszyku. Sprawdź koszyk w sklepie. Utwór nie zostanie dodany ponownie automatycznie</translation>
+    </message>
+    <message>
+      <source>Store cart changed after the product check. Nothing was added</source>
+      <translation>Koszyk sklepu zmienił się po sprawdzeniu produktu. Nic nie dodano</translation>
+    </message>
+    <message>
+      <source>Store cart changed before Add. Nothing was added</source>
+      <translation>Koszyk sklepu zmienił się przed dodaniem. Nic nie dodano</translation>
+    </message>
+    <message>
+      <source>Store price or currency changed before Add</source>
+      <translation>Cena lub waluta w sklepie zmieniła się przed dodaniem</translation>
+    </message>
+    <message>
+      <source>Store product ID or identity changed before Add</source>
+      <translation>Identyfikator lub tożsamość produktu w sklepie zmieniły się przed dodaniem</translation>
+    </message>
+    <message>
+      <source>already in {0} cart</source>
+      <translation>już w koszyku {0}</translation>
+    </message>
+    <message>
+      <source>already owned</source>
+      <translation>już posiadane</translation>
+    </message>
+    <message>
+      <source>cart step not started; Resume runs it</source>
+      <translation>krok koszyka nie rozpoczęty. „Wznów” go uruchomi</translation>
+    </message>
+    <message>
+      <source>download not started; Resume runs it</source>
+      <translation>pobieranie nie rozpoczęte. „Wznów” je uruchomi</translation>
+    </message>
+    <message>
+      <source>downloaded</source>
+      <translation>pobrano</translation>
+    </message>
+    <message>
+      <source>failed</source>
+      <translation>niepowodzenie</translation>
+    </message>
+    <message>
+      <source>held, nothing sent: {0}</source>
+      <translation>wstrzymane, nic nie wysłano: {0}</translation>
+    </message>
+    <message>
+      <source>in {0} cart</source>
+      <translation>w koszyku {0}</translation>
+    </message>
+    <message>
+      <source>marked Skip</source>
+      <translation>oznaczone jako Pomiń</translation>
+    </message>
+    <message>
+      <source>no download and no Bandcamp or Beatport link</source>
+      <translation>brak pobierania i linku do Bandcampa lub Beatportu</translation>
+    </message>
+    <message>
+      <source>no download offered</source>
+      <translation>nie oferuje pobierania</translation>
+    </message>
+    <message>
+      <source>not added to a cart</source>
+      <translation>niedodane do koszyka</translation>
+    </message>
+    <message>
+      <source>not added:</source>
+      <translation>niedodane:</translation>
+    </message>
+    <message>
+      <source>not confirmed</source>
+      <translation>niepotwierdzone</translation>
+    </message>
+    <message>
+      <source>not finished</source>
+      <translation>nie ukończono</translation>
+    </message>
+    <message>
+      <source>not finished; the gate may have been used</source>
+      <translation>nie ukończono. Bramka mogła zostać użyta</translation>
+    </message>
+    <message>
+      <source>skipped</source>
+      <translation>pominięte</translation>
+    </message>
+    <message>
+      <source>the gate is gone; nothing was added to a cart</source>
+      <translation>bramki już nie ma. Nic nie dodano do koszyka</translation>
+    </message>
+    <message>
+      <source>to playlist</source>
+      <translation>do playlisty</translation>
+    </message>
+    <message>
+      <source>{0}; the gate may have been used. Check it there; this action does not send it again</source>
+      <translation>{0}. Bramka mogła zostać użyta. Sprawdź ją tam. Ta akcja nie wyśle jej ponownie</translation>
+    </message>
+    <message>
+      <source>manual</source>
+      <translation>ręcznie</translation>
+    </message>
+    <message>
+      <source>Product identity or listed price changed after the product check. Nothing was added</source>
+      <translation>Tożsamość produktu lub cena katalogowa zmieniły się po sprawdzeniu produktu. Nic nie dodano</translation>
+    </message>
+    <message>
+      <source>Product identity or price changed after the product check. Nothing was added</source>
+      <translation>Tożsamość produktu lub cena zmieniły się po sprawdzeniu produktu. Nic nie dodano</translation>
+    </message>
+    <message>
+      <source>Product identity or price changed after the cart check. Nothing was added</source>
+      <translation>Tożsamość produktu lub cena zmieniły się po sprawdzeniu koszyka. Nic nie dodano</translation>
+    </message>
+    <message>
+      <source>Cart state is uncertain after Add. The track may be in the cart. Check the cart in the store. It is not added again automatically</source>
+      <translation>Stan koszyka po dodaniu jest niepewny. Utwór może być w koszyku. Sprawdź koszyk w sklepie. Utwór nie zostanie dodany ponownie automatycznie</translation>
+    </message>
+    <message>
+      <source>Previous attempt is held for review</source>
+      <translation>poprzednia próba jest wstrzymana do sprawdzenia</translation>
+    </message>
+    <message>
+      <source>Previous gate attempt is held for review</source>
+      <translation>poprzednia próba bramki jest wstrzymana do sprawdzenia</translation>
+    </message>
+    <message>
+      <source>Previous cart or gate attempt is held for review</source>
+      <translation>poprzednia próba koszyka lub bramki jest wstrzymana do sprawdzenia</translation>
     </message>
   </context>
   <context>

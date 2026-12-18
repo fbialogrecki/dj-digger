@@ -384,6 +384,38 @@ ApplicationWindow {
         let two = n => (n < 10 ? "0" : "") + n
         return (h ? h + ":" + two(m) : m) + ":" + two(s % 60)
     }
+    // Store search words (§3.8): the offer, the outcome of a search, and each result's state.
+    function storeOfferText(count) {
+        return qsTr("Look up %n tracks without a store link on Beatport and Bandcamp? The search runs in your browser and adds nothing to a cart.", "", count)
+    }
+    function storeReportText(report) {
+        let found = (report.certain || 0) + (report.manual || 0), missing = (report.none || 0) + (report.rejected || 0)
+        let unchecked = (report.blocked || 0) + (report.unverified || 0)
+        let counts = qsTr("Found: %1. To choose: %2. Not found: %3. Not checked: %4.").arg(found).arg(report.choose || 0).arg(missing).arg(unchecked)
+        if (report.code === "missing") return qsTr("Connect the dj-digger browser extension to look tracks up in the stores, then Resume.")
+        if (report.code === "cancelled") return qsTr("Store search stopped. Resume looks up the rest.") + " " + counts
+        return qsTr("Store search finished.") + " " + counts + (report.blocked ? " " + qsTr("A store stopped answering, so its remaining tracks were not checked. Find in still opens its search.") : "")
+    }
+    function storeLine(artist, title) { return [artist, title].filter(Boolean).join(" – ") }
+    function storeStatusText(status) {
+        return ({ certain: qsTr("Matched"), manual: qsTr("Your choice"), choose: qsTr("Choose the right track"), none: qsTr("Not found"),
+                  rejected: qsTr("None of these"), blocked: qsTr("Stopped by the store"), unverified: qsTr("Not checked") })[status] || ""
+    }
+    function storeStatusHint(entry) {
+        if (entry.pending) return qsTr("Saving…")
+        if (entry.decided === "manual") return qsTr("Saved. It now counts as a %1 link.").arg(entry.storeName)
+        if (entry.decided === "rejected") return qsTr("Saved: none of these. Remembered for 30 days. Search again looks now.")
+        if (entry.decided === "forgotten") return qsTr("Forgotten. The track shows its own links again.")
+        return ({
+            certain: qsTr("Exactly one track with the same artist, title, version and length. It counts as a %1 link.").arg(entry.storeName),
+            manual: qsTr("You picked this track. It comes before automatic results and the artist's links."),
+            choose: qsTr("Several tracks fit, or too little is known to be sure. Pick the right one, or None of these."),
+            none: qsTr("The store answered without a matching track. Remembered for 30 days. Search again looks now."),
+            rejected: qsTr("You said none of these. Remembered for 30 days. Search again looks now."),
+            blocked: qsTr("The store asked for a sign-in or a CAPTCHA, or limited searches, so it was not searched further. Nothing was saved. Look it up yourself with Find in."),
+            unverified: qsTr("The page did not load completely, so nothing is known yet. Nothing was saved. Search again or look it up yourself.")
+        })[entry.status] || ""
+    }
     // Every store badge looks the same; only a download gate, which asks something of you, stands out.
     function storeColor(name) { return name === "gate" || name === "↓gate" ? warning : fg }
     // Provider marks in the colours their brand rules allow for a single-colour mark: white on dark, near-black on light.
@@ -2690,6 +2722,53 @@ ApplicationWindow {
                         }
                     }
                 }
+                // Store search (§3.8): the offer after a complete import, then how the search went. Never a dialog,
+                // so it cannot cover an import's own questions; Not now sends nothing and the offer is not asked again.
+                Rectangle {
+                    id: storeBanner; objectName: "storeBanner"
+                    readonly property var offer: desktop.storeOffer
+                    readonly property var report: desktop.storeReport
+                    readonly property bool offering: !!offer.count
+                    visible: offering || !!report.code && !report.review
+                    Layout.fillWidth: true; Layout.minimumWidth: 0; Layout.rightMargin: root.edge
+                    implicitHeight: storeRow.implicitHeight + 12
+                    color: root.panel; border.color: root.elevatedBorder; radius: 6
+                    Accessible.role: Accessible.Pane; Accessible.name: storeBannerText.text
+                    RowLayout {
+                        id: storeRow
+                        anchors.fill: parent; anchors.margins: 6; anchors.leftMargin: 10; spacing: 10
+                        Row {
+                            spacing: 4; Accessible.ignored: true
+                            StoreMark { category: "beatport" }
+                            StoreMark { category: "bandcamp" }
+                        }
+                        Label {
+                            id: storeBannerText; objectName: "storeBannerText"
+                            Layout.fillWidth: true; Layout.minimumWidth: 0; wrapMode: Text.Wrap; textFormat: Text.PlainText; color: root.fg
+                            text: storeBanner.offering ? root.storeOfferText(storeBanner.offer.count) : root.storeReportText(storeBanner.report)
+                        }
+                        AppButton {
+                            objectName: "storeBannerSearch"; visible: storeBanner.offering; primary: true; enabled: !desktop.busy
+                            text: qsTr("Search stores"); onClicked: desktop.acceptStoreOffer()
+                        }
+                        AppButton {
+                            objectName: "storeBannerConnect"; visible: !storeBanner.offering && storeBanner.report.code === "missing"
+                            text: qsTr("Connect browser…"); onClicked: desktop.connectStoreBrowser()
+                        }
+                        AppButton {
+                            objectName: "storeBannerResume"; visible: !storeBanner.offering && !!storeBanner.report.resume; enabled: !desktop.busy
+                            text: qsTr("Resume"); onClicked: desktop.resumeStoreSearch()
+                        }
+                        AppButton {
+                            objectName: "storeBannerReview"; visible: !storeBanner.offering && storeBanner.report.total > 0
+                            primary: storeBanner.report.choose > 0; text: qsTr("Review…"); onClicked: storeDialog.open()
+                        }
+                        AppButton {
+                            objectName: "storeBannerDismiss"; quiet: true
+                            text: storeBanner.offering ? qsTr("Not now") : qsTr("Dismiss"); onClicked: desktop.dismissStore()
+                        }
+                    }
+                }
                 HorizontalHeaderView {
                     id: header; syncView: table; Layout.fillWidth: true; Layout.rightMargin: root.edge; clip: true
                     visible: !!desktop.view.title
@@ -3727,6 +3806,21 @@ ApplicationWindow {
                 onObjectRemoved: (index, object) => searchProviderMenu.removeItem(object)
             }
         }
+        // The extension looks the selection up on Beatport and Bandcamp; results come back in a banner, never a cart.
+        AppMenuItem {
+            objectName: "findInStores"; text: qsTr("Find in stores")
+            enabled: desktop.model.selectionKinds.storeSearch > 0 && !desktop.busy
+            reason: !root.hasSelection ? "" : desktop.busy ? contextMenu.busyReason
+                  : root.selectionApi ? qsTr("YouTube titles stay in DJ Digger")
+                  : !desktop.model.selectionKinds.storeSearch ? qsTr("no title to look up") : ""
+            onTriggered: desktop.action("store_search")
+        }
+        AppMenuItem {
+            objectName: "storeResults"; text: qsTr("Store results…")
+            visible: desktop.model.selectionKinds.storeSaved > 0
+            enabled: !desktop.busy; reason: contextMenu.busyReason
+            onTriggered: desktop.action("store_review")
+        }
         AppMenuItem { objectName: "open"; action: openAction; visible: root.selectionShareable; reason: contextMenu.busyReason }
         AppMenuItem {
             objectName: "openProvider"; visible: !!desktop.model.selectionKinds.provider
@@ -3835,6 +3929,221 @@ ApplicationWindow {
             clip: true; implicitHeight: Math.max(120, logText.implicitHeight + 8)
             TextArea { id: logText; readOnly: true; textFormat: Text.PlainText; selectByMouse: true; wrapMode: Text.Wrap; background: null
                        text: root.messages.length ? root.messages.join("\n") : qsTr("No messages yet.") }
+        }
+    }
+    // Store search results (§3.8): one row per track and store, the ones to choose first. Up and Down move between
+    // rows, Tab goes through the current row's buttons only. Titles are plain text; covers are pictures the worker
+    // fetched and shrank, asked for only while their row exists. Nothing here adds to a cart.
+    AppDialog {
+        id: storeDialog
+        objectName: "storeDialog"
+        readonly property var report: desktop.storeReport
+        title: report.review ? qsTr("Store results") : qsTr("Store search results")
+        anchors.centerIn: parent; width: Math.min(760, root.width - 50); height: Math.min(root.height - 50, 680)
+        standardButtons: Dialog.Close
+        onOpened: { storeList.currentIndex = 0; storeList.focusCurrent() }
+        Connections {
+            target: desktop
+            function onStoreReview() { if (!storeDialog.visible) storeDialog.open() }
+        }
+        contentItem: ColumnLayout {
+            spacing: 8
+            Label {
+                objectName: "storeDialogSummary"
+                Layout.fillWidth: true; wrapMode: Text.Wrap; textFormat: Text.PlainText; color: root.muted
+                text: (storeDialog.report.review ? "" : root.storeReportText(storeDialog.report) + " ")
+                      + qsTr("Choosing here adds nothing to a cart: Add to store carts checks the product, price and cart again.")
+            }
+            Label {
+                visible: storeList.count === 0; Layout.fillWidth: true; color: root.muted
+                text: qsTr("No store results to show."); textFormat: Text.PlainText
+            }
+            ListView {
+                id: storeList; objectName: "storeList"
+                Layout.fillWidth: true; Layout.fillHeight: true; Layout.minimumHeight: 120
+                // Rows, and with them cover requests, exist only while the review is open.
+                clip: true; spacing: 6; model: storeDialog.visible ? desktop.storeResults : null
+                boundsBehavior: Flickable.StopAtBounds
+                ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+                Accessible.role: Accessible.List; Accessible.name: storeDialog.title
+                // A new current row takes the focus to itself; its first button gets it back.
+                onCurrentIndexChanged: { positionViewAtIndex(currentIndex, ListView.Contain); if (activeFocus) focusCurrent() }
+                function focusCurrent() { Qt.callLater(() => { if (currentItem) currentItem.focusFirst() }) }
+                function step(delta) {
+                    let next = Math.max(0, Math.min(count - 1, currentIndex + delta))
+                    if (next === currentIndex) return
+                    // The new row takes the keyboard before the old one's buttons leave the Tab order.
+                    positionViewAtIndex(next, ListView.Contain)
+                    let item = itemAtIndex(next)
+                    if (item) item.focusFirst()
+                    currentIndex = next
+                }
+                delegate: Rectangle {
+                    id: storeRow
+                    required property var entry
+                    required property int index
+                    readonly property bool current: ListView.isCurrentItem
+                    // The result's token is good for one decision; a busy worker would refuse it.
+                    readonly property bool live: !entry.decided && !entry.pending && !desktop.busy
+                    readonly property bool found: entry.status === "certain" || entry.status === "manual"
+                    readonly property bool unchecked: entry.status === "blocked" || entry.status === "unverified"
+                    width: ListView.view.width - 14
+                    implicitHeight: rowColumn.implicitHeight + 20
+                    radius: 6; color: root.panel
+                    border.width: current ? 2 : 1; border.color: current ? root.accent : root.elevatedBorder
+                    Accessible.role: Accessible.ListItem
+                    Accessible.name: [entry.storeName, root.storeLine(entry.artist, entry.title), root.storeStatusText(entry.status), statusHint.text].join(". ")
+                    function focusFirst() {
+                        let first = rowColumn.firstButton()
+                        if (first) first.forceActiveFocus(Qt.TabFocusReason)
+                        else storeRow.forceActiveFocus(Qt.TabFocusReason)
+                    }
+                    // A decision disables or hides the focused button: the row's next one takes the keyboard.
+                    onEntryChanged: if (current && storeDialog.visible) storeList.focusCurrent()
+                    Keys.onUpPressed: storeList.step(-1)
+                    Keys.onDownPressed: storeList.step(1)
+                    Keys.onPressed: event => {
+                        if (event.key === Qt.Key_PageUp || event.key === Qt.Key_PageDown) {
+                            storeList.step(event.key === Qt.Key_PageUp ? -5 : 5); event.accepted = true
+                        } else if (event.key === Qt.Key_Home || event.key === Qt.Key_End) {
+                            storeList.step(event.key === Qt.Key_Home ? -storeList.count : storeList.count); event.accepted = true
+                        }
+                    }
+                    TapHandler { onTapped: storeList.currentIndex = storeRow.index }
+                    // A row's buttons are in the Tab order only while it is the current row.
+                    ColumnLayout {
+                        id: rowColumn
+                        anchors.fill: parent; anchors.margins: 10; spacing: 6
+                        function firstButton() {
+                            for (let button of [...candidateButtons(), rejectButton, notThisButton, forgetButton, findButton, againButton])
+                                if (button && button.visible && button.enabled) return button
+                            return null
+                        }
+                        function candidateButtons() {
+                            let list = []
+                            for (let i = 0; i < candidates.count; i++) { let item = candidates.itemAt(i); if (item) list.push(item.choose) }
+                            return list
+                        }
+                        RowLayout {
+                            spacing: 8; Layout.fillWidth: true
+                            StoreMark { category: storeRow.entry.store; Accessible.ignored: true }
+                            Label {
+                                Layout.fillWidth: true; Layout.minimumWidth: 0; elide: Text.ElideRight
+                                text: root.storeLine(storeRow.entry.artist, storeRow.entry.title); textFormat: Text.PlainText
+                                font.bold: true; color: root.fg
+                            }
+                            Label {
+                                objectName: "storeStatus"
+                                text: root.storeStatusText(storeRow.entry.decided ? (storeRow.entry.decided === "forgotten" ? "" : storeRow.entry.decided) : storeRow.entry.status)
+                                visible: text.length > 0; textFormat: Text.PlainText; font.pixelSize: root.fontCaption; font.bold: true
+                                color: storeRow.unchecked && !storeRow.entry.decided ? root.warning
+                                     : storeRow.found || storeRow.entry.decided === "manual" ? root.success : root.muted
+                            }
+                        }
+                        Label {
+                            id: statusHint; objectName: "storeHint"
+                            Layout.fillWidth: true; wrapMode: Text.Wrap; textFormat: Text.PlainText
+                            font.pixelSize: root.fontCaption; color: root.muted
+                            text: root.storeStatusHint(storeRow.entry)
+                        }
+                        Repeater {
+                            id: candidates
+                            model: storeRow.entry.candidates
+                            delegate: RowLayout {
+                                id: candidate
+                                required property var modelData
+                                required property int index
+                                readonly property alias choose: chooseButton
+                                property string cover: ""
+                                spacing: 10; Layout.fillWidth: true
+                                Component.onCompleted: {
+                                    cover = desktop.storeCoverFor(storeRow.entry.token, index)
+                                    if (!cover && modelData.cover) desktop.requestStoreCover(storeRow.entry.token, index)
+                                }
+                                Component.onDestruction: desktop.releaseStoreCover(storeRow.entry.token, index)
+                                Connections {
+                                    target: desktop
+                                    function onStoreCover(token, at, image) { if (token === storeRow.entry.token && at === candidate.index) candidate.cover = image }
+                                }
+                                Rectangle {
+                                    Layout.preferredWidth: 48; Layout.preferredHeight: 48; radius: 4; clip: true
+                                    color: root.alternate; Accessible.ignored: true
+                                    Image {
+                                        anchors.fill: parent; visible: candidate.cover !== ""
+                                        // Only a data URL the worker made: never an address QML could load itself.
+                                        source: candidate.cover.startsWith("data:image/png;base64,") ? candidate.cover : ""
+                                        fillMode: Image.PreserveAspectCrop; sourceSize: Qt.size(96, 96); smooth: true
+                                    }
+                                    ColorImage {
+                                        anchors.centerIn: parent; width: 20; height: 20; sourceSize: Qt.size(20, 20)
+                                        visible: candidate.cover === ""; source: "icons/store-" + storeRow.entry.store + ".svg"; color: root.muted
+                                    }
+                                }
+                                ColumnLayout {
+                                    Layout.fillWidth: true; Layout.minimumWidth: 0; spacing: 2
+                                    Label {
+                                        Layout.fillWidth: true; elide: Text.ElideRight; textFormat: Text.PlainText; color: root.fg
+                                        text: candidate.modelData.title + (candidate.modelData.version ? " (" + candidate.modelData.version + ")" : "")
+                                    }
+                                    Label {
+                                        Layout.fillWidth: true; elide: Text.ElideRight; textFormat: Text.PlainText
+                                        font.pixelSize: root.fontCaption; color: root.muted
+                                        text: [candidate.modelData.artist, candidate.modelData.isrc ? "ISRC " + candidate.modelData.isrc : ""].filter(Boolean).join(" · ")
+                                    }
+                                }
+                                Label {
+                                    text: candidate.modelData.duration > 0 ? root.clock(candidate.modelData.duration / 1000) : "–"
+                                    font.features: root.tabular; color: root.muted; textFormat: Text.PlainText
+                                    Accessible.ignored: true
+                                }
+                                AppButton {
+                                    id: chooseButton; objectName: "storeChoose"
+                                    activeFocusOnTab: storeRow.current; onActiveFocusChanged: if (activeFocus) storeList.currentIndex = storeRow.index
+                                    visible: storeRow.entry.status === "choose" && !storeRow.entry.decided; enabled: storeRow.live
+                                    text: qsTr("This one")
+                                    Accessible.name: qsTr("This one: %1, %2, %3").arg(root.storeLine(candidate.modelData.artist, candidate.labelTitle())).arg(
+                                        candidate.modelData.duration > 0 ? root.clock(candidate.modelData.duration / 1000) : qsTr("length unknown")).arg(storeRow.entry.storeName)
+                                    onClicked: desktop.decideStore(storeRow.index, candidate.index)
+                                }
+                                function labelTitle() { return modelData.title + (modelData.version ? " (" + modelData.version + ")" : "") }
+                            }
+                        }
+                        Flow {
+                            Layout.fillWidth: true; spacing: 8
+                            AppButton {
+                                id: rejectButton; objectName: "storeReject"
+                                activeFocusOnTab: storeRow.current; onActiveFocusChanged: if (activeFocus) storeList.currentIndex = storeRow.index
+                                visible: storeRow.entry.status === "choose" && !storeRow.entry.decided; enabled: storeRow.live
+                                text: qsTr("None of these"); onClicked: desktop.decideStore(storeRow.index, "reject")
+                            }
+                            AppButton {
+                                id: notThisButton; objectName: "storeNotThis"
+                                activeFocusOnTab: storeRow.current; onActiveFocusChanged: if (activeFocus) storeList.currentIndex = storeRow.index
+                                visible: storeRow.found && storeRow.entry.candidates.length > 0 && !storeRow.entry.decided; enabled: storeRow.live
+                                text: qsTr("Not this track"); onClicked: desktop.decideStore(storeRow.index, "reject")
+                            }
+                            AppButton {
+                                id: forgetButton; objectName: "storeForget"
+                                activeFocusOnTab: storeRow.current; onActiveFocusChanged: if (activeFocus) storeList.currentIndex = storeRow.index
+                                visible: !!storeRow.entry.saved && !storeRow.entry.decided; enabled: storeRow.live
+                                text: qsTr("Forget result"); onClicked: desktop.decideStore(storeRow.index, "forget")
+                            }
+                            AppButton {
+                                id: findButton; objectName: "storeFind"
+                                activeFocusOnTab: storeRow.current; onActiveFocusChanged: if (activeFocus) storeList.currentIndex = storeRow.index
+                                visible: storeRow.unchecked || storeRow.entry.status === "none" || storeRow.entry.status === "rejected"
+                                text: qsTr("Find in %1").arg(storeRow.entry.storeName); onClicked: desktop.findStoreByHand(storeRow.index)
+                            }
+                            AppButton {
+                                id: againButton; objectName: "storeAgain"
+                                activeFocusOnTab: storeRow.current; onActiveFocusChanged: if (activeFocus) storeList.currentIndex = storeRow.index
+                                visible: storeRow.entry.status !== "choose" || !!storeRow.entry.decided; enabled: !desktop.busy
+                                text: qsTr("Search again"); onClicked: desktop.searchStoreAgain(storeRow.index)
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
     AppDialog {

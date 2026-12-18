@@ -120,7 +120,10 @@
   "message": "Saltato. Puoi annullarlo in dj-digger."
  },
  "skip_failed": {
-  "message": "Impossibile saltare il brano. Riprova."
+  "message": "Impossibile saltare il brano."
+ },
+ "skip_unconfirmed": {
+  "message": "Salto non ancora confermato. Controlla in dj-digger, dove puoi annullarlo."
  },
  "tab_changed": {
   "message": "La scheda di SoundCloud è cambiata. Riprova."
@@ -243,7 +246,7 @@
   "message": "Preparazione dei carrelli"
  },
  "job_cart_login": {
-  "message": "Accesso allo store"
+  "message": "In attesa dell’accesso allo store"
  },
  "job_cart_preflight": {
   "message": "Controllo delle pagine degli store"
