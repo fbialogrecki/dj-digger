@@ -108,7 +108,7 @@
   },
   "flow": {
     "title": "Wohin die Daten der Erweiterung gehen",
-    "desc": "Ein Kasten, dein Computer, enthält die dj-digger-Desktop-App und deinen Browser mit der dj-digger-Erweiterung. App und Erweiterung sind über Native Messaging verbunden, ihren einzigen Kanal. Die einzigen Pfeile, die den Kasten verlassen, führen von den Tabs, die die Erweiterung für die App geöffnet hat, zu vier Websites: Hypeddit, Bandcamp, Beatport und SoundCloud. Ein Kasten für den Entwickler steht ohne Pfeil außerhalb: Dorthin wird nichts gesendet.",
+    "desc": "Ein Kasten, dein Computer, enthält die dj-digger-Desktop-App und deinen Browser mit der dj-digger-Erweiterung. App und Erweiterung sind über Native Messaging verbunden, ihren einzigen Kanal. Im Browser arbeitet die Erweiterung in den Tabs, die sie für die App geöffnet hat, und in deinen eigenen SoundCloud-Tabs liest und steuert sie nur den Player, für ihr Panel. Die einzigen Pfeile, die den Kasten verlassen, führen von den Tabs, die sie geöffnet hat, zu sechs Websites: Hypeddit, GateRush, Droploud, Bandcamp, Beatport und SoundCloud. Ein Kasten für den Entwickler steht ohne Pfeil außerhalb: Dorthin wird nichts gesendet.",
     "computer": "Dein Computer",
     "app": "dj-digger-App",
     "appNote": "sendet die Browserschritte",
@@ -118,6 +118,8 @@
     "extension": "dj-digger-Erweiterung",
     "tabs": "Geöffnete Tabs",
     "tabsNote": "für die App",
+    "ownTabs": "SoundCloud-Tabs",
+    "ownTabsNote": "deine: nur der Player",
     "developer": "Entwickler",
     "developerNote": "nichts gesendet",
     "sites": "Websites"

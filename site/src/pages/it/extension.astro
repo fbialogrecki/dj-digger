@@ -10,12 +10,13 @@ import { chromeStore } from "../../../site.config.mjs";
 const description =
   "Estensione per Chrome, Edge e Brave: completa i gate di download Hypeddit e riempie i tuoi carrelli Bandcamp e Beatport. Il pagamento resta a te.";
 
-// The five jobs of extension 1.4.4 (dj-digger 1.6.0).
+// What the extension does for the app, and in its panel even while the app is closed.
 const jobs = [
-  ["lock-key-open", "Gate di download", "Completa i gate Hypeddit che l'app non riesce a completare da sola. Il file va all'app."],
-  ["shopping-cart", "Carrelli degli store", "Aggiunge i brani scelti ai tuoi carrelli Bandcamp e Beatport. Non fa mai il checkout e non paga."],
+  ["lock-key-open", "Gate di download", "Completa i gate Hypeddit, GateRush e Droploud che l'app non riesce a completare da sola. Il file va all'app."],
+  ["shopping-cart", "Ricerca negli store e carrelli", "Cerca i tuoi brani su Bandcamp e Beatport per l'app e aggiunge i brani scelti ai tuoi carrelli. Non fa mai il checkout e non paga."],
   ["sign-in", "Accesso a SoundCloud", "Fa accedere l'app con la sessione SoundCloud che il tuo browser ha già."],
-  ["play-circle", "Player nella barra degli strumenti", "Riproduci, metti in pausa, salta e scorri il brano dell'app, segui l'operazione in corso, rispondi quando i gate richiedono il tuo intervento."],
+  ["play-circle", "Player nella barra degli strumenti", "Riproduci, metti in pausa, cambia brano e scorri il brano di dj-digger o la scheda SoundCloud che ascolti, anche con l'app chiusa. Avviarne uno mette in pausa l'altro e niente riprende da solo; puoi disattivarlo nelle Preferenze dell'app."],
+  ["skip-forward", "Salta brano e operazioni", "Salta brano segna il brano dell'app come Saltato nella sua playlist e riproduce il successivo; puoi annullarlo nell'app. Segui e annulla l'operazione in corso dell'app, apri o salta i gate che ti aspettano."],
   ["soundcloud-logo", "Importa da SoundCloud", "Invia all'app una playlist, un brano o un profilo dal pannello, dal menu del tasto destro o dal pulsante «Import to DJ digger»."],
 ];
 ---
@@ -24,7 +25,8 @@ const jobs = [
   <Track hero sub id="overview" title="L'estensione del browser">
     <Fragment slot="heading">L'estensione del browser</Fragment>
     <p class="lede">
-      Le mani dell'app desktop nel browser che usi già. Funziona mentre dj-digger è in esecuzione sullo stesso computer.
+      Le mani dell'app desktop nel browser che usi già. Gate, store, accesso e importazioni richiedono dj-digger sullo
+      stesso computer; il player nella barra comanda anche le schede SoundCloud ad app chiusa.
     </p>
     <div class="cta">
       <a class="button primary" href={chromeStore}><Icon name="google-chrome-logo" />Aggiungi dal Chrome Web Store</a>
@@ -39,7 +41,7 @@ const jobs = [
     </div>
   </Track>
 
-  <Track id="does" title="Cinque compiti nel tuo browser">
+  <Track id="does" title="Sei compiti nel tuo browser">
     <ul class="cards">
       {
         jobs.map(([icon, name, text]) => (
@@ -61,14 +63,16 @@ const jobs = [
     <div class="split">
       <DataFlow />
       <p class="copy">
-        L'estensione comunica solo con l'app dj-digger sul tuo computer. Allo sviluppatore non viene inviato nulla:
-        nessuna statistica d'uso, nessuna pubblicità. Conserva solo dati di sessione, cancellati alla chiusura del browser.
+        L'estensione comunica solo con l'app dj-digger sul tuo computer e lavora solo sui siti dello schema. Nelle tue
+        schede SoundCloud si limita a leggere e comandare il player, per il suo pannello: l'app non sa mai cosa ascolti
+        lì e al massimo riceve una pausa. Allo sviluppatore non viene inviato nulla: nessuna statistica d'uso, nessuna
+        pubblicità. Conserva solo dati di sessione, cancellati alla chiusura del browser.
       </p>
     </div>
   </Track>
 
   <Track id="end" title="Inizia dall'app">
-    <p class="copy">L'estensione aspetta l'app desktop. Installala e avviala una volta.</p>
+    <p class="copy">Gate, carrelli e importazioni passano dall'app desktop. Installala e avviala una volta.</p>
     <div class="cta">
       <a class="button primary" href="/it/download/"><Icon name="download-simple" />Scarica l'app desktop</a>
     </div>
