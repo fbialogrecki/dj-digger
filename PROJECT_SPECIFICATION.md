@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-18 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->4840<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->4847<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -86,35 +86,35 @@ text is never promoted into the map.
 | 9.1 | ↳ SoundCloud authentication | 2812–2855 |
 | 9.2 | ↳ Gate action consent | 2856–2886 |
 | 9.3 | ↳ YouTube desktop authorization | 2887–2903 |
-| 10 | External integrations | 2904–3911 |
+| 10 | External integrations | 2904–3916 |
 | 10.1 | ↳ SoundCloud API and media | 2906–2982 |
 | 10.2 | ↳ Link hubs and download gates | 2983–3195 |
 | 10.2 · block | ↳ ↳ Hypeddit | 2997–3110 |
 | 10.2 · block | ↳ ↳ ToneDen | 3112–3176 |
 | 10.2 · block | ↳ ↳ Other resolvers | 3178–3187 |
 | 10.2 · block | ↳ ↳ Network-write boundary | 3189–3195 |
-| 10.3 | ↳ Browsers and clipboard | 3196–3764 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3765–3866 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 3867–3911 |
-| 11 | Security requirements and threat model | 3912–4192 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3914–3932 |
-| 11.2 | ↳ Secret and personal-data handling | 3933–3951 |
-| 11.3 | ↳ File and mutation safety | 3952–3979 |
-| 11.4 | ↳ Browser-extension trust boundary | 3980–4192 |
-| 12 | Privacy, lifecycle, and retention | 4193–4344 |
-| 12.1 | ↳ Data stored locally | 4195–4254 |
-| 12.2 | ↳ Data sent to third parties | 4255–4317 |
-| 12.3 | ↳ User-controlled deletion | 4318–4344 |
-| 13 | Failure behavior and current limitations | 4345–4539 |
-| 13.1 | ↳ Error isolation and reporting | 4347–4374 |
-| 13.2 | ↳ Confirmed limitations | 4375–4539 |
-| 14 | Verification, CI, and release | 4540–4789 |
-| 14.1 | ↳ Offline and live test suites | 4542–4629 |
-| 14.2 | ↳ Continuous integration and publishing | 4630–4772 |
-| 14.3 | ↳ Specification-map verification | 4773–4789 |
-| 15 | References | 4790–4840 |
-| 15.1 | ↳ Primary implementation evidence | 4792–4822 |
-| 15.2 | ↳ User and historical documentation | 4823–4840 |
+| 10.3 | ↳ Browsers and clipboard | 3196–3769 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3770–3871 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 3872–3916 |
+| 11 | Security requirements and threat model | 3917–4197 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3919–3937 |
+| 11.2 | ↳ Secret and personal-data handling | 3938–3956 |
+| 11.3 | ↳ File and mutation safety | 3957–3984 |
+| 11.4 | ↳ Browser-extension trust boundary | 3985–4197 |
+| 12 | Privacy, lifecycle, and retention | 4198–4349 |
+| 12.1 | ↳ Data stored locally | 4200–4259 |
+| 12.2 | ↳ Data sent to third parties | 4260–4322 |
+| 12.3 | ↳ User-controlled deletion | 4323–4349 |
+| 13 | Failure behavior and current limitations | 4350–4544 |
+| 13.1 | ↳ Error isolation and reporting | 4352–4379 |
+| 13.2 | ↳ Confirmed limitations | 4380–4544 |
+| 14 | Verification, CI, and release | 4545–4796 |
+| 14.1 | ↳ Offline and live test suites | 4547–4636 |
+| 14.2 | ↳ Continuous integration and publishing | 4637–4779 |
+| 14.3 | ↳ Specification-map verification | 4780–4796 |
+| 15 | References | 4797–4847 |
+| 15.1 | ↳ Primary implementation evidence | 4799–4829 |
+| 15.2 | ↳ User and historical documentation | 4830–4847 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -3368,11 +3368,16 @@ no Skip track. The header names the link beside a dot (never the colour alone):
 Connected (`djdPlayer` present), App closed (relay connected, desktop offline), App
 not installed (`missing`), Not connected (its redacted error on hover) or
 Connecting…. The panel is 320 px wide and fits the browser's popup height: 600 px, or
-the toolbar container's height once a short screen stops it growing with the panel
-(a resize that still leaves the page taller than its window; this limit is only ever
-lowered). The record steps from 288 to 200 px, then to a 72 px thumbnail beside the
+the toolbar container's height once a short screen stops it growing with the panel.
+A window height becomes that limit once it has held for 300 ms with the page still taller
+than its window. The lower heights Firefox passes through for well under 100 ms as it opens
+or grows the panel (8 px, or the height before its content grew) never become it, and a
+later window taller than the limit lifts it again. The record steps from 288 to 200 px, then to a 72 px thumbnail beside the
 title with tighter rows, then to 48 px with the tightest rows and a 44 px play button,
 whichever first fits the visible cards; past that the panel scrolls, never clips.
+While Skip track shows or a SoundCloud tab is the source, the size is chosen with the
+language's longest notice in place (Skip track's outcomes and the changed tab's). The notice
+shows last, below the job card, so one coming or going changes no size and moves no control.
 Keyboard focus rings take the theme's text colour, never the app's pair. A focused
 control that a new state hides or disables (a finished job's Cancel, answered gates,
 Skip track at the end of the queue, an import on its way) hands the focus to the seek
@@ -4598,7 +4603,9 @@ which one Play acts on, Skip track tokens, job progress, every cart phase, accep
 cancellation, legacy jobs and keys held without the `repeat` flag).
 `tests/test_webext_popup_chromium.py` loads the unpacked extension in offline Chromium and checks,
 in every language and both themes, that the panel with every card fits 320 × 600 px without a
-clipped control and that the welcome page never scrolls sideways, with no network request; and,
+clipped control and that the welcome page never scrolls sideways, with no network request, that a
+notice moves no control in any language, that a passing low window height never becomes the panel's
+limit while a lasting one does, and that five openings of the real toolbar container look alike; and,
 with the real worker woken before the relay's replay, that a stored playing desktop hides a playing
 tab and outranks a remembered SoundCloud source, the link states, Tab order and Enter on Skip track;
 and, with real pointer and key events, that Cancel never names a job that replaced the pressed one

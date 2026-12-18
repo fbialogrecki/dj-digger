@@ -734,9 +734,137 @@ def test_the_real_toolbar_panel_fits_a_short_screen(extension, cards):
             browser.command("Target.closeTarget", targetId=popup)
         browser.command("Target.closeTarget", targetId=tab)
         browser.pages.clear()
-    assert box["inner"][1] < 600 and box["inner"][1] <= box["room"] < 600, box  # the short container, learned
+    assert box["inner"][1] < 600, box  # the short container
+    if cards == "none":  # the player and the import outgrow it: its height is learned
+        assert box["inner"][1] <= box["room"] < 600, box
     assert box["scroll"] <= box["inner"][1] + 1 and box["inner"][0] == 320, box  # no scroll bar; 1 px of rounding
     assert box["cancel"] <= box["inner"][1], box
+    assert browser.requests == []
+
+
+# Where each visible control and the record sit, and the panel's size.
+LAYOUT = """(() => ({size: document.getElementById("panel").dataset.size, room,
+  at: Object.fromEntries([...document.querySelectorAll("#panel button, #panel input")].filter((e) => e.getClientRects().length)
+    .map((e) => [e.id, Math.round(e.getBoundingClientRect().top)]))}))()"""
+
+
+def test_the_real_toolbar_panel_opens_alike_every_time(extension):
+    """Five openings of the browser's own toolbar container over the same state on the short screen learn the
+    same height and show the same size, every control in the same place."""
+    browser, worker, identifier = extension
+    state = dict(PLAYER, colors=["#b8286a", "#3a5fd6", "#ff2fa8", "#1e9bff"], dark=True, at=time.time(), needs=0, jobs=None)
+    browser.evaluate(worker, f"djdTestSet({{djdPlayer: {json.dumps(state)}, djdStatus: {{connected: true}}}}).then(() => true)")
+    browser.pages[SET] = base64.b64encode(b"<!doctype html><title>A synthetic set</title><p>A synthetic page.").decode()
+    browser.pages["https://soundcloud.com/favicon.ico"] = ""
+    tab = browser.command("Target.createTarget", url=SET)["targetId"]
+    seen = []
+    try:
+        for _ in range(100):
+            if browser.evaluate(worker, f"chrome.tabs.query({{url: {json.dumps(SET)}}}).then(([t]) => t?.status === 'complete')"):
+                break
+            time.sleep(.05)
+        for _ in range(5):
+            reply = browser.evaluate(worker, f"chrome.tabs.query({{url: {json.dumps(SET)}}}).then(([t]) => chrome.action.openPopup("
+                                             "{windowId: t.windowId})).then(() => 'ok', (e) => String(e?.message ?? e))")
+            if reply != "ok":
+                pytest.skip(f"this Chromium cannot open the toolbar panel: {reply}")
+            popup = None
+            for _ in range(100):
+                popup = next((t["targetId"] for t in browser.command("Target.getTargets")["targetInfos"]
+                              if t["url"] == f"chrome-extension://{identifier}/popup.html"), None)
+                if popup:
+                    break
+                time.sleep(.05)
+            assert popup, "the toolbar panel never opened"
+            try:
+                page = browser.command("Target.attachToTarget", targetId=popup, flatten=True)["sessionId"]
+                browser.wait(page, "document.readyState === 'complete' && !document.getElementById('skipTrack').hidden", "Skip track never showed")
+                time.sleep(1)  # past the panel's settling of the container's height
+                seen.append(browser.evaluate(page, LAYOUT))
+            finally:
+                browser.command("Target.closeTarget", targetId=popup)
+            for _ in range(100):  # gone before the next opening
+                if not any(t["url"].endswith("/popup.html") for t in browser.command("Target.getTargets")["targetInfos"]):
+                    break
+                time.sleep(.05)
+    finally:
+        browser.command("Target.closeTarget", targetId=tab)
+        browser.pages.clear()
+    assert all(s == seen[0] for s in seen), seen
+    assert seen[0]["room"] < 600, seen[0]  # the short screen's container, learned each time
+    assert browser.requests == []
+
+
+def test_a_passing_height_is_no_limit_and_a_lasting_one_is(extension):
+    """Firefox passes through low heights while it opens or grows the panel (8 px, or the height before its
+    content grew) for well under 100 ms. Such a height never becomes the panel's limit, while one that lasts
+    (a short screen's toolbar container) does, and a taller window later lifts it again."""
+    browser, worker, identifier = extension
+    state = dict(PLAYER, colors=["#b8286a", "#3a5fd6", "#ff2fa8", "#1e9bff"], dark=True, at=time.time(), needs=0, jobs=None)
+    browser.evaluate(worker, f"djdTestSet({{djdPlayer: {json.dumps(state)}, djdStatus: {{connected: true}}}}).then(() => true)")
+    target, page = open_page(browser, f"chrome-extension://{identifier}/popup.html", "en", True, 320, 600)
+    def height(h):
+        browser.command("Emulation.setDeviceMetricsOverride", page, width=320, height=h, deviceScaleFactor=1, mobile=False)
+    seen = {}
+    try:
+        browser.wait(page, "!document.getElementById('skipTrack').hidden", "Skip track never showed")
+        seen["open"] = browser.evaluate(page, LAYOUT)
+        for passing in (8, 300):
+            height(passing)
+            browser.wait(page, f"innerHeight === {passing}", "the window never changed")
+            time.sleep(.05)
+            height(600)
+            browser.wait(page, "innerHeight === 600", "the window never came back")
+            time.sleep(.6)
+            seen[passing] = browser.evaluate(page, LAYOUT)
+        height(380)
+        time.sleep(.8)
+        seen["lasting"] = browser.evaluate(page, LAYOUT)
+        height(600)
+        time.sleep(.8)
+        seen["lifted"] = browser.evaluate(page, LAYOUT)
+    finally:
+        browser.command("Target.closeTarget", targetId=target)
+    assert seen[8] == seen["open"] and seen[300] == seen["open"], seen
+    assert seen["lasting"]["room"] == 380 and seen["lasting"]["size"] in ("mini", "tight"), seen
+    assert seen["lifted"] == seen["open"], seen
+    assert browser.requests == []
+
+
+@pytest.mark.parametrize("lang", LANGS)
+def test_a_notice_moves_no_control_in_any_language(extension, lang):
+    """Skip track's outcomes and a changed tab's notice come and go below everything else, in room the panel
+    keeps while one can come, so neither the size nor any control moves (also the job card's Cancel), from the
+    player alone to every card."""
+    browser, worker, identifier = extension
+    pair = ["#b8286a", "#3a5fd6", "#ff2fa8", "#1e9bff"]
+    states = {
+        "player": dict(PLAYER, colors=pair, dark=True, needs=0, jobs=None),
+        "job": dict(PLAYER, colors=pair, dark=True, needs=0),
+        "every card": dict(PLAYER, colors=pair, dark=True),
+    }
+    over = "chrome.tabs.query = async () => [{url: 'https://soundcloud.com/someone/sets/a-set'}];"
+    moved = {}
+    for name, state in states.items():
+        browser.evaluate(worker, f"djdTestSet({{djdPlayer: {json.dumps(dict(state, at=time.time()))}, djdStatus: {{connected: true}}}}).then(() => true)")
+        target, page = open_page(browser, f"chrome-extension://{identifier}/popup.html", lang, True, 320, 600, over)
+        try:
+            browser.wait(page, "!document.getElementById('skipTrack').hidden && document.getElementById('linkText').textContent !== t('link_checking')",
+                         "Skip track never showed")
+            time.sleep(.3)
+            before = browser.evaluate(page, LAYOUT)
+            for key in ("skipped", "skip_unconfirmed", "skip_failed", "tab_changed"):
+                browser.evaluate(page, f"(say(t('{key}')), true)")
+                during = browser.evaluate(page, LAYOUT)
+                height = browser.evaluate(page, "document.getElementById('panel').getBoundingClientRect().height")
+                if during != before or height > 600:
+                    moved[(name, key)] = (before, during, height)
+            browser.evaluate(page, "(notice = '', render(state), true)")
+            if browser.evaluate(page, LAYOUT) != before:
+                moved[(name, "gone")] = before
+        finally:
+            browser.command("Target.closeTarget", targetId=target)
+    assert moved == {}, moved
     assert browser.requests == []
 
 

@@ -182,21 +182,44 @@ function tickSeek() {
   $("seek").setAttribute("aria-valuetext", `${$("elapsed").textContent} / ${$("total").textContent}`);
 }
 
+// A notice (Skip track's outcome, a changed tab) shows below everything else, in room the size keeps for the
+// language's longest one while one can come. So it changes no size and moves no control as it comes and goes.
+const NOTICES = ["skipped", "skip_unconfirmed", "skip_failed", "tab_changed"];
+const named = (text) => text.replaceAll("dj-digger", "dj-⁠digger"); // a word joiner keeps the name whole
 // Each size is tried until the panel fits; a fake DOM without layout keeps the full one.
 function fit() {
+  const el = $("notice"), text = el.textContent, hidden = el.hidden;
+  if (!hidden || !$("skipTrack").hidden || shownSource === "soundcloud") { // measured with the longest, shown or not
+    el.textContent = named(NOTICES.map((key) => t(key)).reduce((a, b) => (b.length > a.length ? b : a)));
+    el.hidden = false;
+  }
   for (const size of ["full", "medium", "mini", "tight"]) {
     $("panel").dataset.size = size;
-    if (!($("panel").offsetHeight > room)) return;
+    if (!($("panel").offsetHeight > room)) break;
   }
+  el.textContent = text;
+  el.hidden = hidden;
 }
-// The container grows with the panel up to the browser's limit, which a short screen puts under 600 px: a
-// resize that still leaves the page taller than its window has met that limit. Only ever lowered, since a
-// smaller panel shrinks the container too; past the tightest size the page scrolls, never clips.
+// The container grows with the panel up to the browser's limit, which a short screen puts under 600 px. A height
+// is that limit once it has held for SETTLE ms with the page still taller than its window. Firefox passes through
+// lower ones for well under 100 ms as it opens or grows the panel (8 px, or the height before its content grew).
+// A window taller than the limit learned shows it was none. Past the tightest size the page scrolls, never clips.
+const SETTLE = 300;
+let seen = 0, settling = 0;
 addEventListener("resize", () => {
-  if (innerHeight > 0 && innerHeight < room && $("panel").getBoundingClientRect().height > innerHeight + 1) {
-    room = innerHeight;
+  if (innerHeight > room + 1) {
+    room = MAX_HEIGHT;
     render(state);
   }
+  if (innerHeight === seen) return; // Firefox repeats the event at an unchanged size
+  seen = innerHeight;
+  clearTimeout(settling);
+  settling = setTimeout(() => {
+    if (innerHeight === seen && innerHeight > 0 && innerHeight < room && $("panel").getBoundingClientRect().height > innerHeight + 1) {
+      room = innerHeight;
+      render(state);
+    }
+  }, SETTLE);
 });
 // A focused control this render hid or disabled (a finished job's Cancel, answered gates, Skip track at the
 // queue's end, an import on its way) hands the keyboard to the seek bar, whose Enter and Space do nothing, so
@@ -273,7 +296,7 @@ function render(s) {
   const token = desk ? s.skipToken ?? "" : "";
   $("skipTrack").hidden = !token;
   block($("skipTrack"), !!token && token === skipSent);
-  $("notice").textContent = notice.replaceAll("dj-digger", "dj-\u2060digger"); // a word joiner: never "dj-" / "digger"
+  $("notice").textContent = named(notice);
   $("notice").hidden = !notice;
 
   const loaded = desk && !!s.title;
