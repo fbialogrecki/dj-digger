@@ -152,6 +152,7 @@ class Unshare:
     def __init__(self, client: Callable):
         self._client = client
         self._pinned = None
+        self._route_ids = {}
         self._baseline = None
         self._username = ""
         self._candidates = None
@@ -214,11 +215,14 @@ class Unshare:
                 user = row.get("user")
                 if key in rows or row.get("kind", "track") != "track":
                     raise UnshareError("incomplete")
+                route = soundcloud_track_url(row.get("permalink_url"))
+                if route and self._route_ids.setdefault(route, key) != key:
+                    raise UnshareError("incomplete")
                 rows[key] = Repost(
                     key,
                     repost_label(row.get("title")),
                     repost_label(user.get("username")) if isinstance(user, dict) else "",
-                    soundcloud_track_url(row.get("permalink_url")) or "",
+                    route if route and row.get("sharing", "public") == "public" else "",
                     origin,
                 )
             url = _next(page.get("next_href"), len(rows))
@@ -255,7 +259,7 @@ class Unshare:
         if baseline is None:
             raise UnshareError("incomplete")
         rows = self._snapshot(cancel)
-        self._candidates = {k: v for k, v in rows.items() if k not in baseline}
+        self._candidates = {k: v for k, v in rows.items() if v.url and k not in baseline}
         return Review(
             self._owner,
             self._username,

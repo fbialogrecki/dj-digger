@@ -290,11 +290,90 @@ def test_session_changes_between_pages(api):
 def test_untrusted_labels_and_urls(api):
     api.service.before(api.cancel)
     api.page = lambda url: dict(
-        collection=[dict(item(3), title="a\u202eb\n", permalink_url="https://evil.example")]
+        collection=[
+            dict(item(3), title="a\u202eb\n"),
+            dict(item(4), permalink_url="https://evil.example"),
+            {"urn": "soundcloud:tracks:5"},
+            dict(item(6), sharing="private"),
+        ]
     )
     review = api.service.after(api.cancel)
-    assert review.items[0].title == "a b"
-    assert not review.items[0].url
+    assert [(r.id, r.title) for r in review.items] == [(3, "a b")]
+    assert api.service.remove([4], api.cancel, lambda: True).reason == "selection"
+    assert not api.deletes
+
+
+def test_private_repost_does_not_block_public_track(api):
+    api.page = lambda url: dict(
+        collection=[dict(item(i), sharing="private" if i == 1 else "public") for i in api.reposts]
+    )
+    review = api.service.manual([track(1), track(2)], api.cancel)
+    assert [r.id for r in review.items] == [2]
+    assert api.service.remove([2], api.cancel, lambda: True).removed == (2,)
+    assert api.deletes == [2]
+
+
+def test_missing_link_does_not_hide_baseline_membership(api):
+    api.page = lambda url: dict(collection=[{"urn": "soundcloud:tracks:1"}])
+    api.service.before(api.cancel)
+    api.page = lambda url: dict(collection=[item(1), item(2)])
+    review = api.service.after(api.cancel)
+    assert review.existing_count == 1
+    assert [r.id for r in review.items] == [2]
+
+
+def test_batch_rejects_reassigned_baseline_link(api):
+    api.service.before(api.cancel)
+    api.page = lambda url: dict(collection=[dict(item(3), permalink_url=track(1).permalink_url)])
+    with pytest.raises(u.UnshareError, match="incomplete"):
+        api.service.after(api.cancel)
+    assert api.service.remove([3], api.cancel, lambda: True).reason == "selection"
+    assert not api.deletes
+
+
+def conflicting_pages(url):
+    if "cursor" in url:
+        alias = "https://m.soundcloud.com/artist/song-3/?x"
+        return dict(collection=[dict(item(4), permalink_url=alias)])
+    return dict(collection=[item(1), item(2), item(3)], next_href=u._LIST + "?cursor=next")
+
+
+def test_conflicting_track_links_across_pages(api):
+    api.page = conflicting_pages
+    with pytest.raises(u.UnshareError, match="incomplete"):
+        api.service.manual([track(3)], api.cancel)
+
+
+@pytest.mark.parametrize("readback", [False, True])
+def test_conflicting_links_stop_removal_and_consume_review(api, readback):
+    def delete(key):
+        api.page = conflicting_pages
+
+    api.service.manual([track(1), track(2)], api.cancel)
+    if readback:
+        api.delete = delete
+    else:
+        api.page = conflicting_pages
+    result = api.service.remove([1, 2], api.cancel, lambda: True)
+    if readback:
+        assert result == u.Result((), (1,), (2,), "incomplete")
+    else:
+        assert result == u.Result((), (), (1, 2), "incomplete")
+    api.page = lambda url: dict(collection=[item(1), item(2)])
+    assert api.service.remove([1, 2], api.cancel, lambda: True).reason == "selection"
+    assert api.deletes == ([1] if readback else [])
+
+
+def test_track_route_reassigned_after_delete_is_not_verified_absence(api):
+    def delete(key):
+        api.page = lambda url: dict(
+            collection=[dict(item(3), permalink_url=track(key).permalink_url)]
+        )
+
+    api.service.manual([track(1)], api.cancel)
+    api.delete = delete
+    assert api.service.remove([1], api.cancel, lambda: True) == u.Result((), (1,), (), "incomplete")
+    assert api.deletes == [1]
 
 
 def test_conflicting_json_fields_fail_closed(api, monkeypatch):

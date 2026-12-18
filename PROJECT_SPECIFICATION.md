@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-04 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->4639<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->4643<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -86,35 +86,35 @@ text is never promoted into the map.
 | 9.1 | ↳ SoundCloud authentication | 2683–2726 |
 | 9.2 | ↳ Gate action consent | 2727–2757 |
 | 9.3 | ↳ YouTube desktop authorization | 2758–2774 |
-| 10 | External integrations | 2775–3746 |
-| 10.1 | ↳ SoundCloud API and media | 2777–2849 |
-| 10.2 | ↳ Link hubs and download gates | 2850–3062 |
-| 10.2 · block | ↳ ↳ Hypeddit | 2864–2977 |
-| 10.2 · block | ↳ ↳ ToneDen | 2979–3043 |
-| 10.2 · block | ↳ ↳ Other resolvers | 3045–3054 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 3056–3062 |
-| 10.3 | ↳ Browsers and clipboard | 3063–3603 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3604–3705 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 3706–3746 |
-| 11 | Security requirements and threat model | 3747–4027 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3749–3767 |
-| 11.2 | ↳ Secret and personal-data handling | 3768–3786 |
-| 11.3 | ↳ File and mutation safety | 3787–3814 |
-| 11.4 | ↳ Browser-extension trust boundary | 3815–4027 |
-| 12 | Privacy, lifecycle, and retention | 4028–4161 |
-| 12.1 | ↳ Data stored locally | 4030–4088 |
-| 12.2 | ↳ Data sent to third parties | 4089–4138 |
-| 12.3 | ↳ User-controlled deletion | 4139–4161 |
-| 13 | Failure behavior and current limitations | 4162–4356 |
-| 13.1 | ↳ Error isolation and reporting | 4164–4191 |
-| 13.2 | ↳ Confirmed limitations | 4192–4356 |
-| 14 | Verification, CI, and release | 4357–4600 |
-| 14.1 | ↳ Offline and live test suites | 4359–4440 |
-| 14.2 | ↳ Continuous integration and publishing | 4441–4583 |
-| 14.3 | ↳ Specification-map verification | 4584–4600 |
-| 15 | References | 4601–4639 |
-| 15.1 | ↳ Primary implementation evidence | 4603–4624 |
-| 15.2 | ↳ User and historical documentation | 4625–4639 |
+| 10 | External integrations | 2775–3750 |
+| 10.1 | ↳ SoundCloud API and media | 2777–2853 |
+| 10.2 | ↳ Link hubs and download gates | 2854–3066 |
+| 10.2 · block | ↳ ↳ Hypeddit | 2868–2981 |
+| 10.2 · block | ↳ ↳ ToneDen | 2983–3047 |
+| 10.2 · block | ↳ ↳ Other resolvers | 3049–3058 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 3060–3066 |
+| 10.3 | ↳ Browsers and clipboard | 3067–3607 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3608–3709 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 3710–3750 |
+| 11 | Security requirements and threat model | 3751–4031 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3753–3771 |
+| 11.2 | ↳ Secret and personal-data handling | 3772–3790 |
+| 11.3 | ↳ File and mutation safety | 3791–3818 |
+| 11.4 | ↳ Browser-extension trust boundary | 3819–4031 |
+| 12 | Privacy, lifecycle, and retention | 4032–4165 |
+| 12.1 | ↳ Data stored locally | 4034–4092 |
+| 12.2 | ↳ Data sent to third parties | 4093–4142 |
+| 12.3 | ↳ User-controlled deletion | 4143–4165 |
+| 13 | Failure behavior and current limitations | 4166–4360 |
+| 13.1 | ↳ Error isolation and reporting | 4168–4195 |
+| 13.2 | ↳ Confirmed limitations | 4196–4360 |
+| 14 | Verification, CI, and release | 4361–4604 |
+| 14.1 | ↳ Offline and live test suites | 4363–4444 |
+| 14.2 | ↳ Continuous integration and publishing | 4445–4587 |
+| 14.3 | ↳ Specification-map verification | 4588–4604 |
+| 15 | References | 4605–4643 |
+| 15.1 | ↳ Primary implementation evidence | 4607–4628 |
+| 15.2 | ↳ User and historical documentation | 4629–4643 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -2810,8 +2810,12 @@ login or unavailable API cannot authorize removal. The optional browser handoff
 supplies only a validated public track link for the user to open manually.
 
 Manual review intersects selected SoundCloud IDs and canonical track links
-with the complete response. Batch review keeps the initial IDs only in memory,
-excludes prior reposts, and returns all additions for explicit selection,
+with the complete response. Within one operation each canonical track link
+must identify a single URN across pages and snapshots, including readback.
+A conflict invalidates the read. Private records and records without a safe
+public link still count toward membership but cannot be selected in either
+mode. Batch review keeps the initial IDs in memory, excludes prior reposts,
+and returns eligible additions for explicit selection,
 including tracks outside the download. No current gate supplies authenticated
 proof of a specific repost on that account. OAuth consent, download success,
 and changes in membership leave attribution unknown and automatic IDs empty.
