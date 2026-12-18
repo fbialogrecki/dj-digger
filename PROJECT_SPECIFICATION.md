@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-04 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->4484<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->4489<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -53,68 +53,68 @@ text is never promoted into the map.
 | 2 | Product purpose and execution modes | 163–218 |
 | 2.1 | ↳ Problem and product boundary | 165–185 |
 | 2.2 | ↳ Execution modes | 186–218 |
-| 3 | User-visible capabilities | 219–1775 |
+| 3 | User-visible capabilities | 219–1780 |
 | 3.1 | ↳ Track collection | 221–253 |
 | 3.2 | ↳ Link classification and exports | 254–274 |
 | 3.3 | ↳ Track statuses | 275–304 |
 | 3.4 | ↳ Audio preview | 305–514 |
 | 3.5 | ↳ Downloads and local-file matching | 515–687 |
-| 3.6 | ↳ Store purchase assistance | 688–838 |
-| 3.7 | ↳ Local library, analysis and audio export | 839–1095 |
-| 3.8 | ↳ Qt Quick desktop | 1096–1775 |
-| 4 | System context and data flow | 1776–1822 |
-| 4.1 | ↳ Context diagram | 1778–1804 |
-| 4.2 | ↳ Collection-to-library flow | 1805–1822 |
-| 5 | Repository layout and component ownership | 1823–1917 |
-| 5.1 | ↳ Entry, orchestration, and models | 1825–1836 |
-| 5.2 | ↳ Network and external-system adapters | 1837–1870 |
-| 5.3 | ↳ Persistence, local media, and UI | 1871–1917 |
-| 6 | Runtime architecture and environments | 1918–2157 |
-| 6.1 | ↳ Runtime and dependencies | 1920–1948 |
-| 6.2 | ↳ Concurrency and lifecycle | 1949–2104 |
-| 6.3 | ↳ Local paths and environment variables | 2105–2157 |
-| 7 | Data model and persistence | 2158–2384 |
-| 7.1 | ↳ Domain objects and identity | 2160–2197 |
-| 7.2 | ↳ SQLite schema and invariants | 2198–2284 |
-| 7.3 | ↳ Crate persistence and deletion | 2285–2317 |
-| 7.4 | ↳ Configuration and credential stores | 2318–2384 |
-| 8 | Public interfaces and contracts | 2385–2540 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2387–2452 |
-| 8.2 | ↳ JSON and CSV summary input | 2453–2525 |
-| 8.3 | ↳ URL-opening contract | 2526–2540 |
-| 9 | Authentication and authorization | 2541–2634 |
-| 9.1 | ↳ SoundCloud authentication | 2543–2586 |
-| 9.2 | ↳ Gate action consent | 2587–2617 |
-| 9.3 | ↳ YouTube desktop authorization | 2618–2634 |
-| 10 | External integrations | 2635–3601 |
-| 10.1 | ↳ SoundCloud API and media | 2637–2709 |
-| 10.2 | ↳ Link hubs and download gates | 2710–2922 |
-| 10.2 · block | ↳ ↳ Hypeddit | 2724–2837 |
-| 10.2 · block | ↳ ↳ ToneDen | 2839–2903 |
-| 10.2 · block | ↳ ↳ Other resolvers | 2905–2914 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 2916–2922 |
-| 10.3 | ↳ Browsers and clipboard | 2923–3458 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3459–3560 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 3561–3601 |
-| 11 | Security requirements and threat model | 3602–3882 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3604–3622 |
-| 11.2 | ↳ Secret and personal-data handling | 3623–3641 |
-| 11.3 | ↳ File and mutation safety | 3642–3669 |
-| 11.4 | ↳ Browser-extension trust boundary | 3670–3882 |
-| 12 | Privacy, lifecycle, and retention | 3883–4010 |
-| 12.1 | ↳ Data stored locally | 3885–3943 |
-| 12.2 | ↳ Data sent to third parties | 3944–3987 |
-| 12.3 | ↳ User-controlled deletion | 3988–4010 |
-| 13 | Failure behavior and current limitations | 4011–4205 |
-| 13.1 | ↳ Error isolation and reporting | 4013–4040 |
-| 13.2 | ↳ Confirmed limitations | 4041–4205 |
-| 14 | Verification, CI, and release | 4206–4445 |
-| 14.1 | ↳ Offline and live test suites | 4208–4285 |
-| 14.2 | ↳ Continuous integration and publishing | 4286–4428 |
-| 14.3 | ↳ Specification-map verification | 4429–4445 |
-| 15 | References | 4446–4484 |
-| 15.1 | ↳ Primary implementation evidence | 4448–4469 |
-| 15.2 | ↳ User and historical documentation | 4470–4484 |
+| 3.6 | ↳ Store purchase assistance | 688–843 |
+| 3.7 | ↳ Local library, analysis and audio export | 844–1100 |
+| 3.8 | ↳ Qt Quick desktop | 1101–1780 |
+| 4 | System context and data flow | 1781–1827 |
+| 4.1 | ↳ Context diagram | 1783–1809 |
+| 4.2 | ↳ Collection-to-library flow | 1810–1827 |
+| 5 | Repository layout and component ownership | 1828–1922 |
+| 5.1 | ↳ Entry, orchestration, and models | 1830–1841 |
+| 5.2 | ↳ Network and external-system adapters | 1842–1875 |
+| 5.3 | ↳ Persistence, local media, and UI | 1876–1922 |
+| 6 | Runtime architecture and environments | 1923–2162 |
+| 6.1 | ↳ Runtime and dependencies | 1925–1953 |
+| 6.2 | ↳ Concurrency and lifecycle | 1954–2109 |
+| 6.3 | ↳ Local paths and environment variables | 2110–2162 |
+| 7 | Data model and persistence | 2163–2389 |
+| 7.1 | ↳ Domain objects and identity | 2165–2202 |
+| 7.2 | ↳ SQLite schema and invariants | 2203–2289 |
+| 7.3 | ↳ Crate persistence and deletion | 2290–2322 |
+| 7.4 | ↳ Configuration and credential stores | 2323–2389 |
+| 8 | Public interfaces and contracts | 2390–2545 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2392–2457 |
+| 8.2 | ↳ JSON and CSV summary input | 2458–2530 |
+| 8.3 | ↳ URL-opening contract | 2531–2545 |
+| 9 | Authentication and authorization | 2546–2639 |
+| 9.1 | ↳ SoundCloud authentication | 2548–2591 |
+| 9.2 | ↳ Gate action consent | 2592–2622 |
+| 9.3 | ↳ YouTube desktop authorization | 2623–2639 |
+| 10 | External integrations | 2640–3606 |
+| 10.1 | ↳ SoundCloud API and media | 2642–2714 |
+| 10.2 | ↳ Link hubs and download gates | 2715–2927 |
+| 10.2 · block | ↳ ↳ Hypeddit | 2729–2842 |
+| 10.2 · block | ↳ ↳ ToneDen | 2844–2908 |
+| 10.2 · block | ↳ ↳ Other resolvers | 2910–2919 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 2921–2927 |
+| 10.3 | ↳ Browsers and clipboard | 2928–3463 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3464–3565 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 3566–3606 |
+| 11 | Security requirements and threat model | 3607–3887 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3609–3627 |
+| 11.2 | ↳ Secret and personal-data handling | 3628–3646 |
+| 11.3 | ↳ File and mutation safety | 3647–3674 |
+| 11.4 | ↳ Browser-extension trust boundary | 3675–3887 |
+| 12 | Privacy, lifecycle, and retention | 3888–4015 |
+| 12.1 | ↳ Data stored locally | 3890–3948 |
+| 12.2 | ↳ Data sent to third parties | 3949–3992 |
+| 12.3 | ↳ User-controlled deletion | 3993–4015 |
+| 13 | Failure behavior and current limitations | 4016–4210 |
+| 13.1 | ↳ Error isolation and reporting | 4018–4045 |
+| 13.2 | ↳ Confirmed limitations | 4046–4210 |
+| 14 | Verification, CI, and release | 4211–4450 |
+| 14.1 | ↳ Offline and live test suites | 4213–4290 |
+| 14.2 | ↳ Continuous integration and publishing | 4291–4433 |
+| 14.3 | ↳ Specification-map verification | 4434–4450 |
+| 15 | References | 4451–4489 |
+| 15.1 | ↳ Primary implementation evidence | 4453–4474 |
+| 15.2 | ↳ User and historical documentation | 4475–4489 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -762,7 +762,12 @@ is one, with artist/title metadata otherwise.
 
 Before each mutation the exact track page is reloaded and its identity and
 quote are compared with the preflight snapshot. The Add step checks the current
-product and offer again before clicking. Ambiguous matches, version mismatch,
+product and offer again before clicking. The browser instance and any proven
+Beatport cart ID or Bandcamp fan ID stay in memory. A changed or lost identity
+between preflight, cart inspection and the product page blocks Add. After
+dispatch, verification by counter or cart contents must still match that
+identity. A mismatch leaves the Add unconfirmed and the combined job keeps
+its hold. Bandcamp guest carts need no fan ID. Ambiguous matches, version mismatch,
 changed price or product identity, unavailable controls, external redirects, or
 failed cart verification skip or fail the affected item. An add is not retried
 when its verification is uncertain. Beatport's header hydrates showing "0 items" and

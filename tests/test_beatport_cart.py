@@ -442,3 +442,36 @@ def test_disconnect_after_add_is_uncertain_and_reconciliation_only_reads(monkeyp
         assert len(shop.clicked) == 1
 
     asyncio.run(check())
+
+
+@pytest.mark.parametrize("change", ["before", "counter", "row", "missing"])
+def test_account_change_cannot_authorise_or_confirm_add(change):
+    shop = Shop(update_count=change != "row")
+    page, item = resolve(shop, TRACK)
+    page.context = SimpleNamespace(browser_instance="original")
+    html = shop.html
+
+    def switched(url):
+        text = html(url.replace("/222", "/111"))
+        if change == "before" or shop.clicked:
+            return text.replace("/cart/cart/111", "" if change == "missing" else "/cart/cart/222")
+        return text
+
+    shop.html = switched
+    goto = page.goto
+
+    async def navigate(url, **options):
+        response = await goto(url, **options)
+        if page.url == CART and shop.clicked:
+            page.url = CART.replace("111", "222")
+        return response
+
+    page.goto = navigate
+    result, missed = asyncio.run(
+        cart.CartBrowserSession()._execute_item("beatport", item, page, asyncio.Event())
+    )
+    if change == "before":
+        assert not shop.clicked and not result.add_attempted
+    else:
+        assert len(shop.clicked) == missed == 1
+        assert result.add_attempted and result.code == "cart_unverified"
