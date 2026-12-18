@@ -84,8 +84,8 @@ def test_a_local_playlist_exports_exactly_its_files_from_the_sidebar(backend, tm
     worker.answer(form['id'], dict({f['name']: f['value'] for f in form['fields']}, folder=str(tmp_path / 'out'), mode='copy'))
     review = wait_event(events, 'question')
     assert review['title'] == 'Review export'
-    plan = review['fields'][0]['value']
-    assert 'One - A.wav →' in plan and 'Three - C.wav →' in plan and 'Two - B.wav' not in plan
+    plan = next(f for f in review['fields'] if f['name'] == 'operations')['value']
+    assert 'One - A.wav' in plan and 'Three - C.wav' in plan and 'Two - B.wav' not in plan
     worker.answer(review['id'], None)
     assert wait_event(events, 'message')['text'] == 'Cancelled'
     worker.submit('export', {'source': 'https://soundcloud.com/a/sets/b'})

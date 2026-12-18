@@ -71,7 +71,7 @@ def test_playlist_assignments_skip_duplicates_offline_and_progress(desktop, monk
     # Consume the expected partial-result notification before checking the folder action.
     while (event := events.get(timeout=10))[0] != 'error':
         pass
-    assert event[1]['args'][:2] == ['partial', 1]
+    assert event[1]['args'][:2] == [['partial'], 1]
     ident = result['plan']['id']
     run_in(worker, worker.action_open_export(dict(id=ident, path='ignored'))).result(10)
     assert wait_event(events, 'exportFolder') == dict(path=str(path.parent))

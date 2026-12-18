@@ -30,7 +30,7 @@ from ..media import FORMATS
 from ..paths import config_dir
 from ..private_json import write_private_json
 from ..volumes import absolute, within
-from .backend import Backend, media_allows
+from .backend import Backend, line_text, media_allows
 from .directories import DirectoryModel, MusicFolders, VolumeDirectoryModel
 from .model import TrackModel
 
@@ -172,6 +172,8 @@ class Bridge(QObject):
         self._busy = False
         self._message = ''
         self._busy_message = ''
+        # The folder of the last finished copy export: the only one exportFolder may open.
+        self._export_folder = ''
         self._ready = False
         self._volume = .8
         self._settings = {}
@@ -394,6 +396,14 @@ class Bridge(QObject):
             return
         elif kind == 'folder':
             self._folder = values
+        elif kind == 'exportFinished':
+            self._export_folder = values['folder']
+            return
+        elif kind == 'exportFolder':
+            # The worker verified the journalled folder; anything but the last export's is refused.
+            if values.get('path') and values['path'] == self._export_folder:
+                self._show_folder(values['path'])
+            return
         elif kind == 'playLoading':
             if values.get('key') and not self._loading_track_key:
                 self._loading_selection = self.table.selection_serial
@@ -495,7 +505,8 @@ class Bridge(QObject):
             if kind == 'error':
                 self._expect = None
             self._message, self._level = self.tr(values['text']), kind if kind == 'error' else 'info'
-            args = list(values.get('args', ()))
+            # An argument given as [text] is a word of the app's, translated in turn; the others never are.
+            args = [line_text(arg, self.tr) if isinstance(arg, list) else arg for arg in values.get('args', ())]
             if 'shortcut' in values:  # shown as the menu shows it: Strg+Z in German, ⌘Z on macOS
                 args.append(QKeySequence(values['shortcut']).toString(QKeySequence.SequenceFormat.NativeText))
             if args:
@@ -513,7 +524,9 @@ class Bridge(QObject):
                 # An option may carry arguments for its label after it: [value, label, *args].
                 item['options'] = [[value, self.tr(label).format(*args) if args else self.tr(label)]
                                    for value, label, *args in item.get('options', [])]
-                if item['kind'] == 'note':
+                if 'lines' in item:  # an export review or result: catalog templates, file names and errors as values
+                    item['value'] = '\n'.join(line_text(line, self.tr) for line in item['lines'])
+                elif item['kind'] == 'note':
                     item['value'] = self.tr(item['value']).format(*item['args']) if 'args' in item else self.tr(item['value'])
             self.question.emit(values)
         elif kind == 'presentation':
@@ -584,6 +597,8 @@ class Bridge(QObject):
                       statuses=sorted(self.table.statuses), stores=sorted(self.table.store_filter), generation=self._view['generation'])
         if name == 'play' and not everything:
             values.update(self.table.play_request())
+        if name == 'export':  # a whole folder is filtered again in the worker, across every page
+            values.update(bpm=list(self.table.bpm), keyCodes=sorted(self.table.key_codes), genre=self.table.genre)
         if name in ('analyze', 'analyze_folder'):  # the settings asked before analysis open on the notation the table shows
             values['keyNotation'] = self.table.key_notation
         self.backend.submit(name, values)

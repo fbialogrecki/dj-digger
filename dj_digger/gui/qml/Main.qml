@@ -781,6 +781,11 @@ ApplicationWindow {
     Action { id: searchAction; text: qsTr("Search"); shortcut: "Ctrl+F"; onTriggered: { search.forceActiveFocus(); search.selectAll() } }
     // H switches the status filter between every track and the unhandled ones.
     Action { id: hideAction; text: qsTr("Hide handled"); shortcut: "H"; onTriggered: root.setStatusFilter(root.statusFilter === "unhandled" ? "" : "unhandled") }
+    // Local or linked files: the selection, else everything in view (a whole folder across its pages, with its filters).
+    Action { id: exportAudioAction; shortcut: "Ctrl+E"; onTriggered: desktop.action("export", !root.hasSelection)
+             text: desktop.model.counts.selected > 1 ? qsTr("Export %n tracks…", "", desktop.model.counts.selected) : qsTr("Export audio…")
+             enabled: !desktop.busy && (root.hasSelection ? desktop.model.selectionKinds.exportable > 0 : root.folderView || desktop.model.selectionKinds.visibleExportable > 0)
+             property string tip: qsTr("Copies or converts the audio files for your decks; with nothing selected, every file in view") }
     Action { id: exportLinksAction; text: qsTr("Export links…"); shortcut: "Shift+E"; enabled: root.hasRows && !desktop.view.local; onTriggered: desktop.action("summary", !root.hasSelection) }
 
     // The menu bar holds what has no button elsewhere, grouped by what it acts on, plus the
@@ -830,6 +835,7 @@ ApplicationWindow {
             Action { text: qsTr("Download all visible (%1)").arg(desktop.model.counts.visible); shortcut: "Shift+D"; enabled: root.hasRows && !desktop.busy && !desktop.view.local && desktop.model.selectionKinds.visibleFiles === 0; onTriggered: desktop.action("download", true) }
             Action { text: qsTr("Add all visible to store carts (%1)…").arg(desktop.model.counts.visible); shortcut: "Shift+C"; enabled: root.hasRows && !desktop.busy && !desktop.view.local && desktop.model.selectionKinds.visibleFiles === 0; onTriggered: desktop.action("cart", true) }
             AppSeparator {}
+            AppMenuItem { action: exportAudioAction }
             AppMenu {
                 title: qsTr("Export links…")
                 enabled: exportLinksAction.enabled

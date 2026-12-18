@@ -431,6 +431,7 @@ class TrackModel(QAbstractTableModel):
                     withFile=sum(bool(r.get('local')) for r in tracks),
                     analyzable=sum(bool(r.get('analyzable', r.get('local'))) for r in tracks),
                     exportable=sum(bool(r.get('exportable', r.get('local'))) for r in tracks),
+                    visibleExportable=sum(bool(r.get('exportable', r.get('local'))) for r in self.visible),
                     assigned=sum(bool(r.get('assigned')) for r in tracks),
                     manual=sum(bool(r.get('manual')) for r in tracks),
                     # Rows from before these flags existed play as they always did.
