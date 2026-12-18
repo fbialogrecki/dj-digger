@@ -704,12 +704,19 @@ def async_requests(count=6):
 def test_async_preflight_has_two_real_workers_not_one_task_per_track(monkeypatch):
     active = 0
     peak = 0
+    finished = []
+    second_done = asyncio.Event()
 
     async def resolve(_page, candidate, store, url, _cancel):
         nonlocal active, peak
         active += 1
         peak = max(peak, active)
-        await asyncio.sleep(0)  # Yield while this resolver is active so the other workers can enter.
+        if candidate.id == 1:
+            await asyncio.wait_for(second_done.wait(), timeout=2)
+        elif candidate.id == 2:
+            second_done.set()
+        await asyncio.sleep(0)
+        finished.append(candidate.id)
         active -= 1
         return replace(
             resolved_item(store),
@@ -726,7 +733,8 @@ def test_async_preflight_has_two_real_workers_not_one_task_per_track(monkeypatch
         session._preflight(async_requests(8), [object(), object()], asyncio.Event(), None)
     )
 
-    assert len(plan.items) == 8
+    assert finished[0] == 2
+    assert [item.track_key for item in plan.items] == [str(i) for i in range(1, 9)]
     assert peak == 2
 
 
@@ -1837,10 +1845,12 @@ def test_second_unverified_click_switches_the_store_to_manual_mode(monkeypatch):
     monkeypatch.setattr(bandcamp_adapter, "_verify_bandcamp_click_async", verify)
     monkeypatch.setattr(bandcamp_adapter, "save_cart_diagnostics", no_diagnostics)
 
+    observed = []
     results = asyncio.run(
-        session._execute_store("bandcamp", items, object(), asyncio.Event(), None, [0], 4)
+        session._execute_store("bandcamp", items, object(), asyncio.Event(), None, [0], 4, on_result=observed.append)
     )
 
+    assert observed == results
     assert clicks == ["0", "1"], "the third and fourth are never clicked"
     assert [r.code for r in results] == ["cart_unverified"] * 4
     assert "manual completion" in results[2].reason
@@ -1964,10 +1974,12 @@ def test_cancel_after_first_cart_item_does_not_count_the_rest(monkeypatch):
         return cart_models.CartResult(item.track_key, item.track_label, store, "added"), 0
 
     monkeypatch.setattr(session, "_execute_item", execute)
+    observed = []
     outcome = asyncio.run(session._execute_approved(
         plan, [None], asyncio.Event(), updates.append, None,
-        on_click=None, on_result=None, show_carts=False,
+        on_click=None, on_result=observed.append, show_carts=False,
     ))
+    assert tuple(observed) == outcome.results and observed[-1].code == "cancelled"
     assert outcome.cancelled and len(outcome.results) == 2
     assert [(p.phase, p.completed, p.total) for p in updates] == [("adding", 0, 2), ("adding", 1, 2), ("ready", 1, 2)]
 
@@ -2115,3 +2127,26 @@ def test_release_preference_requires_consistent_separate_version_fields():
     with pytest.raises(cart_models.UnsafeMatch):
         store_match._release_choice(track("Signal"), [replace(original, mix="Extended Mix")],
                                     "extended", url, url)
+
+
+def test_cancel_after_second_unknown_add_reports_the_remaining_items_once(monkeypatch):
+    session = cart.CartBrowserSession()
+    items = [replace(resolved_item("bandcamp"), track_key=str(i)) for i in range(4)]
+    observed = []
+    attempts = []
+
+    async def lost_result(store, item, page, cancel, **kwargs):
+        attempts.append(item.track_key)
+        if len(attempts) == 2:
+            cancel.set()
+        return cart_models.CartResult(item.track_key, item.track_label, store, "failed",
+                                      "reply lost", "cart_unverified", add_attempted=True), 1
+
+    monkeypatch.setattr(session, "_execute_item", lost_result)
+    results = asyncio.run(session._execute_store(
+        "bandcamp", items, object(), asyncio.Event(), None, [0], len(items), on_result=observed.append,
+    ))
+    assert attempts == ["0", "1"]
+    assert results == observed
+    assert [r.track_key for r in results] == ["0", "1", "2", "3"]
+    assert [r.code for r in results] == ["cart_unverified", "cart_unverified", "cancelled", "cancelled"]
