@@ -3386,11 +3386,11 @@ class Backend(ProviderImports, StoreSearch):
         await self.job('Exporting audio', work)
 
     async def action_cart(self, values):
-        from ..cart_models import CartBatchOutcome, CartRequest, CartResult
+        from ..cart_models import CartBatchOutcome, CartResult
+        from ..services.acquire import cart_requests
         scope = self.view_scope()
         rows = self.unskipped(values)
-        requests = [CartRequest(row.track, tuple((r.category, r.link_url) for r in row.records
-                    if r.category in {'bandcamp', 'beatport'})) for row in rows]
+        requests = cart_requests(rows, values.get('stores', ()))
         # A ticked track with no store link is reported, never dropped (plan Z5).
         unlinked = tuple(CartResult(r.track.key, r.track.label, '', 'skipped', 'no Bandcamp or Beatport link', 'unavailable')
                          for r in requests if not r.links)

@@ -237,3 +237,18 @@ def test_duplicate_inside_batch_references_first_preflight_product(tmp_path):
     assert store.adds == ["1"]
     assert run.dispositions["2"].kind == "duplicate"
     assert not run.dispositions["2"].cart.add_attempted
+
+
+def test_cart_selection_prefers_bandcamp_and_splits_explicit_stores():
+    from dj_digger.services.acquire import cart_requests
+
+    item = row(9, store=True)
+    bp = "beatport", item.track.extra_links[0][0]
+    bc = "bandcamp", "https://artist.bandcamp.com/track/nine"
+    item.track.store_links = ((bc[1], "certain"),)
+    item.records = categorise(item.track)
+    assert [r.links for r in cart_requests([item])] == [(bc, bp)]
+    for target in (bp, bc):
+        assert [r.links for r in cart_requests([item], [target[0]])] == [(target,)]
+    requests = cart_requests([item, row(8)], ["beatport", "bandcamp"])
+    assert [r.links for r in requests] == [(bc,), (bp,), ()]

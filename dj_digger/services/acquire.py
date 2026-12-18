@@ -60,13 +60,18 @@ DispositionKind = Literal[
     "store_not_started", "store_report", "cart_uncertain", "in_cart", "duplicate",
 ]
 
-def cart_requests(rows: Iterable[Row]) -> list[CartRequest]:
-    """Build the same Bandcamp/Beatport requests used by the standalone Cart action."""
-    return [
-        CartRequest(row.track, tuple((r.category, r.link_url) for r in row.records
-                                     if r.category in {"bandcamp", "beatport"}))
-        for row in rows
-    ]
+def cart_requests(rows: Iterable[Row], stores: Iterable[str] = ()) -> list[CartRequest]:
+    """Only explicit store filters on the standalone action request separate adds."""
+    selected = set(stores) & {"bandcamp", "beatport"}
+    requests = []
+    for row in rows:
+        links = tuple((store, r.link_url) for store in ("bandcamp", "beatport")
+                      if not selected or store in selected for r in row.records if r.category == store)
+        if selected and links:
+            requests.extend(CartRequest(row.track, (link,)) for link in links)
+        else:
+            requests.append(CartRequest(row.track, links))
+    return requests
 
 
 def route(row: Row, status: str) -> Role:

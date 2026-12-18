@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-04 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->4489<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->4492<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -53,68 +53,68 @@ text is never promoted into the map.
 | 2 | Product purpose and execution modes | 163–218 |
 | 2.1 | ↳ Problem and product boundary | 165–185 |
 | 2.2 | ↳ Execution modes | 186–218 |
-| 3 | User-visible capabilities | 219–1780 |
+| 3 | User-visible capabilities | 219–1783 |
 | 3.1 | ↳ Track collection | 221–253 |
 | 3.2 | ↳ Link classification and exports | 254–274 |
 | 3.3 | ↳ Track statuses | 275–304 |
 | 3.4 | ↳ Audio preview | 305–514 |
 | 3.5 | ↳ Downloads and local-file matching | 515–687 |
-| 3.6 | ↳ Store purchase assistance | 688–843 |
-| 3.7 | ↳ Local library, analysis and audio export | 844–1100 |
-| 3.8 | ↳ Qt Quick desktop | 1101–1780 |
-| 4 | System context and data flow | 1781–1827 |
-| 4.1 | ↳ Context diagram | 1783–1809 |
-| 4.2 | ↳ Collection-to-library flow | 1810–1827 |
-| 5 | Repository layout and component ownership | 1828–1922 |
-| 5.1 | ↳ Entry, orchestration, and models | 1830–1841 |
-| 5.2 | ↳ Network and external-system adapters | 1842–1875 |
-| 5.3 | ↳ Persistence, local media, and UI | 1876–1922 |
-| 6 | Runtime architecture and environments | 1923–2162 |
-| 6.1 | ↳ Runtime and dependencies | 1925–1953 |
-| 6.2 | ↳ Concurrency and lifecycle | 1954–2109 |
-| 6.3 | ↳ Local paths and environment variables | 2110–2162 |
-| 7 | Data model and persistence | 2163–2389 |
-| 7.1 | ↳ Domain objects and identity | 2165–2202 |
-| 7.2 | ↳ SQLite schema and invariants | 2203–2289 |
-| 7.3 | ↳ Crate persistence and deletion | 2290–2322 |
-| 7.4 | ↳ Configuration and credential stores | 2323–2389 |
-| 8 | Public interfaces and contracts | 2390–2545 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2392–2457 |
-| 8.2 | ↳ JSON and CSV summary input | 2458–2530 |
-| 8.3 | ↳ URL-opening contract | 2531–2545 |
-| 9 | Authentication and authorization | 2546–2639 |
-| 9.1 | ↳ SoundCloud authentication | 2548–2591 |
-| 9.2 | ↳ Gate action consent | 2592–2622 |
-| 9.3 | ↳ YouTube desktop authorization | 2623–2639 |
-| 10 | External integrations | 2640–3606 |
-| 10.1 | ↳ SoundCloud API and media | 2642–2714 |
-| 10.2 | ↳ Link hubs and download gates | 2715–2927 |
-| 10.2 · block | ↳ ↳ Hypeddit | 2729–2842 |
-| 10.2 · block | ↳ ↳ ToneDen | 2844–2908 |
-| 10.2 · block | ↳ ↳ Other resolvers | 2910–2919 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 2921–2927 |
-| 10.3 | ↳ Browsers and clipboard | 2928–3463 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3464–3565 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 3566–3606 |
-| 11 | Security requirements and threat model | 3607–3887 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3609–3627 |
-| 11.2 | ↳ Secret and personal-data handling | 3628–3646 |
-| 11.3 | ↳ File and mutation safety | 3647–3674 |
-| 11.4 | ↳ Browser-extension trust boundary | 3675–3887 |
-| 12 | Privacy, lifecycle, and retention | 3888–4015 |
-| 12.1 | ↳ Data stored locally | 3890–3948 |
-| 12.2 | ↳ Data sent to third parties | 3949–3992 |
-| 12.3 | ↳ User-controlled deletion | 3993–4015 |
-| 13 | Failure behavior and current limitations | 4016–4210 |
-| 13.1 | ↳ Error isolation and reporting | 4018–4045 |
-| 13.2 | ↳ Confirmed limitations | 4046–4210 |
-| 14 | Verification, CI, and release | 4211–4450 |
-| 14.1 | ↳ Offline and live test suites | 4213–4290 |
-| 14.2 | ↳ Continuous integration and publishing | 4291–4433 |
-| 14.3 | ↳ Specification-map verification | 4434–4450 |
-| 15 | References | 4451–4489 |
-| 15.1 | ↳ Primary implementation evidence | 4453–4474 |
-| 15.2 | ↳ User and historical documentation | 4475–4489 |
+| 3.6 | ↳ Store purchase assistance | 688–846 |
+| 3.7 | ↳ Local library, analysis and audio export | 847–1103 |
+| 3.8 | ↳ Qt Quick desktop | 1104–1783 |
+| 4 | System context and data flow | 1784–1830 |
+| 4.1 | ↳ Context diagram | 1786–1812 |
+| 4.2 | ↳ Collection-to-library flow | 1813–1830 |
+| 5 | Repository layout and component ownership | 1831–1925 |
+| 5.1 | ↳ Entry, orchestration, and models | 1833–1844 |
+| 5.2 | ↳ Network and external-system adapters | 1845–1878 |
+| 5.3 | ↳ Persistence, local media, and UI | 1879–1925 |
+| 6 | Runtime architecture and environments | 1926–2165 |
+| 6.1 | ↳ Runtime and dependencies | 1928–1956 |
+| 6.2 | ↳ Concurrency and lifecycle | 1957–2112 |
+| 6.3 | ↳ Local paths and environment variables | 2113–2165 |
+| 7 | Data model and persistence | 2166–2392 |
+| 7.1 | ↳ Domain objects and identity | 2168–2205 |
+| 7.2 | ↳ SQLite schema and invariants | 2206–2292 |
+| 7.3 | ↳ Crate persistence and deletion | 2293–2325 |
+| 7.4 | ↳ Configuration and credential stores | 2326–2392 |
+| 8 | Public interfaces and contracts | 2393–2548 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2395–2460 |
+| 8.2 | ↳ JSON and CSV summary input | 2461–2533 |
+| 8.3 | ↳ URL-opening contract | 2534–2548 |
+| 9 | Authentication and authorization | 2549–2642 |
+| 9.1 | ↳ SoundCloud authentication | 2551–2594 |
+| 9.2 | ↳ Gate action consent | 2595–2625 |
+| 9.3 | ↳ YouTube desktop authorization | 2626–2642 |
+| 10 | External integrations | 2643–3609 |
+| 10.1 | ↳ SoundCloud API and media | 2645–2717 |
+| 10.2 | ↳ Link hubs and download gates | 2718–2930 |
+| 10.2 · block | ↳ ↳ Hypeddit | 2732–2845 |
+| 10.2 · block | ↳ ↳ ToneDen | 2847–2911 |
+| 10.2 · block | ↳ ↳ Other resolvers | 2913–2922 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 2924–2930 |
+| 10.3 | ↳ Browsers and clipboard | 2931–3466 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3467–3568 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 3569–3609 |
+| 11 | Security requirements and threat model | 3610–3890 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3612–3630 |
+| 11.2 | ↳ Secret and personal-data handling | 3631–3649 |
+| 11.3 | ↳ File and mutation safety | 3650–3677 |
+| 11.4 | ↳ Browser-extension trust boundary | 3678–3890 |
+| 12 | Privacy, lifecycle, and retention | 3891–4018 |
+| 12.1 | ↳ Data stored locally | 3893–3951 |
+| 12.2 | ↳ Data sent to third parties | 3952–3995 |
+| 12.3 | ↳ User-controlled deletion | 3996–4018 |
+| 13 | Failure behavior and current limitations | 4019–4213 |
+| 13.1 | ↳ Error isolation and reporting | 4021–4048 |
+| 13.2 | ↳ Confirmed limitations | 4049–4213 |
+| 14 | Verification, CI, and release | 4214–4453 |
+| 14.1 | ↳ Offline and live test suites | 4216–4293 |
+| 14.2 | ↳ Continuous integration and publishing | 4294–4436 |
+| 14.3 | ↳ Specification-map verification | 4437–4453 |
+| 15 | References | 4454–4492 |
+| 15.1 | ↳ Primary implementation evidence | 4456–4477 |
+| 15.2 | ↳ User and historical documentation | 4478–4492 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -711,7 +711,9 @@ the desktop shows the Connect browser dialog (§3.8) before retrying.
 `P` opens every exact Beatport track page among the targeted rows in the
 configured regular browser (release links are counted and skipped), with the
 same confirmation threshold as bulk open. With no store filter, Bandcamp is preferred and Beatport is the
-business-level fallback. When both filters are explicitly active, the desktop emits independent
+business-level fallback, regardless of link order. Add to store carts restricts
+the request to a single selected cart store. When both cart stores are explicitly
+selected, this command emits independent
 requests so a successful Bandcamp addition does not remove that track from the
 Beatport playlist.
 
@@ -834,7 +836,8 @@ and checkout remain manual.
 
 The combined Download or add to carts job (§3.5) uses the same preflight,
 revalidation, verification and circuit breakers, but its carts appear only through
-Show carts, and an unverified Add stays in its report as not confirmed.
+Show carts, and an unverified Add stays in its report as not confirmed. This
+job always uses one request per key with Bandcamp first and Beatport as fallback.
 
 Cart results translate internal statuses into readable labels while preserving
 machine-readable status/reason codes. Unknown statuses remain explicitly unknown.
