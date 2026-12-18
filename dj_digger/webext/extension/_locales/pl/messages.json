@@ -123,7 +123,7 @@
   "message": "Nie udało się pominąć utworu."
  },
  "skip_unconfirmed": {
-  "message": "Pominięcie nie jest jeszcze potwierdzone. Sprawdź utwór w dj-digger."
+  "message": "Pominięcie jeszcze niepotwierdzone. Sprawdź w dj-digger, tam możesz je cofnąć."
  },
  "tab_changed": {
   "message": "Karta SoundCloud się zmieniła. Spróbuj ponownie."

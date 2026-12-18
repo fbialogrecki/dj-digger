@@ -123,7 +123,7 @@
   "message": "Track konnte nicht übersprungen werden."
  },
  "skip_unconfirmed": {
-  "message": "Das Überspringen ist noch nicht bestätigt. Prüf den Track in dj-digger."
+  "message": "Noch nicht bestätigt. Prüf es in dj-digger, dort kannst du es rückgängig machen."
  },
  "tab_changed": {
   "message": "Der SoundCloud-Tab hat sich geändert. Versuch es noch einmal."

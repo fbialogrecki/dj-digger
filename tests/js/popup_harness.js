@@ -285,8 +285,10 @@ async function open({ player, missing = false, status, replies = {}, approval = 
   await tick();
   assert.equal(p.ops("skip-track").length, 1, "a used token is never sent again");
   await p.connect({ ...TRACK, playing: true, title: "Next One", skipToken: TOKEN2 });
-  assert.equal(p.$("notice").textContent, "Skipped. You can undo it in dj-digger.", "the queue moved on");
+  assert.equal(p.$("notice").textContent, "", "the queue moving on is no receipt");
   assert.equal(p.$("skipTrack").getAttribute("aria-disabled"), null, "the next position can be skipped");
+  await p.connect({ ...TRACK, playing: true, title: "Next One", skipToken: TOKEN2, skippedToken: TOKEN });
+  assert.equal(p.$("notice").textContent, "Skipped. You can undo it in dj-\u2060digger.", "the app's receipt of that token (a word joiner keeps the name whole)");
   p.$("skipTrack").click();
   await tick();
   assert.deepEqual(p.ops("skip-track").at(-1), { op: "skip-track", token: TOKEN2 });
@@ -298,7 +300,7 @@ async function open({ player, missing = false, status, replies = {}, approval = 
   p.$("skipTrack").click();
   await tick();
   await p.later();
-  assert.equal(p.$("notice").textContent, "The skip is not confirmed yet. Check the track in dj-digger.");
+  assert.equal(p.$("notice").textContent, "The skip is not confirmed yet. Check dj-\u2060digger, where a skip can be undone.");
   assert.equal(p.$("skipTrack").getAttribute("aria-disabled"), "true");
   assert.equal(p.ops("skip-track").length, 1);
   // A refused skip says so and re-arms after the worker's double-click guard.

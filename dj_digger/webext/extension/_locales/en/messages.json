@@ -123,7 +123,7 @@
   "message": "Could not skip this track."
  },
  "skip_unconfirmed": {
-  "message": "The skip is not confirmed yet. Check the track in dj-digger."
+  "message": "The skip is not confirmed yet. Check dj-digger, where a skip can be undone."
  },
  "tab_changed": {
   "message": "The SoundCloud tab changed. Try again."

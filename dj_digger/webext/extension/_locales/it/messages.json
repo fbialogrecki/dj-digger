@@ -123,7 +123,7 @@
   "message": "Impossibile saltare il brano."
  },
  "skip_unconfirmed": {
-  "message": "Il salto non è ancora confermato. Controlla il brano in dj-digger."
+  "message": "Salto non ancora confermato. Controlla in dj-digger, dove puoi annullarlo."
  },
  "tab_changed": {
   "message": "La scheda di SoundCloud è cambiata. Riprova."

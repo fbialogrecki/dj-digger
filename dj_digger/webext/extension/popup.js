@@ -117,7 +117,7 @@ let result = "";
 let known = false; // storage is read: until then the app's state is unknown, so Open is not flashed
 let commanding = false; // a SoundCloud command is on its way; its tab answers with a new target
 let skipSent = ""; // the queue token Skip track used: one skip per position, never two on a double click
-let skipWaiting = ""; // a sent skip until the app's state shows the queue moved on
+let skipWaiting = ""; // the newest skip sent, until the app's receipt of that very token (skippedToken)
 // What Cancel or Skip track would act on when a press of it began, per kind of press: {id, target, key, used, up}.
 const press = { pointer: null, key: null };
 let cancelSent = ""; // the operation already asked to cancel
@@ -272,7 +272,7 @@ function render(s) {
   const token = desk ? s.skipToken ?? "" : "";
   $("skipTrack").hidden = !token;
   block($("skipTrack"), !!token && token === skipSent);
-  $("notice").textContent = notice;
+  $("notice").textContent = notice.replaceAll("dj-digger", "dj-\u2060digger"); // a word joiner: never "dj-" / "digger"
   $("notice").hidden = !notice;
 
   const loaded = desk && !!s.title;
@@ -452,24 +452,22 @@ $("cancel").addEventListener("click", (e) => {
 $("skipTrack").addEventListener("click", async (e) => {
   const token = pressed("skipTrack", skipTarget, e);
   if (e.detail > 1 || !token || token !== skipTarget() || token === skipSent) return;
-  skipSent = token;
+  skipSent = skipWaiting = token; // before the reply: the receipt may come first
   render(state);
   const answer = await ask({ op: "skip-track", token });
+  if (skipWaiting !== token) return; // the receipt said it already, or a newer skip owns the notice
   if (answer === false) { // refused, so never sent: an explicit retry may follow, past the worker's 700 ms guard
+    skipWaiting = "";
     say(t("skip_failed"));
     setTimeout(() => { if (skipSent === token) { skipSent = ""; render(state); } }, 800);
     return;
   }
-  // Sent is not done: the app may still refuse an expired token. A lost reply may have been sent too. The worker
-  // never sends a token twice, so a skip the app has not confirmed is neither called failed nor offered again.
+  // Sent is not written: only the app's receipt says Skipped. A new token, no app or another session's state
+  // may follow a write or none (expiry, a natural advance, the app refusing it, a desktop that sends no
+  // receipt). A lost reply may have been sent too. The worker never sends a token twice, so a skip without
+  // a receipt is neither called failed nor offered again; a receipt that comes later still says Skipped.
   if (answer !== true) return void say(t("skip_unconfirmed"));
-  if (state?.skipToken !== token) return void say(t("skipped")); // the app moved on before the reply came
-  skipWaiting = token;
-  setTimeout(() => {
-    if (skipWaiting !== token) return;
-    skipWaiting = "";
-    say(t("skip_unconfirmed"));
-  }, 2000);
+  setTimeout(() => { if (skipWaiting === token) say(t("skip_unconfirmed")); }, 2000);
 });
 $("gatesOpen").addEventListener("click", () => ask({ op: "gates", choice: "open" }));
 $("gatesSkip").addEventListener("click", () => ask({ op: "gates", choice: "skip" }));
@@ -499,7 +497,7 @@ api.storage.session.onChanged.addListener((changes) => {
     status = changes.djdStatus.newValue ?? null;
     missing = !!status?.missing;
   }
-  if (changes.djdPlayer && skipWaiting && changes.djdPlayer.newValue?.skipToken !== skipWaiting) {
+  if (changes.djdPlayer && skipWaiting && changes.djdPlayer.newValue?.skippedToken === skipWaiting) {
     skipWaiting = "";
     say(t("skipped"));
   }

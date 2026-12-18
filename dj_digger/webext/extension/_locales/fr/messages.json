@@ -123,7 +123,7 @@
   "message": "Impossible de passer ce morceau."
  },
  "skip_unconfirmed": {
-  "message": "Le passage n'est pas encore confirmé. Vérifiez le morceau dans dj-digger."
+  "message": "Passage pas encore confirmé. Vérifiez dans dj-digger, où vous pouvez l'annuler."
  },
  "tab_changed": {
   "message": "L'onglet SoundCloud a changé. Réessayez."

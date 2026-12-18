@@ -123,7 +123,7 @@
   "message": "No se pudo omitir la pista."
  },
  "skip_unconfirmed": {
-  "message": "La omisión aún no está confirmada. Comprueba la pista en dj-digger."
+  "message": "Omisión aún sin confirmar. Revísala en dj-digger, donde puedes deshacerla."
  },
  "tab_changed": {
   "message": "La pestaña de SoundCloud cambió. Vuelve a intentarlo."
