@@ -178,8 +178,9 @@ ACCOUNT_CHANGE = "document.querySelector('.header__userNavUsernameButton').href 
 ROUTE_CHANGE = "history.pushState(null, '', '/fixture-quick/elsewhere')"
 ADDED = [["a", P1, "add"], ["b", P1, "add"]]
 PARTIAL = "Dodano do „Druga”. Nie potwierdzono usunięcia z „Pierwsza”"
-PANEL = """(() => { const m = document.querySelector('.modal:not(.closing)');
-  return !!m && getComputedStyle(m).opacity !== '0' && getComputedStyle(m).pointerEvents !== 'none'; })()"""
+PANEL = """(() => { const m = document.querySelector('.modal:not(.closing)'), r = m?.getBoundingClientRect();
+  return !!m && getComputedStyle(m).opacity !== '0' && getComputedStyle(m).pointerEvents !== 'none'
+    && r.right > 0 && r.left < innerWidth; })()"""
 NOTICE = "document.querySelector('.djd-notice span')?.textContent ?? null"
 
 
@@ -826,3 +827,62 @@ def test_zmien_answers_mouse_enter_and_escape_after_the_column_moved(stream, wid
     click(page, row("Druga"))
     assert settle(page, 1) == ADDED + MOVED and page.js(NOTICE) == "Przeniesiono do „Druga”"
 
+
+
+# Audit W26 (P1). Reloading, updating or removing the extension leaves this script running in the open tab without
+# chrome.runtime. It then starts no add, clicks no removal or reopening, shows any panel it hid and drops its notice.
+def lose_extension(page):
+    """The extension leaves under the open tab, as a reload, an update or a removal leaves its old content script."""
+    try:
+        page.browser.command("Extensions.uninstall", id=page.browser.extension_id)
+    except AssertionError as error:
+        pytest.skip(f"this Chromium cannot remove an unpacked extension over CDP: {error}")
+    time.sleep(.3)
+
+
+GONE = "!document.querySelector('.djd-notice') && ![...document.querySelectorAll('style')].some((s) => s.textContent.includes('djd-hide'))"
+
+
+@pytest.mark.parametrize("case", ["opener", "hidden-wait", "row-clicked", "armed-move", "armed-choice", "zmien"])
+def test_a_script_whose_extension_went_away_acts_no_more(stream, case):
+    page, _ = stream
+    if case == "opener":  # the next add-to-playlist click is SoundCloud's own
+        choose_first(page)
+        lose_extension(page)
+        click(page, '[data-track="b"]')
+        assert settle(page, 1) == [["a", P1, "add"]]
+    elif case == "hidden-wait":  # b's panel arrives after the loss: shown, untouched
+        choose_first(page)
+        page.js("host.slow.b = 1200; true")
+        click(page, '[data-track="b"]')
+        time.sleep(.2)
+        lose_extension(page)
+        assert settle(page, 2) == [["a", P1, "add"]]
+    elif case == "row-clicked":  # the quick add's one click went out before the loss: nothing more, panel shown
+        choose_first(page)
+        page.js("host.lag = 1000; true")
+        click(page, '[data-track="b"]')
+        page.wait("host.writes.length === 2")
+        lose_extension(page)
+        assert settle(page, 2) == ADDED
+    elif case == "armed-move":  # a move was armed: the person's choice adds, and nothing removes the earlier entry
+        change(page)
+        page.wait(PANEL, 3)
+        lose_extension(page)
+        click(page, row("Druga"))
+        assert settle(page, 1.5) == ADDED + [["b", P2, "add"]] and page.js("host.members.b") == [P1, P2]
+    elif case == "armed-choice":  # the loss comes between the person's choice and its confirmation
+        change(page)
+        page.wait(PANEL, 3)
+        page.js("host.lag = 1000; true")
+        click(page, row("Druga"))
+        lose_extension(page)
+        assert settle(page, 2) == ADDED + [["b", P2, "add"]] and page.js("host.members.b") == [P1, P2]
+    else:  # the notice leaves with its Zmień, and nothing reopens the panel
+        quick_add_b(page)
+        lose_extension(page)
+        assert settle(page, 1) == ADDED
+        assert page.js(GONE) and not page.js(PANEL)
+        return
+    assert page.js(PANEL) and page.js("host.current") == "b"  # SoundCloud's own panel, visible to the person
+    assert page.js(GONE)

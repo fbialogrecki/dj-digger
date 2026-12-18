@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-18 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->5092<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->5101<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -86,35 +86,35 @@ text is never promoted into the map.
 | 9.1 | ↳ SoundCloud authentication | 2890–2933 |
 | 9.2 | ↳ Gate action consent | 2934–2964 |
 | 9.3 | ↳ YouTube desktop authorization | 2965–2981 |
-| 10 | External integrations | 2982–4138 |
+| 10 | External integrations | 2982–4147 |
 | 10.1 | ↳ SoundCloud API and media | 2984–3107 |
 | 10.2 | ↳ Link hubs and download gates | 3108–3344 |
 | 10.2 · block | ↳ ↳ Hypeddit | 3122–3250 |
 | 10.2 · block | ↳ ↳ ToneDen | 3252–3316 |
 | 10.2 · block | ↳ ↳ Other resolvers | 3318–3327 |
 | 10.2 · block | ↳ ↳ Network-write boundary | 3329–3344 |
-| 10.3 | ↳ Browsers and clipboard | 3345–3987 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3988–4093 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 4094–4138 |
-| 11 | Security requirements and threat model | 4139–4433 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4141–4159 |
-| 11.2 | ↳ Secret and personal-data handling | 4160–4178 |
-| 11.3 | ↳ File and mutation safety | 4179–4220 |
-| 11.4 | ↳ Browser-extension trust boundary | 4221–4433 |
-| 12 | Privacy, lifecycle, and retention | 4434–4589 |
-| 12.1 | ↳ Data stored locally | 4436–4495 |
-| 12.2 | ↳ Data sent to third parties | 4496–4558 |
-| 12.3 | ↳ User-controlled deletion | 4559–4589 |
-| 13 | Failure behavior and current limitations | 4590–4784 |
-| 13.1 | ↳ Error isolation and reporting | 4592–4619 |
-| 13.2 | ↳ Confirmed limitations | 4620–4784 |
-| 14 | Verification, CI, and release | 4785–5041 |
-| 14.1 | ↳ Offline and live test suites | 4787–4881 |
-| 14.2 | ↳ Continuous integration and publishing | 4882–5024 |
-| 14.3 | ↳ Specification-map verification | 5025–5041 |
-| 15 | References | 5042–5092 |
-| 15.1 | ↳ Primary implementation evidence | 5044–5074 |
-| 15.2 | ↳ User and historical documentation | 5075–5092 |
+| 10.3 | ↳ Browsers and clipboard | 3345–3996 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3997–4102 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 4103–4147 |
+| 11 | Security requirements and threat model | 4148–4442 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4150–4168 |
+| 11.2 | ↳ Secret and personal-data handling | 4169–4187 |
+| 11.3 | ↳ File and mutation safety | 4188–4229 |
+| 11.4 | ↳ Browser-extension trust boundary | 4230–4442 |
+| 12 | Privacy, lifecycle, and retention | 4443–4598 |
+| 12.1 | ↳ Data stored locally | 4445–4504 |
+| 12.2 | ↳ Data sent to third parties | 4505–4567 |
+| 12.3 | ↳ User-controlled deletion | 4568–4598 |
+| 13 | Failure behavior and current limitations | 4599–4793 |
+| 13.1 | ↳ Error isolation and reporting | 4601–4628 |
+| 13.2 | ↳ Confirmed limitations | 4629–4793 |
+| 14 | Verification, CI, and release | 4794–5050 |
+| 14.1 | ↳ Offline and live test suites | 4796–4890 |
+| 14.2 | ↳ Continuous integration and publishing | 4891–5033 |
+| 14.3 | ↳ Specification-map verification | 5034–5050 |
+| 15 | References | 5051–5101 |
+| 15.1 | ↳ Primary implementation evidence | 5053–5083 |
+| 15.2 | ↳ User and historical documentation | 5084–5101 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -3973,6 +3973,15 @@ clicked or confirmed the new playlist stays, nothing is retried, and the notice 
 row, an unknown row state, an unconfirmed click, any other trusted click during the hidden wait (which then starts no
 quick add of its own) or the timeout shows the normal panel without a notice. Nothing is clicked twice. Page clicks and
 the extension's own temporary write tabs (untrusted events) never start or record a quick add.
+
+A reload, update or removal of the extension leaves this script running in Chrome's open tabs without `chrome.runtime`
+or a catalogue. From then on it starts no quick add and makes no automated click (no row, removal or reopening), sends
+no message and shows no notice. A panel it was keeping out of sight shows, a showing notice leaves, and SoundCloud's
+own controls work as usual. Each runtime call is guarded, so a lost context throws nothing. The hidden wait keeps the
+panel out of view only through a 4 s animation that the style starts on the root element. A panel whose script Firefox
+stopped together with the extension therefore shows once those 4 s pass, and later panels are never hidden. Tabs still
+running an older script (1.5.2, or 1.6.0 before this change) keep its behaviour until they are reloaded, because the
+extension injects nothing into open tabs.
 
 After a confirmed add or removal in that panel the content script sends `playlist-changed` with the plain set
 URL. The worker forwards `{event: "playlist.changed", url}` only while a desktop is connected and never launches

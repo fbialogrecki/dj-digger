@@ -217,6 +217,21 @@ if (globalThis.document && window.top === window) {
   // The extension's catalogues, as popup.js reads them. One pass fills {title} and {source}, so a title's own braces,
   // dollar signs or markup stay text, and the result only ever reaches the page as textContent.
   const t = (key, values = {}) => (api.i18n?.getMessage?.(key) || "").replace(/\{(\w+)\}/g, (_, k) => values[k] ?? "");
+  // A reload, update or removal of the extension leaves this script running in Chrome with no chrome.runtime and no
+  // catalogue. From then on it clicks nothing, shows nothing and sends nothing. Every automated click checks this
+  // first, and so does every runtime call, which could otherwise throw.
+  const alive = () => {
+    try {
+      return !!api.runtime?.id;
+    } catch {
+      return false;
+    }
+  };
+  const quietly = (send) => {
+    try {
+      if (alive()) send().catch(() => {});
+    } catch { /* the extension went away meanwhile */ }
+  };
   // Only the extension's isolated world can call this function. Keep the clock and
   // opaque document/track generation here so a suspended worker loses neither.
   let previous, startedAt = 0, target, pausing;
@@ -233,7 +248,7 @@ if (globalThis.document && window.top === window) {
       target = crypto.randomUUID();
       if (playing) {
         startedAt = Date.now();
-        if (api.runtime.id) api.runtime.sendMessage({ op: "playback-started" }).catch(() => {});
+        quietly(() => api.runtime.sendMessage({ op: "playback-started" }));
       }
     }
     return { controls, play, link, playing };
@@ -373,13 +388,17 @@ if (globalThis.document && window.top === window) {
   }
   // A confirmed membership change in the panel: the app, if it is already running, pulls that playlist again.
   function changed(destination) {
-    api.runtime.sendMessage({ op: "playlist-changed", url: destination }).catch(() => {});
+    quietly(() => api.runtime.sendMessage({ op: "playlist-changed", url: destination }));
   }
   // Quick add: `last` comes only from the user's own confirmed click in the panel and lives as long as this page.
   // `pick` is an armed Zmień and `pending` its requested panel (see change()). `clicks` counts trusted clicks.
   let last = null, auto = null, note = null, pick = null, pending = null, clicks = 0;
+  // The panel stays out of sight while the script waits for its row, at most 4 s from the click. Only the 4 s
+  // animation the style starts on the root moves it, and then never again, so a script the browser stopped with its
+  // extension (Firefox) leaves no panel hidden. The panel's own opacity, visibility and clicks stay SoundCloud's.
   const hide = Object.assign(document.createElement("style"), {
-    textContent: ".modal:has(.addToPlaylistTabs){opacity:0!important;pointer-events:none!important}" });
+    textContent: ":root{animation:djd-hide 4s}@keyframes djd-hide{from,to{--djd-hide:-200vw 0}}" +
+      ".modal:has(.addToPlaylistTabs){translate:var(--djd-hide,none)}" });
   function reveal() {
     hide.remove();
     clearInterval(auto?.timer);
@@ -399,7 +418,7 @@ if (globalThis.document && window.top === window) {
     "@keyframes djd-notice{to{visibility:hidden}}" });
   function notice(text, change) {
     note?.();
-    if (!text) return;
+    if (!text || !alive()) return;
     if (!NOTE.isConnected) document.head.append(NOTE);
     const shown = document.createElement("div");
     shown.className = "djd-notice";
@@ -418,7 +437,7 @@ if (globalThis.document && window.top === window) {
       button.addEventListener("click", (e) => {
         if (!e.isTrusted) return;
         close();
-        change();
+        if (alive()) change();
       });
       shown.append(button);
     }
@@ -430,7 +449,7 @@ if (globalThis.document && window.top === window) {
         Math.max(60, native?.height ? native.bottom : 0);
       shown.style.top = `${Math.min(top, innerHeight - shown.offsetHeight - 8)}px`;
     };
-    const timer = setInterval(() => (shown.isConnected ? place() : close()), 100);
+    const timer = setInterval(() => (shown.isConnected && alive() ? place() : close()), 100);
     function close() {
       clearInterval(timer);
       shown.remove();
@@ -485,6 +504,10 @@ if (globalThis.document && window.top === window) {
         t("quick_reopen_failed", { title: from.title }) : t("quick_reopen_failed_plain"));
     };
     const tick = () => {
+      if (!alive()) {
+        if (pick === armed) pick = null;
+        return end();
+      }
       const panel = djdOne(document, ".addToPlaylistTabs");
       if (step === "panel") {
         if (panel?.getClientRects().length) {
@@ -520,6 +543,7 @@ if (globalThis.document && window.top === window) {
     pick = null;
     const partial = () => notice(t("quick_partial", { title, source: move.title }));
     const row = djdPanelRow(move.destination, move.panel);
+    if (!alive()) return;
     if (!row || djdAccount() !== move.account || location.href !== move.page || djdRowState(row.button) !== "added") {
       return partial();
     }
@@ -540,6 +564,7 @@ if (globalThis.document && window.top === window) {
     document.head.append(hide);
     auto = { clicked: false, until: Date.now() + 4000, panel: null };
     auto.timer = setInterval(() => {
+      if (!alive()) return reveal();
       const row = djdPanelRow(destination, auto.panel);
       if (row === false || Date.now() > auto.until || djdAccount() !== account || location.href !== page) return reveal();
       if (!row) return;
@@ -580,6 +605,7 @@ if (globalThis.document && window.top === window) {
   function follow(panel, destination, state, done, failed) {
     const until = Date.now() + 4000;
     const timer = setInterval(() => {
+      if (!alive()) return void clearInterval(timer); // neither a later removal nor a notice
       const row = djdPanelRow(destination, panel);
       if (row === false || Date.now() > until) {
         clearInterval(timer);
@@ -611,6 +637,11 @@ if (globalThis.document && window.top === window) {
   }
   function clicked(e) {
     if (!e.isTrusted) return; // our own clicks, and the page's, never start or record anything
+    if (!alive()) { // the page's own behaviour only, with any panel the script hid shown
+      reveal();
+      last = pick = null;
+      return;
+    }
     clicks++;
     // Any other trusted click while a quick add or an armed Zmień waits may open another track's panel, which
     // the panel's DOM cannot tell apart: leave SoundCloud's panel to the user and start nothing.
