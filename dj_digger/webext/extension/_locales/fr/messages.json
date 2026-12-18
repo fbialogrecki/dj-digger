@@ -385,5 +385,26 @@
  },
  "ext_description": {
   "message": "Permet à l'appli dj-digger de gérer les gates de téléchargement et les paniers des boutiques dans votre propre navigateur."
+ },
+ "quick_change": {
+  "message": "Modifier"
+ },
+ "quick_added": {
+  "message": "Ajouté à « {title} »"
+ },
+ "quick_already": {
+  "message": "Déjà dans « {title} »"
+ },
+ "quick_moved": {
+  "message": "Déplacé vers « {title} »"
+ },
+ "quick_partial": {
+  "message": "Ajouté à « {title} ». Retrait de « {source} » non confirmé"
+ },
+ "quick_reopen_failed": {
+  "message": "La fenêtre ne s'est pas rouverte. Le morceau est dans « {title} ». Modifiez-le via son bouton d'ajout à une playlist."
+ },
+ "quick_reopen_failed_plain": {
+  "message": "La fenêtre ne s'est pas rouverte. Utilisez le bouton d'ajout à une playlist du morceau."
  }
 }

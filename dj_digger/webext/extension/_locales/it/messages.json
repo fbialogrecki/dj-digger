@@ -385,5 +385,26 @@
  },
  "ext_description": {
   "message": "Permette all'app desktop dj-digger di gestire i download gate e i carrelli degli store nel tuo browser."
+ },
+ "quick_change": {
+  "message": "Cambia"
+ },
+ "quick_added": {
+  "message": "Aggiunto a «{title}»"
+ },
+ "quick_already": {
+  "message": "Già in «{title}»"
+ },
+ "quick_moved": {
+  "message": "Spostato in «{title}»"
+ },
+ "quick_partial": {
+  "message": "Aggiunto a «{title}». Rimozione da «{source}» non confermata"
+ },
+ "quick_reopen_failed": {
+  "message": "La finestra non si è riaperta. Il brano è in «{title}». Cambialo con il suo pulsante di aggiunta a playlist."
+ },
+ "quick_reopen_failed_plain": {
+  "message": "La finestra non si è riaperta. Usa il pulsante di aggiunta a playlist del brano."
  }
 }

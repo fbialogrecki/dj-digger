@@ -385,5 +385,26 @@
  },
  "ext_description": {
   "message": "Позволяет приложению dj-digger проходить гейты загрузки и работать с корзинами магазинов в вашем браузере."
+ },
+ "quick_change": {
+  "message": "Изменить"
+ },
+ "quick_added": {
+  "message": "Добавлено в «{title}»"
+ },
+ "quick_already": {
+  "message": "Уже в «{title}»"
+ },
+ "quick_moved": {
+  "message": "Перенесено в «{title}»"
+ },
+ "quick_partial": {
+  "message": "Добавлено в «{title}». Удаление из «{source}» не подтверждено"
+ },
+ "quick_reopen_failed": {
+  "message": "Окно не открылось повторно. Трек в «{title}». Изменить это можно кнопкой добавления в плейлист."
+ },
+ "quick_reopen_failed_plain": {
+  "message": "Окно не открылось повторно. Используйте кнопку добавления в плейлист у трека."
  }
 }

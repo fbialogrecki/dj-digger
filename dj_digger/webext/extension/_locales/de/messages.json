@@ -385,5 +385,26 @@
  },
  "ext_description": {
   "message": "Lässt die Desktop-App dj-digger Download-Gates und Shop-Warenkörbe in deinem eigenen Browser bedienen."
+ },
+ "quick_change": {
+  "message": "Ändern"
+ },
+ "quick_added": {
+  "message": "Zu „{title}“ hinzugefügt"
+ },
+ "quick_already": {
+  "message": "Schon in „{title}“"
+ },
+ "quick_moved": {
+  "message": "Nach „{title}“ verschoben"
+ },
+ "quick_partial": {
+  "message": "Zu „{title}“ hinzugefügt. Entfernen aus „{source}“ nicht bestätigt"
+ },
+ "quick_reopen_failed": {
+  "message": "Der Dialog ging nicht wieder auf. Der Track ist in „{title}“. Ändern geht über seinen Playlist-Button."
+ },
+ "quick_reopen_failed_plain": {
+  "message": "Der Dialog ging nicht wieder auf. Nutze den Playlist-Button am Track."
  }
 }
