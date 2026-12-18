@@ -71,13 +71,15 @@ Offline tests cover the foreground Qt event path, the playback session lifecycle
 
 ## Downloads and gates
 
-Choose **Download** for a track with an artist-provided download or a supported gate. Completed files go into a playlist-named folder under your configured download directory and acquire **Owned** status. A preview stream alone does not supply a downloadable file.
+Choose **Download** for a track with an artist-provided download or a supported gate. DJ Digger saves files in a playlist-named folder under your configured download directory and marks them **Owned** when it updates the library. A preview stream alone does not supply a downloadable file.
 
 **Library → Scan local library** checks your configured scan folders for music you already have. The player can use the matched file directly. When you want to browse or analyze a folder’s contents, open it from **Folders** in the sidebar.
 
 Hypeddit, GateRush and Droploud each have a supported download flow. ToneDen has been decommissioned, so its links fail at once with a message saying so. Some gates require a name or email. The desktop tells you who will receive it before retrying. Review **Allow social actions** in Settings. When enabled, an already-authorized gate app can follow, repost or save through the account signed into your browser. Turn it off to handle required social steps yourself.
 
-If the desktop reports **Gates need you**, check each reason in the app’s language. Site names and messages from the page may stay in their original language. Open the waiting gates to handle a sign-in, provider approval or CAPTCHA, or skip them. The batch result lists failed items and lets you retry them. See the [browser setup guide](installation.md#connect-your-browser).
+If the desktop reports **Gates need you**, check each reason in the app’s language. Site names and messages from the page may stay in their original language. Open the waiting gates to handle a sign-in, provider approval or CAPTCHA, or skip them. See the [browser setup guide](installation.md#connect-your-browser).
+
+The batch results list failed downloads. **Before you retry**, check your download folder and the account you used for the gate. If the gate stopped responding after submission, it may already have completed the action. DJ Digger won’t repeat an unconfirmed submission automatically. If the file was saved but the library update failed, use `F` to link the saved file.
 
 ### SoundCloud sign-in
 
