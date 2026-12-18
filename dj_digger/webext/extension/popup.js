@@ -120,6 +120,7 @@ let skipSent = ""; // the queue token Skip track used: one skip per position, ne
 let skipWaiting = ""; // the newest skip sent, until the app's receipt of that very token (skippedToken)
 // What Cancel or Skip track would act on when a press of it began, per kind of press: {id, target, key, used, up}.
 const press = { pointer: null, key: null };
+const down = {}; // Enter and Space: true from a key's keydown until its own keyup
 let cancelSent = ""; // the operation already asked to cancel
 let notice = "", noticeTimer = 0;
 let room = MAX_HEIGHT; // the height the panel may take: lower once a short screen's toolbar container shows it
@@ -416,20 +417,32 @@ for (const op of ["prev", "toggle", "next"]) {
 // The queue position Skip track would skip: the app's current token while the app's track is shown.
 const skipTarget = () => (shownSource === "desktop" && state?.skipToken) || "";
 // Cancel and Skip track name the job or queue position they were pressed on, taken when the press begins
-// (pointer, Enter or Space) or, for an assistive click without a press, at the click: a job or track that
+// (pointer, Enter or Space) or, for an assistive click without a press, at the click. A job or track that
 // changed meanwhile is never acted on in its place. A press acts once, so a held key's repeated clicks (also
 // once a refusal re-armed the button) do nothing, nor do repeats of a key pressed elsewhere.
-for (const [id, now] of [["cancel", cancelTarget], ["skipTrack", skipTarget]]) {
-  $(id).addEventListener("pointerdown", () => { press.pointer = { id, target: now() }; });
-  $(id).addEventListener("keydown", (e) => {
-    if (e.key !== "Enter" && e.key !== " ") return;
-    if (!e.repeat) press.key = { id, target: now(), key: e.key };
-    else if (press.key?.id !== id) press.key = { id, target: null, key: e.key };
-  });
-}
+const bound = { cancel: cancelTarget, skipTrack: skipTarget };
+for (const [id, now] of Object.entries(bound)) $(id).addEventListener("pointerdown", () => { press.pointer = { id, target: now() }; });
+// One press of Enter or Space is one click on every control. A key is held from its keydown until its own
+// keyup, whatever `repeat` says, since Firefox on X11 repeats a held key without it, and a held Enter clicks
+// nothing more wherever the focus went. A keyup the panel never saw leaves the key held until its next press
+// comes up, so that one press of Enter does nothing.
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Enter" && e.key !== " ") return;
+  const id = e.target?.id;
+  if (e.repeat || down[e.key]) {
+    if (e.key === "Enter") e.preventDefault();
+    if (bound[id] && press.key?.id !== id) press.key = { id, target: null, key: e.key };
+    return;
+  }
+  down[e.key] = true;
+  if (bound[id]) press.key = { id, target: bound[id](), key: e.key };
+}, true);
 // A press ends by its own release only (a pointer's by the pointer, a key's by that key), wherever it happens.
 for (const type of ["pointerup", "pointercancel"]) document.addEventListener(type, () => { if (press.pointer) press.pointer.up = true; });
-document.addEventListener("keyup", (e) => { if (press.key?.key === e.key) press.key.up = true; });
+document.addEventListener("keyup", (e) => {
+  down[e.key] = false;
+  if (press.key?.key === e.key) press.key.up = true;
+}, true);
 // A keyboard's click has no detail, a pointer's one. Enter clicks while held, Space and a pointer on release; a
 // click once that press is over (released, and Enter's or a used one) is an assistive click without a press.
 function pressed(id, now, e) {

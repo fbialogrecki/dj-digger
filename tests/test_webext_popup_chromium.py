@@ -487,6 +487,148 @@ def test_the_focus_stays_in_the_panel_when_its_control_goes_away(extension):
     assert browser.requests == []
 
 
+@pytest.mark.parametrize("flagged", [False, True], ids=["unflagged", "flagged"])
+def test_one_held_key_acts_once_in_real_chromium(extension, flagged):
+    """A held Enter or Space is one press, as Firefox on X11 sends it too: repeated keydowns without `repeat`
+    (unflagged) or with it, and one keyup. Across a new queue position, a desktop session that went and came
+    back, or a new job, Skip track and Cancel act at most once, on what the press began on, and a held Enter
+    whose control went away clicks nothing it lands on (with nothing to seek, the record would open the app).
+    A keyup the panel never saw costs one press of Enter, never a second action. The panel's messages are
+    recorded and answered here, so only the panel is under test."""
+    browser, worker, identifier = extension
+    stub = """globalThis.djdSent = []; const djdSend = chrome.runtime.sendMessage.bind(chrome.runtime);
+      chrome.runtime.sendMessage = (m) => ["skip-track", "cancel", "launch"].includes(m?.op)
+        ? (djdSent.push([m.op, m.token ?? m.operationId ?? ""]), Promise.resolve(m.op === "launch" ? {code: "timeout"} : true)) : djdSend(m);"""
+    base = dict(PLAYER, colors=["#b8286a", "#3a5fd6", "#ff2fa8", "#1e9bff"], dark=True, needs=0, jobs=None)
+    def store(player, shows):
+        state = json.dumps(dict(base, at=time.time(), **player) if player is not None else None)
+        browser.evaluate(worker, f"djdTestSet({{djdPlayer: {state}, djdStatus: {{connected: true}}}}).then(() => true)")
+        browser.wait(page, shows, f"{shows} never held")
+    def token(t):
+        store(dict(skipToken=t), f"!document.getElementById('skipTrack').hidden && !document.getElementById('skipTrack').hasAttribute('aria-disabled')"
+                                 f" && document.getElementById('skipTrack').dataset.at !== '{t}' && (document.getElementById('skipTrack').dataset.at = '{t}')")
+    def job(op, **more):
+        jobs = dict(PLAYER["jobs"], id=op, done=1, total=9, unit="files")
+        store(dict(jobs=jobs, skipToken="", **more), f"!document.getElementById('cancel').hidden && document.getElementById('cancel').dataset.at !== '{op}'"
+                                                     f" && !document.getElementById('cancel').hasAttribute('aria-disabled') && (document.getElementById('cancel').dataset.at = '{op}')")
+    def down(name, repeat=False):
+        text, code = ("\r", 13) if name == "Enter" else (" ", 32)
+        for kind in ("rawKeyDown", "char"):
+            browser.command("Input.dispatchKeyEvent", page, type=kind, key=name, code="Space" if name == " " else name,
+                            windowsVirtualKeyCode=code, autoRepeat=repeat and flagged, text=text)
+    def hold(name, times=4):
+        for _ in range(times):
+            down(name, repeat=True)
+            time.sleep(.05)
+    def up(name):
+        browser.command("Input.dispatchKeyEvent", page, type="keyUp", key=name, code="Space" if name == " " else name,
+                        windowsVirtualKeyCode=13 if name == "Enter" else 32)
+    def focus(id):
+        browser.evaluate(page, f"(document.getElementById('{id}').focus(), true)")
+    sent = lambda: browser.evaluate(page, "djdSent.splice(0)")  # noqa: E731
+    target, page = open_page(browser, f"chrome-extension://{identifier}/popup.html", "en", True, 320, 600, stub)
+    got = {}
+    try:
+        browser.command("Page.bringToFront", page)
+        a, b, c, d, e, f, g, h = (f"{n:032x}" for n in range(1, 9))
+        token(a)
+        focus("skipTrack")
+        down("Enter")
+        token(b)
+        hold("Enter")
+        up("Enter")
+        time.sleep(.2)
+        got["enter over a new position"] = sent()
+        token(c)
+        down(" ")
+        token(d)
+        hold(" ")
+        up(" ")
+        time.sleep(.2)
+        got["space over a new position"] = sent()
+        token(e)
+        down("Enter")
+        store(None, "document.getElementById('skipTrack').hidden")
+        hold("Enter", 2)
+        token(f)
+        focus("skipTrack")
+        hold("Enter")
+        up("Enter")
+        time.sleep(.2)
+        got["enter over another session"] = sent()
+        job(g)
+        focus("cancel")
+        down("Enter")
+        job(h)
+        hold("Enter")
+        up("Enter")
+        down(" ")
+        job(a)
+        hold(" ")
+        up(" ")
+        time.sleep(.2)
+        got["enter, then space, over new jobs"] = sent()
+        job(b, title="", duration=0)  # nothing loaded: with Cancel gone the focus goes to the record
+        focus("cancel")
+        down("Enter")
+        store(dict(title="", duration=0), "document.getElementById('job').hidden && document.activeElement.id === 'record'")
+        hold("Enter")
+        up("Enter")
+        time.sleep(.2)
+        got["enter over the end of the job"] = sent()
+        token(c)
+        focus("skipTrack")
+        down("Enter")  # its keyup goes elsewhere
+        token(d)
+        down("Enter")
+        up("Enter")
+        down("Enter")
+        up("Enter")
+        time.sleep(.2)
+        got["a lost keyup, then two presses"] = sent()
+    finally:
+        browser.command("Target.closeTarget", targetId=target)
+    assert got == {
+        "enter over a new position": [["skip-track", a]],
+        "space over a new position": [],
+        "enter over another session": [["skip-track", e]],
+        "enter, then space, over new jobs": [["cancel", g]],
+        "enter over the end of the job": [["cancel", b]],
+        "a lost keyup, then two presses": [["skip-track", c], ["skip-track", d]],
+    }
+    assert browser.requests == []
+
+
+def test_a_held_enter_opens_one_tab_from_the_welcome_page(extension):
+    """The welcome page's links and keys open or ask once per press of Enter, with the held key's keydowns
+    flagged or not (Firefox on X11). Clicks are counted and kept from navigating."""
+    browser, worker, identifier = extension
+    browser.evaluate(worker, "djdTestSet({djdPlayer: null, djdStatus: {connected: true}}).then(() => true)")
+    count = """globalThis.djdClicks = [];
+      document.addEventListener("click", (e) => { const a = e.target.closest("a"); if (a) { djdClicks.push(a.href); e.preventDefault(); } }, true);"""
+    target, page = open_page(browser, f"chrome-extension://{identifier}/welcome.html", "en", True, 1280, 900, count)
+    def enter(kind, repeat):
+        browser.command("Input.dispatchKeyEvent", page, type=kind, key="Enter", code="Enter", windowsVirtualKeyCode=13,
+                        autoRepeat=repeat, **({"text": "\r"} if kind == "char" else {}))
+    try:
+        browser.command("Page.bringToFront", page)
+        browser.wait(page, "document.readyState === 'complete'", "the page never loaded")
+        browser.evaluate(page, "(document.querySelectorAll('.links a')[1].focus(), true)")
+        for repeat in (False, False, False, True, True):
+            enter("rawKeyDown", repeat)
+            enter("char", repeat)
+            time.sleep(.05)
+        enter("keyUp", False)
+        enter("rawKeyDown", False)
+        enter("char", False)
+        enter("keyUp", False)
+        clicks = browser.evaluate(page, "djdClicks")
+    finally:
+        browser.command("Target.closeTarget", targetId=target)
+    assert clicks == [LINKS[1], LINKS[1]]
+    assert browser.requests == []
+
+
 def test_a_skip_sent_but_never_confirmed_does_not_ask_to_try_again(extension):
     """The worker forwarded the skip, but the app's state still shows the same token after 2 s: the skip
     may yet have landed, and this token is never sent again, so the panel neither says it failed nor offers

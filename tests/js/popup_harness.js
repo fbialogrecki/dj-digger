@@ -23,7 +23,7 @@ const WEB = {
   playing: true, duration: 200, position: 10, at: Date.now() / 1000, seekable: false, canToggle: true, canPrev: false, canNext: true,
 };
 
-function element(tag, attrs = "") {
+function element(tag, attrs = "", doc = {}) {
   const classes = new Set(), listeners = {}, attributes = {}, dataset = {};
   for (const [, name, value] of attrs.matchAll(/\sdata-([\w-]+)="([^"]*)"/g)) dataset[name.replace(/-(\w)/g, (_, c) => c.toUpperCase())] = value;
   for (const [, name, value] of attrs.matchAll(/\s(aria-label|title|value)="([^"]*)"/g)) attributes[name] = value;
@@ -41,7 +41,13 @@ function element(tag, attrs = "") {
     addEventListener(type, fn) { (listeners[type] ??= []).push(fn); },
     // event.detail: a pointer's click counts its clicks; a keyboard's or an assistive one has none
     click(event = {}) { if (!this.disabled) for (const fn of listeners.click ?? []) fn(event); },
-    fire(type, event = {}) { for (const fn of listeners[type] ?? []) fn(event); },
+    // the document's capture listeners first, as in a browser; the event says whether its default was prevented
+    fire(type, event = {}) {
+      const e = { target: this, preventDefault() { e.defaultPrevented = true; }, ...event };
+      for (const fn of doc[type] ?? []) fn(e);
+      for (const fn of listeners[type] ?? []) fn(e);
+      return e;
+    },
     getContext: () => new Proxy({}, { get: () => () => ({ addColorStop() {} }), set: () => true }),
   };
 }
@@ -49,10 +55,10 @@ function element(tag, attrs = "") {
 // One popup opened with the background's stored `player` (null: the app is gone), the SoundCloud tab
 // browser-playing answers with (`web`, a value or a function of the call count) and the browser's language.
 async function open({ player, missing = false, status, replies = {}, approval = { on: false }, web = null, lang = "en", stored = {} }) {
-  const elements = {}, all = [];
+  const elements = {}, all = [], released = {};
   for (const [, tag, attrs] of html.matchAll(/<(\w+)((?:\s[^>]*)?)>/g)) {
     if (!/\b(id|data-i18n[\w-]*)="/.test(attrs)) continue;
-    const el = element(tag, attrs);
+    const el = element(tag, attrs, released);
     all.push(el);
     if (el.id) elements[el.id] = el;
   }
@@ -97,7 +103,7 @@ async function open({ player, missing = false, status, replies = {}, approval = 
     const name = /^\[data-([\w-]+)\]$/.exec(selector)[1].replace(/-(\w)/g, (_, c) => c.toUpperCase());
     return all.filter((el) => name in el.dataset);
   };
-  const timers = [], released = {};
+  const timers = [];
   const context = {
     chrome: api, console, Promise, Math, Date, String, Number, Blob, AbortController, Intl, URL,
     setTimeout: (f, ms) => (ms >= 700 ? timers.push(f) : setTimeout(f, ms)), clearTimeout() {},
@@ -467,6 +473,62 @@ async function open({ player, missing = false, status, replies = {}, approval = 
   p.$("cancel").click({ detail: 1 });
   await tick();
   assert.equal(p.ops("cancel").length, 2);
+
+  // A held key is one press even when its keydowns carry no `repeat` (Firefox on X11): a held Enter clicks once and
+  // a held Space binds what its press began on, for Skip track and Cancel, across a new position, session or job.
+  // Enter clicks on its keydown unless the keydown's default is prevented.
+  const enter = (p, id) => { const e = p.$(id).fire("keydown", { key: "Enter" }); if (!e.defaultPrevented) p.$(id).click(); return e; };
+  const playing = (skipToken, more = {}) => ({ ...TRACK, playing: true, skipToken, ...more });
+  p = await open({ player: playing(TOKEN), replies: { "skip-track": true } });
+  enter(p, "skipTrack");
+  await p.connect(playing(TOKEN2, { title: "Next One" }));
+  assert.equal(enter(p, "skipTrack").defaultPrevented, true, "a held Enter clicks nothing more");
+  await p.connect(null);
+  await p.connect(playing(TOKEN, { title: "Another session" }));
+  enter(p, "skipTrack");
+  p.release("keyup", { key: "Enter" });
+  await tick();
+  assert.deepEqual(p.ops("skip-track"), [{ op: "skip-track", token: TOKEN }], "one hold, one skip");
+  assert.equal(enter(p, "skipTrack").defaultPrevented, undefined, "released, Enter is a new press");
+  p.release("keyup", { key: "Enter" });
+  p = await open({ player: playing(TOKEN), replies: { "skip-track": true } });
+  p.$("skipTrack").fire("keydown", { key: " " });
+  await p.connect(playing(TOKEN2, { title: "Next One" }));
+  p.$("skipTrack").fire("keydown", { key: " " });
+  p.release("keyup", { key: " " });
+  p.$("skipTrack").click();
+  await tick();
+  assert.deepEqual(p.ops("skip-track"), [], "Space held over a new position skips neither");
+  p = await job(run(OP));
+  enter(p, "cancel");
+  await p.connect(shot(run(OP2)));
+  enter(p, "cancel");
+  p.$("cancel").fire("keydown", { key: " " });
+  p.release("keyup", { key: " " });
+  p.release("keyup", { key: "Enter" });
+  await tick();
+  assert.deepEqual(p.ops("cancel"), [{ op: "cancel", operationId: OP }], "one hold, one job");
+  // Its control gone (the job ended, nothing to seek), focus is on the record: a held Enter opens nothing.
+  p = await job(run(OP));
+  enter(p, "cancel");
+  await p.connect(shot({ ...run(OP, { state: "finished" }), busy: false }));
+  assert.equal(p.$("job").hidden, true);
+  assert.equal(enter(p, "record").defaultPrevented, true);
+  p.release("keyup", { key: "Enter" });
+  await tick();
+  assert.equal(p.ops("launch").length, 0, "a held Enter never opens the app");
+  enter(p, "record");
+  await tick();
+  assert.equal(p.ops("launch").length, 1, "a new press does");
+  // A keyup the panel never saw leaves Enter held: the next press only ends that hold, then presses work again.
+  p = await open({ player: playing(TOKEN), replies: { "skip-track": true } });
+  enter(p, "skipTrack");
+  await p.connect(playing(TOKEN2, { title: "Next One" }));
+  assert.equal(enter(p, "skipTrack").defaultPrevented, true);
+  p.release("keyup", { key: "Enter" });
+  enter(p, "skipTrack");
+  await tick();
+  assert.deepEqual(p.ops("skip-track").map((m) => m.token), [TOKEN, TOKEN2]);
 
   // Both store carts: every phase has its own words, counted in items local to the phase; ready may stop
   // short of the total (finished is no promise of success) and an unknown total shows no share.

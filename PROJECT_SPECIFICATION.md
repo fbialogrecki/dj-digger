@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-18 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->4833<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->4840<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -86,35 +86,35 @@ text is never promoted into the map.
 | 9.1 | ↳ SoundCloud authentication | 2812–2855 |
 | 9.2 | ↳ Gate action consent | 2856–2886 |
 | 9.3 | ↳ YouTube desktop authorization | 2887–2903 |
-| 10 | External integrations | 2904–3906 |
+| 10 | External integrations | 2904–3911 |
 | 10.1 | ↳ SoundCloud API and media | 2906–2982 |
 | 10.2 | ↳ Link hubs and download gates | 2983–3195 |
 | 10.2 · block | ↳ ↳ Hypeddit | 2997–3110 |
 | 10.2 · block | ↳ ↳ ToneDen | 3112–3176 |
 | 10.2 · block | ↳ ↳ Other resolvers | 3178–3187 |
 | 10.2 · block | ↳ ↳ Network-write boundary | 3189–3195 |
-| 10.3 | ↳ Browsers and clipboard | 3196–3759 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3760–3861 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 3862–3906 |
-| 11 | Security requirements and threat model | 3907–4187 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3909–3927 |
-| 11.2 | ↳ Secret and personal-data handling | 3928–3946 |
-| 11.3 | ↳ File and mutation safety | 3947–3974 |
-| 11.4 | ↳ Browser-extension trust boundary | 3975–4187 |
-| 12 | Privacy, lifecycle, and retention | 4188–4339 |
-| 12.1 | ↳ Data stored locally | 4190–4249 |
-| 12.2 | ↳ Data sent to third parties | 4250–4312 |
-| 12.3 | ↳ User-controlled deletion | 4313–4339 |
-| 13 | Failure behavior and current limitations | 4340–4534 |
-| 13.1 | ↳ Error isolation and reporting | 4342–4369 |
-| 13.2 | ↳ Confirmed limitations | 4370–4534 |
-| 14 | Verification, CI, and release | 4535–4782 |
-| 14.1 | ↳ Offline and live test suites | 4537–4622 |
-| 14.2 | ↳ Continuous integration and publishing | 4623–4765 |
-| 14.3 | ↳ Specification-map verification | 4766–4782 |
-| 15 | References | 4783–4833 |
-| 15.1 | ↳ Primary implementation evidence | 4785–4815 |
-| 15.2 | ↳ User and historical documentation | 4816–4833 |
+| 10.3 | ↳ Browsers and clipboard | 3196–3764 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3765–3866 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 3867–3911 |
+| 11 | Security requirements and threat model | 3912–4192 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3914–3932 |
+| 11.2 | ↳ Secret and personal-data handling | 3933–3951 |
+| 11.3 | ↳ File and mutation safety | 3952–3979 |
+| 11.4 | ↳ Browser-extension trust boundary | 3980–4192 |
+| 12 | Privacy, lifecycle, and retention | 4193–4344 |
+| 12.1 | ↳ Data stored locally | 4195–4254 |
+| 12.2 | ↳ Data sent to third parties | 4255–4317 |
+| 12.3 | ↳ User-controlled deletion | 4318–4344 |
+| 13 | Failure behavior and current limitations | 4345–4539 |
+| 13.1 | ↳ Error isolation and reporting | 4347–4374 |
+| 13.2 | ↳ Confirmed limitations | 4375–4539 |
+| 14 | Verification, CI, and release | 4540–4789 |
+| 14.1 | ↳ Offline and live test suites | 4542–4629 |
+| 14.2 | ↳ Continuous integration and publishing | 4630–4772 |
+| 14.3 | ↳ Specification-map verification | 4773–4789 |
+| 15 | References | 4790–4840 |
+| 15.1 | ↳ Primary implementation evidence | 4792–4822 |
+| 15.2 | ↳ User and historical documentation | 4823–4840 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -3347,7 +3347,11 @@ queue moved before the release, so a release, a held Space or Enter or a desktop
 switch never skips a position the press did not begin on. A press acts at most once (a
 held key's repeated clicks, even after a refusal re-armed the key, and repeats of a key
 pressed elsewhere do nothing) and ends only by its own release (a pointer's by the
-pointer, a key's by that key), as for Cancel. It is `aria-disabled` until a different token arrives, and a double click's second
+pointer, a key's by that key), as for Cancel. Enter and Space count as held from their keydown until their own
+keyup whether or not the browser flags the repeats (Firefox on X11 flags none). A held Enter clicks no control
+at all after its first press, so one hold never reaches a second position, job or session, nor the record
+that takes the focus when its control goes. A keyup the panel never saw leaves the key held until the next
+press of it comes up, so that press of Enter does nothing. It is `aria-disabled` until a different token arrives, and a double click's second
 click sends nothing, whatever the queue did meanwhile. A skip the worker refuses says it
 could not skip and re-arms after 800 ms for an explicit retry. The worker's `true` only
 means the command was forwarded: "Skipped" with its Undo hint ("You can undo it in
@@ -3607,7 +3611,8 @@ system's light or dark theme with the site's tokens and keys, uses system fonts,
 names the link as running, closed, not installed or not connected (with the
 browser's reason), and its header has three keys opening in a new tab:
 `https://djdigger.app/`, `https://github.com/fbialogrecki/dj-digger` and
-`https://www.instagram.com/peregrin.bonheur/`. It explains the panel's two sources,
+`https://www.instagram.com/peregrin.bonheur/`. A held Enter opens one tab or asks once,
+since its later keydowns, flagged as repeats or not, click nothing. It explains the panel's two sources,
 mutual pause (off in the desktop's Preferences) and Skip track against Next. The
 panel and the welcome page take their words from `_locales/` (`default_locale` en;
 de, es, fr, it, pl and ru), English for a missing message, through
@@ -4590,14 +4595,16 @@ import sender checks and permission changes) and exercises `soundcloud.js` on an
 with playlist, Daily Drops, Weekly Wave, recycled and ambiguous tiles.
 `tests/js/popup_harness.js` covers the panel (Open and Show, the link, translations, both sources and
 which one Play acts on, Skip track tokens, job progress, every cart phase, accepted and stale
-cancellation and legacy jobs).
+cancellation, legacy jobs and keys held without the `repeat` flag).
 `tests/test_webext_popup_chromium.py` loads the unpacked extension in offline Chromium and checks,
 in every language and both themes, that the panel with every card fits 320 × 600 px without a
 clipped control and that the welcome page never scrolls sideways, with no network request; and,
 with the real worker woken before the relay's replay, that a stored playing desktop hides a playing
 tab and outranks a remembered SoundCloud source, the link states, Tab order and Enter on Skip track;
 and, with real pointer and key events, that Cancel never names a job that replaced the pressed one
-and Skip track never skips a queue position that replaced the pressed one; and that only the
+and Skip track never skips a queue position that replaced the pressed one, also when a held Enter or Space
+repeats with or without the browser's `repeat` flag across a new position, session or job, and that such a
+hold opens neither the app nor a second welcome-page tab; and that only the
 desktop's receipt of the pressed token says "Skipped", in either order against the worker's reply,
 while a disconnect, a new token, another session, another item's receipt or an older press's
 reply leaves the skip not confirmed and never failed.
