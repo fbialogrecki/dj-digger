@@ -188,10 +188,15 @@ class LocalScanner:
             check_cancelled(cancel)
             index[normalize_string(path.stem)].append(path)
         matches, ambiguous = {}, set()
+        # One file decision covers all occurrences, including conflicting CSV credits.
+        credits, conflicts = {}, set()
         for position, track in enumerate(tracks):
             if progress:
                 progress(position, len(tracks))
             check_cancelled(cancel)
+            credit = normalize_string(track.artist), normalize_string(track.title)
+            if credits.setdefault(track.key, credit) != credit:
+                conflicts.add(track.key)
             for stem, decorated, confident in cls._patterns(track):
                 if decorated is None:
                     candidates = index.get(stem, ())
@@ -206,6 +211,9 @@ class LocalScanner:
                     break
         if progress:
             progress(len(tracks), len(tracks))
+        ambiguous.update(conflicts.intersection(matches))
+        for key in ambiguous:
+            matches.pop(key, None)
         return matches, ambiguous
 
     def _existing_match(

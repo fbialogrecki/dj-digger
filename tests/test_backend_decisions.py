@@ -303,3 +303,20 @@ def test_analysis_preferences_refresh_assigned_player_and_rows(worker, tmp_path,
     worker.refresh_analysis_values()
     assert last(worker, 'nowPlaying')['bpm'] == 64
     assert assigned.bpm == 77
+
+
+def test_scan_owned_keeps_conflicting_occurrences_until_matching(worker, tmp_path):
+    from dj_digger.services.playlist_csv import import_playlist_csv
+
+    path = tmp_path / 'playlist.csv'
+    path.write_text('Title,Artist,ID\nOne,DJ,1\nTwo,DJ,1\n')
+    state = worker.services.state
+    worker.record = import_playlist_csv(state.db, path, 'tidal')
+    worker.rows = [Row(i, t, []) for i, t in enumerate(worker.record.active_tracks)]
+    for name in ('One', 'Two'):
+        audio(tmp_path / f'DJ - {name}.wav')
+    run(worker, worker.action_scan_owned(dict(generation=0, keys=['tidal:1'], folder=str(tmp_path))))
+    result = last(worker, 'ownedMatches')
+    assert (result['matched'], result['ambiguous'], result['missing']) == (0, 1, 0)
+    run(worker, worker.action_apply_owned(result))
+    assert state.get('tidal:1') == GOT and not state.local_file('tidal:1')

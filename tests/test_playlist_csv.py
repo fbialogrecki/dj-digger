@@ -166,3 +166,17 @@ def test_german_headers_and_spotify_link_without_tracking_parameters(db, tmp_pat
     track, = import_playlist_csv(db, path, "spotify").tracks
     assert (track.artist, track.duration, track.album) == ("DJ", 100, "A")
     assert track.permalink_url == f"https://open.spotify.com/track/{SPOTIFY}"
+
+
+def test_scan_owned_conflicting_csv_occurrences_are_one_ambiguous_decision(db, tmp_path):
+    from dj_digger.services.library import LibraryService
+
+    path = tmp_path / "playlist.csv"
+    path.write_text("Title,Artist,ID\nOne,DJ,1\nTwo,DJ,1\nThree,DJ,2\nThree,DJ,2\n")
+    tracks = import_playlist_csv(db, path, "tidal").active_tracks
+    for name in ("One", "Two", "Three"):
+        (tmp_path / f"DJ - {name}.wav").write_bytes(b"fixture")
+    service = LibraryService(TrackState(db.path))
+    result = service.scan_owned(tracks, tmp_path, threading.Event())
+    assert (result.matched, result.ambiguous, result.missing) == (1, 1, 0)
+    assert set(result.files) == {"tidal:2"}

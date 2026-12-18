@@ -93,19 +93,20 @@ class LibraryService:
         return LocalScanner([Path(d).expanduser() for d in directories], db=self.state.db)
 
     def scan_owned(self, tracks, folder, cancel, *, progress=None):
-        observations = {t.key: self.state.observe_file(t.key) for t in tracks}
+        observations = {key: self.state.observe_file(key) for key in dict.fromkeys(t.key for t in tracks)}
         revisions = {key: value.revision for key, value in observations.items()}
         # Native media are already identified by their own file ID, even on a disconnected drive.
         missing = [t for t in tracks if not t.local_id and not observations[t.key].path]
         if not missing:
-            return OwnedMatches(revisions, {}, len(tracks), 0, 0)
+            return OwnedMatches(revisions, {}, len(revisions), 0, 0)
         folder = folder.resolve(strict=True)
         paths = LocalLibrary(self.state.db).selection(folder, recursive=True, cancel=cancel)
         matches, ambiguous = LocalScanner.match_selection(missing, (p for p in paths if not p.is_symlink()),
                                                             cancel, progress=progress)
         files = {key: (path, signature(path)) for key, path in matches.items()}
-        return OwnedMatches(revisions, files, len(tracks) - len(missing) + len(files),
-                            len(ambiguous), len(missing) - len(files) - len(ambiguous))
+        pending = len({track.key for track in missing})
+        return OwnedMatches(revisions, files, len(revisions) - pending + len(files),
+                            len(ambiguous), pending - len(files) - len(ambiguous))
 
     def register_owned(self, files, cancel=None, *, progress=None):
         """Validate selected media and pin batch matches to the files the user reviewed."""
