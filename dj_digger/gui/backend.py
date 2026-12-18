@@ -2202,6 +2202,9 @@ class Backend(ProviderImports, StoreSearch):
             # The connection rows carry the extension's state from the note they name.
             field('connections', '', 'browser_status', kind='connections'),
             playlist_sync_field(config.playlist_sync),
+            field('mutual_pause', 'Mutual pause with SoundCloud in the browser', config.mutual_pause, 'bool',
+                  hint='Starting playback in dj-digger pauses playing SoundCloud tabs, and starting SoundCloud '
+                       'pauses dj-digger. Neither resumes on its own.'),
             browser_status,
             field('browser', 'Open links in', config.browser, 'choice', browsers,
                   hint='Store and artist links open here. SoundCloud sign-in, gates and carts open in the browser '

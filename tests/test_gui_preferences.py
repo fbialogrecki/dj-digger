@@ -299,6 +299,23 @@ def test_both_playlist_sync_variants_and_an_unavailable_browser_survive_saving(u
     ui.save(browser='netsurf', playlist_sync='auto')
 
 
+def test_mutual_pause_is_a_checkbox_under_accounts_that_saves_and_republishes(ui):
+    question = ui.open()
+    pause = next(f for f in question['fields'] if f['name'] == 'mutual_pause')
+    assert (pause['kind'], pause['value'], pause['label']) == ('bool', True, 'Mutual pause with SoundCloud in the browser')
+    assert 'Neither resumes on its own' in pause['hint'] and visible_in(ui, 'mutual_pause') == ['section_browser']
+    ui.category('section_browser')
+    ui.tab_to('mutual_pause')
+    ui.key(Qt.Key_Space)  # untick
+    ui.save(mutual_pause=False)
+    assert ui.bridge.backend.services.config.mutual_pause is False
+    ui.open()
+    ui.category('section_browser')
+    ui.tab_to('mutual_pause')
+    ui.key(Qt.Key_Space)
+    ui.save(mutual_pause=True)
+
+
 def test_an_account_action_returns_to_accounts_with_the_draft_kept(ui, monkeypatch):
     calls = []
     async def login(values):

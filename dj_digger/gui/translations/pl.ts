@@ -812,14 +812,6 @@
       <translation>Trwa praca</translation>
     </message>
     <message>
-      <source>Import progress</source>
-      <translation>Postęp importu</translation>
-    </message>
-    <message>
-      <source>%1 of %2</source>
-      <translation>%1 z %2</translation>
-    </message>
-    <message>
       <source>Error — see the message above</source>
       <translation>Błąd — zobacz komunikat powyżej</translation>
     </message>
@@ -1082,6 +1074,70 @@
     <message>
       <source>A file you linked</source>
       <translation>Plik powiązany przez Ciebie</translation>
+    </message>
+    <message numerus="yes">
+      <source>tracks</source>
+      <translation>
+        <numerusform>utwór</numerusform>
+        <numerusform>utwory</numerusform>
+        <numerusform>utworów</numerusform>
+      </translation>
+    </message>
+    <message numerus="yes">
+      <source>files</source>
+      <translation>
+        <numerusform>plik</numerusform>
+        <numerusform>pliki</numerusform>
+        <numerusform>plików</numerusform>
+      </translation>
+    </message>
+    <message numerus="yes">
+      <source>playlists</source>
+      <translation>
+        <numerusform>playlista</numerusform>
+        <numerusform>playlisty</numerusform>
+        <numerusform>playlist</numerusform>
+      </translation>
+    </message>
+    <message numerus="yes">
+      <source>items</source>
+      <translation>
+        <numerusform>pozycja</numerusform>
+        <numerusform>pozycje</numerusform>
+        <numerusform>pozycji</numerusform>
+      </translation>
+    </message>
+    <message numerus="yes">
+      <source>links</source>
+      <translation>
+        <numerusform>link</numerusform>
+        <numerusform>linki</numerusform>
+        <numerusform>linków</numerusform>
+      </translation>
+    </message>
+    <message numerus="yes">
+      <source>gates</source>
+      <translation>
+        <numerusform>gate</numerusform>
+        <numerusform>gate'y</numerusform>
+        <numerusform>gate'ów</numerusform>
+      </translation>
+    </message>
+    <message>
+      <source>%1%</source>
+      <translation>%1%</translation>
+    </message>
+    <message>
+      <source>Working…</source>
+      <translation>Trwa praca…</translation>
+    </message>
+    <message>
+      <source>Cancelling…</source>
+      <translation>Anulowanie…</translation>
+    </message>
+    <message>
+      <source>Cancel: %1</source>
+      <translation>Anuluj: %1</translation>
     </message>
   </context>
   <context>
@@ -2689,6 +2745,54 @@
     <message>
       <source>Reset in all playlists</source>
       <translation>Resetuj we wszystkich playlistach</translation>
+    </message>
+    <message>
+      <source>Searching stores</source>
+      <translation>Wyszukiwanie w sklepach</translation>
+    </message>
+    <message>
+      <source>Repost review</source>
+      <translation>Przegląd repostów</translation>
+    </message>
+    <message>
+      <source>Checking your reposts</source>
+      <translation>Sprawdzanie Twoich repostów</translation>
+    </message>
+    <message>
+      <source>Waiting for your choice</source>
+      <translation>Czekanie na Twój wybór</translation>
+    </message>
+    <message>
+      <source>Opening reposts in the browser</source>
+      <translation>Otwieranie repostów w przeglądarce</translation>
+    </message>
+    <message>
+      <source>Removing reposts</source>
+      <translation>Usuwanie repostów</translation>
+    </message>
+    <message>
+      <source>Checking files</source>
+      <translation>Sprawdzanie plików</translation>
+    </message>
+    <message>
+      <source>Writing files</source>
+      <translation>Zapisywanie plików</translation>
+    </message>
+    <message>
+      <source>Signing out</source>
+      <translation>Wylogowywanie</translation>
+    </message>
+    <message>
+      <source>Use Add folder to pin a folder on a device</source>
+      <translation>Folder na urządzeniu przypnij przyciskiem „Dodaj folder…”</translation>
+    </message>
+    <message>
+      <source>Mutual pause with SoundCloud in the browser</source>
+      <translation>Wzajemne pauzowanie z SoundCloud w przeglądarce</translation>
+    </message>
+    <message>
+      <source>Starting playback in dj-digger pauses playing SoundCloud tabs, and starting SoundCloud pauses dj-digger. Neither resumes on its own.</source>
+      <translation>Start odtwarzania w dj-digger pauzuje grające karty SoundCloud, a start w SoundCloud pauzuje dj-digger. Żadne nie wznawia się samo.</translation>
     </message>
   </context>
   <context>

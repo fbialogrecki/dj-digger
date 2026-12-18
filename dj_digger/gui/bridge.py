@@ -2,6 +2,7 @@
 import json
 import logging
 import os
+import re
 import sys
 import threading
 from pathlib import Path
@@ -38,6 +39,24 @@ LANGUAGES = ('de', 'es', 'fr', 'it', 'pl', 'ru')
 MEDIA_HANDOVER_SECONDS = 0.2
 # The status bar's signature.
 PROFILE_URL = 'https://www.instagram.com/peregrin.bonheur/'
+# The worker's operationProgress, bounded before QML sees it (§3.8): counters fit a JavaScript number exactly.
+SAFE_COUNT = 2**53 - 1
+OPERATION_UNITS = ('tracks', 'files', 'bytes', 'playlists', 'items', 'links', 'gates')
+MACHINE_KEY = re.compile(r'[a-z0-9_]+')
+
+
+def operation_snapshot(values):
+    """Keep only the contract's fields, typed: a malformed frame reads as idle, never as a crash or a wrong count."""
+    def count(value):
+        return min(max(value, 0), SAFE_COUNT) if type(value) is int else 0
+    def text(name):
+        return values.get(name) if isinstance(values.get(name), str) else ''
+    state = values.get('state') if values.get('state') in ('running', 'cancelling', 'finished') else 'idle'
+    ident = text('id') if re.fullmatch(r'[0-9a-f]{32}', text('id')) else ''
+    return dict(id=ident, name=text('name'), stage=text('stage'), done=count(values.get('done')),
+                total=count(values.get('total')), unit=values.get('unit') if values.get('unit') in OPERATION_UNITS else '',
+                state=state, busy=state in ('running', 'cancelling'),
+                cancellable=values.get('cancellable') is True and state == 'running')
 
 
 class WindowsVolumeEvents(QAbstractNativeEventFilter):
@@ -85,6 +104,7 @@ class Bridge(QObject):
     kicksChanged = Signal()
     mutedChanged = Signal()
     importChanged = Signal()
+    operationChanged = Signal()
     rootsChanged = Signal()
     directoryRoutesChanged = Signal()
     directoryBranchLoaded = Signal(str, str)
@@ -146,6 +166,7 @@ class Bridge(QObject):
         self._now_playing = {}
         self._kicks = {}
         self._import = {}
+        self._operation = operation_snapshot({})
         self._account = {}
         self._update_version = ''
         self._busy = False
@@ -206,6 +227,9 @@ class Bridge(QObject):
     kicks = Property('QVariantMap', lambda self: self._kicks, notify=kicksChanged)
     # Stage, done and total of a playlist import while it runs; empty otherwise.
     importProgress = Property('QVariantMap', lambda self: self._import, notify=importChanged)
+    # The visible operation (a main job before the background scan): id, state, done/total/unit and its words in `text`.
+    operation = Property('QVariantMap', lambda self: dict(self._operation, text=self.job_text(self._operation['stage'])
+                                                          or self.job_text(self._operation['name'])), notify=operationChanged)
     # signedIn, the saved SoundCloud name and the connected browser ('' when none), for the Settings menu.
     account = Property('QVariantMap', lambda self: self._account, notify=accountChanged)
     busy = Property(bool, lambda self: self._busy, notify=changed)
@@ -427,6 +451,10 @@ class Bridge(QObject):
                 self._artwork = values
                 self.artworkChanged.emit()
             return
+        elif kind == 'operationProgress':
+            self._operation = operation_snapshot(values)
+            self.operationChanged.emit()
+            return
         elif kind == 'importProgress':
             self._import = dict(values, stage=self.tr(values['stage'])) if values else {}
             self.importChanged.emit()
@@ -456,7 +484,7 @@ class Bridge(QObject):
             if not self._busy:  # a file job ended; its row patch came first or it changed nothing
                 self._expect = None
             if values['text']:
-                self._message, self._level = self.tr(values['text']), 'info'
+                self._message, self._level = self.job_text(values['text']), 'info'
                 if 'args' in values:
                     self._message = self._message.format(*values['args'])
                 self._busy_message = self._message
@@ -557,6 +585,29 @@ class Bridge(QObject):
         if name == 'play' and not everything:
             values.update(self.table.play_request())
         self.backend.submit(name, values)
+
+    def job_text(self, key):
+        """Words for an operation name or stage: English the catalog holds, machine keys mapped first, '' for none."""
+        words = {
+            'store_search': self.tr('Searching stores'),
+            'unshare': self.tr('Repost review'),
+            'unshare_read': self.tr('Checking your reposts'),
+            'unshare_review': self.tr('Waiting for your choice'),
+            'unshare_open': self.tr('Opening reposts in the browser'),
+            'unshare_remove': self.tr('Removing reposts'),
+            'checking': self.tr('Checking files'),
+            'writing': self.tr('Writing files'),
+            # The job is named after its button; while it runs it reads as an activity.
+            'Sign out': self.tr('Signing out'),
+        }
+        if key in words:
+            return words[key]
+        return '' if MACHINE_KEY.fullmatch(key or '_') else self.tr(key)
+
+    @Slot(str)
+    def cancelOperation(self, ident):
+        """Cancel the operation the person saw; the worker ignores an id that is no longer the visible one."""
+        self.backend.submit('cancel', {'id': ident} if ident else {})
 
     @Slot()
     def openProfile(self):
@@ -1054,6 +1105,7 @@ class Bridge(QObject):
             if self._translator.load(str(path)):
                 app.installTranslator(self._translator)
         self.engine.retranslate()
+        self.operationChanged.emit()
         last = self.table.columnCount() - 1
         self.table.headerDataChanged.emit(Qt.Horizontal, 0, last)
         if self.table.visible:

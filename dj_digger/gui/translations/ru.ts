@@ -812,14 +812,6 @@
       <translation>Выполняется</translation>
     </message>
     <message>
-      <source>Import progress</source>
-      <translation>Ход импорта</translation>
-    </message>
-    <message>
-      <source>%1 of %2</source>
-      <translation>%1 из %2</translation>
-    </message>
-    <message>
       <source>Error — see the message above</source>
       <translation>Ошибка — см. сообщение выше</translation>
     </message>
@@ -1082,6 +1074,70 @@
     <message>
       <source>A file you linked</source>
       <translation>Файл, связанный вами</translation>
+    </message>
+    <message numerus="yes">
+      <source>tracks</source>
+      <translation>
+        <numerusform>трек</numerusform>
+        <numerusform>трека</numerusform>
+        <numerusform>треков</numerusform>
+      </translation>
+    </message>
+    <message numerus="yes">
+      <source>files</source>
+      <translation>
+        <numerusform>файл</numerusform>
+        <numerusform>файла</numerusform>
+        <numerusform>файлов</numerusform>
+      </translation>
+    </message>
+    <message numerus="yes">
+      <source>playlists</source>
+      <translation>
+        <numerusform>плейлист</numerusform>
+        <numerusform>плейлиста</numerusform>
+        <numerusform>плейлистов</numerusform>
+      </translation>
+    </message>
+    <message numerus="yes">
+      <source>items</source>
+      <translation>
+        <numerusform>элемент</numerusform>
+        <numerusform>элемента</numerusform>
+        <numerusform>элементов</numerusform>
+      </translation>
+    </message>
+    <message numerus="yes">
+      <source>links</source>
+      <translation>
+        <numerusform>ссылка</numerusform>
+        <numerusform>ссылки</numerusform>
+        <numerusform>ссылок</numerusform>
+      </translation>
+    </message>
+    <message numerus="yes">
+      <source>gates</source>
+      <translation>
+        <numerusform>гейт</numerusform>
+        <numerusform>гейта</numerusform>
+        <numerusform>гейтов</numerusform>
+      </translation>
+    </message>
+    <message>
+      <source>%1%</source>
+      <translation>%1 %</translation>
+    </message>
+    <message>
+      <source>Working…</source>
+      <translation>Выполняется…</translation>
+    </message>
+    <message>
+      <source>Cancelling…</source>
+      <translation>Отмена…</translation>
+    </message>
+    <message>
+      <source>Cancel: %1</source>
+      <translation>Отменить: %1</translation>
     </message>
   </context>
   <context>
@@ -2689,6 +2745,54 @@
     <message>
       <source>Reset in all playlists</source>
       <translation>Сбросить во всех плейлистах</translation>
+    </message>
+    <message>
+      <source>Searching stores</source>
+      <translation>Поиск в магазинах</translation>
+    </message>
+    <message>
+      <source>Repost review</source>
+      <translation>Проверка репостов</translation>
+    </message>
+    <message>
+      <source>Checking your reposts</source>
+      <translation>Проверка ваших репостов</translation>
+    </message>
+    <message>
+      <source>Waiting for your choice</source>
+      <translation>Ожидание вашего выбора</translation>
+    </message>
+    <message>
+      <source>Opening reposts in the browser</source>
+      <translation>Открытие репостов в браузере</translation>
+    </message>
+    <message>
+      <source>Removing reposts</source>
+      <translation>Удаление репостов</translation>
+    </message>
+    <message>
+      <source>Checking files</source>
+      <translation>Проверка файлов</translation>
+    </message>
+    <message>
+      <source>Writing files</source>
+      <translation>Запись файлов</translation>
+    </message>
+    <message>
+      <source>Signing out</source>
+      <translation>Выход из аккаунта</translation>
+    </message>
+    <message>
+      <source>Use Add folder to pin a folder on a device</source>
+      <translation>Чтобы закрепить папку на устройстве, используйте «Добавить папку…»</translation>
+    </message>
+    <message>
+      <source>Mutual pause with SoundCloud in the browser</source>
+      <translation>Взаимная пауза с SoundCloud в браузере</translation>
+    </message>
+    <message>
+      <source>Starting playback in dj-digger pauses playing SoundCloud tabs, and starting SoundCloud pauses dj-digger. Neither resumes on its own.</source>
+      <translation>Запуск воспроизведения в dj-digger ставит на паузу играющие вкладки SoundCloud, а запуск SoundCloud — dj-digger. Ничто не возобновляется само.</translation>
     </message>
   </context>
   <context>
