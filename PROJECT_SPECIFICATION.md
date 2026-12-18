@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-04 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->4612<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->4614<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -78,43 +78,43 @@ text is never promoted into the map.
 | 7.2 | ↳ SQLite schema and invariants | 2307–2393 |
 | 7.3 | ↳ Crate persistence and deletion | 2394–2426 |
 | 7.4 | ↳ Configuration and credential stores | 2427–2497 |
-| 8 | Public interfaces and contracts | 2498–2658 |
+| 8 | Public interfaces and contracts | 2498–2660 |
 | 8.1 | ↳ CLI arguments and exit behavior | 2500–2565 |
-| 8.2 | ↳ JSON and CSV summary input | 2566–2643 |
-| 8.3 | ↳ URL-opening contract | 2644–2658 |
-| 9 | Authentication and authorization | 2659–2752 |
-| 9.1 | ↳ SoundCloud authentication | 2661–2704 |
-| 9.2 | ↳ Gate action consent | 2705–2735 |
-| 9.3 | ↳ YouTube desktop authorization | 2736–2752 |
-| 10 | External integrations | 2753–3719 |
-| 10.1 | ↳ SoundCloud API and media | 2755–2827 |
-| 10.2 | ↳ Link hubs and download gates | 2828–3040 |
-| 10.2 · block | ↳ ↳ Hypeddit | 2842–2955 |
-| 10.2 · block | ↳ ↳ ToneDen | 2957–3021 |
-| 10.2 · block | ↳ ↳ Other resolvers | 3023–3032 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 3034–3040 |
-| 10.3 | ↳ Browsers and clipboard | 3041–3576 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3577–3678 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 3679–3719 |
-| 11 | Security requirements and threat model | 3720–4000 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3722–3740 |
-| 11.2 | ↳ Secret and personal-data handling | 3741–3759 |
-| 11.3 | ↳ File and mutation safety | 3760–3787 |
-| 11.4 | ↳ Browser-extension trust boundary | 3788–4000 |
-| 12 | Privacy, lifecycle, and retention | 4001–4134 |
-| 12.1 | ↳ Data stored locally | 4003–4061 |
-| 12.2 | ↳ Data sent to third parties | 4062–4111 |
-| 12.3 | ↳ User-controlled deletion | 4112–4134 |
-| 13 | Failure behavior and current limitations | 4135–4329 |
-| 13.1 | ↳ Error isolation and reporting | 4137–4164 |
-| 13.2 | ↳ Confirmed limitations | 4165–4329 |
-| 14 | Verification, CI, and release | 4330–4573 |
-| 14.1 | ↳ Offline and live test suites | 4332–4413 |
-| 14.2 | ↳ Continuous integration and publishing | 4414–4556 |
-| 14.3 | ↳ Specification-map verification | 4557–4573 |
-| 15 | References | 4574–4612 |
-| 15.1 | ↳ Primary implementation evidence | 4576–4597 |
-| 15.2 | ↳ User and historical documentation | 4598–4612 |
+| 8.2 | ↳ JSON and CSV summary input | 2566–2645 |
+| 8.3 | ↳ URL-opening contract | 2646–2660 |
+| 9 | Authentication and authorization | 2661–2754 |
+| 9.1 | ↳ SoundCloud authentication | 2663–2706 |
+| 9.2 | ↳ Gate action consent | 2707–2737 |
+| 9.3 | ↳ YouTube desktop authorization | 2738–2754 |
+| 10 | External integrations | 2755–3721 |
+| 10.1 | ↳ SoundCloud API and media | 2757–2829 |
+| 10.2 | ↳ Link hubs and download gates | 2830–3042 |
+| 10.2 · block | ↳ ↳ Hypeddit | 2844–2957 |
+| 10.2 · block | ↳ ↳ ToneDen | 2959–3023 |
+| 10.2 · block | ↳ ↳ Other resolvers | 3025–3034 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 3036–3042 |
+| 10.3 | ↳ Browsers and clipboard | 3043–3578 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3579–3680 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 3681–3721 |
+| 11 | Security requirements and threat model | 3722–4002 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3724–3742 |
+| 11.2 | ↳ Secret and personal-data handling | 3743–3761 |
+| 11.3 | ↳ File and mutation safety | 3762–3789 |
+| 11.4 | ↳ Browser-extension trust boundary | 3790–4002 |
+| 12 | Privacy, lifecycle, and retention | 4003–4136 |
+| 12.1 | ↳ Data stored locally | 4005–4063 |
+| 12.2 | ↳ Data sent to third parties | 4064–4113 |
+| 12.3 | ↳ User-controlled deletion | 4114–4136 |
+| 13 | Failure behavior and current limitations | 4137–4331 |
+| 13.1 | ↳ Error isolation and reporting | 4139–4166 |
+| 13.2 | ↳ Confirmed limitations | 4167–4331 |
+| 14 | Verification, CI, and release | 4332–4575 |
+| 14.1 | ↳ Offline and live test suites | 4334–4415 |
+| 14.2 | ↳ Continuous integration and publishing | 4416–4558 |
+| 14.3 | ↳ Specification-map verification | 4559–4575 |
+| 15 | References | 4576–4614 |
+| 15.1 | ↳ Primary implementation evidence | 4578–4599 |
+| 15.2 | ↳ User and historical documentation | 4600–4614 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -2575,6 +2575,8 @@ CSV output uses a same-directory temporary and atomic replacement. An existing f
 keeps its access mode if replaced and its contents if generation fails.
 The ordered header is `category,artist,title,track_url,shop_link,bpm,key,release_year,label,track_id,provider,provider_track_id,link_text`.
 The reader also accepts the original five or nine leading columns alone.
+Desktop CSV detection and summary loading share a strict header check on the
+first physical line (LF, CRLF or CR), reading up to 1,024 characters for it.
 It reads regular `.csv` files in UTF-8 with optional BOM, comma, semicolon or tab
 delimiters and quoted multiline fields. Limits are 8 MiB, 20,000 nonblank link
 records and 4,096 characters per decoded cell. Repeated rows retain file order.

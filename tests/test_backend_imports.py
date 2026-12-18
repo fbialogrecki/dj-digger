@@ -8,7 +8,7 @@ import pytest
 
 pytest.importorskip("PySide6")
 
-from dj_digger.gui.provider_imports import csv_path, provider_url
+from dj_digger.gui.provider_imports import csv_path, provider_url, summary_csv
 from dj_digger.services import youtube_auth
 from dj_digger.services.playlist_csv import PlaylistCsvError
 from tests.test_gui import backend, wait_event  # noqa: F401
@@ -34,6 +34,18 @@ def test_local_files_only(path):
     with pytest.raises(PlaylistCsvError) as error:
         csv_path(path)
     assert error.value.args == ("file", 0)
+
+
+@pytest.mark.parametrize(("header", "expected"), [
+    ('"category";artist;title;track_url;shop_link', True),
+    ("Track Name,Track URI", False),
+    ('category,artist,title,track_url,"shop_link', False),
+    ("x" * 131073, False),
+], ids=["summary", "playlist", "missing-quote", "oversized"])
+def test_summary_csv_checks_only_the_first_physical_line(tmp_path, header, expected):
+    path = tmp_path / "drop.csv"
+    path.write_bytes((header + "\rA,B\r").encode("utf-8-sig"))
+    assert summary_csv(path) is expected
 
 
 def test_local_csv_filename_decodes_once(tmp_path):

@@ -1,6 +1,6 @@
 """Non-SoundCloud commands for the desktop orchestration thread."""
 
-import csv
+import io
 import os
 import re
 from pathlib import Path
@@ -75,9 +75,7 @@ def provider_host(target):
 
 def summary_csv(path):
     """Whether a CSV file starts with a DJ Digger link-summary header, which links.load_summary reads."""
-    header = read_csv_text(path).partition("\n")[0].rstrip("\r")
-    names = links._CSV_FIELDS  # noqa: SLF001 - the one header list the summary reader accepts
-    return any(next(csv.reader([header], delimiter=d), None) in (names[:5], names[:9], names) for d in ",;\t")
+    return links.summary_csv_header(io.StringIO(read_csv_text(path), newline="")) is not None
 
 
 def provider_url(track):

@@ -418,8 +418,8 @@ def _csv_cell(value):
     return value
 
 
-def _load_csv(path: Path) -> list[LinkRecord]:
-    stream = io.StringIO(read_csv_text(path), newline="")
+def summary_csv_header(stream: io.StringIO) -> tuple[str, list[str]] | None:
+    """Consume the first physical line and identify a supported summary schema."""
     header = stream.readline(1024)
     for delimiter in ",;\t":
         try:
@@ -427,9 +427,16 @@ def _load_csv(path: Path) -> list[LinkRecord]:
         except csv.Error:
             continue
         if fields in (_CSV_FIELDS[:5], _CSV_FIELDS[:9], _CSV_FIELDS):
-            break
-    else:
+            return delimiter, fields
+    return None
+
+
+def _load_csv(path: Path) -> list[LinkRecord]:
+    stream = io.StringIO(read_csv_text(path), newline="")
+    schema = summary_csv_header(stream)
+    if schema is None:
         raise ValueError("Invalid summary CSV header")
+    delimiter, fields = schema
     records = []
     reader = csv.reader(stream, delimiter=delimiter, strict=True)
     try:
