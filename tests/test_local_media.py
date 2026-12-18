@@ -1596,3 +1596,34 @@ def test_hydrating_a_media_track_decodes_metadata_once(db, tmp_path, monkeypatch
     track = media_track(db, row)
     assert (track.artist, track.bpm, track.genre) == ('Artist', 128, 'House')
     assert len(decoded) == 1
+
+
+def test_external_move_to_another_indexed_path_is_a_single_folder_error(tmp_path):
+    from dj_digger.models import GOT
+    from dj_digger.state import TrackState
+
+    state = TrackState(tmp_path / 'state.db')
+    db = state.db
+    library = LocalLibrary(db, state=state)
+    first, second, remaining = (tmp_path / name for name in ('a.wav', 'b.wav', 'z.wav'))
+    first.write_bytes(b'original')
+    second.write_bytes(b'another file')
+    remaining.write_bytes(b'unrelated')
+    a, b = library.register(first), library.register(second)
+    db.set_media_manual(a.local_id, {'bpm': 127})
+    db.set_media_manual(b.local_id, {'bpm': 137})
+    state.set_many([('42', GOT), ('43', GOT)], 'A', files={'42': str(first), '43': str(second)})
+    before = [state.observe_file(k) for k in ('42', '43')]
+    saved = first.rename(tmp_path / 'original.saved')
+    second.rename(first)
+    tracks, _, total, failures = library.page(tmp_path)
+    assert total == 2 and [t.local_path for t in tracks] == [str(remaining)]
+    assert len(failures) == 1 and failures[0].startswith('a.wav:') and 'already exists' in failures[0]
+    assert [state.observe_file(k) for k in ('42', '43')] == before
+    assert db.all_track_local_files() == {'42': str(first), '43': str(second)}
+    assert db.manual_files() == {'42', '43'}
+    for track, path, bpm in ((a, first, 127), (b, second, 137)):
+        row = db.media(track.local_id)
+        assert row['path'] == str(path) and media_track(db, row).bpm == bpm
+    assert saved.read_bytes() == b'original' and first.read_bytes() == b'another file'
+    assert remaining.read_bytes() == b'unrelated'

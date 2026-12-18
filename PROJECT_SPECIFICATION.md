@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-18 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->5080<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->5083<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -73,48 +73,48 @@ text is never promoted into the map.
 | 6.1 | ↳ Runtime and dependencies | 2235–2263 |
 | 6.2 | ↳ Concurrency and lifecycle | 2264–2427 |
 | 6.3 | ↳ Local paths and environment variables | 2428–2480 |
-| 7 | Data model and persistence | 2481–2713 |
+| 7 | Data model and persistence | 2481–2716 |
 | 7.1 | ↳ Domain objects and identity | 2483–2520 |
-| 7.2 | ↳ SQLite schema and invariants | 2521–2609 |
-| 7.3 | ↳ Crate persistence and deletion | 2610–2642 |
-| 7.4 | ↳ Configuration and credential stores | 2643–2713 |
-| 8 | Public interfaces and contracts | 2714–2882 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2716–2781 |
-| 8.2 | ↳ JSON and CSV summary input | 2782–2867 |
-| 8.3 | ↳ URL-opening contract | 2868–2882 |
-| 9 | Authentication and authorization | 2883–2976 |
-| 9.1 | ↳ SoundCloud authentication | 2885–2928 |
-| 9.2 | ↳ Gate action consent | 2929–2959 |
-| 9.3 | ↳ YouTube desktop authorization | 2960–2976 |
-| 10 | External integrations | 2977–4131 |
-| 10.1 | ↳ SoundCloud API and media | 2979–3102 |
-| 10.2 | ↳ Link hubs and download gates | 3103–3339 |
-| 10.2 · block | ↳ ↳ Hypeddit | 3117–3245 |
-| 10.2 · block | ↳ ↳ ToneDen | 3247–3311 |
-| 10.2 · block | ↳ ↳ Other resolvers | 3313–3322 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 3324–3339 |
-| 10.3 | ↳ Browsers and clipboard | 3340–3980 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3981–4086 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 4087–4131 |
-| 11 | Security requirements and threat model | 4132–4421 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4134–4152 |
-| 11.2 | ↳ Secret and personal-data handling | 4153–4171 |
-| 11.3 | ↳ File and mutation safety | 4172–4208 |
-| 11.4 | ↳ Browser-extension trust boundary | 4209–4421 |
-| 12 | Privacy, lifecycle, and retention | 4422–4577 |
-| 12.1 | ↳ Data stored locally | 4424–4483 |
-| 12.2 | ↳ Data sent to third parties | 4484–4546 |
-| 12.3 | ↳ User-controlled deletion | 4547–4577 |
-| 13 | Failure behavior and current limitations | 4578–4772 |
-| 13.1 | ↳ Error isolation and reporting | 4580–4607 |
-| 13.2 | ↳ Confirmed limitations | 4608–4772 |
-| 14 | Verification, CI, and release | 4773–5029 |
-| 14.1 | ↳ Offline and live test suites | 4775–4869 |
-| 14.2 | ↳ Continuous integration and publishing | 4870–5012 |
-| 14.3 | ↳ Specification-map verification | 5013–5029 |
-| 15 | References | 5030–5080 |
-| 15.1 | ↳ Primary implementation evidence | 5032–5062 |
-| 15.2 | ↳ User and historical documentation | 5063–5080 |
+| 7.2 | ↳ SQLite schema and invariants | 2521–2612 |
+| 7.3 | ↳ Crate persistence and deletion | 2613–2645 |
+| 7.4 | ↳ Configuration and credential stores | 2646–2716 |
+| 8 | Public interfaces and contracts | 2717–2885 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2719–2784 |
+| 8.2 | ↳ JSON and CSV summary input | 2785–2870 |
+| 8.3 | ↳ URL-opening contract | 2871–2885 |
+| 9 | Authentication and authorization | 2886–2979 |
+| 9.1 | ↳ SoundCloud authentication | 2888–2931 |
+| 9.2 | ↳ Gate action consent | 2932–2962 |
+| 9.3 | ↳ YouTube desktop authorization | 2963–2979 |
+| 10 | External integrations | 2980–4134 |
+| 10.1 | ↳ SoundCloud API and media | 2982–3105 |
+| 10.2 | ↳ Link hubs and download gates | 3106–3342 |
+| 10.2 · block | ↳ ↳ Hypeddit | 3120–3248 |
+| 10.2 · block | ↳ ↳ ToneDen | 3250–3314 |
+| 10.2 · block | ↳ ↳ Other resolvers | 3316–3325 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 3327–3342 |
+| 10.3 | ↳ Browsers and clipboard | 3343–3983 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3984–4089 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 4090–4134 |
+| 11 | Security requirements and threat model | 4135–4424 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4137–4155 |
+| 11.2 | ↳ Secret and personal-data handling | 4156–4174 |
+| 11.3 | ↳ File and mutation safety | 4175–4211 |
+| 11.4 | ↳ Browser-extension trust boundary | 4212–4424 |
+| 12 | Privacy, lifecycle, and retention | 4425–4580 |
+| 12.1 | ↳ Data stored locally | 4427–4486 |
+| 12.2 | ↳ Data sent to third parties | 4487–4549 |
+| 12.3 | ↳ User-controlled deletion | 4550–4580 |
+| 13 | Failure behavior and current limitations | 4581–4775 |
+| 13.1 | ↳ Error isolation and reporting | 4583–4610 |
+| 13.2 | ↳ Confirmed limitations | 4611–4775 |
+| 14 | Verification, CI, and release | 4776–5032 |
+| 14.1 | ↳ Offline and live test suites | 4778–4872 |
+| 14.2 | ↳ Continuous integration and publishing | 4873–5015 |
+| 14.3 | ↳ Specification-map verification | 5016–5032 |
+| 15 | References | 5033–5083 |
+| 15.1 | ↳ Primary implementation evidence | 5035–5065 |
+| 15.2 | ↳ User and historical documentation | 5066–5083 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -2554,6 +2554,9 @@ file records; `media_analysis.manual_json` holds the values set by hand (`bpm`, 
 Export copies have separate file IDs and a parent-file reference. Replacement
 preserves file identity and manual values. Confirmed same-inode renames on the
 same filesystem can relocate the record; similar titles never merge versions.
+If another media ID owns the destination, the repository refuses the move
+inside its write transaction. Folder browsing reports that entry as a failure
+and continues with the remaining files, leaving both identities and links intact.
 Filesystem device/inode IDs retain their full precision, including oversized
 Windows IDs. `media_roots` stores IDs outside signed 64-bit range as ASCII decimal
 BLOBs in its existing columns; repository reads return Python integers for both

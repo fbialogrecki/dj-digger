@@ -1008,9 +1008,17 @@ class Database:
                         break
             return matches
 
+    @staticmethod
+    def _check_move_target(conn, media_id, new_path):
+        if conn.execute('SELECT 1 FROM media_files WHERE path=? AND id<>?', (new_path, media_id)).fetchone():
+            from .media import MediaError
+            raise MediaError('A file with this name already exists')
+
     @owned
     def relocate_media(self, media_id, old_path, new_path, old_signature, new_signature):
         with self.connection(write=True) as conn:
+            if old_path != new_path:
+                self._check_move_target(conn, media_id, new_path)
             changed = conn.execute('UPDATE media_files SET path=?,signature=? WHERE id=? AND path=? AND signature=?',
                                    (new_path, new_signature, media_id, old_path, old_signature)).rowcount
             if changed:
