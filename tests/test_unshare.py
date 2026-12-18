@@ -116,9 +116,9 @@ def test_review_does_not_authorize_baseline_or_ambiguous_ids(api, ids):
 
 def test_complete_pages(api):
     api.page = lambda url: (
-        dict(collection=[item(2)], next_href=None)
+        dict(collection=[item(2)], next_href=None, has_more=False, total=2)
         if "cursor" in url
-        else dict(collection=[item(1)], next_href=u._LIST + "?cursor=abc%3D")
+        else dict(collection=[item(1)], next_href=u._LIST + "?cursor=abc%3D", has_more=True, total=2)
     )
     review = api.service.manual([track(2)], api.cancel)
     assert [t.id for t in review.items] == [2]
@@ -315,3 +315,45 @@ def test_cancel_inside_consent_prevents_dispatch(api):
 
     assert api.service.remove([1], api.cancel, consent) == u.Result((), (), (1,), "cancelled")
     assert not api.deletes
+
+
+@pytest.mark.parametrize(
+    "metadata",
+    [
+        {"next_href": u._LIST + "?cursor=x&cursor="},
+        {"next_href": u._LIST + "?cursor=x&offset="},
+        {"next_href": u._LIST + "?cursor=x&filter="},
+        {"next_href": u._LIST + "?cursor=x", "has_more": False},
+        {"next_href": u._LIST + "?cursor=x", "total": 1},
+        {"has_more": 0},
+        {"partial": None},
+    ],
+)
+def test_conflicting_preflight_stops_before_following_or_writing(api, metadata):
+    api.service.manual([track(1)], api.cancel)
+    api.calls.clear()
+    api.page = lambda url: (
+        dict(collection=[item(1)], **metadata) if url == u._FIRST else dict(collection=[])
+    )
+    assert api.service.remove([1], api.cancel, lambda: True) == u.Result((), (), (1,), "incomplete")
+    assert len(api.calls) == 2 and not api.deletes
+
+
+def test_account_checked_after_local_consent(api):
+    api.service.manual([track(1)], api.cancel)
+
+    def consent():
+        api.account += 1
+        return True
+
+    assert api.service.remove([1], api.cancel, consent) == u.Result((), (), (1,), "account")
+    assert not api.deletes
+
+
+def test_consent_revoked_during_final_account_read(api):
+    api.service.manual([track(1)], api.cancel)
+    api.calls.clear()
+    assert api.service.remove([1], api.cancel, lambda: len(api.calls) < 4) == u.Result(
+        (), (), (1,), "consent"
+    )
+    assert len(api.calls) == 4 and not api.deletes
