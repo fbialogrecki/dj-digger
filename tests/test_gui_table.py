@@ -552,6 +552,68 @@ def test_an_unplayable_queue_entry_is_named_in_a_translated_notice(app):
     assert bridge.message == notices[-1][0]
 
 
+def test_a_grouped_run_of_unplayable_entries_shows_one_counted_notice_in_any_view_and_direction(app):
+    import re
+    from types import SimpleNamespace
+
+    from dj_digger.gui.bridge import Bridge
+
+    class PassiveBackend:
+        def __init__(self, emit):
+            pass
+        def submit(self, *args):
+            pass
+
+    bridge = Bridge(SimpleNamespace(retranslate=lambda: None), backend_factory=PassiveBackend)
+    table = bridge.table
+    bridge.receive('view', queue_view(2000))
+    bridge.language('en')
+    notices, followed = [], []
+    bridge.notice.connect(lambda text, level: notices.append((text, level)))
+    bridge.queueFollowed.connect(lambda before, row: followed.append(row))
+
+    def gap(first, position, count, target=None):
+        """The backend's sequence for a run of file-less entries: the first loads, one grouped notice, the target."""
+        bridge.receive('playLoading', {'key': first})
+        bridge.receive('queueUnavailable', dict(key=first, position=position, count=count))
+        if target:
+            bridge.receive('playLoading', {'key': target[2]})
+            bridge.receive('queueAdvanced', advanced(*target))
+        bridge.receive('playLoading', {})
+
+    # Forward over three entries: one notice with their number, and the lone selection follows to the target.
+    table.select(10)
+    gap('11', 12, 3, ('10', 11, '14', 15))
+    assert notices == [('Skipped 3 unplayable tracks', 'info')] and bridge.message == notices[-1][0]
+    assert table.keys() == ['14'] and followed == [14] and bridge.loadingTrackKey == ''
+    # Rearward the first skipped entry is the nearest earlier row; the count is grouped for the language.
+    table.select(1500)
+    gap('1499', 1500, 1234, ('1500', 1501, '265', 266))
+    assert notices[-1] == ('Skipped 1,234 unplayable tracks', 'info')
+    assert table.keys() == ['265'] and followed[-1] == 265
+    # A run ending the queue changes no selection; another open view shows the same notice and follows nothing.
+    gap('266', 267, 5)
+    assert notices[-1][0] == 'Skipped 5 unplayable tracks' and table.keys() == ['265']
+    bridge.receive('view', dict(queue_view(5), source='other', generation=5))
+    table.select(1)
+    gap('266', 267, 9998, ('265', 266, '9999', 10000))
+    assert notices[-1][0] == 'Skipped 9,998 unplayable tracks' and table.keys() == ['1'] and len(followed) == 2
+    assert len(notices) == 4
+    try:
+        bridge.language('pl')
+        for count in (3, 5, 22, 12345):
+            bridge.receive('queueUnavailable', dict(key='1', position=2, count=count))
+        bridge.language('ru')
+        bridge.receive('queueUnavailable', dict(key='1', position=2, count=21))
+    finally:
+        bridge.language('')
+    assert [text for text, _ in notices[4:8]] == [
+        'Pominięto 3 utwory, których nie da się odtworzyć', 'Pominięto 5 utworów, których nie da się odtworzyć',
+        'Pominięto 22 utwory, których nie da się odtworzyć', notices[7][0]]
+    assert re.fullmatch(r'Pominięto 12\D345 utworów, których nie da się odtworzyć', notices[7][0])
+    assert notices[8][0] == 'Пропущен 21 трек, который не удаётся воспроизвести'
+
+
 def test_the_table_scrolls_with_a_queue_step_only_while_the_finished_row_is_in_sight(app, tmp_path, monkeypatch):
     import shiboken6
     from PySide6.QtCore import QUrl

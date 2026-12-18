@@ -971,7 +971,11 @@ class Database:
                                    (new_path, new_signature, media_id, old_path, old_signature)).rowcount
             if changed:
                 conn.execute('UPDATE media_analysis SET signature=? WHERE media_id=? AND signature=?', (new_signature, media_id, old_signature))
-                conn.execute('UPDATE track_local_files SET path=? WHERE path=?', (new_path, old_path))
+                if old_path == new_path:
+                    conn.execute('UPDATE waveforms SET signature=? WHERE key=? AND signature=?',
+                                 (new_signature, 'local:' + media_id, old_signature))
+                else:
+                    conn.execute('UPDATE track_local_files SET path=? WHERE path=?', (new_path, old_path))
             return bool(changed)
 
     @owned

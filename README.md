@@ -21,10 +21,14 @@ The [official download page](https://djdigger.app/download/) lists installers, c
 
 ## Dig your first playlist
 
+These instructions cover the current source checkout. See the [changelog](CHANGELOG.md) for differences from the latest installer.
+
 1. **Import.** Press `A` and paste a SoundCloud playlist link. You can also collect likes, reposts, an artist’s uploads or a single track. Sign in to SoundCloud for your own private playlists.
-2. **Listen.** Select a row and press `Enter` to play it. `Space` pauses or resumes the loaded track. Click the waveform to seek, or use `N` and `P` to move through the visible tracks.
-3. **Decide.** Press `G` on a SoundCloud track you own or `K` to skip it. Press `H` to hide handled tracks. Use `/` to search or pick a store filter to focus on one shop. A playlist refresh brings new arrivals to the top.
-4. **Get the file.** Press `O` to open a saved link or `D` for an available artist download. **Add to store carts…** can prepare exact Bandcamp and Beatport matches in your browser. You review the cart and complete checkout.
+2. **Listen.** Select a row and press `Enter` to play it. `Space` pauses or resumes the loaded track. Click the waveform to seek, or use `N` and `P` to follow the queue captured when you started playback.
+3. **Decide.** Press `G` to mark a track owned across playlists, with or without a file. Press `K` to skip it in this playlist. Press `H` to hide handled tracks. Use `/` to search or pick a store filter to focus on one shop. A playlist refresh brings new arrivals to the top.
+4. **Get the file.** Press `O` to open a saved link or `D` for an available artist download. **Find in stores** looks for a match on Bandcamp and Beatport. **Add to store carts…** (`C`) is a separate action that can change your carts. You review the cart and complete checkout.
+
+For Spotify and TIDAL, press `Shift+A` and import your own playlist CSV. YouTube and YouTube Music accept CSV too, or public and unlisted playlist links with a configured read-only connection. These sources provide track information only. Link your own audio with `F` for playback. See [playlist imports and limits](docs/workflows.md#import-and-organize-playlists).
 
 Right-click selected tracks and choose **Send to → Create playlist from selection…** to keep a shortlist in table order. A local playlist can mix downloaded files with SoundCloud tracks. **Find in** searches a single track by artist and title. Import **Daily Drops** or **Weekly Wave** to keep a dated snapshot of a mix before SoundCloud changes it. The [workflow guide](docs/workflows.md) covers playlist sync, column sizing and export options.
 
@@ -39,7 +43,7 @@ Open a music folder in the sidebar to play files, inspect their BPM and key, or 
 
 ## Connect your browser
 
-The optional extension imports tracks from SoundCloud pages, controls desktop playback and handles supported gates, carts and SoundCloud sign-in in your own browser. A public playlist link can also be pasted directly into the desktop app. See the [connection instructions](docs/installation.md#connect-your-browser) and [extension privacy policy](https://github.com/fbialogrecki/dj-digger/blob/main/PRIVACY.md).
+The optional extension imports tracks from SoundCloud pages, controls desktop or SoundCloud tab playback and handles supported gates, carts and SoundCloud sign-in in your own browser. A public playlist link can also be pasted directly into the desktop app. See the [connection instructions](docs/installation.md#connect-your-browser) and [extension privacy policy](https://github.com/fbialogrecki/dj-digger/blob/main/PRIVACY.md).
 
 ## Use the command line
 

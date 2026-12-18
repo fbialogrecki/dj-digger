@@ -1243,6 +1243,182 @@
       <source>YouTube privacy notice</source>
       <translation>Уведомление о конфиденциальности YouTube</translation>
     </message>
+    <message>
+      <source>A store stopped answering, so its remaining tracks were not checked. Find in still opens its search.</source>
+      <translation>Магазин перестал отвечать, поэтому остальные треки в нём не проверены. «Найти в» по-прежнему открывает его поиск.</translation>
+    </message>
+    <message>
+      <source>Choose the right track</source>
+      <translation>Выберите нужный трек</translation>
+    </message>
+    <message>
+      <source>Choosing here adds nothing to a cart: Add to store carts checks the product, price and cart again.</source>
+      <translation>Выбор здесь ничего не добавляет в корзину: «Добавить в корзины магазинов» заново проверяет товар, цену и корзину.</translation>
+    </message>
+    <message>
+      <source>Connect the dj-digger browser extension to look tracks up in the stores, then Resume.</source>
+      <translation>Подключите расширение dj-digger в браузере, чтобы искать треки в магазинах, затем нажмите «Продолжить».</translation>
+    </message>
+    <message>
+      <source>Dismiss</source>
+      <translation>Скрыть</translation>
+    </message>
+    <message>
+      <source>Exactly one track with the same artist, title, version and length. It counts as a %1 link.</source>
+      <translation>Ровно один трек с тем же исполнителем, названием, версией и длительностью. Он считается ссылкой на %1.</translation>
+    </message>
+    <message>
+      <source>Find in %1</source>
+      <translation>Найти в %1</translation>
+    </message>
+    <message>
+      <source>Find in stores</source>
+      <translation>Найти в магазинах</translation>
+    </message>
+    <message>
+      <source>Forget result</source>
+      <translation>Забыть результат</translation>
+    </message>
+    <message>
+      <source>Forgotten. The track shows its own links again.</source>
+      <translation>Забыто. Трек снова показывает свои ссылки.</translation>
+    </message>
+    <message>
+      <source>Found: %1. To choose: %2. Not found: %3. Not checked: %4.</source>
+      <translation>Найдено: %1. Выбрать: %2. Не найдено: %3. Не проверено: %4.</translation>
+    </message>
+    <message numerus="yes">
+      <source>Look up %n tracks without a store link on Beatport and Bandcamp? The search runs in your browser and adds nothing to a cart.</source>
+      <translation>
+        <numerusform>Найти %n трек без ссылки на магазин в Beatport и Bandcamp? Поиск идёт в вашем браузере и ничего не добавляет в корзину.</numerusform>
+        <numerusform>Найти %n трека без ссылки на магазин в Beatport и Bandcamp? Поиск идёт в вашем браузере и ничего не добавляет в корзину.</numerusform>
+        <numerusform>Найти %n треков без ссылки на магазин в Beatport и Bandcamp? Поиск идёт в вашем браузере и ничего не добавляет в корзину.</numerusform>
+      </translation>
+    </message>
+    <message>
+      <source>Matched</source>
+      <translation>Совпадает</translation>
+    </message>
+    <message>
+      <source>No store results to show.</source>
+      <translation>Нет результатов из магазинов.</translation>
+    </message>
+    <message>
+      <source>None of these</source>
+      <translation>Ни один из них</translation>
+    </message>
+    <message>
+      <source>Not checked</source>
+      <translation>Не проверено</translation>
+    </message>
+    <message>
+      <source>Not found</source>
+      <translation>Не найдено</translation>
+    </message>
+    <message>
+      <source>Not now</source>
+      <translation>Не сейчас</translation>
+    </message>
+    <message>
+      <source>Not this track</source>
+      <translation>Не этот трек</translation>
+    </message>
+    <message>
+      <source>Resume</source>
+      <translation>Продолжить</translation>
+    </message>
+    <message>
+      <source>Review…</source>
+      <translation>Просмотреть…</translation>
+    </message>
+    <message>
+      <source>Saved. It now counts as a %1 link.</source>
+      <translation>Сохранено. Теперь это ссылка на %1.</translation>
+    </message>
+    <message>
+      <source>Saved: none of these. Remembered for 30 days. Search again looks now.</source>
+      <translation>Сохранено: ни один из них. Запоминается на 30 дней. «Искать снова» ищет сейчас.</translation>
+    </message>
+    <message>
+      <source>Saving…</source>
+      <translation>Сохранение…</translation>
+    </message>
+    <message>
+      <source>Search again</source>
+      <translation>Искать снова</translation>
+    </message>
+    <message>
+      <source>Search stores</source>
+      <translation>Искать в магазинах</translation>
+    </message>
+    <message>
+      <source>Several tracks fit, or too little is known to be sure. Pick the right one, or None of these.</source>
+      <translation>Подходит несколько треков или данных слишком мало для уверенности. Выберите нужный или «Ни один из них».</translation>
+    </message>
+    <message>
+      <source>Stopped by the store</source>
+      <translation>Остановлено магазином</translation>
+    </message>
+    <message>
+      <source>Store results</source>
+      <translation>Результаты магазинов</translation>
+    </message>
+    <message>
+      <source>Store results…</source>
+      <translation>Результаты магазинов…</translation>
+    </message>
+    <message>
+      <source>Store search finished.</source>
+      <translation>Поиск в магазинах завершён.</translation>
+    </message>
+    <message>
+      <source>Store search results</source>
+      <translation>Результаты поиска в магазинах</translation>
+    </message>
+    <message>
+      <source>Store search stopped. Resume looks up the rest.</source>
+      <translation>Поиск в магазинах остановлен. «Продолжить» найдёт остальное.</translation>
+    </message>
+    <message>
+      <source>The page did not load completely, so nothing is known yet. Nothing was saved. Search again or look it up yourself.</source>
+      <translation>Страница загрузилась не полностью, поэтому пока ничего не известно. Ничего не сохранено. Поищите снова или найдите сами.</translation>
+    </message>
+    <message>
+      <source>The store answered without a matching track. Remembered for 30 days. Search again looks now.</source>
+      <translation>Магазин ответил без подходящего трека. Запоминается на 30 дней. «Искать снова» ищет сейчас.</translation>
+    </message>
+    <message>
+      <source>The store asked for a sign-in or a CAPTCHA, or limited searches, so it was not searched further. Nothing was saved. Look it up yourself with Find in.</source>
+      <translation>Магазин запросил вход или CAPTCHA либо ограничил поиск, поэтому дальше в нём не искали. Ничего не сохранено. Найдите сами через «Найти в».</translation>
+    </message>
+    <message>
+      <source>This one</source>
+      <translation>Этот</translation>
+    </message>
+    <message>
+      <source>This one: %1, %2, %3</source>
+      <translation>Этот: %1, %2, %3</translation>
+    </message>
+    <message>
+      <source>You picked this track. It comes before automatic results and the artist's links.</source>
+      <translation>Этот трек выбран вами. Он важнее автоматических результатов и ссылок артиста.</translation>
+    </message>
+    <message>
+      <source>You said none of these. Remembered for 30 days. Search again looks now.</source>
+      <translation>Вы выбрали «ни один из них». Запоминается на 30 дней. «Искать снова» ищет сейчас.</translation>
+    </message>
+    <message>
+      <source>Your choice</source>
+      <translation>Ваш выбор</translation>
+    </message>
+    <message>
+      <source>length unknown</source>
+      <translation>длительность неизвестна</translation>
+    </message>
+    <message>
+      <source>no title to look up</source>
+      <translation>нет названия для поиска</translation>
+    </message>
   </context>
   <context>
     <name>Bridge</name>
@@ -2746,6 +2922,14 @@
       <source>Skipped an unplayable track</source>
       <translation>Пропущен трек, который не удаётся воспроизвести</translation>
     </message>
+    <message numerus="yes">
+      <source>Skipped {0} unplayable tracks</source>
+      <translation>
+        <numerusform>Пропущен {0} трек, который не удаётся воспроизвести</numerusform>
+        <numerusform>Пропущены {0} трека, которые не удаётся воспроизвести</numerusform>
+        <numerusform>Пропущено {0} треков, которые не удаётся воспроизвести</numerusform>
+      </translation>
+    </message>
     <message>
       <source>File linked and marked Owned · {1} undoes it</source>
       <translation>Файл связан, трек отмечен как имеющийся · {1} отменяет</translation>
@@ -3789,6 +3973,182 @@
     <message>
       <source>Choose a new playlist or one of the saved playlists listed</source>
       <translation>Выберите новый плейлист или один из перечисленных сохранённых</translation>
+    </message>
+    <message>
+      <source>No saved store results for the selection.</source>
+      <translation>Для выбранного нет сохранённых результатов магазинов.</translation>
+    </message>
+    <message>
+      <source>Nothing to look up: these tracks already have store links or results.</source>
+      <translation>Искать нечего: у этих треков уже есть ссылки или результаты магазинов.</translation>
+    </message>
+    <message>
+      <source>The playlist changed since then. Search the stores again.</source>
+      <translation>Плейлист с тех пор изменился. Повторите поиск в магазинах.</translation>
+    </message>
+    <message>
+      <source>These tracks cannot be looked up in the stores.</source>
+      <translation>Эти треки нельзя искать в магазинах.</translation>
+    </message>
+    <message>
+      <source>Wait for the current task to finish, then try again.</source>
+      <translation>Дождитесь окончания текущей задачи и повторите.</translation>
+    </message>
+    <message>
+      <source>Add to cart sent but not confirmed; check the cart, it is never sent again</source>
+      <translation>Добавление в корзину отправлено, но не подтверждено. Проверьте корзину. Повторно оно не отправляется</translation>
+    </message>
+    <message>
+      <source>Always</source>
+      <translation>Всегда</translation>
+    </message>
+    <message>
+      <source>Ask each time</source>
+      <translation>Спрашивать каждый раз</translation>
+    </message>
+    <message>
+      <source>Looks up tracks without a store link in your browser, read only. Nothing is added to a cart. Find in stores in the track menu searches at any time.</source>
+      <translation>Ищет треки без ссылки на магазин в вашем браузере, только чтение. Ничего не добавляется в корзину. «Найти в магазинах» в меню трека ищет в любой момент.</translation>
+    </message>
+    <message>
+      <source>Never</source>
+      <translation>Никогда</translation>
+    </message>
+    <message>
+      <source>Search Beatport and Bandcamp after an import</source>
+      <translation>Искать в Beatport и Bandcamp после импорта</translation>
+    </message>
+    <message>
+      <source>Store cart changed after Add. The track may be in the cart. Check the cart in the store. It is not added again automatically</source>
+      <translation>Корзина магазина изменилась после добавления. Трек может уже быть в корзине. Проверьте корзину в магазине. Повторно он автоматически не добавляется</translation>
+    </message>
+    <message>
+      <source>Store cart changed after the product check. Nothing was added</source>
+      <translation>Корзина магазина изменилась после проверки товара. Ничего не добавлено</translation>
+    </message>
+    <message>
+      <source>Store cart changed before Add. Nothing was added</source>
+      <translation>Корзина магазина изменилась до добавления. Ничего не добавлено</translation>
+    </message>
+    <message>
+      <source>Store price or currency changed before Add</source>
+      <translation>Цена или валюта в магазине изменилась до добавления</translation>
+    </message>
+    <message>
+      <source>Store product ID or identity changed before Add</source>
+      <translation>ID или данные товара в магазине изменились до добавления</translation>
+    </message>
+    <message>
+      <source>already in {0} cart</source>
+      <translation>уже в корзине {0}</translation>
+    </message>
+    <message>
+      <source>already owned</source>
+      <translation>уже есть</translation>
+    </message>
+    <message>
+      <source>cart step not started; Resume runs it</source>
+      <translation>шаг корзины не начат. «Продолжить» выполнит его</translation>
+    </message>
+    <message>
+      <source>download not started; Resume runs it</source>
+      <translation>загрузка не начата. «Продолжить» выполнит её</translation>
+    </message>
+    <message>
+      <source>downloaded</source>
+      <translation>скачано</translation>
+    </message>
+    <message>
+      <source>failed</source>
+      <translation>ошибка</translation>
+    </message>
+    <message>
+      <source>held, nothing sent: {0}</source>
+      <translation>задержано, ничего не отправлено: {0}</translation>
+    </message>
+    <message>
+      <source>in {0} cart</source>
+      <translation>в корзине {0}</translation>
+    </message>
+    <message>
+      <source>marked Skip</source>
+      <translation>отмечено «Пропустить»</translation>
+    </message>
+    <message>
+      <source>no download and no Bandcamp or Beatport link</source>
+      <translation>нет загрузки и ссылки на Bandcamp или Beatport</translation>
+    </message>
+    <message>
+      <source>no download offered</source>
+      <translation>загрузка не предлагается</translation>
+    </message>
+    <message>
+      <source>not added to a cart</source>
+      <translation>не добавлено в корзину</translation>
+    </message>
+    <message>
+      <source>not added:</source>
+      <translation>не добавлено:</translation>
+    </message>
+    <message>
+      <source>not confirmed</source>
+      <translation>не подтверждено</translation>
+    </message>
+    <message>
+      <source>not finished</source>
+      <translation>не завершено</translation>
+    </message>
+    <message>
+      <source>not finished; the gate may have been used</source>
+      <translation>не завершено. Гейт мог быть использован</translation>
+    </message>
+    <message>
+      <source>skipped</source>
+      <translation>пропущено</translation>
+    </message>
+    <message>
+      <source>the gate is gone; nothing was added to a cart</source>
+      <translation>гейта больше нет. Ничего не добавлено в корзину</translation>
+    </message>
+    <message>
+      <source>to playlist</source>
+      <translation>в плейлист</translation>
+    </message>
+    <message>
+      <source>{0}; the gate may have been used. Check it there; this action does not send it again</source>
+      <translation>{0}. Гейт мог быть использован. Проверьте его там. Это действие не отправит его снова</translation>
+    </message>
+    <message>
+      <source>manual</source>
+      <translation>вручную</translation>
+    </message>
+    <message>
+      <source>Product identity or listed price changed after the product check. Nothing was added</source>
+      <translation>Данные товара или цена изменились после проверки товара. Ничего не добавлено</translation>
+    </message>
+    <message>
+      <source>Product identity or price changed after the product check. Nothing was added</source>
+      <translation>Данные товара или цена изменились после проверки товара. Ничего не добавлено</translation>
+    </message>
+    <message>
+      <source>Product identity or price changed after the cart check. Nothing was added</source>
+      <translation>Данные товара или цена изменились после проверки корзины. Ничего не добавлено</translation>
+    </message>
+    <message>
+      <source>Cart state is uncertain after Add. The track may be in the cart. Check the cart in the store. It is not added again automatically</source>
+      <translation>Состояние корзины после добавления неясно. Трек может уже быть в корзине. Проверьте корзину в магазине. Повторно он автоматически не добавляется</translation>
+    </message>
+    <message>
+      <source>Previous attempt is held for review</source>
+      <translation>предыдущая попытка задержана для проверки</translation>
+    </message>
+    <message>
+      <source>Previous gate attempt is held for review</source>
+      <translation>предыдущая попытка гейта задержана для проверки</translation>
+    </message>
+    <message>
+      <source>Previous cart or gate attempt is held for review</source>
+      <translation>предыдущая попытка корзины или гейта задержана для проверки</translation>
     </message>
   </context>
   <context>

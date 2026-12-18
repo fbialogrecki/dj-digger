@@ -642,3 +642,42 @@ def test_summary_preserves_finite_provider_bpm_above_editor_limit(tmp_path, fmt)
     path = links.export_records(links.categorise(track), fmt, tmp_path / f"summary.{fmt}")
     loaded = links.load_summary(path)[0].track
     assert (loaded.bpm, loaded.id) == (1200, track.id)
+
+
+@pytest.mark.parametrize("limit", ["cell", "rows", "bytes"])
+def test_summary_csv_limits_preserve_previous_export(tmp_path, limit):
+    def records(title):
+        return links.categorise(Track(title, "https://soundcloud.com/a/t"))
+
+    output = tmp_path / "output"
+    output.mkdir()
+    path = output / "summary.csv"
+    path.touch(mode=0o600)
+    mode = path.stat().st_mode
+    exact = records("=" + "ż" * 4095)
+    excess = records("=" + "ż" * 4096)
+    if limit == "rows":
+        exact = records("Mix") * 20_000
+        excess = exact + records("Extra")
+    elif limit == "bytes":
+        # Include quoting, escaped apostrophes, CRLF and multi-byte text in the byte budget.
+        base = records("'雪\"") * 4096
+        links.export_records(base, "csv", path)
+        padding, extra = divmod(8 * 1024**2 - path.stat().st_size, len(base))
+        title = "'雪\"" + "x" * padding
+        exact = records(title) * (len(base) - extra) + records(title + "x") * extra
+        excess = records(title + "x") + exact[1:]
+
+    links.export_records(exact, "csv", path)
+    previous = path.read_bytes()
+    if limit == "bytes":
+        assert len(previous) == 8 * 1024**2
+    assert path.stat().st_mode == mode
+    with pytest.raises(ValueError, match="^summary_csv_limit$"):
+        links.export_records(excess, "csv", path)
+    assert list(output.iterdir()) == [path]
+    assert path.read_bytes() == previous and path.stat().st_mode == mode
+    restored = links.load_summary(path)
+    assert len(restored) == len(exact) and restored[0].track.title == exact[0].track.title
+    large = links.export_records(excess, "json", tmp_path / "large.json")
+    assert len(links.load_summary(large)) == len(excess)

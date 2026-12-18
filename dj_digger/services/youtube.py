@@ -4,7 +4,9 @@ import hashlib
 import re
 import threading
 import time
+from collections import Counter
 from dataclasses import replace
+from itertools import batched
 from urllib.parse import parse_qs, urlsplit
 
 from ..crate_models import CrateRecord
@@ -130,7 +132,7 @@ def _collect(get, provider, identifier, progress):
             members.add(member)
             positions.append(key)
         if progress:
-            progress(len(positions), count)
+            progress(0, None if count else 0)
         if "nextPageToken" not in page:
             break
         token = _text(page["nextPageToken"])
@@ -141,9 +143,13 @@ def _collect(get, provider, identifier, progress):
     if len(positions) != count:
         raise YouTubeError("incomplete")
     videos = {}
-    unique = list(dict.fromkeys(positions))
-    for start in range(0, len(unique), 50):
-        videos.update(_videos(get, provider, unique[start:start + 50]))
+    occurrences = Counter(positions)
+    done = 0
+    for ids in batched(occurrences, 50):
+        videos.update(_videos(get, provider, ids))
+        if progress:
+            done += sum(occurrences[key] for key in ids)
+            progress(done, count)
     tracks = [videos[key] for key in positions if key in videos]
     return title, tracks, count - len(tracks)
 

@@ -324,7 +324,7 @@ def test_queue_occurrences_replacement_and_stale_preparation(backend, monkeypatc
 
 
 @pytest.mark.parametrize('command,old_id,new_id', [('next', 11, 12), ('previous', 12, 11)])
-@pytest.mark.parametrize('consumer', ['ticker', 'preparation', 'load', 'stale'])
+@pytest.mark.parametrize('consumer', ['ticker', 'ticker-successor-first', 'preparation', 'load', 'stale'])
 def test_decoder_error_during_media_step(backend, monkeypatch, command, old_id, new_id, consumer):  # noqa: F811
     from types import SimpleNamespace
 
@@ -340,6 +340,9 @@ def test_decoder_error_during_media_step(backend, monkeypatch, command, old_id, 
     at_load, allow_load = threading.Event(), threading.Event()
     decoding, allow_failure, callback_done = threading.Event(), threading.Event(), threading.Event()
     closing_device = threading.Event()
+    first_closed = threading.Event()
+    ticker = consumer.startswith('ticker')
+    successor_first = consumer == 'ticker-successor-first'
     load = player.load
 
     def stream(_):
@@ -396,7 +399,15 @@ def test_decoder_error_during_media_step(backend, monkeypatch, command, old_id, 
                 if consumer == 'preparation':
                     assert not worker.player_lock.locked()
                     finish()
-            source = SimpleNamespace(stream=stream, close=lambda: closes.append(track.id))
+
+            def close_source():
+                # The ticker stops the player while the superseded step discards its own source.
+                if ticker and track.id == (old_id if successor_first else new_id):
+                    assert first_closed.wait(3)
+                closes.append(track.id)
+                first_closed.set()
+
+            source = SimpleNamespace(stream=stream, close=close_source)
             return Prepared(track, Stream('synthetic.mp3', duration=200), source)
 
         async def wait_for(event):
@@ -416,7 +427,7 @@ def test_decoder_error_during_media_step(backend, monkeypatch, command, old_id, 
         try:
             await entered.wait()
             assert player.loaded.track.id == old_id and player.playing
-            if consumer == 'ticker':
+            if ticker:
                 finish()
                 await reported.wait()
                 assert (worker.media, worker.play_loading) == ({}, False)
@@ -440,6 +451,10 @@ def test_decoder_error_during_media_step(backend, monkeypatch, command, old_id, 
             await changing
             if callback is not None:
                 await callback
+        if ticker:
+            # Awaiting the step alone does not wait for the ticker's stop under player_lock.
+            async with worker.player_lock:
+                assert player._source is None
         assert player.take_event() is None
         if consumer == 'stale':
             assert (player.loaded.track.id, player.playing, worker.play_loading) == (new_id, True, False)
@@ -454,7 +469,10 @@ def test_decoder_error_during_media_step(backend, monkeypatch, command, old_id, 
         assert (player.loaded.track.id, player.playing, worker.media, worker.play_loading) == (old_id, False, {}, False)
         assert updates[before:] == [{}]
         assert starts == [old_id]
-        assert closes == ['idle', old_id, new_id]
+        if successor_first:
+            assert closes == ['idle', new_id, old_id]
+        else:
+            assert closes == ['idle', old_id, new_id]
         assert errors == ['synthetic decoder error']
 
     asyncio.run_coroutine_threadsafe(asyncio.wait_for(exercise(), 4), worker.loop).result(timeout=5)

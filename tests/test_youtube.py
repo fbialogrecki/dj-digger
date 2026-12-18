@@ -81,8 +81,8 @@ def test_order_batches_dedupe_and_domain_switch(setup):
     session, db, api = setup
     api.ids = [f"{i:011}" for i in range(51)] + ["00000000000"]
     progress = []
-    record, omitted = session.import_playlist(db, URL, progress=lambda *args: progress.append(args))
-    assert not omitted and progress == [(50, 52), (52, 52)]
+    record, omitted = session.import_playlist(db, URL, progress=lambda done, total: progress.append((done, total)))
+    assert not omitted and progress == [(0, None), (0, None), (51, 52), (52, 52)]
     assert [t.permalink_url.split("=")[1] for t in record.active_tracks] == api.ids
     assert [len(p["id"].split(",")) for name, p in api.calls if name == "videos"] == [50, 1]
     assert record.capabilities.refresh and not record.capabilities.sync
@@ -98,6 +98,61 @@ def test_order_batches_dedupe_and_domain_switch(setup):
     assert updated.tracks[0].permalink_url.startswith("https://music.youtube.com/")
     assert session.refresh(db, URL)[0].provider == "youtube_music"
     assert all("description" not in p["fields"] for _, p in api.calls)
+
+
+def test_empty_playlist_progress(setup):
+    session, db, api = setup
+    api.ids = []
+    events = []
+    record, omitted = session.import_playlist(db, URL, progress=lambda *args: events.append(args))
+    assert not record.tracks and not omitted
+    assert events == [(0, 0)]
+    assert [route for route, _ in api.calls] == ["playlists", "playlistItems"]
+
+
+def test_music_progress_waits_for_each_metadata_batch(setup):
+    session, db, api = setup
+    api.ids = [f"{i:011}" for i in range(5000)]
+    events = []
+
+    def report(done, total):
+        events.append((len(api.calls), done, total))
+
+    record, omitted = session.import_playlist(db, MUSIC, progress=report)
+    assert len(record.tracks) == 5000 and not omitted
+    assert [route for route, _ in api.calls] == ["playlists"] + ["playlistItems"] * 100 + ["videos"] * 100
+    assert all("description" not in p["fields"] for _, p in api.calls)
+    assert [(call, done) for call, done, total in events if done == total] == [(201, 5000)]
+    assert events[:100] == [(call, 0, None) for call in range(2, 102)]
+    assert events[100:] == [(101 + i, 50 * i, 5000) for i in range(1, 101)]
+
+
+@pytest.mark.parametrize("failure", ["cancel", "quota"])
+def test_interrupted_metadata_keeps_saved_playlist(setup, failure):
+    session, db, api = setup
+    original, _ = session.import_playlist(db, URL)
+    previous = db.load_crate(URL)
+    api.calls.clear()
+    api.ids = [MISSING, PRIVATE] + [f"{i:011}" for i in range(99)] + [MISSING]
+    cancel = threading.Event()
+    events = []
+
+    def report(done, total):
+        events.append((done, total))
+        if done == 101:
+            if failure == "cancel":
+                cancel.set()
+            else:
+                api.failure = failure
+
+    with pytest.raises(Cancelled if failure == "cancel" else YouTubeError) as error:
+        session.refresh(db, URL, progress=report, cancel=cancel)
+    if failure == "quota":
+        assert error.value.code == failure
+    assert events == [(0, None)] * 3 + [(51, 102), (101, 102)]
+    assert [route for route, _ in api.calls].count("videos") == (2 if failure == "cancel" else 3)
+    assert db.load_crate(URL) == previous
+    assert session.overlay(db.load_local_playlist(URL, as_record=True), {}).tracks == original.tracks
 
 
 def test_session_retention_and_user_decisions(setup, tmp_path):

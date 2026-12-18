@@ -5,9 +5,9 @@
 | **Status** | Accepted — describes shipped behavior |
 | **Version** | 1.3.0 |
 | **Owner** | Filip Białogrecki |
-| **Last updated** | 2026-12-04 |
+| **Last updated** | 2026-12-18 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->4670<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->4833<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -32,8 +32,8 @@ linked from §15, not copied.
 **Never read this file end to end** unless the task explicitly requires an
 exhaustive audit; it is several thousand lines long.
 
-1. First read only the header and section map: `Read(offset: 1, limit: 116)`,
-   or run `python3 scripts/spec_section_map.py --print-map`.
+1. Run `python3 scripts/spec_section_map.py --print-map` for the header and
+   complete section map. If reading manually, stop at the last row of the map.
 2. Read only the entries your task touches, with `offset`/`limit` taken from the
    **Lines** column.
 3. For a known endpoint, field, class, environment variable, function, table, or
@@ -47,74 +47,74 @@ text is never promoted into the map.
 <!-- BEGIN GENERATED SECTION MAP -->
 | § | Section | Lines |
 | --- | --- | --- |
-| 1 | Specification governance | 122–162 |
+| 1 | Specification governance | 122–160 |
 | 1.1 | ↳ Authority and scope | 124–141 |
-| 1.2 | ↳ Update contract | 142–162 |
-| 2 | Product purpose and execution modes | 163–218 |
-| 2.1 | ↳ Problem and product boundary | 165–185 |
-| 2.2 | ↳ Execution modes | 186–218 |
-| 3 | User-visible capabilities | 219–1904 |
-| 3.1 | ↳ Track collection | 221–253 |
-| 3.2 | ↳ Link classification and exports | 254–274 |
-| 3.3 | ↳ Track statuses | 275–304 |
-| 3.4 | ↳ Audio preview | 305–520 |
-| 3.5 | ↳ Downloads and local-file matching | 521–700 |
-| 3.6 | ↳ Store purchase assistance | 701–868 |
-| 3.7 | ↳ Local library, analysis and audio export | 869–1175 |
-| 3.8 | ↳ Qt Quick desktop | 1176–1904 |
-| 4 | System context and data flow | 1905–1951 |
-| 4.1 | ↳ Context diagram | 1907–1933 |
-| 4.2 | ↳ Collection-to-library flow | 1934–1951 |
-| 5 | Repository layout and component ownership | 1952–2046 |
-| 5.1 | ↳ Entry, orchestration, and models | 1954–1965 |
-| 5.2 | ↳ Network and external-system adapters | 1966–1999 |
-| 5.3 | ↳ Persistence, local media, and UI | 2000–2046 |
-| 6 | Runtime architecture and environments | 2047–2286 |
-| 6.1 | ↳ Runtime and dependencies | 2049–2077 |
-| 6.2 | ↳ Concurrency and lifecycle | 2078–2233 |
-| 6.3 | ↳ Local paths and environment variables | 2234–2286 |
-| 7 | Data model and persistence | 2287–2517 |
-| 7.1 | ↳ Domain objects and identity | 2289–2326 |
-| 7.2 | ↳ SQLite schema and invariants | 2327–2413 |
-| 7.3 | ↳ Crate persistence and deletion | 2414–2446 |
-| 7.4 | ↳ Configuration and credential stores | 2447–2517 |
-| 8 | Public interfaces and contracts | 2518–2680 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2520–2585 |
-| 8.2 | ↳ JSON and CSV summary input | 2586–2665 |
-| 8.3 | ↳ URL-opening contract | 2666–2680 |
-| 9 | Authentication and authorization | 2681–2774 |
-| 9.1 | ↳ SoundCloud authentication | 2683–2726 |
-| 9.2 | ↳ Gate action consent | 2727–2757 |
-| 9.3 | ↳ YouTube desktop authorization | 2758–2774 |
-| 10 | External integrations | 2775–3773 |
-| 10.1 | ↳ SoundCloud API and media | 2777–2853 |
-| 10.2 | ↳ Link hubs and download gates | 2854–3066 |
-| 10.2 · block | ↳ ↳ Hypeddit | 2868–2981 |
-| 10.2 · block | ↳ ↳ ToneDen | 2983–3047 |
-| 10.2 · block | ↳ ↳ Other resolvers | 3049–3058 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 3060–3066 |
-| 10.3 | ↳ Browsers and clipboard | 3067–3630 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3631–3732 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 3733–3773 |
-| 11 | Security requirements and threat model | 3774–4054 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3776–3794 |
-| 11.2 | ↳ Secret and personal-data handling | 3795–3813 |
-| 11.3 | ↳ File and mutation safety | 3814–3841 |
-| 11.4 | ↳ Browser-extension trust boundary | 3842–4054 |
-| 12 | Privacy, lifecycle, and retention | 4055–4188 |
-| 12.1 | ↳ Data stored locally | 4057–4115 |
-| 12.2 | ↳ Data sent to third parties | 4116–4165 |
-| 12.3 | ↳ User-controlled deletion | 4166–4188 |
-| 13 | Failure behavior and current limitations | 4189–4383 |
-| 13.1 | ↳ Error isolation and reporting | 4191–4218 |
-| 13.2 | ↳ Confirmed limitations | 4219–4383 |
-| 14 | Verification, CI, and release | 4384–4631 |
-| 14.1 | ↳ Offline and live test suites | 4386–4471 |
-| 14.2 | ↳ Continuous integration and publishing | 4472–4614 |
-| 14.3 | ↳ Specification-map verification | 4615–4631 |
-| 15 | References | 4632–4670 |
-| 15.1 | ↳ Primary implementation evidence | 4634–4655 |
-| 15.2 | ↳ User and historical documentation | 4656–4670 |
+| 1.2 | ↳ Update contract | 142–160 |
+| 2 | Product purpose and execution modes | 161–224 |
+| 2.1 | ↳ Problem and product boundary | 163–189 |
+| 2.2 | ↳ Execution modes | 190–224 |
+| 3 | User-visible capabilities | 225–2013 |
+| 3.1 | ↳ Track collection | 227–259 |
+| 3.2 | ↳ Link classification and exports | 260–280 |
+| 3.3 | ↳ Track statuses | 281–310 |
+| 3.4 | ↳ Audio preview | 311–533 |
+| 3.5 | ↳ Downloads and local-file matching | 534–713 |
+| 3.6 | ↳ Store purchase assistance | 714–893 |
+| 3.7 | ↳ Local library, analysis and audio export | 894–1224 |
+| 3.8 | ↳ Qt Quick desktop | 1225–2013 |
+| 4 | System context and data flow | 2014–2062 |
+| 4.1 | ↳ Context diagram | 2016–2043 |
+| 4.2 | ↳ Collection-to-library flow | 2044–2062 |
+| 5 | Repository layout and component ownership | 2063–2169 |
+| 5.1 | ↳ Entry, orchestration, and models | 2065–2080 |
+| 5.2 | ↳ Network and external-system adapters | 2081–2120 |
+| 5.3 | ↳ Persistence, local media, and UI | 2121–2169 |
+| 6 | Runtime architecture and environments | 2170–2409 |
+| 6.1 | ↳ Runtime and dependencies | 2172–2200 |
+| 6.2 | ↳ Concurrency and lifecycle | 2201–2356 |
+| 6.3 | ↳ Local paths and environment variables | 2357–2409 |
+| 7 | Data model and persistence | 2410–2640 |
+| 7.1 | ↳ Domain objects and identity | 2412–2449 |
+| 7.2 | ↳ SQLite schema and invariants | 2450–2536 |
+| 7.3 | ↳ Crate persistence and deletion | 2537–2569 |
+| 7.4 | ↳ Configuration and credential stores | 2570–2640 |
+| 8 | Public interfaces and contracts | 2641–2809 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2643–2708 |
+| 8.2 | ↳ JSON and CSV summary input | 2709–2794 |
+| 8.3 | ↳ URL-opening contract | 2795–2809 |
+| 9 | Authentication and authorization | 2810–2903 |
+| 9.1 | ↳ SoundCloud authentication | 2812–2855 |
+| 9.2 | ↳ Gate action consent | 2856–2886 |
+| 9.3 | ↳ YouTube desktop authorization | 2887–2903 |
+| 10 | External integrations | 2904–3906 |
+| 10.1 | ↳ SoundCloud API and media | 2906–2982 |
+| 10.2 | ↳ Link hubs and download gates | 2983–3195 |
+| 10.2 · block | ↳ ↳ Hypeddit | 2997–3110 |
+| 10.2 · block | ↳ ↳ ToneDen | 3112–3176 |
+| 10.2 · block | ↳ ↳ Other resolvers | 3178–3187 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 3189–3195 |
+| 10.3 | ↳ Browsers and clipboard | 3196–3759 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3760–3861 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 3862–3906 |
+| 11 | Security requirements and threat model | 3907–4187 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3909–3927 |
+| 11.2 | ↳ Secret and personal-data handling | 3928–3946 |
+| 11.3 | ↳ File and mutation safety | 3947–3974 |
+| 11.4 | ↳ Browser-extension trust boundary | 3975–4187 |
+| 12 | Privacy, lifecycle, and retention | 4188–4339 |
+| 12.1 | ↳ Data stored locally | 4190–4249 |
+| 12.2 | ↳ Data sent to third parties | 4250–4312 |
+| 12.3 | ↳ User-controlled deletion | 4313–4339 |
+| 13 | Failure behavior and current limitations | 4340–4534 |
+| 13.1 | ↳ Error isolation and reporting | 4342–4369 |
+| 13.2 | ↳ Confirmed limitations | 4370–4534 |
+| 14 | Verification, CI, and release | 4535–4782 |
+| 14.1 | ↳ Offline and live test suites | 4537–4622 |
+| 14.2 | ↳ Continuous integration and publishing | 4623–4765 |
+| 14.3 | ↳ Specification-map verification | 4766–4782 |
+| 15 | References | 4783–4833 |
+| 15.1 | ↳ Primary implementation evidence | 4785–4815 |
+| 15.2 | ↳ User and historical documentation | 4816–4833 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -153,10 +153,8 @@ python3 scripts/spec_section_map.py --check
 The generator owns only the generated map and explicitly marked line-count
 values. Hand-written content outside those regions is preserved.
 
-Refresh the map after every edit to this file: a stale map sends the next reader
-to the wrong lines. CI runs `--check` and fails on a stale map (§14.2). The
-generator does not maintain the `Read` limit in "How to read this file": set it
-to the last line of the map table whenever the map gains or loses rows.
+Refresh the map after every edit to this file so its line ranges stay accurate.
+CI runs `--check` and fails on a stale map (§14.2).
 
 ---
 
@@ -176,6 +174,12 @@ collection, and track links, extracts purchase and download destinations, and
 presents them as a local playlist. It avoids relying on the finite set of tracks
 rendered in a SoundCloud page by using SoundCloud API v2. Saved SoundCloud pages
 are not an input.
+
+The desktop also imports Spotify, TIDAL, YouTube and YouTube Music playlists
+from local CSV files. YouTube and YouTube Music links use the YouTube Data API
+with read-only browser authorization when configured (§3.8). Those four sources
+provide metadata. Playback, analysis and audio export for their tracks require a
+linked local file. The CLI's `dig` target remains a SoundCloud link.
 
 The application helps the user inspect, open, download, classify, audition, and
 remember tracks. Local music can be browsed, analyzed, collected into local
@@ -204,7 +208,9 @@ modes are implemented:
   (§10.3).
 - `python -m dj_digger` delegates to the same CLI entry point.
 - `dj-digger-gui`, installed with the `gui` extra, starts the independent
-  PySide6/Qt Quick desktop entry point, the only interactive UI. CLI startup does not import Qt.
+  PySide6/Qt Quick desktop. CLI startup does not import Qt.
+- The extension panel can control playback on SoundCloud while the desktop is
+  closed. It controls desktop playback when that source is active (§10.3).
 
 The desktop is a local process. Network, disk scan, download, playback preparation,
 cart, and batch browser work are process-local background workers rather than a
@@ -263,7 +269,7 @@ The canonical category order is `soundcloud`, `no-link`, `bandcamp`, `beatport`,
 `traxsource`, `junodownload`, `apple`, `shop`, `gate`, `smartlink`, `streaming`,
 and `others`. Matching uses URL scheme validation and domain boundaries. A free
 SoundCloud download is retained even when a store link exists. A track with no
-usable link receives a `no-link` record pointing to its SoundCloud page. A
+usable link receives a `no-link` record carrying its source permalink, if available. A
 `smartlink` (link hub: lnk.to, ffm.to, orcd.co, bfan.link and other `.link` domains,
 DistroKid, fanlink, li.sten.to, …) lists shops and streaming only: it is never a gate
 or a download route, and the desktop names it Hub.
@@ -490,9 +496,16 @@ If it changed, the backend closes the obsolete source and prepares that
 occurrence once more outside the lock, unless superseded. A second change
 cancels a direct play or makes that occurrence unavailable during a step.
 Changing the binding does not interrupt an already loaded file.
-A step skips failed source preparations once per occurrence
-in the requested direction, emitting `queueUnavailable` with key and source
-row number. It stops at the boundary without wrapping. A successful step while
+A step skips failed source preparations once per occurrence in the requested
+direction, emitting `queueUnavailable` with `key` and one-based source
+`position`. For consecutive non-SoundCloud occurrences without a current
+local or preview file the backend signals `playLoading` for the first,
+checks each binding without starting playback attempts and yields during
+the scan so Stop or replacement can supersede it. One or two such occurrences
+retain individual notices. For three or more, one `queueUnavailable` carries
+the first occurrence's `key` and `position` in traversal order and integer
+`count` including duplicates. A superseded scan emits no pending notice.
+A step stops at the boundary without wrapping. A successful step while
 the original view remains open emits `queueAdvanced` with the source, view
 generation and both occurrences' keys and source row numbers. Stop discards
 the queue. While a saved playlist occurrence is loaded and eligible for Skip,
@@ -863,6 +876,18 @@ job always uses one request per key with Bandcamp first and Beatport as fallback
 
 Cart results translate internal statuses into readable labels while preserving
 machine-readable status/reason codes. Unknown statuses remain explicitly unknown.
+The Cart results log and each section of the combined report reach the window as
+catalog templates (`lines`), so statuses, report phrases and the cart's identity,
+price and continuity stops read in the window's language: Store cart changed before
+Add or after the product check (nothing was added), Store product ID or identity
+changed before Add, Store price or currency changed before Add, and Store cart changed
+after Add (the track may be in the cart and is not added again automatically), as well
+as the revalidation, uncertain-after-Add and held-for-review reasons. Only that closed
+set of exact engine texts is translated; track labels and any other store or page
+reason stay literal values. The Store cart changed reasons, the product and cart
+revalidation and the uncertain-after-Add reason read as plain sentences with their
+outcome in English too. A stop raised before the Add click says nothing was added, and
+one after it says the track may be in the cart. Holds and retry boundaries are unchanged.
 The result table is sized to the batch and available height, with actions in a
 two-column grid; track labels and reasons are rendered as literal text.
 
@@ -1132,20 +1157,44 @@ preparation, temporary-original preservation, installation, database commit and
 cleanup. Installation uses platform-exclusive rename rather than overwriting
 foreign files. Symbolic/hard links and playback leases prevent replacement.
 Cancellation is cooperative during preparation and between files; commit settles
-without interruption. Startup recovery compares content hashes, completes or
+without interruption. On cooperative cancellation before the prepared checkpoint,
+the active exporter can discard its own verified output and close the replacement
+journal when staging is empty, without starting replacement. A cancelled
+or failed byte-for-byte copy can remove its partial write after checking the exclusively
+created file identity and hash of the bytes written. Unknown outputs or neighbours
+are preserved. Startup recovery compares content hashes, completes or
 restores unambiguous states and preserves ambiguous ones. Replacement checks
 the reviewed parent directory, refuses symlinks, reparse points and multiply
 linked files, and preserves the saved original when a different file occupies
 the old source path. New replacement journals identify the directory and both
-renamed files by device and inode. Older records retain path and hash checks.
+renamed files by device and inode. On rollback, a verified original can acquire a
+new ctime. Recovery reconciles its signature and matching analysis and local
+waveform without changing the media ID, links or manual metadata, including
+after a second interruption following restoration of the original name.
+Older hash-only records retain path and hash checks without rebinding signatures.
 Commit and recovery recheck both hashes before updating media and recheck
 file identities and signatures before removing the saved original. Successful replacement
-leaves no lasting backup. Directory fsync is used where supported; this is not a
+leaves no lasting backup. Before marking a replacement done, the exporter and
+recovery remove only a verified operation-specific scratch directory. A remaining
+staged output is removable on rollback only as its sole entry with the recorded
+identity, signature and SHA-256. Unverified contents (including output interrupted
+before the prepared checkpoint) stay on disk with a recovery diagnostic and an
+open journal. Legacy and caller-supplied staging paths are left alone. An
+interruption before journalling the directory can leave an empty directory.
+Directory fsync is used where supported; this is not a
 cross-filesystem transaction or guarantee against storage power loss. New-folder
 exports keep partial results and a complete report; `ctrl+u` resumes the most
 recent unfinished operation from the application's trusted SQLite journal. Copy exports store the
 reviewed plan once and checkpoint each file separately. Its SHA-256 is recorded before
-exclusive installation. Registration of the published copy and its completed checkpoint
+exclusive installation. After that checkpoint, cancellation leaves the verified
+staged copy resumable even without the source. New prepared records also identify
+the staging directory and file signature. Initial publication and resume check
+the staged hash and regular single-link file, and recheck the published output.
+Legacy checkpoints without identity use path and hash checks. Missing legacy
+staging files can be prepared again from the source. Copy cleanup removes only
+empty verified scratch directories and preserves other entries. A crash before
+the prepared checkpoint can leave untracked staging data.
+Registration of the published copy and its completed checkpoint
 share one transaction. Resume verifies existing outputs, retains conflicting files and
 requires the exact recorded export folder, including legacy UUID-named folders,
 to be present. Directory checks reject symlink and Windows reparse components.
@@ -1185,7 +1234,10 @@ level curve in `waveform.py`. Desktop bars share one vertical gradient from the
 first to the second resting colour of the colour pair chosen in Preferences → Colours,
 bottom to top of the panel; the unplayed layer
 draws it with reduced opacity (0.38 dark theme, 0.45 light theme), and a 2 px
-playhead in the foreground colour is placed at subpixel precision. While a track plays, a 25 ms backend tick sends a
+playhead in the foreground colour is placed at subpixel precision.
+When a loaded track is paused or has ended, the backend checks playback every
+500 ms. A confirmed start, including resume or automatic advance, wakes the
+ticker immediately, as does shutdown. While a track plays, a 25 ms backend tick sends a
 small audio snapshot and, when it differs from the last one sent, a `kicks` event (key, start, step, levels) containing the
 kick levels around the device position, including those decoded but not yet heard. The snapshot carries `heard`, the
 track time reaching the speaker (`Player.heard()`), `at`, the epoch time it was taken, and `seeks`, how many seeks
@@ -1383,12 +1435,22 @@ name (Import playlist from link…, Add folder…), lined up with the entries ab
 headers (PLAYLISTS, FOLDERS) read left-aligned right after their chevron, and playlist and folder counts use the caption size.
 Clicking a playlist or folder selects it without an outline; the 2 px accent outline marks the keyboard's row only once a key moves in the list.
 
-Playlist rows show an SVG icon with an accessible name (a list with a note for local playlists, a cloud for SoundCloud ones), the
-title and the number of active tracks (§7.2); a playlist still importing shows a spinner and no count. Arrows move through the
-list and Enter opens the current playlist, as a click does. The playlist menu acts on that playlist: Open, Refresh (SoundCloud
-playlists: shows the playlist and imports it again), Rename… (a SoundCloud playlist keeps the new title over SoundCloud's on
-refresh, §7.3), Restore removed tracks, Duplicate… (local playlists: a new local playlist with the same active ordered members), Export audio… (local playlists:
-the audio export of §3.7 for its active local file members; disabled while an operation runs or when no local file members are present), Sync with SoundCloud… (owned SoundCloud playlists, §10.3) and Delete playlist…. Drag a single row sideways, or drag any row in a selection, onto a sidebar playlist to add the tracks in displayed order. A vertical drag from an unselected row selects a range. Drag and Send to use the same local save and optional SoundCloud sync. Dated recommendation snapshots are read-only.
+Each playlist row shows its source icon with an accessible name, its title and
+its active track count (§7.2). Local playlists use a list with a note. Pending
+SoundCloud imports show a spinner in place of the count. Arrows move through the
+list, and Enter or a click opens the current playlist. The menu acts on that
+playlist. Refresh reads a SoundCloud collection again, refreshes a YouTube API
+playlist in an authorized session, or asks for a replacement file for a CSV
+playlist. Local playlists and dated snapshots have no Refresh entry. Rename
+preserves identity and a custom title survives refresh. The menu also offers
+restore and deletion where applicable. Local playlists can be duplicated in
+active member order and their local files exported when idle (§3.7). Owned
+SoundCloud sets offer Sync with SoundCloud (§10.3).
+
+Drag a single row sideways, or drag any row in a selection, onto a sidebar
+playlist to add the tracks in displayed order. A vertical drag from an unselected
+row selects a range. Drag and Send to use the same local save and optional
+SoundCloud sync. Dated recommendation snapshots are read-only.
 
 At interactive startup the desktop shows the saved sidebar and can open its cached playlists immediately.
 Once ready, it silently checks linked SoundCloud playlists, including saved private share links.
@@ -1421,7 +1483,7 @@ for every store: the store's 16 px mark (the SoundCloud, Bandcamp, Beatport, Tra
 on their brand colour, a J on Juno Download's tile, a download icon for a gate, a play icon for Streaming and a link icon for
 Shop, Hub and Others) before its name, with download gates in the warning colour; a gate badge names its site (Hypeddit, ToneDen, GateRush, …, or Gate for a site without a name) and every other category reads by its display name (SoundCloud, Bandcamp, Beatport, Traxsource, Juno Download, Apple Music, Shop, Hub, Streaming, Others, No link; one table in `gui/model.py`, the generic words translated, store and site names not), and the store filter's rows and counts name and mark them the same way; `no-link` leaves the cell empty. A Hub (`smartlink`) badge shows only on a row with no shop, gate or SoundCloud download; beside one it is left out of the cell, the store count and the store filter alike. Outside local views a
 folder icon (tooltip “Found in your local files”, or “A file you linked” for a manual link) before the name marks a track with a local file; the
-loaded track's row has an accent tint and a 3 px accent bar at its left edge (fainter tint and a muted bar while paused) and a play or pause icon in a fixed 18 px slot before the name, so the name never shifts or changes weight. A press selects (Ctrl toggles, Shift selects the range from the anchor to the row and replaces the selection, Ctrl+Shift adds that range); dragging across rows selects the range and scrolls a row per move past the top or bottom edge; a plain press on an already selected row waits for the release. The anchor and the keyboard row are track keys, so sorting or filtering never moves them to another track; the keyboard row also keeps its source row number, so it stays on the copy of a repeated track it was put on. Selection is by track, like statuses and Remove, so every copy of a selected track shows selected. Play starts the first selected track on the keyboard row's copy when that copy is of it, and sends the visible order with every row's source number (§3.4). After a successful queue step (`queueAdvanced` of the open view's generation and source), the selection moves to the new occurrence only when it was exactly the finished occurrence (its track alone, the keyboard row on that copy), nothing changed it since the step began loading, and the new row is visible; then the anchor and keyboard row move with it and the list scrolls to it only if the finished row was in sight. Filters, sorting and the open view never change. Each `queueUnavailable` shows an info toast naming the artist and title when that row is in the open view, otherwise a generic one. Without a visible anchor (after Select all, a filter or in a new view) a range starts at the keyboard row. Up/Down, Home/End and Page Up/Down (by the rows that fit) move the keyboard row, with Shift extending and Ctrl+Shift adding; with no keyboard row, Down starts at the first row and Up at the last. Rows are 28 px; View → Compact rows switches to 24 px rows and persists. BPM and key chips are 20 px high (18 px compact). A double click always plays. In local views F2 edits the name in place, and a second, slow click on the only selected artist or name edits it once the double-click interval has passed:
+loaded track's row has an accent tint and a 3 px accent bar at its left edge (fainter tint and a muted bar while paused) and a play or pause icon in a fixed 18 px slot before the name, so the name never shifts or changes weight. A press selects (Ctrl toggles, Shift selects the range from the anchor to the row and replaces the selection, Ctrl+Shift adds that range); dragging across rows selects the range and scrolls a row per move past the top or bottom edge; a plain press on an already selected row waits for the release. The anchor and the keyboard row are track keys, so sorting or filtering never moves them to another track; the keyboard row also keeps its source row number, so it stays on the copy of a repeated track it was put on. Selection is by track, like statuses and Remove, so every copy of a selected track shows selected. Play starts the first selected track on the keyboard row's copy when that copy is of it, and sends the visible order with every row's source number (§3.4). After a successful queue step (`queueAdvanced` of the open view's generation and source), the selection moves to the new occurrence only when it was exactly the finished occurrence (its track alone, the keyboard row on that copy), nothing changed it since the step began loading, and the new row is visible; then the anchor and keyboard row move with it and the list scrolls to it only if the finished row was in sight. Filters, sorting and the open view never change. A `queueUnavailable` for one occurrence shows an info toast naming the artist and title when that row is in the open view, otherwise a generic one. A grouped one (with `count`, §3.4) shows a single info toast with only that number, in the language's plural form and grouped like the window's other counts, whatever view is open and in either direction. Without a visible anchor (after Select all, a filter or in a new view) a range starts at the keyboard row. Up/Down, Home/End and Page Up/Down (by the rows that fit) move the keyboard row, with Shift extending and Ctrl+Shift adding; with no keyboard row, Down starts at the first row and Up at the last. Rows are 28 px; View → Compact rows switches to 24 px rows and persists. BPM and key chips are 20 px high (18 px compact). A double click always plays. In local views F2 edits the name in place, and a second, slow click on the only selected artist or name edits it once the double-click interval has passed:
 Enter or leaving the field saves, Esc cancels and no shortcut fires while typing; a new name renames the file
 (see §3.7) and re-reads the artist from it, and an empty artist goes back to the tag or the file name. Selection changes repaint only the rows that flipped. The keyboard row carries one accent outline around the whole row. A
 continuous progress fill spans the full row background while downloading, with
@@ -1473,7 +1535,15 @@ while cancelling it stays in place, focused and inert, reading “Cancelling…�
 the table takes it.
 Below 900 px of status bar an operation also hides the track counts and narrows the bar to 96 px; the operation's words
 give way first, then its counts. An error banner does not turn the running operation's words red.
-Without a busy snapshot the bar keeps the busy indicator and the import stage text. Import playlist from link asks to paste a link to a SoundCloud playlist and re-opens with an error until the text is a soundcloud.com link. The import is listed at the top of the playlist sidebar at once, with a spinner and the link as its name until SoundCloud reports the title, and cannot be opened from there; the table opens on it and fills batch by batch in playlist order. These provisional rows are not saved: when the import succeeds they are replaced by the saved playlist, and when it fails, is cancelled or finds nothing the view is withdrawn and the sidebar entry disappears. Refresh keeps the current rows until the new ones are saved. Library holds source import, opening recent items, refresh, scanning, export recovery and Quit.
+Without a busy snapshot the bar keeps the busy indicator and import stage text.
+Import playlist from link routes the input by service as described below under
+`import_csv` and `import_youtube`. During a new SoundCloud import, a pending
+entry at the top of the sidebar shows the link until the title arrives. It
+cannot be opened from there. The table fills in playlist order as batches arrive.
+Only a completed playlist replaces these provisional rows. Failure, cancellation
+or an empty result withdraws the provisional view and sidebar entry. Refresh
+keeps the previous rows until the new ones are saved. Library groups source
+imports, recent items, refresh, scanning, export recovery and Quit.
 The playlist sidebar supports Ctrl/Cmd toggling and Shift range selection in visible
 order. Delete lists the chosen saved playlists in one confirmation and removes their
 local records, aliases and memberships atomically. An open view closes only when its
@@ -1537,7 +1607,8 @@ nothing else. Copying
 busy indicator and operation progress carry accessible names and descriptions (the bar is named by the operation and
 described by its counts; Cancel is named “Cancel: <operation>”).
 
-The row menu includes Play, Send to, Open track in SoundCloud (one recognized track permalink), Find in
+The row menu includes Play, Send to, Open track in SoundCloud (one recognized
+track permalink) or Open in the selected provider (one validated track URL), Find in
 (Beatport, Bandcamp, YouTube, YouTube Music or Spotify), Open saved link, copy and reset status.
 Find in opens an encoded artist/title search in the configured browser, including for local files. Neither lookup
 changes track status. File actions include Reveal, BPM/key editing and audio export. Store carts are available
@@ -1545,8 +1616,15 @@ for remote tracks. Removal from a playlist and deletion of files in a folder are
 Removal has one entry (menu, toolbar, `X` and Delete) and one confirmation: it always removes here and, in a
 SoundCloud set the signed-in account owns, also on SoundCloud for the tracks its last server list holds (§10.3);
 the confirmation says "Also removed on SoundCloud" or, for every other playlist, "Removed only in DJ Digger".
-Send to lists Create playlist from selection… first, then saved sidebar playlists under two headings, SoundCloud (owned or owner-unverified sets) and DJ Digger (the rest, including imports with no recorded owner); names elide at the menu's 360 px width. Dated snapshots are disabled. Local additions to an imported playlist follow its provider tracks, survive refresh, and appear only once if also returned by SoundCloud.
-New playlists accept mixed local and SoundCloud tracks and have distinct identities even with equal titles.
+Send to lists Create playlist from selection… first, then saved sidebar playlists
+under SoundCloud (owned or owner-unverified sets) and DJ Digger (the rest).
+Names elide at the menu's 360 px width. Pending imports are excluded and dated
+snapshots are disabled. Local additions follow provider tracks, survive refresh
+and appear only once if also returned by SoundCloud. Local playlists can mix
+files and tracks from different providers. Equal titles still identify separate
+playlists. Creating a SoundCloud set from a selection requires every member to
+qualify. Adding to an existing set saves the selection locally first and only
+eligible SoundCloud members can go to SoundCloud (§10.3).
 The displayed selection order is captured when Send to is invoked. Existing entries are skipped in a transaction
 and previously removed entries can be restored. Local playlist deletion preserves media and global statuses. A right
 click below the last row keeps the selection. A right click while a name is edited in place saves
@@ -1623,7 +1701,9 @@ connected) and its state: SoundCloud with Not signed in or Signed in as <name> a
 button, and Browser with the extension state below and Disconnect… while one is connected, then Connect browser… (quiet
 Connect another browser… once one is connected). A long signed-in account name wraps beside its button. Gates and carts ends with
 "Track version to add to the cart", Extended Mix (default) or Original Mix, saved as
-`cart_version` (§3.6, §7.4); a value outside those two is rejected with that label. Most
+`cart_version` (§3.6, §7.4); a value outside those two is rejected with that label. It is followed by
+"Search Beatport and Bandcamp after an import": Ask each time (default), Always or Never, saved as
+`store_search` (§7.4); any other value is rejected with that label. Most
 fields carry a one-line plain-language hint. Its Browser automation note (the row's value names it) is read inside the Browser connection row rather than as a row of its own, the state
 of the extension: browser name and extension version with "connected", "missing
 site access", "out of date: reload it", or "not connected". A saved Open links in browser
@@ -1807,7 +1887,7 @@ question returns with an error and the box focused. The agreement is asked at ev
 stored. YouTube privacy notice… in the Library menu (available while busy, signing in or connected) and
 Privacy notice in the table banner show the same notice read-only, with Close only, so reading it can
 never connect. A connection never re-imports by itself, it offers Import or Refresh for the pending list.
-Disconnect YouTube sits in the Library menu and Preferences → Connections. Sidebar items show a 21 px monochrome
+Disconnect YouTube sits in the Library menu and Preferences → Accounts. Sidebar items show a 21 px monochrome
 service mark (TIDAL with its name) whose name is the tooltip and accessible name; a YouTube API view shows
 an attribution banner, a Channel column and a YouTube mark beside each video title. Open in <service>
 opens the one current track's page at its service, also in a mixed playlist; copying, store and cart
@@ -1830,6 +1910,35 @@ An intervening playlist write or decision invalidates a stale choice.
 rechecks automatic matches against the current metadata. Store categories
 feed the regular filters, opening and cart requests. Blocked or unverified
 searches leave direct manual search available for permitted sources.
+
+The window shows `storeOffer` as a banner above the table, never as a dialog, so
+it cannot cover an import's own questions: the Beatport and Bandcamp marks, "Look
+up N tracks without a store link…", Search stores (primary) and Not now, which
+sends nothing. Offers and results for another view are dropped and a new view
+clears them. The track menu, which is also More actions, has Find in stores
+(enabled while a selected row has `storeSearch`; otherwise it names why: YouTube
+titles stay in DJ Digger, or no title to look up) and, for rows with `storeSaved`,
+Store results…; the manual Find in submenu stays. `storeResults` replaces the
+banner's text with how the search went (found, to choose, not found, not checked),
+Resume when a token is offered, Connect browser… for `missing`, and Review….
+`busy` keeps the shown results, a waiting choice and an offer or Resume token with a
+notice; `stale`, `blocked` and `empty` are notices. A refused decision reloads the saved results once with `store_review`,
+whose results open the review directly. The review dialog lists one row per track
+and store in a virtualised list, rows to choose first, then blocked and unverified,
+then found, not found and rejected. Each row shows the store mark, artist and title,
+its state and what it means, and for every candidate a cover, title with version,
+artist, ISRC and length (– when unknown). This one and None of these decide a row to
+choose; Not this track rejects a found match; Forget result removes a saved one;
+Find in <store> opens that store's own search for unchecked, not found and rejected
+rows; Search again runs Find in stores for that track. A decided row reads Saved or
+Forgotten and keeps only Search again. Up and Down (Page, Home and End) move between
+rows and Tab goes through the current row's buttons only. All metadata is plain
+text, nothing in the dialog adds to a cart, and its note says Add to store carts
+checks the product, price and cart again. Covers are asked for by result token and
+candidate index (`store_cover`) only while the review is open and their row exists,
+at most three in flight; the worker answers every request, empty for an unknown token, a missing
+cover or a refused picture. QML receives only a worker-made `data:image/png` URL,
+kept for the shown results (at most 120) and dropped with them.
 
 Sidebar items and views expose provider, csv, youtubeApi and refreshable. Rows
 expose provider, youtubeApi, openable and file capabilities. `open_provider`
@@ -1912,7 +2021,8 @@ flowchart LR
     ROOT[ApplicationServices: lazy composition] --> SERVICES[Collection / download / library / account / purchase services]
     CLI --> SERVICES
     CLI --> OPS[OperationCoordinator: admission and cancellation]
-    SERVICES --> ADAPTERS[SoundCloud / gates / Bandcamp / Soundiiz adapters]
+    SERVICES --> ADAPTERS[SoundCloud / YouTube / gates / stores / Soundiiz adapters]
+    CSV[Local playlist CSV] --> SERVICES
     ADAPTERS --> EXTERNAL[Third-party APIs and pages]
     SERVICES --> STATE[TrackState and crate repositories]
     STATE --> DB[(SQLite: one owning thread)]
@@ -1921,31 +2031,32 @@ flowchart LR
     SERVICES --> BROWSER[System browser handoff]
     SERVICES --> LINK[webext.link: private local socket]
     LINK --> HOST[dj-digger-host relay, started by the browser]
-    HOST --> EXT[Extension in the user's browser: allowlist, own tabs]
+    HOST --> EXT[Extension in the user's browser]
     EXT --> EXTERNAL
+    EXT <--> SC[Eligible SoundCloud player tabs]
     CLI --> AUDIO[Playback service and audio engine]
     AUDIO --> ADAPTERS
 ```
 
-All durable application state is local. SoundCloud, gate providers,
-stores, and link destinations are third-party systems. No application data is
-synchronized to a repository-owned backend.
+The library and preferences are local. Account actions affect the corresponding
+third-party services. DJ Digger has no repository-operated synchronization server.
 
 ### 4.2 Collection-to-library flow
 
-`cli.handle_dig()` and `DiggingController` obtain the same `CollectionService`
-from `ApplicationServices`. Its read/persist flow collects and commits completed
-collections before delivering the result to either front end.
-The target becomes a `Crate`, link hubs may enrich or replace wrapper links, and
-the collection repository persists the current track representation. Active
-tracks are categorized only after loading, allowing improved classification code
-to affect crates stored by earlier versions.
+For SoundCloud, `cli.handle_dig()` and `Backend.action_dig()` use
+`ApplicationServices.collection`. The target becomes a `Crate` and link hubs
+can enrich or replace wrapper links. The desktop can show provisional batches
+before the collection is committed. CSV and YouTube API imports have separate
+validation and storage paths (§§3.8 and 8.2). Session metadata from YouTube is
+kept in memory under the retention rules in §10.5.
 
-In the desktop, rows group all records with the same `Track.key`. Rendering and
-filters consume rows; rendering reads committed status/provenance mirrors,
-without per-row SQLite queries. Services commit completed effects before the
-controllers apply keyed updates to the current view. Stream URLs are fetched at
-playback time and are not stored in the crate record.
+`Backend.publish()` applies stored product decisions and builds one row per
+active occurrence in source order. Each row carries that occurrence's position,
+track and categorized links. Duplicate keys can therefore have separate queue
+positions while sharing status within a playlist. Opening a flat link
+summary groups records by `Track.key` into one row per key. Rendering and
+filters use committed state without per-row SQLite queries. Stream URLs are
+resolved for playback separately from saved playlist data.
 
 ---
 
@@ -1957,6 +2068,10 @@ playback time and are not stored in the crate record.
   export/open flows, authentication commands, and process exit codes.
 - `dj_digger/services/collection.py` owns SoundCloud target validation, progress
   stages, partial-track reporting, and concurrent link-hub expansion.
+- `services/playlist_csv.py` handles provider CSV imports and recovery choices.
+  `services/youtube.py` and `services/youtube_auth.py` handle YouTube reads,
+  session data and authorization. `gui/provider_imports.py` coordinates those
+  imports with the active desktop view.
 - `dj_digger/models.py` owns `Track`, `Crate`, and `LinkRecord`, the vocabulary
   shared across collection, classification, persistence, playback, and UI; it
   also defines the pure track-status vocabulary.
@@ -1984,7 +2099,7 @@ playback time and are not stored in the crate record.
   is the MV3 extension shipped as package data: `manifest.json`,
   `allowlist.json` (the single source of hosts and forbidden paths),
   `background.js` (dispatcher and trust boundary), `dom.js` (locator engine),
-  `soundcloud.js` (the "Import to DJ digger" content script on soundcloud.com),
+  `soundcloud.js` (SoundCloud import, quick add and tab playback controls),
   `popup.*` (the toolbar panel), `welcome.*` (status, host permissions and links),
   `_locales/` (both pages' words) and `selftest.*` (manual `dom.js`
   check). `auth.py`, `gates/browser.py`, `services/purchases.py` and
@@ -1996,11 +2111,18 @@ playback time and are not stored in the crate record.
   completion, the lazy background session of `CartBrowserSession`, and Soundiiz handoff. `cart_models.py`, `store_urls.py`,
   `store_match.py` and `store_parse.py` retain store data, URL checks, matching
   and HTML parsing. `beatport_playlist.py` owns Soundiiz metadata and transport.
+- `stores/search.py` reads search results and validates product and cover URLs.
+  `services/store_search.py` coordinates read-only lookups and decisions.
+  `gui/store_search.py` binds a review to a view and guards stale replies.
+  Cart mutations remain with `services/purchases.py`.
+- `services/unshare.py` handles SoundCloud repost reads, selection and removal.
+  `gui/unshare.py` checks the operation, view and consent for a review.
 
 ### 5.3 Persistence, local media, and UI
 
-- `db.py` owns the single-thread SQLite connection and short transactions;
-  `schema.py` recognizes and registers the 1.0 schema. `state.py` owns atomic
+- `db.py` owns the single-thread SQLite connection and short transactions.
+  `schema.py` recognizes supported schemas, backs up the committed database
+  before migration and verifies the result (§7.2). `state.py` owns atomic
   status/provenance and committed caches. `crate_models.py` owns pure crate
   values/serialization; `services/library.py` owns interactive listing/loading/reset/deletion; `scanner.py` owns local media indexing and matching.
 - `services/runtime.py` is the lazy application composition root; its
@@ -2033,7 +2155,8 @@ playback time and are not stored in the crate record.
   sources and the cached envelope; `analysis.py` owns BPM/key analysis and
   key-name parsing (`key_names`). Stream resolution
   and prepared media live in `services/playback.py`, independently of table rows.
-  Playback and prefetch share source preparation in the playback controller.
+  `gui/backend.py` captures the play queue, validates each Skip command against
+  the current occurrence and shares source preparation with prefetch.
   The engine imports neither Rich nor Qt.
 - `rows.py` and `playlist.py` own shared row values and pure playlist operations.
   `gui/backend.py` orchestrates desktop services; `gui/bridge.py` owns the Qt
@@ -2600,6 +2723,12 @@ first physical line (LF, CRLF or CR), reading up to 1,024 characters for it.
 It reads regular `.csv` files in UTF-8 with optional BOM, comma, semicolon or tab
 delimiters and quoted multiline fields. Limits are 8 MiB, 20,000 nonblank link
 records and 4,096 characters per decoded cell. Repeated rows retain file order.
+CSV export applies the same limits before replacement, counting original cells
+before prefixing and total UTF-8 bytes after quoting and prefixing, including
+the header and line endings. Exceeding a limit raises `ValueError("summary_csv_limit")`
+and preserves the previous file. These limits do not apply to JSON. The CLI reports this
+code as a fixed English message naming the three limits, stating that no CSV file was
+written or replaced and suggesting `--export json` with a `.json` filename. It returns 2.
 The writer quotes all fields and prefixes formula-like text and leading
 apostrophes with a single apostrophe. Only the extended schema removes that
 prefix. This reduces formula injection risk on initial spreadsheet import.
@@ -3744,10 +3873,14 @@ With §9.3 authorization, the service reads public and unlisted metadata via
 Data API v3 playlists.list, playlistItems.list (up to 100 pages of 50) and
 videos.list (50 unique IDs per batch). It checks counts, positions, membership
 IDs, video privacy and upload statuses before saving. It preserves duplicates
-and counts private or unavailable videos per occurrence. Invalid pages,
-cancellation, conflicts, quota and connection errors leave the saved reference
-unchanged. Music excludes descriptions from the requested fields. YouTube
-retains only validated shop URLs from descriptions and does not fetch them.
+and counts private or unavailable videos per occurrence. Import and refresh
+report `progress(0, None)` while reading playlist pages and `progress(0, 0)`
+for an empty playlist. After each validated videos.list batch,
+`progress(done, total)` counts resolved playlist positions,
+including duplicates and unavailable videos, against the verified item count.
+Invalid pages, cancellation, conflicts, quota and connection errors leave
+the saved reference unchanged. Music excludes descriptions from the requested
+fields. YouTube retains only validated shop URLs from descriptions and does not fetch them.
 The display values are the original video title and channel, with a source
 link. API data requires YouTube attribution. The adapter sends no data to
 third-party stores. Summary exports reject API tracks.
@@ -4109,11 +4242,22 @@ folder from the desktop.
 Store search absence and explicit rejections suppress automatic lookup
 for 30 days. Expired decisions are ignored until replaced or removed.
 There is no general expiry or automatic retention period for the database,
-configuration, credentials, downloads, or cache. Crate deletion
-removes only that crate row. Missing scanned files remove cache/provenance records
+configuration, credentials, downloads, or cache. Deleting a playlist keeps
+separate track decisions and file bindings (§12.3). The YouTube session expires
+within one hour (§10.5). Missing scanned files remove cache/provenance records
 as described in §3.5.
 
 ### 12.2 Data sent to third parties
+
+Connecting YouTube uses Google's browser sign-in and token exchange (§9.3).
+Playlist reads send the access token and relevant playlist and video identifiers
+to the YouTube Data API (§10.5). Disconnect requests revocation once. Importing
+a local provider CSV requires no connection to that provider.
+
+SoundCloud repost review reads the account and repost list. An approved removal
+sends the corresponding track URN to SoundCloud (§10.1). Repost snapshots and
+the selection stay in memory for the operation. The extension receives progress
+without the list or account identity.
 
 SoundCloud receives public collection/media requests (including the artwork of a
 played track from its CDN) and, when configured, the OAuth token for authenticated API calls. Link hubs, gates, stores, and download
@@ -4128,7 +4272,10 @@ For result review, the desktop can fetch individual covers directly from
 `stores.search.artwork_bytes` rechecks each URL before a single anonymous
 GET without redirects, cookies or account credentials. It accepts only
 uncompressed HTTP bodies up to 1 MiB with matching JPEG, PNG or WebP
-media type and signature. Image bytes stay in memory.
+media type and signature. Image bytes stay in memory. The desktop reads the
+picture's header first and decodes only a JPEG, PNG or WebP of at most 4096 px a
+side, once. It draws the centre square straight into a 96 px PNG, so however long or
+narrow the picture, nothing larger than the decoded picture is made, and never writes it to disk.
 Store sites receive navigation from the user's own signed-in browser session and
 add-to-cart actions for matched Bandcamp and Beatport products (§10.4).
 Gate providers see the browser's accounts
@@ -4165,13 +4312,17 @@ disables environment-provided proxies and netrc credentials for these requests.
 
 ### 12.3 User-controlled deletion
 
-`auth logout` deletes the saved SoundCloud keyring entry and `auth.json`; crate deletion removes a
-crate row. Deleting a provider CSV list with skips retains its source UUID
+`auth logout` deletes the saved SoundCloud keyring entry and `auth.json`.
+A keyring or file deletion error is reported and signing out can be retried.
+An active `SOUNDCLOUD_OAUTH_TOKEN` takes precedence and is reported separately.
+
+Deleting a playlist removes its crate row. Deleting a YouTube API playlist
+also clears its session overlay. A provider CSV list with skips retains its source UUID
 and a SHA-256 digest of the provider and ordered input keys, including locally
 removed rows and excluding local additions. No path, title or additional track
 metadata is retained in the recovery table. Restoring that scope or clearing
-its last skip removes the recovery entry. A keyring or file deletion error is reported and signing out can be retried.
-An active `SOUNDCLOUD_OAUTH_TOKEN` takes precedence and is reported separately.
+its last skip removes the recovery entry.
+
 `dj-digger browser unregister` (and Disconnect browsers in the desktop)
 removes the host manifests and registry keys; the extension is removed by the user
 in the browser. A `spotify.json` left by a release before 1.0, and the
@@ -4651,7 +4802,16 @@ markers, unowned named blocks, or absent numbered headings are explicit errors.
   `dj_digger/local_audio.py`, `dj_digger/media.py`, `dj_digger/waveform.py`,
   `dj_digger/analysis.py`, `dj_digger/services/playback.py`,
   `dj_digger/gui/`.
-- Verification and release: `tests/`, `pyproject.toml`, `.github/workflows/`.
+- Provider identity, migration and import checks include
+  `tests/test_provider_identity.py`, `tests/test_playlist_skips.py`,
+  `tests/test_playlist_csv.py`, `tests/test_links.py`,
+  `tests/test_youtube.py` and `tests/test_gui_imports.py`.
+- Media and integration checks include `tests/test_gui_owned.py`,
+  `tests/test_gui_analysis.py`, `tests/test_gui_export_backend.py`,
+  `tests/test_backend_remote.py`, `tests/test_webext_popup_chromium.py`,
+  `tests/test_unshare.py` and `tests/test_store_search.py`.
+- Test configuration and release workflows live in `pyproject.toml` and
+  `.github/workflows/`.
 
 ### 15.2 User and historical documentation
 
@@ -4659,9 +4819,12 @@ markers, unowned named blocks, or absent numbered headings are explicit errors.
 `docs/installation.md` covers installer-based desktop setup on Windows and macOS and the
 script-based setup on Linux. `docs/workflows.md` covers everyday desktop and browser
 workflows. `docs/site-deployment.md` is the website's deployment runbook.
-`CHANGELOG.md` records released changes. `PRIVACY.md` is the browser extension's
-privacy policy; `CHROMEWEBSTORE.md` holds the store listing texts and
-`docs/store/PUBLISHING-pl.md` the store publishing runbook (Polish). `docs/architecture.md` explains component ownership;
+`CHANGELOG.md` records changes by release. `PRIVACY.md` describes desktop and
+extension data handling, including YouTube authorization and retention.
+`CHROMEWEBSTORE.md` holds the store listing texts and
+`docs/store/PUBLISHING-pl.md` the store publishing runbook (Polish).
+`docs/gui-e2e-checklist-pl.md` covers manual checks in Polish.
+`docs/architecture.md` explains component ownership.
 `docs/refactor/verification.md` and `docs/refactor/review.md` record executed
 checks and review findings, including unverified CI environments.
 `docs/graph-notes.md` documents limitations and useful

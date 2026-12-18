@@ -146,6 +146,7 @@ class Backend(ProviderImports, StoreSearch):
         self.playlist_sync_lock = asyncio.Lock()
         self.mark_lock = asyncio.Lock()
         self.player_lock = asyncio.Lock()
+        self.ticker_wake = asyncio.Event()
         self.waveform_lock = asyncio.Lock()
         self.waveform_cancel = threading.Event()
         # Seeks arriving faster than the decoder can honor them collapse into the latest.
@@ -2283,7 +2284,7 @@ class Backend(ProviderImports, StoreSearch):
         config = self.services.config
         shown_pins = list(config.pinned_directories)
         pin_text = '\n'.join(shown_pins)
-        from ..config import CART_VERSIONS, LOG_LEVELS, is_real_email
+        from ..config import CART_VERSIONS, LOG_LEVELS, STORE_SEARCH_MODES, is_real_email
         connection_actions = ('login', 'logout', 'connect_browser', 'disconnect_browsers')
         presentation_names = {'language', 'theme', 'colors', 'keyNotation', 'vinyl', 'animations', 'previewThirty'}
         appearance = [item for item in values.get('appearance', []) if item['name'] in presentation_names]
@@ -2301,6 +2302,8 @@ class Backend(ProviderImports, StoreSearch):
             answer['analysis_bpm_min'], answer['analysis_bpm_max'] = bpm_bounds(answer)
             if 'cart_version' in answer and answer['cart_version'] not in CART_VERSIONS:
                 raise FieldError('Track version to add to the cart', 'cart_version')
+            if 'store_search' in answer and answer['store_search'] not in STORE_SEARCH_MODES:
+                raise FieldError('Search Beatport and Bandcamp after an import', 'store_search')
             if answer['user_email'] and not is_real_email(answer['user_email']):
                 raise FieldError('Enter a valid email', 'user_email')
             if not answer['download_directory'].strip():
@@ -2365,6 +2368,10 @@ class Backend(ProviderImports, StoreSearch):
             field('cart_version', 'Track version to add to the cart', config.cart_version, 'choice',
                   [['extended', 'Extended Mix'], ['original', 'Original Mix']],
                   hint='Used when a track names no version and its release has both an Original Mix and an Extended Mix.'),
+            field('store_search', 'Search Beatport and Bandcamp after an import', config.store_search, 'choice',
+                  [['ask', 'Ask each time'], ['always', 'Always'], ['never', 'Never']],
+                  hint='Looks up tracks without a store link in your browser, read only. Nothing is added to a cart. '
+                       'Find in stores in the track menu searches at any time.'),
             # One path per line underneath, shown as a list with Add folder… and a remove button per row.
             section('section_folders', 'Library folders', collapsed=True),
             field('scan_directories', 'Scan folders', '\n'.join(config.scan_directories), 'folders',
@@ -2622,6 +2629,7 @@ class Backend(ProviderImports, StoreSearch):
         return True
 
     def confirm_start(self):
+        self.ticker_wake.set()
         # Distinguish even consecutive starts in the same millisecond.
         self.started_at = max(self.started_at + 1, time.time_ns() // 1_000_000)
 
@@ -2798,6 +2806,32 @@ class Backend(ProviderImports, StoreSearch):
             return
         await self.start_queue(queue)
 
+    async def skip_metadata_gap(self, queue, direction, generation):
+        # Only metadata with no possible stream or current file can bypass preparation.
+        if self.prepared:
+            stale, self.prepared = self.prepared, None
+            await self.io(stale.close)
+        notices = []
+        count = 0
+        while queue and generation == self.play_generation and not self.closing:
+            position, track = queue.current
+            if track.provider == 'soundcloud' or self.playable(track).local_path:
+                break
+            if count < 2:
+                notices.append(dict(key=track.key, position=position))
+            count += 1
+            queue = queue.step(direction)
+            # A timer also gives other threads time to submit Stop or replacement.
+            if count == 3 or count % 256 == 0:
+                await asyncio.sleep(.001)
+        if generation == self.play_generation and not self.closing:
+            if count >= 3:
+                self.send('queueUnavailable', dict(notices[0], count=count))
+            else:
+                for notice in notices:
+                    self.send('queueUnavailable', notice)
+        return queue
+
     async def start_queue(self, queue, direction=0, *, stop_at_end=False):
         self.play_generation += 1
         generation = self.play_generation
@@ -2809,9 +2843,13 @@ class Backend(ProviderImports, StoreSearch):
         try:
             while queue and generation == self.play_generation and not self.closing:
                 position, original = queue.current
-                track = self.playable(deepcopy(original))
+                track = self.playable(original)
                 self.send('playLoading', {'key': track.key})
                 self.publish_media()
+                if direction and track.provider != 'soundcloud' and not track.local_path:
+                    queue = await self.skip_metadata_gap(queue, direction, generation)
+                    continue
+                track = deepcopy(track)
                 source = 'local' if track.local_path else 'soundcloud'
                 attempt = self.playback_requested(source)
                 prepared, self.prepared = self.prepared, None
@@ -3208,6 +3246,8 @@ class Backend(ProviderImports, StoreSearch):
                 p = self.services.player
                 if not p.loaded:
                     break
+                # A start after this snapshot (including automatic next) must interrupt idle polling.
+                self.ticker_wake.clear()
                 snapshot = self.publish_audio()
                 if snapshot['playing']:
                     # Kick levels come from decoded audio before the device takes it,
@@ -3235,7 +3275,11 @@ class Backend(ProviderImports, StoreSearch):
                 if not self.play_loading:
                     await self.dispatch('step', {'direction': 1})
                 self.publish_media()
-            await asyncio.sleep(.025 if snapshot['playing'] else .5)
+            if snapshot['playing']:
+                await asyncio.sleep(.025)
+            elif not self.closing:
+                with suppress(TimeoutError):
+                    await asyncio.wait_for(self.ticker_wake.wait(), .5)
 
     def step_target(self, direction):
         if self.play_queue:
@@ -3611,7 +3655,8 @@ class Backend(ProviderImports, StoreSearch):
                               args=[len(results) - len(missed), len(missed)])
                 try:
                     answer = await self.ask('Cart results', '',
-                                            [counts, field('results', '', '\n'.join(r.track_label + ': ' + result_status(r) + ' ' + r.reason for r in results), 'log'),
+                                            [counts, lines_field('results', '', [['{0}: {1} {2}', r.track_label, cart_status(r), cart_reason(r.reason)]
+                                                                                for r in results]),
                                              field('next', '', options[0][0] if options else '', 'buttons', options)],
                                             handle.cancel, dismiss='Close')
                 except Cancelled:
@@ -3753,7 +3798,7 @@ class Backend(ProviderImports, StoreSearch):
         for key in run.keys:
             disposition, failure = run.dispositions[key], failed.get(key)
             sections[acquire_section(disposition, failure)].append(
-                run.rows[key].track.label + ': ' + acquire_reason(disposition, failure))
+                ['{0}: {1}', run.rows[key].track.label, acquire_reason(disposition, failure)])
         options = []
         if resumable or 'cart_uncertain' in kinds:
             options.append(['connect' if run.browser_missing else 'resume',
@@ -3780,7 +3825,7 @@ class Backend(ProviderImports, StoreSearch):
                                 'an earlier attempt may have reached the gate or store. Check it there yourself; Download '
                                 'and Add to store carts still work for it. To clear every hold, quit dj-digger and delete '
                                 'acquire-holds.sqlite3 in the data folder.', 'note'))
-        logs = [field('results_' + name, label, '\n'.join(sections[name]), 'log')
+        logs = [lines_field('results_' + name, label, sections[name])
                 for name, label in ACQUIRE_SECTIONS if sections[name]]
         # Nothing runs while the report waits, and Enter never starts more work: only Show carts is preselected.
         self.send('busy', {'value': False, 'text': ''})
@@ -4009,6 +4054,7 @@ class Backend(ProviderImports, StoreSearch):
         self.refresh_cancel.set()
         self.folder_cancel.set()
         self.closing = True
+        self.ticker_wake.set()
         self.publish_media()
         self.volumes.close()
         if self.update_timer:
@@ -4152,9 +4198,44 @@ def export_notice(report):
 
 def result_status(result):
     """A cart result's status as the results log shows it: in a store's cart apart from to a playlist."""
+    return line_text(cart_status(result))
+
+
+def cart_status(result):
+    """result_status as [template, *values] for the bridge to translate; an unknown status stays as it is."""
     if result.status in ('added', 'already_in_cart'):
-        return ('in ' if result.status == 'added' else 'already in ') + (result.store or 'store').capitalize() + ' cart'
-    return 'to playlist' if result.status == 'playlist_ready' else result.status
+        return ['in {0} cart' if result.status == 'added' else 'already in {0} cart', (result.store or 'store').capitalize()]
+    return [CART_STATUSES[result.status]] if result.status in CART_STATUSES else ['{0}', result.status]
+
+
+CART_STATUSES = {'playlist_ready': 'to playlist', 'skipped': 'skipped', 'failed': 'failed', 'manual': 'manual'}
+# The cart's identity, price, continuity and hold stops (services/purchases.py, services/acquire.py,
+# stores/bandcamp.py), in the person's language. Nothing was sent, except after Add, which is never sent again
+# by itself. Any other reason is a store's or a page's own text and is shown as it is.
+_LISTED_PRICE = 'Product identity or listed price changed after the product check. Nothing was added'
+CART_REASONS = {
+    'Store cart changed before Add': 'Store cart changed before Add. Nothing was added',
+    'Store cart changed after preflight': 'Store cart changed after the product check. Nothing was added',
+    'Store cart changed after Add': 'Store cart changed after Add. '
+                                    'The track may be in the cart. Check the cart in the store. It is not added again automatically',
+    'Store product ID or identity changed before Add': 'Store product ID or identity changed before Add',
+    'Store price or currency changed before Add': 'Store price or currency changed before Add',
+    'product identity or price changed after preflight':
+        'Product identity or price changed after the product check. Nothing was added',
+    'product identity or price changed after cart inspection':
+        'Product identity or price changed after the cart check. Nothing was added',
+    'bandcamp product identity or listed price changed after preflight': _LISTED_PRICE,
+    'beatport product identity or listed price changed after preflight': _LISTED_PRICE,
+    'cart state is uncertain after Add': 'Cart state is uncertain after Add. '
+                                         'The track may be in the cart. Check the cart in the store. It is not added again automatically',
+    'Previous attempt is held for review': 'Previous attempt is held for review',
+    'Previous gate attempt is held for review': 'Previous gate attempt is held for review',
+    'Previous cart or gate attempt is held for review': 'Previous cart or gate attempt is held for review',
+}
+
+
+def cart_reason(reason):
+    return [CART_REASONS[reason]] if reason in CART_REASONS else reason
 
 
 # The combined run's report line for each disposition (services/acquire.py).
@@ -4217,24 +4298,25 @@ def acquire_held(disposition):
 
 
 def acquire_reason(disposition, failure=None):
-    """Plain words for one combined-run row, from its gate or cart evidence."""
+    """Plain words for one combined-run row, from its gate or cart evidence, as [template, *values] for the
+    bridge to translate; gate and store texts stay values, never templates."""
     if acquire_held(disposition):
-        return 'held, nothing sent: ' + (disposition.cart.reason if disposition.cart else disposition.download.message)
+        return ['held, nothing sent: {0}', cart_reason(disposition.cart.reason if disposition.cart else disposition.download.message)]
     if disposition.unproven:
         # The gate's own error may say gone or changed, or carry transport detail; neither is proven here.
         event = disposition.download
-        return (('cancelled' if event.kind == 'cancelled' else 'not confirmed') if event else 'not finished') + \
-            '; the gate may have been used. Check it there; this action does not send it again'
+        word = ('cancelled' if event.kind == 'cancelled' else 'not confirmed') if event else 'not finished'
+        return ['{0}; the gate may have been used. Check it there; this action does not send it again', [word]]
     if (cart := disposition.cart) and disposition.kind in {'in_cart', 'store_report', 'duplicate'}:
-        status = 'not added:' if cart.status == 'skipped' else result_status(cart)
-        return ' '.join(filter(None, (status, cart.reason)))
+        status = ['not added:'] if cart.status == 'skipped' else cart_status(cart)
+        return ['{0} {1}', status, cart_reason(cart.reason)] if cart.reason else ['{0}', status]
     if disposition.kind == 'gate_report':
         event = disposition.download
         if event and event.kind == 'cancelled':
-            return 'cancelled'
+            return ['cancelled']
         group, message = (event.group, event.message) if event else failure or ('', '')
-        return failure_reason(group, message)[0] if group or message else 'not finished; the gate may have been used'
-    return ACQUIRE_REASONS.get(disposition.kind, disposition.kind)
+        return ['{0}', failure_reason(group, message)[0]] if group or message else ['not finished; the gate may have been used']
+    return [ACQUIRE_REASONS[disposition.kind]] if disposition.kind in ACQUIRE_REASONS else ['{0}', disposition.kind]
 
 
 def field(name, label, value='', kind='text', options=(), hint=''):

@@ -3,7 +3,7 @@ import base64
 from pathlib import Path
 
 from PySide6.QtCore import QBuffer, QByteArray, QRectF, Qt
-from PySide6.QtGui import QImage, QPainter, QPainterPath
+from PySide6.QtGui import QImage, QImageReader, QPainter, QPainterPath
 
 LABEL_PIXELS = 256
 SQUARE_PIXELS = 384  # The plain artwork fills the whole cover, at twice the label's size.
@@ -19,8 +19,12 @@ def label_image(data: bytes, size: int = LABEL_PIXELS, circle: bool = True, jpeg
     """
 
     image = QImage.fromData(data)
-    if image.isNull():
-        return ''
+    return '' if image.isNull() else square_image(image, size, circle, jpeg, crop)
+
+
+def square_image(image: QImage, size: int, circle: bool = True, jpeg: bool = False, crop: float = .5) -> str:
+    """label_image for a picture already decoded. The square is drawn straight from the picture,
+    so nothing larger than it or the result is ever made, whatever its shape."""
     side = min(image.width(), image.height())
     source = QRectF(round((image.width() - side) * crop), round((image.height() - side) * crop), side, side)
     label = QImage(size, size, QImage.Format_ARGB32_Premultiplied)
@@ -39,6 +43,27 @@ def label_image(data: bytes, size: int = LABEL_PIXELS, circle: bool = True, jpeg
     label.save(buffer, 'JPEG' if jpeg else 'PNG', 80 if jpeg else -1)
     kind = 'jpeg' if jpeg else 'png'
     return f'data:image/{kind};base64,' + base64.b64encode(bytes(encoded)).decode('ascii')
+
+
+COVER_PIXELS = 96  # A store search candidate's cover, shown at 48 px.
+COVER_SIDE = 4096  # Larger store covers are refused before any pixel is decoded.
+
+
+def store_cover(data: bytes, size: int = COVER_PIXELS) -> str:
+    """A small PNG data URL of a downloaded store cover, '' for anything but a JPEG, PNG or WebP
+    whose header names a size up to COVER_SIDE. The header is read before the picture is decoded."""
+    if not data:
+        return ''
+    buffer = QBuffer()
+    buffer.setData(QByteArray(data))
+    buffer.open(QBuffer.ReadOnly)
+    reader = QImageReader(buffer)
+    side = reader.size()
+    if (bytes(reader.format()) not in (b'jpeg', b'png', b'webp') or not side.isValid()
+            or not 0 < side.width() <= COVER_SIDE or not 0 < side.height() <= COVER_SIDE):
+        return ''
+    image = reader.read()
+    return '' if image.isNull() else square_image(image, size, circle=False)
 
 
 def default_picture(path):
