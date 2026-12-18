@@ -261,6 +261,56 @@ async function open({ player, missing = false, status, replies = {}, approval = 
   assert.deepEqual(p.ops("browser-command").at(-1), { op: "browser-command", action: "seek", target: "t1", fraction: 0.5 });
   assert.equal(p.ops("seek").length, 0, "the app's seek is not touched");
 
+  // Seeking from the keyboard: 5 s an arrow, each from where the last left the bar, the first sent at once and
+  // the latest within 250 ms, never past a second before the end and only for the track the keys were for.
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const paused = { ...TRACK, seed: 11, position: 60, at: Date.now() / 1000 };
+  const arrow = (p, key, times = 1) => { for (let i = 0; i < times; i++) assert.equal(p.$("seek").fire("keydown", { key }).defaultPrevented, true); };
+  p = await open({ player: paused });
+  arrow(p, "ArrowRight", 8);
+  assert.equal(p.$("seek").value, Math.round((100 / 300) * 1000), "the bar shows where the keys went at once");
+  assert.equal(p.$("elapsed").textContent, "1:40");
+  await wait(300);
+  assert.deepEqual(p.ops("seek").map((m) => m.fraction * 300), [65, 100], "eight presses add up to 40 s, in two sends");
+  await p.connect({ ...paused, position: 60, at: Date.now() / 1000 }); // a state from before the seek
+  assert.equal(p.$("seek").value, Math.round((100 / 300) * 1000), "a late state never pulls the bar back");
+  arrow(p, "ArrowLeft");
+  await wait(300);
+  assert.deepEqual(p.ops("seek").at(-1).fraction * 300, 95, "the next key steps from the bar, not the late state");
+  arrow(p, "End");
+  arrow(p, "ArrowRight", 3);
+  await wait(300);
+  assert.equal(p.ops("seek").at(-1).fraction * 300, 299, "keys stop a second before the end");
+  arrow(p, "Home");
+  arrow(p, "PageUp");
+  await wait(300);
+  assert.equal(p.ops("seek").at(-1).fraction * 300, 30, "Home, then a tenth");
+  // The track changes before the latest position is sent: it is dropped, never sent to the next track.
+  await wait(300); // the last send's 250 ms are over
+  const sends = p.ops("seek").length;
+  arrow(p, "ArrowRight");
+  arrow(p, "ArrowRight");
+  await p.connect({ ...paused, seed: 12, title: "Next Track", position: 0, at: Date.now() / 1000 });
+  await wait(300);
+  assert.deepEqual(p.ops("seek").slice(sends).map((m) => m.fraction * 300), [35], "only the first, sent at once");
+  // A drag in progress takes no keys, and the drag's release says where.
+  p = await open({ player: paused });
+  p.$("seek").value = 200;
+  p.$("seek").fire("input");
+  arrow(p, "ArrowRight", 3);
+  p.$("seek").fire("change");
+  await wait(300);
+  assert.deepEqual(p.ops("seek").map((m) => m.fraction), [0.2]);
+  assert.equal(p.$("seek").value, 200, "the release holds the bar too");
+  // Other keys and modified arrows are the browser's.
+  assert.equal(p.$("seek").fire("keydown", { key: "Tab" }).defaultPrevented, undefined);
+  assert.equal(p.$("seek").fire("keydown", { key: "ArrowRight", altKey: true }).defaultPrevented, undefined);
+  // A seekable tab: the keys go to its target, and a tab that changed meanwhile gets nothing.
+  p = await open({ player: null, web: { ...WEB, seekable: true, position: 60, playing: false }, replies: { "browser-command": true } });
+  arrow(p, "ArrowRight", 2);
+  await wait(300);
+  assert.deepEqual(p.ops("browser-command").filter((m) => m.action === "seek").map((m) => [m.target, Math.round(m.fraction * 200)]), [["t1", 65], ["t1", 70]]);
+
   // Both at rest: Play stays where it last acted (stored), else with the app; playing always wins.
   const resting = { ...WEB, playing: false };
   p = await open({ player: TRACK, web: resting, stored: { djdPanelSource: "soundcloud" } });

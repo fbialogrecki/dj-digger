@@ -170,12 +170,21 @@ function counts({ done, total, unit }) {
   return name ? t("count", { unit: name, n }) : n;
 }
 
+// The track a seek is for: its source, the app's track (its cover seed) or the tab's target, title and length.
+const trackKey = () => !shown ? "" :
+  [shownSource, shownSource === "desktop" ? shown.seed : shown.target, shown.title, shown.duration].join("|");
+// The position the person last asked for, on the bar until the source's state can have it (HOLD ms after the
+// last key or drag), so a reply still on its way never pulls the bar back: {track, fraction, at, sent}.
+let hold = null;
+const HOLD = 1500;
+const held = () => hold && shown?.duration > 0 && hold.track === trackKey() && Date.now() - hold.at < HOLD ?
+  Math.min(shown.duration, hold.fraction * shown.duration + (shown.playing ? (Date.now() - hold.at) / 1000 : 0)) : null;
 function tickSeek() {
   const on = !!shown && shown.duration > 0 && (shownSource === "desktop" || shown.seekable === true);
   $("seek").disabled = !on;
   $("seek").title = shown && !on && shownSource === "soundcloud" ? t("seek_unavailable") : t("seek");
   if (dragging) return;
-  const time = shown?.duration > 0 ? elapsed(shown) : 0;
+  const time = held() ?? (shown?.duration > 0 ? elapsed(shown) : 0);
   $("seek").value = shown?.duration > 0 ? Math.round((time / shown.duration) * 1000) : 0;
   $("elapsed").textContent = clock(time);
   $("total").textContent = clock(shown?.duration > 0 ? shown.duration : 0);
@@ -514,16 +523,49 @@ api.permissions.onAdded.addListener(readApproval);
 api.permissions.onRemoved.addListener(readApproval);
 readApproval();
 $("seek").addEventListener("input", () => {
-  dragging = true;
+  dragging = true; // the drag takes over from the keys
+  clearTimeout(sending);
+  sending = 0;
+  hold = null;
   $("elapsed").textContent = clock((shown?.duration ?? 0) * ($("seek").value / 1000));
   $("seek").setAttribute("aria-valuetext", `${$("elapsed").textContent} / ${$("total").textContent}`);
 });
+const seekTo = (fraction) => (shownSource === "soundcloud" ? webCommand("seek", fraction) : ask({ op: "seek", fraction }));
 $("seek").addEventListener("change", () => {
   const fraction = $("seek").value / 1000;
   dragging = false;
-  if (shownSource === "soundcloud") return void webCommand("seek", fraction);
-  if (state?.duration) state = { ...state, position: fraction * state.duration, at: Date.now() / 1000 }; // until the app says
-  ask({ op: "seek", fraction });
+  hold = { track: trackKey(), fraction, at: Date.now(), sent: fraction };
+  seekTo(fraction);
+});
+// The keyboard moves STEP seconds an arrow, a tenth of the track a page and to its ends with Home and End, each
+// key from where the last one left the bar, so quick presses add up whatever state arrives meanwhile. Keys stop
+// a second before the end, so a held arrow never ends the track. The source hears the first key at once, then
+// the latest position at most every 250 ms, and only for the track and source the keys were for. A drag in
+// progress takes no keys.
+const STEP = 5;
+let sending = 0;
+function keySeek() {
+  sending = 0;
+  if (!hold || hold.track !== trackKey() || hold.fraction === hold.sent) return;
+  if (shownSource === "soundcloud" && commanding) return void (sending = setTimeout(keySeek, 250)); // its tab answers first
+  hold.sent = hold.fraction;
+  seekTo(hold.sent);
+  sending = setTimeout(keySeek, 250);
+}
+$("seek").addEventListener("keydown", (e) => {
+  const length = shown?.duration;
+  const steps = { ArrowRight: STEP, ArrowUp: STEP, ArrowLeft: -STEP, ArrowDown: -STEP, PageUp: length / 10, PageDown: -length / 10,
+    Home: -Infinity, End: Infinity };
+  if (!(e.key in steps) || e.altKey || e.ctrlKey || e.metaKey) return;
+  e.preventDefault();
+  if (dragging || $("seek").disabled || !(length > 0)) return;
+  const from = held();
+  if (from === null) hold = { track: trackKey(), sent: null };
+  const time = Math.min(Math.max(0, length - 1), Math.max(0, (from ?? elapsed(shown)) + steps[e.key]));
+  hold.fraction = time / length;
+  hold.at = Date.now();
+  tickSeek();
+  if (!sending) keySeek();
 });
 setInterval(tickSeek, 250);
 setInterval(refreshTabs, 2000);

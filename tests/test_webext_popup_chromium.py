@@ -831,6 +831,66 @@ def test_a_passing_height_is_no_limit_and_a_lasting_one_is(extension):
     assert browser.requests == []
 
 
+def test_keyboard_seeking_adds_up_and_stays_with_its_track_in_real_chromium(extension):
+    """Real arrow keys on the seek bar: 5 s a press, quick presses adding up from where the bar was left (a
+    state that answers late never pulls it back), the first sent at once and the latest within 250 ms, a
+    second before the end at most, and nothing sent for a track that replaced the one the keys were for."""
+    browser, worker, identifier = extension
+    stub = """globalThis.djdSeeks = []; const djdSend = chrome.runtime.sendMessage.bind(chrome.runtime);
+      chrome.runtime.sendMessage = (m) => m?.op === "seek" ? (djdSeeks.push(Math.round(m.fraction * 300 * 10) / 10), Promise.resolve(true)) : djdSend(m);"""
+    base = dict(PLAYER, colors=["#b8286a", "#3a5fd6", "#ff2fa8", "#1e9bff"], dark=True, needs=0, jobs=None, playing=False,
+                position=60.0, duration=300.0, seed=11, title="Seek Track")
+    def store(**changes):
+        state = dict(base, at=time.time(), **changes)
+        browser.evaluate(worker, f"djdTestSet({{djdPlayer: {json.dumps(state)}, djdStatus: {{connected: true}}}}).then(() => true)")
+    def press(name, times=1):
+        for _ in range(times):
+            for kind in ("rawKeyDown", "keyUp"):
+                browser.command("Input.dispatchKeyEvent", page, type=kind, key=name, code=name,
+                                windowsVirtualKeyCode={"ArrowRight": 39, "ArrowLeft": 37, "End": 35, "Home": 36}[name])
+    sent = lambda: browser.evaluate(page, "djdSeeks.splice(0)")  # noqa: E731
+    bar = lambda: browser.evaluate(page, "[+document.getElementById('seek').value, document.getElementById('elapsed').textContent]")  # noqa: E731
+    store()
+    target, page = open_page(browser, f"chrome-extension://{identifier}/popup.html", "en", True, 320, 600, stub)
+    got = {}
+    try:
+        browser.wait(page, "!document.getElementById('seek').disabled", "the seek bar never came on")
+        browser.command("Page.bringToFront", page)
+        browser.evaluate(page, "(document.getElementById('seek').focus(), true)")
+        press("ArrowRight", 8)
+        got["bar at once"] = bar()
+        time.sleep(.4)
+        got["eight presses"] = sent()
+        store()  # the app's state from before the seek, arriving late
+        time.sleep(.3)
+        got["bar after a late state"] = bar()
+        press("ArrowLeft")
+        time.sleep(.4)
+        got["then one back"] = sent()
+        press("End")
+        press("ArrowRight", 3)
+        time.sleep(.4)
+        got["past the end"] = sent()
+        press("Home")
+        time.sleep(.6)
+        sent()
+        press("ArrowRight", 2)
+        store(seed=12, title="Next Track", position=0.0)
+        time.sleep(.5)
+        got["the track changed"] = sent()
+    finally:
+        browser.command("Target.closeTarget", targetId=target)
+    assert got == {
+        "bar at once": [333, "1:40"],
+        "eight presses": [65.0, 100.0],
+        "bar after a late state": [333, "1:40"],
+        "then one back": [95.0],
+        "past the end": [299.0],
+        "the track changed": [5.0],
+    }, got
+    assert browser.requests == []
+
+
 @pytest.mark.parametrize("lang", LANGS)
 def test_a_notice_moves_no_control_in_any_language(extension, lang):
     """Skip track's outcomes and a changed tab's notice come and go below everything else, in room the panel
