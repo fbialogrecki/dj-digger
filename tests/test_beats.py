@@ -280,3 +280,40 @@ def test_a_softer_kick_gives_a_proportionally_dimmer_pulse():
     times, values = levels(stereo(mix))
     loud, medium, soft = at_kicks(times, values, hits)
     assert loud > .9 and .4 < medium < .8 and .1 < soft < .4
+
+
+def test_kick_on_the_first_sample_at_145_bpm():
+    hits = np.arange(12) * 60 / 145
+    times, values = levels(drums(hits, hits[-1] + .6))
+    assert times[0] >= 0
+    assert matched(peaks(list(zip(times, values))), hits, tolerance=.05)[:3] == (len(hits), 0, 0)
+
+
+def test_quick_repeat_of_the_learned_low_kick():
+    hits = np.arange(12) * 60 / 145
+    hits = np.append(hits, hits[-1] + .15)
+    mix = np.zeros(6 * RATE)
+    kick = kick_sound(120, 52, 40, 15)
+    for hit in hits:
+        add(mix, hit, kick, .5)
+    times, values = levels(stereo(mix))
+    assert at_kicks(times, values, hits[-1:])[0] > .5
+
+
+def test_repeated_high_tom_does_not_teach_the_track_kick():
+    mix = np.zeros(6 * RATE)
+    tom = kick_sound(180, 120, 65, 20)
+    for hit in .25 + np.arange(12) * 60 / 145:
+        add(mix, hit, tom, .5)
+    energy = KickEnergy()
+    levels(stereo(mix), energy)
+    assert energy.kick_print is None
+
+
+def test_short_high_attack_with_a_low_tail_teaches_the_kick_over_sixteenths():
+    kick = kick_sound(260, 60, 65, 35, click=.2)
+    audio, hits = sixteenths(kick, bass_start=90, gain=.55)
+    energy = KickEnergy()
+    pulses = peaks(list(zip(*levels(audio, energy))))
+    assert matched(pulses, hits, tolerance=.05)[:3] == (len(hits), 0, 0)
+    assert energy.kick_print is not None

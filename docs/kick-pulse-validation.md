@@ -259,3 +259,51 @@ with no frame gap over 28 ms.
 
 The feedback gathered on v3 before this (always lit, dark on the kick, skipped
 kicks, no rhythm) was given on a window that saw only 0 and 1.
+
+## Opening attacks and close repeats (2026-12-18)
+
+Ran `python scripts/evaluate_kicks.py /path/to/IDMT.zip` locally against the
+[Fraunhofer IDMT-SMT-Drums V2 archive](https://zenodo.org/records/7544164).
+The 95 MIX loops span 1,438.28 s and contain 2,174 annotated kick onsets.
+The evaluator feeds 50 ms blocks, selects peaks ≥0.5 at least 60 ms apart
+and matches each to the nearest unused onset within ±50 ms.
+
+| Detector | Hits | Extra | Missed | Precision | Recall | Mean absolute error |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Before bass suppression (3c64ec4) | 2035 | 23 | 139 | 98.88% | 93.61% | 10.40 ms |
+| Before this change (6a98def) | 1994 | 32 | 180 | 98.42% | 91.72% | 9.78 ms |
+| Opening context, mean-based learning and close repeats | 2054 | 17 | 120 | 99.18% | 94.48% | 9.78 ms |
+
+Counting unmatched peaks 50–150 ms after an annotated onset (excluding
+50 ms) gave 11, 7 and 7 respectively. Processing took 10.61 s before this
+change and 10.43 s after it in single local runs. These loops informed the
+fix, so scores describe this material only.
+
+In the 145 BPM sixteenth-note test with plain, driven and punch kicks,
+each mix retained 32 hits and zero extra peaks, including the first 150 ms.
+A rapid low kick can still be suppressed if the track has yet to teach its
+fingerprint or a louder note masks the match.
+
+## Short kicks over falling bass (2026-12-18)
+
+Restricting learning to the mean fingerprint in 9df95be lost short kicks
+whose high attacks matched only the second template. Admitting every such
+match let a repeated high drum teach the detector. On the annotated loops
+one learned fingerprint fell from 155 to 127 Hz and accounted for 15 extra
+false positives. The detector now admits a high-attack-only candidate when
+its tail leaves the full-strength attack range (mean below 113 Hz at hops
+4–6). It uses the same centroid and threshold as the onset multiplier.
+
+With the archive and evaluator above, 9df95be and the revised detector both
+gave 2054 hits, 17 extra peaks and 120 misses. Both had 15 consecutive peak
+pairs at most 150 ms apart. Seven unmatched peaks fell more than 50 ms and
+at most 150 ms after an annotation. Close pairs can include genuine doubles.
+
+At 145 BPM, a 260 to 60 Hz kick with decay 35/s over 90 to 54 Hz falling
+sixteenths at gain 0.55 went from 26/32 to 32/32 hits. Plain, punch and
+driven kicks stayed at 32/32 each. No extra peaks occurred in these four
+mixes. In a separate synthetic check of 32 mixes with 16 kicks each at
+138–155 BPM, hits rose from 457 to 493 and extra peaks fell from four to
+three. Nineteen kicks still went undetected. These checks cover synthesized
+signals and the known drum loops. Timing between peaks alone cannot establish
+the accuracy of kick recognition on an unannotated track.
