@@ -2999,8 +2999,10 @@ ApplicationWindow {
                         TableView.onPooled: recycled = true
                         TableView.onReused: Qt.callLater(() => recycled = false)
                         Rectangle {
+                            objectName: "hoverShade"
                             anchors.fill: parent; color: root.hoverSurface
-                            opacity: !cell.chosen && cell.row === table.hoverRow ? 1 : 0
+                            // Never under the playing tint, which with it would take muted words below 4.5:1.
+                            opacity: !cell.chosen && !cell.playing && cell.row === table.hoverRow ? 1 : 0
                             Behavior on opacity { enabled: root.motion && !cell.recycled; NumberAnimation { duration: 120 } }
                         }
                         Rectangle {
@@ -3010,9 +3012,10 @@ ApplicationWindow {
                         }
                         // The loaded track's row: an accent tint and a bar at its left edge, both quieter while paused.
                         Rectangle {
+                            objectName: "playingTint"
                             visible: cell.playing; anchors.fill: parent; color: root.accent
-                            // Light: kept faint so it never reads as the selection colour.
-                            opacity: desktop.playing ? (root.dark ? .22 : .09) : (root.dark ? .08 : .04)
+                            // Light: kept faint so it never reads as the selection colour. Dark: muted words keep 4.5:1 on it.
+                            opacity: desktop.playing ? (root.dark ? .18 : .09) : (root.dark ? .08 : .04)
                         }
                         Rectangle {
                             objectName: "nowPlayingBar"
