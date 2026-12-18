@@ -42,10 +42,11 @@ from ..cart_models import (
     _display_text,
 )
 from ..config import CART_VERSIONS
-from ..links import redact_url
+from ..links import automatic_store_link, redact_url
 from ..models import Track
 from ..paths import data_dir
 from ..store_match import (
+    Candidate,
     _conflicting_products,
     _normalise,
     _release_choice,
@@ -54,6 +55,7 @@ from ..store_match import (
     _same_track_url,
     _track_title,
     match_release_product,
+    match_search,
 )
 from ..store_parse import (
     MAX_HTML_BYTES,
@@ -878,6 +880,11 @@ async def _resolve_cart_item_async(
         chosen = verified
     if not is_store_url(page.url, store) or not urlparse(page.url).path.startswith("/track/"):
         raise UnsafeMatch(f"{store} did not load an exact track page")
+    if automatic_store_link(track, source_url):
+        saved = [c for c in track.automatic_products if c.store == store and c.url == source_url]
+        actual = Candidate(store, chosen.url, chosen.title, chosen.artist, chosen.mix)
+        if match_search(track, saved)[0] != "certain" or match_search(track, [actual])[0] != "certain":
+            raise UnsafeMatch("Store product ID or identity changed before Add")
     quote = await _quote_async(page, store, chosen)
     unresolved = CartItem(
         track.key,

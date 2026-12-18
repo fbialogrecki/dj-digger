@@ -75,13 +75,14 @@ def apply_decisions(tracks, decisions):
         if not decisions:
             track.store_saved = False
             track.store_links = ()
+            track.automatic_products = ()
             continue
         key = track.key
         track.store_saved = any((key, store) in decisions for store in PAGES)
-        track.store_links = tuple(
-            (result.candidates[0].url, result.status) for store in PAGES
-            if (result := decisions.get((key, store))) and result.status in ("manual", "certain")
-        )
+        products = [result for store in PAGES if (result := decisions.get((key, store)))
+                    and result.status in ("manual", "certain")]
+        track.store_links = tuple((r.candidates[0].url, r.status) for r in products)
+        track.automatic_products = tuple(r.candidates[0] for r in products if r.status == "certain")
 
 
 def decide(db, key, store, candidate, *, expected=..., current=None):

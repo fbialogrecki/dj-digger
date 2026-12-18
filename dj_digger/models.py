@@ -165,6 +165,7 @@ class Track:
 
     # Non-field overlay. dataclasses.asdict must never copy decisions to a crate.
     store_links = ()
+    automatic_products = ()
     store_saved = False
 
     def __post_init__(self):

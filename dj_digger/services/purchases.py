@@ -46,7 +46,7 @@ from ..cart_models import (
     _display_text,
 )
 from ..config import CART_VERSIONS, AppConfig
-from ..links import redact_url
+from ..links import automatic_store_link, redact_url
 from ..store_urls import (
     _direct_beatport_track_url,
     canonical_store_url,
@@ -105,13 +105,14 @@ def _preflight_failure(
 ) -> CartResult:
     """The result for one link that could not be resolved.
 
-    Beatport is never a failure: its lookup is best effort and the playlist
+    Beatport lookup is best effort and the playlist
     matches by artist and title instead - unless the person stopped the batch
     or a manual step timed out, or the browser extension is missing, which end
-    every store the same way.
+    every store the same way. A contradicted discovery must not become an exact playlist link.
     """
 
-    if store == "beatport" and not isinstance(
+    conflict = isinstance(exc, UnsafeMatch) and automatic_store_link(request.track, url)
+    if store == "beatport" and not conflict and not isinstance(
         exc, (UserActionTimeout, CartCancelled, ExtensionMissing)
     ):
         reason = str(exc) if isinstance(exc, SecurityChallengeBlocked) else ""
