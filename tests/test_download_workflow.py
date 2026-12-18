@@ -4,6 +4,8 @@ from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from threading import Event
 
+import pytest
+
 from dj_digger.gate_models import GateProfileRequired
 from dj_digger.models import Track
 from dj_digger.services.downloads import DownloadRequest, DownloadWorkflow
@@ -344,6 +346,42 @@ def test_combined_browser_limit_marks_only_unsubmitted_rows_not_started(tmp_path
         ("1", "not_started", ""),
         ("2", "failed", "gate_effect_unknown"),
     }
+
+
+@pytest.mark.parametrize("acquire", [False, True])
+@pytest.mark.parametrize("reply", [{}, [], {"status": None}, {"status": "unknown"}, {"status": []}])
+def test_ambiguous_email_check_stops_without_retry_or_browser(tmp_path, monkeypatch, acquire, reply):
+    from unittest.mock import Mock
+
+    from test_gates import _name_gate_session, _named
+
+    from dj_digger.gates.providers import resolve_hypeddit_download_url
+    from dj_digger.services.downloads import FileBatchResult
+
+    url = "https://hypeddit.com/fixture/name"
+    session = _name_gate_session(verification=reply)
+
+    class Client:
+        def download_track(self, *args, **kwargs):
+            resolve_hypeddit_download_url(url, session, config=_named())
+
+    events = []
+    browser = Mock(return_value=FileBatchResult())
+    with ApplicationServices(state=TrackState(tmp_path / "library.db")) as services:
+        monkeypatch.setattr(services.downloads, "finish_gates", browser)
+        handle = services.operations.start("Downloading")
+        try:
+            DownloadWorkflow(
+                services.downloads, DownloadRequest("", "gen", tmp_path, 1), handle,
+                client=Client, config=services.config, emit=events.append,
+                prerequisites=lambda *_: [], acquire=acquire,
+            ).run_batch([(tracks()[0], url)])
+        finally:
+            services.operations.finish(handle)
+
+    assert [call.args[0].split("/")[-1] for call in session.post.call_args_list] == ["ge", "verifyEmailAddress"]
+    browser.assert_not_called()
+    assert [e.group for e in events if e.kind in {"failed", "waiting"}] == ["gate_effect_unknown"]
 
 
 def test_protocol_failure_after_gate_submission_never_starts_browser(tmp_path, monkeypatch):
