@@ -44,6 +44,7 @@ def test_focus_ring_toasts_banner_start_state_and_high_contrast(app, tmp_path, m
     warnings = []
     engine.warnings.connect(lambda items: warnings.extend(str(w) for w in items))
     bridge = Bridge(engine, backend_factory=PassiveBackend, home_path=tmp_path)
+    bridge._stored_settings.result(5)  # read off the Qt thread and applied as the window is created
     engine.rootContext().setContextProperty('desktop', bridge)
     engine.rootContext().setContextProperty('systemLanguage', 'en')
     engine.load(QUrl.fromLocalFile(str(Path('dj_digger/gui/qml/Main.qml').resolve())))

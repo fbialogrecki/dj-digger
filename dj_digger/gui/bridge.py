@@ -1,5 +1,4 @@
 """Small value-only boundary between the QML engine and backend thread."""
-import json
 import logging
 import os
 import re
@@ -32,6 +31,7 @@ from ..media import FORMATS
 from ..paths import config_dir
 from ..private_json import write_private_json
 from ..volumes import absolute, within
+from . import PRESENTATION, load_presentation
 from .backend import Backend, line_text, media_allows
 from .directories import DirectoryModel, MusicFolders, VolumeDirectoryModel
 from .model import StoreResults, TrackModel
@@ -143,6 +143,8 @@ class Bridge(QObject):
     accountChanged = Signal()
     updateVersionChanged = Signal()
     presentationChanged = Signal('QVariantMap')
+    # Tells the window that gui.json has been read, so it can ask again.
+    settingsLoaded = Signal()
     question = Signal('QVariantMap')
     dismiss = Signal(str)
     notice = Signal(str, str)
@@ -157,7 +159,7 @@ class Bridge(QObject):
     storeReview = Signal()
     closed = Signal()
 
-    def __init__(self, engine, *, backend_factory=Backend, home_path=None, watch_native=False):
+    def __init__(self, engine, *, backend_factory=Backend, home_path=None, watch_native=False, settings=None):
         super().__init__()
         self.engine = engine
         self.table = TrackModel(self)
@@ -215,7 +217,9 @@ class Bridge(QObject):
         self._export_folder = ''
         self._ready = False
         self._volume = .8
-        self._settings = {}
+        # Shutdown writes this to gui.json. It stays None until the stored values reached the window.
+        self._settings = None
+        self._settings_shown = False
         self._translator = QTranslator(self)
         self._qt_translator = QTranslator(self)
         self._close_timer = None
@@ -247,6 +251,8 @@ class Bridge(QObject):
         self._store_waiting = []
         self._store_flight = set()
         self.event.connect(self.receive)
+        self._stored_settings = settings or load_presentation()
+        self._stored_settings.add_done_callback(self._settings_read)
         self.backend = backend_factory(self.event.emit)
         self.backend.submit('start')
         if watch_native:
@@ -610,6 +616,9 @@ class Bridge(QObject):
                 elif item['kind'] == 'note':
                     item['value'] = self.tr(item['value']).format(*item['args']) if 'args' in item else self.tr(item['value'])
             self.question.emit(values)
+        elif kind == 'settingsRead':
+            self.settingsLoaded.emit()
+            return
         elif kind == 'presentation':
             self.presentationChanged.emit(values)
             return
@@ -1831,21 +1840,26 @@ class Bridge(QObject):
         self.table._changed(stores=True)  # the store pills name their stores in the language too
         self.changed.emit()
 
-    @Slot(result='QVariantMap')
-    def settings(self):
+    def _settings_read(self, _):
+        # Called on the reading thread, or here when the read had already finished.
         try:
-            value = json.loads((config_dir() / 'gui.json').read_text(encoding='utf-8'))
-            return value if isinstance(value, dict) else {}
-        except (OSError, ValueError):
-            return {}
+            self.event.emit('settingsRead', None)
+        except RuntimeError:  # the bridge was already deleted
+            pass
+
+    @Slot(result='QVariant')
+    def settings(self):
+        """The checked gui.json values, or null while they are still being read off this thread."""
+        if not self._stored_settings.done():
+            return None
+        self._settings_shown = True
+        return self._stored_settings.result() or {}
 
     @Slot('QVariantMap')
     def saveSettings(self, values):
-        # Only this fixed presentation shape is persisted; no service preferences.
-        allowed = {'width', 'height', 'language', 'theme', 'sidebarWidth', 'sidebarVisible', 'columnWidthOverrides', 'hiddenColumns', 'columnOrder',
-                   'keyNotation', 'animations', 'colors', 'recent', 'sortColumn', 'sortReverse', 'compactRows', 'sidebarCollapsed',
-                   'previewStart', 'spectral', 'vinyl', 'sidebarSplit'}
-        self._settings = {k: v for k, v in values.items() if k in allowed}
+        # Only this fixed presentation shape is persisted. A file the window has not applied or could not read stays as it is.
+        if self._settings_shown and self._stored_settings.result() is not None:
+            self._settings = {k: v for k, v in values.items() if k in PRESENTATION}
 
     @Slot()
     def close(self):
@@ -1864,7 +1878,8 @@ class Bridge(QObject):
         self._close_timer.start()
         # Tiny private settings file is written on the backend executor, not Qt.
         async def finish():
-            await self.backend.io(write_private_json, config_dir() / 'gui.json', self._settings)
+            if self._settings is not None:
+                await self.backend.io(write_private_json, config_dir() / 'gui.json', self._settings)
         def shutdown():
             async def save_and_close():
                 try:

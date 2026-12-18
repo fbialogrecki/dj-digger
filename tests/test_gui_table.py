@@ -18,7 +18,8 @@ from tests.test_gui import row
 def app():
     from PySide6.QtGui import QGuiApplication
     from PySide6.QtQuickControls2 import QQuickStyle
-    QQuickStyle.setStyle('Basic')
+    if QQuickStyle.name() != 'Basic':  # set once, before any module loads QML into the shared application
+        QQuickStyle.setStyle('Basic')
     return QGuiApplication.instance() or QGuiApplication([])
 
 
@@ -184,6 +185,7 @@ def test_qml_table_keyboard_drag_density_and_now_playing(app, tmp_path, monkeypa
     warnings = []
     engine.warnings.connect(lambda items: warnings.extend(str(w) for w in items))
     bridge = Bridge(engine, backend_factory=PassiveBackend, home_path=tmp_path)
+    bridge._stored_settings.result(5)  # read off the Qt thread and applied as the window is created
     engine.rootContext().setContextProperty('desktop', bridge)
     engine.rootContext().setContextProperty('systemLanguage', 'en')
     engine.load(QUrl.fromLocalFile(str(Path('dj_digger/gui/qml/Main.qml').resolve())))
@@ -350,6 +352,7 @@ def test_autosize_follows_the_field_across_moves_and_restarts(app, tmp_path, mon
     for restart in (False, True):
         engine = QQmlApplicationEngine()
         bridge = TestBridge(engine, backend_factory=PassiveBackend, home_path=tmp_path)
+        bridge._stored_settings.result(5)  # read off the Qt thread and applied as the window is created
         engine.rootContext().setContextProperty('desktop', bridge)
         engine.rootContext().setContextProperty('systemLanguage', 'en')
         engine.load(QUrl.fromLocalFile(str(Path('dj_digger/gui/qml/Main.qml').resolve())))
