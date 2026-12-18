@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-18 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->4979<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->4983<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -53,7 +53,7 @@ text is never promoted into the map.
 | 2 | Product purpose and execution modes | 161–224 |
 | 2.1 | ↳ Problem and product boundary | 163–189 |
 | 2.2 | ↳ Execution modes | 190–224 |
-| 3 | User-visible capabilities | 225–2050 |
+| 3 | User-visible capabilities | 225–2054 |
 | 3.1 | ↳ Track collection | 227–259 |
 | 3.2 | ↳ Link classification and exports | 260–280 |
 | 3.3 | ↳ Track statuses | 281–315 |
@@ -61,60 +61,60 @@ text is never promoted into the map.
 | 3.5 | ↳ Downloads and local-file matching | 560–739 |
 | 3.6 | ↳ Store purchase assistance | 740–919 |
 | 3.7 | ↳ Local library, analysis and audio export | 920–1250 |
-| 3.8 | ↳ Qt Quick desktop | 1251–2050 |
-| 4 | System context and data flow | 2051–2099 |
-| 4.1 | ↳ Context diagram | 2053–2080 |
-| 4.2 | ↳ Collection-to-library flow | 2081–2099 |
-| 5 | Repository layout and component ownership | 2100–2206 |
-| 5.1 | ↳ Entry, orchestration, and models | 2102–2117 |
-| 5.2 | ↳ Network and external-system adapters | 2118–2157 |
-| 5.3 | ↳ Persistence, local media, and UI | 2158–2206 |
-| 6 | Runtime architecture and environments | 2207–2450 |
-| 6.1 | ↳ Runtime and dependencies | 2209–2237 |
-| 6.2 | ↳ Concurrency and lifecycle | 2238–2397 |
-| 6.3 | ↳ Local paths and environment variables | 2398–2450 |
-| 7 | Data model and persistence | 2451–2681 |
-| 7.1 | ↳ Domain objects and identity | 2453–2490 |
-| 7.2 | ↳ SQLite schema and invariants | 2491–2577 |
-| 7.3 | ↳ Crate persistence and deletion | 2578–2610 |
-| 7.4 | ↳ Configuration and credential stores | 2611–2681 |
-| 8 | Public interfaces and contracts | 2682–2850 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2684–2749 |
-| 8.2 | ↳ JSON and CSV summary input | 2750–2835 |
-| 8.3 | ↳ URL-opening contract | 2836–2850 |
-| 9 | Authentication and authorization | 2851–2944 |
-| 9.1 | ↳ SoundCloud authentication | 2853–2896 |
-| 9.2 | ↳ Gate action consent | 2897–2927 |
-| 9.3 | ↳ YouTube desktop authorization | 2928–2944 |
-| 10 | External integrations | 2945–4039 |
-| 10.1 | ↳ SoundCloud API and media | 2947–3066 |
-| 10.2 | ↳ Link hubs and download gates | 3067–3285 |
-| 10.2 · block | ↳ ↳ Hypeddit | 3081–3200 |
-| 10.2 · block | ↳ ↳ ToneDen | 3202–3266 |
-| 10.2 · block | ↳ ↳ Other resolvers | 3268–3277 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 3279–3285 |
-| 10.3 | ↳ Browsers and clipboard | 3286–3888 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3889–3994 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 3995–4039 |
-| 11 | Security requirements and threat model | 4040–4320 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4042–4060 |
-| 11.2 | ↳ Secret and personal-data handling | 4061–4079 |
-| 11.3 | ↳ File and mutation safety | 4080–4107 |
-| 11.4 | ↳ Browser-extension trust boundary | 4108–4320 |
-| 12 | Privacy, lifecycle, and retention | 4321–4476 |
-| 12.1 | ↳ Data stored locally | 4323–4382 |
-| 12.2 | ↳ Data sent to third parties | 4383–4445 |
-| 12.3 | ↳ User-controlled deletion | 4446–4476 |
-| 13 | Failure behavior and current limitations | 4477–4671 |
-| 13.1 | ↳ Error isolation and reporting | 4479–4506 |
-| 13.2 | ↳ Confirmed limitations | 4507–4671 |
-| 14 | Verification, CI, and release | 4672–4928 |
-| 14.1 | ↳ Offline and live test suites | 4674–4768 |
-| 14.2 | ↳ Continuous integration and publishing | 4769–4911 |
-| 14.3 | ↳ Specification-map verification | 4912–4928 |
-| 15 | References | 4929–4979 |
-| 15.1 | ↳ Primary implementation evidence | 4931–4961 |
-| 15.2 | ↳ User and historical documentation | 4962–4979 |
+| 3.8 | ↳ Qt Quick desktop | 1251–2054 |
+| 4 | System context and data flow | 2055–2103 |
+| 4.1 | ↳ Context diagram | 2057–2084 |
+| 4.2 | ↳ Collection-to-library flow | 2085–2103 |
+| 5 | Repository layout and component ownership | 2104–2210 |
+| 5.1 | ↳ Entry, orchestration, and models | 2106–2121 |
+| 5.2 | ↳ Network and external-system adapters | 2122–2161 |
+| 5.3 | ↳ Persistence, local media, and UI | 2162–2210 |
+| 6 | Runtime architecture and environments | 2211–2454 |
+| 6.1 | ↳ Runtime and dependencies | 2213–2241 |
+| 6.2 | ↳ Concurrency and lifecycle | 2242–2401 |
+| 6.3 | ↳ Local paths and environment variables | 2402–2454 |
+| 7 | Data model and persistence | 2455–2685 |
+| 7.1 | ↳ Domain objects and identity | 2457–2494 |
+| 7.2 | ↳ SQLite schema and invariants | 2495–2581 |
+| 7.3 | ↳ Crate persistence and deletion | 2582–2614 |
+| 7.4 | ↳ Configuration and credential stores | 2615–2685 |
+| 8 | Public interfaces and contracts | 2686–2854 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2688–2753 |
+| 8.2 | ↳ JSON and CSV summary input | 2754–2839 |
+| 8.3 | ↳ URL-opening contract | 2840–2854 |
+| 9 | Authentication and authorization | 2855–2948 |
+| 9.1 | ↳ SoundCloud authentication | 2857–2900 |
+| 9.2 | ↳ Gate action consent | 2901–2931 |
+| 9.3 | ↳ YouTube desktop authorization | 2932–2948 |
+| 10 | External integrations | 2949–4043 |
+| 10.1 | ↳ SoundCloud API and media | 2951–3070 |
+| 10.2 | ↳ Link hubs and download gates | 3071–3289 |
+| 10.2 · block | ↳ ↳ Hypeddit | 3085–3204 |
+| 10.2 · block | ↳ ↳ ToneDen | 3206–3270 |
+| 10.2 · block | ↳ ↳ Other resolvers | 3272–3281 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 3283–3289 |
+| 10.3 | ↳ Browsers and clipboard | 3290–3892 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3893–3998 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 3999–4043 |
+| 11 | Security requirements and threat model | 4044–4324 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4046–4064 |
+| 11.2 | ↳ Secret and personal-data handling | 4065–4083 |
+| 11.3 | ↳ File and mutation safety | 4084–4111 |
+| 11.4 | ↳ Browser-extension trust boundary | 4112–4324 |
+| 12 | Privacy, lifecycle, and retention | 4325–4480 |
+| 12.1 | ↳ Data stored locally | 4327–4386 |
+| 12.2 | ↳ Data sent to third parties | 4387–4449 |
+| 12.3 | ↳ User-controlled deletion | 4450–4480 |
+| 13 | Failure behavior and current limitations | 4481–4675 |
+| 13.1 | ↳ Error isolation and reporting | 4483–4510 |
+| 13.2 | ↳ Confirmed limitations | 4511–4675 |
+| 14 | Verification, CI, and release | 4676–4932 |
+| 14.1 | ↳ Offline and live test suites | 4678–4772 |
+| 14.2 | ↳ Continuous integration and publishing | 4773–4915 |
+| 14.3 | ↳ Specification-map verification | 4916–4932 |
+| 15 | References | 4933–4983 |
+| 15.1 | ↳ Primary implementation evidence | 4935–4965 |
+| 15.2 | ↳ User and historical documentation | 4966–4983 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -1285,7 +1285,11 @@ The window shows these as they are heard:
   (scene graph, compositor, monitor); levels of another track count as 0. It
   takes the highest level between the previous frame's sample and this one
   (at most 50 ms back, so a stall or seek never shows a kick already heard), so
-  a kick peaking between two frames shows at its full level at any frame rate. A `flash` scalar (0-1) jumps up to the level at once and
+  a kick peaking between two frames shows at its full level at any frame rate.
+  A new track or a served seek starts that look-back at the track time its first
+  snapshot reports. So a kick 20-30 ms into a track still shows when the clock
+  and the levels first reach the window in the same frame, provided that frame
+  samples within the 50 ms, and no level from before a seek target lights. A `flash` scalar (0-1) jumps up to the level at once and
   otherwise dies away like a lamp, exponentially with a 75 ms time constant
   (`decay`); `glow`, which drives every light, is `flash` above a 15 % gate
   rescaled to 0-1, since even a faint neon tint reads as light, so a full kick

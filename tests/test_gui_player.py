@@ -316,6 +316,65 @@ def test_a_late_snapshot_keeps_the_light_and_a_served_seek_clears_it(window):
     assert root.property('flash') == 0
 
 
+# Levels every 10 ms from 0 s with a kick at 20 ms that is faint from 40 ms.
+KICK_AT_20MS = [0, .5, 1, 1, .4, .1] + [0] * 20
+
+
+def next_track(root, bridge, levels):
+    """The window as the previous track left it (its last frame sampled 1.24 s), then track b starting."""
+    bridge.receive('audio', audio('b', 0))
+    bridge.receive('kicks', dict(key='b', start=0, step=.01, levels=levels))
+    root.setProperty('animations', True)  # after the snapshot, so each test hands the clock its own times
+    qml(root, 'clockKey = "a"; audioClock = 1.2; clockAt = 900; lastPosition = 1.3; lastTick = 990; lastSample = 1.24')
+    qml(root, 'syncClock(0, 1000, 0, 1005)')  # the first snapshot of b, taken before its audio was heard
+
+
+def test_a_kick_right_after_a_track_change_shows_when_clock_and_levels_arrive_together(window):
+    root, bridge = window
+    next_track(root, bridge, KICK_AT_20MS)
+    # Its first heard snapshot reaches the window just before the frame that moves the clock.
+    qml(root, 'syncClock(.029, 1029, .1, 1033); pulseTick(1033)')
+    assert qml(root, 'playhead') == pytest.approx(.033)
+    assert root.property('flash') == pytest.approx(1)
+
+
+def test_the_first_kick_never_shows_more_than_50_ms_after_its_sample(window):
+    root, bridge = window
+    next_track(root, bridge, [])
+    qml(root, 'syncClock(.08, 1080, .2, 1085); pulseTick(1085)')
+    bridge.receive('kicks', dict(key='b', start=0, step=.01, levels=KICK_AT_20MS))
+    qml(root, 'pulseTick(1086)')  # the sample is at 126 ms, too far past the kick at 20-30 ms
+    assert root.property('flash') == 0
+
+
+@pytest.mark.parametrize('before', [1.24, 2.64])
+def test_a_served_seek_never_shows_a_kick_from_before_its_target(window, before):
+    root, bridge = window
+    levels = [0] * 7 + [.5, 1, 1, .1] + [0] * 18 + [1, 1] + [0] * 10  # levels from 1.9 s with kicks at 1.98 s and 2.19 s
+    bridge.receive('audio', audio('b', 2.1, seeks=1))
+    bridge.receive('kicks', dict(key='b', start=1.9, step=.01, levels=levels))
+    root.setProperty('animations', True)
+    qml(root, 'clockKey = "b"; clockSeeks = 0; audioClock = 1.2; clockAt = 1900; lastPosition = 1.3; lastTick = 1990; '
+              f'lastSample = {before}')  # a seek forward or back
+    qml(root, 'syncClock(2.0, 2000, 2.1, 2000); pulseTick(2000)')
+    assert root.property('flash') < .15
+    qml(root, 'syncClock(2.1, 2100, 2.3, 2100); pulseTick(2150)')
+    assert root.property('flash') == pytest.approx(1)
+
+
+def test_a_resume_does_not_light_a_kick_shown_before_the_pause_again(window):
+    root, bridge = window
+    bridge.receive('audio', audio('b', 1.1))
+    bridge.receive('kicks', dict(key='b', start=1.0, step=.01, levels=[.5, 1, 1] + [0] * 20))
+    root.setProperty('animations', True)
+    qml(root, 'audioClock = -1; syncClock(.99, 1000, 1.1, 1000); pulseTick(1000)')
+    assert root.property('flash') == pytest.approx(1)  # 40 ms ahead of the speaker
+    root.setProperty('animations', False)  # the light stops as on a pause, before the kick was heard
+    root.setProperty('animations', True)
+    qml(root, 'syncClock(.995, 3000, 1.1, 3000); pulseTick(3000); pulseTick(3017)')
+    assert root.property('flash') == 0
+
+
 def attach_panel(worker, events, publish):
     # The backend sends ready before it looks up the connected browser.
     wait_event(events, 'account')
