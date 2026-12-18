@@ -170,6 +170,175 @@ def test_csv_form_drop_link_and_refresh_take_one_path(backend, tmp_path):
     assert error['text'] == 'This file is a DJ Digger link summary. Open it with Import saved summary.'
 
 
+# --- A new CSV import may go into a saved CSV playlist of the same service instead ---
+
+CSV_FILES = {'spotify': f'ID,Title\n{SPOTIFY},Track\n', 'tidal': 'Title;ID\na;1\n',
+             'youtube': 'Title,Video ID\nx,0123456789A\n', 'youtube_music': 'Title,Video ID\nx,0123456789A\n'}
+
+
+def saved_csv(worker, tmp_path, provider, title='Same'):
+    """A saved CSV playlist written straight to the library, named ``title``."""
+    from dj_digger.services.playlist_csv import import_playlist_csv
+    path = tmp_path / f'{provider}.csv'
+    path.write_text(CSV_FILES[provider], encoding='utf-8')
+    db = worker.services.state.db
+    source = import_playlist_csv(db, path, provider).source
+    assert db.rename_crate(source, title)
+    return source
+
+
+def listed(worker, provider):
+    """This service's saved CSV playlists, in sidebar order."""
+    return [h.source for h in worker.services.library.headers() if h.source.startswith(f'csv:{provider}:')]
+
+
+def target_field(question, provider):
+    return next((f for f in question['fields'] if f['name'] == 'target_' + provider), None)
+
+
+def everything(worker):
+    return sorted(h.source for h in worker.services.library.headers())
+
+
+@pytest.fixture
+def libraries(backend, tmp_path):
+    """Two same-named Spotify lists, one list of each other service and a local playlist of that name too."""
+    worker, events = backend
+    for provider in ('spotify', 'spotify', 'tidal', 'youtube', 'youtube_music'):
+        saved_csv(worker, tmp_path, provider)
+    worker.services.state.db.save_local_playlist('local-playlist:same', 'Same', [])
+    return worker, events
+
+
+@pytest.mark.parametrize('flow', ['menu', 'drop', 'link'])
+@pytest.mark.parametrize('provider', ['spotify', 'tidal', 'youtube', 'youtube_music'])
+def test_every_file_import_offers_the_services_own_saved_lists(libraries, tmp_path, flow, provider):
+    worker, events = libraries
+    before = everything(worker)
+    path = tmp_path / 'next.csv'
+    path.write_text(CSV_FILES[provider], encoding='utf-8')
+    run(worker, 'import_csv', **{'menu': {}, 'drop': dict(path=str(path)), 'link': dict(provider=provider)}[flow])
+    _, form, _ = until(events, 'question')
+    field = target_field(form, provider)
+    assert [option[0] for option in field['options']] == ['new', *listed(worker, provider)] and field['value'] == 'new'
+    if flow != 'link':  # one choice per service, shown with its own segment
+        assert (field['requires'], field['requiresValue']) == ('provider', provider)
+        assert {f['name'] for f in form['fields'] if f['name'].startswith('target_')} == {
+            'target_spotify', 'target_tidal', 'target_youtube', 'target_youtube_music'}
+    else:
+        assert [f['name'] for f in form['fields'] if f['name'].startswith('target_')] == ['target_' + provider]
+    assert 'local-playlist:same' not in json.dumps(form)
+    # Two lists of one name never read the same.
+    if provider == 'spotify':
+        first, second = (option[2:] for option in field['options'][1:])
+        assert first != second and first[1] == second[1] == 'Same'
+    worker.answer(form['id'], None)
+    _, dismissed, _ = until(events, 'dismiss')
+    assert dismissed == {'id': form['id']} and everything(worker) == before
+
+
+def test_an_update_goes_into_the_chosen_one_of_two_same_named_lists(libraries, tmp_path):
+    worker, events = libraries
+    db = worker.services.state.db
+    first, second = listed(worker, 'spotify')
+    tidal, = listed(worker, 'tidal')
+    before = {source: db.load_crate(source) for source in (first, tidal)}
+    run(worker, 'import_csv')
+    _, form, _ = until(events, 'question')
+    # Another service's hidden choice is ignored; only the chosen service's own one counts.
+    worker.answer(form['id'], {'provider': 'spotify', 'path': str(spotify_csv(tmp_path / 'set.csv', 'Revised')),
+                               'target_spotify': second, 'target_tidal': tidal})
+    _, view, _ = until(events, 'view')
+    assert view['source'] == second and view['rows'][0]['title'] == 'Revised'
+    assert until(events, 'providerImport')[1]['code'] == 'ok'
+    assert listed(worker, 'spotify') == [first, second] and db.load_crate(second)['title'] == 'Same', 'its name stays'
+    assert {source: db.load_crate(source) for source in (first, tidal)} == before
+    # New is a separate list; nothing else is touched.
+    run(worker, 'import_csv', provider='spotify')
+    _, form, _ = until(events, 'question')
+    worker.answer(form['id'], {'path': str(tmp_path / 'set.csv'), 'target_spotify': 'new'})
+    _, view, _ = until(events, 'view')
+    assert view['source'] not in (first, second) and len(listed(worker, 'spotify')) == 3
+
+
+@pytest.mark.parametrize('forged', ['local-playlist:same', 'https://soundcloud.com/a/sets/b', URL, 'tidal', 'csv:spotify:x', 7])
+def test_a_target_not_offered_for_this_service_writes_nothing(libraries, tmp_path, forged):
+    worker, events = libraries
+    before = everything(worker)
+    forged = listed(worker, 'tidal')[0] if forged == 'tidal' else forged
+    run(worker, 'import_csv', provider='spotify')
+    _, form, _ = until(events, 'question')
+    worker.answer(form['id'], {'path': str(spotify_csv(tmp_path / 'set.csv')), 'target_spotify': forged})
+    _, again, seen = until(events, 'question')
+    assert again['error'] and again['focus'] == 'target_spotify'
+    assert not [kind for kind, _ in seen if kind in ('view', 'providerImport', 'csvRecovery')]
+    worker.answer(again['id'], None)
+    until(events, 'dismiss')
+    assert everything(worker) == before
+
+
+@pytest.mark.parametrize('stale', ['deleted', 'view', 'cancelled'])
+def test_a_stale_or_cancelled_choice_writes_nothing_and_keeps_the_view(libraries, tmp_path, stale):
+    worker, events = libraries
+    first, second = listed(worker, 'spotify')
+    run(worker, 'load', source=first)
+    _, shown, _ = until(events, 'view')
+    run(worker, 'import_csv', provider='spotify')
+    _, form, _ = until(events, 'question')
+    if stale == 'deleted':
+        worker.services.library.delete(second)
+    elif stale == 'view':
+        worker.loop.call_soon_threadsafe(worker.new_view)
+    before = everything(worker)
+    answer = None if stale == 'cancelled' else {'path': str(spotify_csv(tmp_path / 'set.csv', 'Revised')),
+                                                'target_spotify': second}
+    worker.answer(form['id'], answer)
+    if stale == 'deleted':
+        _, event, seen = until(events, 'providerImport')
+        assert event['code'] == 'conflict'
+    else:
+        _, _, seen = until(events, 'dismiss')
+        run(worker, 'account')  # a later command runs, so the answer has been handled
+        _, _, later = until(events, 'account')
+        seen += later
+    assert not [kind for kind, _ in seen if kind in ('view', 'playlistImported', 'csvRecovery')]
+    assert everything(worker) == before and worker.record.source == shown['source']
+
+
+@pytest.mark.parametrize('choice', ['new', 'update'])
+def test_recovery_follows_a_new_import_and_never_an_update(libraries, tmp_path, choice):
+    from dj_digger.services.playlist_csv import import_playlist_csv
+    worker, events = libraries
+    state, db = worker.services.state, worker.services.state.db
+    path = tmp_path / 'skipped.csv'
+    path.write_text(f'ID,Title\n{SPOTIFY},Track\n')
+    deleted = import_playlist_csv(db, path, 'spotify')
+    state.set(deleted.tracks[0].key, 'skip', deleted.scope)
+    db.delete_crate(deleted.source)
+    first = listed(worker, 'spotify')[0]
+    run(worker, 'import_csv', path=str(path))
+    _, form, _ = until(events, 'question')
+    worker.answer(form['id'], {'provider': 'spotify', 'path': str(path), 'target_spotify': first if choice == 'update' else 'new'})
+    kind, value, _ = until(events, 'csvRecovery', 'providerImport')
+    assert kind == ('csvRecovery' if choice == 'new' else 'providerImport')
+    if kind == 'csvRecovery':
+        assert [option['source'] for option in value['options']] == [deleted.source]
+        worker.answer(value['id'], None)
+
+
+def test_refresh_and_explicit_imports_ask_nothing_new(libraries, tmp_path):
+    worker, events = libraries
+    first, second = listed(worker, 'spotify')
+    run(worker, 'import_csv', provider='spotify', target=first)
+    _, form, _ = until(events, 'question')
+    assert not [f for f in form['fields'] if f['name'].startswith('target_')] and form['ok'] == 'Update'
+    worker.answer(form['id'], None)
+    run(worker, 'import_csv', provider='spotify', path=str(spotify_csv(tmp_path / 'set.csv')))
+    _, done, seen = until(events, 'providerImport')
+    assert done['code'] == 'ok' and not [kind for kind, _ in seen if kind == 'question']
+    assert len(listed(worker, 'spotify')) == 3
+
+
 def test_summary_errors_never_carry_the_path_or_parser_words():
     from dj_digger.gui.backend import summary_error
     from dj_digger.services.playlist_csv import PlaylistCsvError
@@ -663,6 +832,8 @@ def test_every_import_sentence_is_translated(code):
             'This file is a DJ Digger link summary. Open it with Import saved summary.',
             'Drop one CSV or JSON file: a playlist export or a DJ Digger link summary.',
             'Only a file on this computer can be imported. Drop one CSV or JSON file from a local folder.',
+            'Import into', 'A new playlist', '{0}. {1} · tracks: {2} · updated {3}', '{0}. {1} · tracks: {2}',
+            'Choose a new playlist or one of the saved playlists listed', target_form()['fields'][2]['hint'],
             "The file's tracks replace this playlist's tracks, in the file's order. Your statuses, linked files, removed tracks "
             "and the playlist's name stay."]
     from dj_digger.services.playlist_csv import PlaylistCsvError
@@ -673,6 +844,57 @@ def test_every_import_sentence_is_translated(code):
         sent += [message['text'], *(arg[0] for arg in message.get('args', ()) if isinstance(arg, list))]
     for text in sent:
         assert translator.translate('Bridge', text) not in ('', text), (code, text)
+
+
+LONG = 'Warehouse set recorded live through the whole long night, part one'
+
+
+def target_form(provider=''):
+    """The CSV form as the backend builds it, with two Spotify lists of one long name and one TIDAL list."""
+    from dj_digger.gui.provider_imports import ProviderImports
+    lists = {'spotify': [['csv:spotify:' + '1' * 32, '{0}. {1} · tracks: {2} · updated {3}', 1, LONG, 42, '2026-12-18 14:05'],
+                         ['csv:spotify:' + '2' * 32, '{0}. {1} · tracks: {2} · updated {3}', 2, LONG, 42, '2026-12-18 14:05']],
+             'tidal': [['csv:tidal:' + '3' * 32, '{0}. {1} · tracks: {2}', 1, 'Diamond set', 1]]}
+    title, body, fields, _ = ProviderImports.csv_form(provider, '', '', lists)
+    return dict(id='t1', title=title, body=body, fields=fields, ok='Import', cancel='', error='', focus='')
+
+
+def target_combos(ui):
+    combos = []
+    def find(item):
+        combos.extend([item] if item.inherits('QQuickComboBox') and item.isVisible() else [])
+        for child in item.childItems():
+            find(child)
+    find(ui.qml('dialog.contentItem'))
+    return combos
+
+
+def test_the_target_is_chosen_by_keyboard_for_the_chosen_service_only(ui):
+    ui.bridge.receive('question', target_form())
+    assert ui.wait(lambda: ui.qml('dialog.opened'))
+    ui.settle()
+    combo, = target_combos(ui)
+    assert combo.property('displayText') == 'A new playlist', 'a new list unless one is chosen'
+    for _ in range(20):
+        if ui.window.activeFocusItem() == combo:
+            break
+        ui.key(Qt.Key_Tab)
+    assert ui.window.activeFocusItem() == combo
+    ui.key(Qt.Key_Down)
+    ui.key(Qt.Key_Down)
+    assert ui.qml('dialog.values.target_spotify') == 'csv:spotify:' + '2' * 32
+    assert combo.property('displayText').startswith('2. ' + LONG[:20])
+    # Another service shows only its own lists; Spotify's choice stays out of its answer.
+    ui.qml('dialog.setValue("provider", "tidal")')
+    ui.settle()
+    tidal, = target_combos(ui)
+    assert tidal is not combo and tidal.property('count') == 2
+    ui.qml('dialog.setValue("provider", "spotify")')
+    ui.settle()
+    ui.qml('dialog.setValue("path", "/music/set.csv")')
+    ui.qml('dialog.accept()')
+    ident, values = ui.bridge.backend.answers[-1]
+    assert ident == 't1' and values['target_spotify'] == 'csv:spotify:' + '2' * 32 and values['provider'] == 'spotify'
 
 
 @pytest.mark.parametrize('code', LANGUAGES)
@@ -723,6 +945,20 @@ def test_long_translations_fit_the_smallest_window(ui, code):
     ui.bridge.receive('sidebar', dict(items=playlists(), pinned=[], hidden=[]))
     ui.settle()
     assert ui.qml('playlistList.itemAtIndex(0).kindName') != 'Spotify playlist from a CSV file'
+    # Two saved lists of one long name read apart from their first characters, even where the end is cut.
+    ui.bridge.receive('question', target_form('spotify'))
+    assert ui.wait(lambda: ui.qml('dialog.opened'))
+    ui.settle()
+    assert ui.fits()
+    combo, = target_combos(ui)
+    shown = []
+    for index in range(3):
+        combo.setProperty('currentIndex', index)
+        ui.settle()
+        shown.append(combo.property('displayText'))
+    assert shown[0] != 'A new playlist' and shown[1].startswith('1. ') and shown[2].startswith('2. '), (code, shown)
+    assert LONG in shown[1] and shown[1].replace('1. ', '2. ', 1) == shown[2]
+    ui.qml('dialog.reject()')
     # A summary error, nested sentence included, reaches the window in the chosen language.
     from dj_digger.gui.backend import summary_error
     from dj_digger.services.playlist_csv import PlaylistCsvError
