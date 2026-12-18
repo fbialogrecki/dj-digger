@@ -60,3 +60,6 @@ def test_compiled_catalog_loads(code):
     assert translator.translate('Main', '%n tracks', '', 5) not in ('', '%n tracks')
     # A .qm built before a TrackModel word changed would leave it blank.
     assert translator.translate('TrackModel', 'Hub')
+    # Built after the owned-file prompts were added.
+    assert translator.translate('Bridge', 'Mark without file') not in ('', 'Mark without file')
+    assert translator.translate('Main', 'Undo status or file change') not in ('', 'Undo status or file change')

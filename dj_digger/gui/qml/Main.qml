@@ -335,6 +335,11 @@ ApplicationWindow {
     readonly property bool selectionLocal: desktop.view.mixedPlaylist ? hasSelection && desktop.model.selectionKinds.files === desktop.model.counts.selected : !!desktop.view.local
     readonly property bool selectionRemote: desktop.view.mixedPlaylist ? hasSelection && desktop.model.selectionKinds.files === 0 : !desktop.view.local
     readonly property bool mixedSelection: !!desktop.view.mixedPlaylist && hasSelection && !selectionLocal && !selectionRemote
+    // Playlist tracks with a linked or found file act on it like local files do: analysis, audio export, reveal.
+    readonly property bool selectionWithFiles: selectionLocal || hasSelection && desktop.model.selectionKinds.withFile === desktop.model.selectionKinds.tracks
+    readonly property bool selectionAnalyzable: selectionLocal || hasSelection && desktop.model.selectionKinds.analyzable === desktop.model.selectionKinds.tracks
+    // Owning and linking files belong to playlist tracks; a folder's files are their own file.
+    readonly property bool selectionSources: hasSelection && !desktop.view.local && desktop.model.selectionKinds.sources > 0
     readonly property bool folderView: !!desktop.folder.path && desktop.view.title === desktop.folder.path
     readonly property bool dialogOpen: dialog.visible || helpDialog.visible || messageLog.visible
     color: bg
@@ -554,7 +559,8 @@ ApplicationWindow {
             lines.push("\n" + title)
             for (let action of actions) if (action && action.shortcut) line(action.shortcut, action.text)
         }
-        section(qsTr("Selected tracks"), [openAction, downloadAction, ownedAction, skipAction, resetAction, editAction, cartAction, removeAction])
+        section(qsTr("Selected tracks"), [openAction, downloadAction, ownedAction, skipAction, resetAction, resetGlobalAction,
+                                          assignFileAction, detachFileAction, editAction, cartAction, removeAction])
         section(qsTr("Other"), [deletePlaylistAction, searchAction, hideAction, exportLinksAction])
         lines.push("\n" + qsTr("Track list"))
         lines.push("  Enter\t" + qsTr("Play the selected track"), "  Delete\t" + qsTr("Remove from playlist"),
@@ -688,6 +694,13 @@ ApplicationWindow {
             root.previewStart = p.previewThirty ? "30" : ""
         }
         function onQuestion(q) { root.pendingQuestions.push(q); root.nextQuestion() }
+        // A file or folder for Mark owned / Choose file; no kind closes a picker whose view went away.
+        function onOwnedPick(kind, folder) {
+            if (!kind) { ownedFile.close(); ownedFolder.close(); return }
+            let picker = kind === "file" ? ownedFile : ownedFolder
+            if (folder) picker.currentFolder = folder
+            picker.open()
+        }
         function onDismiss(id) {
             root.pendingQuestions = root.pendingQuestions.filter(q => q.id !== id)
             if (dialog.ident === id) dialog.close()
@@ -707,10 +720,20 @@ ApplicationWindow {
     // Opening runs as an operation of its own, so it waits for the running one like Download.
     Action { id: openAction; text: qsTr("Open saved link"); shortcut: "O"; enabled: root.hasSelection && !desktop.busy && root.selectionRemote; onTriggered: desktop.action("open") }
     Action { id: downloadAction; text: qsTr("Download"); shortcut: "D"; enabled: root.hasSelection && !desktop.busy && root.selectionRemote; onTriggered: desktop.action("download") }
-    Action { id: ownedAction; text: qsTr("Mark owned"); shortcut: "G"; enabled: root.hasSelection && root.selectionRemote; onTriggered: desktop.mark("got") }
+    // Tracks without a file ask for one first (or a folder to look in); with files they are marked at once.
+    Action { id: ownedAction; text: qsTr("Mark owned"); shortcut: "G"; enabled: root.selectionSources; onTriggered: desktop.markOwned() }
     Action { id: skipAction; text: qsTr("Skip"); shortcut: "K"; enabled: root.hasSelection; onTriggered: desktop.mark("skip") }
-    Action { id: resetAction; text: qsTr("Reset status"); shortcut: "U"; enabled: root.hasSelection; onTriggered: desktop.mark("new") }
-    Action { id: analyzeAction; text: qsTr("Analyze BPM / key"); enabled: root.hasSelection && !desktop.busy && root.selectionLocal; onTriggered: desktop.action("analyze") }
+    // U resets in this view without asking; resetting everywhere and detaching a file are separate, confirmed actions.
+    Action { id: resetAction; text: qsTr("Reset status"); shortcut: "U"; enabled: root.hasSelection; onTriggered: desktop.mark("new")
+             property string tip: qsTr("Removes this playlist's Skip; without one, sets the track back to New. The linked file stays.") }
+    Action { id: resetGlobalAction; text: qsTr("Reset status in all playlists…"); shortcut: "Shift+U"; enabled: root.hasSelection && !desktop.view.local; onTriggered: desktop.resetGlobal()
+             property string tip: qsTr("Sets the tracks back to New everywhere; Skip marks and linked files stay") }
+    Action { id: assignFileAction; shortcut: "F"; enabled: root.selectionSources && desktop.model.selectionKinds.tracks === 1 && !desktop.busy; onTriggered: desktop.assignFile()
+             text: desktop.model.selectionKinds.withFile ? qsTr("Change file…") : qsTr("Choose file…")
+             property string tip: qsTr("Link the audio file you have, so the track plays, analyzes and exports from here") }
+    Action { id: detachFileAction; text: qsTr("Detach file…"); shortcut: "Shift+F"; enabled: root.selectionSources && desktop.model.selectionKinds.assigned > 0; onTriggered: desktop.detachFile()
+             property string tip: qsTr("Unlinks the file; it stays on your disk") }
+    Action { id: analyzeAction; text: qsTr("Analyze BPM / key"); enabled: root.hasSelection && !desktop.busy && root.selectionAnalyzable; onTriggered: desktop.action("analyze") }
     Action { id: editAction; text: qsTr("Edit BPM / key…"); shortcut: "E"; enabled: desktop.model.counts.selected === 1 && root.selectionLocal; onTriggered: desktop.action("edit") }
     Action { id: cartAction; text: qsTr("Add to store carts…"); shortcut: "C"; enabled: root.hasSelection && !desktop.busy && root.selectionRemote; onTriggered: desktop.action("cart") }
     // One job for the selection: download what has a download, else add it to the store carts (Ctrl+A selects all).
@@ -798,7 +821,7 @@ ApplicationWindow {
             Action { text: qsTr("Select all"); shortcut: "Ctrl+A"; onTriggered: { if (playlistList.activeFocus) root.selectedPlaylists = playlistList.model.filter(p => !p.pending).map(p => p.source); else desktop.model.selectAll() } }
             Action { text: qsTr("Select none"); shortcut: "Ctrl+Shift+A"; enabled: root.hasSelection; onTriggered: desktop.model.clearSelection() }
             Action { text: qsTr("Invert selection"); shortcut: "Ctrl+I"; enabled: root.hasRows; onTriggered: desktop.model.invertSelection() }
-            Action { text: qsTr("Undo status change"); shortcut: "Ctrl+Z"; onTriggered: desktop.action("undo") }
+            Action { text: qsTr("Undo status or file change"); shortcut: "Ctrl+Z"; onTriggered: desktop.action("undo") }
             AppSeparator {}
             AppMenuItem { action: acquireAction }
             Action { text: qsTr("Open saved links for all visible tracks (%1)").arg(desktop.model.counts.visible); shortcut: "Shift+O"; enabled: root.hasRows && !desktop.busy && !desktop.view.local && desktop.model.selectionKinds.visibleFiles === 0; onTriggered: desktop.action("open", true) }
@@ -974,7 +997,9 @@ ApplicationWindow {
         id: appButton
         property bool danger: false
         property bool quiet: false
-        readonly property bool filled: highlighted || danger
+        // Primary without `highlighted`, which a dialog's button box resets when it re-creates its buttons.
+        property bool primary: false
+        readonly property bool filled: highlighted || danger || primary
         readonly property color fill: danger ? root.danger : root.accent
         property color labelColor: !enabled ? root.disabledFg : filled ? root.onColor(fill) : quiet ? root.muted : root.fg
         implicitHeight: 32
@@ -2287,7 +2312,7 @@ ApplicationWindow {
                     spacing: 8
                     readonly property bool compactActions: width < Math.max(560, statusBox.implicitWidth + moreFilters.implicitWidth + (storeFilterButton.visible ? storeFilterButton.implicitWidth : 0)
                                                                        + (clearAllFilters.visible ? clearAllFilters.implicitWidth + 6 : 0) + 225)
-                    readonly property bool localActions: root.hasSelection ? root.selectionLocal : !!desktop.view.local || !!desktop.view.mixedPlaylist
+                    readonly property bool localActions: root.hasSelection ? root.selectionAnalyzable : !!desktop.view.local || !!desktop.view.mixedPlaylist
                     readonly property bool remoteActions: root.hasSelection ? root.selectionRemote : !desktop.view.local
                     // Download, Mark owned and Skip say their names where there is room; narrower, only icons.
                     readonly property bool labelledActions: width >= 820
@@ -2365,7 +2390,7 @@ ApplicationWindow {
                             // The same actions as the shortcuts, so a tooltip always names the key that works.
                             // Playlist actions show in playlist views, file actions in local views.
                             ActionButton { id: downloadButton; objectName: "downloadButton"; labelled: true; action: downloadAction; icon.source: "icons/download.svg"; visible: !toolbar.compactActions && toolbar.remoteActions }
-                            ActionButton { id: ownedButton; objectName: "ownedButton"; labelled: true; action: ownedAction; icon.source: "icons/owned.svg"; visible: !toolbar.compactActions && toolbar.remoteActions }
+                            ActionButton { id: ownedButton; objectName: "ownedButton"; labelled: true; action: ownedAction; icon.source: "icons/owned.svg"; visible: !toolbar.compactActions && (toolbar.remoteActions || root.mixedSelection) }
                             ActionButton { id: skipButton; objectName: "skipButton"; labelled: true; action: skipAction; icon.source: "icons/skip.svg"; visible: !toolbar.compactActions }
                             ActionButton { id: analyzeButton; objectName: "analyzeButton"; action: analyzeAction; icon.source: "icons/analyze.svg"; visible: !toolbar.compactActions && toolbar.localActions }
                             ActionButton {
@@ -2715,6 +2740,7 @@ ApplicationWindow {
                         required property string status
                         required property real progress
                         required property bool local
+                        required property bool manual
                         required property string trackKey
                         required property string camelot
                         required property string stores
@@ -2820,7 +2846,7 @@ ApplicationWindow {
                             width: 14; height: 14; sourceSize: Qt.size(14, 14); source: "icons/folder.svg"
                             color: cell.chosen ? root.rowSelectionText : root.silver
                             HoverHandler { id: foundHover }
-                            ToolTip.visible: foundHover.hovered; ToolTip.delay: root.tipDelay; ToolTip.text: qsTr("Found in your local files")
+                            ToolTip.visible: foundHover.hovered; ToolTip.delay: root.tipDelay; ToolTip.text: cell.manual ? qsTr("A file you linked") : qsTr("Found in your local files")
                         }
                         // On a selected row the status keeps its colour on a panel pill, like the chips and store badges.
                         Rectangle {
@@ -3434,12 +3460,16 @@ ApplicationWindow {
         // One menu for a right click, the Menu key / Shift+F10 and the toolbar's "More actions", built from the
         // toolbar's own actions so labels, keys and enabled states match. Store and SoundCloud entries are hidden in
         // local views and local-file entries in online views; within a view an entry that does not apply is disabled.
-        readonly property bool local: root.selectionLocal
+        readonly property bool local: root.selectionWithFiles
+        // Choose, change or detach the file of playlist tracks.
+        readonly property bool files: !desktop.view.local && (root.selectionRemote || root.mixedSelection)
         readonly property int selected: desktop.model.counts.selected
         readonly property string busyReason: root.hasSelection && desktop.busy ? qsTr("wait for the current task") : ""
         // An in-place edit that the opening click ended leaves nothing focused; the table takes the keyboard back.
         onClosed: if (!root.activeFocusItem || root.activeFocusItem === root.contentItem) table.forceActiveFocus()
-        AppMenuItem { objectName: "play"; text: qsTr("Play"); keys: "Enter"; enabled: root.hasSelection; onTriggered: desktop.action("play") }
+        AppMenuItem { objectName: "play"; text: qsTr("Play"); keys: "Enter"; onTriggered: desktop.action("play")
+                      enabled: root.hasSelection && desktop.model.selectionKinds.playable > 0
+                      reason: root.hasSelection && !desktop.model.selectionKinds.playable ? qsTr("no audio here: choose a file for it") : "" }
         AppMenuSection { visible: root.mixedSelection; title: qsTr("Files and SoundCloud tracks selected") }
         AppMenu {
             id: sendToMenu
@@ -3498,9 +3528,16 @@ ApplicationWindow {
         AppMenuItem { objectName: "open"; action: openAction; visible: root.selectionRemote; reason: contextMenu.busyReason }
         AppSeparator {}
         AppMenuItem { objectName: "download"; action: downloadAction; visible: !downloadButton.visible && root.selectionRemote; reason: contextMenu.busyReason }
-        AppMenuItem { objectName: "owned"; action: ownedAction; visible: !ownedButton.visible && root.selectionRemote }
+        AppMenuItem { objectName: "owned"; action: ownedAction; visible: !ownedButton.visible && (root.selectionRemote || root.mixedSelection) }
         AppMenuItem { objectName: "skip"; action: skipAction; visible: !skipButton.visible }
         AppMenuItem { objectName: "reset"; action: resetAction }
+        AppMenuItem { objectName: "resetGlobal"; action: resetGlobalAction; visible: !desktop.view.local }
+        AppSeparator { visible: contextMenu.files }
+        AppMenuItem {
+            objectName: "assignFile"; action: assignFileAction; visible: contextMenu.files
+            reason: desktop.model.selectionKinds.tracks > 1 ? qsTr("select one track") : contextMenu.busyReason
+        }
+        AppMenuItem { objectName: "detachFile"; action: detachFileAction; visible: contextMenu.files; reason: root.hasSelection ? qsTr("no linked file") : "" }
         AppSeparator {}
         AppMenuItem { objectName: "copy"; text: qsTr("Copy artist and title"); keys: "Ctrl+C"; enabled: root.hasSelection; onTriggered: root.copied(desktop.copy()) }
         AppMenuItem { objectName: "copyLink"; text: qsTr("Copy link"); visible: root.selectionRemote; enabled: root.hasSelection; onTriggered: root.copied(desktop.copyLinks()) }
@@ -3510,8 +3547,9 @@ ApplicationWindow {
             enabled: contextMenu.selected === 1; reason: contextMenu.selected > 1 ? qsTr("select one track") : ""
             onTriggered: desktop.reveal()
         }
-        AppMenuItem { objectName: "edit"; action: editAction; visible: contextMenu.local; reason: contextMenu.selected > 1 ? qsTr("select one track") : "" }
-        AppMenuItem { objectName: "analyze"; action: analyzeAction; visible: !analyzeButton.visible && root.selectionLocal; reason: contextMenu.busyReason }
+        AppMenuItem { objectName: "edit"; action: editAction; visible: contextMenu.local
+                      reason: contextMenu.selected > 1 ? qsTr("select one track") : !root.selectionLocal ? qsTr("open the file's folder to edit it") : "" }
+        AppMenuItem { objectName: "analyze"; action: analyzeAction; visible: !analyzeButton.visible && root.selectionAnalyzable; reason: contextMenu.busyReason }
         AppMenuItem {
             objectName: "export"; visible: contextMenu.local; enabled: root.hasSelection && !desktop.busy; reason: contextMenu.busyReason
             text: contextMenu.selected > 1 ? qsTr("Export %n tracks…", "", contextMenu.selected) : qsTr("Export audio…")
@@ -3542,6 +3580,22 @@ ApplicationWindow {
             if (append) { let list = dialog.lines(targetName); if (list.indexOf(path) < 0) dialog.setLines(targetName, list.concat([path])) }
             else dialog.setValue(targetName, path)
         }
+    }
+    // The pickers of Mark owned and Choose file; the bridge holds which tracks they are for.
+    FileDialog {
+        id: ownedFile
+        objectName: "ownedFile"
+        title: qsTr("Choose the audio file")
+        nameFilters: [qsTr("Audio files") + " (" + desktop.audioPatterns + ")"]
+        onAccepted: desktop.ownedPicked(selectedFile.toString())
+        onRejected: desktop.ownedPicked("")
+    }
+    FolderDialog {
+        id: ownedFolder
+        objectName: "ownedFolder"
+        title: qsTr("Choose the folder with your files")
+        onAccepted: desktop.ownedPicked(selectedFolder.toString())
+        onRejected: desktop.ownedPicked("")
     }
     FileDialog {
         id: fieldFile
@@ -3653,7 +3707,7 @@ ApplicationWindow {
         onClosed: Qt.callLater(root.nextQuestion)
         function dressButtons() {
             let ok = standardButton(Dialog.Ok)
-            if (ok) { ok.text = okText || qsTr("OK"); ok.highlighted = true; ok.danger = dangerous; if (fields.length === 0) ok.forceActiveFocus() }
+            if (ok) { ok.text = okText || qsTr("OK"); ok.primary = true; ok.danger = dangerous; if (fields.length === 0) ok.forceActiveFocus() }
             let cancel = standardButton(Dialog.Cancel)
             if (cancel) cancel.text = cancelText || qsTr("Cancel")
         }
@@ -3671,7 +3725,7 @@ ApplicationWindow {
                     required property var modelData
                     objectName: "choice-" + modelData[0]
                     readonly property bool preferred: modelData[0] === dialog.choiceField?.value
-                    text: modelData[1]; highlighted: preferred
+                    text: modelData[1]; primary: preferred
                     implicitWidth: Math.max(88, implicitContentWidth + 28)
                     DialogButtonBox.buttonRole: DialogButtonBox.ActionRole
                     Accessible.name: text

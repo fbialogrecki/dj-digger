@@ -360,8 +360,8 @@
       <translation>Скачать все видимые (%1)</translation>
     </message>
     <message>
-      <source>Undo status change</source>
-      <translation>Отменить изменение статуса</translation>
+      <source>Undo status or file change</source>
+      <translation>Отменить изменение статуса или файла</translation>
     </message>
     <message>
       <source>Remove from playlist…</source>
@@ -1022,6 +1022,66 @@
     <message>
       <source>Peregrin on Instagram</source>
       <translation>Peregrin в Instagram</translation>
+    </message>
+    <message>
+      <source>Removes this playlist's Skip; without one, sets the track back to New. The linked file stays.</source>
+      <translation>Снимает пропуск в этом плейлисте; если его нет, трек снова становится новым. Связанный файл остаётся.</translation>
+    </message>
+    <message>
+      <source>Reset status in all playlists…</source>
+      <translation>Сбросить статус во всех плейлистах…</translation>
+    </message>
+    <message>
+      <source>Sets the tracks back to New everywhere; Skip marks and linked files stay</source>
+      <translation>Везде возвращает трекам статус «Новый»; пропуски и связанные файлы остаются</translation>
+    </message>
+    <message>
+      <source>Change file…</source>
+      <translation>Сменить файл…</translation>
+    </message>
+    <message>
+      <source>Choose file…</source>
+      <translation>Выбрать файл…</translation>
+    </message>
+    <message>
+      <source>Link the audio file you have, so the track plays, analyzes and exports from here</source>
+      <translation>Свяжите свой аудиофайл, чтобы воспроизводить, анализировать и экспортировать трек отсюда</translation>
+    </message>
+    <message>
+      <source>Detach file…</source>
+      <translation>Отвязать файл…</translation>
+    </message>
+    <message>
+      <source>Unlinks the file; it stays on your disk</source>
+      <translation>Убирает связь; файл остаётся на диске</translation>
+    </message>
+    <message>
+      <source>no audio here: choose a file for it</source>
+      <translation>здесь нет аудио: выберите файл</translation>
+    </message>
+    <message>
+      <source>no linked file</source>
+      <translation>нет связанного файла</translation>
+    </message>
+    <message>
+      <source>open the file's folder to edit it</source>
+      <translation>откройте папку файла, чтобы изменить его</translation>
+    </message>
+    <message>
+      <source>Choose the audio file</source>
+      <translation>Выберите аудиофайл</translation>
+    </message>
+    <message>
+      <source>Audio files</source>
+      <translation>Аудиофайлы</translation>
+    </message>
+    <message>
+      <source>Choose the folder with your files</source>
+      <translation>Выберите папку с файлами</translation>
+    </message>
+    <message>
+      <source>A file you linked</source>
+      <translation>Файл, связанный вами</translation>
     </message>
   </context>
   <context>
@@ -2533,6 +2593,102 @@
     <message>
       <source>Skipped an unplayable track</source>
       <translation>Пропущен трек, который не удаётся воспроизвести</translation>
+    </message>
+    <message>
+      <source>File linked and marked Owned · {1} undoes it</source>
+      <translation>Файл связан, трек отмечен как имеющийся · {1} отменяет</translation>
+    </message>
+    <message>
+      <source>File detached: {0} · {1} undoes it</source>
+      <translation>Файл отвязан: {0} · {1} отменяет</translation>
+    </message>
+    <message>
+      <source>Status reset in all playlists: {0} · {1} undoes it</source>
+      <translation>Статус сброшен во всех плейлистах: {0} · {1} отменяет</translation>
+    </message>
+    <message>
+      <source>The file could not be linked: it is missing, changed since the search or not an audio format DJ Digger plays. Nothing was changed.</source>
+      <translation>Не удалось связать файл: он отсутствует, изменился после поиска или DJ Digger не воспроизводит этот аудиоформат. Ничего не изменено.</translation>
+    </message>
+    <message>
+      <source>That folder could not be searched. Choose a folder that exists and can be opened.</source>
+      <translation>Не удалось просмотреть эту папку. Выберите существующую папку, которую можно открыть.</translation>
+    </message>
+    <message>
+      <source>Only playlist tracks take a file. Files from your folders already are one.</source>
+      <translation>Файл можно связать только с треками плейлиста. Файлы из ваших папок уже являются файлами.</translation>
+    </message>
+    <message>
+      <source>The playlist or these tracks changed in the meantime. Tracks that changed were left as they were; check them and try again.</source>
+      <translation>Плейлист или эти треки за это время изменились. Изменившиеся треки оставлены как были; проверьте их и попробуйте снова.</translation>
+    </message>
+    <message>
+      <source>“{0}” has no audio file yet. Link the file you have, so the track plays, analyzes and exports from this playlist.</source>
+      <translation>«{0}» пока без аудиофайла. Свяжите свой файл, чтобы воспроизводить, анализировать и экспортировать трек из этого плейлиста.</translation>
+    </message>
+    <message>
+      <source>Choose file…</source>
+      <translation>Выбрать файл…</translation>
+    </message>
+    <message>
+      <source>Mark without file</source>
+      <translation>Отметить без файла</translation>
+    </message>
+    <message>
+      <source>Selected tracks without an audio file: {0}. Choose a folder to look for them in; you see what was found before anything is marked.</source>
+      <translation>Выбранные треки без аудиофайла: {0}. Выберите папку для поиска; вы увидите результат до того, как что-либо будет отмечено.</translation>
+    </message>
+    <message>
+      <source>Choose folder…</source>
+      <translation>Выбрать папку…</translation>
+    </message>
+    <message>
+      <source>Mark without files</source>
+      <translation>Отметить без файлов</translation>
+    </message>
+    <message>
+      <source>Choosing files is possible once the current task has finished.</source>
+      <translation>Выбрать файлы можно после завершения текущей задачи.</translation>
+    </message>
+    <message>
+      <source>Mark owned</source>
+      <translation>Отметить как имеющийся</translation>
+    </message>
+    <message>
+      <source>With a file: {0}</source>
+      <translation>С файлом: {0}</translation>
+    </message>
+    <message>
+      <source>Several possible files, left without one: {0}</source>
+      <translation>Несколько возможных файлов, остаются без файла: {0}</translation>
+    </message>
+    <message>
+      <source>No file found: {0}</source>
+      <translation>Файл не найден: {0}</translation>
+    </message>
+    <message>
+      <source>Mark all selected tracks ({0}) owned? Only the files found are linked; the others are marked without a file.</source>
+      <translation>Отметить все выбранные треки ({0}) как имеющиеся? Связываются только найденные файлы; остальные отмечаются без файла.</translation>
+    </message>
+    <message>
+      <source>Detach file</source>
+      <translation>Отвязать файл</translation>
+    </message>
+    <message>
+      <source>Unlink the audio file from the selected tracks ({0})? The files stay on your disk and the status does not change. {1} undoes it.</source>
+      <translation>Отвязать аудиофайл от выбранных треков ({0})? Файлы останутся на диске, статус не изменится. {1} отменяет.</translation>
+    </message>
+    <message>
+      <source>Reset status in all playlists</source>
+      <translation>Сбросить статус во всех плейлистах</translation>
+    </message>
+    <message>
+      <source>Set the selected tracks ({0}) back to New in every playlist? Skip marks made in single playlists and linked files stay. {1} undoes it.</source>
+      <translation>Вернуть выбранным трекам ({0}) статус «Новый» во всех плейлистах? Пропуски в отдельных плейлистах и связанные файлы останутся. {1} отменяет.</translation>
+    </message>
+    <message>
+      <source>Reset in all playlists</source>
+      <translation>Сбросить во всех плейлистах</translation>
     </message>
   </context>
   <context>

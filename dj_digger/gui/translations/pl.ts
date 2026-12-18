@@ -360,8 +360,8 @@
       <translation>Pobierz wszystkie widoczne (%1)</translation>
     </message>
     <message>
-      <source>Undo status change</source>
-      <translation>Cofnij zmianę statusu</translation>
+      <source>Undo status or file change</source>
+      <translation>Cofnij zmianę statusu lub pliku</translation>
     </message>
     <message>
       <source>Remove from playlist…</source>
@@ -1022,6 +1022,66 @@
     <message>
       <source>Peregrin on Instagram</source>
       <translation>Peregrin na Instagramie</translation>
+    </message>
+    <message>
+      <source>Removes this playlist's Skip; without one, sets the track back to New. The linked file stays.</source>
+      <translation>Zdejmuje Pomiń w tej playliście; bez niego przywraca utworowi status Nowy. Powiązany plik zostaje.</translation>
+    </message>
+    <message>
+      <source>Reset status in all playlists…</source>
+      <translation>Resetuj status we wszystkich playlistach…</translation>
+    </message>
+    <message>
+      <source>Sets the tracks back to New everywhere; Skip marks and linked files stay</source>
+      <translation>Przywraca utworom status Nowy wszędzie; oznaczenia Pomiń i powiązane pliki zostają</translation>
+    </message>
+    <message>
+      <source>Change file…</source>
+      <translation>Zmień plik…</translation>
+    </message>
+    <message>
+      <source>Choose file…</source>
+      <translation>Wskaż plik…</translation>
+    </message>
+    <message>
+      <source>Link the audio file you have, so the track plays, analyzes and exports from here</source>
+      <translation>Powiąż posiadany plik audio, aby odtwarzać, analizować i eksportować utwór stąd</translation>
+    </message>
+    <message>
+      <source>Detach file…</source>
+      <translation>Odłącz plik…</translation>
+    </message>
+    <message>
+      <source>Unlinks the file; it stays on your disk</source>
+      <translation>Usuwa powiązanie; plik zostaje na dysku</translation>
+    </message>
+    <message>
+      <source>no audio here: choose a file for it</source>
+      <translation>brak dźwięku: wskaż plik</translation>
+    </message>
+    <message>
+      <source>no linked file</source>
+      <translation>brak powiązanego pliku</translation>
+    </message>
+    <message>
+      <source>open the file's folder to edit it</source>
+      <translation>otwórz folder pliku, aby go edytować</translation>
+    </message>
+    <message>
+      <source>Choose the audio file</source>
+      <translation>Wskaż plik audio</translation>
+    </message>
+    <message>
+      <source>Audio files</source>
+      <translation>Pliki audio</translation>
+    </message>
+    <message>
+      <source>Choose the folder with your files</source>
+      <translation>Wskaż folder z plikami</translation>
+    </message>
+    <message>
+      <source>A file you linked</source>
+      <translation>Plik powiązany przez Ciebie</translation>
     </message>
   </context>
   <context>
@@ -2533,6 +2593,102 @@
     <message>
       <source>Skipped an unplayable track</source>
       <translation>Pominięto utwór, którego nie da się odtworzyć</translation>
+    </message>
+    <message>
+      <source>File linked and marked Owned · {1} undoes it</source>
+      <translation>Powiązano plik i oznaczono jako posiadane · {1} cofa</translation>
+    </message>
+    <message>
+      <source>File detached: {0} · {1} undoes it</source>
+      <translation>Odłączono plik: {0} · {1} cofa</translation>
+    </message>
+    <message>
+      <source>Status reset in all playlists: {0} · {1} undoes it</source>
+      <translation>Zresetowano status we wszystkich playlistach: {0} · {1} cofa</translation>
+    </message>
+    <message>
+      <source>The file could not be linked: it is missing, changed since the search or not an audio format DJ Digger plays. Nothing was changed.</source>
+      <translation>Nie udało się powiązać pliku: nie istnieje, zmienił się od wyszukiwania albo DJ Digger nie odtwarza tego formatu audio. Nic nie zostało zmienione.</translation>
+    </message>
+    <message>
+      <source>That folder could not be searched. Choose a folder that exists and can be opened.</source>
+      <translation>Nie udało się przeszukać tego folderu. Wskaż istniejący folder, który da się otworzyć.</translation>
+    </message>
+    <message>
+      <source>Only playlist tracks take a file. Files from your folders already are one.</source>
+      <translation>Plik można przypisać tylko utworom z playlist. Pliki z Twoich folderów już są plikami.</translation>
+    </message>
+    <message>
+      <source>The playlist or these tracks changed in the meantime. Tracks that changed were left as they were; check them and try again.</source>
+      <translation>Playlista lub te utwory zmieniły się w międzyczasie. Zmienione utwory pozostały bez zmian; sprawdź je i spróbuj ponownie.</translation>
+    </message>
+    <message>
+      <source>“{0}” has no audio file yet. Link the file you have, so the track plays, analyzes and exports from this playlist.</source>
+      <translation>„{0}” nie ma jeszcze pliku audio. Powiąż posiadany plik, aby odtwarzać, analizować i eksportować utwór z tej playlisty.</translation>
+    </message>
+    <message>
+      <source>Choose file…</source>
+      <translation>Wskaż plik…</translation>
+    </message>
+    <message>
+      <source>Mark without file</source>
+      <translation>Oznacz bez pliku</translation>
+    </message>
+    <message>
+      <source>Selected tracks without an audio file: {0}. Choose a folder to look for them in; you see what was found before anything is marked.</source>
+      <translation>Zaznaczone utwory bez pliku audio: {0}. Wskaż folder, w którym ich szukać; zobaczysz wynik, zanim cokolwiek zostanie oznaczone.</translation>
+    </message>
+    <message>
+      <source>Choose folder…</source>
+      <translation>Wskaż folder…</translation>
+    </message>
+    <message>
+      <source>Mark without files</source>
+      <translation>Oznacz bez plików</translation>
+    </message>
+    <message>
+      <source>Choosing files is possible once the current task has finished.</source>
+      <translation>Pliki można wskazać po zakończeniu bieżącego zadania.</translation>
+    </message>
+    <message>
+      <source>Mark owned</source>
+      <translation>Oznacz jako posiadane</translation>
+    </message>
+    <message>
+      <source>With a file: {0}</source>
+      <translation>Z plikiem: {0}</translation>
+    </message>
+    <message>
+      <source>Several possible files, left without one: {0}</source>
+      <translation>Kilka możliwych plików, pozostają bez pliku: {0}</translation>
+    </message>
+    <message>
+      <source>No file found: {0}</source>
+      <translation>Nie znaleziono pliku: {0}</translation>
+    </message>
+    <message>
+      <source>Mark all selected tracks ({0}) owned? Only the files found are linked; the others are marked without a file.</source>
+      <translation>Oznaczyć wszystkie zaznaczone utwory ({0}) jako posiadane? Powiązane zostaną tylko znalezione pliki; pozostałe zostaną oznaczone bez pliku.</translation>
+    </message>
+    <message>
+      <source>Detach file</source>
+      <translation>Odłącz plik</translation>
+    </message>
+    <message>
+      <source>Unlink the audio file from the selected tracks ({0})? The files stay on your disk and the status does not change. {1} undoes it.</source>
+      <translation>Odłączyć plik audio od zaznaczonych utworów ({0})? Pliki zostaną na dysku, a status się nie zmieni. {1} cofa.</translation>
+    </message>
+    <message>
+      <source>Reset status in all playlists</source>
+      <translation>Resetuj status we wszystkich playlistach</translation>
+    </message>
+    <message>
+      <source>Set the selected tracks ({0}) back to New in every playlist? Skip marks made in single playlists and linked files stay. {1} undoes it.</source>
+      <translation>Przywrócić zaznaczonym utworom ({0}) status Nowy we wszystkich playlistach? Oznaczenia Pomiń w poszczególnych playlistach i powiązane pliki zostaną. {1} cofa.</translation>
+    </message>
+    <message>
+      <source>Reset in all playlists</source>
+      <translation>Resetuj we wszystkich playlistach</translation>
     </message>
   </context>
   <context>
