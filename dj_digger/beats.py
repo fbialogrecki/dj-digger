@@ -20,6 +20,8 @@ RATE = SAMPLE_RATE / DOWNSAMPLE
 WINDOW = 512  # 46 ms at 11 kHz
 STEP = 110  # 10 ms hops
 HOP = STEP / RATE
+SEEK_HOPS = 40  # Whole hops preserve the level grid after a seek.
+SEEK_CONTEXT_FRAMES = SEEK_HOPS * STEP * DOWNSAMPLE
 BANDS = slice(1, 11)  # 21-215 Hz in 21.5 Hz bins
 FREQUENCIES = np.fft.rfftfreq(WINDOW, 1 / RATE)[BANDS]
 KICK_BAND = (FREQUENCIES >= 40) & (FREQUENCIES <= 130)
@@ -143,6 +145,7 @@ class KickEnergy:
         self.seeked()
 
     def seeked(self) -> None:
+        self._primed = False
         self._start = None  # Track time of the first fed frame.
         self._rest = array.array("h")
         self._down = np.zeros((0, CHANNELS))
@@ -155,6 +158,11 @@ class KickEnergy:
         self._strength = 1.
         self._weights = deque([0.] * HOLD, maxlen=HOLD)
         self._series = (0., ())
+
+    def prime(self, context, target: float) -> None:
+        """Use retained history for spacing, never publish a window overlapping it."""
+        self._primed = True
+        self.feed(context, target - SEEK_CONTEXT_FRAMES / SAMPLE_RATE)
 
     def levels(self, start: float, end: float) -> tuple[float, float, list[float]]:
         """(time of the first level, seconds per level, levels) within start..end."""
@@ -211,6 +219,7 @@ class KickEnergy:
         slow = np.exp(-HOP / SLOW)
         while len(pending) >= PEAK + max(PEAK + 1, PRINT):
             hop, flux, residual, motion = pending[PEAK]
+            audible = not self._primed or hop >= SEEK_HOPS
             time = self._start + hop * HOP + WINDOW / 2 / RATE + OFFSET
             tail = np.array([r for _, _, r, _ in list(pending)[PEAK:PEAK + PRINT]])
             fingerprint = _unit(tail.ravel())
@@ -238,7 +247,7 @@ class KickEnergy:
                             and generic >= GENERIC_RAMP[0] and peak >= max(.3 * self._fast, LEVEL_FLOOR)):
                         self._last_onset = time
                         self._opening = hop < WARM_UP
-                    if hop >= WARM_UP and self._strength >= .8:
+                    if hop >= WARM_UP and self._strength >= .8 and audible:
                         # A short kick can match HIGH_ATTACK alone. A tom can too,
                         # but its tail stays in the full-strength attack band.
                         seed = generic if centroid[4:7].mean() < ATTACK_RAMP[1] else mean_match
@@ -257,7 +266,8 @@ class KickEnergy:
             relative = energy / reference * self._strength * motion
             # A plain float: the window cannot read a numpy one, and showed only 0 and 1.
             level = float(min(1., max(0., (relative - KNEE) / (1 - KNEE))))
-            added.append((time, level))
+            if audible:
+                added.append((time, level))
             pending.popleft()
         if added:
             first, levels = self._series

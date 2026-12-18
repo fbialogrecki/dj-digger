@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-18 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->4954<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->4962<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -53,68 +53,68 @@ text is never promoted into the map.
 | 2 | Product purpose and execution modes | 161–224 |
 | 2.1 | ↳ Problem and product boundary | 163–189 |
 | 2.2 | ↳ Execution modes | 190–224 |
-| 3 | User-visible capabilities | 225–2035 |
+| 3 | User-visible capabilities | 225–2043 |
 | 3.1 | ↳ Track collection | 227–259 |
 | 3.2 | ↳ Link classification and exports | 260–280 |
 | 3.3 | ↳ Track statuses | 281–315 |
-| 3.4 | ↳ Audio preview | 316–547 |
-| 3.5 | ↳ Downloads and local-file matching | 548–727 |
-| 3.6 | ↳ Store purchase assistance | 728–907 |
-| 3.7 | ↳ Local library, analysis and audio export | 908–1238 |
-| 3.8 | ↳ Qt Quick desktop | 1239–2035 |
-| 4 | System context and data flow | 2036–2084 |
-| 4.1 | ↳ Context diagram | 2038–2065 |
-| 4.2 | ↳ Collection-to-library flow | 2066–2084 |
-| 5 | Repository layout and component ownership | 2085–2191 |
-| 5.1 | ↳ Entry, orchestration, and models | 2087–2102 |
-| 5.2 | ↳ Network and external-system adapters | 2103–2142 |
-| 5.3 | ↳ Persistence, local media, and UI | 2143–2191 |
-| 6 | Runtime architecture and environments | 2192–2431 |
-| 6.1 | ↳ Runtime and dependencies | 2194–2222 |
-| 6.2 | ↳ Concurrency and lifecycle | 2223–2378 |
-| 6.3 | ↳ Local paths and environment variables | 2379–2431 |
-| 7 | Data model and persistence | 2432–2662 |
-| 7.1 | ↳ Domain objects and identity | 2434–2471 |
-| 7.2 | ↳ SQLite schema and invariants | 2472–2558 |
-| 7.3 | ↳ Crate persistence and deletion | 2559–2591 |
-| 7.4 | ↳ Configuration and credential stores | 2592–2662 |
-| 8 | Public interfaces and contracts | 2663–2831 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2665–2730 |
-| 8.2 | ↳ JSON and CSV summary input | 2731–2816 |
-| 8.3 | ↳ URL-opening contract | 2817–2831 |
-| 9 | Authentication and authorization | 2832–2925 |
-| 9.1 | ↳ SoundCloud authentication | 2834–2877 |
-| 9.2 | ↳ Gate action consent | 2878–2908 |
-| 9.3 | ↳ YouTube desktop authorization | 2909–2925 |
-| 10 | External integrations | 2926–4014 |
-| 10.1 | ↳ SoundCloud API and media | 2928–3047 |
-| 10.2 | ↳ Link hubs and download gates | 3048–3260 |
-| 10.2 · block | ↳ ↳ Hypeddit | 3062–3175 |
-| 10.2 · block | ↳ ↳ ToneDen | 3177–3241 |
-| 10.2 · block | ↳ ↳ Other resolvers | 3243–3252 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 3254–3260 |
-| 10.3 | ↳ Browsers and clipboard | 3261–3863 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3864–3969 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 3970–4014 |
-| 11 | Security requirements and threat model | 4015–4295 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4017–4035 |
-| 11.2 | ↳ Secret and personal-data handling | 4036–4054 |
-| 11.3 | ↳ File and mutation safety | 4055–4082 |
-| 11.4 | ↳ Browser-extension trust boundary | 4083–4295 |
-| 12 | Privacy, lifecycle, and retention | 4296–4451 |
-| 12.1 | ↳ Data stored locally | 4298–4357 |
-| 12.2 | ↳ Data sent to third parties | 4358–4420 |
-| 12.3 | ↳ User-controlled deletion | 4421–4451 |
-| 13 | Failure behavior and current limitations | 4452–4646 |
-| 13.1 | ↳ Error isolation and reporting | 4454–4481 |
-| 13.2 | ↳ Confirmed limitations | 4482–4646 |
-| 14 | Verification, CI, and release | 4647–4903 |
-| 14.1 | ↳ Offline and live test suites | 4649–4743 |
-| 14.2 | ↳ Continuous integration and publishing | 4744–4886 |
-| 14.3 | ↳ Specification-map verification | 4887–4903 |
-| 15 | References | 4904–4954 |
-| 15.1 | ↳ Primary implementation evidence | 4906–4936 |
-| 15.2 | ↳ User and historical documentation | 4937–4954 |
+| 3.4 | ↳ Audio preview | 316–555 |
+| 3.5 | ↳ Downloads and local-file matching | 556–735 |
+| 3.6 | ↳ Store purchase assistance | 736–915 |
+| 3.7 | ↳ Local library, analysis and audio export | 916–1246 |
+| 3.8 | ↳ Qt Quick desktop | 1247–2043 |
+| 4 | System context and data flow | 2044–2092 |
+| 4.1 | ↳ Context diagram | 2046–2073 |
+| 4.2 | ↳ Collection-to-library flow | 2074–2092 |
+| 5 | Repository layout and component ownership | 2093–2199 |
+| 5.1 | ↳ Entry, orchestration, and models | 2095–2110 |
+| 5.2 | ↳ Network and external-system adapters | 2111–2150 |
+| 5.3 | ↳ Persistence, local media, and UI | 2151–2199 |
+| 6 | Runtime architecture and environments | 2200–2439 |
+| 6.1 | ↳ Runtime and dependencies | 2202–2230 |
+| 6.2 | ↳ Concurrency and lifecycle | 2231–2386 |
+| 6.3 | ↳ Local paths and environment variables | 2387–2439 |
+| 7 | Data model and persistence | 2440–2670 |
+| 7.1 | ↳ Domain objects and identity | 2442–2479 |
+| 7.2 | ↳ SQLite schema and invariants | 2480–2566 |
+| 7.3 | ↳ Crate persistence and deletion | 2567–2599 |
+| 7.4 | ↳ Configuration and credential stores | 2600–2670 |
+| 8 | Public interfaces and contracts | 2671–2839 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2673–2738 |
+| 8.2 | ↳ JSON and CSV summary input | 2739–2824 |
+| 8.3 | ↳ URL-opening contract | 2825–2839 |
+| 9 | Authentication and authorization | 2840–2933 |
+| 9.1 | ↳ SoundCloud authentication | 2842–2885 |
+| 9.2 | ↳ Gate action consent | 2886–2916 |
+| 9.3 | ↳ YouTube desktop authorization | 2917–2933 |
+| 10 | External integrations | 2934–4022 |
+| 10.1 | ↳ SoundCloud API and media | 2936–3055 |
+| 10.2 | ↳ Link hubs and download gates | 3056–3268 |
+| 10.2 · block | ↳ ↳ Hypeddit | 3070–3183 |
+| 10.2 · block | ↳ ↳ ToneDen | 3185–3249 |
+| 10.2 · block | ↳ ↳ Other resolvers | 3251–3260 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 3262–3268 |
+| 10.3 | ↳ Browsers and clipboard | 3269–3871 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3872–3977 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 3978–4022 |
+| 11 | Security requirements and threat model | 4023–4303 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4025–4043 |
+| 11.2 | ↳ Secret and personal-data handling | 4044–4062 |
+| 11.3 | ↳ File and mutation safety | 4063–4090 |
+| 11.4 | ↳ Browser-extension trust boundary | 4091–4303 |
+| 12 | Privacy, lifecycle, and retention | 4304–4459 |
+| 12.1 | ↳ Data stored locally | 4306–4365 |
+| 12.2 | ↳ Data sent to third parties | 4366–4428 |
+| 12.3 | ↳ User-controlled deletion | 4429–4459 |
+| 13 | Failure behavior and current limitations | 4460–4654 |
+| 13.1 | ↳ Error isolation and reporting | 4462–4489 |
+| 13.2 | ↳ Confirmed limitations | 4490–4654 |
+| 14 | Verification, CI, and release | 4655–4911 |
+| 14.1 | ↳ Offline and live test suites | 4657–4751 |
+| 14.2 | ↳ Continuous integration and publishing | 4752–4894 |
+| 14.3 | ↳ Specification-map verification | 4895–4911 |
+| 15 | References | 4912–4962 |
+| 15.1 | ↳ Primary implementation evidence | 4914–4944 |
+| 15.2 | ↳ User and historical documentation | 4945–4962 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -420,7 +420,7 @@ above it counts. The level of a hop is then built in five steps:
   generic match also uses this two-hop centroid in the same attack ramp,
   taking the higher response so fast repeats stay bright.
   Subsequent substantial onsets update spacing as usual. After a mid-track seek,
-  spacing measurement waits until hop 13.
+  spacing measurement waits until hop 13 of the available PCM.
 - **Curve:** a 10 % knee, then linear, so a low hit shows in proportion to its
   share of the kick's weighted energy.
 
@@ -449,6 +449,14 @@ bass stabs, plucked bass) glow dimmer, in proportion.
 `KickEnergy` publishes one immutable snapshot of the last 3 s of levels. Its
 learned kick and loudness outlive a seek; `seeked()` clears the levels and
 restarts the analysis, and a pause retains queued audio and its levels.
+On a nonzero seek, only a local source with all 17,600 preceding stereo
+frames already in its PCM buffer supplies them to `KickEnergy.prime` on
+the first device callback. These 40 hops (about 399 ms) restore spectral,
+spacing and loudness context. Only windows starting at or after the target
+can publish levels or teach the kick. Earlier frames never enter the device
+queue. This adds no decoder read, connection or wait for missing frames.
+Streams and seeks without that complete history start detection at the
+target, where a bass note can still cause an extra pulse during warm-up.
 `Player.kicks()` returns `(time of the first level, seconds between levels,
 levels)`, the levels as plain Python floats (Qt cannot pass a numpy float to
 the window), from 0.3 s behind the device position to as far ahead as decoded audio

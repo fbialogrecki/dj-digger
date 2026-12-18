@@ -1045,3 +1045,43 @@ def test_volume_scaling_matches_the_per_sample_rescale():
     chunk = array.array("h", [-32768, 32767, 0, -1, 1, 12345, -12345] * 50)
     for volume in (0.0, 0.1, 0.33, 0.8, 0.998):
         assert player.scale_volume(chunk, volume) == array.array("h", [int(s * volume) for s in chunk])
+
+
+@pytest.mark.parametrize('target', [2., 2.17])
+def test_local_seek_uses_retained_bass_context_without_playing_it(monkeypatch, tmp_path, target):
+    from helpers import KICKS, RATE
+    from test_beats import sixteenths
+
+    from dj_digger import local_audio
+
+    audio, hits = sixteenths(KICKS['driven'], offset=.12)
+    path = tmp_path / 'driven.wav'
+    path.touch()
+    monkeypatch.setattr(local_audio, 'pcm_blocks', lambda *args, **kw: [audio[:6 * RATE].tobytes()])
+    source = local_audio.LocalSource(path)
+    try:
+        with source._lock:
+            assert source._lock.wait_for(lambda: source._eof, timeout=3)
+        subject, device = loaded_player(monkeypatch)
+        subject._source = source
+        monkeypatch.setattr(subject, '_open_stream', player.Player._open_stream.__get__(subject))
+        subject.set_volume(1.)
+        subject.play()
+        for _ in range(5):
+            device.started_with.send(2205)
+        subject.seek(target)
+        chunk = device.started_with.send(2205)
+        assert subject.position == pytest.approx(target + .05)
+        start = int(target * RATE) * 2
+        expected = audio[start:start + 4410].tolist()
+        for i in range(player.FADE_SAMPLES):
+            expected[i] = int(expected[i] * i / player.FADE_SAMPLES)
+        assert list(chunk) == expected
+        assert source.decodes == 1
+        first, step, levels = subject.kicks()
+        assert first >= target
+        series = [(first + i * step, v) for i, v in enumerate(levels)]
+        assert max((v for t, v in series if t < hits[5] - .05), default=0.) < .15
+        assert max(v for t, v in series if abs(t - hits[5]) < .03) > .75
+    finally:
+        source.join()

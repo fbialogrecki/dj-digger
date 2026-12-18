@@ -337,3 +337,24 @@ def test_short_high_attack_with_a_low_tail_teaches_the_kick_over_sixteenths():
     pulses = peaks(list(zip(*levels(audio, energy))))
     assert matched(pulses, hits, tolerance=.05)[:3] == (len(hits), 0, 0)
     assert energy.kick_print is not None
+
+
+def test_seek_context_cannot_light_silence_or_change_the_next_track_start():
+    energy = KickEnergy()
+    context = drums([.395], .4)[-2 * beats.SEEK_CONTEXT_FRAMES:]
+    energy.prime(context, 2.)
+    assert not energy.levels(-1., 3.)[2]
+    times, values = levels(array.array('h', [0]) * RATE, energy, 2.)
+    assert times.min() >= 2. and values.max() == 0.
+    energy.seeked()
+    times, _ = levels(drums([0.], .5), energy)
+    assert 0. <= times.min() < .001
+
+
+@pytest.mark.parametrize('bpm', [128, 145, 174, 210])
+def test_seek_context_keeps_a_kick_at_the_exact_target(bpm):
+    energy = KickEnergy()
+    audio = drums([1. - 60 / bpm, 1., 1. + 60 / bpm], 2.)
+    energy.prime(audio[2 * (RATE - beats.SEEK_CONTEXT_FRAMES):2 * RATE], 1.)
+    times, values = levels(audio[2 * RATE:], energy, 1.)
+    assert at_kicks(times, values, [1., 1. + 60 / bpm]).min() > .8
