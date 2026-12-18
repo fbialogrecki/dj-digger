@@ -335,6 +335,12 @@ ApplicationWindow {
     readonly property bool selectionLocal: desktop.view.mixedPlaylist ? hasSelection && desktop.model.selectionKinds.files === desktop.model.counts.selected : !!desktop.view.local
     readonly property bool selectionRemote: desktop.view.mixedPlaylist ? hasSelection && desktop.model.selectionKinds.files === 0 : !desktop.view.local
     readonly property bool mixedSelection: !!desktop.view.mixedPlaylist && hasSelection && !selectionLocal && !selectionRemote
+    // YouTube API videos keep their titles and links inside the app: no opening of saved links, downloads, carts,
+    // searches by name or exports for them (§10.5); Open in YouTube takes the single video to its page instead.
+    readonly property bool selectionApi: hasSelection && desktop.model.selectionKinds.api > 0
+    readonly property bool selectionShareable: selectionRemote && !selectionApi
+    readonly property bool viewShareable: !desktop.view.local && !desktop.view.youtubeApi && desktop.model.selectionKinds.visibleApi === 0
+    readonly property var providerNames: ({ spotify: "Spotify", tidal: "TIDAL", youtube: "YouTube", youtube_music: "YouTube Music" })
     // Playlist tracks with a linked or found file act on it like local files do: analysis, audio export, reveal.
     readonly property bool selectionWithFiles: selectionLocal || hasSelection && desktop.model.selectionKinds.withFile === desktop.model.selectionKinds.tracks
     readonly property bool selectionAnalyzable: selectionLocal || hasSelection && desktop.model.selectionKinds.analyzable === desktop.model.selectionKinds.tracks
@@ -380,6 +386,17 @@ ApplicationWindow {
     }
     // Every store badge looks the same; only a download gate, which asks something of you, stands out.
     function storeColor(name) { return name === "gate" || name === "↓gate" ? warning : fg }
+    // Provider marks in the colours their brand rules allow for a single-colour mark: white on dark, near-black on light.
+    function brandMono(onSelection, provider) {
+        let darkGround = onSelection ? luminance(rowSelection) <= .179 : dark
+        return darkGround ? "#ffffff" : provider.startsWith("youtube") ? "#212121" : "#000000"
+    }
+    // The sidebar's words for an imported playlist: its service, and whether it is a file or a YouTube link.
+    function providerKind(item) {
+        let name = providerNames[item.provider] || ""
+        return item.youtubeApi ? qsTr("%1 playlist, titles from YouTube while connected").arg(name)
+             : item.csv ? qsTr("%1 playlist from a CSV file").arg(name) : qsTr("%1 playlist").arg(name)
+    }
     // Each store wears its own logo on its own colour, so it reads at a glance; Juno has a letter.
     readonly property var storeBrands: ({
         soundcloud: { fill: "#ff5500", ink: "#ffffff" }, bandcamp: { fill: "#408294", ink: "#ffffff" },
@@ -642,7 +659,7 @@ ApplicationWindow {
         // Read-only rows and section headers are not answers; a folded section starts folded.
         let values = {}, collapsed = {}
         for (let f of q.fields) {
-            if (["note", "path", "copy", "section", "connections"].indexOf(f.kind) < 0) values[f.name] = f.value
+            if (["note", "path", "copy", "section", "connections", "link"].indexOf(f.kind) < 0) values[f.name] = f.value
             if (f.kind === "section" && f.collapsed === true && !f.expanded) collapsed[f.name] = true
         }
         dialog.categories = q.categories === true; dialog.focusName = q.focus || ""
@@ -719,8 +736,8 @@ ApplicationWindow {
     // so their shortcuts work everywhere without a second copy in the menu bar.
     // Store links, downloads, owning and carts belong to playlists; local files have none of them.
     // Opening runs as an operation of its own, so it waits for the running one like Download.
-    Action { id: openAction; text: qsTr("Open saved link"); shortcut: "O"; enabled: root.hasSelection && !desktop.busy && root.selectionRemote; onTriggered: desktop.action("open") }
-    Action { id: downloadAction; text: qsTr("Download"); shortcut: "D"; enabled: root.hasSelection && !desktop.busy && root.selectionRemote; onTriggered: desktop.action("download") }
+    Action { id: openAction; text: qsTr("Open saved link"); shortcut: "O"; enabled: root.hasSelection && !desktop.busy && root.selectionShareable; onTriggered: desktop.action("open") }
+    Action { id: downloadAction; text: qsTr("Download"); shortcut: "D"; enabled: root.hasSelection && !desktop.busy && root.selectionShareable; onTriggered: desktop.action("download") }
     // Tracks without a file ask for one first (or a folder to look in); with files they are marked at once.
     Action { id: ownedAction; text: qsTr("Mark owned"); shortcut: "G"; enabled: root.selectionSources; onTriggered: desktop.markOwned() }
     Action { id: skipAction; text: qsTr("Skip"); shortcut: "K"; enabled: root.hasSelection; onTriggered: desktop.mark("skip") }
@@ -737,9 +754,9 @@ ApplicationWindow {
     Action { id: analyzeAction; text: qsTr("Analyze BPM / key"); shortcut: "J"; enabled: root.hasSelection && !desktop.busy && root.selectionAnalyzable; onTriggered: desktop.action("analyze") }
     Action { id: analyzeFolderAction; text: qsTr("Analyze folder"); shortcut: "Shift+J"; enabled: root.folderView && !desktop.busy; onTriggered: desktop.action("analyze_folder") }
     Action { id: editAction; text: qsTr("Edit BPM / key…"); shortcut: "E"; enabled: desktop.model.counts.selected === 1 && root.selectionLocal; onTriggered: desktop.action("edit") }
-    Action { id: cartAction; text: qsTr("Add to store carts…"); shortcut: "C"; enabled: root.hasSelection && !desktop.busy && root.selectionRemote; onTriggered: desktop.action("cart") }
+    Action { id: cartAction; text: qsTr("Add to store carts…"); shortcut: "C"; enabled: root.hasSelection && !desktop.busy && root.selectionShareable; onTriggered: desktop.action("cart") }
     // One job for the selection: download what has a download, else add it to the store carts (Ctrl+A selects all).
-    Action { id: acquireAction; text: qsTr("Download or add to carts"); enabled: root.hasSelection && !desktop.busy && root.selectionRemote; onTriggered: desktop.action("acquire") }
+    Action { id: acquireAction; text: qsTr("Download or add to carts"); enabled: root.hasSelection && !desktop.busy && root.selectionShareable; onTriggered: desktop.action("acquire") }
     Action { id: removeAction; text: qsTr("Remove from playlist…"); shortcut: "X"; enabled: root.hasSelection && root.removableView; onTriggered: desktop.action("remove") }
     // Space always belongs to playback: it pauses or resumes the loaded track, whatever is selected;
     // only with nothing loaded does it start the selected track. Enter starts the selected track.
@@ -786,7 +803,7 @@ ApplicationWindow {
              text: desktop.model.counts.selected > 1 ? qsTr("Export %n tracks…", "", desktop.model.counts.selected) : qsTr("Export audio…")
              enabled: !desktop.busy && (root.hasSelection ? desktop.model.selectionKinds.exportable > 0 : root.folderView || desktop.model.selectionKinds.visibleExportable > 0)
              property string tip: qsTr("Copies or converts the audio files for your decks; with nothing selected, every file in view") }
-    Action { id: exportLinksAction; text: qsTr("Export links…"); shortcut: "Shift+E"; enabled: root.hasRows && !desktop.view.local; onTriggered: desktop.action("summary", !root.hasSelection) }
+    Action { id: exportLinksAction; text: qsTr("Export links…"); shortcut: "Shift+E"; enabled: root.hasRows && root.viewShareable; onTriggered: desktop.action("summary", !root.hasSelection) }
 
     // The menu bar holds what has no button elsewhere, grouped by what it acts on, plus the
     // transport, so every playback key can be found from the menus.
@@ -794,11 +811,18 @@ ApplicationWindow {
         AppMenu {
             title: qsTr("Library")
             AppMenuItem { action: addPlaylistAction }
+            Action { objectName: "importCsv"; text: qsTr("Import playlist from CSV file…"); shortcut: "Shift+A"; enabled: !desktop.busy
+                     property string tip: qsTr("A playlist exported from Spotify, TIDAL, YouTube or YouTube Music")
+                     onTriggered: desktop.importCsv() }
             AppMenuItem { action: addFolderAction }
             Action { text: qsTr("Import profile playlists…"); property string tip: qsTr("Add every playlist of a SoundCloud profile to the sidebar")
                      enabled: !desktop.busy; onTriggered: desktop.action("profile") }
-            Action { text: qsTr("Import saved summary…"); property string tip: qsTr("Show the tracks of a JSON summary exported earlier")
+            Action { text: qsTr("Import saved summary…"); property string tip: qsTr("Show the tracks of a JSON or CSV link summary exported earlier")
                      enabled: !desktop.busy; onTriggered: desktop.action("import_summary") }
+            Action { objectName: "youtubeConnection"; text: desktop.youtubeConnected ? qsTr("Disconnect YouTube") : qsTr("Connect YouTube…")
+                     property string tip: desktop.youtubeConnected ? qsTr("Clears video titles and channels from DJ Digger and removes the access at Google")
+                                                                   : qsTr("Read-only access for importing YouTube playlists, for this session")
+                     enabled: !desktop.busy; onTriggered: desktop.youtubeConnected ? desktop.disconnectYouTube() : desktop.connectYouTube() }
             AppSeparator {}
             AppMenu {
                 id: recentMenu
@@ -831,15 +855,15 @@ ApplicationWindow {
             Action { text: qsTr("Undo status or file change"); shortcut: "Ctrl+Z"; onTriggered: desktop.action("undo") }
             AppSeparator {}
             AppMenuItem { action: acquireAction }
-            Action { text: qsTr("Open saved links for all visible tracks (%1)").arg(desktop.model.counts.visible); shortcut: "Shift+O"; enabled: root.hasRows && !desktop.busy && !desktop.view.local && desktop.model.selectionKinds.visibleFiles === 0; onTriggered: desktop.action("open", true) }
-            Action { text: qsTr("Download all visible (%1)").arg(desktop.model.counts.visible); shortcut: "Shift+D"; enabled: root.hasRows && !desktop.busy && !desktop.view.local && desktop.model.selectionKinds.visibleFiles === 0; onTriggered: desktop.action("download", true) }
-            Action { text: qsTr("Add all visible to store carts (%1)…").arg(desktop.model.counts.visible); shortcut: "Shift+C"; enabled: root.hasRows && !desktop.busy && !desktop.view.local && desktop.model.selectionKinds.visibleFiles === 0; onTriggered: desktop.action("cart", true) }
+            Action { text: qsTr("Open saved links for all visible tracks (%1)").arg(desktop.model.counts.visible); shortcut: "Shift+O"; enabled: root.hasRows && !desktop.busy && root.viewShareable && desktop.model.selectionKinds.visibleFiles === 0; onTriggered: desktop.action("open", true) }
+            Action { text: qsTr("Download all visible (%1)").arg(desktop.model.counts.visible); shortcut: "Shift+D"; enabled: root.hasRows && !desktop.busy && root.viewShareable && desktop.model.selectionKinds.visibleFiles === 0; onTriggered: desktop.action("download", true) }
+            Action { text: qsTr("Add all visible to store carts (%1)…").arg(desktop.model.counts.visible); shortcut: "Shift+C"; enabled: root.hasRows && !desktop.busy && root.viewShareable && desktop.model.selectionKinds.visibleFiles === 0; onTriggered: desktop.action("cart", true) }
             AppSeparator {}
             AppMenuItem { action: exportAudioAction }
             AppMenu {
                 title: qsTr("Export links…")
                 enabled: exportLinksAction.enabled
-                AppMenuItem { text: qsTr("Selected tracks (%1)…").arg(desktop.model.counts.selected); enabled: root.hasSelection && root.selectionRemote; onTriggered: desktop.action("summary") }
+                AppMenuItem { text: qsTr("Selected tracks (%1)…").arg(desktop.model.counts.selected); enabled: root.hasSelection && root.selectionShareable; onTriggered: desktop.action("summary") }
                 AppMenuItem { text: qsTr("All visible tracks (%1)…").arg(desktop.model.counts.visible); onTriggered: desktop.action("summary", true) }
             }
         }
@@ -1541,6 +1565,10 @@ ApplicationWindow {
                                 readonly property bool local: modelData.source.startsWith("local-playlist:")
                                 // A playlist still importing is listed at once, with a spinner; it opens when saved.
                                 readonly property bool pending: !!modelData.pending
+                                // Spotify, TIDAL, YouTube or YouTube Music: its own mark; SoundCloud and local keep theirs.
+                                readonly property string provider: !local && !pending && root.providerNames[modelData.provider] ? modelData.provider : ""
+                                readonly property string kindName: provider ? root.providerKind(modelData)
+                                    : local ? qsTr("Local playlist") : qsTr("SoundCloud playlist")
                                 // A press held long enough on a touch screen opens the menu, never the playlist too.
                                 property bool held: false
                                 width: ListView.view.width; height: 28
@@ -1553,12 +1581,29 @@ ApplicationWindow {
                                 }
                                 contentItem: RowLayout {
                                     spacing: 6
-                                    ColorImage {
+                                    // One 21 px slot for every mark, the smallest Spotify allows, so names line up.
+                                    Item {
+                                        objectName: "playlistMark"
                                         visible: !playlistItem.pending
-                                        width: 14; height: 14; sourceSize: Qt.size(14, 14)
-                                        source: playlistItem.local ? "icons/playlist.svg" : "icons/cloud.svg"
-                                        color: playlistItem.highlighted ? root.rowSelectionText : root.muted
-                                        Accessible.name: playlistItem.local ? qsTr("Local playlist") : qsTr("SoundCloud playlist")
+                                        Layout.preferredWidth: 21; Layout.preferredHeight: 21
+                                        ColorImage {
+                                            anchors.centerIn: parent
+                                            readonly property int size: playlistItem.provider ? 21 : 14
+                                            width: size; height: size; sourceSize: Qt.size(size, size)
+                                            source: playlistItem.provider ? "icons/provider-" + playlistItem.provider + ".svg"
+                                                  : playlistItem.local ? "icons/playlist.svg" : "icons/cloud.svg"
+                                            color: playlistItem.provider ? root.brandMono(playlistItem.highlighted, playlistItem.provider)
+                                                 : playlistItem.highlighted ? root.rowSelectionText : root.muted
+                                        }
+                                        HoverHandler { id: markHover }
+                                        ToolTip.visible: markHover.hovered; ToolTip.delay: root.tipDelay; ToolTip.text: playlistItem.kindName
+                                        Accessible.role: Accessible.Graphic; Accessible.name: playlistItem.kindName
+                                    }
+                                    // TIDAL's mark is always shown with its name.
+                                    Label {
+                                        visible: playlistItem.provider === "tidal"
+                                        text: "TIDAL"; font.pixelSize: root.fontSmall; font.weight: Font.Bold; font.letterSpacing: 1
+                                        color: root.brandMono(playlistItem.highlighted, "tidal")
                                     }
                                     BusyIndicator {
                                         visible: playlistItem.pending; running: visible
@@ -1574,7 +1619,7 @@ ApplicationWindow {
                                         color: playlistItem.highlighted ? root.rowSelectionText : root.muted
                                     }
                                 }
-                                Accessible.name: modelData.title
+                                Accessible.name: modelData.title + ", " + kindName
                                 function open() { if (!pending) root.selectPlaylist(modelData.source, 0) }
                                 property int modifiers: 0
                                 TapHandler {
@@ -1605,7 +1650,7 @@ ApplicationWindow {
                                     width: parent.width; padding: 8
                                     visible: playlistList.count === 0
                                     wrapMode: Text.WordWrap; horizontalAlignment: Text.AlignHCenter; color: root.muted
-                                    text: desktop.playlists.length > 0 ? qsTr("No playlists match the filter.") : qsTr("No playlists yet. Add a SoundCloud link to start digging.")
+                                    text: desktop.playlists.length > 0 ? qsTr("No playlists match the filter.") : qsTr("No playlists yet. Add a SoundCloud or YouTube link, or a playlist CSV file, to start digging.")
                                 }
                             }
                         }
@@ -2321,7 +2366,7 @@ ApplicationWindow {
                     readonly property bool compactActions: width < Math.max(560, statusBox.implicitWidth + moreFilters.implicitWidth + (storeFilterButton.visible ? storeFilterButton.implicitWidth : 0)
                                                                        + (clearAllFilters.visible ? clearAllFilters.implicitWidth + 6 : 0) + 225)
                     readonly property bool localActions: root.hasSelection ? root.selectionAnalyzable : !!desktop.view.local || !!desktop.view.mixedPlaylist
-                    readonly property bool remoteActions: root.hasSelection ? root.selectionRemote : !desktop.view.local
+                    readonly property bool remoteActions: root.hasSelection ? root.selectionShareable : root.viewShareable
                     // Download, Mark owned and Skip say their names where there is room; narrower, only icons.
                     readonly property bool labelledActions: width >= 820
                     // Every control of the toolbar is 32 px high with the same faint outline; a filter
@@ -2604,6 +2649,36 @@ ApplicationWindow {
                     }
                 }
                 Timer { id: filterTimer; interval: 120; onTriggered: root.applyFilters() }
+                // YouTube API data shows where it comes from (§10.5): the mark, what is YouTube's and what is the
+                // person's own, and the way to connect or disconnect.
+                Rectangle {
+                    id: youtubeBanner; objectName: "youtubeBanner"
+                    visible: !!desktop.view.youtubeApi || desktop.model.selectionKinds.visibleApi > 0
+                    Layout.fillWidth: true; Layout.minimumWidth: 0; Layout.rightMargin: root.edge
+                    implicitHeight: youtubeRow.implicitHeight + 12
+                    color: root.panel; border.color: root.elevatedBorder; radius: 6
+                    RowLayout {
+                        id: youtubeRow
+                        anchors.fill: parent; anchors.margins: 6; anchors.leftMargin: 10; spacing: 10
+                        ColorImage {
+                            Layout.preferredWidth: 21; Layout.preferredHeight: 21; sourceSize: Qt.size(21, 21)
+                            source: "icons/provider-youtube.svg"; color: root.brandMono(false, "youtube")
+                            Accessible.role: Accessible.Graphic; Accessible.name: "YouTube"
+                        }
+                        Label {
+                            objectName: "youtubeAttribution"
+                            Layout.fillWidth: true; Layout.minimumWidth: 0; wrapMode: Text.Wrap; textFormat: Text.PlainText; color: root.fg
+                            text: desktop.youtubeConnected
+                                ? qsTr("Video titles, channels and links come from YouTube and stay only while you are connected. Statuses, linked files and names are your own in DJ Digger.")
+                                : qsTr("Not connected to YouTube, so video titles and channels are not shown. Connect and refresh to see them. Statuses, linked files and names are your own in DJ Digger.")
+                        }
+                        AppButton {
+                            objectName: "youtubeBannerAction"; enabled: !desktop.busy
+                            text: desktop.youtubeConnected ? qsTr("Disconnect YouTube") : qsTr("Connect YouTube…")
+                            onClicked: desktop.youtubeConnected ? desktop.disconnectYouTube() : desktop.connectYouTube()
+                        }
+                    }
+                }
                 HorizontalHeaderView {
                     id: header; syncView: table; Layout.fillWidth: true; Layout.rightMargin: root.edge; clip: true
                     visible: !!desktop.view.title
@@ -2664,7 +2739,8 @@ ApplicationWindow {
                             anchors.fill: parent; anchors.leftMargin: index === root.titleColumn || index === 0 ? 25 : 7; anchors.rightMargin: 7
                             textFormat: Text.PlainText; color: root.muted; elide: Text.ElideRight; verticalAlignment: Text.AlignVCenter
                             horizontalAlignment: [4, 6, 8, 12].indexOf(index) >= 0 ? Text.AlignRight : Text.AlignLeft
-                            text: display + (desktop.model.sortColumn === index ? (desktop.model.sortReverse ? " ▼" : " ▲") : "")
+                            // A YouTube playlist's second column holds each video's channel, as YouTube names it.
+                            text: (index === 1 && desktop.view.youtubeApi ? qsTr("Channel") : display) + (desktop.model.sortColumn === index ? (desktop.model.sortReverse ? " ▼" : " ▲") : "")
                         }
                         Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: root.alternate }
                         Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: root.alternate }
@@ -2838,6 +2914,20 @@ ApplicationWindow {
                         }
                         // In a playlist, a folder before the name says the track is on this computer.
                         readonly property bool found: cell.titleCell && cell.local && !desktop.view.local
+                        // A YouTube API video carries the YouTube mark before its title, as YouTube published it.
+                        required property bool youtubeApi
+                        readonly property bool fromYouTube: cell.titleCell && cell.youtubeApi
+                        ColorImage {
+                            objectName: "youtubeMark"
+                            visible: cell.fromYouTube
+                            x: 25; anchors.verticalCenter: parent.verticalCenter
+                            width: 18; height: 18; sourceSize: Qt.size(18, 18); source: "icons/provider-youtube.svg"
+                            color: root.brandMono(cell.chosen, "youtube")
+                            HoverHandler { id: youtubeHover }
+                            ToolTip.visible: youtubeHover.hovered; ToolTip.delay: root.tipDelay
+                            ToolTip.text: qsTr("From YouTube: the video title and channel as published")
+                            Accessible.role: Accessible.Graphic; Accessible.name: qsTr("From YouTube")
+                        }
                         // The name keeps a fixed slot for the play state, so it never shifts when a track starts or stops.
                         ColorImage {
                             objectName: "playState"
@@ -2850,7 +2940,7 @@ ApplicationWindow {
                         ColorImage {
                             objectName: "foundLocally"
                             visible: cell.found
-                            x: 25; anchors.verticalCenter: parent.verticalCenter
+                            x: cell.fromYouTube ? 47 : 25; anchors.verticalCenter: parent.verticalCenter
                             width: 14; height: 14; sourceSize: Qt.size(14, 14); source: "icons/folder.svg"
                             color: cell.chosen ? root.rowSelectionText : root.silver
                             HoverHandler { id: foundHover }
@@ -2894,7 +2984,7 @@ ApplicationWindow {
                             id: cellText
                             transformOrigin: Item.Left
                             visible: cell.column !== 9 && !cell.chipColumn
-                            anchors.fill: parent; anchors.rightMargin: 7; anchors.leftMargin: cell.titleCell ? (cell.found ? 45 : 25) : cell.column === 0 ? 25 : 7
+                            anchors.fill: parent; anchors.rightMargin: 7; anchors.leftMargin: cell.titleCell ? 25 + (cell.fromYouTube ? 22 : 0) + (cell.found ? 20 : 0) : cell.column === 0 ? 25 : 7
                             verticalAlignment: Text.AlignVCenter; textFormat: Text.PlainText; elide: Text.ElideRight
                             horizontalAlignment: [4, 6, 8, 12].indexOf(cell.column) >= 0 ? Text.AlignRight : Text.AlignLeft
                             font.features: root.tabular
@@ -3614,7 +3704,7 @@ ApplicationWindow {
         AppMenu {
             id: searchProviderMenu
             title: qsTr("Find in")
-            enabled: contextMenu.selected === 1
+            enabled: contextMenu.selected === 1 && !root.selectionApi
             Instantiator {
                 model: ["Beatport", "Bandcamp", "YouTube", "YouTube Music", "Spotify"]
                 delegate: AppMenuItem {
@@ -3626,9 +3716,14 @@ ApplicationWindow {
                 onObjectRemoved: (index, object) => searchProviderMenu.removeItem(object)
             }
         }
-        AppMenuItem { objectName: "open"; action: openAction; visible: root.selectionRemote; reason: contextMenu.busyReason }
+        AppMenuItem { objectName: "open"; action: openAction; visible: root.selectionShareable; reason: contextMenu.busyReason }
+        AppMenuItem {
+            objectName: "openProvider"; visible: !!desktop.model.selectionKinds.provider
+            text: qsTr("Open in %1").arg(root.providerNames[desktop.model.selectionKinds.provider] || "")
+            onTriggered: desktop.openInProvider()
+        }
         AppSeparator {}
-        AppMenuItem { objectName: "download"; action: downloadAction; visible: !downloadButton.visible && root.selectionRemote; reason: contextMenu.busyReason }
+        AppMenuItem { objectName: "download"; action: downloadAction; visible: !downloadButton.visible && root.selectionShareable; reason: contextMenu.busyReason }
         AppMenuItem { objectName: "owned"; action: ownedAction; visible: !ownedButton.visible && (root.selectionRemote || root.mixedSelection) }
         AppMenuItem { objectName: "skip"; action: skipAction; visible: !skipButton.visible }
         AppMenuItem { objectName: "reset"; action: resetAction }
@@ -3640,8 +3735,9 @@ ApplicationWindow {
         }
         AppMenuItem { objectName: "detachFile"; action: detachFileAction; visible: contextMenu.files; reason: root.hasSelection ? qsTr("no linked file") : "" }
         AppSeparator {}
-        AppMenuItem { objectName: "copy"; text: qsTr("Copy artist and title"); keys: "Ctrl+C"; enabled: root.hasSelection; onTriggered: root.copied(desktop.copy()) }
-        AppMenuItem { objectName: "copyLink"; text: qsTr("Copy link"); visible: root.selectionRemote; enabled: root.hasSelection; onTriggered: root.copied(desktop.copyLinks()) }
+        AppMenuItem { objectName: "copy"; text: qsTr("Copy artist and title"); keys: "Ctrl+C"; enabled: root.hasSelection && desktop.model.selectionKinds.api < desktop.model.selectionKinds.tracks
+                      reason: root.selectionApi ? qsTr("YouTube titles stay in DJ Digger") : ""; onTriggered: root.copied(desktop.copy()) }
+        AppMenuItem { objectName: "copyLink"; text: qsTr("Copy link"); visible: root.selectionShareable; enabled: root.hasSelection; onTriggered: root.copied(desktop.copyLinks()) }
         AppSeparator { visible: contextMenu.local }
         AppMenuItem {
             objectName: "reveal"; text: qsTr("Reveal in file manager"); visible: contextMenu.local
@@ -3657,8 +3753,8 @@ ApplicationWindow {
             onTriggered: desktop.action("export")
         }
         AppSeparator { visible: !contextMenu.local }
-        AppMenuItem { objectName: "cart"; action: cartAction; visible: root.selectionRemote; reason: contextMenu.busyReason }
-        AppMenuItem { objectName: "acquire"; action: acquireAction; visible: root.selectionRemote; reason: contextMenu.busyReason }
+        AppMenuItem { objectName: "cart"; action: cartAction; visible: root.selectionShareable; reason: contextMenu.busyReason }
+        AppMenuItem { objectName: "acquire"; action: acquireAction; visible: root.selectionShareable; reason: contextMenu.busyReason }
         AppSeparator {}
         AppMenuItem {
             objectName: "remove"; action: removeAction; visible: root.removableView; destructive: true
@@ -3974,8 +4070,9 @@ ApplicationWindow {
                                     } else {
                                         fieldFile.targetName = fieldItem.modelData.name
                                         fieldFile.fileMode = fieldItem.modelData.kind === "savefile" ? FileDialog.SaveFile : FileDialog.OpenFile
+                                        // A field may name its own choices ([label, patterns]); a typed name outside them still counts.
                                         fieldFile.nameFilters = fieldItem.modelData.kind === "image" ? [qsTr("Images") + " (*.png *.jpg *.jpeg *.webp)", qsTr("All files") + " (*)"]
-                                                                                                      : ["JSON (*.json)", qsTr("All files") + " (*)"]
+                                            : (fieldItem.modelData.filters || [["JSON", "*.json"]]).map(f => f[0] + " (" + f[1] + ")").concat([qsTr("All files") + " (*)"])
                                         fieldFile.open()
                                     }
                                 }
@@ -4027,9 +4124,10 @@ ApplicationWindow {
                                 }
                             }
                         }
-                        // Read-only text the person can select; a path or an address also gets a button that copies it.
+                        // Read-only text the person can select; a path or an address also gets a button that copies it,
+                        // a policy page one that opens it (only the fixed pages desktop.openPolicy knows).
                         RowLayout {
-                            visible: ["note", "path", "copy"].indexOf(fieldItem.modelData.kind) >= 0
+                            visible: ["note", "path", "copy", "link"].indexOf(fieldItem.modelData.kind) >= 0
                             Layout.fillWidth: true
                             TextEdit {
                                 Layout.fillWidth: true
@@ -4043,6 +4141,12 @@ ApplicationWindow {
                                 text: fieldItem.modelData.kind === "path" ? qsTr("Copy path") : qsTr("Copy")
                                 visible: fieldItem.modelData.kind === "path" || fieldItem.modelData.kind === "copy"
                                 onClicked: root.copied(desktop.copyText(String(fieldItem.modelData.value)))
+                            }
+                            AppButton {
+                                objectName: "open-" + fieldItem.modelData.name
+                                visible: fieldItem.modelData.kind === "link"
+                                text: qsTr("Open"); Accessible.name: qsTr("Open %1").arg(fieldItem.modelData.label)
+                                onClicked: desktop.openPolicy(fieldItem.modelData.name)
                             }
                         }
                         RowLayout {
@@ -4175,6 +4279,18 @@ ApplicationWindow {
                                         onClicked: dialog.connectionAction("disconnect_browsers")
                                     }
                                 }
+                                StatusRow {
+                                    objectName: "youtube"
+                                    name: "YouTube"; good: desktop.youtubeConnected
+                                    detail: desktop.youtubeConnected ? qsTr("Connected for this session, read-only")
+                                        : qsTr("Not connected. DJ Digger asks first, when you import a YouTube link or choose Connect YouTube in the Library menu.")
+                                    AppButton {
+                                        objectName: "youtubeDisconnect"
+                                        visible: desktop.youtubeConnected
+                                        text: qsTr("Disconnect"); enabled: !desktop.busy
+                                        onClicked: desktop.disconnectYouTube()
+                                    }
+                                }
                                 AppButton {
                                     objectName: "connectBrowser"
                                     quiet: !!desktop.account.browser; leftPadding: quiet ? 0 : 14
@@ -4257,4 +4373,24 @@ ApplicationWindow {
         }
     }
     DoubleValidator { id: numberValidator; bottom: 0; top: 999; notation: DoubleValidator.StandardNotation; locale: "C" }
+    // A CSV or JSON file dropped anywhere in the window: a playlist export or a DJ Digger link summary.
+    // Underneath everything, so the Folders section keeps the folders dropped on it.
+    DropArea {
+        id: fileDrop; objectName: "fileDrop"
+        parent: root.contentItem; anchors.fill: parent; z: -1
+        keys: ["text/uri-list"]
+        onDropped: drop => { if (drop.hasUrls && desktop.dropFiles(drop.urls)) drop.accept(Qt.CopyAction) }
+    }
+    Item {
+        parent: root.contentItem; anchors.fill: parent; z: 100; visible: fileDrop.containsDrag
+        Rectangle {
+            anchors.fill: parent; anchors.margins: root.edge
+            color: Qt.rgba(root.bg.r, root.bg.g, root.bg.b, .85); border.color: root.accent; border.width: 2; radius: 8
+            Label {
+                anchors.centerIn: parent; width: Math.min(parent.width - 40, 520)
+                horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; color: root.fg; font.pixelSize: root.fontTitle
+                text: qsTr("Drop a playlist CSV file or a DJ Digger link summary to import it")
+            }
+        }
+    }
 }

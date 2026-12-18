@@ -460,10 +460,6 @@
       <translation>Activar sonido</translation>
     </message>
     <message>
-      <source>No playlists yet. Add a SoundCloud link to start digging.</source>
-      <translation>Aún no hay playlists. Añade un enlace de SoundCloud para empezar a buscar música.</translation>
-    </message>
-    <message>
       <source>Open</source>
       <translation>Abrir</translation>
     </message>
@@ -598,10 +594,6 @@
     <message>
       <source>Add every playlist of a SoundCloud profile to the sidebar</source>
       <translation>Añadir a la barra lateral todas las playlists de un perfil de SoundCloud</translation>
-    </message>
-    <message>
-      <source>Show the tracks of a JSON summary exported earlier</source>
-      <translation>Mostrar las pistas de un resumen JSON exportado antes</translation>
     </message>
     <message>
       <source>Find these tracks among the files in your scan folders</source>
@@ -1133,6 +1125,98 @@
       <source>Copies or converts the audio files for your decks; with nothing selected, every file in view</source>
       <translation>Copia o convierte los archivos de audio para tus decks; sin selección, todos los archivos de la vista</translation>
     </message>
+    <message>
+      <source>Import playlist from CSV file…</source>
+      <translation>Importar playlist desde un archivo CSV…</translation>
+    </message>
+    <message>
+      <source>A playlist exported from Spotify, TIDAL, YouTube or YouTube Music</source>
+      <translation>Una playlist exportada de Spotify, TIDAL, YouTube o YouTube Music</translation>
+    </message>
+    <message>
+      <source>Show the tracks of a JSON or CSV link summary exported earlier</source>
+      <translation>Mostrar las pistas de un resumen de enlaces JSON o CSV exportado antes</translation>
+    </message>
+    <message>
+      <source>Disconnect YouTube</source>
+      <translation>Desconectar YouTube</translation>
+    </message>
+    <message>
+      <source>Connect YouTube…</source>
+      <translation>Conectar YouTube…</translation>
+    </message>
+    <message>
+      <source>Clears video titles and channels from DJ Digger and removes the access at Google</source>
+      <translation>Borra de DJ Digger los títulos y canales de los vídeos y retira el acceso en Google</translation>
+    </message>
+    <message>
+      <source>Read-only access for importing YouTube playlists, for this session</source>
+      <translation>Acceso de solo lectura para importar playlists de YouTube, durante esta sesión</translation>
+    </message>
+    <message>
+      <source>Open in %1</source>
+      <translation>Abrir en %1</translation>
+    </message>
+    <message>
+      <source>YouTube titles stay in DJ Digger</source>
+      <translation>los títulos de YouTube no salen de DJ Digger</translation>
+    </message>
+    <message>
+      <source>%1 playlist, titles from YouTube while connected</source>
+      <translation>Playlist de %1, títulos de YouTube mientras esté conectado</translation>
+    </message>
+    <message>
+      <source>%1 playlist from a CSV file</source>
+      <translation>Playlist de %1 desde un archivo CSV</translation>
+    </message>
+    <message>
+      <source>%1 playlist</source>
+      <translation>Playlist de %1</translation>
+    </message>
+    <message>
+      <source>No playlists yet. Add a SoundCloud or YouTube link, or a playlist CSV file, to start digging.</source>
+      <translation>Aún no hay playlists. Añade un enlace de SoundCloud o YouTube, o un archivo CSV de una playlist, para empezar a buscar música.</translation>
+    </message>
+    <message>
+      <source>Open %1</source>
+      <translation>Abrir %1</translation>
+    </message>
+    <message>
+      <source>Channel</source>
+      <translation>Canal</translation>
+    </message>
+    <message>
+      <source>Video titles, channels and links come from YouTube and stay only while you are connected. Statuses, linked files and names are your own in DJ Digger.</source>
+      <translation>Los títulos, canales y enlaces de los vídeos vienen de YouTube y solo se quedan mientras estés conectado. Los estados, archivos vinculados y nombres son tuyos en DJ Digger.</translation>
+    </message>
+    <message>
+      <source>Not connected to YouTube, so video titles and channels are not shown. Connect and refresh to see them. Statuses, linked files and names are your own in DJ Digger.</source>
+      <translation>No hay conexión con YouTube, así que no se muestran los títulos ni los canales. Conecta y actualiza para verlos. Los estados, archivos vinculados y nombres son tuyos en DJ Digger.</translation>
+    </message>
+    <message>
+      <source>From YouTube: the video title and channel as published</source>
+      <translation>De YouTube: el título del vídeo y el canal tal como se publicaron</translation>
+    </message>
+    <message>
+      <source>From YouTube</source>
+      <translation>De YouTube</translation>
+    </message>
+    <message>
+      <source>Connected for this session, read-only</source>
+      <translation>Conectado durante esta sesión, solo lectura</translation>
+    </message>
+    <message>
+      <source>Not connected. DJ Digger asks first, when you import a YouTube link or choose Connect YouTube in the Library menu.</source>
+      <translation>Sin conectar. DJ Digger pregunta antes, cuando importas un enlace de YouTube o eliges Conectar YouTube en el menú Biblioteca.</translation>
+    </message>
+    <message>
+      <source>Disconnect</source>
+      <translation>Desconectar</translation>
+    </message>
+    <message>
+      <source>Drop a playlist CSV file or a DJ Digger link summary to import it</source>
+      <translation>Suelta el archivo CSV de una playlist o un resumen de enlaces de DJ Digger para importarlo</translation>
+    </message>
   </context>
   <context>
     <name>Bridge</name>
@@ -1389,10 +1473,6 @@
       <translation>Importando playlists</translation>
     </message>
     <message>
-      <source>Paste a link to your SoundCloud playlist</source>
-      <translation>Pega un enlace a tu playlist de SoundCloud</translation>
-    </message>
-    <message>
       <source>Playlist name</source>
       <translation>Nombre de la playlist</translation>
     </message>
@@ -1479,10 +1559,6 @@
     <message>
       <source>Import saved summary</source>
       <translation>Importar resumen guardado</translation>
-    </message>
-    <message>
-      <source>JSON file</source>
-      <translation>Archivo JSON</translation>
     </message>
     <message>
       <source>Restore removed tracks</source>
@@ -3239,6 +3315,366 @@
     <message>
       <source>This export is finished or no longer known, so it cannot be resumed</source>
       <translation>Esta exportación ya terminó o ya no se conoce, así que no se puede reanudar</translation>
+    </message>
+    <message>
+      <source>Paste a playlist link from SoundCloud, YouTube or YouTube Music</source>
+      <translation>Pega el enlace de una playlist de SoundCloud, YouTube o YouTube Music</translation>
+    </message>
+    <message>
+      <source>Spotify and TIDAL playlists come in as a CSV file; paste their link to see how.</source>
+      <translation>Las playlists de Spotify y TIDAL entran como archivo CSV; pega su enlace para ver cómo.</translation>
+    </message>
+    <message>
+      <source>Paste a playlist link from SoundCloud, YouTube, YouTube Music, Spotify or TIDAL</source>
+      <translation>Pega el enlace de una playlist de SoundCloud, YouTube, YouTube Music, Spotify o TIDAL</translation>
+    </message>
+    <message>
+      <source>Summary file (JSON or CSV)</source>
+      <translation>Archivo de resumen (JSON o CSV)</translation>
+    </message>
+    <message>
+      <source>Link summaries</source>
+      <translation>Resúmenes de enlaces</translation>
+    </message>
+    <message>
+      <source>A CSV summary needs a file name ending in .csv</source>
+      <translation>Un resumen CSV necesita un nombre de archivo que termine en .csv</translation>
+    </message>
+    <message>
+      <source>A JSON summary needs a file name ending in .json</source>
+      <translation>Un resumen JSON necesita un nombre de archivo que termine en .json</translation>
+    </message>
+    <message>
+      <source>The summary file is larger than 8 MiB.</source>
+      <translation>El archivo de resumen ocupa más de 8 MiB.</translation>
+    </message>
+    <message>
+      <source>The summary file is not UTF-8 text.</source>
+      <translation>El archivo de resumen no es texto UTF-8.</translation>
+    </message>
+    <message>
+      <source>The summary file could not be read.</source>
+      <translation>No se pudo leer el archivo de resumen.</translation>
+    </message>
+    <message>
+      <source>The summary file is no longer there.</source>
+      <translation>El archivo de resumen ya no está.</translation>
+    </message>
+    <message>
+      <source>This JSON summary is damaged.</source>
+      <translation>Este resumen JSON está dañado.</translation>
+    </message>
+    <message>
+      <source>This row of the summary is not a valid track link.</source>
+      <translation>Esta fila del resumen no es un enlace de pista válido.</translation>
+    </message>
+    <message>
+      <source>This CSV file is not a DJ Digger link summary. Import playlist exports from Spotify, TIDAL or YouTube with Import playlist from CSV file.</source>
+      <translation>Este archivo CSV no es un resumen de enlaces de DJ Digger. Importa las playlists exportadas de Spotify, TIDAL o YouTube con Importar playlist desde un archivo CSV.</translation>
+    </message>
+    <message>
+      <source>Summaries saved as YAML are no longer read. Export the links again as JSON or CSV.</source>
+      <translation>Los resúmenes guardados como YAML ya no se leen. Vuelve a exportar los enlaces como JSON o CSV.</translation>
+    </message>
+    <message>
+      <source>This file is not a DJ Digger link summary, or one of its links is not allowed.</source>
+      <translation>Este archivo no es un resumen de enlaces de DJ Digger, o uno de sus enlaces no está permitido.</translation>
+    </message>
+    <message>
+      <source>Line {0}: {1}</source>
+      <translation>Línea {0}: {1}</translation>
+    </message>
+    <message>
+      <source>This file is a DJ Digger link summary. Open it with Import saved summary.</source>
+      <translation>Este archivo es un resumen de enlaces de DJ Digger. Ábrelo con Importar resumen guardado.</translation>
+    </message>
+    <message>
+      <source>Playlist from</source>
+      <translation>Playlist de</translation>
+    </message>
+    <message>
+      <source>CSV file</source>
+      <translation>Archivo CSV</translation>
+    </message>
+    <message>
+      <source>Export the playlist as a CSV file, for example with Exportify. Each row needs a track name and a Spotify track ID, URI or link.</source>
+      <translation>Exporta la playlist como archivo CSV, por ejemplo con Exportify. Cada fila necesita el nombre de la pista y un ID, URI o enlace de pista de Spotify.</translation>
+    </message>
+    <message>
+      <source>DJ Digger does not sign in to TIDAL. Export the playlist as a CSV file with a tool you trust; each row needs a track name and a TIDAL track ID or link.</source>
+      <translation>DJ Digger no inicia sesión en TIDAL. Exporta la playlist como archivo CSV con una herramienta de tu confianza; cada fila necesita el nombre de la pista y un ID o enlace de pista de TIDAL.</translation>
+    </message>
+    <message>
+      <source>Each row needs a video title and a video ID or link. Store links in a Description column are recognised without opening them.</source>
+      <translation>Cada fila necesita el título del vídeo y un ID o enlace de vídeo. Los enlaces de tiendas en una columna Description se reconocen sin abrirlos.</translation>
+    </message>
+    <message>
+      <source>Each row needs a title and a video ID or link.</source>
+      <translation>Cada fila necesita un título y un ID o enlace de vídeo.</translation>
+    </message>
+    <message>
+      <source>The file's tracks replace this playlist's tracks, in the file's order. Your statuses, linked files, removed tracks and the playlist's name stay.</source>
+      <translation>Las pistas del archivo sustituyen a las de esta playlist, en el orden del archivo. Tus estados, archivos vinculados, pistas quitadas y el nombre de la playlist se mantienen.</translation>
+    </message>
+    <message>
+      <source>Choose where the playlist comes from</source>
+      <translation>Elige de dónde viene la playlist</translation>
+    </message>
+    <message>
+      <source>Update playlist from CSV file</source>
+      <translation>Actualizar playlist desde un archivo CSV</translation>
+    </message>
+    <message>
+      <source>Import Spotify playlist</source>
+      <translation>Importar playlist de Spotify</translation>
+    </message>
+    <message>
+      <source>Import TIDAL playlist</source>
+      <translation>Importar playlist de TIDAL</translation>
+    </message>
+    <message>
+      <source>Import playlist from CSV file</source>
+      <translation>Importar playlist desde un archivo CSV</translation>
+    </message>
+    <message>
+      <source>Choose where the playlist comes from: Spotify, TIDAL, YouTube or YouTube Music.</source>
+      <translation>Elige de dónde viene la playlist: Spotify, TIDAL, YouTube o YouTube Music.</translation>
+    </message>
+    <message>
+      <source>Choose a CSV file on this computer.</source>
+      <translation>Elige un archivo CSV de este ordenador.</translation>
+    </message>
+    <message>
+      <source>The CSV file is larger than 8 MiB.</source>
+      <translation>El archivo CSV ocupa más de 8 MiB.</translation>
+    </message>
+    <message>
+      <source>The file is not UTF-8 text.</source>
+      <translation>El archivo no es texto UTF-8.</translation>
+    </message>
+    <message>
+      <source>The CSV file has no columns with track names and IDs or links of this service.</source>
+      <translation>El archivo CSV no tiene columnas con nombres de pistas e ID o enlaces de este servicio.</translation>
+    </message>
+    <message>
+      <source>This row is not valid CSV; check its quotation marks.</source>
+      <translation>Esta fila no es CSV válido; revisa sus comillas.</translation>
+    </message>
+    <message>
+      <source>The CSV file has more than 20,000 tracks.</source>
+      <translation>El archivo CSV tiene más de 20 000 pistas.</translation>
+    </message>
+    <message>
+      <source>This row has more cells than the header.</source>
+      <translation>Esta fila tiene más celdas que el encabezado.</translation>
+    </message>
+    <message>
+      <source>A value in this row is too long.</source>
+      <translation>Un valor de esta fila es demasiado largo.</translation>
+    </message>
+    <message>
+      <source>This row has no track name.</source>
+      <translation>Esta fila no tiene nombre de pista.</translation>
+    </message>
+    <message>
+      <source>This row has no valid track ID or link of this service.</source>
+      <translation>Esta fila no tiene un ID o enlace de pista válido de este servicio.</translation>
+    </message>
+    <message>
+      <source>The ISRC in this row is not valid.</source>
+      <translation>El ISRC de esta fila no es válido.</translation>
+    </message>
+    <message>
+      <source>The duration in this row is not valid.</source>
+      <translation>La duración de esta fila no es válida.</translation>
+    </message>
+    <message>
+      <source>The CSV file has no tracks.</source>
+      <translation>El archivo CSV no tiene pistas.</translation>
+    </message>
+    <message>
+      <source>This playlist can only be updated with a CSV file from the same service.</source>
+      <translation>Esta playlist solo se puede actualizar con un archivo CSV del mismo servicio.</translation>
+    </message>
+    <message>
+      <source>The file or the playlist changed in the meantime. Nothing was imported; import it again.</source>
+      <translation>El archivo o la playlist cambiaron mientras tanto. No se importó nada; vuelve a importarlo.</translation>
+    </message>
+    <message>
+      <source>The browser for the YouTube sign-in could not be opened.</source>
+      <translation>No se pudo abrir el navegador para iniciar sesión en YouTube.</translation>
+    </message>
+    <message>
+      <source>The YouTube sign-in could not be received on this computer.</source>
+      <translation>No se pudo recibir el inicio de sesión de YouTube en este ordenador.</translation>
+    </message>
+    <message>
+      <source>The YouTube sign-in was not finished within 3 minutes.</source>
+      <translation>El inicio de sesión en YouTube no se completó en 3 minutos.</translation>
+    </message>
+    <message>
+      <source>YouTube access was not granted.</source>
+      <translation>No se concedió el acceso a YouTube.</translation>
+    </message>
+    <message>
+      <source>Connect YouTube to import or refresh this playlist.</source>
+      <translation>Conecta YouTube para importar o actualizar esta playlist.</translation>
+    </message>
+    <message>
+      <source>YouTube could not be reached. Check the internet connection and try again.</source>
+      <translation>No se pudo conectar con YouTube. Comprueba la conexión a internet e inténtalo de nuevo.</translation>
+    </message>
+    <message>
+      <source>YouTube has no more requests for DJ Digger today. Try again later, or import a CSV file.</source>
+      <translation>YouTube no admite hoy más solicitudes de DJ Digger. Inténtalo más tarde o importa un archivo CSV.</translation>
+    </message>
+    <message>
+      <source>This YouTube playlist is private, deleted or not available.</source>
+      <translation>Esta playlist de YouTube es privada, se eliminó o no está disponible.</translation>
+    </message>
+    <message>
+      <source>This is not a YouTube playlist link.</source>
+      <translation>Este no es el enlace de una playlist de YouTube.</translation>
+    </message>
+    <message>
+      <source>This YouTube playlist is longer than DJ Digger can read (5,000 videos).</source>
+      <translation>Esta playlist de YouTube es más larga de lo que DJ Digger puede leer (5000 vídeos).</translation>
+    </message>
+    <message>
+      <source>YouTube sent an incomplete answer. The saved playlist stays as it was; try again.</source>
+      <translation>YouTube envió una respuesta incompleta. La playlist guardada sigue como estaba; inténtalo de nuevo.</translation>
+    </message>
+    <message>
+      <source>Disconnected from YouTube, but Google did not confirm removing the access. You can remove it in your Google Account security settings.</source>
+      <translation>Desconectado de YouTube, pero Google no confirmó la retirada del acceso. Puedes retirarlo en la configuración de seguridad de tu cuenta de Google.</translation>
+    </message>
+    <message>
+      <source>Not available for YouTube videos: their titles and links stay in DJ Digger. Use Open in YouTube instead.</source>
+      <translation>No disponible para vídeos de YouTube: sus títulos y enlaces no salen de DJ Digger. Usa Abrir en YouTube.</translation>
+    </message>
+    <message>
+      <source>The import did not finish.</source>
+      <translation>La importación no terminó.</translation>
+    </message>
+    <message>
+      <source>Playlist imported. Left out unavailable, private or deleted videos: {0}</source>
+      <translation>Playlist importada. Vídeos no disponibles, privados o eliminados que se omitieron: {0}</translation>
+    </message>
+    <message>
+      <source>Playlist imported</source>
+      <translation>Playlist importada</translation>
+    </message>
+    <message>
+      <source>Playlist already imported</source>
+      <translation>La playlist ya está importada</translation>
+    </message>
+    <message>
+      <source>This YouTube playlist is already in your library. Update it from YouTube now? Your statuses, linked files, removed tracks and its name stay.</source>
+      <translation>Esta playlist de YouTube ya está en tu biblioteca. ¿Actualizarla ahora desde YouTube? Tus estados, archivos vinculados, pistas quitadas y su nombre se mantienen.</translation>
+    </message>
+    <message>
+      <source>YouTube sign-in is not available</source>
+      <translation>El inicio de sesión en YouTube no está disponible</translation>
+    </message>
+    <message>
+      <source>This copy of DJ Digger has no YouTube connection set up. Export the playlist as a CSV file and import that instead.</source>
+      <translation>Esta copia de DJ Digger no tiene configurada la conexión con YouTube. Exporta la playlist como archivo CSV e impórtalo en su lugar.</translation>
+    </message>
+    <message>
+      <source>Import CSV file…</source>
+      <translation>Importar archivo CSV…</translation>
+    </message>
+    <message>
+      <source>Disconnected from YouTube. Video titles and channels were cleared from DJ Digger.</source>
+      <translation>Desconectado de YouTube. Se borraron de DJ Digger los títulos y canales de los vídeos.</translation>
+    </message>
+    <message>
+      <source>YouTube is connected</source>
+      <translation>YouTube está conectado</translation>
+    </message>
+    <message>
+      <source>Refresh the playlist from YouTube now?</source>
+      <translation>¿Actualizar ahora la playlist desde YouTube?</translation>
+    </message>
+    <message>
+      <source>Refresh</source>
+      <translation>Actualizar</translation>
+    </message>
+    <message>
+      <source>Import the playlist you pasted now?</source>
+      <translation>¿Importar ahora la playlist que pegaste?</translation>
+    </message>
+    <message>
+      <source>Import as a new playlist, without earlier marks</source>
+      <translation>Importar como playlist nueva, sin marcas anteriores</translation>
+    </message>
+    <message>
+      <source>Deleted playlist {0}: Skip marks {1}; marked rows in this file {2}</source>
+      <translation>Playlist eliminada {0}: marcas «Omitir» {1}; filas marcadas en este archivo {2}</translation>
+    </message>
+    <message>
+      <source>Bring back the Skip marks of deleted playlist {0}</source>
+      <translation>Recuperar las marcas «Omitir» de la playlist eliminada {0}</translation>
+    </message>
+    <message>
+      <source>Bring back earlier Skip marks?</source>
+      <translation>¿Recuperar marcas «Omitir» anteriores?</translation>
+    </message>
+    <message>
+      <source>This {0} file has the same tracks, in the same order, as playlists you deleted. DJ Digger can bring back the Skip marks of one of them. Its name, removed tracks and other changes are not restored.</source>
+      <translation>Este archivo de {0} tiene las mismas pistas, en el mismo orden, que playlists que eliminaste. DJ Digger puede recuperar las marcas «Omitir» de una de ellas. Su nombre, las pistas quitadas y otros cambios no se restauran.</translation>
+    </message>
+    <message>
+      <source>Cancel import</source>
+      <translation>Cancelar importación</translation>
+    </message>
+    <message>
+      <source>DJ Digger opens Google sign-in in your browser and asks for read-only access to YouTube. It reads only the playlists you import, through the YouTube API Services.</source>
+      <translation>DJ Digger abre el inicio de sesión de Google en tu navegador y pide acceso de solo lectura a YouTube. Solo lee las playlists que importas, a través de los Servicios de API de YouTube.</translation>
+    </message>
+    <message>
+      <source>Video titles, channels and links are kept in memory for this session only: they are cleared when you disconnect, when you quit and after one hour at most. DJ Digger saves the playlist link, your statuses, linked files and names.</source>
+      <translation>Los títulos, canales y enlaces de los vídeos se guardan en memoria solo durante esta sesión: se borran al desconectar, al salir y como mucho después de una hora. DJ Digger guarda el enlace de la playlist, tus estados, archivos vinculados y nombres.</translation>
+    </message>
+    <message>
+      <source>Disconnect any time in the Library menu. You can also remove the access in your Google Account security settings.</source>
+      <translation>Puedes desconectar cuando quieras en el menú Biblioteca. También puedes retirar el acceso en la configuración de seguridad de tu cuenta de Google.</translation>
+    </message>
+    <message>
+      <source>Using YouTube in DJ Digger means you agree to the YouTube Terms of Service.</source>
+      <translation>Al usar YouTube en DJ Digger aceptas las Condiciones del Servicio de YouTube.</translation>
+    </message>
+    <message>
+      <source>YouTube Terms of Service</source>
+      <translation>Condiciones del Servicio de YouTube</translation>
+    </message>
+    <message>
+      <source>Google Privacy Policy</source>
+      <translation>Política de Privacidad de Google</translation>
+    </message>
+    <message>
+      <source>Google security settings</source>
+      <translation>Configuración de seguridad de Google</translation>
+    </message>
+    <message>
+      <source>DJ Digger is connected to YouTube. You can close this tab.</source>
+      <translation>DJ Digger está conectado a YouTube. Puedes cerrar esta pestaña.</translation>
+    </message>
+    <message>
+      <source>DJ Digger was not connected to YouTube. You can close this tab.</source>
+      <translation>DJ Digger no se conectó a YouTube. Puedes cerrar esta pestaña.</translation>
+    </message>
+    <message>
+      <source>Connect YouTube</source>
+      <translation>Conectar YouTube</translation>
+    </message>
+    <message>
+      <source>Continue in browser</source>
+      <translation>Continuar en el navegador</translation>
+    </message>
+    <message>
+      <source>Drop one CSV or JSON file: a playlist export or a DJ Digger link summary.</source>
+      <translation>Suelta un solo archivo CSV o JSON: una playlist exportada o un resumen de enlaces de DJ Digger.</translation>
     </message>
   </context>
   <context>

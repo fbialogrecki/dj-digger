@@ -43,6 +43,15 @@ PROFILE_URL = 'https://www.instagram.com/peregrin.bonheur/'
 SAFE_COUNT = 2**53 - 1
 OPERATION_UNITS = ('tracks', 'files', 'bytes', 'playlists', 'items', 'links', 'gates')
 MACHINE_KEY = re.compile(r'[a-z0-9_]+')
+# Brand names are never translated (§3.8).
+PROVIDER_NAMES = {'spotify': 'Spotify', 'tidal': 'TIDAL', 'youtube': 'YouTube', 'youtube_music': 'YouTube Music'}
+YOUTUBE_PLAYLIST = 'https://www.youtube.com/playlist?list='
+# The pages a YouTube connection must point to before sign-in; the only addresses openPolicy opens.
+YOUTUBE_POLICIES = {'terms': 'https://www.youtube.com/t/terms',
+                    'privacy': 'https://policies.google.com/privacy',
+                    'security': 'https://security.google.com/settings/security/permissions'}
+# Sign-in failures: a pending import that waited for the connection is dropped with them.
+YOUTUBE_SIGN_IN_CODES = {'client', 'browser', 'callback', 'timeout', 'denied'}
 
 
 def operation_snapshot(values):
@@ -188,6 +197,13 @@ class Bridge(QObject):
         self._scan = None
         # A sent file action awaiting the row patch that confirms it: (action, generation, keys).
         self._expect = None
+        # Import prompts asked here: question id -> what accepting it does with the dialog's values.
+        self._prompts = {}
+        # Open csvRecovery questions: the backend's id -> its options, never shown by their source.
+        self._recovery = {}
+        self._youtube = False
+        # The YouTube playlist (provider, canonical source) that waited for a connection, offered again once connected.
+        self._after_connect = None
         self.event.connect(self.receive)
         self.backend = backend_factory(self.event.emit)
         self.backend.submit('start')
@@ -235,6 +251,8 @@ class Bridge(QObject):
     # signedIn, the saved SoundCloud name and the connected browser ('' when none), for the Settings menu.
     account = Property('QVariantMap', lambda self: self._account, notify=accountChanged)
     busy = Property(bool, lambda self: self._busy, notify=changed)
+    # A YouTube session for this run (§10.5); titles and channels exist only while it is true.
+    youtubeConnected = Property(bool, lambda self: self._youtube, notify=changed)
     ready = Property(bool, lambda self: self._ready, notify=changed)
     volume = Property(float, lambda self: self._volume, notify=changed)
     # Mute as the player reports it, the one place it lives.
@@ -521,6 +539,8 @@ class Bridge(QObject):
                 item['hint'] = self.tr(item.get('hint', ''))
                 if 'dangerHint' in item:
                     item['dangerHint'] = self.tr(item['dangerHint'])
+                if 'filters' in item:  # file picker choices: [label, patterns]
+                    item['filters'] = [[self.tr(label), patterns] for label, patterns in item['filters']]
                 # An option may carry arguments for its label after it: [value, label, *args].
                 item['options'] = [[value, self.tr(label).format(*args) if args else self.tr(label)]
                                    for value, label, *args in item.get('options', [])]
@@ -561,7 +581,15 @@ class Bridge(QObject):
                 done('unavailable')
             return
         elif kind == 'dismiss':
+            self._recovery.pop(values['id'], None)
             self.dismiss.emit(values['id'])
+        elif kind == 'providerImport':
+            self._provider_import(values)
+        elif kind == 'youtubeState':
+            self._youtube_state(bool(values.get('connected')))
+        elif kind == 'csvRecovery':
+            self._csv_recovery(values)
+            return
         elif kind == 'ready':
             self._ready = True
             self._volume = values.get('volume', self._volume)
@@ -820,6 +848,175 @@ class Bridge(QObject):
         elif values.get('choice') in ('file', 'folder'):
             self._open_pick(dict(request, kind=values['choice']))
 
+    # Provider imports (§3.8). Prompts asked here carry no provider titles, so a disconnection never leaves one behind.
+    def _prompt(self, title, body, ok, act, fields=(), cancel=''):
+        ident = 'import-' + uuid4().hex
+        self._prompts[ident] = act
+        self.question.emit(dict(id=ident, title=title, body=body, fields=list(fields), ok=ok, cancel=cancel, error='', info=False))
+
+    def _import_text(self, code, provider):
+        texts = {
+            'provider': self.tr('Choose where the playlist comes from: Spotify, TIDAL, YouTube or YouTube Music.'),
+            'file': self.tr('Choose a CSV file on this computer.'),
+            'size': self.tr('The CSV file is larger than 8 MiB.'),
+            'encoding': self.tr('The file is not UTF-8 text.'),
+            'header': self.tr('The CSV file has no columns with track names and IDs or links of this service.'),
+            'syntax': self.tr('This row is not valid CSV; check its quotation marks.'),
+            'count': self.tr('The CSV file has more than 20,000 tracks.'),
+            'columns': self.tr('This row has more cells than the header.'),
+            'field': self.tr('A value in this row is too long.'),
+            'title': self.tr('This row has no track name.'),
+            'identity': self.tr('This row has no valid track ID or link of this service.'),
+            'isrc': self.tr('The ISRC in this row is not valid.'),
+            'duration': self.tr('The duration in this row is not valid.'),
+            'empty': self.tr('The CSV file has no tracks.'),
+            'target': self.tr('This playlist can only be updated with a CSV file from the same service.'),
+            'conflict': self.tr('The file or the playlist changed in the meantime. Nothing was imported; import it again.'),
+            'browser': self.tr('The browser for the YouTube sign-in could not be opened.'),
+            'callback': self.tr('The YouTube sign-in could not be received on this computer.'),
+            'timeout': self.tr('The YouTube sign-in was not finished within 3 minutes.'),
+            'denied': self.tr('YouTube access was not granted.'),
+            'expired': self.tr('Connect YouTube to import or refresh this playlist.'),
+            'offline': self.tr('YouTube could not be reached. Check the internet connection and try again.'),
+            'quota': self.tr('YouTube has no more requests for DJ Digger today. Try again later, or import a CSV file.'),
+            'unavailable': self.tr('This YouTube playlist is private, deleted or not available.'),
+            'invalid': self.tr('This is not a YouTube playlist link.') if provider else
+                       self.tr('Paste a playlist link from SoundCloud, YouTube, YouTube Music, Spotify or TIDAL'),
+            'limit': self.tr('This YouTube playlist is longer than DJ Digger can read (5,000 videos).'),
+            'incomplete': self.tr('YouTube sent an incomplete answer. The saved playlist stays as it was; try again.'),
+            'revoke': self.tr('Disconnected from YouTube, but Google did not confirm removing the access. '
+                              'You can remove it in your Google Account security settings.'),
+            'blocked': self.tr('Not available for YouTube videos: their titles and links stay in DJ Digger. '
+                               'Use Open in YouTube instead.'),
+        }
+        return texts.get(code) or self.tr('The import did not finish.')
+
+    def _provider_import(self, values):
+        code, provider, source = values.get('code', ''), values.get('provider', ''), values.get('source', '')
+        line, omitted = values.get('line', 0), values.get('omitted', 0)
+        youtube = provider in ('youtube', 'youtube_music') and source.startswith(YOUTUBE_PLAYLIST)
+        url = source.replace('www.youtube.com', 'music.youtube.com', 1) if provider == 'youtube_music' else source
+        if code == 'ok':
+            text = (self.tr('Playlist imported. Left out unavailable, private or deleted videos: {0}').format(omitted)
+                    if omitted else self.tr('Playlist imported'))
+            return self._notify(text, 'info')
+        if code == 'csv' and provider in PROVIDER_NAMES:
+            # A Spotify or TIDAL link, or a CSV playlist's refresh: the form explains the file it needs.
+            return self.backend.submit('import_csv', dict(provider=provider, target=source))
+        if code == 'exists' and youtube:
+            return self._prompt(self.tr('Playlist already imported'),
+                                self.tr('This YouTube playlist is already in your library. Update it from YouTube now? '
+                                        'Your statuses, linked files, removed tracks and its name stay.'),
+                                self.tr('Update'), lambda _: self.backend.submit('import_youtube', dict(url=url, target=source)))
+        if code == 'expired' and youtube and not self._youtube:
+            return self.connectYouTube(after=(provider, source))
+        if code in YOUTUBE_SIGN_IN_CODES:
+            self._after_connect = None
+        if code == 'client':
+            return self._prompt(self.tr('YouTube sign-in is not available'),
+                                self.tr('This copy of DJ Digger has no YouTube connection set up. Export the playlist as a '
+                                        'CSV file and import that instead.'),
+                                self.tr('Import CSV file…'), lambda _: self.backend.submit('import_csv', dict(provider='youtube')))
+        text = self._import_text(code, provider)
+        if line:
+            text = self.tr('Line {0}: {1}').format(line, text)
+        self._notify(text, 'info' if code == 'blocked' else 'error')
+
+    def _youtube_state(self, connected):
+        was, self._youtube = self._youtube, connected
+        if was and not connected:
+            self._after_connect = None
+            self._notify(self.tr('Disconnected from YouTube. Video titles and channels were cleared from DJ Digger.'), 'info')
+        elif connected and not was and (pending := self._after_connect):
+            self._after_connect = None
+            provider, source = pending
+            if any(item.get('source') == source for item in self._sidebar):
+                self._prompt(self.tr('YouTube is connected'), self.tr('Refresh the playlist from YouTube now?'),
+                             self.tr('Refresh'), lambda _: self.backend.submit('refresh', {'source': source}))
+            else:
+                url = source.replace('www.youtube.com', 'music.youtube.com', 1) if provider == 'youtube_music' else source
+                self._prompt(self.tr('YouTube is connected'), self.tr('Import the playlist you pasted now?'),
+                             self.tr('Import'), lambda _: self.backend.submit('import_youtube', {'url': url}))
+
+    def _csv_recovery(self, values):
+        """A new CSV import matching deleted playlists: one explicit choice, a new playlist by default."""
+        options = values.get('options') or []
+        self._recovery[values['id']] = options
+        lines, choices = [], [['new', self.tr('Import as a new playlist, without earlier marks')]]
+        for number, option in enumerate(options, 1):
+            positions = ', '.join(str(p) for p in option.get('positions', []))
+            if option.get('matches', 0) > len(option.get('positions', [])):
+                positions += ', …'
+            lines.append(self.tr('Deleted playlist {0}: Skip marks {1}; marked rows in this file {2}').format(
+                number, option.get('count', 0), option.get('matches', 0)) + (f' ({positions})' if positions else ''))
+            choices.append([str(number - 1), self.tr('Bring back the Skip marks of deleted playlist {0}').format(number)])
+        name = PROVIDER_NAMES.get(values.get('provider'), '')
+        self.question.emit(dict(
+            id=values['id'], title=self.tr('Bring back earlier Skip marks?'),
+            body=self.tr('This {0} file has the same tracks, in the same order, as playlists you deleted. DJ Digger can bring '
+                         'back the Skip marks of one of them. Its name, removed tracks and other changes are not restored.').format(name),
+            fields=[dict(name='details', label='', kind='note', value='\n'.join(lines), hint='', options=[]),
+                    dict(name='choice', label=self.tr('Import'), kind='choice', value='new', hint='', options=choices)],
+            ok=self.tr('Import'), cancel=self.tr('Cancel import'), error='', info=False))
+
+    @Slot()
+    def connectYouTube(self, after=None):
+        """Consent first: what is read, how long it is kept, the terms and how to remove the access."""
+        if self._youtube:
+            return
+        self._after_connect = after
+        body = '\n\n'.join((
+            self.tr('DJ Digger opens Google sign-in in your browser and asks for read-only access to YouTube. It reads '
+                    'only the playlists you import, through the YouTube API Services.'),
+            self.tr('Video titles, channels and links are kept in memory for this session only: they are cleared when you '
+                    'disconnect, when you quit and after one hour at most. DJ Digger saves the playlist link, your statuses, '
+                    'linked files and names.'),
+            self.tr('Disconnect any time in the Library menu. You can also remove the access in your Google Account '
+                    'security settings.'),
+            self.tr('Using YouTube in DJ Digger means you agree to the YouTube Terms of Service.')))
+        links = [dict(name=name, label=label, kind='link', value=YOUTUBE_POLICIES[name], hint='', options=[])
+                 for name, label in (('terms', self.tr('YouTube Terms of Service')), ('privacy', self.tr('Google Privacy Policy')),
+                                     ('security', self.tr('Google security settings')))]
+
+        def connect(_):
+            self.backend.submit('youtube_login', dict(
+                callbackText=self.tr('DJ Digger is connected to YouTube. You can close this tab.'),
+                errorText=self.tr('DJ Digger was not connected to YouTube. You can close this tab.')))
+        self._prompt(self.tr('Connect YouTube'), body, self.tr('Continue in browser'), connect, links)
+
+    @Slot()
+    def disconnectYouTube(self):
+        self.backend.submit('youtube_logout')
+
+    @Slot(str)
+    def openPolicy(self, name):
+        """One of the fixed YouTube and Google policy pages, in the "Open links in" browser."""
+        from ..browser import SYSTEM_DEFAULT, open_url
+        if url := YOUTUBE_POLICIES.get(name):
+            services = getattr(self.backend, 'services', None)
+            threading.Thread(target=open_url, args=(url, services.config.browser if services else SYSTEM_DEFAULT), daemon=True).start()
+
+    @Slot()
+    def importCsv(self):
+        self.backend.submit('import_csv', {})
+
+    @Slot('QVariantList', result=bool)
+    def dropFiles(self, urls):
+        """A CSV or JSON file dropped on the window: a summary opens as one, a playlist export asks for its service."""
+        from PySide6.QtCore import QUrl
+        files = [url if isinstance(url, QUrl) else QUrl(str(url)) for url in urls]
+        files = [url.toLocalFile() for url in files if url.isLocalFile()]
+        if len(files) != 1 or Path(files[0]).suffix.lower() not in ('.csv', '.json'):
+            self._notify(self.tr('Drop one CSV or JSON file: a playlist export or a DJ Digger link summary.'), 'error')
+            return False
+        self.backend.submit('import_summary' if files[0].lower().endswith('.json') else 'import_csv', {'path': files[0]})
+        return True
+
+    @Slot()
+    def openInProvider(self):
+        """The one selected track's own page at its service (open_provider checks its identity)."""
+        self.backend.submit('open_provider', dict(keys=self.table.keys(), generation=self._view['generation']))
+
     @Slot(str)
     def load(self, source):
         self.backend.submit('load', {'source': source})
@@ -1049,7 +1246,8 @@ class Bridge(QObject):
     # The copy slots return how many lines they copied, so the window confirms only a real copy.
     @Slot(result=int)
     def copy(self):
-        rows = [r for r in self.table.visible if r['key'] in self.table.selected]
+        # YouTube API titles and channels never leave the app (§10.5).
+        rows = [r for r in self.table.visible if r['key'] in self.table.selected and not r.get('youtubeApi')]
         QGuiApplication.clipboard().setText('\n'.join(r['artist'] + ' — ' + r['title'] for r in rows))
         return len(rows)
 
@@ -1119,6 +1317,20 @@ class Bridge(QObject):
             if asked := self._owned.pop(ident, None):
                 self._owned_answer(asked, values if accepted else None)
             return
+        if ident.startswith('import-'):
+            if (act := self._prompts.pop(ident, None)) and accepted:
+                act(values)
+            return
+        if ident in self._recovery:
+            options = self._recovery.pop(ident)
+            choice = str(values.get('choice', '')) if accepted else ''
+            # Only an offered set is ever restored; anything else is a new list or no import at all.
+            if choice == 'new':
+                values = {'new': True}
+            elif choice.isdigit() and int(choice) < len(options):
+                values = {'restore': options[int(choice)]['source']}
+            else:
+                accepted = False
         self.backend.answer(ident, values if accepted else None)
 
     @Slot(str)

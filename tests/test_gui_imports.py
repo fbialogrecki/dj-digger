@@ -1,0 +1,592 @@
+"""Provider playlist imports in the desktop: CSV forms, drops, prompts, the recovery choice, YouTube
+attribution and link summaries, with the real backend or the real window (offline)."""
+import json
+import os
+import time
+from pathlib import Path
+
+import pytest
+
+os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
+os.environ.setdefault('QT_QUICK_BACKEND', 'software')
+pytest.importorskip('PySide6')
+from PySide6.QtCore import QCoreApplication, QPointF, Qt, QUrl  # noqa: E402
+
+from tests import test_gui  # noqa: E402
+from tests.test_gui import online_rows  # noqa: E402
+
+app, backend = test_gui.app, test_gui.backend  # shared fixtures
+
+SPOTIFY = '0123456789abcdefghijAB'
+URL = 'https://www.youtube.com/playlist?list=PL0123456789'
+MUSIC = URL.replace('www.youtube.com', 'music.youtube.com')
+MARKER = 'Secret Mix Video'
+LANGUAGES = ('de', 'es', 'fr', 'it', 'pl', 'ru')
+
+
+def until(events, *kinds):
+    """The next event of one of ``kinds``, with every event seen before it (errors included)."""
+    seen = []
+    deadline = time.monotonic() + 10
+    while True:
+        kind, value = events.get(timeout=max(.1, deadline - time.monotonic()))
+        seen.append((kind, value))
+        if kind in kinds:
+            return kind, value, seen
+
+
+def run(worker, action, **values):
+    worker.submit(action, values)
+
+
+def spotify_csv(path, title='Track'):
+    path.write_text(f'ID,Title\n{SPOTIFY},{title}\n', encoding='utf-8')
+    return path
+
+
+def imported_view(worker, events, tmp_path):
+    run(worker, 'import_csv', provider='spotify', path=str(spotify_csv(tmp_path / 'list.csv')))
+    _, view, _ = until(events, 'view')
+    until(events, 'providerImport')
+    return view
+
+
+# --- Summaries: a failed or cancelled read leaves the open view and its context as they were ---
+
+@pytest.mark.parametrize('name, content, text, args', [
+    ('bad.json', 'broken line\n', 'Line {0}: {1}', [1, ['This JSON summary is damaged.']]),
+    ('bad.csv', 'category,artist,title,track_url,shop_link\nshop,A,B,javascript:alert(1),\n',
+     'Line {0}: {1}', [2, ['This row of the summary is not a valid track link.']]),
+    ('export.csv', f'ID,Title\n{SPOTIFY},Track\n', 'Line {0}: {1}', [1, [
+        'This CSV file is not a DJ Digger link summary. Import playlist exports from Spotify, TIDAL or YouTube '
+        'with Import playlist from CSV file.']]),
+    ('gone.json', None, 'The summary file is no longer there.', None),
+    ('old.yaml', 'shop: []\n', 'Summaries saved as YAML are no longer read. Export the links again as JSON or CSV.', None),
+    ('latin.csv', b'category,artist,title,track_url,shop_link\nshop,\xe9,B,https://soundcloud.com/a/b,\n',
+     'Line {0}: {1}', [2, ['The summary file is not UTF-8 text.']]),
+])
+def test_a_summary_that_cannot_be_read_keeps_the_view_and_says_why(backend, tmp_path, caplog, name, content, text, args):
+    worker, events = backend
+    view = imported_view(worker, events, tmp_path)
+    first = view['rows'][0]['key']
+    path = tmp_path / ('private-' + name)
+    if isinstance(content, bytes):
+        path.write_bytes(content)
+    elif content is not None:
+        path.write_text(content, encoding='utf-8')
+    run(worker, 'import_summary', path=str(path))
+    _, error, seen = until(events, 'error')
+    assert error['text'] == text and error.get('args') == args
+    assert not [kind for kind, _ in seen if kind == 'view'], 'no new view before the file is valid'
+    assert 'private-' not in caplog.text and str(tmp_path) not in json.dumps(error)
+    # The same visible rows still take a decision under their own playlist.
+    run(worker, 'mark', generation=view['generation'], keys=[first], status='skip')
+    _, patch, _ = until(events, 'rowPatch')
+    assert patch['generation'] == view['generation']
+    assert worker.services.state.get(first, worker.view_scope()) == 'skip'
+
+
+def test_summary_csv_exported_with_a_bare_name_opens_again(backend, tmp_path):
+    worker, events = backend
+    worker.rows = online_rows(1)
+    run(worker, 'summary', keys=['1'], generation=0)
+    _, question, _ = until(events, 'question')
+    assert question['fields'][0]['filters'][0][0] == 'Link summaries'
+    worker.answer(question['id'], {'path': str(tmp_path / 'links.json'), 'format': 'csv'})
+    _, retry, _ = until(events, 'question')
+    assert retry['error'] == 'A CSV summary needs a file name ending in .csv'
+    assert retry['fields'][0]['value'] == str(tmp_path / 'links.json'), 'the typed path stays as typed'
+    worker.answer(retry['id'], {'path': str(tmp_path / 'links'), 'format': 'csv'})
+    deadline = time.monotonic() + 10
+    while not (tmp_path / 'links.csv').exists():
+        assert time.monotonic() < deadline
+        time.sleep(.02)
+    generation = worker.generation
+    run(worker, 'import_summary', path=str(tmp_path / 'links.csv'))
+    _, view, _ = until(events, 'view')
+    assert view['title'] == 'links.csv' and len(view['rows']) == 1 and view['generation'] == generation + 1
+    # The menu's own form names both kinds and keeps the view when dismissed.
+    run(worker, 'import_summary')
+    _, question, _ = until(events, 'question')
+    assert question['fields'][0]['label'] == 'Summary file (JSON or CSV)'
+    worker.answer(question['id'], None)
+    time.sleep(.2)
+    assert worker.generation == generation + 1 and worker.rows
+
+
+# --- One CSV form for the menu, a drop, a Spotify or TIDAL link and a refresh ---
+
+def test_csv_form_drop_link_and_refresh_take_one_path(backend, tmp_path):
+    worker, events = backend
+    run(worker, 'import_csv')
+    _, form, _ = until(events, 'question')
+    assert form['title'] == 'Import playlist from CSV file'
+    fields = {f['name']: f for f in form['fields']}
+    assert fields['provider']['kind'] == 'segment' and fields['provider']['value'] == 'spotify'
+    assert [o[0] for o in fields['provider']['options']] == ['spotify', 'tidal', 'youtube', 'youtube_music']
+    assert fields['path']['filters'] == [['CSV', '*.csv *.CSV']]
+    assert fields['how_tidal']['requiresValue'] == 'tidal' and 'does not sign in to TIDAL' in fields['how_tidal']['value']
+    worker.answer(form['id'], {'provider': 'spotify', 'path': str(spotify_csv(tmp_path / 'set.csv'))})
+    _, result, _ = until(events, 'providerImport')
+    assert result['code'] == 'ok' and result['source'].startswith('csv:spotify:')
+    source = result['source']
+
+    # A dropped DJ Digger summary opens as one, with no question.
+    summary = tmp_path / 'summary.csv'
+    summary.write_text('category,artist,title,track_url,shop_link\nshop,A,B,https://soundcloud.com/a/b,\n', encoding='utf-8')
+    run(worker, 'import_csv', path=str(summary))
+    kind, view, _ = until(events, 'view', 'question')
+    assert kind == 'view' and view['title'] == 'summary.csv'
+
+    # A dropped playlist export asks only for its service.
+    run(worker, 'import_csv', path=str(tmp_path / 'set.csv'))
+    _, form, _ = until(events, 'question')
+    assert {f['name']: f['value'] for f in form['fields']}['path'] == str(tmp_path / 'set.csv')
+    worker.answer(form['id'], None)
+
+    # A Spotify link explains the file; the bridge answers the code with the same form.
+    run(worker, 'dig', target='https://open.spotify.com/playlist/abc', add=True)
+    _, code, _ = until(events, 'providerImport')
+    assert (code['code'], code['provider']) == ('csv', 'spotify')
+    run(worker, 'import_csv', provider='tidal')
+    _, form, _ = until(events, 'question')
+    assert form['title'] == 'Import TIDAL playlist' and [f['name'] for f in form['fields']] == ['path', 'how_tidal']
+    worker.answer(form['id'], None)
+
+    # Refresh asks for the file under the playlist's own service, saying what stays.
+    run(worker, 'import_csv', provider='spotify', target=source)
+    _, form, _ = until(events, 'question')
+    assert form['title'] == 'Update playlist from CSV file' and form['ok'] == 'Update'
+    assert 'provider' not in {f['name'] for f in form['fields']} and 'how_update' in {f['name'] for f in form['fields']}
+    worker.answer(form['id'], {'path': str(spotify_csv(tmp_path / 'set.csv', 'Revised'))})
+    _, view, _ = until(events, 'view')
+    assert view['source'] == source and view['rows'][0]['title'] == 'Revised'
+
+    # A summary chosen in the playlist form is pointed to its own command.
+    run(worker, 'import_csv')
+    _, form, _ = until(events, 'question')
+    worker.answer(form['id'], {'provider': 'spotify', 'path': str(summary)})
+    _, error, _ = until(events, 'error')
+    assert error['text'] == 'This file is a DJ Digger link summary. Open it with Import saved summary.'
+
+
+def test_summary_errors_never_carry_the_path_or_parser_words():
+    from dj_digger.gui.backend import summary_error
+    from dj_digger.services.playlist_csv import PlaylistCsvError
+    assert summary_error(PlaylistCsvError('size')) == dict(text='The summary file is larger than 8 MiB.')
+    assert summary_error(PlaylistCsvError('encoding', 4)) == dict(text='Line {0}: {1}', args=[4, ['The summary file is not UTF-8 text.']])
+    assert summary_error(PermissionError('/home/x/secret.json')) == dict(text='The summary file could not be read.')
+    assert summary_error(ValueError("Invalid 'track_url'")) == dict(
+        text='This file is not a DJ Digger link summary, or one of its links is not allowed.')
+
+
+# --- The real window with a recording backend ---
+
+class Recorder:
+    def __init__(self, emit):
+        self.calls, self.answers = [], []
+
+    def submit(self, *args):
+        self.calls.append(args)
+
+    def answer(self, ident, values):
+        self.answers.append((ident, values))
+
+
+class Window:
+    def __init__(self, engine, bridge):
+        from PySide6.QtQml import QQmlEngine, QQmlExpression
+        self.engine, self.bridge = engine, bridge
+        self.window = engine.rootObjects()[0]
+        self.questions, self.notices = [], []
+        bridge.question.connect(lambda q: self.questions.append(q))
+        bridge.notice.connect(lambda text, level: self.notices.append((text, level)))
+        self._context = QQmlEngine.contextForObject(self.window)
+        self._expression = lambda text: QQmlExpression(self._context, self.window, text)
+
+    def qml(self, expression):
+        compiled = self._expression(expression)
+        value, _undefined = compiled.evaluate()
+        assert not compiled.hasError(), (expression, compiled.error().toString())
+        return value
+
+    def settle(self):
+        from PySide6.QtTest import QSignalSpy
+        painted = QSignalSpy(self.window.frameSwapped)
+        self.window.update()
+        assert painted.wait(3000)
+
+    def wait(self, condition, ms=5000):
+        deadline = time.monotonic() + ms / 1000
+        while not condition():
+            if time.monotonic() >= deadline:
+                return False
+            QCoreApplication.processEvents()
+            time.sleep(.005)
+        return True
+
+    def key(self, code, modifier=Qt.NoModifier):
+        from PySide6.QtTest import QTest
+        QTest.keyClick(self.window, code, modifier)
+        self.settle()
+
+    def item(self, name, root=None):
+        root = root or self.window.contentItem()
+        if root.objectName() == name:
+            return root
+        return next((found for child in root.childItems() if (found := self.item(name, child))), None)
+
+    def calls(self, name):
+        return [values for action, *rest in self.bridge.backend.calls if action == name for values in rest or [{}]]
+
+    def fits(self):
+        return self.qml('dialog.x >= 0 && dialog.y >= 0 && dialog.x + dialog.width <= root.width '
+                        '&& dialog.y + dialog.height <= root.height && dialog.footer.x + dialog.footer.implicitWidth <= dialog.width')
+
+
+@pytest.fixture
+def ui(app, tmp_path, monkeypatch):
+    import gc
+
+    import shiboken6
+    from PySide6.QtCore import QTranslator
+    from PySide6.QtQml import QQmlApplicationEngine
+
+    from dj_digger.gui.bridge import Bridge
+
+    for translator in [o for o in gc.get_objects() if issubclass(type(o), QTranslator)]:
+        if shiboken6.isValid(translator):
+            app.removeTranslator(translator)
+    monkeypatch.setenv('XDG_CONFIG_HOME', str(tmp_path / 'config'))
+    engine = QQmlApplicationEngine()
+    warnings = []
+    engine.warnings.connect(lambda found: warnings.extend(str(w) for w in found))
+    bridge = Bridge(engine, backend_factory=Recorder, home_path=tmp_path)
+    engine.rootContext().setContextProperty('desktop', bridge)
+    engine.rootContext().setContextProperty('systemLanguage', 'en')
+    engine.load(QUrl.fromLocalFile(str(Path('dj_digger/gui/qml/Main.qml').resolve())))
+    window = Window(engine, bridge)
+    try:
+        window.window.setProperty('animations', False)
+        bridge.receive('ready', {})
+        window.settle()
+        yield window
+        assert not [w for w in warnings if any(e in w for e in ('TypeError', 'ReferenceError', 'Binding loop'))], warnings
+    finally:
+        bridge.language('en')
+        shiboken6.delete(engine)
+
+
+def playlists():
+    return [dict(title='Exportify set', source='csv:spotify:' + '1' * 32, count=3, provider='spotify', csv=True, youtubeApi=False),
+            dict(title='Diamond set', source='csv:tidal:' + '2' * 32, count=1, provider='tidal', csv=True, youtubeApi=False),
+            dict(title=URL, source=URL, count=0, provider='youtube', csv=False, youtubeApi=True),
+            dict(title='Mine', source='local-playlist:a', count=2, provider='local', csv=False, youtubeApi=False),
+            dict(title='Cloud', source='https://soundcloud.com/a/sets/b', count=2, provider='soundcloud', csv=False, youtubeApi=False)]
+
+
+def test_every_playlist_names_its_source_with_a_permitted_mark(ui):
+    ui.bridge.receive('sidebar', dict(items=playlists(), pinned=[], hidden=[]))
+    ui.settle()
+    found = {}
+    for index, item in enumerate(playlists()):
+        delegate = f'playlistList.itemAtIndex({index})'
+        found[item['source']] = (ui.qml(delegate + '.kindName'), ui.qml(delegate + '.provider'))
+        mark = ui.item('playlist-' + item['source'])
+        image = ui.item('playlistMark', mark).childItems()[0]
+        assert image.property('width') == (21 if item['provider'] not in ('local', 'soundcloud') else 14)
+        if ui.qml(delegate + '.provider'):
+            assert str(image.property('source').toString()).endswith(f"provider-{item['provider']}.svg")
+            # Single-colour marks only: near-black on the light theme, never the accent.
+            assert image.property('color').name() in ('#000000', '#212121', '#ffffff')
+    assert found == {
+        'csv:spotify:' + '1' * 32: ('Spotify playlist from a CSV file', 'spotify'),
+        'csv:tidal:' + '2' * 32: ('TIDAL playlist from a CSV file', 'tidal'),
+        URL: ('YouTube playlist, titles from YouTube while connected', 'youtube'),
+        'local-playlist:a': ('Local playlist', ''),
+        'https://soundcloud.com/a/sets/b': ('SoundCloud playlist', '')}
+    # TIDAL's diamond comes with its name; screen readers hear the title and the kind.
+    tidal = ui.item('playlist-csv:tidal:' + '2' * 32)
+    row = ui.item('playlistMark', tidal).parentItem()
+    assert any(child.property('text') == 'TIDAL' and child.isVisible() for child in row.childItems())
+    assert ui.qml('playlistList.itemAtIndex(0).Accessible.name') == 'Exportify set, Spotify playlist from a CSV file'
+
+
+def youtube_view(ui, connected=True):
+    ui.bridge.receive('youtubeState', {'connected': connected})
+    rows = [dict(test_gui.row('youtube:api:' + 'a' * 64, MARKER), provider='youtube', youtubeApi=True, openable=True,
+                 playable=False, url='https://www.youtube.com/watch?v=0123456789A', artist='Channel One'),
+            dict(test_gui.row('spotify:' + SPOTIFY, 'User track'), provider='spotify', youtubeApi=False, openable=True,
+                 url='https://open.spotify.com/track/' + SPOTIFY)]
+    ui.bridge.receive('view', dict(generation=3, title='Playlist', source=URL, provider='youtube', youtubeApi=True,
+                                   csv=False, refreshable=True, local=False, rows=rows))
+    ui.settle()
+
+
+def test_youtube_rows_carry_their_mark_and_open_only_at_youtube(ui):
+    youtube_view(ui)
+    assert ui.item('youtubeBanner').isVisible()
+    assert ui.item('youtubeAttribution').property('text').startswith('Video titles, channels and links come from YouTube')
+    titles = []
+    def texts(item):
+        titles.extend([item.property('text')] if item.property('text') is not None else [])
+        for child in item.childItems():
+            texts(child)
+    texts(ui.qml('header'))
+    assert 'Channel' in titles and 'Artist' not in titles, 'the second column names the channel, not an artist'
+    marks = []
+    def collect(item):
+        for child in item.childItems():
+            if child.objectName() == 'youtubeMark' and child.isVisible():
+                marks.append(child)
+            collect(child)
+    collect(ui.item('trackTable'))
+    assert len(marks) == 1, 'one YouTube video in view, one mark'
+    ui.bridge.model.select(0)
+    ui.settle()
+    kinds = ui.qml('desktop.model.selectionKinds')
+    assert kinds['api'] == 1 and kinds['provider'] == 'youtube'
+    assert ui.qml('root.selectionApi') and not ui.qml('root.selectionShareable')
+    assert not ui.qml('openAction.enabled || downloadAction.enabled || cartAction.enabled || acquireAction.enabled')
+    assert not ui.qml('exportLinksAction.enabled')
+    ui.qml('contextMenu.popup()')
+    ui.settle()
+    texts = {ui.qml(f'contextMenu.itemAt({i}).objectName'): ui.qml(f'contextMenu.itemAt({i}).visible')
+             for i in range(ui.qml('contextMenu.count'))}
+    assert texts['openProvider'] and not texts['open'] and not texts['cart'] and not texts['copyLink']
+    names = [ui.qml(f'contextMenu.itemAt({i}).objectName') for i in range(ui.qml('contextMenu.count'))]
+    assert ui.qml(f'contextMenu.itemAt({names.index("openProvider")}).text') == 'Open in YouTube'
+    ui.qml('contextMenu.close()')
+    assert ui.bridge.copy() == 0, 'API titles and channels never reach the clipboard'
+    ui.bridge.openInProvider()
+    assert ui.calls('open_provider') == [dict(keys=['youtube:api:' + 'a' * 64], generation=3)]
+    # A Spotify row of the same view keeps the store actions and opens at Spotify.
+    ui.bridge.model.select(1)
+    ui.settle()
+    assert ui.qml('desktop.model.selectionKinds.provider') == 'spotify' and ui.qml('root.selectionShareable')
+    # Disconnection: the banner says what is missing and nothing the bridge keeps names a video.
+    ui.bridge.receive('youtubeState', {'connected': False})
+    ui.settle()
+    assert ui.notices[-1] == ('Disconnected from YouTube. Video titles and channels were cleared from DJ Digger.', 'info')
+    assert ui.item('youtubeAttribution').property('text').startswith('Not connected to YouTube')
+    assert ui.item('youtubeBannerAction').property('text') == 'Connect YouTube…'
+    kept = json.dumps([ui.qml('JSON.stringify(root.messages)'), ui.qml('root.errorMessage'), ui.bridge.message,
+                       [q for q in ui.questions], list(ui.bridge._prompts), ui.bridge._after_connect])
+    assert MARKER not in kept and 'Channel One' not in kept
+
+
+@pytest.mark.parametrize('code, line, text', [
+    ('identity', 7, 'Line 7: This row has no valid track ID or link of this service.'),
+    ('quota', 0, 'YouTube has no more requests for DJ Digger today. Try again later, or import a CSV file.'),
+    ('conflict', 0, 'The file or the playlist changed in the meantime. Nothing was imported; import it again.'),
+    ('unknown-code', 0, 'The import did not finish.'),
+])
+def test_import_errors_read_as_sentences(ui, code, line, text):
+    ui.bridge.receive('providerImport', dict(provider='spotify', source='', code=code, line=line, omitted=0))
+    assert ui.notices[-1] == (text, 'error') and ui.qml('root.errorMessage') == text
+
+
+def test_results_links_and_refresh_answer_with_the_right_command(ui):
+    bridge = ui.bridge
+    bridge.receive('providerImport', dict(provider='youtube', source=URL, code='ok', line=0, omitted=2))
+    assert ui.notices[-1] == ('Playlist imported. Left out unavailable, private or deleted videos: 2', 'info')
+    bridge.receive('providerImport', dict(provider='spotify', source='', code='csv', line=0, omitted=0))
+    bridge.receive('providerImport', dict(provider='tidal', source='csv:tidal:' + '2' * 32, code='csv', line=0, omitted=0))
+    assert ui.calls('import_csv') == [dict(provider='spotify', target=''), dict(provider='tidal', target='csv:tidal:' + '2' * 32)]
+    bridge.receive('providerImport', dict(provider='youtube', source='', code='blocked', line=0, omitted=0))
+    assert ui.notices[-1][1] == 'info' and 'Open in YouTube' in ui.notices[-1][0]
+    # The same list pasted from the Music host: an explicit update under its canonical source.
+    bridge.receive('providerImport', dict(provider='youtube_music', source=URL, code='exists', line=0, omitted=0))
+    assert ui.wait(lambda: ui.qml('dialog.visible'))
+    assert ui.questions[-1]['title'] == 'Playlist already imported' and ui.qml('dialog.okText') == 'Update'
+    assert not ui.calls('import_youtube')
+    ui.qml('dialog.accept()')
+    assert ui.calls('import_youtube') == [dict(url=MUSIC, target=URL)]
+    # No connection set up in this copy: CSV instead, never a request for credentials.
+    bridge.receive('providerImport', dict(provider='youtube', source='', code='client', line=0, omitted=0))
+    assert ui.wait(lambda: ui.qml('dialog.visible'))
+    question = ui.questions[-1]
+    assert question['fields'] == [] and 'secret' not in question['body'].lower() and 'client' not in question['body'].lower()
+    ui.qml('dialog.accept()')
+    assert ui.calls('import_csv')[-1] == dict(provider='youtube')
+
+
+def test_youtube_consent_comes_first_and_nothing_imports_without_a_fresh_choice(ui, monkeypatch):
+    from dj_digger import browser
+    opened = []
+    monkeypatch.setattr(browser, 'open_url', lambda url, *_: opened.append(url) or True)
+    bridge = ui.bridge
+    bridge.receive('youtubeState', {'connected': False})
+    bridge.receive('providerImport', dict(provider='youtube_music', source=URL, code='expired', line=0, omitted=0))
+    assert ui.wait(lambda: ui.qml('dialog.visible'))
+    consent = ui.questions[-1]
+    assert consent['title'] == 'Connect YouTube' and consent['ok'] == 'Continue in browser'
+    assert 'read-only' in consent['body'] and 'one hour' in consent['body'] and 'Terms of Service' in consent['body']
+    assert [(f['name'], f['kind']) for f in consent['fields']] == [('terms', 'link'), ('privacy', 'link'), ('security', 'link')]
+    assert not ui.calls('youtube_login')
+    ui.settle()
+    button = ui.item('open-security')
+    assert button.isVisible()
+    ui.qml('dialog.contentItem.children')  # laid out
+    from PySide6.QtTest import QTest
+    QTest.mouseClick(ui.window, Qt.LeftButton, Qt.NoModifier, button.mapToScene(QPointF(button.width() / 2, button.height() / 2)).toPoint())
+    ui.bridge.openPolicy('https://evil.example/')
+    assert ui.wait(lambda: opened == ['https://security.google.com/settings/security/permissions'])
+    ui.qml('dialog.accept()')
+    login, = ui.calls('youtube_login')
+    assert login['callbackText'] == 'DJ Digger is connected to YouTube. You can close this tab.'
+    assert login['errorText'].startswith('DJ Digger was not connected')
+    # Connected: the pasted list waits for a fresh choice instead of being fetched at once.
+    bridge.receive('youtubeState', {'connected': True})
+    assert ui.wait(lambda: ui.qml('dialog.visible'))
+    assert ui.questions[-1]['title'] == 'YouTube is connected' and not ui.calls('import_youtube')
+    ui.qml('dialog.reject()')
+    assert not ui.calls('import_youtube')
+    # A refresh that needed the connection asks to refresh the saved list instead.
+    bridge.receive('youtubeState', {'connected': False})
+    bridge.receive('sidebar', dict(items=playlists(), pinned=[], hidden=[]))
+    bridge.receive('providerImport', dict(provider='youtube', source=URL, code='expired', line=0, omitted=0))
+    assert ui.wait(lambda: ui.qml('dialog.visible') and ui.questions[-1]['title'] == 'Connect YouTube')
+    ui.qml('dialog.accept()')
+    bridge.receive('providerImport', dict(provider='youtube', source='', code='denied', line=0, omitted=0))
+    bridge.receive('youtubeState', {'connected': True})
+    ui.settle()
+    assert ui.questions[-1]['title'] == 'Connect YouTube', 'a refused sign-in drops the waiting list'
+    assert ui.notices[-1] == ('YouTube access was not granted.', 'error')
+
+
+def recovery(ui, ident, options):
+    ui.bridge.receive('csvRecovery', dict(id=ident, provider='spotify', options=options))
+    assert ui.wait(lambda: ui.qml('dialog.visible') and ui.qml('dialog.ident') == ident)
+    ui.settle()
+    return ui.questions[-1]
+
+
+def test_csv_recovery_asks_for_one_explicit_choice(ui):
+    same = dict(count=1, positions=[1, 3], matches=2)
+    options = [dict(same, source='csv:spotify:' + '1' * 32), dict(same, source='csv:spotify:' + '2' * 32),
+               dict(source='csv:spotify:' + '3' * 32, count=4, positions=list(range(1, 21)), matches=25)]
+    question = recovery(ui, 'r1', options)
+    assert question['title'] == 'Bring back earlier Skip marks?' and question['cancel'] == 'Cancel import'
+    details, choice = question['fields']
+    assert details['value'].splitlines() == [
+        'Deleted playlist 1: Skip marks 1; marked rows in this file 2 (1, 3)',
+        'Deleted playlist 2: Skip marks 1; marked rows in this file 2 (1, 3)',
+        'Deleted playlist 3: Skip marks 4; marked rows in this file 25 (' + ', '.join(map(str, range(1, 21))) + ', …)']
+    assert choice['value'] == 'new', 'a new playlist is the default, never a deleted one'
+    assert [o[0] for o in choice['options']] == ['new', '0', '1', '2']
+    assert 'csv:' not in json.dumps(question), 'sets are named by number, not by their source'
+    assert ui.fits()
+    # Enter on the dialog takes the default: a new, independent playlist.
+    ui.qml('dialog.accept()')
+    assert ui.bridge.backend.answers[-1] == ('r1', {'new': True})
+    # The keyboard picks the second of two look-alike sets.
+    recovery(ui, 'r2', options)
+    for _ in range(12):
+        if ui.window.activeFocusItem() and ui.window.activeFocusItem().inherits('QQuickComboBox'):
+            break
+        ui.key(Qt.Key_Tab)
+    combo = ui.window.activeFocusItem()
+    assert combo.inherits('QQuickComboBox')
+    ui.key(Qt.Key_Down)
+    ui.key(Qt.Key_Down)
+    assert ui.qml('dialog.values.choice') == '1'
+    ui.qml('dialog.accept()')
+    assert ui.bridge.backend.answers[-1] == ('r2', {'restore': 'csv:spotify:' + '2' * 32})
+    # Cancel, a forged index and the backend's dismissal all import nothing.
+    recovery(ui, 'r3', options)
+    ui.key(Qt.Key_Escape)
+    assert ui.bridge.backend.answers[-1] == ('r3', None)
+    recovery(ui, 'r4', options)
+    ui.qml('dialog.setValue("choice", "7")')
+    ui.qml('dialog.accept()')
+    assert ui.bridge.backend.answers[-1] == ('r4', None)
+    recovery(ui, 'r5', options)
+    ui.bridge.receive('dismiss', {'id': 'r5'})
+    assert ui.wait(lambda: not ui.qml('dialog.visible'))
+    assert 'r5' not in ui.bridge._recovery and ui.bridge.backend.answers[-1][0] == 'r4'
+
+
+def test_dropped_files_choose_their_import(ui, tmp_path):
+    from PySide6.QtCore import QMimeData
+    from PySide6.QtGui import QDragEnterEvent, QDragMoveEvent, QDropEvent, QGuiApplication
+    csv, summary, other = tmp_path / 'set.csv', tmp_path / 'links.JSON', tmp_path / 'notes.txt'
+    for path in (csv, summary, other):
+        path.write_text('x')
+    assert ui.bridge.dropFiles([QUrl.fromLocalFile(str(summary)).toString()])
+    assert ui.calls('import_summary') == [dict(path=str(summary))]
+    assert not ui.bridge.dropFiles([QUrl.fromLocalFile(str(other)).toString()])
+    assert not ui.bridge.dropFiles([QUrl.fromLocalFile(str(csv)).toString(), QUrl.fromLocalFile(str(summary)).toString()])
+    assert not ui.bridge.dropFiles(['https://open.spotify.com/playlist/abc'])
+    assert ui.notices[-1] == ('Drop one CSV or JSON file: a playlist export or a DJ Digger link summary.', 'error')
+    # A real drop on the track area reaches the window's drop target.
+    mime = QMimeData()
+    mime.setUrls([QUrl.fromLocalFile(str(csv))])
+    table = ui.item('trackTable')
+    point = table.mapToScene(QPointF(table.width() / 2, table.height() / 2)).toPoint()
+    for event in (QDragEnterEvent(point, Qt.CopyAction, mime, Qt.LeftButton, Qt.NoModifier),
+                  QDragMoveEvent(point, Qt.CopyAction, mime, Qt.LeftButton, Qt.NoModifier),
+                  QDropEvent(QPointF(point), Qt.CopyAction, mime, Qt.LeftButton, Qt.NoModifier)):
+        QGuiApplication.sendEvent(ui.window, event)
+    assert ui.calls('import_csv') == [dict(path=str(csv))]
+
+
+def test_menu_commands_and_preferences_offer_the_way_in_and_out(ui):
+    assert ui.qml('menuBar.menuAt(0).itemAt(1).text') == 'Import playlist from CSV file…'
+    ui.qml('menuBar.menuAt(0).itemAt(1).action.trigger()')
+    assert ui.calls('import_csv')[-1] == {}
+    ui.bridge.receive('youtubeState', {'connected': True})
+    ui.settle()
+    assert ui.qml('menuBar.menuAt(0).itemAt(5).text') == 'Disconnect YouTube'
+    ui.qml('menuBar.menuAt(0).itemAt(5).action.trigger()')
+    assert ui.calls('youtube_logout') == [{}]
+
+
+@pytest.mark.parametrize('code', LANGUAGES)
+def test_every_import_sentence_is_translated(code):
+    from PySide6.QtCore import QTranslator
+
+    from dj_digger.gui import backend
+    from dj_digger.gui.provider_imports import CSV_HINTS
+    translator = QTranslator()
+    assert translator.load(f'dj_digger/gui/translations/{code}.qm')
+    sent = [*CSV_HINTS.values(), 'Paste a playlist link from SoundCloud, YouTube or YouTube Music',
+            'Spotify and TIDAL playlists come in as a CSV file; paste their link to see how.', 'Summary file (JSON or CSV)',
+            'Link summaries', 'A CSV summary needs a file name ending in .csv', 'A JSON summary needs a file name ending in .json',
+            'Playlist from', 'CSV file', 'Choose where the playlist comes from', 'Update playlist from CSV file',
+            'Import Spotify playlist', 'Import TIDAL playlist', 'Import playlist from CSV file',
+            'This file is a DJ Digger link summary. Open it with Import saved summary.',
+            "The file's tracks replace this playlist's tracks, in the file's order. Your statuses, linked files, removed tracks "
+            "and the playlist's name stay."]
+    from dj_digger.services.playlist_csv import PlaylistCsvError
+    for error in (PlaylistCsvError('size'), PlaylistCsvError('encoding'), PlaylistCsvError('file'), FileNotFoundError(),
+                  ValueError('Invalid summary CSV header'), ValueError('Invalid summary CSV record ending on line 3'),
+                  ValueError('x is YAML'), ValueError('other')):
+        message = backend.summary_error(error)
+        sent += [message['text'], *(arg[0] for arg in message.get('args', ()) if isinstance(arg, list))]
+    for text in sent:
+        assert translator.translate('Bridge', text) not in ('', text), (code, text)
+
+
+@pytest.mark.parametrize('code', ('de', 'ru', 'pl'))
+def test_long_translations_fit_the_smallest_window(ui, code):
+    ui.window.setWidth(760)
+    ui.window.setHeight(520)
+    ui.bridge.language(code)
+    ui.settle()
+    ui.bridge.receive('youtubeState', {'connected': False})
+    ui.bridge.connectYouTube()
+    assert ui.wait(lambda: ui.qml('dialog.visible'))
+    ui.settle()
+    assert ui.qml('dialog.title') != 'Connect YouTube' and ui.fits()
+    ui.qml('dialog.reject()')
+    recovery(ui, 'fit', [dict(source='csv:spotify:' + '1' * 32, count=2, positions=list(range(1, 21)), matches=40)] * 2)
+    assert ui.qml('dialog.title') != 'Bring back earlier Skip marks?' and ui.fits()
+    ui.qml('dialog.reject()')
+    youtube_view(ui, connected=False)
+    banner = ui.item('youtubeAttribution')
+    assert not banner.property('truncated') and banner.property('text').count('YouTube')
+    assert ui.item('youtubeBanner').property('width') <= ui.window.width()
+    ui.bridge.receive('sidebar', dict(items=playlists(), pinned=[], hidden=[]))
+    ui.settle()
+    assert ui.qml('playlistList.itemAtIndex(0).kindName') != 'Spotify playlist from a CSV file'

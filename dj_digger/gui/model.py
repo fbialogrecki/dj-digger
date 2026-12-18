@@ -95,7 +95,8 @@ class TrackModel(QAbstractTableModel):
     def roleNames(self):
         return {Qt.DisplayRole: b'display', Qt.UserRole: b'trackKey', Qt.UserRole + 1: b'chosen',
                 Qt.UserRole + 2: b'status', Qt.UserRole + 3: b'progress', Qt.UserRole + 4: b'local',
-                Qt.UserRole + 5: b'camelot', Qt.UserRole + 6: b'stores', Qt.UserRole + 7: b'manual'}
+                Qt.UserRole + 5: b'camelot', Qt.UserRole + 6: b'stores', Qt.UserRole + 7: b'manual',
+                Qt.UserRole + 8: b'youtubeApi'}
 
     def rowCount(self, parent=QModelIndex()):
         return 0 if parent.isValid() else len(self.visible)
@@ -123,6 +124,8 @@ class TrackModel(QAbstractTableModel):
             return ', '.join(category for _, category in store_pairs(row))
         if role == Qt.UserRole + 7:
             return bool(row.get('manual'))
+        if role == Qt.UserRole + 8:
+            return bool(row.get('youtubeApi'))
         if role == Qt.DisplayRole:
             return self.text(row, COLUMNS[index.column()])
         return None
@@ -435,7 +438,13 @@ class TrackModel(QAbstractTableModel):
                     assigned=sum(bool(r.get('assigned')) for r in tracks),
                     manual=sum(bool(r.get('manual')) for r in tracks),
                     # Rows from before these flags existed play as they always did.
-                    playable=sum(r.get('playable', True) is not False for r in tracks))
+                    playable=sum(r.get('playable', True) is not False for r in tracks),
+                    # YouTube API videos: their titles and links stay in the app (§10.5).
+                    api=sum(bool(r.get('youtubeApi')) for r in tracks),
+                    visibleApi=sum(bool(r.get('youtubeApi')) for r in self.visible),
+                    # One track with a page at Spotify, TIDAL or YouTube to open (open_provider).
+                    provider=tracks[0].get('provider', '') if len(tracks) == 1 and tracks[0].get('openable')
+                    and tracks[0].get('provider') not in (None, 'soundcloud') else '')
 
     selectionKinds = Property('QVariantMap', lambda self: self._cached('selectionKinds', self.selection_kinds), notify=changed)
 

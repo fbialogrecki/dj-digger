@@ -833,10 +833,11 @@ def test_add_playlist_lists_the_import_at_once_and_fills_it_as_tracks_arrive(bac
     worker.services._collection = Collection()
     worker.submit('dig', {})
     question = wait_event(events, 'question')
-    assert question['fields'][0]['label'] == 'Paste a link to your SoundCloud playlist'
-    worker.answer(question['id'], {'target': 'my-saved-page.html'})
-    question = wait_event(events, 'question')
-    assert question['error'] == 'Paste a link from soundcloud.com'
+    assert question['fields'][0]['label'] == 'Paste a playlist link from SoundCloud, YouTube or YouTube Music'
+    for typed in ('my-saved-page.html', 'https://soundcloud.com.evil/a', 'javascript:alert(1)', 'ftp://www.youtube.com/playlist?list=x'):
+        worker.answer(question['id'], {'target': typed})
+        question = wait_event(events, 'question')
+        assert question['error'] == 'Paste a playlist link from SoundCloud, YouTube, YouTube Music, Spotify or TIDAL'
     url = 'https://soundcloud.com/a/sets/b'
     worker.answer(question['id'], {'target': f'  {url}  '})
     seen = []
@@ -2370,7 +2371,8 @@ def test_qml_compact_controls_play_target_and_error_banner(app, tmp_path, monkey
             settle()
             playlist = find(window.contentItem(), 'playlist-fixture')
             assert playlist.property('background').property('color') == window.property('rowSelection') == window.property('accent')
-            labels = [item for item in playlist.property('contentItem').childItems() if item.isVisible()]
+            labels = [item.childItems()[0] if item.objectName() == 'playlistMark' else item
+                      for item in playlist.property('contentItem').childItems() if item.isVisible()]
             assert all(label.property('color') == window.property('rowSelectionText') for label in labels)
         # Hover lights the row under the pointer, also once the table has scrolled.
         bridge.receive('view', dict(title='Local', source='fixture', local=True, generation=2,
