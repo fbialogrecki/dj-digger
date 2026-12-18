@@ -1,20 +1,28 @@
 # Install dj-digger on Windows, Mac or Linux
 
 Windows and Mac installers include the components needed to run the app.
-On Linux, one terminal command installs the desktop and its dependencies.
+On Linux, one terminal command installs the desktop and checks for system dependencies on supported distributions.
 
-**Choose your computer:** [Windows](#windows) · [Mac](#mac) · [Linux](#linux)
+**Choose your computer** [Windows](#windows) · [Mac](#mac) · [Linux](#linux)
 
 ### Updating an installed desktop app
 
 Open **Help → Check for updates** to check now. Daily checks are enabled by default and can be switched off in **Settings → Preferences**. The installed version is shown in the bottom-right corner. When a newer stable release is available, a **Desktop update available** download icon appears beside it. Choose **Update** to install or **Later** to keep working. You can reopen the update prompt from that icon. Finish running operations and pause playback first.
 
-On Windows the app closes, opens the verified installer and reopens automatically after a successful update. Run dj-digger as your regular user to update this way. If you cancel, open dj-digger from Start. At the next launch the app reports whether it reached the requested version. On Mac it opens the verified disk image, where you can drag the app to Applications. The Linux installer’s uv environment updates to the displayed version and reopens. If you installed with pipx or from a development checkout, the app displays instructions for that installation.
+On Windows, run the app as your regular user from its registered installation
+folder. Otherwise the app gives manual instructions. The desktop checks the
+installer size and SHA-256 against the release, closes and hands over to Setup.
+Setup reopens dj-digger once after a successful interactive update started
+from the app. Manual and silent upgrades leave it closed. After cancellation
+or failure, open dj-digger from Start. The app checks the requested version at
+next launch. The installer writes `setup.log` in the update download folder.
+
+On Mac the app opens the verified disk image, where you can drag the app to Applications. On Linux, a matching uv installation updates to the displayed version and reopens once the package is available on PyPI. If you installed with pipx or from a development checkout, the app displays instructions for that installation.
 
 > **Before you start**
 >
 > dj-digger is a free, open-source hobby project. Its desktop downloads are
-> currently **preview versions**: you can try them, but you may encounter bugs.
+> currently **preview versions** and may contain bugs.
 > They do not currently have a verified publisher signature, and the Mac app has
 > not been submitted to Apple's notarization service for automated checks.
 > Your computer may therefore warn that the app is unrecognized, cannot be
@@ -23,7 +31,7 @@ On Windows the app closes, opens the verified installer and reopens automaticall
 > A verified publisher signature is a digital proof of who published an app.
 > Obtaining and maintaining signing credentials involves costs and administration
 > that this hobby project has not taken on for these previews. Being open source
-> means the code is available to inspect; it does **not** guarantee that a download
+> means the code is available to inspect. It does **not** guarantee that a download
 > is safe. Only continue if you trust the project and the source of your download.
 
 ## Find the right download
@@ -64,10 +72,17 @@ processor.
 1. Download the file ending in `windows-x64-test.exe` using the steps above.
 2. Open your **Downloads** folder and double-click the downloaded file.
 3. If Windows shows a warning, read the next section before continuing.
-4. Choose your language if asked, then follow the setup screens. The suggested
-   installation folder is suitable for most people.
-5. Finish setup. Open the **Start menu**, search for **dj-digger**, and open it.
-   You can also use the desktop shortcut if you selected that option during setup.
+4. On first install, setup follows your Windows display language (Polish or
+   English, with English as the fallback). Choose the folder and whether to
+   create a desktop shortcut. You can start dj-digger from the finish screen
+   or the **Start menu**.
+
+Setup recognizes an upgrade from your Windows account’s installation record
+and the existing application. It skips the setup questions and keeps your
+folder, language and shortcut choice. In the interactive installer, **Show more**
+opens the stage log for preparation, stopping the browser host, copying files,
+creating shortcuts and completion. Only copying shows a measured percentage.
+The browser extension can briefly disconnect while its host is replaced.
 
 To try the latest code from your Git checkout, use the
 [local PowerShell build and install command](implementation/qt-quick-desktop.md#update-and-install-on-your-windows-pc).
@@ -90,8 +105,8 @@ This lets that installer run without turning off SmartScreen for your computer.
 
 **No “Run anyway” button?** Windows Smart App Control or rules set by your
 workplace or school may prevent this unsigned preview from running. Do not turn
-off those protections to install it. On a managed computer, ask your IT team;
-otherwise, report the message using the help link below. This preview may not
+off those protections to install it. On a managed computer, ask your IT team.
+Otherwise, report the message using the help link below. This preview may not
 work with your current security settings.
 
 **If your browser blocks the download, or antivirus reports a named threat,**
@@ -155,8 +170,7 @@ includes screenshots and explains the different warnings.
 
 ## Linux
 
-Linux has no installer file. One terminal command installs dj-digger with
-everything it needs, and running it again later updates the app.
+Run this command as your regular user. Running it again updates dj-digger.
 
 ### 1. Run the install script
 
@@ -170,8 +184,8 @@ it. The [source is on GitHub](https://github.com/fbialogrecki/dj-digger/blob/mai
 
 The script performs these steps.
 
-- Installs [uv](https://docs.astral.sh/uv/) into your home folder. uv brings its
-  own Python, so the Python of your system is not used or changed.
+- Uses [uv](https://docs.astral.sh/uv/) if available or installs it in your
+  home folder. uv keeps dj-digger in a separate tool environment.
 - Checks for FFmpeg and the system libraries the app's window needs. If any are
   missing, it shows the exact `apt-get`, `dnf`, `pacman` or `zypper` command and
   asks before running it with `sudo`. This is the only step that needs your password.
@@ -200,27 +214,55 @@ terminal window first and run `dj-digger-gui`.
 
 ### Install it yourself instead
 
-If you would rather not run a script, install FFmpeg (with `ffprobe`) from your
-distribution, then use uv or pipx (pipx needs Python 3.12 or newer):
+Install FFmpeg (including `ffprobe`) and your distribution's Qt runtime
+dependencies. Choose one tool manager and use Python 3.12 or newer.
+The hosted script uses the same package and extras as this uv command.
 
 ```bash
-uv tool install 'dj-sc-digger[gui,analyze]'
-pipx install 'dj-sc-digger[gui,analyze]'
+uv tool install --upgrade 'dj-sc-digger[gui,analyze]'
 ```
+
+With pipx, use `pipx install 'dj-sc-digger[gui,analyze]'` for a fresh install.
+Open a new terminal and run `dj-digger-gui`. If you switch installations,
+start the intended one to refresh the browser host path.
 
 ## Connect your browser
 
-Download gates, store carts and SoundCloud sign-in can use the dj-digger extension in your own browser.
+Use a browser profile signed into the accounts you want to use for gates,
+store search and carts. The extension also supports SoundCloud sign-in and
+playlist imports. The features below describe extension **1.6.0** in this
+checkout. Store and release versions may differ.
 
-1. Start dj-digger once to register its native messaging host. In **1.7.x**, open **Settings → Preferences… → Accounts and browser → Connect browser…**. In **1.6.0**, use **Settings → Connect browser…**. The dialog includes the extension folder and a **Check connection** button. With the desktop closed you can also register the host and print the folder path with `dj-digger browser register`.
-2. In Chrome, Edge, Brave or Chromium, install [dj-digger from the Chrome Web Store](https://chromewebstore.google.com/detail/dj-digger/ndimmdooibgcajgnoncdnckolhlmnnkb). Edge may ask you to allow extensions from other stores. For an unpacked install, open `chrome://extensions`, enable **Developer mode**, choose **Load unpacked** and select the extension folder. For Firefox, use the signed extension if provided in the release, or choose **Load Temporary Add-on** in `about:debugging#/runtime/this-firefox` and select the folder’s `manifest.json`. Firefox removes the temporary add-on at restart.
-3. Grant the site permissions requested on the extension’s welcome page, then choose **Check connection** in the app. On Linux the native host requires a browser that can start it. Flatpak and Snap browser installations are unsupported.
+1. Start the browser once, then start dj-digger to register its Native Messaging
+   host. Open **Settings → Preferences… → Accounts → Connect browser…** for
+   the extension folder and **Check connection**. With the app closed,
+   `dj-digger browser register` registers the host and prints the folder path.
+2. In Chrome, Edge, Brave or Chromium, install
+   [dj-digger from the Chrome Web Store](https://chromewebstore.google.com/detail/dj-digger/ndimmdooibgcajgnoncdnckolhlmnnkb).
+   For an unpacked copy, open `chrome://extensions`, enable **Developer mode**,
+   choose **Load unpacked** and select the extension folder. Reload that copy
+   after an update. For Firefox 128 or later, use a signed extension if supplied
+   or select its `manifest.json` through **Load Temporary Add-on** in
+   `about:debugging#/runtime/this-firefox`. Temporary add-ons expire at restart.
+3. Review site access and choose **Check connection** in dj-digger. On Linux,
+   Flatpak and Snap browsers cannot start the host. Registration covers both
+   the legacy and XDG Firefox host directories for detected Firefox profiles.
 
-With desktop 1.8 and extension 1.5.0, use **Import to DJ digger** on supported SoundCloud pages or **Import this playlist into dj-digger** in the extension panel. The panel can start or restore the desktop after registration. Daily Drops and Weekly Wave are imported as dated snapshots. See [playlist workflows](workflows.md#import-and-organize-playlists).
+The toolbar can control SoundCloud playback with the app closed. With the host
+registered it can launch the desktop for imports. With the app running, the
+two players can pause each other. You can disable mutual pause in Preferences.
+See [playlist workflows](workflows.md#import-and-organize-playlists).
 
-For your own private playlists and account-only artist downloads, choose **Sign in to SoundCloud…** under **Accounts and browser** in 1.7.x or **Settings** in 1.6.0. In 1.7.1, the app offers **Refresh login** when SoundCloud rejects the saved login during an account check. The signed-in account name appears in Preferences.
+For private playlists and account-only artist downloads, choose **Sign in…**
+beside SoundCloud in **Accounts**. Check the displayed account before changes.
+Gate social actions are enabled by default. Allowing automatic SoundCloud
+approval for Droploud or GateRush requires separate, optional access to
+`secure.soundcloud.com`. Review [what each permission allows](../PRIVACY.md).
 
-To disconnect, use the connected browser’s **Disconnect…** action in the same settings, or close the desktop and run `dj-digger browser unregister`. The desktop registers the host again at its next start. To remove the extension itself, use the browser’s extensions page.
+Use **Disconnect…** in Accounts or close the desktop and run
+`dj-digger browser unregister` to remove host registration. Starting the app
+registers it again. Disable or remove the extension in your browser to stop
+browser-only controls.
 
 ### Old browser profiles
 
@@ -229,10 +271,10 @@ longer used and the app never deletes them. To free the space, close dj-digger a
 delete the `store-browser` and `soundcloud-browser` folders from the data folder
 by hand.
 
-### For the project owner: lint and sign the Firefox extension
+### Firefox signing for maintainers
 
-Run these from `dj_digger/webext/extension`. Node is needed only here; CI does not
-use it. Signing needs the owner's AMO account and API keys, so it is a manual step.
+These manual steps require Node.js. Run them from
+`dj_digger/webext/extension`. Signing requires an AMO account and API keys.
 
 ```bash
 npx web-ext lint
@@ -241,6 +283,24 @@ npx web-ext sign --channel=unlisted
 
 Provide the keys through the `WEB_EXT_API_KEY` and `WEB_EXT_API_SECRET` environment
 variables, never in the repository or on the command line.
+
+## Playlist import requirements
+
+- The desktop import service reads user-supplied Spotify, Tidal, YouTube and
+  YouTube Music CSV files offline (UTF-8, up to 8 MiB and 20,000 tracks).
+  Spotify and Tidal playlist imports are file-only. They require no account
+  login and provide no streams.
+- YouTube and YouTube Music link imports require YouTube Data API v3 and a
+  [Google Desktop OAuth client](https://developers.google.com/identity/protocols/oauth2/native-app).
+  Save its downloaded configuration as `youtube-client.json` in the app’s
+  configuration directory (default `~/.config/dj-digger`, or
+  `$XDG_CONFIG_HOME/dj-digger`). Keep it private. On Linux and Mac the file
+  must belong to you and deny group and other access (use mode `0600`).
+  The browser handles read-only consent and returns to `127.0.0.1`.
+  The account must have access to the OAuth client. Public and unlisted
+  playlists are limited to 5,000 entries and subject to the project’s quota.
+  Reconnect and refresh after session expiry. These imports provide metadata
+  only. See [retention and access](../PRIVACY.md#other-connections).
 
 ## Updating manually or removing the app
 
@@ -269,5 +329,5 @@ settings, or account data, or your downloaded music.
 
 [Report an installation problem](https://github.com/fbialogrecki/dj-digger/issues).
 Include your Windows or macOS version or your Linux distribution, the downloaded filename, and the exact
-message you saw. A screenshot can help; hide personal information before sharing
+message you saw. A screenshot can help. Hide personal information before sharing
 it. Never include passwords or sign-in codes.

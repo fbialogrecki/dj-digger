@@ -67,9 +67,11 @@ and uses SoundCloud's playlist form in a temporary track tab. Creation sends
 the chosen name and visibility. Local audio files stay local.
 
 Repost review is a separate desktop function. The app checks the account and
-repost list with SoundCloud and can request removal of selected reposts.
-Batch comparisons stay in memory. Newly observed reposts require your choice
-because current gates cannot prove which ones they caused.
+complete repost list with SoundCloud. It rechecks consent and the account
+before each selected removal and verifies the result. It stops on an incomplete
+list and never automatically repeats an uncertain removal. Batch comparisons
+stay in memory. Even with **Always**, newly observed reposts require your
+choice because current gates cannot prove which ones they caused.
 
 ## Downloads and store activity
 
@@ -117,12 +119,27 @@ file hosts can have different addresses from the gate itself.
 
 Native Messaging uses an installed local relay and an authenticated connection
 to the app. The relay does not upload data. The desktop makes its own network
-requests, including for SoundCloud media, linked sites and downloads. Spotify
-and Tidal CSV imports are local. Optional YouTube and YouTube Music playlist
-access uses the desktop's read-only Google authorization. API metadata stays
-in memory for the session (at most one hour) and is excluded from store search.
-Your supplied playlist reference and local decisions can persist. These imports
-require no extension access to those services.
+requests, including for SoundCloud media, linked sites and downloads.
+Desktop update checks contact GitHub. They run daily by default and can be
+disabled in Preferences.
+
+**Playlist files.** The desktop reads Spotify, Tidal, YouTube and YouTube
+Music CSV files locally without signing in to those providers. A separate
+store search can use information from these files.
+
+**YouTube links.** For YouTube and YouTube Music, the desktop opens Google
+sign-in in your browser and requests read-only access. It sends the playlist
+ID and video IDs to the YouTube Data API. The access token, API playlist
+membership, titles, channels and extracted shop links stay in memory for the
+session (at most one hour). YouTube mode checks descriptions for links.
+Music mode omits descriptions. API tracks are excluded from store search
+and summary exports. Signing out clears the session and requests revocation
+once. You can also [review or revoke access at Google](https://myaccount.google.com/permissions).
+
+The desktop can retain the normalized playlist reference you supplied, import
+mode, timestamps, custom names, local decisions and file assignments. It uses
+SHA-256 hashes of video IDs to match decisions after you reconnect and refresh.
+Neither import method needs extension access to those providers.
 
 Links to [the project website](https://djdigger.app/), GitHub releases and
 repository, or Instagram open those sites when you choose them. The website
@@ -141,14 +158,21 @@ has its own privacy notice.
   suppresses automatic search for 30 days and can remain stored afterward.
   An uncertain download or cart action can leave a local hold without expiry
   to prevent unintended repetition.
+- Removing a playlist can leave global decisions, file links and playlist
+  skips in the library. For a deleted CSV playlist with skips, the recovery
+  table stores its random source ID and a hash of the provider and ordered
+  track keys. The skip records retain the skipped keys. Restoring those skips
+  requires your choice. Restoration or clearing the last skip removes the
+  recovery entry. Local database backups from upgrades can retain older data.
 - For a failed cart check or unexpected page structure, the desktop keeps up
   to ten diagnostic sets under `cart-diagnostics` in its data folder. They can
   include a note, a page copy stripped of scripts' contents, URL queries and
   email addresses, and a screenshot when available. A screenshot may show
   account or transaction details. Review diagnostics before sharing them.
 - To stop browser features, disable or remove the extension. Choosing
-  **Disconnect browsers** in the desktop removes the host registration. Browser-only features
-  can still work with the extension enabled. Sign out in the app to remove
+  **Disconnect…** in Accounts removes the host registration until the next
+  desktop start. Browser-only features can still work with the extension
+  enabled. Sign out in the app to remove
   its saved SoundCloud login. Remove unwanted playlists in the app and manage
   saved files and diagnostics separately. Removing the extension does not
   erase desktop data, reverse website actions or revoke provider access.
