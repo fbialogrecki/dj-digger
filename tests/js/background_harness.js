@@ -1664,6 +1664,14 @@ async function testDownloadsAndPanel() {
     frame({skipToken});
     assert.equal(await ask(skip), false);
     assert.deepEqual(x.events("player.command").at(-1), {event:"player.command", ...skip});
+    for (const skippedToken of [undefined, "A".repeat(32), [skipToken], skipToken + "0"]) {
+      frame({skippedToken});
+      assert.equal("skippedToken" in x.session.djdPlayer, false);
+    }
+    frame({skippedToken: skipToken});
+    assert.equal(x.session.djdPlayer.skippedToken, skipToken);
+    assert.equal(x.session.djdPlayer.skipToken, undefined);
+    assert.equal(await ask(skip), false);
     states.get(801).playing = states.get(802).playing = true;
     const prior = x.events("player.command").length;
     const playing = {playing: true, startedAt: 10, mutualPause: true};

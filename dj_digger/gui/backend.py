@@ -160,6 +160,7 @@ class Backend(ProviderImports, StoreSearch):
         self.browser_artwork = ('', '')
         self.browser_default_art = ''
         self.browser_state = None
+        self.skipped_token = None
         self.browser_timer = None
         # What changed the panel last (its state with no position, the seeks served) and when it went.
         self.browser_key = None
@@ -3016,6 +3017,8 @@ class Backend(ProviderImports, StoreSearch):
         if self.playback and p.loaded:
             state.update(mutualPause=self.services.config.mutual_pause is True, startedAt=self.started_at,
                          skipToken=self.queue_position_token() or '')
+        if self.skipped_token:
+            state['skippedToken'] = self.skipped_token
         if self.browser_default_art:
             state['defaultArtwork'] = self.browser_default_art
         if p.loaded:
@@ -3125,6 +3128,8 @@ class Backend(ProviderImports, StoreSearch):
             if not await self.mark_queue_skip(values.get('token')):
                 self.publish_browser()
                 return
+            self.skipped_token = values['token']
+            self.publish_browser()
             # A user selection or EOF can win the race with the database write.
             if (not self.closing and generation == self.play_generation
                     and self.play_queue is queue and self.playback is playback):
