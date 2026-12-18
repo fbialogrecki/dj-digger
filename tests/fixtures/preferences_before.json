@@ -1,5 +1,5 @@
 {
- "source": "Preferences payload captured from the real Backend/Bridge/Main.qml (Shift+S) on a synthetic config before the category layout; browser options are machine-dependent and omitted. The BPM and key section (W23) joins the captured fields; Key notation moved there from Appearance.",
+ "source": "Preferences payload captured from the real Backend/Bridge/Main.qml (Shift+S) on a synthetic config before the category layout; browser options are machine-dependent and omitted. The BPM and key section (W23) joins the captured fields; Key notation moved there from Appearance. The store search choice (W8) joins Gates and carts after the cart version.",
  "title": "Preferences",
  "ok": "Save",
  "fields": [
@@ -224,6 +224,17 @@
    "options": [
     "extended",
     "original"
+   ]
+  },
+  {
+   "name": "store_search",
+   "kind": "choice",
+   "label": "Search Beatport and Bandcamp after an import",
+   "hint": true,
+   "options": [
+    "ask",
+    "always",
+    "never"
    ]
   },
   {
