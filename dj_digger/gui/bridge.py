@@ -50,6 +50,8 @@ YOUTUBE_PLAYLIST = 'https://www.youtube.com/playlist?list='
 YOUTUBE_POLICIES = {'terms': 'https://www.youtube.com/t/terms',
                     'privacy': 'https://policies.google.com/privacy',
                     'security': 'https://security.google.com/settings/security/permissions'}
+# The developer's privacy contact, the same as PRIVACY.md's Contact section.
+PRIVACY_CONTACT = 'fbialogrecki@gmail.com'
 # Sign-in failures: a pending import that waited for the connection is dropped with them.
 YOUTUBE_SIGN_IN_CODES = {'client', 'browser', 'callback', 'timeout', 'denied'}
 
@@ -849,10 +851,11 @@ class Bridge(QObject):
             self._open_pick(dict(request, kind=values['choice']))
 
     # Provider imports (§3.8). Prompts asked here carry no provider titles, so a disconnection never leaves one behind.
-    def _prompt(self, title, body, ok, act, fields=(), cancel=''):
+    def _prompt(self, title, body, ok, act, fields=(), cancel='', error='', focus='', info=False):
         ident = 'import-' + uuid4().hex
         self._prompts[ident] = act
-        self.question.emit(dict(id=ident, title=title, body=body, fields=list(fields), ok=ok, cancel=cancel, error='', info=False))
+        self.question.emit(dict(id=ident, title=title, body=body, fields=list(fields), ok=ok, cancel=cancel, error=error,
+                                focus=focus, info=info))
 
     def _import_text(self, code, provider):
         texts = {
@@ -959,30 +962,72 @@ class Bridge(QObject):
                     dict(name='choice', label=self.tr('Import'), kind='choice', value='new', hint='', options=choices)],
             ok=self.tr('Import'), cancel=self.tr('Cancel import'), error='', info=False))
 
+    def _youtube_notice(self):
+        """DJ Digger's privacy notice for its YouTube connection, the same in the consent and in the read-only view."""
+        def note(name, label, text):
+            return dict(name=name, label=label, kind='note', value=text, hint='', options=[])
+        return [
+            note('about', self.tr('About this notice'), self.tr(
+                'This notice covers the optional YouTube connection of the DJ Digger desktop app. DJ Digger uses YouTube '
+                'API Services and is not made or endorsed by YouTube or Google. Using the connection means you agree to '
+                'the YouTube Terms of Service; the Google Privacy Policy describes how Google handles your data.')),
+            note('signin', self.tr('Google sign-in'), self.tr(
+                'DJ Digger opens Google sign-in in your own browser, where Google handles your password, cookies and '
+                'consent. DJ Digger asks only for read-only access to YouTube. Google sends a one-time code to DJ Digger '
+                'on this computer, which exchanges it for an access token. DJ Digger shows no ads and sets no cookies.')),
+            note('sent', self.tr('What is sent, and to whom'), self.tr(
+                'Only when you import or refresh a YouTube playlist, DJ Digger sends the token, the playlist ID and video '
+                'IDs to the YouTube Data API at Google. Nothing is sent to the developer of DJ Digger or shared with stores '
+                'or other services. Opening a video takes you to YouTube in your browser.')),
+            note('session', self.tr('Kept for this session only'), self.tr(
+                'The token and what YouTube returns (titles, channels, durations, descriptions and the shop links found in '
+                'them) stay in memory only. They are cleared when you disconnect, when you quit and after one hour at most. '
+                'Refresh tokens are not kept. YouTube Music imports skip descriptions.')),
+            note('saved', self.tr('Saved on this computer'), self.tr(
+                'Your own choices stay in the DJ Digger library after you disconnect: the playlist link you pasted, the '
+                'import mode, times, your names, statuses, tracks you added or removed and linked files. To match them '
+                'when you connect again, DJ Digger keeps SHA-256 hashes of video IDs, not titles. Your agreement is not '
+                'saved; you are asked each time you connect.')),
+            note('never', self.tr('Never done'), self.tr(
+                'DJ Digger does not copy YouTube titles or channels to store searches, carts, link summaries or the '
+                'clipboard, does not stream or download YouTube videos, and does not change your YouTube playlists.')),
+            note('control', self.tr('Disconnecting and deleting'), self.tr(
+                'Disconnect YouTube in the Library menu or in Preferences clears the session and asks Google once to revoke the access; if '
+                'that request fails, the session still ends here. Quitting or expiry does not revoke the access; remove '
+                'it any time in the security settings of your Google Account. Deleting a playlist in DJ Digger removes '
+                'its entry; some Skip marks and hashes can stay so the marks can be brought back. DJ Digger has no server '
+                'and keeps no copy elsewhere.')),
+            dict(name='contact', label=self.tr('Privacy questions and deletion requests'), kind='copy',
+                 value=PRIVACY_CONTACT, hint='', options=[]),
+            *(dict(name=name, label=label, kind='link', value=YOUTUBE_POLICIES[name], hint='', options=[])
+              for name, label in (('terms', self.tr('YouTube Terms of Service')), ('privacy', self.tr('Google Privacy Policy')),
+                                  ('security', self.tr('Google security settings'))))]
+
     @Slot()
-    def connectYouTube(self, after=None):
-        """Consent first: what is read, how long it is kept, the terms and how to remove the access."""
+    def youtubePrivacy(self):
+        """The notice to read at any time: it only closes, so it can never connect."""
+        self._prompt(self.tr('YouTube privacy notice'), '', self.tr('Close'), lambda _: None, self._youtube_notice(), info=True)
+
+    @Slot()
+    def connectYouTube(self, after=None, error=''):
+        """Consent first: the whole notice, then an unticked agreement; nothing connects without it."""
         if self._youtube:
             return
         self._after_connect = after
-        body = '\n\n'.join((
-            self.tr('DJ Digger opens Google sign-in in your browser and asks for read-only access to YouTube. It reads '
-                    'only the playlists you import, through the YouTube API Services.'),
-            self.tr('Video titles, channels and links are kept in memory for this session only: they are cleared when you '
-                    'disconnect, when you quit and after one hour at most. DJ Digger saves the playlist link, your statuses, '
-                    'linked files and names.'),
-            self.tr('Disconnect any time in the Library menu. You can also remove the access in your Google Account '
-                    'security settings.'),
-            self.tr('Using YouTube in DJ Digger means you agree to the YouTube Terms of Service.')))
-        links = [dict(name=name, label=label, kind='link', value=YOUTUBE_POLICIES[name], hint='', options=[])
-                 for name, label in (('terms', self.tr('YouTube Terms of Service')), ('privacy', self.tr('Google Privacy Policy')),
-                                     ('security', self.tr('Google security settings')))]
+        # The message also sits under the box, in view where the focus scrolls to it.
+        agree = dict(name='agree', label=self.tr('I have read this notice and agree to it and to the YouTube Terms of Service'),
+                     kind='bool', value=False, hint=error, options=[])
 
-        def connect(_):
+        def connect(values):
+            if values.get('agree') is not True:
+                return self.connectYouTube(after, self.tr('Tick the agreement to continue, or cancel.'))
             self.backend.submit('youtube_login', dict(
                 callbackText=self.tr('DJ Digger is connected to YouTube. You can close this tab.'),
                 errorText=self.tr('DJ Digger was not connected to YouTube. You can close this tab.')))
-        self._prompt(self.tr('Connect YouTube'), body, self.tr('Continue in browser'), connect, links)
+        self._prompt(self.tr('Connect YouTube'), self.tr('Read how DJ Digger handles YouTube data, then tick the agreement '
+                                                         'at the end to continue in your browser.'),
+                     self.tr('Continue in browser'), connect, [*self._youtube_notice(), agree], error=error,
+                     focus='agree' if error else '')
 
     @Slot()
     def disconnectYouTube(self):

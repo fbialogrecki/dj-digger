@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-04 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->4615<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->4623<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -53,7 +53,7 @@ text is never promoted into the map.
 | 2 | Product purpose and execution modes | 163–218 |
 | 2.1 | ↳ Problem and product boundary | 165–185 |
 | 2.2 | ↳ Execution modes | 186–218 |
-| 3 | User-visible capabilities | 219–1887 |
+| 3 | User-visible capabilities | 219–1895 |
 | 3.1 | ↳ Track collection | 221–253 |
 | 3.2 | ↳ Link classification and exports | 254–274 |
 | 3.3 | ↳ Track statuses | 275–304 |
@@ -61,60 +61,60 @@ text is never promoted into the map.
 | 3.5 | ↳ Downloads and local-file matching | 521–700 |
 | 3.6 | ↳ Store purchase assistance | 701–868 |
 | 3.7 | ↳ Local library, analysis and audio export | 869–1175 |
-| 3.8 | ↳ Qt Quick desktop | 1176–1887 |
-| 4 | System context and data flow | 1888–1934 |
-| 4.1 | ↳ Context diagram | 1890–1916 |
-| 4.2 | ↳ Collection-to-library flow | 1917–1934 |
-| 5 | Repository layout and component ownership | 1935–2029 |
-| 5.1 | ↳ Entry, orchestration, and models | 1937–1948 |
-| 5.2 | ↳ Network and external-system adapters | 1949–1982 |
-| 5.3 | ↳ Persistence, local media, and UI | 1983–2029 |
-| 6 | Runtime architecture and environments | 2030–2269 |
-| 6.1 | ↳ Runtime and dependencies | 2032–2060 |
-| 6.2 | ↳ Concurrency and lifecycle | 2061–2216 |
-| 6.3 | ↳ Local paths and environment variables | 2217–2269 |
-| 7 | Data model and persistence | 2270–2500 |
-| 7.1 | ↳ Domain objects and identity | 2272–2309 |
-| 7.2 | ↳ SQLite schema and invariants | 2310–2396 |
-| 7.3 | ↳ Crate persistence and deletion | 2397–2429 |
-| 7.4 | ↳ Configuration and credential stores | 2430–2500 |
-| 8 | Public interfaces and contracts | 2501–2661 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2503–2568 |
-| 8.2 | ↳ JSON and CSV summary input | 2569–2646 |
-| 8.3 | ↳ URL-opening contract | 2647–2661 |
-| 9 | Authentication and authorization | 2662–2755 |
-| 9.1 | ↳ SoundCloud authentication | 2664–2707 |
-| 9.2 | ↳ Gate action consent | 2708–2738 |
-| 9.3 | ↳ YouTube desktop authorization | 2739–2755 |
-| 10 | External integrations | 2756–3722 |
-| 10.1 | ↳ SoundCloud API and media | 2758–2830 |
-| 10.2 | ↳ Link hubs and download gates | 2831–3043 |
-| 10.2 · block | ↳ ↳ Hypeddit | 2845–2958 |
-| 10.2 · block | ↳ ↳ ToneDen | 2960–3024 |
-| 10.2 · block | ↳ ↳ Other resolvers | 3026–3035 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 3037–3043 |
-| 10.3 | ↳ Browsers and clipboard | 3044–3579 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3580–3681 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 3682–3722 |
-| 11 | Security requirements and threat model | 3723–4003 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3725–3743 |
-| 11.2 | ↳ Secret and personal-data handling | 3744–3762 |
-| 11.3 | ↳ File and mutation safety | 3763–3790 |
-| 11.4 | ↳ Browser-extension trust boundary | 3791–4003 |
-| 12 | Privacy, lifecycle, and retention | 4004–4137 |
-| 12.1 | ↳ Data stored locally | 4006–4064 |
-| 12.2 | ↳ Data sent to third parties | 4065–4114 |
-| 12.3 | ↳ User-controlled deletion | 4115–4137 |
-| 13 | Failure behavior and current limitations | 4138–4332 |
-| 13.1 | ↳ Error isolation and reporting | 4140–4167 |
-| 13.2 | ↳ Confirmed limitations | 4168–4332 |
-| 14 | Verification, CI, and release | 4333–4576 |
-| 14.1 | ↳ Offline and live test suites | 4335–4416 |
-| 14.2 | ↳ Continuous integration and publishing | 4417–4559 |
-| 14.3 | ↳ Specification-map verification | 4560–4576 |
-| 15 | References | 4577–4615 |
-| 15.1 | ↳ Primary implementation evidence | 4579–4600 |
-| 15.2 | ↳ User and historical documentation | 4601–4615 |
+| 3.8 | ↳ Qt Quick desktop | 1176–1895 |
+| 4 | System context and data flow | 1896–1942 |
+| 4.1 | ↳ Context diagram | 1898–1924 |
+| 4.2 | ↳ Collection-to-library flow | 1925–1942 |
+| 5 | Repository layout and component ownership | 1943–2037 |
+| 5.1 | ↳ Entry, orchestration, and models | 1945–1956 |
+| 5.2 | ↳ Network and external-system adapters | 1957–1990 |
+| 5.3 | ↳ Persistence, local media, and UI | 1991–2037 |
+| 6 | Runtime architecture and environments | 2038–2277 |
+| 6.1 | ↳ Runtime and dependencies | 2040–2068 |
+| 6.2 | ↳ Concurrency and lifecycle | 2069–2224 |
+| 6.3 | ↳ Local paths and environment variables | 2225–2277 |
+| 7 | Data model and persistence | 2278–2508 |
+| 7.1 | ↳ Domain objects and identity | 2280–2317 |
+| 7.2 | ↳ SQLite schema and invariants | 2318–2404 |
+| 7.3 | ↳ Crate persistence and deletion | 2405–2437 |
+| 7.4 | ↳ Configuration and credential stores | 2438–2508 |
+| 8 | Public interfaces and contracts | 2509–2669 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2511–2576 |
+| 8.2 | ↳ JSON and CSV summary input | 2577–2654 |
+| 8.3 | ↳ URL-opening contract | 2655–2669 |
+| 9 | Authentication and authorization | 2670–2763 |
+| 9.1 | ↳ SoundCloud authentication | 2672–2715 |
+| 9.2 | ↳ Gate action consent | 2716–2746 |
+| 9.3 | ↳ YouTube desktop authorization | 2747–2763 |
+| 10 | External integrations | 2764–3730 |
+| 10.1 | ↳ SoundCloud API and media | 2766–2838 |
+| 10.2 | ↳ Link hubs and download gates | 2839–3051 |
+| 10.2 · block | ↳ ↳ Hypeddit | 2853–2966 |
+| 10.2 · block | ↳ ↳ ToneDen | 2968–3032 |
+| 10.2 · block | ↳ ↳ Other resolvers | 3034–3043 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 3045–3051 |
+| 10.3 | ↳ Browsers and clipboard | 3052–3587 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3588–3689 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 3690–3730 |
+| 11 | Security requirements and threat model | 3731–4011 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3733–3751 |
+| 11.2 | ↳ Secret and personal-data handling | 3752–3770 |
+| 11.3 | ↳ File and mutation safety | 3771–3798 |
+| 11.4 | ↳ Browser-extension trust boundary | 3799–4011 |
+| 12 | Privacy, lifecycle, and retention | 4012–4145 |
+| 12.1 | ↳ Data stored locally | 4014–4072 |
+| 12.2 | ↳ Data sent to third parties | 4073–4122 |
+| 12.3 | ↳ User-controlled deletion | 4123–4145 |
+| 13 | Failure behavior and current limitations | 4146–4340 |
+| 13.1 | ↳ Error isolation and reporting | 4148–4175 |
+| 13.2 | ↳ Confirmed limitations | 4176–4340 |
+| 14 | Verification, CI, and release | 4341–4584 |
+| 14.1 | ↳ Offline and live test suites | 4343–4424 |
+| 14.2 | ↳ Continuous integration and publishing | 4425–4567 |
+| 14.3 | ↳ Specification-map verification | 4568–4584 |
+| 15 | References | 4585–4623 |
+| 15.1 | ↳ Primary implementation evidence | 4587–4608 |
+| 15.2 | ↳ User and historical documentation | 4609–4623 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -1787,10 +1787,18 @@ line is known); `ok` names any omitted rows, `exists` offers Update of the liste
 `client` offers CSV import instead. `csvRecovery` shows each deleted list's Skip marks and marked
 positions with Import as a new playlist preselected; only an explicit choice restores marks, and
 `dismiss` closes the question. Connect YouTube… (Library menu, the table banner, and the prompt after an
-`expired` read) first shows what is read, that the session lasts at most an hour and is never saved, and
-links to YouTube's terms, Google's privacy policy and Google's permissions page, before `youtube_login`;
-a connection never re-imports by itself, it offers Import or Refresh for the pending list. Disconnect
-YouTube sits in the Library menu and Preferences → Connections. Sidebar items show a 21 px monochrome
+`expired` read) first shows DJ Digger's YouTube privacy notice in full, offline: YouTube API Services and
+terms, Google browser sign-in with read-only access, what is sent to the YouTube Data API and to no one
+else, what stays in memory for at most an hour, what the library keeps after disconnecting (link, mode,
+times, names, statuses, additions and removals, file links, SHA-256 hashes of video IDs, recoverable Skip
+marks), what is never done, how revocation is requested once and the developer's privacy contact (Copy),
+followed by the fixed links to YouTube's terms, Google's privacy policy and Google's permissions page.
+It ends with an unticked agreement; `youtube_login` is sent only when that box is ticked, otherwise the
+question returns with an error and the box focused. The agreement is asked at every connection and never
+stored. YouTube privacy notice… in the Library menu (available while busy, signing in or connected) and
+Privacy notice in the table banner show the same notice read-only, with Close only, so reading it can
+never connect. A connection never re-imports by itself, it offers Import or Refresh for the pending list.
+Disconnect YouTube sits in the Library menu and Preferences → Connections. Sidebar items show a 21 px monochrome
 service mark (TIDAL with its name) whose name is the tooltip and accessible name; a YouTube API view shows
 an attribution banner, a Channel column and a YouTube mark beside each video title. Open in <service>
 opens the one current track's page at its service, also in a mixed playlist; copying, store and cart

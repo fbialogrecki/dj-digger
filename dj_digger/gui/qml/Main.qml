@@ -669,6 +669,7 @@ ApplicationWindow {
         dialog.category = !dialog.categories ? "" : index >= 0 ? dialog.fieldSection(index)
             : (sections.find(f => f.expanded) ?? sections[0] ?? {name: ""}).name
         dialog.okText = q.ok || ""; dialog.cancelText = q.cancel || ""; dialog.info = !!q.info
+        dialogScroll.contentItem.contentY = 0  // a new question starts at its top, not where the last one was left
         dialog.open()
     }
     function openPreferences() {
@@ -823,6 +824,10 @@ ApplicationWindow {
                      property string tip: desktop.youtubeConnected ? qsTr("Clears video titles and channels from DJ Digger and removes the access at Google")
                                                                    : qsTr("Read-only access for importing YouTube playlists, for this session")
                      enabled: !desktop.busy; onTriggered: desktop.youtubeConnected ? desktop.disconnectYouTube() : desktop.connectYouTube() }
+            // Readable at any time, also during sign-in; it only shows the notice and never connects.
+            Action { objectName: "youtubePrivacy"; text: qsTr("YouTube privacy notice…")
+                     property string tip: qsTr("What DJ Digger sends, keeps and never does with YouTube data")
+                     onTriggered: desktop.youtubePrivacy() }
             AppSeparator {}
             AppMenu {
                 id: recentMenu
@@ -2677,6 +2682,11 @@ ApplicationWindow {
                             objectName: "youtubeBannerAction"; enabled: !desktop.busy
                             text: desktop.youtubeConnected ? qsTr("Disconnect YouTube") : qsTr("Connect YouTube…")
                             onClicked: desktop.youtubeConnected ? desktop.disconnectYouTube() : desktop.connectYouTube()
+                        }
+                        AppButton {
+                            objectName: "youtubeBannerPrivacy"; quiet: true
+                            text: qsTr("Privacy notice"); Accessible.name: qsTr("YouTube privacy notice")
+                            onClicked: desktop.youtubePrivacy()
                         }
                     }
                 }

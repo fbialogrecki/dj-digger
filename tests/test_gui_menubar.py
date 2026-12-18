@@ -186,7 +186,7 @@ def test_qml_menu_bar(app, tmp_path, monkeypatch):
                                                                'Seek forward 30 s', 'Volume down', 'Volume up', 'Mute']
         library = texts('menuBar.menuAt(0)')
         assert [name for name in library if name] == ['Import playlist from link…', 'Import playlist from CSV file…', 'Add folder…',
-                                                       'Import profile playlists…', 'Import saved summary…', 'Connect YouTube…',
+                                                       'Import profile playlists…', 'Import saved summary…', 'Connect YouTube…', 'YouTube privacy notice…',
                                                        'Open recent', 'Refresh', 'Scan local library',
                                                        'Resume interrupted export…', 'Quit']
         assert qml('menuBar.menuAt(0).itemAt(3).tip').startswith('Add every playlist')

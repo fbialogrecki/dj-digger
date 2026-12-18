@@ -1217,6 +1217,22 @@
       <source>Drop a playlist CSV file or a DJ Digger link summary to import it</source>
       <translation>Déposez le fichier CSV d'une playlist ou un résumé de liens DJ Digger pour l'importer</translation>
     </message>
+    <message>
+      <source>YouTube privacy notice…</source>
+      <translation>Avis de confidentialité YouTube…</translation>
+    </message>
+    <message>
+      <source>What DJ Digger sends, keeps and never does with YouTube data</source>
+      <translation>Ce que DJ Digger envoie, conserve et ne fait jamais avec les données YouTube</translation>
+    </message>
+    <message>
+      <source>Privacy notice</source>
+      <translation>Avis de confidentialité</translation>
+    </message>
+    <message>
+      <source>YouTube privacy notice</source>
+      <translation>Avis de confidentialité YouTube</translation>
+    </message>
   </context>
   <context>
     <name>Bridge</name>
@@ -3629,22 +3645,6 @@
       <translation>Annuler l'importation</translation>
     </message>
     <message>
-      <source>DJ Digger opens Google sign-in in your browser and asks for read-only access to YouTube. It reads only the playlists you import, through the YouTube API Services.</source>
-      <translation>DJ Digger ouvre la connexion Google dans votre navigateur et demande un accès en lecture seule à YouTube. Il ne lit que les playlists que vous importez, via les services d'API YouTube.</translation>
-    </message>
-    <message>
-      <source>Video titles, channels and links are kept in memory for this session only: they are cleared when you disconnect, when you quit and after one hour at most. DJ Digger saves the playlist link, your statuses, linked files and names.</source>
-      <translation>Les titres, chaînes et liens des vidéos ne sont gardés en mémoire que pour cette session : ils sont effacés quand vous vous déconnectez, quand vous quittez et au plus tard après une heure. DJ Digger enregistre le lien de la playlist, vos statuts, fichiers liés et noms.</translation>
-    </message>
-    <message>
-      <source>Disconnect any time in the Library menu. You can also remove the access in your Google Account security settings.</source>
-      <translation>Déconnectez-vous à tout moment dans le menu Bibliothèque. Vous pouvez aussi retirer l'accès dans les paramètres de sécurité de votre compte Google.</translation>
-    </message>
-    <message>
-      <source>Using YouTube in DJ Digger means you agree to the YouTube Terms of Service.</source>
-      <translation>En utilisant YouTube dans DJ Digger, vous acceptez les Conditions d'utilisation de YouTube.</translation>
-    </message>
-    <message>
       <source>YouTube Terms of Service</source>
       <translation>Conditions d'utilisation de YouTube</translation>
     </message>
@@ -3679,6 +3679,82 @@
     <message>
       <source>Only a file on this computer can be imported. Drop one CSV or JSON file from a local folder.</source>
       <translation>Seuls les fichiers de cet ordinateur peuvent être importés. Déposez un fichier CSV ou JSON d’un dossier local.</translation>
+    </message>
+    <message>
+      <source>About this notice</source>
+      <translation>À propos de cet avis</translation>
+    </message>
+    <message>
+      <source>Google sign-in</source>
+      <translation>Connexion Google</translation>
+    </message>
+    <message>
+      <source>This notice covers the optional YouTube connection of the DJ Digger desktop app. DJ Digger uses YouTube API Services and is not made or endorsed by YouTube or Google. Using the connection means you agree to the YouTube Terms of Service; the Google Privacy Policy describes how Google handles your data.</source>
+      <translation>Cet avis couvre la connexion YouTube facultative de l’application de bureau DJ Digger. DJ Digger utilise les services d’API YouTube et n’est ni conçu ni approuvé par YouTube ou Google. Utiliser la connexion signifie que vous acceptez les Conditions d’utilisation de YouTube ; les Règles de confidentialité de Google décrivent comment Google traite vos données.</translation>
+    </message>
+    <message>
+      <source>DJ Digger opens Google sign-in in your own browser, where Google handles your password, cookies and consent. DJ Digger asks only for read-only access to YouTube. Google sends a one-time code to DJ Digger on this computer, which exchanges it for an access token. DJ Digger shows no ads and sets no cookies.</source>
+      <translation>DJ Digger ouvre la connexion Google dans votre propre navigateur, où Google gère votre mot de passe, les cookies et votre consentement. DJ Digger demande uniquement un accès en lecture à YouTube. Google envoie un code à usage unique à DJ Digger sur cet ordinateur, qui l’échange contre un jeton d’accès. DJ Digger n’affiche aucune publicité et ne dépose aucun cookie.</translation>
+    </message>
+    <message>
+      <source>What is sent, and to whom</source>
+      <translation>Ce qui est envoyé, et à qui</translation>
+    </message>
+    <message>
+      <source>Only when you import or refresh a YouTube playlist, DJ Digger sends the token, the playlist ID and video IDs to the YouTube Data API at Google. Nothing is sent to the developer of DJ Digger or shared with stores or other services. Opening a video takes you to YouTube in your browser.</source>
+      <translation>Uniquement lorsque vous importez ou actualisez une playlist YouTube, DJ Digger envoie le jeton, l’ID de la playlist et les ID des vidéos à l’API YouTube Data chez Google. Rien n’est envoyé au développeur de DJ Digger ni partagé avec des boutiques ou d’autres services. Ouvrir une vidéo vous mène sur YouTube dans votre navigateur.</translation>
+    </message>
+    <message>
+      <source>Kept for this session only</source>
+      <translation>Conservé pour cette session uniquement</translation>
+    </message>
+    <message>
+      <source>The token and what YouTube returns (titles, channels, durations, descriptions and the shop links found in them) stay in memory only. They are cleared when you disconnect, when you quit and after one hour at most. Refresh tokens are not kept. YouTube Music imports skip descriptions.</source>
+      <translation>Le jeton et ce que renvoie YouTube (titres, chaînes, durées, descriptions et les liens de boutique qu’elles contiennent) restent uniquement en mémoire. Ils sont effacés à la déconnexion, à la fermeture et au plus tard après une heure. Les jetons d’actualisation ne sont pas conservés. Les imports YouTube Music ignorent les descriptions.</translation>
+    </message>
+    <message>
+      <source>Saved on this computer</source>
+      <translation>Enregistré sur cet ordinateur</translation>
+    </message>
+    <message>
+      <source>Your own choices stay in the DJ Digger library after you disconnect: the playlist link you pasted, the import mode, times, your names, statuses, tracks you added or removed and linked files. To match them when you connect again, DJ Digger keeps SHA-256 hashes of video IDs, not titles. Your agreement is not saved; you are asked each time you connect.</source>
+      <translation>Vos propres choix restent dans la bibliothèque DJ Digger après la déconnexion : le lien de playlist collé, le mode d’import, les dates, vos noms, statuts, pistes ajoutées ou retirées et fichiers liés. Pour les retrouver à la prochaine connexion, DJ Digger conserve des hachages SHA-256 des ID de vidéo, pas les titres. Votre accord n’est pas enregistré ; il vous est demandé à chaque connexion.</translation>
+    </message>
+    <message>
+      <source>Never done</source>
+      <translation>Jamais fait</translation>
+    </message>
+    <message>
+      <source>DJ Digger does not copy YouTube titles or channels to store searches, carts, link summaries or the clipboard, does not stream or download YouTube videos, and does not change your YouTube playlists.</source>
+      <translation>DJ Digger ne copie pas les titres ni les chaînes YouTube dans les recherches de boutique, les paniers, les récapitulatifs de liens ou le presse-papiers, ne diffuse ni ne télécharge de vidéos YouTube et ne modifie pas vos playlists YouTube.</translation>
+    </message>
+    <message>
+      <source>Disconnecting and deleting</source>
+      <translation>Déconnexion et suppression</translation>
+    </message>
+    <message>
+      <source>Disconnect YouTube in the Library menu or in Preferences clears the session and asks Google once to revoke the access; if that request fails, the session still ends here. Quitting or expiry does not revoke the access; remove it any time in the security settings of your Google Account. Deleting a playlist in DJ Digger removes its entry; some Skip marks and hashes can stay so the marks can be brought back. DJ Digger has no server and keeps no copy elsewhere.</source>
+      <translation>« Déconnecter YouTube » dans le menu Bibliothèque ou dans les Préférences met fin à la session et demande une fois à Google de révoquer l’accès ; si cette demande échoue, la session se termine quand même ici. Quitter ou l’expiration ne révoquent pas l’accès ; retirez-le à tout moment dans les paramètres de sécurité de votre compte Google. Supprimer une playlist dans DJ Digger retire son entrée ; certaines marques « Passer » et des hachages peuvent rester pour pouvoir rétablir les marques. DJ Digger n’a pas de serveur et ne conserve aucune copie ailleurs.</translation>
+    </message>
+    <message>
+      <source>Privacy questions and deletion requests</source>
+      <translation>Questions de confidentialité et demandes de suppression</translation>
+    </message>
+    <message>
+      <source>YouTube privacy notice</source>
+      <translation>Avis de confidentialité YouTube</translation>
+    </message>
+    <message>
+      <source>I have read this notice and agree to it and to the YouTube Terms of Service</source>
+      <translation>J’ai lu cet avis et j’accepte celui-ci ainsi que les Conditions d’utilisation de YouTube</translation>
+    </message>
+    <message>
+      <source>Tick the agreement to continue, or cancel.</source>
+      <translation>Cochez l’accord pour continuer, ou annulez.</translation>
+    </message>
+    <message>
+      <source>Read how DJ Digger handles YouTube data, then tick the agreement at the end to continue in your browser.</source>
+      <translation>Lisez comment DJ Digger traite les données YouTube, puis cochez l’accord à la fin pour continuer dans votre navigateur.</translation>
     </message>
   </context>
   <context>

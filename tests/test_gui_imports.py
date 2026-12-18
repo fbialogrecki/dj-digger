@@ -419,6 +419,16 @@ def test_results_links_and_refresh_answer_with_the_right_command(ui):
     assert ui.calls('import_csv')[-1] == dict(provider='youtube')
 
 
+def focus(ui, name):
+    """Tab through the dialog until the control named ``name`` has the focus."""
+    target = ui.item(name)
+    for _ in range(40):
+        if ui.window.activeFocusItem() == target:
+            return target
+        ui.key(Qt.Key_Tab)
+    raise AssertionError(name)
+
+
 def test_youtube_consent_comes_first_and_nothing_imports_without_a_fresh_choice(ui, monkeypatch):
     from dj_digger import browser
     opened = []
@@ -429,20 +439,38 @@ def test_youtube_consent_comes_first_and_nothing_imports_without_a_fresh_choice(
     assert ui.wait(lambda: ui.qml('dialog.visible'))
     consent = ui.questions[-1]
     assert consent['title'] == 'Connect YouTube' and consent['ok'] == 'Continue in browser'
-    assert 'read-only' in consent['body'] and 'one hour' in consent['body'] and 'Terms of Service' in consent['body']
-    assert [(f['name'], f['kind']) for f in consent['fields']] == [('terms', 'link'), ('privacy', 'link'), ('security', 'link')]
-    assert not ui.calls('youtube_login')
+    assert [(f['name'], f['kind']) for f in consent['fields'][-5:]] == [
+        ('contact', 'copy'), ('terms', 'link'), ('privacy', 'link'), ('security', 'link'), ('agree', 'bool')]
+    notice = ' '.join(f['value'] for f in consent['fields'] if f['kind'] == 'note')
+    for said in ('YouTube API Services', 'read-only', 'one hour', 'SHA-256', 'no ads', 'sets no cookies', 'clipboard',
+                 'asks Google once to revoke', 'no server', 'not saved; you are asked each time'):
+        assert said in notice, said
+    assert consent['fields'][-1]['value'] is False and not ui.qml('dialog.values.agree')
+    assert ui.wait(lambda: ui.qml('dialog.opened'))
     ui.settle()
-    button = ui.item('open-security')
-    assert button.isVisible()
-    for _ in range(12):
-        if ui.window.activeFocusItem() == button:
-            break
-        ui.key(Qt.Key_Tab)
-    assert ui.window.activeFocusItem() == button, 'Tab reaches each policy link'
+    assert ui.qml('dialog.standardButton(Dialog.Ok).text') == 'Continue in browser'
+    assert not ui.calls('youtube_login')
+    # Keyboard: a policy link opens its fixed page and connects nothing.
+    ui.settle()
+    focus(ui, 'open-security')
     ui.key(Qt.Key_Space)
     ui.bridge.openPolicy('https://evil.example/')
     assert ui.wait(lambda: opened == ['https://security.google.com/settings/security/permissions'])
+    # Continuing without the tick, or with a forged answer, asks again with the box unticked and focused.
+    ui.qml('dialog.accept()')
+    assert ui.wait(lambda: ui.qml('dialog.visible') and ui.qml('dialog.error') == 'Tick the agreement to continue, or cancel.')
+    assert ui.questions[-1]['focus'] == 'agree' and ui.questions[-1]['fields'][-1]['value'] is False
+    assert ui.questions[-1]['fields'][-1]['hint'] == 'Tick the agreement to continue, or cancel.', 'said beside the box too'
+    ident = ui.qml('dialog.ident')
+    ui.qml('dialog.setValue("agree", "yes")')
+    ui.qml('dialog.accept()')
+    assert not ui.calls('youtube_login')
+    assert ui.wait(lambda: ui.qml('dialog.ident') != ident and ui.qml('dialog.visible'))
+    ui.settle()
+    box = ui.item('bool-agree')
+    assert ui.window.activeFocusItem() == box, 'the agreement is focused and scrolled into view'
+    ui.key(Qt.Key_Space)
+    assert ui.qml('dialog.values.agree') is True and ui.qml('dialogScroll.contentItem.contentY') > 0
     ui.qml('dialog.accept()')
     login, = ui.calls('youtube_login')
     assert login['callbackText'] == 'DJ Digger is connected to YouTube. You can close this tab.'
@@ -453,17 +481,72 @@ def test_youtube_consent_comes_first_and_nothing_imports_without_a_fresh_choice(
     assert ui.questions[-1]['title'] == 'YouTube is connected' and not ui.calls('import_youtube')
     ui.qml('dialog.reject()')
     assert not ui.calls('import_youtube')
-    # A refresh that needed the connection asks to refresh the saved list instead.
+    # A refresh that needed the connection asks again, with the agreement unticked; Cancel connects nothing.
     bridge.receive('youtubeState', {'connected': False})
     bridge.receive('sidebar', dict(items=playlists(), pinned=[], hidden=[]))
     bridge.receive('providerImport', dict(provider='youtube', source=URL, code='expired', line=0, omitted=0))
     assert ui.wait(lambda: ui.qml('dialog.visible') and ui.questions[-1]['title'] == 'Connect YouTube')
+    assert ui.qml('dialog.values.agree') is False and ui.qml('dialogScroll.contentItem.contentY') == 0, 'read from the top'
+    ui.key(Qt.Key_Escape)
+    assert ui.wait(lambda: not ui.qml('dialog.visible')) and len(ui.calls('youtube_login')) == 1
+    bridge.connectYouTube()
+    assert ui.wait(lambda: ui.qml('dialog.visible'))
+    ui.qml('dialog.setValue("agree", true)')
     ui.qml('dialog.accept()')
     bridge.receive('providerImport', dict(provider='youtube', source='', code='denied', line=0, omitted=0))
     bridge.receive('youtubeState', {'connected': True})
     ui.settle()
     assert ui.questions[-1]['title'] == 'Connect YouTube', 'a refused sign-in drops the waiting list'
     assert ui.notices[-1] == ('YouTube access was not granted.', 'error')
+
+
+def test_the_privacy_notice_can_be_read_at_any_time_and_never_connects(ui, tmp_path, monkeypatch):
+    from dj_digger import browser
+    from dj_digger.gui.bridge import PRIVACY_CONTACT
+    opened = []
+    monkeypatch.setattr(browser, 'open_url', lambda url, *_: opened.append(url) or True)
+    contact = Path('PRIVACY.md').read_text(encoding='utf-8').split('## Contact', 1)[1]
+    assert f'[{PRIVACY_CONTACT}](mailto:{PRIVACY_CONTACT})' in contact, 'the in-app contact is the policy\'s'
+    assert ui.qml('menuBar.menuAt(0).itemAt(6).text') == 'YouTube privacy notice…'
+    # Busy, connecting or connected: the notice still opens, only to read, close and follow the fixed links.
+    for state in ('busy', 'connected', 'signing in'):
+        ui.bridge.receive('busy', dict(value=state == 'busy', text=''))
+        ui.bridge.receive('youtubeState', {'connected': state == 'connected'})
+        ui.settle()
+        assert ui.qml('menuBar.menuAt(0).itemAt(6).enabled'), state
+        ui.qml('menuBar.menuAt(0).itemAt(6).action.trigger()')
+        assert ui.wait(lambda: ui.qml('dialog.visible') and ui.qml('dialog.title') == 'YouTube privacy notice')
+        assert ui.qml('dialog.info') and ui.qml('dialog.okText') == 'Close'
+        fields = ui.questions[-1]['fields']
+        assert 'agree' not in [f['name'] for f in fields] and fields == ui.bridge._youtube_notice()
+        assert next(f['value'] for f in fields if f['name'] == 'contact') == PRIVACY_CONTACT
+        ui.settle()
+        focus(ui, 'open-terms')
+        ui.key(Qt.Key_Space)
+        ui.key(Qt.Key_Return)
+        if ui.qml('dialog.visible'):
+            ui.qml('dialog.accept()')
+        assert ui.wait(lambda: not ui.qml('dialog.visible'))
+        ui.bridge.youtubePrivacy()
+        assert ui.wait(lambda: ui.qml('dialog.visible'))
+        ui.key(Qt.Key_Escape)
+        assert ui.wait(lambda: not ui.qml('dialog.visible'))
+    assert ui.wait(lambda: opened == ['https://www.youtube.com/t/terms'] * 3)
+    assert not ui.calls('youtube_login') and not ui.calls('import_youtube') and not ui.calls('youtube_logout')
+    # The banner of a YouTube view offers it too.
+    ui.bridge.receive('busy', dict(value=False, text=''))
+    youtube_view(ui)
+    from PySide6.QtTest import QTest
+    button = ui.item('youtubeBannerPrivacy')
+    QTest.mouseClick(ui.window, Qt.LeftButton, Qt.NoModifier,
+                     button.mapToScene(QPointF(button.width() / 2, button.height() / 2)).toPoint())
+    assert ui.wait(lambda: ui.qml('dialog.visible') and ui.qml('dialog.title') == 'YouTube privacy notice')
+    ui.qml('dialog.reject()')
+    assert not ui.calls('youtube_login')
+    # Nothing about the notice or an agreement is written to the settings.
+    config = tmp_path / 'config'
+    written = [p.read_text(errors='replace') for p in config.rglob('*') if p.is_file()] if config.exists() else []
+    assert not [text for text in written if 'agree' in text or 'privacy' in text.lower()]
 
 
 def recovery(ui, ident, options):
@@ -596,13 +679,26 @@ def test_every_import_sentence_is_translated(code):
 def test_long_translations_fit_the_smallest_window(ui, code):
     ui.window.setWidth(760)
     ui.window.setHeight(520)
+    english = ui.bridge._youtube_notice()
     ui.bridge.language(code)
     ui.settle()
+    # Every heading and paragraph of the privacy notice is translated; addresses stay as they are.
+    for source, shown in zip(english, ui.bridge._youtube_notice(), strict=True):
+        assert shown['label'] != source['label'], (code, source['label'])
+        assert (shown['value'] != source['value']) == (source['kind'] == 'note'), (code, source['name'])
     ui.bridge.receive('youtubeState', {'connected': False})
     ui.bridge.connectYouTube()
     assert ui.wait(lambda: ui.qml('dialog.visible'))
     ui.settle()
     assert ui.qml('dialog.title') != 'Connect YouTube' and ui.fits()
+    agree = focus(ui, 'bool-agree')
+    assert agree.mapToItem(ui.qml('dialog.contentItem'), QPointF(agree.width(), 0)).x() <= ui.qml('dialog.contentItem.width')
+    assert not agree.property('contentItem').property('truncated') and ui.fits()
+    ui.qml('dialog.reject()')
+    ui.bridge.youtubePrivacy()
+    assert ui.wait(lambda: ui.qml('dialog.visible') and ui.qml('dialog.info'))
+    ui.settle()
+    assert ui.qml('dialog.title') != 'YouTube privacy notice' and ui.fits()
     ui.qml('dialog.reject()')
     recovery(ui, 'fit', [dict(source='csv:spotify:' + '1' * 32, count=2, positions=list(range(1, 21)), matches=40)] * 2)
     assert ui.qml('dialog.title') != 'Bring back earlier Skip marks?' and ui.fits()
