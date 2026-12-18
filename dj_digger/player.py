@@ -406,7 +406,7 @@ class Player:
         self._session = None
         self._source = None
         self._generator = None
-        self._frames = 0
+        self._handed = (0.0, 0, 0.0)  # Timestamp, frames since decoder start, last buffer duration.
         self._offset = 0.0
         self._playing = False
         self._ended = False
@@ -417,8 +417,7 @@ class Player:
         self._muted = False
         self._kicks = KickEnergy()
         self._queued = deque(maxlen=32)  # Seconds handed but not yet played, per callback.
-        self._clock = None  # (perf_counter, seconds handed) of the first callback since the device started.
-        self._handed = (0.0, 0.0, 0.0)  # (perf_counter, position, seconds handed) at the last callback.
+        self._clock = None  # Time and track position at device start.
         self.unavailable_reason: str | None = None
 
     def _device_for(self, sample_rate: int, channels: int):
@@ -472,9 +471,10 @@ class Player:
 
     @property
     def position(self) -> float:
-        if self._loaded is None:
-            return 0.0
-        return min(self.duration, self._offset + self._frames / SAMPLE_RATE)
+        return self._position_at(self._handed[1])
+
+    def _position_at(self, frames: int) -> float:
+        return min(self.duration, self._offset + frames / SAMPLE_RATE)
 
     @property
     def volume(self) -> float:
@@ -499,7 +499,7 @@ class Player:
         self._loaded = Loaded(track=track, stream=stream)
         # One kick analysis per track; a new decoder restarts it after a seek.
         self._kicks = KickEnergy()
-        self._frames = 0
+        self._handed = (0.0, 0, 0.0)
         self._offset = 0.0
         return self._loaded
 
@@ -597,7 +597,6 @@ class Player:
                 return
             out = queued[:count]
             del queued[:count]
-            self._frames += count // CHANNELS
             volume = self.volume
             # >= 0.999 rather than == 1.0: a float comparison guard, and at
             # full volume the rescale is skipped entirely.
@@ -608,13 +607,16 @@ class Player:
                 for index in range(fade):
                     out[index] = int(out[index] * (faded + index) / FADE_SAMPLES)
                 faded += fade
+            frames = self._handed[1] + count // CHANNELS
+            position = self._position_at(frames)
             now = time.perf_counter()
             if self._clock is None:
-                self._clock = (now, self.position - count / CHANNELS / SAMPLE_RATE)
+                self._clock = (now, self.position)
             # Handed since the device started, less the time it has been playing:
             # what still waits in the device's buffers.
-            self._queued.append(self.position - self._clock[1] - (now - self._clock[0]))
-            self._handed = (now, self.position, count / CHANNELS / SAMPLE_RATE)
+            self._queued.append(position - self._clock[1] - (now - self._clock[0]))
+            # Publish only once the buffer is ready. A reader must never see untimed frames.
+            self._handed = (now, frames, count / CHANNELS / SAMPLE_RATE)
             # An empty answer plays as silence and leaves the position alone.
             required = yield out
 
@@ -656,7 +658,7 @@ class Player:
             # than asking an exhausted decoder to seek to its own end again.
             self._drop_generator()
             self._offset = 0.0
-            self._frames = 0
+            self._handed = (0.0, 0, 0.0)
             self._ended = False
             if hasattr(self._source, "restart"):
                 self._source.restart(0)
@@ -664,7 +666,7 @@ class Player:
             # Reopening the socket costs about half a second, so a plain resume
             # keeps the existing generator and only a seek reopens it.
             self._offset = self.position
-            self._frames = 0
+            self._handed = (0.0, 0, 0.0)
             with self._event_lock:
                 self._generation += 1
             # A new decoder must not replay levels from before a seek.
@@ -678,7 +680,7 @@ class Player:
         # A started device fills its buffers anew: time them from its first callback.
         self._clock = None
         self._queued.clear()
-        self._handed = (0.0, 0.0, 0.0)
+        self._handed = (0.0, self._handed[1], 0.0)
         # A very short or broken stream can finish before ``start`` returns, so
         # publish the intended state first and let the callback have the last word.
         self._playing = True
@@ -724,7 +726,7 @@ class Player:
         self._close_source()
         self._playing = False
         self._ended = False
-        self._frames = 0
+        self._handed = (0.0, 0, 0.0)
         self._offset = 0.0
 
     def seek(self, seconds: float) -> None:
@@ -743,7 +745,7 @@ class Player:
         # with it the copy of the track, which is what makes this instant.
         self._drop_generator()
         self._offset = target
-        self._frames = 0
+        self._handed = (0.0, 0, 0.0)
         self._playing = False
         self._ended = False
         if was_playing:
@@ -772,15 +774,18 @@ class Player:
     def heard(self) -> float:
         """The track time reaching the speaker now: the handed position less what is queued."""
 
-        at, position, handed = self._handed
-        if not self._playing or not at:
-            return self.position
+        at, frames, handed = self._handed
+        position = self._position_at(frames)
+        clock = self._clock
+        if not self._playing or not at or clock is None:
+            return position
         # The device still holds at least what it was just handed. The measurement
         # reads lower, even negative, when the device waits before its second
         # callback (0.2 s on a sleeping PipeWire sink) and after every underrun.
         queued = max(handed, statistics.median(self._queued) if len(self._queued) >= 4 else QUEUED_GUESS)
         heard = position - queued - OUTPUT_LATENCY + (time.perf_counter() - at)
-        return max(self._offset, min(self.position, heard))
+        # A resume keeps the decoder and its offset, but starts a fresh device clock.
+        return max(clock[1], min(position, heard))
 
     @property
     def level(self) -> float:
