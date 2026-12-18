@@ -3165,7 +3165,8 @@ ApplicationWindow {
                     visible: statusBar.operating && !root.shuttingDown
                     indeterminate: !(statusBar.op.total > 0)
                     value: statusBar.op.total > 0 ? Math.min(statusBar.op.done / statusBar.op.total, 1) : 0
-                    Layout.preferredWidth: 160; Layout.minimumWidth: 60
+                    // Narrow, the bar makes room for the operation's words.
+                    Layout.preferredWidth: statusBar.narrow ? 96 : 160; Layout.minimumWidth: 60
                     Accessible.name: statusBar.opText
                     Accessible.description: statusBar.opCounts
                 }
@@ -3206,8 +3207,9 @@ ApplicationWindow {
                         : importing.stage ? importing.stage + (importing.total ? " " + importing.done + " / " + importing.total : "")
                         : desktop.level === "error" ? (root.errorMessage ? qsTr("Error — see the message above") : "") : desktop.message
                     font.features: root.tabular
-                    color: desktop.level === "error" ? root.danger : root.muted
-                    font.bold: desktop.level === "error"
+                    readonly property bool error: desktop.level === "error" && !statusBar.operating
+                    color: error ? root.danger : root.muted
+                    font.bold: error
                     ToolTip.visible: hovered && text.length > 0; ToolTip.delay: root.tipDelay; ToolTip.text: text
                     HoverHandler { id: messageHover }
                     property bool hovered: messageHover.hovered

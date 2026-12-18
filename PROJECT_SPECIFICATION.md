@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-04 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->4373<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->4374<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -53,7 +53,7 @@ text is never promoted into the map.
 | 2 | Product purpose and execution modes | 163–218 |
 | 2.1 | ↳ Problem and product boundary | 165–185 |
 | 2.2 | ↳ Execution modes | 186–218 |
-| 3 | User-visible capabilities | 219–1739 |
+| 3 | User-visible capabilities | 219–1740 |
 | 3.1 | ↳ Track collection | 221–253 |
 | 3.2 | ↳ Link classification and exports | 254–275 |
 | 3.3 | ↳ Track statuses | 276–305 |
@@ -61,60 +61,60 @@ text is never promoted into the map.
 | 3.5 | ↳ Downloads and local-file matching | 516–688 |
 | 3.6 | ↳ Store purchase assistance | 689–828 |
 | 3.7 | ↳ Local library, analysis and audio export | 829–1077 |
-| 3.8 | ↳ Qt Quick desktop | 1078–1739 |
-| 4 | System context and data flow | 1740–1786 |
-| 4.1 | ↳ Context diagram | 1742–1768 |
-| 4.2 | ↳ Collection-to-library flow | 1769–1786 |
-| 5 | Repository layout and component ownership | 1787–1881 |
-| 5.1 | ↳ Entry, orchestration, and models | 1789–1800 |
-| 5.2 | ↳ Network and external-system adapters | 1801–1834 |
-| 5.3 | ↳ Persistence, local media, and UI | 1835–1881 |
-| 6 | Runtime architecture and environments | 1882–2111 |
-| 6.1 | ↳ Runtime and dependencies | 1884–1912 |
-| 6.2 | ↳ Concurrency and lifecycle | 1913–2058 |
-| 6.3 | ↳ Local paths and environment variables | 2059–2111 |
-| 7 | Data model and persistence | 2112–2333 |
-| 7.1 | ↳ Domain objects and identity | 2114–2151 |
-| 7.2 | ↳ SQLite schema and invariants | 2152–2233 |
-| 7.3 | ↳ Crate persistence and deletion | 2234–2266 |
-| 7.4 | ↳ Configuration and credential stores | 2267–2333 |
-| 8 | Public interfaces and contracts | 2334–2461 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2336–2401 |
-| 8.2 | ↳ JSON and CSV summary input | 2402–2446 |
-| 8.3 | ↳ URL-opening contract | 2447–2461 |
-| 9 | Authentication and authorization | 2462–2555 |
-| 9.1 | ↳ SoundCloud authentication | 2464–2507 |
-| 9.2 | ↳ Gate action consent | 2508–2538 |
-| 9.3 | ↳ YouTube desktop authorization | 2539–2555 |
-| 10 | External integrations | 2556–3497 |
-| 10.1 | ↳ SoundCloud API and media | 2558–2626 |
-| 10.2 | ↳ Link hubs and download gates | 2627–2839 |
-| 10.2 · block | ↳ ↳ Hypeddit | 2641–2754 |
-| 10.2 · block | ↳ ↳ ToneDen | 2756–2820 |
-| 10.2 · block | ↳ ↳ Other resolvers | 2822–2831 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 2833–2839 |
-| 10.3 | ↳ Browsers and clipboard | 2840–3363 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3364–3456 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 3457–3497 |
-| 11 | Security requirements and threat model | 3498–3778 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3500–3518 |
-| 11.2 | ↳ Secret and personal-data handling | 3519–3537 |
-| 11.3 | ↳ File and mutation safety | 3538–3565 |
-| 11.4 | ↳ Browser-extension trust boundary | 3566–3778 |
-| 12 | Privacy, lifecycle, and retention | 3779–3902 |
-| 12.1 | ↳ Data stored locally | 3781–3839 |
-| 12.2 | ↳ Data sent to third parties | 3840–3883 |
-| 12.3 | ↳ User-controlled deletion | 3884–3902 |
-| 13 | Failure behavior and current limitations | 3903–4097 |
-| 13.1 | ↳ Error isolation and reporting | 3905–3932 |
-| 13.2 | ↳ Confirmed limitations | 3933–4097 |
-| 14 | Verification, CI, and release | 4098–4334 |
-| 14.1 | ↳ Offline and live test suites | 4100–4174 |
-| 14.2 | ↳ Continuous integration and publishing | 4175–4317 |
-| 14.3 | ↳ Specification-map verification | 4318–4334 |
-| 15 | References | 4335–4373 |
-| 15.1 | ↳ Primary implementation evidence | 4337–4358 |
-| 15.2 | ↳ User and historical documentation | 4359–4373 |
+| 3.8 | ↳ Qt Quick desktop | 1078–1740 |
+| 4 | System context and data flow | 1741–1787 |
+| 4.1 | ↳ Context diagram | 1743–1769 |
+| 4.2 | ↳ Collection-to-library flow | 1770–1787 |
+| 5 | Repository layout and component ownership | 1788–1882 |
+| 5.1 | ↳ Entry, orchestration, and models | 1790–1801 |
+| 5.2 | ↳ Network and external-system adapters | 1802–1835 |
+| 5.3 | ↳ Persistence, local media, and UI | 1836–1882 |
+| 6 | Runtime architecture and environments | 1883–2112 |
+| 6.1 | ↳ Runtime and dependencies | 1885–1913 |
+| 6.2 | ↳ Concurrency and lifecycle | 1914–2059 |
+| 6.3 | ↳ Local paths and environment variables | 2060–2112 |
+| 7 | Data model and persistence | 2113–2334 |
+| 7.1 | ↳ Domain objects and identity | 2115–2152 |
+| 7.2 | ↳ SQLite schema and invariants | 2153–2234 |
+| 7.3 | ↳ Crate persistence and deletion | 2235–2267 |
+| 7.4 | ↳ Configuration and credential stores | 2268–2334 |
+| 8 | Public interfaces and contracts | 2335–2462 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2337–2402 |
+| 8.2 | ↳ JSON and CSV summary input | 2403–2447 |
+| 8.3 | ↳ URL-opening contract | 2448–2462 |
+| 9 | Authentication and authorization | 2463–2556 |
+| 9.1 | ↳ SoundCloud authentication | 2465–2508 |
+| 9.2 | ↳ Gate action consent | 2509–2539 |
+| 9.3 | ↳ YouTube desktop authorization | 2540–2556 |
+| 10 | External integrations | 2557–3498 |
+| 10.1 | ↳ SoundCloud API and media | 2559–2627 |
+| 10.2 | ↳ Link hubs and download gates | 2628–2840 |
+| 10.2 · block | ↳ ↳ Hypeddit | 2642–2755 |
+| 10.2 · block | ↳ ↳ ToneDen | 2757–2821 |
+| 10.2 · block | ↳ ↳ Other resolvers | 2823–2832 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 2834–2840 |
+| 10.3 | ↳ Browsers and clipboard | 2841–3364 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3365–3457 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 3458–3498 |
+| 11 | Security requirements and threat model | 3499–3779 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3501–3519 |
+| 11.2 | ↳ Secret and personal-data handling | 3520–3538 |
+| 11.3 | ↳ File and mutation safety | 3539–3566 |
+| 11.4 | ↳ Browser-extension trust boundary | 3567–3779 |
+| 12 | Privacy, lifecycle, and retention | 3780–3903 |
+| 12.1 | ↳ Data stored locally | 3782–3840 |
+| 12.2 | ↳ Data sent to third parties | 3841–3884 |
+| 12.3 | ↳ User-controlled deletion | 3885–3903 |
+| 13 | Failure behavior and current limitations | 3904–4098 |
+| 13.1 | ↳ Error isolation and reporting | 3906–3933 |
+| 13.2 | ↳ Confirmed limitations | 3934–4098 |
+| 14 | Verification, CI, and release | 4099–4335 |
+| 14.1 | ↳ Offline and live test suites | 4101–4175 |
+| 14.2 | ↳ Continuous integration and publishing | 4176–4318 |
+| 14.3 | ↳ Specification-map verification | 4319–4335 |
+| 15 | References | 4336–4374 |
+| 15.1 | ↳ Primary implementation evidence | 4338–4359 |
+| 15.2 | ↳ User and historical documentation | 4360–4374 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -1365,7 +1365,8 @@ total animates the bar and shows only a nonzero count, never a share. The visibl
 background scan, whose own count returns when the main job's final frame has passed. Cancel sends the shown operation's ID
 (the one pressed on, even if another took the bar before release); a job that cannot stop shows none, and while cancelling it
 stays in place, focused and inert, reading “Cancelling…”. When it disappears with the keyboard focus, the table takes it.
-Below 900 px of status bar an operation also hides the track counts; the operation's words give way first, then its counts.
+Below 900 px of status bar an operation also hides the track counts and narrows the bar to 96 px; the operation's words
+give way first, then its counts. An error banner does not turn the running operation's words red.
 Without a busy snapshot the bar keeps the busy indicator, the generic Cancel and the import stage text. Import playlist from link asks to paste a link to a SoundCloud playlist and re-opens with an error until the text is a soundcloud.com link. The import is listed at the top of the playlist sidebar at once, with a spinner and the link as its name until SoundCloud reports the title, and cannot be opened from there; the table opens on it and fills batch by batch in playlist order. These provisional rows are not saved: when the import succeeds they are replaced by the saved playlist, and when it fails, is cancelled or finds nothing the view is withdrawn and the sidebar entry disappears. Refresh keeps the current rows until the new ones are saved. Library holds source import, opening recent items, refresh, scanning, export recovery and Quit.
 The playlist sidebar supports Ctrl/Cmd toggling and Shift range selection in visible
 order. Delete lists the chosen saved playlists in one confirmation and removes their

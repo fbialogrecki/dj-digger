@@ -78,14 +78,13 @@ def test_every_job_name_and_stage_has_words_in_every_language():
     """Job names and stages are static keys; English words come from the catalog, machine keys are mapped first."""
     from dj_digger.gui.bridge import LANGUAGES, MACHINE_KEY, Bridge
     from dj_digger.services import collection
-    sources = ''.join(path.read_text(encoding='utf-8') for path in Path('dj_digger/gui').glob('*.py'))
-    keys = set(re.findall(r"\bjob\(\s*['\"]([^'\"]+)['\"]", sources))
-    keys |= set(re.findall(r"\breport\(\s*['\"]([^'\"]+)['\"]", sources))
+    sources = ''.join(path.read_text(encoding='utf-8') for path in Path('dj_digger').rglob('*.py'))
+    keys = set(re.findall(r"\b(?:job|report|report_progress|progress)\(\s*['\"]([^'\"]+)['\"]", sources))
     keys |= {collection.STAGE_LINK, collection.STAGE_TRACKS, collection.STAGE_HUBS}
-    # Keys other work packages send to this desktop: export stages and every Unshare step.
-    keys |= {'checking', 'writing', 'store_search', 'unshare', 'unshare_read', 'unshare_review', 'unshare_open',
-             'unshare_remove', 'Sign out'}
-    assert {'store_search', 'unshare_read', 'Sign out', 'Scanning'} <= keys
+    # Keys other work packages send to this desktop: every Unshare step.
+    keys |= {'store_search', 'unshare', 'unshare_read', 'unshare_review', 'unshare_open', 'unshare_remove', 'Sign out'}
+    assert {'store_search', 'unshare_read', 'Sign out', 'Scanning', 'checking', 'writing',
+            'Downloading gates in the background'} <= keys
     english = {key: Bridge.job_text(SimpleNamespace(tr=lambda text: text), key) for key in keys}
     assert not [key for key, text in english.items() if not text or MACHINE_KEY.fullmatch(text)]
     for code in LANGUAGES:
@@ -217,6 +216,12 @@ def test_status_bar_follows_the_operation(app, tmp_path, monkeypatch):
                                                  state='idle', busy=False, cancelled=False, cancellable=False))
         settle()
         assert not bar.isVisible() and not cancel.isVisible() and not item('operationCounts').isVisible()
+        # An error does not paint a running operation's words red; they read as status again.
+        bridge.receive('error', {'text': 'Something broke'})
+        show(name='Scanning', done=3, unit='files')
+        assert item('statusMessage').property('text') == 'Scanning' and not item('statusMessage').property('font').bold()
+        assert item('statusMessage').property('color') == qml('muted')
+        qml('errorMessage = ""')
         # The legacy busy text names machine-keyed jobs in words too.
         bridge.receive('busy', {'value': True, 'text': 'store_search'})
         assert bridge.property('message') == 'Searching stores'

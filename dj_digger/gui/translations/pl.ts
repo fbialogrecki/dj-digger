@@ -1118,9 +1118,9 @@
     <message numerus="yes">
       <source>gates</source>
       <translation>
-        <numerusform>gate</numerusform>
-        <numerusform>gate'y</numerusform>
-        <numerusform>gate'ów</numerusform>
+        <numerusform>bramka</numerusform>
+        <numerusform>bramki</numerusform>
+        <numerusform>bramek</numerusform>
       </translation>
     </message>
     <message>
