@@ -99,7 +99,8 @@ def extension():
         ["sh", "-c", 'exec "$@" 3<&0 4>&1 </dev/null >/dev/null', "cdp", CHROMIUM,
          "--headless", "--remote-debugging-pipe", "--enable-unsafe-extension-debugging", "--no-first-run",
          "--disable-background-networking", "--host-resolver-rules=MAP * ~NOTFOUND",
-         "--proxy-server=http://127.0.0.1:9", f"--user-data-dir={profile}", "about:blank"],
+         "--proxy-server=http://127.0.0.1:9", "--screen-info={800x600}",  # a short screen: the toolbar test needs one
+         f"--user-data-dir={profile}", "about:blank"],
         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=0, env=env,
     ) as process:
         browser = Browser(process)
