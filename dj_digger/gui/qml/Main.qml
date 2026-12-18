@@ -2922,8 +2922,8 @@ ApplicationWindow {
                     id: table; objectName: "trackTable"
                     // The model keeps the keyboard row as a track key, so a sort or filter never moves it to another track.
                     readonly property int keyboardRow: desktop.model.cursorRow
-                    // Another list or folder opens at its top; a refresh of the open one keeps its place.
-                    readonly property string openedKey: root.recentKey
+                    // Another list, folder or link summary opens at its top. A refresh of the open one keeps its place.
+                    readonly property string openedKey: root.recentKey || (desktop.view.title ? "file\n" + desktop.view.title : "")
                     onOpenedKeyChanged: if (openedKey) contentY = originY
                     // The selection follows the queue to the next track; the list scrolls with it only while the finished row was in sight.
                     Connections {

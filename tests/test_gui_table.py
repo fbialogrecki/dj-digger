@@ -346,6 +346,12 @@ def test_qml_table_keyboard_drag_density_and_now_playing(app, tmp_path, monkeypa
         bridge.receive('view', dict(title='Other', source='other', local=True, generation=3, rows=tracks))
         settle()
         assert qml('table.topRow') == 0
+        # So does an opened link summary, which has a file name and no source.
+        qml('table.positionViewAtRow(59, TableView.Contain)')
+        settle()
+        bridge.receive('view', dict(title='summary.csv', local=False, generation=4, rows=tracks))
+        settle()
+        assert qml('table.topRow') == 0
         assert not warnings, warnings
     finally:
         shiboken6.delete(engine)
