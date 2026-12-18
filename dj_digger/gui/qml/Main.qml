@@ -2154,9 +2154,11 @@ ApplicationWindow {
                                 let cover = Math.round((height - Math.max(1, value * (height - 2))) * pixel) / pixel
                                 if (item.height !== cover) item.height = cover
                             }
-                            // What is on screen, for the next track change to scatter from.
-                            if (moving) shown = values
-                            if (paintCovers && moving) noiseMask.requestPaint()
+                            // What is on screen, for the next track change to scatter from. Read live, since inside
+                            // onReadyChanged the moving binding has not caught up yet.
+                            let live = !ready || blend < 1
+                            if (live) shown = values
+                            if (paintCovers && live) noiseMask.requestPaint()
                         }
                         // Loading flickers; with nothing loaded the noise rests once the old waveform has
                         // scattered into it (an idle drift every frame cost a fifth of a core at idle).

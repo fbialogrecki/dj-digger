@@ -170,25 +170,32 @@ def test_the_loading_noise_keeps_its_gaps_with_few_nodes(window, theme, painted)
 
 
 def bar_tops(root, waveform):
-    """The top row of every bar in the window's pixels, from a column in its middle that is not a gap."""
+    """The top row of every bar in the window's pixels. Bars are the runs of non-panel pixels in a row near
+    the waveform's foot, so a bar covered to the foot is missing from the list."""
     from PySide6.QtCore import QPointF
 
     frame, background = root.grabWindow(), root.property('panel').rgb()
     scale = frame.width() / root.width()
     origin = waveform.mapToScene(QPointF(0, 0))
     top, bottom = round(origin.y() * scale), round((origin.y() + waveform.height()) * scale)
-    step = waveform.width() / waveform.property('columns')
-    tops = []
-    for i in range(2, waveform.property('columns') - 1):
-        x = round((origin.x() + (i + .4) * step) * scale)
-        tops.append(next((y for y in range(top, bottom) if frame.pixel(x, y) != background), None))
-    return [t for t in tops if t is not None]
+    foot = round((origin.y() + waveform.height() - 3) * scale)
+    runs, run = [], []
+    for x in range(round(origin.x() * scale), round((origin.x() + waveform.width()) * scale)):
+        if frame.pixel(x, foot) != background:
+            run.append(x)
+        elif run:
+            runs.append(run)
+            run = []
+    runs += [run] if run else []
+    return [next(y for y in range(top, bottom) if frame.pixel(r[len(r) // 2], y) != background) for r in runs]
 
 
+@pytest.mark.parametrize('motion', [True, False])
 @pytest.mark.parametrize('painted', [True, False])
-def test_a_track_change_scatters_from_the_bars_on_screen(window, painted):
-    """The first frame after a track change, before any frame of the noise, still shows the settled bars it
-    scatters from, also after a theme and width change while the noise was hidden."""
+def test_a_track_change_shows_every_bar_in_its_first_frame(window, painted, motion):
+    """The first frame after a track change shows every bar, also after a theme and width change while the noise
+    was hidden. With motion it is still the settled waveform the bars scatter from (one frame of the eased
+    scatter moves no bar by a pixel), without motion the noise."""
     root, bridge = window
     root.setWidth(1200)
     waveform = find(root.contentItem(), 'waveform')
@@ -200,9 +207,12 @@ def test_a_track_change_scatters_from_the_bars_on_screen(window, painted):
     root.setProperty('themeChoice', 'light' if root.property('dark') else 'dark')
     root.setWidth(1265)
     settle(root)
-    root.setProperty('animations', True)
+    root.setProperty('animations', motion)
     bridge.receive('audio', audio('b', 0))
-    assert find(root.contentItem(), 'noiseBars').isVisible() and len(set(bar_tops(root, waveform))) == 1
+    settle(root)
+    tops = bar_tops(root, waveform)[1:]  # the first run holds the cursor at the start
+    assert find(root.contentItem(), 'noiseBars').isVisible() and len(tops) >= waveform.property('columns') - 1
+    assert len(set(tops)) == 1 if motion else len(set(tops)) > 10
     gap_columns(root, waveform)
     root.setProperty('animations', False)
 
