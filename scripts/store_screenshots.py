@@ -107,9 +107,7 @@ def chromium(*args, scale=1):
         '--disable-background-networking', '--disable-component-update', '--disable-sync', '--disable-extensions',
         # Nothing leaves this machine: every host, IP literals included, fails to resolve. Dark like the frame.
         '--host-resolver-rules=MAP * ~NOTFOUND', '--force-dark-mode', '--disable-gpu', '--hide-scrollbars',
-        f'--force-device-scale-factor={scale}', '--allow-file-access-from-files', '--virtual-time-budget=3000',
-        # Root here is an unshare -Urn namespace's (no network at all), where Chromium starts only unsandboxed.
-        *(['--no-sandbox'] if os.geteuid() == 0 else []), *args],
+        f'--force-device-scale-factor={scale}', '--allow-file-access-from-files', '--virtual-time-budget=3000', *args],
         check=True, capture_output=True, text=True, timeout=90)
 
 
