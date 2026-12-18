@@ -118,7 +118,7 @@ let known = false; // storage is read: until then the app's state is unknown, so
 let commanding = false; // a SoundCloud command is on its way; its tab answers with a new target
 let skipSent = ""; // the queue token Skip track used: one skip per position, never two on a double click
 let skipWaiting = ""; // a sent skip until the app's state shows the queue moved on
-let pressed; // Cancel's operation while a press is under way (null: pressed with nothing to cancel); undefined: no press
+let press = null; // {id, target}: what Cancel or Skip track would act on when a press of it began; null: no press
 let cancelSent = ""; // the operation already asked to cancel
 let notice = "", noticeTimer = 0;
 let room = MAX_HEIGHT; // the height the panel may take: lower once a short screen's toolbar container shows it
@@ -412,39 +412,49 @@ for (const op of ["prev", "toggle", "next"]) {
     ask({ op });
   });
 }
-// Cancel names the operation it was pressed on, taken when the press begins (pointer, Enter or Space) or, for an
-// assistive click without a press, at the click; a job that changed meanwhile is never cancelled in its place.
-$("cancel").addEventListener("pointerdown", () => { pressed = cancelTarget(); });
-$("cancel").addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && !e.repeat) pressed = cancelTarget(); });
+// The queue position Skip track would skip: the app's current token while the app's track is shown.
+const skipTarget = () => (shownSource === "desktop" && state?.skipToken) || "";
+// Cancel and Skip track name the job or queue position they were pressed on, taken when the press begins
+// (pointer, Enter or Space; a held key's repeats are no new press) or, for an assistive click without a press,
+// at the click: a job or track that changed meanwhile is never acted on in its place.
+for (const [id, now] of [["cancel", cancelTarget], ["skipTrack", skipTarget]]) {
+  $(id).addEventListener("pointerdown", () => { press = { id, target: now() }; });
+  $(id).addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && !e.repeat) press = { id, target: now() }; });
+}
+const pressed = (id, now) => (press?.id === id ? press.target : now());
 // The click follows the release in the same task; the press ends after it, wherever the pointer was let go.
-for (const type of ["pointerup", "pointercancel", "keyup"]) document.addEventListener(type, () => setTimeout(() => { pressed = undefined; }));
+for (const type of ["pointerup", "pointercancel", "keyup"]) document.addEventListener(type, () => setTimeout(() => { press = null; }));
 $("cancel").addEventListener("click", () => {
-  const target = pressed === undefined ? cancelTarget() : pressed, now = cancelTarget();
+  const target = pressed("cancel", cancelTarget), now = cancelTarget();
   if (blocked($("cancel")) || !target || !now || target.operationId !== now.operationId) return;
   // Sent once: the app answers by showing the job cancelling; it is never re-sent, least of all without the id.
   if (now.operationId) cancelSent = now.operationId;
   render(state);
   ask({ op: "cancel", ...now });
 });
-// The token binds the click to the track now playing: the app refuses it once the queue moved on.
-$("skipTrack").addEventListener("click", async () => {
-  const token = shownSource === "desktop" ? state?.skipToken : "";
-  if (!token || token === skipSent) return;
+// The token binds the click to the track the press began on, which must still be playing: the app refuses it
+// once the queue moved on. A double click's second click is no new press: one click skips one track.
+$("skipTrack").addEventListener("click", async (e) => {
+  const token = pressed("skipTrack", skipTarget);
+  if (e.detail > 1 || !token || token !== skipTarget() || token === skipSent) return;
   skipSent = token;
   render(state);
-  if (await ask({ op: "skip-track", token })) {
-    // Sent is not done: the app may still refuse an expired token. The worker never sends this one again,
-    // so a skip the app has not confirmed is neither called failed nor offered again: dj-digger knows.
-    skipWaiting = token;
-    setTimeout(() => {
-      if (skipWaiting !== token) return;
-      skipWaiting = "";
-      say(t("skip_unconfirmed"));
-    }, 2000);
+  const answer = await ask({ op: "skip-track", token });
+  if (answer === false) { // refused, so never sent: an explicit retry may follow, past the worker's 700 ms guard
+    say(t("skip_failed"));
+    setTimeout(() => { if (skipSent === token) { skipSent = ""; render(state); } }, 800);
     return;
   }
-  say(t("skip_failed"));
-  setTimeout(() => { if (skipSent === token) { skipSent = ""; render(state); } }, 800); // past the worker's 700 ms guard
+  // Sent is not done: the app may still refuse an expired token. A lost reply may have been sent too. The worker
+  // never sends a token twice, so a skip the app has not confirmed is neither called failed nor offered again.
+  if (answer !== true) return void say(t("skip_unconfirmed"));
+  if (state?.skipToken !== token) return void say(t("skipped")); // the app moved on before the reply came
+  skipWaiting = token;
+  setTimeout(() => {
+    if (skipWaiting !== token) return;
+    skipWaiting = "";
+    say(t("skip_unconfirmed"));
+  }, 2000);
 });
 $("gatesOpen").addEventListener("click", () => ask({ op: "gates", choice: "open" }));
 $("gatesSkip").addEventListener("click", () => ask({ op: "gates", choice: "skip" }));

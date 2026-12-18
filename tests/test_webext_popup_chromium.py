@@ -582,3 +582,120 @@ def test_the_real_toolbar_panel_fits_a_short_screen(extension, cards):
     assert box["scroll"] <= box["inner"][1] + 1 and box["inner"][0] == 320, box  # no scroll bar; 1 px of rounding
     assert box["cancel"] <= box["inner"][1], box
     assert browser.requests == []
+
+
+def test_skip_track_names_the_queue_position_the_press_began_on_in_real_chromium(extension):
+    """Real pointer and key events against the app's queue moving on: a press begun on one position never
+    skips another (released after the move, a held Space, Enter held past the worker's 700 ms guard, the
+    second click of a double click), while a new press, Enter or an assistive click on the new position does.
+    A refusal re-arms for an explicit retry; a lost reply may have been sent, so it is never offered again;
+    a reply that arrives after the queue moved reports the skip, not a timeout. The panel's skip-track
+    messages are recorded and answered here (true, false, lost or late), so only the panel is under test."""
+    browser, worker, identifier = extension
+    en = messages("en")
+    stub = """globalThis.djdSkips = []; globalThis.djdReply = () => Promise.resolve(true);
+      const djdSend = chrome.runtime.sendMessage.bind(chrome.runtime);
+      chrome.runtime.sendMessage = (m) => m?.op === "skip-track" ? (djdSkips.push(m.token), djdReply(m)) : djdSend(m);"""
+    base = dict(PLAYER, colors=["#b8286a", "#3a5fd6", "#ff2fa8", "#1e9bff"], dark=True, needs=0, jobs=None)
+    tokens = iter(f"{n:032x}" for n in range(1, 99))
+    def store():
+        token = next(tokens)
+        browser.evaluate(worker, f"djdTestSet({{djdPlayer: {json.dumps(dict(base, skipToken=token, at=time.time()))}}}).then(() => true)")
+        browser.wait(page, f"!document.getElementById('skipTrack').hidden && !document.getElementById('skipTrack').hasAttribute('aria-disabled')"
+                           f" && document.getElementById('skipTrack').dataset.token !== {json.dumps(token)} && (document.getElementById('skipTrack').dataset.token = {json.dumps(token)})",
+                     f"position {token} never showed")
+        return token
+    def mouse(kind, count=1):
+        box = browser.evaluate(page, "(({x, y, width, height}) => [x + width / 2, y + height / 2])(document.getElementById('skipTrack').getBoundingClientRect())")
+        browser.command("Input.dispatchMouseEvent", page, type=kind, x=box[0], y=box[1], button="left", clickCount=count)
+    def keys(name, code, text, kinds, repeat=False):
+        for kind in kinds:
+            browser.command("Input.dispatchKeyEvent", page, type=kind, key=name, code=code, windowsVirtualKeyCode=32 if text == " " else 13,
+                            autoRepeat=repeat, **({"text": text} if kind == "char" else {}))
+    sent = lambda: browser.evaluate(page, "djdSkips.splice(0)")  # noqa: E731  the messages since the last look
+    notice = lambda: browser.evaluate(page, "document.getElementById('notice').textContent")  # noqa: E731
+    target, page = open_page(browser, f"chrome-extension://{identifier}/popup.html", "en", True, 320, 600, stub)
+    got = {}
+    try:
+        browser.command("Page.bringToFront", page)
+        a = store()
+        mouse("mousePressed")
+        b = store()
+        mouse("mouseReleased")
+        time.sleep(.3)
+        got["pointer released after the move"] = sent()
+        browser.evaluate(page, "(document.getElementById('skipTrack').focus(), true)")
+        keys(" ", "Space", " ", ("rawKeyDown", "char"))
+        keys(" ", "Space", " ", ("rawKeyDown", "char"), repeat=True)
+        c = store()
+        keys(" ", "Space", " ", ("rawKeyDown", "char"), repeat=True)
+        keys(" ", "Space", " ", ("keyUp",))
+        time.sleep(.3)
+        got["space held across the move"] = sent()
+        keys("Enter", "Enter", "\r", ("rawKeyDown", "char"))
+        time.sleep(.3)
+        d = store()
+        for _ in range(9):  # held past the worker's 700 ms guard
+            keys("Enter", "Enter", "\r", ("rawKeyDown", "char"), repeat=True)
+            time.sleep(.1)
+        keys("Enter", "Enter", "\r", ("keyUp",))
+        time.sleep(.3)
+        got["enter held across the move"] = sent()
+        e = store()
+        mouse("mousePressed")
+        mouse("mouseReleased")
+        time.sleep(.3)
+        f = store()
+        mouse("mousePressed", 2)
+        mouse("mouseReleased", 2)
+        time.sleep(.3)
+        got["double click across the move"] = sent()
+        mouse("mousePressed")
+        mouse("mouseReleased")
+        g = store()
+        keys("Enter", "Enter", "\r", ("rawKeyDown", "char", "keyUp"))
+        h = store()
+        browser.evaluate(page, "(document.getElementById('skipTrack').click(), true)")  # an assistive click: no press
+        time.sleep(.3)
+        got["new presses on the new positions"] = sent()
+        browser.evaluate(page, "(djdReply = () => Promise.resolve(false), true)")
+        i = store()
+        mouse("mousePressed")
+        mouse("mouseReleased")
+        browser.wait(page, "!document.getElementById('skipTrack').hasAttribute('aria-disabled')", "a refused skip never re-armed")
+        refused = notice()
+        mouse("mousePressed")
+        mouse("mouseReleased")
+        time.sleep(.3)
+        got["refused, then retried"] = [sent(), refused]
+        browser.evaluate(page, "(djdReply = () => Promise.reject(new Error('the reply was lost')), true)")
+        j = store()
+        mouse("mousePressed")
+        mouse("mouseReleased")
+        time.sleep(1.2)  # past the 800 ms a refusal waits
+        mouse("mousePressed")
+        mouse("mouseReleased")
+        time.sleep(.3)
+        got["reply lost"] = [sent(), notice(), browser.evaluate(page, "document.getElementById('skipTrack').getAttribute('aria-disabled')")]
+        browser.evaluate(page, "(djdReply = () => new Promise((r) => { globalThis.djdLate = r; }), true)")
+        k = store()
+        mouse("mousePressed")
+        mouse("mouseReleased")
+        browser.wait(page, "typeof djdLate === 'function'", "the late skip was never asked")
+        store()
+        browser.evaluate(page, "(djdLate(true), true)")
+        time.sleep(2.4)  # past the 2 s a sent skip waits for the app
+        got["reply after the move"] = [sent(), notice()]
+    finally:
+        browser.command("Target.closeTarget", targetId=target)
+    assert got == {
+        "pointer released after the move": [],
+        "space held across the move": [],
+        "enter held across the move": [c],
+        "double click across the move": [e],
+        "new presses on the new positions": [f, g, h],
+        "refused, then retried": [[i, i], en["skip_failed"]["message"]],
+        "reply lost": [[j], en["skip_unconfirmed"]["message"], "true"],
+        "reply after the move": [[k], en["skipped"]["message"]],
+    }, (a, b, d)
+    assert browser.requests == []
