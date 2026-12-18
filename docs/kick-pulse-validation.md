@@ -259,3 +259,27 @@ with no frame gap over 28 ms.
 
 The feedback gathered on v3 before this (always lit, dark on the kick, skipped
 kicks, no rhythm) was given on a window that saw only 0 and 1.
+
+## Opening attacks and close repeats (2026-12-18)
+
+Ran `python scripts/evaluate_kicks.py /path/to/IDMT.zip` locally against the
+[Fraunhofer IDMT-SMT-Drums V2 archive](https://zenodo.org/records/7544164).
+The 95 MIX loops span 1,438.28 s and contain 2,174 annotated kick onsets.
+The evaluator feeds 50 ms blocks, selects peaks ≥0.5 at least 60 ms apart
+and matches each to the nearest unused onset within ±50 ms.
+
+| Detector | Hits | Extra | Missed | Precision | Recall | Mean absolute error |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Before bass suppression (3c64ec4) | 2035 | 23 | 139 | 98.88% | 93.61% | 10.40 ms |
+| Before this change (6a98def) | 1994 | 32 | 180 | 98.42% | 91.72% | 9.78 ms |
+| Opening context, mean-based learning and close repeats | 2054 | 17 | 120 | 99.18% | 94.48% | 9.78 ms |
+
+Counting unmatched peaks 50–150 ms after an annotated onset (excluding
+50 ms) gave 11, 7 and 7 respectively. Processing took 10.61 s before this
+change and 10.43 s after it in single local runs. These loops informed the
+fix, so scores describe this material only.
+
+In the 145 BPM sixteenth-note test with plain, driven and punch kicks,
+each mix retained 32 hits and zero extra peaks, including the first 150 ms.
+A rapid low kick can still be suppressed if the track has yet to teach its
+fingerprint or a louder note masks the match.

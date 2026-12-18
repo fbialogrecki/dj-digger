@@ -365,10 +365,10 @@ after the jump. The queue lives and dies with its generator.
 
 `beats.py` turns that decoded PCM, before volume scaling, into a kick level of
 0-1 every 10 ms (`KickEnergy`), one per track. The light follows this
-continuous level rather than yes/no kick decisions, so a missed decision can
-never stop it. `KickEnergy.feed(chunk, start)` takes contiguous stereo s16 PCM;
-the first call after `seeked()` sets the track time of its first frame. Every
-10 ms it takes a 512-point Hann-windowed FFT of the stereo PCM averaged down to
+continuous level. `KickEnergy.feed(chunk, start)` takes contiguous stereo s16
+PCM. The first call after `seeked()` sets the first frame's track time.
+Only at time zero, five silent hops precede the opening attack so levels
+start near 0 ms. Every 10 ms it takes a 512-point Hann FFT after averaging to
 11.025 kHz (46 ms window), combining channel powers without cancelling opposite
 stereo phases, and keeps 21-215 Hz (ten bins). Each bin's magnitude is compared
 with its median over the surrounding ±12 hops: what holds there (a sustained
@@ -384,8 +384,8 @@ above it counts. The level of a hop is then built in five steps:
     computed at import, ramped from 0.45 to 0.8. `GENERIC` averages five
     synthetic kicks (plain, 808, clicky, driven, deep). `HIGH_ATTACK` retains
     the one with the highest mean centroid over its first two hops so short
-    kicks remain visible. Generic similarity uses this better match throughout
-    onset detection and learning as well.
+    kicks remain visible. This better match also identifies substantial
+    onsets. Only the mean fingerprint qualifies candidates for the learning pool.
   - after that, the track's kick, ramped from 0.6 to 0.85.
 - **Loudness:** the weighted energy is compared with the loudest of the last
   few seconds (3 s decay). It is never compared with less than 35 % of the
@@ -396,11 +396,11 @@ above it counts. The level of a hop is then built in five steps:
   cosine similarity of the raw spectra rises from 0.970 to 0.995, using the
   closer match of hop +1 with hops −3 and +5. This discounts both ends of a
   stationary note. For closely spaced onsets, a second multiplier uses the
-  larger of two linear ramps, 110–200 ms since the previous substantial
-  kick-like onset and 97–113 Hz for the mean residual
-  centroid at +10 and +20 ms. A substantial onset has generic similarity ≥0.45 and peak band
-  energy over eight hops ≥30 % of the fast reference and ≥0.05. The
-  multiplier expires 80 ms after the last substantial onset.
+  maximum of three linear ramps, 110–200 ms since the previous substantial
+  kick-like onset, 97–113 Hz for the mean residual centroid at +10 and +20 ms,
+  and 0.92–1 similarity to the learned kick (zero until learned). Substantial
+  onsets need generic similarity ≥0.45 and peak band energy over eight hops
+  ≥30 % of the fast reference and ≥0.05. It expires 80 ms after the last such onset.
 - **Curve:** a 10 % knee, then linear, so a low hit shows in proportion to its
   share of the kick's weighted energy.
 
@@ -412,12 +412,12 @@ beyond the device position.
 The track's kick is learned from onsets:
 - An onset is the largest summed rise of the log residual within ±3 hops, at
   least 2.6, from the 13th hop of an analysis on. Only onsets with a
-  spacing/attack multiplier of at least 0.8 can teach or refine the kick.
-- Onsets whose generic similarity is at least 0.6 join a pool of the last
+  spacing/attack/similarity multiplier of at least 0.8 can teach or refine the kick.
+- Onsets whose similarity to `GENERIC` is at least 0.6 join a pool of the last
   16. Once five of them match each other at 0.92 or more, their mean becomes
   the track's kick, but only if it drops in pitch: the band's centroid over the
   first two hops at least 10 Hz above that of hops 4-6. A falling bass can pass this pitch test,
-  which is why the spacing and attack checks also apply.
+  which is why spacing and attack also matter before learning.
 - An onset at 0.9 or more refines it (a 10 % moving mean). After 4 s without an
   onset at 0.85 or more, a newly formed group may replace it, so a track that
   changes its kick follows within a few bars.
