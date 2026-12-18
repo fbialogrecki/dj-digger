@@ -146,6 +146,7 @@ class Backend(ProviderImports, StoreSearch):
         self.playlist_sync_lock = asyncio.Lock()
         self.mark_lock = asyncio.Lock()
         self.player_lock = asyncio.Lock()
+        self.ticker_wake = asyncio.Event()
         self.waveform_lock = asyncio.Lock()
         self.waveform_cancel = threading.Event()
         # Seeks arriving faster than the decoder can honor them collapse into the latest.
@@ -2622,6 +2623,7 @@ class Backend(ProviderImports, StoreSearch):
         return True
 
     def confirm_start(self):
+        self.ticker_wake.set()
         # Distinguish even consecutive starts in the same millisecond.
         self.started_at = max(self.started_at + 1, time.time_ns() // 1_000_000)
 
@@ -3208,6 +3210,8 @@ class Backend(ProviderImports, StoreSearch):
                 p = self.services.player
                 if not p.loaded:
                     break
+                # A start after this snapshot (including automatic next) must interrupt idle polling.
+                self.ticker_wake.clear()
                 snapshot = self.publish_audio()
                 if snapshot['playing']:
                     # Kick levels come from decoded audio before the device takes it,
@@ -3235,7 +3239,11 @@ class Backend(ProviderImports, StoreSearch):
                 if not self.play_loading:
                     await self.dispatch('step', {'direction': 1})
                 self.publish_media()
-            await asyncio.sleep(.025 if snapshot['playing'] else .5)
+            if snapshot['playing']:
+                await asyncio.sleep(.025)
+            elif not self.closing:
+                with suppress(TimeoutError):
+                    await asyncio.wait_for(self.ticker_wake.wait(), .5)
 
     def step_target(self, direction):
         if self.play_queue:
@@ -4009,6 +4017,7 @@ class Backend(ProviderImports, StoreSearch):
         self.refresh_cancel.set()
         self.folder_cancel.set()
         self.closing = True
+        self.ticker_wake.set()
         self.publish_media()
         self.volumes.close()
         if self.update_timer:

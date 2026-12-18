@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-04 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->4643<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->4646<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -53,7 +53,7 @@ text is never promoted into the map.
 | 2 | Product purpose and execution modes | 163–218 |
 | 2.1 | ↳ Problem and product boundary | 165–185 |
 | 2.2 | ↳ Execution modes | 186–218 |
-| 3 | User-visible capabilities | 219–1904 |
+| 3 | User-visible capabilities | 219–1907 |
 | 3.1 | ↳ Track collection | 221–253 |
 | 3.2 | ↳ Link classification and exports | 254–274 |
 | 3.3 | ↳ Track statuses | 275–304 |
@@ -61,60 +61,60 @@ text is never promoted into the map.
 | 3.5 | ↳ Downloads and local-file matching | 521–700 |
 | 3.6 | ↳ Store purchase assistance | 701–868 |
 | 3.7 | ↳ Local library, analysis and audio export | 869–1175 |
-| 3.8 | ↳ Qt Quick desktop | 1176–1904 |
-| 4 | System context and data flow | 1905–1951 |
-| 4.1 | ↳ Context diagram | 1907–1933 |
-| 4.2 | ↳ Collection-to-library flow | 1934–1951 |
-| 5 | Repository layout and component ownership | 1952–2046 |
-| 5.1 | ↳ Entry, orchestration, and models | 1954–1965 |
-| 5.2 | ↳ Network and external-system adapters | 1966–1999 |
-| 5.3 | ↳ Persistence, local media, and UI | 2000–2046 |
-| 6 | Runtime architecture and environments | 2047–2286 |
-| 6.1 | ↳ Runtime and dependencies | 2049–2077 |
-| 6.2 | ↳ Concurrency and lifecycle | 2078–2233 |
-| 6.3 | ↳ Local paths and environment variables | 2234–2286 |
-| 7 | Data model and persistence | 2287–2517 |
-| 7.1 | ↳ Domain objects and identity | 2289–2326 |
-| 7.2 | ↳ SQLite schema and invariants | 2327–2413 |
-| 7.3 | ↳ Crate persistence and deletion | 2414–2446 |
-| 7.4 | ↳ Configuration and credential stores | 2447–2517 |
-| 8 | Public interfaces and contracts | 2518–2680 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2520–2585 |
-| 8.2 | ↳ JSON and CSV summary input | 2586–2665 |
-| 8.3 | ↳ URL-opening contract | 2666–2680 |
-| 9 | Authentication and authorization | 2681–2774 |
-| 9.1 | ↳ SoundCloud authentication | 2683–2726 |
-| 9.2 | ↳ Gate action consent | 2727–2757 |
-| 9.3 | ↳ YouTube desktop authorization | 2758–2774 |
-| 10 | External integrations | 2775–3750 |
-| 10.1 | ↳ SoundCloud API and media | 2777–2853 |
-| 10.2 | ↳ Link hubs and download gates | 2854–3066 |
-| 10.2 · block | ↳ ↳ Hypeddit | 2868–2981 |
-| 10.2 · block | ↳ ↳ ToneDen | 2983–3047 |
-| 10.2 · block | ↳ ↳ Other resolvers | 3049–3058 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 3060–3066 |
-| 10.3 | ↳ Browsers and clipboard | 3067–3607 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3608–3709 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 3710–3750 |
-| 11 | Security requirements and threat model | 3751–4031 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3753–3771 |
-| 11.2 | ↳ Secret and personal-data handling | 3772–3790 |
-| 11.3 | ↳ File and mutation safety | 3791–3818 |
-| 11.4 | ↳ Browser-extension trust boundary | 3819–4031 |
-| 12 | Privacy, lifecycle, and retention | 4032–4165 |
-| 12.1 | ↳ Data stored locally | 4034–4092 |
-| 12.2 | ↳ Data sent to third parties | 4093–4142 |
-| 12.3 | ↳ User-controlled deletion | 4143–4165 |
-| 13 | Failure behavior and current limitations | 4166–4360 |
-| 13.1 | ↳ Error isolation and reporting | 4168–4195 |
-| 13.2 | ↳ Confirmed limitations | 4196–4360 |
-| 14 | Verification, CI, and release | 4361–4604 |
-| 14.1 | ↳ Offline and live test suites | 4363–4444 |
-| 14.2 | ↳ Continuous integration and publishing | 4445–4587 |
-| 14.3 | ↳ Specification-map verification | 4588–4604 |
-| 15 | References | 4605–4643 |
-| 15.1 | ↳ Primary implementation evidence | 4607–4628 |
-| 15.2 | ↳ User and historical documentation | 4629–4643 |
+| 3.8 | ↳ Qt Quick desktop | 1176–1907 |
+| 4 | System context and data flow | 1908–1954 |
+| 4.1 | ↳ Context diagram | 1910–1936 |
+| 4.2 | ↳ Collection-to-library flow | 1937–1954 |
+| 5 | Repository layout and component ownership | 1955–2049 |
+| 5.1 | ↳ Entry, orchestration, and models | 1957–1968 |
+| 5.2 | ↳ Network and external-system adapters | 1969–2002 |
+| 5.3 | ↳ Persistence, local media, and UI | 2003–2049 |
+| 6 | Runtime architecture and environments | 2050–2289 |
+| 6.1 | ↳ Runtime and dependencies | 2052–2080 |
+| 6.2 | ↳ Concurrency and lifecycle | 2081–2236 |
+| 6.3 | ↳ Local paths and environment variables | 2237–2289 |
+| 7 | Data model and persistence | 2290–2520 |
+| 7.1 | ↳ Domain objects and identity | 2292–2329 |
+| 7.2 | ↳ SQLite schema and invariants | 2330–2416 |
+| 7.3 | ↳ Crate persistence and deletion | 2417–2449 |
+| 7.4 | ↳ Configuration and credential stores | 2450–2520 |
+| 8 | Public interfaces and contracts | 2521–2683 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2523–2588 |
+| 8.2 | ↳ JSON and CSV summary input | 2589–2668 |
+| 8.3 | ↳ URL-opening contract | 2669–2683 |
+| 9 | Authentication and authorization | 2684–2777 |
+| 9.1 | ↳ SoundCloud authentication | 2686–2729 |
+| 9.2 | ↳ Gate action consent | 2730–2760 |
+| 9.3 | ↳ YouTube desktop authorization | 2761–2777 |
+| 10 | External integrations | 2778–3753 |
+| 10.1 | ↳ SoundCloud API and media | 2780–2856 |
+| 10.2 | ↳ Link hubs and download gates | 2857–3069 |
+| 10.2 · block | ↳ ↳ Hypeddit | 2871–2984 |
+| 10.2 · block | ↳ ↳ ToneDen | 2986–3050 |
+| 10.2 · block | ↳ ↳ Other resolvers | 3052–3061 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 3063–3069 |
+| 10.3 | ↳ Browsers and clipboard | 3070–3610 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3611–3712 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 3713–3753 |
+| 11 | Security requirements and threat model | 3754–4034 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3756–3774 |
+| 11.2 | ↳ Secret and personal-data handling | 3775–3793 |
+| 11.3 | ↳ File and mutation safety | 3794–3821 |
+| 11.4 | ↳ Browser-extension trust boundary | 3822–4034 |
+| 12 | Privacy, lifecycle, and retention | 4035–4168 |
+| 12.1 | ↳ Data stored locally | 4037–4095 |
+| 12.2 | ↳ Data sent to third parties | 4096–4145 |
+| 12.3 | ↳ User-controlled deletion | 4146–4168 |
+| 13 | Failure behavior and current limitations | 4169–4363 |
+| 13.1 | ↳ Error isolation and reporting | 4171–4198 |
+| 13.2 | ↳ Confirmed limitations | 4199–4363 |
+| 14 | Verification, CI, and release | 4364–4607 |
+| 14.1 | ↳ Offline and live test suites | 4366–4447 |
+| 14.2 | ↳ Continuous integration and publishing | 4448–4590 |
+| 14.3 | ↳ Specification-map verification | 4591–4607 |
+| 15 | References | 4608–4646 |
+| 15.1 | ↳ Primary implementation evidence | 4610–4631 |
+| 15.2 | ↳ User and historical documentation | 4632–4646 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -1185,7 +1185,10 @@ level curve in `waveform.py`. Desktop bars share one vertical gradient from the
 first to the second resting colour of the colour pair chosen in Preferences → Colours,
 bottom to top of the panel; the unplayed layer
 draws it with reduced opacity (0.38 dark theme, 0.45 light theme), and a 2 px
-playhead in the foreground colour is placed at subpixel precision. While a track plays, a 25 ms backend tick sends a
+playhead in the foreground colour is placed at subpixel precision.
+When a loaded track is paused or has ended, the backend checks playback every
+500 ms. A confirmed start, including resume or automatic advance, wakes the
+ticker immediately, as does shutdown. While a track plays, a 25 ms backend tick sends a
 small audio snapshot and, when it differs from the last one sent, a `kicks` event (key, start, step, levels) containing the
 kick levels around the device position, including those decoded but not yet heard. The snapshot carries `heard`, the
 track time reaching the speaker (`Player.heard()`), `at`, the epoch time it was taken, and `seeks`, how many seeks
