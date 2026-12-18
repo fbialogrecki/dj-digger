@@ -5,13 +5,16 @@ keyboard drives every dialog. Range and notation changes must reach the visible 
 track without analyzing again or touching the audio files.
 """
 import json
+import threading
 import wave
 from pathlib import Path
 
 import pytest
-from PySide6.QtCore import Qt
 
-from tests import test_gui_preferences as preferences
+pytest.importorskip('PySide6')
+from PySide6.QtCore import Qt  # noqa: E402
+
+from tests import test_gui_preferences as preferences  # noqa: E402
 
 app, ui, minimum = preferences.app, preferences.ui, preferences.minimum  # shared fixtures
 
@@ -54,9 +57,10 @@ def library(ui, tmp_path, monkeypatch):
     state.db.save_crate(record.to_json())
     state.set_many([(track.key, GOT)], record.scope, files={track.key: files[0]})
     # The engine is replaced; the desktop flow around it (job, report, message, refresh) is real.
-    analyzed, jobs = [], []
+    analyzed, jobs, gate = [], [], threading.Event()
+    gate.set()  # a test clears it to hold the job open
     monkeypatch.setattr('dj_digger.media.binary', lambda name: name)
-    monkeypatch.setattr('dj_digger.analysis.analyze_track', lambda db, track, cancel: {'bpm': 64, 'key': 'Am'})
+    monkeypatch.setattr('dj_digger.analysis.analyze_track', lambda db, track, cancel: gate.wait(10) and {'bpm': 64, 'key': 'Am'})
     monkeypatch.setattr(backend.local, 'register', lambda path, cancel=None: analyzed.append(path) or path)
     original = backend.job
 
@@ -64,7 +68,7 @@ def library(ui, tmp_path, monkeypatch):
         jobs.append(name)
         return await original(name, work, *args, **kwargs)
     monkeypatch.setattr(backend, 'job', job)
-    ui.analyzed, ui.jobs, ui.files, ui.record, ui.reports = analyzed, jobs, files, record, []
+    ui.analyzed, ui.jobs, ui.files, ui.record, ui.reports, ui.gate = analyzed, jobs, files, record, [], gate
     ui.bridge.notice.connect(lambda text, level: text.startswith('Analysis:') and ui.reports.append(text))
     return ui
 
@@ -89,10 +93,10 @@ def cells(ui, row=0):
 
 
 def ask(ui):
-    """B, the Analyze BPM / key shortcut, from the track list."""
+    """J, the Analyze BPM / key shortcut, from the track list."""
     seen = len(ui.questions)
     ui.qml('table.forceActiveFocus()')
-    ui.key(Qt.Key_B)
+    ui.key(Qt.Key_J)
     assert ui.wait(lambda: len(ui.questions) > seen and ui.qml('dialog.opened')), 'no analysis settings'
     ui.settle()
     return ui.questions[-1]
@@ -165,12 +169,21 @@ def test_submit_reapplies_range_and_notation_and_preferences_ask_again(library, 
     assert (ui.item('nowPlayingBpm').property('text'), ui.qml('keyChip.text')) == ('64 BPM', '8A')
     before = stamp(*ui.files)
     ask(ui)
+    asked = len(ui.questions)
     retype(ui, '110')
     ui.tab_to('keyNotation')
     ui.choose('classic')
     ui.tab_to('dont_ask')
     ui.key(Qt.Key_Space)
+    ui.key(Qt.Key_J)  # the shortcut does not queue a second dialog over this one
+    assert ui.qml('dialog.opened') and len(ui.questions) == asked
+    ui.gate.clear()
     ui.press_ok()
+    # Applied before the job ends: the change needs no new analysis.
+    assert ui.wait(lambda: ui.qml('desktop.busy') and cells(ui) == ['128', 'Am'])
+    assert ui.wait(lambda: ui.item('nowPlayingBpm').property('text') == '128 BPM' and ui.qml('keyChip.text') == 'Am')
+    assert ui.reports == []
+    ui.gate.set()
     assert finished(ui, 1) and ui.analyzed == [ui.files[0]]
     saved = json.loads(ui.config.read_text())
     assert (saved['analysis_bpm_min'], saved['analysis_bpm_max'], saved['ask_before_analysis']) == (110, 200, False)
@@ -182,7 +195,7 @@ def test_submit_reapplies_range_and_notation_and_preferences_ask_again(library, 
     seen = len(ui.questions)
     assert ui.qml('analyzeAction.enabled')
     ui.qml('table.forceActiveFocus()')
-    ui.key(Qt.Key_B)
+    ui.key(Qt.Key_J)
     assert finished(ui, 2) and len(ui.analyzed) == 2 and len(ui.questions) == seen
     # Preferences hold the same settings; going back needs no analysis and no file read.
     monkeypatch.setattr(ui.bridge.backend.local, 'register', lambda *a, **kw: pytest.fail('a file was read'))
@@ -254,7 +267,16 @@ def test_selection_and_sidebar_folder_both_ask_first(library):
     assert ui.focus() == 'field-analysis_bpm_min'
     ui.key(Qt.Key_Return)
     assert finished(ui, 2) and len(ui.analyzed) == 4
-    assert ui.jobs == ['Analyzing audio'] * 2
+    # Shift+J: the open folder, the same dialog naming it.
+    seen = len(ui.questions)
+    ui.qml('table.forceActiveFocus()')
+    ui.key(Qt.Key_J, Qt.ShiftModifier)
+    assert ui.wait(lambda: len(ui.questions) > seen and ui.qml('dialog.opened'))
+    ui.settle()
+    assert {f['name']: f['value'] for f in ui.questions[-1]['fields']}['folder'] == str(folder)
+    ui.key(Qt.Key_Return)
+    assert finished(ui, 3) and len(ui.analyzed) == 6
+    assert ui.jobs == ['Analyzing audio'] * 3
 
 
 def test_the_key_is_listed_and_long_translations_fit_a_small_window(library):
@@ -262,7 +284,8 @@ def test_the_key_is_listed_and_long_translations_fit_a_small_window(library):
 
     from dj_digger.gui.bridge import LANGUAGES
     ui = library
-    assert '  B\tAnalyze BPM / key' in ui.qml('shortcutList()')
+    listed = ui.qml('shortcutList()')
+    assert '  J\tAnalyze BPM / key' in listed and '  Shift+J\tAnalyze folder' in listed
     for code in LANGUAGES:
         translator = QTranslator()
         assert translator.load(f'dj_digger/gui/translations/{code}.qm')

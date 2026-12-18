@@ -865,14 +865,14 @@ Convert, Analyze BPM/key, Analyze folder, Play, Remove, Select and Edit BPM/key,
 omitted when space is limited. The store legend and shop commands are hidden in
 this context; SoundCloud views restore them. Stop appears during an operation.
 
-Analyze BPM/key (toolbar, track context menu or `B`) analyzes the selected local files,
-including playlist tracks with a linked file. The sidebar folder menu's Analyze folder covers
-all immediate audio files in that folder, ignoring selection, filters and
+Analyze BPM/key (toolbar, track context menu or `J`) analyzes the selected local files,
+including playlist tracks with a linked file. Analyze folder (the sidebar folder menu, or `Shift+J` for the open
+folder) covers all immediate audio files in that folder, ignoring selection, filters and
 pagination; it does not recurse into subfolders. Before either starts, while
 `ask_before_analysis` is on, the desktop asks for the analysis settings: Lowest BPM and Highest BPM
 (seeded from the saved range), Key notation (Camelot or classic, seeded from the table's notation),
 Don't ask again, and, for a folder, its path; Analyze starts the job and Cancel or Escape starts and
-saves nothing. Values are accepted with a dot or comma; a bound that is empty, not a positive finite
+saves nothing. A bound that is empty, not a positive finite
 number, or a highest not above the lowest reopens the dialog with a translated message and the focus in
 that field. An accepted dialog saves only changed bounds and `ask_before_analysis: false` when ticked,
 reapplies changed bounds at once through `refresh_analysis_values()` and sends a changed notation to the

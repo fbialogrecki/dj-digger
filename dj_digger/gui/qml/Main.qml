@@ -561,7 +561,7 @@ ApplicationWindow {
         }
         section(qsTr("Selected tracks"), [openAction, downloadAction, ownedAction, skipAction, resetAction, resetGlobalAction,
                                           assignFileAction, detachFileAction, analyzeAction, editAction, cartAction, removeAction])
-        section(qsTr("Other"), [deletePlaylistAction, searchAction, hideAction, exportLinksAction])
+        section(qsTr("Other"), [analyzeFolderAction, deletePlaylistAction, searchAction, hideAction, exportLinksAction])
         lines.push("\n" + qsTr("Track list"))
         lines.push("  Enter\t" + qsTr("Play the selected track"), "  Delete\t" + qsTr("Remove from playlist"),
                    "  Esc\t" + qsTr("Clear selection, then search, then filters"), "  Ctrl+C\t" + qsTr("Copy artist and title"),
@@ -734,7 +734,8 @@ ApplicationWindow {
              property string tip: qsTr("Link the audio file you have, so the track plays, analyzes and exports from here") }
     Action { id: detachFileAction; text: qsTr("Detach file…"); shortcut: "Shift+F"; enabled: root.selectionSources && desktop.model.selectionKinds.assigned > 0; onTriggered: desktop.detachFile()
              property string tip: qsTr("Unlinks the file; it stays on your disk") }
-    Action { id: analyzeAction; text: qsTr("Analyze BPM / key"); shortcut: "B"; enabled: root.hasSelection && !desktop.busy && root.selectionAnalyzable; onTriggered: desktop.action("analyze") }
+    Action { id: analyzeAction; text: qsTr("Analyze BPM / key"); shortcut: "J"; enabled: root.hasSelection && !desktop.busy && root.selectionAnalyzable; onTriggered: desktop.action("analyze") }
+    Action { id: analyzeFolderAction; text: qsTr("Analyze folder"); shortcut: "Shift+J"; enabled: root.folderView && !desktop.busy; onTriggered: desktop.action("analyze_folder") }
     Action { id: editAction; text: qsTr("Edit BPM / key…"); shortcut: "E"; enabled: desktop.model.counts.selected === 1 && root.selectionLocal; onTriggered: desktop.action("edit") }
     Action { id: cartAction; text: qsTr("Add to store carts…"); shortcut: "C"; enabled: root.hasSelection && !desktop.busy && root.selectionRemote; onTriggered: desktop.action("cart") }
     // One job for the selection: download what has a download, else add it to the store carts (Ctrl+A selects all).

@@ -1536,16 +1536,17 @@ class Backend(ProviderImports, StoreSearch):
 
     async def action_analyze(self, values):
         tracks = [r.track for r in self.targets(values) if r.track.local_path]
-        if self.folder_request:
-            await self.volumes.guard(self.folder_request)
+        request = self.folder_request
+        if request:
+            await self.volumes.guard(request)
         paths = tuple(Path(t.local_path) for t in tracks)
-        await self.analyze_paths(paths, notation=values.get('keyNotation', ''))
+        await self.analyze_paths(paths, request=request, notation=values.get('keyNotation', ''))
 
     async def analysis_preflight(self, notation, folder=None):
         """The tempo range, key notation and whether to ask, before any analysis; Cancel starts and saves nothing."""
         config = self.services.config
         if not config.ask_before_analysis:
-            return
+            return False
         notation = notation if notation in dict(KEY_NOTATIONS) else 'camelot'
 
         def validate(answer):
@@ -1567,11 +1568,14 @@ class Backend(ProviderImports, StoreSearch):
             self.refresh_analysis_values()
         if chosen != notation:
             self.send('presentation', {'keyNotation': chosen})
+        return True
 
-    async def analyze_paths(self, paths=(), *, folder=None, access=None, notation=''):
+    async def analyze_paths(self, paths=(), *, folder=None, access=None, request=None, notation=''):
+        """``request`` was guarded by the caller; it is guarded again when the settings dialog was open in between."""
         from ..analysis import analyze_track
         from ..analysis_report import AnalysisReport
-        await self.analysis_preflight(notation, folder)
+        if await self.analysis_preflight(notation, folder) and request:
+            access = await self.volumes.guard(request)
         async def work(handle):
             selected = paths
             if folder is not None:
@@ -1624,7 +1628,7 @@ class Backend(ProviderImports, StoreSearch):
             changed = {name: str(answer[name]).strip() for name in seeded if str(answer[name]).strip() != seeded[name]}
             if changed.get('bpm'):
                 try:
-                    bpm = float(changed['bpm'].replace(',', '.'))
+                    bpm = float(changed['bpm'])
                 except ValueError:
                     bpm = math.nan
                 if not math.isfinite(bpm) or not 0 < bpm <= 999:
@@ -3233,7 +3237,7 @@ class Backend(ProviderImports, StoreSearch):
             return
         request = values if values.get('path') else self.folder_request or {'path': str(folder)}
         access = await self.volumes.guard(request)
-        await self.analyze_paths(folder=folder, access=access, notation=values.get('keyNotation', ''))
+        await self.analyze_paths(folder=folder, access=access, request=request, notation=values.get('keyNotation', ''))
 
     async def action_delete_files(self, values):
         if self.folder is None:
@@ -4209,7 +4213,7 @@ def bpm_bounds(answer):
     bounds = []
     for name in ('analysis_bpm_min', 'analysis_bpm_max'):
         try:
-            value = float(str(answer.get(name, '')).strip().replace(',', '.'))
+            value = float(str(answer.get(name, '')).strip())
         except ValueError:
             value = math.nan
         if not (math.isfinite(value) and value > 0):
