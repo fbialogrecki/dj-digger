@@ -15,7 +15,7 @@ from test_cart_versions import shop as release_shop
 
 from dj_digger.automation_errors import AutomationError
 from dj_digger.cart_models import CartBatchOutcome, CartPlan
-from dj_digger.gate_models import GateAuthenticationRequired, GateGone, GateSocialActionsDisabled
+from dj_digger.gate_models import GateAuthenticationRequired, GateGone, GateSocialActionsDisabled, mark_gate_write
 from dj_digger.gates import browser
 from dj_digger.gates.providers import _post_unlock
 from dj_digger.models import NEW, Cancelled, LinkRecord
@@ -57,6 +57,30 @@ def run_gates(services, run, client):
             run.seal_gates()
             services.operations.finish(handle)
     return items
+
+
+def test_published_gate_file_survives_missing_library_record_with_its_hold(tmp_path, monkeypatch, caplog):
+    holds = tmp_path / "holds.sqlite3"
+    selected = row(1, gate=GATE, store=True)
+    path = tmp_path / "published.wav"
+
+    def publish(*args, **kwargs):
+        mark_gate_write(GATE)
+        path.write_bytes(b"audio")
+        return path
+
+    def fail_record(*args):
+        raise OSError("library unavailable")
+
+    with services_at(tmp_path) as app:
+        monkeypatch.setattr(app.downloads.state, "set_local_file", fail_record)
+        run = new_run([selected], tmp_path, ledger=AcquireLedger(holds))
+        assert run_gates(app, run, lambda _: SimpleNamespace(download_track=publish))
+        event = run.dispositions["1"].download
+        assert (event.kind, event.path) == ("unrecorded", path)
+        assert path.read_bytes() == b"audio" and str(path) not in caplog.text
+        assert run.handoff_urls() == ((), 0) and replayable(run) == ()
+        assert not new_run([selected], tmp_path, ledger=AcquireLedger(holds)).download_items()
 
 
 @pytest.mark.parametrize("error", [Cancelled, OSError])

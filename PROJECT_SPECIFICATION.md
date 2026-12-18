@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-18 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->5030<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->5032<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -96,25 +96,25 @@ text is never promoted into the map.
 | 10.3 | ↳ Browsers and clipboard | 3299–3939 |
 | 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3940–4045 |
 | 10.5 | ↳ YouTube and YouTube Music playlist service | 4046–4090 |
-| 11 | Security requirements and threat model | 4091–4371 |
+| 11 | Security requirements and threat model | 4091–4373 |
 | 11.1 | ↳ Untrusted URLs and SSRF boundary | 4093–4111 |
 | 11.2 | ↳ Secret and personal-data handling | 4112–4130 |
-| 11.3 | ↳ File and mutation safety | 4131–4158 |
-| 11.4 | ↳ Browser-extension trust boundary | 4159–4371 |
-| 12 | Privacy, lifecycle, and retention | 4372–4527 |
-| 12.1 | ↳ Data stored locally | 4374–4433 |
-| 12.2 | ↳ Data sent to third parties | 4434–4496 |
-| 12.3 | ↳ User-controlled deletion | 4497–4527 |
-| 13 | Failure behavior and current limitations | 4528–4722 |
-| 13.1 | ↳ Error isolation and reporting | 4530–4557 |
-| 13.2 | ↳ Confirmed limitations | 4558–4722 |
-| 14 | Verification, CI, and release | 4723–4979 |
-| 14.1 | ↳ Offline and live test suites | 4725–4819 |
-| 14.2 | ↳ Continuous integration and publishing | 4820–4962 |
-| 14.3 | ↳ Specification-map verification | 4963–4979 |
-| 15 | References | 4980–5030 |
-| 15.1 | ↳ Primary implementation evidence | 4982–5012 |
-| 15.2 | ↳ User and historical documentation | 5013–5030 |
+| 11.3 | ↳ File and mutation safety | 4131–4160 |
+| 11.4 | ↳ Browser-extension trust boundary | 4161–4373 |
+| 12 | Privacy, lifecycle, and retention | 4374–4529 |
+| 12.1 | ↳ Data stored locally | 4376–4435 |
+| 12.2 | ↳ Data sent to third parties | 4436–4498 |
+| 12.3 | ↳ User-controlled deletion | 4499–4529 |
+| 13 | Failure behavior and current limitations | 4530–4724 |
+| 13.1 | ↳ Error isolation and reporting | 4532–4559 |
+| 13.2 | ↳ Confirmed limitations | 4560–4724 |
+| 14 | Verification, CI, and release | 4725–4981 |
+| 14.1 | ↳ Offline and live test suites | 4727–4821 |
+| 14.2 | ↳ Continuous integration and publishing | 4822–4964 |
+| 14.3 | ↳ Specification-map verification | 4965–4981 |
+| 15 | References | 4982–5032 |
+| 15.1 | ↳ Primary implementation evidence | 4984–5014 |
+| 15.2 | ↳ User and historical documentation | 5015–5032 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -4143,6 +4143,8 @@ partial files are removed on failure or cancellation. HTTP, browser and local
 copies share the name lock and check cancellation at final publication. Finished
 files are retained even when the subsequent library write fails;
 `PublishedFileUnrecorded` carries the published path and is never a transfer retry.
+Combined acquisition preserves this `unrecorded` event and its path even after
+a gate write, retaining the gate hold and omitting the path from the outcome log.
 Downloads have no filesystem/SQLite transaction or recovery journal; local replacement uses the journal in §3.7.
 Renaming a local file from the table (§3.7) stays in its folder, refuses links, changed and loaded files, and never
 replaces an existing file except on disks without hard links, where a file created between the check and the rename

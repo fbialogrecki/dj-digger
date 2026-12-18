@@ -429,7 +429,7 @@ class DownloadWorkflow:
             return track, url, "cancelled", None, changed
         except Exception as exc:
             if self.acquire:
-                if gate_models.gate_write_possible.get():
+                if gate_models.gate_write_possible.get() and not isinstance(exc, PublishedFileUnrecorded):
                     exc = gate_models.GateEffectUnknown(str(exc))
                 elif isinstance(exc, gate_models.GateGone) and not (
                     url and (links_module.store_for_url(url) == "gate" or can_resolve(url))
