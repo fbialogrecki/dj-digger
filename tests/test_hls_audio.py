@@ -150,3 +150,25 @@ def test_the_length_is_known_once_every_segment_arrived():
     source._thread.join(2)
     assert source.length == 6
     source.close()
+
+
+def test_audio_probe_decodes_hls_map_and_segments_instead_of_manifest(monkeypatch):
+    from stream_probe import check_audio
+
+    from dj_digger import media
+    from dj_digger.services.playback import Stream
+
+    session = Session(b'#EXTM3U\n#EXT-X-MAP:URI="init.mp4"\npart.m4s\n#EXT-X-ENDLIST\n')
+    session.responses[BASE + "init.mp4"] = Response(b"init")
+    session.responses[BASE + "part.m4s"] = Response(b"data")
+    seeks = []
+
+    def pcm_blocks(path, *, feed, seek, **kwargs):
+        assert b"".join(feed) == b"initdata"
+        seeks.append(seek)
+        yield b"\x01\x00" * 2
+
+    monkeypatch.setattr(media, "pcm_blocks", pcm_blocks)
+    check_audio(session, Stream(BASE + "track.m3u8", protocol="hls", duration=40))
+    assert seeks == [0, 30, 5]
+    assert all(session.responses[url].closed for url in session.calls)

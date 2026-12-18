@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-04 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->4513<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->4517<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -108,13 +108,13 @@ text is never promoted into the map.
 | 13 | Failure behavior and current limitations | 4040–4234 |
 | 13.1 | ↳ Error isolation and reporting | 4042–4069 |
 | 13.2 | ↳ Confirmed limitations | 4070–4234 |
-| 14 | Verification, CI, and release | 4235–4474 |
-| 14.1 | ↳ Offline and live test suites | 4237–4314 |
-| 14.2 | ↳ Continuous integration and publishing | 4315–4457 |
-| 14.3 | ↳ Specification-map verification | 4458–4474 |
-| 15 | References | 4475–4513 |
-| 15.1 | ↳ Primary implementation evidence | 4477–4498 |
-| 15.2 | ↳ User and historical documentation | 4499–4513 |
+| 14 | Verification, CI, and release | 4235–4478 |
+| 14.1 | ↳ Offline and live test suites | 4237–4318 |
+| 14.2 | ↳ Continuous integration and publishing | 4319–4461 |
+| 14.3 | ↳ Specification-map verification | 4462–4478 |
+| 15 | References | 4479–4517 |
+| 15.1 | ↳ Primary implementation evidence | 4481–4502 |
+| 15.2 | ↳ User and historical documentation | 4503–4517 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -4260,7 +4260,11 @@ uv run --extra dev pytest -m hypeddit_live
 ```
 
 The live SoundCloud suite checks client-ID discovery, long collection,
-50-ID hydration, media availability, and socket decoding. Store-live tests read
+50-ID hydration, and non-silent decoding and seeking with the selected
+progressive MP3, HLS MP3 or HLS fragmented MP4 AAC stream. Separate checks
+report missing progressive delivery or missing MP3 HLS on the reference track
+even if another format plays. The MP3 HLS check also decodes and seeks.
+Store-live tests read
 public Bandcamp/Beatport pages without logging in or changing a cart, through the
 connected browser extension: they skip without it and need the desktop closed,
 because they start their own extension listener.
