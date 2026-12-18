@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-04 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.5.2 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->4262<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->4263<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -53,68 +53,68 @@ text is never promoted into the map.
 | 2 | Product purpose and execution modes | 163–218 |
 | 2.1 | ↳ Problem and product boundary | 165–185 |
 | 2.2 | ↳ Execution modes | 186–218 |
-| 3 | User-visible capabilities | 219–1699 |
+| 3 | User-visible capabilities | 219–1700 |
 | 3.1 | ↳ Track collection | 221–253 |
 | 3.2 | ↳ Link classification and exports | 254–275 |
 | 3.3 | ↳ Track statuses | 276–305 |
 | 3.4 | ↳ Audio preview | 306–515 |
-| 3.5 | ↳ Downloads and local-file matching | 516–687 |
-| 3.6 | ↳ Store purchase assistance | 688–827 |
-| 3.7 | ↳ Local library, analysis and audio export | 828–1076 |
-| 3.8 | ↳ Qt Quick desktop | 1077–1699 |
-| 4 | System context and data flow | 1700–1746 |
-| 4.1 | ↳ Context diagram | 1702–1728 |
-| 4.2 | ↳ Collection-to-library flow | 1729–1746 |
-| 5 | Repository layout and component ownership | 1747–1840 |
-| 5.1 | ↳ Entry, orchestration, and models | 1749–1760 |
-| 5.2 | ↳ Network and external-system adapters | 1761–1793 |
-| 5.3 | ↳ Persistence, local media, and UI | 1794–1840 |
-| 6 | Runtime architecture and environments | 1841–2065 |
-| 6.1 | ↳ Runtime and dependencies | 1843–1871 |
-| 6.2 | ↳ Concurrency and lifecycle | 1872–2012 |
-| 6.3 | ↳ Local paths and environment variables | 2013–2065 |
-| 7 | Data model and persistence | 2066–2279 |
-| 7.1 | ↳ Domain objects and identity | 2068–2100 |
-| 7.2 | ↳ SQLite schema and invariants | 2101–2179 |
-| 7.3 | ↳ Crate persistence and deletion | 2180–2212 |
-| 7.4 | ↳ Configuration and credential stores | 2213–2279 |
-| 8 | Public interfaces and contracts | 2280–2407 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2282–2347 |
-| 8.2 | ↳ JSON and CSV summary input | 2348–2392 |
-| 8.3 | ↳ URL-opening contract | 2393–2407 |
-| 9 | Authentication and authorization | 2408–2501 |
-| 9.1 | ↳ SoundCloud authentication | 2410–2453 |
-| 9.2 | ↳ Gate action consent | 2454–2484 |
-| 9.3 | ↳ YouTube desktop authorization | 2485–2501 |
-| 10 | External integrations | 2502–3397 |
-| 10.1 | ↳ SoundCloud API and media | 2504–2572 |
-| 10.2 | ↳ Link hubs and download gates | 2573–2785 |
-| 10.2 · block | ↳ ↳ Hypeddit | 2587–2700 |
-| 10.2 · block | ↳ ↳ ToneDen | 2702–2766 |
-| 10.2 · block | ↳ ↳ Other resolvers | 2768–2777 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 2779–2785 |
-| 10.3 | ↳ Browsers and clipboard | 2786–3263 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3264–3356 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 3357–3397 |
-| 11 | Security requirements and threat model | 3398–3677 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3400–3418 |
-| 11.2 | ↳ Secret and personal-data handling | 3419–3437 |
-| 11.3 | ↳ File and mutation safety | 3438–3465 |
-| 11.4 | ↳ Browser-extension trust boundary | 3466–3677 |
-| 12 | Privacy, lifecycle, and retention | 3678–3801 |
-| 12.1 | ↳ Data stored locally | 3680–3738 |
-| 12.2 | ↳ Data sent to third parties | 3739–3782 |
-| 12.3 | ↳ User-controlled deletion | 3783–3801 |
-| 13 | Failure behavior and current limitations | 3802–3996 |
-| 13.1 | ↳ Error isolation and reporting | 3804–3831 |
-| 13.2 | ↳ Confirmed limitations | 3832–3996 |
-| 14 | Verification, CI, and release | 3997–4223 |
-| 14.1 | ↳ Offline and live test suites | 3999–4063 |
-| 14.2 | ↳ Continuous integration and publishing | 4064–4206 |
-| 14.3 | ↳ Specification-map verification | 4207–4223 |
-| 15 | References | 4224–4262 |
-| 15.1 | ↳ Primary implementation evidence | 4226–4247 |
-| 15.2 | ↳ User and historical documentation | 4248–4262 |
+| 3.5 | ↳ Downloads and local-file matching | 516–688 |
+| 3.6 | ↳ Store purchase assistance | 689–828 |
+| 3.7 | ↳ Local library, analysis and audio export | 829–1077 |
+| 3.8 | ↳ Qt Quick desktop | 1078–1700 |
+| 4 | System context and data flow | 1701–1747 |
+| 4.1 | ↳ Context diagram | 1703–1729 |
+| 4.2 | ↳ Collection-to-library flow | 1730–1747 |
+| 5 | Repository layout and component ownership | 1748–1841 |
+| 5.1 | ↳ Entry, orchestration, and models | 1750–1761 |
+| 5.2 | ↳ Network and external-system adapters | 1762–1794 |
+| 5.3 | ↳ Persistence, local media, and UI | 1795–1841 |
+| 6 | Runtime architecture and environments | 1842–2066 |
+| 6.1 | ↳ Runtime and dependencies | 1844–1872 |
+| 6.2 | ↳ Concurrency and lifecycle | 1873–2013 |
+| 6.3 | ↳ Local paths and environment variables | 2014–2066 |
+| 7 | Data model and persistence | 2067–2280 |
+| 7.1 | ↳ Domain objects and identity | 2069–2101 |
+| 7.2 | ↳ SQLite schema and invariants | 2102–2180 |
+| 7.3 | ↳ Crate persistence and deletion | 2181–2213 |
+| 7.4 | ↳ Configuration and credential stores | 2214–2280 |
+| 8 | Public interfaces and contracts | 2281–2408 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2283–2348 |
+| 8.2 | ↳ JSON and CSV summary input | 2349–2393 |
+| 8.3 | ↳ URL-opening contract | 2394–2408 |
+| 9 | Authentication and authorization | 2409–2502 |
+| 9.1 | ↳ SoundCloud authentication | 2411–2454 |
+| 9.2 | ↳ Gate action consent | 2455–2485 |
+| 9.3 | ↳ YouTube desktop authorization | 2486–2502 |
+| 10 | External integrations | 2503–3398 |
+| 10.1 | ↳ SoundCloud API and media | 2505–2573 |
+| 10.2 | ↳ Link hubs and download gates | 2574–2786 |
+| 10.2 · block | ↳ ↳ Hypeddit | 2588–2701 |
+| 10.2 · block | ↳ ↳ ToneDen | 2703–2767 |
+| 10.2 · block | ↳ ↳ Other resolvers | 2769–2778 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 2780–2786 |
+| 10.3 | ↳ Browsers and clipboard | 2787–3264 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3265–3357 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 3358–3398 |
+| 11 | Security requirements and threat model | 3399–3678 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3401–3419 |
+| 11.2 | ↳ Secret and personal-data handling | 3420–3438 |
+| 11.3 | ↳ File and mutation safety | 3439–3466 |
+| 11.4 | ↳ Browser-extension trust boundary | 3467–3678 |
+| 12 | Privacy, lifecycle, and retention | 3679–3802 |
+| 12.1 | ↳ Data stored locally | 3681–3739 |
+| 12.2 | ↳ Data sent to third parties | 3740–3783 |
+| 12.3 | ↳ User-controlled deletion | 3784–3802 |
+| 13 | Failure behavior and current limitations | 3803–3997 |
+| 13.1 | ↳ Error isolation and reporting | 3805–3832 |
+| 13.2 | ↳ Confirmed limitations | 3833–3997 |
+| 14 | Verification, CI, and release | 3998–4224 |
+| 14.1 | ↳ Offline and live test suites | 4000–4064 |
+| 14.2 | ↳ Continuous integration and publishing | 4065–4207 |
+| 14.3 | ↳ Specification-map verification | 4208–4224 |
+| 15 | References | 4225–4263 |
+| 15.1 | ↳ Primary implementation evidence | 4227–4248 |
+| 15.2 | ↳ User and historical documentation | 4249–4263 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -669,9 +669,10 @@ reading or populating the automatic scan index. Selection totals count each
 stable track key once. Native media and previously linked tracks count as
 matched without a filename search and keep their original files and provenance.
 Only unique confident matches qualify for new links. Title-only or multiple
-matches count as ambiguous. Conflicting normalized artist/title pairs for
+matches count as ambiguous. Conflicting normalized artist, title or version values for
 one selected key also make any proposed file match ambiguous, regardless
-of occurrence order. The `ownedMatches` event reports matched,
+of occurrence order. The same file suggested for distinct explicit mixes
+remains ambiguous even across different track keys. The `ownedMatches` event reports matched,
 ambiguous and missing counts and a single-use token bound to the view.
 `discard_owned` drops the proposal. `apply_owned` rechecks file signatures,
 probes and registers the matched media and marks all unchanged selected

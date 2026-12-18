@@ -180,3 +180,16 @@ def test_scan_owned_conflicting_csv_occurrences_are_one_ambiguous_decision(db, t
     result = service.scan_owned(tracks, tmp_path, threading.Event())
     assert (result.matched, result.ambiguous, result.missing) == (1, 1, 0)
     assert set(result.files) == {"tidal:2"}
+
+
+@pytest.mark.parametrize("second_id, ambiguous", [(1, 1), (2, 2)])
+def test_scan_owned_conflicting_csv_versions_do_not_confirm_a_shared_title(db, tmp_path, second_id, ambiguous):
+    from dj_digger.services.library import LibraryService
+
+    path = tmp_path / "playlist.csv"
+    path.write_text(f"Title,Artist,Version,ID\nOrbit,DJ,Radio Edit,1\nOrbit,DJ,Extended Mix,{second_id}\n")
+    tracks = import_playlist_csv(db, path, "tidal").active_tracks
+    (tmp_path / "DJ - Orbit.wav").write_bytes(b"fixture")
+    result = LibraryService(TrackState(db.path)).scan_owned(tracks, tmp_path, threading.Event())
+    assert (result.matched, result.ambiguous, result.missing) == (0, ambiguous, 0)
+    assert not result.files

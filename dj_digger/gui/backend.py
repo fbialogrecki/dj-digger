@@ -970,8 +970,8 @@ class Backend(ProviderImports, StoreSearch):
             self.undo.append(decisions)
             self.send_statuses((item.key for item in decisions), self.changed_files(decisions))
 
-    def owned_tracks(self, values, *, include_media=False):
-        return {r.track.key: r.track for r in self.targets(values) if include_media or not r.track.local_id}
+    def owned_tracks(self, values):
+        return {r.track.key: r.track for r in self.targets(values) if not r.track.local_id}
 
     def owned_crate(self):
         if self.record:
