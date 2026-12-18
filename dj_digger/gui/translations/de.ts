@@ -3676,6 +3676,10 @@
       <source>Drop one CSV or JSON file: a playlist export or a DJ Digger link summary.</source>
       <translation>Lege eine CSV- oder JSON-Datei ab: einen Playlist-Export oder eine DJ-Digger-Linkübersicht.</translation>
     </message>
+    <message>
+      <source>Only a file on this computer can be imported. Drop one CSV or JSON file from a local folder.</source>
+      <translation>Importiert werden nur Dateien auf diesem Computer. Lege eine CSV- oder JSON-Datei aus einem lokalen Ordner ab.</translation>
+    </message>
   </context>
   <context>
     <name>TrackModel</name>

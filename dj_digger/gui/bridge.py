@@ -1004,12 +1004,25 @@ class Bridge(QObject):
     def dropFiles(self, urls):
         """A CSV or JSON file dropped on the window: a summary opens as one, a playlist export asks for its service."""
         from PySide6.QtCore import QUrl
-        files = [url if isinstance(url, QUrl) else QUrl(str(url)) for url in urls]
-        files = [url.toLocalFile() for url in files if url.isLocalFile()]
-        if len(files) != 1 or Path(files[0]).suffix.lower() not in ('.csv', '.json'):
+
+        from .provider_imports import PlaylistCsvError, csv_path
+        # Check the URI as dropped: toLocalFile() and QUrl's tolerant parsing drop a host, query or fragment.
+        dropped = [url.toEncoded().data().decode('ascii') if isinstance(url, QUrl) else str(url) for url in urls]
+        if len(dropped) != 1:
             self._notify(self.tr('Drop one CSV or JSON file: a playlist export or a DJ Digger link summary.'), 'error')
             return False
-        self.backend.submit('import_summary' if files[0].lower().endswith('.json') else 'import_csv', {'path': files[0]})
+        try:
+            if not dropped[0][:5].lower() == 'file:':
+                raise PlaylistCsvError('file')  # dropped text or a web link is never read as a path
+            path = csv_path(dropped[0])
+        except PlaylistCsvError:
+            self._notify(self.tr('Only a file on this computer can be imported. Drop one CSV or JSON file from a local folder.'),
+                         'error')
+            return False
+        if path.suffix.lower() not in ('.csv', '.json'):
+            self._notify(self.tr('Drop one CSV or JSON file: a playlist export or a DJ Digger link summary.'), 'error')
+            return False
+        self.backend.submit('import_summary' if path.suffix.lower() == '.json' else 'import_csv', {'path': str(path)})
         return True
 
     @Slot()

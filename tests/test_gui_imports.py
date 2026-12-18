@@ -528,8 +528,19 @@ def test_dropped_files_choose_their_import(ui, tmp_path):
     assert ui.calls('import_summary') == [dict(path=str(summary))]
     assert not ui.bridge.dropFiles([QUrl.fromLocalFile(str(other)).toString()])
     assert not ui.bridge.dropFiles([QUrl.fromLocalFile(str(csv)).toString(), QUrl.fromLocalFile(str(summary)).toString()])
-    assert not ui.bridge.dropFiles(['https://open.spotify.com/playlist/abc'])
     assert ui.notices[-1] == ('Drop one CSV or JSON file: a playlist export or a DJ Digger link summary.', 'error')
+    # Only one local file URI, checked as dropped: text, web links, hosts, queries and fragments are refused.
+    named = tmp_path / 'Set #1 100% ść.csv'
+    assert ui.bridge.dropFiles([QUrl.fromLocalFile(str(named))])
+    assert ui.calls('import_csv') == [dict(path=str(named))]
+    for dropped in (['https://open.spotify.com/playlist/abc.csv'], [str(csv)], ['/etc/passwd.json'],
+                    [QUrl('file://server/share/list.json')], [QUrl('file:///tmp/a.csv?x=.csv')],
+                    [QUrl('file:///tmp/a.csv#.csv')], [QUrl.fromLocalFile(str(csv)).toString() + '%00.csv']):
+        assert not ui.bridge.dropFiles(dropped), dropped
+        assert ui.notices[-1] == ('Only a file on this computer can be imported. Drop one CSV or JSON file from a local '
+                                  'folder.', 'error')
+    assert ui.calls('import_csv') == [dict(path=str(named))] and ui.calls('import_summary') == [dict(path=str(summary))]
+    ui.bridge.backend.calls.clear()
     # A real drop on the track area reaches the window's drop target.
     mime = QMimeData()
     mime.setUrls([QUrl.fromLocalFile(str(csv))])
@@ -568,6 +579,7 @@ def test_every_import_sentence_is_translated(code):
             'Import Spotify playlist', 'Import TIDAL playlist', 'Import playlist from CSV file',
             'This file is a DJ Digger link summary. Open it with Import saved summary.',
             'Drop one CSV or JSON file: a playlist export or a DJ Digger link summary.',
+            'Only a file on this computer can be imported. Drop one CSV or JSON file from a local folder.',
             "The file's tracks replace this playlist's tracks, in the file's order. Your statuses, linked files, removed tracks "
             "and the playlist's name stay."]
     from dj_digger.services.playlist_csv import PlaylistCsvError
