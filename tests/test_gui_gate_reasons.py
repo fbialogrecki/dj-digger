@@ -82,6 +82,39 @@ def test_unknown_reasons_stay_as_they_came():
     assert leaky.startswith('see https://x.example/cb') and 'SECRET123' not in leaky
 
 
+SENTINEL = 'placeholderForOfflineCheck'
+
+
+@pytest.mark.parametrize('value', ['demo-' + SENTINEL + '@example.invalid',
+                                   'https://example.invalid/path?access_token=' + SENTINEL,
+                                   'Authorization: Bearer ' + SENTINEL])
+@pytest.mark.parametrize('pattern', ["the gate's {} step did not clear", 'the {} step did not clear', '{}'])
+def test_a_page_value_crosses_the_bridge_without_a_credential(value, pattern):
+    import json
+
+    from dj_digger.gui.backend import lines_field
+    reason = gate_reason(pattern.format(value))
+    field = lines_field('gates', '', [['{0}: {1}', 'Example {0}', reason]])
+    assert SENTINEL not in json.dumps(field), field
+    if pattern != '{}':  # still the catalog template, in the window's language, around the redacted value
+        tr = translator_for('pl')
+        template = pattern.replace('{}', '{0}')
+        assert reason[0] == template
+        assert line_text(field['lines'][0], tr) == tr('{0}: {1}').format('Example {0}', tr(template).format(reason[1]))
+
+
+def test_page_values_keep_their_braces_and_program_words_stay_whole():
+    tr = translator_for('pl')
+    reason = gate_reason("the gate's Follow {0} token=SECRET step did not clear")
+    assert reason == ["the gate's {0} step did not clear", 'Follow {0} token=<redacted>']
+    assert line_text(reason, tr) == tr("the gate's {0} step did not clear").format('Follow {0} token=<redacted>')
+    for said in ('the Spotify step did not clear', 'the Apple Music step did not clear',
+                 'accounts.spotify.com wants you to sign in or to allow Hypeddit'):
+        assert line_text(gate_reason(said)) == said
+    # A title over several lines is no template value and is cleaned as a whole.
+    assert gate_reason("the gate's Follow\ntoken=SECRET step did not clear") == "the gate's Follow token=<redacted> step did not clear"
+
+
 def test_gates_need_you_sends_reasons_the_bridge_translates(app, backend, tmp_path):
     from PySide6.QtQml import QQmlApplicationEngine
 

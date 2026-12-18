@@ -4262,7 +4262,8 @@ def cart_reason(reason):
 
 
 # Why a gate waits for a person, as gates/browser.py says it word for word, in the person's language.
-# Captured values (a host, a site, a step) are never looked up. Any other text is shown as it came.
+# Captured values (a host, a site, a step) are never looked up and carry no credential. Any other text is
+# shown as it came, without credentials.
 GATE_REASONS = frozenset({
     'the gate wants a CAPTCHA solved', 'the gate wants a provider login (Connect)',
     'the gate wants an email address and the profile has none', 'the gate wants a name and the profile has none',
@@ -4295,7 +4296,7 @@ def gate_reason(reason):
         return [reason]
     for pattern, template in GATE_TEMPLATES:
         if match := pattern.fullmatch(reason):
-            values = list(match.groups())
+            values = [log_safe_text(value) for value in match.groups()]  # a step title is the page's own text
             if match.groupdict().get('where') == 'the provider':  # the driver's word for a page without a host
                 values[0] = [values[0]]
             return [template, *values]

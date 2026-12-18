@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-18 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->4903<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->4905<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -86,35 +86,35 @@ text is never promoted into the map.
 | 9.1 | ↳ SoundCloud authentication | 2823–2866 |
 | 9.2 | ↳ Gate action consent | 2867–2897 |
 | 9.3 | ↳ YouTube desktop authorization | 2898–2914 |
-| 10 | External integrations | 2915–3976 |
+| 10 | External integrations | 2915–3978 |
 | 10.1 | ↳ SoundCloud API and media | 2917–3036 |
-| 10.2 | ↳ Link hubs and download gates | 3037–3253 |
-| 10.2 · block | ↳ ↳ Hypeddit | 3051–3168 |
-| 10.2 · block | ↳ ↳ ToneDen | 3170–3234 |
-| 10.2 · block | ↳ ↳ Other resolvers | 3236–3245 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 3247–3253 |
-| 10.3 | ↳ Browsers and clipboard | 3254–3829 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3830–3931 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 3932–3976 |
-| 11 | Security requirements and threat model | 3977–4257 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3979–3997 |
-| 11.2 | ↳ Secret and personal-data handling | 3998–4016 |
-| 11.3 | ↳ File and mutation safety | 4017–4044 |
-| 11.4 | ↳ Browser-extension trust boundary | 4045–4257 |
-| 12 | Privacy, lifecycle, and retention | 4258–4409 |
-| 12.1 | ↳ Data stored locally | 4260–4319 |
-| 12.2 | ↳ Data sent to third parties | 4320–4382 |
-| 12.3 | ↳ User-controlled deletion | 4383–4409 |
-| 13 | Failure behavior and current limitations | 4410–4604 |
-| 13.1 | ↳ Error isolation and reporting | 4412–4439 |
-| 13.2 | ↳ Confirmed limitations | 4440–4604 |
-| 14 | Verification, CI, and release | 4605–4852 |
-| 14.1 | ↳ Offline and live test suites | 4607–4692 |
-| 14.2 | ↳ Continuous integration and publishing | 4693–4835 |
-| 14.3 | ↳ Specification-map verification | 4836–4852 |
-| 15 | References | 4853–4903 |
-| 15.1 | ↳ Primary implementation evidence | 4855–4885 |
-| 15.2 | ↳ User and historical documentation | 4886–4903 |
+| 10.2 | ↳ Link hubs and download gates | 3037–3255 |
+| 10.2 · block | ↳ ↳ Hypeddit | 3051–3170 |
+| 10.2 · block | ↳ ↳ ToneDen | 3172–3236 |
+| 10.2 · block | ↳ ↳ Other resolvers | 3238–3247 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 3249–3255 |
+| 10.3 | ↳ Browsers and clipboard | 3256–3831 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3832–3933 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 3934–3978 |
+| 11 | Security requirements and threat model | 3979–4259 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3981–3999 |
+| 11.2 | ↳ Secret and personal-data handling | 4000–4018 |
+| 11.3 | ↳ File and mutation safety | 4019–4046 |
+| 11.4 | ↳ Browser-extension trust boundary | 4047–4259 |
+| 12 | Privacy, lifecycle, and retention | 4260–4411 |
+| 12.1 | ↳ Data stored locally | 4262–4321 |
+| 12.2 | ↳ Data sent to third parties | 4322–4384 |
+| 12.3 | ↳ User-controlled deletion | 4385–4411 |
+| 13 | Failure behavior and current limitations | 4412–4606 |
+| 13.1 | ↳ Error isolation and reporting | 4414–4441 |
+| 13.2 | ↳ Confirmed limitations | 4442–4606 |
+| 14 | Verification, CI, and release | 4607–4854 |
+| 14.1 | ↳ Offline and live test suites | 4609–4694 |
+| 14.2 | ↳ Continuous integration and publishing | 4695–4837 |
+| 14.3 | ↳ Specification-map verification | 4838–4854 |
+| 15 | References | 4855–4905 |
+| 15.1 | ↳ Primary implementation evidence | 4857–4887 |
+| 15.2 | ↳ User and historical documentation | 4888–4905 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -3109,8 +3109,10 @@ shown until the caller agrees: the desktop asks "Gates need you" with each row's
 reason and the buttons Open in browser / Skip these / Stop download (which cancels the whole download, which then asks nothing more). The question's rows travel as
 `lines`, and `gate_reason` in `backend.py` turns each reason the driver says word for word into a
 catalog word or template, so the bridge shows it in the window's language. A captured host, site
-or step name stays a value. The track label is a value too and is never looked up or formatted.
-Any other reason is shown as it came, with credentials redacted. Skipped rows fail as manual
+or step name stays a value, and `log_safe_text` redacts credentials in it before it reaches the
+bridge, because a step name can be the gate page's own title. The track label is a value too and
+is never looked up, formatted or redacted. Any other reason is shown as it came, with credentials
+redacted the same way. Skipped rows fail as manual
 actions with their reason (a caller without that question, such as a single-gate
 download, goes on as follows). Then the tabs of settled rows and
 every popup are closed, each deferred row's tab is reloaded in place at its gate,
