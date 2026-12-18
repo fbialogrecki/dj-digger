@@ -951,3 +951,59 @@ def test_only_shown_columns_are_measured_and_a_shown_column_fits_the_current_row
         QTest.qWait(80)
         assert qml('measuredWidths[1]') == widest(1, ['Bo']) == shown_width(1)
         assert not warnings, warnings
+
+
+# The pre-audit column width, straight from the font metrics, for checking the remembered text widths.
+MEASURED = ('(function(column) { let inset = column === 0 || column === titleColumn ? 32 : 14;'
+            ' let width = Math.max(40, fitMetrics.advanceWidth(desktop.model.headerName(column) + " ▲") + inset);'
+            ' for (let text of desktop.model.columnTexts(column)) { let needed;'
+            ' if (column === 9) { let badges = text ? text.split(", ") : []; needed = 14 + Math.max(0, badges.length - 1) * 4;'
+            ' for (let badge of badges) needed += badgeMetrics.advanceWidth(badge) + 30 }'
+            ' else if (column === 4 || column === 5) needed = chipMetrics.advanceWidth(text) + 26;'
+            ' else needed = cellMetrics.advanceWidth(text) + (column === titleColumn ? 52 : inset);'
+            ' width = Math.max(width, needed) } return Math.ceil(width) })')
+
+
+def test_remembered_text_widths_stay_exact_through_fonts_languages_views_and_odd_titles(app, tmp_path, monkeypatch):
+    from PySide6.QtTest import QTest
+    with table_window(tmp_path, monkeypatch, width=1800) as (bridge, qml, warnings):
+        def exact(step):
+            QTest.qWait(80)
+            assert json.loads(qml(f'JSON.stringify(allColumns.map(c => columnVisible(c) ? {MEASURED}(c) : 0))')) \
+                == json.loads(qml('JSON.stringify(measuredWidths)')), step
+
+        odd = ['__proto__', 'constructor', 'toString', 'hasOwnProperty', '#', '', 'W' * 40]
+        rows = [dict(named(str(i), title, odd[-1 - i]), genre=odd[i], label=odd[i], storeNames='__proto__, constructor',
+                     stores='gate, bandcamp', bpm=120 + i, camelot=f'{i + 1}A', classicKey=f'{"CDEFGAB"[i]} minor',
+                     local=True) for i, title in enumerate(odd)]
+        bridge.receive('view', dict(source='playlist', title='Set', local=False, generation=1, rows=rows))
+        exact('odd titles')
+        # Asked twice, the second answer comes from the store; a name like "__proto__" or "constructor" is no exception.
+        assert all(qml(f'textWidth(knownWidths(), "cell", cellMetrics, {json.dumps(text)})') == qml(
+            f'cellMetrics.advanceWidth({json.dumps(text)})') for text in odd + odd)
+        # A filter and its undoing measure no text again.
+        known = qml('textWidths.size')
+        bridge.table.filter('W', {})
+        exact('filter')
+        bridge.table.filter('', {})
+        exact('no filter')
+        assert qml('textWidths.size') == known
+        bridge.receive('view', dict(source='folder:/music', title='Music', local=True, generation=2, rows=rows))
+        exact('folder')
+        assert qml('textWidths.scope').startswith('folder:/music')
+        bridge.table.setKeyNotation('classic')
+        exact('classic key notation')
+        bridge.language('pl')
+        exact('Polish')
+        qml('font.pixelSize = font.pixelSize + 5')
+        exact('a larger font')
+        # Another view keeps none of the widths from this one, and a store past the view's size starts afresh.
+        bridge.receive('view', dict(source='playlist:2', title='Two', local=False, generation=3,
+                                    rows=[named('a', 'Alone', 'Solo')]))
+        exact('another view')
+        assert qml('textWidths.size') < 40
+        qml('textWidths.size = 1e9; measureColumns()')
+        assert qml('textWidths.size') < 40
+        exact('after the limit')
+        bridge.language('en')
+        assert not warnings, warnings

@@ -283,21 +283,38 @@ ApplicationWindow {
     readonly property int firstVisibleColumn: columnOrder.find(c => columnVisible(c)) ?? 0
     readonly property int lastVisibleColumn: columnOrder.slice().reverse().find(c => columnVisible(c)) ?? 0
     function columnVisible(column) { return columnAvailable(column) && hiddenColumns.indexOf(column) < 0 }
+    // Text widths measured in this view, one table per FontMetrics below, so a filter or a row update measures only
+    // texts it has not seen. A font, the screen's scale or another view starts afresh, as does growth past the view's size.
+    // Objects without a prototype, so a title like "constructor" finds nothing inherited (a Map here searches entry by entry).
+    property var textWidths: null
+    function knownWidths() {
+        let scope = desktop.view.source + "\n" + Screen.devicePixelRatio
+        let limit = allColumns.length * (desktop.model.counts.total + 1) + 1024
+        if (!textWidths || textWidths.scope !== scope || textWidths.size > limit)
+            textWidths = { scope: scope, size: 0, fit: Object.create(null), cell: Object.create(null), badge: Object.create(null), chip: Object.create(null) }
+        return textWidths
+    }
+    function textWidth(known, kind, metrics, text) {
+        let width = known[kind][text]
+        if (width === undefined) { known[kind][text] = width = metrics.advanceWidth(text); known.size++ }
+        return width
+    }
     // Width of the widest visible value (or the header) in a column, in cell pixels.
     function contentWidth(column) {
         // Header and cell text sit 7 px from both edges, past the 25 px icon slot in Status and the title.
         let inset = column === 0 || column === titleColumn ? 32 : 14
-        let width = Math.max(40, fitMetrics.advanceWidth(desktop.model.headerName(column) + " ▲") + inset)
+        let known = knownWidths()
+        let width = Math.max(40, textWidth(known, "fit", fitMetrics, desktop.model.headerName(column) + " ▲") + inset)
         for (let text of desktop.model.columnTexts(column)) {
             let needed
             if (column === 9) {
                 let badges = text ? text.split(", ") : []
                 needed = 14 + Math.max(0, badges.length - 1) * 4
-                for (let badge of badges) needed += badgeMetrics.advanceWidth(badge) + 30
+                for (let badge of badges) needed += textWidth(known, "badge", badgeMetrics, badge) + 30
             } else if (column === 4 || column === 5) {
-                needed = chipMetrics.advanceWidth(text) + 26
+                needed = textWidth(known, "chip", chipMetrics, text) + 26
             } else {
-                needed = cellMetrics.advanceWidth(text) + (column === titleColumn ? 52 : inset)
+                needed = textWidth(known, "cell", cellMetrics, text) + (column === titleColumn ? 52 : inset)
             }
             width = Math.max(width, needed)
         }
@@ -3804,10 +3821,12 @@ ApplicationWindow {
             }
         }
     }
-    FontMetrics { id: fitMetrics; font: root.font; onFontChanged: Qt.callLater(root.measureColumns) }
-    FontMetrics { id: cellMetrics; font.features: root.tabular }
-    FontMetrics { id: badgeMetrics; font.pixelSize: root.fontCaption }
-    FontMetrics { id: chipMetrics; font.pixelSize: root.fontCaption; font.bold: true; font.features: root.tabular }
+    // A new font forgets the widths measured with the old one and measures the columns again.
+    component ColumnMetrics: FontMetrics { onFontChanged: { root.textWidths = null; Qt.callLater(root.measureColumns) } }
+    ColumnMetrics { id: fitMetrics; font: root.font }
+    ColumnMetrics { id: cellMetrics; font.features: root.tabular }
+    ColumnMetrics { id: badgeMetrics; font.pixelSize: root.fontCaption }
+    ColumnMetrics { id: chipMetrics; font.pixelSize: root.fontCaption; font.bold: true; font.features: root.tabular }
     AppMenu {
         id: columnMenu
         property int column: 0
