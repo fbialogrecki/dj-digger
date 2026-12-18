@@ -33,8 +33,25 @@ def _validated(store, item):
                    version=item.version or _search_identity(item.title, "")[1])
 
 
-def _snapshot(db, tracks):
-    by_key = {t.key: t for t in tracks if not t.youtube_api}
+def _occurrences(tracks):
+    by_key = {}
+    for track in tracks:
+        if not track.youtube_api:
+            by_key.setdefault(track.key, []).append(track)
+    return by_key
+
+
+def _match(tracks, candidates, preferred="extended"):
+    # A decision applies to every row with this key, even rows without a queryable title.
+    if not candidates:
+        return "none", ()
+    matches = [match_search(track, candidates, preferred) for track in tracks]
+    if all(match == matches[0] for match in matches):
+        return matches[0]
+    return "choose", tuple(dict.fromkeys(item for _, choices in matches for item in choices))
+
+
+def _snapshot(db, by_key):
     rows = db.store_decisions(list(by_key))
     saved = {}
     for pair, (status, data, updated) in rows.items():
@@ -42,14 +59,14 @@ def _snapshot(db, tracks):
         if status in ("none", "rejected") and time.time() >= updated + NEGATIVE_TTL:
             continue
         candidates = tuple(_validated(store, Candidate(**c)) for c in data)
-        if status == "certain" and match_search(by_key[key], candidates)[0] != "certain":
+        if status == "certain" and _match(by_key[key], candidates)[0] != "certain":
             continue
         saved[pair] = Result(key, store, status, candidates, updated)
     return rows, saved
 
 
 def decisions(db, tracks):
-    return _snapshot(db, tracks)[1]
+    return _snapshot(db, _occurrences(tracks))[1]
 
 
 def apply_decisions(tracks, decisions):
@@ -105,7 +122,7 @@ def eligible(db, tracks, *, manual=False, user_supplied=False):
     return list(_targets(tracks, decisions(db, tracks), manual, user_supplied))
 
 
-def _lookup(tab, store, track, cancel, preferred, current):
+def _lookup(tab, store, track, occurrences, cancel, preferred, current):
     artist, title = search_credit(track)
     full = " ".join((artist, title, track.version)).strip()
     if not title or len(full) > 500:
@@ -120,7 +137,7 @@ def _lookup(tab, store, track, cancel, preferred, current):
             _next[store] = time.monotonic() + INTERVAL
         if items:
             break
-    status, choices = match_search(track, [_validated(store, item) for item in items], preferred)
+    status, choices = _match(occurrences, [_validated(store, item) for item in items], preferred)
     if not complete and status == "none":
         status = "unverified"
     return Result(track.key, store, status, choices)
@@ -137,7 +154,8 @@ def search(db, tracks, cancel, *, manual=False, user_supplied=False, preferred="
         if cancel.is_set():
             return []
     try:
-        rows, saved = _snapshot(db, tracks)
+        by_key = _occurrences(tracks)
+        rows, saved = _snapshot(db, by_key)
         targets = [(t, s) for t, s in _targets(tracks, saved, manual, user_supplied)
                    if (t.key, s) not in completed]
         if not targets or cancel.is_set() or (current and not current()):
@@ -147,12 +165,13 @@ def search(db, tracks, cancel, *, manual=False, user_supplied=False, preferred="
                 if cancel.is_set() or (current and not current()):
                     break
                 pair = track.key, store
+                occurrences = by_key[track.key]
                 try:
                     if store in blocked:
                         raise Blocked
                     if store not in tabs:
                         tabs[store] = session.new_page()
-                    result = _lookup(tabs[store], store, track, cancel, preferred, current)
+                    result = _lookup(tabs[store], store, track, occurrences, cancel, preferred, current)
                 except Blocked:
                     blocked.add(store)
                     result = Result(*pair, "blocked")
@@ -166,7 +185,7 @@ def search(db, tracks, cancel, *, manual=False, user_supplied=False, preferred="
                     updated = time.time()
                     if not db.save_store_decision(*pair, result.status, [asdict(c) for c in result.candidates],
                                                   updated, expected=revision, current=current):
-                        result = decisions(db, [track]).get(pair, Result(*pair, "unverified"))
+                        result = decisions(db, occurrences).get(pair, Result(*pair, "unverified"))
                         revision = result.revision
                     else:
                         revision = updated

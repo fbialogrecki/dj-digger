@@ -255,3 +255,14 @@ def test_load_checks_owner_without_aggregating_track_capabilities(backend, monke
         dispatch(worker, "load", source=record.source)
         view = wait_event(events, "view")
         assert view["refreshable"] and view["syncable"] is (owner == 7)
+
+
+def test_incomplete_duplicate_cannot_confirm_product(backend, browser, tmp_path):  # noqa: F811
+    worker, events = backend
+    add_csv(worker, tmp_path)
+    worker.rows[1].track.title = ""
+    browser.pages = [(200, BEATPORT), (200, BANDCAMP)]
+    dispatch(worker, "store_search", **wait_event(events, "storeOffer"))
+    results = wait_event(events, "storeResults")["results"]
+    assert [r["status"] for r in results] == ["choose", "choose"]
+    assert all(not row.track.store_links for row in worker.rows)

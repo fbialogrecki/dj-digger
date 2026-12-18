@@ -78,11 +78,16 @@ class StoreSearch:
         return (values.get("generation") == self.generation and self.store_current(self.store_context)
                 and values.get("source", self.store_source()) == self.store_source())
 
+    def store_tracks(self, keys):
+        tracks = [r.track for r in self.rows if r.track.key in keys and not r.track.youtube_api]
+        allowed = {t.key for t in tracks if self.store_allowed(t)}
+        return [deepcopy(t) for t in tracks if t.key in allowed]
+
     async def action_store_review(self, values):
         if not self.store_request(values):
             return self.store_results("stale")
         context = self.store_context
-        tracks = [r.track for r in self.targets(values) if self.store_allowed(r.track)]
+        tracks = self.store_tracks(set(values.get("keys", [])))
         saved = await self.io(stores.decisions, self.services.state.db, tracks)
         if self.store_current(context):
             self.store_choices.clear()
@@ -99,7 +104,7 @@ class StoreSearch:
             _, keys, manual, completed = self.store_pending
         else:
             keys, manual, completed = set(values.get("keys", [])), True, set()
-        tracks = [deepcopy(r.track) for r in self.rows if r.track.key in keys and self.store_allowed(r.track)]
+        tracks = self.store_tracks(keys)
         if not tracks:
             return self.store_results("blocked" if keys else "empty")
         db = self.services.state.db

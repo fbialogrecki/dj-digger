@@ -309,6 +309,38 @@ def test_mixed_promo_is_not_proof_in_html_or_saved_results(
     item = service.Candidate("beatport", BP, product, "Supra", mix)
     db.save_store_decision(track.key, "beatport", "certain", [asdict(item)], 1)
     browser.pages = [(200, BEATPORT.replace("Orbit", product).replace("Original Mix", mix))]
-    result = service._lookup(Tab(browser), "beatport", track, Event(), "extended", None)
+    result = service._lookup(Tab(browser), "beatport", track, [track], Event(), "extended", None)
     assert result.status != "certain"
     assert not service.decisions(db, [track])
+
+
+@pytest.mark.parametrize("change", [
+    {"title": "Orbit (Lunar Remix)"}, {"duration": 500000}, {"artist": "Different Artist"},
+    {"title": "Orbit"}, {"title": ""}, {"artist": ""},
+])
+@pytest.mark.parametrize("reverse", [False, True])
+def test_certain_requires_every_occurrence(db, browser, track, change, reverse):
+    tracks = [track, replace(track, **change)]
+    if reverse:
+        tracks.reverse()
+    pair = track.key, "beatport"
+    browser.pages = [(200, BEATPORT), (200, BANDCAMP)] * 2
+    hit = service.search(db, [track], Event())[0]
+    assert hit.status == "certain"
+    assert pair not in service.decisions(db, tracks)
+    results = service.search(db, tracks, Event(), manual=True)
+    assert len(browser.visits) == 4
+    assert results[0].status == "choose"
+    assert service.decisions(db, tracks)[pair].status == "choose"
+    service.decide(db, *pair, hit.candidates[0])
+    service.apply_decisions(tracks, service.decisions(db, tracks))
+    assert all((BP, "manual") in t.store_links for t in tracks)
+
+
+def test_two_unique_products_for_one_key_need_review(db, browser, track):
+    remix = BEATPORT.replace("Original Mix", "Lunar Remix").replace("/123", "/456")
+    browser.pages = [(200, BEATPORT.replace("</main>", remix.removeprefix("<main>"))), (200, BANDCAMP)]
+    tracks = [track, replace(track, title="Orbit (Lunar Remix)")]
+    result = service.search(db, tracks, Event())[0]
+    assert result.status == "choose"
+    assert {item.url for item in result.candidates} == {BP, BP.replace("/123", "/456")}

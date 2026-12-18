@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-04 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->4396<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->4399<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -86,7 +86,7 @@ text is never promoted into the map.
 | 9.1 | ↳ SoundCloud authentication | 2477–2520 |
 | 9.2 | ↳ Gate action consent | 2521–2551 |
 | 9.3 | ↳ YouTube desktop authorization | 2552–2568 |
-| 10 | External integrations | 2569–3520 |
+| 10 | External integrations | 2569–3523 |
 | 10.1 | ↳ SoundCloud API and media | 2571–2643 |
 | 10.2 | ↳ Link hubs and download gates | 2644–2856 |
 | 10.2 · block | ↳ ↳ Hypeddit | 2658–2771 |
@@ -94,27 +94,27 @@ text is never promoted into the map.
 | 10.2 · block | ↳ ↳ Other resolvers | 2839–2848 |
 | 10.2 · block | ↳ ↳ Network-write boundary | 2850–2856 |
 | 10.3 | ↳ Browsers and clipboard | 2857–3380 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3381–3479 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 3480–3520 |
-| 11 | Security requirements and threat model | 3521–3801 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3523–3541 |
-| 11.2 | ↳ Secret and personal-data handling | 3542–3560 |
-| 11.3 | ↳ File and mutation safety | 3561–3588 |
-| 11.4 | ↳ Browser-extension trust boundary | 3589–3801 |
-| 12 | Privacy, lifecycle, and retention | 3802–3925 |
-| 12.1 | ↳ Data stored locally | 3804–3862 |
-| 12.2 | ↳ Data sent to third parties | 3863–3906 |
-| 12.3 | ↳ User-controlled deletion | 3907–3925 |
-| 13 | Failure behavior and current limitations | 3926–4120 |
-| 13.1 | ↳ Error isolation and reporting | 3928–3955 |
-| 13.2 | ↳ Confirmed limitations | 3956–4120 |
-| 14 | Verification, CI, and release | 4121–4357 |
-| 14.1 | ↳ Offline and live test suites | 4123–4197 |
-| 14.2 | ↳ Continuous integration and publishing | 4198–4340 |
-| 14.3 | ↳ Specification-map verification | 4341–4357 |
-| 15 | References | 4358–4396 |
-| 15.1 | ↳ Primary implementation evidence | 4360–4381 |
-| 15.2 | ↳ User and historical documentation | 4382–4396 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3381–3482 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 3483–3523 |
+| 11 | Security requirements and threat model | 3524–3804 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3526–3544 |
+| 11.2 | ↳ Secret and personal-data handling | 3545–3563 |
+| 11.3 | ↳ File and mutation safety | 3564–3591 |
+| 11.4 | ↳ Browser-extension trust boundary | 3592–3804 |
+| 12 | Privacy, lifecycle, and retention | 3805–3928 |
+| 12.1 | ↳ Data stored locally | 3807–3865 |
+| 12.2 | ↳ Data sent to third parties | 3866–3909 |
+| 12.3 | ↳ User-controlled deletion | 3910–3928 |
+| 13 | Failure behavior and current limitations | 3929–4123 |
+| 13.1 | ↳ Error isolation and reporting | 3931–3958 |
+| 13.2 | ↳ Confirmed limitations | 3959–4123 |
+| 14 | Verification, CI, and release | 4124–4360 |
+| 14.1 | ↳ Offline and live test suites | 4126–4200 |
+| 14.2 | ↳ Continuous integration and publishing | 4201–4343 |
+| 14.3 | ↳ Specification-map verification | 4344–4360 |
+| 15 | References | 4361–4399 |
+| 15.1 | ↳ Primary implementation evidence | 4363–4384 |
+| 15.2 | ↳ User and historical documentation | 4385–4399 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -3398,7 +3398,10 @@ promotional tag can contain a guest or version credit and prevents certainty
 and automatic release selection. Artist and remixer punctuation must agree
 apart from equivalent artist-list separators and featuring abbreviations.
 Version placeholders such as TBD and null do not establish a version.
-These checks also apply when reloading automatic matches.
+Repeated occurrences of a track key share one search per store. Every occurrence
+must independently confirm the same unique product before an automatic match
+can apply, including when reloading saved matches. Conflicting or incomplete
+evidence leaves new candidates for manual review.
 Bare titles and similar credits can produce suggestions. Original/Extended
 preference orders suggestions, while the cart requires linked release proof.
 
