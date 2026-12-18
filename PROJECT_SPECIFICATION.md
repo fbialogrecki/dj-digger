@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-18 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->5027<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->5029<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -86,7 +86,7 @@ text is never promoted into the map.
 | 9.1 | ↳ SoundCloud authentication | 2862–2905 |
 | 9.2 | ↳ Gate action consent | 2906–2936 |
 | 9.3 | ↳ YouTube desktop authorization | 2937–2953 |
-| 10 | External integrations | 2954–4087 |
+| 10 | External integrations | 2954–4089 |
 | 10.1 | ↳ SoundCloud API and media | 2956–3079 |
 | 10.2 | ↳ Link hubs and download gates | 3080–3298 |
 | 10.2 · block | ↳ ↳ Hypeddit | 3094–3213 |
@@ -95,26 +95,26 @@ text is never promoted into the map.
 | 10.2 · block | ↳ ↳ Network-write boundary | 3292–3298 |
 | 10.3 | ↳ Browsers and clipboard | 3299–3936 |
 | 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3937–4042 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 4043–4087 |
-| 11 | Security requirements and threat model | 4088–4368 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4090–4108 |
-| 11.2 | ↳ Secret and personal-data handling | 4109–4127 |
-| 11.3 | ↳ File and mutation safety | 4128–4155 |
-| 11.4 | ↳ Browser-extension trust boundary | 4156–4368 |
-| 12 | Privacy, lifecycle, and retention | 4369–4524 |
-| 12.1 | ↳ Data stored locally | 4371–4430 |
-| 12.2 | ↳ Data sent to third parties | 4431–4493 |
-| 12.3 | ↳ User-controlled deletion | 4494–4524 |
-| 13 | Failure behavior and current limitations | 4525–4719 |
-| 13.1 | ↳ Error isolation and reporting | 4527–4554 |
-| 13.2 | ↳ Confirmed limitations | 4555–4719 |
-| 14 | Verification, CI, and release | 4720–4976 |
-| 14.1 | ↳ Offline and live test suites | 4722–4816 |
-| 14.2 | ↳ Continuous integration and publishing | 4817–4959 |
-| 14.3 | ↳ Specification-map verification | 4960–4976 |
-| 15 | References | 4977–5027 |
-| 15.1 | ↳ Primary implementation evidence | 4979–5009 |
-| 15.2 | ↳ User and historical documentation | 5010–5027 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 4043–4089 |
+| 11 | Security requirements and threat model | 4090–4370 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4092–4110 |
+| 11.2 | ↳ Secret and personal-data handling | 4111–4129 |
+| 11.3 | ↳ File and mutation safety | 4130–4157 |
+| 11.4 | ↳ Browser-extension trust boundary | 4158–4370 |
+| 12 | Privacy, lifecycle, and retention | 4371–4526 |
+| 12.1 | ↳ Data stored locally | 4373–4432 |
+| 12.2 | ↳ Data sent to third parties | 4433–4495 |
+| 12.3 | ↳ User-controlled deletion | 4496–4526 |
+| 13 | Failure behavior and current limitations | 4527–4721 |
+| 13.1 | ↳ Error isolation and reporting | 4529–4556 |
+| 13.2 | ↳ Confirmed limitations | 4557–4721 |
+| 14 | Verification, CI, and release | 4722–4978 |
+| 14.1 | ↳ Offline and live test suites | 4724–4818 |
+| 14.2 | ↳ Continuous integration and publishing | 4819–4961 |
+| 14.3 | ↳ Specification-map verification | 4962–4978 |
+| 15 | References | 4979–5029 |
+| 15.1 | ↳ Primary implementation evidence | 4981–5011 |
+| 15.2 | ↳ User and historical documentation | 5012–5029 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -1507,7 +1507,7 @@ folders with only files or hidden subfolders remain selectable leaves.
 Selecting a folder opens its tracks in the paged table, and the page range appears only for folders above one page. Root and tree rows highlight only the folder whose tracks are loaded (paths compared after normalization), so opening a playlist clears the folder highlight. It provides
 search, multi-select store filtering with per-store counts derived from the loaded view,
 status, BPM, key and genre filtering, stable-key selection, numeric sorting with a header
-arrow (a click sorts ascending, a second descending, a third returns to source order; ties fall back to artist, then title, ascending; the sort persists across restarts), resizable columns, keyboard navigation and native clipboard copying. Each column fits the pixel width of its translated header and the widest displayed value across the filtered rows, including offscreen rows, badges and space for icons. Track name takes the width the other columns leave, down to 240 px (or its own width when narrower), and elides beyond it, so Stores, Time and Label stay in view; only when the other columns alone need more than that does the table scroll horizontally. Headers sit exactly over their cells' text, past the icon slot in Status and the title, and numeric columns (BPM, Year, Time, #) align right. Dragging a divider overrides the automatic width for that field across moves and restarts. Reset column widths restores automatic sizing. Older saved arrays mixed calculated sizes with unloaded columns, so they return to automatic sizing on upgrade. Double-clicking a divider fits the column to its widest visible value or header; the divider strip does not sort. Right-clicking a header opens a column menu with Fit column to contents, Fit all columns, Reset column widths, Reset column order and a checkable entry per column; the title column cannot be hidden and BPM/key stay unavailable outside local views. Two more columns, Format (the file's extension plus its bitrate once probed, e.g. `MP3 320 kbps`) and Comment (the file's comment tag on one line), exist for local views only and are hidden by default, also for settings saved before they existed; date added, last played, rating and energy are not shown because no per-track value for them is stored. Dragging a header previews its position by moving and shading the entire column. Release commits the order and Escape restores the previous position. Delegates, widths and sorting keep their logical column, and the visual order is restored at startup. Rows are never reordered: every model reset drops the row mapping that Qt 6.11 freezes when a column moves, which otherwise aborted the app when a larger view loaded, while the column order stays.
+arrow (a click sorts ascending, a second descending, a third returns to source order; ties fall back to artist, then title, ascending; the sort persists across restarts), resizable columns, keyboard navigation and native clipboard copying. Each column fits the pixel width of its translated header and the widest displayed value across the filtered rows, including offscreen rows, badges and space for icons. Filters, sorting and a new language reuse the text widths already measured for the current rows, and any change to the rows (a new view, an update or a patch) drops them in the same call, before the window paints or runs queued work. Track name takes the width the other columns leave, down to 240 px (or its own width when narrower), and elides beyond it, so Stores, Time and Label stay in view; only when the other columns alone need more than that does the table scroll horizontally. Headers sit exactly over their cells' text, past the icon slot in Status and the title, and numeric columns (BPM, Year, Time, #) align right. Dragging a divider overrides the automatic width for that field across moves and restarts. Reset column widths restores automatic sizing. Older saved arrays mixed calculated sizes with unloaded columns, so they return to automatic sizing on upgrade. Double-clicking a divider fits the column to its widest visible value or header; the divider strip does not sort. Right-clicking a header opens a column menu with Fit column to contents, Fit all columns, Reset column widths, Reset column order and a checkable entry per column; the title column cannot be hidden and BPM/key stay unavailable outside local views. Two more columns, Format (the file's extension plus its bitrate once probed, e.g. `MP3 320 kbps`) and Comment (the file's comment tag on one line), exist for local views only and are hidden by default, also for settings saved before they existed; date added, last played, rating and energy are not shown because no per-track value for them is stored. Dragging a header previews its position by moving and shading the entire column. Release commits the order and Escape restores the previous position. Delegates, widths and sorting keep their logical column, and the visual order is restored at startup. Rows are never reordered: every model reset drops the row mapping that Qt 6.11 freezes when a column moves, which otherwise aborted the app when a larger view loaded, while the column order stays.
 Mark, undo and first playback send the changed track keys to the model. All occurrences
 share the status, including filtered rows, and unrelated download progress is preserved.
 Status cells read `New`, `Played`, `Opened`, `Owned` and `Skipped`, the decided ones after a 12 px icon in the same colour (play,
@@ -4070,7 +4070,9 @@ The worker retains access and playlist metadata only in memory until token
 expiry (at most one hour), logout or session replacement. Logout clears
 local session data even if the single Google revocation attempt fails.
 Consumers discard display copies on disconnection and call `forget` on
-playlist deletion. SQLite saves the normalized user reference, mode,
+playlist deletion. The desktop's remembered column text widths are display
+copies that last only until the table's rows change, so the view that drops
+the session's rows also drops their measured titles. SQLite saves the normalized user reference, mode,
 timestamps and user decisions, including manual names and removals. API
 membership, titles and links are excluded. The local decision key is
 `youtube:api:` plus the SHA-256 digest of the video ID. Local playlist

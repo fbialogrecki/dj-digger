@@ -58,6 +58,8 @@ class TrackModel(QAbstractTableModel):
     changed = Signal()
     storesChanged = Signal()
     columnContentsChanged = Signal()
+    # Any change to the rows themselves (a new list, an update or a patch), emitted within the call that makes it.
+    rowsChanged = Signal()
     # Track key -> new status, for rows whose status just changed.
     statusFlashed = Signal('QVariantMap')
 
@@ -190,6 +192,7 @@ class TrackModel(QAbstractTableModel):
         self.progress.clear()
         self.selected.intersection_update(r['key'] for r in rows)
         self.refilter(stores=True)
+        self.rowsChanged.emit()
         self.columnContentsChanged.emit()
 
     def update_progress(self, updates):
@@ -220,6 +223,7 @@ class TrackModel(QAbstractTableModel):
                 if row['key'] in patches:
                     self.dataChanged.emit(self.index(index, 0), self.index(index, len(COLUMNS) - 1))
             self._changed(stores)
+        self.rowsChanged.emit()
         if 0 < len(flashed) <= FLASH_LIMIT:
             self.statusFlashed.emit(flashed)
 
@@ -242,6 +246,7 @@ class TrackModel(QAbstractTableModel):
                     self.dataChanged.emit(self.index(i, 0), self.index(i, len(COLUMNS)-1))
             self._changed(stores=True)
         if changed:
+            self.rowsChanged.emit()
             self.columnContentsChanged.emit()
         if 0 < len(flashed) <= FLASH_LIMIT:
             self.statusFlashed.emit(flashed)

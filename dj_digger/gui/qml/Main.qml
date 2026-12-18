@@ -283,20 +283,20 @@ ApplicationWindow {
     readonly property int firstVisibleColumn: columnOrder.find(c => columnVisible(c)) ?? 0
     readonly property int lastVisibleColumn: columnOrder.slice().reverse().find(c => columnVisible(c)) ?? 0
     function columnVisible(column) { return columnAvailable(column) && hiddenColumns.indexOf(column) < 0 }
-    // Text widths measured in this view, one table per FontMetrics below, so a filter or a row update measures only
-    // texts it has not seen. A font, the screen's scale or another view starts afresh, as does growth past the view's size.
+    // Text widths measured for the table's current rows, one table per FontMetrics below, so a filter, a sort or another
+    // language measures only texts it has not seen. Every change to the rows drops them in the same call (onRowsChanged
+    // below), so they never hold a title the rows no longer carry, from a YouTube session or any other, and they hold
+    // no more than the rows' texts and the headers. A font or the screen's scale starts afresh too.
     // Objects without a prototype, so a title like "constructor" finds nothing inherited (a Map here searches entry by entry).
     property var textWidths: null
     function knownWidths() {
-        let scope = desktop.view.source + "\n" + Screen.devicePixelRatio
-        let limit = allColumns.length * (desktop.model.counts.total + 1) + 1024
-        if (!textWidths || textWidths.scope !== scope || textWidths.size > limit)
-            textWidths = { scope: scope, size: 0, fit: Object.create(null), cell: Object.create(null), badge: Object.create(null), chip: Object.create(null) }
+        if (!textWidths || textWidths.scale !== Screen.devicePixelRatio)
+            textWidths = { scale: Screen.devicePixelRatio, fit: Object.create(null), cell: Object.create(null), badge: Object.create(null), chip: Object.create(null) }
         return textWidths
     }
     function textWidth(known, kind, metrics, text) {
         let width = known[kind][text]
-        if (width === undefined) { known[kind][text] = width = metrics.advanceWidth(text); known.size++ }
+        if (width === undefined) known[kind][text] = width = metrics.advanceWidth(text)
         return width
     }
     // Width of the widest visible value (or the header) in a column, in cell pixels.
@@ -2986,6 +2986,7 @@ ApplicationWindow {
                     Connections {
                         target: desktop.model
                         function onColumnContentsChanged() { Qt.callLater(root.measureColumns) }
+                        function onRowsChanged() { root.textWidths = null }
                         function onModelReset() {
                             // Qt 6.11: moving a column also freezes a row mapping sized to the rows of that
                             // moment, and the next larger view aborted the app in getRowHeight. Rows are

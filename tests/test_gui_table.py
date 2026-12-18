@@ -981,29 +981,27 @@ def test_remembered_text_widths_stay_exact_through_fonts_languages_views_and_odd
         # Asked twice, the second answer comes from the store; a name like "__proto__" or "constructor" is no exception.
         assert all(qml(f'textWidth(knownWidths(), "cell", cellMetrics, {json.dumps(text)})') == qml(
             f'cellMetrics.advanceWidth({json.dumps(text)})') for text in odd + odd)
-        # A filter and its undoing measure no text again.
-        known = qml('textWidths.size')
+        # A filter and its undoing measure no text again, so the store and its texts stay the same.
+        known = qml('textWidths.kept = Object.keys(textWidths.cell).length')
         bridge.table.filter('W', {})
         exact('filter')
         bridge.table.filter('', {})
         exact('no filter')
-        assert qml('textWidths.size') == known
+        assert qml('textWidths.kept') == known == qml('Object.keys(textWidths.cell).length')
+        # The same rows sent again are new rows all the same, and the store starts afresh.
         bridge.receive('view', dict(source='folder:/music', title='Music', local=True, generation=2, rows=rows))
+        assert qml('textWidths') is None
         exact('folder')
-        assert qml('textWidths.scope').startswith('folder:/music')
         bridge.table.setKeyNotation('classic')
         exact('classic key notation')
         bridge.language('pl')
         exact('Polish')
         qml('font.pixelSize = font.pixelSize + 5')
         exact('a larger font')
-        # Another view keeps none of the widths from this one, and a store past the view's size starts afresh.
+        # Another view keeps none of the widths from this one.
         bridge.receive('view', dict(source='playlist:2', title='Two', local=False, generation=3,
                                     rows=[named('a', 'Alone', 'Solo')]))
         exact('another view')
-        assert qml('textWidths.size') < 40
-        qml('textWidths.size = 1e9; measureColumns()')
-        assert qml('textWidths.size') < 40
-        exact('after the limit')
+        assert not [text for text in odd if text and qml(f'{json.dumps(text)} in textWidths.cell')]
         bridge.language('en')
         assert not warnings, warnings
