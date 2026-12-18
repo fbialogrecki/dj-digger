@@ -3339,8 +3339,9 @@ ApplicationWindow {
                     visible: !root.hasRows && desktop.ready
                     // Nothing open yet: what to do first, as buttons, with the keys underneath.
                     readonly property bool start: !desktop.view.title
+                    // Left out when the buttons need a second row, so the block stays no taller than in one row.
                     ColorImage {
-                        visible: emptyState.start; Layout.alignment: Qt.AlignHCenter
+                        visible: emptyState.start && startButtons.columns === 3; Layout.alignment: Qt.AlignHCenter
                         Layout.preferredWidth: 40; Layout.preferredHeight: 40; sourceSize: Qt.size(40, 40)
                         source: "icons/playlist.svg"; color: root.muted
                     }
@@ -3355,11 +3356,19 @@ ApplicationWindow {
                             : desktop.view.title ? qsTr("This view has no tracks.")
                             : qsTr("Pick a playlist or folder in the sidebar, or add one.")
                     }
-                    RowLayout {
-                        visible: emptyState.start; Layout.alignment: Qt.AlignHCenter; spacing: 8
-                        AppButton { objectName: "emptyAddPlaylist"; action: addPlaylistAction; highlighted: true }
-                        AppButton { objectName: "emptyAddFolder"; action: addFolderAction }
-                        AppButton { objectName: "emptyImportProfile"; text: qsTr("Import profile playlists…"); enabled: !desktop.busy; onClicked: desktop.action("profile") }
+                    // One row while the buttons fit the column, else two rows (most languages at 760 px), else one per row.
+                    GridLayout {
+                        id: startButtons
+                        visible: emptyState.start; Layout.alignment: Qt.AlignHCenter; columnSpacing: 8; rowSpacing: 8
+                        readonly property real pair: emptyAddPlaylist.implicitWidth + emptyAddFolder.implicitWidth + 8
+                        columns: pair + emptyImportProfile.implicitWidth + 8 <= emptyState.width ? 3 : pair <= emptyState.width ? 2 : 1
+                        AppButton { id: emptyAddPlaylist; objectName: "emptyAddPlaylist"; action: addPlaylistAction; highlighted: true; Layout.fillWidth: startButtons.columns === 1 }
+                        AppButton { id: emptyAddFolder; objectName: "emptyAddFolder"; action: addFolderAction; Layout.fillWidth: startButtons.columns === 1 }
+                        AppButton {
+                            id: emptyImportProfile; objectName: "emptyImportProfile"
+                            Layout.columnSpan: startButtons.columns === 2 ? 2 : 1; Layout.alignment: Qt.AlignHCenter; Layout.fillWidth: startButtons.columns === 1
+                            text: qsTr("Import profile playlists…"); enabled: !desktop.busy; onClicked: desktop.action("profile")
+                        }
                     }
                     Label {
                         visible: emptyState.start; Layout.fillWidth: true; wrapMode: Text.WordWrap; horizontalAlignment: Text.AlignHCenter

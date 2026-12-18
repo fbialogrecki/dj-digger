@@ -66,6 +66,27 @@ def test_focus_ring_toasts_banner_start_state_and_high_contrast(app, tmp_path, m
         # Nothing open: the start state names the first steps as buttons.
         assert item('emptyState').isVisible() and item('emptyAddPlaylist').isVisible()
         assert item('emptyAddPlaylist').property('text') == 'Import playlist from link…'
+        # Its buttons share a row while they fit and stack inside the column when they do not (German at 760 px).
+        from PySide6.QtCore import QPointF
+        starts = ('emptyAddPlaylist', 'emptyAddFolder', 'emptyImportProfile')
+        def inside(name):
+            left = item(name).mapToItem(item('emptyState'), QPointF(0, 0)).x()
+            return left >= 0 and left + item(name).width() <= item('emptyState').width()
+        width = window.width()
+        window.setWidth(1400)
+        settle()
+        assert all(inside(name) for name in starts) and len({item(name).y() for name in starts}) == 1
+        german = QTranslator()
+        assert german.load('dj_digger/gui/translations/de.qm')
+        app.installTranslator(german)
+        engine.retranslate()
+        window.setWidth(760)
+        settle()
+        assert item('emptyImportProfile').property('text') == 'Profil-Playlists importieren…'
+        assert all(inside(name) for name in starts)
+        app.removeTranslator(german)
+        engine.retranslate()
+        window.setWidth(width)
         bridge.receive('view', dict(title='Playlist', source='sc:1', local=False, generation=1,
                                     rows=[row('a', 'Alpha'), row('b', 'Beta')]))
         settle()
