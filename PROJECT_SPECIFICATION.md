@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-18 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->4899<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->4900<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -69,52 +69,52 @@ text is never promoted into the map.
 | 5.1 | ↳ Entry, orchestration, and models | 2073–2088 |
 | 5.2 | ↳ Network and external-system adapters | 2089–2128 |
 | 5.3 | ↳ Persistence, local media, and UI | 2129–2177 |
-| 6 | Runtime architecture and environments | 2178–2420 |
+| 6 | Runtime architecture and environments | 2178–2421 |
 | 6.1 | ↳ Runtime and dependencies | 2180–2208 |
-| 6.2 | ↳ Concurrency and lifecycle | 2209–2367 |
-| 6.3 | ↳ Local paths and environment variables | 2368–2420 |
-| 7 | Data model and persistence | 2421–2651 |
-| 7.1 | ↳ Domain objects and identity | 2423–2460 |
-| 7.2 | ↳ SQLite schema and invariants | 2461–2547 |
-| 7.3 | ↳ Crate persistence and deletion | 2548–2580 |
-| 7.4 | ↳ Configuration and credential stores | 2581–2651 |
-| 8 | Public interfaces and contracts | 2652–2820 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2654–2719 |
-| 8.2 | ↳ JSON and CSV summary input | 2720–2805 |
-| 8.3 | ↳ URL-opening contract | 2806–2820 |
-| 9 | Authentication and authorization | 2821–2914 |
-| 9.1 | ↳ SoundCloud authentication | 2823–2866 |
-| 9.2 | ↳ Gate action consent | 2867–2897 |
-| 9.3 | ↳ YouTube desktop authorization | 2898–2914 |
-| 10 | External integrations | 2915–3972 |
-| 10.1 | ↳ SoundCloud API and media | 2917–3036 |
-| 10.2 | ↳ Link hubs and download gates | 3037–3249 |
-| 10.2 · block | ↳ ↳ Hypeddit | 3051–3164 |
-| 10.2 · block | ↳ ↳ ToneDen | 3166–3230 |
-| 10.2 · block | ↳ ↳ Other resolvers | 3232–3241 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 3243–3249 |
-| 10.3 | ↳ Browsers and clipboard | 3250–3825 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3826–3927 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 3928–3972 |
-| 11 | Security requirements and threat model | 3973–4253 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3975–3993 |
-| 11.2 | ↳ Secret and personal-data handling | 3994–4012 |
-| 11.3 | ↳ File and mutation safety | 4013–4040 |
-| 11.4 | ↳ Browser-extension trust boundary | 4041–4253 |
-| 12 | Privacy, lifecycle, and retention | 4254–4405 |
-| 12.1 | ↳ Data stored locally | 4256–4315 |
-| 12.2 | ↳ Data sent to third parties | 4316–4378 |
-| 12.3 | ↳ User-controlled deletion | 4379–4405 |
-| 13 | Failure behavior and current limitations | 4406–4600 |
-| 13.1 | ↳ Error isolation and reporting | 4408–4435 |
-| 13.2 | ↳ Confirmed limitations | 4436–4600 |
-| 14 | Verification, CI, and release | 4601–4848 |
-| 14.1 | ↳ Offline and live test suites | 4603–4688 |
-| 14.2 | ↳ Continuous integration and publishing | 4689–4831 |
-| 14.3 | ↳ Specification-map verification | 4832–4848 |
-| 15 | References | 4849–4899 |
-| 15.1 | ↳ Primary implementation evidence | 4851–4881 |
-| 15.2 | ↳ User and historical documentation | 4882–4899 |
+| 6.2 | ↳ Concurrency and lifecycle | 2209–2368 |
+| 6.3 | ↳ Local paths and environment variables | 2369–2421 |
+| 7 | Data model and persistence | 2422–2652 |
+| 7.1 | ↳ Domain objects and identity | 2424–2461 |
+| 7.2 | ↳ SQLite schema and invariants | 2462–2548 |
+| 7.3 | ↳ Crate persistence and deletion | 2549–2581 |
+| 7.4 | ↳ Configuration and credential stores | 2582–2652 |
+| 8 | Public interfaces and contracts | 2653–2821 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2655–2720 |
+| 8.2 | ↳ JSON and CSV summary input | 2721–2806 |
+| 8.3 | ↳ URL-opening contract | 2807–2821 |
+| 9 | Authentication and authorization | 2822–2915 |
+| 9.1 | ↳ SoundCloud authentication | 2824–2867 |
+| 9.2 | ↳ Gate action consent | 2868–2898 |
+| 9.3 | ↳ YouTube desktop authorization | 2899–2915 |
+| 10 | External integrations | 2916–3973 |
+| 10.1 | ↳ SoundCloud API and media | 2918–3037 |
+| 10.2 | ↳ Link hubs and download gates | 3038–3250 |
+| 10.2 · block | ↳ ↳ Hypeddit | 3052–3165 |
+| 10.2 · block | ↳ ↳ ToneDen | 3167–3231 |
+| 10.2 · block | ↳ ↳ Other resolvers | 3233–3242 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 3244–3250 |
+| 10.3 | ↳ Browsers and clipboard | 3251–3826 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3827–3928 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 3929–3973 |
+| 11 | Security requirements and threat model | 3974–4254 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3976–3994 |
+| 11.2 | ↳ Secret and personal-data handling | 3995–4013 |
+| 11.3 | ↳ File and mutation safety | 4014–4041 |
+| 11.4 | ↳ Browser-extension trust boundary | 4042–4254 |
+| 12 | Privacy, lifecycle, and retention | 4255–4406 |
+| 12.1 | ↳ Data stored locally | 4257–4316 |
+| 12.2 | ↳ Data sent to third parties | 4317–4379 |
+| 12.3 | ↳ User-controlled deletion | 4380–4406 |
+| 13 | Failure behavior and current limitations | 4407–4601 |
+| 13.1 | ↳ Error isolation and reporting | 4409–4436 |
+| 13.2 | ↳ Confirmed limitations | 4437–4601 |
+| 14 | Verification, CI, and release | 4602–4849 |
+| 14.1 | ↳ Offline and live test suites | 4604–4689 |
+| 14.2 | ↳ Continuous integration and publishing | 4690–4832 |
+| 14.3 | ↳ Specification-map verification | 4833–4849 |
+| 15 | References | 4850–4900 |
+| 15.1 | ↳ Primary implementation evidence | 4852–4882 |
+| 15.2 | ↳ User and historical documentation | 4883–4900 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -2256,8 +2256,9 @@ OS lock for segment selection, ordinary writes and retention, even when sessions
 use different data directories. Open segments are protected from pruning until
 their writers close them or exit.
 
-Desktop startup starts reading `gui.json` on a daemon thread before it imports Qt. The checked
-values reach the window through the bridge's queued event signal, and the Qt thread never opens the file.
+Desktop startup starts reading `gui.json` on a daemon thread before it imports Qt. The window
+takes the checked values from the bridge as it is created when the read has finished. A later
+result is announced through the bridge's queued event signal. The Qt thread never opens the file.
 
 `OperationCoordinator` admits one main operation, one background scan
 and one independent saved-playlist refresh, with no task queue or scheduler. Main operations include manual playlist

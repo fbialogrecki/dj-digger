@@ -309,11 +309,17 @@ def isolated_desktop_paths(tmp_path):
     return env, log_dir
 
 
-@pytest.mark.parametrize('failure', [None, 'window', 'services'])
+@pytest.mark.parametrize('failure', [None, 'window', 'services', 'unread'])
 def test_gui_startup_boundaries_with_temporary_state(tmp_path, failure):
     import re
 
     env, log_dir = isolated_desktop_paths(tmp_path)
+    # 'unread' quits through the real shutdown while gui.json is still being read, so the file must stay as it was.
+    stored = Path(env['XDG_CONFIG_HOME']) / 'dj-digger/gui.json'
+    if failure == 'unread':
+        stored.parent.mkdir(parents=True)
+        stored.write_text(json.dumps({'theme': 'contrast', 'sidebarWidth': 265}), encoding='utf-8')
+        before = stored.read_bytes()
     source = """
 import logging, sys
 from functools import partial
@@ -328,6 +334,10 @@ if sys.argv[1] == 'window':
 elif sys.argv[1] == 'services':
     from dj_digger.gui import backend
     backend.Backend = partial(backend.Backend, services_factory=fail)
+elif sys.argv[1] == 'unread':
+    import threading
+    import dj_digger.gui
+    dj_digger.gui.read_presentation = lambda path: threading.Event().wait()
 code = main()
 logging.getLogger('urllib3.connectionpool').warning('dependency-after-exit')
 raise SystemExit(code)
@@ -343,6 +353,8 @@ raise SystemExit(code)
         assert json.loads((config / 'gui.json').read_text())['theme'] == 'system'
         assert json.loads((config / 'config.json').read_text())['log_level'] == 'INFO'
         assert 'Starting dj-digger' in log and 'dependency' not in log
+    if failure == 'unread':
+        assert stored.read_bytes() == before and not result.stderr, result.stderr
     assert 'SYNTHETIC_PRIVATE_STARTUP_DETAIL' not in log + result.stderr
     phases = ['window'] if failure == 'window' else ['window', 'services']
     for phase in phases:

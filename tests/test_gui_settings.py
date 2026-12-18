@@ -145,6 +145,8 @@ def test_overflowing_numbers_drop_only_themselves(app, tmp_path, monkeypatch):
 
 
 def test_settings_are_read_off_the_qt_thread_and_an_early_close_keeps_the_file(app, tmp_path, monkeypatch):
+    from PySide6.QtTest import QSignalSpy
+
     import dj_digger.gui as gui
 
     monkeypatch.setenv('XDG_CONFIG_HOME', str(tmp_path))
@@ -169,8 +171,9 @@ def test_settings_are_read_off_the_qt_thread_and_an_early_close_keeps_the_file(a
         ui.qml('sidebarVisible = false')
         ui.window.close()
         assert ui.bridge._settings is None
+        loaded = QSignalSpy(ui.bridge.settingsLoaded)
         release.set()
-        ui.wait(lambda: ui.bridge._stored_settings.done())
+        assert ui.wait(lambda: loaded.count() == 1)
         assert ui.qml('themeChoice') == 'system'  # the late result is ignored once closing
     finally:
         release.set()
