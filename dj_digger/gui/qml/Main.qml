@@ -3236,10 +3236,17 @@ ApplicationWindow {
     // Short confirmations (copied, added, downloaded, imported…) in the bottom-right corner: three at
     // most, each for 3 s, newest at the bottom; a click dismisses one. They never take focus.
     ListModel { id: toastModel }
+    property int toastSerial: 0
     function toast(text) {
         if (!text || shuttingDown) return
-        toastModel.append({text: String(text)})
+        toastModel.append({text: String(text), ident: ++toastSerial})
         while (toastModel.count > 3) toastModel.remove(0)
+    }
+    // By identity: an evicted toast's delegate outlives its row briefly (index -1), and a late timer or
+    // click from it must neither warn nor take a newer toast with it.
+    function dismissToast(ident) {
+        for (let i = 0; i < toastModel.count; ++i)
+            if (toastModel.get(i).ident === ident) return toastModel.remove(i)
     }
     function copied(count) { if (count > 0) toast(qsTr("Copied to the clipboard")) }
     Popup {
@@ -3259,7 +3266,7 @@ ApplicationWindow {
             displaced: Transition { enabled: root.motion; NumberAnimation { property: "y"; duration: 150 } }
             delegate: Rectangle {
                 id: toastItem
-                required property int index
+                required property int ident
                 required property string text
                 width: ListView.view.width; height: toastLabel.implicitHeight + 20
                 radius: 6; color: root.panel; border.color: root.border
@@ -3269,8 +3276,8 @@ ApplicationWindow {
                     text: toastItem.text; textFormat: Text.PlainText; wrapMode: Text.Wrap; maximumLineCount: 3; elide: Text.ElideRight
                     color: root.fg
                 }
-                Timer { running: true; interval: 3000; onTriggered: toastModel.remove(toastItem.index) }
-                TapHandler { onTapped: toastModel.remove(toastItem.index) }
+                Timer { running: true; interval: 3000; onTriggered: root.dismissToast(toastItem.ident) }
+                TapHandler { onTapped: root.dismissToast(toastItem.ident) }
                 Accessible.role: Accessible.AlertMessage
                 Accessible.name: text
             }
