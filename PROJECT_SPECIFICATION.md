@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-04 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->4573<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->4579<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -101,20 +101,20 @@ text is never promoted into the map.
 | 11.2 | ↳ Secret and personal-data handling | 3708–3726 |
 | 11.3 | ↳ File and mutation safety | 3727–3754 |
 | 11.4 | ↳ Browser-extension trust boundary | 3755–3967 |
-| 12 | Privacy, lifecycle, and retention | 3968–4095 |
+| 12 | Privacy, lifecycle, and retention | 3968–4101 |
 | 12.1 | ↳ Data stored locally | 3970–4028 |
-| 12.2 | ↳ Data sent to third parties | 4029–4072 |
-| 12.3 | ↳ User-controlled deletion | 4073–4095 |
-| 13 | Failure behavior and current limitations | 4096–4290 |
-| 13.1 | ↳ Error isolation and reporting | 4098–4125 |
-| 13.2 | ↳ Confirmed limitations | 4126–4290 |
-| 14 | Verification, CI, and release | 4291–4534 |
-| 14.1 | ↳ Offline and live test suites | 4293–4374 |
-| 14.2 | ↳ Continuous integration and publishing | 4375–4517 |
-| 14.3 | ↳ Specification-map verification | 4518–4534 |
-| 15 | References | 4535–4573 |
-| 15.1 | ↳ Primary implementation evidence | 4537–4558 |
-| 15.2 | ↳ User and historical documentation | 4559–4573 |
+| 12.2 | ↳ Data sent to third parties | 4029–4078 |
+| 12.3 | ↳ User-controlled deletion | 4079–4101 |
+| 13 | Failure behavior and current limitations | 4102–4296 |
+| 13.1 | ↳ Error isolation and reporting | 4104–4131 |
+| 13.2 | ↳ Confirmed limitations | 4132–4296 |
+| 14 | Verification, CI, and release | 4297–4540 |
+| 14.1 | ↳ Offline and live test suites | 4299–4380 |
+| 14.2 | ↳ Continuous integration and publishing | 4381–4523 |
+| 14.3 | ↳ Specification-map verification | 4524–4540 |
+| 15 | References | 4541–4579 |
+| 15.1 | ↳ Primary implementation evidence | 4543–4564 |
+| 15.2 | ↳ User and historical documentation | 4565–4579 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -4036,6 +4036,12 @@ Store discovery sends the artist, title and version to the respective store.
 YouTube and YouTube Music metadata are excluded unless the caller establishes
 user-supplied provenance via a CSV import. An API identity is always excluded,
 even in mixed lists or alongside user-provided data. Manual lookup uses the same guard.
+For result review, the desktop can fetch individual covers directly from
+`https://f4.bcbits.com/img/` or `https://geo-media.beatport.com/image_size/`.
+`stores.search.artwork_bytes` rechecks each URL before a single anonymous
+GET without redirects, cookies or account credentials. It accepts only
+uncompressed HTTP bodies up to 1 MiB with matching JPEG, PNG or WebP
+media type and signature. Image bytes stay in memory.
 Store sites receive navigation from the user's own signed-in browser session and
 add-to-cart actions for matched Bandcamp and Beatport products (§10.4).
 Gate providers see the browser's accounts
