@@ -1457,7 +1457,7 @@ async function testDownloadsAndPanel() {
   const SYSTEM = "https://soundcloud.com/discover/sets/new-for-you::listener";
   const ENCODED_SYSTEM = "https://soundcloud.com/discover/sets/new-for-you%3A%3alistener?si=drop";
   for (const [m, sender] of [[{ op: "next" }, popup], [{ op: "toggle" }, popup], [{ op: "prev" }, popup],
-    [{ op: "cancel", id: 3 }, popup], [{ op: "seek", fraction: 0.25, extra: 1 }, popup], [{ op: "seek", fraction: 1 }, popup],
+    [{ op: "cancel", operationId: 3 }, popup], [{ op: "seek", fraction: 0.25, extra: 1 }, popup], [{ op: "seek", fraction: 1 }, popup],
     [{ op: "gates", choice: "skip" }, popup],
     [{ op: "stop" }, popup], [{ op: "next" }, { id: "djd", url: "offscreen.html" }],
     [{ op: "seek", fraction: 1.5 }, popup], [{ op: "seek", fraction: NaN }, popup], [{ op: "seek", fraction: "0.5" }, popup],
@@ -1469,9 +1469,27 @@ async function testDownloadsAndPanel() {
     x.e["runtime.onMessage"].fire(m, sender, () => assert.fail("only the popup's page question is answered"));
   }
   assert.deepEqual(x.events("player.command"), [{ event: "player.command", op: "next" }, { event: "player.command", op: "toggle" },
-    { event: "player.command", op: "prev" }, { event: "player.command", op: "cancel" },
+    { event: "player.command", op: "prev" },
     { event: "player.command", op: "seek", fraction: 0.25 }, { event: "player.command", op: "seek", fraction: 1 },
     { event: "player.command", op: "gates", choice: "skip" }]);
+  const cancel = (args) => x.e["runtime.onMessage"].fire({ op: "cancel", ...args }, popup, () => {});
+  const beforeCancel = x.events("player.command").length;
+  progress(operation);
+  cancel({ operationId: operation.id });
+  cancel({});
+  cancel({ operationId: null });
+  progress({ ...operation, id: "b".repeat(32) });
+  cancel({ operationId: operation.id }); // stale click cannot move to the new job
+  progress({ ...operation, cancellable: false });
+  cancel({ operationId: operation.id });
+  progress({ ...operation, state: "finished" });
+  cancel({ operationId: operation.id });
+  progress({ busy: true, label: "Legacy" });
+  cancel({ operationId: operation.id });
+  cancel({});
+  assert.deepEqual(x.events("player.command").slice(beforeCancel), [
+    { event: "player.command", op: "cancel", operationId: operation.id },
+    { event: "player.command", op: "cancel" }]);
   // what the popup may offer for its page, and what an import may carry: nothing but these shapes
   const kind = (url) => {
     let answer;

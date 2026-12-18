@@ -246,3 +246,41 @@ def test_status_bar_follows_the_operation(app, tmp_path, monkeypatch):
     finally:
         bridge.language('en')
         shiboken6.delete(engine)
+
+
+def test_remote_cancel_stays_with_its_job_and_repeated_cancel_does_not_flush_counts(backend):  # noqa: F811
+    worker, events = backend
+
+    async def scan(bg):
+        async def main(job):
+            await worker.dispatch('remote', {'op': 'cancel', 'operationId': bg.id})
+            assert not job.cancel.is_set() and not bg.cancel.is_set()
+            return job.id
+
+        prior = await worker.job('Downloading', main)
+        await worker.dispatch('remote', {'op': 'cancel', 'operationId': prior})
+        assert not bg.cancel.is_set()
+        for i in range(30):
+            bg.files(i)
+            await worker.dispatch('remote', {'op': 'cancel', 'operationId': bg.id})
+        assert bg.cancel.is_set()
+
+    test_gui.run_in(worker, worker.job('Scanning', scan, lane='scan')).result(5)
+    frames = [v for k, v in events.queue if k == 'operationProgress']
+    assert sum(f['state'] == 'cancelling' for f in frames) == 1
+    assert frames[-2]['cancelled'] and frames[-2]['done'] == 29
+
+
+def test_download_flushes_last_row_value_before_return(backend):  # noqa: F811
+    worker, events = backend
+
+    async def batch():
+        put, flushing = worker.progress_batch({'generation': 5})
+        async with flushing():
+            put('1', .25)
+            await asyncio.sleep(0)
+            put('1', 1.)
+            put('2', -1)
+
+    test_gui.run_in(worker, batch()).result(5)
+    assert [v['updates'] for k, v in events.queue if k == 'progress'] == [{'1': .25}, {'1': 1., '2': -1}]

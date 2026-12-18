@@ -268,8 +268,7 @@ class Backend(ProviderImports, StoreSearch):
                 return
             if action == 'cancel':
                 if handle := self.services.operations.visible:
-                    if values.get('id', handle.id) == handle.id:
-                        self.services.operations.cancel(handle)
+                    if values.get('id', handle.id) == handle.id and self.services.operations.cancel(handle):
                         self.show_progress()
                 return
             if action in {"summary", "track_link", "cart", "acquire", "download", "open"}:
@@ -1476,12 +1475,14 @@ class Backend(ProviderImports, StoreSearch):
         async def flushing():
             settled = asyncio.Event()
             async def flush():
-                while not settled.is_set():
+                while True:
                     with pending_lock:
                         updates = dict(pending)
                         pending.clear()
                     if updates:
                         self.send('progress', {'generation': values['generation'], 'updates': updates})
+                    if settled.is_set():
+                        return
                     await asyncio.sleep(.1)
             monitor = self.loop.create_task(flush())
             try:
@@ -2918,7 +2919,7 @@ class Backend(ProviderImports, StoreSearch):
             if reply := values.get('reply'):
                 await self.io(reply, code)
         elif op == 'cancel':
-            await self.dispatch('cancel', {})  # the status bar's Cancel
+            await self.dispatch('cancel', {'id': values['operationId']} if 'operationId' in values else {})
         elif op == 'gates':
             # Only the "Gates need you" question on screen (the oldest open one) is answered.
             if self.gates_waiting and next(iter(self.questions), None) == self.gates_waiting[0]:

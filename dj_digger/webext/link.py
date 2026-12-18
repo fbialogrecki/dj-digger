@@ -83,12 +83,17 @@ IMPORT_REQUEST_ID = re.compile(r"[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}")
 def player_command(frame: dict) -> dict | None:
     """The extension's command with only the arguments its op takes, checked; None for anything else.
 
-    ``prev``/``toggle``/``next``/``cancel`` take none, ``seek`` a ``fraction`` in [0, 1], ``gates`` a
+    ``prev``/``toggle``/``next`` take none, ``cancel`` an optional operationId, ``seek`` a ``fraction`` in [0, 1], ``gates`` a
     ``choice`` of ``open``/``skip`` and ``import`` a ``url`` string of at most ``MAX_IMPORT_URL``
     characters (the desktop checks what it points at, ``backend.import_target``). The desktop
     rechecks ``pause`` against its start and ``skip-track`` against its live queue token."""
 
     op = frame.get("op")
+    if op == "cancel" and "operationId" in frame:
+        operation = frame["operationId"]
+        if isinstance(operation, str) and re.fullmatch(r"[a-f0-9]{32}", operation):
+            return {"op": op, "operationId": operation}
+        return None
     if op in PLAYER_OPS:
         return {"op": op}
     if op == "pause" and type(frame.get("startedAt")) is int and 0 < frame["startedAt"] < 2**53:

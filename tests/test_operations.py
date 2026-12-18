@@ -12,8 +12,8 @@ def test_cancel_keeps_slot_until_thread_settles_and_late_events_are_ignored():
     worker = Thread(target=lambda: (released.wait(), operations.finish(handle)))
     worker.start()
     try:
-        operations.cancel(handle)
-        operations.cancel(handle)
+        assert operations.cancel(handle)
+        assert not operations.cancel(handle)
         assert handle.state == 'cancelling'
         with pytest.raises(OperationBusy):
             operations.start('Digging')

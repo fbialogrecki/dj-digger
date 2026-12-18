@@ -428,9 +428,11 @@ def test_player_commands_reach_the_callback_not_the_sessions(listener, address):
     listener.on_player_command = seen.append
     for op in ("prev", "eval", {"op": "next"}, "toggle", "next"):
         client.send_bytes(json.dumps({"event": "player.command", "op": op}).encode())
+    cancel = {"op": "cancel", "operationId": "c" * 32}
+    client.send_bytes(json.dumps({"event": "player.command", **cancel}).encode())
     client.send_bytes(b'{"event":"tab.created","tabId":1}')
     assert session.next_event(3) == {"event": "tab.created", "tabId": 1}  # other events still go to sessions
-    assert seen == [{"op": "prev"}, {"op": "toggle"}, {"op": "next"}]
+    assert seen == [{"op": "prev"}, {"op": "toggle"}, {"op": "next"}, cancel]
     assert session.next_event(0) is None
 
 
@@ -448,6 +450,8 @@ def test_player_commands_carry_only_their_own_checked_arguments():
     for frame, command in accepted:
         assert link.player_command(frame) == command
     for frame in (
+        {"op": "cancel", "operationId": None}, {"op": "cancel", "operationId": ""},
+        {"op": "cancel", "operationId": "z" * 32}, {"op": "cancel", "operationId": 1},
         {"op": "pause"}, {"op": "pause", "startedAt": True}, {"op": "pause", "startedAt": 2**53},
         {"op": "pause", "startedAt": 0}, {"op": "skip-track"}, {"op": "skip-track", "token": []},
         {"op": "skip-track", "token": "z" * 32}, {"op": "skip-track", "token": "b" * 33},

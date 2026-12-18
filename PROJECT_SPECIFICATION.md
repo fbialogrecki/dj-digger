@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-04 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->4415<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->4424<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -69,52 +69,52 @@ text is never promoted into the map.
 | 5.1 | ↳ Entry, orchestration, and models | 1808–1819 |
 | 5.2 | ↳ Network and external-system adapters | 1820–1853 |
 | 5.3 | ↳ Persistence, local media, and UI | 1854–1900 |
-| 6 | Runtime architecture and environments | 1901–2130 |
+| 6 | Runtime architecture and environments | 1901–2132 |
 | 6.1 | ↳ Runtime and dependencies | 1903–1931 |
-| 6.2 | ↳ Concurrency and lifecycle | 1932–2077 |
-| 6.3 | ↳ Local paths and environment variables | 2078–2130 |
-| 7 | Data model and persistence | 2131–2352 |
-| 7.1 | ↳ Domain objects and identity | 2133–2170 |
-| 7.2 | ↳ SQLite schema and invariants | 2171–2252 |
-| 7.3 | ↳ Crate persistence and deletion | 2253–2285 |
-| 7.4 | ↳ Configuration and credential stores | 2286–2352 |
-| 8 | Public interfaces and contracts | 2353–2490 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2355–2420 |
-| 8.2 | ↳ JSON and CSV summary input | 2421–2475 |
-| 8.3 | ↳ URL-opening contract | 2476–2490 |
-| 9 | Authentication and authorization | 2491–2584 |
-| 9.1 | ↳ SoundCloud authentication | 2493–2536 |
-| 9.2 | ↳ Gate action consent | 2537–2567 |
-| 9.3 | ↳ YouTube desktop authorization | 2568–2584 |
-| 10 | External integrations | 2585–3539 |
-| 10.1 | ↳ SoundCloud API and media | 2587–2659 |
-| 10.2 | ↳ Link hubs and download gates | 2660–2872 |
-| 10.2 · block | ↳ ↳ Hypeddit | 2674–2787 |
-| 10.2 · block | ↳ ↳ ToneDen | 2789–2853 |
-| 10.2 · block | ↳ ↳ Other resolvers | 2855–2864 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 2866–2872 |
-| 10.3 | ↳ Browsers and clipboard | 2873–3396 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3397–3498 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 3499–3539 |
-| 11 | Security requirements and threat model | 3540–3820 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3542–3560 |
-| 11.2 | ↳ Secret and personal-data handling | 3561–3579 |
-| 11.3 | ↳ File and mutation safety | 3580–3607 |
-| 11.4 | ↳ Browser-extension trust boundary | 3608–3820 |
-| 12 | Privacy, lifecycle, and retention | 3821–3944 |
-| 12.1 | ↳ Data stored locally | 3823–3881 |
-| 12.2 | ↳ Data sent to third parties | 3882–3925 |
-| 12.3 | ↳ User-controlled deletion | 3926–3944 |
-| 13 | Failure behavior and current limitations | 3945–4139 |
-| 13.1 | ↳ Error isolation and reporting | 3947–3974 |
-| 13.2 | ↳ Confirmed limitations | 3975–4139 |
-| 14 | Verification, CI, and release | 4140–4376 |
-| 14.1 | ↳ Offline and live test suites | 4142–4216 |
-| 14.2 | ↳ Continuous integration and publishing | 4217–4359 |
-| 14.3 | ↳ Specification-map verification | 4360–4376 |
-| 15 | References | 4377–4415 |
-| 15.1 | ↳ Primary implementation evidence | 4379–4400 |
-| 15.2 | ↳ User and historical documentation | 4401–4415 |
+| 6.2 | ↳ Concurrency and lifecycle | 1932–2079 |
+| 6.3 | ↳ Local paths and environment variables | 2080–2132 |
+| 7 | Data model and persistence | 2133–2354 |
+| 7.1 | ↳ Domain objects and identity | 2135–2172 |
+| 7.2 | ↳ SQLite schema and invariants | 2173–2254 |
+| 7.3 | ↳ Crate persistence and deletion | 2255–2287 |
+| 7.4 | ↳ Configuration and credential stores | 2288–2354 |
+| 8 | Public interfaces and contracts | 2355–2492 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2357–2422 |
+| 8.2 | ↳ JSON and CSV summary input | 2423–2477 |
+| 8.3 | ↳ URL-opening contract | 2478–2492 |
+| 9 | Authentication and authorization | 2493–2586 |
+| 9.1 | ↳ SoundCloud authentication | 2495–2538 |
+| 9.2 | ↳ Gate action consent | 2539–2569 |
+| 9.3 | ↳ YouTube desktop authorization | 2570–2586 |
+| 10 | External integrations | 2587–3548 |
+| 10.1 | ↳ SoundCloud API and media | 2589–2661 |
+| 10.2 | ↳ Link hubs and download gates | 2662–2874 |
+| 10.2 · block | ↳ ↳ Hypeddit | 2676–2789 |
+| 10.2 · block | ↳ ↳ ToneDen | 2791–2855 |
+| 10.2 · block | ↳ ↳ Other resolvers | 2857–2866 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 2868–2874 |
+| 10.3 | ↳ Browsers and clipboard | 2875–3405 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3406–3507 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 3508–3548 |
+| 11 | Security requirements and threat model | 3549–3829 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3551–3569 |
+| 11.2 | ↳ Secret and personal-data handling | 3570–3588 |
+| 11.3 | ↳ File and mutation safety | 3589–3616 |
+| 11.4 | ↳ Browser-extension trust boundary | 3617–3829 |
+| 12 | Privacy, lifecycle, and retention | 3830–3953 |
+| 12.1 | ↳ Data stored locally | 3832–3890 |
+| 12.2 | ↳ Data sent to third parties | 3891–3934 |
+| 12.3 | ↳ User-controlled deletion | 3935–3953 |
+| 13 | Failure behavior and current limitations | 3954–4148 |
+| 13.1 | ↳ Error isolation and reporting | 3956–3983 |
+| 13.2 | ↳ Confirmed limitations | 3984–4148 |
+| 14 | Verification, CI, and release | 4149–4385 |
+| 14.1 | ↳ Offline and live test suites | 4151–4225 |
+| 14.2 | ↳ Continuous integration and publishing | 4226–4368 |
+| 14.3 | ↳ Specification-map verification | 4369–4385 |
+| 15 | References | 4386–4424 |
+| 15.1 | ↳ Primary implementation evidence | 4388–4409 |
+| 15.2 | ↳ User and historical documentation | 4410–4424 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -1993,12 +1993,14 @@ Single-link opening, playback and prefetch run independently of the main slot.
 
 Worker threads report absolute counts with `handle.report(stage, done, total, unit)`.
 The desktop samples changed `operationProgress` snapshots on its orchestration loop at
-most ten times per second. Admission, cancellation and settlement bypass sampling.
+most ten times per second. Admission, the first cancellation and settlement bypass sampling.
+Repeated cancellations do not force another snapshot or restart the timer.
 The main job takes precedence. Its final snapshot keeps actual counts even on failure
 or cancellation, followed by the current scan snapshot or idle. A scan that finishes
 behind a main job never replaces it. The scan counts encountered audio files with no
 known total before matching tracks. Export preparation and execution count files
 separately. Gate counts follow the browser handoff, independently of per-row progress.
+The download monitor drains final row values before returning from each batch.
 A desktop cancellation with an operation ID only targets the matching visible job.
 Non-cancellable jobs ignore ordinary cancellation, while shutdown stops both lanes.
 
@@ -3094,8 +3096,15 @@ manifest entry is involved.
 Playback and gate commands use `{event: "player.command", op, ...}`.
 `link.py` validates `prev`, `toggle`, `next`, `cancel`, `seek {fraction}` (0–1)
 and `gates {choice: "open"|"skip"}`, then dispatches them on the desktop backend
-loop. Transport requires a loaded track. Cancel affects the visible operation,
-and a gate choice answers the visible "Gates need you" question.
+loop. Transport requires a loaded track. A gate choice answers the visible
+"Gates need you" question. For a structured job the background worker accepts
+`{op: "cancel", operationId}` only for the matching running, cancellable job.
+The native event carries this same 32-character lowercase hexadecimal
+`operationId` because `id` is reserved for RPC replies. The desktop validates
+the identifier again against the visible operation when dispatching.
+An invalid identifier never falls back to cancelling the current job.
+Older extensions may omit the field to cancel the visible job. The current
+worker forwards such an unbound command only for a legacy busy snapshot.
 
 For confirmed playback the desktop supplies `mutualPause`, `startedAt` (the
 confirmed start in epoch milliseconds) and `skipToken` (empty if unavailable).

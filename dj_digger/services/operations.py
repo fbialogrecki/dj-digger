@@ -104,9 +104,11 @@ class OperationCoordinator:
 
     def cancel(self, handle):
         with self._lock:
-            if self.current(handle) and (handle.cancellable or not self._accepting):
-                handle.state = 'cancelling'
-                handle.cancel.set()
+            if not self.current(handle) or handle.cancel.is_set() or (self._accepting and not handle.cancellable):
+                return False
+            handle.state = 'cancelling'
+            handle.cancel.set()
+            return True
 
     def finish(self, handle):
         with self._lock:

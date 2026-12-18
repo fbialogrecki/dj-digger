@@ -518,7 +518,7 @@ function retry(e) {
 // offscreen document and other content scripts are not; soundcloud.js only for an import), and a checked
 // player command goes to the app as {event: "player.command", op, ...}. Playlist page
 // imports can start the desktop and wait for admission.
-const PLAYER_OPS = ["prev", "toggle", "next", "cancel"];
+const PLAYER_OPS = ["prev", "toggle", "next"];
 const MAX_ARTWORK = 48 * 1024;
 const ARTWORK = /^data:image\/(?:jpeg|png);base64,[A-Za-z0-9+/]+={0,2}$/;
 const COLOR = /^#[0-9a-f]{6}$/i;
@@ -593,6 +593,15 @@ function importTarget(url) {
 // What the popup may ask of the player, checked; null for anything else.
 function command(m) {
   if (PLAYER_OPS.includes(m.op)) return { op: m.op };
+  if (m.op === "cancel") {
+    const job = desktop?.jobs;
+    if (!job?.busy) return null;
+    // A legacy desktop has no operation ids. Never substitute the newest id for a stale click.
+    if (!job.state && !("operationId" in m)) return { op: m.op };
+    if (job.state === "running" && job.cancellable && job.id && m.operationId === job.id)
+      return { op: m.op, operationId: m.operationId };
+    return null;
+  }
   if (m.op === "seek" && typeof m.fraction === "number" && m.fraction >= 0 && m.fraction <= 1) return { op: "seek", fraction: m.fraction };
   if (m.op === "gates" && (m.choice === "open" || m.choice === "skip")) return { op: "gates", choice: m.choice };
   return null;
@@ -876,7 +885,7 @@ function onMessage(m) {
     const startedAt = Number.isSafeInteger(m.args?.startedAt) && m.args.startedAt > 0 ? m.args.startedAt : 0;
     const mutualPause = m.args?.mutualPause === true;
     const sameStart = desktop?.playing && desktop.startedAt === startedAt && desktop.mutualPause === mutualPause;
-    desktop = { instance, playing: state.playing, skipToken: state.skipToken, startedAt, mutualPause,
+    desktop = { instance, jobs: state.jobs, playing: state.playing, skipToken: state.skipToken, startedAt, mutualPause,
       pausing: sameStart && desktop.pausing };
     setPlayer(state);
     if (!sameStart && state.playing) quiet(reconcilePlayback());
