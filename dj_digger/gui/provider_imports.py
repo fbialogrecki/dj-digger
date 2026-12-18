@@ -7,7 +7,12 @@ from urllib.request import url2pathname
 from .. import browser
 from ..models import REMOTE_PROVIDERS, Track
 from ..services.opening import soundcloud_track_url
-from ..services.playlist_csv import PlaylistCsvError, import_playlist_csv, provider_identity
+from ..services.playlist_csv import (
+    CsvRecovery,
+    PlaylistCsvError,
+    import_playlist_csv,
+    provider_identity,
+)
 from ..services.youtube import YouTubeError, playlist_reference, video_identity
 
 
@@ -146,7 +151,14 @@ class ProviderImports:
             if csv:
                 report("Collecting tracks", 0, 1, "files")
                 record = await self.io(import_playlist_csv, db, csv_path(values.get("path")), provider,
-                                       target=target, cancel=handle.cancel)
+                                       target=target, cancel=handle.cancel, offer_recovery=True)
+                if isinstance(record, CsvRecovery):
+                    def current():
+                        return generation == self.generation and not self.closing
+
+                    answer = await self.request_answer("csvRecovery", dict(provider=provider, options=record.options),
+                                                       handle.cancel, current=current)
+                    record = await self.io(record.finish, db, answer, cancel=handle.cancel, current=current)
                 report("Collecting tracks", 1, 1, "files")
             else:
                 def progress(done, total):

@@ -189,3 +189,50 @@ def test_browser_failure_does_not_log_oauth_request(monkeypatch, caplog):
     monkeypatch.setattr(browser, "resolve_controller", lambda *_: Controller())
     assert not browser.open_url("https://accounts.google.com/o/oauth2/v2/auth?state=sensitive")
     assert "sensitive" not in caplog.text
+
+
+@pytest.mark.parametrize("choice", ["restore", "new", "dismiss", "cancel", "view", "changed", "undo", "unknown"])
+def test_csv_recovery_waits_for_current_explicit_choice(backend, tmp_path, choice):  # noqa: F811
+    from dj_digger.services.playlist_csv import import_playlist_csv
+
+    worker, events = backend
+    state = worker.services.state
+    db = state.db
+    path = tmp_path / "mix.csv"
+    path.write_text(f"ID,Title\n{ID},Track\n")
+    record = import_playlist_csv(db, path, "spotify")
+    key = record.tracks[0].key
+    decision = state.set(key, "skip", record.scope)
+    db.delete_crate(record.source)
+    task = asyncio.run_coroutine_threadsafe(
+        worker.dispatch("import_csv", dict(provider="spotify", path=str(path))), worker.loop)
+    question = wait_event(events, "csvRecovery")
+    ident = question.pop("id")
+    assert question == dict(provider="spotify", options=[
+        dict(source=record.source, count=1, matches=1, positions=[1])])
+    assert not task.done() and not db.list_crate_headers()
+    if choice == "cancel":
+        worker.submit("cancel")
+    elif choice == "view":
+        worker.loop.call_soon_threadsafe(worker.new_view)
+    elif choice == "dismiss":
+        worker.answer(ident, None)
+    elif choice == "new":
+        worker.answer(ident, {"new": True})
+    else:
+        if choice == "changed":
+            path.write_text(f"ID,Title\n{ID},Changed\n")
+        if choice == "undo":
+            state.undo(decision)
+        worker.answer(ident, {"restore": "unknown" if choice == "unknown" else record.source})
+    assert wait_event(events, "dismiss") == {"id": ident}
+    task.result(timeout=5)
+    if choice in {"restore", "new"}:
+        source = wait_event(events, "playlistImported")["source"]
+        assert (source == record.source) == (choice == "restore")
+        assert state.get(key, source) == ("skip" if choice == "restore" else "new")
+    else:
+        if choice in {"changed", "undo", "unknown"}:
+            assert wait_event(events, "providerImport")["code"] == "conflict"
+        assert not db.list_crate_headers()
+    assert ident not in worker.questions and not worker.services.operations.active()
