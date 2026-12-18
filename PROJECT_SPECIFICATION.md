@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-04 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->4330<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->4335<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -69,52 +69,52 @@ text is never promoted into the map.
 | 5.1 | ↳ Entry, orchestration, and models | 1753–1764 |
 | 5.2 | ↳ Network and external-system adapters | 1765–1798 |
 | 5.3 | ↳ Persistence, local media, and UI | 1799–1845 |
-| 6 | Runtime architecture and environments | 1846–2070 |
+| 6 | Runtime architecture and environments | 1846–2075 |
 | 6.1 | ↳ Runtime and dependencies | 1848–1876 |
-| 6.2 | ↳ Concurrency and lifecycle | 1877–2017 |
-| 6.3 | ↳ Local paths and environment variables | 2018–2070 |
-| 7 | Data model and persistence | 2071–2292 |
-| 7.1 | ↳ Domain objects and identity | 2073–2110 |
-| 7.2 | ↳ SQLite schema and invariants | 2111–2192 |
-| 7.3 | ↳ Crate persistence and deletion | 2193–2225 |
-| 7.4 | ↳ Configuration and credential stores | 2226–2292 |
-| 8 | Public interfaces and contracts | 2293–2420 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2295–2360 |
-| 8.2 | ↳ JSON and CSV summary input | 2361–2405 |
-| 8.3 | ↳ URL-opening contract | 2406–2420 |
-| 9 | Authentication and authorization | 2421–2514 |
-| 9.1 | ↳ SoundCloud authentication | 2423–2466 |
-| 9.2 | ↳ Gate action consent | 2467–2497 |
-| 9.3 | ↳ YouTube desktop authorization | 2498–2514 |
-| 10 | External integrations | 2515–3454 |
-| 10.1 | ↳ SoundCloud API and media | 2517–2585 |
-| 10.2 | ↳ Link hubs and download gates | 2586–2798 |
-| 10.2 · block | ↳ ↳ Hypeddit | 2600–2713 |
-| 10.2 · block | ↳ ↳ ToneDen | 2715–2779 |
-| 10.2 · block | ↳ ↳ Other resolvers | 2781–2790 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 2792–2798 |
-| 10.3 | ↳ Browsers and clipboard | 2799–3320 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3321–3413 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 3414–3454 |
-| 11 | Security requirements and threat model | 3455–3735 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3457–3475 |
-| 11.2 | ↳ Secret and personal-data handling | 3476–3494 |
-| 11.3 | ↳ File and mutation safety | 3495–3522 |
-| 11.4 | ↳ Browser-extension trust boundary | 3523–3735 |
-| 12 | Privacy, lifecycle, and retention | 3736–3859 |
-| 12.1 | ↳ Data stored locally | 3738–3796 |
-| 12.2 | ↳ Data sent to third parties | 3797–3840 |
-| 12.3 | ↳ User-controlled deletion | 3841–3859 |
-| 13 | Failure behavior and current limitations | 3860–4054 |
-| 13.1 | ↳ Error isolation and reporting | 3862–3889 |
-| 13.2 | ↳ Confirmed limitations | 3890–4054 |
-| 14 | Verification, CI, and release | 4055–4291 |
-| 14.1 | ↳ Offline and live test suites | 4057–4131 |
-| 14.2 | ↳ Continuous integration and publishing | 4132–4274 |
-| 14.3 | ↳ Specification-map verification | 4275–4291 |
-| 15 | References | 4292–4330 |
-| 15.1 | ↳ Primary implementation evidence | 4294–4315 |
-| 15.2 | ↳ User and historical documentation | 4316–4330 |
+| 6.2 | ↳ Concurrency and lifecycle | 1877–2022 |
+| 6.3 | ↳ Local paths and environment variables | 2023–2075 |
+| 7 | Data model and persistence | 2076–2297 |
+| 7.1 | ↳ Domain objects and identity | 2078–2115 |
+| 7.2 | ↳ SQLite schema and invariants | 2116–2197 |
+| 7.3 | ↳ Crate persistence and deletion | 2198–2230 |
+| 7.4 | ↳ Configuration and credential stores | 2231–2297 |
+| 8 | Public interfaces and contracts | 2298–2425 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2300–2365 |
+| 8.2 | ↳ JSON and CSV summary input | 2366–2410 |
+| 8.3 | ↳ URL-opening contract | 2411–2425 |
+| 9 | Authentication and authorization | 2426–2519 |
+| 9.1 | ↳ SoundCloud authentication | 2428–2471 |
+| 9.2 | ↳ Gate action consent | 2472–2502 |
+| 9.3 | ↳ YouTube desktop authorization | 2503–2519 |
+| 10 | External integrations | 2520–3459 |
+| 10.1 | ↳ SoundCloud API and media | 2522–2590 |
+| 10.2 | ↳ Link hubs and download gates | 2591–2803 |
+| 10.2 · block | ↳ ↳ Hypeddit | 2605–2718 |
+| 10.2 · block | ↳ ↳ ToneDen | 2720–2784 |
+| 10.2 · block | ↳ ↳ Other resolvers | 2786–2795 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 2797–2803 |
+| 10.3 | ↳ Browsers and clipboard | 2804–3325 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3326–3418 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 3419–3459 |
+| 11 | Security requirements and threat model | 3460–3740 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3462–3480 |
+| 11.2 | ↳ Secret and personal-data handling | 3481–3499 |
+| 11.3 | ↳ File and mutation safety | 3500–3527 |
+| 11.4 | ↳ Browser-extension trust boundary | 3528–3740 |
+| 12 | Privacy, lifecycle, and retention | 3741–3864 |
+| 12.1 | ↳ Data stored locally | 3743–3801 |
+| 12.2 | ↳ Data sent to third parties | 3802–3845 |
+| 12.3 | ↳ User-controlled deletion | 3846–3864 |
+| 13 | Failure behavior and current limitations | 3865–4059 |
+| 13.1 | ↳ Error isolation and reporting | 3867–3894 |
+| 13.2 | ↳ Confirmed limitations | 3895–4059 |
+| 14 | Verification, CI, and release | 4060–4296 |
+| 14.1 | ↳ Offline and live test suites | 4062–4136 |
+| 14.2 | ↳ Continuous integration and publishing | 4137–4279 |
+| 14.3 | ↳ Specification-map verification | 4280–4296 |
+| 15 | References | 4297–4335 |
+| 15.1 | ↳ Primary implementation evidence | 4299–4320 |
+| 15.2 | ↳ User and historical documentation | 4321–4335 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -1946,6 +1946,11 @@ known total before matching tracks. Export preparation and execution count files
 separately. Gate counts follow the browser handoff, independently of per-row progress.
 A desktop cancellation with an operation ID only targets the matching visible job.
 Non-cancellable jobs ignore ordinary cancellation, while shutdown stops both lanes.
+
+The desktop backend runs teardown once even when close requests overlap.
+It drops cross-thread callbacks that reach a closed worker loop, including
+startup commands, dialog answers and repeated close requests. Scheduling
+errors on an open loop still propagate.
 
 The startup playlist pass runs once, with one playlist read at a time. It groups known aliases
 under the saved provider identity. A manual refresh waits for an active read before running the usual
