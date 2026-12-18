@@ -232,3 +232,79 @@ def test_the_popup_reads_the_browsers_own_catalogue(extension):
     assert result["lang"] == lang
     assert result["open"] == messages(lang)["gates_open"]["message"]
     assert result["gates"] == messages(lang)["gates_waiting"]["message"].replace("{n}", "12")
+
+
+def key(browser, page, name):
+    code = {"Tab": 9, "Enter": 13}[name]
+    for kind in ("rawKeyDown", "char", "keyUp") if name == "Enter" else ("rawKeyDown", "keyUp"):
+        browser.command("Input.dispatchKeyEvent", page, type=kind, key=name, code=name, windowsVirtualKeyCode=code,
+                        **({"text": "\r"} if kind == "char" else {}))
+
+
+def test_the_desktop_wins_and_the_panel_works_from_the_keyboard_with_the_real_worker(extension):
+    """The MV3 worker woken without the relay's replay (its desktop is null) still reads the stored player
+    as playing: it hides a playing SoundCloud tab, and the panel shows the app even over a remembered
+    SoundCloud source. The controls take Tab in reading order, and Enter on Skip track goes through the
+    worker, which refuses it here (no app behind it): the panel says so and keeps the focus on the button,
+    which comes back. Once the app pauses, the playing tab takes the panel."""
+    browser, worker, identifier = extension
+    state = dict(PLAYER, colors=["#b8286a", "#3a5fd6", "#ff2fa8", "#1e9bff"], dark=True, at=time.time())
+    assert browser.evaluate(worker, "desktop") is None
+    # A playing SoundCloud tab without loading SoundCloud: the worker's own tab scan answers with it.
+    tab = dict(source="soundcloud", target="sc:1", startedAt=1, title="Tab Track", artist="Tab Artist", artwork="",
+               playing=True, duration=200.0, seekable=True, position=10.0, at=time.time(), canToggle=True,
+               canPrev=True, canNext=True)
+    browser.evaluate(worker, f"(globalThis.djdPlayers = players, players = async () => [{{tab: {{id: 7, active: true}},"
+                             f" state: {json.dumps(tab)}}}], true)")
+    browser.evaluate(worker, f"djdTestSet({{djdPlayer: {json.dumps(state)}, djdStatus: {{connected: true}},"
+                             " djdPanelSource: 'soundcloud'}).then(() => true)")
+    over = "chrome.tabs.query = async () => [{url: 'https://soundcloud.com/someone/sets/a-set'}];"
+    target, page = open_page(browser, f"chrome-extension://{identifier}/popup.html", "en", True, 320, 600, over)
+    en = messages("en")
+    try:
+        browser.wait(page, "!document.getElementById('importButton').hidden && !document.getElementById('skipTrack').hidden",
+                     "the panel never showed the import and Skip track")
+        playing = browser.evaluate(page, "chrome.runtime.sendMessage({op: 'browser-playing'})")
+        shown = browser.evaluate(page, """({source: document.getElementById("source").dataset.source,
+          name: document.getElementById("sourceName").textContent, title: document.getElementById("title").textContent,
+          link: document.getElementById("linkText").textContent, state: document.getElementById("link").dataset.state})""")
+        browser.command("Page.bringToFront", page)
+        order = []
+        for _ in range(11):
+            key(browser, page, "Tab")
+            order.append(browser.evaluate(page, "document.activeElement.id"))
+        while browser.evaluate(page, "document.activeElement.id") != "skipTrack":
+            key(browser, page, "Tab")
+        key(browser, page, "Enter")
+        browser.wait(page, "document.getElementById('notice').textContent !== ''", "Enter on Skip track did nothing")
+        refused = browser.evaluate(page, """({notice: document.getElementById("notice").textContent,
+          held: document.getElementById("skipTrack").getAttribute("aria-disabled"), focus: document.activeElement.id})""")
+        browser.wait(page, "!document.getElementById('skipTrack').hasAttribute('aria-disabled')", "Skip track never came back")
+        again = browser.evaluate(page, "document.activeElement.id")
+        browser.evaluate(worker, f"djdTestSet({{djdPlayer: {json.dumps(dict(state, playing=False))}}}).then(() => true)")
+        browser.wait(page, "document.getElementById('source').dataset.source === 'soundcloud'", "the playing tab never took over")
+        paused = browser.evaluate(page, """({title: document.getElementById("title").textContent,
+          name: document.getElementById("sourceName").textContent, skip: document.getElementById("skipTrack").hidden})""")
+        paused["tab"] = browser.evaluate(page, "chrome.runtime.sendMessage({op: 'browser-playing'}).then((t) => t?.title)")
+        gone = []
+        for status, text in (({"connected": True}, "link_closed"), ({"connected": False, "missing": True}, "link_missing"),
+                             ({"connected": False, "error": "relay gone"}, "link_offline")):
+            browser.evaluate(worker, f"djdTestSet({{djdPlayer: null, djdStatus: {json.dumps(status)}}}).then(() => true)")
+            browser.wait(page, f"document.getElementById('linkText').textContent === {json.dumps(en[text]['message'])}",
+                         lambda text=text: f"{text}: " + browser.evaluate(page, "document.getElementById('linkText').textContent"))
+            gone.append(browser.evaluate(page, """[document.getElementById("source").hidden ? "" : document.getElementById("source").dataset.source, document.getElementById("skipTrack").hidden,
+              !document.getElementById("install").hidden, document.getElementById("link").title]"""))
+    finally:
+        browser.evaluate(worker, "(players = globalThis.djdPlayers, true)")
+        browser.command("Target.closeTarget", targetId=target)
+    assert playing is None
+    assert shown == {"source": "desktop", "name": "dj-digger", "title": PLAYER["title"],
+                     "link": en["link_running"]["message"], "state": "ok"}
+    assert order == ["gatesOpen", "gatesSkip", "consentButton", "importButton", "record", "seek",
+                     "prev", "toggle", "next", "skipTrack", "cancel"], order
+    assert refused == {"notice": en["skip_failed"]["message"], "held": "true", "focus": "skipTrack"}
+    assert again == "skipTrack"
+    assert paused == {"title": "Tab Track", "name": "SoundCloud", "skip": True, "tab": "Tab Track"}
+    # Closed, not installed (with the download offer), no link (its reason on hover); the tab plays on, no Skip track.
+    assert gone == [["soundcloud", True, False, ""], ["soundcloud", True, True, ""], ["soundcloud", True, False, "relay gone"]]
+    assert browser.requests == []

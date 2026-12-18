@@ -213,7 +213,31 @@
   "message": "Téléchargement des gates en arrière-plan"
  },
  "job_unshare": {
+  "message": "Revue des reposts"
+ },
+ "job_unshare_read": {
+  "message": "Vérification de vos reposts"
+ },
+ "job_unshare_review": {
+  "message": "En attente de votre choix"
+ },
+ "job_unshare_remove": {
   "message": "Retrait des reposts"
+ },
+ "job_unshare_open": {
+  "message": "Ouverture des reposts dans le navigateur"
+ },
+ "job_store_search": {
+  "message": "Recherche dans les boutiques"
+ },
+ "job_checking": {
+  "message": "Vérification des fichiers"
+ },
+ "job_writing": {
+  "message": "Écriture des fichiers"
+ },
+ "job_sign_out": {
+  "message": "Se déconnecter"
  },
  "links_label": {
   "message": "dj-digger en ligne"

@@ -145,8 +145,10 @@ function say(text) {
 // aria-disabled, not disabled: a button that waits keeps the focus a keyboard gave it.
 const block = (el, on) => (on ? el.setAttribute("aria-disabled", "true") : el.removeAttribute("aria-disabled"));
 const blocked = (el) => el.getAttribute("aria-disabled") === "true";
-// The app's job and stage names are its own English keys; the known ones are translated here.
-const jobName = (label) => t("job_" + label.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "")) || label;
+// The app's job and stage names are English words or machine keys (unshare_read); the known ones are
+// translated here, other words shown as sent, and an unknown key never: "" lets the job's name stand in.
+const jobName = (label) => t("job_" + label.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "")) ||
+  (/^[a-z0-9_]+$/.test(label) ? "" : label);
 function bytes(n, scale) {
   const unit = scale >= 1e9 ? "gigabyte" : scale >= 1e6 ? "megabyte" : "kilobyte";
   const size = { gigabyte: 1e9, megabyte: 1e6, kilobyte: 1e3 }[unit];
@@ -229,7 +231,8 @@ function render(s) {
   if (job?.busy) {
     const cancelling = job.state === "cancelling";
     const total = job.total || 0, part = total ? Math.min(job.done, total) : job.done || 0;
-    $("jobLabel").textContent = $("jobLabel").title = cancelling ? t("job_cancelling") : job.label ? jobName(job.label) : t("job_working");
+    $("jobLabel").textContent = $("jobLabel").title = cancelling ? t("job_cancelling") :
+      jobName(job.label || "") || jobName(job.name || "") || t("job_working");
     if (total) $("jobBar").value = part / total;
     else $("jobBar").removeAttribute("value");
     $("jobCount").textContent = counts({ done: part, total, unit: job.unit });

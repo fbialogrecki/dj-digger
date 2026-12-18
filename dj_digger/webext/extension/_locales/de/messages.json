@@ -213,7 +213,31 @@
   "message": "Gates werden im Hintergrund heruntergeladen"
  },
  "job_unshare": {
+  "message": "Repost-Prüfung"
+ },
+ "job_unshare_read": {
+  "message": "Deine Reposts werden geprüft"
+ },
+ "job_unshare_review": {
+  "message": "Wartet auf deine Auswahl"
+ },
+ "job_unshare_remove": {
   "message": "Reposts werden entfernt"
+ },
+ "job_unshare_open": {
+  "message": "Reposts werden im Browser geöffnet"
+ },
+ "job_store_search": {
+  "message": "Shops werden durchsucht"
+ },
+ "job_checking": {
+  "message": "Dateien werden geprüft"
+ },
+ "job_writing": {
+  "message": "Dateien werden geschrieben"
+ },
+ "job_sign_out": {
+  "message": "Abmelden"
  },
  "links_label": {
   "message": "dj-digger online"

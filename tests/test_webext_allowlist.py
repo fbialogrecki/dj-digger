@@ -163,7 +163,7 @@ def test_manifest_permissions_and_entry_points():
     # extension until accepted; only tab.approveSoundCloud uses it, the allowlist stays without the host
     assert MANIFEST["optional_host_permissions"] == ["https://secure.soundcloud.com/*"]
     assert not set(MANIFEST["optional_host_permissions"]) & _host_patterns()
-    assert MANIFEST["version"] == "1.5.2"
+    assert MANIFEST["version"] == "1.6.0"
     assert MANIFEST["name"] == "dj-digger"
     assert MANIFEST["minimum_chrome_version"] == "121"
     assert MANIFEST["browser_specific_settings"]["gecko"] == {
@@ -244,18 +244,27 @@ def test_locales_are_complete_plain_and_cover_the_pages():
 
 
 def test_the_desktops_job_names_are_translated_in_the_panel():
-    """The app sends its own English job and stage names; the panel maps each one it knows (popup.js jobName)."""
+    """The app sends its own job and stage names (popup.js jobName): English words, shown in English as
+    they are, and machine keys such as unshare_read, which every locale, English included, puts into words."""
     root = Path(__file__).parents[1] / "dj_digger"
-    source = (root / "gui" / "backend.py").read_text(encoding="utf-8") + (root / "services" / "downloads.py").read_text(encoding="utf-8")
-    names = set(re.findall(r"\.job\(\s*'([^']+)'", source)) | set(re.findall(r"""\.report\(\s*'([^']+)'""", source))
-    names |= set(re.findall(r'self\.progress\("([^"]+)"', source))
+    # Every literal first argument of a job, a stage report or a progress callback, in either quote style.
+    call = re.compile(r"""(?:\.job|\.report|\breport_progress|\bself\.progress|\bupdate)\(\s*(['"])([^'"\n]+)\1""")
+    names = {m.group(2) for path in root.rglob("*.py") for m in call.finditer(path.read_text(encoding="utf-8"))}
     names |= set(re.findall(r'^STAGE_\w+ = "([^"]+)"', (root / "services" / "collection.py").read_text(encoding="utf-8"), re.M))
-    assert len(names) >= 15
-    english = json.loads((EXTENSION / "_locales" / "en" / "messages.json").read_text(encoding="utf-8"))
+    # The scan reaches the sources that use double quotes, machine keys and export's callbacks.
+    assert {"unshare", "unshare_read", "unshare_review", "unshare_remove", "unshare_open", "store_search", "checking",
+            "writing", "Sign out", "Collecting tracks", "Downloading gates in the background", "Reading the link"} <= names
+    locales = {p.name: json.loads((p / "messages.json").read_text(encoding="utf-8")) for p in (EXTENSION / "_locales").iterdir()}
     for name in names:
         key = "job_" + re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_")
-        assert english.get(key, {}).get("message"), f"add {key} to the seven _locales: {name}"
-    assert english["job_importing_playlists"]["message"] == "Importing playlists"  # English keeps the app's words
+        for lang, messages in locales.items():
+            text = messages.get(key, {}).get("message", "")
+            assert text, f"add {key} to the seven _locales: {name}"
+            assert not re.fullmatch(r"[a-z0-9_]+", text), (lang, key, "a machine key is never shown")
+        if re.fullmatch(r"[a-z0-9_]+", name):
+            assert locales["en"][key]["message"] != name, name
+        else:
+            assert locales["en"][key]["message"] == name, (name, "English keeps the app's words")
 
 
 def test_the_popup_fetches_only_the_canonical_soundcloud_thumbnail():

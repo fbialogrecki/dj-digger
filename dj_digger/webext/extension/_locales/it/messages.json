@@ -213,7 +213,31 @@
   "message": "Download dei gate in background"
  },
  "job_unshare": {
+  "message": "Revisione dei repost"
+ },
+ "job_unshare_read": {
+  "message": "Controllo dei tuoi repost"
+ },
+ "job_unshare_review": {
+  "message": "In attesa della tua scelta"
+ },
+ "job_unshare_remove": {
   "message": "Rimozione dei repost"
+ },
+ "job_unshare_open": {
+  "message": "Apertura dei repost nel browser"
+ },
+ "job_store_search": {
+  "message": "Ricerca negli store"
+ },
+ "job_checking": {
+  "message": "Controllo dei file"
+ },
+ "job_writing": {
+  "message": "Scrittura dei file"
+ },
+ "job_sign_out": {
+  "message": "Esci dall'account"
  },
  "links_label": {
   "message": "dj-digger online"
