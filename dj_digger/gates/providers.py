@@ -446,6 +446,8 @@ def _unlock_hypeddit(
     if not manifest.file_id or not manifest.steps:
         raise GateProtocolChanged("Hypeddit gate manifest is incomplete")
     steps = _select_steps(manifest, config)
+    if "email" in steps and "email" not in manifest.steps:
+        raise GateProtocolChanged("Hypeddit email step is missing from the declared list")
     if "email" in steps and not config.has_real_email():
         raise GateProfileRequired(
             "Hypeddit requires a real email; set it in Settings before downloading"
@@ -463,7 +465,7 @@ def _unlock_hypeddit(
 
     skipped = _complete_social_steps(manifest, social_steps)
     return _post_download(
-        session, manifest, config, skipped, social, headers, url, timeout, cancel
+        session, manifest, config, steps, skipped, social, headers, url, timeout, cancel
     )
 
 
@@ -577,11 +579,13 @@ def _complete_social_steps(manifest: HypedditManifest, social_steps: list[str]) 
 
 
 def _unlock_payload(
-    manifest: HypedditManifest, config: Any, skipped: list[str], social: bool
+    manifest: HypedditManifest, config: Any, skipped: list[str], *, email: bool
 ) -> dict[str, Any]:
     """The /gate/download/ul form, exactly as the desktop web flow sends it."""
 
-    comment = config.random_comment() if social else ""
+    sc = manifest.sc_comment_required and "sc" in skipped
+    yt = manifest.yt_comment_required and "yt" in skipped
+    comment = config.random_comment() if sc or yt else ""
     # The fixed values below ("time": 0, "page": "nonsingle" - not a typo,
     # "download_visit": "true") mirror what the desktop web flow sends verbatim;
     # the endpoint rejects requests that deviate from them.
@@ -590,12 +594,12 @@ def _unlock_payload(
         "download_visit": "true",
         "profile_downloads": "true",
         "time": 0,
-        "sc_comment_text": comment if manifest.sc_comment_required else "",
-        "yt_comment_text": comment if manifest.yt_comment_required else "",
+        "sc_comment_text": comment if sc else "",
+        "yt_comment_text": comment if yt else "",
         "page": "nonsingle",
         "is_skippable": manifest.is_skippable,
         "steps": ",".join(manifest.steps),
-        "email": config.user_email if "email" in manifest.steps else "",
+        "email": config.user_email if email else "",
         "download_action": "DOWNLOAD",
         "skip_gate_steps[]": skipped,
         "wrndk": manifest.wrndk,
@@ -637,6 +641,7 @@ def _post_download(
     session: requests.Session,
     manifest: HypedditManifest,
     config: Any,
+    steps: list[str],
     skipped: list[str],
     social: bool,
     headers: dict[str, str],
@@ -661,16 +666,20 @@ def _post_download(
     if manifest.csrf:
         ajax_headers["X-CSRF-TOKEN"] = manifest.csrf
 
-    def current_payload():
-        check_gate_action(config, cancel, social=social,
-                          profile="email" in _select_steps(manifest, config))
-        return _unlock_payload(manifest, config, skipped, social)
+    email = "email" in steps
 
-    def dispatch(payload):
+    def check():
+        check_gate_action(config, cancel, social=social, profile=email)
+
+    def dispatch(*, retry=False):
+        check()
+        payload = _unlock_payload(manifest, config, skipped, email=email)
+        if retry:
+            payload["is_skippable"] = "1"
+
         def guard():
-            check_gate_action(config, cancel, social=social,
-                              profile="email" in _select_steps(manifest, config))
-            if payload["email"] and payload["email"] != config.user_email:
+            check()
+            if email and payload["email"] != config.user_email:
                 raise GateProfileRequired("The gate profile changed before submission")
 
         return _post_unlock(
@@ -678,15 +687,14 @@ def _post_download(
             alias="https://hypeddit.com/gate/download/id/" + urllib.parse.quote(manifest.file_id, safe=""),
         )
 
-    current_payload()
+    check()
     _ping_telemetry(session, manifest, ajax_headers, url, timeout)
-    if _verifies_email(manifest, _select_steps(manifest, config), config):
+    if _verifies_email(manifest, steps, config):
         _verify_email(session, manifest, config, ajax_headers, url, timeout, social, cancel)
-    payload = current_payload()
-    result = dispatch(payload)
-    if not result["download_status"] and skipped and payload["is_skippable"] != "1":
+    result = dispatch()
+    if not result["download_status"] and skipped and manifest.is_skippable != "1":
         LOGGER.debug("Hypeddit refused %s; retrying as a skipped gate", redact_url(url))
-        result = dispatch({**current_payload(), "is_skippable": "1"})
+        result = dispatch(retry=True)
     if not result["download_status"]:
         raise GateRejected("Hypeddit did not unlock the download")
     cleaned = _clean_url(result.get("URL") or result.get("url"))
