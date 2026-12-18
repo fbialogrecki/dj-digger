@@ -583,7 +583,7 @@ def _replace_one(db, media_id: str, item: Item, result: Path, *, protected=lambd
     original = source.with_name(f'.{source.name}.{operation}.original')
     record = dict(stage='prepared', source=str(source), target=str(target), result=str(result), original=str(original),
                   media_id=media_id, old_hash=item.sha256, new_hash=digest(result), folder_identity=identity,
-                  original_id=reviewed[:2], result_id=prepared[:2])
+                  original_id=reviewed[:2], result_id=prepared[:2], old_signature=item.signature)
     db.record_media_operation(operation, record)
     failpoint('prepared')
     current, _, saved = _replacement_state(record)
@@ -617,6 +617,26 @@ def replace_one(db, media_id, item, result, *, protected=lambda: (), failpoint=l
         return _replace_one(db, media_id, item, result, protected=lambda: (*protected(), *LEASES), failpoint=failpoint, operation_id=operation_id)
 
 
+def _restored_source(db, record, source):
+    # A second crash may leave the original back in place with a new ctime.
+    state = _replacement_state(record)
+    current, _, saved = state
+    if (not current or saved or current[:2] != tuple(record.get('original_id', current[:2]))
+            or digest(source) != record['old_hash'] or state != _replacement_state(record)):
+        raise MediaError('Source changed or has links; replacement refused')
+    if 'original_id' not in record:
+        return  # Legacy hash-only journals cannot prove identity for a signature update.
+    media = db.media(record['media_id'])
+    observed = signature(source)
+    if not media or media['path'] != str(source) or state != _replacement_state(record):
+        raise MediaError('Media identity changed before replacement commit')
+    previous = media['signature']
+    if previous != observed and (
+            previous != record.get('old_signature', previous) or tuple(json.loads(previous))[:4] != current[:4]
+            or not db.relocate_media(media['id'], str(source), str(source), previous, observed)):
+        raise MediaError('Media identity changed before replacement commit')
+
+
 def recover(db) -> list[str]:
     """Finish only states proved by hashes; preserve all ambiguous files."""
     messages = []
@@ -634,9 +654,9 @@ def recover(db) -> list[str]:
                   and digest(original) == record['old_hash'] and state == _replacement_state(record)):
                 install_new(original, source)
                 fsync_directory(source.parent)
-            elif (current and not saved and stage in ('preparing', 'prepared', 'original_saved')
-                  and digest(source) == record['old_hash']):
-                pass
+                _restored_source(db, record, source)
+            elif current and not saved and stage in ('preparing', 'prepared', 'original_saved'):
+                _restored_source(db, record, source)
             elif stage == 'committed' and not saved and destination and digest(target) == record['new_hash']:
                 pass
             else:

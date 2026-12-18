@@ -1189,3 +1189,47 @@ def test_replacement_refuses_linked_parent_and_swapped_review_folder(tmp_path, d
     assert execute(plan, db)['status'] == 'partial'
     assert list(folder.iterdir()) == [source]
     assert not db.media_operations()
+
+
+@pytest.mark.parametrize('change', ['none', 'substitute', 'database'])
+def test_replacement_restart_after_restoring_name(tmp_path, db, monkeypatch, change):
+    from dj_digger import export
+
+    source = audio(tmp_path)
+    item, = plan_export([source], tmp_path, mode='replace').items
+    staged = tmp_path / 'caller.wav'
+    prepare(item, Profile(), staged)
+    media_id = db.register_media(str(source), item.signature)['id']
+    db.set_media_manual(media_id, {'key': 'D'})
+    db.save_analysis(media_id, item.signature, 'test', {'bpm': 128})
+    db.save_waveform('local:' + media_id, item.signature, [1, 2])
+
+    def stop(stage):
+        if stage == 'original_saved':
+            raise InterruptedError
+
+    with pytest.raises(InterruptedError):
+        replace_one(db, media_id, item, staged, failpoint=stop)
+
+    def interrupted(folder):
+        raise SystemExit
+
+    with monkeypatch.context() as patch:
+        patch.setattr(export, 'fsync_directory', interrupted)
+        with pytest.raises(SystemExit):
+            recover(db)
+    if change == 'substitute':
+        source.rename(tmp_path / 'kept.wav')
+        shutil.copyfile(tmp_path / 'kept.wav', source)
+    elif change == 'database':
+        db.relocate_media(media_id, str(source), str(tmp_path / 'other.wav'), item.signature, item.signature)
+    if change != 'none':
+        assert recover(db) and db.media_operations(unfinished=True)
+        assert db.media(media_id)['signature'] == item.signature
+    else:
+        assert recover(db) == recover(db) == []
+        assert db.media(media_id)['signature'] == signature(source)
+        assert db.media_values(media_id)['signature'] == signature(source)
+        assert 'D' in db.media_values(media_id)['manual_json']
+        assert db.waveform('local:' + media_id, signature(source)) == [1, 2]
+    assert staged.is_file()
