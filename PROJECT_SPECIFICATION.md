@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-18 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->5105<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->5108<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -86,35 +86,35 @@ text is never promoted into the map.
 | 9.1 | ↳ SoundCloud authentication | 2895–2938 |
 | 9.2 | ↳ Gate action consent | 2939–2969 |
 | 9.3 | ↳ YouTube desktop authorization | 2970–2986 |
-| 10 | External integrations | 2987–4141 |
+| 10 | External integrations | 2987–4144 |
 | 10.1 | ↳ SoundCloud API and media | 2989–3112 |
-| 10.2 | ↳ Link hubs and download gates | 3113–3349 |
-| 10.2 · block | ↳ ↳ Hypeddit | 3127–3255 |
-| 10.2 · block | ↳ ↳ ToneDen | 3257–3321 |
-| 10.2 · block | ↳ ↳ Other resolvers | 3323–3332 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 3334–3349 |
-| 10.3 | ↳ Browsers and clipboard | 3350–3990 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3991–4096 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 4097–4141 |
-| 11 | Security requirements and threat model | 4142–4436 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4144–4162 |
-| 11.2 | ↳ Secret and personal-data handling | 4163–4181 |
-| 11.3 | ↳ File and mutation safety | 4182–4223 |
-| 11.4 | ↳ Browser-extension trust boundary | 4224–4436 |
-| 12 | Privacy, lifecycle, and retention | 4437–4592 |
-| 12.1 | ↳ Data stored locally | 4439–4498 |
-| 12.2 | ↳ Data sent to third parties | 4499–4561 |
-| 12.3 | ↳ User-controlled deletion | 4562–4592 |
-| 13 | Failure behavior and current limitations | 4593–4797 |
-| 13.1 | ↳ Error isolation and reporting | 4595–4632 |
-| 13.2 | ↳ Confirmed limitations | 4633–4797 |
-| 14 | Verification, CI, and release | 4798–5054 |
-| 14.1 | ↳ Offline and live test suites | 4800–4894 |
-| 14.2 | ↳ Continuous integration and publishing | 4895–5037 |
-| 14.3 | ↳ Specification-map verification | 5038–5054 |
-| 15 | References | 5055–5105 |
-| 15.1 | ↳ Primary implementation evidence | 5057–5087 |
-| 15.2 | ↳ User and historical documentation | 5088–5105 |
+| 10.2 | ↳ Link hubs and download gates | 3113–3352 |
+| 10.2 · block | ↳ ↳ Hypeddit | 3127–3258 |
+| 10.2 · block | ↳ ↳ ToneDen | 3260–3324 |
+| 10.2 · block | ↳ ↳ Other resolvers | 3326–3335 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 3337–3352 |
+| 10.3 | ↳ Browsers and clipboard | 3353–3993 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3994–4099 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 4100–4144 |
+| 11 | Security requirements and threat model | 4145–4439 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4147–4165 |
+| 11.2 | ↳ Secret and personal-data handling | 4166–4184 |
+| 11.3 | ↳ File and mutation safety | 4185–4226 |
+| 11.4 | ↳ Browser-extension trust boundary | 4227–4439 |
+| 12 | Privacy, lifecycle, and retention | 4440–4595 |
+| 12.1 | ↳ Data stored locally | 4442–4501 |
+| 12.2 | ↳ Data sent to third parties | 4502–4564 |
+| 12.3 | ↳ User-controlled deletion | 4565–4595 |
+| 13 | Failure behavior and current limitations | 4596–4800 |
+| 13.1 | ↳ Error isolation and reporting | 4598–4635 |
+| 13.2 | ↳ Confirmed limitations | 4636–4800 |
+| 14 | Verification, CI, and release | 4801–5057 |
+| 14.1 | ↳ Offline and live test suites | 4803–4897 |
+| 14.2 | ↳ Continuous integration and publishing | 4898–5040 |
+| 14.3 | ↳ Specification-map verification | 5041–5057 |
+| 15 | References | 5058–5108 |
+| 15.1 | ↳ Primary implementation evidence | 5060–5090 |
+| 15.2 | ↳ User and historical documentation | 5091–5108 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -3132,8 +3132,11 @@ flow. When the email slide also asks for a first name (`#email_name`), the email
 chosen and the profile has a real name (not the placeholder), the email and name are first posted to
 `/verifyEmailAddress` with the page's numeric `fan_gate_id`, `adcode` and `hypesource`, as
 the page's own script does, after the telemetry ping and before the unlock, under the same
-consent and profile-change guards; a reply other than `status` `T` is rejected and the unlock
-is not sent, and a page whose email attempts are over (`#captchalog` `data-attempts` `over`,
+consent and profile-change guards. An explicit CAPTCHA challenge takes precedence.
+Otherwise only `status` equal to `T` allows the unlock. `F` means refusal.
+Any other HTTP 200 reply to the email check yields `GateEffectUnknown` without
+an automatic retry or browser handoff in either download mode.
+A page whose email attempts are over (`#captchalog` `data-attempts` `over`,
 which needs reCAPTCHA) is typed CAPTCHA before any post. Without a real name nothing extra is
 sent, so the refused unlock reaches the browser pass. When the page offers alternatives (`steps_select`), the cheapest of each
 group is chosen: a direct download over a click-through step, a click-through
