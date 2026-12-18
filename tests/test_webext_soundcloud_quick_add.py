@@ -1013,6 +1013,46 @@ def test_zmien_after_a_more_menu_quick_add_by_keyboard(chromium):
 
 
 
+# Audit W26, account review. The account that made a move is the only one that hears how it ended, and only a choice
+# confirmed in its own panel makes the next quick target.
+SIGN_OUT = "document.querySelector('.header__userNavUsernameButton').remove()"
+
+
+@pytest.mark.parametrize("closed", [True, False])
+@pytest.mark.parametrize("leave", ["account", "sign-out"])
+def test_an_account_change_after_the_source_removal_hears_nothing(stream, leave, closed):
+    """The source row is undone and the account changes (or signs out) before the script reads the outcome."""
+    page, _ = stream
+    change(page)
+    page.wait(PANEL, 3)
+    assert settle(page, .25) == ADDED
+    swap = ACCOUNT_CHANGE if leave == "account" else SIGN_OUT
+    page.js(f"host.after = (t) => {{ if (t === 'b' && !host.state(t, '{P1}')) {{ {swap}; {'host.close()' if closed else ''} }} }};"
+            " true")
+    click(page, row("Druga"))
+    page.wait("!document.querySelector('.header__userNavUsernameButton') ||"
+              " document.querySelector('.header__userNavUsernameButton').pathname === '/someone-else'")
+    assert settle(page, .6) == ADDED + MOVED and page.js("host.members.b") == [P2]  # one removal, no other write
+    assert page.js(NOTICE) is None
+
+
+def test_an_unconfirmed_manual_choice_is_never_confirmed_by_another_panel(stream):
+    """a's add to Pierwsza never shows in its panel. b's panel, already in Pierwsza, confirms nothing for a, so c's
+    opener later shows SoundCloud's own panel and writes nothing."""
+    page, _ = stream
+    page.js(f"host.toggle = false; host.members.b = ['{P1}']; true")
+    click(page, '[data-track="a"]')
+    click(page, row("Pierwsza"))
+    assert settle(page, .3) == [["a", P1, "add"]] and not page.js(f"host.state('a', '{P1}')")
+    click(page, ".modal__closeButton")
+    page.js("host.toggle = true; true")
+    click(page, '[data-track="b"]')
+    assert settle(page, .35) == [["a", P1, "add"]] and page.js(PANEL)
+    click(page, ".modal__closeButton")
+    click(page, '[data-track="c"]')
+    assert settle(page, 4.4) == [["a", P1, "add"]] and page.js(PANEL) and page.js(NOTICE) is None
+
+
 # Audit W26 (P1). Reloading, updating or removing the extension leaves this script running in the open tab without
 # chrome.runtime. It then starts no add, clicks no removal or reopening, shows any panel it hid and drops its notice.
 def lose_extension(page):

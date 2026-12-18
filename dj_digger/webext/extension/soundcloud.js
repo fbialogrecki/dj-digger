@@ -581,18 +581,19 @@ if (globalThis.document && window.top === window) {
     const timer = setInterval(tick, 100);
     setTimeout(tick);
   }
-  // After the user's confirmed add to `title` in the armed panel: one click undoes this page's add, never retried.
+  // After the user's confirmed add to `title` in the armed panel one click undoes this page's add, never retried.
+  // Only the account that made the move hears how it ended, so another one (or none) sees no playlist name.
   function moved(move, title) {
     if (pick !== move) return;
     pick = null;
-    const partial = () => notice(t("quick_partial", { title, source: move.title }));
+    const same = () => djdAccount() === move.account;
+    const partial = () => same() && notice(t("quick_partial", { title, source: move.title }));
     const row = djdPanelRow(move.destination, move.panel);
     if (!alive()) return;
-    if (!row || djdAccount() !== move.account || location.href !== move.page || djdRowState(row.button) !== "added") {
-      return partial();
-    }
+    if (!row || !same() || location.href !== move.page || djdRowState(row.button) !== "added") return partial();
     row.button.click();
     follow(move.panel, move.destination, "free", () => {
+      if (!same()) return;
       changed(move.destination);
       notice(t("quick_moved", { title }));
     }, partial);
@@ -672,7 +673,8 @@ if (globalThis.document && window.top === window) {
     else drop(pick?.panel === panel && !!destination && destination === pick.destination);
     if (!destination || !before) return;
     const title = (link.title || link.textContent).trim().slice(0, 200);
-    follow(move?.panel, destination, before === "free" ? "added" : "free", () => {
+    // Only the clicked row's own panel confirms it, so another track's panel showing the same playlist never does.
+    follow(panel, destination, before === "free" ? "added" : "free", () => {
       if (djdAccount() !== account) return;
       if (before === "free") last = { account, destination, title };
       changed(destination);
