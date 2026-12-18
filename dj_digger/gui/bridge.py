@@ -584,6 +584,8 @@ class Bridge(QObject):
                       statuses=sorted(self.table.statuses), stores=sorted(self.table.store_filter), generation=self._view['generation'])
         if name == 'play' and not everything:
             values.update(self.table.play_request())
+        if name == 'analyze':  # the settings asked before analysis open on the notation the table shows
+            values['keyNotation'] = self.table.key_notation
         self.backend.submit(name, values)
 
     def job_text(self, key):
@@ -918,6 +920,8 @@ class Bridge(QObject):
         values = {'path': self.localPath(path)}
         if token:
             values['token'] = token
+        if name == 'analyze_folder':
+            values['keyNotation'] = self.table.key_notation
         self.backend.submit(name, values)
 
     @Slot(str, str)

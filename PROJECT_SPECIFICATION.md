@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-04 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->4476<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->4486<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -53,68 +53,68 @@ text is never promoted into the map.
 | 2 | Product purpose and execution modes | 163–218 |
 | 2.1 | ↳ Problem and product boundary | 165–185 |
 | 2.2 | ↳ Execution modes | 186–218 |
-| 3 | User-visible capabilities | 219–1775 |
+| 3 | User-visible capabilities | 219–1785 |
 | 3.1 | ↳ Track collection | 221–253 |
 | 3.2 | ↳ Link classification and exports | 254–274 |
 | 3.3 | ↳ Track statuses | 275–304 |
 | 3.4 | ↳ Audio preview | 305–514 |
 | 3.5 | ↳ Downloads and local-file matching | 515–687 |
 | 3.6 | ↳ Store purchase assistance | 688–838 |
-| 3.7 | ↳ Local library, analysis and audio export | 839–1095 |
-| 3.8 | ↳ Qt Quick desktop | 1096–1775 |
-| 4 | System context and data flow | 1776–1822 |
-| 4.1 | ↳ Context diagram | 1778–1804 |
-| 4.2 | ↳ Collection-to-library flow | 1805–1822 |
-| 5 | Repository layout and component ownership | 1823–1917 |
-| 5.1 | ↳ Entry, orchestration, and models | 1825–1836 |
-| 5.2 | ↳ Network and external-system adapters | 1837–1870 |
-| 5.3 | ↳ Persistence, local media, and UI | 1871–1917 |
-| 6 | Runtime architecture and environments | 1918–2157 |
-| 6.1 | ↳ Runtime and dependencies | 1920–1948 |
-| 6.2 | ↳ Concurrency and lifecycle | 1949–2104 |
-| 6.3 | ↳ Local paths and environment variables | 2105–2157 |
-| 7 | Data model and persistence | 2158–2384 |
-| 7.1 | ↳ Domain objects and identity | 2160–2197 |
-| 7.2 | ↳ SQLite schema and invariants | 2198–2284 |
-| 7.3 | ↳ Crate persistence and deletion | 2285–2317 |
-| 7.4 | ↳ Configuration and credential stores | 2318–2384 |
-| 8 | Public interfaces and contracts | 2385–2540 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2387–2452 |
-| 8.2 | ↳ JSON and CSV summary input | 2453–2525 |
-| 8.3 | ↳ URL-opening contract | 2526–2540 |
-| 9 | Authentication and authorization | 2541–2634 |
-| 9.1 | ↳ SoundCloud authentication | 2543–2586 |
-| 9.2 | ↳ Gate action consent | 2587–2617 |
-| 9.3 | ↳ YouTube desktop authorization | 2618–2634 |
-| 10 | External integrations | 2635–3596 |
-| 10.1 | ↳ SoundCloud API and media | 2637–2709 |
-| 10.2 | ↳ Link hubs and download gates | 2710–2922 |
-| 10.2 · block | ↳ ↳ Hypeddit | 2724–2837 |
-| 10.2 · block | ↳ ↳ ToneDen | 2839–2903 |
-| 10.2 · block | ↳ ↳ Other resolvers | 2905–2914 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 2916–2922 |
-| 10.3 | ↳ Browsers and clipboard | 2923–3453 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3454–3555 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 3556–3596 |
-| 11 | Security requirements and threat model | 3597–3877 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3599–3617 |
-| 11.2 | ↳ Secret and personal-data handling | 3618–3636 |
-| 11.3 | ↳ File and mutation safety | 3637–3664 |
-| 11.4 | ↳ Browser-extension trust boundary | 3665–3877 |
-| 12 | Privacy, lifecycle, and retention | 3878–4005 |
-| 12.1 | ↳ Data stored locally | 3880–3938 |
-| 12.2 | ↳ Data sent to third parties | 3939–3982 |
-| 12.3 | ↳ User-controlled deletion | 3983–4005 |
-| 13 | Failure behavior and current limitations | 4006–4200 |
-| 13.1 | ↳ Error isolation and reporting | 4008–4035 |
-| 13.2 | ↳ Confirmed limitations | 4036–4200 |
-| 14 | Verification, CI, and release | 4201–4437 |
-| 14.1 | ↳ Offline and live test suites | 4203–4277 |
-| 14.2 | ↳ Continuous integration and publishing | 4278–4420 |
-| 14.3 | ↳ Specification-map verification | 4421–4437 |
-| 15 | References | 4438–4476 |
-| 15.1 | ↳ Primary implementation evidence | 4440–4461 |
-| 15.2 | ↳ User and historical documentation | 4462–4476 |
+| 3.7 | ↳ Local library, analysis and audio export | 839–1105 |
+| 3.8 | ↳ Qt Quick desktop | 1106–1785 |
+| 4 | System context and data flow | 1786–1832 |
+| 4.1 | ↳ Context diagram | 1788–1814 |
+| 4.2 | ↳ Collection-to-library flow | 1815–1832 |
+| 5 | Repository layout and component ownership | 1833–1927 |
+| 5.1 | ↳ Entry, orchestration, and models | 1835–1846 |
+| 5.2 | ↳ Network and external-system adapters | 1847–1880 |
+| 5.3 | ↳ Persistence, local media, and UI | 1881–1927 |
+| 6 | Runtime architecture and environments | 1928–2167 |
+| 6.1 | ↳ Runtime and dependencies | 1930–1958 |
+| 6.2 | ↳ Concurrency and lifecycle | 1959–2114 |
+| 6.3 | ↳ Local paths and environment variables | 2115–2167 |
+| 7 | Data model and persistence | 2168–2394 |
+| 7.1 | ↳ Domain objects and identity | 2170–2207 |
+| 7.2 | ↳ SQLite schema and invariants | 2208–2294 |
+| 7.3 | ↳ Crate persistence and deletion | 2295–2327 |
+| 7.4 | ↳ Configuration and credential stores | 2328–2394 |
+| 8 | Public interfaces and contracts | 2395–2550 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2397–2462 |
+| 8.2 | ↳ JSON and CSV summary input | 2463–2535 |
+| 8.3 | ↳ URL-opening contract | 2536–2550 |
+| 9 | Authentication and authorization | 2551–2644 |
+| 9.1 | ↳ SoundCloud authentication | 2553–2596 |
+| 9.2 | ↳ Gate action consent | 2597–2627 |
+| 9.3 | ↳ YouTube desktop authorization | 2628–2644 |
+| 10 | External integrations | 2645–3606 |
+| 10.1 | ↳ SoundCloud API and media | 2647–2719 |
+| 10.2 | ↳ Link hubs and download gates | 2720–2932 |
+| 10.2 · block | ↳ ↳ Hypeddit | 2734–2847 |
+| 10.2 · block | ↳ ↳ ToneDen | 2849–2913 |
+| 10.2 · block | ↳ ↳ Other resolvers | 2915–2924 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 2926–2932 |
+| 10.3 | ↳ Browsers and clipboard | 2933–3463 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3464–3565 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 3566–3606 |
+| 11 | Security requirements and threat model | 3607–3887 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3609–3627 |
+| 11.2 | ↳ Secret and personal-data handling | 3628–3646 |
+| 11.3 | ↳ File and mutation safety | 3647–3674 |
+| 11.4 | ↳ Browser-extension trust boundary | 3675–3887 |
+| 12 | Privacy, lifecycle, and retention | 3888–4015 |
+| 12.1 | ↳ Data stored locally | 3890–3948 |
+| 12.2 | ↳ Data sent to third parties | 3949–3992 |
+| 12.3 | ↳ User-controlled deletion | 3993–4015 |
+| 13 | Failure behavior and current limitations | 4016–4210 |
+| 13.1 | ↳ Error isolation and reporting | 4018–4045 |
+| 13.2 | ↳ Confirmed limitations | 4046–4210 |
+| 14 | Verification, CI, and release | 4211–4447 |
+| 14.1 | ↳ Offline and live test suites | 4213–4287 |
+| 14.2 | ↳ Continuous integration and publishing | 4288–4430 |
+| 14.3 | ↳ Specification-map verification | 4431–4447 |
+| 15 | References | 4448–4486 |
+| 15.1 | ↳ Primary implementation evidence | 4450–4471 |
+| 15.2 | ↳ User and historical documentation | 4472–4486 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -865,12 +865,22 @@ Convert, Analyze BPM/key, Analyze folder, Play, Remove, Select and Edit BPM/key,
 omitted when space is limited. The store legend and shop commands are hidden in
 this context; SoundCloud views restore them. Stop appears during an operation.
 
-Clicking Analyze BPM/key (or `j`) immediately analyzes the selected local files,
-or the highlighted file when none are selected. `Shift+J` / Analyze folder covers
-all immediate audio files in the open folder, ignoring selection, filters and
-pagination; it does not recurse into subfolders. No analysis confirmation is shown.
+Analyze BPM/key (toolbar, track context menu or `B`) analyzes the selected local files,
+including playlist tracks with a linked file. The sidebar folder menu's Analyze folder covers
+all immediate audio files in that folder, ignoring selection, filters and
+pagination; it does not recurse into subfolders. Before either starts, while
+`ask_before_analysis` is on, the desktop asks for the analysis settings: Lowest BPM and Highest BPM
+(seeded from the saved range), Key notation (Camelot or classic, seeded from the table's notation),
+Don't ask again, and, for a folder, its path; Analyze starts the job and Cancel or Escape starts and
+saves nothing. Values are accepted with a dot or comma; a bound that is empty, not a positive finite
+number, or a highest not above the lowest reopens the dialog with a translated message and the focus in
+that field. An accepted dialog saves only changed bounds and `ask_before_analysis: false` when ticked,
+reapplies changed bounds at once through `refresh_analysis_values()` and sends a changed notation to the
+window as presentation. Preferences → BPM and key holds the same range, Key notation and Ask before each
+analysis, which turns the question back on; the same validation applies there.
 The BPM/key edit dialog shows the independently resolved source for each field:
-Manual, Analysis (estimate), File tag or Not available. It shares value-resolution
+Manual, Analysis (estimate), File tag or Not available. Its BPM starts at the value the table shows;
+saving a field unchanged leaves it as it was, so an estimate or tag is not turned into a manual value. It shares value-resolution
 logic with local row hydration and ignores analysis from a different file
 signature. Sources remain presentation data, outside serialized Track values.
 The local library retains the raw estimate as a numeric value with in-memory
@@ -1213,7 +1223,7 @@ was drawn with. Icon buttons use 16 px icons (toolbar, sidebar, search, banner) 
 10 px. Hover tooltips appear after 500 ms (the volume readout at once while dragging). In local views BPM and key render as chips; BPM shows
 one decimal place when fractional. Keys are parsed from common spellings (`Am`,
 `A minor`, `Amin`, `8A`, enharmonic sharps/flats) by `analysis.key_names`, shown
-in Camelot or classic notation (Preferences → Key notation, default Camelot), sorted
+in Camelot or classic notation (Preferences → BPM and key → Key notation, default Camelot), sorted
 around the Camelot wheel with unrecognised keys last, and tinted with one of
 twelve wheel hues 30° apart in OKLCH (lightness 0.70, chroma 0.15, 1 at 180°),
 lighter for B keys. A key chip is ringed in the text colour, never a key hue, when it mixes harmonically with the
@@ -1533,7 +1543,7 @@ neither store has a login: the Beatport cart needs the browser signed in to Beat
 empty Email field while the reserved placeholder is configured, so saving never
 requires clearing it. Preferences lists Appearance, Playback, Accounts, Downloads, Gates and carts,
 Library folders with the scan, pinned and hidden folder lists (one row per folder with a remove button, Add folder… under each
-list and a muted “No folders yet.” when empty; each list is still saved as one path per line), and
+list and a muted “No folders yet.” when empty; each list is still saved as one path per line), BPM and key (§3.7), and
 Updates and diagnostics with Check for desktop updates daily and the Log level choice (§8.1), which reads Critical errors only,
 Errors only, Warnings and errors, Normal (INFO) and Detailed (for bug reports) (DEBUG) and saves the logging name. Field names read
 in the text colour above their control, hints in the muted caption size beneath, 16 px between fields, and a page longer than the
