@@ -416,7 +416,7 @@ if (globalThis.document && window.top === window) {
     ".djd-notice{animation:djd-notice 8s linear forwards}" +
     ".djd-notice:hover,.djd-notice:focus-within,.djd-notice:active{animation-play-state:paused}" +
     "@keyframes djd-notice{to{visibility:hidden}}" });
-  function notice(text, change) {
+  function notice(text, change, anchor) {
     note?.();
     if (!text || !alive()) return;
     if (!NOTE.isConnected) document.head.append(NOTE);
@@ -431,8 +431,9 @@ if (globalThis.document && window.top === window) {
     const label = Object.assign(document.createElement("span"), { textContent: text });
     label.style.cssText = "flex:1 1 160px;overflow-wrap:anywhere";
     shown.append(label);
+    let button = null;
     if (change) {
-      const button = Object.assign(document.createElement("button"), { type: "button", textContent: t("quick_change") });
+      button = Object.assign(document.createElement("button"), { type: "button", textContent: t("quick_change") });
       button.style.cssText = "flex:none;margin-left:auto;font:inherit;font-weight:600;color:inherit;background:none;cursor:pointer;" +
         "border:1px solid rgba(var(--primary-rgb,18,18,18),.3);border-radius:4px;padding:2px 10px";
       button.addEventListener("click", (e) => {
@@ -442,7 +443,25 @@ if (globalThis.document && window.top === window) {
       });
       shown.append(button);
     }
-    shown.addEventListener("keydown", (e) => e.key === "Escape" && close());
+    shown.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape") return;
+      close();
+      if (e.isTrusted && anchor?.isConnected) anchor.focus({ preventScroll: true }); // the focus goes back where it was
+    });
+    // The notice ends the page's Tab order, so the person's own Tab from the control that made the add comes to
+    // Zmień, and Tab from Zmień goes on from that control in the page's order. Nothing moves the focus by itself.
+    const docs = button && anchor ? [...new Set([document, anchor.ownerDocument])] : [];
+    const tabbed = (e) => {
+      if (!e.isTrusted || e.key !== "Tab" || e.altKey || e.ctrlKey || e.metaKey || !anchor.isConnected || !alive()) return;
+      if (e.target === anchor && !e.shiftKey) {
+        e.preventDefault();
+        button.focus();
+      } else if (e.target === button) {
+        anchor.focus(); // Shift+Tab ends there, and Tab carries on to what follows it
+        if (e.shiftKey) e.preventDefault();
+      }
+    };
+    for (const doc of docs) doc.addEventListener("keydown", tabbed, true);
     shown.addEventListener("animationend", (e) => e.animationName === "djd-notice" && close());
     const place = () => {
       const native = document.getElementById("gritter-notice-wrapper")?.getBoundingClientRect();
@@ -456,6 +475,7 @@ if (globalThis.document && window.top === window) {
     const timer = setInterval(() => (shown.isConnected && alive() && djdAccount() === owner ? place() : close()), 100);
     function close() {
       clearInterval(timer);
+      for (const doc of docs) doc.removeEventListener("keydown", tabbed, true);
       shown.remove();
       if (note === close) note = null;
     }
@@ -605,7 +625,7 @@ if (globalThis.document && window.top === window) {
         const stamp = clicks;
         // Without a frame or a bound row nothing proves the track later, so the panel stays the user's to open.
         notice(made ? t("quick_added", { title }) : t("quick_already", { title }), (frame || from.row) &&
-          (() => change(from, made && { account, page, destination, title, clicks: stamp })));
+          (() => change(from, made && { account, page, destination, title, clicks: stamp })), more ?? opener);
       } else if (!auto.clicked) {
         reveal();
       }

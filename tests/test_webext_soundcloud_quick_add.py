@@ -879,6 +879,139 @@ def test_zmien_answers_mouse_enter_and_escape_after_the_column_moved(stream, wid
     assert settle(page, 1) == ADDED + MOVED and page.js(NOTICE) == "Przeniesiono do „Druga”"
 
 
+# Audit W26 (P3). The notice ends the page's Tab order, behind every link the page has after the track. Real keys only,
+# and nothing in these tests calls focus().
+STREAM_KEYS = "https://soundcloud.com/fixture-keys"
+PAGES[STREAM_KEYS] = PAGES[STREAM].replace("</ul>", "</ul><nav>" + "".join(
+    f'<a href="/fixture/more-{i}">more {i}</a> ' for i in range(25)) + "</nav>")
+LINKS_AFTER = ("document.body.insertAdjacentHTML('beforeend', '<nav style=\"position:fixed;bottom:0\">" +
+               "".join(f'<a href=\"/fixture/more-{i}\">more {i}</a> ' for i in range(25)) + "</nav>'); true")
+FOCUS_ON_ZMIEN = "document.activeElement === document.querySelector('.djd-notice button')"
+
+
+def tab_to(page, expression, limit=40, shift=False):
+    """Tab (or Shift+Tab) until `expression` holds and return the number of presses."""
+    for presses in range(limit + 1):
+        if page.js(expression):
+            return presses
+        tab(page, shift)
+    raise AssertionError(expression)
+
+
+@pytest.fixture
+def keys(chromium):
+    browser, _ = chromium
+    page = Page(browser, STREAM_KEYS)
+    page.wait("!!window.host")
+    browser.command("Page.bringToFront", page.session)
+    choose_first(page)
+    page.js("document.activeElement?.blur(); true")
+    tab_to(page, "document.activeElement?.dataset?.track === 'b'", 12)
+    key(page, "Enter", "Enter", 13, text="\r")
+    page.wait("!!document.querySelector('.djd-notice button')")
+    assert page.js("host.writes") == ADDED
+    assert page.js("document.activeElement?.dataset?.track") == "b"  # the focus stays where the person put it
+    return page
+
+
+def test_zmien_is_one_tab_press_from_the_opener(keys):
+    """Tab from + b reaches Zmień, Tab from Zmień goes on to what follows + b, Shift+Tab steps back over Zmień, and
+    Enter on Zmień opens the panel again."""
+    page = keys
+    assert tab_to(page, FOCUS_ON_ZMIEN) == 1
+    tab(page)  # past Zmień the page's own order goes on after + b
+    assert page.js("document.activeElement?.getAttribute('href')") == "/fixture/c"
+    tab(page, shift=True)
+    assert page.js("document.activeElement?.dataset?.track") == "b"
+    tab(page)
+    assert page.js(FOCUS_ON_ZMIEN)
+    tab(page, shift=True)  # Shift+Tab from Zmień goes back to + b
+    assert page.js("document.activeElement?.dataset?.track") == "b"
+    tab(page)
+    key(page, "Enter", "Enter", 13, text="\r")  # the one trusted click since the notice, so the move is armed
+    page.wait(PANEL, 3)
+    assert settle(page, .3) == ADDED and page.js("host.current") == "b"
+    click(page, row("Druga"))
+    assert settle(page, 1) == ADDED + MOVED and page.js(NOTICE) == "Przeniesiono do „Druga”"
+
+
+def test_escape_on_zmien_hands_the_focus_back_to_the_opener(keys):
+    page = keys
+    tab(page)
+    assert page.js(FOCUS_ON_ZMIEN)
+    key(page, "Escape", "Escape", 27)
+    assert page.js(NOTICE) is None and page.js("document.activeElement?.dataset?.track") == "b"
+    tab(page)  # the notice has gone, and so has its place in the order
+    assert page.js("document.activeElement?.getAttribute('href')") == "/fixture/c"
+    assert settle(page, .3) == ADDED and not page.js(PANEL)
+
+
+def test_tab_elsewhere_and_other_keys_keep_the_page_s_order(keys):
+    """Shift+Tab, Ctrl+Tab and a Tab from any other control are the page's own, and the notice moves no focus."""
+    page = keys
+    tab(page, shift=True)
+    assert page.js("document.activeElement?.getAttribute('href')") == "/fixture/b"
+    tab(page)
+    assert page.js("document.activeElement?.dataset?.track") == "b"
+    key(page, "Tab", "Tab", 9, modifiers=2)  # Ctrl+Tab is the browser's
+    assert not page.js(FOCUS_ON_ZMIEN)
+    assert settle(page, .3) == ADDED and not page.js(PANEL)
+
+
+def test_zmien_is_one_tab_press_from_the_new_layouts_plus(chromium):
+    browser, _ = chromium
+    page = Page(browser, NEW)
+    frame = "document.getElementById('__WEBI_IFRAME_PRELOADED__').contentDocument"
+    page.wait(f"!!window.host && !!{frame}?.querySelector('button')")
+    browser.command("Page.bringToFront", page.session)
+    page.js("host.members.x = []; host.open('x'); true")
+    click(page, row("Pierwsza"))
+    settle(page)
+    click(page, ".modal__closeButton")
+    page.wait("!document.querySelector('.modal')")
+    time.sleep(.3)  # the script attaches to the frame on its next tick
+    page.js(LINKS_AFTER)  # the track page goes on after its frame
+    tab_to(page, f"{frame}.activeElement === {frame}.querySelector('button')", 12, shift=True)
+    key(page, "Enter", "Enter", 13, text="\r")
+    page.wait("!!document.querySelector('.djd-notice button')")
+    assert settle(page, .3) == [["x", P1, "add"], ["d", P1, "add"]]
+    assert page.js(f"{frame}.activeElement === {frame}.querySelector('button')")
+    assert tab_to(page, FOCUS_ON_ZMIEN) == 1
+    tab(page)  # past Zmień the order goes on after the frame
+    assert page.js("document.activeElement?.getAttribute('href')") == "/fixture/more-0"
+    tab(page, shift=True)
+    tab(page)
+    assert page.js(FOCUS_ON_ZMIEN)
+    tab(page, shift=True)
+    assert page.js(f"{frame}.activeElement === {frame}.querySelector('button')")
+    tab(page)
+    key(page, "Enter", "Enter", 13, text="\r")
+    page.wait(PANEL, 3)
+    assert settle(page, .3) == [["x", P1, "add"], ["d", P1, "add"]] and page.js("host.current") == "d"
+
+
+def test_zmien_after_a_more_menu_quick_add_by_keyboard(chromium):
+    """The dropdown item that made the add leaves with its dropdown. Zmień is then where the page's order puts it."""
+    browser, _ = chromium
+    page = Page(browser, STREAM_MORE)
+    page.wait("!!window.host")
+    browser.command("Page.bringToFront", page.session)
+    choose_first_in_more(page)
+    page.js("document.activeElement?.blur(); true")
+    tab_to(page, "document.activeElement?.dataset?.more === 'b'", 20)
+    key(page, "Enter", "Enter", 13, text="\r")
+    page.wait("!!document.querySelector('.dropdownMenu .moreActions__button')")
+    tab_to(page, "!!document.activeElement?.closest('.dropdownMenu')", 20)
+    key(page, "Enter", "Enter", 13, text="\r")
+    page.wait("!!document.querySelector('.djd-notice button')")
+    assert settle(page, .3) == ADDED
+    presses = tab_to(page, FOCUS_ON_ZMIEN)
+    assert presses == 1
+    key(page, "Enter", "Enter", 13, text="\r")
+    page.wait(PANEL, 3)
+    assert settle(page, .3) == ADDED and page.js("host.current") == "b"
+
+
 
 # Audit W26 (P1). Reloading, updating or removing the extension leaves this script running in the open tab without
 # chrome.runtime. It then starts no add, clicks no removal or reopening, shows any panel it hid and drops its notice.

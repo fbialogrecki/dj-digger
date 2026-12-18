@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-18 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->5111<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->5116<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -86,35 +86,35 @@ text is never promoted into the map.
 | 9.1 | ↳ SoundCloud authentication | 2890–2933 |
 | 9.2 | ↳ Gate action consent | 2934–2964 |
 | 9.3 | ↳ YouTube desktop authorization | 2965–2981 |
-| 10 | External integrations | 2982–4157 |
+| 10 | External integrations | 2982–4162 |
 | 10.1 | ↳ SoundCloud API and media | 2984–3107 |
 | 10.2 | ↳ Link hubs and download gates | 3108–3344 |
 | 10.2 · block | ↳ ↳ Hypeddit | 3122–3250 |
 | 10.2 · block | ↳ ↳ ToneDen | 3252–3316 |
 | 10.2 · block | ↳ ↳ Other resolvers | 3318–3327 |
 | 10.2 · block | ↳ ↳ Network-write boundary | 3329–3344 |
-| 10.3 | ↳ Browsers and clipboard | 3345–4006 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 4007–4112 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 4113–4157 |
-| 11 | Security requirements and threat model | 4158–4452 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4160–4178 |
-| 11.2 | ↳ Secret and personal-data handling | 4179–4197 |
-| 11.3 | ↳ File and mutation safety | 4198–4239 |
-| 11.4 | ↳ Browser-extension trust boundary | 4240–4452 |
-| 12 | Privacy, lifecycle, and retention | 4453–4608 |
-| 12.1 | ↳ Data stored locally | 4455–4514 |
-| 12.2 | ↳ Data sent to third parties | 4515–4577 |
-| 12.3 | ↳ User-controlled deletion | 4578–4608 |
-| 13 | Failure behavior and current limitations | 4609–4803 |
-| 13.1 | ↳ Error isolation and reporting | 4611–4638 |
-| 13.2 | ↳ Confirmed limitations | 4639–4803 |
-| 14 | Verification, CI, and release | 4804–5060 |
-| 14.1 | ↳ Offline and live test suites | 4806–4900 |
-| 14.2 | ↳ Continuous integration and publishing | 4901–5043 |
-| 14.3 | ↳ Specification-map verification | 5044–5060 |
-| 15 | References | 5061–5111 |
-| 15.1 | ↳ Primary implementation evidence | 5063–5093 |
-| 15.2 | ↳ User and historical documentation | 5094–5111 |
+| 10.3 | ↳ Browsers and clipboard | 3345–4011 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 4012–4117 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 4118–4162 |
+| 11 | Security requirements and threat model | 4163–4457 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4165–4183 |
+| 11.2 | ↳ Secret and personal-data handling | 4184–4202 |
+| 11.3 | ↳ File and mutation safety | 4203–4244 |
+| 11.4 | ↳ Browser-extension trust boundary | 4245–4457 |
+| 12 | Privacy, lifecycle, and retention | 4458–4613 |
+| 12.1 | ↳ Data stored locally | 4460–4519 |
+| 12.2 | ↳ Data sent to third parties | 4520–4582 |
+| 12.3 | ↳ User-controlled deletion | 4583–4613 |
+| 13 | Failure behavior and current limitations | 4614–4808 |
+| 13.1 | ↳ Error isolation and reporting | 4616–4643 |
+| 13.2 | ↳ Confirmed limitations | 4644–4808 |
+| 14 | Verification, CI, and release | 4809–5065 |
+| 14.1 | ↳ Offline and live test suites | 4811–4905 |
+| 14.2 | ↳ Continuous integration and publishing | 4906–5048 |
+| 14.3 | ↳ Specification-map verification | 5049–5065 |
+| 15 | References | 5066–5116 |
+| 15.1 | ↳ Primary implementation evidence | 5068–5098 |
+| 15.2 | ↳ User and historical documentation | 5099–5116 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -3937,7 +3937,12 @@ the focus is in it, it keeps its place (still inside the window) and its time st
 pointer when native notices expire or arrive. A pointer moving onto it, a press or focus that comes while it is still
 sliding to a new place stops it right there, so `Zmień` stays under the pointer and the release lands on it. Escape
 closes it, and otherwise it leaves after 8 s. That lifetime is a CSS animation paused by the same states, so the
-notice also disappears in a tab whose script the browser has stopped.
+notice also disappears in a tab whose script the browser has stopped. The notice ends the page's Tab order. While
+it offers `Zmień`, the person's own Tab from the control that made the add (the "+", also inside the new layout's frame,
+or the More that owned the dropdown) moves the focus to `Zmień`. Tab from `Zmień` goes on from that control in the
+page's order, and Shift+Tab from `Zmień` returns to it. Escape with the focus in the notice closes it and gives the focus
+back to that control. A Tab with Alt, Ctrl or Meta, a Tab from any other element and every other key stay the page's,
+and the notice never moves the focus by itself.
 
 `Zmień` writes nothing and only opens the track's panel again. In the new layout the page is the one track, so the
 control is the current page frame's one "+", found again each time because a reloaded frame leaves the old button
