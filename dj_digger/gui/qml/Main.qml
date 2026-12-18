@@ -158,13 +158,27 @@ ApplicationWindow {
         if (i < 0 || i >= levels.length) return 0
         return i + 1 < levels.length ? levels[i] + (levels[i + 1] - levels[i]) * (x - i) : levels[i]
     }
+    // The highest level a frame passed over since the last one, so a kick peaking between two
+    // frames still shows at full strength. At most 50 ms back: after a stall or a seek the light
+    // shows the sound now, not one already heard.
+    property real lastSample: 0
+    function kickPeak(from, to) {
+        if (kickKey !== clockKey) return 0
+        let peak = kickLevel(to), levels = kickLevels
+        let last = Math.min(Math.floor((to - kickStart) / kickStep), levels.length - 1)
+        for (let i = Math.max(0, Math.ceil((Math.max(from, to - .05) - kickStart) / kickStep)); i <= last; i++)
+            peak = Math.max(peak, levels[i])
+        return peak
+    }
     function pulseTick(now) {
         if (!pulsing || audioClock < 0) return
         let heard = Math.min(lastPosition, audioClock + (now - clockAt) / 1000)
         playhead = Math.max(0, heard)
         let elapsed = Math.max(0, now - lastTick)
         lastTick = now
-        flash = Math.max(kickLevel(heard + displayLead), flash * Math.exp(-elapsed / decay))
+        let sample = heard + displayLead
+        flash = Math.max(kickPeak(lastSample, sample), flash * Math.exp(-elapsed / decay))
+        lastSample = sample
         if (flash < .005) flash = 0
     }
     // One shared sweep for every download fill, running only while something is busy.
@@ -2641,6 +2655,13 @@ ApplicationWindow {
                     id: table; objectName: "trackTable"
                     // The model keeps the keyboard row as a track key, so a sort or filter never moves it to another track.
                     readonly property int keyboardRow: desktop.model.cursorRow
+                    // The selection follows the queue to the next track; the list scrolls with it only while the finished row was in sight.
+                    Connections {
+                        target: desktop
+                        function onQueueFollowed(previousRow, row) {
+                            if (previousRow >= table.topRow && previousRow <= table.bottomRow) table.positionViewAtRow(row, TableView.Contain)
+                        }
+                    }
                     anchors.fill: parent
                     rowHeightProvider: () => root.rowHeight
                     property int rowHeight: root.rowHeight

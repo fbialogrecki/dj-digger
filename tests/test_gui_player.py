@@ -521,3 +521,70 @@ def test_preferences_cover_can_be_dragged(window, tmp_path):
     assert 0 < after < .5
     QTest.keyClick(root, Qt.Key_Right)
     assert qml(root, 'dialog.values.artwork_crop') > after
+
+
+def frames_over(root, bridge, audio, *, phase=0., jitter=False):
+    """Real KickEnergy levels crossing the bridge's Qt signal, then the window's frame loop at 60 Hz or jittery.
+
+    Returns the levels' times and values and, per frame, the track time it showed and its flash."""
+    import numpy as np
+    from helpers import RATE
+
+    from dj_digger.beats import KickEnergy
+
+    energy = KickEnergy()
+    for offset in range(0, len(audio), RATE):
+        energy.feed(audio[offset:offset + RATE], offset / 2 / RATE)
+    start, step, levels = energy.levels(-1, 1e9)
+    bridge.event.emit('audio', dict(key='k', title='Kick', playing=True, position=1e3, duration=1e3))
+    bridge.event.emit('kicks', dict(key='k', start=start, step=step, levels=levels))
+    # Plain numbers on the QML side; a numpy float would reach it as an opaque object.
+    assert qml(root, 'typeof kickStart === "number" && typeof kickStep === "number"'
+                     ' && kickLevels.every(level => typeof level === "number")')
+    assert qml(root, 'kickLevels.some(level => level > .05 && level < .95)')
+    begin = start + .1
+    qml(root, f'audioClock = {begin}; clockAt = 0; lastPosition = 1e3; clockKey = "k"; lastTick = 0; flash = 0; lastSample = 0')
+    pace = np.random.default_rng(7).choice([8., 1000 / 60, 33.], size=10_000) if jitter else np.full(10_000, 1000 / 60)
+    shown, now = [], phase
+    for interval in pace:
+        if begin + now / 1000 > start + len(levels) * step - .3:
+            break
+        qml(root, f'pulseTick({now})')
+        shown.append((begin + now / 1000 + root.property('displayLead'), root.property('flash')))
+        now += interval
+    return start + np.arange(len(levels)) * step, np.array(levels), np.array(shown)
+
+
+@pytest.mark.parametrize('jitter,phase', [(False, 0.), (False, 6.), (False, 12.), (True, 0.)])
+def test_the_light_shows_each_kick_once_at_its_own_strength_at_any_frame_rate(window, jitter, phase):
+    import numpy as np
+    from helpers import KICKS, RATE, add, stereo
+    from test_beats import sixteenths
+
+    root, bridge = window
+    root.setProperty('animations', True)
+    # 145 BPM with a loud falling bass on every sixteenth, then kicks at three strengths.
+    soft, strengths = np.zeros(4 * RATE), [.25, .75, 1.25, 1.75, 2.25, 2.75]
+    for hit, gain in zip(strengths, [.6, .3, .15] * 2):
+        add(soft, hit, KICKS['plain'], gain)
+    for audio, hits in (sixteenths(kick='plain'), sixteenths(kick='driven'), (stereo(soft), strengths)):
+        times, levels, shown = frames_over(root, bridge, audio, phase=phase, jitter=jitter)
+        at, flash = shown[:, 0], shown[:, 1]
+        kicks = [k for k in hits if at[0] + .05 < k < at[-1] - .2]
+        assert len(kicks) >= 3
+        # Lit peaks: frames brighter than both neighbours and past the gate.
+        lit = [at[i] for i in range(1, len(flash) - 1)
+               if flash[i] > root.property('gate') and flash[i] >= flash[i - 1] and flash[i] > flash[i + 1]]
+        assert all(any(-.03 < peak - k < .06 for k in kicks) for peak in lit), 'no light from a tail or the bass'
+        for k in kicks:
+            near = (at > k - .03) & (at < k + .06)
+            assert sum(-.03 < peak - k < .06 for peak in lit) <= 1
+            # The frame that passes the kick shows its full level, whichever 10 ms level fell between frames.
+            assert flash[near].max() == pytest.approx(levels[(times > k - .03) & (times < k + .06)].max(), abs=.01)
+    # The three strengths stay apart on the light, as on the levels.
+    peaks = [flash[(at > k - .03) & (at < k + .06)].max() for k in (1.75, 2.25, 2.75)]
+    assert peaks[0] > .9 and .4 < peaks[1] < .8 and .1 < peaks[2] < .4
+    # Animations off (the motion kill switch) puts the light out at once and keeps it out.
+    qml(root, 'flash = 1')
+    root.setProperty('animations', False)
+    assert root.property('flash') == 0 and root.property('glow') == 0 and not root.property('pulsing')

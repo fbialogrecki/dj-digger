@@ -2526,6 +2526,14 @@
       <source>Status reset: {0} · {1} undoes it</source>
       <translation>Статус сброшен: {0} · {1} отменяет</translation>
     </message>
+    <message>
+      <source>Skipped an unplayable track: {0}</source>
+      <translation>Пропущен трек, который не удаётся воспроизвести: {0}</translation>
+    </message>
+    <message>
+      <source>Skipped an unplayable track</source>
+      <translation>Пропущен трек, который не удаётся воспроизвести</translation>
+    </message>
   </context>
   <context>
     <name>TrackModel</name>

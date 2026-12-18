@@ -2522,6 +2522,14 @@
       <source>Status reset: {0} · {1} undoes it</source>
       <translation>Statut réinitialisé : {0} · {1} pour annuler</translation>
     </message>
+    <message>
+      <source>Skipped an unplayable track: {0}</source>
+      <translation>Morceau illisible sauté : {0}</translation>
+    </message>
+    <message>
+      <source>Skipped an unplayable track</source>
+      <translation>Morceau illisible sauté</translation>
+    </message>
   </context>
   <context>
     <name>TrackModel</name>

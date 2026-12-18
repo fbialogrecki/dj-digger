@@ -2522,6 +2522,14 @@
       <source>Status reset: {0} · {1} undoes it</source>
       <translation>Status zurückgesetzt: {0} · {1} macht es rückgängig</translation>
     </message>
+    <message>
+      <source>Skipped an unplayable track: {0}</source>
+      <translation>Nicht abspielbarer Titel übersprungen: {0}</translation>
+    </message>
+    <message>
+      <source>Skipped an unplayable track</source>
+      <translation>Nicht abspielbarer Titel übersprungen</translation>
+    </message>
   </context>
   <context>
     <name>TrackModel</name>

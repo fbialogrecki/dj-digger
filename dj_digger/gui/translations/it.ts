@@ -2522,6 +2522,14 @@
       <source>Status reset: {0} · {1} undoes it</source>
       <translation>Stato reimpostato: {0} · {1} annulla</translation>
     </message>
+    <message>
+      <source>Skipped an unplayable track: {0}</source>
+      <translation>Saltato un brano non riproducibile: {0}</translation>
+    </message>
+    <message>
+      <source>Skipped an unplayable track</source>
+      <translation>Saltato un brano non riproducibile</translation>
+    </message>
   </context>
   <context>
     <name>TrackModel</name>

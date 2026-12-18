@@ -2526,6 +2526,14 @@
       <source>Status reset: {0} · {1} undoes it</source>
       <translation>Zresetowano status: {0} · {1} cofa</translation>
     </message>
+    <message>
+      <source>Skipped an unplayable track: {0}</source>
+      <translation>Pominięto utwór, którego nie da się odtworzyć: {0}</translation>
+    </message>
+    <message>
+      <source>Skipped an unplayable track</source>
+      <translation>Pominięto utwór, którego nie da się odtworzyć</translation>
+    </message>
   </context>
   <context>
     <name>TrackModel</name>

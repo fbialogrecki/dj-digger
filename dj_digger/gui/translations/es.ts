@@ -2522,6 +2522,14 @@
       <source>Status reset: {0} · {1} undoes it</source>
       <translation>Estado restablecido: {0} · {1} lo deshace</translation>
     </message>
+    <message>
+      <source>Skipped an unplayable track: {0}</source>
+      <translation>Se omitió una pista que no se puede reproducir: {0}</translation>
+    </message>
+    <message>
+      <source>Skipped an unplayable track</source>
+      <translation>Se omitió una pista que no se puede reproducir</translation>
+    </message>
   </context>
   <context>
     <name>TrackModel</name>

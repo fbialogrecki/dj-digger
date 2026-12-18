@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-04 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.5.2 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->4179<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->4182<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -53,7 +53,7 @@ text is never promoted into the map.
 | 2 | Product purpose and execution modes | 163–218 |
 | 2.1 | ↳ Problem and product boundary | 165–185 |
 | 2.2 | ↳ Execution modes | 186–218 |
-| 3 | User-visible capabilities | 219–1645 |
+| 3 | User-visible capabilities | 219–1648 |
 | 3.1 | ↳ Track collection | 221–253 |
 | 3.2 | ↳ Link classification and exports | 254–275 |
 | 3.3 | ↳ Track statuses | 276–305 |
@@ -61,60 +61,60 @@ text is never promoted into the map.
 | 3.5 | ↳ Downloads and local-file matching | 513–678 |
 | 3.6 | ↳ Store purchase assistance | 679–818 |
 | 3.7 | ↳ Local library, analysis and audio export | 819–1052 |
-| 3.8 | ↳ Qt Quick desktop | 1053–1645 |
-| 4 | System context and data flow | 1646–1692 |
-| 4.1 | ↳ Context diagram | 1648–1674 |
-| 4.2 | ↳ Collection-to-library flow | 1675–1692 |
-| 5 | Repository layout and component ownership | 1693–1786 |
-| 5.1 | ↳ Entry, orchestration, and models | 1695–1706 |
-| 5.2 | ↳ Network and external-system adapters | 1707–1739 |
-| 5.3 | ↳ Persistence, local media, and UI | 1740–1786 |
-| 6 | Runtime architecture and environments | 1787–2011 |
-| 6.1 | ↳ Runtime and dependencies | 1789–1817 |
-| 6.2 | ↳ Concurrency and lifecycle | 1818–1958 |
-| 6.3 | ↳ Local paths and environment variables | 1959–2011 |
-| 7 | Data model and persistence | 2012–2224 |
-| 7.1 | ↳ Domain objects and identity | 2014–2046 |
-| 7.2 | ↳ SQLite schema and invariants | 2047–2125 |
-| 7.3 | ↳ Crate persistence and deletion | 2126–2158 |
-| 7.4 | ↳ Configuration and credential stores | 2159–2224 |
-| 8 | Public interfaces and contracts | 2225–2352 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2227–2292 |
-| 8.2 | ↳ JSON and CSV summary input | 2293–2337 |
-| 8.3 | ↳ URL-opening contract | 2338–2352 |
-| 9 | Authentication and authorization | 2353–2446 |
-| 9.1 | ↳ SoundCloud authentication | 2355–2398 |
-| 9.2 | ↳ Gate action consent | 2399–2429 |
-| 9.3 | ↳ YouTube desktop authorization | 2430–2446 |
-| 10 | External integrations | 2447–3315 |
-| 10.1 | ↳ SoundCloud API and media | 2449–2497 |
-| 10.2 | ↳ Link hubs and download gates | 2498–2710 |
-| 10.2 · block | ↳ ↳ Hypeddit | 2512–2625 |
-| 10.2 · block | ↳ ↳ ToneDen | 2627–2691 |
-| 10.2 · block | ↳ ↳ Other resolvers | 2693–2702 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 2704–2710 |
-| 10.3 | ↳ Browsers and clipboard | 2711–3185 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3186–3278 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 3279–3315 |
-| 11 | Security requirements and threat model | 3316–3595 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3318–3336 |
-| 11.2 | ↳ Secret and personal-data handling | 3337–3355 |
-| 11.3 | ↳ File and mutation safety | 3356–3383 |
-| 11.4 | ↳ Browser-extension trust boundary | 3384–3595 |
-| 12 | Privacy, lifecycle, and retention | 3596–3718 |
-| 12.1 | ↳ Data stored locally | 3598–3656 |
-| 12.2 | ↳ Data sent to third parties | 3657–3699 |
-| 12.3 | ↳ User-controlled deletion | 3700–3718 |
-| 13 | Failure behavior and current limitations | 3719–3913 |
-| 13.1 | ↳ Error isolation and reporting | 3721–3748 |
-| 13.2 | ↳ Confirmed limitations | 3749–3913 |
-| 14 | Verification, CI, and release | 3914–4140 |
-| 14.1 | ↳ Offline and live test suites | 3916–3980 |
-| 14.2 | ↳ Continuous integration and publishing | 3981–4123 |
-| 14.3 | ↳ Specification-map verification | 4124–4140 |
-| 15 | References | 4141–4179 |
-| 15.1 | ↳ Primary implementation evidence | 4143–4164 |
-| 15.2 | ↳ User and historical documentation | 4165–4179 |
+| 3.8 | ↳ Qt Quick desktop | 1053–1648 |
+| 4 | System context and data flow | 1649–1695 |
+| 4.1 | ↳ Context diagram | 1651–1677 |
+| 4.2 | ↳ Collection-to-library flow | 1678–1695 |
+| 5 | Repository layout and component ownership | 1696–1789 |
+| 5.1 | ↳ Entry, orchestration, and models | 1698–1709 |
+| 5.2 | ↳ Network and external-system adapters | 1710–1742 |
+| 5.3 | ↳ Persistence, local media, and UI | 1743–1789 |
+| 6 | Runtime architecture and environments | 1790–2014 |
+| 6.1 | ↳ Runtime and dependencies | 1792–1820 |
+| 6.2 | ↳ Concurrency and lifecycle | 1821–1961 |
+| 6.3 | ↳ Local paths and environment variables | 1962–2014 |
+| 7 | Data model and persistence | 2015–2227 |
+| 7.1 | ↳ Domain objects and identity | 2017–2049 |
+| 7.2 | ↳ SQLite schema and invariants | 2050–2128 |
+| 7.3 | ↳ Crate persistence and deletion | 2129–2161 |
+| 7.4 | ↳ Configuration and credential stores | 2162–2227 |
+| 8 | Public interfaces and contracts | 2228–2355 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2230–2295 |
+| 8.2 | ↳ JSON and CSV summary input | 2296–2340 |
+| 8.3 | ↳ URL-opening contract | 2341–2355 |
+| 9 | Authentication and authorization | 2356–2449 |
+| 9.1 | ↳ SoundCloud authentication | 2358–2401 |
+| 9.2 | ↳ Gate action consent | 2402–2432 |
+| 9.3 | ↳ YouTube desktop authorization | 2433–2449 |
+| 10 | External integrations | 2450–3318 |
+| 10.1 | ↳ SoundCloud API and media | 2452–2500 |
+| 10.2 | ↳ Link hubs and download gates | 2501–2713 |
+| 10.2 · block | ↳ ↳ Hypeddit | 2515–2628 |
+| 10.2 · block | ↳ ↳ ToneDen | 2630–2694 |
+| 10.2 · block | ↳ ↳ Other resolvers | 2696–2705 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 2707–2713 |
+| 10.3 | ↳ Browsers and clipboard | 2714–3188 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3189–3281 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 3282–3318 |
+| 11 | Security requirements and threat model | 3319–3598 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3321–3339 |
+| 11.2 | ↳ Secret and personal-data handling | 3340–3358 |
+| 11.3 | ↳ File and mutation safety | 3359–3386 |
+| 11.4 | ↳ Browser-extension trust boundary | 3387–3598 |
+| 12 | Privacy, lifecycle, and retention | 3599–3721 |
+| 12.1 | ↳ Data stored locally | 3601–3659 |
+| 12.2 | ↳ Data sent to third parties | 3660–3702 |
+| 12.3 | ↳ User-controlled deletion | 3703–3721 |
+| 13 | Failure behavior and current limitations | 3722–3916 |
+| 13.1 | ↳ Error isolation and reporting | 3724–3751 |
+| 13.2 | ↳ Confirmed limitations | 3752–3916 |
+| 14 | Verification, CI, and release | 3917–4143 |
+| 14.1 | ↳ Offline and live test suites | 3919–3983 |
+| 14.2 | ↳ Continuous integration and publishing | 3984–4126 |
+| 14.3 | ↳ Specification-map verification | 4127–4143 |
+| 15 | References | 4144–4182 |
+| 15.1 | ↳ Primary implementation evidence | 4146–4167 |
+| 15.2 | ↳ User and historical documentation | 4168–4182 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -1081,7 +1081,10 @@ The window shows these as they are heard:
 - Light: a `FrameAnimation` calls `pulseTick`, which samples the kick level
   40 ms after heard audio (`displayLead`), interpolating between the 10 ms
   levels, because a computed frame reaches the eye two or three frames later
-  (scene graph, compositor, monitor); levels of another track count as 0. A `flash` scalar (0-1) jumps up to the level at once and
+  (scene graph, compositor, monitor); levels of another track count as 0. It
+  takes the highest level between the previous frame's sample and this one
+  (at most 50 ms back, so a stall or seek never shows a kick already heard), so
+  a kick peaking between two frames shows at its full level at any frame rate. A `flash` scalar (0-1) jumps up to the level at once and
   otherwise dies away like a lamp, exponentially with a 75 ms time constant
   (`decay`); `glow`, which drives every light, is `flash` above a 15 % gate
   rescaled to 0-1, since even a faint neon tint reads as light, so a full kick
@@ -1295,7 +1298,7 @@ for every store: the store's 16 px mark (the SoundCloud, Bandcamp, Beatport, Tra
 on their brand colour, a J on Juno Download's tile, a download icon for a gate, a play icon for Streaming and a link icon for
 Shop, Hub and Others) before its name, with download gates in the warning colour; a gate badge names its site (Hypeddit, ToneDen, GateRush, …, or Gate for a site without a name) and every other category reads by its display name (SoundCloud, Bandcamp, Beatport, Traxsource, Juno Download, Apple Music, Shop, Hub, Streaming, Others, No link; one table in `gui/model.py`, the generic words translated, store and site names not), and the store filter's rows and counts name and mark them the same way; `no-link` leaves the cell empty. A Hub (`smartlink`) badge shows only on a row with no shop, gate or SoundCloud download; beside one it is left out of the cell, the store count and the store filter alike. Outside local views a
 folder icon (tooltip “Found in your local files”) before the name marks a track with a local file; the
-loaded track's row has an accent tint and a 3 px accent bar at its left edge (fainter tint and a muted bar while paused) and a play or pause icon in a fixed 18 px slot before the name, so the name never shifts or changes weight. A press selects (Ctrl toggles, Shift selects the range from the anchor to the row and replaces the selection, Ctrl+Shift adds that range); dragging across rows selects the range and scrolls a row per move past the top or bottom edge; a plain press on an already selected row waits for the release. The anchor and the keyboard row are track keys, so sorting or filtering never moves them to another track; without a visible anchor (after Select all, a filter or in a new view) a range starts at the keyboard row. Up/Down, Home/End and Page Up/Down (by the rows that fit) move the keyboard row, with Shift extending and Ctrl+Shift adding; with no keyboard row, Down starts at the first row and Up at the last. Rows are 28 px; View → Compact rows switches to 24 px rows and persists. BPM and key chips are 20 px high (18 px compact). A double click always plays. In local views F2 edits the name in place, and a second, slow click on the only selected artist or name edits it once the double-click interval has passed:
+loaded track's row has an accent tint and a 3 px accent bar at its left edge (fainter tint and a muted bar while paused) and a play or pause icon in a fixed 18 px slot before the name, so the name never shifts or changes weight. A press selects (Ctrl toggles, Shift selects the range from the anchor to the row and replaces the selection, Ctrl+Shift adds that range); dragging across rows selects the range and scrolls a row per move past the top or bottom edge; a plain press on an already selected row waits for the release. The anchor and the keyboard row are track keys, so sorting or filtering never moves them to another track; the keyboard row also keeps its source row number, so it stays on the copy of a repeated track it was put on. Selection is by track, like statuses and Remove, so every copy of a selected track shows selected. Play starts the first selected track on the keyboard row's copy when that copy is of it, and sends the visible order with every row's source number (§3.4). After a successful queue step (`queueAdvanced` of the open view's generation and source), the selection moves to the new occurrence only when it was exactly the finished occurrence (its track alone, the keyboard row on that copy), nothing changed it since the step began loading, and the new row is visible; then the anchor and keyboard row move with it and the list scrolls to it only if the finished row was in sight. Filters, sorting and the open view never change. Each `queueUnavailable` shows an info toast naming the artist and title when that row is in the open view, otherwise a generic one. Without a visible anchor (after Select all, a filter or in a new view) a range starts at the keyboard row. Up/Down, Home/End and Page Up/Down (by the rows that fit) move the keyboard row, with Shift extending and Ctrl+Shift adding; with no keyboard row, Down starts at the first row and Up at the last. Rows are 28 px; View → Compact rows switches to 24 px rows and persists. BPM and key chips are 20 px high (18 px compact). A double click always plays. In local views F2 edits the name in place, and a second, slow click on the only selected artist or name edits it once the double-click interval has passed:
 Enter or leaving the field saves, Esc cancels and no shortcut fires while typing; a new name renames the file
 (see §3.7) and re-reads the artist from it, and an empty artist goes back to the tag or the file name. Selection changes repaint only the rows that flipped. The keyboard row carries one accent outline around the whole row. A
 continuous progress fill spans the full row background while downloading, with
