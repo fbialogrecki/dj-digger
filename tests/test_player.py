@@ -447,7 +447,6 @@ def test_play_after_a_finished_last_track_restarts_from_zero(monkeypatch):
     subject, device = loaded_player(monkeypatch)
     subject._ended = True
     subject._offset = subject.duration
-    subject._frames = 0
     seeks = []
     original_open = subject._open_stream
 
@@ -884,6 +883,54 @@ def test_a_kick_is_known_before_the_device_takes_it(monkeypatch):
     first, step, levels = subject.kicks()
     peak = first + step * max(range(len(levels)), key=levels.__getitem__)
     assert max(levels) >= .9 and peak == pytest.approx(.2, abs=.015)
+
+
+@pytest.mark.parametrize("start", ["play", "resume", "seek", "stop"])
+def test_first_buffer_is_not_published_mid_callback(monkeypatch, start):
+    subject, device = loaded_player(monkeypatch)
+    monkeypatch.setattr(player.time, "perf_counter", lambda: 100.)
+    subject.play()
+    if start != "play":
+        first = device.started_with
+        first.send(2205)
+        if start == "resume":
+            subject.pause()
+            subject.play()
+            assert device.started_with is first
+        elif start == "seek":
+            subject.seek(12.)
+        else:
+            subject.stop()
+            assert subject.position == subject.heard() == 0
+            subject.play()
+    origin = {"resume": .05, "seek": 12.}.get(start, 0.)
+    observed = []
+    scale = player.scale_volume
+
+    def observe(chunk, volume):
+        observed.append((subject.position, subject.heard()))
+        return scale(chunk, volume)
+
+    monkeypatch.setattr(player, "scale_volume", observe)
+    assert len(device.started_with.send(2205)) == 4410
+    assert observed == [(origin, origin)]
+    assert subject.position == pytest.approx(origin + .05)
+    assert subject.heard() == origin
+
+
+def test_heard_keeps_the_sample_it_read_across_first_publication(monkeypatch):
+    subject, device = loaded_player(monkeypatch)
+    subject.play()
+
+    class InterruptedRead(tuple):
+        def __iter__(self):
+            # The callback publishes between fetching the tuple and unpacking it.
+            device.started_with.send(2205)
+            return super().__iter__()
+
+    subject._handed = InterruptedRead(subject._handed)
+    assert subject.heard() == 0
+    assert subject.position == .05
 
 
 def test_the_heard_time_lags_the_device_by_what_it_has_queued(monkeypatch):
