@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-18 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->4829<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->4833<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -86,7 +86,7 @@ text is never promoted into the map.
 | 9.1 | ↳ SoundCloud authentication | 2812–2855 |
 | 9.2 | ↳ Gate action consent | 2856–2886 |
 | 9.3 | ↳ YouTube desktop authorization | 2887–2903 |
-| 10 | External integrations | 2904–3902 |
+| 10 | External integrations | 2904–3906 |
 | 10.1 | ↳ SoundCloud API and media | 2906–2982 |
 | 10.2 | ↳ Link hubs and download gates | 2983–3195 |
 | 10.2 · block | ↳ ↳ Hypeddit | 2997–3110 |
@@ -95,26 +95,26 @@ text is never promoted into the map.
 | 10.2 · block | ↳ ↳ Network-write boundary | 3189–3195 |
 | 10.3 | ↳ Browsers and clipboard | 3196–3759 |
 | 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3760–3861 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 3862–3902 |
-| 11 | Security requirements and threat model | 3903–4183 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3905–3923 |
-| 11.2 | ↳ Secret and personal-data handling | 3924–3942 |
-| 11.3 | ↳ File and mutation safety | 3943–3970 |
-| 11.4 | ↳ Browser-extension trust boundary | 3971–4183 |
-| 12 | Privacy, lifecycle, and retention | 4184–4335 |
-| 12.1 | ↳ Data stored locally | 4186–4245 |
-| 12.2 | ↳ Data sent to third parties | 4246–4308 |
-| 12.3 | ↳ User-controlled deletion | 4309–4335 |
-| 13 | Failure behavior and current limitations | 4336–4530 |
-| 13.1 | ↳ Error isolation and reporting | 4338–4365 |
-| 13.2 | ↳ Confirmed limitations | 4366–4530 |
-| 14 | Verification, CI, and release | 4531–4778 |
-| 14.1 | ↳ Offline and live test suites | 4533–4618 |
-| 14.2 | ↳ Continuous integration and publishing | 4619–4761 |
-| 14.3 | ↳ Specification-map verification | 4762–4778 |
-| 15 | References | 4779–4829 |
-| 15.1 | ↳ Primary implementation evidence | 4781–4811 |
-| 15.2 | ↳ User and historical documentation | 4812–4829 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 3862–3906 |
+| 11 | Security requirements and threat model | 3907–4187 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3909–3927 |
+| 11.2 | ↳ Secret and personal-data handling | 3928–3946 |
+| 11.3 | ↳ File and mutation safety | 3947–3974 |
+| 11.4 | ↳ Browser-extension trust boundary | 3975–4187 |
+| 12 | Privacy, lifecycle, and retention | 4188–4339 |
+| 12.1 | ↳ Data stored locally | 4190–4249 |
+| 12.2 | ↳ Data sent to third parties | 4250–4312 |
+| 12.3 | ↳ User-controlled deletion | 4313–4339 |
+| 13 | Failure behavior and current limitations | 4340–4534 |
+| 13.1 | ↳ Error isolation and reporting | 4342–4369 |
+| 13.2 | ↳ Confirmed limitations | 4370–4534 |
+| 14 | Verification, CI, and release | 4535–4782 |
+| 14.1 | ↳ Offline and live test suites | 4537–4622 |
+| 14.2 | ↳ Continuous integration and publishing | 4623–4765 |
+| 14.3 | ↳ Specification-map verification | 4766–4782 |
+| 15 | References | 4783–4833 |
+| 15.1 | ↳ Primary implementation evidence | 4785–4815 |
+| 15.2 | ↳ User and historical documentation | 4816–4833 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -3873,10 +3873,14 @@ With §9.3 authorization, the service reads public and unlisted metadata via
 Data API v3 playlists.list, playlistItems.list (up to 100 pages of 50) and
 videos.list (50 unique IDs per batch). It checks counts, positions, membership
 IDs, video privacy and upload statuses before saving. It preserves duplicates
-and counts private or unavailable videos per occurrence. Invalid pages,
-cancellation, conflicts, quota and connection errors leave the saved reference
-unchanged. Music excludes descriptions from the requested fields. YouTube
-retains only validated shop URLs from descriptions and does not fetch them.
+and counts private or unavailable videos per occurrence. Import and refresh
+report `progress(0, None)` while reading playlist pages and `progress(0, 0)`
+for an empty playlist. After each validated videos.list batch,
+`progress(done, total)` counts resolved playlist positions,
+including duplicates and unavailable videos, against the verified item count.
+Invalid pages, cancellation, conflicts, quota and connection errors leave
+the saved reference unchanged. Music excludes descriptions from the requested
+fields. YouTube retains only validated shop URLs from descriptions and does not fetch them.
 The display values are the original video title and channel, with a source
 link. API data requires YouTube attribution. The adapter sends no data to
 third-party stores. Summary exports reject API tracks.
