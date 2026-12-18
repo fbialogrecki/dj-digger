@@ -715,9 +715,9 @@ business-level fallback. When both filters are explicitly active, the desktop em
 requests so a successful Bandcamp addition does not remove that track from the
 Beatport playlist.
 
-Both cart actions report item counts by phase. The stage keys are
-`cart_starting`, `cart_preflight`, `cart_approval`, `cart_adding`, `cart_manual`
-and `cart_ready`. Preflight counts resolved requests including failures,
+Both cart actions use `CartProgress.stage` to report item counts by `CartPhase`.
+Keys are `cart_starting`, `cart_login`, `cart_preflight`, `cart_approval`, `cart_adding`,
+`cart_manual` and `cart_ready`. Preflight counts resolved requests including failures,
 execution counts processed items and the manual stage counts checked results.
 A cancelled or untouched item does not advance its phase. The ready count
 preserves the actual execution count, including on early termination.
