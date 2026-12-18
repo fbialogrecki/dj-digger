@@ -61,26 +61,22 @@ def run(args: list[str], *, cancel=None, timeout=300, output_limit=2 * 1024 * 10
 
     Failures never quote stderr, which may hold private paths or file contents."""
     process = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                               stderr=subprocess.PIPE,
+                               stderr=subprocess.DEVNULL,
                                creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
                                start_new_session=os.name != "nt" and (process_tree or os.environ.get("DJ_DIGGER_ANALYSIS_CHILD") != "1"))
     register(process)
     output = bytearray()
     overflow = threading.Event()
 
-    def drain(pipe, target, limit, fail):
-        while chunk := pipe.read(65536):
-            if len(target) + len(chunk) > limit:
-                if fail:
-                    overflow.set()
-                target.extend(chunk[:max(0, limit - len(target))])
+    def drain():
+        while chunk := process.stdout.read(65536):
+            if len(output) + len(chunk) > output_limit:
+                overflow.set()
             else:
-                target.extend(chunk)
+                output.extend(chunk)
 
-    readers = [threading.Thread(target=drain, args=(process.stdout, output, output_limit, True)),
-               threading.Thread(target=drain, args=(process.stderr, bytearray(), 0, False))]  # drained and dropped
-    for reader in readers:
-        reader.start()
+    reader = threading.Thread(target=drain)
+    reader.start()
     deadline = time.monotonic() + timeout
     try:
         while process.poll() is None:
@@ -88,12 +84,6 @@ def run(args: list[str], *, cancel=None, timeout=300, output_limit=2 * 1024 * 10
             if overflow.is_set() or time.monotonic() > deadline:
                 raise MediaError('Decoder output limit or timeout exceeded')
             time.sleep(.025)
-        for reader in readers:
-            reader.join()
-        check_cancelled(cancel)
-        if process.returncode or overflow.is_set():
-            raise MediaError('Decoder failed')
-        return bytes(output)
     finally:
         if process.poll() is None:
             if process_tree:
@@ -102,10 +92,12 @@ def run(args: list[str], *, cancel=None, timeout=300, output_limit=2 * 1024 * 10
                 process.kill()
         process.wait()
         unregister(process)
-        for reader in readers:
-            reader.join()
+        reader.join()
         process.stdout.close()
-        process.stderr.close()
+    check_cancelled(cancel)
+    if process.returncode or overflow.is_set():
+        raise MediaError('Decoder failed')
+    return bytes(output)
 
 
 def probe(path: Path, cancel=None) -> dict:
@@ -156,7 +148,7 @@ def pcm_blocks(path: Path | None, *, rate=None, sample_format='f64le', filters=N
         args += ['-af', filters]
     args += ['-f', sample_format, '-']
     process = subprocess.Popen(args, stdin=subprocess.DEVNULL if feed is None else subprocess.PIPE,
-                               stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                               stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                                creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
                                start_new_session=os.name != "nt" and os.environ.get("DJ_DIGGER_ANALYSIS_CHILD") != "1")
     register(process)
@@ -196,14 +188,8 @@ def pcm_blocks(path: Path | None, *, rate=None, sample_format='f64le', filters=N
         finally:
             process.stdout.close()
 
-    def drain():  # dropped because stderr may quote private paths or file contents
-        while process.stderr.read(4096):
-            pass
-        process.stderr.close()
-
-    readers = [threading.Thread(target=produce), threading.Thread(target=drain)]
-    for reader in readers:
-        reader.start()
+    reader = threading.Thread(target=produce)
+    reader.start()
     last = time.monotonic()
     try:
         while True:
@@ -224,7 +210,6 @@ def pcm_blocks(path: Path | None, *, rate=None, sample_format='f64le', filters=N
             pass  # raised below because its text quotes the command line and file path
         if process.poll() is None:
             raise MediaError('Decoder stalled')
-        readers[1].join()
         if process.returncode:
             raise MediaError('Decoder failed')
     finally:
@@ -233,8 +218,7 @@ def pcm_blocks(path: Path | None, *, rate=None, sample_format='f64le', filters=N
             process.kill()
         process.wait()
         unregister(process)
-        for reader in readers:
-            reader.join()
+        reader.join()
 
 
 def install_new(source: Path, target: Path) -> None:

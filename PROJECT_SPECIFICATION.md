@@ -4602,7 +4602,7 @@ FFmpeg, ffprobe and the spawned analyzer fail with fixed `MediaError` catalog se
 in `media.py`. A missing tool gives “This action needs FFmpeg. Install FFmpeg and try
 again.” for either binary. A non-zero exit gives “Decoder failed”, and a decoder that
 closes its output without exiting within 5 s gives “Decoder stalled”. Their stderr
-is drained and dropped, so it never reaches an exception or its chain, the log, the
+goes directly to the null device, so it never reaches an exception or its chain, the log, the
 analysis report, a stored export result or the window. The analyzer's own messages
 still travel in its JSON result. These sentences reach the error banner, a playback
 event, an export result line or the waveform notice “The waveform is unavailable. {0}”

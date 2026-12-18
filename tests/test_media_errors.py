@@ -6,10 +6,12 @@ reach the exception, its chain, the log, the analyzer's report or the translated
 import asyncio
 import logging
 import os
+import subprocess
 import sys
 import threading
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import pytest
 
@@ -58,6 +60,23 @@ def decoder_error(tmp_path, monkeypatch, body='sys.exit(1)'):
     with pytest.raises(MediaError) as caught:
         list(media.pcm_blocks(source))
     return caught.value
+
+
+def test_decoder_stderr_goes_directly_to_devnull(tmp_path, monkeypatch):
+    tool = fake_tool(tmp_path / 'bin', 'ffmpeg', "sys.stdout.buffer.write(b'audio')")
+    monkeypatch.setattr(media, 'binary', lambda name: str(tool))
+    with patch.object(subprocess, 'Popen', wraps=subprocess.Popen) as spawn:
+        assert media.run([str(tool)], output_limit=5) == b'audio'
+        assert b''.join(media.pcm_blocks(tmp_path / 'track.wav')) == b'audio'
+    assert [call.kwargs['stderr'] for call in spawn.call_args_list] == [subprocess.DEVNULL] * 2
+
+
+def test_decoder_rejects_stdout_over_the_limit(tmp_path):
+    tool = fake_tool(tmp_path / 'bin', 'ffprobe', "sys.stdout.buffer.write(b'audio!')")
+    with pytest.raises(MediaError) as caught:
+        media.run([str(tool)], output_limit=5)
+    assert str(caught.value) in (FAILED, 'Decoder output limit or timeout exceeded')
+    assert_clean(caught.value)
 
 
 def test_a_failed_child_process_reports_a_catalog_sentence_without_its_stderr(tmp_path, caplog):
