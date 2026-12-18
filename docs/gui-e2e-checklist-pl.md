@@ -4,9 +4,9 @@ Pierwotne opracowanie: **24.09.2026**, wersja **1.2.0**, `main` **1a7f54f79b0ec3
 
 To instrukcja testów, **nie raport z ich wykonania**. Checkbox zaznaczaj dopiero po uzyskaniu opisanego wyniku. Przy niepowodzeniu dopisz `FAIL`, przy braku danych/konta/sprzętu `NIE TESTOWANO`, a przy przeszkodzie po stronie serwisu `BLOKADA: powód`. Samo otwarcie okna nie zalicza pobierania, logowania ani eksportu.
 
-Podstawa: odpowiednie sekcje `PROJECT_SPECIFICATION.md`, zapytania do graphify oraz bieżący kod QML, bridge, backendu i wspólnych usług. Graf ma 3723 węzły i pochodzi z 09.09.2026; służył do nawigacji, nie do potwierdzania działania ani kompletności nowszego GUI. Zapytania obejmowały słownik `bridge backend settings download playback export cart local analysis playlist gate soundcloud`. Istotne węzły: `Bridge` (`dj_digger/gui/bridge.py`, graf: `L28`), `Backend` (`dj_digger/gui/backend.py`, graf: `L19`), `ApplicationServices`, `DownloadWorkflow`, `LocalLibrary`, `CartRequest` i `CartPlan`. Bieżące lokalizacje są w źródłach na końcu dokumentu.
+Podstawą scenariuszy są bieżący kod i odpowiednie sekcje specyfikacji. Źródła znajdziesz na końcu dokumentu.
 
-Aktualizacja dla 1.4.0: bramki, koszyki i logowanie SoundCloud działają przez rozszerzenie w Twojej przeglądarce, a nie przez Chromium aplikacji (kroki SHOP-01, AUTH-01/02, GATE-05…08 i nowa sekcja 21 z macierzą W1–W14 z `docs/implementation/browser-extension-plan.md` §8). Te kroki wymagają przeglądarki z rozszerzeniem; Flatpak i Snap nie są obsługiwane.
+Bramki, koszyki i logowanie SoundCloud korzystają z rozszerzenia w przeglądarce. Przeglądarki z Flatpaka i Snapa nie uruchomią hosta.
 
 Dostępność funkcji zależnych od SoundCloud, bramek i sklepów sprawdź podczas przebiegu na właściwym koncie i wersji rozszerzenia.
 
@@ -14,9 +14,11 @@ Dostępność funkcji zależnych od SoundCloud, bramek i sklepów sprawdź podcz
 
 Najwygodniej wykonuj sekcje po kolei. Nazwy menu są podane po angielsku. Na czas pierwszego przebiegu wybierz `Settings → Preferences… → Appearance → Language → English`. Polski interfejs sprawdź osobno.
 
-**Granica „bez zakupu”:** wolno sprawdzić produkt, przygotować plan, wpisać cenę i dodać testowy produkt do koszyka Bandcamp. Zatrzymaj się przed `Checkout`, zatwierdzeniem zamówienia, płatnością, zakupem subskrypcji lub podobną akcją. Od 1.4.0 `C` dodaje pozycje bez formularza akceptacji (`Review cart` nie istnieje), w nieaktywnych kartach Twojego okna przeglądarki, a na końcu aktywuje kartę koszyka — przegląd i checkout są Twoje. Nawet pozycję za 0 traktuj tak samo: nie finalizuj zamówienia. Po próbach usuń z koszyka wyłącznie pozycje dodane w ramach testu.
+**Oddzielny, opcjonalny przebieg z zapisem na koncie.** W zwykłym przebiegu pomiń próby wymagające logowania, zgód, przekazywania danych osobowych, zmian playlist, repostów, działań bramek i koszyków. Wykonuj je tylko po wyraźnej zgodzie właściciela na konkretną czynność i konto testowe. Dotyczy to również sekcji 20 i 21. Użyj atrap do symulacji utraconych odpowiedzi. Nie powtarzaj próby o nieznanym skutku.
 
-Pobieranie darmowego pliku przez bramkę może wysłać jej imię, e-mail lub komentarz. Testy takich bramek wykonuj na własnym adresie i tylko dla akceptowanych przez Ciebie warunków. Test Soundiiz obejmuje wysłanie metadanych i ekran podglądu; zakończ przed płatnym planem lub końcowym transferem, jeżeli nie chcesz modyfikować konta.
+**Bez zakupów.** C i Shift+C mogą od razu zmienić koszyki Bandcamp i Beatport. Zatrzymaj się przed Checkout, zamówieniem, subskrypcją lub płatnością, również przy cenie zero. Po uzgodnionych próbach usuń tylko własne dodatki testowe.
+
+Bramka może wysłać imię, e-mail lub komentarz oraz wykonać działania społecznościowe. Sprawdź ustawienia wcześniej. Test Soundiiz obejmuje przekazanie metadanych i podgląd. Zakończ go przed transferem.
 
 Usuwanie i zastępowanie plików testuj **wyłącznie na kopiach przeznaczonych do zniszczenia**. Testy zapisujące statusy i usuwające playlisty wykonuj w profilu testowym.
 
@@ -35,7 +37,7 @@ dj-digger-gui
 
 W `Settings → Preferences…` ustaw folder pobierania na `~/dj-digger-e2e/downloads`, a foldery skanowania i przypięte na `~/dj-digger-e2e/media`. **Zastąp domyślne foldery skanowania**, bo profil testowy nadal domyślnie wskazuje rzeczywiste Music i Downloads. Eksplorator też może je pokazywać; do prób wybieraj dodany folder testowy. Izolacja XDG nie izoluje kont w Twojej zwykłej przeglądarce ani koszyków na serwerach sklepów.
 
-**Rozszerzenie a profil testowy.** Host `dj-digger-host` uruchamia przeglądarka. Czyta on klucz `webext.json` z `config_dir()` **własnego** środowiska, a gniazdo leży w `$XDG_RUNTIME_DIR` i jest jedno na konto (nie zależy od `XDG_DATA_HOME`; drugie dj-digger odmówi użycia rozszerzenia, dopóki pierwsze trzyma gniazdo). Przy izolowanym `XDG_CONFIG_HOME` połączenie z rozszerzeniem nie przejdzie uwierzytelnienia. Do kroków z przeglądarką (AUTH-01, GATE, SHOP, sekcja 21) zamknij zwykłe dj-digger i uruchom GUI bez nadpisywania `XDG_CONFIG_HOME` (możesz izolować `XDG_DATA_HOME`, `XDG_CACHE_HOME`, `XDG_STATE_HOME`; wtedy folder rozszerzenia to `$XDG_DATA_HOME/dj-digger/browser-extension`, a okno `Connect browser` pokaże go z przyciskiem `Copy path`). Ustawienia zapisane w tym przebiegu trafiają do prawdziwej konfiguracji, więc zanotuj poprzednie wartości i przywróć je po testach. Alternatywa: uruchom przeglądarkę z identycznymi zmiennymi `XDG_*` (zacznie wtedy od świeżego profilu, bez rozszerzenia i bez Twoich logowań).
+**Rozszerzenie a profil testowy.** Najbezpieczniej użyć osobnego użytkownika systemowego i testowego profilu przeglądarki. Uruchom przeglądarkę oraz GUI z tymi samymi zmiennymi XDG. Host przeglądarki potrzebuje tego samego katalogu konfiguracji i gniazda w katalogu uruchomieniowym. Samo rozdzielenie katalogów danych nie rozdziela gniazd. Nie kopiuj plików uwierzytelniających.
 
 W polu e-mail domyślne `dj-digger@example.invalid` jest celowo nieprawidłowe. Do zapisu preferencji bez bramek wyczyść to pole; do testów wymagających e-maila podaj własny prawidłowy adres.
 
@@ -110,7 +112,7 @@ Do TABLE-17 możesz zapisać poniższy tekst jako `~/dj-digger-e2e/summaries/lit
 
 ## 4. Import playlist całego profilu i konto SoundCloud
 
-- [ ] **AUTH-01 — Logowanie.** `Settings → Preferences… → Accounts and browser → Sign in to SoundCloud…`. Jeśli Firefox lub przeglądarka z rozszerzeniem ma ważną sesję SoundCloud, token zostaje zapisany bez okna logowania; w przeciwnym razie w oknie roboczym otwiera się karta `soundcloud.com/signin` i logujesz się w niej. Oczekiwane: powrót do gotowego GUI, nazwa konta w preferencjach i brak komunikatu o zalogowaniu na dolnym pasku; zweryfikuj sesję przez import własnej prywatnej playlisty lub oficjalny download.
+- [ ] **AUTH-01 — Logowanie.** `Settings → Preferences… → Accounts → Sign in…`. Jeśli Firefox lub przeglądarka z rozszerzeniem ma ważną sesję SoundCloud, token zostaje zapisany bez okna logowania; w przeciwnym razie w oknie roboczym otwiera się karta `soundcloud.com/signin` i logujesz się w niej. Oczekiwane: powrót do gotowego GUI, nazwa konta w preferencjach i brak komunikatu o zalogowaniu na dolnym pasku; zweryfikuj sesję przez import własnej prywatnej playlisty lub oficjalny download.
 - [ ] **AUTH-02 — Przerwane logowanie.** Rozpocznij logowanie (wylogowana przeglądarka) i anuluj operację w GUI. Oczekiwane: aplikacja nie pozostaje zajęta i można spróbować ponownie. Zamknięcie karty logowania (albo okna roboczego) kończy oczekiwanie od razu komunikatem „The SoundCloud sign-in tab was closed; no credentials were saved.”, a nie dopiero po 5 minutach; Cancel też działa.
 - [ ] **AUTH-03 — Publiczny import profilu.** `Library → Import profile playlists…` → własny lub dostępny profil, private wyłączone. Oczekiwane: osobne playlisty w panelu i komunikat z liczbą oraz ścieżką raportu `profile-import-*.json`.
 - [ ] **AUTH-04 — Porównanie profilu.** Porównaj zaimportowane publiczne playlisty, kolejność i liczby utworów z profilem. Powtórz import. Oczekiwane: brak powielania tych samych playlist; raport odróżnia sukces od niepełnej odpowiedzi.
@@ -118,7 +120,7 @@ Do TABLE-17 możesz zapisać poniższy tekst jako `~/dj-digger-e2e/summaries/lit
 - [ ] **AUTH-06 — Odmowa prywatnego importu.** Powtórz bez logowania, a potem na cudzym profilu będąc zalogowanym na swoje konto. Oczekiwane: odmowa wymagająca sesji właściciela; brak deklaracji udanego importu prywatnych danych.
 - [ ] **AUTH-07 — Nieprawidłowy profil.** W imporcie profilu podaj URL pojedynczego utworu. Oczekiwane: informacja, że źródło nie jest profilem; dotychczasowe playlisty pozostają.
 - [ ] **AUTH-08 — Częściowy import i anulowanie.** Anuluj import wielu playlist. Oczekiwane: już zapisane kompletne playlisty mogą pozostać, a stare dane nie są zastępowane niekompletnym zestawem; można uruchomić import ponownie. Nie wymagaj końcowego raportu, jeśli przerwanie nastąpiło przed jego zapisem.
-- [ ] **AUTH-09 — Wylogowanie.** W `Settings → Preferences… → Accounts and browser` użyj przycisku `Signed in as <nazwa> — Sign out…`. Raz anuluj, drugi raz potwierdź. Oczekiwane: po anulowaniu sesja działa; po potwierdzeniu chroniona akcja wymaga konta. Przeglądarka może zachować swoje cookies, a token w zmiennej środowiskowej może nadal obowiązywać — odnotuj taki przypadek.
+- [ ] **AUTH-09 — Wylogowanie.** W `Settings → Preferences… → Accounts` użyj przycisku `Sign out…`. Raz anuluj, drugi raz potwierdź. Oczekiwane: po anulowaniu sesja działa; po potwierdzeniu chroniona akcja wymaga konta. Przeglądarka może zachować swoje cookies, a token w zmiennej środowiskowej może nadal obowiązywać — odnotuj taki przypadek.
 - [ ] **AUTH-10 — Publiczne użycie bez konta.** Po wylogowaniu ponownie dodaj publiczne źródło. Oczekiwane: publiczne zbieranie nie wymaga konta użytkownika.
 
 ## 5. Tabela, filtry, zaznaczanie i układ kolumn
@@ -126,7 +128,7 @@ Do TABLE-17 możesz zapisać poniższy tekst jako `~/dj-digger-e2e/summaries/lit
 - [ ] **TABLE-01 — Pola i oznaczenia.** Na P1 porównaj Artist, Track name, Genre, Year, Label, Time i Stores z dostępnymi danymi źródła. W domyślnym układzie Status jest w pierwszej kolumnie. Czas ma format `m:ss` lub `h:mm:ss` od godziny, a sklepy mają etykiety. Dopuszczalne są puste pola, gdy źródło nie dostarcza wartości.
 - [ ] **TABLE-02 — Wyszukiwanie.** `Ctrl+F` lub `/`: wyszukaj wykonawcę, fragment tytułu, dwa słowa, zmień wielkość liter. Oczekiwane: uwzględnione wszystkie słowa, brak rozróżniania wielkości liter; licznik visible/total reaguje.
 - [ ] **TABLE-03 — Brak dopasowań.** Wpisz tekst nieobecny w danych. Oczekiwane: komunikat o filtrach, brak starych wierszy; wyczyszczenie przywraca listę.
-- [ ] **TABLE-04 — Filtr sklepu.** Wybierz kolejno dostępne sklepy i All stores. Oczekiwane: widoczne tylko pasujące wiersze. Liczby przy sklepach odnoszą się do załadowanego zestawu, nie muszą maleć po samym wpisaniu tekstu.
+- [ ] **TABLE-04 — Filtr sklepu.** Wybierz kilka sklepów. Wystarczy zgodność z jednym. Sprawdź do trzech znaków sklepów, licznik pozostałych i nazwy dostępne z klawiatury. Odznacz wszystkie, aby zobaczyć pełny zestaw.
 - [ ] **TABLE-05 — Łączenie filtrów.** Włącz sklep, wyszukiwanie i Hide handled. Oczekiwane: spełnione wszystkie trzy warunki; wyłączenie jednego nie kasuje pozostałych.
 - [ ] **TABLE-06 — Esc krok po kroku.** Przy zaznaczeniu, tekście wyszukiwania i filtrach naciskaj Esc. Oczekiwane: kolejno znika zaznaczenie, tekst wyszukiwania, następnie filtr sklepu i Hide handled.
 - [ ] **TABLE-07 — Sortowanie.** Kliknij nagłówki Artist, Track name, Time, Year, a w lokalnym widoku BPM. Sprawdź kolejno sortowanie rosnące, malejące i powrót do kolejności źródła przy trzecim kliknięciu. Czas, rok i BPM sortują się liczbowo.
@@ -140,17 +142,20 @@ Do TABLE-17 możesz zapisać poniższy tekst jako `~/dj-digger-e2e/summaries/lit
 - [ ] **TABLE-15 — Menu kontekstowe.** PPM na niezaznaczonym wierszu, potem na wierszu należącym do wielokrotnego zaznaczenia. PPM na zaznaczonym wierszu zachowuje grupę. Porównaj dostępne akcje z menu otwartym przez **More actions** i Shift+F10 przy tym samym zaznaczeniu.
 - [ ] **TABLE-16 — Kompaktowy pasek.** Zmniejsz szerokość panelu utworów. Na szerokim pasku podstawowe akcje mają ikony z podpowiedziami. Na wąskim pasku dostępne akcje podstawowe przechodzą do **More actions**, a filtry pozostają dostępne.
 - [ ] **TABLE-17 — Tekst specjalny.** Zaimportuj testowy JSON z tytułem zawierającym `<b>TEST</b>`, `&`, cudzysłowy i polskie znaki. Oczekiwane: dosłowny tekst, bez interpretacji HTML, uszkodzenia menu lub niezamierzonej nawigacji.
+- [ ] **TABLE-18 — Kolory i dolny pasek.** W różnych motywach i parach kolorów rozróżnij zaznaczenie, fokus, odtwarzanie i statusy po tekście lub ikonach. Porównaj liczniki widocznych, wszystkich, posiadanych i pominiętych. Sprawdź dostępność podpisu Peregrin i odnośnika Instagram oraz miejsce na postęp i Cancel przy wąskim oknie.
 
 ## 6. Statusy, usuwanie z playlisty i przywracanie
 
-- [ ] **STATE-01 — Cztery stany.** Na testowym utworze użyj U, O, G, K i ponownie U. Oczekiwane: untouched/new, opened po otwarciu linku, got/owned, skipped, ponownie new; liczniki są spójne. O faktycznie otwiera przeglądarkę.
+- [ ] **STATE-01 — Pięć stanów.** Na nowym utworze sprawdź kolejno New, Played po odsłuchu, Opened po otwarciu linku (O), Owned po G bez pliku i Skipped po K. Pierwsze U odsłania Owned, drugie przywraca New. Porównaj liczniki.
 - [ ] **STATE-02 — Status grupy.** Zaznacz kilka utworów o różnych statusach, nadaj im G lub K. Oczekiwane: zmieniają się tylko wybrane, widoczne cele.
 - [ ] **STATE-03 — Cofanie.** Po zmianie pojedynczej i grupowej użyj Ctrl+Z. Oczekiwane: przywrócone wcześniejsze statusy wszystkich elementów danej operacji, także gdy wcześniej były różne. Historia cofania dotyczy bieżącej sesji.
 - [ ] **STATE-04 — Hide handled.** Włącz H, nadaj G/K widocznej pozycji. Oczekiwane: znika z widoku; U po wyłączeniu H i ponowne H pokazuje ją jako nieobsłużoną.
-- [ ] **STATE-05 — Wspólny utwór.** Nadaj status utworowi obecnemu w P1 i P2, przejdź do drugiej playlisty, potem zrestartuj. Oczekiwane: status wspólny dla tożsamości utworu i zachowany na dysku.
+- [ ] **STATE-05 — Wspólny utwór.** Ustaw Owned w P1, potem K w P1. Po restarcie wszystkie powtórzenia w P1 mają Skipped, w P2 nadal Owned. Shift+U po potwierdzeniu przywraca New w P2 i zachowuje Skip w P1 oraz powiązania plików. U w P1 odsłania New.
 - [ ] **STATE-06 — Anulowane usunięcie wiersza.** W playliście SoundCloud naciśnij X lub Delete, anuluj. Oczekiwane: lista bez zmian.
 - [ ] **STATE-07 — Usunięcie i przywrócenie.** Potwierdź usunięcie kilku wierszy ze zwykłej playlisty, zrestartuj, potem wybierz `Restore removed tracks…` w menu tej playlisty w panelu bocznym. Przywrócenie ma odzyskać pozycje w lokalnym zapisie playlisty.
 - [ ] **STATE-08 — Usunięcie całej playlisty.** PPM playlisty → Delete playlist lub Shift+X: najpierw Cancel, potem Delete na playliście testowej. Oczekiwane: po potwierdzeniu znika zapis w panelu; audio na dysku i oryginalna playlista w serwisie nie są kasowane.
+- [ ] **STATE-09 — Własny plik.** Na pozycji CSV bez pliku anuluj G, potem oznacz ją bez pliku. Sam status nie umożliwia odsłuchu. F pozwala wskazać i zmienić plik. Sprawdź odsłuch, analizę i eksport. Shift+F po potwierdzeniu odłącza plik, zachowując status i nagranie na dysku. Ctrl+Z przywraca powiązanie.
+- [ ] **STATE-10 — Grupa.** G → Choose folder… na pozycjach z jednoznacznym, wielokrotnym i brakującym dopasowaniem. Anulowanie pozostawia stan bez zmian. Po potwierdzeniu wszystkie są Owned, tylko pewne dopasowania otrzymują nowe pliki. Cofnij całość jednym Ctrl+Z.
 
 ## 7. Eksplorator i lokalne playlisty
 
@@ -193,6 +198,8 @@ Do TABLE-17 możesz zapisać poniższy tekst jako `~/dj-digger-e2e/summaries/lit
 - [ ] **PLAY-13 — Uszkodzone/niedostępne audio.** Spróbuj BAD oraz zdalnego utworu bez obsługiwanego podglądu. Oczekiwane: informacja o błędzie, brak fałszywego sukcesu; następny poprawny plik daje się odtworzyć. AAC/Opus HLS, zaszyfrowane streamy i snippet-only nie są gwarantowanym pełnym preview.
 - [ ] **PLAY-14 — Praca równoległa.** Podczas grania filtruj, zmieniaj motyw, statusy, otwieraj menu, rozpocznij analizę lub download. Oczekiwane: sterowanie pozostaje dostępne, brak niezamierzonych przerw.
 - [ ] **PLAY-15 — Urządzenie audio.** Zmień wyjście w ustawieniach systemu, podłącz/odłącz słuchawki. Oczekiwane do oceny: sensowne odtwarzanie albo czytelny błąd i możliwość odzyskania działania. GUI nie ma osobnego wyboru urządzenia; zachowanie sprzętu wymaga ręcznej weryfikacji.
+- [ ] **PLAY-16 — Kolejka.** Włącz utwór w P1. Sprawdź przesunięcie pojedynczego zaznaczenia po przejściu do następnego. Potem zaznacz inną grupę, zmień sortowanie, filtr i przejdź do P2. N i P nadal prowadzą po kolejce P1 bez zmiany widoku i przejęcia innego zaznaczenia.
+- [ ] **PLAY-17 — Waveform i puls.** Podczas ładowania odtworzony fragment pozostaje jasny. Porównaj fragmenty ze stopą, długim basem i ciszą. Oceń zgodność pulsu ze stopą także po przewinięciu.
 
 ## 10. Otwieranie linków
 
@@ -250,6 +257,7 @@ Do TABLE-17 możesz zapisać poniższy tekst jako `~/dj-digger-e2e/summaries/lit
 - [ ] **ANA-11 — Niezmieniony plik audio.** Przed analizą i ręczną edycją zapisz sumę pliku narzędziem systemowym, porównaj po. Oczekiwane: oryginalne audio i tagi nie są przepisywane; wyniki aplikacji trafiają do jej bazy.
 - [ ] **ANA-12 — Anulowanie i raport.** Anuluj analizę grupy po kilku wynikach. Oczekiwane: zakończone wiersze pozostają, procesy analizy się kończą; w testowym katalogu logów `last-analysis.jsonl` opisuje wynik/terminację. Po anulowaniu da się rozpocząć kolejną operację.
 - [ ] **ANA-13 — Zmiana zawartości pliku.** Na kopii zmień rzeczywistą zawartość audio poza programem, odśwież folder i analizuj. Oczekiwane: stara analiza innej sygnatury nie jest traktowana jako aktualna. Nie wymagaj zachowania tożsamości przy każdej metodzie zastąpienia pliku przez zewnętrzny edytor.
+- [ ] **ANA-14 — Zakres i zapis tonacji.** J lub Shift+J. Sprawdź błędne granice, Cancel, poprawny zakres i zmianę Camelot na zapis klasyczny. Po Don’t ask again włącz pytanie ponownie w Preferences → BPM and key. Sprawdź podwojenie lub zmniejszenie o połowę automatycznie wykrytego tempa bez naruszania tagów i ręcznych korekt.
 
 ## 14. Eksport audio, wznawianie i zastępowanie kopii
 
@@ -258,8 +266,8 @@ Do TABLE-17 możesz zapisać poniższy tekst jako `~/dj-digger-e2e/summaries/lit
 - [ ] **EXP-03 — Profil dla odtwarzaczy.** Porównaj plan dla starszego odtwarzacza bez FLAC i plan dla odtwarzacza obsługującego FLAC. Sprawdź dobrany format docelowy i zgodność z wybranymi modelami. Odsłuchaj plik po wymaganej konwersji.
 - [ ] **EXP-04 — Limity jakości.** Porównaj parametry profilu w `Review export` z wynikiem na odpowiednich źródłach. Sprawdź częstotliwość i głębię bitową za pomocą ffprobe lub właściwości pliku. Eksport ma zachować niższą częstotliwość, jeśli plik mieści się w regułach odtwarzacza.
 - [ ] **EXP-05 — Kopia zgodnego pliku.** Do planu dodaj zgodny MP3, AAC lub plik bezstratny obsługiwany przez wybrane odtwarzacze. Sprawdź operację Copy i porównaj sumę kontrolną wejścia z kopią.
-- [ ] **EXP-06 — Zakres zaznaczenia.** Wybierz kilka plików i otwórz eksport z menu wierszy. Oczekiwane są tylko wybrane pliki. Następnie z menu playlisty w panelu otwórz eksport i sprawdź, że plan obejmuje wszystkie aktywne pliki lokalne tej playlisty.
-- [ ] **EXP-07 — Filtr a eksport z menu playlisty.** Otwórz lokalną playlistę i ukryj część plików filtrem. Z menu wierszy sprawdź zakres zaznaczenia, a z menu playlisty sprawdź pełną listę jej aktywnych plików lokalnych. Porównaj ścieżki w obu planach.
+- [ ] **EXP-06 — Zakres zaznaczenia.** Wybierz kilka plików i otwórz eksport z menu wierszy. Oczekiwane są tylko wybrane pliki. Następnie z menu playlisty w panelu otwórz eksport i sprawdź, że plan obejmuje aktywne pliki lokalne tej playlisty bez Skip.
+- [ ] **EXP-07 — Filtr a eksport z menu playlisty.** Otwórz lokalną playlistę i ukryj część plików filtrem. Z menu wierszy sprawdź zakres zaznaczenia, a z menu playlisty sprawdź jej aktywne pliki lokalne bez Skip. Porównaj ścieżki w obu planach.
 - [ ] **EXP-08 — Nazwy i kolizje.** Powtórz eksport do tego samego bazowego celu; użyj nazw ze spacjami i Unicode. Oczekiwane: nowy bezkolizyjny zestaw, brak nadpisania obcych plików.
 - [ ] **EXP-09 — Nieobsługiwane/uszkodzone wejście.** Dołącz BAD lub plik o parametrach spoza obsługi. Oczekiwane: jawna odmowa/wyjątek w planie lub wyniku; brak przedstawienia uszkodzonego wyjścia jako zweryfikowanego sukcesu.
 - [ ] **EXP-10 — Anuluj i wznów kopię.** Zacznij większy eksport Copy, anuluj po części wyników i wybierz `Library → Resume interrupted export…`. Potwierdź wznowienie do pierwotnego folderu eksportu. Po zakończeniu porównaj sumy kontrolne wcześniej zapisanych kopii. Raport `dj-digger-report.json` ma uwzględniać także ukończone pliki z poprzedniego przebiegu.
@@ -269,6 +277,7 @@ Do TABLE-17 możesz zapisać poniższy tekst jako `~/dj-digger-e2e/summaries/lit
 - [ ] **EXP-14 — Ochrona odtwarzanego pliku.** Włącz plik DESTROY, spróbuj jego zastąpienia. Oczekiwane: odmowa dla załadowanego/przygotowanego audio; po Stop i ponownym wyborze operacja może być wykonana.
 - [ ] **EXP-15 — Zmiana pliku po planie.** Wyświetl Review export, zmień kopię źródła w menedżerze/edytorze, zatwierdź. Oczekiwane: wykrycie nieaktualnego źródła, bez ślepego wykonania starego planu; czerwony baner podaje nazwę pliku i przyczynę.
 - [ ] **EXP-16 — Metadane i odsłuch.** Porównaj długość, kanały, głośność, początek/koniec, tagi oraz okładkę tam, gdzie format ją obsługuje. Oczekiwane: brak niezamierzonej normalizacji/downmixu; pominięte metadane nie są obiecywane jako zachowane. Nie uznawaj wyboru profilu za dowód działania na fizycznym CDJ.
+- [ ] **EXP-17 — Podsumowanie.** Ctrl+E. Porównaj liczby kopii, konwersji według formatu, pominięć i problemów z Show details. Sprawdź odtwarzacze i ostrzeżenia, osobne potwierdzenie Replace originals, pomijanie Skip i po kopiowaniu Open folder. Przy przerwaniu sprawdź Resume, jeśli dostępne.
 
 ## 15. Trwałe usuwanie plików — tylko DESTROY
 
@@ -282,36 +291,47 @@ Do TABLE-17 możesz zapisać poniższy tekst jako `~/dj-digger-e2e/summaries/lit
 
 - [ ] **DATA-01 — JSON wybranych.** Zaznacz część P1 i wybierz `Tracks → Export links… → Selected tracks (N)…` lub Shift+E. Wybierz JSON i nową ścieżkę. Sprawdź, że plik zawiera linki zaznaczonych utworów pogrupowane według kategorii.
 - [ ] **DATA-02 — Cały widoczny zestaw.** Ustaw filtr i wybierz `Tracks → Export links… → All visible tracks (N)…`. Eksport ma objąć widoczne utwory niezależnie od zaznaczenia. Jeden utwór może dać kilka rekordów linków.
-- [ ] **DATA-03 — CSV.** Wyeksportuj CSV i otwórz jako UTF-8 w arkuszu/edytorze. Oczekiwane: kolumny `category, artist, title, track_url, shop_link, bpm, key, release_year, label`, poprawne znaki i cytowanie przecinków/cudzysłowów.
+- [ ] **DATA-03 — CSV.** Sprawdź UTF-8, cytowanie i kolejność pól `category,artist,title,track_url,shop_link,bpm,key,release_year,label,track_id,provider,provider_track_id,link_text`.
 - [ ] **DATA-04 — Nadpisanie pliku.** Eksportuj pod istniejącą testową nazwą; najpierw anuluj potwierdzenie Replace, potem je zatwierdź. Oczekiwane: anulowanie zachowuje stary plik, zatwierdzenie zapisuje nowy.
 - [ ] **DATA-05 — Import JSON.** `Library → Import saved summary…` → JSON z DATA-01. Oczekiwane: tabela zgrupowana według utworów i dostępne linki. W GUI jest to widok wczytanego pliku; nie oczekuj automatycznego zapisania nowej playlisty w panelu ani odtworzenia tego widoku po restarcie.
-- [ ] **DATA-06 — CSV i YAML na wejściu.** Spróbuj zaimportować CSV i YAML. Oczekiwane: etykieta `JSON file` / `Plik JSON` i filtr JSON; CSV odrzucony komunikatem, że eksport CSV jest tylko wyjściowy (output-only); YAML z komunikatem o starym formacie.
+- [ ] **DATA-06 — CSV i YAML na wejściu.** Otwórz CSV z DATA-03 przez Import saved summary… i przez przeciągnięcie pliku. Porównaj tymczasowy widok z JSON. Sprawdź też starsze nagłówki z pierwszymi 5 i 9 polami. YAML pozostaje nieobsługiwany.
 - [ ] **DATA-07 — Błędny JSON.** Na kopii eksportu sprawdź ucięty JSON, brak `track_url`, kategorię niebędącą listą, nieistniejącą ścieżkę. Oczekiwane: czytelny błąd bez utraty biblioteki; poprawny plik nadal można zaimportować.
 - [ ] **DATA-08 — Niedozwolony schemat URL.** W kopii JSON zmień jeden `shop_link` na `javascript:alert(1)` lub `file:///tmp/test`. Oczekiwane: odrzucenie przy imporcie, bez wykonania czy otwarcia tego adresu.
+- [ ] **DATA-09 — Pliki usług.** Wyłącz wyszukiwanie po imporcie. Shift+A, osobno Spotify, TIDAL, YouTube i YouTube Music. Sprawdź ikonę i nazwę źródła, kolejność i powtórzenia. Tylko YouTube czyta linki produktów z Description. Spotify i TIDAL po podaniu linku kierują do CSV. Bez własnego pliku brak odsłuchu z tych usług.
+- [ ] **DATA-10 — Aktualizacja i odzyskiwanie.** W Import into wybierz istniejącą listę tej samej usługi. Sprawdź nową kolejność i zachowane decyzje, pliki, usunięcia i nazwę. Błędny plik nie zmienia listy. Po usunięciu testowej listy ze Skip wczytaj ten sam CSV. Porównaj domyślną nową listę z jawnym przywróceniem oznaczeń po sprawdzeniu pozycji.
+- [ ] **DATA-11 — YouTube przez link, opcjonalny odczyt.** Przy skonfigurowanym kliencie sprawdź anulowanie zgody. Za zgodą właściciela porównaj linki YouTube i Music do publicznej lub niepublicznej playlisty. Sprawdź brak wyszukiwania w sklepach i eksportu podsumowań. Po rozłączeniu znikają tytuły i kanały z API, zostają decyzje i powiązania. Po ponownym połączeniu odśwież listę.
 
 ## 17. Bandcamp, Beatport i Soundiiz — zatrzymanie przed zakupem
 
-Przed testem zapisz obecny stan koszyka. Nie używaj produktów, których przypadkowe dodanie utrudni Ci rozpoznanie wcześniejszej zawartości. Celem jest koszyk/plan i ich poprawne wyniki; **nigdy finalizacja zamówienia**.
+- [ ] **FIND-01 — Samo wyszukiwanie.** Sprawdź Ask each time, Always i Never w Preferences → Gates and carts. Not now pomija wyszukiwanie. Find in stores uruchamia je ręcznie. Sprawdź postęp, Cancel i Resume. Blokada sklepu pozostawia wynik niezweryfikowany.
+- [ ] **FIND-02 — Wybór.** W Review… porównaj wersję, wykonawcę, czas i ISRC. Sprawdź This one, None of these, Not this track oraz Store results… po restarcie. Odrzucenie i brak dopasowania są pamiętane 30 dni. Search again pozwala szukać wcześniej. Forget result przywraca własne linki utworu. Koszyki pozostają bez zmian.
+
+### Opcjonalne próby po osobnej zgodzie na zapis
+
+Przed testem zapisz obecny stan koszyka. Bez zgody użyj atrap lub pomiń poniższe próby.
 
 - [ ] **SHOP-01 — Połączenie przeglądarki.** Wyłącz rozszerzenie w przeglądarce i wybierz C na pozycji Bandcamp. Oczekiwane: dialog `Connect browser` (status „Not connected…", kroki dla Chrome/Edge/Brave i Firefoksa, folder rozszerzenia z przyciskiem `Copy path`); po włączeniu rozszerzenia `Check connection` wznawia ten sam koszyk. Cancel w dialogu kończy się neutralnym „Cancelled", nie czerwonym błędem. Nie ma już `Store accounts…` ani logowania Bandcamp w aplikacji: koszyk używa sesji z Twojej przeglądarki, a koszyk gościa też działa. Bez samoczynnego zakupu; nie wymagaj logowania ani koszyka Beatport.
 - [ ] **SHOP-02 — Pojedynczy Bandcamp.** Zaznacz jeden SHOP o stałej cenie, C. Oczekiwane: bez pytania o akceptację, bez nowego okna; na końcu aktywna karta koszyka; poprawny produkt i zweryfikowany wynik dodania albo wyraźna odmowa. Sprawdź dokładny utwór/wydanie w koszyku, **zatrzymaj się przed Checkout**.
-- [ ] **SHOP-03 — Już w koszyku.** Ponów C na tym samym produkcie. Oczekiwane: rozpoznanie istniejącej pozycji, bez niekontrolowanych ponownych dodawań i bez uznawania produktu za pobrane audio.
+- [ ] **SHOP-03 — Już w koszyku.** Wybierz produkt, którego obecność w koszyku została potwierdzona, i użyj C. Oczekiwane: rozpoznanie istniejącej pozycji, bez niekontrolowanych ponownych dodawań i bez uznawania produktu za pobrane audio.
 - [ ] **SHOP-04 — Grupa z brakami.** Zaznacz kilka produktów i jeden utwór bez linku do sklepu → C. Oczekiwane: Cart results liczy dodane i niedodane, wymienia utwór bez linku („no Bandcamp or Beatport link”); „Open links not added” otwiera ich linki; sprawdź rzeczywisty koszyk, bez płatności.
 - [ ] **SHOP-05 — Anulowanie na etapie preflight.** Cancel zaraz po C na grupie. Oczekiwane: żadne dodanie po anulowaniu; karty robocze znikają z Twojego okna, Twoje karty zostają.
 - [ ] **SHOP-06 — Cena elastyczna.** Wybierz produkt name-your-price. Oczekiwane: w koszyku po cenie minimalnej; po zmianie w Settings „Bandcamp name-your-price items go into the cart at” na sugerowaną — po cenie sugerowanej przez artystę (gdy wyższa). Nie realizuj nawet zamówienia za 0.
 - [ ] **SHOP-07 — Właściwy produkt.** Użyj linku do albumu/wydania z kilkoma wersjami utworu. Oczekiwane: brak samowolnego dodania niepewnego remiksu lub całego wydania jako pewnego pojedynczego utworu; przypadek niejednoznaczny powinien zostać wyjaśniony.
 - [ ] **SHOP-08 — Zmiana ceny/niedostępność.** Jeśli trafisz na produkt niedostępny lub zmieniony od preflight, sprawdź wynik. Oczekiwane: zatrzymanie/odmowa zamiast cichej akceptacji nowej tożsamości lub ceny. Bez kontrolowanego przypadku oznacz NIE TESTOWANO.
-- [ ] **SHOP-09 — Ręczne dokończenie.** Jeśli pojawi się Finish in browser, wykonaj wyłącznie Add to cart na właściwej pozycji, wróć do dialogu. Oczekiwane: ponowne sprawdzenie i wynik ręcznego dodania; nigdy Checkout. Anuluj drugi taki przypadek, aby sprawdzić wyjście.
+- [ ] **SHOP-09 — Ręczne dokończenie.** Przy Finish in browser najpierw sprawdź stan koszyka. Dodaj tylko uzgodnioną pozycję po potwierdzeniu jej braku i wróć do dialogu. Oczekiwane: ponowne sprawdzenie i wynik ręcznego dodania; nigdy Checkout. Anuluj drugi taki przypadek, aby sprawdzić wyjście.
 - [ ] **SHOP-10 — Ponowienie bezpiecznych awarii.** Jeśli Cart results oferuje Retry failed items, użyj go po usunięciu przyczyny. Oczekiwane: ponawiane wyłącznie bezpieczne awarie, a nie niepewne kliknięcia, które mogły już dodać produkt.
 - [ ] **SHOP-11 — Anulowanie podczas grupy.** Cancel po rozpoczęciu pracy. Oczekiwane: kliknięte już dodanie może dokończyć sprawdzanie; wynik nie obiecuje cofnięcia koszyka. Porównaj faktyczny koszyk, potem usuń testowe pozycje.
 - [ ] **SHOP-12 — Widoczne cele i filtr.** Użyj Shift+C po zawężeniu listy. Oczekiwane: zakres wierszy zgodny z widokiem. **Uwaga z kodu:** C zbiera linki Bandcamp i Beatport z tych wierszy, a nie przekazuje filtra sklepu jak O; przy wierszu z oboma sklepami filtr Beatport nie gwarantuje pominięcia Bandcamp. Do testu wyłącznie Beatport wybierz wiersze zawierające tylko ten sklep.
-- [ ] **SHOP-13 — Dokładny Beatport track.** Na wierszu z samym linkiem `/track/.../id` użyj C. Oczekiwane: pozycja gotowa do playlisty, bez automatycznej modyfikacji koszyka Beatport.
+- [ ] **SHOP-13 — Dokładny Beatport track.** C na wybranym produkcie z ID może dodać go do koszyka zalogowanego konta. Sprawdź zgodność produktu, ceny i wyniku z zawartością koszyka. Brak potwierdzenia nie oznacza sukcesu.
 - [ ] **SHOP-14 — Beatport release/fallback.** Powtórz z linkiem wydania. Oczekiwane: dokładne dopasowanie, jeśli uda się je potwierdzić, albo wpis oparty na oczyszczonych artist/title przy blokadzie dostawcy; brak wymyślonego exact track URL.
 - [ ] **SHOP-15 — Podgląd wyników i koszyka.** W Cart results wybierz Show carts, potem Close. Oczekiwane: właściwe okno i powrót do GUI; brak okna nie może wymazać wcześniejszych zweryfikowanych dodań. Obecny dialog może pokazywać surowe angielskie kody statusów.
 - [ ] **SHOP-16 — Jawne wysłanie do Soundiiz.** Dla gotowych pozycji Beatport kliknij przycisk `Send playlist to Soundiiz`. Oczekiwane: nowy lokalny plik tekstowy; przy udanej odpowiedzi metadane/URL-e w schowku i strona podglądu Soundiiz. Porównaj wykonawcę, remiks i tytuł; **zatrzymaj się na przeglądzie**, bez płatnego planu/zakupu.
 - [ ] **SHOP-17 — Powtórny zapis i błąd handoffu.** Powtórz generowanie playlisty; osobno sprawdź próbę przy niedostępnej sieci. Oczekiwane: bez nadpisania poprzedniego pliku; przy błędzie Soundiiz lokalny plik nadal istnieje. Schowek i przeglądarka mogą nie zostać zaktualizowane po nieudanym żądaniu.
 - [ ] **SHOP-18 — Limit Soundiiz.** Jeżeli dysponujesz ponad 200 gotowymi pozycjami, sprawdź odmowę/ograniczenie handoffu. Oczekiwane: osobny komunikat o limicie 200 utworów (bez żądania do Soundiiz), a nie ogólne „Soundiiz import failed”; zachowany lokalny plik. Bez takiego zestawu NIE TESTOWANO.
 - [ ] **SHOP-19 — Porządek po teście.** Usuń z koszyka testowe dodatki, sprawdź zachowanie wcześniejszych pozycji. Oczekiwane: żadnego zamówienia, obciążenia, zakupu subskrypcji ani niezamierzonego transferu.
+- [ ] **ACQ-01 — Download or add to carts, atrapy.** Przygotuj pobranie, produkt, Owned, Skip i brak drogi. Sprawdź jednokrotne rozliczenie każdej pozycji i liczniki. Przejście z niedostępnej bramki do sklepu wymaga odpowiedzi 404/410 i osobnej decyzji.
+- [ ] **ACQ-02 — Utracona odpowiedź, atrapy.** Po możliwym wysłaniu żądania sprawdź Outcome unknown, następnie blokadę także po restarcie i dla wspólnej bramki lub produktu. Resume może sprawdzić koszyk bez ponawiania Add. Osobne D i C omijają blokadę, więc nie używaj ich do ponawiania.
+- [ ] **UNSHARE-01 — Tylko test usługi na atrapach.** Sprawdź odmowę przy niepełnej liście i zmianie konta. Żadna z obecnych bramek nie potwierdza autorstwa repostu. Nawet w trybie Always nowy repost ma nieznane pochodzenie. Wymaga ręcznego wyboru. Po utracie odpowiedzi na DELETE brak automatycznego ponowienia.
 
 ## 18. Błędy, operacje w tle, diagnostyka i zamykanie
 
@@ -334,6 +354,7 @@ Przed testem zapisz obecny stan koszyka. Nie używaj produktów, których przypa
 - [ ] **PLAT-03 — Uruchomienie bez terminala.** Po testach izolowanych sprawdź sam start z menu aplikacji, nie wykonując tam destrukcyjnych prób. Oczekiwane: GUI i ikona działają; pamiętaj, że ten skrót używa normalnego profilu.
 - [ ] **PLAT-04 — Inny system, jeśli masz sprzęt.** Na Windows/macOS powtórz start, pliki ze spacjami, audio, analizę, przeglądarkę i Copy. Oczekiwane: kompletna ścieżka na tym konkretnym systemie; test na Linuksie nie zalicza Windows ani macOS.
 - [ ] **PLAT-05 — Instalacja/aktualizacja na testowym profilu.** Jeżeli osobno testujesz instalator, sprawdź aktualizację, skróty i zachowanie biblioteki po ponownym uruchomieniu. Oczekiwane: zachowane dane; wykonanie samych testów GUI nie potwierdza instalatora ani podpisu wydawcy.
+- [ ] **PLAT-06 — Instalator Windows w środowisku testowym.** Porównaj pierwszą instalację i aktualizację. Sprawdź zachowanie języka, folderu i wyboru skrótu bez powtarzania pytań. Rozwiń Show more, porównaj pięć etapów i dziennik. Procenty dotyczą kopiowania.
 
 Awaria w dokładnym momencie zapisu bazy, podmiana ceny pomiędzy odczytem a kliknięciem, uszkodzenie dziennika eksportu, power loss i wyścigi dwóch procesów wymagają kontrolowanego środowiska/atrap. Nie wywołuj ich na własnej bibliotece. Jeśli nie da się bezpiecznie przygotować przypadku, zostaw NIE TESTOWANO. Przy planowym teście odzyskiwania po wymuszonym przerwaniu użyj osobnego profilu, kopii DESTROY i zachowaj stan przed/po do analizy; nie utożsamiaj go z gwarancją odporności na awarię nośnika.
 
@@ -345,16 +366,16 @@ Poniższe przebiegi spinają pojedyncze przypadki. Zaliczenie osobnych przycisk�
 - [ ] **E2E-02 — Własne konto → prywatna playlista.** Logowanie → import OWN z private → porównanie zawartości → status wspólnego utworu → restart → wylogowanie → kontrolowana odmowa prywatnej akcji → ponowne publiczne użycie.
 - [ ] **E2E-03 — Lokalny set.** Dodaj L1 → przejrzyj pliki → analiza → ręczna poprawka → zapisz lokalną playlistę → odsłuch kolejnych utworów → eksport Copy z Review → sprawdź pliki/parametry → ponownie otwórz wynik w GUI → restart.
 - [ ] **E2E-04 — Bramka z człowiekiem.** Dodaj źródło GATE → D → wymagany profil/logowanie/ręczny krok → ukończ darmowy download → wróć do GUI → sprawdź got, ścieżkę i odsłuch → restart. Drugi przebieg zakończ Cancel i porównaj różnicę.
-- [ ] **E2E-05 — Sklepy bez zamówienia.** Playlista z SHOP → C → sprawdź plan/produkt/cenę → przygotuj koszyk Bandcamp → sprawdź zawartość → osobne pozycje Beatport → jawny handoff Soundiiz → porównaj plik i podgląd → zakończ przed zakupem/transferem → usuń testowe dodatki z koszyka.
+- [ ] **E2E-05 — Sklepy bez zamówienia.** Playlista z SHOP → sprawdź produkt i cenę → C → sprawdź koszyk Bandcamp → sprawdź zawartość → osobne pozycje Beatport → jawny handoff Soundiiz → porównaj plik i podgląd → zakończ przed zakupem/transferem → usuń testowe dodatki z koszyka.
 - [ ] **E2E-06 — Odporność na przerwanie.** Zaznacz dużą partię lokalnych plików → eksport Copy → Cancel po części wyników → zamknij i uruchom ponownie → `Library → Resume interrupted export…` → sprawdź kompletność → odtwórz wynik → przejrzyj diagnostykę.
-- [ ] **E2E-07 — Biblioteka i wymiana linków.** Dodaj P1/P2 → statusy → eksport wybranego zestawu do JSON/CSV → import JSON → porównanie → usunięcie testowego wiersza z zapisanej playlisty → refresh → restore → restart → kontrola trwałości.
+- [ ] **E2E-07 — Biblioteka i wymiana linków.** Dodaj P1/P2 → statusy → eksport wybranego zestawu do JSON/CSV → import JSON i CSV → porównanie → usunięcie testowego wiersza z zapisanej playlisty → refresh → restore → restart → kontrola trwałości.
 
-## 21. Rozszerzenie przeglądarki (W1–W19)
+## 21. Rozszerzenie przeglądarki (W1–W22)
 
-Pierwsze wiersze pochodzą z §8 `docs/implementation/browser-extension-plan.md`. Na Fedorze (Chrome i Firefox z RPM) wykonaj wszystkie, a na Windows 10/11 (Chrome, Edge, Firefox) i macOS (Chrome, Firefox) co najmniej W1, W2, W4, W8, W11 i W16–W19. Warunki wstępne opisano w sekcji „Rozszerzenie a profil testowy”. Przygotuj dane GATE i SHOP oraz konta testowe do obserwowania, zapisywania i dodawania do koszyka. Przed pierwszym wierszem zamknij zwykłe dj-digger.
+Korzystaj wyłącznie z profili testowych. Zapisuj wyniki osobno dla każdego systemu i przeglądarki. Próby wymagające dostępu do konta lub jego zmiany podlegają zasadom z początku dokumentu.
 
-- [ ] **W1 — Pierwsze uruchomienie bez rozszerzenia.** Uruchom GUI i użyj `Settings → Preferences… → Accounts and browser → Connect browser…`. Oczekiwane: dialog `Connect browser`; przycisk `Open Chrome Web Store` otwiera stronę rozszerzenia w Chrome Web Store, a dialog wraca; po instalacji rozszerzenia (Chrome/Edge/Brave: ze sklepu, Edge pyta o zgodę na rozszerzenia z innych sklepów; zwinięta sekcja `Developer install` nadal opisuje Load unpacked; Firefox: `about:debugging` → Load Temporary Add-on → `manifest.json`) `Check connection` daje `hello` w ≤ 3 s. Wiersz `Browser automation` w sekcji Accounts and browser pokazuje przeglądarkę, wersję rozszerzenia i stan dostępu.
-- [ ] **W2 — Logowanie SoundCloud przy zalogowanej przeglądarce.** Zaloguj się na soundcloud.com w przeglądarce z rozszerzeniem, wyloguj dj-digger (`Sign out…`), potem `Sign in to SoundCloud…`. Oczekiwane: token zapisany bez okna logowania.
+- [ ] **W1 — Pierwsze uruchomienie bez rozszerzenia.** Uruchom GUI i użyj `Settings → Preferences… → Accounts → Connect browser…`. Oczekiwane: dialog `Connect browser`; przycisk `Open Chrome Web Store` otwiera stronę rozszerzenia w Chrome Web Store, a dialog wraca; po instalacji rozszerzenia (Chrome/Edge/Brave: ze sklepu, Edge pyta o zgodę na rozszerzenia z innych sklepów; zwinięta sekcja `Developer install` nadal opisuje Load unpacked; Firefox: `about:debugging` → Load Temporary Add-on → `manifest.json`) `Check connection` daje `hello` w ≤ 3 s. Wiersz `Browser` w sekcji Accounts pokazuje przeglądarkę, wersję rozszerzenia i stan dostępu.
+- [ ] **W2 — Logowanie SoundCloud przy zalogowanej przeglądarce.** Zaloguj się na soundcloud.com w przeglądarce z rozszerzeniem, wyloguj dj-digger (`Sign out…`), potem `Sign in…`. Oczekiwane: token zapisany bez okna logowania.
 - [ ] **W3 — Logowanie SoundCloud przy wylogowanej przeglądarce.** Wyloguj się z soundcloud.com w przeglądarce i powtórz. Oczekiwane: karta `/signin` w oknie roboczym; po zalogowaniu token zapisany i okno robocze zamknięte.
 - [ ] **W4 — Partia 5 bramek Hypeddit (e-mail, click-through, komentarz).** Użyj własnego e-maila w Settings. Oczekiwane: **żadne okno, karta ani popup przeglądarki w trakcie**; w aplikacji pasek postępu każdego wiersza (pół paska = w przeglądarce, pełny = plik jest); wszystkie pliki pobrane, każdy pod właściwym utworem; pliki w folderze playlisty; brak kopii w folderze Pobrane przeglądarki.
 - [ ] **W5 — Bramka z CAPTCHA i z pierwszą zgodą Spotify (Agree klika człowiek).** Oczekiwane: **przed jakimkolwiek oknem** pytanie „Gates need you” z powodami; „Skip them for now” → wiersze w „Download results”, okno się nie pojawia; „Open them in the browser” → okno robocze pokazuje tylko odroczone karty (bez duplikatów, karty rozstrzygniętych bramek zamknięte); po akcji człowieka plik pobrany. Sprawdź też pobranie, które przeglądarka wstrzymuje (pytanie „gdzie zapisać” lub ostrzeżenie o niebezpiecznym pliku): nigdy nie jest przyjmowane samo, w ukrytym przebiegu wiersz trafia do okna, w oknie kończy się błędem „nothing was kept”.
@@ -364,14 +385,17 @@ Pierwsze wiersze pochodzą z §8 `docs/implementation/browser-extension-plan.md`
 - [ ] **W9 — Anulowanie partii gate'ów i koszyka (także w trakcie etapu weryfikacji).** Oczekiwane: jak w GATE-08 i SHOP-11; brak nakładających się poleceń na karcie.
 - [ ] **W10 — Instalacja z wheela na czystym systemie bez Chromium.** Oczekiwane: brak pobierania przeglądarki; brak `playwright` w zależnościach pakietu (`pip show dj-sc-digger` / `uv.lock`); w pakiecie jest skrypt `dj-digger-host` i folder `webext/extension`.
 - [ ] **W11 — `selftest.html` w Chrome i Firefoksie.** Wczytaj niezapakowane rozszerzenie ze źródeł `dj_digger/webext/extension`, ponieważ paczki do sklepów pomijają pliki testu. W Chrome otwórz `chrome-extension://<ID z chrome://extensions>/selftest.html`, a w Firefoksie `moz-extension://<Internal UUID z about:debugging>/selftest.html`. Każda linia wyniku ma kończyć się PASS.
-- [ ] **W12 — Dwie przeglądarki z rozszerzeniem jednocześnie.** Oczekiwane: partia zostaje w przeglądarce, w której się zaczęła (nowa sesja wybiera ostatnio aktywną). Jej nazwę sprawdź w `Preferences… → Accounts and browser`.
-- [ ] **W13 — Odebranie uprawnień do hostów w Firefoksie (`about:addons`).** Oczekiwane: `Browser automation` w Accounts and browser pokazuje „missing site access”; polecenia dają czytelny błąd zamiast zawieszenia; `welcome.html` pozwala przywrócić dostęp (`Grant site access`).
+- [ ] **W12 — Dwie przeglądarki z rozszerzeniem jednocześnie.** Oczekiwane: partia zostaje w przeglądarce, w której się zaczęła (nowa sesja wybiera ostatnio aktywną). Jej nazwę sprawdź w `Preferences… → Accounts`.
+- [ ] **W13 — Odebranie uprawnień do hostów w Firefoksie (`about:addons`).** Oczekiwane: `Browser` w Accounts pokazuje „missing site access”; polecenia dają czytelny błąd zamiast zawieszenia; `welcome.html` pozwala przywrócić dostęp (`Grant site access`).
 - [ ] **W15 — Wyniki pobierania.** Partia bramek z nieudanymi wierszami (np. usunięta bramka, rozszerzenie wyłączone). Oczekiwane: „Download results” z powodami; „Retry these” ponawia tylko je; „Open them in the browser” otwiera ich bramki; przy braku rozszerzenia „Connect the browser and retry”.
-- [ ] **W14 — `dj-digger browser unregister` (albo `Disconnect browsers…`).** Przy zamkniętym GUI w terminalu. Oczekiwane: manifesty hosta (i wpisy rejestru na Windows) usunięte; rozszerzenie pokazuje „not connected”. Przy `Disconnect browsers…` w GUI rejestracja wraca przy następnym starcie aplikacji.
+- [ ] **W14 — `dj-digger browser unregister` (albo `Disconnect…`).** Przy zamkniętym GUI w terminalu. Oczekiwane: manifesty hosta (i wpisy rejestru na Windows) usunięte; rozszerzenie pokazuje „not connected”. Przy `Disconnect…` w GUI rejestracja wraca przy następnym starcie aplikacji.
 - [ ] **W16 — Start z panelu.** Po pierwszym uruchomieniu zainstalowanego GUI zamknij aplikację. Otwórz panel rozszerzenia i kliknij **Open dj-digger**. Oczekiwane jest jedno okno aplikacji. Przycisk **Open dj-digger** ma wtedy zniknąć z panelu. Zminimalizuj okno i kliknij płytę w panelu. Okno ma się przywrócić zmaksymalizowane i przejąć fokus, jeśli menedżer okien na to pozwala. Zamknij przeglądarkę i sprawdź, że aplikacja nadal działa.
 - [ ] **W17 — Import przy zamkniętej aplikacji.** Otwórz publiczną playlistę na soundcloud.com i użyj **Import to DJ digger** w nagłówku. Aplikacja ma się uruchomić i rozpocząć import tylko raz. Powtórz przez panel rozszerzenia i z kafelka playlisty. Przycisk ma być nieobecny na stronach pojedynczych utworów, w ich wierszach i menu More.
 - [ ] **W18 — Daily Drops i Weekly Wave.** Zaloguj się w przeglądarce z rozszerzeniem na uzgodnione konto testowe SoundCloud. Zaimportuj każdą playlistę poleceń przyciskiem na stronie lub kafelku, a drugi raz tego samego dnia przez panel rozszerzenia. Sprawdź datę w nazwie, kolejność i liczbę utworów oraz jeden zapis na playlistę i dzień. Otwórz migawkę po restarcie i sprawdź, że menu nie oferuje odświeżania. Gdy dana playlista nie jest dostępna na koncie, odnotuj to osobno.
 - [ ] **W19 — Prywatna i publiczna playlista w SoundCloud.** Użyj tego samego uzgodnionego konta testowego w aplikacji i przeglądarce. Zaznacz publiczne utwory testowe i wybierz `Send to → Create playlist from selection…`. Włącz `Also create on SoundCloud`, wybierz `Private` i sprawdź konto, przeglądarkę, nazwę oraz widoczność w potwierdzeniu. Powtórz z inną nazwą i `Public`, jeśli uzgodniono publikację testową. Na stronie SoundCloud sprawdź widoczność i kolejność utworzonych playlist. Do jednej wyślij przez `Send to` utwór obecny i nowy. Oczekiwane są jeden dodany, jeden już obecny i brak duplikatu w serwisie. Po próbie usuń ręcznie utworzone playlisty testowe.
+- [ ] **W20 — Panel i strona powitalna.** Sprawdź stan połączenia, odnośniki, prywatność i obsługę klawiaturą. Przy zamkniętym GUI sprawdź w panelu źródło SoundCloud, pauzę, wznowienie, poprzedni i następny utwór oraz przewijanie, gdy strona na to pozwala.
+- [ ] **W21 — Wzajemna pauza.** Sprawdź oba kierunki z kilkoma kartami. Po pauzie brak automatycznego wznowienia. Wyłącz Mutual pause w Preferences → Accounts i porównaj wynik.
+- [ ] **W22 — Next i Skip track.** Podczas odsłuchu P1 przejdź do P2. Next zmienia pozycję bez oznaczania. Skip track pomija bieżący utwór w P1 i przechodzi dalej lub kończy odsłuch. Ctrl+Z przywraca status bez cofnięcia kolejki. Sprawdź brak Skip track przy sterowaniu kartą SoundCloud i folderem. W trakcie pracy porównaj postęp i możliwość anulowania w aplikacji i panelu.
 
 Dodatkowo: `npx web-ext lint` w `dj_digger/webext/extension` bez błędów (lokalnie, przed podpisem XPI) i zielony domyślny pytest w CI na trzech systemach.
 
@@ -379,11 +403,11 @@ Dodatkowo: `npx web-ext lint` w `dj_digger/webext/extension` bez błędów (loka
 
 | Obszar | Co rzeczywiście wynika z kodu |
 | --- | --- |
-| Import CSV | Import podsumowania przyjmuje plik JSON. CSV jest formatem wyjściowym. |
-| Cofanie usunięcia | Ctrl+Z cofa statusy. `Restore removed tracks…` z menu playlisty przywraca jej usunięte pozycje. |
+| Import CSV | Import saved summary… otwiera JSON lub CSV z linkami. Shift+A importuje playlistę z pliku usługi. |
+| Cofanie usunięcia | Ctrl+Z cofa statusy i zmiany powiązań. `Restore removed tracks…` z menu playlisty przywraca jej usunięte pozycje. |
 | Lokalna playlista | Może łączyć pliki i utwory SoundCloud. `Remove from playlist…` usuwa pozycję z listy. Trwałe `Delete files…` jest dostępne w widoku folderu. |
 | Playlista w SoundCloud | Utworzenie przez `Also create on SoundCloud` jest jednorazowe. Zmiany lokalnej kopii są niezależne, a dopisanie w serwisie wymaga wyboru docelowej playlisty SoundCloud. |
-| Importowany JSON | Backend buduje tymczasowy widok; ta akcja nie zapisuje automatycznie playlisty. |
+| Importowane podsumowanie | Backend buduje tymczasowy widok; ta akcja nie zapisuje automatycznie playlisty. |
 | CDJ/rekordbox | Wybór odtwarzaczy w `Decks` wyznacza profil audio. Eksport zapisuje pliki audio do folderu. |
 | Eksplorator | Pokazuje obsługiwane rozszerzenia z `media.FORMATS`; lista nie jest identyczna z szerszą listą skanera. Filtry tabeli są ograniczone do załadowanej strony. |
 | Analyze folder | Obejmuje bezpośrednie pliki całego folderu, ignorując filtr, zaznaczenie i stronę. Rekursja jest opcją eksportu, nie tego polecenia analizy. |
@@ -392,7 +416,7 @@ Dodatkowo: `npx web-ext lint` w `dj_digger/webext/extension` bez błędów (loka
 | Wynik koszyka | GUI składa tekst z `status` i `reason`; nie należy wymagać bogatego, przetłumaczonego ekranu wyników. |
 | Wynik downloadu | GUI obsługuje postęp i błędy pojedynczych plików, ale nie prezentuje wszystkich summary/status/deferred zdarzeń workflow. |
 | Beatport | Koszyk Beatport dla dokładnych ID przy zalogowanej przeglądarce; reszta w „nie dodano” z opcją otwarcia linków, Soundiiz jako opcja. |
-| Wylogowanie | Przycisk w Accounts and browser usuwa sesję SoundCloud z aplikacji. Sesja w przeglądarce ma osobne logowanie i wylogowanie. |
+| Wylogowanie | Przycisk w Accounts usuwa sesję SoundCloud z aplikacji. Sesja w przeglądarce ma osobne logowanie i wylogowanie. |
 | Skróty | Korzystaj z Help → Keyboard shortcuts w GUI. Np. E oznacza edycję BPM/Key, Shift+E eksport linków, P poprzedni utwór. |
 | Metadane lokalne | Eksplorator uzupełnia metadane na podstawie tagów pliku, z analizą BPM i Key zapisaną w bibliotece. Kolumna Format pokazuje rozszerzenie i bitrate po odczycie, jeśli jest dostępny. |
 | Analiza i sprzęt | Dostępna funkcja analizy nie oznacza zmierzonej dokładności na kolekcji DJ-skiej; zgodność pliku nie zastępuje próby na odtwarzaczu. |
@@ -421,18 +445,18 @@ Nie umieszczaj w zgłoszeniu haseł, tokenów, cookies ani nieprzejrzanych danyc
 
 | Zakres checklisty | Bieżące źródło |
 | --- | --- |
-| Kontrakt GUI, układ, skróty, trwałość | [Specyfikacja §3.8](../PROJECT_SPECIFICATION.md#38-qt-quick-desktop), `dj_digger/gui/qml/Main.qml:231`, `dj_digger/gui/bridge.py:167` |
-| Wejścia SoundCloud, prywatny profil | Specyfikacja §3.1, §9.1; `dj_digger/gui/backend.py:248`, `:508`; `dj_digger/services/profile_import.py:19` |
-| Akcje tabeli i statusy | `dj_digger/gui/model.py:9`, `dj_digger/gui/backend.py:270`, `:485`, `:834` |
-| Foldery, lokalne playlisty, skan | Specyfikacja §3.5, §3.7; `dj_digger/gui/backend.py:215`, `:471`, `:823`, `:843`; `dj_digger/services/local_library.py:54`; `dj_digger/db.py:434` |
-| Audio | Specyfikacja §3.4 i §3.8; `dj_digger/gui/backend.py:575`, `:706`, `:714`; `dj_digger/gui/qml/Main.qml:623` |
-| Download i bramki | Specyfikacja §3.5, §9.2, §10.2; `dj_digger/gui/backend.py:306`; `dj_digger/services/downloads.py:274`; `dj_digger/gates/browser.py:739` |
-| Analiza i eksport | Specyfikacja §3.7; `dj_digger/gui/backend.py:368`, `:401`, `:426`, `:764`, `:857`; `dj_digger/decks.py:69`; `dj_digger/export.py` |
-| JSON/CSV i błędy importu | Specyfikacja §8.2; `dj_digger/gui/backend.py:792`, `:801`; `dj_digger/links.py:417` |
-| Koszyki i Soundiiz | Specyfikacja §3.6, §10.4, §13.2; `dj_digger/gui/backend.py:871`; `dj_digger/services/purchases.py:438`, `:805`, `:1000` |
-| Rozszerzenie, kanał i granice zaufania | Specyfikacja §10.3, §11.4, §13.2; `dj_digger/webext/`; `dj_digger/gui/backend.py` (`connect_browser`, `with_extension`) |
-| Preferences i logi | `dj_digger/gui/backend.py:525`, `:758`; `dj_digger/gui/bridge.py:270`; `dj_digger/paths.py:13` |
-| Dotychczasowe testy jako pomoc w doborze przypadków | [tests/test_gui.py](../tests/test_gui.py), [opis implementacji desktopu](implementation/qt-quick-desktop.md) — nie były uruchamiane w ramach przygotowania tej listy |
+| Kontrakt GUI, układ, skróty, trwałość | [Specyfikacja §3.8](../PROJECT_SPECIFICATION.md#38-qt-quick-desktop), `dj_digger/gui/qml/Main.qml`, `dj_digger/gui/bridge.py` |
+| Wejścia SoundCloud, prywatny profil | Specyfikacja §3.1, §9.1, `dj_digger/gui/backend.py`, `dj_digger/services/profile_import.py` |
+| Akcje tabeli i statusy | `dj_digger/gui/model.py`, `dj_digger/gui/backend.py` |
+| Foldery, lokalne playlisty, skan | Specyfikacja §3.5, §3.7, `dj_digger/gui/backend.py`, `dj_digger/services/local_library.py`, `dj_digger/db.py` |
+| Audio | Specyfikacja §3.4 i §3.8, `dj_digger/gui/backend.py`, `dj_digger/gui/qml/Main.qml` |
+| Download i bramki | Specyfikacja §3.5, §9.2, §10.2, `dj_digger/gui/backend.py`, `dj_digger/services/downloads.py`, `dj_digger/gates/browser.py` |
+| Analiza i eksport | Specyfikacja §3.7, `dj_digger/gui/backend.py`, `dj_digger/decks.py`, `dj_digger/export.py` |
+| JSON/CSV i błędy importu | Specyfikacja §8.2, `dj_digger/gui/backend.py`, `dj_digger/links.py` |
+| Koszyki i Soundiiz | Specyfikacja §3.6, §10.4, §13.2, `dj_digger/gui/backend.py`, `dj_digger/services/purchases.py` |
+| Rozszerzenie, kanał i granice zaufania | Specyfikacja §10.3, §11.4, §13.2, `dj_digger/webext/`, `dj_digger/gui/backend.py` (`connect_browser`, `with_extension`) |
+| Preferences i logi | `dj_digger/gui/backend.py`, `dj_digger/gui/bridge.py`, `dj_digger/paths.py` |
+| Dotychczasowe testy jako pomoc w doborze przypadków | [tests/test_gui.py](../tests/test_gui.py), [opis implementacji desktopu](implementation/qt-quick-desktop.md) |
 | Ograniczenia grafu | [docs/graph-notes.md](graph-notes.md), [publiczny graf JSON](https://djdigger.app/graph/graph.json) — graf nie jest dowodem zachowania QML |
 
-Źródłami nadrzędnymi dla tej listy są bieżący kod oraz właściwe sekcje specyfikacji. Aplikacja nie ma już interfejsu TUI; GUI jest jedynym interfejsem interaktywnym.
+Źródłami nadrzędnymi dla tej listy są bieżący kod oraz właściwe sekcje specyfikacji. Aplikacja nie ma już interfejsu TUI. GUI jest jedynym interfejsem interaktywnym.
