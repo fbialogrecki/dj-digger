@@ -34,7 +34,8 @@ window.host = {{
   // SoundCloud's timing, which stays off unless a test asks. A closing modal fades for 500 ms before it leaves the
   // DOM, a click outside the open modal closes it, each confirmed add shows a native notice for `toastMs`, and
   // `after(track)` runs after each confirmed change (a remount of the track's controls).
-  fade: false, outside: false, toastMs: 0, after: null, serial: 0, opening: null,
+  // A More dropdown may also open `menuDelay` ms late, and `onMore(more)` runs at each More click.
+  fade: false, outside: false, toastMs: 0, after: null, serial: 0, opening: null, menuDelay: 0, onMore: null, asked: 0,
   close() {{
     const modal = document.querySelector('.modal:not(.closing)');
     if (!modal || !this.fade) return modal?.remove();
@@ -82,17 +83,20 @@ document.addEventListener('click', (event) => {{
     host.closeMenu();
     if (open) return;
     host.opening = event;
+    host.onMore?.(more);
     const id = `dropdown-button-${{++host.serial}}`, r = more.getBoundingClientRect();
     more.setAttribute('aria-owns', id);
     more.classList.add('sc-button-selected');
-    return document.body.insertAdjacentHTML('beforeend', `<div id="${{id}}" class="dropdownMenu"
-      style="position:absolute;left:${{r.left}}px;top:${{r.bottom + scrollY}}px;background:#fff"><div class="moreActions">
+    const menu = () => more.getAttribute('aria-owns') === id && document.body.insertAdjacentHTML('beforeend', `<div id="${{id}}"
+      class="dropdownMenu" style="position:absolute;left:${{r.left}}px;top:${{r.bottom + scrollY}}px;background:#fff"><div class="moreActions">
       <button type="button" class="sc-button sc-button-addtoset moreActions__button" data-track="${{more.dataset.more}}">Dodaj do playlisty</button>
       </div></div>`);
+    return void (host.menuDelay ? setTimeout(menu, host.menuDelay) : menu());
   }}
   const opener = event.target.closest('.sc-button-addtoset');
   if (opener) {{  // a newer opener click wins over a panel still loading
     host.opening = event;
+    host.asked++;
     host.closeMenu();
     if (!host.queue) clearTimeout(host.later);
     const track = opener.dataset.track;
@@ -123,8 +127,8 @@ document.addEventListener('click', (event) => {{
 
 PAGES[STREAM] = f"""<!doctype html><html><body style="margin:0;font:14px sans-serif">{HOST}
 <ul style="list-style:none;padding:60px 20px">
-{"".join(f'<li style="height:40px"><button class="sc-button sc-button-addtoset" data-track="{t}">+ {t}</button></li>'
-         for t in "abc")}
+{"".join(f'<li style="height:40px"><a href="/fixture/{t}">{t}</a> '
+         f'<button class="sc-button sc-button-addtoset" data-track="{t}">+ {t}</button></li>' for t in "abc")}
 </ul></body></html>"""
 PAGES[NEW] = f"""<!doctype html><html><body style="margin:0">{HOST}
 <iframe id="__WEBI_IFRAME_PRELOADED__" class="webiIframe" src="{NEW_FRAME}"
@@ -147,8 +151,9 @@ window.remount = () => {
 STREAM_MORE = "https://soundcloud.com/fixture-more"
 PAGES[STREAM_MORE] = f"""<!doctype html><html><body style="margin:0;font:14px sans-serif">{HOST}
 <ul style="list-style:none;padding:60px 20px">
-{"".join(f'<li class="soundList__item" style="height:40px"><a class="soundTitle__title" href="/fixture/{t}">{t}</a> '
-         f'<button type="button" class="sc-button sc-button-more" aria-haspopup="true" data-more="{t}">Więcej {t}</button></li>'
+{"".join(f'<li class="soundList__item" style="height:40px"><a href="/fixture/{t}">{t}</a> <div class="sound__soundActions">'
+         f'<a href="/you/insights">Statystyki</a> '
+         f'<button type="button" class="sc-button sc-button-more" aria-haspopup="true" data-more="{t}">Więcej {t}</button></div></li>'
          for t in "abc")}
 </ul></body></html>"""
 
@@ -343,6 +348,7 @@ def test_change_moves_only_after_the_same_panels_confirmed_choice(stream, case):
     if case in ("account", "route", "replaced"):  # room for the change between the row click and its confirmation
         page.js("host.lag = 1000; true")
     if case in ("account-while-loading", "route-while-loading"):  # while b's panel is still loading
+        page.wait("host.asked === 3")  # a, b and Zmień's own request for b
         page.js((ACCOUNT_CHANGE if case.startswith("account") else ROUTE_CHANGE) + "; true")
     if case == "unconfirmed":  # the server takes no more writes after the quick add
         page.js("host.toggle = false")
@@ -403,6 +409,7 @@ def choose_first_in_more(page):
     click(page, row("Pierwsza"))
     assert settle(page) == [["a", P1, "add"]]
     click(page, ".modal:not(.closing) .modal__closeButton")
+    page.wait("!document.querySelector('.modal')")  # the user waits until SoundCloud's panel has gone
 
 
 def press_change(page, keyboard=False):
@@ -468,7 +475,11 @@ def test_change_survives_soundclouds_modal_timing(stream, case):
     """SoundCloud closes its modal on any click outside it, and a closed modal stays in the DOM for 500 ms."""
     page, _ = stream
     page.js(("host.outside = true" if case == "outside-click" else "host.fade = true") + "; true")
-    change(page)
+    choose_first(page)
+    page.wait("!document.querySelector('.modal')")  # a's panel has gone, so b's quick add may start
+    click(page, '[data-track="b"]')
+    page.wait("!!document.querySelector('.djd-notice button')")
+    click(page, ".djd-notice button")  # at once, while the quick add's own panel still fades
     page.wait(PANEL, 3)
     time.sleep(.3)  # the panel Zmień opened stays open
     assert page.js(PANEL) and page.js("host.current") == "b" and page.js("host.writes") == ADDED
@@ -520,3 +531,62 @@ def test_notice_joins_soundclouds_notification_column(stream):
     time.sleep(.3)
     at = page.js(GEOMETRY)
     assert at["shown"] and at["left"] >= 0 and at["right"] <= at["width"] and at["width"] == 340
+
+
+# Review of 2026-12-18. A kept element proves no track, a panel already in the page belongs to no click, and a
+# panel Zmień requested is still pending when the user moves on.
+@pytest.mark.parametrize("case", ["before-zmien", "delayed-menu"])
+def test_change_never_acts_on_a_row_reused_for_another_track(stream_more, case):
+    """The stream keeps b's row and More but shows x in it. X was in Pierwsza before and must stay there."""
+    page = stream_more
+    reuse = ("const row = document.querySelector('[data-more=\"b\"]').closest('li');"
+             " row.querySelector('a').href = '/fixture/x'; row.querySelector('.sc-button-more').dataset.more = 'x';")
+    page.js(REAL + f"; host.members.x = ['{P1}']; true")
+    choose_first_in_more(page)
+    more(page, "b")
+    page.wait("!!document.querySelector('.djd-notice button')")
+    if case == "before-zmien":
+        page.js(reuse + " true")
+    else:  # the row changes after the script's More click, while the dropdown is still loading
+        page.js("host.menuDelay = 300; host.onMore = () => { %s host.onMore = null; }; true" % reuse)
+    press_change(page)
+    page.wait(f"({PANEL}) || document.querySelector('.djd-notice span')?.textContent === {RECOVER!r}", 3)
+    if page.js(PANEL):  # a panel for x: the user's choice there must not cost x its place in Pierwsza
+        click(page, row("Druga"))
+        settle(page, 1)
+    assert page.js("host.members.x") == [P1] and page.js("host.writes") == ADDED
+    assert page.js(NOTICE) == RECOVER and not page.js(PANEL)
+
+
+def test_quick_add_leaves_a_panel_already_in_the_page_alone(stream):
+    """A's panel is still fading out when the user clicks b. Its rows say nothing about b."""
+    page, _ = stream
+    page.js("host.fade = true; host.slow.b = 300; true")
+    click(page, '[data-track="a"]')
+    click(page, row("Pierwsza"))
+    assert settle(page) == [["a", P1, "add"]]
+    click(page, row("Pierwsza"))  # the user takes a out of Pierwsza again
+    assert settle(page) == [["a", P1, "add"], ["a", P1, "remove"]]
+    click(page, ".modal:not(.closing) .modal__closeButton")
+    click(page, '[data-track="b"]')  # at once, while a's panel fades
+    assert settle(page, 1.5) == [["a", P1, "add"], ["a", P1, "remove"]]
+    assert page.js("host.members.a") == [] and page.js(NOTICE) is None
+    assert page.js(PANEL) and page.js("host.current") == "b"  # b's ordinary panel, for the user
+
+
+def test_a_click_while_zmien_s_panel_is_pending_starts_no_quick_add(stream):
+    """b was already in Pierwsza. Its panel takes 500 ms, and the user clicks c meanwhile (c's panel takes 1.6 s)."""
+    page, _ = stream
+    page.js(f"host.members.b = ['{P1}']; true")
+    choose_first(page)
+    click(page, '[data-track="b"]')
+    page.wait("document.querySelector('.djd-notice span')?.textContent === 'Już jest w „Pierwsza”'")
+    page.js("host.queue = true; host.slow.b = 500; host.slow.c = 1600; true")
+    click(page, ".djd-notice button")
+    time.sleep(.15)
+    click(page, '[data-track="c"]')
+    page.wait("host.current === 'c'", 3)
+    assert settle(page, .5) == [["a", P1, "add"]] and page.js(NOTICE) is None and page.js(PANEL)
+    click(page, row("Druga"))  # the user's own choice in c's panel, and only that
+    assert settle(page, 1) == [["a", P1, "add"], ["c", P2, "add"]]
+    assert page.js("[host.members.b, host.members.c]") == [[P1], [P2]]
