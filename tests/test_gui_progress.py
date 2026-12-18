@@ -1,11 +1,20 @@
-"""Operation snapshots at the desktop worker boundary."""
+"""Operation snapshots at the desktop worker boundary, and the status bar that shows them."""
 import asyncio
+import re
+import xml.etree.ElementTree as ET
+from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
 pytest.importorskip('PySide6')
 
+import test_gui  # noqa: E402
 from test_gui import backend, wait_event  # noqa: E402,F401
+
+app = test_gui.app
+SAFE = 2**53 - 1
+ID = 'a' * 32
 
 
 def test_foreground_restores_latest_scan_and_hidden_scan_cannot_displace_it(backend):  # noqa: F811
@@ -46,3 +55,194 @@ def test_fast_scan_flushes_actual_files_without_a_total(backend, tmp_path):  # n
         assert final['state'] == 'finished' and not final['cancelled']
         assert final['done'] == 2 and final['total'] == 0 and final['unit'] == 'files'
         assert final['id'] == frames[0]['id']
+
+
+def frame(**values):
+    base = dict(id=ID, name='Collecting tracks', stage='', done=0, total=0, unit='tracks',
+                state='running', busy=True, cancelled=False, cancellable=True)
+    base.update(values, label=values.get('stage') or values.get('name', base['name']))
+    return base
+
+
+def test_snapshot_is_bounded_before_qml_sees_it():
+    from dj_digger.gui.bridge import operation_snapshot
+    assert operation_snapshot(frame(done=2**60, total=-5))['done'] == SAFE
+    assert operation_snapshot(frame(done=True, total=1.5)) | {} == operation_snapshot(frame()) | {}
+    odd = operation_snapshot(dict(id='../x', name=3, stage=None, unit='parsecs', state='exploded', cancellable='yes', busy=True))
+    assert odd == dict(id='', name='', stage='', done=0, total=0, unit='', state='idle', busy=False, cancellable=False)
+    # Cancelling keeps the job busy but never offers Cancel again.
+    assert operation_snapshot(frame(state='cancelling', cancellable=True))['cancellable'] is False
+
+
+def test_every_job_name_and_stage_has_words_in_every_language():
+    """Job names and stages are static keys; English words come from the catalog, machine keys are mapped first."""
+    from dj_digger.gui.bridge import LANGUAGES, MACHINE_KEY, Bridge
+    from dj_digger.services import collection
+    sources = ''.join(path.read_text(encoding='utf-8') for path in Path('dj_digger').rglob('*.py'))
+    keys = set(re.findall(r"\b(?:job|report|report_progress|progress)\(\s*['\"]([^'\"]+)['\"]", sources))
+    keys |= {collection.STAGE_LINK, collection.STAGE_TRACKS, collection.STAGE_HUBS}
+    # Keys other work packages send to this desktop: every Unshare step.
+    keys |= {'store_search', 'unshare', 'unshare_read', 'unshare_review', 'unshare_open', 'unshare_remove', 'Sign out'}
+    assert {'store_search', 'unshare_read', 'Sign out', 'Scanning', 'checking', 'writing',
+            'Downloading gates in the background'} <= keys
+    english = {key: Bridge.job_text(SimpleNamespace(tr=lambda text: text), key) for key in keys}
+    assert not [key for key, text in english.items() if not text or MACHINE_KEY.fullmatch(text)]
+    for code in LANGUAGES:
+        root = ET.parse(f'dj_digger/gui/translations/{code}.ts').getroot()
+        bridge = {m.findtext('source'): m.findtext('translation') for c in root.iter('context')
+                  if c.findtext('name') == 'Bridge' for m in c.iter('message')}
+        assert not [text for text in english.values() if not bridge.get(text)], code
+
+
+def test_status_bar_follows_the_operation(app, tmp_path, monkeypatch):
+    import shiboken6
+    from PySide6.QtCore import QPointF, Qt, QUrl
+    from PySide6.QtQml import QQmlApplicationEngine, QQmlEngine, QQmlExpression
+    from PySide6.QtQuick import QQuickItem
+    from PySide6.QtTest import QSignalSpy, QTest
+
+    from dj_digger.gui.bridge import Bridge
+
+    class PassiveBackend:
+        def __init__(self, emit):
+            self.calls = []
+        def submit(self, *args):
+            self.calls.append(args)
+
+    monkeypatch.setenv('XDG_CONFIG_HOME', str(tmp_path / 'config'))
+    engine = QQmlApplicationEngine()
+    warnings = []
+    engine.warnings.connect(lambda items: warnings.extend(str(w) for w in items))
+    bridge = Bridge(engine, backend_factory=PassiveBackend, home_path=tmp_path)
+    engine.rootContext().setContextProperty('desktop', bridge)
+    engine.rootContext().setContextProperty('systemLanguage', 'en')
+    engine.load(QUrl.fromLocalFile(str(Path('dj_digger/gui/qml/Main.qml').resolve())))
+    try:
+        window = engine.rootObjects()[0]
+        window.setProperty('animations', False)
+        def qml(expression):
+            return QQmlExpression(QQmlEngine.contextForObject(window), window, expression).evaluate()[0]
+        def item(name):
+            return window.findChild(QQuickItem, name)
+        def settle():
+            painted = QSignalSpy(window.frameSwapped)
+            window.update()
+            assert painted.wait(3000)
+        def show(language='en', **values):
+            window.setProperty('languageCode', language)
+            bridge.language(language)
+            bridge.receive('operationProgress', frame(**values))
+            return item('statusMessage').property('text'), item('operationCounts').property('text')
+        bar, cancel = item('operationProgress'), item('operationCancel')
+        bridge.receive('ready', {})
+        bridge.receive('view', dict(title='Playlist', source='sc:1', local=False, generation=1,
+                                    rows=[test_gui.row('a', 'Alpha')]))
+        settle()
+        assert not bar.isVisible() and not cancel.isVisible()
+        # A known total: grouped done / total, the word agreeing with the total, a whole percent.
+        assert show(stage='Fetching tracks', done=1234, total=5000) == ('Fetching tracks', '1,234 / 5,000 tracks · 24%')
+        assert bar.isVisible() and not bar.property('indeterminate') and bar.property('value') == pytest.approx(.2468)
+        # With room to spare both read whole, the counts right after the words (not pushed to the far end).
+        window.setWidth(1280)
+        settle()
+        message, counts = item('statusMessage'), item('operationCounts')
+        assert not message.property('truncated') and not counts.property('truncated')
+        gap = counts.mapToScene(QPointF()).x() - message.mapToScene(QPointF(message.width(), 0)).x()
+        assert 0 <= gap <= 9
+        assert show(done=0, total=1) == ('Collecting tracks', '0 / 1 track · 0%')
+        # Past 32 bits up to the JavaScript limit, exactly; never 100% before the end.
+        assert show(done=SAFE - 1, total=SAFE, unit='files')[1] == '9,007,199,254,740,990 / 9,007,199,254,740,991 files · 99%'
+        assert qml('desktop.operation.total') == SAFE and qml('desktop.operation.total === 9007199254740991')
+        assert show(done=SAFE, total=SAFE, unit='files')[1].endswith(' · 100%')
+        # An unknown total animates the bar and shows only the count, no share.
+        assert show(name='Scanning', done=23, unit='files') == ('Scanning', '23 files')
+        assert bar.property('indeterminate') and '%' not in item('operationCounts').property('text')
+        assert show(stage='Reading the link') == ('Reading the link', '') and not item('operationCounts').isVisible()
+        assert show(name='Downloading desktop update', done=1_500_000, total=3_000_000, unit='bytes')[1] == '1.5 MB / 3.0 MB · 50%'
+        # Plural forms by the shown number, also past 32 bits (…302 is "few" in Polish, 32-bit %n would read 6, "many").
+        assert show('pl', name='Scanning', done=1, unit='files') == ('Skanowanie', '1 plik')
+        assert show('pl', name='Scanning', done=22, unit='files')[1] == '22 pliki'
+        assert show('pl', name='Scanning', done=4294967302, unit='files')[1] == '4\xa0294\xa0967\xa0302 pliki'
+        assert show('pl', name='Scanning', done=SAFE, unit='files')[1].endswith(' plików')
+        assert show('pl', name='Importing playlists', done=2, total=5, unit='playlists')[1] == '2 / 5 playlist · 40%'
+        assert show('ru', done=21, unit='links', stage='Opening link hubs')[1] == '21 ссылка'
+        assert show('de', done=1, total=2, unit='gates')[1] == '1 / 2 Gates · 50\xa0%'
+        # Machine keys read as words; an unknown key falls back to the name, then to "Working…".
+        assert show('pl', name='Exporting audio', stage='checking', done=1, total=4, unit='files')[0] == 'Sprawdzanie plików'
+        assert show('pl', name='Exporting audio', stage='writing')[0] == 'Zapisywanie plików'
+        assert show(name='unshare', stage='unshare_remove', done=1, total=3)[0] == 'Removing reposts'
+        assert show(name='store_search', stage='', done=3, total=9, unit='items') == ('Searching stores', '3 / 9 items · 33%')
+        assert show(name='store_search', stage='future_key')[0] == 'Searching stores'
+        assert show(name='mystery_job', stage='future_key')[0] == 'Working…'
+        # The same words follow a language switch while the frame stays.
+        bridge.receive('operationProgress', frame(name='unshare', stage='unshare_read'))
+        window.setProperty('languageCode', 'it')
+        bridge.language('it')
+        assert item('statusMessage').property('text') == 'Controllo dei tuoi repost'
+        # Cancel names its operation and sends that operation's id, from the mouse and the keyboard alike.
+        show(name='Downloading', done=2, total=10)
+        settle()
+        assert cancel.isVisible() and cancel.property('text') == 'Cancel'
+        point = cancel.mapToScene(QPointF(cancel.width() / 2, cancel.height() / 2)).toPoint()
+        QTest.mouseClick(window, Qt.LeftButton, pos=point)
+        cancel.forceActiveFocus(Qt.TabFocusReason)
+        QTest.keyClick(window, Qt.Key_Return)
+        assert [call for call in bridge.backend.calls if call[0] == 'cancel'] == [('cancel', {'id': ID})] * 2
+        # Cancelling: the button stays in place, focused, reading "Cancelling…", and does nothing.
+        bridge.receive('operationProgress', frame(name='Downloading', state='cancelling', cancelled=True, cancellable=False))
+        settle()
+        assert cancel.isVisible() and cancel.hasActiveFocus() and cancel.property('text') == 'Cancelling…'
+        QTest.keyClick(window, Qt.Key_Return)
+        assert len([call for call in bridge.backend.calls if call[0] == 'cancel']) == 2
+        # A job that cannot stop shows no Cancel; focus goes back to the table.
+        show(name='Sign out', cancellable=False)
+        assert item('statusMessage').property('text') == 'Signing out' and not cancel.isVisible()
+        assert window.activeFocusItem() is item('trackTable')
+        # A press on one job and its release after another took the bar cancel only the pressed one.
+        show(name='Downloading', done=1, total=4)
+        settle()
+        point = cancel.mapToScene(QPointF(cancel.width() / 2, cancel.height() / 2)).toPoint()
+        QTest.mousePress(window, Qt.LeftButton, pos=point)
+        bridge.receive('operationProgress', frame(id='b' * 32, name='Scanning', done=5, unit='files'))
+        QTest.mouseRelease(window, Qt.LeftButton, pos=point)
+        assert bridge.backend.calls[-1] == ('cancel', {'id': ID})
+        # The main job's final frame, then the background scan comes back with its own count; then idle.
+        bridge.receive('operationProgress', frame(name='Downloading', state='finished', busy=False, done=4, total=4))
+        assert not bar.isVisible() and item('statusMessage').property('text') == ''
+        bridge.receive('operationProgress', frame(id='b' * 32, name='Scanning', done=812, unit='files'))
+        assert (item('statusMessage').property('text'), item('operationCounts').property('text')) == ('Scanning', '812 files')
+        assert bar.isVisible() and bar.property('indeterminate')
+        bridge.receive('operationProgress', dict(id='', name='', stage='', label='', done=0, total=0, unit='',
+                                                 state='idle', busy=False, cancelled=False, cancellable=False))
+        settle()
+        assert not bar.isVisible() and not cancel.isVisible() and not item('operationCounts').isVisible()
+        # An error does not paint a running operation's words red; they read as status again.
+        bridge.receive('error', {'text': 'Something broke'})
+        show(name='Scanning', done=3, unit='files')
+        assert item('statusMessage').property('text') == 'Scanning' and not item('statusMessage').property('font').bold()
+        assert item('statusMessage').property('color') == qml('muted')
+        qml('errorMessage = ""')
+        # The legacy busy text names machine-keyed jobs in words too.
+        bridge.receive('busy', {'value': True, 'text': 'store_search'})
+        assert bridge.property('message') == 'Searching stores'
+        bridge.receive('busy', {'value': False, 'text': ''})
+        # The smallest window, the longest words: operation and Cancel stay whole and inside, the rest gives way.
+        footer = item('statusBar')
+        for code in ('de', 'ru', 'fr'):
+            window.setWidth(window.minimumWidth())
+            show(code, name='Downloading or adding to carts', stage='Opening failed pages in the browser',
+                 done=SAFE - 1, total=SAFE, unit='links')
+            settle()
+            assert not item('statusCounts').isVisible() and not item('signature').isVisible()
+            right = cancel.mapToScene(QPointF(cancel.width(), 0)).x()
+            assert cancel.isVisible() and 0 <= cancel.mapToScene(QPointF()).x() and right <= window.width()
+            assert cancel.width() >= cancel.implicitWidth() - 1, code
+            message, counts = item('statusMessage'), item('operationCounts')
+            assert message.property('truncated') or message.width() >= message.implicitWidth() - 1
+            assert counts.width() > 0 and counts.mapToScene(QPointF(counts.width(), 0)).x() <= window.width()
+            last = item('statusVersion')
+            assert last.mapToScene(QPointF(last.width(), 0)).x() <= footer.width()
+        assert not [w for w in warnings if 'Main.qml' in w], warnings
+    finally:
+        bridge.language('en')
+        shiboken6.delete(engine)

@@ -812,14 +812,6 @@
       <translation>Wird ausgeführt</translation>
     </message>
     <message>
-      <source>Import progress</source>
-      <translation>Importfortschritt</translation>
-    </message>
-    <message>
-      <source>%1 of %2</source>
-      <translation>%1 von %2</translation>
-    </message>
-    <message>
       <source>Error — see the message above</source>
       <translation>Fehler — siehe die Meldung oben</translation>
     </message>
@@ -1078,6 +1070,64 @@
     <message>
       <source>A file you linked</source>
       <translation>Eine von dir verknüpfte Datei</translation>
+    </message>
+    <message numerus="yes">
+      <source>tracks</source>
+      <translation>
+        <numerusform>Track</numerusform>
+        <numerusform>Tracks</numerusform>
+      </translation>
+    </message>
+    <message numerus="yes">
+      <source>files</source>
+      <translation>
+        <numerusform>Datei</numerusform>
+        <numerusform>Dateien</numerusform>
+      </translation>
+    </message>
+    <message numerus="yes">
+      <source>playlists</source>
+      <translation>
+        <numerusform>Playlist</numerusform>
+        <numerusform>Playlists</numerusform>
+      </translation>
+    </message>
+    <message numerus="yes">
+      <source>items</source>
+      <translation>
+        <numerusform>Eintrag</numerusform>
+        <numerusform>Einträge</numerusform>
+      </translation>
+    </message>
+    <message numerus="yes">
+      <source>links</source>
+      <translation>
+        <numerusform>Link</numerusform>
+        <numerusform>Links</numerusform>
+      </translation>
+    </message>
+    <message numerus="yes">
+      <source>gates</source>
+      <translation>
+        <numerusform>Gate</numerusform>
+        <numerusform>Gates</numerusform>
+      </translation>
+    </message>
+    <message>
+      <source>%1%</source>
+      <translation>%1 %</translation>
+    </message>
+    <message>
+      <source>Working…</source>
+      <translation>Wird ausgeführt…</translation>
+    </message>
+    <message>
+      <source>Cancelling…</source>
+      <translation>Wird abgebrochen…</translation>
+    </message>
+    <message>
+      <source>Cancel: %1</source>
+      <translation>Abbrechen: %1</translation>
     </message>
   </context>
   <context>
@@ -2685,6 +2735,54 @@
     <message>
       <source>Reset in all playlists</source>
       <translation>In allen Playlists zurücksetzen</translation>
+    </message>
+    <message>
+      <source>Searching stores</source>
+      <translation>Shops werden durchsucht</translation>
+    </message>
+    <message>
+      <source>Repost review</source>
+      <translation>Repost-Prüfung</translation>
+    </message>
+    <message>
+      <source>Checking your reposts</source>
+      <translation>Deine Reposts werden geprüft</translation>
+    </message>
+    <message>
+      <source>Waiting for your choice</source>
+      <translation>Wartet auf deine Auswahl</translation>
+    </message>
+    <message>
+      <source>Opening reposts in the browser</source>
+      <translation>Reposts werden im Browser geöffnet</translation>
+    </message>
+    <message>
+      <source>Removing reposts</source>
+      <translation>Reposts werden entfernt</translation>
+    </message>
+    <message>
+      <source>Checking files</source>
+      <translation>Dateien werden geprüft</translation>
+    </message>
+    <message>
+      <source>Writing files</source>
+      <translation>Dateien werden geschrieben</translation>
+    </message>
+    <message>
+      <source>Signing out</source>
+      <translation>Abmeldung läuft</translation>
+    </message>
+    <message>
+      <source>Use Add folder to pin a folder on a device</source>
+      <translation>Einen Ordner auf einem Gerät heftest du mit „Ordner hinzufügen…“ an</translation>
+    </message>
+    <message>
+      <source>Mutual pause with SoundCloud in the browser</source>
+      <translation>Gegenseitige Pause mit SoundCloud im Browser</translation>
+    </message>
+    <message>
+      <source>Starting playback in dj-digger pauses playing SoundCloud tabs, and starting SoundCloud pauses dj-digger. Neither resumes on its own.</source>
+      <translation>Startet die Wiedergabe in dj-digger, pausieren spielende SoundCloud-Tabs; startet SoundCloud, pausiert dj-digger. Keines setzt von selbst fort.</translation>
     </message>
   </context>
   <context>

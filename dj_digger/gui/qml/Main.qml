@@ -3130,16 +3130,24 @@ ApplicationWindow {
         }
         // Status spans the whole window below the sidebar and the table.
         Rectangle {
-            objectName: "statusBar"
+            id: statusBar; objectName: "statusBar"
             Layout.fillWidth: true; Layout.minimumWidth: 0
             implicitHeight: 28; color: root.panel
+            // The worker's visible operation (§3.8): a main job first, the background scan when none runs.
+            readonly property var op: desktop.operation
+            readonly property bool operating: op.busy === true
+            readonly property bool narrow: width < 900
+            readonly property string opText: op.text || qsTr("Working…")
+            readonly property string opCounts: operating ? root.operationCounts(op) : ""
             Rectangle { width: parent.width; height: 1; color: root.alternate }
             RowLayout {
                 anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 8; spacing: 8
                 Label {
-                    // Counts keep their width; the message beside them gives way first.
+                    // Counts keep their width; the message beside them gives way first. A narrow window
+                    // running an operation leaves the room to it and its Cancel.
                     Layout.maximumWidth: parent.width * 0.7; Layout.minimumWidth: 0
                     objectName: "statusCounts"
+                    visible: !(statusBar.operating && statusBar.narrow)
                     color: root.muted; elide: Text.ElideRight; font.features: root.tabular
                     property var c: desktop.model.counts
                     text: root.hasRows || c.total > 0 ? qsTr("%1 / %2 tracks · owned %3 · skipped %4").arg(c.visible).arg(c.total).arg(c.got).arg(c.skipped) : ""
@@ -3147,36 +3155,77 @@ ApplicationWindow {
                     Accessible.description: qsTr("Tracks shown of all tracks in this view, and how many are owned or skipped")
                 }
                 BusyIndicator {
-                    running: desktop.busy || root.shuttingDown || !desktop.ready; visible: running; implicitHeight: 22; implicitWidth: 22
+                    running: (desktop.busy || root.shuttingDown || !desktop.ready) && !operationBar.visible
+                    visible: running; implicitHeight: 22; implicitWidth: 22
                     Accessible.name: qsTr("Working")
                 }
-                // An import shows its stage and how many of how many tracks are in.
+                // A known total fills the bar; an unknown one animates it, with no share made up.
                 ProgressBar {
-                    objectName: "importProgress"
-                    visible: (desktop.importProgress.total || 0) > 0
-                    from: 0; to: Math.max(1, desktop.importProgress.total || 0); value: desktop.importProgress.done || 0
-                    Layout.preferredWidth: 160; Layout.minimumWidth: 60
-                    Behavior on value { enabled: root.motion; NumberAnimation { duration: 150 } }
-                    Accessible.name: qsTr("Import progress")
-                    Accessible.description: qsTr("%1 of %2").arg(desktop.importProgress.done || 0).arg(desktop.importProgress.total || 0)
+                    id: operationBar; objectName: "operationProgress"
+                    visible: statusBar.operating && !root.shuttingDown
+                    indeterminate: !(statusBar.op.total > 0)
+                    value: statusBar.op.total > 0 ? Math.min(statusBar.op.done / statusBar.op.total, 1) : 0
+                    // Narrow, the bar makes room for the operation's words.
+                    Layout.preferredWidth: statusBar.narrow ? 96 : 160; Layout.minimumWidth: 60
+                    Accessible.name: statusBar.opText
+                    Accessible.description: statusBar.opCounts
                 }
-                FlatButton { text: qsTr("Cancel"); display: AbstractButton.TextOnly; visible: desktop.busy; implicitHeight: 24; onClicked: desktop.action("cancel") }
+                // Cancels the operation on screen, by its id; a job that cannot stop (signing out) shows none.
+                FlatButton {
+                    objectName: "operationCancel"
+                    readonly property bool cancelling: statusBar.operating && statusBar.op.state === "cancelling"
+                    property string pressedId: ""
+                    text: cancelling ? qsTr("Cancelling…") : qsTr("Cancel")
+                    display: AbstractButton.TextOnly; implicitHeight: 24
+                    visible: !root.shuttingDown && (statusBar.operating ? statusBar.op.cancellable || cancelling : desktop.busy)
+                    onVisibleChanged: if (!visible && activeFocus) table.forceActiveFocus()
+                    focusPolicy: Qt.StrongFocus
+                    // While cancelling it stays where it is, focused and inert, in the disabled colour.
+                    palette.buttonText: cancelling ? root.disabledFg : root.fg
+                    ToolTip.text: statusBar.operating ? qsTr("Cancel: %1").arg(statusBar.opText) : text
+                    Accessible.name: cancelling ? text : ToolTip.text
+                    // A click cancels the job it was pressed on, even if another took the bar before release.
+                    onPressed: pressedId = statusBar.op.id || ""
+                    onCanceled: pressedId = ""
+                    onClicked: {
+                        const ident = pressedId || (statusBar.operating ? statusBar.op.id : "")
+                        pressedId = ""
+                        if (!cancelling) desktop.cancelOperation(ident)
+                    }
+                    Keys.onReturnPressed: clicked()
+                    Keys.onEnterPressed: clicked()
+                }
                 Label {
                     objectName: "statusMessage"
-                    Layout.fillWidth: true; Layout.minimumWidth: 0; textFormat: Text.PlainText; elide: Text.ElideRight
+                    // During an operation its counts follow the words directly and the spacer after them takes the rest;
+                    // short of room the words give way first.
+                    Layout.fillWidth: true; Layout.minimumWidth: 0; Layout.maximumWidth: statusBar.operating ? Math.ceil(implicitWidth) : -1
+                    textFormat: Text.PlainText; elide: Text.ElideRight
                     readonly property var importing: desktop.importProgress
                     text: root.shuttingDown ? qsTr("Closing…") : !desktop.ready ? qsTr("Loading library…")
+                        : statusBar.operating ? statusBar.opText
                         : importing.stage ? importing.stage + (importing.total ? " " + importing.done + " / " + importing.total : "")
                         : desktop.level === "error" ? (root.errorMessage ? qsTr("Error — see the message above") : "") : desktop.message
                     font.features: root.tabular
-                    color: desktop.level === "error" ? root.danger : root.muted
-                    font.bold: desktop.level === "error"
+                    readonly property bool error: desktop.level === "error" && !statusBar.operating
+                    color: error ? root.danger : root.muted
+                    font.bold: error
                     ToolTip.visible: hovered && text.length > 0; ToolTip.delay: root.tipDelay; ToolTip.text: text
                     HoverHandler { id: messageHover }
                     property bool hovered: messageHover.hovered
                     TapHandler { onTapped: messageLog.open() }
                     Accessible.name: text
                 }
+                // Done of total in the operation's unit and a whole percentage, or only the count when the total is unknown.
+                Label {
+                    objectName: "operationCounts"
+                    visible: text.length > 0
+                    text: root.shuttingDown ? "" : statusBar.opCounts
+                    Layout.fillWidth: true; Layout.minimumWidth: Math.min(implicitWidth, 120); Layout.maximumWidth: Math.ceil(implicitWidth)
+                    textFormat: Text.PlainText; elide: Text.ElideRight; font.features: root.tabular; color: root.muted
+                    Accessible.name: text
+                }
+                Item { visible: statusBar.operating; Layout.fillWidth: true }
                 FlatButton {
                     objectName: "statusUpdate"
                     visible: desktop.updateVersion.length > 0
@@ -3200,7 +3249,7 @@ ApplicationWindow {
                 FlatButton {
                     objectName: "signature"
                     // Narrow and busy, the operation and Cancel need the room.
-                    visible: !(desktop.busy && parent.width < 900)
+                    visible: !((desktop.busy || statusBar.operating) && parent.width < 900)
                     onVisibleChanged: if (!visible && activeFocus) table.forceActiveFocus()
                     focusPolicy: Qt.StrongFocus
                     implicitHeight: 24
@@ -3236,12 +3285,43 @@ ApplicationWindow {
     // Short confirmations (copied, added, downloaded, imported…) in the bottom-right corner: three at
     // most, each for 3 s, newest at the bottom; a click dismisses one. They never take focus.
     ListModel { id: toastModel }
+    property int toastSerial: 0
     function toast(text) {
         if (!text || shuttingDown) return
-        toastModel.append({text: String(text)})
+        toastModel.append({text: String(text), ident: ++toastSerial})
         while (toastModel.count > 3) toastModel.remove(0)
     }
+    // By identity: an evicted toast's delegate outlives its row briefly (index -1), and a late timer or
+    // click from it must neither warn nor take a newer toast with it.
+    function dismissToast(ident) {
+        for (let i = 0; i < toastModel.count; ++i)
+            if (toastModel.get(i).ident === ident) return toastModel.remove(i)
+    }
     function copied(count) { if (count > 0) toast(qsTr("Copied to the clipboard")) }
+    // Counts up to 2^53 − 1, grouped for the chosen language. qsTr's %n is 32-bit, so it only picks the plural
+    // form, from a stand-in with the same last two digits (all six catalogs' rules read only those).
+    function grouped(n) { return Number(n).toLocaleString(Qt.locale(languageCode), "f", 0) }
+    function unitWord(unit, n) {
+        const k = n < 100 ? n : 100 + n % 100
+        const words = {tracks: qsTr("tracks", "", k), files: qsTr("files", "", k), playlists: qsTr("playlists", "", k),
+                       items: qsTr("items", "", k), links: qsTr("links", "", k), gates: qsTr("gates", "", k)}
+        const word = words[unit] || ""
+        // English has no catalog: qsTr returns the plural source, so one is the singular.
+        return k === 1 && word === unit ? unit.slice(0, -1) : word
+    }
+    function operationCounts(op) {
+        const known = op.total > 0
+        if (!known && !(op.done > 0)) return ""
+        const size = n => Qt.locale(languageCode).formattedDataSize(n, 1, Locale.DataSizeSIFormat)
+        // As the track counts beside it: "1 234 / 5 000 tracks", the word agreeing with the last number.
+        const shown = op.unit === "bytes" ? (known ? size(op.done) + " / " + size(op.total) : size(op.done))
+            : ((known ? grouped(op.done) + " / " + grouped(op.total) : grouped(op.done))
+               + " " + unitWord(op.unit, known ? op.total : op.done)).trim()
+        if (!known) return shown
+        // Whole percent, never 100 before the end however close a huge count rounds.
+        const percent = op.done >= op.total ? 100 : Math.min(99, Math.floor(op.done / op.total * 100))
+        return shown + " · " + qsTr("%1%").arg(percent)
+    }
     Popup {
         id: toasts; objectName: "toasts"
         parent: Overlay.overlay
@@ -3259,7 +3339,7 @@ ApplicationWindow {
             displaced: Transition { enabled: root.motion; NumberAnimation { property: "y"; duration: 150 } }
             delegate: Rectangle {
                 id: toastItem
-                required property int index
+                required property int ident
                 required property string text
                 width: ListView.view.width; height: toastLabel.implicitHeight + 20
                 radius: 6; color: root.panel; border.color: root.border
@@ -3269,8 +3349,8 @@ ApplicationWindow {
                     text: toastItem.text; textFormat: Text.PlainText; wrapMode: Text.Wrap; maximumLineCount: 3; elide: Text.ElideRight
                     color: root.fg
                 }
-                Timer { running: true; interval: 3000; onTriggered: toastModel.remove(toastItem.index) }
-                TapHandler { onTapped: toastModel.remove(toastItem.index) }
+                Timer { running: true; interval: 3000; onTriggered: root.dismissToast(toastItem.ident) }
+                TapHandler { onTapped: root.dismissToast(toastItem.ident) }
                 Accessible.role: Accessible.AlertMessage
                 Accessible.name: text
             }

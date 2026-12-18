@@ -145,6 +145,13 @@
    ]
   },
   {
+   "name": "mutual_pause",
+   "kind": "bool",
+   "label": "Mutual pause with SoundCloud in the browser",
+   "hint": true,
+   "options": []
+  },
+  {
    "name": "browser_status",
    "kind": "note",
    "label": "Browser automation",

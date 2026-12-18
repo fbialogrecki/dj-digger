@@ -127,3 +127,66 @@ def test_focus_ring_toasts_banner_start_state_and_high_contrast(app, tmp_path, m
         assert not [w for w in warnings if 'Main.qml' in w], warnings
     finally:
         shiboken6.delete(engine)
+
+
+def test_a_late_toast_timer_or_click_never_removes_another_toast(app, tmp_path, monkeypatch):
+    """An evicted toast's delegate outlives its row briefly; its timer or a click must not hit a newer one."""
+    import shiboken6
+    from PySide6.QtCore import QUrl
+    from PySide6.QtQml import QQmlApplicationEngine, QQmlEngine, QQmlExpression
+    from PySide6.QtTest import QTest
+
+    from dj_digger.gui.bridge import Bridge
+
+    class PassiveBackend:
+        def __init__(self, emit):
+            pass
+        def submit(self, *args):
+            pass
+
+    monkeypatch.setenv('XDG_CONFIG_HOME', str(tmp_path / 'config'))
+    engine = QQmlApplicationEngine()
+    warnings = []
+    engine.warnings.connect(lambda items: warnings.extend(str(w) for w in items))
+    bridge = Bridge(engine, backend_factory=PassiveBackend, home_path=tmp_path)
+    engine.rootContext().setContextProperty('desktop', bridge)
+    engine.rootContext().setContextProperty('systemLanguage', 'en')
+    engine.load(QUrl.fromLocalFile(str(Path('dj_digger/gui/qml/Main.qml').resolve())))
+    try:
+        window = engine.rootObjects()[0]
+        def qml(expression):
+            return QQmlExpression(QQmlEngine.contextForObject(window), window, expression).evaluate()[0]
+        def texts():
+            return [qml(f'toastModel.get({i}).text') for i in range(int(qml('toastModel.count')))]
+        bridge.receive('ready', {})
+        def delegate(row):
+            ident = qml(f'toastModel.get({row}).ident')
+            for _ in range(200):  # created on the list's next polish
+                found = [d for d in qml('toastList.contentItem').childItems() if d.property('ident') == ident]
+                if found:
+                    return found[0]
+                QTest.qWait(10)
+            raise AssertionError(ident)
+        for motion in (False, True):
+            window.setProperty('animations', motion)
+            qml('toastModel.clear()')
+            for text in ('one', 'two', 'three'):
+                qml(f'toast("{text}")')
+            app.processEvents()
+            oldest = delegate(0)
+            timer, = [child for child in oldest.children() if child.inherits('QQmlTimer')]
+            evicted = oldest.property('ident')
+            qml('toast("four")')  # evicts "one" while its delegate, timer and handler still exist
+            timer.triggered.emit()
+            qml(f'dismissToast({evicted})')  # what its TapHandler calls on a late click
+            assert texts() == ['two', 'three', 'four'], motion
+            assert not [w for w in warnings if 'Main.qml' in w], warnings
+            # The newest toast's own timer still dismisses exactly that toast.
+            newest = delegate(2)
+            timer, = [child for child in newest.children() if child.inherits('QQmlTimer')]
+            timer.triggered.emit()
+            timer.triggered.emit()  # a second, late shot finds nothing to remove
+            assert texts() == ['two', 'three'], motion
+        assert not [w for w in warnings if 'Main.qml' in w], warnings
+    finally:
+        shiboken6.delete(engine)
