@@ -80,9 +80,11 @@ def test_focus_ring_toasts_banner_start_state_and_high_contrast(app, tmp_path, m
         assert german.load('dj_digger/gui/translations/de.qm')
         app.installTranslator(german)
         engine.retranslate()
-        window.setWidth(760)
         settle()
         assert item('emptyImportProfile').property('text') == 'Profil-Playlists importieren…'
+        assert len({item(name).y() for name in starts}) == 1, 'a wide window keeps one row'
+        window.setWidth(760)
+        settle()
         assert all(inside(name) for name in starts)
         app.removeTranslator(german)
         engine.retranslate()

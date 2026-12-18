@@ -3356,12 +3356,14 @@ ApplicationWindow {
                             : desktop.view.title ? qsTr("This view has no tracks.")
                             : qsTr("Pick a playlist or folder in the sidebar, or add one.")
                     }
-                    // One row while the buttons fit the column, else two rows (most languages at 760 px), else one per row.
+                    // One row while the buttons fit the table area, which may be wider than the text column above,
+                    // else two rows (most languages at 760 px), else one per row.
                     GridLayout {
                         id: startButtons
                         visible: emptyState.start; Layout.alignment: Qt.AlignHCenter; columnSpacing: 8; rowSpacing: 8
+                        readonly property real room: emptyState.parent.width - 40
                         readonly property real pair: emptyAddPlaylist.implicitWidth + emptyAddFolder.implicitWidth + 8
-                        columns: pair + emptyImportProfile.implicitWidth + 8 <= emptyState.width ? 3 : pair <= emptyState.width ? 2 : 1
+                        columns: pair + emptyImportProfile.implicitWidth + 8 <= room ? 3 : pair <= room ? 2 : 1
                         AppButton { id: emptyAddPlaylist; objectName: "emptyAddPlaylist"; action: addPlaylistAction; highlighted: true; Layout.fillWidth: startButtons.columns === 1 }
                         AppButton { id: emptyAddFolder; objectName: "emptyAddFolder"; action: addFolderAction; Layout.fillWidth: startButtons.columns === 1 }
                         AppButton {
