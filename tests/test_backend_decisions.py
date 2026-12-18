@@ -477,3 +477,18 @@ def test_refresh_does_not_create_an_audio_player(worker, tmp_path):
     worker.services.browser_link = SimpleNamespace(publish_player=lambda _: None)
     run(worker, worker.action_look({}))
     assert worker.services._player is None
+
+
+def test_analysis_keeps_first_path_order_and_counts_each_file_once(worker, tmp_path, monkeypatch):
+    first, second = tmp_path / 'one.wav', tmp_path / 'two.wav'
+    worker.rows = [Row(i, Track('Track', '', id=i + 1, local_path=str(path)), [])
+                   for i, path in enumerate([first, second, first])]
+    worker.rows.append(worker.rows[0])
+    calls = []
+
+    async def analyze(paths, **kwargs):
+        calls.append(paths)
+
+    monkeypatch.setattr(worker, 'analyze_paths', analyze)
+    run(worker, worker.action_analyze({'generation': 0, 'keys': ['3', '2', '1']}))
+    assert calls == [(first, second)]

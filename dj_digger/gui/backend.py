@@ -1565,11 +1565,11 @@ class Backend(ProviderImports, StoreSearch):
         return remote
 
     async def action_analyze(self, values):
-        tracks = [r.track for r in self.targets(values) if r.track.local_path]
+        selected = dict.fromkeys(r.track.local_path for r in self.targets(values) if r.track.local_path)
         request = self.folder_request
         if request:
             await self.volumes.guard(request)
-        paths = tuple(Path(t.local_path) for t in tracks)
+        paths = tuple(map(Path, selected))
         await self.analyze_paths(paths, request=request, notation=values.get('keyNotation', ''))
 
     async def analysis_preflight(self, notation, folder=None):
