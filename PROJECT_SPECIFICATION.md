@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-18 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->4924<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->4932<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -86,35 +86,35 @@ text is never promoted into the map.
 | 9.1 | ↳ SoundCloud authentication | 2820–2863 |
 | 9.2 | ↳ Gate action consent | 2864–2894 |
 | 9.3 | ↳ YouTube desktop authorization | 2895–2911 |
-| 10 | External integrations | 2912–3988 |
-| 10.1 | ↳ SoundCloud API and media | 2914–3025 |
-| 10.2 | ↳ Link hubs and download gates | 3026–3238 |
-| 10.2 · block | ↳ ↳ Hypeddit | 3040–3153 |
-| 10.2 · block | ↳ ↳ ToneDen | 3155–3219 |
-| 10.2 · block | ↳ ↳ Other resolvers | 3221–3230 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 3232–3238 |
-| 10.3 | ↳ Browsers and clipboard | 3239–3841 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3842–3943 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 3944–3988 |
-| 11 | Security requirements and threat model | 3989–4269 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3991–4009 |
-| 11.2 | ↳ Secret and personal-data handling | 4010–4028 |
-| 11.3 | ↳ File and mutation safety | 4029–4056 |
-| 11.4 | ↳ Browser-extension trust boundary | 4057–4269 |
-| 12 | Privacy, lifecycle, and retention | 4270–4421 |
-| 12.1 | ↳ Data stored locally | 4272–4331 |
-| 12.2 | ↳ Data sent to third parties | 4332–4394 |
-| 12.3 | ↳ User-controlled deletion | 4395–4421 |
-| 13 | Failure behavior and current limitations | 4422–4616 |
-| 13.1 | ↳ Error isolation and reporting | 4424–4451 |
-| 13.2 | ↳ Confirmed limitations | 4452–4616 |
-| 14 | Verification, CI, and release | 4617–4873 |
-| 14.1 | ↳ Offline and live test suites | 4619–4713 |
-| 14.2 | ↳ Continuous integration and publishing | 4714–4856 |
-| 14.3 | ↳ Specification-map verification | 4857–4873 |
-| 15 | References | 4874–4924 |
-| 15.1 | ↳ Primary implementation evidence | 4876–4906 |
-| 15.2 | ↳ User and historical documentation | 4907–4924 |
+| 10 | External integrations | 2912–3996 |
+| 10.1 | ↳ SoundCloud API and media | 2914–3033 |
+| 10.2 | ↳ Link hubs and download gates | 3034–3246 |
+| 10.2 · block | ↳ ↳ Hypeddit | 3048–3161 |
+| 10.2 · block | ↳ ↳ ToneDen | 3163–3227 |
+| 10.2 · block | ↳ ↳ Other resolvers | 3229–3238 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 3240–3246 |
+| 10.3 | ↳ Browsers and clipboard | 3247–3849 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3850–3951 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 3952–3996 |
+| 11 | Security requirements and threat model | 3997–4277 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3999–4017 |
+| 11.2 | ↳ Secret and personal-data handling | 4018–4036 |
+| 11.3 | ↳ File and mutation safety | 4037–4064 |
+| 11.4 | ↳ Browser-extension trust boundary | 4065–4277 |
+| 12 | Privacy, lifecycle, and retention | 4278–4429 |
+| 12.1 | ↳ Data stored locally | 4280–4339 |
+| 12.2 | ↳ Data sent to third parties | 4340–4402 |
+| 12.3 | ↳ User-controlled deletion | 4403–4429 |
+| 13 | Failure behavior and current limitations | 4430–4624 |
+| 13.1 | ↳ Error isolation and reporting | 4432–4459 |
+| 13.2 | ↳ Confirmed limitations | 4460–4624 |
+| 14 | Verification, CI, and release | 4625–4881 |
+| 14.1 | ↳ Offline and live test suites | 4627–4721 |
+| 14.2 | ↳ Continuous integration and publishing | 4722–4864 |
+| 14.3 | ↳ Specification-map verification | 4865–4881 |
+| 15 | References | 4882–4932 |
+| 15.1 | ↳ Primary implementation evidence | 4884–4914 |
+| 15.2 | ↳ User and historical documentation | 4915–4932 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -2999,7 +2999,7 @@ track's whole SoundCloud link. The link is plain text that wraps anywhere and is
 never elided or clickable, so tracks with the same name stay apart. The row's
 accessible name carries both. The list builds only the rows in view and is one
 tab stop. The arrows, Home, End and the page keys move in it and Space ticks the
-current row. Ticks are kept in a map by ID and the bridge names OK for each
+current row once, however long it is held. Ticks are kept in a map by ID and the bridge names OK for each
 count through `reviewOk`. A review at the service's upper bound of 100,000
 reposts opens in about one second offline. Ticks start on `selected` rows. They
 start on `browser` rows only when the fallback lists five tracks or fewer, and
@@ -3009,11 +3009,19 @@ Removal takes two steps under the same question ID. “Undo reposts on
 SoundCloud?” names the account as “Signed in to SoundCloud as name (account ID
 n)”, explains the new reposts and any prior count, and in Always mode says that
 none is gate-confirmed. Its OK reads “Continue with N reposts” and is disabled at
-none. The confirmation “Undo N reposts on SoundCloud?” repeats the account line
+none, and Return then does nothing. The confirmation “Undo N reposts on SoundCloud?” repeats the account line
 and lists only the ticked reposts with their links. Its red OK reads “Undo N
-reposts” and Back returns to the same ticks. An accept that arrives within half
-a second of the confirmation being shown shows it again, so a double click on
-the first step never confirms. Only the confirmation sends `remove`. The
+reposts” and Back returns to the same ticks. In every question dialog Return
+accepts once per press and only while OK is enabled, and a held key clicks a
+button once. The window calls `reviewShown` once the confirmation is open, after
+any click or key queued while a long list was built, and the bridge's half-second
+settle time starts there. While the confirmation is open the bridge restarts it
+whenever Return, Enter, Space or Select repeats, or is released after a press on
+the step before, because X11 can report a repeat as a new press. An accept within
+the settle time shows the confirmation again. A double click, a double press, a
+late click or a held key on the first step therefore never confirms, and only a
+new press or click on the confirmation does. Only the confirmation sends
+`remove`. The
 fallback “Open tracks on SoundCloud?” takes one step. It says DJ Digger undoes
 none and offers “Open N tracks”. Escape on the first step, no ticks or a worker
 dismissal closes the review without a removal or open answer, and a SoundCloud
