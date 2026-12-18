@@ -502,7 +502,7 @@ if (globalThis.document && window.top === window) {
   // then stays with the user. The first panel read is bound, and the page, account and that panel must hold.
   function quick(opener) {
     const account = djdAccount();
-    if (!last || auto || account !== last.account || document.querySelector(".addToPlaylistTabs")) return;
+    if (!last || auto || account !== last.account || document.querySelector(".addToPlaylistTabs")) return false;
     const { destination, title } = last, page = location.href;
     const more = djdMoreOf(opener), frame = opener.ownerDocument !== document;
     const from = { opener, more, frame, page, account, title, row: frame ? null : djdRow(more ?? opener) };
@@ -529,6 +529,19 @@ if (globalThis.document && window.top === window) {
       } else if (!auto.clicked) {
         reveal();
       }
+    }, 100);
+    return true;
+  }
+  // An opener click that starts no quick add still has a panel on its way, and the panel's DOM cannot tell it from a
+  // later click's. So it is `pending` as well, until a panel that was not in the page yet shows or 4 s pass.
+  function awaiting() {
+    const mine = {}, before = [...document.querySelectorAll(".addToPlaylistTabs")], until = Date.now() + 4000;
+    pending = mine;
+    const timer = setInterval(() => {
+      const panel = djdOne(document, ".addToPlaylistTabs");
+      if (pending === mine && Date.now() <= until && !(panel?.getClientRects().length && !before.includes(panel))) return;
+      clearInterval(timer);
+      if (pending === mine) pending = null;
     }, 100);
   }
   // Wait up to 4 s for the row of `destination` (in `panel`, when given) to show `state`; SoundCloud may redraw
@@ -578,7 +591,7 @@ if (globalThis.document && window.top === window) {
     if (row) return void remember(row);
     const button = e.target.closest?.("button");
     const opener = button?.matches(DJD_OPENER) ? button : button && button === djdPlus(button.ownerDocument) ? button : null;
-    if (opener && !waiting && !opener.closest(".addToPlaylistTabs")) quick(opener);
+    if (opener && !opener.closest(".addToPlaylistTabs") && (waiting || !quick(opener))) awaiting();
   }
   document.addEventListener("click", clicked, true);
   let art = null, poll = 0;

@@ -568,7 +568,7 @@ def test_change_never_acts_on_a_row_reused_for_another_track(stream_more, case):
         page.js("host.menuDelay = 300; host.onMore = () => { %s host.onMore = null; }; true" % reuse)
     press_change(page)
     page.wait(f"({PANEL}) || document.querySelector('.djd-notice span')?.textContent === {RECOVER!r}", 3)
-    if page.js(PANEL):  # a panel for x: the user's choice there must not cost x its place in Pierwsza
+    if page.js(PANEL):  # a panel for x, where the user's choice must not cost x its place in Pierwsza
         click(page, row("Druga"))
         settle(page, 1)
     assert page.js("host.members.x") == [P1] and page.js("host.writes") == ADDED
@@ -607,6 +607,19 @@ def test_a_click_while_zmien_s_panel_is_pending_starts_no_quick_add(stream):
     click(page, row("Druga"))  # the user's own choice in c's panel, and only that
     assert settle(page, 1) == [["a", P1, "add"], ["c", P2, "add"]]
     assert page.js("[host.members.b, host.members.c]") == [[P1], [P2]]
+
+
+def test_clicks_while_panels_are_still_opening_start_no_quick_add(stream):
+    """The user clicks b, then c during b's hidden wait, then a. Three panels are on their way and none is a's yet."""
+    page, _ = stream
+    choose_first(page)
+    page.js("host.queue = true; host.slow.b = 800; host.slow.c = 1200; host.slow.a = 1600; true")
+    for track in "bca":
+        click(page, f'[data-track="{track}"]')
+    page.wait("host.current === 'c'", 3)
+    page.wait("host.current === 'a'", 3)  # the last panel, a's own
+    assert settle(page, .5) == [["a", P1, "add"]] and page.js(NOTICE) is None and page.js(PANEL)
+    assert page.js("[host.members.a, host.members.b, host.members.c]") == [[P1], None, None]
 
 
 @pytest.mark.parametrize("context", ["account", "route"])
