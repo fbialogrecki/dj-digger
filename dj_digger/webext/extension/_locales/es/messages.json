@@ -385,5 +385,26 @@
  },
  "ext_description": {
   "message": "Permite a la app de escritorio dj-digger manejar los gates de descarga y los carritos de tiendas en tu propio navegador."
+ },
+ "quick_change": {
+  "message": "Cambiar"
+ },
+ "quick_added": {
+  "message": "Añadida a «{title}»"
+ },
+ "quick_already": {
+  "message": "Ya está en «{title}»"
+ },
+ "quick_moved": {
+  "message": "Movida a «{title}»"
+ },
+ "quick_partial": {
+  "message": "Añadida a «{title}». No se confirmó quitarla de «{source}»"
+ },
+ "quick_reopen_failed": {
+  "message": "No se volvió a abrir el cuadro. La pista está en «{title}». Cámbiala con su botón de añadir a playlist."
+ },
+ "quick_reopen_failed_plain": {
+  "message": "No se volvió a abrir el cuadro. Usa el botón de añadir a playlist de la pista."
  }
 }
