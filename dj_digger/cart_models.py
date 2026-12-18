@@ -235,6 +235,10 @@ class CartProgress:
     store: str = ""
     track_label: str = ""
 
+    @property
+    def stage(self) -> str:
+        return f"cart_{self.phase}"
+
 
 @dataclass(frozen=True)
 class VerifyOutcome:

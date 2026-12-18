@@ -6,6 +6,7 @@ import logging
 import threading
 from dataclasses import replace
 from decimal import Decimal
+from typing import get_args
 
 import pytest
 from test_webext_page import HOLD, address, private_home  # noqa: F401
@@ -410,6 +411,12 @@ def resolved_item(store, *, already=False, price="1.25", currency="GBP"):
         currency=currency,
         already_in_cart=already,
     )
+
+
+@pytest.mark.parametrize("phase", get_args(cart_models.CartPhase))
+def test_cart_stage_key_uses_only_the_phase(phase):
+    update = cart_models.CartProgress(phase, 1, 2, store="bandcamp", track_label="private")
+    assert update.stage == f"cart_{phase}"
 
 
 def test_preflight_summary_separates_currencies_and_excludes_existing_items():

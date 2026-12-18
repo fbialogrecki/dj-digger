@@ -3415,7 +3415,7 @@ class Backend(ProviderImports, StoreSearch):
                 await self.ask('Finish in browser', '\n'.join(i.track_label for i in items), cancel=handle.cancel)
                 return True
             def progress(update):
-                handle.report('cart_' + update.phase, update.completed, update.total, 'items')
+                handle.report(update.stage, update.completed, update.total, 'items')
             def batch(requests):
                 # manual=None: an uncertain click is offered below, never opened in a window unasked (Z1)
                 return self.with_extension(lambda: session.run_batch(requests, handle.cancel, approve=approve, progress=progress,
@@ -3528,7 +3528,7 @@ class Backend(ProviderImports, StoreSearch):
             last = None
             def progress(update):
                 nonlocal last
-                handle.report('cart_' + update.phase, update.completed, update.total, 'items')
+                handle.report(update.stage, update.completed, update.total, 'items')
                 now = time.monotonic()
                 if last is not None and update.completed != update.total and now - last < .1:
                     return
