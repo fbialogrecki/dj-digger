@@ -239,6 +239,27 @@
  "job_sign_out": {
   "message": "Cerrar sesión"
  },
+ "job_cart_starting": {
+  "message": "Abriendo el navegador de la tienda"
+ },
+ "job_cart_login": {
+  "message": "Iniciando sesión en la tienda"
+ },
+ "job_cart_preflight": {
+  "message": "Comprobando las páginas de las tiendas"
+ },
+ "job_cart_approval": {
+  "message": "Esperando tu aprobación"
+ },
+ "job_cart_adding": {
+  "message": "Añadiendo a los carritos"
+ },
+ "job_cart_manual": {
+  "message": "Termina en el navegador"
+ },
+ "job_cart_ready": {
+  "message": "Añadidos a los carritos"
+ },
  "links_label": {
   "message": "dj-digger en línea"
  },
