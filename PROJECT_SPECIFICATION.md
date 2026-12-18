@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-04 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.5.2 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->4245<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->4248<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -86,35 +86,35 @@ text is never promoted into the map.
 | 9.1 | ↳ SoundCloud authentication | 2400–2443 |
 | 9.2 | ↳ Gate action consent | 2444–2474 |
 | 9.3 | ↳ YouTube desktop authorization | 2475–2491 |
-| 10 | External integrations | 2492–3380 |
+| 10 | External integrations | 2492–3383 |
 | 10.1 | ↳ SoundCloud API and media | 2494–2562 |
 | 10.2 | ↳ Link hubs and download gates | 2563–2775 |
 | 10.2 · block | ↳ ↳ Hypeddit | 2577–2690 |
 | 10.2 · block | ↳ ↳ ToneDen | 2692–2756 |
 | 10.2 · block | ↳ ↳ Other resolvers | 2758–2767 |
 | 10.2 · block | ↳ ↳ Network-write boundary | 2769–2775 |
-| 10.3 | ↳ Browsers and clipboard | 2776–3250 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3251–3343 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 3344–3380 |
-| 11 | Security requirements and threat model | 3381–3660 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3383–3401 |
-| 11.2 | ↳ Secret and personal-data handling | 3402–3420 |
-| 11.3 | ↳ File and mutation safety | 3421–3448 |
-| 11.4 | ↳ Browser-extension trust boundary | 3449–3660 |
-| 12 | Privacy, lifecycle, and retention | 3661–3784 |
-| 12.1 | ↳ Data stored locally | 3663–3721 |
-| 12.2 | ↳ Data sent to third parties | 3722–3765 |
-| 12.3 | ↳ User-controlled deletion | 3766–3784 |
-| 13 | Failure behavior and current limitations | 3785–3979 |
-| 13.1 | ↳ Error isolation and reporting | 3787–3814 |
-| 13.2 | ↳ Confirmed limitations | 3815–3979 |
-| 14 | Verification, CI, and release | 3980–4206 |
-| 14.1 | ↳ Offline and live test suites | 3982–4046 |
-| 14.2 | ↳ Continuous integration and publishing | 4047–4189 |
-| 14.3 | ↳ Specification-map verification | 4190–4206 |
-| 15 | References | 4207–4245 |
-| 15.1 | ↳ Primary implementation evidence | 4209–4230 |
-| 15.2 | ↳ User and historical documentation | 4231–4245 |
+| 10.3 | ↳ Browsers and clipboard | 2776–3253 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3254–3346 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 3347–3383 |
+| 11 | Security requirements and threat model | 3384–3663 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3386–3404 |
+| 11.2 | ↳ Secret and personal-data handling | 3405–3423 |
+| 11.3 | ↳ File and mutation safety | 3424–3451 |
+| 11.4 | ↳ Browser-extension trust boundary | 3452–3663 |
+| 12 | Privacy, lifecycle, and retention | 3664–3787 |
+| 12.1 | ↳ Data stored locally | 3666–3724 |
+| 12.2 | ↳ Data sent to third parties | 3725–3768 |
+| 12.3 | ↳ User-controlled deletion | 3769–3787 |
+| 13 | Failure behavior and current limitations | 3788–3982 |
+| 13.1 | ↳ Error isolation and reporting | 3790–3817 |
+| 13.2 | ↳ Confirmed limitations | 3818–3982 |
+| 14 | Verification, CI, and release | 3983–4209 |
+| 14.1 | ↳ Offline and live test suites | 3985–4049 |
+| 14.2 | ↳ Continuous integration and publishing | 4050–4192 |
+| 14.3 | ↳ Specification-map verification | 4193–4209 |
+| 15 | References | 4210–4248 |
+| 15.1 | ↳ Primary implementation evidence | 4212–4233 |
+| 15.2 | ↳ User and historical documentation | 4234–4248 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -2864,6 +2864,9 @@ and recency of access. Each isolated content script keeps the start time and
 a random target that changes with document, track or play state. This survives
 worker suspension, including after a pause. A missing footer or revoked site
 access makes the tab unavailable. Desktop playback takes precedence.
+On worker wake, a playing desktop snapshot in session storage blocks both
+browser queries and commands until a fresh player state, offline event or
+native disconnect supersedes it.
 The result includes source `soundcloud`, title, artist, artwork, position,
 duration and snapshot time in seconds, playing, seekable, transport availability
 and target. The popup's `browser-command` takes the target and one of `prev`,
