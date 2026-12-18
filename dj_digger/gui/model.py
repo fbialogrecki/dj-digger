@@ -90,7 +90,8 @@ class TrackModel(QAbstractTableModel):
         self._cache = {}
 
     def _changed(self, stores=False):
-        self._cache.clear()
+        # Store counts read only the rows' store fields, so they go with ``stores`` alone.
+        self._cache = {'stores': self._cache['stores']} if not stores and 'stores' in self._cache else {}
         if stores:
             self.storesChanged.emit()
         self.changed.emit()
@@ -209,14 +210,15 @@ class TrackModel(QAbstractTableModel):
                 row.update(patch)
         if not fields:
             return
+        stores = not fields.isdisjoint(('stores', 'storeNames'))
         if (self.statuses and 'status' in fields or self.filtering() and fields != {'status'}
                 or self.sort_column >= 0 and fields.intersection((COLUMNS[self.sort_column], 'artist', 'title'))):
-            self.refilter()
+            self.refilter(stores)
         else:
             for index, row in enumerate(self.visible):
                 if row['key'] in patches:
                     self.dataChanged.emit(self.index(index, 0), self.index(index, len(COLUMNS) - 1))
-            self._changed()
+            self._changed(stores)
         if 0 < len(flashed) <= FLASH_LIMIT:
             self.statusFlashed.emit(flashed)
 

@@ -768,3 +768,29 @@ def test_store_badges_show_their_names_as_plain_text(app, tmp_path, monkeypatch)
                                ' out = out.concat(find(c)) } return out })(table.contentItem))'))
         assert found and all(text_format == 0 and abs(width - advance) < 1 for text_format, width, advance in found), found
         assert not warnings, warnings
+
+
+def counted(model, name):
+    """Calls of the model's ``name`` method from now on."""
+    calls, method = [], getattr(model, name)
+    setattr(model, name, lambda *args: calls.append(args) or method(*args))
+    return calls
+
+
+def test_a_status_patch_keeps_the_store_counts_and_a_store_patch_renews_them(app):
+    model = TrackModel()
+    model.replace([named('a', 'One'), dict(named('b', 'Two'), stores='beatport'), named('c', 'Three')])
+    calls, renewed = counted(model, 'store_counts'), []
+    model.storesChanged.connect(lambda: renewed.append(True))
+    assert [s['name'] for s in model.stores] == ['bandcamp', 'beatport']
+    model.patch_rows({'a': {'status': 'skip'}})
+    model.filter('t', {})
+    model.sortBy(2)
+    model.patch_rows({'b': {'status': 'got'}})  # sorted by title, a status patch skips the refilter
+    model.filter('', {'statuses': ['new']})
+    model.patch_rows({'c': {'status': 'skip'}})  # with a status filter it refilters
+    assert [s['name'] for s in model.stores] == ['bandcamp', 'beatport'] and len(calls) == 1 and not renewed
+    # Only rows the store fields changed on count again, and the Stores filter hears of it.
+    model.patch_rows({'c': {'stores': 'traxsource', 'storeNames': 'traxsource'}})
+    assert renewed and {s['name']: s['count'] for s in model.stores} == {'bandcamp': 1, 'beatport': 1, 'traxsource': 1}
+    assert len(calls) == 2
