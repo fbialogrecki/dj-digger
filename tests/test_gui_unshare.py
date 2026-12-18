@@ -271,3 +271,232 @@ def test_download_no_credentials_no_prompt_or_network(desktop):
         if kind == "busy" and not payload["value"]:
             break
     assert not state.calls
+
+
+# The window: real Bridge and Main.qml, review events fed in, answers recorded. No backend or network.
+from test_gui import row  # noqa: E402
+from test_gui_store_review import calls, qml, settle, view, window  # noqa: E402,F401
+
+BIG = str(2**53 + 1)  # one past JavaScript's exact integers: it must come back as the same string
+
+
+def wait(condition, ms=5000):
+    import time
+
+    from PySide6.QtCore import QCoreApplication
+    deadline = time.monotonic() + ms / 1000
+    while not condition():
+        if time.monotonic() >= deadline:
+            return False
+        QCoreApplication.processEvents()
+        time.sleep(0.005)
+    return True
+
+
+def click(win, item):
+    from PySide6.QtCore import QPointF, Qt
+    from PySide6.QtTest import QTest
+    point = item.mapToScene(QPointF(item.width() / 2, item.height() / 2)).toPoint()
+    QTest.mouseClick(win, Qt.LeftButton, Qt.NoModifier, point)
+
+
+def child(win, name, root=None):
+    """A dialog row by objectName, searched through the scene's items (the dialog lives in the overlay)."""
+    root = root or win.contentItem()
+    if root.objectName() == name:
+        return root
+    return next((found for item in root.childItems() if (found := child(win, name, item))), None)
+
+
+def on(item, expression):
+    from PySide6.QtQml import QQmlEngine, QQmlExpression
+    return QQmlExpression(QQmlEngine.contextForObject(item), item, expression).evaluate()[0]
+
+
+def ok_button(win):
+    return qml(win, "dialog.standardButton(Dialog.Ok)")
+
+
+def recorded(window):
+    win, bridge = window
+    answers = []
+    bridge.backend.answer = lambda ident, values: answers.append((ident, values))
+    return win, bridge, answers
+
+
+def review(bridge, ident="r1", mode="ask", reason="", account="7", origin="unknown", **extra):
+    items = [
+        dict(id=BIG, title="<i>Halo</i> {0}", artist="Supra", url="https://soundcloud.com/supra/halo", origin=origin),
+        dict(id="5", title="Orbit", artist="", url="https://soundcloud.com/supra/orbit", origin=origin),
+    ]
+    bridge.receive("unshareReview", dict(dict(id=ident, operation="op", mode=mode, accountId=account,
+                                              username="DJ <b>{0}</b>", existingCount=3, reason=reason, items=items), **extra))
+
+
+def shown(win, ident="r1"):
+    assert wait(lambda: qml(win, "dialog.opened") and qml(win, "dialog.ident") == ident)
+    settle(win)
+
+
+def test_new_reposts_start_unticked_and_ok_counts_the_explicit_ticks(window):
+    win, bridge, answers = recorded(window)
+    review(bridge, mode="always")
+    shown(win)
+    body = qml(win, "dialog.body")
+    # Names are shown as given, never as markup or a template.
+    assert "SoundCloud account: DJ <b>{0}</b>" in body and "3 reposts from before the downloads are not listed" in body
+    assert "None is confirmed, so each waits for you." in body
+    big = child(win, f"check-ids-{BIG}")
+    assert big.property("text") == "Supra – <i>Halo</i> {0}" and on(big, "contentItem.textFormat === Text.PlainText")
+    assert not big.property("checked") and not child(win, "check-ids-5").property("checked")
+    ok = ok_button(win)
+    assert ok.property("text") == "Undo 0 reposts" and not ok.property("enabled") and ok.property("danger")
+    click(win, ok)  # disabled: nothing is sent
+    assert not answers and qml(win, "dialog.visible")
+    click(win, big)
+    assert wait(lambda: ok.property("enabled")) and ok.property("text") == "Undo 1 repost"
+    click(win, ok)
+    assert wait(lambda: answers) and answers == [("r1", dict(accountId="7", ids=[BIG], action="remove"))]
+    assert wait(lambda: not qml(win, "dialog.visible"))
+    bridge.answer("r1", {"ids": [BIG, "5"]}, True)  # a late second click finds no review to widen
+    assert all(values is None or values.get("action") is None for _, values in answers[1:])
+
+
+def test_manual_review_ticks_the_selection_and_closing_sends_nothing_to_remove(window):
+    win, bridge, answers = recorded(window)
+    review(bridge, mode="manual", origin="selected")
+    shown(win)
+    ok = ok_button(win)
+    assert ok.property("text") == "Undo 2 reposts" and ok.property("enabled")
+    assert "from before the downloads" not in qml(win, "dialog.body")
+    click(win, child(win, "check-ids-5"))
+    assert wait(lambda: ok.property("text") == "Undo 1 repost")
+    qml(win, "dialog.reject()")
+    assert wait(lambda: answers) and answers == [("r1", None)]
+
+
+@pytest.mark.parametrize("close", ["dismiss", "signout"])
+def test_a_review_the_worker_withdraws_or_a_sign_out_closes_without_removal(window, close):
+    win, bridge, answers = recorded(window)
+    review(bridge, origin="selected")
+    shown(win)
+    if close == "dismiss":
+        bridge.receive("dismiss", {"id": "r1"})
+    else:
+        bridge.receive("account", dict(signedIn=False, name="", browser=""))
+        assert answers == [("r1", None)]
+    assert wait(lambda: not qml(win, "dialog.visible"))
+    bridge.answer("r1", {"ids": [BIG]}, True)  # a stale accept
+    assert not [values for _, values in answers if values and values.get("action")]
+
+
+def test_browser_fallback_opens_only_on_request_and_never_reads_as_removal(window):
+    win, bridge, answers = recorded(window)
+    review(bridge, reason="session", account="", origin="browser")
+    shown(win)
+    assert qml(win, "dialog.title") == "Open tracks on SoundCloud?"
+    assert "undoes none" in qml(win, "dialog.body") and "Undo" not in qml(win, "dialog.body")
+    ok = ok_button(win)
+    assert ok.property("text") == "Open 2 tracks" and not ok.property("danger")
+    bridge.receive("account", dict(signedIn=False, name="", browser=""))  # the fallback is for signed-out use
+    assert not answers and qml(win, "dialog.visible")
+    click(win, ok)
+    assert wait(lambda: answers) and answers == [("r1", dict(accountId="", ids=[BIG, "5"], action="open"))]
+    bridge.receive("unshareResult", dict(operation="op", mode="manual", reason="opened", items=[], removed=[], unknown=[], remaining=[]))
+    assert "did not change or check them" in bridge.message and "confirms" not in bridge.message
+
+
+def test_a_gate_question_already_waiting_comes_first(window):
+    win, bridge, answers = recorded(window)
+    bridge.receive("question", dict(id="gate", title="Gate", body="", fields=[], ok="OK", cancel="Cancel", error=""))
+    shown(win, "gate")
+    review(bridge, origin="selected")
+    settle(win)
+    assert qml(win, "dialog.ident") == "gate"
+    qml(win, "dialog.accept()")
+    shown(win, "r1")
+    assert answers[0][0] == "gate"
+
+
+def test_results_say_what_soundcloud_confirmed_and_name_the_rest(window):
+    win, bridge, answers = recorded(window)
+    items = [dict(id=BIG, title="Halo", artist="Supra", url="", origin="unknown"),
+             dict(id="5", title="Orbit", artist="", url="", origin="unknown")]
+    def result(reason, removed=(), unknown=(), remaining=()):
+        bridge.receive("unshareResult", dict(operation="op", mode="ask", reason=reason, items=items,
+                                             removed=list(removed), unknown=list(unknown), remaining=list(remaining)))
+    result("", removed=[BIG])
+    assert bridge.message == "SoundCloud confirms 1 repost undone." and bridge.level == "info"
+    result("incomplete")
+    assert bridge.message == "SoundCloud returned an incomplete list of your reposts." and bridge.level == "error"
+    result("unconfirmed", unknown=[BIG], remaining=["5"])
+    shown(win, qml(win, "dialog.ident"))
+    fields = {f["name"]: f["value"] for f in qml(win, "dialog.fields")}
+    assert fields == {"unknown": "Supra – Halo", "remaining": "Orbit"} and qml(win, "dialog.info")
+    assert "did not try again" in qml(win, "dialog.body")
+
+
+def test_menu_entry_applies_to_soundcloud_tracks_only(window):
+    win, bridge, answers = recorded(window)
+    view(bridge, [dict(row("a", "Halo"), url="https://soundcloud.com/supra/halo"), dict(row("b", "Orbit"), url="https://example.com/b")])
+    entry = 'Array.from({length: contextMenu.count}, (_, i) => contextMenu.itemAt(i)).find(i => i.objectName === "unshare")'
+    bridge.table.select(1)
+    assert not qml(win, entry + ".enabled") and qml(win, entry + ".reason") == "select SoundCloud tracks only"
+    bridge.table.select(0)
+    bridge.receive("busy", {"value": True, "text": ""})
+    assert not qml(win, entry + ".enabled") and qml(win, entry + ".reason") == "wait for the current task"
+    bridge.receive("busy", {"value": False, "text": ""})
+    assert qml(win, entry + ".enabled") and qml(win, entry + ".text") == "Undo reposts…"
+    qml(win, entry + ".action.trigger()")
+    assert [c["keys"] for c in calls(bridge, "unshare")] == [["a"]]
+
+
+def test_polish_review_reads_in_polish(window):
+    win, bridge, answers = recorded(window)
+    bridge.language("pl")
+    settle(win)  # the window's own LanguageChange renames standard buttons; it lands on the next turns of the loop
+    wait(lambda: False, 200)
+    try:
+        review(bridge, origin="selected")
+        shown(win)
+        assert qml(win, "dialog.title") == "Cofnąć reposty na SoundCloudzie?"
+        assert ok_button(win).property("text") == "Cofnij 2 reposty"
+    finally:
+        bridge.language("en")
+
+
+# End to end: the real Backend, Bridge and Main.qml, with the repost transport faked as above.
+from test_gui_preferences import ui  # noqa: E402,F401
+
+
+def test_window_double_click_removes_one_exact_big_id_once(ui, monkeypatch, tmp_path):
+    worker, key = ui.bridge.backend, 2**53 + 1
+    client = Client()
+    client.oauth_token = "fixture"
+    setup(worker, tmp_path, [track_row(key, download=True)], client, Cart())
+    ids, calls = [key, 2], []
+
+    def request(method, url, token):
+        if method == "DELETE":
+            calls.append(("delete", url.split(":")[-1]))
+            ids.remove(int(url.split(":")[-1]))
+            return
+        if url.endswith("/me"):
+            return dict(urn="soundcloud:users:7", username="DJ")
+        calls.append(("read",))
+        return dict(collection=[dict(urn=f"soundcloud:tracks:{i}", title=f"Track {i}",
+                                     permalink_url=f"https://soundcloud.com/example/t{i}") for i in ids])
+
+    monkeypatch.setattr(unshare, "account_profile", lambda current: (7, "https://soundcloud.com/dj"))
+    monkeypatch.setattr(unshare, "_request", request)
+    worker.submit("unshare", dict(generation=worker.generation, keys=[str(key)]))
+    assert ui.wait(lambda: ui.qml("dialog.opened") and ui.qml("dialog.title") == "Undo reposts on SoundCloud?")
+    ui.settle()
+    assert ui.qml("dialog.fields[0].options[0][0]") == str(key) and ui.qml("dialog.values.ids") == [str(key)]
+    assert not [c for c in calls if c[0] == "delete"], "nothing is removed before OK"
+    ok = ui.qml("dialog.standardButton(Dialog.Ok)")
+    assert ok.property("text") == "Undo 1 repost"
+    click(ui.window, ok)
+    click(ui.window, ok)  # the second click of a double click
+    assert ui.wait(lambda: ui.bridge.message == "SoundCloud confirms 1 repost undone.")
+    assert [c for c in calls if c[0] == "delete"] == [("delete", str(key))] and ids == [2]

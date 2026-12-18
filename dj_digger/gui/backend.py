@@ -2284,7 +2284,13 @@ class Backend(ProviderImports, StoreSearch):
         config = self.services.config
         shown_pins = list(config.pinned_directories)
         pin_text = '\n'.join(shown_pins)
-        from ..config import CART_VERSIONS, LOG_LEVELS, STORE_SEARCH_MODES, is_real_email
+        from ..config import (
+            CART_VERSIONS,
+            LOG_LEVELS,
+            STORE_SEARCH_MODES,
+            UNSHARE_MODES,
+            is_real_email,
+        )
         connection_actions = ('login', 'logout', 'connect_browser', 'disconnect_browsers')
         presentation_names = {'language', 'theme', 'colors', 'keyNotation', 'vinyl', 'animations', 'previewThirty'}
         appearance = [item for item in values.get('appearance', []) if item['name'] in presentation_names]
@@ -2304,6 +2310,8 @@ class Backend(ProviderImports, StoreSearch):
                 raise FieldError('Track version to add to the cart', 'cart_version')
             if 'store_search' in answer and answer['store_search'] not in STORE_SEARCH_MODES:
                 raise FieldError('Search Beatport and Bandcamp after an import', 'store_search')
+            if 'unshare' in answer and answer['unshare'] not in UNSHARE_MODES:
+                raise FieldError('Undo reposts after downloads', 'unshare')
             if answer['user_email'] and not is_real_email(answer['user_email']):
                 raise FieldError('Enter a valid email', 'user_email')
             if not answer['download_directory'].strip():
@@ -2372,6 +2380,11 @@ class Backend(ProviderImports, StoreSearch):
                   [['ask', 'Ask each time'], ['always', 'Always'], ['never', 'Never']],
                   hint='Looks up tracks without a store link in your browser, read only. Nothing is added to a cart. '
                        'Find in stores in the track menu searches at any time.'),
+            # No gate proves which repost it made yet, so Always still waits for a tick on every new one.
+            field('unshare', 'Undo reposts after downloads', config.unshare, 'choice',
+                  [['ask', 'Ask after the downloads'], ['always', 'Always, gate-confirmed reposts only'], ['never', 'Never']],
+                  hint='Compares your SoundCloud reposts before and after the downloads. No gate confirms its reposts yet, '
+                       'so new ones are only undone when you tick them. Reposts you had before stay.'),
             # One path per line underneath, shown as a list with Add folder… and a remove button per row.
             section('section_folders', 'Library folders', collapsed=True),
             field('scan_directories', 'Scan folders', '\n'.join(config.scan_directories), 'folders',
