@@ -252,3 +252,44 @@ def test_cart_selection_prefers_bandcamp_and_splits_explicit_stores():
         assert [r.links for r in cart_requests([item], [target[0]])] == [(target,)]
     requests = cart_requests([item, row(8)], ["beatport", "bandcamp"])
     assert [r.links for r in requests] == [(bc,), (bp,), ()]
+
+
+def test_cart_selection_never_splits_same_store_variants_or_duplicate_rows():
+    from dj_digger.services.acquire import cart_requests
+
+    item = row(9, store=True)
+    first, = item.records
+    item.records.extend([first, replace(first, link_url=first.link_url + "0")])
+    for stores in ((), ("beatport",), ("bandcamp", "beatport")):
+        request, = cart_requests([item, item], stores)
+        assert request.links == (("beatport", first.link_url), ("beatport", first.link_url + "0"))
+
+
+@pytest.mark.parametrize(("status", "kind"), [(GOT, "owned"), (SKIP, "skip")])
+def test_last_status_change_blocks_dispatch_and_releases_unstarted_hold(tmp_path, monkeypatch, status, kind):
+    from test_beatport_cart import TRACK, FakePage, Shop, use_fake_store_clock
+
+    from dj_digger.services.purchases import CartBrowserSession
+
+    use_fake_store_clock(monkeypatch)
+    shop = Shop()
+    session = CartBrowserSession()
+    current = NEW
+    item = row(9, store=True)
+    item.track.extra_links = [(TRACK, "Buy")]
+    item.records = categorise(item.track)
+    run = new_run([item], tmp_path, ledger=AcquireLedger(tmp_path / "holds"))
+
+    async def pages(count):
+        return [FakePage(shop) for _ in range(count)]
+
+    def progress(event):
+        nonlocal current
+        if event.stage == "cart_adding":
+            current = status
+
+    monkeypatch.setattr(session, "_work_pages", pages)
+    asyncio.run(run.run_cart(session, [item], asyncio.Event(), status=lambda _: current, progress=progress))
+    assert not shop.clicked and not replayable(run)
+    assert run.dispositions["9"].kind == kind
+    assert not run.ledger.holds.snapshot()[0]
