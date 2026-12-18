@@ -3246,6 +3246,10 @@
       <source>Stop playback and release its prepared next track before replacement</source>
       <translation>Przed zastąpieniem zatrzymaj odtwarzanie i zwolnij przygotowany następny utwór</translation>
     </message>
+    <message>
+      <source>This export is finished or no longer known, so it cannot be resumed</source>
+      <translation>Ten eksport jest zakończony lub już nieznany, więc nie można go wznowić</translation>
+    </message>
   </context>
   <context>
     <name>TrackModel</name>

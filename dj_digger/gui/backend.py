@@ -3486,16 +3486,28 @@ class Backend(ProviderImports, StoreSearch):
 
     async def action_resume(self, values):
         from ..export import execute, resume_plan
-        records = await self.io(self.services.state.db.media_operations, unfinished=True)
-        copies = {key: r for key, r in records.items() if r.get('kind') == 'copy' and r['stage'] != 'done'}
-        # A result's Resume names its own export, never another; the menu takes the latest.
-        record = copies.get(values['id']) if values.get('id') else list(copies.values())[-1] if copies else None
-        if not record:
+        db = self.services.state.db
+        records = await self.io(db.media_operations, unfinished=True)
+        # One export per journal: every journal, legacy ones included, is stored under its own plan's id,
+        # and the engine resumes only that row, so a row holding another id is never offered.
+        copies = {key: r for key, r in records.items() if r.get('kind') == 'copy' and r.get('stage') != 'done'
+                  and isinstance(r.get('plan'), dict) and r['plan'].get('id') == key}
+        if 'id' in values:  # a result's Resume: exactly that export, or nothing
+            record = copies.get(values['id']) if isinstance(values['id'], str) else None
+            if not record:
+                self.send('message', {'text': 'This export is finished or no longer known, so it cannot be resumed'})
+                return
+        elif copies:  # the menu: the latest
+            record = list(copies.values())[-1]
+        else:
             self.send('message', {'text': 'No unfinished folder exports'})
             return
         plan = resume_plan(record)
-        done = sum(result.get('status') == 'complete' for result in
-                   [*(await self.io(self.services.state.db.copy_results, plan.id)).values(), *record.get('results', ())])
+        # A file counts once, whether a legacy journal holds it or the results table (which wins), and only if planned.
+        sources = {item.source for item in plan.items}
+        results = {r.get('source'): r for r in record.get('results', ()) if isinstance(r, dict)}
+        results.update(await self.io(db.copy_results, plan.id))
+        done = sum(source in sources and result.get('status') == 'complete' for source, result in results.items())
 
         async def work(handle):
             await self.ask('Resume export', plan.folder, [dict(field('progress', '', 'Already exported: {0} of {1}', 'note'),

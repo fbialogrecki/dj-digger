@@ -250,7 +250,7 @@ def test_filtered_folder_cancel_and_resume(library):
     # Resume names its own export: once finished, it resumes nothing else.
     seen = len(ui.notices)
     ui.bridge.backend.submit('resume', {'id': ui.bridge.backend.last_export})
-    assert ui.wait(lambda: ('No unfinished folder exports', 'info') in ui.notices[seen:])
+    assert ui.wait(lambda: ('This export is finished or no longer known, so it cannot be resumed', 'info') in ui.notices[seen:])
     ui.key(Qt.Key_Escape)
     assert ui.wait(lambda: not ui.qml('dialog.visible'))
     assert ui.opened == []

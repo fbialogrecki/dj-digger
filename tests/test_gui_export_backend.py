@@ -183,3 +183,52 @@ def test_analysis_range_reapplies_active_filter_and_matches_folder_export(deskto
     assert selected() == (path,)
     db.set_media_manual(local.local_id, {'bpm': 64})
     assert selected() == ()
+
+
+def test_resume_offers_only_the_named_consistent_journal(desktop):
+    """A result's Resume (an ``id``) is that export or nothing; only the menu (no ``id``) takes the latest."""
+    worker, events, audio = desktop
+    db = worker.services.state.db
+    refused = 'This export is finished or no longer known, so it cannot be resumed'
+    plans = {}
+    for name in ('finished', 'legacy', 'first', 'latest'):
+        plans[name] = plan = export.plan_export([audio], audio.parents[1] / 'out', source_name=name)
+        cancel = Event()
+        if name != 'finished':
+            cancel.set()
+        export.execute(plan, db, cancel=cancel)
+        if name == 'legacy':  # an older journal: no identities or skip count, results kept in the record
+            record = db.media_operations()[plan.id]
+            del record['folder_identity'], record['plan']['destination_identity'], record['plan']['skipped']
+            done = {'source': str(audio), 'status': 'complete'}
+            record['results'] = [done, {'source': '/elsewhere.wav', 'status': 'complete'}]
+            db.record_media_operation(plan.id, record)
+            db.record_copy_result(plan.id, done)  # the same file in the table as well: counted once
+
+    def offered(values):
+        """The folder Resume asks about and its count, or the message it sends instead."""
+        worker.submit('resume', values)
+        while (event := events.get(timeout=10))[0] not in ('question', 'message'):
+            assert event[0] != 'error', event
+        if event[0] == 'message':
+            return event[1]['text']
+        progress = event[1]['fields'][0]['args']
+        worker.answer(event[1]['id'], None)
+        assert wait_event(events, 'message')['text'] == 'Cancelled'
+        return event[1]['body'], progress
+
+    assert offered({}) == (plans['latest'].folder, [0, 1])
+    assert offered({'id': plans['first'].id}) == (plans['first'].folder, [0, 1])
+    assert offered({'id': plans['legacy'].id}) == (plans['legacy'].folder, [1, 1])
+    for ident in (plans['finished'].id, 'unknown', '', None, ['ambiguous'], {'id': plans['first'].id}, 7):
+        assert offered({'id': ident}) == refused, ident
+    # A newest row holding another export's plan is never offered, by name or from the menu.
+    db.record_media_operation('f' * 32, db.media_operations()[plans['legacy'].id])
+    db.record_media_operation(plans['first'].id, db.media_operations()[plans['latest'].id])
+    assert offered({'id': 'f' * 32}) == offered({'id': plans['first'].id}) == refused
+    assert offered({}) == (plans['latest'].folder, [0, 1])
+    assert not [path for name in ('legacy', 'first', 'latest') for path in Path(plans[name].folder).glob('*.wav')]
+    # With no consistent journal left the menu says there is nothing to resume.
+    for name in ('legacy', 'latest'):
+        db.finish_copy_report(plans[name].id)
+    assert offered({}) == 'No unfinished folder exports'

@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-04 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->4529<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->4535<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -53,68 +53,68 @@ text is never promoted into the map.
 | 2 | Product purpose and execution modes | 163–218 |
 | 2.1 | ↳ Problem and product boundary | 165–185 |
 | 2.2 | ↳ Execution modes | 186–218 |
-| 3 | User-visible capabilities | 219–1820 |
+| 3 | User-visible capabilities | 219–1826 |
 | 3.1 | ↳ Track collection | 221–253 |
 | 3.2 | ↳ Link classification and exports | 254–274 |
 | 3.3 | ↳ Track statuses | 275–304 |
 | 3.4 | ↳ Audio preview | 305–514 |
 | 3.5 | ↳ Downloads and local-file matching | 515–687 |
 | 3.6 | ↳ Store purchase assistance | 688–838 |
-| 3.7 | ↳ Local library, analysis and audio export | 839–1139 |
-| 3.8 | ↳ Qt Quick desktop | 1140–1820 |
-| 4 | System context and data flow | 1821–1867 |
-| 4.1 | ↳ Context diagram | 1823–1849 |
-| 4.2 | ↳ Collection-to-library flow | 1850–1867 |
-| 5 | Repository layout and component ownership | 1868–1962 |
-| 5.1 | ↳ Entry, orchestration, and models | 1870–1881 |
-| 5.2 | ↳ Network and external-system adapters | 1882–1915 |
-| 5.3 | ↳ Persistence, local media, and UI | 1916–1962 |
-| 6 | Runtime architecture and environments | 1963–2202 |
-| 6.1 | ↳ Runtime and dependencies | 1965–1993 |
-| 6.2 | ↳ Concurrency and lifecycle | 1994–2149 |
-| 6.3 | ↳ Local paths and environment variables | 2150–2202 |
-| 7 | Data model and persistence | 2203–2429 |
-| 7.1 | ↳ Domain objects and identity | 2205–2242 |
-| 7.2 | ↳ SQLite schema and invariants | 2243–2329 |
-| 7.3 | ↳ Crate persistence and deletion | 2330–2362 |
-| 7.4 | ↳ Configuration and credential stores | 2363–2429 |
-| 8 | Public interfaces and contracts | 2430–2585 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2432–2497 |
-| 8.2 | ↳ JSON and CSV summary input | 2498–2570 |
-| 8.3 | ↳ URL-opening contract | 2571–2585 |
-| 9 | Authentication and authorization | 2586–2679 |
-| 9.1 | ↳ SoundCloud authentication | 2588–2631 |
-| 9.2 | ↳ Gate action consent | 2632–2662 |
-| 9.3 | ↳ YouTube desktop authorization | 2663–2679 |
-| 10 | External integrations | 2680–3646 |
-| 10.1 | ↳ SoundCloud API and media | 2682–2754 |
-| 10.2 | ↳ Link hubs and download gates | 2755–2967 |
-| 10.2 · block | ↳ ↳ Hypeddit | 2769–2882 |
-| 10.2 · block | ↳ ↳ ToneDen | 2884–2948 |
-| 10.2 · block | ↳ ↳ Other resolvers | 2950–2959 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 2961–2967 |
-| 10.3 | ↳ Browsers and clipboard | 2968–3503 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3504–3605 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 3606–3646 |
-| 11 | Security requirements and threat model | 3647–3927 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3649–3667 |
-| 11.2 | ↳ Secret and personal-data handling | 3668–3686 |
-| 11.3 | ↳ File and mutation safety | 3687–3714 |
-| 11.4 | ↳ Browser-extension trust boundary | 3715–3927 |
-| 12 | Privacy, lifecycle, and retention | 3928–4055 |
-| 12.1 | ↳ Data stored locally | 3930–3988 |
-| 12.2 | ↳ Data sent to third parties | 3989–4032 |
-| 12.3 | ↳ User-controlled deletion | 4033–4055 |
-| 13 | Failure behavior and current limitations | 4056–4250 |
-| 13.1 | ↳ Error isolation and reporting | 4058–4085 |
-| 13.2 | ↳ Confirmed limitations | 4086–4250 |
-| 14 | Verification, CI, and release | 4251–4490 |
-| 14.1 | ↳ Offline and live test suites | 4253–4330 |
-| 14.2 | ↳ Continuous integration and publishing | 4331–4473 |
-| 14.3 | ↳ Specification-map verification | 4474–4490 |
-| 15 | References | 4491–4529 |
-| 15.1 | ↳ Primary implementation evidence | 4493–4514 |
-| 15.2 | ↳ User and historical documentation | 4515–4529 |
+| 3.7 | ↳ Local library, analysis and audio export | 839–1145 |
+| 3.8 | ↳ Qt Quick desktop | 1146–1826 |
+| 4 | System context and data flow | 1827–1873 |
+| 4.1 | ↳ Context diagram | 1829–1855 |
+| 4.2 | ↳ Collection-to-library flow | 1856–1873 |
+| 5 | Repository layout and component ownership | 1874–1968 |
+| 5.1 | ↳ Entry, orchestration, and models | 1876–1887 |
+| 5.2 | ↳ Network and external-system adapters | 1888–1921 |
+| 5.3 | ↳ Persistence, local media, and UI | 1922–1968 |
+| 6 | Runtime architecture and environments | 1969–2208 |
+| 6.1 | ↳ Runtime and dependencies | 1971–1999 |
+| 6.2 | ↳ Concurrency and lifecycle | 2000–2155 |
+| 6.3 | ↳ Local paths and environment variables | 2156–2208 |
+| 7 | Data model and persistence | 2209–2435 |
+| 7.1 | ↳ Domain objects and identity | 2211–2248 |
+| 7.2 | ↳ SQLite schema and invariants | 2249–2335 |
+| 7.3 | ↳ Crate persistence and deletion | 2336–2368 |
+| 7.4 | ↳ Configuration and credential stores | 2369–2435 |
+| 8 | Public interfaces and contracts | 2436–2591 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2438–2503 |
+| 8.2 | ↳ JSON and CSV summary input | 2504–2576 |
+| 8.3 | ↳ URL-opening contract | 2577–2591 |
+| 9 | Authentication and authorization | 2592–2685 |
+| 9.1 | ↳ SoundCloud authentication | 2594–2637 |
+| 9.2 | ↳ Gate action consent | 2638–2668 |
+| 9.3 | ↳ YouTube desktop authorization | 2669–2685 |
+| 10 | External integrations | 2686–3652 |
+| 10.1 | ↳ SoundCloud API and media | 2688–2760 |
+| 10.2 | ↳ Link hubs and download gates | 2761–2973 |
+| 10.2 · block | ↳ ↳ Hypeddit | 2775–2888 |
+| 10.2 · block | ↳ ↳ ToneDen | 2890–2954 |
+| 10.2 · block | ↳ ↳ Other resolvers | 2956–2965 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 2967–2973 |
+| 10.3 | ↳ Browsers and clipboard | 2974–3509 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3510–3611 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 3612–3652 |
+| 11 | Security requirements and threat model | 3653–3933 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3655–3673 |
+| 11.2 | ↳ Secret and personal-data handling | 3674–3692 |
+| 11.3 | ↳ File and mutation safety | 3693–3720 |
+| 11.4 | ↳ Browser-extension trust boundary | 3721–3933 |
+| 12 | Privacy, lifecycle, and retention | 3934–4061 |
+| 12.1 | ↳ Data stored locally | 3936–3994 |
+| 12.2 | ↳ Data sent to third parties | 3995–4038 |
+| 12.3 | ↳ User-controlled deletion | 4039–4061 |
+| 13 | Failure behavior and current limitations | 4062–4256 |
+| 13.1 | ↳ Error isolation and reporting | 4064–4091 |
+| 13.2 | ↳ Confirmed limitations | 4092–4256 |
+| 14 | Verification, CI, and release | 4257–4496 |
+| 14.1 | ↳ Offline and live test suites | 4259–4336 |
+| 14.2 | ↳ Continuous integration and publishing | 4337–4479 |
+| 14.3 | ↳ Specification-map verification | 4480–4496 |
+| 15 | References | 4497–4535 |
+| 15.1 | ↳ Primary implementation evidence | 4499–4520 |
+| 15.2 | ↳ User and historical documentation | 4521–4535 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -1029,9 +1029,15 @@ Export finished, Export finished with problems or Export stopped counts copies,
 conversions per format, skips, failures and items not started, lists the failures
 with reasons and, for a copy, shows the folder with Open folder (only for the last
 copy) and Resume while a missing file was not planned as a problem (one planned as
-a problem would only fail again). That Resume names its own journal and resumes
-nothing once it is finished; Resume from the menu takes the latest unfinished copy.
-Both ask first, naming the exact folder and how many files are already exported. Review and result rows travel as
+a problem would only fail again). Only an unfinished copy journal stored under its
+own plan's id (as every journal, legacy ones included, is) can be resumed; a row
+holding another id is never offered. That Resume sends its export's `id` and gets
+exactly that journal: an id that is finished, unknown, empty, null, not a string or
+names an inconsistent row offers nothing and says “This export is finished or no
+longer known, so it cannot be resumed”. Only Resume from the menu, which sends no
+`id`, takes the latest such journal. Both ask first, naming the exact folder and how
+many planned files are already exported, each counted once across a legacy
+journal's embedded results and the results table. Review and result rows travel as
 `lines` (`[template, *values]`, a nested list translated in turn) that the bridge
 renders in the window's language; file names and paths are never looked up or
 formatted as templates. Engine reasons are catalogued, and the drive warnings and
