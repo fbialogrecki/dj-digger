@@ -970,8 +970,8 @@ class Backend(ProviderImports, StoreSearch):
             self.undo.append(decisions)
             self.send_statuses((item.key for item in decisions), self.changed_files(decisions))
 
-    def owned_tracks(self, values, *, include_media=False):
-        return {r.track.key: r.track for r in self.targets(values) if include_media or not r.track.local_id}
+    def owned_tracks(self, values):
+        return {r.track.key: r.track for r in self.targets(values) if not r.track.local_id}
 
     def owned_crate(self):
         if self.record:
@@ -992,7 +992,7 @@ class Backend(ProviderImports, StoreSearch):
         await self.assign_owned(values['generation'], self.owned_crate(), revisions, {key: (Path(values['path']), None)})
 
     async def action_scan_owned(self, values):
-        tracks = self.owned_tracks(values, include_media=True)
+        tracks = [r.track for r in self.targets(values)]
         if not tracks:
             return self.owned_error('invalid_selection')
         if not values.get('folder'):
@@ -1003,7 +1003,7 @@ class Backend(ProviderImports, StoreSearch):
 
         async def scan(handle):
             try:
-                result = await self.io(self.services.library.scan_owned, list(tracks.values()),
+                result = await self.io(self.services.library.scan_owned, tracks,
                                        Path(values['folder']), handle.cancel, progress=lambda n, total: handle.report('', n, total))
             except (OSError, ValueError, MediaError):
                 return self.owned_error('invalid_folder')
