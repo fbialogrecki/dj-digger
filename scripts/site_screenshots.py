@@ -55,7 +55,15 @@ OUT = REPO / 'site' / 'src' / 'assets' / 'screenshots'
 OUT = OUT if LANGUAGE == 'en' else OUT / LANGUAGE
 CROPS = OUT / 'crops'
 # A new private folder (mode 0700) for every run. Paths in the dialogs read .../dj-digger-demo-*/home/..., and this
-# folder is the only one the script ever removes.
+# folder is the only one the script ever removes. Inside the account's home it would put that path in the shots.
+try:
+    import pwd
+    ACCOUNT_HOME = Path(pwd.getpwuid(os.getuid()).pw_dir)
+except (ImportError, KeyError):  # no account entry, as in a sandbox, so no real home to show
+    ACCOUNT_HOME = None
+if ACCOUNT_HOME and Path(tempfile.gettempdir()).resolve().is_relative_to(ACCOUNT_HOME.resolve()):
+    raise SystemExit(f'The temporary folder {tempfile.gettempdir()} is inside your home, which the dialogs would show. '
+                     'Run with TMPDIR set to a folder outside it, such as /tmp.')
 DEMO = Path(tempfile.mkdtemp(prefix='dj-digger-demo-'))
 HOME = DEMO / 'home'
 WIDTH, HEIGHT = 1280, 800
@@ -241,6 +249,7 @@ class Cart:
             status, code = (('playlist_ready', 'playlist_ready') if store == 'beatport'
                             else ('already_in_cart', '') if n == 1 else ('added', ''))
             results.append(CartResult(request.track.key, request.track.label, store, status, code=code, url=url))
+        progress(CartProgress('ready', len(requests), len(requests)))  # where the real session ends, with its results
         return CartBatchOutcome(tuple(results), ('bandcamp',))
 
     async def focus_carts(self):
@@ -277,6 +286,8 @@ def desktop(files):
     (HOME / '.config/dj-digger').mkdir(parents=True, exist_ok=True)
     (HOME / '.config/dj-digger/gui.json').write_text(json.dumps(dict(width=WIDTH, height=HEIGHT, theme='dark', animations=False, language=LANGUAGE)))
     engine = QQmlApplicationEngine()
+    warnings = []
+    engine.warnings.connect(lambda found: warnings.extend(w.toString() for w in found))
     questions = []
     bridge = Bridge(engine, backend_factory=lambda emit: Backend(emit, connect_browser=False))
     bridge.question.connect(lambda values: questions.append(values['title']))
@@ -285,8 +296,6 @@ def desktop(files):
     engine.load(QUrl.fromLocalFile(str(REPO / 'dj_digger/gui/qml/Main.qml')))
     window = engine.rootObjects()[0]
     window.show()
-    warnings = []
-    engine.warnings.connect(lambda found: warnings.extend(w.toString() for w in found))
 
     def qml(expression):
         """Evaluates in the window. A name or item the window no longer has stops the run with both named."""
@@ -299,6 +308,8 @@ def desktop(files):
     backend, model = bridge.backend, bridge.table
     wait(lambda: bridge.property('ready') and len(bridge.property('playlists')) == 3, 'the sidebar')
     assert (window.width(), window.height()) == (WIDTH, HEIGHT)
+    # The section handle dragged down to the last playlist, so Folders follows the three without a gap.
+    qml('root.sidebarSplit = (sidebarSections.headerSize + playlistList.contentHeight + 4) / sidebarSections.available')
 
     def box(margin, *rects):
         """The union of QML rectangles in window coordinates (logical px), grown by margin, within the window."""
@@ -555,6 +566,7 @@ if __name__ == '__main__':
         main()
     except BaseException:
         traceback.print_exc()
+        sys.stdout.flush()
         sys.stderr.flush()
         shutil.rmtree(DEMO, ignore_errors=True)
         os._exit(1)  # the app's own threads would keep a failed run waiting

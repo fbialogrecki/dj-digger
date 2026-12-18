@@ -29,3 +29,6 @@ def test_the_panel_stub_answers_every_extension_call_of_the_popup():
 def test_only_a_private_folder_of_its_own_and_the_browser_sandbox_stays_on():
     assert "mkdtemp(prefix='dj-digger-demo-')" in SCRIPT
     assert "'/tmp" not in SCRIPT and '--no-sandbox' not in SCRIPT and '.demo' not in SCRIPT
+    # Only this run's own folder, or the panel's copy inside it, is ever removed.
+    assert set(re.findall(r'rmtree\((\w+)', SCRIPT)) == {'DEMO', 'work'}
+    assert "work = REPO / 'dj_digger/webext/extension', DEMO / 'popup'" in SCRIPT
