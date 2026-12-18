@@ -34,6 +34,7 @@ OFFSET = -.003  # Seconds from a window's centre to the attack whose level peaks
 # The floor keeps fills, a filtered kick and bass hits visible in proportion.
 GENERIC_RAMP = (.45, .8)
 TRACK_RAMP = (.6, .85)
+ATTACK_RAMP = (97., 113.)  # Hz
 WEIGHT_FLOOR = .4
 HOLD = 7  # Hops an onset's weight carries through its tail.
 # Loudness: a level is the weighted energy against the loudest of the last few
@@ -222,14 +223,17 @@ class KickEnergy:
                     # Falling bass can also match GENERIC. When hits crowd together,
                     # favour a high attack or a close repeat of the learned kick.
                     spacing = _ramp(time - self._last_onset, (.11, .20))
-                    attack = _ramp(_centroid(fingerprint)[1:3].mean(), (97., 113.))
+                    centroid = _centroid(fingerprint)
+                    attack = _ramp(centroid[1:3].mean(), ATTACK_RAMP)
                     self._strength = max(spacing, attack, _ramp(track or 0., (TWIN, 1.)))
                     peak = tail[:, KICK_BAND].sum(axis=1).max()
                     if generic >= GENERIC_RAMP[0] and peak >= max(.3 * self._fast, LEVEL_FLOOR):
                         self._last_onset = time
                     if self._strength >= .8:
-                        # The high attack alone can also match repeated toms.
-                        self._onset(fingerprint, mean_match, track, time)
+                        # A short kick can match HIGH_ATTACK alone. A tom can too,
+                        # but its tail stays in the full-strength attack band.
+                        seed = generic if centroid[4:7].mean() < ATTACK_RAMP[1] else mean_match
+                        self._onset(fingerprint, seed, track, time)
             if time - self._last_onset > .08:
                 self._strength = 1.
             self._weights.append(weight)

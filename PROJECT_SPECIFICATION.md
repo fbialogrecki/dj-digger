@@ -385,7 +385,7 @@ above it counts. The level of a hop is then built in five steps:
     synthetic kicks (plain, 808, clicky, driven, deep). `HIGH_ATTACK` retains
     the one with the highest mean centroid over its first two hops so short
     kicks remain visible. This better match also identifies substantial
-    onsets. Only the mean fingerprint qualifies candidates for the learning pool.
+    onsets. Learning also checks the pitch of each candidate’s tail.
   - after that, the track's kick, ramped from 0.6 to 0.85.
 - **Loudness:** the weighted energy is compared with the loudest of the last
   few seconds (3 s decay). It is never compared with less than 35 % of the
@@ -413,11 +413,11 @@ The track's kick is learned from onsets:
 - An onset is the largest summed rise of the log residual within ±3 hops, at
   least 2.6, from the 13th hop of an analysis on. Only onsets with a
   spacing/attack/similarity multiplier of at least 0.8 can teach or refine the kick.
-- Onsets whose similarity to `GENERIC` is at least 0.6 join a pool of the last
-  16. Once five of them match each other at 0.92 or more, their mean becomes
-  the track's kick, but only if it drops in pitch: the band's centroid over the
-  first two hops at least 10 Hz above that of hops 4-6. A falling bass can pass this pitch test,
-  which is why spacing and attack also matter before learning.
+- The pool keeps the last 16 onsets matching `GENERIC` at 0.6 or more.
+  A match to `HIGH_ATTACK` at 0.6 also qualifies if the mean centroid of
+  hops 4–6 is below 113 Hz, the upper end of the attack ramp. Once five
+  candidates match at 0.92 or more, their mean becomes the track's kick if
+  its centroid drops at least 10 Hz from the first two hops to hops 4–6.
 - An onset at 0.9 or more refines it (a 10 % moving mean). After 4 s without an
   onset at 0.85 or more, a newly formed group may replace it, so a track that
   changes its kick follows within a few bars.

@@ -308,3 +308,12 @@ def test_repeated_high_tom_does_not_teach_the_track_kick():
     energy = KickEnergy()
     levels(stereo(mix), energy)
     assert energy.kick_print is None
+
+
+def test_short_high_attack_with_a_low_tail_teaches_the_kick_over_sixteenths():
+    kick = kick_sound(260, 60, 65, 35, click=.2)
+    audio, hits = sixteenths(kick, bass_start=90, gain=.55)
+    energy = KickEnergy()
+    pulses = peaks(list(zip(*levels(audio, energy))))
+    assert matched(pulses, hits, tolerance=.05)[:3] == (len(hits), 0, 0)
+    assert energy.kick_print is not None

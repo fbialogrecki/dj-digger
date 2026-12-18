@@ -283,3 +283,27 @@ In the 145 BPM sixteenth-note test with plain, driven and punch kicks,
 each mix retained 32 hits and zero extra peaks, including the first 150 ms.
 A rapid low kick can still be suppressed if the track has yet to teach its
 fingerprint or a louder note masks the match.
+
+## Short kicks over falling bass (2026-12-18)
+
+Restricting learning to the mean fingerprint in 9df95be lost short kicks
+whose high attacks matched only the second template. Admitting every such
+match let a repeated high drum teach the detector. On the annotated loops
+one learned fingerprint fell from 155 to 127 Hz and accounted for 15 extra
+false positives. The detector now admits a high-attack-only candidate when
+its tail leaves the full-strength attack range (mean below 113 Hz at hops
+4–6). It uses the same centroid and threshold as the onset multiplier.
+
+With the archive and evaluator above, 9df95be and the revised detector both
+gave 2054 hits, 17 extra peaks and 120 misses. Both had 15 consecutive peak
+pairs at most 150 ms apart. Seven unmatched peaks fell more than 50 ms and
+at most 150 ms after an annotation. Close pairs can include genuine doubles.
+
+At 145 BPM, a 260 to 60 Hz kick with decay 35/s over 90 to 54 Hz falling
+sixteenths at gain 0.55 went from 26/32 to 32/32 hits. Plain, punch and
+driven kicks stayed at 32/32 each. No extra peaks occurred in these four
+mixes. In a separate synthetic check of 32 mixes with 16 kicks each at
+138–155 BPM, hits rose from 457 to 493 and extra peaks fell from four to
+three. Nineteen kicks still went undetected. These checks cover synthesized
+signals and the known drum loops. Timing between peaks alone cannot establish
+the accuracy of kick recognition on an unannotated track.
