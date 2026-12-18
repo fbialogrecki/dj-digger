@@ -133,6 +133,7 @@ ApplicationWindow {
     // ``heard`` was the speaker's track time at ``at`` (ms since the epoch).
     function syncClock(heard, at, position, now) {
         now = now === undefined ? Date.now() : now
+        let begins = heard
         heard += (now - at) / 1000
         let predicted = audioClock + (now - clockAt) / 1000
         let key = desktop.audioKey, seeks = desktop.audio.seeks || 0
@@ -142,7 +143,8 @@ ApplicationWindow {
         clockSeeks = seeks
         if (audioClock < 0 || jumped || Math.abs(heard - predicted) > .15) {
             audioClock = heard
-            if (jumped) flash = 0
+            // A new track or a served seek starts the light's look-back where its audio begins.
+            if (jumped) { flash = 0; lastSample = begins }
         } else {
             audioClock = predicted + .25 * (heard - predicted)
         }
