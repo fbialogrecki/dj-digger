@@ -617,16 +617,27 @@ def test_a_long_review_builds_only_the_rows_in_view_and_keeps_one_tab_stop(windo
     last = str(10**12 + count - 1)
     assert wait(lambda: ok_button(win).property("text") == f"Continue with {count - 1} reposts")
     assert qml(win, f'dialog.values.ids["{last}"]') is None and child(win, f"check-ids-{last}").property("checked") is False
-    # Worker, player and extension updates while the review waits leave the ticks and the scroll where they are.
-    y = qml(win, "dialog.values.ids") and child(win, "list-ids").property("contentY")
+    # End places the list from estimated row heights and its next layout pass, run before a frame, puts it at the real
+    # end. So the scroll is read once a frame is drawn, and it shows the last row whole.
+    settle(win)
+    view = child(win, "list-ids")
+    y = view.property("contentY")
+    assert y + view.height() == view.property("originY") + view.property("contentHeight")
+
+    def kept():
+        current = view.property("currentItem")
+        top = view.property("contentY")
+        return (top, view.property("currentIndex"), qml(win, "dialog.pickedCount"), in_list(win),
+                top <= current.y() and current.y() + current.height() <= top + view.height())
+    assert kept() == (y, count - 1, count - 1, True, True)
+    # Worker, player and extension updates while the review waits leave the ticks, the keyboard and the scroll where they are.
     for kind, values in [("audio", dict(key="", playing=False)), ("account", dict(signedIn=True, name="dj", browser="Chromium")),
                          ("busy", dict(value=True, text="unshare")),
                          ("operationProgress", dict(id="op", name="unshare", stage="unshare_review", done=0, total=0, unit="",
                                                     state="running", cancelled=False, cancellable=True, busy=True, label=""))]:
         bridge.receive(kind, values)
-    settle(win)
-    assert qml(win, "dialog.pickedCount") == count - 1 and child(win, "list-ids").property("contentY") == y
-    assert in_list(win)
+        settle(win)
+        assert kept() == (y, count - 1, count - 1, True, True), kind
     QTest.keyClick(win, Qt.Key_Tab)
     assert not in_list(win) and win.activeFocusItem().inherits("QQuickAbstractButton")
     click(win, ok_button(win))
