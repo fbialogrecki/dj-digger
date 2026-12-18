@@ -295,8 +295,8 @@ def test_the_desktop_wins_and_the_panel_works_from_the_keyboard_with_the_real_wo
             gone.append(browser.evaluate(page, """[document.getElementById("source").hidden ? "" : document.getElementById("source").dataset.source, document.getElementById("skipTrack").hidden,
               !document.getElementById("install").hidden, document.getElementById("link").title]"""))
     finally:
-        browser.command("Target.closeTarget", targetId=target)
         browser.evaluate(worker, "(players = globalThis.djdPlayers, true)")
+        browser.command("Target.closeTarget", targetId=target)
     assert playing is None
     assert shown == {"source": "desktop", "name": "dj-digger", "title": PLAYER["title"],
                      "link": en["link_running"]["message"], "state": "ok"}

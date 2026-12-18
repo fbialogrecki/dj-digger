@@ -2920,9 +2920,9 @@ Job fields omit track metadata, paths and provider messages. Older desktop
 snapshots retain their four original job fields.
 A busy job shows its label in a card: a known `name` or `stage` translated (English
 words and machine keys such as `unshare_read` or `store_search` alike, each with a
-readable label in every locale), another English word as sent, an unknown machine key
-never: the stage falls back to the job's name, then "Working…"; "Cancelling…" while
-`state` is cancelling. A known `total` gives a progress
+readable label in every locale), other text as sent, but never anything shaped like a
+machine key (only lowercase letters, digits and underscores): the stage falls back to the
+job's name, then "Working…"; "Cancelling…" while `state` is cancelling. A known `total` gives a progress
 bar, "Unit: done / total" (grouped for the language; bytes as kB, MB or GB) and a
 whole percentage; an unknown total gives the native indeterminate bar and only the
 count, never a share. Cancel shows unless `cancellable` is false (older desktops
