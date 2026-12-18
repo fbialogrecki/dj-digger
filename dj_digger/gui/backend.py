@@ -576,6 +576,15 @@ class Backend(ProviderImports, StoreSearch):
                 else:
                     reservation.cancel()
 
+    @staticmethod
+    def source_positions(record):
+        """Pop source positions in occurrence order, even when new tracks appear first."""
+        positions = defaultdict(list)
+        if record:
+            for i in reversed(range(len(record.tracks))):
+                positions[record.tracks[i].key].append(i)
+        return positions
+
     async def publish(self, tracks, title, generation):
         from ..rows import Row
         if generation != self.generation:
@@ -587,12 +596,7 @@ class Backend(ProviderImports, StoreSearch):
             if generation != self.generation:
                 return
         self.store_context = generation, source, revision
-        # Small stacks keep each occurrence in source order without a deque per key.
-        positions = defaultdict(list)
-        if self.record:
-            source_tracks = self.record.tracks
-            for i in reversed(range(len(source_tracks))):
-                positions[source_tracks[i].key].append(i)
+        positions = self.source_positions(self.record)
         self.rows = [Row(stack.pop() if (stack := positions.get(t.key)) else i, t, links.categorise(t))
                      for i, t in enumerate(tracks)]
         local_playlist = source.startswith('local-playlist:')
@@ -681,13 +685,20 @@ class Backend(ProviderImports, StoreSearch):
 
     async def reloaded(self, rows, record):
         """Copies of ``rows`` with the saved metadata of ``record`` and their current local files."""
-        rows = deepcopy(rows)
+        from ..rows import Row
+
         fresh = await self.provider_read(self.load_with_providers, record.source) if record else None
-        by_key = {track.key: track for track in fresh.active_tracks} if fresh else {}
-        for row in rows:
-            if row.track.key in by_key:
-                row.track = by_key[row.track.key]
-        local_ids = [row.track.local_id for row in rows if row.track.local_id and row.track.key not in by_key]
+        # Match the nth occurrence of each key against the original playlist,
+        # even if the request contains only a subset or the saved order changed.
+        updated = {}
+        if fresh:
+            positions = self.source_positions(record)
+            for track in fresh.active_tracks:
+                if stack := positions.get(track.key):
+                    updated[stack.pop()] = track
+        local_ids = [r.track.local_id for r in rows if r.track.local_id and r.position not in updated]
+        rows = [Row(r.position, t, []) if (t := updated.get(r.position)) and t.key == r.track.key
+                else deepcopy(r) for r in rows]
         local = await self.io(media_tracks, self.services.state.db, local_ids) if local_ids else {}
         for row in rows:
             if row.track.local_id:

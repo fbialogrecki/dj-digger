@@ -450,3 +450,17 @@ def test_refresh_during_load_cannot_replace_the_new_playlist(worker, monkeypatch
     assert worker.record.source == 'B'
     assert [row.track.key for row in worker.rows] == ['2']
     assert worker.events[-1][0] == 'view'
+
+
+def test_reload_keeps_duplicate_metadata_linked_to_source_positions(worker):
+    tracks = [Track('First', '', id=1), Track('New', '', id=2), Track('Last', '', id=1)]
+    record = CrateRecord('A', 'List', tracks, new_track_keys=['2'])
+    worker.services.state.db.save_crate(record.to_json())
+    run(worker, worker.action_load({'source': 'A'}))
+    run(worker, worker.refresh_rows())
+    assert [(r.position, r.track.title) for r in worker.rows] == [(1, 'New'), (0, 'First'), (2, 'Last')]
+    assert worker.rows[1].track is not worker.rows[2].track
+    record.tracks.insert(0, Track('Inserted', '', id=3))
+    worker.services.state.db.save_crate(record.to_json())
+    refreshed = run(worker, worker.reloaded(worker.rows[1:], worker.record))
+    assert [r.track.title for r in refreshed] == ['First', 'Last']

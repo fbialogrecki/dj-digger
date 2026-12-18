@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-18 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->5030<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->5032<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -62,59 +62,59 @@ text is never promoted into the map.
 | 3.6 | ↳ Store purchase assistance | 740–919 |
 | 3.7 | ↳ Local library, analysis and audio export | 920–1250 |
 | 3.8 | ↳ Qt Quick desktop | 1251–2059 |
-| 4 | System context and data flow | 2060–2108 |
+| 4 | System context and data flow | 2060–2110 |
 | 4.1 | ↳ Context diagram | 2062–2089 |
-| 4.2 | ↳ Collection-to-library flow | 2090–2108 |
-| 5 | Repository layout and component ownership | 2109–2215 |
-| 5.1 | ↳ Entry, orchestration, and models | 2111–2126 |
-| 5.2 | ↳ Network and external-system adapters | 2127–2166 |
-| 5.3 | ↳ Persistence, local media, and UI | 2167–2215 |
-| 6 | Runtime architecture and environments | 2216–2462 |
-| 6.1 | ↳ Runtime and dependencies | 2218–2246 |
-| 6.2 | ↳ Concurrency and lifecycle | 2247–2409 |
-| 6.3 | ↳ Local paths and environment variables | 2410–2462 |
-| 7 | Data model and persistence | 2463–2693 |
-| 7.1 | ↳ Domain objects and identity | 2465–2502 |
-| 7.2 | ↳ SQLite schema and invariants | 2503–2589 |
-| 7.3 | ↳ Crate persistence and deletion | 2590–2622 |
-| 7.4 | ↳ Configuration and credential stores | 2623–2693 |
-| 8 | Public interfaces and contracts | 2694–2862 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2696–2761 |
-| 8.2 | ↳ JSON and CSV summary input | 2762–2847 |
-| 8.3 | ↳ URL-opening contract | 2848–2862 |
-| 9 | Authentication and authorization | 2863–2956 |
-| 9.1 | ↳ SoundCloud authentication | 2865–2908 |
-| 9.2 | ↳ Gate action consent | 2909–2939 |
-| 9.3 | ↳ YouTube desktop authorization | 2940–2956 |
-| 10 | External integrations | 2957–4090 |
-| 10.1 | ↳ SoundCloud API and media | 2959–3082 |
-| 10.2 | ↳ Link hubs and download gates | 3083–3301 |
-| 10.2 · block | ↳ ↳ Hypeddit | 3097–3216 |
-| 10.2 · block | ↳ ↳ ToneDen | 3218–3282 |
-| 10.2 · block | ↳ ↳ Other resolvers | 3284–3293 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 3295–3301 |
-| 10.3 | ↳ Browsers and clipboard | 3302–3939 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3940–4045 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 4046–4090 |
-| 11 | Security requirements and threat model | 4091–4371 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4093–4111 |
-| 11.2 | ↳ Secret and personal-data handling | 4112–4130 |
-| 11.3 | ↳ File and mutation safety | 4131–4158 |
-| 11.4 | ↳ Browser-extension trust boundary | 4159–4371 |
-| 12 | Privacy, lifecycle, and retention | 4372–4527 |
-| 12.1 | ↳ Data stored locally | 4374–4433 |
-| 12.2 | ↳ Data sent to third parties | 4434–4496 |
-| 12.3 | ↳ User-controlled deletion | 4497–4527 |
-| 13 | Failure behavior and current limitations | 4528–4722 |
-| 13.1 | ↳ Error isolation and reporting | 4530–4557 |
-| 13.2 | ↳ Confirmed limitations | 4558–4722 |
-| 14 | Verification, CI, and release | 4723–4979 |
-| 14.1 | ↳ Offline and live test suites | 4725–4819 |
-| 14.2 | ↳ Continuous integration and publishing | 4820–4962 |
-| 14.3 | ↳ Specification-map verification | 4963–4979 |
-| 15 | References | 4980–5030 |
-| 15.1 | ↳ Primary implementation evidence | 4982–5012 |
-| 15.2 | ↳ User and historical documentation | 5013–5030 |
+| 4.2 | ↳ Collection-to-library flow | 2090–2110 |
+| 5 | Repository layout and component ownership | 2111–2217 |
+| 5.1 | ↳ Entry, orchestration, and models | 2113–2128 |
+| 5.2 | ↳ Network and external-system adapters | 2129–2168 |
+| 5.3 | ↳ Persistence, local media, and UI | 2169–2217 |
+| 6 | Runtime architecture and environments | 2218–2464 |
+| 6.1 | ↳ Runtime and dependencies | 2220–2248 |
+| 6.2 | ↳ Concurrency and lifecycle | 2249–2411 |
+| 6.3 | ↳ Local paths and environment variables | 2412–2464 |
+| 7 | Data model and persistence | 2465–2695 |
+| 7.1 | ↳ Domain objects and identity | 2467–2504 |
+| 7.2 | ↳ SQLite schema and invariants | 2505–2591 |
+| 7.3 | ↳ Crate persistence and deletion | 2592–2624 |
+| 7.4 | ↳ Configuration and credential stores | 2625–2695 |
+| 8 | Public interfaces and contracts | 2696–2864 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2698–2763 |
+| 8.2 | ↳ JSON and CSV summary input | 2764–2849 |
+| 8.3 | ↳ URL-opening contract | 2850–2864 |
+| 9 | Authentication and authorization | 2865–2958 |
+| 9.1 | ↳ SoundCloud authentication | 2867–2910 |
+| 9.2 | ↳ Gate action consent | 2911–2941 |
+| 9.3 | ↳ YouTube desktop authorization | 2942–2958 |
+| 10 | External integrations | 2959–4092 |
+| 10.1 | ↳ SoundCloud API and media | 2961–3084 |
+| 10.2 | ↳ Link hubs and download gates | 3085–3303 |
+| 10.2 · block | ↳ ↳ Hypeddit | 3099–3218 |
+| 10.2 · block | ↳ ↳ ToneDen | 3220–3284 |
+| 10.2 · block | ↳ ↳ Other resolvers | 3286–3295 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 3297–3303 |
+| 10.3 | ↳ Browsers and clipboard | 3304–3941 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3942–4047 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 4048–4092 |
+| 11 | Security requirements and threat model | 4093–4373 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4095–4113 |
+| 11.2 | ↳ Secret and personal-data handling | 4114–4132 |
+| 11.3 | ↳ File and mutation safety | 4133–4160 |
+| 11.4 | ↳ Browser-extension trust boundary | 4161–4373 |
+| 12 | Privacy, lifecycle, and retention | 4374–4529 |
+| 12.1 | ↳ Data stored locally | 4376–4435 |
+| 12.2 | ↳ Data sent to third parties | 4436–4498 |
+| 12.3 | ↳ User-controlled deletion | 4499–4529 |
+| 13 | Failure behavior and current limitations | 4530–4724 |
+| 13.1 | ↳ Error isolation and reporting | 4532–4559 |
+| 13.2 | ↳ Confirmed limitations | 4560–4724 |
+| 14 | Verification, CI, and release | 4725–4981 |
+| 14.1 | ↳ Offline and live test suites | 4727–4821 |
+| 14.2 | ↳ Continuous integration and publishing | 4822–4964 |
+| 14.3 | ↳ Specification-map verification | 4965–4981 |
+| 15 | References | 4982–5032 |
+| 15.1 | ↳ Primary implementation evidence | 4984–5014 |
+| 15.2 | ↳ User and historical documentation | 5015–5032 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -2099,7 +2099,9 @@ kept in memory under the retention rules in §10.5.
 `Backend.publish()` applies stored product decisions and builds one row per
 active occurrence in source order. Each row carries that occurrence's position,
 track and categorized links. Duplicate keys can therefore have separate queue
-positions while sharing status within a playlist. Opening a flat link
+positions while sharing status within a playlist. Reloading metadata retains
+the original occurrence order within each key, including distinct
+metadata for repeated keys. Opening a flat link
 summary groups records by `Track.key` into one row per key. Rendering and
 filters use committed state without per-row SQLite queries. Stream URLs are
 resolved for playback separately from saved playlist data.
