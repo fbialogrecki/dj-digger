@@ -423,22 +423,49 @@ def pcm_summary(path: Path, *, rate=None, cancel=None):
     return hashed.hexdigest(), samples, peak
 
 
+def _discard_unpublished(path, folder_identity, verified, checksum, *, original=None):
+    """Only before a checkpoint, with proof from this invocation."""
+    _check_folder(path.parent, folder_identity)
+    if verified and _single_file(path) == verified and digest(path) == checksum:
+        _check_folder(path.parent, folder_identity)
+        if original and (any(entry != path for entry in path.parent.iterdir())
+                         or json.dumps(_single_file(Path(original.source))) != original.signature):
+            return
+        if _single_file(path) == verified:
+            path.unlink()
+
+
 def _prepare_copy(item, source, target, cancel):
     # Exclusive creation; never overwrite an unrelated destination.
-    with source.open('rb') as original, target.open('xb') as output:
-        hashed = hashlib.sha256()
-        while block := original.read(1024 * 1024):
-            check_cancelled(cancel)
-            hashed.update(block)
-            output.write(block)
-        output.flush()
-        os.fsync(output.fileno())
-    if hashed.hexdigest() != item.sha256 or digest(target, cancel) != item.sha256:
-        raise MediaError('Copy verification failed')
-    pcm_summary(target, cancel=cancel)  # full decode, including copied files
-    if signature(source) != item.signature:
-        raise MediaError('Source changed during copy')
-    return {'skipped_metadata': [], 'resampler': None}
+    folder = _directory(target.parent)
+    created = None
+    hashed = hashlib.sha256()
+    try:
+        with source.open('rb') as original, target.open('xb') as output:
+            created = os.fstat(output.fileno())
+            while block := original.read(1024 * 1024):
+                check_cancelled(cancel)
+                output.write(block)
+                hashed.update(block)
+            output.flush()
+            os.fsync(output.fileno())
+        verified = _single_file(target)
+        if (not verified or verified[:2] != (created.st_dev, created.st_ino)
+                or hashed.hexdigest() != item.sha256 or digest(target, cancel) != item.sha256):
+            raise MediaError('Copy verification failed')
+        pcm_summary(target, cancel=cancel)  # full decode, including copied files
+        if signature(source) != item.signature or _single_file(target) != verified:
+            raise MediaError('Source changed during copy')
+        return {'skipped_metadata': [], 'resampler': None, '_verified': verified}
+    except (Cancelled, OSError):
+        if created:
+            try:
+                partial = _single_file(target)
+                if partial and partial[:2] == (created.st_dev, created.st_ino):
+                    _discard_unpublished(target, folder, partial, hashed.hexdigest())
+            except (OSError, MediaError):
+                pass  # Leave uncertain files intact and report the original error.
+        raise
 
 
 def prepare(item: Item, profile: Profile, target: Path, *, cancel=None) -> dict:
@@ -472,13 +499,18 @@ def prepare(item: Item, profile: Profile, target: Path, *, cancel=None) -> dict:
     cover = metadata.get('artwork', [])
     cover_args = (['-map', f'0:{cover[0]["index"]}', '-c:v', 'copy', '-disposition:v', 'attached_pic']
                   if profile.format == 'flac' and len(cover) == 1 and cover[0]['codec'] in ('mjpeg', 'png') else [])
+    working = _directory(target.parent)
+    encoded_state = None
     try:
         run([binary('ffmpeg'), '-v', 'error', '-xerror', '-nostdin', '-n', *input_args(source),
              '-map', '0:a:0', *cover_args, '-map_metadata', '-1', *tag_args, '-af', resampler, '-c:a', codec,
              *encoder_args, '-f', profile.format,
              *(['-rf64', 'never'] if profile.format == 'wav' else []), str(encoded)], cancel=cancel,
             timeout=max(300, metadata['duration'] * 5))
+        _check_folder(target.parent, working)
+        encoded_state = _single_file(encoded)
         skipped = wav.canonicalise(encoded, target) if profile.format == 'wav' else []
+        converted = _single_file(target)
         if target.stat().st_size > 0xffffffff:
             raise MediaError('File exceeds FAT32 file size limit')
         result = probe(target, cancel)
@@ -492,6 +524,8 @@ def prepare(item: Item, profile: Profile, target: Path, *, cancel=None) -> dict:
             raise MediaError('Converted audio length verification failed')
         if not mp3 and not quantize and (old_hash != new_hash or old_samples != new_samples):
             raise MediaError('Lossless conversion changed audio samples')
+        if not converted or _single_file(target) != converted:
+            raise MediaError('Staged file changed; preserved for inspection')
         with target.open('r+b') as stream:
             os.fsync(stream.fileno())
         os.chmod(target, stat.S_IMODE(source.stat().st_mode))
@@ -500,10 +534,15 @@ def prepare(item: Item, profile: Profile, target: Path, *, cancel=None) -> dict:
         omitted = [key for key in metadata.get('tags', {}) if key not in result.get('tags', {})]
         if cover and not cover_args:
             omitted.append('artwork')
-        return {'skipped_metadata': sorted(set(skipped + omitted)), 'resampler': resampler}
+        verified = _single_file(target)
+        if not verified or verified[:4] != converted[:4]:
+            raise MediaError('Staged file changed; preserved for inspection')
+        return {'skipped_metadata': sorted(set(skipped + omitted)), 'resampler': resampler, '_verified': verified}
     finally:
-        if encoded != target:
-            encoded.unlink(missing_ok=True)
+        if encoded != target and encoded_state:
+            _check_folder(target.parent, working)
+            if _single_file(encoded) == encoded_state:
+                encoded.unlink()
 
 
 def _save_report(path: Path, report):
@@ -793,6 +832,7 @@ def _export_item(plan: ExportPlan, db, index, item: Item, report, completed, can
     working_directory = None
     working_identity = None
     commit_started = False
+    verified = None
     try:
         check_cancelled(cancel)
         if item.action == 'exception':
@@ -835,11 +875,15 @@ def _export_item(plan: ExportPlan, db, index, item: Item, report, completed, can
         temporary = working_directory / target.name
         if plan.mode == 'replace':
             record = db.register_media(str(Path(item.source).resolve()), item.signature)
-            db.record_media_operation(operation_id, dict(stage='preparing', source=item.source, target=item.destination,
+            preparing = dict(stage='preparing', source=item.source, target=item.destination,
                 result=str(temporary), original=str(Path(item.source).with_name(f'.{Path(item.source).name}.{operation_id}.original')),
-                media_id=record['id'], old_hash=item.sha256, new_hash='', folder_identity=identity, working_identity=working_identity))
+                media_id=record['id'], old_hash=item.sha256, new_hash='', folder_identity=identity, working_identity=working_identity)
+            db.record_media_operation(operation_id, preparing)
         details = prepare(item, plan.profile, temporary, cancel=cancel)
+        verified = details.pop('_verified', None) or _single_file(temporary)
         check_cancelled(cancel)
+        if not verified or _single_file(temporary) != verified:
+            raise MediaError('Staged file changed; preserved for inspection')
         if plan.mode == 'replace':
             _check_folder(working_directory, working_identity)
             commit_started = True
@@ -851,15 +895,15 @@ def _export_item(plan: ExportPlan, db, index, item: Item, report, completed, can
             if os.path.lexists(target):
                 raise MediaError('Destination already exists')
             parent = db.register_media(str(Path(item.source).resolve()), item.signature)
-            prepared = _single_file(temporary)
             checksum = item.sha256 if item.action == 'copy' else digest(temporary, cancel)
-            if not prepared or prepared != _single_file(temporary):
+            if verified != _single_file(temporary):
                 raise MediaError('Staged file changed; preserved for inspection')
             result = dict(source=item.source, status='prepared', sha256=checksum,
-                          working_identity=working_identity, result_signature=prepared,
+                          working_identity=working_identity, result_signature=verified,
                           parent_id=parent['id'], temporary=str(temporary), **details)
             db.record_copy_result(plan.id, result)
             completed[item.source] = result
+            commit_started = True
             check_cancelled(cancel)
             published = _published_copy(plan, db, item, result, cancel, identity)
             if published is None:
@@ -869,6 +913,14 @@ def _export_item(plan: ExportPlan, db, index, item: Item, report, completed, can
         report['results'].append({'source': item.source, 'status': 'complete', 'sha256': digest(target), **details})
     except Cancelled:
         report['status'] = 'cancelled'
+        if working_identity and not commit_started:
+            _check_folder(working_directory, working_identity)
+            if verified and _single_file(temporary) == verified:
+                checksum = item.sha256 if item.action == 'copy' else digest(temporary)
+                _discard_unpublished(temporary, working_identity, verified, checksum,
+                                   original=item if plan.mode == 'replace' else None)
+            if plan.mode == 'replace' and not any(working_directory.iterdir()):
+                _complete_replacement(db, operation_id, preparing)
         return False
     except Exception as exc:
         failure = {'source': item.source, 'status': 'failed', 'error': str(exc)}

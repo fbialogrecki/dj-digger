@@ -1384,3 +1384,72 @@ def test_copy_checkpoints_protect_foreign_entries(tmp_path, db, monkeypatch, cas
         assert first['status'] == 'partial'
         assert db.media_operations(unfinished=True) and not target.exists() and not target.is_symlink()
         assert Path(row['temporary']).exists()
+
+
+@pytest.mark.parametrize('mode', ['copy', 'replace'])
+@pytest.mark.parametrize('when', ['before', 'after', 'swap', 'extra'])
+def test_cancel_before_prepared_keeps_original_and_foreign_files(tmp_path, db, monkeypatch, mode, when):
+    from threading import Event
+
+    from dj_digger import export
+
+    source = audio(tmp_path)
+    plan = plan_export([source], tmp_path / 'out', mode=mode)
+    item, = plan.items
+    stop = Event()
+    original = export.prepare
+    paths = []
+
+    def interrupted(item, profile, target, *, cancel):
+        paths.append(target)
+        if when == 'before':
+            stop.set()
+        result = original(item, profile, target, cancel=cancel)
+        if when == 'swap':
+            target.rename(tmp_path / 'kept.wav')
+            target.write_bytes(b'other')
+        if when == 'extra':
+            (target.parent / 'extra').write_bytes(b'other')
+        stop.set()
+        return result
+
+    monkeypatch.setattr(export, 'prepare', interrupted)
+    report = execute(plan, db, cancel=stop)
+    assert report['status'] == 'cancelled'
+    assert signature(source) == item.signature
+    path, = paths
+    if when == 'swap':
+        assert path.read_bytes() == b'other'
+    elif when == 'extra':
+        assert (path.parent / 'extra').read_bytes() == b'other'
+        if mode == 'replace':
+            assert path.is_file() and db.media_operations(unfinished=True)
+    else:
+        assert not path.parent.exists()
+        if mode == 'replace':
+            assert not db.media_operations(unfinished=True)
+            assert recover(db) == []
+    if mode == 'copy':
+        assert not Path(item.destination).exists()
+
+
+def test_cancel_partial_copy_keeps_neighbour(tmp_path, db, monkeypatch):
+    from threading import Event
+
+    from dj_digger import export
+
+    source = audio(tmp_path, 'track.wav', 'pcm_s16le', 44100)
+    plan = plan_export([source], tmp_path / 'out')
+    stop = Event()
+    prepare_copy = export._prepare_copy
+
+    def stop_after_create(item, source, target, cancel):
+        (target.parent / 'extra').write_bytes(b'other')
+        stop.set()
+        return prepare_copy(item, source, target, cancel)
+
+    monkeypatch.setattr(export, '_prepare_copy', stop_after_create)
+    assert execute(plan, db, cancel=stop)['status'] == 'cancelled'
+    folder, = Path(plan.folder).glob('.dj-digger-*')
+    assert list(folder.iterdir()) == [folder / 'extra']
+    assert (folder / 'extra').read_bytes() == b'other'
