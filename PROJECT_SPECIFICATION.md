@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-18 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->4896<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->4899<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -69,52 +69,52 @@ text is never promoted into the map.
 | 5.1 | ↳ Entry, orchestration, and models | 2073–2088 |
 | 5.2 | ↳ Network and external-system adapters | 2089–2128 |
 | 5.3 | ↳ Persistence, local media, and UI | 2129–2177 |
-| 6 | Runtime architecture and environments | 2178–2417 |
+| 6 | Runtime architecture and environments | 2178–2420 |
 | 6.1 | ↳ Runtime and dependencies | 2180–2208 |
-| 6.2 | ↳ Concurrency and lifecycle | 2209–2364 |
-| 6.3 | ↳ Local paths and environment variables | 2365–2417 |
-| 7 | Data model and persistence | 2418–2648 |
-| 7.1 | ↳ Domain objects and identity | 2420–2457 |
-| 7.2 | ↳ SQLite schema and invariants | 2458–2544 |
-| 7.3 | ↳ Crate persistence and deletion | 2545–2577 |
-| 7.4 | ↳ Configuration and credential stores | 2578–2648 |
-| 8 | Public interfaces and contracts | 2649–2817 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2651–2716 |
-| 8.2 | ↳ JSON and CSV summary input | 2717–2802 |
-| 8.3 | ↳ URL-opening contract | 2803–2817 |
-| 9 | Authentication and authorization | 2818–2911 |
-| 9.1 | ↳ SoundCloud authentication | 2820–2863 |
-| 9.2 | ↳ Gate action consent | 2864–2894 |
-| 9.3 | ↳ YouTube desktop authorization | 2895–2911 |
-| 10 | External integrations | 2912–3969 |
-| 10.1 | ↳ SoundCloud API and media | 2914–3033 |
-| 10.2 | ↳ Link hubs and download gates | 3034–3246 |
-| 10.2 · block | ↳ ↳ Hypeddit | 3048–3161 |
-| 10.2 · block | ↳ ↳ ToneDen | 3163–3227 |
-| 10.2 · block | ↳ ↳ Other resolvers | 3229–3238 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 3240–3246 |
-| 10.3 | ↳ Browsers and clipboard | 3247–3822 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3823–3924 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 3925–3969 |
-| 11 | Security requirements and threat model | 3970–4250 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3972–3990 |
-| 11.2 | ↳ Secret and personal-data handling | 3991–4009 |
-| 11.3 | ↳ File and mutation safety | 4010–4037 |
-| 11.4 | ↳ Browser-extension trust boundary | 4038–4250 |
-| 12 | Privacy, lifecycle, and retention | 4251–4402 |
-| 12.1 | ↳ Data stored locally | 4253–4312 |
-| 12.2 | ↳ Data sent to third parties | 4313–4375 |
-| 12.3 | ↳ User-controlled deletion | 4376–4402 |
-| 13 | Failure behavior and current limitations | 4403–4597 |
-| 13.1 | ↳ Error isolation and reporting | 4405–4432 |
-| 13.2 | ↳ Confirmed limitations | 4433–4597 |
-| 14 | Verification, CI, and release | 4598–4845 |
-| 14.1 | ↳ Offline and live test suites | 4600–4685 |
-| 14.2 | ↳ Continuous integration and publishing | 4686–4828 |
-| 14.3 | ↳ Specification-map verification | 4829–4845 |
-| 15 | References | 4846–4896 |
-| 15.1 | ↳ Primary implementation evidence | 4848–4878 |
-| 15.2 | ↳ User and historical documentation | 4879–4896 |
+| 6.2 | ↳ Concurrency and lifecycle | 2209–2367 |
+| 6.3 | ↳ Local paths and environment variables | 2368–2420 |
+| 7 | Data model and persistence | 2421–2651 |
+| 7.1 | ↳ Domain objects and identity | 2423–2460 |
+| 7.2 | ↳ SQLite schema and invariants | 2461–2547 |
+| 7.3 | ↳ Crate persistence and deletion | 2548–2580 |
+| 7.4 | ↳ Configuration and credential stores | 2581–2651 |
+| 8 | Public interfaces and contracts | 2652–2820 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2654–2719 |
+| 8.2 | ↳ JSON and CSV summary input | 2720–2805 |
+| 8.3 | ↳ URL-opening contract | 2806–2820 |
+| 9 | Authentication and authorization | 2821–2914 |
+| 9.1 | ↳ SoundCloud authentication | 2823–2866 |
+| 9.2 | ↳ Gate action consent | 2867–2897 |
+| 9.3 | ↳ YouTube desktop authorization | 2898–2914 |
+| 10 | External integrations | 2915–3972 |
+| 10.1 | ↳ SoundCloud API and media | 2917–3036 |
+| 10.2 | ↳ Link hubs and download gates | 3037–3249 |
+| 10.2 · block | ↳ ↳ Hypeddit | 3051–3164 |
+| 10.2 · block | ↳ ↳ ToneDen | 3166–3230 |
+| 10.2 · block | ↳ ↳ Other resolvers | 3232–3241 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 3243–3249 |
+| 10.3 | ↳ Browsers and clipboard | 3250–3825 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3826–3927 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 3928–3972 |
+| 11 | Security requirements and threat model | 3973–4253 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3975–3993 |
+| 11.2 | ↳ Secret and personal-data handling | 3994–4012 |
+| 11.3 | ↳ File and mutation safety | 4013–4040 |
+| 11.4 | ↳ Browser-extension trust boundary | 4041–4253 |
+| 12 | Privacy, lifecycle, and retention | 4254–4405 |
+| 12.1 | ↳ Data stored locally | 4256–4315 |
+| 12.2 | ↳ Data sent to third parties | 4316–4378 |
+| 12.3 | ↳ User-controlled deletion | 4379–4405 |
+| 13 | Failure behavior and current limitations | 4406–4600 |
+| 13.1 | ↳ Error isolation and reporting | 4408–4435 |
+| 13.2 | ↳ Confirmed limitations | 4436–4600 |
+| 14 | Verification, CI, and release | 4601–4848 |
+| 14.1 | ↳ Offline and live test suites | 4603–4688 |
+| 14.2 | ↳ Continuous integration and publishing | 4689–4831 |
+| 14.3 | ↳ Specification-map verification | 4832–4848 |
+| 15 | References | 4849–4899 |
+| 15.1 | ↳ Primary implementation evidence | 4851–4881 |
+| 15.2 | ↳ User and historical documentation | 4882–4899 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -1678,7 +1678,7 @@ selected rows pair their foreground with the selected background in both themes.
 Playlist and pinned-folder selection explicitly pair the accent background
 with selection text in both themes. At the 760×520 minimum window size, sidebar width is constrained to leave room for transport controls, volume is flexible, and the selection bar keeps to one icon-only row. The track table retains horizontal
 scrolling for columns that do not fit.
-Window dimensions, column widths, hidden columns, column order, sidebar width, split ratio, visibility and folded sections (`sidebarCollapsed`), language, theme, colour pair (`colors`), key notation, the animation switch, the table sort (`sortColumn`, `sortReverse`), row density (`compactRows`), preview start (`previewStart`), vinyl artwork (`vinyl`) and the recent playlists and folders (`recent`: kind and target only) persist privately in `config_dir()/gui.json`; unknown keys (including the removed pulse timing) are dropped when saving and values are validated when loading. The playback level is a shared `volume` field in the
+Window dimensions, column widths, hidden columns, column order, sidebar width, split ratio, visibility and folded sections (`sidebarCollapsed`), language, theme, colour pair (`colors`), key notation, the animation switch, the table sort (`sortColumn`, `sortReverse`), row density (`compactRows`), preview start (`previewStart`), vinyl artwork (`vinyl`) and the recent playlists and folders (`recent`: kind and target only) persist privately in `config_dir()/gui.json`. Unknown keys (including the removed pulse timing) are dropped when saving. A background thread reads the file and checks every known key before any value reaches Qt. A value of the wrong type, a non-finite number or a number outside its range drops only its own key. A missing, malformed or deeply nested file counts as no saved presentation, and whole-number columns saved as `4.0` by earlier versions still restore. When the values arrive after the window has opened with the defaults, the window applies them once unless it is already closing. Shutdown writes the file only after the stored values reached the window, so an early close or an unreadable file leaves it untouched. A window fitted to a smaller screen saves the stored size until it is resized, and the sidebar width is saved as chosen while the sidebar is hidden or narrowed by a small window. The playback level is a shared `volume` field in the
 common configuration: the runtime applies it when the player is created and
 saves it on shutdown, so the desktop starts at the level last set. Existing data, credentials and configuration paths stay
 unchanged on every platform.
@@ -2255,6 +2255,9 @@ version output, finishes before lock acquisition. The desktop runtime-test entry
 OS lock for segment selection, ordinary writes and retention, even when sessions
 use different data directories. Open segments are protected from pruning until
 their writers close them or exit.
+
+Desktop startup starts reading `gui.json` on a daemon thread before it imports Qt. The checked
+values reach the window through the bridge's queued event signal, and the Qt thread never opens the file.
 
 `OperationCoordinator` admits one main operation, one background scan
 and one independent saved-playlist refresh, with no task queue or scheduler. Main operations include manual playlist

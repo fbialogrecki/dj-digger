@@ -112,6 +112,8 @@ def test_reveal_opens_the_data_and_log_folders(app, monkeypatch, tmp_path):
     bridge.revealFolder('data')
     bridge.revealFolder('logs')
     assert opened == [data_dir(), tmp_path / 'logs']
+    bridge._stored_settings.result(5)
+    bridge.settings()
     bridge.saveSettings({'recent': [{'kind': 'folder', 'target': '/music'}], 'token': 'x'})
     assert bridge._settings == {'recent': [{'kind': 'folder', 'target': '/music'}]}
 

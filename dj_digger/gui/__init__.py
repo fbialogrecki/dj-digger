@@ -1,11 +1,77 @@
 """Optional desktop entry point. Importing this module does not import Qt."""
 
+import json
 import logging
+import threading
 import time
+from concurrent.futures import Future
 from contextlib import contextmanager
 from uuid import uuid4
 
 LOGGER = logging.getLogger(__name__)
+
+
+def _number(low, high):
+    # Python counts bool as int. Out-of-range and non-finite numbers never reach Qt's integer conversion.
+    return lambda v: v if type(v) in (int, float) and low <= v <= high else None
+
+
+def _text(v):
+    return v if type(v) is str and len(v) <= 4096 else None
+
+
+def _flag(v):
+    return v if type(v) is bool else None
+
+
+def _columns(v):
+    # The window has always saved hidden columns as floats such as 4.0, so whole numbers of either type count.
+    return v if type(v) is list and len(v) <= 64 and all(_number(0, 63)(i) is not None and i % 1 == 0 for i in v) else None
+
+
+_SIZE = _number(0, 100_000)
+# Every key gui.json may hold and the check its stored value must pass. Other keys stay out of the window.
+PRESENTATION = dict(
+    width=_SIZE, height=_SIZE, sidebarWidth=_SIZE, sidebarSplit=_number(0, 1), sortColumn=_number(-1, 63),
+    language=_text, theme=_text, keyNotation=_text, colors=_text, previewStart=_text,
+    sidebarVisible=_flag, sortReverse=_flag, compactRows=_flag, animations=_flag, vinyl=_flag,
+    hiddenColumns=_columns, columnOrder=_columns,
+    sidebarCollapsed=lambda v: v if type(v) is list and len(v) <= 8 and all(_text(s) is not None for s in v) else None,
+    columnWidthOverrides=lambda v: {k: w for k, w in v.items() if k.isdecimal() and len(k) <= 2 and _SIZE(w) is not None}
+    if type(v) is dict and len(v) <= 64 else None,
+    recent=lambda v: [dict(kind=r['kind'], target=r['target']) for r in v if type(r) is dict
+                      and _text(r.get('kind')) is not None and _text(r.get('target')) is not None]
+    if type(v) is list and len(v) <= 64 else None,
+)
+
+
+def presentation(value):
+    """The known gui.json keys whose values pass their checks. A bad value drops only its own key."""
+    if type(value) is not dict:
+        return {}
+    checked = {key: check(value[key]) for key, check in PRESENTATION.items() if key in value}
+    return {key: v for key, v in checked.items() if v is not None}
+
+
+def read_presentation(path):
+    """Checked gui.json values. Missing or malformed gives {}, and unreadable gives None so shutdown leaves the file alone."""
+    try:
+        return presentation(json.loads(path.read_text(encoding='utf-8')))
+    except FileNotFoundError:
+        return {}
+    except OSError:
+        return None
+    except Exception:  # malformed, undecodable or absurdly nested JSON is no saved presentation
+        return {}
+
+
+def load_presentation():
+    """Reads gui.json on its own thread and returns a future holding read_presentation's result."""
+    from ..paths import config_dir
+
+    path, future = config_dir() / 'gui.json', Future()
+    threading.Thread(target=lambda: future.set_result(read_presentation(path)), name='gui-settings', daemon=True).start()
+    return future
 
 
 @contextmanager
@@ -77,6 +143,7 @@ def main():
     engine = bridge = install_guard = None
     try:
         configure_logging(saved_log_level())
+        settings = load_presentation()  # read while Qt imports, delivered to the window when it is in
         try:
             with desktop_startup('window'):
                 from PySide6.QtCore import QLocale, QTimer, QUrl
@@ -101,7 +168,7 @@ def main():
                 bridge = Bridge(engine, backend_factory=partial(Backend, connect_browser=interactive,
                                                                  check_updates=interactive, refresh_playlists=interactive,
                                                                  watch_volumes=interactive),
-                                watch_native=interactive)
+                                watch_native=interactive, settings=settings)
                 engine.rootContext().setContextProperty('desktop', bridge)
                 language = QLocale.system().name()[:2]
                 engine.rootContext().setContextProperty('systemLanguage', language if language in LANGUAGES else 'en')

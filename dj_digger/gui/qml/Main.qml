@@ -625,10 +625,26 @@ ApplicationWindow {
         return lines.join("\n")
     }
 
+    // gui.json is read off the Qt thread. A window that opens first shows the defaults and takes the saved
+    // values once they arrive, unless it is already closing. Shutdown saves only after they were applied.
+    property bool settingsApplied: false
+    // The stored window size and the size this screen allowed, so a smaller screen does not shrink what is saved.
+    property var storedSize: [0, 0, 0, 0]
+    Connections {
+        target: desktop
+        function onSettingsLoaded() { if (!root.settingsApplied && !root.shuttingDown) root.applySettings() }
+    }
     Component.onCompleted: {
-        let s = desktop.settings()
+        applySettings()
+        table.forceActiveFocus()
+    }
+    function applySettings() {
+        let stored = desktop.settings()
+        settingsApplied = !!stored
+        let s = stored || {}
         width = Math.min(Screen.width, Math.max(760, Number(s.width) || 1200))
         height = Math.min(Screen.height, Math.max(520, Number(s.height) || 800))
+        storedSize = [Number(s.width) || 0, Number(s.height) || 0, width, height]
         languageCode = ["en", "de", "es", "fr", "it", "pl", "ru"].indexOf(s.language) >= 0 ? s.language : systemLanguage
         themeChoice = ["system", "light", "dark", "contrast"].indexOf(s.theme) >= 0 ? s.theme : "system"
         // Lists arrive as Qt sequences, which Array.isArray rejects; copied, they restore at last.
@@ -650,10 +666,11 @@ ApplicationWindow {
         }
         if (Number.isInteger(s.sortColumn)) desktop.model.setSort(s.sortColumn, s.sortReverse === true)
         if (s.compactRows === true) compactRows = true
-        sidebarWidth = Math.max(160, Math.min(400, Number(s.sidebarWidth) || 220))
+        // The sidebar keeps the chosen width and the split view fits it to the window it is shown in.
+        sidebarWidth = Math.max(160, Number(s.sidebarWidth) || 220); sidebar.SplitView.preferredWidth = sidebarWidth
         if (typeof s.sidebarSplit === "number" && s.sidebarSplit > 0 && s.sidebarSplit < 1) sidebarSplit = s.sidebarSplit
         if (s.sidebarVisible === false) sidebarVisible = false
-        if (Array.isArray(s.sidebarCollapsed)) sidebarCollapsed = s.sidebarCollapsed.filter(v => v === "playlists" || v === "folders")
+        if (list(s.sidebarCollapsed)) sidebarCollapsed = list(s.sidebarCollapsed).filter(v => v === "playlists" || v === "folders")
         if (s.animations === false) animations = false
         keyNotation = s.keyNotation === "classic" ? "classic" : "camelot"
         if (typeof s.colors === "string" && colorPairs.hasOwnProperty(s.colors)) colorPair = s.colors
@@ -664,7 +681,6 @@ ApplicationWindow {
         vinylArtwork = s.vinyl !== false
         desktop.browserLook(pairColors, dark)
         desktop.language(languageCode)
-        table.forceActiveFocus()
     }
     onClosing: function(event) {
         event.accepted = false
@@ -676,7 +692,11 @@ ApplicationWindow {
                 let width = table.explicitColumnWidth(columnOrder.indexOf(i))
                 if (width > 0) overrides[i] = width
             }
-            desktop.saveSettings({sidebarWidth: sidebar.width, sidebarSplit: sidebarSplit, sidebarVisible: sidebarVisible, sidebarCollapsed: sidebarCollapsed, width: width, height: height, language: languageCode,
+            // A hidden or squeezed sidebar keeps its chosen width. A window fitted to a smaller screen keeps the stored size.
+            let kept = (now, stored, fitted) => now === fitted && stored > now ? stored : now
+            desktop.saveSettings({sidebarWidth: sidebar.SplitView.preferredWidth, sidebarSplit: sidebarSplit, sidebarVisible: sidebarVisible,
+                                  sidebarCollapsed: sidebarCollapsed, width: kept(width, storedSize[0], storedSize[2]),
+                                  height: kept(height, storedSize[1], storedSize[3]), language: languageCode,
                                   theme: themeChoice, columnWidthOverrides: overrides, hiddenColumns: hiddenColumns, columnOrder: columnOrder,
                                   keyNotation: keyNotation, animations: animations, colors: colorPair, recent: recent,
                                   sortColumn: desktop.model.sortColumn, sortReverse: desktop.model.sortReverse, compactRows: compactRows,

@@ -29,7 +29,8 @@ from dj_digger.state import TrackState
 def app():
     from PySide6.QtGui import QFontDatabase
     from PySide6.QtQuickControls2 import QQuickStyle
-    QQuickStyle.setStyle('Basic')
+    if QQuickStyle.name() != 'Basic':  # set once, before any module loads QML into the shared application
+        QQuickStyle.setStyle('Basic')
     application = QGuiApplication.instance() or QGuiApplication([])
     if sys.platform == 'win32' and application.platformName() == 'offscreen' and not QFontDatabase.families():
         # Without a font the offscreen plugin measures every glyph as a full-width square.
@@ -1443,6 +1444,8 @@ def test_presentation_settings_keep_only_known_keys(app, tmp_path):
         'keyNotation': 'classic', 'animations': False, 'theme': 'dark', 'colors': 'green-yellow',
         'previewStart': '30', 'vinyl': False, 'sortColumn': 4, 'sortReverse': True, 'compactRows': True,
     }
+    bridge._stored_settings.result(5)
+    assert bridge.settings() == {}  # saving waits for the stored values to reach the window
     bridge.saveSettings(dict(settings, pulseOffset=140, token='secret', other=1))
     assert bridge._settings == settings
 
