@@ -202,12 +202,10 @@ def _drive_gate_steps(
     status: StatusCallback | None,
     *,
     social: bool,
-    email: str | None,
-    name: str | None,
     attended: bool,
     on_write: Callable[[], None],
-    check_page: Callable[[], None],
-    config=None,
+    guard: Callable[..., None],
+    config,
     turn: "_DownloadTurn | None" = None,
     key: str = "",
 ) -> Generator[None, None, bool]:
@@ -222,13 +220,6 @@ def _drive_gate_steps(
     says who wants the person. False means the page did not look like a gate
     this knows: the caller then just watches for a download, as it always has.
     """
-
-    def guard(*, profile=False):
-        check_page()
-        if is_cancelled(cancel):
-            raise GateManualActionRequired(CANCELLED)
-        if config is not None:
-            check_gate_action(config, social=True, profile=profile)
 
     if not social:
         return False
@@ -248,11 +239,9 @@ def _drive_gate_steps(
         guard()
         kind = slide.kind
         if kind == DIRECT_STEP:
-            if not (yield from _click_gate_download(
+            return (yield from _click_gate_download(
                 page, turn=turn, key=key, cancel=cancel, guard=guard, on_write=on_write,
-            )):
-                raise _NeedsPerson("the gate's download button is not where it was")
-            return True
+            ))
         if kind in GATE_CONNECT_STEPS:
             if getattr(context, "offscreen", False) and kind != "sp":
                 # a provider login is a popup window; offscreen, only Spotify's opens (as a background tab)
@@ -260,7 +249,7 @@ def _drive_gate_steps(
             yield from _connect_provider(context, page, slide.locator, cancel, status,
                                          attended=attended, on_write=on_write)
         elif kind == "email":
-            _share_email(slide.locator, email, name, guard=guard, config=config, on_write=on_write)
+            _share_email(slide.locator, guard=guard, config=config, on_write=on_write)
         elif kind in CLICK_THROUGH_STEPS:
             _click_through(context, page, slide.locator, guard=guard, config=config, on_write=on_write)
         else:
@@ -339,7 +328,7 @@ def _close_popups(context: Any, page: Any, before: list[Any], *, wait: bool) -> 
 
 
 def _share_email(
-    slide: Any, email: str | None, name: str | None, *, guard, config, on_write,
+    slide: Any, *, guard, config, on_write,
     form: tuple[str, str | None, str] = (GATE_EMAIL_INPUT, GATE_NAME_INPUT, GATE_EMAIL_SUBMIT),
     consent: str | None = None,
 ) -> None:
@@ -347,8 +336,7 @@ def _share_email(
 
     email_input, name_input, submit_button = form
     guard()
-    if config is not None:
-        email, name = _gate_email(config), _gate_name(config)
+    email, name = (_gate_email(config), _gate_name(config)) if config is not None else (None, None)
     if not email:
         raise _NeedsPerson("the gate wants an email address and the profile has none")
     if name_input and slide.locator(name_input).count():
@@ -360,7 +348,7 @@ def _share_email(
         slide.locator(consent).first.click(**_CLICK)  # the page's own box: ticked, nothing sent yet
     submit = slide.locator(submit_button).first
     guard(profile=True)
-    if config is not None and (email, name) != (_gate_email(config), _gate_name(config)):
+    if (email, name) != (_gate_email(config), _gate_name(config)):
         raise GateProfileRequired("The gate profile changed before submission")
     on_write()
     submit.click(**_CLICK)
@@ -519,11 +507,11 @@ def _click_gate_download(
     page: Any, *, turn: _DownloadTurn | None, key: str, cancel: Any, guard, on_write,
     selector: str = HYPEDDIT_DOWNLOAD_BUTTON, cookie: str | None = GATE_DOWNLOAD_COOKIE,
 ) -> Generator[None, None, bool]:
-    """Press the gate's Download once it is this row's turn; False if there is no button."""
+    """Press the gate's Download once it is this row's turn."""
 
     button = page.locator(selector).first
     if not button.is_visible():
-        return False
+        raise _NeedsPerson("the gate's download button is not where it was")
     if turn is not None:
         yield from turn.acquire(key, page, cancel)
     try:
@@ -623,17 +611,10 @@ def _gaterush_home(url: str) -> bool:
 
 def _drive_gaterush_steps(
     context: Any, page: Any, cancel: Any, status: StatusCallback | None, *, social: bool, attended: bool,
-    on_write: Callable[[], None], check_page: Callable[[], None], config=None,
+    on_write: Callable[[], None], guard: Callable[..., None], config,
     turn: _DownloadTurn | None = None, key: str = "",
 ) -> Generator[None, None, bool]:
     """Walk a GateRush gate's steps the way a fan does, then press its Download (see GATERUSH_STEP)."""
-
-    def guard(*, profile=False):
-        check_page()
-        if is_cancelled(cancel):
-            raise GateManualActionRequired(CANCELLED)
-        if config is not None:
-            check_gate_action(config, social=True, profile=profile)
 
     def done() -> bool:
         return bool(page.locator(GATERUSH_DOWNLOAD).first.is_visible())
@@ -643,12 +624,10 @@ def _drive_gaterush_steps(
     for _ in range(MAX_GATE_STEPS):
         guard()
         if done():
-            if not (yield from _click_gate_download(
+            return (yield from _click_gate_download(
                 page, turn=turn, key=key, cancel=cancel, guard=guard, on_write=on_write,
                 selector=GATERUSH_DOWNLOAD, cookie=None,
-            )):
-                raise _NeedsPerson("the gate's download button is not where it was")
-            return True
+            ))
         progress = page.locator(GATERUSH_PROGRESS).first
         if not progress.count():
             return False
@@ -661,7 +640,7 @@ def _drive_gaterush_steps(
             guard()
             page.locator(GATERUSH_SKIP).first.click(**_CLICK)  # the server does not wait for it
         elif page.locator(GATERUSH_EMAIL).count():
-            _share_email(page, None, None, guard=guard, config=config, on_write=on_write,
+            _share_email(page, guard=guard, config=config, on_write=on_write,
                          form=(GATERUSH_EMAIL, GATERUSH_NAME, GATERUSH_EMAIL_SUBMIT))
         elif page.locator(GATERUSH_CONNECT).count():
             yield from _connect_soundcloud(
@@ -683,17 +662,10 @@ def _droploud_home(url: str) -> bool:
 
 def _drive_droploud_steps(
     context: Any, page: Any, cancel: Any, status: StatusCallback | None, *, social: bool, attended: bool,
-    on_write: Callable[[], None], check_page: Callable[[], None], bind_page: Callable[[], None], config=None,
+    on_write: Callable[[], None], guard: Callable[..., None], bind_page: Callable[[], None], config,
     turn: _DownloadTurn | None = None, key: str = "",
 ) -> Generator[None, None, bool]:
     """Walk a Droploud gate card by card the way a fan does, then press its Download (see DROPLOUD_TITLE)."""
-
-    def guard(*, profile=False):
-        check_page()
-        if is_cancelled(cancel):
-            raise GateManualActionRequired(CANCELLED)
-        if config is not None:
-            check_gate_action(config, social=True, profile=profile)
 
     def card() -> tuple:
         title = page.locator(DROPLOUD_TITLE)
@@ -712,16 +684,14 @@ def _drive_droploud_steps(
             return card() != before
 
         if title == DROPLOUD_UNLOCKED:
-            if not (yield from _click_gate_download(
+            return (yield from _click_gate_download(
                 page, turn=turn, key=key, cancel=cancel, guard=guard, on_write=on_write,
                 selector=DROPLOUD_OPEN, cookie=None,
-            )):
-                raise _NeedsPerson("the gate's download button is not where it was")
-            return True
+            ))
         if title in DROPLOUD_REPOST:
             raise _KnownManualStep("Droploud wants the track reposted on SoundCloud by hand")
         if email:  # also the gate's first card when it has an email step
-            _share_email(page, None, None, guard=guard, config=config, on_write=on_write,
+            _share_email(page, guard=guard, config=config, on_write=on_write,
                          form=(DROPLOUD_EMAIL, None, DROPLOUD_EMAIL_SUBMIT), consent=DROPLOUD_CONSENT)
         elif connect:
             yield from _connect_soundcloud(
@@ -856,10 +826,14 @@ class _TabWatch:
         failures: dict[str, GateError],
         config=None,
         *,
+        social: bool = True,
+        status: StatusCallback | None = None,
         bind: BindCallback | None = None,
         progress: Callable[[int], None] | None = None,
     ) -> None:
         self.progress = progress
+        self.social = social
+        self.status = status
         self.config = config
         self.bind = bind
         self.pending = pending
@@ -873,10 +847,9 @@ class _TabWatch:
         self.dispatched: set[str] = set()
         self.tabs: dict[str, Any] = {}  # each row's own tab; its popups are only owned
         self.turn = _DownloadTurn()
-        # Set by each pass: whether it runs offscreen, who is at the window, and where to tell them.
+        # Set by each pass: whether it runs offscreen and who is at the window.
         self.offscreen = False
         self.attended = False
-        self.status: StatusCallback | None = None
         self._watched: set[int] = set()
         self._owners: dict[int, str] = {}
 
@@ -1062,12 +1035,6 @@ def _drive_tab(
     key: str,
     page: Any,
     watch: _TabWatch,
-    status: StatusCallback | None,
-    *,
-    social: bool,
-    email: str | None,
-    name: str | None,
-    attended: bool,
 ) -> Generator[None, None, bool]:
     """Drive one tab's steps. True when the batch was cancelled meanwhile.
 
@@ -1075,6 +1042,7 @@ def _drive_tab(
     before a person, with a fresh landing check.
     """
 
+    status, social, attended = watch.status, watch.social, watch.attended
     _track, url = watch.pending[key]
     site = _gate_site(url)
     landing = None
@@ -1097,6 +1065,13 @@ def _drive_tab(
         if str(page.url) != landing:
             raise GateProtocolChanged("The gate page changed before a browser action")
 
+    def guard(*, profile=False):
+        check_page()
+        if is_cancelled(watch.cancel):
+            raise GateManualActionRequired(CANCELLED)
+        if watch.config is not None:
+            check_gate_action(watch.config, social=True, profile=profile)
+
     def on_write():
         check_page()
         if is_cancelled(watch.cancel):
@@ -1117,18 +1092,18 @@ def _drive_tab(
         if site == "GateRush":
             steps = _drive_gaterush_steps(
                 context, page, watch.cancel, status, social=social, attended=attended, config=watch.config,
-                on_write=on_write, check_page=check_page, turn=watch.turn, key=key,
+                on_write=on_write, guard=guard, turn=watch.turn, key=key,
             )
         elif site == "Droploud":
             steps = _drive_droploud_steps(
                 context, page, watch.cancel, status, social=social, attended=attended, config=watch.config,
-                on_write=on_write, check_page=check_page, bind_page=bind_page, turn=watch.turn, key=key,
+                on_write=on_write, guard=guard, bind_page=bind_page, turn=watch.turn, key=key,
             )
         else:
             steps = _drive_gate_steps(
-                context, page, watch.cancel, status, social=social, email=email, name=name,
-                attended=attended, config=watch.config, turn=watch.turn, key=key,
-                on_write=on_write, check_page=check_page,
+                context, page, watch.cancel, status, social=social, attended=attended,
+                config=watch.config, turn=watch.turn, key=key,
+                on_write=on_write, guard=guard,
             )
         if not (yield from steps) and not attended:
             raise _NeedsPerson("the gate page has no step controls this program knows")
@@ -1170,19 +1145,12 @@ def _drive_tabs(
     context: Any,
     pages: list[tuple[str, Any]],
     watch: _TabWatch,
-    status: StatusCallback | None,
-    *,
-    social: bool,
-    email: str | None,
-    name: str | None,
-    attended: bool,
 ) -> bool:
     """Round-robin every unsettled tab's driver until each is done. True if cancelled."""
 
     # The adapter dispatches events on its owning thread. Suspended drivers retain their
     # current step and popup so round-robin polling never repeats a Connect.
-    drivers = {key: _drive_tab(context, key, page, watch, status, social=social,
-                              email=email, name=name, attended=attended)
+    drivers = {key: _drive_tab(context, key, page, watch)
                for key, page in pages if not watch.settled(key)}
     while drivers:
         for key, driver in list(drivers.items()):
@@ -1237,12 +1205,7 @@ def _await_downloads(
     context: Any,
     pages: list[tuple[str, Any]],
     watch: _TabWatch,
-    status: StatusCallback | None,
     *,
-    social: bool,
-    email: str | None,
-    name: str | None,
-    attended: bool,
     time_limit: float | None,
 ) -> bool:
     """Drive each tab's steps, then wait for every row to settle. True if cancelled.
@@ -1253,8 +1216,7 @@ def _await_downloads(
     runs out.
     """
 
-    if _drive_tabs(context, pages, watch, status, social=social, email=email,
-                   name=name, attended=attended):
+    if _drive_tabs(context, pages, watch):
         return True
     reason = _settle_wait(context, watch, time_limit)
     if reason is None:
@@ -1267,12 +1229,8 @@ def _browser_pass(
     context: Any,
     watch: _TabWatch,
     rows: dict[str, tuple[Any, str]],
-    status: StatusCallback | None,
     *,
     hidden: bool,
-    social: bool,
-    email: str | None,
-    name: str | None,
     time_limit: float | None,
 ) -> bool:
     """See ``rows`` through in the batch's one work window, hidden or shown.
@@ -1282,20 +1240,13 @@ def _browser_pass(
     included: what the pass then deferred or failed was the link, not the gate.
     """
 
-    watch.attended, watch.status, watch.scope = not hidden, status, set(rows)
+    watch.attended, watch.scope = not hidden, set(rows)
     watch.offscreen = bool(getattr(context, "offscreen", False))
     watch.turn.holder = None
     before = set(watch.failures)
     pages = _open_gate_tabs(context, rows, watch)
     cancelled = _await_downloads(
-        context,
-        pages,
-        watch,
-        status,
-        social=social,
-        email=email,
-        name=name,
-        attended=not hidden,
+        context, pages, watch,
         time_limit=PROVIDER_WAIT_SECONDS if hidden else time_limit,
     )
     lost = getattr(context, "lost", None)
@@ -1312,11 +1263,7 @@ def _window_batch(
     context: Any,
     watch: _TabWatch,
     pending: dict[str, tuple[Any, str]],
-    status: StatusCallback | None,
     *,
-    social: bool,
-    email: str | None,
-    name: str | None,
     time_limit: float | None,
     attend: AttendCallback | None = None,
 ) -> bool:
@@ -1324,32 +1271,28 @@ def _window_batch(
     (plan W3). True when cancelled."""
 
     cancelled = _browser_pass(
-        context, watch, pending, status,
-        hidden=True, social=social, email=email, name=name, time_limit=None,
+        context, watch, pending,
+        hidden=True, time_limit=None,
     )
     if not watch.deferred or cancelled:
         return cancelled
     reasons = watch.take_deferred()
     if not reasons or not _attended(watch, reasons, attend) or is_cancelled(watch.cancel):
         return is_cancelled(watch.cancel)
-    if status is not None:
-        status(_needs_you(reasons))
+    if watch.status is not None:
+        watch.status(_needs_you(reasons))
     _close_settled_tabs(context, watch)
     context.show()
     return _browser_pass(
-        context, watch, {key: pending[key] for key in reasons}, status,
-        hidden=False, social=social, email=email, name=name, time_limit=time_limit,
+        context, watch, {key: pending[key] for key in reasons},
+        hidden=False, time_limit=time_limit,
     )
 
 
 def _browser_batch(
     watch: _TabWatch,
     pending: dict[str, tuple[Any, str]],
-    status: StatusCallback | None,
     *,
-    social: bool,
-    email: str | None,
-    name: str | None,
     time_limit: float | None,
     attend: AttendCallback | None = None,
 ) -> bool:
@@ -1364,8 +1307,7 @@ def _browser_batch(
     try:
         pending = _without_sites_the_extension_lacks(watch, pending)
         framed = {key: row for key, row in pending.items() if _gate_site(row[1]) in FRAMED_SITES}
-        if _framed_batch(watch, framed, pending, status, social=social, email=email, name=name,
-                         time_limit=time_limit, attend=attend):
+        if _framed_batch(watch, framed, pending, time_limit=time_limit, attend=attend):
             return True
         # The gates that refuse frames, in one hidden work window, shown for what it deferred (unless
         # Firefox's window pass above already took them).
@@ -1375,8 +1317,8 @@ def _browser_batch(
         with webpage.session(visible=False) as context:
             context.on("page", watch.watch_popup)
             return _window_batch(
-                context, watch, windowed, status,
-                social=social, email=email, name=name, time_limit=time_limit, attend=attend,
+                context, watch, windowed,
+                time_limit=time_limit, attend=attend,
             )
     except ExtensionMissing as exc:
         LOGGER.warning("Gate batch: no browser extension connected: %s", log_safe_text(exc))
@@ -1444,11 +1386,7 @@ def _framed_batch(
     watch: _TabWatch,
     framed: dict[str, tuple[Any, str]],
     pending: dict[str, tuple[Any, str]],
-    status: StatusCallback | None,
     *,
-    social: bool,
-    email: str | None,
-    name: str | None,
     time_limit: float | None,
     attend: AttendCallback | None = None,
 ) -> bool:
@@ -1467,12 +1405,12 @@ def _framed_batch(
                 context.on("page", watch.watch_popup)
                 if not getattr(context, "offscreen", False):  # Firefox: no offscreen documents
                     return _window_batch(
-                        context, watch, pending, status,
-                        social=social, email=email, name=name, time_limit=time_limit, attend=attend,
+                        context, watch, pending,
+                        time_limit=time_limit, attend=attend,
                     )
                 if _browser_pass(
-                    context, watch, {key: pending[key]}, status,
-                    hidden=True, social=social, email=email, name=name, time_limit=None,
+                    context, watch, {key: pending[key]},
+                    hidden=True, time_limit=None,
                 ):
                     return True
             # An error (a timeout on a slow page) gets a second offscreen go before a person is
@@ -1484,13 +1422,13 @@ def _framed_batch(
         reasons.update(watch.take_deferred())
     if not reasons or not _attended(watch, reasons, attend) or is_cancelled(watch.cancel):
         return is_cancelled(watch.cancel)
-    if status is not None:
-        status(_needs_you(reasons))
+    if watch.status is not None:
+        watch.status(_needs_you(reasons))
     with webpage.session(visible=True) as shown:  # the offscreen ones are closed, their tabs gone
         shown.on("page", watch.watch_popup)
         return _browser_pass(
-            shown, watch, {key: pending[key] for key in reasons}, status,
-            hidden=False, social=social, email=email, name=name, time_limit=time_limit,
+            shown, watch, {key: pending[key] for key in reasons},
+            hidden=False, time_limit=time_limit,
         )
 
 
@@ -1542,17 +1480,14 @@ def download_hypeddit_batch_in_browser(
             failures=tuple(failures.items()), cancelled=cancelled
         )
 
-    email, name = _gate_email(config), _gate_name(config)
-    watch = _TabWatch(pending, directory, cancel, failures, config_or_default(config), bind=bind, progress=progress)
+    watch = _TabWatch(pending, directory, cancel, failures, config_or_default(config),
+                      social=social, status=status, bind=bind, progress=progress)
     if not _BATCH_LOCK.acquire(blocking=False):
         error = GateUnavailable("Another browser gate batch is already running")
         watch.failures.update({key: error for key in pending})
         return watch.result(cancelled=False)
     try:
-        cancelled = _browser_batch(
-            watch, pending, status, social=social, email=email, name=name, time_limit=time_limit,
-            attend=attend,
-        )
+        cancelled = _browser_batch(watch, pending, time_limit=time_limit, attend=attend)
         if cancelled:
             watch.deferred.clear()
         else:

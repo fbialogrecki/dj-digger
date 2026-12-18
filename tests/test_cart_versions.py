@@ -700,3 +700,26 @@ def test_stale_automatic_prefix_match_cannot_reach_add(shop, monkeypatch, tmp_pa
                        approve=approve_unchanged, url=url)
     assert not shop.clicked and not shop.added_ids
     assert outcome.results[0].code == "unsafe_match"
+
+
+@pytest.mark.parametrize("shop", ["bandcamp"], indirect=True)
+@pytest.mark.parametrize("failure", ["changed", "unreadable"])
+def test_bandcamp_requires_an_exact_price_readback_before_add(shop, monkeypatch, tmp_path, failure):
+    read = Loc.input_value
+    amounts = []
+
+    async def readback(self, timeout=None):
+        value = await read(self, timeout)
+        if shop.filled_price and timeout is not None:
+            amounts.append(value)
+            if failure == "unreadable":
+                raise TimeoutError
+            return "900.01"
+        return value
+
+    monkeypatch.setattr(Loc, "input_value", readback)
+    _, outcome = batch(shop, monkeypatch, AppConfig(tmp_path / "config.json"),
+                       track("Signal", artist="Test Artist"), approve=approve_unchanged)
+    assert len(amounts) == 1 and amounts[0] == shop.filled_price
+    assert "approved amount" in outcome.results[0].reason
+    assert not outcome.results[0].add_attempted and shop.added_ids == []

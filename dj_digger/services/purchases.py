@@ -462,12 +462,8 @@ class CartBrowserSession:
         cancel: asyncio.Event,
         progress: ProgressCallback | None,
     ) -> CartPlan:
-        queue: asyncio.Queue[tuple[int, CartRequest] | None] = asyncio.Queue()
-        for index, request in enumerate(requests):
-            queue.put_nowait((index, request))
-        for _ in pages:
-            queue.put_nowait(None)
-
+        # Both workers run on this event loop. Each takes one index before its next await.
+        pending = enumerate(requests)
         outcomes: list[CartItem | CartResult | None] = [None] * len(requests)
         failures = _StructureFailures()
         completed = 0
@@ -475,31 +471,26 @@ class CartBrowserSession:
 
         async def worker(worker_index: int, page: Any) -> None:
             nonlocal completed
-            while (entry := await queue.get()) is not None:
-                index, request = entry
-                try:
-                    outcome, page = await self._preflight_one(page, request, cancel, failures)
-                    pages[worker_index] = page
-                    outcomes[index] = outcome
-                    if isinstance(outcome, CartResult):
-                        bandcamp._log_cart_result("preflight", outcome)
-                    else:
-                        LOGGER.info(
-                            "Cart preflight ready: store=%s track=%r product=%s price=%s %s",
-                            outcome.store,
-                            outcome.track_label,
-                            redact_url(outcome.product_url),
-                            outcome.price,
-                            outcome.currency,
-                        )
-                    if not isinstance(outcome, CartResult) or outcome.code != "cancelled":
-                        completed += 1
-                        bandcamp._emit_progress(progress, CartProgress(
-                            "preflight", completed, len(requests), track_label=_display_text(request.track.label),
-                        ))
-                finally:
-                    queue.task_done()
-            queue.task_done()
+            for index, request in pending:
+                outcome, page = await self._preflight_one(page, request, cancel, failures)
+                pages[worker_index] = page
+                outcomes[index] = outcome
+                if isinstance(outcome, CartResult):
+                    bandcamp._log_cart_result("preflight", outcome)
+                else:
+                    LOGGER.info(
+                        "Cart preflight ready: store=%s track=%r product=%s price=%s %s",
+                        outcome.store,
+                        outcome.track_label,
+                        redact_url(outcome.product_url),
+                        outcome.price,
+                        outcome.currency,
+                    )
+                if not isinstance(outcome, CartResult) or outcome.code != "cancelled":
+                    completed += 1
+                    bandcamp._emit_progress(progress, CartProgress(
+                        "preflight", completed, len(requests), track_label=_display_text(request.track.label),
+                    ))
 
         async with asyncio.TaskGroup() as group:
             for index, page in enumerate(pages):
@@ -601,18 +592,11 @@ class CartBrowserSession:
         results: list[CartResult] = []
         unverified = 0
         for index, item in enumerate(items):
-            if cancel.is_set():
-                pending_results = [_cancelled_result(pending) for pending in items[index:]]
-                results.extend(pending_results)
-                if on_result is not None:
-                    for result in pending_results:
-                        on_result(result)
-                break
-            if unverified >= MANUAL_AFTER_UNVERIFIED:
-                # Two clicks this store would not confirm: stop clicking. The
-                # rest go to the person at the window (see _finish_manually).
+            cancelled = cancel.is_set()
+            if cancelled or unverified >= MANUAL_AFTER_UNVERIFIED:
+                # A cancellation takes precedence over handing the remaining items to the person.
                 pending_results = [
-                    _failed(
+                    _cancelled_result(pending) if cancelled else _failed(
                         pending,
                         "left for manual completion after repeated unverified clicks",
                         "cart_unverified",
