@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-18 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->5090<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->5100<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -105,16 +105,16 @@ text is never promoted into the map.
 | 12.1 | ↳ Data stored locally | 4434–4493 |
 | 12.2 | ↳ Data sent to third parties | 4494–4556 |
 | 12.3 | ↳ User-controlled deletion | 4557–4587 |
-| 13 | Failure behavior and current limitations | 4588–4782 |
-| 13.1 | ↳ Error isolation and reporting | 4590–4617 |
-| 13.2 | ↳ Confirmed limitations | 4618–4782 |
-| 14 | Verification, CI, and release | 4783–5039 |
-| 14.1 | ↳ Offline and live test suites | 4785–4879 |
-| 14.2 | ↳ Continuous integration and publishing | 4880–5022 |
-| 14.3 | ↳ Specification-map verification | 5023–5039 |
-| 15 | References | 5040–5090 |
-| 15.1 | ↳ Primary implementation evidence | 5042–5072 |
-| 15.2 | ↳ User and historical documentation | 5073–5090 |
+| 13 | Failure behavior and current limitations | 4588–4792 |
+| 13.1 | ↳ Error isolation and reporting | 4590–4627 |
+| 13.2 | ↳ Confirmed limitations | 4628–4792 |
+| 14 | Verification, CI, and release | 4793–5049 |
+| 14.1 | ↳ Offline and live test suites | 4795–4889 |
+| 14.2 | ↳ Continuous integration and publishing | 4890–5032 |
+| 14.3 | ↳ Specification-map verification | 5033–5049 |
+| 15 | References | 5050–5100 |
+| 15.1 | ↳ Primary implementation evidence | 5052–5082 |
+| 15.2 | ↳ User and historical documentation | 5083–5100 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -4597,6 +4597,16 @@ results leave the cached copy usable. Startup refresh diagnostics record the fai
 status at debug level, with no playlist URLs, credentials or exception tracebacks.
 Link-hub failures are warnings and do not sink a crate. Invalid summary structure
 fails loudly before any URL is opened.
+
+FFmpeg, ffprobe and the spawned analyzer fail with fixed `MediaError` catalog sentences
+in `media.py`. A missing tool gives “This action needs FFmpeg. Install FFmpeg and try
+again.” for either binary. A non-zero exit gives “Decoder failed”, and a decoder that
+closes its output without exiting within 5 s gives “Decoder stalled”. Their stderr
+is drained and dropped, so it never reaches an exception or its chain, the log, the
+analysis report, a stored export result or the window. The analyzer's own messages
+still travel in its JSON result. These sentences reach the error banner, a playback
+event, an export result line or the waveform notice “The waveform is unavailable. {0}”
+and are translated there in all six catalogs.
 
 Gate failures remain typed so the desktop can distinguish a profile prompt,
 SoundCloud login, browser/manual completion, protocol failure, or terminal
