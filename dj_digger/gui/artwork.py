@@ -19,8 +19,12 @@ def label_image(data: bytes, size: int = LABEL_PIXELS, circle: bool = True, jpeg
     """
 
     image = QImage.fromData(data)
-    if image.isNull():
-        return ''
+    return '' if image.isNull() else square_image(image, size, circle, jpeg, crop)
+
+
+def square_image(image: QImage, size: int, circle: bool = True, jpeg: bool = False, crop: float = .5) -> str:
+    """label_image for a picture already decoded. The square is drawn straight from the picture,
+    so nothing larger than it or the result is ever made, whatever its shape."""
     side = min(image.width(), image.height())
     source = QRectF(round((image.width() - side) * crop), round((image.height() - side) * crop), side, side)
     label = QImage(size, size, QImage.Format_ARGB32_Premultiplied)
@@ -59,15 +63,7 @@ def store_cover(data: bytes, size: int = COVER_PIXELS) -> str:
             or not 0 < side.width() <= COVER_SIDE or not 0 < side.height() <= COVER_SIDE):
         return ''
     image = reader.read()
-    if image.isNull():
-        return ''
-    image = image.scaled(size, size, Qt.KeepAspectRatioByExpanding, Qt.SmoothTransformation)
-    image = image.copy((image.width() - size) // 2, (image.height() - size) // 2, size, size)
-    encoded = QByteArray()
-    output = QBuffer(encoded)
-    output.open(QBuffer.WriteOnly)
-    image.save(output, 'PNG')
-    return 'data:image/png;base64,' + base64.b64encode(bytes(encoded)).decode('ascii')
+    return '' if image.isNull() else square_image(image, size, circle=False)
 
 
 def default_picture(path):

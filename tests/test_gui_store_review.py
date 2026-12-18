@@ -52,6 +52,73 @@ def test_store_cover_reads_the_header_before_decoding(app):  # noqa: F811
         assert store_cover(refused) == ''
 
 
+def coloured(width, height, kind='PNG'):
+    """A picture whose centre square is green and whose rest is red."""
+    from PySide6.QtCore import QBuffer, QByteArray
+    from PySide6.QtGui import QColor, QImage, QPainter
+    image = QImage(width, height, QImage.Format_RGB32)
+    image.fill(QColor('red'))
+    side = min(width, height)
+    painter = QPainter(image)
+    painter.fillRect((width - side) // 2, (height - side) // 2, side, side, QColor('lime'))
+    painter.end()
+    data = QByteArray()
+    buffer = QBuffer(data)
+    buffer.open(QBuffer.WriteOnly)
+    assert image.save(buffer, kind)
+    return bytes(data)
+
+
+def cover_pixels(url):
+    import base64
+
+    from PySide6.QtGui import QImage
+    assert url.startswith('data:image/png;base64,')
+    return QImage.fromData(base64.b64decode(url.partition(',')[2]))
+
+
+@pytest.mark.parametrize('width, height', [(400, 3), (3, 400)])
+def test_store_cover_never_makes_a_picture_bigger_than_the_one_it_read(app, monkeypatch, width, height):  # noqa: F811
+    """Cropping a long thin cover: no step may hold more pixels than the decoded picture or the result."""
+    from PySide6.QtGui import QImage, QImageReader
+
+    from dj_digger.gui import artwork
+    made = []
+
+    class Watched(QImage):
+        def scaled(self, *args):
+            made.append(super().scaled(*args).size())
+            return Watched(super().scaled(*args))
+
+        def copy(self, *args):
+            made.append(super().copy(*args).size())
+            return Watched(super().copy(*args))
+
+    class Reader(QImageReader):
+        def read(self):
+            return Watched(super().read())
+
+    monkeypatch.setattr(artwork, 'QImageReader', Reader)
+    picture = cover_pixels(artwork.store_cover(coloured(width, height)))
+    assert (picture.width(), picture.height()) == (96, 96)
+    assert max([size.width() * size.height() for size in made], default=0) <= max(width * height, 96 * 96), made
+
+
+@pytest.mark.parametrize('kind', ['PNG', 'JPEG', 'WEBP'])
+@pytest.mark.parametrize('width, height', [(4096, 1), (1, 4096), (300, 120), (120, 300), (200, 200)])
+def test_store_cover_keeps_the_centre_of_any_shape(app, kind, width, height):  # noqa: F811
+    from PySide6.QtGui import QColor
+
+    from dj_digger.gui.artwork import store_cover
+    picture = cover_pixels(store_cover(coloured(width, height, kind)))
+    assert (picture.width(), picture.height()) == (96, 96)
+    if min(width, height) > 1:  # one pixel row: a lossy format blends it with its red neighbours
+        centre = picture.pixelColor(48, 48)
+        assert centre.green() > 200 and centre.red() < 60, (kind, width, height, centre.name())
+    else:
+        assert picture.pixelColor(48, 48) == picture.pixelColor(0, 95) != QColor('transparent'), 'one pixel fills it'
+
+
 @pytest.fixture
 def window(app, tmp_path, monkeypatch):  # noqa: F811
     from PySide6.QtCore import QUrl
@@ -425,6 +492,34 @@ def test_closing_waits_out_a_cover_in_flight_and_sends_nothing_after(backend, mo
     while not events.empty():
         kinds.append(events.get_nowait()[0])
     assert 'storeCover' not in kinds and 'closed' in kinds
+
+
+def test_a_cover_finishing_after_its_list_was_replaced_keeps_its_own_token(backend, monkeypatch):  # noqa: F811
+    """The answer names the list it was asked for, which the window no longer shows, and uses up no choice."""
+    import threading
+
+    import dj_digger.stores.search as transport
+    worker, events = backend
+    started, release = threading.Event(), threading.Event()
+
+    def slow(url):
+        started.set()
+        release.wait(5)
+        return coloured(30, 10)
+
+    monkeypatch.setattr(transport, 'artwork_bytes', slow)
+    worker.store_choices['old'] = Result('k', 'beatport', 'choose', (
+        Candidate('beatport', 'https://www.beatport.com/track/x/1', 'X', artwork=COVER),))
+    worker.submit('store_cover', {'token': 'old', 'index': 0})
+    assert started.wait(5)
+    new = Result('k', 'beatport', 'choose', (Candidate('beatport', 'https://www.beatport.com/track/x/2', 'Y'),))
+    worker.store_choices.clear()  # a new review replaced every token meanwhile
+    worker.store_choices['new'] = new
+    release.set()
+    answer = wait_event(events, 'storeCover')
+    assert (answer['token'], answer['index']) == ('old', 0)
+    assert cover_pixels(answer['image']).pixelColor(48, 48).green() > 200
+    assert worker.store_choices == {'new': new}
 
 
 def test_real_worker_and_bridge_offer_search_decide_and_categories(app, backend, browser, tmp_path):  # noqa: F811

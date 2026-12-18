@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-04 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->4683<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->4684<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -101,20 +101,20 @@ text is never promoted into the map.
 | 11.2 | ↳ Secret and personal-data handling | 3810–3828 |
 | 11.3 | ↳ File and mutation safety | 3829–3856 |
 | 11.4 | ↳ Browser-extension trust boundary | 3857–4069 |
-| 12 | Privacy, lifecycle, and retention | 4070–4205 |
+| 12 | Privacy, lifecycle, and retention | 4070–4206 |
 | 12.1 | ↳ Data stored locally | 4072–4130 |
-| 12.2 | ↳ Data sent to third parties | 4131–4182 |
-| 12.3 | ↳ User-controlled deletion | 4183–4205 |
-| 13 | Failure behavior and current limitations | 4206–4400 |
-| 13.1 | ↳ Error isolation and reporting | 4208–4235 |
-| 13.2 | ↳ Confirmed limitations | 4236–4400 |
-| 14 | Verification, CI, and release | 4401–4644 |
-| 14.1 | ↳ Offline and live test suites | 4403–4484 |
-| 14.2 | ↳ Continuous integration and publishing | 4485–4627 |
-| 14.3 | ↳ Specification-map verification | 4628–4644 |
-| 15 | References | 4645–4683 |
-| 15.1 | ↳ Primary implementation evidence | 4647–4668 |
-| 15.2 | ↳ User and historical documentation | 4669–4683 |
+| 12.2 | ↳ Data sent to third parties | 4131–4183 |
+| 12.3 | ↳ User-controlled deletion | 4184–4206 |
+| 13 | Failure behavior and current limitations | 4207–4401 |
+| 13.1 | ↳ Error isolation and reporting | 4209–4236 |
+| 13.2 | ↳ Confirmed limitations | 4237–4401 |
+| 14 | Verification, CI, and release | 4402–4645 |
+| 14.1 | ↳ Offline and live test suites | 4404–4485 |
+| 14.2 | ↳ Continuous integration and publishing | 4486–4628 |
+| 14.3 | ↳ Specification-map verification | 4629–4645 |
+| 15 | References | 4646–4684 |
+| 15.1 | ↳ Primary implementation evidence | 4648–4669 |
+| 15.2 | ↳ User and historical documentation | 4670–4684 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -4145,7 +4145,8 @@ GET without redirects, cookies or account credentials. It accepts only
 uncompressed HTTP bodies up to 1 MiB with matching JPEG, PNG or WebP
 media type and signature. Image bytes stay in memory. The desktop reads the
 picture's header first and decodes only a JPEG, PNG or WebP of at most 4096 px a
-side, shrinks it to a 96 px PNG and never writes it to disk.
+side, once. It draws the centre square straight into a 96 px PNG, so however long or
+narrow the picture, nothing larger than the decoded picture is made, and never writes it to disk.
 Store sites receive navigation from the user's own signed-in browser session and
 add-to-cart actions for matched Bandcamp and Beatport products (§10.4).
 Gate providers see the browser's accounts
