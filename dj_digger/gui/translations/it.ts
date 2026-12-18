@@ -360,8 +360,8 @@
       <translation>Scarica tutti i visibili (%1)</translation>
     </message>
     <message>
-      <source>Undo status change</source>
-      <translation>Annulla modifica stato</translation>
+      <source>Undo status or file change</source>
+      <translation>Annulla modifica di stato o file</translation>
     </message>
     <message>
       <source>Remove from playlist…</source>
@@ -1018,6 +1018,66 @@
     <message>
       <source>Peregrin on Instagram</source>
       <translation>Peregrin su Instagram</translation>
+    </message>
+    <message>
+      <source>Removes this playlist's Skip; without one, sets the track back to New. The linked file stays.</source>
+      <translation>Toglie il Salta di questa playlist; senza, il brano torna Nuovo. Il file collegato resta.</translation>
+    </message>
+    <message>
+      <source>Reset status in all playlists…</source>
+      <translation>Reimposta stato in tutte le playlist…</translation>
+    </message>
+    <message>
+      <source>Sets the tracks back to New everywhere; Skip marks and linked files stay</source>
+      <translation>Riporta i brani a Nuovo ovunque; i Salta e i file collegati restano</translation>
+    </message>
+    <message>
+      <source>Change file…</source>
+      <translation>Cambia file…</translation>
+    </message>
+    <message>
+      <source>Choose file…</source>
+      <translation>Scegli file…</translation>
+    </message>
+    <message>
+      <source>Link the audio file you have, so the track plays, analyzes and exports from here</source>
+      <translation>Collega il file audio che hai, così il brano si riproduce, si analizza e si esporta da qui</translation>
+    </message>
+    <message>
+      <source>Detach file…</source>
+      <translation>Scollega file…</translation>
+    </message>
+    <message>
+      <source>Unlinks the file; it stays on your disk</source>
+      <translation>Rimuove il collegamento; il file resta sul tuo disco</translation>
+    </message>
+    <message>
+      <source>no audio here: choose a file for it</source>
+      <translation>qui non c’è audio: scegli un file</translation>
+    </message>
+    <message>
+      <source>no linked file</source>
+      <translation>nessun file collegato</translation>
+    </message>
+    <message>
+      <source>open the file's folder to edit it</source>
+      <translation>apri la cartella del file per modificarlo</translation>
+    </message>
+    <message>
+      <source>Choose the audio file</source>
+      <translation>Scegli il file audio</translation>
+    </message>
+    <message>
+      <source>Audio files</source>
+      <translation>File audio</translation>
+    </message>
+    <message>
+      <source>Choose the folder with your files</source>
+      <translation>Scegli la cartella con i tuoi file</translation>
+    </message>
+    <message>
+      <source>A file you linked</source>
+      <translation>Un file che hai collegato</translation>
     </message>
   </context>
   <context>
@@ -2529,6 +2589,102 @@
     <message>
       <source>Skipped an unplayable track</source>
       <translation>Saltato un brano non riproducibile</translation>
+    </message>
+    <message>
+      <source>File linked and marked Owned · {1} undoes it</source>
+      <translation>File collegato e segnato come posseduto · {1} annulla</translation>
+    </message>
+    <message>
+      <source>File detached: {0} · {1} undoes it</source>
+      <translation>File scollegato: {0} · {1} annulla</translation>
+    </message>
+    <message>
+      <source>Status reset in all playlists: {0} · {1} undoes it</source>
+      <translation>Stato reimpostato in tutte le playlist: {0} · {1} annulla</translation>
+    </message>
+    <message>
+      <source>The file could not be linked: it is missing, changed since the search or not an audio format DJ Digger plays. Nothing was changed.</source>
+      <translation>Impossibile collegare il file: manca, è cambiato dopo la ricerca o non è un formato audio che DJ Digger riproduce. Non è stato modificato nulla.</translation>
+    </message>
+    <message>
+      <source>That folder could not be searched. Choose a folder that exists and can be opened.</source>
+      <translation>Impossibile cercare in quella cartella. Scegli una cartella esistente che si possa aprire.</translation>
+    </message>
+    <message>
+      <source>Only playlist tracks take a file. Files from your folders already are one.</source>
+      <translation>Solo i brani delle playlist ricevono un file. I file delle tue cartelle lo sono già.</translation>
+    </message>
+    <message>
+      <source>The playlist or these tracks changed in the meantime. Tracks that changed were left as they were; check them and try again.</source>
+      <translation>La playlist o questi brani sono cambiati nel frattempo. I brani cambiati sono rimasti com’erano; controllali e riprova.</translation>
+    </message>
+    <message>
+      <source>“{0}” has no audio file yet. Link the file you have, so the track plays, analyzes and exports from this playlist.</source>
+      <translation>“{0}” non ha ancora un file audio. Collega il file che hai, così il brano si riproduce, si analizza e si esporta da questa playlist.</translation>
+    </message>
+    <message>
+      <source>Choose file…</source>
+      <translation>Scegli file…</translation>
+    </message>
+    <message>
+      <source>Mark without file</source>
+      <translation>Segna senza file</translation>
+    </message>
+    <message>
+      <source>Selected tracks without an audio file: {0}. Choose a folder to look for them in; you see what was found before anything is marked.</source>
+      <translation>Brani selezionati senza file audio: {0}. Scegli una cartella in cui cercarli; vedrai cosa è stato trovato prima che venga segnato qualcosa.</translation>
+    </message>
+    <message>
+      <source>Choose folder…</source>
+      <translation>Scegli cartella…</translation>
+    </message>
+    <message>
+      <source>Mark without files</source>
+      <translation>Segna senza i file</translation>
+    </message>
+    <message>
+      <source>Choosing files is possible once the current task has finished.</source>
+      <translation>Potrai scegliere i file al termine dell’attività in corso.</translation>
+    </message>
+    <message>
+      <source>Mark owned</source>
+      <translation>Segna come posseduto</translation>
+    </message>
+    <message>
+      <source>With a file: {0}</source>
+      <translation>Con file: {0}</translation>
+    </message>
+    <message>
+      <source>Several possible files, left without one: {0}</source>
+      <translation>Più file possibili, lasciati senza file: {0}</translation>
+    </message>
+    <message>
+      <source>No file found: {0}</source>
+      <translation>Nessun file trovato: {0}</translation>
+    </message>
+    <message>
+      <source>Mark all selected tracks ({0}) owned? Only the files found are linked; the others are marked without a file.</source>
+      <translation>Segnare come posseduti tutti i brani selezionati ({0})? Vengono collegati solo i file trovati; gli altri sono segnati senza file.</translation>
+    </message>
+    <message>
+      <source>Detach file</source>
+      <translation>Scollega file</translation>
+    </message>
+    <message>
+      <source>Unlink the audio file from the selected tracks ({0})? The files stay on your disk and the status does not change. {1} undoes it.</source>
+      <translation>Scollegare il file audio dai brani selezionati ({0})? I file restano sul tuo disco e lo stato non cambia. {1} annulla.</translation>
+    </message>
+    <message>
+      <source>Reset status in all playlists</source>
+      <translation>Reimposta stato in tutte le playlist</translation>
+    </message>
+    <message>
+      <source>Set the selected tracks ({0}) back to New in every playlist? Skip marks made in single playlists and linked files stay. {1} undoes it.</source>
+      <translation>Riportare i brani selezionati ({0}) a Nuovo in tutte le playlist? I Salta delle singole playlist e i file collegati restano. {1} annulla.</translation>
+    </message>
+    <message>
+      <source>Reset in all playlists</source>
+      <translation>Reimposta in tutte le playlist</translation>
     </message>
   </context>
   <context>

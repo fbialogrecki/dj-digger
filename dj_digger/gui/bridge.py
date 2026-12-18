@@ -6,6 +6,7 @@ import sys
 import threading
 from pathlib import Path
 from time import monotonic
+from uuid import uuid4
 
 from PySide6.QtCore import (
     Property,
@@ -24,6 +25,7 @@ from PySide6.QtCore import (
 from PySide6.QtGui import QGuiApplication, QKeySequence
 
 from .. import __version__
+from ..media import FORMATS
 from ..paths import config_dir
 from ..private_json import write_private_json
 from ..volumes import absolute, within
@@ -94,6 +96,8 @@ class Bridge(QObject):
     notice = Signal(str, str)
     # A queue step moved the selection: the visible rows of the finished and the new occurrence.
     queueFollowed = Signal(int, int)
+    # 'file' or 'folder' with the folder to start in: the window opens that picker; '' closes an open one.
+    ownedPick = Signal(str, str)
     closed = Signal()
 
     def __init__(self, engine, *, backend_factory=Backend, home_path=None, watch_native=False):
@@ -153,6 +157,14 @@ class Bridge(QObject):
         self._translator = QTranslator(self)
         self._qt_translator = QTranslator(self)
         self._close_timer = None
+        # Owned-file prompts answered here, not by the backend: question id -> what was asked about.
+        self._owned = {}
+        # The selection a file or folder picker is open for, captured when it opened.
+        self._pick = None
+        # The selection a folder search was sent for, until its proposal arrives.
+        self._scan = None
+        # A sent file action awaiting the row patch that confirms it: (action, generation, keys).
+        self._expect = None
         self.event.connect(self.receive)
         self.backend = backend_factory(self.event.emit)
         self.backend.submit('start')
@@ -202,6 +214,8 @@ class Bridge(QObject):
     # Mute as the player reports it, the one place it lives.
     muted = Property(bool, lambda self: self._muted, notify=mutedChanged)
     message = Property(str, lambda self: self._message, notify=changed)
+    # The file picker's pattern for audio the library accepts, both cases for case-sensitive file systems.
+    audioPatterns = Property(str, lambda self: ' '.join(f'*{e} *{e.upper()}' for e in sorted(FORMATS)), constant=True)
 
     def _refresh_roots(self):
         def identity(path):
@@ -304,11 +318,21 @@ class Bridge(QObject):
     @Slot(str, object)
     def receive(self, kind, values):
         if kind == 'view':
+            if values['generation'] != self._view['generation']:
+                self._drop_owned()
             self._view = {k: v for k, v in values.items() if k != 'rows'}
             self.table.replace(values['rows'])
         elif kind == 'rowPatch':
             if values['generation'] == self._view['generation']:
                 self.table.patch_rows(values['patches'])
+                self._confirm_owned(values)
+            return
+        elif kind == 'ownedMatches':
+            self._owned_matches(values)
+            return
+        elif kind == 'ownedError':
+            self._expect = None
+            self._owned_error(values['code'])
             return
         elif kind == 'rows':
             if values['generation'] == self._view['generation']:
@@ -429,6 +453,8 @@ class Bridge(QObject):
             return
         elif kind == 'busy':
             self._busy = values['value']
+            if not self._busy:  # a file job ended; its row patch came first or it changed nothing
+                self._expect = None
             if values['text']:
                 self._message, self._level = self.tr(values['text']), 'info'
                 if 'args' in values:
@@ -438,6 +464,8 @@ class Bridge(QObject):
                 # The operation label goes when it ends; a result it reported stays.
                 self._message = ''
         elif kind in ('error', 'message'):
+            if kind == 'error':
+                self._expect = None
             self._message, self._level = self.tr(values['text']), kind if kind == 'error' else 'info'
             args = list(values.get('args', ()))
             if 'shortcut' in values:  # shown as the menu shows it: Strg+Z in German, ⌘Z on macOS
@@ -554,6 +582,166 @@ class Bridge(QObject):
     @Slot(str)
     def mark(self, status):
         self.backend.submit('mark', dict(status=status, keys=self.table.keys(), generation=self._view['generation']))
+
+    # Owned files. Every prompt captures the selection and view when it opens, so a queue step or a view
+    # change while it is open never moves a decision onto other tracks. Cancelling at any point sends nothing.
+    def _snapshot(self):
+        rows = self.table.selected_rows()
+        return rows, dict(generation=self._view['generation'], keys=[r['key'] for r in rows])
+
+    def _undo_key(self):
+        return QKeySequence('Ctrl+Z').toString(QKeySequence.SequenceFormat.NativeText)
+
+    def _ask(self, kind, request, title, body, ok='', choice=None, **extra):
+        ident = 'owned-' + uuid4().hex
+        self._owned[ident] = dict(extra, kind=kind, request=request)
+        fields = [dict(name='choice', kind='buttons', label='', value=choice[0], options=choice[1])] if choice else []
+        self.question.emit(dict(id=ident, title=title, body=body, fields=fields, ok=ok, cancel='', error='', info=False))
+
+    def _drop_owned(self):
+        """The view changed: its prompts, picker and proposals no longer apply."""
+        for ident, asked in self._owned.items():
+            if asked['kind'] == 'matches':
+                self.backend.submit('discard_owned', {'token': asked['token']})
+            self.dismiss.emit(ident)
+        self._owned.clear()
+        self._expect = self._scan = None
+        if self._pick:
+            self._pick = None
+            self.ownedPick.emit('', '')
+
+    def _send_owned(self, action, request, **extra):
+        self._expect = (action, request['generation'], set(request['keys']))
+        self.backend.submit(action, dict(request, **extra))
+
+    def _notify(self, text, level):
+        self._message, self._level = text, level
+        self.notice.emit(text, level)
+        self.changed.emit()
+
+    def _confirm_owned(self, values):
+        """Say what a file action did once its rows change; the backend reports only plain status marks."""
+        if not self._expect or self._expect[1] != values['generation']:
+            return
+        action, _, keys = self._expect
+        done = len(keys & values['patches'].keys())
+        if not done:
+            return
+        self._expect = None
+        texts = {'assign_file': self.tr('File linked and marked Owned · {1} undoes it'),
+                 'apply_owned': self.tr('Marked as Owned: {0} · {1} undoes it'),
+                 'detach_file': self.tr('File detached: {0} · {1} undoes it'),
+                 'reset_global': self.tr('Status reset in all playlists: {0} · {1} undoes it')}
+        self._notify(texts[action].format(done, self._undo_key()), 'info')
+
+    def _owned_error(self, code):
+        texts = {'invalid_file': self.tr('The file could not be linked: it is missing, changed since the search or not '
+                                         'an audio format DJ Digger plays. Nothing was changed.'),
+                 'invalid_folder': self.tr('That folder could not be searched. Choose a folder that exists and can be opened.'),
+                 'invalid_selection': self.tr('Only playlist tracks take a file. Files from your folders already are one.')}
+        self._notify(texts.get(code) or self.tr('The playlist or these tracks changed in the meantime. Tracks that changed '
+                                                'were left as they were; check them and try again.'), 'error')
+
+    @Slot()
+    def markOwned(self):
+        """G and every Mark owned entry: tracks without a file first ask for one."""
+        rows, request = self._snapshot()
+        if not rows:
+            return
+        missing = [r for r in rows if not (r.get('local') or r.get('media'))]
+        if not missing:
+            self.backend.submit('mark', dict(request, status='got'))
+            return
+        if len(rows) == 1:
+            name = ' – '.join(part for part in (rows[0].get('artist'), rows[0].get('title')) if part)
+            body = self.tr('“{0}” has no audio file yet. Link the file you have, so the track plays, analyzes and '
+                           'exports from this playlist.').format(name)
+            options = [['file', self.tr('Choose file…')], ['none', self.tr('Mark without file')]]
+        else:
+            body = self.tr('Selected tracks without an audio file: {0}. Choose a folder to look for them in; '
+                           'you see what was found before anything is marked.').format(len(missing))
+            options = [['folder', self.tr('Choose folder…')], ['none', self.tr('Mark without files')]]
+        if self._busy:
+            # A search would wait for the running task; marking without a file does not.
+            options = options[1:]
+            body += '\n\n' + self.tr('Choosing files is possible once the current task has finished.')
+        self._ask('owned', request, self.tr('Mark owned'), body, choice=(options[0][0], options))
+
+    @Slot()
+    def assignFile(self):
+        """Choose or replace the file of the one selected playlist track."""
+        rows, request = self._snapshot()
+        if len(rows) == 1 and not rows[0].get('media'):
+            self._open_pick(dict(request, kind='file'), rows[0].get('path') if rows[0].get('local') else '')
+
+    def _open_pick(self, pick, current=''):
+        from PySide6.QtCore import QUrl
+        self._pick = pick
+        self.ownedPick.emit(pick['kind'], QUrl.fromLocalFile(str(Path(current).parent)).toString() if current else '')
+
+    @Slot(str)
+    def ownedPicked(self, url):
+        """The picker closed with a file or folder URL, or '' when cancelled."""
+        pick, self._pick = self._pick, None
+        if not pick or not url:
+            return
+        request = dict(generation=pick['generation'], keys=pick['keys'])
+        if request['generation'] != self._view['generation']:
+            return self._owned_error('stale')
+        if pick['kind'] == 'file':
+            self._send_owned('assign_file', request, path=self.localPath(url))
+        else:
+            self._scan = request
+            self.backend.submit('scan_owned', dict(request, folder=self.localPath(url)))
+
+    def _owned_matches(self, values):
+        token, request, self._scan = values['token'], self._scan, None
+        if not request or values['generation'] != self._view['generation'] or request['generation'] != values['generation']:
+            self.backend.submit('discard_owned', {'token': token})
+            return
+        total = values['matched'] + values['ambiguous'] + values['missing']
+        lines = [self.tr('With a file: {0}').format(values['matched']),
+                 self.tr('Several possible files, left without one: {0}').format(values['ambiguous']),
+                 self.tr('No file found: {0}').format(values['missing']), '',
+                 self.tr('Mark all selected tracks ({0}) owned? Only the files found are linked; the others are '
+                         'marked without a file.').format(total)]
+        self._ask('matches', request, self.tr('Mark owned'), '\n'.join(lines), ok=self.tr('Mark owned'), token=token)
+
+    @Slot()
+    def detachFile(self):
+        rows, request = self._snapshot()
+        keys = [r['key'] for r in rows if r.get('assigned')]
+        if keys:
+            self._ask('detach_file', dict(request, keys=keys), self.tr('Detach file'),
+                      self.tr('Unlink the audio file from the selected tracks ({0})? The files stay on your disk and the '
+                              'status does not change. {1} undoes it.').format(len(keys), self._undo_key()),
+                      ok=self.tr('Detach file'))
+
+    @Slot()
+    def resetGlobal(self):
+        rows, request = self._snapshot()
+        if rows:
+            self._ask('reset_global', request, self.tr('Reset status in all playlists'),
+                      self.tr('Set the selected tracks ({0}) back to New in every playlist? Skip marks made in single '
+                              'playlists and linked files stay. {1} undoes it.').format(len(rows), self._undo_key()),
+                      ok=self.tr('Reset in all playlists'))
+
+    def _owned_answer(self, asked, values):
+        request = asked['request']
+        if asked['kind'] == 'matches':
+            if values is None:
+                self.backend.submit('discard_owned', {'token': asked['token']})
+            else:
+                self._send_owned('apply_owned', request, token=asked['token'])
+            return
+        if values is None:
+            return
+        if asked['kind'] != 'owned':
+            self._send_owned(asked['kind'], request)
+        elif values.get('choice') == 'none':
+            self.backend.submit('mark', dict(request, status='got'))
+        elif values.get('choice') in ('file', 'folder'):
+            self._open_pick(dict(request, kind=values['choice']))
 
     @Slot(str)
     def load(self, source):
@@ -848,6 +1036,10 @@ class Bridge(QObject):
 
     @Slot(str, 'QVariantMap', bool)
     def answer(self, ident, values, accepted):
+        if ident.startswith('owned-'):  # asked here; one dropped with its view needs no answer
+            if asked := self._owned.pop(ident, None):
+                self._owned_answer(asked, values if accepted else None)
+            return
         self.backend.answer(ident, values if accepted else None)
 
     @Slot(str)

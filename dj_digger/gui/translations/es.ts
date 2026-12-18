@@ -360,8 +360,8 @@
       <translation>Descargar todas las visibles (%1)</translation>
     </message>
     <message>
-      <source>Undo status change</source>
-      <translation>Deshacer cambio de estado</translation>
+      <source>Undo status or file change</source>
+      <translation>Deshacer cambio de estado o de archivo</translation>
     </message>
     <message>
       <source>Remove from playlist…</source>
@@ -1018,6 +1018,66 @@
     <message>
       <source>Peregrin on Instagram</source>
       <translation>Peregrin en Instagram</translation>
+    </message>
+    <message>
+      <source>Removes this playlist's Skip; without one, sets the track back to New. The linked file stays.</source>
+      <translation>Quita la omisión de esta playlist; si no la hay, la pista vuelve a Nueva. El archivo vinculado se conserva.</translation>
+    </message>
+    <message>
+      <source>Reset status in all playlists…</source>
+      <translation>Restablecer estado en todas las playlists…</translation>
+    </message>
+    <message>
+      <source>Sets the tracks back to New everywhere; Skip marks and linked files stay</source>
+      <translation>Devuelve las pistas a Nueva en todas partes; las omisiones y los archivos vinculados se conservan</translation>
+    </message>
+    <message>
+      <source>Change file…</source>
+      <translation>Cambiar archivo…</translation>
+    </message>
+    <message>
+      <source>Choose file…</source>
+      <translation>Elegir archivo…</translation>
+    </message>
+    <message>
+      <source>Link the audio file you have, so the track plays, analyzes and exports from here</source>
+      <translation>Vincula el archivo de audio que tienes para reproducir, analizar y exportar la pista desde aquí</translation>
+    </message>
+    <message>
+      <source>Detach file…</source>
+      <translation>Desvincular archivo…</translation>
+    </message>
+    <message>
+      <source>Unlinks the file; it stays on your disk</source>
+      <translation>Quita el vínculo; el archivo sigue en tu disco</translation>
+    </message>
+    <message>
+      <source>no audio here: choose a file for it</source>
+      <translation>aquí no hay audio: elige un archivo</translation>
+    </message>
+    <message>
+      <source>no linked file</source>
+      <translation>sin archivo vinculado</translation>
+    </message>
+    <message>
+      <source>open the file's folder to edit it</source>
+      <translation>abre la carpeta del archivo para editarlo</translation>
+    </message>
+    <message>
+      <source>Choose the audio file</source>
+      <translation>Elegir el archivo de audio</translation>
+    </message>
+    <message>
+      <source>Audio files</source>
+      <translation>Archivos de audio</translation>
+    </message>
+    <message>
+      <source>Choose the folder with your files</source>
+      <translation>Elegir la carpeta con tus archivos</translation>
+    </message>
+    <message>
+      <source>A file you linked</source>
+      <translation>Un archivo que vinculaste</translation>
     </message>
   </context>
   <context>
@@ -2529,6 +2589,102 @@
     <message>
       <source>Skipped an unplayable track</source>
       <translation>Se omitió una pista que no se puede reproducir</translation>
+    </message>
+    <message>
+      <source>File linked and marked Owned · {1} undoes it</source>
+      <translation>Archivo vinculado y marcada como conseguida · {1} lo deshace</translation>
+    </message>
+    <message>
+      <source>File detached: {0} · {1} undoes it</source>
+      <translation>Archivo desvinculado: {0} · {1} lo deshace</translation>
+    </message>
+    <message>
+      <source>Status reset in all playlists: {0} · {1} undoes it</source>
+      <translation>Estado restablecido en todas las playlists: {0} · {1} lo deshace</translation>
+    </message>
+    <message>
+      <source>The file could not be linked: it is missing, changed since the search or not an audio format DJ Digger plays. Nothing was changed.</source>
+      <translation>No se pudo vincular el archivo: falta, cambió desde la búsqueda o no es un formato de audio que DJ Digger reproduzca. No se cambió nada.</translation>
+    </message>
+    <message>
+      <source>That folder could not be searched. Choose a folder that exists and can be opened.</source>
+      <translation>No se pudo buscar en esa carpeta. Elige una carpeta que exista y se pueda abrir.</translation>
+    </message>
+    <message>
+      <source>Only playlist tracks take a file. Files from your folders already are one.</source>
+      <translation>Solo las pistas de playlists admiten un archivo. Los archivos de tus carpetas ya lo son.</translation>
+    </message>
+    <message>
+      <source>The playlist or these tracks changed in the meantime. Tracks that changed were left as they were; check them and try again.</source>
+      <translation>La playlist o estas pistas cambiaron entretanto. Las pistas que cambiaron se dejaron como estaban; revísalas e inténtalo de nuevo.</translation>
+    </message>
+    <message>
+      <source>“{0}” has no audio file yet. Link the file you have, so the track plays, analyzes and exports from this playlist.</source>
+      <translation>“{0}” aún no tiene archivo de audio. Vincula el archivo que tienes para reproducir, analizar y exportar la pista desde esta playlist.</translation>
+    </message>
+    <message>
+      <source>Choose file…</source>
+      <translation>Elegir archivo…</translation>
+    </message>
+    <message>
+      <source>Mark without file</source>
+      <translation>Marcar sin archivo</translation>
+    </message>
+    <message>
+      <source>Selected tracks without an audio file: {0}. Choose a folder to look for them in; you see what was found before anything is marked.</source>
+      <translation>Pistas seleccionadas sin archivo de audio: {0}. Elige una carpeta donde buscarlas; verás lo encontrado antes de marcar nada.</translation>
+    </message>
+    <message>
+      <source>Choose folder…</source>
+      <translation>Elegir carpeta…</translation>
+    </message>
+    <message>
+      <source>Mark without files</source>
+      <translation>Marcar sin archivos</translation>
+    </message>
+    <message>
+      <source>Choosing files is possible once the current task has finished.</source>
+      <translation>Podrás elegir archivos cuando termine la tarea en curso.</translation>
+    </message>
+    <message>
+      <source>Mark owned</source>
+      <translation>Marcar como conseguida</translation>
+    </message>
+    <message>
+      <source>With a file: {0}</source>
+      <translation>Con archivo: {0}</translation>
+    </message>
+    <message>
+      <source>Several possible files, left without one: {0}</source>
+      <translation>Varios archivos posibles, quedan sin archivo: {0}</translation>
+    </message>
+    <message>
+      <source>No file found: {0}</source>
+      <translation>Sin archivo encontrado: {0}</translation>
+    </message>
+    <message>
+      <source>Mark all selected tracks ({0}) owned? Only the files found are linked; the others are marked without a file.</source>
+      <translation>¿Marcar como conseguidas todas las pistas seleccionadas ({0})? Solo se vinculan los archivos encontrados; las demás se marcan sin archivo.</translation>
+    </message>
+    <message>
+      <source>Detach file</source>
+      <translation>Desvincular archivo</translation>
+    </message>
+    <message>
+      <source>Unlink the audio file from the selected tracks ({0})? The files stay on your disk and the status does not change. {1} undoes it.</source>
+      <translation>¿Desvincular el archivo de audio de las pistas seleccionadas ({0})? Los archivos siguen en tu disco y el estado no cambia. {1} lo deshace.</translation>
+    </message>
+    <message>
+      <source>Reset status in all playlists</source>
+      <translation>Restablecer estado en todas las playlists</translation>
+    </message>
+    <message>
+      <source>Set the selected tracks ({0}) back to New in every playlist? Skip marks made in single playlists and linked files stay. {1} undoes it.</source>
+      <translation>¿Devolver las pistas seleccionadas ({0}) a Nueva en todas las playlists? Las omisiones de cada playlist y los archivos vinculados se conservan. {1} lo deshace.</translation>
+    </message>
+    <message>
+      <source>Reset in all playlists</source>
+      <translation>Restablecer en todas las playlists</translation>
     </message>
   </context>
   <context>

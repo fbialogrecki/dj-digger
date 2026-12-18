@@ -185,9 +185,17 @@ class Backend(ProviderImports, StoreSearch):
             detached['text'] = log_safe_text(detached['text'])
         self.emit(kind, detached)
 
+    def _post(self, callback, *args):
+        # A queued Qt event can outlive the worker, even during startup.
+        try:
+            self.loop.call_soon_threadsafe(callback, *args)
+        except RuntimeError:
+            if not self.loop.is_closed():
+                raise
+
     def submit(self, action, values=None):
         self.ready.wait()
-        self.loop.call_soon_threadsafe(self._start, action, deepcopy(values or {}))
+        self._post(self._start, action, deepcopy(values or {}))
 
     def _start(self, action, values):
         if self.closing or self.pending_update:
@@ -201,7 +209,7 @@ class Backend(ProviderImports, StoreSearch):
             future = self.questions.get(ident)
             if future is not None and not future.done():
                 future.set_result(deepcopy(values))
-        self.loop.call_soon_threadsafe(deliver)
+        self._post(deliver)
 
     async def ask(self, title, body='', fields=(), cancel=None, ok='', error='', dismiss='', opened=None,
                   categories=False, focus=''):
@@ -847,7 +855,7 @@ class Backend(ProviderImports, StoreSearch):
             now = time.monotonic()
             if last is None or done == total or now - last >= .1:
                 last = now
-                self.loop.call_soon_threadsafe(self.send, 'importProgress', dict(stage=stage, done=done, total=total or 0))
+                self._post(self.send, 'importProgress', dict(stage=stage, done=done, total=total or 0))
         return report
 
     async def action_dig(self, values):
@@ -887,7 +895,7 @@ class Backend(ProviderImports, StoreSearch):
                 complete = bool(crate.declared_count) and len(crate.tracks) >= crate.declared_count
                 if adding and (complete or now - shown[0] >= 1):
                     shown[0] = now
-                    self.loop.call_soon_threadsafe(self.show_import, crate, generation)
+                    self._post(self.show_import, crate, generation)
 
             try:
                 if adding:
@@ -2899,7 +2907,7 @@ class Backend(ProviderImports, StoreSearch):
             def complete(code):
                 if not result.done():
                     result.set_result(code)
-            self.send('activate', {'done': lambda code: self.loop.call_soon_threadsafe(complete, code)}, copy=False)
+            self.send('activate', {'done': lambda code: self._post(complete, code)}, copy=False)
             try:
                 code = await asyncio.wait_for(result, timeout=3)
             except TimeoutError:
@@ -3806,9 +3814,11 @@ class Backend(ProviderImports, StoreSearch):
         self.send('message', {'text': 'Browsers disconnected: {0}', 'args': [len(removed)]})
 
     def close(self):
-        self.loop.call_soon_threadsafe(lambda: self.loop.create_task(self._close()))
+        self._post(lambda: self.loop.create_task(self._close()))
 
     async def _close(self):
+        if self.closing:
+            return
         self.refresh_cancel.set()
         self.folder_cancel.set()
         self.closing = True

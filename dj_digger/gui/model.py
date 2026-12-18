@@ -95,7 +95,7 @@ class TrackModel(QAbstractTableModel):
     def roleNames(self):
         return {Qt.DisplayRole: b'display', Qt.UserRole: b'trackKey', Qt.UserRole + 1: b'chosen',
                 Qt.UserRole + 2: b'status', Qt.UserRole + 3: b'progress', Qt.UserRole + 4: b'local',
-                Qt.UserRole + 5: b'camelot', Qt.UserRole + 6: b'stores'}
+                Qt.UserRole + 5: b'camelot', Qt.UserRole + 6: b'stores', Qt.UserRole + 7: b'manual'}
 
     def rowCount(self, parent=QModelIndex()):
         return 0 if parent.isValid() else len(self.visible)
@@ -121,6 +121,8 @@ class TrackModel(QAbstractTableModel):
             return row.get('camelot', '')
         if role == Qt.UserRole + 6:
             return ', '.join(category for _, category in store_pairs(row))
+        if role == Qt.UserRole + 7:
+            return bool(row.get('manual'))
         if role == Qt.DisplayRole:
             return self.text(row, COLUMNS[index.column()])
         return None
@@ -419,12 +421,26 @@ class TrackModel(QAbstractTableModel):
         from ..services.opening import soundcloud_track_url
 
         picked = [r for r in self.visible if r['key'] in self.selected]
+        # Each track once: a repeated track is one decision and one file.
+        tracks = list({r['key']: r for r in picked}.values())
         return dict(files=sum(bool(r.get('media')) for r in picked),
                     publishable=bool(picked) and all(r.get('publishable') for r in picked),
                     visibleFiles=sum(bool(r.get('media')) for r in self.visible),
-                    soundcloud=bool(picked) and all(soundcloud_track_url(r.get('url')) for r in picked))
+                    soundcloud=bool(picked) and all(soundcloud_track_url(r.get('url')) for r in picked),
+                    tracks=len(tracks), sources=sum(not r.get('media') for r in tracks),
+                    withFile=sum(bool(r.get('local')) for r in tracks),
+                    analyzable=sum(bool(r.get('analyzable', r.get('local'))) for r in tracks),
+                    exportable=sum(bool(r.get('exportable', r.get('local'))) for r in tracks),
+                    assigned=sum(bool(r.get('assigned')) for r in tracks),
+                    manual=sum(bool(r.get('manual')) for r in tracks),
+                    # Rows from before these flags existed play as they always did.
+                    playable=sum(r.get('playable', True) is not False for r in tracks))
 
     selectionKinds = Property('QVariantMap', lambda self: self._cached('selectionKinds', self.selection_kinds), notify=changed)
 
     def keys(self):
         return [r['key'] for r in self.visible if r['key'] in self.selected]
+
+    def selected_rows(self):
+        """The selected tracks, each once, in visible order."""
+        return list({r['key']: r for r in self.visible if r['key'] in self.selected}.values())

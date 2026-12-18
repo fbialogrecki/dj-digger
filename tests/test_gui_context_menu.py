@@ -70,7 +70,7 @@ def test_menu_entries_follow_the_view_and_name_counts(window):
     bridge.table.selectAll()
     qml(win, 'contextMenu.open()')
     settle(win)
-    assert shown(win) == ['play', 'open', 'reset', 'copy', 'copyLink', 'cart', 'acquire', 'remove']
+    assert shown(win) == ['play', 'open', 'reset', 'resetGlobal', 'assignFile', 'detachFile', 'copy', 'copyLink', 'cart', 'acquire', 'remove']
     # Translations may already be installed by another test, so labels are checked by what they carry.
     assert '3' in qml(win, entry(win, 'remove') + '.text')
     assert qml(win, entry(win, 'remove') + '.destructive') is True

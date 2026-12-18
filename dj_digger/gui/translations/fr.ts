@@ -360,8 +360,8 @@
       <translation>Télécharger tous les visibles (%1)</translation>
     </message>
     <message>
-      <source>Undo status change</source>
-      <translation>Annuler le changement de statut</translation>
+      <source>Undo status or file change</source>
+      <translation>Annuler le changement de statut ou de fichier</translation>
     </message>
     <message>
       <source>Remove from playlist…</source>
@@ -1018,6 +1018,66 @@
     <message>
       <source>Peregrin on Instagram</source>
       <translation>Peregrin sur Instagram</translation>
+    </message>
+    <message>
+      <source>Removes this playlist's Skip; without one, sets the track back to New. The linked file stays.</source>
+      <translation>Retire le « Passer » de cette playlist ; sinon, le morceau redevient Nouveau. Le fichier lié reste.</translation>
+    </message>
+    <message>
+      <source>Reset status in all playlists…</source>
+      <translation>Réinitialiser le statut dans toutes les playlists…</translation>
+    </message>
+    <message>
+      <source>Sets the tracks back to New everywhere; Skip marks and linked files stay</source>
+      <translation>Remet les morceaux à Nouveau partout ; les « Passer » et les fichiers liés restent</translation>
+    </message>
+    <message>
+      <source>Change file…</source>
+      <translation>Changer de fichier…</translation>
+    </message>
+    <message>
+      <source>Choose file…</source>
+      <translation>Choisir un fichier…</translation>
+    </message>
+    <message>
+      <source>Link the audio file you have, so the track plays, analyzes and exports from here</source>
+      <translation>Liez le fichier audio que vous avez pour lire, analyser et exporter le morceau d’ici</translation>
+    </message>
+    <message>
+      <source>Detach file…</source>
+      <translation>Détacher le fichier…</translation>
+    </message>
+    <message>
+      <source>Unlinks the file; it stays on your disk</source>
+      <translation>Supprime le lien ; le fichier reste sur votre disque</translation>
+    </message>
+    <message>
+      <source>no audio here: choose a file for it</source>
+      <translation>pas d’audio ici : choisissez un fichier</translation>
+    </message>
+    <message>
+      <source>no linked file</source>
+      <translation>aucun fichier lié</translation>
+    </message>
+    <message>
+      <source>open the file's folder to edit it</source>
+      <translation>ouvrez le dossier du fichier pour le modifier</translation>
+    </message>
+    <message>
+      <source>Choose the audio file</source>
+      <translation>Choisir le fichier audio</translation>
+    </message>
+    <message>
+      <source>Audio files</source>
+      <translation>Fichiers audio</translation>
+    </message>
+    <message>
+      <source>Choose the folder with your files</source>
+      <translation>Choisir le dossier de vos fichiers</translation>
+    </message>
+    <message>
+      <source>A file you linked</source>
+      <translation>Un fichier que vous avez lié</translation>
     </message>
   </context>
   <context>
@@ -2529,6 +2589,102 @@
     <message>
       <source>Skipped an unplayable track</source>
       <translation>Morceau illisible sauté</translation>
+    </message>
+    <message>
+      <source>File linked and marked Owned · {1} undoes it</source>
+      <translation>Fichier lié et marqué comme possédé · {1} pour annuler</translation>
+    </message>
+    <message>
+      <source>File detached: {0} · {1} undoes it</source>
+      <translation>Fichier détaché : {0} · {1} pour annuler</translation>
+    </message>
+    <message>
+      <source>Status reset in all playlists: {0} · {1} undoes it</source>
+      <translation>Statut réinitialisé dans toutes les playlists : {0} · {1} pour annuler</translation>
+    </message>
+    <message>
+      <source>The file could not be linked: it is missing, changed since the search or not an audio format DJ Digger plays. Nothing was changed.</source>
+      <translation>Impossible de lier le fichier : il est absent, a changé depuis la recherche ou n’est pas un format audio lu par DJ Digger. Rien n’a été modifié.</translation>
+    </message>
+    <message>
+      <source>That folder could not be searched. Choose a folder that exists and can be opened.</source>
+      <translation>Impossible de parcourir ce dossier. Choisissez un dossier existant et accessible.</translation>
+    </message>
+    <message>
+      <source>Only playlist tracks take a file. Files from your folders already are one.</source>
+      <translation>Seuls les morceaux de playlist reçoivent un fichier. Les fichiers de vos dossiers en sont déjà un.</translation>
+    </message>
+    <message>
+      <source>The playlist or these tracks changed in the meantime. Tracks that changed were left as they were; check them and try again.</source>
+      <translation>La playlist ou ces morceaux ont changé entre-temps. Les morceaux modifiés sont restés tels quels ; vérifiez-les et réessayez.</translation>
+    </message>
+    <message>
+      <source>“{0}” has no audio file yet. Link the file you have, so the track plays, analyzes and exports from this playlist.</source>
+      <translation>« {0} » n’a pas encore de fichier audio. Liez le fichier que vous avez pour lire, analyser et exporter le morceau depuis cette playlist.</translation>
+    </message>
+    <message>
+      <source>Choose file…</source>
+      <translation>Choisir un fichier…</translation>
+    </message>
+    <message>
+      <source>Mark without file</source>
+      <translation>Marquer sans fichier</translation>
+    </message>
+    <message>
+      <source>Selected tracks without an audio file: {0}. Choose a folder to look for them in; you see what was found before anything is marked.</source>
+      <translation>Morceaux sélectionnés sans fichier audio : {0}. Choisissez un dossier où les chercher ; vous verrez le résultat avant tout marquage.</translation>
+    </message>
+    <message>
+      <source>Choose folder…</source>
+      <translation>Choisir un dossier…</translation>
+    </message>
+    <message>
+      <source>Mark without files</source>
+      <translation>Marquer sans fichiers</translation>
+    </message>
+    <message>
+      <source>Choosing files is possible once the current task has finished.</source>
+      <translation>Vous pourrez choisir des fichiers une fois la tâche en cours terminée.</translation>
+    </message>
+    <message>
+      <source>Mark owned</source>
+      <translation>Marquer comme possédé</translation>
+    </message>
+    <message>
+      <source>With a file: {0}</source>
+      <translation>Avec fichier : {0}</translation>
+    </message>
+    <message>
+      <source>Several possible files, left without one: {0}</source>
+      <translation>Plusieurs fichiers possibles, laissés sans fichier : {0}</translation>
+    </message>
+    <message>
+      <source>No file found: {0}</source>
+      <translation>Aucun fichier trouvé : {0}</translation>
+    </message>
+    <message>
+      <source>Mark all selected tracks ({0}) owned? Only the files found are linked; the others are marked without a file.</source>
+      <translation>Marquer tous les morceaux sélectionnés ({0}) comme possédés ? Seuls les fichiers trouvés sont liés ; les autres sont marqués sans fichier.</translation>
+    </message>
+    <message>
+      <source>Detach file</source>
+      <translation>Détacher le fichier</translation>
+    </message>
+    <message>
+      <source>Unlink the audio file from the selected tracks ({0})? The files stay on your disk and the status does not change. {1} undoes it.</source>
+      <translation>Détacher le fichier audio des morceaux sélectionnés ({0}) ? Les fichiers restent sur votre disque et le statut ne change pas. {1} pour annuler.</translation>
+    </message>
+    <message>
+      <source>Reset status in all playlists</source>
+      <translation>Réinitialiser le statut dans toutes les playlists</translation>
+    </message>
+    <message>
+      <source>Set the selected tracks ({0}) back to New in every playlist? Skip marks made in single playlists and linked files stay. {1} undoes it.</source>
+      <translation>Remettre les morceaux sélectionnés ({0}) à Nouveau dans toutes les playlists ? Les « Passer » propres à une playlist et les fichiers liés restent. {1} pour annuler.</translation>
+    </message>
+    <message>
+      <source>Reset in all playlists</source>
+      <translation>Réinitialiser dans toutes les playlists</translation>
     </message>
   </context>
   <context>
