@@ -629,13 +629,12 @@ def test_qml_sidebar_sections_filter_keyboard_menus_and_track_drop(app, tmp_path
         assert bridge.backend.calls[-1] == ('add_to_playlist', dict(source=local, keys=['local:0', 'local:1'], generation=5))
         # A folder dropped on the Folders section from a file manager is added.
         from PySide6.QtCore import QMimeData
-        from PySide6.QtGui import QDragEnterEvent, QDragMoveEvent, QDropEvent
+
+        from tests.test_gui import file_drop_events
         mime = QMimeData()
         mime.setUrls([QUrl.fromLocalFile(str(home / 'Sets'))])
         point = center(find_item(scene, 'foldersHeader'))
-        for event in (QDragEnterEvent(point, Qt.CopyAction, mime, Qt.LeftButton, Qt.NoModifier),
-                      QDragMoveEvent(point, Qt.CopyAction, mime, Qt.LeftButton, Qt.NoModifier),
-                      QDropEvent(QPointF(point), Qt.CopyAction, mime, Qt.LeftButton, Qt.NoModifier)):
+        for event in file_drop_events(point, mime):
             QGuiApplication.sendEvent(window, event)
         assert bridge.backend.calls[-1][0] == 'add_folder' and Path(bridge.backend.calls[-1][1]['path']) == home / 'Sets'
         # Overflow is local to each pane and cannot move the divider or either header.

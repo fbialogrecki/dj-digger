@@ -796,7 +796,7 @@ def test_csv_recovery_asks_for_one_explicit_choice(ui):
 
 def test_dropped_files_choose_their_import(ui, tmp_path):
     from PySide6.QtCore import QMimeData
-    from PySide6.QtGui import QDragEnterEvent, QDragMoveEvent, QDropEvent, QGuiApplication
+    from PySide6.QtGui import QGuiApplication
     csv, summary, other = tmp_path / 'set.csv', tmp_path / 'links.JSON', tmp_path / 'notes.txt'
     for path in (csv, summary, other):
         path.write_text('x')
@@ -822,9 +822,7 @@ def test_dropped_files_choose_their_import(ui, tmp_path):
     mime.setUrls([QUrl.fromLocalFile(str(csv))])
     table = ui.item('trackTable')
     point = table.mapToScene(QPointF(table.width() / 2, table.height() / 2)).toPoint()
-    for event in (QDragEnterEvent(point, Qt.CopyAction, mime, Qt.LeftButton, Qt.NoModifier),
-                  QDragMoveEvent(point, Qt.CopyAction, mime, Qt.LeftButton, Qt.NoModifier),
-                  QDropEvent(QPointF(point), Qt.CopyAction, mime, Qt.LeftButton, Qt.NoModifier)):
+    for event in test_gui.file_drop_events(point, mime):
         QGuiApplication.sendEvent(ui.window, event)
     assert ui.calls('import_csv') == [dict(path=str(csv))]
 
