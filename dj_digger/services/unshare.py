@@ -90,7 +90,11 @@ def _next(href, count):
         raise UnshareError("incomplete")
     try:
         pairs = parse_qsl(
-            href[len(_LIST) + 1 :], strict_parsing=True, errors="strict", max_num_fields=5
+            href[len(_LIST) + 1 :],
+            keep_blank_values=True,
+            strict_parsing=True,
+            errors="strict",
+            max_num_fields=5,
         )
     except ValueError:
         raise UnshareError("incomplete") from None
@@ -199,7 +203,7 @@ class Unshare:
                 or "errors" in page
             ):
                 raise UnshareError("incomplete")
-            if page.get("partial") or page.get("has_more") and not page.get("next_href"):
+            if page.get("partial", False) is not False:
                 raise UnshareError("incomplete")
             if "total" in page:
                 if type(page["total"]) is not int or total not in (None, page["total"]):
@@ -218,10 +222,12 @@ class Unshare:
                     origin,
                 )
             url = _next(page.get("next_href"), len(rows))
-            if url and not items:
+            if "has_more" in page and page["has_more"] is not bool(url):
                 raise UnshareError("incomplete")
-        if total is not None and total != len(rows):
-            raise UnshareError("incomplete")
+            if url and (not items or total is not None and len(rows) >= total):
+                raise UnshareError("incomplete")
+            if not url and total is not None and len(rows) != total:
+                raise UnshareError("incomplete")
         self._account(cancel)
         return rows
 
@@ -285,6 +291,10 @@ class Unshare:
                 while (delay := deadline - time.monotonic()) > 0:
                     self._check(cancel)
                     time.sleep(min(delay, 0.1))
+                # Consent is a local predicate. Recheck it after the blocking account read.
+                self._check(cancel)
+                if consent() is not True:
+                    raise UnshareError("consent")
                 self._account(cancel)
                 with auth.credential_guard():
                     token = self._check(cancel)

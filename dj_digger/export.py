@@ -56,6 +56,7 @@ class Item:
     metadata_json: str
     reason: str = ''
     output_format: str = ''
+    parent_identity: tuple = ()
 
 
 @dataclass(frozen=True)
@@ -245,22 +246,23 @@ def _transformation(path, meta, profile, mode, cancel, decks=DEFAULT_DECKS, expl
     return action, reason, bits, rate, profile.format
 
 
-def _portable_parts(relative, directory_owners):
-    """Preserve structure while assigning deterministic portable directory names."""
-    parts = []
+def _copy_target(base, relative, source, extension, owners):
+    """Files, directories and generated fallback names share one namespace."""
+    parent = base
     for index, part in enumerate(relative.parts):
-        candidate = portable(part)
-        if index < len(relative.parts) - 1:
-            key = '/'.join([*parts, candidate]).casefold()
-            owner = '/'.join(relative.parts[:index + 1])
-            if key in directory_owners and directory_owners[key] != owner:
-                candidate += '-' + hashlib.sha256(owner.encode()).hexdigest()[:10]
-                key = '/'.join([*parts, candidate]).casefold()
-            directory_owners[key] = owner
-        if index == len(relative.parts) - 1:
-            candidate = portable(Path(part).stem) + Path(part).suffix.lower()
-        parts.append(candidate)
-    return parts
+        leaf = index == len(relative.parts) - 1
+        owner = source if leaf else Path(*relative.parts[:index + 1])
+        suffix = extension if leaf else ''
+        stem = portable(Path(part).stem if leaf else part)
+        candidate = parent / (stem + suffix)
+        attempt = 0
+        while owners.setdefault(_name_key(str(candidate)), owner) != owner:
+            key = hashlib.sha256(str(owner).encode()).hexdigest()[:12 if leaf else 10]
+            attempt += 1
+            extra = '' if attempt == 1 else f'-{attempt}'
+            candidate = parent / f'{stem}-{key}{extra}{suffix}'
+        parent = candidate
+    return parent
 
 
 # File system names as the deck manuals use them; FAT covers FAT16 and FAT32.
@@ -346,7 +348,7 @@ def plan_export(paths, folder: Path, profile=None, *, decks=None, requested_form
     for path in paths:
         check_cancelled(cancel)
         path = Path(path).expanduser().absolute()
-        sources.append(path.parent.resolve(strict=mode == 'replace') / path.name)
+        sources.append(path if mode == 'replace' else path.parent.resolve() / path.name)
     source_paths = tuple(dict.fromkeys(sources))
     skipped += len(sources) - len(source_paths)
     if not source_paths:
@@ -354,15 +356,16 @@ def plan_export(paths, folder: Path, profile=None, *, decks=None, requested_form
     root = common_root(source_paths)
     destination_root = folder.absolute() if mode == 'copy' else (root or folder.absolute())
     identity = ()
-    items, used, directory_owners = [], set(), {}
+    items, used, owners = [], set(), {}
     if mode == 'copy':
-        used.add(_name_key(str(destination_root / 'dj-digger-report.json')))
+        owners[_name_key(str(destination_root / 'dj-digger-report.json'))] = None
     for path in source_paths:
         if report_progress:
             report_progress('checking', len(items), len(source_paths), 'files')
         if progress:
             progress(len(items), len(source_paths))
         check_cancelled(cancel)
+        parent_identity = _directory(path.parent) if mode == 'replace' else ()
         before = sha = ''
         try:
             before, sha = signature(path), digest(path, cancel)
@@ -377,20 +380,18 @@ def plan_export(paths, folder: Path, profile=None, *, decks=None, requested_form
             continue
         action, reason, bits, rate, fmt = _transformation(path, meta, profile, mode, cancel, decks, requested_format != 'auto')
         relative = path.relative_to(root) if root is not None else Path(portable(path.anchor), *path.parts[1:])
-        parts = _portable_parts(relative, directory_owners)
-        target = destination_root.joinpath(*parts) if mode == 'copy' else path
-        if action == 'convert':
-            target = target.with_suffix('.' + fmt)
-        normalized = _name_key(str(target))
-        if normalized in used:
-            if mode == 'replace':
+        extension = '.' + fmt if action == 'convert' else path.suffix.lower()
+        if mode == 'copy':
+            target = _copy_target(destination_root, relative, path, extension, owners)
+        else:
+            target = path.with_suffix(extension) if action == 'convert' else path
+            normalized = _name_key(str(target))
+            if normalized in used:
                 action, reason = 'exception', 'Destination conflicts with another selected file'
-            else:
-                target = target.with_name(f'{target.stem}-{hashlib.sha256(str(path).encode()).hexdigest()[:12]}{target.suffix}')
-        used.add(_name_key(str(target)))
-        if mode == 'replace' and target != path and target.exists():
-            action, reason = 'exception', 'Destination already exists'
-        items.append(Item(str(path), before, sha, str(target), action, bits, rate, json.dumps(meta), reason, fmt if action == 'convert' else ''))
+            used.add(normalized)
+            if target != path and os.path.lexists(target):
+                action, reason = 'exception', 'Destination already exists'
+        items.append(Item(str(path), before, sha, str(target), action, bits, rate, json.dumps(meta), reason, fmt if action == 'convert' else '', parent_identity))
     if mode == 'copy':
         base = destination_root
         destination_root, identity = _output_folder(base, source_name or (root and root.name) or 'dj-digger', items)
@@ -511,40 +512,99 @@ def _save_report(path: Path, report):
     write_json_atomic(path, report, private=False, ensure_ascii=False, durable=True)
 
 
+def _single_file(path):
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return None
+    if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
+            or getattr(info, 'st_file_attributes', 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT):
+        raise MediaError('Source changed or has links; replacement refused')
+    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
+
+
+def _replacement_state(record):
+    source, target, original = (Path(record[key]) for key in ('source', 'target', 'original'))
+    identity = _directory(source.parent)
+    if (identity != tuple(record.get('folder_identity', identity))
+            or source.parent != target.parent or source.parent != original.parent
+            or original in (source, target)):
+        raise MediaError('Export directory changed; reconnect its original volume')
+    current = _single_file(source)
+    destination = current if source == target else _single_file(target)
+    saved = _single_file(original)
+    if target != source and destination and current:
+        raise MediaError('Destination appeared during commit; recovery is required')
+    # A rename preserves the file ID, but can change ctime. Legacy journals have only hashes.
+    if saved and saved[:2] != tuple(record.get('original_id', saved[:2])):
+        raise MediaError('Source changed or has links; replacement refused')
+    if destination and (saved or record['stage'] == 'committed'):
+        if destination[:2] != tuple(record.get('result_id', destination[:2])):
+            raise MediaError('Source changed or has links; replacement refused')
+    return current, destination, saved
+
+
+def _finish_replacement(db, operation, record, failpoint):
+    source, target, original = (Path(record[key]) for key in ('source', 'target', 'original'))
+    state = _replacement_state(record)
+    if (not state[1] or not state[2] or digest(target) != record['new_hash']
+            or digest(original) != record['old_hash']):
+        raise MediaError('Source changed or has links; replacement refused')
+    metadata = probe(target)
+    observed = signature(target)
+    if state != _replacement_state(record):
+        raise MediaError('Source changed or has links; replacement refused')
+    db.commit_media_replacement(record['media_id'], str(source), str(target), observed, metadata)
+    record['stage'] = 'committed'
+    db.record_media_operation(operation, record)
+    failpoint('committed')
+    if state != _replacement_state(record):
+        raise MediaError('Source changed or has links; replacement refused')
+    original.unlink()
+    fsync_directory(original.parent)
+
+
 def _replace_one(db, media_id: str, item: Item, result: Path, *, protected=lambda: (), failpoint=lambda phase: None, operation_id=None):
     """Cancellation is intentionally excluded from this short commit section."""
     source, target = Path(item.source), Path(item.destination)
     if source.resolve() in {Path(path).resolve() for path in protected()}:
         raise MediaError('Stop playback and release its prepared next track before replacement')
-    if source.is_symlink() or source.stat().st_nlink != 1 or signature(source) != item.signature or digest(source) != item.sha256:
+    identity = _directory(source.parent)
+    if item.parent_identity and identity != item.parent_identity:
+        raise MediaError('Export directory changed; reconnect its original volume')
+    staging = _directory(result.parent)
+    prepared = _single_file(result)
+    reviewed = _single_file(source)
+    if not prepared or not reviewed or signature(source) != item.signature or digest(source) != item.sha256:
         raise MediaError('Source changed or has links; replacement refused')
-    if target != source and target.exists():
+    if target != source and os.path.lexists(target):
         raise MediaError('Destination already exists')
     operation = operation_id or uuid.uuid4().hex
     original = source.with_name(f'.{source.name}.{operation}.original')
     record = dict(stage='prepared', source=str(source), target=str(target), result=str(result), original=str(original),
-                  media_id=media_id, old_hash=item.sha256, new_hash=digest(result))
+                  media_id=media_id, old_hash=item.sha256, new_hash=digest(result), folder_identity=identity,
+                  original_id=reviewed[:2], result_id=prepared[:2])
     db.record_media_operation(operation, record)
     failpoint('prepared')
+    current, _, saved = _replacement_state(record)
+    _check_folder(result.parent, staging)
+    if current != reviewed or saved or _single_file(result) != prepared:
+        raise MediaError('Source changed or has links; replacement refused')
     install_new(source, original)
     fsync_directory(source.parent)
     record['stage'] = 'original_saved'
     db.record_media_operation(operation, record)
     failpoint('original_saved')
-    # The app-wide instance lock excludes another exporter; recheck user-created targets.
-    if target.exists():
+    current, destination, saved = _replacement_state(record)
+    _check_folder(result.parent, staging)
+    if current or destination or not saved or _single_file(result) != prepared:
         raise MediaError('Destination appeared during commit; recovery is required')
     install_new(result, target)
     fsync_directory(target.parent)
     record['stage'] = 'installed'
     db.record_media_operation(operation, record)
     failpoint('installed')
-    db.commit_media_replacement(media_id, str(source), str(target), signature(target), probe(target))
-    record['stage'] = 'committed'
-    db.record_media_operation(operation, record)
-    failpoint('committed')
-    original.unlink()
-    fsync_directory(original.parent)
+    _finish_replacement(db, operation, record, failpoint)
     record['stage'] = 'done'
     db.record_media_operation(operation, record)
     failpoint('done')
@@ -565,22 +625,24 @@ def recover(db) -> list[str]:
             continue
         source, target, original = (Path(record[key]) for key in ('source', 'target', 'original'))
         try:
-            if target.is_file() and digest(target) == record['new_hash'] and original.is_file() and digest(original) == record['old_hash']:
-                db.commit_media_replacement(record['media_id'], str(source), str(target), signature(target), probe(target))
-                original.unlink()
-                fsync_directory(original.parent)
-                record['stage'] = 'done'
-            elif original.is_file() and digest(original) == record['old_hash'] and not source.exists() and not target.exists():
+            stage = record['stage']
+            state = _replacement_state(record)
+            current, destination, saved = state
+            if saved and destination and stage in ('original_saved', 'installed', 'committed'):
+                _finish_replacement(db, operation, record, lambda phase: None)
+            elif (saved and not current and not destination and stage in ('prepared', 'original_saved')
+                  and digest(original) == record['old_hash'] and state == _replacement_state(record)):
                 install_new(original, source)
                 fsync_directory(source.parent)
-                record['stage'] = 'done'
-            elif source.is_file() and digest(source) == record['old_hash'] and not original.exists() and record['stage'] in ('preparing', 'prepared'):
-                record['stage'] = 'done'
-            elif record['stage'] == 'committed' and not original.exists() and target.is_file() and digest(target) == record['new_hash']:
-                record['stage'] = 'done'
+            elif (current and not saved and stage in ('preparing', 'prepared', 'original_saved')
+                  and digest(source) == record['old_hash']):
+                pass
+            elif stage == 'committed' and not saved and destination and digest(target) == record['new_hash']:
+                pass
             else:
                 messages.append(f'{source}: ambiguous recovery; files preserved')
                 continue
+            record['stage'] = 'done'
             db.record_media_operation(operation, record)
         except Exception as exc:
             messages.append(f'{source}: {exc}')
@@ -671,27 +733,31 @@ def _export_item(plan: ExportPlan, db, index, item: Item, report, completed, can
             if result is not None:
                 report['results'].append(result)
                 return True
+        if plan.mode == 'replace':
+            identity = _directory(target.parent)
+            if item.parent_identity and identity != item.parent_identity:
+                raise MediaError('Export directory changed; reconnect its original volume')
+            if not _single_file(Path(item.source)) or signature(Path(item.source)) != item.signature:
+                raise MediaError('Source changed since review')
         if plan.mode == 'replace' and item.action == 'copy':
-            if signature(Path(item.source)) != item.signature or digest(Path(item.source), cancel) != item.sha256:
+            if digest(Path(item.source), cancel) != item.sha256:
                 raise MediaError('Source changed since review')
             pcm_summary(Path(item.source), cancel=cancel)
             report['results'].append({'source': item.source, 'status': 'unchanged'})
             return True
-        if plan.mode == 'replace':
-            target.parent.mkdir(parents=True, exist_ok=True)
         working_directory = Path(tempfile.mkdtemp(prefix=f'.dj-digger-{plan.id}-', dir=target.parent))
-        if plan.mode == 'copy':
-            working_identity = _directory(working_directory)
+        working_identity = _directory(working_directory)
         temporary = working_directory / target.name
         operation_id = uuid.uuid4().hex
         if plan.mode == 'replace':
             record = db.register_media(str(Path(item.source).resolve()), item.signature)
             db.record_media_operation(operation_id, dict(stage='preparing', source=item.source, target=item.destination,
                 result=str(temporary), original=str(Path(item.source).with_name(f'.{Path(item.source).name}.{operation_id}.original')),
-                media_id=record['id'], old_hash=item.sha256, new_hash=''))
+                media_id=record['id'], old_hash=item.sha256, new_hash='', folder_identity=identity))
         details = prepare(item, plan.profile, temporary, cancel=cancel)
         check_cancelled(cancel)
         if plan.mode == 'replace':
+            _check_folder(working_directory, working_identity)
             commit_started = True
             replace_one(db, record['id'], item, temporary, protected=protected, operation_id=operation_id)
         else:
@@ -724,10 +790,10 @@ def _export_item(plan: ExportPlan, db, index, item: Item, report, completed, can
             db.record_copy_result(plan.id, failure)
     finally:
         # A replacement journal may own this path after a failed commit.
-        if working_directory and (not commit_started or not temporary.exists()):
+        if working_identity and (not commit_started or not temporary.exists()):
             if plan.mode == 'copy':
                 _check_folder(folder, identity)
-                _check_folder(working_directory, working_identity)
+            _check_folder(working_directory, working_identity)
             shutil.rmtree(working_directory)
         if report['status'] != 'cancelled':
             progress(index + 1, len(plan.items))
@@ -776,7 +842,8 @@ def execute(plan: ExportPlan, db, *, resume=False, cancel=None, protected=lambda
 def resume_plan(record):
     """Only call with records loaded from the application's own operation table."""
     raw = record['plan']
-    return ExportPlan(raw['id'], tuple(Item(**item) for item in raw['items']), Profile(**raw['profile']),
+    items = tuple(Item(**dict(item, parent_identity=tuple(item.get('parent_identity', ())))) for item in raw['items'])
+    return ExportPlan(raw['id'], items, Profile(**raw['profile']),
                       raw['mode'], raw['folder'], raw['rules'], tuple(raw.get('decks') or DEFAULT_DECKS),
                       tuple(raw.get('notes', ())), raw.get('requested_format', 'auto'), raw.get('skipped', 0),
                       tuple(raw.get('destination_identity', ())))

@@ -1050,3 +1050,122 @@ def test_export_resume_refuses_nested_link_and_report_link(tmp_path, db):
     with pytest.raises(MediaError):
         execute(plan, db, resume=True)
     assert report.is_symlink() and other.read_bytes() == original
+
+
+@pytest.mark.parametrize('kind', ['file-first', 'directory-first', 'occupied-hash'])
+def test_export_reserves_portable_names(tmp_path, db, kind):
+    import hashlib
+
+    first = audio(tmp_path, 'a.wav', 'pcm_s16le', 44100)
+    if kind == 'occupied-hash':
+        other = audio(tmp_path, ' a.wav', 'pcm_s16le', 44100)
+        suffix = hashlib.sha256(str(other).encode()).hexdigest()[:12]
+        paths = [first, audio(tmp_path, f'a-{suffix}.wav', 'pcm_s16le', 44100), other]
+    else:
+        folder = tmp_path / ' a.wav'
+        folder.mkdir()
+        paths = [first, audio(folder, 'b.wav', 'pcm_s16le', 44100)]
+        if kind == 'directory-first':
+            paths.reverse()
+    plan = plan_export(paths, tmp_path / 'out')
+    assert execute(plan, db)['status'] == 'complete'
+    for item in plan.items:
+        assert Path(item.destination).read_bytes() == first.read_bytes()
+
+
+@pytest.mark.parametrize('mutation', ['target-link', 'original-link', 'hard-link', 'directory', 'third-file', 'content'])
+@pytest.mark.parametrize('when', ['commit', 'recovery'])
+def test_replacement_preserves_ambiguous_files(tmp_path, db, mutation, when):
+    from dj_digger.media import MediaError
+
+    folder = tmp_path / 'album'
+    folder.mkdir()
+    source = audio(folder, 'source.flac', 'flac')
+    item, = plan_export([source], folder, mode='replace', requested_format='wav').items
+    target = Path(item.destination)
+    assert source != target
+    staged = folder / 'prepared.wav'
+    prepare(item, Profile(), staged)
+    media = db.register_media(str(source), signature(source))
+    backup = tmp_path / 'moved'
+
+    def change():
+        original, = folder.glob('*.original')
+        if mutation.endswith('-link') and mutation != 'hard-link':
+            path = original if mutation == 'original-link' else target
+            path.rename(backup)
+            make_symlink(path, backup)
+        elif mutation == 'hard-link':
+            backup.hardlink_to(target)
+        elif mutation == 'directory':
+            folder.rename(backup)
+            folder.mkdir()
+            for path in backup.iterdir():
+                path.rename(folder / path.name)
+        elif mutation == 'third-file':
+            source.write_bytes(b'foreign')
+        else:
+            target.write_bytes(b'foreign')
+
+    def at_stage(stage):
+        if stage == 'installed':
+            if when == 'recovery':
+                raise InterruptedError
+            change()
+
+    with pytest.raises((InterruptedError, MediaError)):
+        replace_one(db, media['id'], item, staged, failpoint=at_stage)
+    if when == 'recovery':
+        change()
+    assert recover(db)
+    assert list(folder.glob('*.original'))
+    assert db.media(media['id'])['path'] == str(source)
+    if mutation == 'third-file':
+        assert source.read_bytes() == b'foreign'
+
+
+@pytest.mark.parametrize('legacy', [False, True])
+def test_replacement_restart_after_sqlite_commit(tmp_path, db, monkeypatch, legacy):
+    source = audio(tmp_path, 'source.flac', 'flac')
+    item, = plan_export([source], tmp_path, mode='replace', requested_format='wav').items
+    target = Path(item.destination)
+    staged = tmp_path / 'prepared.wav'
+    prepare(item, Profile(), staged)
+    media = db.register_media(str(source), signature(source))
+    write = db.record_media_operation
+
+    def interrupt(operation, record):
+        if record['stage'] == 'committed':
+            raise InterruptedError
+        if legacy:
+            record = {k: v for k, v in record.items() if k not in ('folder_identity', 'original_id', 'result_id')}
+        write(operation, record)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(db, 'record_media_operation', interrupt)
+        with pytest.raises(InterruptedError):
+            replace_one(db, media['id'], item, staged)
+    assert db.media(media['id'])['path'] == str(target)
+    assert list(tmp_path.glob('*.original'))
+    assert recover(db) == []
+    assert not db.media_operations(unfinished=True)
+    assert not list(tmp_path.glob('*.original'))
+    assert target.is_file() and not source.exists()
+
+
+def test_replacement_refuses_linked_parent_and_swapped_review_folder(tmp_path, db):
+    from dj_digger.media import MediaError
+
+    folder = tmp_path / 'album'
+    folder.mkdir()
+    source = audio(folder)
+    alias = make_symlink(tmp_path / 'alias', folder, target_is_directory=True)
+    with pytest.raises(MediaError):
+        plan_export([alias / source.name], tmp_path, mode='replace')
+    plan = plan_export([source], folder, mode='replace')
+    folder.rename(tmp_path / 'saved')
+    folder.mkdir()
+    (tmp_path / 'saved' / source.name).rename(source)
+    assert execute(plan, db)['status'] == 'partial'
+    assert list(folder.iterdir()) == [source]
+    assert not db.media_operations()

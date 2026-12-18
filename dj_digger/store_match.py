@@ -44,10 +44,23 @@ VERSION_PHRASES = (
 ARTIST_STOP_WORDS = {"and", "feat", "featuring", "ft", "the", "versus", "vs", "with"}
 
 
-PROMO_TAG = re.compile(
-    r"[\[(](?:premiere|free\s+(?:dl|download)|official\s+(?:audio|video)|out\s+now)[^\])]*[\])]",
-    re.IGNORECASE,
-)
+# Only an entire, standalone promotion is disposable. Additional words may
+# name a version or guest, including in an artist or separate mix field.
+_PROMO = r"(?:premiere|free\s+(?:dl|download)|official\s+(?:audio|video)|out\s+now)"
+PROMO_TAG = re.compile(r"[\[(]" + _PROMO + r"[\s!.]*[\])]", re.I)
+_PROMO_START = re.compile(r"[\[(]\s*" + _PROMO + r"\b", re.I)
+
+
+def _mixed_promo(*fields):
+    return any(_PROMO_START.search(PROMO_TAG.sub("", field)) for field in fields if field)
+
+
+def _credit(value):
+    """Keep punctuation in names, except equivalent separators in artist lists."""
+    text = unicodedata.normalize("NFKC", value or "").casefold()
+    text = PROMO_TAG.sub(" ", text)
+    text = re.sub(r"\b(?:feat(?:uring)?|ft)\b\.?", "ft", text)
+    return " ".join(re.sub(r"\s+&\s+|,\s+", ", ", text).split())
 
 
 PROMO_PREFIX = re.compile(
@@ -186,6 +199,8 @@ def _release_choice(
 ) -> StoreProduct | None:
     """Resolve an open choice only with two explicit, distinct release tracks."""
 
+    if _mixed_promo(track.title, track.artist, track.version):
+        raise UnsafeMatch("release does not prove the requested version and artist credit")
     title = PROMO_TAG.sub(" ", track.title).strip()
     if _explicit_version(title):
         return None
@@ -233,6 +248,8 @@ def _release_choice(
             and normalized_base == target
             and not title.endswith(("]", ")"))
             and _normalise(product.artist) == artist
+            and _credit(product.artist) == _credit(track.artist)
+            and not _mixed_promo(product.title, product.artist, product.mix)
             and is_store_url(product.url, product.store)
             and path.startswith("/track/")
             and urlparse(product.url).hostname == host
@@ -243,11 +260,11 @@ def _release_choice(
         return None
     if not bare and len(originals) <= 1 and len(extended) <= 1:
         if len(originals + extended) == 1 and (lone := (originals + extended)[0]):
-            return lone
+            return _check_credits(track, lone)
         if originals and extended:
             original, full = originals[0], extended[0]
             if original and full and original.product_id != full.product_id and not _same_track_url(original.url, full.url):
-                return full if preferred == "extended" else original
+                return _check_credits(track, full if preferred == "extended" else original)
     if not extended and originals == [None] and not explicit_original:
         # A bare original-like slug does not prove there is a mix choice.
         return None
@@ -279,7 +296,10 @@ def match_release_product(
     """An explicit version requires the full qualifier and the same artist credit."""
 
     if not _explicit_version(PROMO_TAG.sub(" ", track.title)):
-        return match_product(track, products)
+        chosen = match_product(track, products)
+        if track.version and require_release_member and not chosen.release_member:
+            raise UnsafeMatch("release does not prove the requested version and artist credit")
+        return chosen
     title = _explicit_title(track.title, track.artist)
     artist = _normalise(track.artist)
     matches = [
@@ -290,7 +310,24 @@ def match_release_product(
     ]
     if len(matches) != 1:
         raise UnsafeMatch("release does not prove the requested version and artist credit")
-    return matches[0]
+    return _check_credits(track, matches[0])
+
+
+def _check_credits(track, product):
+    # The release matcher may ignore catalogue brackets and uploader aliases.
+    # Neither may discard an explicit version or a mixed promotional credit.
+    if (_mixed_promo(track.title, track.artist, track.version, product.title, product.artist, product.mix)
+            or (_normalise(track.artist) == _normalise(product.artist)
+                and _credit(track.artist) != _credit(product.artist))):
+        raise UnsafeMatch("release does not prove the requested version and artist credit")
+    _, requested, conflict = _search_identity(_track_title(track.title, track.artist), track.version)
+    _, actual, inconsistent = _search_identity(_track_title(product.title, product.artist), product.mix)
+    if conflict or inconsistent or (requested and actual and requested != actual):
+        raise UnsafeMatch("version qualifier does not match")
+    if track.version and (not requested or requested != actual or not track.artist
+                          or _credit(track.artist) != _credit(product.artist)):
+        raise UnsafeMatch("version qualifier does not match")
+    return product
 
 
 def _conflicting_products(left: StoreProduct, right: StoreProduct) -> bool:
@@ -375,7 +412,7 @@ def match_product(track: Track, products: list[StoreProduct]) -> StoreProduct:
 
     chosen = _exact_by_title(track, products) or _exact_by_trailing_title(track, products)
     if chosen is not None:
-        return chosen
+        return _check_credits(track, chosen)
 
     target_tail, _stripped = _trailing_title(track.title)
     target_versions = _version_tokens(track.title)
@@ -497,20 +534,12 @@ class Candidate:
     artwork: str = ""
 
 
-def _search_title(value):
-    # A promo tag can include a remixer credit. Keep that evidence even if it
-    # makes the title too ambiguous to confirm automatically.
-    return PROMO_TAG.sub(
-        lambda m: m[0][1:-1] if re.search(
-            r"\b(remix|edit|dub|mix|vip|bootleg|version|live|instrumental|cut)\b", m[0], re.I
-        ) else " ", value
-    )
-
-
 def search_credit(track: Track) -> tuple[str, str]:
     """An uploader's credit may be a label. Prefer the explicit artist prefix."""
-    title = PROMO_PREFIX.sub("", _search_title(track.title)).strip()
+    title = PROMO_PREFIX.sub("", PROMO_TAG.sub(" ", track.title)).strip()
     parts = re.split(r"\s+[-–—]\s+", title, maxsplit=1)
+    if len(parts) == 2 and re.search(r"[\[(][^\])]*$", parts[0]):
+        return track.artist.strip(), title
     if len(parts) == 2 and not re.search(
         r"\b(mix|version|remix|edit|original|extended|dub|vip|bootleg|live|instrumental|cut)\b", parts[1], re.I
     ):
@@ -523,7 +552,7 @@ def search_credit(track: Track) -> tuple[str, str]:
 
 def _search_identity(title, version):
     """Keep the entire remixer credit. A bare title never implies Original."""
-    title = _search_title(title).strip()
+    title = PROMO_TAG.sub(" ", title).strip()
     base, kind = _mix_title(title)
     qualifier = kind
     if not qualifier:
@@ -531,10 +560,10 @@ def _search_identity(title, version):
         if suffix:
             tail = next(value for value in suffix.groups()[1:] if value)
             if _version_tokens(tail) or re.search(r"\b(mix|version|live)\b", tail, re.I):
-                base, qualifier = suffix[1], _normalise(tail)
-    separate = re.sub(r"^(original|extended) (mix|version)$", r"\1", _normalise(version))
+                base, qualifier = suffix[1], _credit(tail)
+    separate = re.sub(r"^(original|extended) (mix|version)$", r"\1", _credit(version))
     conflict = bool(qualifier and separate and qualifier != separate)
-    if separate in ("unknown", "none", "n a", "unspecified"):
+    if _normalise(separate) in ("", "unknown", "none", "n a", "na", "unspecified", "tbd", "null"):
         separate = ""
     return _normalise(base), qualifier or separate, conflict
 
@@ -546,8 +575,10 @@ def _isrc(value):
 def match_search(track: Track, candidates: list[Candidate], preferred="extended"):
     """Discovery needs stronger proof than resolving a release already linked by its artist."""
     artist, title = search_credit(track)
+    credit = _credit(artist)
     artist = _normalise(artist)
     base, version, conflict = _search_identity(title, track.version)
+    conflict |= _mixed_promo(track.title, track.artist, track.version)
     code = _isrc(track.isrc)
     choices = []
     certain = []
@@ -566,10 +597,12 @@ def match_search(track: Track, candidates: list[Candidate], preferred="extended"
             _artists_compatible(artist, other) or SequenceMatcher(None, artist, other).ratio() >= 0.8
         ):
             continue
-        if version and mix and version != mix:
+        if version and mix and _normalise(version) != _normalise(mix):
             continue
         choices.append(item)
         if (artist and artist == other and base and base == target and version and version == mix
+                and credit == _credit(item.artist)
+                and not _mixed_promo(item.title, item.artist, item.version)
                 and not (conflict or inconsistent or (code and other_code and not same_code))
                 and not (track.duration and item.duration and abs(track.duration - item.duration) > 5000)):
             certain.append(item)

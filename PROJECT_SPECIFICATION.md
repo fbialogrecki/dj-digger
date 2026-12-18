@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-04 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->4374<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->4396<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -53,68 +53,68 @@ text is never promoted into the map.
 | 2 | Product purpose and execution modes | 163–218 |
 | 2.1 | ↳ Problem and product boundary | 165–185 |
 | 2.2 | ↳ Execution modes | 186–218 |
-| 3 | User-visible capabilities | 219–1740 |
+| 3 | User-visible capabilities | 219–1752 |
 | 3.1 | ↳ Track collection | 221–253 |
 | 3.2 | ↳ Link classification and exports | 254–275 |
 | 3.3 | ↳ Track statuses | 276–305 |
 | 3.4 | ↳ Audio preview | 306–515 |
 | 3.5 | ↳ Downloads and local-file matching | 516–688 |
-| 3.6 | ↳ Store purchase assistance | 689–828 |
-| 3.7 | ↳ Local library, analysis and audio export | 829–1077 |
-| 3.8 | ↳ Qt Quick desktop | 1078–1740 |
-| 4 | System context and data flow | 1741–1787 |
-| 4.1 | ↳ Context diagram | 1743–1769 |
-| 4.2 | ↳ Collection-to-library flow | 1770–1787 |
-| 5 | Repository layout and component ownership | 1788–1882 |
-| 5.1 | ↳ Entry, orchestration, and models | 1790–1801 |
-| 5.2 | ↳ Network and external-system adapters | 1802–1835 |
-| 5.3 | ↳ Persistence, local media, and UI | 1836–1882 |
-| 6 | Runtime architecture and environments | 1883–2112 |
-| 6.1 | ↳ Runtime and dependencies | 1885–1913 |
-| 6.2 | ↳ Concurrency and lifecycle | 1914–2059 |
-| 6.3 | ↳ Local paths and environment variables | 2060–2112 |
-| 7 | Data model and persistence | 2113–2334 |
-| 7.1 | ↳ Domain objects and identity | 2115–2152 |
-| 7.2 | ↳ SQLite schema and invariants | 2153–2234 |
-| 7.3 | ↳ Crate persistence and deletion | 2235–2267 |
-| 7.4 | ↳ Configuration and credential stores | 2268–2334 |
-| 8 | Public interfaces and contracts | 2335–2462 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2337–2402 |
-| 8.2 | ↳ JSON and CSV summary input | 2403–2447 |
-| 8.3 | ↳ URL-opening contract | 2448–2462 |
-| 9 | Authentication and authorization | 2463–2556 |
-| 9.1 | ↳ SoundCloud authentication | 2465–2508 |
-| 9.2 | ↳ Gate action consent | 2509–2539 |
-| 9.3 | ↳ YouTube desktop authorization | 2540–2556 |
-| 10 | External integrations | 2557–3498 |
-| 10.1 | ↳ SoundCloud API and media | 2559–2627 |
-| 10.2 | ↳ Link hubs and download gates | 2628–2840 |
-| 10.2 · block | ↳ ↳ Hypeddit | 2642–2755 |
-| 10.2 · block | ↳ ↳ ToneDen | 2757–2821 |
-| 10.2 · block | ↳ ↳ Other resolvers | 2823–2832 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 2834–2840 |
-| 10.3 | ↳ Browsers and clipboard | 2841–3364 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3365–3457 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 3458–3498 |
-| 11 | Security requirements and threat model | 3499–3779 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3501–3519 |
-| 11.2 | ↳ Secret and personal-data handling | 3520–3538 |
-| 11.3 | ↳ File and mutation safety | 3539–3566 |
-| 11.4 | ↳ Browser-extension trust boundary | 3567–3779 |
-| 12 | Privacy, lifecycle, and retention | 3780–3903 |
-| 12.1 | ↳ Data stored locally | 3782–3840 |
-| 12.2 | ↳ Data sent to third parties | 3841–3884 |
-| 12.3 | ↳ User-controlled deletion | 3885–3903 |
-| 13 | Failure behavior and current limitations | 3904–4098 |
-| 13.1 | ↳ Error isolation and reporting | 3906–3933 |
-| 13.2 | ↳ Confirmed limitations | 3934–4098 |
-| 14 | Verification, CI, and release | 4099–4335 |
-| 14.1 | ↳ Offline and live test suites | 4101–4175 |
-| 14.2 | ↳ Continuous integration and publishing | 4176–4318 |
-| 14.3 | ↳ Specification-map verification | 4319–4335 |
-| 15 | References | 4336–4374 |
-| 15.1 | ↳ Primary implementation evidence | 4338–4359 |
-| 15.2 | ↳ User and historical documentation | 4360–4374 |
+| 3.6 | ↳ Store purchase assistance | 689–832 |
+| 3.7 | ↳ Local library, analysis and audio export | 833–1089 |
+| 3.8 | ↳ Qt Quick desktop | 1090–1752 |
+| 4 | System context and data flow | 1753–1799 |
+| 4.1 | ↳ Context diagram | 1755–1781 |
+| 4.2 | ↳ Collection-to-library flow | 1782–1799 |
+| 5 | Repository layout and component ownership | 1800–1894 |
+| 5.1 | ↳ Entry, orchestration, and models | 1802–1813 |
+| 5.2 | ↳ Network and external-system adapters | 1814–1847 |
+| 5.3 | ↳ Persistence, local media, and UI | 1848–1894 |
+| 6 | Runtime architecture and environments | 1895–2124 |
+| 6.1 | ↳ Runtime and dependencies | 1897–1925 |
+| 6.2 | ↳ Concurrency and lifecycle | 1926–2071 |
+| 6.3 | ↳ Local paths and environment variables | 2072–2124 |
+| 7 | Data model and persistence | 2125–2346 |
+| 7.1 | ↳ Domain objects and identity | 2127–2164 |
+| 7.2 | ↳ SQLite schema and invariants | 2165–2246 |
+| 7.3 | ↳ Crate persistence and deletion | 2247–2279 |
+| 7.4 | ↳ Configuration and credential stores | 2280–2346 |
+| 8 | Public interfaces and contracts | 2347–2474 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2349–2414 |
+| 8.2 | ↳ JSON and CSV summary input | 2415–2459 |
+| 8.3 | ↳ URL-opening contract | 2460–2474 |
+| 9 | Authentication and authorization | 2475–2568 |
+| 9.1 | ↳ SoundCloud authentication | 2477–2520 |
+| 9.2 | ↳ Gate action consent | 2521–2551 |
+| 9.3 | ↳ YouTube desktop authorization | 2552–2568 |
+| 10 | External integrations | 2569–3520 |
+| 10.1 | ↳ SoundCloud API and media | 2571–2643 |
+| 10.2 | ↳ Link hubs and download gates | 2644–2856 |
+| 10.2 · block | ↳ ↳ Hypeddit | 2658–2771 |
+| 10.2 · block | ↳ ↳ ToneDen | 2773–2837 |
+| 10.2 · block | ↳ ↳ Other resolvers | 2839–2848 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 2850–2856 |
+| 10.3 | ↳ Browsers and clipboard | 2857–3380 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3381–3479 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 3480–3520 |
+| 11 | Security requirements and threat model | 3521–3801 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3523–3541 |
+| 11.2 | ↳ Secret and personal-data handling | 3542–3560 |
+| 11.3 | ↳ File and mutation safety | 3561–3588 |
+| 11.4 | ↳ Browser-extension trust boundary | 3589–3801 |
+| 12 | Privacy, lifecycle, and retention | 3802–3925 |
+| 12.1 | ↳ Data stored locally | 3804–3862 |
+| 12.2 | ↳ Data sent to third parties | 3863–3906 |
+| 12.3 | ↳ User-controlled deletion | 3907–3925 |
+| 13 | Failure behavior and current limitations | 3926–4120 |
+| 13.1 | ↳ Error isolation and reporting | 3928–3955 |
+| 13.2 | ↳ Confirmed limitations | 3956–4120 |
+| 14 | Verification, CI, and release | 4121–4357 |
+| 14.1 | ↳ Offline and live test suites | 4123–4197 |
+| 14.2 | ↳ Continuous integration and publishing | 4198–4340 |
+| 14.3 | ↳ Specification-map verification | 4341–4357 |
+| 15 | References | 4358–4396 |
+| 15.1 | ↳ Primary implementation evidence | 4360–4381 |
+| 15.2 | ↳ User and historical documentation | 4382–4396 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -725,7 +725,11 @@ linked release. A proven lone Original or Extended track is eligible with
 either setting. Other remix versions do not enter that choice. Direct track
 links pin the track. An explicit request on a release, including square-bracket
 version suffixes, requires the complete qualifier, matching artist credit, and
-release membership. A possible Original/Extended pair with missing or
+release membership. A populated version field also has to agree with the
+product version and artist. A Bandcamp autocomplete track can lack release
+membership, but still requires verification on the exact product page.
+Direct product links retain their store-specific identity checks.
+A possible Original/Extended pair with missing or
 conflicting evidence does not fall through to a looser cart match. The
 desktop adds the plan without a review screen (a cart is not a purchase; the cart
 tab is the review). A Bandcamp name-your-price item goes in at its verified
@@ -957,7 +961,9 @@ name (defaulting to the common source directory, then `dj-digger`), normalize it
 to NFC, sanitize Windows characters and device names, and bound it to 180 UTF-8
 bytes or less to leave room for staged output paths. Existing names, including
 links, occupy their case-folded NFC spelling. Collisions use ` (2)`, ` (3)`, etc.
-Review creates nothing. Execution checks the reviewed destination ancestor and
+Within the export, files and directories reserve portable names together.
+A generated collision suffix is checked against earlier reservations, including
+the report filename. Review creates nothing. Execution checks the reviewed destination ancestor and
 creates the exact planned folder exclusively. Unavailable inputs appear as
 individual copy-plan issues. Plan and result summaries count copies, conversions
 by actual output format, and skips (caller exclusions, duplicate inputs,
@@ -1041,7 +1047,13 @@ cleanup. Installation uses platform-exclusive rename rather than overwriting
 foreign files. Symbolic/hard links and playback leases prevent replacement.
 Cancellation is cooperative during preparation and between files; commit settles
 without interruption. Startup recovery compares content hashes, completes or
-restores unambiguous states and preserves ambiguous ones. Successful replacement
+restores unambiguous states and preserves ambiguous ones. Replacement checks
+the reviewed parent directory, refuses symlinks, reparse points and multiply
+linked files, and preserves the saved original when a different file occupies
+the old source path. New replacement journals identify the directory and both
+renamed files by device and inode. Older records retain path and hash checks.
+Commit and recovery recheck both hashes before updating media and recheck
+file identities and signatures before removing the saved original. Successful replacement
 leaves no lasting backup. Directory fsync is used where supported; this is not a
 cross-filesystem transaction or guarantee against storage power loss. New-folder
 exports keep partial results and a complete report; `ctrl+u` resumes the most
@@ -2583,7 +2595,10 @@ the active client, credential revision, token fingerprint and API v2 account ID.
 The same OAuth login must independently identify that user at
 `https://api.soundcloud.com/me`. The service rechecks the account around
 linked pages of `GET /me/reposts/tracks`, rebuilding pagination only on that
-path. It rejects ambiguous IDs, duplicates, cycles, partial data, redirects,
+path. Continuation parameters must be unique, allowed and nonempty. When
+present, `partial` must be false, `has_more` must be a boolean matching the
+continuation, and `total` must agree with the running and final counts.
+It rejects ambiguous IDs, duplicates, cycles, partial data, redirects,
 legacy bare lists and responses over 8 MB per page or 500 pages. An incompatible
 login or unavailable API cannot authorize removal. The optional browser handoff
 supplies only a validated public track link for the user to open manually.
@@ -2596,7 +2611,8 @@ proof of a specific repost on that account. OAuth consent, download success,
 and changes in membership leave attribution unknown and automatic IDs empty.
 
 A review accepts one explicit subset once. The service refreshes membership,
-checks the pinned session, cancellation and consent before each single
+checks local consent before a fresh `/me` read and rechecks consent,
+the pinned session and cancellation under the credential guard before each
 `DELETE /reposts/tracks/{track_urn}` (deprecated in the
 [public specification](https://developers.soundcloud.com/docs/api/explorer/api.json)),
 and waits at least one second between writes. It reads back membership after
@@ -3377,6 +3393,12 @@ Discovery uses the cart's title, artist and mix normalization. Only one
 unambiguous hit with an exact artist, title and explicit matching version
 can be certain. Known durations must agree within five seconds. Conflicting
 ISRCs prevent certainty and matching ISRCs never override a version mismatch.
+Only standalone promotional tags are discarded. Additional text in a
+promotional tag can contain a guest or version credit and prevents certainty
+and automatic release selection. Artist and remixer punctuation must agree
+apart from equivalent artist-list separators and featuring abbreviations.
+Version placeholders such as TBD and null do not establish a version.
+These checks also apply when reloading automatic matches.
 Bare titles and similar credits can produce suggestions. Original/Extended
 preference orders suggestions, while the cart requires linked release proof.
 
@@ -3467,9 +3489,9 @@ background sync, media stream access or playlist writes.
 
 With §9.3 authorization, the service reads public and unlisted metadata via
 Data API v3 playlists.list, playlistItems.list (up to 100 pages of 50) and
-videos.list (unique IDs in batches of 50). It checks counts, positions and
-membership IDs before committing, preserves repeated occurrences and reports
-omitted private, deleted or unavailable videos by occurrence. Invalid pages,
+videos.list (50 unique IDs per batch). It checks counts, positions, membership
+IDs, video privacy and upload statuses before saving. It preserves duplicates
+and counts private or unavailable videos per occurrence. Invalid pages,
 cancellation, conflicts, quota and connection errors leave the saved reference
 unchanged. Music excludes descriptions from the requested fields. YouTube
 retains only validated shop URLs from descriptions and does not fetch them.
