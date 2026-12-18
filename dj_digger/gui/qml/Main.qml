@@ -303,10 +303,12 @@ ApplicationWindow {
         }
         return Math.ceil(width)
     }
-    function measureColumns() {
-        measuredWidths = allColumns.map(c => contentWidth(c))
+    // Only shown columns: one hidden or unavailable stays at 0 until it appears, then it is measured.
+    function measureColumns(missing) {
+        measuredWidths = allColumns.map(c => !columnVisible(c) ? 0 : missing && measuredWidths[c] ? measuredWidths[c] : contentWidth(c))
         table.forceLayout()
     }
+    onHiddenColumnsChanged: measureColumns(true)
     function fitColumn(column) {
         if (!columnVisible(column)) return
         table.setColumnWidth(columnOrder.indexOf(column), measuredWidths[column])

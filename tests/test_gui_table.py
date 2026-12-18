@@ -913,3 +913,41 @@ def test_cells_follow_folder_and_playlist_views_without_reading_the_view_each(ap
         (few, first), (many, second) = counted_reads
         assert many > few and first == second, counted_reads
         assert not warnings, warnings
+
+
+def test_only_shown_columns_are_measured_and_a_shown_column_fits_the_current_rows(app, tmp_path, monkeypatch):
+    from PySide6.QtTest import QTest
+    with table_window(tmp_path, monkeypatch, width=1800) as (bridge, qml, warnings):
+        def widest(column, texts):
+            """The column's width straight from the font metrics, as the header and cells draw them."""
+            return qml(f'Math.ceil(Math.max(40, fitMetrics.advanceWidth(desktop.model.headerName({column}) + " ▲") + 14,'
+                       f' ...{json.dumps(texts)}.map(t => cellMetrics.advanceWidth(t) + 14)))')
+
+        def shown_width(column):
+            return qml(f'table.columnWidth(columnOrder.indexOf({column}))')
+
+        short = [named(str(i), f'Title {i}', 'Ann') for i in range(20)]
+        bridge.receive('view', dict(source='playlist', title='Set', local=False, generation=1, rows=short))
+        QTest.qWait(80)
+        # Unavailable outside folders (BPM, key, format, comment): not measured.
+        assert [qml(f'measuredWidths[{c}]') for c in (4, 5, 10, 11)] == [0, 0, 0, 0]
+        assert qml('measuredWidths[1]') == widest(1, ['Ann']) == shown_width(1)
+        qml('toggleColumn(1)')
+        assert qml('measuredWidths[1]') == 0 and shown_width(1) <= 0
+        # Hidden while another list with a much longer artist opens, then shown again in the same step.
+        wide = [named(str(i), f'Title {i}', 'W' * 30 if i == 17 else 'Bo') for i in range(20)]
+        bridge.receive('view', dict(source='other', title='Other', local=False, generation=2, rows=wide))
+        QTest.qWait(80)
+        qml('toggleColumn(1)')
+        assert qml('measuredWidths[1]') == widest(1, ['W' * 30, 'Bo']) == shown_width(1) > widest(1, ['Ann'])
+        # The same after a filter that leaves only the short artists, with the column hidden meanwhile.
+        qml('toggleColumn(1)')
+        bridge.table.filter('Title 1', {})
+        QTest.qWait(80)
+        qml('toggleColumn(1)')
+        texts = sorted({r['artist'] for r in bridge.table.visible})
+        assert 'W' * 30 in texts and qml('measuredWidths[1]') == widest(1, texts) == shown_width(1)
+        bridge.table.filter('Title 2', {})
+        QTest.qWait(80)
+        assert qml('measuredWidths[1]') == widest(1, ['Bo']) == shown_width(1)
+        assert not warnings, warnings
