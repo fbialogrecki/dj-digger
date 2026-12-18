@@ -1233,6 +1233,181 @@
       <source>YouTube privacy notice</source>
       <translation>Informativa sulla privacy di YouTube</translation>
     </message>
+    <message>
+      <source>A store stopped answering, so its remaining tracks were not checked. Find in still opens its search.</source>
+      <translation>Uno store ha smesso di rispondere, quindi i suoi brani rimanenti non sono stati controllati. «Cerca su» apre comunque la sua ricerca.</translation>
+    </message>
+    <message>
+      <source>Choose the right track</source>
+      <translation>Scegli il brano giusto</translation>
+    </message>
+    <message>
+      <source>Choosing here adds nothing to a cart: Add to store carts checks the product, price and cart again.</source>
+      <translation>Scegliere qui non aggiunge nulla a un carrello: «Aggiungi ai carrelli degli store» ricontrolla prodotto, prezzo e carrello.</translation>
+    </message>
+    <message>
+      <source>Connect the dj-digger browser extension to look tracks up in the stores, then Resume.</source>
+      <translation>Collega l’estensione dj-digger del browser per cercare i brani negli store, poi scegli Riprendi.</translation>
+    </message>
+    <message>
+      <source>Dismiss</source>
+      <translation>Nascondi</translation>
+    </message>
+    <message>
+      <source>Exactly one track with the same artist, title, version and length. It counts as a %1 link.</source>
+      <translation>Esattamente un brano con stesso artista, titolo, versione e durata. Conta come link %1.</translation>
+    </message>
+    <message>
+      <source>Find in %1</source>
+      <translation>Cerca su %1</translation>
+    </message>
+    <message>
+      <source>Find in stores</source>
+      <translation>Cerca negli store</translation>
+    </message>
+    <message>
+      <source>Forget result</source>
+      <translation>Dimentica risultato</translation>
+    </message>
+    <message>
+      <source>Forgotten. The track shows its own links again.</source>
+      <translation>Dimenticato. Il brano mostra di nuovo i propri link.</translation>
+    </message>
+    <message>
+      <source>Found: %1. To choose: %2. Not found: %3. Not checked: %4.</source>
+      <translation>Trovati: %1. Da scegliere: %2. Non trovati: %3. Non controllati: %4.</translation>
+    </message>
+    <message numerus="yes">
+      <source>Look up %n tracks without a store link on Beatport and Bandcamp? The search runs in your browser and adds nothing to a cart.</source>
+      <translation>
+        <numerusform>Cercare %n brano senza link a uno store su Beatport e Bandcamp? La ricerca avviene nel tuo browser e non aggiunge nulla a un carrello.</numerusform>
+        <numerusform>Cercare %n brani senza link a uno store su Beatport e Bandcamp? La ricerca avviene nel tuo browser e non aggiunge nulla a un carrello.</numerusform>
+      </translation>
+    </message>
+    <message>
+      <source>Matched</source>
+      <translation>Abbinato</translation>
+    </message>
+    <message>
+      <source>No store results to show.</source>
+      <translation>Nessun risultato degli store da mostrare.</translation>
+    </message>
+    <message>
+      <source>None of these</source>
+      <translation>Nessuno di questi</translation>
+    </message>
+    <message>
+      <source>Not checked</source>
+      <translation>Non controllato</translation>
+    </message>
+    <message>
+      <source>Not found</source>
+      <translation>Non trovato</translation>
+    </message>
+    <message>
+      <source>Not now</source>
+      <translation>Non ora</translation>
+    </message>
+    <message>
+      <source>Not this track</source>
+      <translation>Non è questo brano</translation>
+    </message>
+    <message>
+      <source>Resume</source>
+      <translation>Riprendi</translation>
+    </message>
+    <message>
+      <source>Review…</source>
+      <translation>Rivedi…</translation>
+    </message>
+    <message>
+      <source>Saved. It now counts as a %1 link.</source>
+      <translation>Salvato. Ora conta come link %1.</translation>
+    </message>
+    <message>
+      <source>Saved: none of these. Remembered for 30 days; Search again looks now.</source>
+      <translation>Salvato: nessuno di questi. Ricordato per 30 giorni; «Cerca di nuovo» cerca subito.</translation>
+    </message>
+    <message>
+      <source>Saving…</source>
+      <translation>Salvataggio…</translation>
+    </message>
+    <message>
+      <source>Search again</source>
+      <translation>Cerca di nuovo</translation>
+    </message>
+    <message>
+      <source>Search stores</source>
+      <translation>Cerca negli store</translation>
+    </message>
+    <message>
+      <source>Several tracks fit, or too little is known to be sure. Pick the right one, or None of these.</source>
+      <translation>Corrispondono più brani, o si sa troppo poco per esserne certi. Scegli quello giusto o «Nessuno di questi».</translation>
+    </message>
+    <message>
+      <source>Stopped by the store</source>
+      <translation>Fermato dallo store</translation>
+    </message>
+    <message>
+      <source>Store results</source>
+      <translation>Risultati degli store</translation>
+    </message>
+    <message>
+      <source>Store results…</source>
+      <translation>Risultati degli store…</translation>
+    </message>
+    <message>
+      <source>Store search finished.</source>
+      <translation>Ricerca negli store completata.</translation>
+    </message>
+    <message>
+      <source>Store search results</source>
+      <translation>Risultati della ricerca negli store</translation>
+    </message>
+    <message>
+      <source>Store search stopped. Resume looks up the rest.</source>
+      <translation>Ricerca negli store interrotta. «Riprendi» cerca il resto.</translation>
+    </message>
+    <message>
+      <source>The page did not load completely, so nothing is known yet. Nothing was saved; search again or look it up yourself.</source>
+      <translation>La pagina non si è caricata del tutto, quindi non si sa ancora nulla. Non è stato salvato nulla; cerca di nuovo o cercalo tu.</translation>
+    </message>
+    <message>
+      <source>The store answered without a matching track. Remembered for 30 days; Search again looks now.</source>
+      <translation>Lo store ha risposto senza un brano corrispondente. Ricordato per 30 giorni; «Cerca di nuovo» cerca subito.</translation>
+    </message>
+    <message>
+      <source>The store asked for a sign-in or a CAPTCHA, or limited searches, so it was not searched further. Nothing was saved; look it up yourself with Find in.</source>
+      <translation>Lo store ha chiesto un accesso o un CAPTCHA, o ha limitato le ricerche, quindi non è stato più interrogato. Non è stato salvato nulla; cercalo tu con «Cerca su».</translation>
+    </message>
+    <message>
+      <source>This one</source>
+      <translation>Questo</translation>
+    </message>
+    <message>
+      <source>This one: %1, %2, %3</source>
+      <translation>Questo: %1, %2, %3</translation>
+    </message>
+    <message>
+      <source>You picked this track. It comes before automatic results and the artist's links.</source>
+      <translation>Hai scelto tu questo brano. Ha la precedenza sui risultati automatici e sui link dell’artista.</translation>
+    </message>
+    <message>
+      <source>You said none of these. Remembered for 30 days; Search again looks now.</source>
+      <translation>Hai scelto «nessuno di questi». Ricordato per 30 giorni; «Cerca di nuovo» cerca subito.</translation>
+    </message>
+    <message>
+      <source>Your choice</source>
+      <translation>Tua scelta</translation>
+    </message>
+    <message>
+      <source>length unknown</source>
+      <translation>durata sconosciuta</translation>
+    </message>
+    <message>
+      <source>no title to look up</source>
+      <translation>nessun titolo da cercare</translation>
+    </message>
   </context>
   <context>
     <name>Bridge</name>
@@ -3779,6 +3954,154 @@
     <message>
       <source>Choose a new playlist or one of the saved playlists listed</source>
       <translation>Scegli una nuova playlist o una delle playlist salvate elencate</translation>
+    </message>
+    <message>
+      <source>No saved store results for the selection.</source>
+      <translation>Nessun risultato degli store salvato per la selezione.</translation>
+    </message>
+    <message>
+      <source>Nothing to look up: these tracks already have store links or results.</source>
+      <translation>Niente da cercare: questi brani hanno già link o risultati degli store.</translation>
+    </message>
+    <message>
+      <source>The playlist changed since then. Search the stores again.</source>
+      <translation>La playlist è cambiata nel frattempo. Cerca di nuovo negli store.</translation>
+    </message>
+    <message>
+      <source>These tracks cannot be looked up in the stores.</source>
+      <translation>Questi brani non si possono cercare negli store.</translation>
+    </message>
+    <message>
+      <source>Wait for the current task to finish, then try again.</source>
+      <translation>Attendi la fine dell’attività in corso, poi riprova.</translation>
+    </message>
+    <message>
+      <source>Add to cart sent but not confirmed; check the cart, it is never sent again</source>
+      <translation>Aggiunta al carrello inviata ma non confermata; controlla il carrello, non viene mai reinviata</translation>
+    </message>
+    <message>
+      <source>Always</source>
+      <translation>Sempre</translation>
+    </message>
+    <message>
+      <source>Ask each time</source>
+      <translation>Chiedi ogni volta</translation>
+    </message>
+    <message>
+      <source>Looks up tracks without a store link in your browser, read only. Nothing is added to a cart; Find in stores in the track menu searches at any time.</source>
+      <translation>Cerca nel tuo browser i brani senza link a uno store, in sola lettura. Non viene aggiunto nulla a un carrello; «Cerca negli store» nel menu del brano cerca in qualsiasi momento.</translation>
+    </message>
+    <message>
+      <source>Never</source>
+      <translation>Mai</translation>
+    </message>
+    <message>
+      <source>Search Beatport and Bandcamp after an import</source>
+      <translation>Cerca su Beatport e Bandcamp dopo un’importazione</translation>
+    </message>
+    <message>
+      <source>Store cart changed after Add; the track may be in the cart. Check it there, it is not added again automatically</source>
+      <translation>Il carrello dello store è cambiato dopo l’aggiunta; il brano potrebbe essere nel carrello. Controlla lì, non viene aggiunto di nuovo automaticamente</translation>
+    </message>
+    <message>
+      <source>Store cart changed after the product check; nothing was added</source>
+      <translation>Il carrello dello store è cambiato dopo il controllo del prodotto; non è stato aggiunto nulla</translation>
+    </message>
+    <message>
+      <source>Store cart changed before Add; nothing was added</source>
+      <translation>Il carrello dello store è cambiato prima dell’aggiunta; non è stato aggiunto nulla</translation>
+    </message>
+    <message>
+      <source>Store price or currency changed before Add</source>
+      <translation>Il prezzo o la valuta dello store è cambiato prima dell’aggiunta</translation>
+    </message>
+    <message>
+      <source>Store product ID or identity changed before Add</source>
+      <translation>L’ID o l’identità del prodotto dello store è cambiato prima dell’aggiunta</translation>
+    </message>
+    <message>
+      <source>already in {0} cart</source>
+      <translation>già nel carrello {0}</translation>
+    </message>
+    <message>
+      <source>already owned</source>
+      <translation>già posseduto</translation>
+    </message>
+    <message>
+      <source>by hand</source>
+      <translation>a mano</translation>
+    </message>
+    <message>
+      <source>cart step not started; Resume runs it</source>
+      <translation>passaggio del carrello non avviato; «Riprendi» lo esegue</translation>
+    </message>
+    <message>
+      <source>download not started; Resume runs it</source>
+      <translation>download non avviato; «Riprendi» lo esegue</translation>
+    </message>
+    <message>
+      <source>downloaded</source>
+      <translation>scaricato</translation>
+    </message>
+    <message>
+      <source>failed</source>
+      <translation>non riuscito</translation>
+    </message>
+    <message>
+      <source>held, nothing sent: {0}</source>
+      <translation>in attesa, niente inviato: {0}</translation>
+    </message>
+    <message>
+      <source>in {0} cart</source>
+      <translation>nel carrello {0}</translation>
+    </message>
+    <message>
+      <source>marked Skip</source>
+      <translation>segnato come Salta</translation>
+    </message>
+    <message>
+      <source>no download and no Bandcamp or Beatport link</source>
+      <translation>nessun download e nessun link Bandcamp o Beatport</translation>
+    </message>
+    <message>
+      <source>no download offered</source>
+      <translation>nessun download offerto</translation>
+    </message>
+    <message>
+      <source>not added to a cart</source>
+      <translation>non aggiunto a un carrello</translation>
+    </message>
+    <message>
+      <source>not added:</source>
+      <translation>non aggiunto:</translation>
+    </message>
+    <message>
+      <source>not confirmed</source>
+      <translation>non confermato</translation>
+    </message>
+    <message>
+      <source>not finished</source>
+      <translation>non completato</translation>
+    </message>
+    <message>
+      <source>not finished; the gate may have been used</source>
+      <translation>non completato; il gate potrebbe essere stato usato</translation>
+    </message>
+    <message>
+      <source>skipped</source>
+      <translation>saltato</translation>
+    </message>
+    <message>
+      <source>the gate is gone; nothing was added to a cart</source>
+      <translation>il gate non esiste più; non è stato aggiunto nulla a un carrello</translation>
+    </message>
+    <message>
+      <source>to playlist</source>
+      <translation>nella playlist</translation>
+    </message>
+    <message>
+      <source>{0}; the gate may have been used. Check it there; this action does not send it again</source>
+      <translation>{0}; il gate potrebbe essere stato usato. Controllalo lì; questa azione non lo reinvia</translation>
     </message>
   </context>
   <context>

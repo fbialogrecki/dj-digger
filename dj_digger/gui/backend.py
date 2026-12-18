@@ -2283,7 +2283,7 @@ class Backend(ProviderImports, StoreSearch):
         config = self.services.config
         shown_pins = list(config.pinned_directories)
         pin_text = '\n'.join(shown_pins)
-        from ..config import CART_VERSIONS, LOG_LEVELS, is_real_email
+        from ..config import CART_VERSIONS, LOG_LEVELS, STORE_SEARCH_MODES, is_real_email
         connection_actions = ('login', 'logout', 'connect_browser', 'disconnect_browsers')
         presentation_names = {'language', 'theme', 'colors', 'keyNotation', 'vinyl', 'animations', 'previewThirty'}
         appearance = [item for item in values.get('appearance', []) if item['name'] in presentation_names]
@@ -2301,6 +2301,8 @@ class Backend(ProviderImports, StoreSearch):
             answer['analysis_bpm_min'], answer['analysis_bpm_max'] = bpm_bounds(answer)
             if 'cart_version' in answer and answer['cart_version'] not in CART_VERSIONS:
                 raise FieldError('Track version to add to the cart', 'cart_version')
+            if 'store_search' in answer and answer['store_search'] not in STORE_SEARCH_MODES:
+                raise FieldError('Search Beatport and Bandcamp after an import', 'store_search')
             if answer['user_email'] and not is_real_email(answer['user_email']):
                 raise FieldError('Enter a valid email', 'user_email')
             if not answer['download_directory'].strip():
@@ -2365,6 +2367,10 @@ class Backend(ProviderImports, StoreSearch):
             field('cart_version', 'Track version to add to the cart', config.cart_version, 'choice',
                   [['extended', 'Extended Mix'], ['original', 'Original Mix']],
                   hint='Used when a track names no version and its release has both an Original Mix and an Extended Mix.'),
+            field('store_search', 'Search Beatport and Bandcamp after an import', config.store_search, 'choice',
+                  [['ask', 'Ask each time'], ['always', 'Always'], ['never', 'Never']],
+                  hint='Looks up tracks without a store link in your browser, read only. Nothing is added to a cart; '
+                       'Find in stores in the track menu searches at any time.'),
             # One path per line underneath, shown as a list with Add folder… and a remove button per row.
             section('section_folders', 'Library folders', collapsed=True),
             field('scan_directories', 'Scan folders', '\n'.join(config.scan_directories), 'folders',
@@ -3611,7 +3617,8 @@ class Backend(ProviderImports, StoreSearch):
                               args=[len(results) - len(missed), len(missed)])
                 try:
                     answer = await self.ask('Cart results', '',
-                                            [counts, field('results', '', '\n'.join(r.track_label + ': ' + result_status(r) + ' ' + r.reason for r in results), 'log'),
+                                            [counts, lines_field('results', '', [['{0}: {1} {2}', r.track_label, cart_status(r), cart_reason(r.reason)]
+                                                                                for r in results]),
                                              field('next', '', options[0][0] if options else '', 'buttons', options)],
                                             handle.cancel, dismiss='Close')
                 except Cancelled:
@@ -3753,7 +3760,7 @@ class Backend(ProviderImports, StoreSearch):
         for key in run.keys:
             disposition, failure = run.dispositions[key], failed.get(key)
             sections[acquire_section(disposition, failure)].append(
-                run.rows[key].track.label + ': ' + acquire_reason(disposition, failure))
+                ['{0}: {1}', run.rows[key].track.label, acquire_reason(disposition, failure)])
         options = []
         if resumable or 'cart_uncertain' in kinds:
             options.append(['connect' if run.browser_missing else 'resume',
@@ -3780,7 +3787,7 @@ class Backend(ProviderImports, StoreSearch):
                                 'an earlier attempt may have reached the gate or store. Check it there yourself; Download '
                                 'and Add to store carts still work for it. To clear every hold, quit dj-digger and delete '
                                 'acquire-holds.sqlite3 in the data folder.', 'note'))
-        logs = [field('results_' + name, label, '\n'.join(sections[name]), 'log')
+        logs = [lines_field('results_' + name, label, sections[name])
                 for name, label in ACQUIRE_SECTIONS if sections[name]]
         # Nothing runs while the report waits, and Enter never starts more work: only Show carts is preselected.
         self.send('busy', {'value': False, 'text': ''})
@@ -4152,9 +4159,32 @@ def export_notice(report):
 
 def result_status(result):
     """A cart result's status as the results log shows it: in a store's cart apart from to a playlist."""
+    return line_text(cart_status(result))
+
+
+def cart_status(result):
+    """result_status as [template, *values] for the bridge to translate; an unknown status stays as it is."""
     if result.status in ('added', 'already_in_cart'):
-        return ('in ' if result.status == 'added' else 'already in ') + (result.store or 'store').capitalize() + ' cart'
-    return 'to playlist' if result.status == 'playlist_ready' else result.status
+        return ['in {0} cart' if result.status == 'added' else 'already in {0} cart', (result.store or 'store').capitalize()]
+    return [CART_STATUSES[result.status]] if result.status in CART_STATUSES else ['{0}', result.status]
+
+
+CART_STATUSES = {'playlist_ready': 'to playlist', 'skipped': 'skipped', 'failed': 'failed', 'manual': 'by hand'}
+# The cart's identity, price and continuity stops (services/purchases.py, services/acquire.py, stores/bandcamp.py),
+# in the person's language. Nothing was sent, except after Add, which is never sent again by itself.
+# Any other reason is a store's or a page's own text and is shown as it is.
+CART_REASONS = {
+    'Store cart changed before Add': 'Store cart changed before Add; nothing was added',
+    'Store cart changed after preflight': 'Store cart changed after the product check; nothing was added',
+    'Store cart changed after Add': 'Store cart changed after Add; the track may be in the cart. Check it there, '
+                                    'it is not added again automatically',
+    'Store product ID or identity changed before Add': 'Store product ID or identity changed before Add',
+    'Store price or currency changed before Add': 'Store price or currency changed before Add',
+}
+
+
+def cart_reason(reason):
+    return [CART_REASONS[reason]] if reason in CART_REASONS else reason
 
 
 # The combined run's report line for each disposition (services/acquire.py).
@@ -4217,24 +4247,25 @@ def acquire_held(disposition):
 
 
 def acquire_reason(disposition, failure=None):
-    """Plain words for one combined-run row, from its gate or cart evidence."""
+    """Plain words for one combined-run row, from its gate or cart evidence, as [template, *values] for the
+    bridge to translate; gate and store texts stay values, never templates."""
     if acquire_held(disposition):
-        return 'held, nothing sent: ' + (disposition.cart.reason if disposition.cart else disposition.download.message)
+        return ['held, nothing sent: {0}', cart_reason(disposition.cart.reason) if disposition.cart else disposition.download.message]
     if disposition.unproven:
         # The gate's own error may say gone or changed, or carry transport detail; neither is proven here.
         event = disposition.download
-        return (('cancelled' if event.kind == 'cancelled' else 'not confirmed') if event else 'not finished') + \
-            '; the gate may have been used. Check it there; this action does not send it again'
+        word = ('cancelled' if event.kind == 'cancelled' else 'not confirmed') if event else 'not finished'
+        return ['{0}; the gate may have been used. Check it there; this action does not send it again', [word]]
     if (cart := disposition.cart) and disposition.kind in {'in_cart', 'store_report', 'duplicate'}:
-        status = 'not added:' if cart.status == 'skipped' else result_status(cart)
-        return ' '.join(filter(None, (status, cart.reason)))
+        status = ['not added:'] if cart.status == 'skipped' else cart_status(cart)
+        return ['{0} {1}', status, cart_reason(cart.reason)] if cart.reason else ['{0}', status]
     if disposition.kind == 'gate_report':
         event = disposition.download
         if event and event.kind == 'cancelled':
-            return 'cancelled'
+            return ['cancelled']
         group, message = (event.group, event.message) if event else failure or ('', '')
-        return failure_reason(group, message)[0] if group or message else 'not finished; the gate may have been used'
-    return ACQUIRE_REASONS.get(disposition.kind, disposition.kind)
+        return ['{0}', failure_reason(group, message)[0]] if group or message else ['not finished; the gate may have been used']
+    return [ACQUIRE_REASONS[disposition.kind]] if disposition.kind in ACQUIRE_REASONS else ['{0}', disposition.kind]
 
 
 def field(name, label, value='', kind='text', options=(), hint=''):

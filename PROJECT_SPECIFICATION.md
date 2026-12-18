@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-04 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->4639<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->4680<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -53,68 +53,68 @@ text is never promoted into the map.
 | 2 | Product purpose and execution modes | 163–218 |
 | 2.1 | ↳ Problem and product boundary | 165–185 |
 | 2.2 | ↳ Execution modes | 186–218 |
-| 3 | User-visible capabilities | 219–1904 |
+| 3 | User-visible capabilities | 219–1943 |
 | 3.1 | ↳ Track collection | 221–253 |
 | 3.2 | ↳ Link classification and exports | 254–274 |
 | 3.3 | ↳ Track statuses | 275–304 |
 | 3.4 | ↳ Audio preview | 305–520 |
 | 3.5 | ↳ Downloads and local-file matching | 521–700 |
-| 3.6 | ↳ Store purchase assistance | 701–868 |
-| 3.7 | ↳ Local library, analysis and audio export | 869–1175 |
-| 3.8 | ↳ Qt Quick desktop | 1176–1904 |
-| 4 | System context and data flow | 1905–1951 |
-| 4.1 | ↳ Context diagram | 1907–1933 |
-| 4.2 | ↳ Collection-to-library flow | 1934–1951 |
-| 5 | Repository layout and component ownership | 1952–2046 |
-| 5.1 | ↳ Entry, orchestration, and models | 1954–1965 |
-| 5.2 | ↳ Network and external-system adapters | 1966–1999 |
-| 5.3 | ↳ Persistence, local media, and UI | 2000–2046 |
-| 6 | Runtime architecture and environments | 2047–2286 |
-| 6.1 | ↳ Runtime and dependencies | 2049–2077 |
-| 6.2 | ↳ Concurrency and lifecycle | 2078–2233 |
-| 6.3 | ↳ Local paths and environment variables | 2234–2286 |
-| 7 | Data model and persistence | 2287–2517 |
-| 7.1 | ↳ Domain objects and identity | 2289–2326 |
-| 7.2 | ↳ SQLite schema and invariants | 2327–2413 |
-| 7.3 | ↳ Crate persistence and deletion | 2414–2446 |
-| 7.4 | ↳ Configuration and credential stores | 2447–2517 |
-| 8 | Public interfaces and contracts | 2518–2680 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2520–2585 |
-| 8.2 | ↳ JSON and CSV summary input | 2586–2665 |
-| 8.3 | ↳ URL-opening contract | 2666–2680 |
-| 9 | Authentication and authorization | 2681–2774 |
-| 9.1 | ↳ SoundCloud authentication | 2683–2726 |
-| 9.2 | ↳ Gate action consent | 2727–2757 |
-| 9.3 | ↳ YouTube desktop authorization | 2758–2774 |
-| 10 | External integrations | 2775–3746 |
-| 10.1 | ↳ SoundCloud API and media | 2777–2849 |
-| 10.2 | ↳ Link hubs and download gates | 2850–3062 |
-| 10.2 · block | ↳ ↳ Hypeddit | 2864–2977 |
-| 10.2 · block | ↳ ↳ ToneDen | 2979–3043 |
-| 10.2 · block | ↳ ↳ Other resolvers | 3045–3054 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 3056–3062 |
-| 10.3 | ↳ Browsers and clipboard | 3063–3603 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3604–3705 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 3706–3746 |
-| 11 | Security requirements and threat model | 3747–4027 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3749–3767 |
-| 11.2 | ↳ Secret and personal-data handling | 3768–3786 |
-| 11.3 | ↳ File and mutation safety | 3787–3814 |
-| 11.4 | ↳ Browser-extension trust boundary | 3815–4027 |
-| 12 | Privacy, lifecycle, and retention | 4028–4161 |
-| 12.1 | ↳ Data stored locally | 4030–4088 |
-| 12.2 | ↳ Data sent to third parties | 4089–4138 |
-| 12.3 | ↳ User-controlled deletion | 4139–4161 |
-| 13 | Failure behavior and current limitations | 4162–4356 |
-| 13.1 | ↳ Error isolation and reporting | 4164–4191 |
-| 13.2 | ↳ Confirmed limitations | 4192–4356 |
-| 14 | Verification, CI, and release | 4357–4600 |
-| 14.1 | ↳ Offline and live test suites | 4359–4440 |
-| 14.2 | ↳ Continuous integration and publishing | 4441–4583 |
-| 14.3 | ↳ Specification-map verification | 4584–4600 |
-| 15 | References | 4601–4639 |
-| 15.1 | ↳ Primary implementation evidence | 4603–4624 |
-| 15.2 | ↳ User and historical documentation | 4625–4639 |
+| 3.6 | ↳ Store purchase assistance | 701–876 |
+| 3.7 | ↳ Local library, analysis and audio export | 877–1183 |
+| 3.8 | ↳ Qt Quick desktop | 1184–1943 |
+| 4 | System context and data flow | 1944–1990 |
+| 4.1 | ↳ Context diagram | 1946–1972 |
+| 4.2 | ↳ Collection-to-library flow | 1973–1990 |
+| 5 | Repository layout and component ownership | 1991–2085 |
+| 5.1 | ↳ Entry, orchestration, and models | 1993–2004 |
+| 5.2 | ↳ Network and external-system adapters | 2005–2038 |
+| 5.3 | ↳ Persistence, local media, and UI | 2039–2085 |
+| 6 | Runtime architecture and environments | 2086–2325 |
+| 6.1 | ↳ Runtime and dependencies | 2088–2116 |
+| 6.2 | ↳ Concurrency and lifecycle | 2117–2272 |
+| 6.3 | ↳ Local paths and environment variables | 2273–2325 |
+| 7 | Data model and persistence | 2326–2556 |
+| 7.1 | ↳ Domain objects and identity | 2328–2365 |
+| 7.2 | ↳ SQLite schema and invariants | 2366–2452 |
+| 7.3 | ↳ Crate persistence and deletion | 2453–2485 |
+| 7.4 | ↳ Configuration and credential stores | 2486–2556 |
+| 8 | Public interfaces and contracts | 2557–2719 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2559–2624 |
+| 8.2 | ↳ JSON and CSV summary input | 2625–2704 |
+| 8.3 | ↳ URL-opening contract | 2705–2719 |
+| 9 | Authentication and authorization | 2720–2813 |
+| 9.1 | ↳ SoundCloud authentication | 2722–2765 |
+| 9.2 | ↳ Gate action consent | 2766–2796 |
+| 9.3 | ↳ YouTube desktop authorization | 2797–2813 |
+| 10 | External integrations | 2814–3785 |
+| 10.1 | ↳ SoundCloud API and media | 2816–2888 |
+| 10.2 | ↳ Link hubs and download gates | 2889–3101 |
+| 10.2 · block | ↳ ↳ Hypeddit | 2903–3016 |
+| 10.2 · block | ↳ ↳ ToneDen | 3018–3082 |
+| 10.2 · block | ↳ ↳ Other resolvers | 3084–3093 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 3095–3101 |
+| 10.3 | ↳ Browsers and clipboard | 3102–3642 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3643–3744 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 3745–3785 |
+| 11 | Security requirements and threat model | 3786–4066 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3788–3806 |
+| 11.2 | ↳ Secret and personal-data handling | 3807–3825 |
+| 11.3 | ↳ File and mutation safety | 3826–3853 |
+| 11.4 | ↳ Browser-extension trust boundary | 3854–4066 |
+| 12 | Privacy, lifecycle, and retention | 4067–4202 |
+| 12.1 | ↳ Data stored locally | 4069–4127 |
+| 12.2 | ↳ Data sent to third parties | 4128–4179 |
+| 12.3 | ↳ User-controlled deletion | 4180–4202 |
+| 13 | Failure behavior and current limitations | 4203–4397 |
+| 13.1 | ↳ Error isolation and reporting | 4205–4232 |
+| 13.2 | ↳ Confirmed limitations | 4233–4397 |
+| 14 | Verification, CI, and release | 4398–4641 |
+| 14.1 | ↳ Offline and live test suites | 4400–4481 |
+| 14.2 | ↳ Continuous integration and publishing | 4482–4624 |
+| 14.3 | ↳ Specification-map verification | 4625–4641 |
+| 15 | References | 4642–4680 |
+| 15.1 | ↳ Primary implementation evidence | 4644–4665 |
+| 15.2 | ↳ User and historical documentation | 4666–4680 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -863,6 +863,14 @@ job always uses one request per key with Bandcamp first and Beatport as fallback
 
 Cart results translate internal statuses into readable labels while preserving
 machine-readable status/reason codes. Unknown statuses remain explicitly unknown.
+The Cart results log and each section of the combined report reach the window as
+catalog templates (`lines`), so statuses, report phrases and the cart's identity,
+price and continuity stops read in the window's language: Store cart changed before
+Add or after the product check (nothing was added), Store product ID or identity
+changed before Add, Store price or currency changed before Add, and Store cart changed
+after Add (the track may be in the cart; it is not added again automatically). Only
+that closed set is translated; track labels and any other store or page reason stay
+literal values. The English text, holds and retry boundaries are unchanged.
 The result table is sized to the batch and available height, with actions in a
 two-column grid; track labels and reasons are rendered as literal text.
 
@@ -1623,7 +1631,9 @@ connected) and its state: SoundCloud with Not signed in or Signed in as <name> a
 button, and Browser with the extension state below and Disconnect… while one is connected, then Connect browser… (quiet
 Connect another browser… once one is connected). A long signed-in account name wraps beside its button. Gates and carts ends with
 "Track version to add to the cart", Extended Mix (default) or Original Mix, saved as
-`cart_version` (§3.6, §7.4); a value outside those two is rejected with that label. Most
+`cart_version` (§3.6, §7.4); a value outside those two is rejected with that label. It is followed by
+"Search Beatport and Bandcamp after an import": Ask each time (default), Always or Never, saved as
+`store_search` (§7.4); any other value is rejected with that label. Most
 fields carry a one-line plain-language hint. Its Browser automation note (the row's value names it) is read inside the Browser connection row rather than as a row of its own, the state
 of the extension: browser name and extension version with "connected", "missing
 site access", "out of date: reload it", or "not connected". A saved Open links in browser
@@ -1830,6 +1840,35 @@ An intervening playlist write or decision invalidates a stale choice.
 rechecks automatic matches against the current metadata. Store categories
 feed the regular filters, opening and cart requests. Blocked or unverified
 searches leave direct manual search available for permitted sources.
+
+The window shows `storeOffer` as a banner above the table, never as a dialog, so
+it cannot cover an import's own questions: the Beatport and Bandcamp marks, "Look
+up N tracks without a store link…", Search stores (primary) and Not now, which
+sends nothing. Offers and results for another view are dropped and a new view
+clears them. The track menu, which is also More actions, has Find in stores
+(enabled while a selected row has `storeSearch`; otherwise it names why: YouTube
+titles stay in DJ Digger, or no title to look up) and, for rows with `storeSaved`,
+Store results…; the manual Find in submenu stays. `storeResults` replaces the
+banner's text with how the search went (found, to choose, not found, not checked),
+Resume when a token is offered, Connect browser… for `missing`, and Review….
+`busy` keeps the shown results with a notice; `stale`, `blocked` and `empty` are
+notices. A refused decision reloads the saved results once with `store_review`,
+whose results open the review directly. The review dialog lists one row per track
+and store in a virtualised list, rows to choose first, then blocked and unverified,
+then found, not found and rejected. Each row shows the store mark, artist and title,
+its state and what it means, and for every candidate a cover, title with version,
+artist, ISRC and length (– when unknown). This one and None of these decide a row to
+choose; Not this track rejects a found match; Forget result removes a saved one;
+Find in <store> opens that store's own search for unchecked, not found and rejected
+rows; Search again runs Find in stores for that track. A decided row reads Saved or
+Forgotten and keeps only Search again. Up and Down (Page, Home and End) move between
+rows and Tab goes through the current row's buttons only. All metadata is plain
+text, nothing in the dialog adds to a cart, and its note says Add to store carts
+checks the product, price and cart again. Covers are asked for by result token and
+candidate index (`store_cover`) only while their row exists, at most three in
+flight; the worker answers every request, empty for an unknown token, a missing
+cover or a refused picture. QML receives only a worker-made `data:image/png` URL,
+kept for the shown results (at most 120) and dropped with them.
 
 Sidebar items and views expose provider, csv, youtubeApi and refreshable. Rows
 expose provider, youtubeApi, openable and file capabilities. `open_provider`
@@ -4101,7 +4140,9 @@ For result review, the desktop can fetch individual covers directly from
 `stores.search.artwork_bytes` rechecks each URL before a single anonymous
 GET without redirects, cookies or account credentials. It accepts only
 uncompressed HTTP bodies up to 1 MiB with matching JPEG, PNG or WebP
-media type and signature. Image bytes stay in memory.
+media type and signature. Image bytes stay in memory. The desktop reads the
+picture's header first and decodes only a JPEG, PNG or WebP of at most 4096 px a
+side, shrinks it to a 96 px PNG and never writes it to disk.
 Store sites receive navigation from the user's own signed-in browser session and
 add-to-cart actions for matched Bandcamp and Beatport products (§10.4).
 Gate providers see the browser's accounts

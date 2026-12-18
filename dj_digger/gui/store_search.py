@@ -165,6 +165,23 @@ class StoreSearch:
         self.send_rows(self.generation)
         return saved
 
+    async def action_store_cover(self, values):
+        """One shown candidate's cover by its result token and index; the address never comes from the window.
+        Always answered, '' when absent or refused, so the window's few requests in flight move on."""
+        from ..stores.search import artwork_bytes
+        from .artwork import store_cover
+        token, index, image = values.get("token"), values.get("index"), ""
+        token = token if isinstance(token, str) else ""
+        index = index if type(index) is int else -1
+        try:
+            result = self.store_choices.get(token)
+            if (result and 0 <= index < len(result.candidates)
+                    and result.candidates[index].artwork and not self.closing):
+                image = await self.io(lambda: store_cover(artwork_bytes(result.candidates[index].artwork)))
+        finally:
+            if not self.closing:
+                self.send("storeCover", dict(token=token, index=index, image=image), copy=False)
+
     async def action_store_decide(self, values):
         token = values.get("token")
         if (not self.store_request(values) or values.get("source") != self.store_source()

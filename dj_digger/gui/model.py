@@ -1,7 +1,15 @@
 """Qt-owned table state; external values are always displayed as plain text."""
 from itertools import groupby
 
-from PySide6.QtCore import Property, QAbstractTableModel, QModelIndex, Qt, Signal, Slot
+from PySide6.QtCore import (
+    Property,
+    QAbstractListModel,
+    QAbstractTableModel,
+    QModelIndex,
+    Qt,
+    Signal,
+    Slot,
+)
 
 from ..links import SHOP_CATEGORIES
 
@@ -442,6 +450,9 @@ class TrackModel(QAbstractTableModel):
                     # YouTube API videos: their titles and links stay in the app (§10.5).
                     api=sum(bool(r.get('youtubeApi')) for r in tracks),
                     visibleApi=sum(bool(r.get('youtubeApi')) for r in self.visible),
+                    # Tracks the store search may look up, and tracks with a saved store result to review.
+                    storeSearch=sum(bool(r.get('storeSearch')) for r in tracks),
+                    storeSaved=sum(bool(r.get('storeSaved')) for r in tracks),
                     # One track with a page at Spotify, TIDAL or YouTube to open (open_provider).
                     provider=tracks[0].get('provider', '') if len(tracks) == 1 and tracks[0].get('openable')
                     and tracks[0].get('provider') not in (None, 'soundcloud') else '')
@@ -454,3 +465,30 @@ class TrackModel(QAbstractTableModel):
     def selected_rows(self):
         """The selected tracks, each once, in visible order."""
         return list({r['key']: r for r in self.visible if r['key'] in self.selected}.values())
+
+
+class StoreResults(QAbstractListModel):
+    """The store search results the review dialog lists, one track and store per row, as plain values.
+    A decision changes its own row, so the list keeps its place and focus."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.items = []
+
+    def roleNames(self):
+        return {Qt.UserRole: b'entry'}
+
+    def rowCount(self, parent=QModelIndex()):
+        return 0 if parent.isValid() else len(self.items)
+
+    def data(self, index, role=Qt.UserRole):
+        return self.items[index.row()] if index.isValid() and index.row() < len(self.items) and role == Qt.UserRole else None
+
+    def replace(self, items):
+        self.beginResetModel()
+        self.items = items
+        self.endResetModel()
+
+    def update(self, row, **values):
+        self.items[row] = dict(self.items[row], **values)
+        self.dataChanged.emit(self.index(row), self.index(row), [Qt.UserRole])
