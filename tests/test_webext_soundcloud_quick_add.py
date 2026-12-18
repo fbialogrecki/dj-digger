@@ -438,11 +438,19 @@ def press_change(page, keyboard=False):
                              windowsVirtualKeyCode=13, **({"text": "\r"} if kind == "keyDown" else {}))
 
 
-@pytest.mark.parametrize("case", ["added", "already", "keyboard"])
+@pytest.mark.parametrize("case", ["added", "already", "keyboard", "in-playlist", "track-page"])
 def test_change_reopens_the_panel_after_a_more_menu_quick_add(stream_more, case):
     """The reported sequence in one tab, a manual add and a quick add from the stream's More menu, then Zmień."""
     page = stream_more
-    page.js(REAL + (f"; host.members.b = ['{P1}']" if case == "already" else "") + "; true")
+    page.js(REAL + (f"; host.members.b = ['{P1}']" if case == "already" else "") + {
+        # b's row also links its artist, Statystyki and b once more as part of a playlist, all of them one track
+        "in-playlist": "; document.querySelector('[data-more=\"b\"]').before(Object.assign(document.createElement('a'),"
+                       " {href: '/fixture/b?in=fixture/sets/mix', textContent: 'mix'}),"
+                       " Object.assign(document.createElement('a'), {href: '/fixture', textContent: 'fixture'}))",
+        # b's own page, where the More sits in the track's toolbar and the page is the track
+        "track-page": "; history.pushState(null, '', '/fixture/b');"
+                      " document.querySelector('[data-more=\"b\"]').parentElement.classList.add('listenEngagement__actions')",
+    }.get(case, "") + "; true")
     choose_first_in_more(page)
     more(page, "b")  # the dropdown, and with it the clicked opener, leaves the page
     page.wait("!!document.querySelector('.djd-notice button')")
@@ -573,6 +581,45 @@ def test_change_never_acts_on_a_row_reused_for_another_track(stream_more, case):
         settle(page, 1)
     assert page.js("host.members.x") == [P1] and page.js("host.writes") == ADDED
     assert page.js(NOTICE) == RECOVER and not page.js(PANEL)
+
+
+# Reproduced 2026-12-18 from da3a4ae. Without its title link b's row kept SoundCloud's /you/insights link, which bound
+# Zmień to the row, so after the row turned into x's Zmień opened x's panel and the tester's Druga added x there.
+@pytest.mark.parametrize("case", ["insights-only", "artist", "likes", "off-site", "feed", "toolbar-elsewhere"])
+def test_a_row_without_its_own_track_link_offers_no_change(stream_more, case):
+    """Only a link to one track on soundcloud.com in the row binds it. Other links prove nothing, nor does a feed
+    holding other tracks' links, so the notice has no Zmień and the row's own control works as before."""
+    page = stream_more
+    title = {"insights-only": "document.createElement('span')", "feed": "document.createElement('span')",
+             "artist": "Object.assign(document.createElement('a'), {href: '/fixture'})",
+             "likes": "Object.assign(document.createElement('a'), {href: '/fixture/likes'})",
+             "off-site": "Object.assign(document.createElement('a'), {href: 'https://example.com/fixture/' + a.textContent})"}
+    page.js("const a = document.querySelector('[data-more=\"b\"]').closest('li').querySelector('a');" + (
+        f" a.replaceWith(Object.assign({title[case]}, {{textContent: a.textContent}}));" if case in title
+        # a track's toolbar on a page that is no track, where the row's link is no proof either
+        else " a.nextElementSibling.classList.add('listenEngagement__actions');")
+        + REAL + f"; host.members.x = ['{P1}']; true")
+    choose_first_in_more(page)
+    if case == "feed":  # b's More is the list's last, and a's track link the only one in it
+        page.js("document.querySelector('[data-more=\"c\"]').closest('li').remove();"
+                " document.querySelector('[data-more=\"a\"]').remove(); true")
+    more(page, "b")
+    page.wait(f"{NOTICE} === 'Dodano do „Pierwsza”'")
+    page.js("const row = document.querySelector('[data-more=\"b\"]').closest('li');"
+            " row.firstElementChild.textContent = 'x'; row.querySelector('.sc-button-more').dataset.more = 'x'; true")
+    if page.js("!!document.querySelector('.djd-notice button')"):  # e1e9ab4 offered Zmień and opened x's panel
+        press_change(page)
+        page.wait(PANEL, 3)
+        if page.js(PANEL):
+            click(page, row("Druga"))
+            settle(page, 1)
+    assert page.js("host.members.x") == [P1] and page.js("host.writes") == ADDED
+    assert page.js("document.querySelector('.djd-notice button')") is None and not page.js(PANEL)
+    page.wait("!document.querySelector('.modal')")
+    more(page, "x")  # the user's own control in the row, for the track it now shows
+    page.wait(f"{NOTICE} === 'Już jest w „Pierwsza”'", 3)
+    assert page.js("host.current") == "x" and settle(page, .3) == ADDED and page.js("host.members.x") == [P1]
+    assert page.js("document.querySelector('.djd-notice button')") is None
 
 
 def test_quick_add_leaves_a_panel_already_in_the_page_alone(stream):

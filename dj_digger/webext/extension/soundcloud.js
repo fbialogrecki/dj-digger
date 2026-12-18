@@ -175,18 +175,41 @@ function djdMenuItem(more) {
   const dropdown = djdOne(document, `#${CSS.escape(ids[0])}`);
   return dropdown && !dropdown.contains(more) ? djdOne(dropdown, ".moreActions button.sc-button-addtoset.moreActions__button") : null;
 }
-// What binds a classic control to its track. On the track page's own toolbar the page is the track. Elsewhere it is
-// the control's row, the highest ancestor below the body in which it is the only control of its kind, with every
-// link in it. So the title link above an actions container counts, the feed around the row does not, and a row
-// SoundCloud reuses for another track keeps its element but changes those links. No row with links binds nothing.
+// Profile pages one segment below an account, as playlist-write.js's trackPath excludes them.
+const DJD_PROFILE_PAGES = /^(sets|tracks|albums|popular-tracks|reposts|likes|followers|following|comments|spotlight)$/i;
+// The canonical URL of the one SoundCloud track `href` links to, or null. Its query (a playlist's ?in=) is no part of it.
+function djdTrack(href) {
+  if (typeof href !== "string" || href.length > 512) return null;
+  let u;
+  try {
+    u = new URL(href, "https://soundcloud.com/");
+  } catch {
+    return null;
+  }
+  if (u.protocol !== "https:" || u.hostname !== "soundcloud.com" || u.port || u.username || u.password) return null;
+  const track = /^\/([A-Za-z0-9_-]+)\/([A-Za-z0-9_-]+)\/?$/.exec(u.pathname);
+  return track && !DJD_PAGES.has(track[1].toLowerCase()) && !DJD_PROFILE_PAGES.test(track[2])
+    ? `https://soundcloud.com/${track[1]}/${track[2]}` : null;
+}
+// What binds a classic control to its track. On the track page's own toolbar it is the page, when that is a track.
+// Elsewhere it is the control's row, the nearest list item or else the highest ancestor below the body in which it is
+// the only control of its kind, when the row links exactly one track. Statystyki, the artist and links off the site
+// prove no track, and a row SoundCloud reuses for another track keeps its element but links that track instead.
 function djdRow(control) {
-  if (control.closest(".listenEngagement__actions")) return { el: null, links: location.href };
+  if (control.closest(".listenEngagement__actions")) {
+    const track = djdTrack(location.href);
+    return track && { el: null, track };
+  }
   const kind = control.matches("button.sc-button-more") ? "button.sc-button-more" : DJD_OPENER;
   let row = null;
   for (let el = control.parentElement; el && el !== control.ownerDocument.body && el.querySelectorAll(kind).length === 1;
-    el = el.parentElement) row = el;
-  const links = row ? [...row.querySelectorAll("a[href]")].map((a) => a.href) : [];
-  return links.length ? { el: row, links: links.join(" ") } : null;
+    el = el.parentElement) {
+    row = el;
+    if (el.matches("li")) break; // the feed around a row is no part of it, even with no other control left in it
+  }
+  const tracks = new Set(row ? [...row.querySelectorAll("a[href]")].map((a) => djdTrack(a.href)) : []);
+  tracks.delete(null);
+  return tracks.size === 1 ? { el: row, track: [...tracks][0] } : null;
 }
 
 if (globalThis.document && window.top === window) {
@@ -413,7 +436,7 @@ if (globalThis.document && window.top === window) {
   // The control that opens the track's panel again, or null. It is checked again before every click, under the same
   // account and page URL as the add. In the new layout the page is that one track, so it is the current frame's one
   // "+". A reloaded frame leaves the old button connected to a dead document. Otherwise it is the More that owned the
-  // add's dropdown or else the add's own opener, still in the page and bound to the same row with the same links.
+  // add's dropdown or else the add's own opener, still in the page and bound to the same row and the same track.
   function reopener(from) {
     if (djdAccount() !== from.account || location.href !== from.page) return null;
     if (from.frame) {
@@ -425,7 +448,7 @@ if (globalThis.document && window.top === window) {
       }
     }
     const control = from.more ?? from.opener, row = control.isConnected && from.row && djdRow(control);
-    return row && row.el === from.row.el && row.links === from.row.links ? control : null;
+    return row && row.el === from.row.el && row.track === from.row.track ? control : null;
   }
   // Zmień only opens the panel again and writes nothing. It acts once this click is over, because SoundCloud closes
   // an open modal on any click outside it, this one included. It also waits until no panel is left, because a closed
