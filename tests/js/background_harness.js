@@ -1100,6 +1100,26 @@ async function testNavigation() {
   }
 }
 
+async function testDomDispatch() {
+  const x = await start();
+  const windowId = (await x.call("window.open", {})).result.windowId;
+  const tabId = (await x.call("tab.new", { windowId })).result.tabId;
+  x.tabs.get(tabId).url = "https://bandcamp.com/track/test";
+  for (const op of ["click", "fill", "attr"]) {
+    let calls = 0;
+    x.api.scripting.executeScript = async () => {
+      if (++calls === 1) {
+        if (op === "fill") return [];
+        throw new Error("frame removed");
+      }
+      return [{ result: { ok: true, result: "again" } }];
+    };
+    const reply = await x.call("dom." + op, { tabId, locator: [{ css: "input" }], timeoutMs: 1000 });
+    if (op === "attr") assert.deepEqual([calls, reply.result], [2, "again"]);
+    else assert.deepEqual([calls, reply.error?.code], [1, "unconfirmed"]);
+  }
+}
+
 async function testDownloadsAndPanel() {
   // a download from a CDN webRequest never saw is the own tab's whose origin is its referrer
   let x = await start();
@@ -1147,6 +1167,21 @@ async function testDownloadsAndPanel() {
     p.onMessage.fire({ id: m.id, res });
     return m;
   };
+
+  const isolated = await start();
+  // An unanswered write must not run again in the replacement document.
+  const mutationTab = await newVirtual(isolated, (await opened(isolated)).windowId, GATE);
+  const old = connectFrame(isolated, mutationTab, GATE);
+  await tick();
+  const lost = isolated.call("dom.click", { tabId: mutationTab, locator: [{ css: "button" }], timeoutMs: 300 });
+  await tick();
+  assert.equal(old.posted.length, 1);
+  old.onDisconnect.fire();
+  await tick();
+  const replacement = connectFrame(isolated, mutationTab, GATE);
+  assert.equal((await lost).error.code, "unconfirmed");
+  assert.equal(replacement.posted.length, 0);
+  await isolated.call("tab.close", { tabId: mutationTab });
 
   x = await start();
   const ow = await opened(x);
@@ -1211,7 +1246,7 @@ async function testDownloadsAndPanel() {
   fp.onMessage.fire({ id: run.id, res: { ok: false, code: "cancelled", message: "command cancelled" } });
   assert.equal((await pending).error.code, "cancelled");
 
-  // a document replaced while a command waits: it is sent again to the next one
+  // A read can be sent again to the next document.
   pending = x.call("dom.count", { tabId: vt, locator: [{ css: "a" }] });
   await tick();
   fp.onDisconnect.fire(); // the frame navigates
@@ -1797,7 +1832,7 @@ async function testDownloadsAndPanel() {
 // Each group owns its browser state and clocks, so their real waiting periods can overlap.
 Promise.allSettled([
   testSoundCloudConsent(), testPlaylistWrite(), testPlaylistRemove(), testHandoff(),
-  testBrowserSessions(), testNavigation(), testDownloadsAndPanel(),
+  testBrowserSessions(), testNavigation(), testDomDispatch(), testDownloadsAndPanel(),
 ]).then(results => {
   for (const timer of workerTimers) clearTimeout(timer);
   for (const result of results) {

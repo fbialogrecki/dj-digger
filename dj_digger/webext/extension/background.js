@@ -382,7 +382,7 @@ api.runtime.onConnect.addListener((p) => {
 });
 
 // inject() for a virtual tab: djDom.run or djDom.html runs in the frame's content script.
-async function viaFrame(tabId, op, makeArgs, { budgetMs, signal }) {
+async function viaFrame(tabId, op, makeArgs, { budgetMs, signal, once }) {
   const end = Date.now() + budgetMs;
   for (;;) {
     if (signal.aborted) throw new Err("cancelled", "command cancelled");
@@ -401,6 +401,7 @@ async function viaFrame(tabId, op, makeArgs, { budgetMs, signal }) {
         }
       });
       if (res !== undefined) return res;
+      if (once) throw new Err("unconfirmed", "frame did not confirm the action");
     }
     if (Date.now() >= end) throw new Err("timeout", "page did not answer");
     await sleep(100); // the document is being replaced: wait for the next one
@@ -936,10 +937,10 @@ async function pollUntil(check, timeoutMs, signal, what) {
   }
 }
 
-// Runs an injected function in the tab, retrying while a navigation tears the frame down.
+// Only reads can be repeated after navigation. A lost reply can follow an actual click or fill.
 const TRANSIENT = /frame.*(removed|not found)|no frame|invalidated|destroyed|receiving end|navigat/i;
-async function inject(tabId, func, makeArgs, { budgetMs, world, signal }) {
-  if (isVirtual(tabId)) return viaFrame(tabId, func === djDom.html ? "html" : "run", makeArgs, { budgetMs, signal });
+async function inject(tabId, func, makeArgs, { budgetMs, world, signal, once }) {
+  if (isVirtual(tabId)) return viaFrame(tabId, func === djDom.html ? "html" : "run", makeArgs, { budgetMs, signal, once });
   const end = Date.now() + budgetMs;
   for (;;) {
     if (signal.aborted) throw new Err("cancelled", "command cancelled");
@@ -949,8 +950,9 @@ async function inject(tabId, func, makeArgs, { budgetMs, world, signal }) {
       if (r?.result !== undefined) return r.result;
     } catch (e) {
       if (/cannot access|permission/i.test(e.message)) throw new Err("no_permission", redactMessage(e.message));
-      if (!TRANSIENT.test(e.message)) throw e;
+      if (!once && !TRANSIENT.test(e.message)) throw e;
     }
+    if (once) throw new Err("unconfirmed", "page did not confirm the action");
     if (Date.now() >= end) throw new Err("timeout", "page did not answer");
     await sleep(100);
   }
@@ -977,7 +979,7 @@ async function runDom(op, a, ctx) {
         op, locator: a.locator, name: a.name, value: a.value, attrs: a.attrs, text: a.text, limit: a.limit,
         timeoutMs: waits ? remaining : 0, deny: allow.clickDenylist, token,
       }],
-      { budgetMs: waits ? (a.timeoutMs ?? ACTION_TIMEOUT_MS) : 1500, signal: ctx.signal }
+      { budgetMs: waits ? (a.timeoutMs ?? ACTION_TIMEOUT_MS) : 1500, signal: ctx.signal, once: op === "click" || op === "fill" }
     );
     if (!res.ok) throw new Err(res.code, res.message);
     return res.result;

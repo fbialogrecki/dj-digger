@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-18 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->5027<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->5030<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -86,35 +86,35 @@ text is never promoted into the map.
 | 9.1 | ↳ SoundCloud authentication | 2862–2905 |
 | 9.2 | ↳ Gate action consent | 2906–2936 |
 | 9.3 | ↳ YouTube desktop authorization | 2937–2953 |
-| 10 | External integrations | 2954–4087 |
+| 10 | External integrations | 2954–4090 |
 | 10.1 | ↳ SoundCloud API and media | 2956–3079 |
 | 10.2 | ↳ Link hubs and download gates | 3080–3298 |
 | 10.2 · block | ↳ ↳ Hypeddit | 3094–3213 |
 | 10.2 · block | ↳ ↳ ToneDen | 3215–3279 |
 | 10.2 · block | ↳ ↳ Other resolvers | 3281–3290 |
 | 10.2 · block | ↳ ↳ Network-write boundary | 3292–3298 |
-| 10.3 | ↳ Browsers and clipboard | 3299–3936 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3937–4042 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 4043–4087 |
-| 11 | Security requirements and threat model | 4088–4368 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4090–4108 |
-| 11.2 | ↳ Secret and personal-data handling | 4109–4127 |
-| 11.3 | ↳ File and mutation safety | 4128–4155 |
-| 11.4 | ↳ Browser-extension trust boundary | 4156–4368 |
-| 12 | Privacy, lifecycle, and retention | 4369–4524 |
-| 12.1 | ↳ Data stored locally | 4371–4430 |
-| 12.2 | ↳ Data sent to third parties | 4431–4493 |
-| 12.3 | ↳ User-controlled deletion | 4494–4524 |
-| 13 | Failure behavior and current limitations | 4525–4719 |
-| 13.1 | ↳ Error isolation and reporting | 4527–4554 |
-| 13.2 | ↳ Confirmed limitations | 4555–4719 |
-| 14 | Verification, CI, and release | 4720–4976 |
-| 14.1 | ↳ Offline and live test suites | 4722–4816 |
-| 14.2 | ↳ Continuous integration and publishing | 4817–4959 |
-| 14.3 | ↳ Specification-map verification | 4960–4976 |
-| 15 | References | 4977–5027 |
-| 15.1 | ↳ Primary implementation evidence | 4979–5009 |
-| 15.2 | ↳ User and historical documentation | 5010–5027 |
+| 10.3 | ↳ Browsers and clipboard | 3299–3939 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3940–4045 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 4046–4090 |
+| 11 | Security requirements and threat model | 4091–4371 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4093–4111 |
+| 11.2 | ↳ Secret and personal-data handling | 4112–4130 |
+| 11.3 | ↳ File and mutation safety | 4131–4158 |
+| 11.4 | ↳ Browser-extension trust boundary | 4159–4371 |
+| 12 | Privacy, lifecycle, and retention | 4372–4527 |
+| 12.1 | ↳ Data stored locally | 4374–4433 |
+| 12.2 | ↳ Data sent to third parties | 4434–4496 |
+| 12.3 | ↳ User-controlled deletion | 4497–4527 |
+| 13 | Failure behavior and current limitations | 4528–4722 |
+| 13.1 | ↳ Error isolation and reporting | 4530–4557 |
+| 13.2 | ↳ Confirmed limitations | 4558–4722 |
+| 14 | Verification, CI, and release | 4723–4979 |
+| 14.1 | ↳ Offline and live test suites | 4725–4819 |
+| 14.2 | ↳ Continuous integration and publishing | 4820–4962 |
+| 14.3 | ↳ Specification-map verification | 4963–4979 |
+| 15 | References | 4980–5030 |
+| 15.1 | ↳ Primary implementation evidence | 4982–5012 |
+| 15.2 | ↳ User and historical documentation | 5013–5030 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -3661,7 +3661,10 @@ open Connect browser, whose Check connection shows it. A command times out after
 (navigation 30); commands that wait for an element wait inside the extension for
 their own timeout and the application allows two seconds more. Commands for one
 tab run in order; cancelling a sent request sends a best-effort `cancel`, which
-stops its wait in the extension if still running.
+stops its wait in the extension if still running. Reads can retry across navigation.
+The worker sends each `dom.click` or `dom.fill` at most once in a tab or offscreen
+frame. Losing its reply after dispatch leaves the action unconfirmed and never
+replays it against a replacement document.
 A top-frame navigation that fails as superseded (Chromium `net::ERR_ABORTED`; Firefox
 `Error code` 2152398850 `NS_BINDING_ABORTED`, 2152398859 `NS_BINDING_REDIRECTED` or 2147500036
 `NS_ERROR_ABORT`) is reported only if no next navigation loads within three seconds; the tab is
