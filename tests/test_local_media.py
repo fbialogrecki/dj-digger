@@ -418,6 +418,26 @@ def test_missing_media_identity_preserves_recovery_original(tmp_path, db):
     assert list(tmp_path.glob('*.original'))
 
 
+@pytest.mark.parametrize('invalid', [-127.5, 0, float('nan'), float('inf'), True, '16', pytest.param(10**400, id='overflow')])
+def test_invalid_local_bpm_falls_through_to_next_source(tmp_path, db, invalid):
+    from dj_digger.services.local_library import media_analysis_values, resolved_bpm
+
+    path = audio(tmp_path)
+    media_id = LocalLibrary(db).register(path).local_id
+    sig = signature(path)
+    db.set_media_manual(media_id, {'bpm': invalid, 'key': 'C'})
+    db.update_media_metadata(media_id, sig, {'tags': {'bpm': '-127.5', 'tbpm': '1e1000'}})
+    record = db.media(media_id)
+    assert media_analysis_values(db, record) == {'bpm': (None, 'Not available'), 'key': ('C', 'Manual')}
+    db.update_media_metadata(media_id, sig, {'tags': {'bpm': 'nan', 'tbpm': '238.25'}})
+    record = db.media(media_id)
+    assert media_analysis_values(db, record)['bpm'] == (238.25, 'File tag')
+    assert resolved_bpm(media_track(db, record), None) == 238.25
+    db.save_analysis(media_id, sig, 'test', {'bpm': 16})
+    assert media_analysis_values(db, record)['bpm'] == (16, 'Analysis (estimate)')
+    assert resolved_bpm(media_track(db, record), None) == 64
+
+
 def test_analysis_abstention_keeps_tag_fallback(tmp_path, db):
     path = audio(tmp_path)
     track = LocalLibrary(db).register(path)
