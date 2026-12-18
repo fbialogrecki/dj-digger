@@ -449,14 +449,14 @@ bass stabs, plucked bass) glow dimmer, in proportion.
 `KickEnergy` publishes one immutable snapshot of the last 3 s of levels. Its
 learned kick and loudness outlive a seek; `seeked()` clears the levels and
 restarts the analysis, and a pause retains queued audio and its levels.
-On a nonzero seek, only a local source with all 17,600 preceding stereo
-frames already in its PCM buffer supplies them to `KickEnergy.prime` on
-the first device callback. These 40 hops (about 399 ms) restore spectral,
-spacing and loudness context. Only windows starting at or after the target
-can publish levels or teach the kick. Earlier frames never enter the device
-queue. This adds no decoder read, connection or wait for missing frames.
-Streams and seeks without that complete history start detection at the
-target, where a bass note can still cause an extra pulse during warm-up.
+On a nonzero local seek, the first device callback can prime `KickEnergy`
+with 17,600 preceding stereo frames (40 hops, about 399 ms). At least one
+preceding frame and all history back to the file start or that limit must
+be buffered. Only time before the file starts is padded with silence.
+This restores spectral, spacing and loudness context without a decoder read
+or wait. Only windows starting at or after the target can publish levels or
+teach the kick. Earlier frames never enter the device queue. Streams and
+seeks missing history start at the target and can show an extra bass pulse.
 `Player.kicks()` returns `(time of the first level, seconds between levels,
 levels)`, the levels as plain Python floats (Qt cannot pass a numpy float to
 the window), from 0.3 s behind the device position to as far ahead as decoded audio

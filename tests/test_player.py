@@ -1094,15 +1094,14 @@ def test_volume_scaling_matches_the_per_sample_rescale():
         assert player.scale_volume(chunk, volume) == array.array("h", [int(s * volume) for s in chunk])
 
 
-@pytest.mark.parametrize('target', [2., 2.17])
-def test_local_seek_uses_retained_bass_context_without_playing_it(monkeypatch, tmp_path, target):
+def _local_seek_levels(monkeypatch, tmp_path, target, kick, offset, callbacks):
     from helpers import KICKS, RATE
     from test_beats import sixteenths
 
     from dj_digger import local_audio
 
-    audio, hits = sixteenths(KICKS['driven'], offset=.12)
-    path = tmp_path / 'driven.wav'
+    audio, hits = sixteenths(KICKS[kick], offset=offset)
+    path = tmp_path / 'bass.wav'
     path.touch()
     monkeypatch.setattr(local_audio, 'pcm_blocks', lambda *args, **kw: [audio[:6 * RATE].tobytes()])
     source = local_audio.LocalSource(path)
@@ -1124,14 +1123,27 @@ def test_local_seek_uses_retained_bass_context_without_playing_it(monkeypatch, t
         for i in range(player.FADE_SAMPLES):
             expected[i] = int(expected[i] * i / player.FADE_SAMPLES)
         assert list(chunk) == expected
+        for _ in range(callbacks - 1):
+            device.started_with.send(2205)
         assert source.decodes == 1
         first, step, levels = subject.kicks()
         assert first >= target
-        series = [(first + i * step, v) for i, v in enumerate(levels)]
-        assert max((v for t, v in series if t < hits[5] - .05), default=0.) < .15
-        assert max(v for t, v in series if abs(t - hits[5]) < .03) > .75
+        return [(first + i * step, v) for i, v in enumerate(levels)], hits
     finally:
         source.join()
+
+
+@pytest.mark.parametrize('target', [2., 2.17])
+def test_local_seek_uses_retained_bass_context_without_playing_it(monkeypatch, tmp_path, target):
+    series, hits = _local_seek_levels(monkeypatch, tmp_path, target, 'driven', .12, 1)
+    assert max((v for t, v in series if t < hits[5] - .05), default=0.) < .15
+    assert max(v for t, v in series if abs(t - hits[5]) < .03) > .75
+
+
+def test_early_seek_uses_the_first_kick_to_discount_falling_bass(monkeypatch, tmp_path):
+    series, hits = _local_seek_levels(monkeypatch, tmp_path, .27, 'plain', .25, 5)
+    assert max(v for t, v in series if t < hits[1] - .05) < .3
+    assert max(v for t, v in series if abs(t - hits[1]) < .03) > .5
 
 
 @pytest.mark.parametrize("action", ["seek", "paused", "nudge", "replay"])

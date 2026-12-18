@@ -87,6 +87,7 @@ def test_seeks_inside_retained_audio_need_no_decoder(tmp_path, monkeypatch):
         assert seeks == [0.0]
         source.restart(8.5)
         assert source.take(10)[0] == 8 and seeks == [0.0]
+        assert source.kick_context(3 * 44100) is None  # The first half-second was evicted.
         source.restart(1)
         assert take_when_ready(source, 10)[0] == 100 and seeks == [0.0, 1]
         stream = source.stream(0)
