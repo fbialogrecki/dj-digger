@@ -1427,6 +1427,14 @@
       <source>select SoundCloud tracks only</source>
       <translation>zaznacz tylko utwory z SoundClouda</translation>
     </message>
+    <message>
+      <source>%1 of %2</source>
+      <translation>%1 z %2</translation>
+    </message>
+    <message>
+      <source>selected</source>
+      <translation>zaznaczony</translation>
+    </message>
   </context>
   <context>
     <name>Bridge</name>

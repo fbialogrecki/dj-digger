@@ -259,6 +259,13 @@ def test_qml_table_keyboard_drag_density_and_now_playing(app, tmp_path, monkeypa
         assert bridge.table.keys() == ['0', '1', '2']
         QTest.keyClick(window, Qt.Key_Up, Qt.ShiftModifier)
         assert bridge.table.keys() == ['0', '1']
+        # Screen readers read the keyboard row, its selection and its place from the table.
+        from PySide6.QtGui import QAccessible
+        described = lambda: QAccessible.queryAccessibleInterface(table).text(QAccessible.Description)  # noqa: E731
+        assert described() == 'Track 1, New, selected, 2 of 60'
+        bridge.table.select(1, True)
+        assert described() == 'Track 1, New, 2 of 60'
+        bridge.table.select(1, True)
         # Press on one row and drag to another: the rows between are selected.
         x = qml('table.columnWidth(0) + table.columnWidth(1) + 40')
         start = table.mapToScene(QPointF(x, qml('rowHeight') * 4.5)).toPoint()

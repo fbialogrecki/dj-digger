@@ -1427,6 +1427,14 @@
       <source>select SoundCloud tracks only</source>
       <translation>выберите только треки SoundCloud</translation>
     </message>
+    <message>
+      <source>%1 of %2</source>
+      <translation>%1 из %2</translation>
+    </message>
+    <message>
+      <source>selected</source>
+      <translation>выбран</translation>
+    </message>
   </context>
   <context>
     <name>Bridge</name>

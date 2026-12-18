@@ -3320,6 +3320,15 @@ ApplicationWindow {
                     ScrollBar.vertical: ScrollBar {}
                     ScrollBar.horizontal: ScrollBar {}
                     Accessible.name: qsTr("Tracks")
+                    // The rows are drawn cells, so screen readers learn the keyboard row from here.
+                    Accessible.description: {
+                        void desktop.model.selectionKinds  // read again when the selection changes
+                        if (keyboardRow < 0 || keyboardRow >= rows) return ""
+                        let index = column => desktop.model.index(keyboardRow, column)
+                        let words = [1, 2, 0].map(column => desktop.model.data(index(column)) || "").filter(text => text)
+                        if (desktop.model.data(index(0), Qt.UserRole + 1)) words.push(qsTr("selected"))
+                        return words.concat(qsTr("%1 of %2").arg(keyboardRow + 1).arg(rows)).join(", ")
+                    }
                 }
                 ColumnLayout {
                     id: emptyState; objectName: "emptyState"
