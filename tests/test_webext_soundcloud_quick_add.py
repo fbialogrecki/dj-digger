@@ -5,11 +5,28 @@ the top document, Polish row states, the new layout's "+" inside a same-origin i
 performs is a write and is counted; the panel and its server are fixtures, not SoundCloud.
 """
 
+import json
 import time
 
 import pytest
-from test_webext_soundcloud_waveform import PAGES, Page, with_and_without_extension
+from test_webext_soundcloud_waveform import EXTENSION, PAGES, Page, with_and_without_extension
 from test_webext_soundcloud_waveform import chromium as chromium
+
+
+@pytest.fixture
+def ui():
+    """The browser's interface language, which picks the extension's catalogue. The notices here are Polish."""
+    return "pl"
+
+
+@pytest.fixture(autouse=True)
+def interface_language(monkeypatch, ui):
+    """Set before the chromium fixture starts the browser (autouse fixtures come first)."""
+    monkeypatch.setenv("LANGUAGE", ui)
+    monkeypatch.setenv("LANG", f"{ui}.UTF-8")
+    monkeypatch.delenv("LC_ALL", raising=False)
+    monkeypatch.delenv("LC_MESSAGES", raising=False)
+
 
 STREAM = "https://soundcloud.com/fixture-quick"
 NEW = "https://soundcloud.com/fixture/d"
@@ -160,7 +177,7 @@ PAGES[STREAM_MORE] = f"""<!doctype html><html><body style="margin:0;font:14px sa
 ACCOUNT_CHANGE = "document.querySelector('.header__userNavUsernameButton').href = '/someone-else'"
 ROUTE_CHANGE = "history.pushState(null, '', '/fixture-quick/elsewhere')"
 ADDED = [["a", P1, "add"], ["b", P1, "add"]]
-PARTIAL = "Dodano do „Druga”; nie potwierdzono usunięcia z „Pierwsza”"
+PARTIAL = "Dodano do „Druga”. Nie potwierdzono usunięcia z „Pierwsza”"
 PANEL = """(() => { const m = document.querySelector('.modal:not(.closing)');
   return !!m && getComputedStyle(m).opacity !== '0' && getComputedStyle(m).pointerEvents !== 'none'; })()"""
 NOTICE = "document.querySelector('.djd-notice span')?.textContent ?? null"
@@ -383,8 +400,8 @@ def test_change_moves_only_after_the_same_panels_confirmed_choice(stream, case):
 # Reported 2026-12-18. After a manual add, a quick add to the same playlist showed a notice whose Zmień did nothing,
 # away from SoundCloud's own notices. The cases below turn on SoundCloud's timing from its shipped code.
 REAL = "host.fade = true; host.outside = true; host.toastMs = 1500"
-RECOVER = ("Nie udało się ponownie otworzyć panelu. Utwór jest w „Pierwsza”, zmienisz to przyciskiem "
-           "„Dodaj do playlisty” przy utworze.")
+RECOVER = "Panel się nie otworzył. Utwór jest w „Pierwsza”. Zmienisz to przyciskiem dodawania do playlisty."
+RECOVER_PLAIN = "Panel się nie otworzył. Użyj przycisku dodawania do playlisty przy utworze."
 MOVED = [["b", P2, "add"], ["b", P1, "remove"]]
 
 
@@ -590,3 +607,40 @@ def test_a_click_while_zmien_s_panel_is_pending_starts_no_quick_add(stream):
     click(page, row("Druga"))  # the user's own choice in c's panel, and only that
     assert settle(page, 1) == [["a", P1, "add"], ["c", P2, "add"]]
     assert page.js("[host.members.b, host.members.c]") == [[P1], [P2]]
+
+
+@pytest.mark.parametrize("context", ["account", "route"])
+def test_change_names_no_playlist_once_account_or_page_changed(stream, context):
+    """Nothing is clicked, and the notice no longer says where the track is."""
+    page, _ = stream
+    quick_add_b(page)
+    page.js((ACCOUNT_CHANGE if context == "account" else ROUTE_CHANGE) + "; true")
+    press_change(page)
+    page.wait(f"document.querySelector('.djd-notice span')?.textContent === {RECOVER_PLAIN!r}", 3)
+    assert settle(page, .3) == ADDED and not page.js(PANEL) and page.js("host.members.b") == [P1]
+
+
+LONG = "{source} $& $1 <b>x</b> " + "bardzo długi tytuł playlisty " * 8
+
+
+@pytest.mark.parametrize("ui", ["de", "en", "es", "fr", "it", "pl", "ru"])
+def test_notice_speaks_the_browsers_language_on_a_narrow_screen(stream, ui):
+    """Each catalogue's notice and Zmień, with a long title kept as plain text, inside a 340 px window."""
+    page, _ = stream
+    messages = json.loads((EXTENSION / "_locales" / ui / "messages.json").read_text(encoding="utf-8"))
+    page.browser.command("Emulation.setDeviceMetricsOverride", page.session, width=340, height=640,
+                         deviceScaleFactor=1, mobile=False)
+    page.js(f"host.rows = [[{LONG!r}, '{P1}'], ['Druga', '{P2}']]; true")
+    quick_add_b(page)
+    title = LONG.strip()[:200]
+    assert page.js(NOTICE) == messages["quick_added"]["message"].replace("{title}", title)
+    assert page.js("document.querySelector('.djd-notice button').textContent") == messages["quick_change"]["message"]
+    assert page.js("document.querySelector('.djd-notice b')") is None
+    box = page.js("""(() => { const r = document.querySelector('.djd-notice').getBoundingClientRect(),
+        b = document.querySelector('.djd-notice button').getBoundingClientRect();
+        return [r.left, r.right, r.top, r.bottom, b.left, b.right, b.bottom, innerWidth, innerHeight]; })()""")
+    assert 0 <= box[0] and box[1] <= box[7] and box[3] <= box[8]  # the whole notice on screen
+    assert box[0] <= box[4] and box[5] <= box[1] and box[6] <= box[3]  # and its button inside it
+    press_change(page)
+    page.wait(PANEL, 3)
+    assert page.js("host.current") == "b" and settle(page, .3) == ADDED

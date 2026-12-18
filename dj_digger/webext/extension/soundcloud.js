@@ -191,6 +191,9 @@ function djdRow(control) {
 
 if (globalThis.document && window.top === window) {
   const api = globalThis.browser ?? globalThis.chrome;
+  // The extension's catalogues, as popup.js reads them. One pass fills {title} and {source}, so a title's own braces,
+  // dollar signs or markup stay text, and the result only ever reaches the page as textContent.
+  const t = (key, values = {}) => (api.i18n?.getMessage?.(key) || "").replace(/\{(\w+)\}/g, (_, k) => values[k] ?? "");
   // Only the extension's isolated world can call this function. Keep the clock and
   // opaque document/track generation here so a suspended worker loses neither.
   let previous, startedAt = 0, target, pausing;
@@ -379,8 +382,8 @@ if (globalThis.document && window.top === window) {
     label.style.cssText = "flex:1 1 160px;overflow-wrap:anywhere";
     shown.append(label);
     if (change) {
-      const button = Object.assign(document.createElement("button"), { type: "button", textContent: "Zmień" });
-      button.style.cssText = "margin-left:auto;font:inherit;font-weight:600;color:inherit;background:none;cursor:pointer;" +
+      const button = Object.assign(document.createElement("button"), { type: "button", textContent: t("quick_change") });
+      button.style.cssText = "flex:none;margin-left:auto;font:inherit;font-weight:600;color:inherit;background:none;cursor:pointer;" +
         "border:1px solid rgba(var(--primary-rgb,18,18,18),.3);border-radius:4px;padding:2px 10px";
       button.addEventListener("click", (e) => {
         if (!e.isTrusted) return;
@@ -443,11 +446,12 @@ if (globalThis.document && window.top === window) {
       clearInterval(timer);
       if (pending === mine) pending = null;
     };
+    // The playlist is named only while account and page are those of the add this page confirmed.
     const lost = () => {
       end();
       if (pick === armed) pick = null;
-      notice(`Nie udało się ponownie otworzyć panelu. Utwór jest w „${from.title}”, zmienisz to przyciskiem ` +
-        "„Dodaj do playlisty” przy utworze.");
+      notice(djdAccount() === from.account && location.href === from.page ?
+        t("quick_reopen_failed", { title: from.title }) : t("quick_reopen_failed_plain"));
     };
     const tick = () => {
       const panel = djdOne(document, ".addToPlaylistTabs");
@@ -483,7 +487,7 @@ if (globalThis.document && window.top === window) {
   function moved(move, title) {
     if (pick !== move) return;
     pick = null;
-    const partial = () => notice(`Dodano do „${title}”; nie potwierdzono usunięcia z „${move.title}”`);
+    const partial = () => notice(t("quick_partial", { title, source: move.title }));
     const row = djdPanelRow(move.destination, move.panel);
     if (!row || djdAccount() !== move.account || location.href !== move.page || djdRowState(row.button) !== "added") {
       return partial();
@@ -491,7 +495,7 @@ if (globalThis.document && window.top === window) {
     row.button.click();
     follow(move.panel, move.destination, "free", () => {
       changed(move.destination);
-      notice(`Przeniesiono do „${title}”`);
+      notice(t("quick_moved", { title }));
     }, partial);
   }
   // A panel already in the page, open or still fading, belongs to no click of this one. SoundCloud's own panel
@@ -520,7 +524,7 @@ if (globalThis.document && window.top === window) {
         if (made) changed(destination);
         const stamp = clicks;
         // Without a frame or a bound row nothing proves the track later, so the panel stays the user's to open.
-        notice(made ? `Dodano do „${title}”` : `Już jest w „${title}”`, (frame || from.row) &&
+        notice(made ? t("quick_added", { title }) : t("quick_already", { title }), (frame || from.row) &&
           (() => change(from, made && { account, page, destination, title, clicks: stamp })));
       } else if (!auto.clicked) {
         reveal();
