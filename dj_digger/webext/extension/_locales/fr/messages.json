@@ -382,5 +382,8 @@
  },
  "w_privacy": {
   "message": "L'extension ne parle qu'à l'appli dj-digger sur cet ordinateur et aux sites qu'elle ouvre pour elle. Rien n'est envoyé au développeur : ni statistiques, ni pistage, ni publicité."
+ },
+ "ext_description": {
+  "message": "Permet à l'appli dj-digger de gérer les gates de téléchargement et les paniers des boutiques dans votre propre navigateur."
  }
 }

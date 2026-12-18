@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-18 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->4855<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->4857<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -86,35 +86,35 @@ text is never promoted into the map.
 | 9.1 | ↳ SoundCloud authentication | 2812–2855 |
 | 9.2 | ↳ Gate action consent | 2856–2886 |
 | 9.3 | ↳ YouTube desktop authorization | 2887–2903 |
-| 10 | External integrations | 2904–3923 |
+| 10 | External integrations | 2904–3925 |
 | 10.1 | ↳ SoundCloud API and media | 2906–2982 |
 | 10.2 | ↳ Link hubs and download gates | 2983–3195 |
 | 10.2 · block | ↳ ↳ Hypeddit | 2997–3110 |
 | 10.2 · block | ↳ ↳ ToneDen | 3112–3176 |
 | 10.2 · block | ↳ ↳ Other resolvers | 3178–3187 |
 | 10.2 · block | ↳ ↳ Network-write boundary | 3189–3195 |
-| 10.3 | ↳ Browsers and clipboard | 3196–3776 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3777–3878 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 3879–3923 |
-| 11 | Security requirements and threat model | 3924–4204 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3926–3944 |
-| 11.2 | ↳ Secret and personal-data handling | 3945–3963 |
-| 11.3 | ↳ File and mutation safety | 3964–3991 |
-| 11.4 | ↳ Browser-extension trust boundary | 3992–4204 |
-| 12 | Privacy, lifecycle, and retention | 4205–4356 |
-| 12.1 | ↳ Data stored locally | 4207–4266 |
-| 12.2 | ↳ Data sent to third parties | 4267–4329 |
-| 12.3 | ↳ User-controlled deletion | 4330–4356 |
-| 13 | Failure behavior and current limitations | 4357–4551 |
-| 13.1 | ↳ Error isolation and reporting | 4359–4386 |
-| 13.2 | ↳ Confirmed limitations | 4387–4551 |
-| 14 | Verification, CI, and release | 4552–4804 |
-| 14.1 | ↳ Offline and live test suites | 4554–4644 |
-| 14.2 | ↳ Continuous integration and publishing | 4645–4787 |
-| 14.3 | ↳ Specification-map verification | 4788–4804 |
-| 15 | References | 4805–4855 |
-| 15.1 | ↳ Primary implementation evidence | 4807–4837 |
-| 15.2 | ↳ User and historical documentation | 4838–4855 |
+| 10.3 | ↳ Browsers and clipboard | 3196–3778 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3779–3880 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 3881–3925 |
+| 11 | Security requirements and threat model | 3926–4206 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3928–3946 |
+| 11.2 | ↳ Secret and personal-data handling | 3947–3965 |
+| 11.3 | ↳ File and mutation safety | 3966–3993 |
+| 11.4 | ↳ Browser-extension trust boundary | 3994–4206 |
+| 12 | Privacy, lifecycle, and retention | 4207–4358 |
+| 12.1 | ↳ Data stored locally | 4209–4268 |
+| 12.2 | ↳ Data sent to third parties | 4269–4331 |
+| 12.3 | ↳ User-controlled deletion | 4332–4358 |
+| 13 | Failure behavior and current limitations | 4359–4553 |
+| 13.1 | ↳ Error isolation and reporting | 4361–4388 |
+| 13.2 | ↳ Confirmed limitations | 4389–4553 |
+| 14 | Verification, CI, and release | 4554–4806 |
+| 14.1 | ↳ Offline and live test suites | 4556–4646 |
+| 14.2 | ↳ Continuous integration and publishing | 4647–4789 |
+| 14.3 | ↳ Specification-map verification | 4790–4806 |
+| 15 | References | 4807–4857 |
+| 15.1 | ↳ Primary implementation evidence | 4809–4839 |
+| 15.2 | ↳ User and historical documentation | 4840–4857 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -3629,7 +3629,9 @@ mutual pause (off in the desktop's Preferences) and Skip track against Next. The
 panel and the welcome page take their words from `_locales/` (`default_locale` en;
 de, es, fr, it, pl and ru), English for a missing message, through
 `i18n.getMessage`; `{name}` placeholders are filled by the page, so no message
-carries Chrome's `$` substitutions.
+carries Chrome's `$` substitutions. The manifest's description is `__MSG_ext_description__`, so the
+stores and the browser's extension list show it in the browser's language, each at most 132 characters
+and the English one the Chrome Web Store listing's short description.
 The background opens `welcome.html` once, on install. It keeps the link state in
 `storage.session` (`djdStatus`): `connected` when it opens the native port, and on a
 disconnect `connected: false`, the redacted `error` and `missing` when the error says
