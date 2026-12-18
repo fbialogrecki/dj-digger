@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-04 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->4434<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->4449<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -78,43 +78,43 @@ text is never promoted into the map.
 | 7.2 | ↳ SQLite schema and invariants | 2178–2264 |
 | 7.3 | ↳ Crate persistence and deletion | 2265–2297 |
 | 7.4 | ↳ Configuration and credential stores | 2298–2364 |
-| 8 | Public interfaces and contracts | 2365–2502 |
+| 8 | Public interfaces and contracts | 2365–2513 |
 | 8.1 | ↳ CLI arguments and exit behavior | 2367–2432 |
-| 8.2 | ↳ JSON and CSV summary input | 2433–2487 |
-| 8.3 | ↳ URL-opening contract | 2488–2502 |
-| 9 | Authentication and authorization | 2503–2596 |
-| 9.1 | ↳ SoundCloud authentication | 2505–2548 |
-| 9.2 | ↳ Gate action consent | 2549–2579 |
-| 9.3 | ↳ YouTube desktop authorization | 2580–2596 |
-| 10 | External integrations | 2597–3558 |
-| 10.1 | ↳ SoundCloud API and media | 2599–2671 |
-| 10.2 | ↳ Link hubs and download gates | 2672–2884 |
-| 10.2 · block | ↳ ↳ Hypeddit | 2686–2799 |
-| 10.2 · block | ↳ ↳ ToneDen | 2801–2865 |
-| 10.2 · block | ↳ ↳ Other resolvers | 2867–2876 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 2878–2884 |
-| 10.3 | ↳ Browsers and clipboard | 2885–3415 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3416–3517 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 3518–3558 |
-| 11 | Security requirements and threat model | 3559–3839 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3561–3579 |
-| 11.2 | ↳ Secret and personal-data handling | 3580–3598 |
-| 11.3 | ↳ File and mutation safety | 3599–3626 |
-| 11.4 | ↳ Browser-extension trust boundary | 3627–3839 |
-| 12 | Privacy, lifecycle, and retention | 3840–3963 |
-| 12.1 | ↳ Data stored locally | 3842–3900 |
-| 12.2 | ↳ Data sent to third parties | 3901–3944 |
-| 12.3 | ↳ User-controlled deletion | 3945–3963 |
-| 13 | Failure behavior and current limitations | 3964–4158 |
-| 13.1 | ↳ Error isolation and reporting | 3966–3993 |
-| 13.2 | ↳ Confirmed limitations | 3994–4158 |
-| 14 | Verification, CI, and release | 4159–4395 |
-| 14.1 | ↳ Offline and live test suites | 4161–4235 |
-| 14.2 | ↳ Continuous integration and publishing | 4236–4378 |
-| 14.3 | ↳ Specification-map verification | 4379–4395 |
-| 15 | References | 4396–4434 |
-| 15.1 | ↳ Primary implementation evidence | 4398–4419 |
-| 15.2 | ↳ User and historical documentation | 4420–4434 |
+| 8.2 | ↳ JSON and CSV summary input | 2433–2498 |
+| 8.3 | ↳ URL-opening contract | 2499–2513 |
+| 9 | Authentication and authorization | 2514–2607 |
+| 9.1 | ↳ SoundCloud authentication | 2516–2559 |
+| 9.2 | ↳ Gate action consent | 2560–2590 |
+| 9.3 | ↳ YouTube desktop authorization | 2591–2607 |
+| 10 | External integrations | 2608–3569 |
+| 10.1 | ↳ SoundCloud API and media | 2610–2682 |
+| 10.2 | ↳ Link hubs and download gates | 2683–2895 |
+| 10.2 · block | ↳ ↳ Hypeddit | 2697–2810 |
+| 10.2 · block | ↳ ↳ ToneDen | 2812–2876 |
+| 10.2 · block | ↳ ↳ Other resolvers | 2878–2887 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 2889–2895 |
+| 10.3 | ↳ Browsers and clipboard | 2896–3426 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3427–3528 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 3529–3569 |
+| 11 | Security requirements and threat model | 3570–3850 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3572–3590 |
+| 11.2 | ↳ Secret and personal-data handling | 3591–3609 |
+| 11.3 | ↳ File and mutation safety | 3610–3637 |
+| 11.4 | ↳ Browser-extension trust boundary | 3638–3850 |
+| 12 | Privacy, lifecycle, and retention | 3851–3978 |
+| 12.1 | ↳ Data stored locally | 3853–3911 |
+| 12.2 | ↳ Data sent to third parties | 3912–3955 |
+| 12.3 | ↳ User-controlled deletion | 3956–3978 |
+| 13 | Failure behavior and current limitations | 3979–4173 |
+| 13.1 | ↳ Error isolation and reporting | 3981–4008 |
+| 13.2 | ↳ Confirmed limitations | 4009–4173 |
+| 14 | Verification, CI, and release | 4174–4410 |
+| 14.1 | ↳ Offline and live test suites | 4176–4250 |
+| 14.2 | ↳ Continuous integration and publishing | 4251–4393 |
+| 14.3 | ↳ Specification-map verification | 4394–4410 |
+| 15 | References | 4411–4449 |
+| 15.1 | ↳ Primary implementation evidence | 4413–4434 |
+| 15.2 | ↳ User and historical documentation | 4435–4449 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -2459,7 +2459,7 @@ local file bindings or accepts YouTube API identities. The `open` command
 filters the loaded category labels. YAML filenames raise a legacy-format error.
 
 **Provider playlist CSV.** The separate worker service
-`services.playlist_csv.import_playlist_csv(db, path, provider, *, target=None, cancel=None)`
+`services.playlist_csv.import_playlist_csv(db, path, provider, *, target=None, cancel=None, offer_recovery=False)`
 returns a saved `CrateRecord` for Spotify, YouTube, YouTube Music or Tidal.
 It reads a regular local `.csv` file (UTF-8 with optional BOM, comma, semicolon or tab,
 quoted fields and embedded newlines). Limits are 8 MiB, 20,000 tracks, 65,536 header
@@ -2484,6 +2484,17 @@ commit. Invalid files, detected concurrent changes and cancellation during parsi
 leave saved membership intact. `PlaylistCsvError` exposes a code and the physical
 starting line of the offending record (zero for file or target errors), without
 echoing input values.
+
+With `offer_recovery=True` and no target, an exact provider and ordered track-key
+match against one or more deleted CSV scopes returns a pending `CsvRecovery`
+instead of writing. Order and duplicates matter. Metadata and filenames do not.
+`finish(db, answer, *, cancel=None, current=None)` accepts an explicit
+`{"new": true}` or `{"restore": source}` for one offered source. It rechecks
+file bytes against the in-memory fingerprint. Restoration atomically verifies
+the inactive source, generation, membership digest and complete Skip set,
+consumes its recovery record and imports under the chosen scope. It restores
+no former title, removals or local additions. Creating a new list leaves
+all recovery records intact.
 
 ### 8.3 URL-opening contract
 
@@ -3945,7 +3956,11 @@ disables environment-provided proxies and netrc credentials for these requests.
 ### 12.3 User-controlled deletion
 
 `auth logout` deletes the saved SoundCloud keyring entry and `auth.json`; crate deletion removes a
-crate row. A keyring or file deletion error is reported and signing out can be retried.
+crate row. Deleting a provider CSV list with skips retains its source UUID
+and a SHA-256 digest of the provider and ordered input keys, including locally
+removed rows and excluding local additions. No path, title or additional track
+metadata is retained in the recovery table. Restoring that scope or clearing
+its last skip removes the recovery entry. A keyring or file deletion error is reported and signing out can be retried.
 An active `SOUNDCLOUD_OAUTH_TOKEN` takes precedence and is reported separately.
 `dj-digger browser unregister` (and Disconnect browsers in the desktop)
 removes the host manifests and registry keys; the extension is removed by the user

@@ -193,3 +193,106 @@ def test_scan_owned_conflicting_csv_versions_do_not_confirm_a_shared_title(db, t
     result = LibraryService(TrackState(db.path)).scan_owned(tracks, tmp_path, threading.Event())
     assert (result.matched, result.ambiguous, result.missing) == (0, ambiguous, 0)
     assert not result.files
+
+
+def test_recover_only_chosen_csv_skips_after_restart(tmp_path):
+    path = tmp_path / "mix.csv"
+    path.write_text("ID,Title\n1,A\n2,B\n1,C")
+    state = TrackState(tmp_path / "db")
+    db = state.db
+    first, second, empty = [import_playlist_csv(db, path, "tidal") for _ in range(3)]
+    db.set_removed_tracks(first.source, db.crate_generation(first.source), ["tidal:1"], True)
+    db.save_local_playlist(first.source, None, [Track("SC", "https://soundcloud.com/a/b", id=77)])
+    state.set_local_file("tidal:1", "demo.wav")
+    state.set("tidal:1", "skip", first.scope)
+    state.set("77", "skip", first.scope)
+    state.set("tidal:2", "skip", second.scope)
+    db.delete_crates([first.source, second.source, empty.source])
+    db.close()
+    state = TrackState(tmp_path / "db")
+    db = state.db
+    for ids in ("112", "12", "113"):
+        path.write_text("ID,Title\n" + "".join(f"{i},A\n" for i in ids))
+        independent = import_playlist_csv(db, path, "tidal", offer_recovery=True)
+        assert state.get("tidal:1", independent.scope) == "got"
+    path = tmp_path / "different.csv"
+    path.write_text("ID,Title\n1,D\n2,E\n1,F")
+    def offer():
+        return import_playlist_csv(db, path, "tidal", offer_recovery=True)
+    pending = offer()
+    assert sorted(pending.options, key=lambda x: -x["count"]) == [
+        dict(source=first.source, count=2, matches=2, positions=[1, 3]),
+        dict(source=second.source, count=1, matches=1, positions=[2]),
+    ]
+    assert state.get("tidal:1", pending.finish(db, {"new": True}).scope) == "got"
+    independent = import_playlist_csv(db, path, "tidal")
+    assert state.get("tidal:1", independent.scope) == "got"
+    stale = offer()
+    restored = offer().finish(db, {"restore": first.source})
+    assert restored.scope == first.scope and restored.title == "different"
+    assert len(restored.active_tracks) == 3 and state.get("tidal:1", restored.scope) == "skip"
+    assert state.local_file("tidal:1") == "demo.wav"
+    assert [o["source"] for o in offer().options] == [second.source]
+    with pytest.raises(PlaylistCsvError, match="conflict"):
+        stale.finish(db, {"restore": first.source})
+    db.delete_crate(first.source)
+    with pytest.raises(PlaylistCsvError, match="conflict"):
+        stale.finish(db, {"restore": first.source})
+    assert len(offer().options) == 2
+
+
+def test_recovery_rechecks_file_decisions_and_rolls_back(tmp_path, monkeypatch):
+    state = TrackState(tmp_path / "db")
+    db = state.db
+    path = tmp_path / "mix.csv"
+    path.write_text("ID,Title\n1,A\n2,B")
+    source = import_playlist_csv(db, path, "tidal").source
+    state.set("tidal:1", "skip", source)
+    state.set("tidal:2", "skip", source)
+    db.delete_crate(source)
+    def offer():
+        return import_playlist_csv(db, path, "tidal", offer_recovery=True)
+    answer = {"restore": source}
+    stale = offer()
+    path.write_text("ID,Title\n1,X\n2,B")
+    for choice in (answer, {"new": True}):
+        with pytest.raises(PlaylistCsvError, match="conflict"):
+            stale.finish(db, choice)
+    stale = offer()
+    state.set("tidal:1", "new", source)
+    with pytest.raises(PlaylistCsvError, match="conflict"):
+        stale.finish(db, answer)
+    for choice in ({}, {"new": 1}, {"restore": "csv:tidal:missing"}, {"new": True, **answer}):
+        with pytest.raises(PlaylistCsvError, match="conflict"):
+            offer().finish(db, choice)
+    original = db.save_crate
+    def fail(record):
+        original(record)
+        raise OSError("rollback")
+    with monkeypatch.context() as patch:
+        patch.setattr(db, "save_crate", fail)
+        with pytest.raises(OSError):
+            offer().finish(db, answer)
+    assert not db.list_crate_headers() and offer().options[0]["count"] == 1
+    state.set("tidal:2", "new", source)
+    state.set("tidal:1", "skip", source)
+    assert offer().source != source
+
+
+def test_recovery_uses_last_complete_input_in_exact_provider_namespace(tmp_path):
+    state = TrackState(tmp_path / "db")
+    db = state.db
+    path = tmp_path / "mix.csv"
+    first = f"ID,Title\n{VIDEO},A\n"
+    path.write_text(first)
+    record = import_playlist_csv(db, path, "youtube")
+    state.set(record.tracks[0].key, "skip", record.scope)
+    path.write_text("ID,Title\n" + f"{VIDEO},A\n" * 25)
+    updated = import_playlist_csv(db, path, "youtube", target=record.source, offer_recovery=True)
+    assert updated.scope == record.scope
+    db.delete_crate(record.source)
+    assert import_playlist_csv(db, path, "youtube_music", offer_recovery=True).scope != record.scope
+    pending = import_playlist_csv(db, path, "youtube", offer_recovery=True)
+    assert pending.options == [dict(source=record.scope, count=1, matches=25, positions=list(range(1, 21)))]
+    path.write_text(first)
+    assert import_playlist_csv(db, path, "youtube", offer_recovery=True).scope != record.scope

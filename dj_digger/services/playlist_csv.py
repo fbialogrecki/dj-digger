@@ -1,15 +1,17 @@
 """Offline, all-or-nothing imports of provider playlists. Run in an IO worker."""
 
 import csv
+import hashlib
 import io
 import os
 import re
+from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 from uuid import uuid4
 
 from ..crate_models import CrateRecord
-from ..models import REMOTE_PROVIDERS, Crate, Track, check_cancelled
+from ..models import REMOTE_PROVIDERS, Cancelled, Crate, Track, check_cancelled
 
 MAX_BYTES = 8 * 1024 * 1024
 MAX_TRACKS = 20_000
@@ -129,7 +131,7 @@ def _track(provider, row, line):
                  duration=_duration(row, line))
 
 
-def read_csv_text(path):
+def _read_bytes(path):
     try:
         if path.suffix.lower() != ".csv" or not path.is_file():
             raise PlaylistCsvError("file")
@@ -143,6 +145,14 @@ def read_csv_text(path):
         raise PlaylistCsvError("size")
     if len(data) != before.st_size or before.st_mtime_ns != after.st_mtime_ns or before.st_size != after.st_size:
         raise PlaylistCsvError("file")
+    return data
+
+
+def read_csv_text(path):
+    return _decode(_read_bytes(path))
+
+
+def _decode(data):
     try:
         return data.decode("utf-8-sig")
     except UnicodeDecodeError as exc:
@@ -199,7 +209,38 @@ def _tracks(text, provider, cancel):
     return tracks
 
 
-def import_playlist_csv(db, path, provider: str, *, target: str | None = None, cancel=None) -> CrateRecord:
+@dataclass
+class CsvRecovery:
+    path: Path
+    fingerprint: bytes
+    incoming: dict
+    candidates: dict
+    options: list[dict]
+
+    def finish(self, db, answer, *, cancel=None, current=None):
+        def check():
+            check_cancelled(cancel)
+            if current and not current():
+                raise Cancelled()
+
+        check()
+        source = answer.get("restore") if isinstance(answer, dict) else None
+        if isinstance(source, str) and source in self.candidates and len(answer) == 1:
+            recovery = self.candidates[source]
+        elif isinstance(answer, dict) and len(answer) == 1 and answer.get("new") is True:
+            source, recovery = f"csv:{self.incoming['provider']}:{uuid4().hex}", None
+        else:
+            raise PlaylistCsvError("conflict")
+        if hashlib.sha256(_read_bytes(self.path)).digest() != self.fingerprint:
+            raise PlaylistCsvError("conflict")
+        saved = db.save_csv_choice(dict(self.incoming, source=source), recovery, check)
+        if saved is None:
+            raise PlaylistCsvError("conflict")
+        return CrateRecord.from_json(saved)
+
+
+def import_playlist_csv(db, path, provider: str, *, target: str | None = None, cancel=None,
+                        offer_recovery=False) -> CrateRecord | CsvRecovery:
     """Create an independent playlist or refresh an explicit CSV source of the same provider."""
     check_cancelled(cancel)
     if provider not in REMOTE_PROVIDERS:
@@ -217,8 +258,20 @@ def import_playlist_csv(db, path, provider: str, *, target: str | None = None, c
         if not source.startswith(prefix) or not previous or previous.get("provider") != provider:
             raise PlaylistCsvError("target")
         title = previous["title"]
-    tracks = _tracks(read_csv_text(path), provider, cancel)
+    data = _read_bytes(path)
+    tracks = _tracks(_decode(data), provider, cancel)
     incoming = CrateRecord.from_crate(Crate(source, tracks, title, provider=provider)).to_json()
+    check_cancelled(cancel)
+    if offer_recovery and target is None and (candidates := db.csv_recoveries(incoming)):
+        positions = {}
+        for index, track in enumerate(tracks, 1):
+            positions.setdefault(track.key, []).append(index)
+        options = []
+        for scope, (_, keys) in candidates.items():
+            check_cancelled(cancel)
+            matches = sorted(i for key in keys for i in positions.get(key, ()))
+            options.append(dict(source=scope, count=len(keys), matches=len(matches), positions=matches[:20]))
+        return CsvRecovery(path, hashlib.sha256(data).digest(), incoming, candidates, options)
     check_cancelled(cancel)
     saved = db.remember_collection(incoming, generation, unchanged=previous)
     if saved is None:

@@ -1,5 +1,6 @@
 """SQLite repositories with a single connection owner and explicit transactions."""
 
+import hashlib
 import json
 import sqlite3
 import threading
@@ -17,6 +18,12 @@ from weakref import WeakSet
 from .models import REMOTE_PROVIDERS, provider_key, track_key
 from .paths import data_dir
 from .schema import open_database
+
+
+def _csv_digest(record):
+    keys = [track_key(track) for track in record["tracks"]]
+    return hashlib.sha256(json.dumps([record["provider"], keys]).encode()).digest()
+
 
 _DATABASES = WeakSet()
 _ALIAS_UNCHECKED = object()
@@ -215,6 +222,10 @@ class Database:
                     conn.execute("INSERT OR IGNORE INTO playlist_skips VALUES(?, ?)", (scope, item.key))
                 else:
                     conn.execute("DELETE FROM playlist_skips WHERE scope=? AND key=?", (scope, item.key))
+
+            for scope in {item.scope for item in decisions if not item.skipped and item.scope.startswith("csv:")}:
+                conn.execute("""DELETE FROM csv_skip_recovery WHERE source=?
+                                AND NOT EXISTS (SELECT 1 FROM playlist_skips WHERE scope=?)""", (scope, scope))
 
         for item in decisions:
             pair = (self.scope_for(item.scope), item.key)
@@ -549,6 +560,35 @@ class Database:
             return True
 
     @owned
+    def csv_recoveries(self, record):
+        """Only deleted scopes with a known full membership and surviving decisions."""
+        with self.connection() as conn:
+            matches = {}
+            for source, key in conn.execute("""
+                    SELECT r.source, s.key FROM csv_skip_recovery r
+                    JOIN playlist_skips s ON s.scope=r.source
+                    WHERE r.digest=? AND NOT EXISTS (SELECT 1 FROM crates WHERE source=r.source)
+                    ORDER BY r.source""", (_csv_digest(record),)):
+                if source.startswith(f"csv:{record['provider']}:"):
+                    matches.setdefault(source, set()).add(key)
+            return {source: (self.crate_generation(source), keys) for source, keys in matches.items()}
+
+    @owned
+    def save_csv_choice(self, record, recovery, check):
+        source = record["source"]
+        with self.connection(write=True) as conn:
+            check()
+            if conn.execute("SELECT 1 FROM crates WHERE source=?", (source,)).fetchone():
+                return None
+            if recovery is not None:
+                if self.csv_recoveries(record).get(source) != recovery:
+                    return None
+                conn.execute("DELETE FROM csv_skip_recovery WHERE source=?", (source,))
+            self.save_crate(record)
+            check()
+            return record
+
+    @owned
     def delete_crate(self, source: str) -> None:
         self.delete_crates([source])
 
@@ -558,6 +598,13 @@ class Database:
                 self.crate_generation(s) != generations.get(s, "initial") for s in sources):
             return False
         with self.connection(write=True) as conn:
+            for source in sources:
+                if source.startswith("csv:") and conn.execute(
+                        "SELECT 1 FROM playlist_skips WHERE scope=?", (source,)).fetchone():
+                    record = self.load_crate(source)
+                    if record and record.get("provider") in REMOTE_PROVIDERS:
+                        conn.execute("INSERT OR REPLACE INTO csv_skip_recovery VALUES(?, ?)",
+                                     (source, _csv_digest(record)))
             conn.executemany("DELETE FROM crates WHERE source = ?", ((source,) for source in sources))
         with self._generation_lock:
             for source in sources:
