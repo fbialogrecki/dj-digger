@@ -3170,30 +3170,40 @@ ApplicationWindow {
                     Accessible.name: statusBar.opText
                     Accessible.description: statusBar.opCounts
                 }
-                // Cancels the operation on screen, by its id; a job that cannot stop (signing out) shows none.
+                // Cancels the operation on screen, by its id; a job that cannot stop (signing out, a background
+                // refresh) or a moment with no job named shows none.
                 FlatButton {
                     objectName: "operationCancel"
                     readonly property bool cancelling: statusBar.operating && statusBar.op.state === "cancelling"
-                    property string pressedId: ""
+                    // The job an interaction began on (press, key-down or an accessible press), kept to its end:
+                    // a job that takes the bar meanwhile is never cancelled in its place.
+                    property bool armed: false
+                    property string armedId: ""
+                    function arm() {
+                        armed = true
+                        armedId = statusBar.operating && statusBar.op.cancellable ? statusBar.op.id : ""
+                    }
                     text: cancelling ? qsTr("Cancelling…") : qsTr("Cancel")
                     display: AbstractButton.TextOnly; implicitHeight: 24
-                    visible: !root.shuttingDown && (statusBar.operating ? statusBar.op.cancellable || cancelling : desktop.busy)
-                    onVisibleChanged: if (!visible && activeFocus) table.forceActiveFocus()
+                    visible: !root.shuttingDown && statusBar.operating && (statusBar.op.cancellable || cancelling)
+                    onVisibleChanged: {
+                        armed = false
+                        if (!visible && activeFocus) table.forceActiveFocus()
+                    }
                     focusPolicy: Qt.StrongFocus
                     // While cancelling it stays where it is, focused and inert, in the disabled colour.
                     palette.buttonText: cancelling ? root.disabledFg : root.fg
                     ToolTip.text: statusBar.operating ? qsTr("Cancel: %1").arg(statusBar.opText) : text
                     Accessible.name: cancelling ? text : ToolTip.text
-                    // A click cancels the job it was pressed on, even if another took the bar before release.
-                    onPressed: pressedId = statusBar.op.id || ""
-                    onCanceled: pressedId = ""
+                    onPressed: if (!armed) arm()  // a held Space presses again; the first job stays
+                    onCanceled: armed = false
                     onClicked: {
-                        const ident = pressedId || (statusBar.operating ? statusBar.op.id : "")
-                        pressedId = ""
-                        if (!cancelling) desktop.cancelOperation(ident)
+                        if (!armed) arm()
+                        armed = false
+                        if (armedId) desktop.cancelOperation(armedId)  // '' while cancelling or unnamed: nothing
                     }
-                    Keys.onReturnPressed: clicked()
-                    Keys.onEnterPressed: clicked()
+                    Keys.onReturnPressed: event => { if (!event.isAutoRepeat) clicked() }
+                    Keys.onEnterPressed: event => { if (!event.isAutoRepeat) clicked() }
                 }
                 Label {
                     objectName: "statusMessage"
