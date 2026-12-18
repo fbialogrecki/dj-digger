@@ -1233,3 +1233,82 @@ def test_replacement_restart_after_restoring_name(tmp_path, db, monkeypatch, cha
         assert 'D' in db.media_values(media_id)['manual_json']
         assert db.waveform('local:' + media_id, signature(source)) == [1, 2]
     assert staged.is_file()
+
+
+@pytest.mark.parametrize('case', ['prepared', 'installed', 'before-prepared', 'legacy', 'extra',
+                                  'substitute', 'changed', 'folder', 'link', 'hardlink', 'foreign-target', 'redirect', 'folder-link',
+                                  'source-during-cleanup'])
+def test_replacement_scratch_ownership(tmp_path, db, monkeypatch, case):
+    source = audio(tmp_path)
+    plan = plan_export([source], tmp_path, mode='replace')
+    write = db.record_media_operation
+
+    def stop(operation, record):
+        if case == 'before-prepared' and record['stage'] == 'prepared':
+            raise SystemExit
+        write(operation, record)
+        if record['stage'] == ('installed' if case in ('installed', 'foreign-target') else 'prepared'):
+            raise SystemExit
+
+    with monkeypatch.context() as patch:
+        patch.setattr(db, 'record_media_operation', stop)
+        with pytest.raises(SystemExit):
+            execute(plan, db)
+    (operation, record), = db.media_operations().items()
+    result = Path(record['result'])
+    folder = result.parent
+    if case == 'legacy':
+        record.pop('working_identity', None)
+        write(operation, record)
+    elif case == 'extra':
+        (folder / 'other').write_bytes(b'other')
+    elif case in ('substitute', 'link'):
+        kept = result.rename(tmp_path / 'kept.wav')
+        if case == 'link':
+            make_symlink(result, kept)
+        else:
+            shutil.copyfile(kept, result)
+    elif case == 'hardlink':
+        (tmp_path / 'kept.wav').hardlink_to(result)
+    elif case == 'changed':
+        result.write_bytes(b'foreign')
+    elif case == 'redirect':
+        other = tmp_path / 'other'
+        other.mkdir()
+        record['result'] = str(other / result.name)
+        record['working_identity'] = [str(other), other.stat().st_dev, other.stat().st_ino]
+        write(operation, record)
+    elif case in ('folder', 'folder-link'):
+        moved = folder.rename(tmp_path / 'moved')
+        if case == 'folder-link':
+            make_symlink(folder, moved, target_is_directory=True)
+        else:
+            folder.mkdir()
+    elif case == 'foreign-target':
+        source.write_bytes(b'foreign')
+    elif case == 'source-during-cleanup':
+        from dj_digger import export
+        digest = export.digest
+
+        def change_during_hash(path):
+            if path == result:
+                source.rename(tmp_path / 'saved.wav')
+            return digest(path)
+
+        monkeypatch.setattr(export, 'digest', change_during_hash)
+        assert recover(db)
+        assert result.is_file()
+        return
+    if case in ('prepared', 'installed'):
+        assert recover(db) == []
+        assert not folder.exists()
+    elif case == 'legacy':
+        assert recover(db) == []
+        assert result.is_file()
+    else:
+        before = {p: p.read_bytes() for p in tmp_path.rglob('*') if p.is_file() and not p.name.startswith('library.db')}
+        assert recover(db)
+        assert folder.is_dir()
+        if case == 'redirect':
+            assert other.is_dir()
+        assert all(p.read_bytes() == data for p, data in before.items())
