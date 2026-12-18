@@ -34,6 +34,7 @@ OFFSET = -.003  # Seconds from a window's centre to the attack whose level peaks
 # The floor keeps fills, a filtered kick and bass hits visible in proportion.
 GENERIC_RAMP = (.45, .8)
 TRACK_RAMP = (.6, .85)
+ATTACK_RAMP = (97., 113.)  # Hz
 WEIGHT_FLOOR = .4
 HOLD = 7  # Hops an onset's weight carries through its tail.
 # Loudness: a level is the weighted energy against the loudest of the last few
@@ -145,7 +146,7 @@ class KickEnergy:
         self._start = None  # Track time of the first fed frame.
         self._rest = array.array("h")
         self._down = np.zeros((0, CHANNELS))
-        self._hops = 0  # Spectra computed so far.
+        self._hops = 0  # Next spectrum index relative to the first PCM frame.
         self._spectra = None  # Spectra of the last 2·SPAN hops, edge-padded at the start.
         self._rise = None  # Log rise of the last analysed hop.
         self._pending = deque()  # (hop, flux, residual, motion) awaiting the hops after them.
@@ -164,6 +165,12 @@ class KickEnergy:
     def feed(self, chunk, start: float) -> None:
         if self._start is None:
             self._start = start
+            if start == 0:
+                # Supply the peak's left neighbours and centre the first scored FFT
+                # on the opening attack. A mid-track seek has no silent lead-in.
+                padding = PEAK + WINDOW // (2 * STEP)
+                self._down = np.zeros((padding * STEP, CHANNELS))
+                self._hops = -padding
         data = self._rest
         data.extend(chunk)
         whole = len(data) - len(data) % (DOWNSAMPLE * CHANNELS)
@@ -208,20 +215,25 @@ class KickEnergy:
             fingerprint = _unit(tail.ravel())
             weight = 0.
             if fingerprint is not None:
-                generic = max(float(fingerprint @ GENERIC), float(fingerprint @ HIGH_ATTACK))
+                mean_match = float(fingerprint @ GENERIC)
+                generic = max(mean_match, float(fingerprint @ HIGH_ATTACK))
                 track = float(fingerprint @ self.kick_print) if self.kick_print is not None else None
                 weight = max(WEIGHT_FLOOR, _ramp(track, TRACK_RAMP) if track is not None else _ramp(generic, GENERIC_RAMP))
                 if hop >= WARM_UP and flux >= FLUX and flux >= max(f for _, f, _, _ in list(pending)[:2 * PEAK + 1]):
                     # Falling bass can also match GENERIC. When hits crowd together,
-                    # favour a higher initial pitch, without imposing a tempo limit.
+                    # favour a high attack or a close repeat of the learned kick.
                     spacing = _ramp(time - self._last_onset, (.11, .20))
-                    attack = _ramp(_centroid(fingerprint)[1:3].mean(), (97., 113.))
-                    self._strength = max(spacing, attack)
+                    centroid = _centroid(fingerprint)
+                    attack = _ramp(centroid[1:3].mean(), ATTACK_RAMP)
+                    self._strength = max(spacing, attack, _ramp(track or 0., (TWIN, 1.)))
                     peak = tail[:, KICK_BAND].sum(axis=1).max()
                     if generic >= GENERIC_RAMP[0] and peak >= max(.3 * self._fast, LEVEL_FLOOR):
                         self._last_onset = time
                     if self._strength >= .8:
-                        self._onset(fingerprint, generic, track, time)
+                        # A short kick can match HIGH_ATTACK alone. A tom can too,
+                        # but its tail stays in the full-strength attack band.
+                        seed = generic if centroid[4:7].mean() < ATTACK_RAMP[1] else mean_match
+                        self._onset(fingerprint, seed, track, time)
             if time - self._last_onset > .08:
                 self._strength = 1.
             self._weights.append(weight)

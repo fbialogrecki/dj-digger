@@ -2784,6 +2784,30 @@
       <source>Starting playback in dj-digger pauses playing SoundCloud tabs, and starting SoundCloud pauses dj-digger. Neither resumes on its own.</source>
       <translation>Startet die Wiedergabe in dj-digger, pausieren spielende SoundCloud-Tabs; startet SoundCloud, pausiert dj-digger. Keines setzt von selbst fort.</translation>
     </message>
+    <message>
+      <source>Preparing store carts</source>
+      <translation>Shop-Warenkörbe werden vorbereitet</translation>
+    </message>
+    <message>
+      <source>Waiting for a store sign-in</source>
+      <translation>Warten auf die Anmeldung im Shop</translation>
+    </message>
+    <message>
+      <source>Checking store pages</source>
+      <translation>Shop-Seiten werden geprüft</translation>
+    </message>
+    <message>
+      <source>Waiting for your approval</source>
+      <translation>Wartet auf deine Zustimmung</translation>
+    </message>
+    <message>
+      <source>Waiting for you in the browser</source>
+      <translation>Wartet auf dich im Browser</translation>
+    </message>
+    <message>
+      <source>Store cart step finished</source>
+      <translation>Warenkorb-Schritt abgeschlossen</translation>
+    </message>
   </context>
   <context>
     <name>TrackModel</name>

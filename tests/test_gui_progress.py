@@ -76,6 +76,9 @@ def test_snapshot_is_bounded_before_qml_sees_it():
 
 def test_every_job_name_and_stage_has_words_in_every_language():
     """Job names and stages are static keys; English words come from the catalog, machine keys are mapped first."""
+    from typing import get_args
+
+    from dj_digger.cart_models import CartPhase
     from dj_digger.gui.bridge import LANGUAGES, MACHINE_KEY, Bridge
     from dj_digger.services import collection
     sources = ''.join(path.read_text(encoding='utf-8') for path in Path('dj_digger').rglob('*.py'))
@@ -83,10 +86,15 @@ def test_every_job_name_and_stage_has_words_in_every_language():
     keys |= {collection.STAGE_LINK, collection.STAGE_TRACKS, collection.STAGE_HUBS}
     # Keys other work packages send to this desktop: every Unshare step.
     keys |= {'store_search', 'unshare', 'unshare_read', 'unshare_review', 'unshare_open', 'unshare_remove', 'Sign out'}
+    # Cart stages are built as f"cart_{phase}", so no literal names them; every phase needs its own words.
+    keys |= {f'cart_{phase}' for phase in get_args(CartPhase)}
+    assert {'cart_login', 'cart_ready'} <= keys
     assert {'store_search', 'unshare_read', 'Sign out', 'Scanning', 'checking', 'writing',
             'Downloading gates in the background'} <= keys
     english = {key: Bridge.job_text(SimpleNamespace(tr=lambda text: text), key) for key in keys}
     assert not [key for key, text in english.items() if not text or MACHINE_KEY.fullmatch(text)]
+    # No prefix stand-in: an unknown cart stage falls back to the job's name like any other key.
+    assert [Bridge.job_text(SimpleNamespace(tr=lambda text: text), key) for key in ('cart_', 'cart_future')] == ['', '']
     for code in LANGUAGES:
         root = ET.parse(f'dj_digger/gui/translations/{code}.ts').getroot()
         bridge = {m.findtext('source'): m.findtext('translation') for c in root.iter('context')
@@ -284,3 +292,180 @@ def test_download_flushes_last_row_value_before_return(backend):  # noqa: F811
 
     test_gui.run_in(worker, batch()).result(5)
     assert [v['updates'] for k, v in events.queue if k == 'progress'] == [{'1': .25}, {'1': 1., '2': -1}]
+
+
+@pytest.fixture
+def footer(app, tmp_path, monkeypatch):
+    """Main.qml on a passive backend that records what it is sent."""
+    import shiboken6
+    from PySide6.QtCore import QUrl
+    from PySide6.QtQml import QQmlApplicationEngine, QQmlEngine, QQmlExpression
+    from PySide6.QtQuick import QQuickItem
+    from PySide6.QtTest import QSignalSpy
+
+    from dj_digger.gui.bridge import Bridge
+
+    class PassiveBackend:
+        def __init__(self, emit):
+            self.calls = []
+        def submit(self, *args):
+            self.calls.append(args)
+
+    monkeypatch.setenv('XDG_CONFIG_HOME', str(tmp_path / 'config'))
+    engine = QQmlApplicationEngine()
+    warnings = []
+    engine.warnings.connect(lambda items: warnings.extend(str(w) for w in items))
+    bridge = Bridge(engine, backend_factory=PassiveBackend, home_path=tmp_path)
+    engine.rootContext().setContextProperty('desktop', bridge)
+    engine.rootContext().setContextProperty('systemLanguage', 'en')
+    engine.load(QUrl.fromLocalFile(str(Path('dj_digger/gui/qml/Main.qml').resolve())))
+    window = engine.rootObjects()[0]
+    window.setProperty('animations', False)
+    window.setWidth(1280)
+
+    def settle():
+        painted = QSignalSpy(window.frameSwapped)
+        window.update()
+        assert painted.wait(3000)
+
+    ui = SimpleNamespace(
+        bridge=bridge, window=window, warnings=warnings, settle=settle,
+        qml=lambda expression: QQmlExpression(QQmlEngine.contextForObject(window), window, expression).evaluate()[0],
+        item=lambda name: window.findChild(QQuickItem, name),
+        cancels=lambda: [call[1] for call in bridge.backend.calls if call[0] == 'cancel'],
+        status=lambda: (ui.item('statusMessage').property('text'), ui.item('operationCounts').property('text')))
+    bridge.receive('ready', {})
+    bridge.receive('view', dict(title='Playlist', source='sc:1', local=False, generation=1, rows=[test_gui.row('a', 'Alpha')]))
+    bridge.model.select(0, False, False)
+    settle()
+    yield ui
+    assert not [w for w in warnings if 'Main.qml' in w], warnings
+    shiboken6.delete(engine)
+
+
+IDLE = dict(id='', name='', stage='', label='', done=0, total=0, unit='', state='idle', busy=False,
+            cancelled=False, cancellable=False)
+
+
+def test_footer_cancel_stays_with_the_job_its_interaction_began_on(footer):
+    from PySide6.QtCore import QEvent, QPointF, Qt
+    from PySide6.QtGui import QGuiApplication, QKeyEvent
+    from PySide6.QtTest import QTest
+    ui, B = footer, 'b' * 32
+    cancel = ui.item('operationCancel')
+
+    def key(code, kind=QEvent.KeyPress, repeat=False):
+        QGuiApplication.sendEvent(ui.window, QKeyEvent(kind, code, Qt.NoModifier, ' ' if code == Qt.Key_Space else '', repeat))
+
+    def centre():
+        return cancel.mapToScene(QPointF(cancel.width() / 2, cancel.height() / 2)).toPoint()
+
+    # Between a job's final frame and the busy event after it nothing names a job: no Cancel, nothing to send.
+    ui.bridge.receive('busy', {'value': True, 'text': 'Downloading'})
+    ui.bridge.receive('operationProgress', frame(name='Downloading', done=1, total=4))
+    ui.settle()
+    cancel.forceActiveFocus(Qt.TabFocusReason)
+    ui.bridge.receive('operationProgress', frame(name='Downloading', state='finished', busy=False, done=1, total=4))
+    ui.settle()
+    assert ui.qml('desktop.busy') and not cancel.isVisible() and not cancel.hasActiveFocus()
+    key(Qt.Key_Return)
+    ui.bridge.receive('operationProgress', IDLE)
+    ui.bridge.receive('busy', {'value': True, 'text': 'Downloading'})  # busy alone, as older code paths send it
+    ui.settle()
+    assert not cancel.isVisible()
+    assert ui.cancels() == []
+    ui.bridge.receive('busy', {'value': False, 'text': ''})
+    # Return sends the job on screen once; a held key's repeats never reach the job that follows.
+    ui.bridge.receive('operationProgress', frame(name='Downloading', done=1, total=4))
+    ui.settle()
+    cancel.forceActiveFocus(Qt.TabFocusReason)
+    key(Qt.Key_Return)
+    ui.bridge.receive('operationProgress', frame(id=B, name='Scanning', done=5, unit='files'))
+    key(Qt.Key_Return, repeat=True)
+    key(Qt.Key_Enter, repeat=True)
+    assert ui.cancels() == [{'id': ID}]
+    # Space: pressed on the scan, another job takes the bar, repeats, released: the scan alone is sent.
+    key(Qt.Key_Space)
+    ui.bridge.receive('operationProgress', frame(name='Downloading', done=2, total=4))
+    key(Qt.Key_Space, repeat=True)
+    key(Qt.Key_Space, QEvent.KeyRelease)
+    assert ui.cancels() == [{'id': ID}, {'id': B}]
+    # A held Space repeats as release + press pairs (X11, Wayland): only the real release cancels, the first job.
+    key(Qt.Key_Space)
+    ui.bridge.receive('operationProgress', frame(id=B, name='Scanning', done=6, unit='files'))
+    for _ in range(2):
+        key(Qt.Key_Space, QEvent.KeyRelease, repeat=True)
+        key(Qt.Key_Space, repeat=True)
+    key(Qt.Key_Space, QEvent.KeyRelease)
+    assert ui.cancels() == [{'id': ID}, {'id': B}, {'id': ID}]
+    ui.bridge.receive('operationProgress', frame(name='Downloading', done=2, total=4))
+    # The pointer: pressed on one job, released over the next.
+    ui.settle()
+    QTest.mousePress(ui.window, Qt.LeftButton, pos=centre())
+    ui.bridge.receive('operationProgress', frame(id=B, name='Scanning', done=6, unit='files'))
+    QTest.mouseRelease(ui.window, Qt.LeftButton, pos=centre())
+    assert ui.cancels()[-1] == {'id': ID} and len(ui.cancels()) == 4
+    # A screen reader's press action is its own start: it cancels the job on screen.
+    from PySide6.QtGui import QAccessible, QAccessibleActionInterface
+    QAccessible.queryAccessibleInterface(cancel).actionInterface().doAction(QAccessibleActionInterface.pressAction())
+    assert ui.cancels()[-1] == {'id': B}
+    # The slot itself refuses anything but an operation ID.
+    for ident in ('', 'B' * 32, 'a' * 31, '../' + 'a' * 29):
+        ui.bridge.cancelOperation(ident)
+    assert len(ui.cancels()) == 5
+
+
+def test_background_refresh_neither_locks_actions_nor_offers_cancel(footer):
+    ui = footer
+    cancel = ui.item('operationCancel')
+    refresh = dict(id='c' * 32, name='Collecting tracks', done=3, total=12, unit='playlists', cancellable=False)
+    # After a main job, and on its own: the refresh shows, actions stay free, nothing can be cancelled.
+    ui.bridge.receive('busy', {'value': True, 'text': 'Downloading'})
+    ui.bridge.receive('operationProgress', frame(name='Downloading', done=4, total=4))
+    ui.bridge.receive('operationProgress', frame(name='Downloading', state='finished', busy=False, done=4, total=4))
+    for sequence in ('after a job', 'alone'):
+        ui.bridge.receive('operationProgress', frame(**refresh))
+        ui.bridge.receive('busy', {'value': False, 'text': ''})
+        ui.settle()
+        assert ui.status() == ('Collecting tracks', '3 / 12 playlists · 25%'), sequence
+        assert not ui.qml('desktop.busy') and ui.qml('downloadAction.enabled') and ui.qml('cartAction.enabled'), sequence
+        assert not cancel.isVisible() and ui.item('operationProgress').isVisible(), sequence
+        assert ui.cancels() == [], sequence
+        ui.bridge.receive('operationProgress', IDLE)
+
+
+def test_cart_stages_read_as_words_and_never_claim_more_than_was_done(footer):
+    ui = footer
+    bridge = ui.bridge
+    words = {'cart_starting': 'Preparing store carts', 'cart_login': 'Waiting for a store sign-in',
+             'cart_preflight': 'Checking store pages', 'cart_approval': 'Waiting for your approval',
+             'cart_adding': 'Adding to store carts', 'cart_manual': 'Waiting for you in the browser',
+             'cart_ready': 'Store cart step finished'}
+    for stage, text in words.items():
+        bridge.receive('operationProgress', frame(name='Adding to store carts', stage=stage, done=0, total=5, unit='items'))
+        assert ui.status() == (text, '0 / 5 items · 0%'), stage
+    # Cancelling part-way, or a ready step that added fewer than it had: the share stays what was done.
+    for state in ('running', 'cancelling'):
+        bridge.receive('operationProgress', frame(name='Adding to store carts', stage='cart_adding', done=2, total=5,
+                                                  unit='items', state=state, cancelled=state == 'cancelling'))
+        assert ui.status() == ('Adding to store carts', '2 / 5 items · 40%'), state
+        bridge.receive('operationProgress', frame(name='Adding to store carts', stage='cart_ready', done=2, total=5,
+                                                  unit='items', state=state, cancelled=state == 'cancelling'))
+        assert ui.status() == ('Store cart step finished', '2 / 5 items · 40%'), state
+    # A finished frame is not a success: no bar, no counts, no percent, whatever its counts.
+    for done in (5, 2):
+        bridge.receive('operationProgress', frame(name='Adding to store carts', stage='cart_ready', done=done, total=5,
+                                                  unit='items', state='finished', busy=False))
+        ui.settle()
+        assert ui.status()[1] == '' and not ui.item('operationProgress').isVisible(), done
+    bridge.receive('operationProgress', frame(name='Adding to store carts', stage='cart_preflight', done=3, unit='items'))
+    assert ui.status() == ('Checking store pages', '3 items')
+    # Every language has its own words for every phase, never the key.
+    for code in ('de', 'es', 'fr', 'it', 'pl', 'ru'):
+        ui.window.setProperty('languageCode', code)
+        bridge.language(code)
+        for stage in words:
+            bridge.receive('operationProgress', frame(name='Adding to store carts', stage=stage))
+            text = ui.status()[0]
+            assert text and not text.startswith('cart_') and text != words[stage], (code, stage)
+    bridge.language('en')

@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-04 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->4476<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->4484<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -53,7 +53,7 @@ text is never promoted into the map.
 | 2 | Product purpose and execution modes | 163–218 |
 | 2.1 | ↳ Problem and product boundary | 165–185 |
 | 2.2 | ↳ Execution modes | 186–218 |
-| 3 | User-visible capabilities | 219–1767 |
+| 3 | User-visible capabilities | 219–1775 |
 | 3.1 | ↳ Track collection | 221–253 |
 | 3.2 | ↳ Link classification and exports | 254–274 |
 | 3.3 | ↳ Track statuses | 275–304 |
@@ -61,60 +61,60 @@ text is never promoted into the map.
 | 3.5 | ↳ Downloads and local-file matching | 515–687 |
 | 3.6 | ↳ Store purchase assistance | 688–838 |
 | 3.7 | ↳ Local library, analysis and audio export | 839–1095 |
-| 3.8 | ↳ Qt Quick desktop | 1096–1767 |
-| 4 | System context and data flow | 1768–1814 |
-| 4.1 | ↳ Context diagram | 1770–1796 |
-| 4.2 | ↳ Collection-to-library flow | 1797–1814 |
-| 5 | Repository layout and component ownership | 1815–1909 |
-| 5.1 | ↳ Entry, orchestration, and models | 1817–1828 |
-| 5.2 | ↳ Network and external-system adapters | 1829–1862 |
-| 5.3 | ↳ Persistence, local media, and UI | 1863–1909 |
-| 6 | Runtime architecture and environments | 1910–2149 |
-| 6.1 | ↳ Runtime and dependencies | 1912–1940 |
-| 6.2 | ↳ Concurrency and lifecycle | 1941–2096 |
-| 6.3 | ↳ Local paths and environment variables | 2097–2149 |
-| 7 | Data model and persistence | 2150–2376 |
-| 7.1 | ↳ Domain objects and identity | 2152–2189 |
-| 7.2 | ↳ SQLite schema and invariants | 2190–2276 |
-| 7.3 | ↳ Crate persistence and deletion | 2277–2309 |
-| 7.4 | ↳ Configuration and credential stores | 2310–2376 |
-| 8 | Public interfaces and contracts | 2377–2532 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2379–2444 |
-| 8.2 | ↳ JSON and CSV summary input | 2445–2517 |
-| 8.3 | ↳ URL-opening contract | 2518–2532 |
-| 9 | Authentication and authorization | 2533–2626 |
-| 9.1 | ↳ SoundCloud authentication | 2535–2578 |
-| 9.2 | ↳ Gate action consent | 2579–2609 |
-| 9.3 | ↳ YouTube desktop authorization | 2610–2626 |
-| 10 | External integrations | 2627–3593 |
-| 10.1 | ↳ SoundCloud API and media | 2629–2701 |
-| 10.2 | ↳ Link hubs and download gates | 2702–2914 |
-| 10.2 · block | ↳ ↳ Hypeddit | 2716–2829 |
-| 10.2 · block | ↳ ↳ ToneDen | 2831–2895 |
-| 10.2 · block | ↳ ↳ Other resolvers | 2897–2906 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 2908–2914 |
-| 10.3 | ↳ Browsers and clipboard | 2915–3450 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3451–3552 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 3553–3593 |
-| 11 | Security requirements and threat model | 3594–3874 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3596–3614 |
-| 11.2 | ↳ Secret and personal-data handling | 3615–3633 |
-| 11.3 | ↳ File and mutation safety | 3634–3661 |
-| 11.4 | ↳ Browser-extension trust boundary | 3662–3874 |
-| 12 | Privacy, lifecycle, and retention | 3875–4002 |
-| 12.1 | ↳ Data stored locally | 3877–3935 |
-| 12.2 | ↳ Data sent to third parties | 3936–3979 |
-| 12.3 | ↳ User-controlled deletion | 3980–4002 |
-| 13 | Failure behavior and current limitations | 4003–4197 |
-| 13.1 | ↳ Error isolation and reporting | 4005–4032 |
-| 13.2 | ↳ Confirmed limitations | 4033–4197 |
-| 14 | Verification, CI, and release | 4198–4437 |
-| 14.1 | ↳ Offline and live test suites | 4200–4277 |
-| 14.2 | ↳ Continuous integration and publishing | 4278–4420 |
-| 14.3 | ↳ Specification-map verification | 4421–4437 |
-| 15 | References | 4438–4476 |
-| 15.1 | ↳ Primary implementation evidence | 4440–4461 |
-| 15.2 | ↳ User and historical documentation | 4462–4476 |
+| 3.8 | ↳ Qt Quick desktop | 1096–1775 |
+| 4 | System context and data flow | 1776–1822 |
+| 4.1 | ↳ Context diagram | 1778–1804 |
+| 4.2 | ↳ Collection-to-library flow | 1805–1822 |
+| 5 | Repository layout and component ownership | 1823–1917 |
+| 5.1 | ↳ Entry, orchestration, and models | 1825–1836 |
+| 5.2 | ↳ Network and external-system adapters | 1837–1870 |
+| 5.3 | ↳ Persistence, local media, and UI | 1871–1917 |
+| 6 | Runtime architecture and environments | 1918–2157 |
+| 6.1 | ↳ Runtime and dependencies | 1920–1948 |
+| 6.2 | ↳ Concurrency and lifecycle | 1949–2104 |
+| 6.3 | ↳ Local paths and environment variables | 2105–2157 |
+| 7 | Data model and persistence | 2158–2384 |
+| 7.1 | ↳ Domain objects and identity | 2160–2197 |
+| 7.2 | ↳ SQLite schema and invariants | 2198–2284 |
+| 7.3 | ↳ Crate persistence and deletion | 2285–2317 |
+| 7.4 | ↳ Configuration and credential stores | 2318–2384 |
+| 8 | Public interfaces and contracts | 2385–2540 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2387–2452 |
+| 8.2 | ↳ JSON and CSV summary input | 2453–2525 |
+| 8.3 | ↳ URL-opening contract | 2526–2540 |
+| 9 | Authentication and authorization | 2541–2634 |
+| 9.1 | ↳ SoundCloud authentication | 2543–2586 |
+| 9.2 | ↳ Gate action consent | 2587–2617 |
+| 9.3 | ↳ YouTube desktop authorization | 2618–2634 |
+| 10 | External integrations | 2635–3601 |
+| 10.1 | ↳ SoundCloud API and media | 2637–2709 |
+| 10.2 | ↳ Link hubs and download gates | 2710–2922 |
+| 10.2 · block | ↳ ↳ Hypeddit | 2724–2837 |
+| 10.2 · block | ↳ ↳ ToneDen | 2839–2903 |
+| 10.2 · block | ↳ ↳ Other resolvers | 2905–2914 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 2916–2922 |
+| 10.3 | ↳ Browsers and clipboard | 2923–3458 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3459–3560 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 3561–3601 |
+| 11 | Security requirements and threat model | 3602–3882 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3604–3622 |
+| 11.2 | ↳ Secret and personal-data handling | 3623–3641 |
+| 11.3 | ↳ File and mutation safety | 3642–3669 |
+| 11.4 | ↳ Browser-extension trust boundary | 3670–3882 |
+| 12 | Privacy, lifecycle, and retention | 3883–4010 |
+| 12.1 | ↳ Data stored locally | 3885–3943 |
+| 12.2 | ↳ Data sent to third parties | 3944–3987 |
+| 12.3 | ↳ User-controlled deletion | 3988–4010 |
+| 13 | Failure behavior and current limitations | 4011–4205 |
+| 13.1 | ↳ Error isolation and reporting | 4013–4040 |
+| 13.2 | ↳ Confirmed limitations | 4041–4205 |
+| 14 | Verification, CI, and release | 4206–4445 |
+| 14.1 | ↳ Offline and live test suites | 4208–4285 |
+| 14.2 | ↳ Continuous integration and publishing | 4286–4428 |
+| 14.3 | ↳ Specification-map verification | 4429–4445 |
+| 15 | References | 4446–4484 |
+| 15.1 | ↳ Primary implementation evidence | 4448–4469 |
+| 15.2 | ↳ User and historical documentation | 4470–4484 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -365,10 +365,10 @@ after the jump. The queue lives and dies with its generator.
 
 `beats.py` turns that decoded PCM, before volume scaling, into a kick level of
 0-1 every 10 ms (`KickEnergy`), one per track. The light follows this
-continuous level rather than yes/no kick decisions, so a missed decision can
-never stop it. `KickEnergy.feed(chunk, start)` takes contiguous stereo s16 PCM;
-the first call after `seeked()` sets the track time of its first frame. Every
-10 ms it takes a 512-point Hann-windowed FFT of the stereo PCM averaged down to
+continuous level. `KickEnergy.feed(chunk, start)` takes contiguous stereo s16
+PCM. The first call after `seeked()` sets the first frame's track time.
+Only at time zero, five silent hops precede the opening attack so levels
+start near 0 ms. Every 10 ms it takes a 512-point Hann FFT after averaging to
 11.025 kHz (46 ms window), combining channel powers without cancelling opposite
 stereo phases, and keeps 21-215 Hz (ten bins). Each bin's magnitude is compared
 with its median over the surrounding ±12 hops: what holds there (a sustained
@@ -384,8 +384,8 @@ above it counts. The level of a hop is then built in five steps:
     computed at import, ramped from 0.45 to 0.8. `GENERIC` averages five
     synthetic kicks (plain, 808, clicky, driven, deep). `HIGH_ATTACK` retains
     the one with the highest mean centroid over its first two hops so short
-    kicks remain visible. Generic similarity uses this better match throughout
-    onset detection and learning as well.
+    kicks remain visible. This better match also identifies substantial
+    onsets. Learning also checks the pitch of each candidate’s tail.
   - after that, the track's kick, ramped from 0.6 to 0.85.
 - **Loudness:** the weighted energy is compared with the loudest of the last
   few seconds (3 s decay). It is never compared with less than 35 % of the
@@ -396,11 +396,11 @@ above it counts. The level of a hop is then built in five steps:
   cosine similarity of the raw spectra rises from 0.970 to 0.995, using the
   closer match of hop +1 with hops −3 and +5. This discounts both ends of a
   stationary note. For closely spaced onsets, a second multiplier uses the
-  larger of two linear ramps, 110–200 ms since the previous substantial
-  kick-like onset and 97–113 Hz for the mean residual
-  centroid at +10 and +20 ms. A substantial onset has generic similarity ≥0.45 and peak band
-  energy over eight hops ≥30 % of the fast reference and ≥0.05. The
-  multiplier expires 80 ms after the last substantial onset.
+  maximum of three linear ramps, 110–200 ms since the previous substantial
+  kick-like onset, 97–113 Hz for the mean residual centroid at +10 and +20 ms,
+  and 0.92–1 similarity to the learned kick (zero until learned). Substantial
+  onsets need generic similarity ≥0.45 and peak band energy over eight hops
+  ≥30 % of the fast reference and ≥0.05. It expires 80 ms after the last such onset.
 - **Curve:** a 10 % knee, then linear, so a low hit shows in proportion to its
   share of the kick's weighted energy.
 
@@ -412,12 +412,12 @@ beyond the device position.
 The track's kick is learned from onsets:
 - An onset is the largest summed rise of the log residual within ±3 hops, at
   least 2.6, from the 13th hop of an analysis on. Only onsets with a
-  spacing/attack multiplier of at least 0.8 can teach or refine the kick.
-- Onsets whose generic similarity is at least 0.6 join a pool of the last
-  16. Once five of them match each other at 0.92 or more, their mean becomes
-  the track's kick, but only if it drops in pitch: the band's centroid over the
-  first two hops at least 10 Hz above that of hops 4-6. A falling bass can pass this pitch test,
-  which is why the spacing and attack checks also apply.
+  spacing/attack/similarity multiplier of at least 0.8 can teach or refine the kick.
+- The pool keeps the last 16 onsets matching `GENERIC` at 0.6 or more.
+  A match to `HIGH_ATTACK` at 0.6 also qualifies if the mean centroid of
+  hops 4–6 is below 113 Hz, the upper end of the attack ramp. Once five
+  candidates match at 0.92 or more, their mean becomes the track's kick if
+  its centroid drops at least 10 Hz from the first two hops to hops 4–6.
 - An onset at 0.9 or more refines it (a 10 % moving mean). After 4 s without an
   onset at 0.85 or more, a newly formed group may replace it, so a track that
   changes its kick follows within a few bars.
@@ -1375,17 +1375,25 @@ While the worker's `operationProgress` snapshot (§10.3) is busy it drives the b
 bar, a Cancel button, the operation's words and its counts right after them. The bridge keeps only the contract's typed
 fields (counters capped at 2^53 − 1, unknown units, states and IDs dropped) and turns the stage, else the name, into words:
 English names and stages through the catalog, machine keys (`store_search`, `unshare`, `unshare_read`, `unshare_review`,
-`unshare_open`, `unshare_remove`, export `checking` and `writing`) through words of their own, and Sign out as “Signing out”;
+`unshare_open`, `unshare_remove`, export `checking` and `writing`, and one per cart phase: `cart_starting` “Preparing
+store carts”, `cart_login` “Waiting for a store sign-in”, `cart_preflight` “Checking store pages”, `cart_approval` “Waiting
+for your approval”, `cart_adding` “Adding to store carts”, `cart_manual` “Waiting for you in the browser” and `cart_ready`
+“Store cart step finished”, which claims no success: its count may stay below the total) through words of their own,
+and Sign out as “Signing out”; no prefix stands in for a phase, so an unknown `cart_` key falls back like any other;
 any other key-shaped text falls back to the name, then “Working…”. The legacy `busy` text uses the same words. A known total
 fills the bar and reads “1,234 / 5,000 tracks · 24%” (grouped for the chosen language, the unit word in the plural form of
 the last number, also past 32 bits; bytes as kB, MB or GB; a whole percent that reaches 100 only at the end); an unknown
 total animates the bar and shows only a nonzero count, never a share. The visible job is the main one before the
-background scan, whose own count returns when the main job's final frame has passed. Cancel sends the shown operation's ID
-(the one pressed on, even if another took the bar before release); a job that cannot stop shows none, and while cancelling it
-stays in place, focused and inert, reading “Cancelling…”. When it disappears with the keyboard focus, the table takes it.
+background scan, then the saved-playlist refresh (“Collecting tracks” in playlists), which sends no `busy`, so it locks
+no action and, not cancellable, shows no Cancel. A finished frame shows no bar, counts or percent, whatever its counts.
+Cancel sends only a well-formed operation ID, of the job its interaction began on: a press, a key-down (Return, Enter or
+Space; key repeats are ignored) or an accessible press, kept to the release even if another job took the bar; a job that
+cannot stop, or a moment that names no job (such as `busy` without a busy snapshot), shows none and sends nothing, and
+while cancelling it stays in place, focused and inert, reading “Cancelling…”. When it disappears with the keyboard focus,
+the table takes it.
 Below 900 px of status bar an operation also hides the track counts and narrows the bar to 96 px; the operation's words
 give way first, then its counts. An error banner does not turn the running operation's words red.
-Without a busy snapshot the bar keeps the busy indicator, the generic Cancel and the import stage text. Import playlist from link asks to paste a link to a SoundCloud playlist and re-opens with an error until the text is a soundcloud.com link. The import is listed at the top of the playlist sidebar at once, with a spinner and the link as its name until SoundCloud reports the title, and cannot be opened from there; the table opens on it and fills batch by batch in playlist order. These provisional rows are not saved: when the import succeeds they are replaced by the saved playlist, and when it fails, is cancelled or finds nothing the view is withdrawn and the sidebar entry disappears. Refresh keeps the current rows until the new ones are saved. Library holds source import, opening recent items, refresh, scanning, export recovery and Quit.
+Without a busy snapshot the bar keeps the busy indicator and the import stage text. Import playlist from link asks to paste a link to a SoundCloud playlist and re-opens with an error until the text is a soundcloud.com link. The import is listed at the top of the playlist sidebar at once, with a spinner and the link as its name until SoundCloud reports the title, and cannot be opened from there; the table opens on it and fills batch by batch in playlist order. These provisional rows are not saved: when the import succeeds they are replaced by the saved playlist, and when it fails, is cancelled or finds nothing the view is withdrawn and the sidebar entry disappears. Refresh keeps the current rows until the new ones are saved. Library holds source import, opening recent items, refresh, scanning, export recovery and Quit.
 The playlist sidebar supports Ctrl/Cmd toggling and Shift range selection in visible
 order. Delete lists the chosen saved playlists in one confirmation and removes their
 local records, aliases and memberships atomically. An open view closes only when its

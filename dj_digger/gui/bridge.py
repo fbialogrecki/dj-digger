@@ -597,6 +597,14 @@ class Bridge(QObject):
             'unshare_remove': self.tr('Removing reposts'),
             'checking': self.tr('Checking files'),
             'writing': self.tr('Writing files'),
+            # One per CartPhase (cart_{phase}); counts are the phase's own, and ready does not mean every item made it.
+            'cart_starting': self.tr('Preparing store carts'),
+            'cart_login': self.tr('Waiting for a store sign-in'),
+            'cart_preflight': self.tr('Checking store pages'),
+            'cart_approval': self.tr('Waiting for your approval'),
+            'cart_adding': self.tr('Adding to store carts'),
+            'cart_manual': self.tr('Waiting for you in the browser'),
+            'cart_ready': self.tr('Store cart step finished'),
             # The job is named after its button; while it runs it reads as an activity.
             'Sign out': self.tr('Signing out'),
         }
@@ -606,8 +614,9 @@ class Bridge(QObject):
 
     @Slot(str)
     def cancelOperation(self, ident):
-        """Cancel the operation the person saw; the worker ignores an id that is no longer the visible one."""
-        self.backend.submit('cancel', {'id': ident} if ident else {})
+        """Cancel the operation the person saw, never an unnamed one; the worker ignores an id no longer visible."""
+        if re.fullmatch(r'[0-9a-f]{32}', ident):
+            self.backend.submit('cancel', {'id': ident})
 
     @Slot()
     def openProfile(self):
