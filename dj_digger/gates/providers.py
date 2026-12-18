@@ -99,15 +99,6 @@ def _clean_url(raw_url: str | None) -> str | None:
     return None
 
 
-def _log_gate_failure(provider: str, url: str, exc: Exception) -> None:
-    LOGGER.debug(
-        "%s gate resolution failed for %s (%s)",
-        provider,
-        redact_url(url),
-        type(exc).__name__,
-    )
-
-
 # Steps the desktop flow reports as done without calling the provider. "sp" is
 # here too: Hypeddit completes its Spotify step through its own OAuth app and
 # server session, so nothing this program could do with a user's own Spotify
