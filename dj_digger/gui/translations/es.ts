@@ -1325,8 +1325,8 @@
       <translation>Guardado. Ahora cuenta como enlace de %1.</translation>
     </message>
     <message>
-      <source>Saved: none of these. Remembered for 30 days; Search again looks now.</source>
-      <translation>Guardado: ninguna de estas. Se recuerda durante 30 días; «Buscar de nuevo» busca ahora.</translation>
+      <source>Saved: none of these. Remembered for 30 days. Search again looks now.</source>
+      <translation>Guardado: ninguna de estas. Se recuerda durante 30 días. «Buscar de nuevo» busca ahora.</translation>
     </message>
     <message>
       <source>Saving…</source>
@@ -1369,16 +1369,16 @@
       <translation>Búsqueda en tiendas detenida. «Reanudar» busca el resto.</translation>
     </message>
     <message>
-      <source>The page did not load completely, so nothing is known yet. Nothing was saved; search again or look it up yourself.</source>
-      <translation>La página no cargó por completo, así que aún no se sabe nada. No se guardó nada; busca de nuevo o búscala tú mismo.</translation>
+      <source>The page did not load completely, so nothing is known yet. Nothing was saved. Search again or look it up yourself.</source>
+      <translation>La página no cargó por completo, así que aún no se sabe nada. No se guardó nada. Busca de nuevo o búscala tú mismo.</translation>
     </message>
     <message>
-      <source>The store answered without a matching track. Remembered for 30 days; Search again looks now.</source>
-      <translation>La tienda respondió sin ninguna pista coincidente. Se recuerda durante 30 días; «Buscar de nuevo» busca ahora.</translation>
+      <source>The store answered without a matching track. Remembered for 30 days. Search again looks now.</source>
+      <translation>La tienda respondió sin ninguna pista coincidente. Se recuerda durante 30 días. «Buscar de nuevo» busca ahora.</translation>
     </message>
     <message>
-      <source>The store asked for a sign-in or a CAPTCHA, or limited searches, so it was not searched further. Nothing was saved; look it up yourself with Find in.</source>
-      <translation>La tienda pidió iniciar sesión o un CAPTCHA, o limitó las búsquedas, así que no se siguió buscando en ella. No se guardó nada; búscala tú mismo con «Buscar en».</translation>
+      <source>The store asked for a sign-in or a CAPTCHA, or limited searches, so it was not searched further. Nothing was saved. Look it up yourself with Find in.</source>
+      <translation>La tienda pidió iniciar sesión o un CAPTCHA, o limitó las búsquedas, así que no se siguió buscando en ella. No se guardó nada. Búscala tú mismo con «Buscar en».</translation>
     </message>
     <message>
       <source>This one</source>
@@ -1393,8 +1393,8 @@
       <translation>Elegiste esta pista. Tiene prioridad sobre los resultados automáticos y los enlaces del artista.</translation>
     </message>
     <message>
-      <source>You said none of these. Remembered for 30 days; Search again looks now.</source>
-      <translation>Elegiste «ninguna de estas». Se recuerda durante 30 días; «Buscar de nuevo» busca ahora.</translation>
+      <source>You said none of these. Remembered for 30 days. Search again looks now.</source>
+      <translation>Elegiste «ninguna de estas». Se recuerda durante 30 días. «Buscar de nuevo» busca ahora.</translation>
     </message>
     <message>
       <source>Your choice</source>
@@ -3977,7 +3977,7 @@
     </message>
     <message>
       <source>Add to cart sent but not confirmed; check the cart, it is never sent again</source>
-      <translation>Se envió Añadir al carrito pero sin confirmar; comprueba el carrito, no se vuelve a enviar nunca</translation>
+      <translation>Se envió Añadir al carrito pero sin confirmar. Comprueba el carrito. No se vuelve a enviar nunca</translation>
     </message>
     <message>
       <source>Always</source>
@@ -3988,8 +3988,8 @@
       <translation>Preguntar cada vez</translation>
     </message>
     <message>
-      <source>Looks up tracks without a store link in your browser, read only. Nothing is added to a cart; Find in stores in the track menu searches at any time.</source>
-      <translation>Busca en tu navegador las pistas sin enlace de tienda, solo lectura. No se añade nada a un carrito; «Buscar en tiendas» en el menú de la pista busca en cualquier momento.</translation>
+      <source>Looks up tracks without a store link in your browser, read only. Nothing is added to a cart. Find in stores in the track menu searches at any time.</source>
+      <translation>Busca en tu navegador las pistas sin enlace de tienda, solo lectura. No se añade nada a un carrito. «Buscar en tiendas» en el menú de la pista busca en cualquier momento.</translation>
     </message>
     <message>
       <source>Never</source>
@@ -4000,16 +4000,16 @@
       <translation>Buscar en Beatport y Bandcamp tras una importación</translation>
     </message>
     <message>
-      <source>Store cart changed after Add; the track may be in the cart. Check it there, it is not added again automatically</source>
-      <translation>El carrito de la tienda cambió después de añadir; puede que la pista esté en el carrito. Compruébalo allí, no se vuelve a añadir automáticamente</translation>
+      <source>Store cart changed after Add. The track may be in the cart. Check the cart in the store. It is not added again automatically</source>
+      <translation>El carrito de la tienda cambió después de añadir. Puede que la pista esté en el carrito. Comprueba el carrito en la tienda. No se vuelve a añadir automáticamente</translation>
     </message>
     <message>
-      <source>Store cart changed after the product check; nothing was added</source>
-      <translation>El carrito de la tienda cambió tras comprobar el producto; no se añadió nada</translation>
+      <source>Store cart changed after the product check. Nothing was added</source>
+      <translation>El carrito de la tienda cambió tras comprobar el producto. No se añadió nada</translation>
     </message>
     <message>
-      <source>Store cart changed before Add; nothing was added</source>
-      <translation>El carrito de la tienda cambió antes de añadir; no se añadió nada</translation>
+      <source>Store cart changed before Add. Nothing was added</source>
+      <translation>El carrito de la tienda cambió antes de añadir. No se añadió nada</translation>
     </message>
     <message>
       <source>Store price or currency changed before Add</source>
@@ -4029,11 +4029,11 @@
     </message>
     <message>
       <source>cart step not started; Resume runs it</source>
-      <translation>paso del carrito no iniciado; «Reanudar» lo ejecuta</translation>
+      <translation>paso del carrito no iniciado. «Reanudar» lo ejecuta</translation>
     </message>
     <message>
       <source>download not started; Resume runs it</source>
-      <translation>descarga no iniciada; «Reanudar» la ejecuta</translation>
+      <translation>descarga no iniciada. «Reanudar» la ejecuta</translation>
     </message>
     <message>
       <source>downloaded</source>
@@ -4081,7 +4081,7 @@
     </message>
     <message>
       <source>not finished; the gate may have been used</source>
-      <translation>sin terminar; puede que el gate se haya usado</translation>
+      <translation>sin terminar. Puede que el gate se haya usado</translation>
     </message>
     <message>
       <source>skipped</source>
@@ -4089,7 +4089,7 @@
     </message>
     <message>
       <source>the gate is gone; nothing was added to a cart</source>
-      <translation>el gate ya no existe; no se añadió nada a un carrito</translation>
+      <translation>el gate ya no existe. No se añadió nada a un carrito</translation>
     </message>
     <message>
       <source>to playlist</source>
@@ -4097,27 +4097,27 @@
     </message>
     <message>
       <source>{0}; the gate may have been used. Check it there; this action does not send it again</source>
-      <translation>{0}; puede que el gate se haya usado. Compruébalo allí; esta acción no lo vuelve a enviar</translation>
+      <translation>{0}. Puede que el gate se haya usado. Compruébalo allí. Esta acción no lo vuelve a enviar</translation>
     </message>
     <message>
       <source>manual</source>
       <translation>manual</translation>
     </message>
     <message>
-      <source>Product identity or listed price changed after the product check; nothing was added</source>
-      <translation>La identidad o el precio de lista del producto cambió tras comprobarlo; no se añadió nada</translation>
+      <source>Product identity or listed price changed after the product check. Nothing was added</source>
+      <translation>La identidad o el precio de lista del producto cambió tras comprobarlo. No se añadió nada</translation>
     </message>
     <message>
-      <source>product identity or price changed after preflight</source>
-      <translation>la identidad o el precio del producto cambió tras comprobarlo; no se añadió nada</translation>
+      <source>Product identity or price changed after the product check. Nothing was added</source>
+      <translation>La identidad o el precio del producto cambió tras comprobarlo. No se añadió nada</translation>
     </message>
     <message>
-      <source>product identity or price changed after cart inspection</source>
-      <translation>la identidad o el precio del producto cambió tras comprobar el carrito; no se añadió nada</translation>
+      <source>Product identity or price changed after the cart check. Nothing was added</source>
+      <translation>La identidad o el precio del producto cambió tras comprobar el carrito. No se añadió nada</translation>
     </message>
     <message>
-      <source>cart state is uncertain after Add</source>
-      <translation>el estado del carrito tras añadir es incierto; compruébalo, no se vuelve a añadir automáticamente</translation>
+      <source>Cart state is uncertain after Add. The track may be in the cart. Check the cart in the store. It is not added again automatically</source>
+      <translation>El estado del carrito tras añadir es incierto. Puede que la pista esté en el carrito. Comprueba el carrito en la tienda. No se vuelve a añadir automáticamente</translation>
     </message>
     <message>
       <source>Previous attempt is held for review</source>

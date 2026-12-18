@@ -2369,7 +2369,7 @@ class Backend(ProviderImports, StoreSearch):
                   hint='Used when a track names no version and its release has both an Original Mix and an Extended Mix.'),
             field('store_search', 'Search Beatport and Bandcamp after an import', config.store_search, 'choice',
                   [['ask', 'Ask each time'], ['always', 'Always'], ['never', 'Never']],
-                  hint='Looks up tracks without a store link in your browser, read only. Nothing is added to a cart; '
+                  hint='Looks up tracks without a store link in your browser, read only. Nothing is added to a cart. '
                        'Find in stores in the track menu searches at any time.'),
             # One path per line underneath, shown as a list with Add folder… and a remove button per row.
             section('section_folders', 'Library folders', collapsed=True),
@@ -4173,19 +4173,22 @@ CART_STATUSES = {'playlist_ready': 'to playlist', 'skipped': 'skipped', 'failed'
 # The cart's identity, price, continuity and hold stops (services/purchases.py, services/acquire.py,
 # stores/bandcamp.py), in the person's language. Nothing was sent, except after Add, which is never sent again
 # by itself. Any other reason is a store's or a page's own text and is shown as it is.
-_LISTED_PRICE = 'Product identity or listed price changed after the product check; nothing was added'
+_LISTED_PRICE = 'Product identity or listed price changed after the product check. Nothing was added'
 CART_REASONS = {
-    'Store cart changed before Add': 'Store cart changed before Add; nothing was added',
-    'Store cart changed after preflight': 'Store cart changed after the product check; nothing was added',
-    'Store cart changed after Add': 'Store cart changed after Add; the track may be in the cart. Check it there, '
-                                    'it is not added again automatically',
+    'Store cart changed before Add': 'Store cart changed before Add. Nothing was added',
+    'Store cart changed after preflight': 'Store cart changed after the product check. Nothing was added',
+    'Store cart changed after Add': 'Store cart changed after Add. '
+                                    'The track may be in the cart. Check the cart in the store. It is not added again automatically',
     'Store product ID or identity changed before Add': 'Store product ID or identity changed before Add',
     'Store price or currency changed before Add': 'Store price or currency changed before Add',
-    'product identity or price changed after preflight': 'product identity or price changed after preflight',
-    'product identity or price changed after cart inspection': 'product identity or price changed after cart inspection',
+    'product identity or price changed after preflight':
+        'Product identity or price changed after the product check. Nothing was added',
+    'product identity or price changed after cart inspection':
+        'Product identity or price changed after the cart check. Nothing was added',
     'bandcamp product identity or listed price changed after preflight': _LISTED_PRICE,
     'beatport product identity or listed price changed after preflight': _LISTED_PRICE,
-    'cart state is uncertain after Add': 'cart state is uncertain after Add',
+    'cart state is uncertain after Add': 'Cart state is uncertain after Add. '
+                                         'The track may be in the cart. Check the cart in the store. It is not added again automatically',
     'Previous attempt is held for review': 'Previous attempt is held for review',
     'Previous gate attempt is held for review': 'Previous gate attempt is held for review',
     'Previous cart or gate attempt is held for review': 'Previous cart or gate attempt is held for review',

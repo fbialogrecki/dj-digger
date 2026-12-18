@@ -1325,8 +1325,8 @@
       <translation>Enregistré. Il compte désormais comme un lien %1.</translation>
     </message>
     <message>
-      <source>Saved: none of these. Remembered for 30 days; Search again looks now.</source>
-      <translation>Enregistré : aucun de ceux-ci. Mémorisé 30 jours ; « Rechercher à nouveau » cherche maintenant.</translation>
+      <source>Saved: none of these. Remembered for 30 days. Search again looks now.</source>
+      <translation>Enregistré : aucun de ceux-ci. Mémorisé 30 jours. « Rechercher à nouveau » cherche maintenant.</translation>
     </message>
     <message>
       <source>Saving…</source>
@@ -1369,16 +1369,16 @@
       <translation>Recherche dans les boutiques arrêtée. « Reprendre » cherche le reste.</translation>
     </message>
     <message>
-      <source>The page did not load completely, so nothing is known yet. Nothing was saved; search again or look it up yourself.</source>
-      <translation>La page ne s’est pas chargée entièrement, rien n’est donc encore connu. Rien n’a été enregistré ; relancez la recherche ou cherchez vous-même.</translation>
+      <source>The page did not load completely, so nothing is known yet. Nothing was saved. Search again or look it up yourself.</source>
+      <translation>La page ne s’est pas chargée entièrement, rien n’est donc encore connu. Rien n’a été enregistré. Relancez la recherche ou cherchez vous-même.</translation>
     </message>
     <message>
-      <source>The store answered without a matching track. Remembered for 30 days; Search again looks now.</source>
-      <translation>La boutique a répondu sans morceau correspondant. Mémorisé 30 jours ; « Rechercher à nouveau » cherche maintenant.</translation>
+      <source>The store answered without a matching track. Remembered for 30 days. Search again looks now.</source>
+      <translation>La boutique a répondu sans morceau correspondant. Mémorisé 30 jours. « Rechercher à nouveau » cherche maintenant.</translation>
     </message>
     <message>
-      <source>The store asked for a sign-in or a CAPTCHA, or limited searches, so it was not searched further. Nothing was saved; look it up yourself with Find in.</source>
-      <translation>La boutique a demandé une connexion ou un CAPTCHA, ou a limité les recherches, elle n’a donc plus été interrogée. Rien n’a été enregistré ; cherchez vous-même avec « Rechercher dans ».</translation>
+      <source>The store asked for a sign-in or a CAPTCHA, or limited searches, so it was not searched further. Nothing was saved. Look it up yourself with Find in.</source>
+      <translation>La boutique a demandé une connexion ou un CAPTCHA, ou a limité les recherches, elle n’a donc plus été interrogée. Rien n’a été enregistré. Cherchez vous-même avec « Rechercher dans ».</translation>
     </message>
     <message>
       <source>This one</source>
@@ -1393,8 +1393,8 @@
       <translation>Vous avez choisi ce morceau. Il passe avant les résultats automatiques et les liens de l’artiste.</translation>
     </message>
     <message>
-      <source>You said none of these. Remembered for 30 days; Search again looks now.</source>
-      <translation>Vous avez choisi « aucun de ceux-ci ». Mémorisé 30 jours ; « Rechercher à nouveau » cherche maintenant.</translation>
+      <source>You said none of these. Remembered for 30 days. Search again looks now.</source>
+      <translation>Vous avez choisi « aucun de ceux-ci ». Mémorisé 30 jours. « Rechercher à nouveau » cherche maintenant.</translation>
     </message>
     <message>
       <source>Your choice</source>
@@ -3977,7 +3977,7 @@
     </message>
     <message>
       <source>Add to cart sent but not confirmed; check the cart, it is never sent again</source>
-      <translation>Ajout au panier envoyé mais non confirmé ; vérifiez le panier, il n’est jamais renvoyé</translation>
+      <translation>Ajout au panier envoyé mais non confirmé. Vérifiez le panier. Il n’est jamais renvoyé</translation>
     </message>
     <message>
       <source>Always</source>
@@ -3988,8 +3988,8 @@
       <translation>Demander à chaque fois</translation>
     </message>
     <message>
-      <source>Looks up tracks without a store link in your browser, read only. Nothing is added to a cart; Find in stores in the track menu searches at any time.</source>
-      <translation>Recherche dans votre navigateur les morceaux sans lien de boutique, en lecture seule. Rien n’est ajouté à un panier ; « Rechercher dans les boutiques » dans le menu du morceau cherche à tout moment.</translation>
+      <source>Looks up tracks without a store link in your browser, read only. Nothing is added to a cart. Find in stores in the track menu searches at any time.</source>
+      <translation>Recherche dans votre navigateur les morceaux sans lien de boutique, en lecture seule. Rien n’est ajouté à un panier. « Rechercher dans les boutiques » dans le menu du morceau cherche à tout moment.</translation>
     </message>
     <message>
       <source>Never</source>
@@ -4000,16 +4000,16 @@
       <translation>Rechercher sur Beatport et Bandcamp après un import</translation>
     </message>
     <message>
-      <source>Store cart changed after Add; the track may be in the cart. Check it there, it is not added again automatically</source>
-      <translation>Le panier de la boutique a changé après l’ajout ; le morceau est peut-être dans le panier. Vérifiez-le là-bas, il n’est pas ajouté à nouveau automatiquement</translation>
+      <source>Store cart changed after Add. The track may be in the cart. Check the cart in the store. It is not added again automatically</source>
+      <translation>Le panier de la boutique a changé après l’ajout. Le morceau est peut-être dans le panier. Vérifiez le panier dans la boutique. Il n’est pas ajouté à nouveau automatiquement</translation>
     </message>
     <message>
-      <source>Store cart changed after the product check; nothing was added</source>
-      <translation>Le panier de la boutique a changé après la vérification du produit ; rien n’a été ajouté</translation>
+      <source>Store cart changed after the product check. Nothing was added</source>
+      <translation>Le panier de la boutique a changé après la vérification du produit. Rien n’a été ajouté</translation>
     </message>
     <message>
-      <source>Store cart changed before Add; nothing was added</source>
-      <translation>Le panier de la boutique a changé avant l’ajout ; rien n’a été ajouté</translation>
+      <source>Store cart changed before Add. Nothing was added</source>
+      <translation>Le panier de la boutique a changé avant l’ajout. Rien n’a été ajouté</translation>
     </message>
     <message>
       <source>Store price or currency changed before Add</source>
@@ -4029,11 +4029,11 @@
     </message>
     <message>
       <source>cart step not started; Resume runs it</source>
-      <translation>étape du panier non commencée ; « Reprendre » la lance</translation>
+      <translation>étape du panier non commencée. « Reprendre » la lance</translation>
     </message>
     <message>
       <source>download not started; Resume runs it</source>
-      <translation>téléchargement non commencé ; « Reprendre » le lance</translation>
+      <translation>téléchargement non commencé. « Reprendre » le lance</translation>
     </message>
     <message>
       <source>downloaded</source>
@@ -4081,7 +4081,7 @@
     </message>
     <message>
       <source>not finished; the gate may have been used</source>
-      <translation>non terminé ; le gate a peut-être été utilisé</translation>
+      <translation>non terminé. Le gate a peut-être été utilisé</translation>
     </message>
     <message>
       <source>skipped</source>
@@ -4089,7 +4089,7 @@
     </message>
     <message>
       <source>the gate is gone; nothing was added to a cart</source>
-      <translation>le gate n’existe plus ; rien n’a été ajouté à un panier</translation>
+      <translation>le gate n’existe plus. Rien n’a été ajouté à un panier</translation>
     </message>
     <message>
       <source>to playlist</source>
@@ -4097,27 +4097,27 @@
     </message>
     <message>
       <source>{0}; the gate may have been used. Check it there; this action does not send it again</source>
-      <translation>{0} ; le gate a peut-être été utilisé. Vérifiez-le là-bas ; cette action ne le renvoie pas</translation>
+      <translation>{0}. Le gate a peut-être été utilisé. Vérifiez-le là-bas. Cette action ne le renvoie pas</translation>
     </message>
     <message>
       <source>manual</source>
       <translation>manuel</translation>
     </message>
     <message>
-      <source>Product identity or listed price changed after the product check; nothing was added</source>
-      <translation>L’identité ou le prix affiché du produit a changé après sa vérification ; rien n’a été ajouté</translation>
+      <source>Product identity or listed price changed after the product check. Nothing was added</source>
+      <translation>L’identité ou le prix affiché du produit a changé après sa vérification. Rien n’a été ajouté</translation>
     </message>
     <message>
-      <source>product identity or price changed after preflight</source>
-      <translation>l’identité ou le prix du produit a changé après sa vérification ; rien n’a été ajouté</translation>
+      <source>Product identity or price changed after the product check. Nothing was added</source>
+      <translation>L’identité ou le prix du produit a changé après sa vérification. Rien n’a été ajouté</translation>
     </message>
     <message>
-      <source>product identity or price changed after cart inspection</source>
-      <translation>l’identité ou le prix du produit a changé après la vérification du panier ; rien n’a été ajouté</translation>
+      <source>Product identity or price changed after the cart check. Nothing was added</source>
+      <translation>L’identité ou le prix du produit a changé après la vérification du panier. Rien n’a été ajouté</translation>
     </message>
     <message>
-      <source>cart state is uncertain after Add</source>
-      <translation>l’état du panier après l’ajout est incertain ; vérifiez-le, rien n’est ajouté à nouveau automatiquement</translation>
+      <source>Cart state is uncertain after Add. The track may be in the cart. Check the cart in the store. It is not added again automatically</source>
+      <translation>L’état du panier après l’ajout est incertain. Le morceau est peut-être dans le panier. Vérifiez le panier dans la boutique. Il n’est pas ajouté à nouveau automatiquement</translation>
     </message>
     <message>
       <source>Previous attempt is held for review</source>

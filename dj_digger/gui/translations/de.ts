@@ -1325,8 +1325,8 @@
       <translation>Gespeichert. Er zählt jetzt als %1-Link.</translation>
     </message>
     <message>
-      <source>Saved: none of these. Remembered for 30 days; Search again looks now.</source>
-      <translation>Gespeichert: keiner davon. 30 Tage gemerkt; „Erneut suchen“ sucht sofort.</translation>
+      <source>Saved: none of these. Remembered for 30 days. Search again looks now.</source>
+      <translation>Gespeichert: keiner davon. 30 Tage gemerkt. „Erneut suchen“ sucht sofort.</translation>
     </message>
     <message>
       <source>Saving…</source>
@@ -1369,16 +1369,16 @@
       <translation>Shop-Suche angehalten. „Fortsetzen“ sucht den Rest.</translation>
     </message>
     <message>
-      <source>The page did not load completely, so nothing is known yet. Nothing was saved; search again or look it up yourself.</source>
-      <translation>Die Seite wurde nicht vollständig geladen, daher ist noch nichts bekannt. Nichts wurde gespeichert; suche erneut oder sieh selbst nach.</translation>
+      <source>The page did not load completely, so nothing is known yet. Nothing was saved. Search again or look it up yourself.</source>
+      <translation>Die Seite wurde nicht vollständig geladen, daher ist noch nichts bekannt. Nichts wurde gespeichert. Suche erneut oder sieh selbst nach.</translation>
     </message>
     <message>
-      <source>The store answered without a matching track. Remembered for 30 days; Search again looks now.</source>
-      <translation>Der Shop hat ohne passenden Track geantwortet. 30 Tage gemerkt; „Erneut suchen“ sucht sofort.</translation>
+      <source>The store answered without a matching track. Remembered for 30 days. Search again looks now.</source>
+      <translation>Der Shop hat ohne passenden Track geantwortet. 30 Tage gemerkt. „Erneut suchen“ sucht sofort.</translation>
     </message>
     <message>
-      <source>The store asked for a sign-in or a CAPTCHA, or limited searches, so it was not searched further. Nothing was saved; look it up yourself with Find in.</source>
-      <translation>Der Shop hat eine Anmeldung oder ein CAPTCHA verlangt oder Suchen begrenzt, daher wurde dort nicht weiter gesucht. Nichts wurde gespeichert; sieh selbst mit „Suchen in“ nach.</translation>
+      <source>The store asked for a sign-in or a CAPTCHA, or limited searches, so it was not searched further. Nothing was saved. Look it up yourself with Find in.</source>
+      <translation>Der Shop hat eine Anmeldung oder ein CAPTCHA verlangt oder Suchen begrenzt, daher wurde dort nicht weiter gesucht. Nichts wurde gespeichert. Sieh selbst mit „Suchen in“ nach.</translation>
     </message>
     <message>
       <source>This one</source>
@@ -1393,8 +1393,8 @@
       <translation>Du hast diesen Track gewählt. Er hat Vorrang vor automatischen Ergebnissen und den Links des Artists.</translation>
     </message>
     <message>
-      <source>You said none of these. Remembered for 30 days; Search again looks now.</source>
-      <translation>Du hast „keiner davon“ gewählt. 30 Tage gemerkt; „Erneut suchen“ sucht sofort.</translation>
+      <source>You said none of these. Remembered for 30 days. Search again looks now.</source>
+      <translation>Du hast „keiner davon“ gewählt. 30 Tage gemerkt. „Erneut suchen“ sucht sofort.</translation>
     </message>
     <message>
       <source>Your choice</source>
@@ -3977,7 +3977,7 @@
     </message>
     <message>
       <source>Add to cart sent but not confirmed; check the cart, it is never sent again</source>
-      <translation>In den Warenkorb gesendet, aber nicht bestätigt; prüfe den Warenkorb, es wird nie erneut gesendet</translation>
+      <translation>In den Warenkorb gesendet, aber nicht bestätigt. Prüfe den Warenkorb. Es wird nie erneut gesendet</translation>
     </message>
     <message>
       <source>Always</source>
@@ -3988,8 +3988,8 @@
       <translation>Jedes Mal fragen</translation>
     </message>
     <message>
-      <source>Looks up tracks without a store link in your browser, read only. Nothing is added to a cart; Find in stores in the track menu searches at any time.</source>
-      <translation>Sucht Tracks ohne Shop-Link in deinem Browser, nur lesend. Nichts wird in einen Warenkorb gelegt; „In Shops suchen“ im Track-Menü sucht jederzeit.</translation>
+      <source>Looks up tracks without a store link in your browser, read only. Nothing is added to a cart. Find in stores in the track menu searches at any time.</source>
+      <translation>Sucht Tracks ohne Shop-Link in deinem Browser, nur lesend. Nichts wird in einen Warenkorb gelegt. „In Shops suchen“ im Track-Menü sucht jederzeit.</translation>
     </message>
     <message>
       <source>Never</source>
@@ -4000,16 +4000,16 @@
       <translation>Nach einem Import Beatport und Bandcamp durchsuchen</translation>
     </message>
     <message>
-      <source>Store cart changed after Add; the track may be in the cart. Check it there, it is not added again automatically</source>
-      <translation>Der Shop-Warenkorb hat sich nach dem Hinzufügen geändert; der Track ist vielleicht im Warenkorb. Prüfe es dort, er wird nicht automatisch erneut hinzugefügt</translation>
+      <source>Store cart changed after Add. The track may be in the cart. Check the cart in the store. It is not added again automatically</source>
+      <translation>Der Shop-Warenkorb hat sich nach dem Hinzufügen geändert. Der Track ist vielleicht im Warenkorb. Prüfe den Warenkorb im Shop. Er wird nicht automatisch erneut hinzugefügt</translation>
     </message>
     <message>
-      <source>Store cart changed after the product check; nothing was added</source>
-      <translation>Der Shop-Warenkorb hat sich nach der Produktprüfung geändert; nichts wurde hinzugefügt</translation>
+      <source>Store cart changed after the product check. Nothing was added</source>
+      <translation>Der Shop-Warenkorb hat sich nach der Produktprüfung geändert. Nichts wurde hinzugefügt</translation>
     </message>
     <message>
-      <source>Store cart changed before Add; nothing was added</source>
-      <translation>Der Shop-Warenkorb hat sich vor dem Hinzufügen geändert; nichts wurde hinzugefügt</translation>
+      <source>Store cart changed before Add. Nothing was added</source>
+      <translation>Der Shop-Warenkorb hat sich vor dem Hinzufügen geändert. Nichts wurde hinzugefügt</translation>
     </message>
     <message>
       <source>Store price or currency changed before Add</source>
@@ -4029,11 +4029,11 @@
     </message>
     <message>
       <source>cart step not started; Resume runs it</source>
-      <translation>Warenkorb-Schritt nicht gestartet; „Fortsetzen“ führt ihn aus</translation>
+      <translation>Warenkorb-Schritt nicht gestartet. „Fortsetzen“ führt ihn aus</translation>
     </message>
     <message>
       <source>download not started; Resume runs it</source>
-      <translation>Download nicht gestartet; „Fortsetzen“ führt ihn aus</translation>
+      <translation>Download nicht gestartet. „Fortsetzen“ führt ihn aus</translation>
     </message>
     <message>
       <source>downloaded</source>
@@ -4081,7 +4081,7 @@
     </message>
     <message>
       <source>not finished; the gate may have been used</source>
-      <translation>nicht abgeschlossen; das Gate wurde vielleicht benutzt</translation>
+      <translation>nicht abgeschlossen. Das Gate wurde vielleicht benutzt</translation>
     </message>
     <message>
       <source>skipped</source>
@@ -4089,7 +4089,7 @@
     </message>
     <message>
       <source>the gate is gone; nothing was added to a cart</source>
-      <translation>das Gate gibt es nicht mehr; nichts wurde in einen Warenkorb gelegt</translation>
+      <translation>das Gate gibt es nicht mehr. Nichts wurde in einen Warenkorb gelegt</translation>
     </message>
     <message>
       <source>to playlist</source>
@@ -4097,27 +4097,27 @@
     </message>
     <message>
       <source>{0}; the gate may have been used. Check it there; this action does not send it again</source>
-      <translation>{0}; das Gate wurde vielleicht benutzt. Prüfe es dort; diese Aktion sendet es nicht erneut</translation>
+      <translation>{0}. Das Gate wurde vielleicht benutzt. Prüfe es dort. Diese Aktion sendet es nicht erneut</translation>
     </message>
     <message>
       <source>manual</source>
       <translation>manuell</translation>
     </message>
     <message>
-      <source>Product identity or listed price changed after the product check; nothing was added</source>
-      <translation>Produktidentität oder Listenpreis hat sich nach der Produktprüfung geändert; nichts wurde hinzugefügt</translation>
+      <source>Product identity or listed price changed after the product check. Nothing was added</source>
+      <translation>Produktidentität oder Listenpreis hat sich nach der Produktprüfung geändert. Nichts wurde hinzugefügt</translation>
     </message>
     <message>
-      <source>product identity or price changed after preflight</source>
-      <translation>Produktidentität oder Preis hat sich nach der Produktprüfung geändert; nichts wurde hinzugefügt</translation>
+      <source>Product identity or price changed after the product check. Nothing was added</source>
+      <translation>Produktidentität oder Preis hat sich nach der Produktprüfung geändert. Nichts wurde hinzugefügt</translation>
     </message>
     <message>
-      <source>product identity or price changed after cart inspection</source>
-      <translation>Produktidentität oder Preis hat sich nach der Warenkorbprüfung geändert; nichts wurde hinzugefügt</translation>
+      <source>Product identity or price changed after the cart check. Nothing was added</source>
+      <translation>Produktidentität oder Preis hat sich nach der Warenkorbprüfung geändert. Nichts wurde hinzugefügt</translation>
     </message>
     <message>
-      <source>cart state is uncertain after Add</source>
-      <translation>Warenkorb-Zustand nach dem Hinzufügen unklar; prüfe den Warenkorb, er wird nicht automatisch erneut hinzugefügt</translation>
+      <source>Cart state is uncertain after Add. The track may be in the cart. Check the cart in the store. It is not added again automatically</source>
+      <translation>Der Warenkorb-Zustand ist nach dem Hinzufügen unklar. Der Track ist vielleicht im Warenkorb. Prüfe den Warenkorb im Shop. Er wird nicht automatisch erneut hinzugefügt</translation>
     </message>
     <message>
       <source>Previous attempt is held for review</source>

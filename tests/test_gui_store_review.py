@@ -438,7 +438,7 @@ def test_cart_safety_stops_read_in_every_language(app, code):  # noqa: F811
         return translator.translate('Bridge', text) or text
 
     for template in CART_REASONS.values():
-        assert tr(template) != template, template
+        assert tr(template) != template and ';' not in template + tr(template), template
     after_add = CartResult('k', 'Supra – Orbit', 'beatport', 'failed', 'Store cart changed after Add', 'cart_unverified',
                            add_attempted=True)
     line = line_text(['{0}: {1} {2}', after_add.track_label, cart_status(after_add), cart_reason(after_add.reason)], tr)
@@ -457,7 +457,13 @@ def test_cart_safety_stops_read_in_every_language(app, code):  # noqa: F811
 
 def test_cart_safety_words_match_the_engine_text_exactly():
     from dj_digger.gui.backend import CART_REASONS
-    assert CART_REASONS['Store cart changed after Add'].endswith('it is not added again automatically')
+    assert CART_REASONS['Store cart changed after Add'].endswith('It is not added again automatically')
+    # Stopped before the click: nothing was added. After it: the track may be in the cart.
+    for reason in ('Store cart changed before Add', 'Store cart changed after preflight',
+                   'product identity or price changed after preflight', 'bandcamp product identity or listed price changed after preflight'):
+        assert CART_REASONS[reason].endswith('Nothing was added')
+    for reason in ('Store cart changed after Add', 'cart state is uncertain after Add'):
+        assert 'may be in the cart' in CART_REASONS[reason] and 'Nothing was added' not in CART_REASONS[reason]
     assert {'Store cart changed before Add', 'Store cart changed after preflight', 'Store cart changed after Add',
             'Store product ID or identity changed before Add', 'Store price or currency changed before Add'} <= set(CART_REASONS)
     engine = ''.join(path.read_text(encoding='utf-8') for folder in ('dj_digger/services', 'dj_digger/stores')

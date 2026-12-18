@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-04 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->4684<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->4685<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -53,68 +53,68 @@ text is never promoted into the map.
 | 2 | Product purpose and execution modes | 163–218 |
 | 2.1 | ↳ Problem and product boundary | 165–185 |
 | 2.2 | ↳ Execution modes | 186–218 |
-| 3 | User-visible capabilities | 219–1946 |
+| 3 | User-visible capabilities | 219–1947 |
 | 3.1 | ↳ Track collection | 221–253 |
 | 3.2 | ↳ Link classification and exports | 254–274 |
 | 3.3 | ↳ Track statuses | 275–304 |
 | 3.4 | ↳ Audio preview | 305–520 |
 | 3.5 | ↳ Downloads and local-file matching | 521–700 |
-| 3.6 | ↳ Store purchase assistance | 701–879 |
-| 3.7 | ↳ Local library, analysis and audio export | 880–1186 |
-| 3.8 | ↳ Qt Quick desktop | 1187–1946 |
-| 4 | System context and data flow | 1947–1993 |
-| 4.1 | ↳ Context diagram | 1949–1975 |
-| 4.2 | ↳ Collection-to-library flow | 1976–1993 |
-| 5 | Repository layout and component ownership | 1994–2088 |
-| 5.1 | ↳ Entry, orchestration, and models | 1996–2007 |
-| 5.2 | ↳ Network and external-system adapters | 2008–2041 |
-| 5.3 | ↳ Persistence, local media, and UI | 2042–2088 |
-| 6 | Runtime architecture and environments | 2089–2328 |
-| 6.1 | ↳ Runtime and dependencies | 2091–2119 |
-| 6.2 | ↳ Concurrency and lifecycle | 2120–2275 |
-| 6.3 | ↳ Local paths and environment variables | 2276–2328 |
-| 7 | Data model and persistence | 2329–2559 |
-| 7.1 | ↳ Domain objects and identity | 2331–2368 |
-| 7.2 | ↳ SQLite schema and invariants | 2369–2455 |
-| 7.3 | ↳ Crate persistence and deletion | 2456–2488 |
-| 7.4 | ↳ Configuration and credential stores | 2489–2559 |
-| 8 | Public interfaces and contracts | 2560–2722 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2562–2627 |
-| 8.2 | ↳ JSON and CSV summary input | 2628–2707 |
-| 8.3 | ↳ URL-opening contract | 2708–2722 |
-| 9 | Authentication and authorization | 2723–2816 |
-| 9.1 | ↳ SoundCloud authentication | 2725–2768 |
-| 9.2 | ↳ Gate action consent | 2769–2799 |
-| 9.3 | ↳ YouTube desktop authorization | 2800–2816 |
-| 10 | External integrations | 2817–3788 |
-| 10.1 | ↳ SoundCloud API and media | 2819–2891 |
-| 10.2 | ↳ Link hubs and download gates | 2892–3104 |
-| 10.2 · block | ↳ ↳ Hypeddit | 2906–3019 |
-| 10.2 · block | ↳ ↳ ToneDen | 3021–3085 |
-| 10.2 · block | ↳ ↳ Other resolvers | 3087–3096 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 3098–3104 |
-| 10.3 | ↳ Browsers and clipboard | 3105–3645 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3646–3747 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 3748–3788 |
-| 11 | Security requirements and threat model | 3789–4069 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3791–3809 |
-| 11.2 | ↳ Secret and personal-data handling | 3810–3828 |
-| 11.3 | ↳ File and mutation safety | 3829–3856 |
-| 11.4 | ↳ Browser-extension trust boundary | 3857–4069 |
-| 12 | Privacy, lifecycle, and retention | 4070–4206 |
-| 12.1 | ↳ Data stored locally | 4072–4130 |
-| 12.2 | ↳ Data sent to third parties | 4131–4183 |
-| 12.3 | ↳ User-controlled deletion | 4184–4206 |
-| 13 | Failure behavior and current limitations | 4207–4401 |
-| 13.1 | ↳ Error isolation and reporting | 4209–4236 |
-| 13.2 | ↳ Confirmed limitations | 4237–4401 |
-| 14 | Verification, CI, and release | 4402–4645 |
-| 14.1 | ↳ Offline and live test suites | 4404–4485 |
-| 14.2 | ↳ Continuous integration and publishing | 4486–4628 |
-| 14.3 | ↳ Specification-map verification | 4629–4645 |
-| 15 | References | 4646–4684 |
-| 15.1 | ↳ Primary implementation evidence | 4648–4669 |
-| 15.2 | ↳ User and historical documentation | 4670–4684 |
+| 3.6 | ↳ Store purchase assistance | 701–880 |
+| 3.7 | ↳ Local library, analysis and audio export | 881–1187 |
+| 3.8 | ↳ Qt Quick desktop | 1188–1947 |
+| 4 | System context and data flow | 1948–1994 |
+| 4.1 | ↳ Context diagram | 1950–1976 |
+| 4.2 | ↳ Collection-to-library flow | 1977–1994 |
+| 5 | Repository layout and component ownership | 1995–2089 |
+| 5.1 | ↳ Entry, orchestration, and models | 1997–2008 |
+| 5.2 | ↳ Network and external-system adapters | 2009–2042 |
+| 5.3 | ↳ Persistence, local media, and UI | 2043–2089 |
+| 6 | Runtime architecture and environments | 2090–2329 |
+| 6.1 | ↳ Runtime and dependencies | 2092–2120 |
+| 6.2 | ↳ Concurrency and lifecycle | 2121–2276 |
+| 6.3 | ↳ Local paths and environment variables | 2277–2329 |
+| 7 | Data model and persistence | 2330–2560 |
+| 7.1 | ↳ Domain objects and identity | 2332–2369 |
+| 7.2 | ↳ SQLite schema and invariants | 2370–2456 |
+| 7.3 | ↳ Crate persistence and deletion | 2457–2489 |
+| 7.4 | ↳ Configuration and credential stores | 2490–2560 |
+| 8 | Public interfaces and contracts | 2561–2723 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2563–2628 |
+| 8.2 | ↳ JSON and CSV summary input | 2629–2708 |
+| 8.3 | ↳ URL-opening contract | 2709–2723 |
+| 9 | Authentication and authorization | 2724–2817 |
+| 9.1 | ↳ SoundCloud authentication | 2726–2769 |
+| 9.2 | ↳ Gate action consent | 2770–2800 |
+| 9.3 | ↳ YouTube desktop authorization | 2801–2817 |
+| 10 | External integrations | 2818–3789 |
+| 10.1 | ↳ SoundCloud API and media | 2820–2892 |
+| 10.2 | ↳ Link hubs and download gates | 2893–3105 |
+| 10.2 · block | ↳ ↳ Hypeddit | 2907–3020 |
+| 10.2 · block | ↳ ↳ ToneDen | 3022–3086 |
+| 10.2 · block | ↳ ↳ Other resolvers | 3088–3097 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 3099–3105 |
+| 10.3 | ↳ Browsers and clipboard | 3106–3646 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3647–3748 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 3749–3789 |
+| 11 | Security requirements and threat model | 3790–4070 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3792–3810 |
+| 11.2 | ↳ Secret and personal-data handling | 3811–3829 |
+| 11.3 | ↳ File and mutation safety | 3830–3857 |
+| 11.4 | ↳ Browser-extension trust boundary | 3858–4070 |
+| 12 | Privacy, lifecycle, and retention | 4071–4207 |
+| 12.1 | ↳ Data stored locally | 4073–4131 |
+| 12.2 | ↳ Data sent to third parties | 4132–4184 |
+| 12.3 | ↳ User-controlled deletion | 4185–4207 |
+| 13 | Failure behavior and current limitations | 4208–4402 |
+| 13.1 | ↳ Error isolation and reporting | 4210–4237 |
+| 13.2 | ↳ Confirmed limitations | 4238–4402 |
+| 14 | Verification, CI, and release | 4403–4646 |
+| 14.1 | ↳ Offline and live test suites | 4405–4486 |
+| 14.2 | ↳ Continuous integration and publishing | 4487–4629 |
+| 14.3 | ↳ Specification-map verification | 4630–4646 |
+| 15 | References | 4647–4685 |
+| 15.1 | ↳ Primary implementation evidence | 4649–4670 |
+| 15.2 | ↳ User and historical documentation | 4671–4685 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -868,12 +868,13 @@ catalog templates (`lines`), so statuses, report phrases and the cart's identity
 price and continuity stops read in the window's language: Store cart changed before
 Add or after the product check (nothing was added), Store product ID or identity
 changed before Add, Store price or currency changed before Add, and Store cart changed
-after Add (the track may be in the cart; it is not added again automatically), as well
+after Add (the track may be in the cart and is not added again automatically), as well
 as the revalidation, uncertain-after-Add and held-for-review reasons. Only that closed
 set of exact engine texts is translated; track labels and any other store or page
-reason stay literal values. The three Store cart changed reasons and the listed-price
-revalidation read with their outcome in English too; holds and retry boundaries are
-unchanged.
+reason stay literal values. The Store cart changed reasons, the product and cart
+revalidation and the uncertain-after-Add reason read as plain sentences with their
+outcome in English too. A stop raised before the Add click says nothing was added, and
+one after it says the track may be in the cart. Holds and retry boundaries are unchanged.
 The result table is sized to the batch and available height, with actions in a
 two-column grid; track labels and reasons are rendered as literal text.
 

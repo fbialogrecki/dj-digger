@@ -404,16 +404,16 @@ ApplicationWindow {
     function storeStatusHint(entry) {
         if (entry.pending) return qsTr("Saving…")
         if (entry.decided === "manual") return qsTr("Saved. It now counts as a %1 link.").arg(entry.storeName)
-        if (entry.decided === "rejected") return qsTr("Saved: none of these. Remembered for 30 days; Search again looks now.")
+        if (entry.decided === "rejected") return qsTr("Saved: none of these. Remembered for 30 days. Search again looks now.")
         if (entry.decided === "forgotten") return qsTr("Forgotten. The track shows its own links again.")
         return ({
             certain: qsTr("Exactly one track with the same artist, title, version and length. It counts as a %1 link.").arg(entry.storeName),
             manual: qsTr("You picked this track. It comes before automatic results and the artist's links."),
             choose: qsTr("Several tracks fit, or too little is known to be sure. Pick the right one, or None of these."),
-            none: qsTr("The store answered without a matching track. Remembered for 30 days; Search again looks now."),
-            rejected: qsTr("You said none of these. Remembered for 30 days; Search again looks now."),
-            blocked: qsTr("The store asked for a sign-in or a CAPTCHA, or limited searches, so it was not searched further. Nothing was saved; look it up yourself with Find in."),
-            unverified: qsTr("The page did not load completely, so nothing is known yet. Nothing was saved; search again or look it up yourself.")
+            none: qsTr("The store answered without a matching track. Remembered for 30 days. Search again looks now."),
+            rejected: qsTr("You said none of these. Remembered for 30 days. Search again looks now."),
+            blocked: qsTr("The store asked for a sign-in or a CAPTCHA, or limited searches, so it was not searched further. Nothing was saved. Look it up yourself with Find in."),
+            unverified: qsTr("The page did not load completely, so nothing is known yet. Nothing was saved. Search again or look it up yourself.")
         })[entry.status] || ""
     }
     // Every store badge looks the same; only a download gate, which asks something of you, stands out.
