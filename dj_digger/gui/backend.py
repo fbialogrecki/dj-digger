@@ -641,7 +641,8 @@ class Backend(ProviderImports, StoreSearch):
             return
         if self.rows:
             self.send_rows(self.generation)
-        loaded = self.services.player.loaded
+        player = self.services.current_player
+        loaded = player.loaded if player else None
         if loaded:
             # A later edit or analysis may have replaced the row since playback began.
             track = self.now_playing_track
@@ -678,9 +679,9 @@ class Backend(ProviderImports, StoreSearch):
                 self.store_context = generation, source, revision
             self.rows = rows
             self.send('rows', {'generation': generation, 'rows': [self.row_value(r) for r in rows]}, copy=False)
-            player = self.services.player
+            player = self.services.current_player
             # Analysis or an edit may have given the playing track its BPM or key.
-            if player.loaded and (row := next((r for r in rows if r.track.key == player.loaded.track.key), None)):
+            if player and player.loaded and (row := next((r for r in rows if r.track.key == player.loaded.track.key), None)):
                 self.publish_now_playing(row.track)
 
     async def reloaded(self, rows, record):
@@ -1704,8 +1705,8 @@ class Backend(ProviderImports, StoreSearch):
         for row in self.rows:
             if row.track.key == track.key:
                 row.track = replace(row.track, **changes)
-                player = self.services.player
-                if player.loaded and player.loaded.track.key == track.key:
+                player = self.services.current_player
+                if player and player.loaded and player.loaded.track.key == track.key:
                     self.publish_now_playing(row.track)
         self.send_rows(values['generation'])
 
@@ -2464,8 +2465,9 @@ class Backend(ProviderImports, StoreSearch):
             self.refresh_analysis_values()
         if changed_cover:
             await self.refresh_default_art()
-            if loaded := self.services.player.loaded:
-                await self.load_artwork(loaded, self.waveform_cancel)
+            player = self.services.current_player
+            if player and player.loaded:
+                await self.load_artwork(player.loaded, self.waveform_cancel)
             self.publish_browser()
         self.send('presentation', presentation)
         self.services.config.first_run = False
@@ -3085,18 +3087,18 @@ class Backend(ProviderImports, StoreSearch):
         runs its own clock from ``at``."""
         if not self.browser_ready or getattr(self.services, 'browser_link', None) is None:
             return
-        p = self.services.player
+        p = self.services.current_player
         jobs = self.operation_progress or self.services.operations.snapshot()
         state = dict(title='', artist='', playing=False, position=0.0, duration=0.0, seed=cover_hash(''), artwork='',
                      jobs=jobs, needs=self.gates_waiting[1] if self.gates_waiting else 0, **self.browser_look)
-        if self.playback and p.loaded:
+        if self.playback and p and p.loaded:
             state.update(mutualPause=self.services.config.mutual_pause is True, startedAt=self.started_at,
                          skipToken=self.queue_position_token() or '')
         if self.skipped_token:
             state['skippedToken'] = self.skipped_token
         if self.browser_default_art:
             state['defaultArtwork'] = self.browser_default_art
-        if p.loaded:
+        if p and p.loaded:
             if self.playback_id:
                 state['playbackId'] = self.playback_id
             track, key = p.loaded.track, p.loaded.track.key

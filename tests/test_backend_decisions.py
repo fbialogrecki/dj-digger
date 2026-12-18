@@ -67,6 +67,7 @@ def worker(tmp_path):
     state = TrackState(tmp_path / 'db')
     backend.services = SimpleNamespace(operations=OperationCoordinator(), state=state, library=LibraryService(state), io=asyncio.to_thread,
                                        player=SimpleNamespace(ended=False, loaded=None))
+    backend.services.current_player = backend.services.player
     backend.local = LocalLibrary(state.db)
     backend.events = events
     backend.record = CrateRecord('A', 'List', provider_id=1)
@@ -464,3 +465,15 @@ def test_reload_keeps_duplicate_metadata_linked_to_source_positions(worker):
     worker.services.state.db.save_crate(record.to_json())
     refreshed = run(worker, worker.reloaded(worker.rows[1:], worker.record))
     assert [r.track.title for r in refreshed] == ['First', 'Last']
+
+
+def test_refresh_does_not_create_an_audio_player(worker, tmp_path):
+    from dj_digger.config import AppConfig
+    from dj_digger.services.runtime import ApplicationServices
+
+    worker.services = ApplicationServices(state=worker.services.state, config=AppConfig(tmp_path / 'prefs'))
+    run(worker, worker.refresh_rows())
+    worker.refresh_analysis_values()
+    worker.services.browser_link = SimpleNamespace(publish_player=lambda _: None)
+    run(worker, worker.action_look({}))
+    assert worker.services._player is None
