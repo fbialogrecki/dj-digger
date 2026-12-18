@@ -5,7 +5,7 @@ Draft for extension **1.6.0** (unreleased), updated 2026-12-18.
 
 ## Store listing
 
-**Name** and **short description** from the manifest
+**Name** and English **short description** from the extension manifest and its English message catalog
 
 ```
 dj-digger
@@ -88,15 +88,15 @@ Regenerate with `uv run --extra gui python scripts/store_screenshots.py dj_digge
 **Required HTTPS hosts**
 
 ```text
-hypeddit.com, hypd.it, droploud.com, gaterush.me and their www hosts: complete supported gate forms, social steps when enabled and file downloads.
-bandcamp.com, *.bandcamp.com, beatport.com and *.beatport.com: search by artist and title, inspect product details, validate prices and add selected items to the signed-in cart. Checkout stays with the user.
-soundcloud.com: connect desktop sign-in, import playlists, show the footer waveform, reuse a playlist choice, report playlist changes and control playback. Separate temporary tabs handle authorized playlist edits. General gate and store commands cannot operate SoundCloud pages.
+On hypeddit.com, hypd.it, droploud.com, gaterush.me and their www hosts, the extension completes supported gate forms, social steps when enabled and file downloads.
+On bandcamp.com, *.bandcamp.com, beatport.com and *.beatport.com, the extension searches by artist and title, inspects product details, validates prices and adds selected items to the signed-in cart. Checkout stays with the user.
+On soundcloud.com, the extension connects desktop sign-in, imports playlists, shows the footer waveform, reuses a playlist choice, reports playlist changes and controls playback. Separate temporary tabs handle authorized playlist edits. General gate and store commands cannot operate SoundCloud pages.
 ```
 
 **Optional HTTPS host**
 
 ```text
-secure.soundcloud.com: only after a user grants this permission and while desktop social actions are allowed, approve GateRush or Droploud on the signed-in SoundCloud account. The extension checks the work tab's navigation, client, callback and authorization form before pressing Allow once.
+On secure.soundcloud.com, the extension can approve GateRush or Droploud on the signed-in SoundCloud account only with this permission and while desktop social actions are allowed. The extension checks the work tab's navigation, client, callback and authorization form before pressing Allow once.
 ```
 
 **Remote code** — No. Extension scripts ship in the package. Public artwork
