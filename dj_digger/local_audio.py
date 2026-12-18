@@ -139,6 +139,9 @@ class LocalSource:
         with self._lock:
             end = self._position - self._base - self.last_frames * BYTES_PER_FRAME
             start = end - frames * BYTES_PER_FRAME
+            if start < 0 and self._base == 0 and end > 0:
+                # Only the true file boundary has known silence before it.
+                return self._samples(bytes(-start) + self._buffer[:end])
             if start >= 0:
                 return self._samples(self._buffer[start:end])
 
