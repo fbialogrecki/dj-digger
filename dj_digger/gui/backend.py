@@ -324,7 +324,7 @@ class Backend(ProviderImports, StoreSearch):
                 self.services.browser_link.on_player_command = lambda command: self.submit('remote', command)
             except Exception as exc:
                 LOGGER.warning('Browser extension channel unavailable: %s', log_safe_text(exc))
-        self.local = LocalLibrary(self.services.state.db)
+        self.local = LocalLibrary(self.services.state.db, state=self.services.state)
         from ..export import recover
         messages = await self.io(recover, self.services.state.db)
         await self.sidebar()

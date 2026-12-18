@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-18 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->5038<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->5048<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -53,68 +53,68 @@ text is never promoted into the map.
 | 2 | Product purpose and execution modes | 161–224 |
 | 2.1 | ↳ Problem and product boundary | 163–189 |
 | 2.2 | ↳ Execution modes | 190–224 |
-| 3 | User-visible capabilities | 225–2064 |
+| 3 | User-visible capabilities | 225–2072 |
 | 3.1 | ↳ Track collection | 227–259 |
 | 3.2 | ↳ Link classification and exports | 260–280 |
 | 3.3 | ↳ Track statuses | 281–315 |
 | 3.4 | ↳ Audio preview | 316–559 |
 | 3.5 | ↳ Downloads and local-file matching | 560–739 |
 | 3.6 | ↳ Store purchase assistance | 740–919 |
-| 3.7 | ↳ Local library, analysis and audio export | 920–1255 |
-| 3.8 | ↳ Qt Quick desktop | 1256–2064 |
-| 4 | System context and data flow | 2065–2115 |
-| 4.1 | ↳ Context diagram | 2067–2094 |
-| 4.2 | ↳ Collection-to-library flow | 2095–2115 |
-| 5 | Repository layout and component ownership | 2116–2222 |
-| 5.1 | ↳ Entry, orchestration, and models | 2118–2133 |
-| 5.2 | ↳ Network and external-system adapters | 2134–2173 |
-| 5.3 | ↳ Persistence, local media, and UI | 2174–2222 |
-| 6 | Runtime architecture and environments | 2223–2470 |
-| 6.1 | ↳ Runtime and dependencies | 2225–2253 |
-| 6.2 | ↳ Concurrency and lifecycle | 2254–2417 |
-| 6.3 | ↳ Local paths and environment variables | 2418–2470 |
-| 7 | Data model and persistence | 2471–2701 |
-| 7.1 | ↳ Domain objects and identity | 2473–2510 |
-| 7.2 | ↳ SQLite schema and invariants | 2511–2597 |
-| 7.3 | ↳ Crate persistence and deletion | 2598–2630 |
-| 7.4 | ↳ Configuration and credential stores | 2631–2701 |
-| 8 | Public interfaces and contracts | 2702–2870 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2704–2769 |
-| 8.2 | ↳ JSON and CSV summary input | 2770–2855 |
-| 8.3 | ↳ URL-opening contract | 2856–2870 |
-| 9 | Authentication and authorization | 2871–2964 |
-| 9.1 | ↳ SoundCloud authentication | 2873–2916 |
-| 9.2 | ↳ Gate action consent | 2917–2947 |
-| 9.3 | ↳ YouTube desktop authorization | 2948–2964 |
-| 10 | External integrations | 2965–4098 |
-| 10.1 | ↳ SoundCloud API and media | 2967–3090 |
-| 10.2 | ↳ Link hubs and download gates | 3091–3309 |
-| 10.2 · block | ↳ ↳ Hypeddit | 3105–3224 |
-| 10.2 · block | ↳ ↳ ToneDen | 3226–3290 |
-| 10.2 · block | ↳ ↳ Other resolvers | 3292–3301 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 3303–3309 |
-| 10.3 | ↳ Browsers and clipboard | 3310–3947 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3948–4053 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 4054–4098 |
-| 11 | Security requirements and threat model | 4099–4379 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4101–4119 |
-| 11.2 | ↳ Secret and personal-data handling | 4120–4138 |
-| 11.3 | ↳ File and mutation safety | 4139–4166 |
-| 11.4 | ↳ Browser-extension trust boundary | 4167–4379 |
-| 12 | Privacy, lifecycle, and retention | 4380–4535 |
-| 12.1 | ↳ Data stored locally | 4382–4441 |
-| 12.2 | ↳ Data sent to third parties | 4442–4504 |
-| 12.3 | ↳ User-controlled deletion | 4505–4535 |
-| 13 | Failure behavior and current limitations | 4536–4730 |
-| 13.1 | ↳ Error isolation and reporting | 4538–4565 |
-| 13.2 | ↳ Confirmed limitations | 4566–4730 |
-| 14 | Verification, CI, and release | 4731–4987 |
-| 14.1 | ↳ Offline and live test suites | 4733–4827 |
-| 14.2 | ↳ Continuous integration and publishing | 4828–4970 |
-| 14.3 | ↳ Specification-map verification | 4971–4987 |
-| 15 | References | 4988–5038 |
-| 15.1 | ↳ Primary implementation evidence | 4990–5020 |
-| 15.2 | ↳ User and historical documentation | 5021–5038 |
+| 3.7 | ↳ Local library, analysis and audio export | 920–1263 |
+| 3.8 | ↳ Qt Quick desktop | 1264–2072 |
+| 4 | System context and data flow | 2073–2123 |
+| 4.1 | ↳ Context diagram | 2075–2102 |
+| 4.2 | ↳ Collection-to-library flow | 2103–2123 |
+| 5 | Repository layout and component ownership | 2124–2230 |
+| 5.1 | ↳ Entry, orchestration, and models | 2126–2141 |
+| 5.2 | ↳ Network and external-system adapters | 2142–2181 |
+| 5.3 | ↳ Persistence, local media, and UI | 2182–2230 |
+| 6 | Runtime architecture and environments | 2231–2478 |
+| 6.1 | ↳ Runtime and dependencies | 2233–2261 |
+| 6.2 | ↳ Concurrency and lifecycle | 2262–2425 |
+| 6.3 | ↳ Local paths and environment variables | 2426–2478 |
+| 7 | Data model and persistence | 2479–2711 |
+| 7.1 | ↳ Domain objects and identity | 2481–2518 |
+| 7.2 | ↳ SQLite schema and invariants | 2519–2607 |
+| 7.3 | ↳ Crate persistence and deletion | 2608–2640 |
+| 7.4 | ↳ Configuration and credential stores | 2641–2711 |
+| 8 | Public interfaces and contracts | 2712–2880 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2714–2779 |
+| 8.2 | ↳ JSON and CSV summary input | 2780–2865 |
+| 8.3 | ↳ URL-opening contract | 2866–2880 |
+| 9 | Authentication and authorization | 2881–2974 |
+| 9.1 | ↳ SoundCloud authentication | 2883–2926 |
+| 9.2 | ↳ Gate action consent | 2927–2957 |
+| 9.3 | ↳ YouTube desktop authorization | 2958–2974 |
+| 10 | External integrations | 2975–4108 |
+| 10.1 | ↳ SoundCloud API and media | 2977–3100 |
+| 10.2 | ↳ Link hubs and download gates | 3101–3319 |
+| 10.2 · block | ↳ ↳ Hypeddit | 3115–3234 |
+| 10.2 · block | ↳ ↳ ToneDen | 3236–3300 |
+| 10.2 · block | ↳ ↳ Other resolvers | 3302–3311 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 3313–3319 |
+| 10.3 | ↳ Browsers and clipboard | 3320–3957 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3958–4063 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 4064–4108 |
+| 11 | Security requirements and threat model | 4109–4389 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4111–4129 |
+| 11.2 | ↳ Secret and personal-data handling | 4130–4148 |
+| 11.3 | ↳ File and mutation safety | 4149–4176 |
+| 11.4 | ↳ Browser-extension trust boundary | 4177–4389 |
+| 12 | Privacy, lifecycle, and retention | 4390–4545 |
+| 12.1 | ↳ Data stored locally | 4392–4451 |
+| 12.2 | ↳ Data sent to third parties | 4452–4514 |
+| 12.3 | ↳ User-controlled deletion | 4515–4545 |
+| 13 | Failure behavior and current limitations | 4546–4740 |
+| 13.1 | ↳ Error isolation and reporting | 4548–4575 |
+| 13.2 | ↳ Confirmed limitations | 4576–4740 |
+| 14 | Verification, CI, and release | 4741–4997 |
+| 14.1 | ↳ Offline and live test suites | 4743–4837 |
+| 14.2 | ↳ Continuous integration and publishing | 4838–4980 |
+| 14.3 | ↳ Specification-map verification | 4981–4997 |
+| 15 | References | 4998–5048 |
+| 15.1 | ↳ Primary implementation evidence | 5000–5030 |
+| 15.2 | ↳ User and historical documentation | 5031–5048 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -924,6 +924,8 @@ appear under the sidebar only for folders above one page.
 Names load before metadata; no audio analysis or content hashing
 runs just because a directory is opened.
 Local rows do not require a `LinkRecord`. Send to creates a playlist from the selected rows or appends them to an existing destination.
+Local track hydration decodes the stored metadata once for both tag display
+and the fallback values for artist, BPM and key.
 A local track's name is its file name on disk without the extension, never a tag
 title. Its artist is, in order, the one set by hand (`manual_json` `artist`), the
 file's artist tag, or the text before the first ` - ` of the file name unless that
@@ -935,10 +937,16 @@ comes from the `genre` tag, its year from the first of `date`, `year`, `original
 a new name in its folder and keeps its extension: the name must be one visible path
 component of at most 240 UTF-8 bytes; symbolic links, files changed since they were
 indexed and files the player has loaded or prefetched are refused; the rename never
-replaces a file (a hard link that fails on an existing name, then unlink; on disks
-without hard links an existence check before `os.rename`). `Database.rename_media`
+replaces another file. A destination reserved by an indexed file is refused
+even when that file is offline. A separate hard link or symbolic link is also
+refused. Only case changes of the same single directory entry use ordinary
+rename. Other names use an exclusive hard link followed by unlink, falling back
+to exclusive rename where hard links are unavailable. `Database.rename_media`
 moves the record's path and signature and carries the analysis, the cached waveform,
 `track_local_files` provenance and crate `local_path` values along.
+Both explicit renames and confirmed external moves update the live file map
+under the decision lock and invalidate pending scan results for the changed
+links. Manual provenance and playlist skips remain intact.
 Automatic scans skip inaccessible folders without an error banner; explicitly
 opening an inaccessible folder reports the access error.
 The clickable footer switches to local actions for folder/local-playlist views:
@@ -2521,7 +2529,9 @@ The default database is `digger.db`. `schema.open_database()` recognizes or crea
 `list_crate_headers()` returns source, title, updated, the `partial` flag
 (through `json_extract`) and `count`, the active occurrences including local
 additions, excluding removed keys and additions already in provider membership. `media_count` gives the
-active local file members of a local playlist. The sidebar never deserializes tracks.
+active local file members of a local playlist. SQLite groups file occurrences
+with removed keys in one pass over the removal list per playlist, preserving
+duplicate positions of active files. The sidebar never deserializes tracks.
 `rename_crate()` sets a title the user chose and marks the record
 `renamed`, so `remember_collection()` keeps it over the provider's title on refresh;
 `upsert_local_files()` writes scanner rows in one transaction.
