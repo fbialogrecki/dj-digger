@@ -290,17 +290,19 @@ variables, never in the repository or on the command line.
   YouTube Music CSV files offline (UTF-8, up to 8 MiB and 20,000 tracks).
   Spotify and Tidal playlist imports are file-only. They require no account
   login and provide no streams.
-- YouTube and YouTube Music link imports require YouTube Data API v3 and a
-  [Google Desktop OAuth client](https://developers.google.com/identity/protocols/oauth2/native-app).
-  Save its downloaded configuration as `youtube-client.json` in the app’s
-  configuration directory (default `~/.config/dj-digger`, or
-  `$XDG_CONFIG_HOME/dj-digger`). Keep it private. On Linux and Mac the file
-  must belong to you and deny group and other access (use mode `0600`).
-  The browser handles read-only consent and returns to `127.0.0.1`.
-  The account must have access to the OAuth client. Public and unlisted
-  playlists are limited to 5,000 entries and subject to the project’s quota.
-  Reconnect and refresh after session expiry. These imports provide metadata
-  only. See [retention and access](../PRIVACY.md#other-connections).
+- YouTube and YouTube Music links work when a desktop client is configured
+  and your account has access to it. Otherwise use your own CSV. The browser
+  handles optional read-only consent and returns to `127.0.0.1`. Public and
+  unlisted playlists are limited to 5,000 entries and subject to the project’s
+  quota. Reconnect and refresh after session expiry. These imports provide
+  metadata only. See [retention and access](../PRIVACY.md#playlist-files-and-youtube-links).
+
+**For maintainers configuring link imports.** Enable YouTube Data API v3 and
+use a [Google Desktop OAuth client](https://developers.google.com/identity/protocols/oauth2/native-app).
+Keep its downloaded configuration private as `youtube-client.json` in
+`$XDG_CONFIG_HOME/dj-digger` (default `~/.config/dj-digger`). Use a regular
+file up to 64 KiB. On Linux and Mac the account running the app must own it
+and group and other access must be disabled (mode `0600`).
 
 ## Updating manually or removing the app
 

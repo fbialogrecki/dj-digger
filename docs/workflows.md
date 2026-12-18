@@ -2,15 +2,23 @@
 
 ## Import and organize playlists
 
-Press `A` in the desktop app to import a SoundCloud link. The command is **Import playlist from link…** in 1.7.x and **Add playlist…** in 1.6.0. Opening a profile this way collects that artist’s uploaded tracks. Choose **Import profile playlists…** to collect the sets they created. You can import public sets without signing in. To include your private sets, sign in as their owner.
+Press `A` in the desktop app to import a SoundCloud link. The command is **Library → Import playlist from link…**. Opening a profile this way collects that artist’s uploaded tracks. Choose **Import profile playlists…** to collect the sets they created. You can import public sets without signing in. To include your private sets, sign in as their owner.
 
 During import, tracks appear in playlist order. The playlist is saved when collection succeeds. Refresh a saved SoundCloud playlist to bring new tracks to the top with a **NEW** marker. A refresh preserves your decisions and the tracks you removed locally.
 
-dj-digger 1.8 supports these playlist workflows:
+### Other playlist sources
+
+- **Spotify and TIDAL** accept your own CSV files only. Use `Shift+A` or drop one local CSV onto the window and choose its service. A Spotify Exportify track list works after unzipping. Use UTF-8 with commas, semicolons or tabs, up to 8 MiB and 20,000 tracks. Include the title, artist and a catalog track link or ID. A Spotify local URI cannot identify a catalog track.
+- **YouTube and YouTube Music** also accept CSV. Only YouTube checks the optional Description or Video Description column for product links. The file import works offline without an account. A separate store search can send track details to shops.
+- **YouTube playlist links** on either site need a [configured desktop client](installation.md#playlist-import-requirements). Use `A` for a public or unlisted playlist of up to 5,000 entries. Review the [privacy notice](../PRIVACY.md#playlist-files-and-youtube-links) before choosing whether to grant read-only access in the browser. The session lasts up to an hour. Use **Library → Disconnect YouTube** to end it early. To see titles, channels and links again, reconnect and refresh the playlist. Your playlist link, custom names, decisions and file associations stay in the library. YouTube checks descriptions for product links, Music skips them. Store searches and summary exports are unavailable for these API tracks.
+
+These four services supply metadata only. Link your own file for playback. To update a CSV playlist, refresh it with a new file or select it under **Import into**. The update uses file order and preserves the name, decisions, linked files and local removals. **A new playlist** keeps imports separate. If the file matches a deleted list, review the marked positions and choose explicitly whether to recover its Skip marks. The default starts fresh.
+
+### Working with saved playlists
 
 - **Keep a recommendation mix.** Import Daily Drops or Weekly Wave from its SoundCloud page or paste its playlist link. Reopening the same day’s import returns that copy. Importing on a different day creates another dated entry.
 - **Save a shortlist.** Select tracks in the table, right-click and choose **Send to → Create playlist from selection…**. A local playlist keeps the selected order and accepts both SoundCloud tracks and files. Drag a selection onto an editable playlist, or choose it under **Send to**, to append tracks. Existing entries are skipped.
-- **Add to an imported playlist.** Drop tracks onto a saved SoundCloud import or choose it under **Send to**. The first time you add SoundCloud tracks to a set, choose whether to sync automatically, ask each time or keep additions local. Change this under **Preferences → Accounts and browser**. Sync requires a signed-in account that owns the destination.
+- **Add to an imported playlist.** Drop tracks onto a saved SoundCloud import or choose it under **Send to**. The first time you add SoundCloud tracks to a set, choose whether to sync automatically, ask each time or keep additions local. Change this under **Preferences → Accounts**. Sync requires a signed-in account that owns the destination.
 - **Create a SoundCloud playlist.** When every selected track has a confirmed SoundCloud identity, **Create playlist from selection…** also offers to create a private or public set on your SoundCloud account.
 - **Look up a track.** **Find in** searches Beatport, Bandcamp, YouTube, YouTube Music or Spotify with the selected artist and title. **Open track in SoundCloud** opens a known permalink. Both leave the track’s status as it was.
 
@@ -18,7 +26,7 @@ dj-digger 1.8 supports these playlist workflows:
 
 Double-click a row or press `Enter` to play the selected track. When a local file is available, the player uses it. Otherwise it streams an available SoundCloud preview in memory. A region or account restriction can prevent playback even when the track page opens. Click the waveform to seek, use `[` and `]` for ten-second jumps, and press `Space` to pause or resume.
 
-During a preview session, media Play and Pause control the current preview even if a different row is selected. The media keys, player buttons, and keyboard shortcuts for Next and Previous follow the table order captured when playback starts. The adjacent track must still be in the loaded playlist or folder rows. A later search, filter, or sort leaves the saved order intact, so playback can step to a row that the table now hides. Stop cancels preparation or ends the preview. Media keys leave an idle window alone.
+During a preview session, media Play and Pause control the current preview even if a different row is selected. The media keys, player buttons, and keyboard shortcuts for Next and Previous follow the table order captured when playback starts. Use `N` and `P` to step through that queue even after filtering, sorting or switching views. Selection follows a step when the playing row alone was selected and the next row is visible in the same view. A separate selection stays put. Stop cancels preparation or ends the preview. Media keys leave an idle window alone.
 
 On Linux with QtDBus, an MPRIS-aware desktop can route media controls to a playing or paused preview while DJ Digger is in the background or minimized. The desktop chooses among open players. If DJ Digger cannot own the MPRIS name, it handles media keys delivered to its active window by Qt. On Windows, DJ Digger joins the System Media Transport Controls of its window, and on macOS it joins Now Playing and the remote command center, both while a preview session lasts. Windows or macOS then decides which open player receives a media key, including when DJ Digger is in the background. The system session shows the app name only, not the track. When the session ends, DJ Digger removes its handlers and marks the system session closed (Windows) or stopped (macOS). If the platform bindings are missing or a system call fails, DJ Digger falls back to the foreground path.
 
@@ -26,10 +34,26 @@ On Linux with QtDBus, an MPRIS-aware desktop can route media controls to a playi
 | --- | --- |
 | Play a new track | The status becomes **Played**. It stays in the **Unhandled** filter. |
 | Open its saved link (`O`) | A new or played track becomes **Opened**. |
-| Mark owned (`G`) or skip (`K`) | The decision follows the track across playlists. Press `H` to hide handled tracks. |
-| Reset status (`U`) | The track returns to **New**. **Tracks → Undo status change** undoes the last manual mark. |
+| Mark owned (`G`) | **Owned**, **Played** and **Opened** follow the same track across playlists. Marking owned also clears Skip here. |
+| Skip (`K`) | Hides the underlying status for every copy on this playlist. `H` toggles **Unhandled**, hiding owned and skipped rows. |
+| Reset status (`U`) | Removes this playlist’s Skip and reveals the underlying status. Without a Skip, resets the track to **New**. |
+| Reset status in all playlists (`Shift+U`) | Resets the shared status to **New**, keeping Skip marks and file links. |
 
-Use the search field, store filters and status filter to narrow the table. A right-click or **More actions** opens commands for the selection. Bulk commands under **Tracks** show how many visible tracks they cover. **Help → Keyboard shortcuts** lists the controls for the running version.
+### Music you already own
+
+Press `G` on a playlist track. If the track has no file, select **Choose file…** or **Mark without file**. For several tracks, **Choose folder…** shows matches, ambiguous files and missing files before you commit. Confirming marks the whole selection owned, including unmatched tracks. Only unambiguous matches get new links. **Mark without files** skips the scan.
+
+Use `F` to choose or change one file. **Detach file…** (`Shift+F`) leaves the status and audio on disk intact. **Tracks → Undo status or file change** (`Ctrl+Z`) reverses the last manual change. Linked files work for playback, analysis, export and reveal in the file manager. Open the file in a folder view to edit BPM or key.
+
+### Browser playback
+
+Check the source name in the extension panel. Previous, Play/Pause, Next and seeking work on a supported SoundCloud player even with the desktop closed. When both players are active the panel favors the desktop. **Preferences → Accounts → Mutual pause with SoundCloud in the browser** lets starting one pause the other. Neither resumes automatically.
+
+**Next** advances without a Skip mark. **Skip track** marks the playing track in its original saved desktop playlist and advances when possible, even if another playlist is open. Undo restores the status and leaves the queue in place. The panel also shows job progress and offers cancellation while available.
+
+### Narrow the table
+
+Use search and status filters together with **Stores**. Tick any number of stores to see matches for any of them. The button shows up to three logos and a count for the rest. Clear every tick to show all stores. A right-click or **More actions** opens commands for the selection. Bulk commands under **Tracks** show how many visible tracks they cover. **Help → Keyboard shortcuts** lists the controls for the running version.
 
 Columns fit the filtered tracks, including rows outside the viewport. Drag a divider to keep a custom width across moves and restarts. Choose **Reset column widths** in the header menu to restore automatic sizing.
 
@@ -39,7 +63,7 @@ Offline tests cover the foreground Qt event path, the playback session lifecycle
 
 ## Downloads and gates
 
-Choose **Download** for a track with an artist-provided download or a supported gate. Completed files go into a playlist-named folder under your configured download directory and acquire **Got** status. A preview stream alone does not supply a downloadable file.
+Choose **Download** for a track with an artist-provided download or a supported gate. Completed files go into a playlist-named folder under your configured download directory and acquire **Owned** status. A preview stream alone does not supply a downloadable file.
 
 **Library → Scan local library** checks your configured scan folders for music you already have. The player can use the matched file directly. When you want to browse or analyze a folder’s contents, open it from **Folders** in the sidebar.
 
@@ -59,32 +83,45 @@ dj-digger auth logout
 
 Login checks for a valid existing credential, then a readable Firefox session, then the connected browser. With no connected browser the CLI can prompt for a token using hidden input. Verified credentials live in the system keyring when available, with an owner-only configuration file as fallback. An explicitly set `SOUNDCLOUD_OAUTH_TOKEN` takes precedence. Unset or update it if SoundCloud rejects it.
 
+### Download or add to carts
+
+This combined command can change accounts and carts. It tries available downloads first and can add store-only tracks directly. A gate that returned 404 or 410 needs a separate choice before switching to a cart. Review the totals and each track’s outcome. **Show carts** opens the carts. **Resume** continues eligible work and can check an uncertain addition without repeating it.
+
+For **Outcome unknown** or **Held for review, nothing sent**, check the account, files and cart before taking any further action. A gate may already have run. The combined command keeps holds across restarts, including for other tracks sharing the gate or product. Standalone **Download** and **Add to store carts…** bypass these holds.
+
 ## Store links and carts
 
 The **Stores** column distinguishes Bandcamp, Beatport, Traxsource, Juno Download, Apple, record shops and download gates. Smart links and link-in-bio pages show as one **Hub** badge, and only when the track has no store, gate or SoundCloud download; they are never treated as download gates. A store filter can surface several tracks sold at the same shop. Some link hubs expand into individual store destinations. Use **Open saved link** to visit a destination directly.
 
-1. Select the tracks and choose **Add to store carts…**. The browser extension checks the product and version on Bandcamp or Beatport, then verifies each addition. A Bandcamp guest cart works. Beatport requires a signed-in browser and an exact track match.
-2. Read the result for each track. Album-only tracks, ambiguous matches and changed prices are reported. Use **Finish in browser** for an uncertain addition. Checkout and payment take place in the browser under your control.
+**Find in stores** uses the connected browser to look up selected tracks. Under **Preferences → Gates and carts**, choose **Ask each time** (default), **Always** or **Never** for searches after import. **Not now** declines an offer. Use **Resume** to continue an interrupted search.
+
+Open **Review…** or **Store results…** and compare artist, version, duration and ISRC. A strong match can be saved automatically. Use **This one** or **None of these** for uncertain matches, **Not this track** for an incorrect match and **Forget result** to remove a saved choice. Rejections and no matches last 30 days. **Search again** checks now. A blocked or incomplete page stays unverified. **Find in** opens a manual search. Saved choices stay separate from the artist’s links. Searching and reviewing leave carts untouched.
+
+1. Select the tracks and choose **Add to store carts…** (`C`). The browser extension checks the product and version on Bandcamp or Beatport, then verifies each addition. A Bandcamp guest cart works. Beatport requires a signed-in browser and an exact track match.
+2. Read the result for each track. Album-only tracks, ambiguous matches and changed prices are reported. For an uncertain result, check the cart before using **Finish in browser**. Avoid repeating a possible addition. Checkout and payment take place in the browser under your control.
 3. For remaining Beatport tracks, **Send playlist to Soundiiz** saves `Beatport playlist.txt` and prepares a transfer for your review. A Soundiiz import takes up to 200 tracks. The local text file is available even when a transfer cannot be prepared.
 
-The JSON and CSV exports use the category names `soundcloud`, `no-link`, `bandcamp`, `beatport`, `traxsource`, `junodownload`, `apple`, `shop`, `gate`, `smartlink`, `streaming` and `others`. For example, `dj-digger open playlist.json --category bandcamp --limit 5` opens up to five saved Bandcamp links. Use `--no-open` to inspect a JSON summary.
+The JSON and CSV exports use the category names `soundcloud`, `no-link`, `bandcamp`, `beatport`, `traxsource`, `junodownload`, `apple`, `shop`, `gate`, `smartlink`, `streaming` and `others`. For example, `dj-digger open playlist.json --category bandcamp --limit 5` opens up to five saved Bandcamp links. Use `--no-open` to inspect a JSON or CSV summary. On the desktop, **Library → Import saved summary…** opens either format as a temporary view. Use `Shift+A` for provider playlists instead.
+
+Choose JSON if a summary will exceed 20,000 link rows, 4,096 characters in any decoded cell or 8 MiB. A single track can have several links. See [CSV input limits in §8.2](../PROJECT_SPECIFICATION.md#82-json-and-csv-summary-input).
 
 ## Analyze files and export for decks
 
 Open a folder to browse its files. Names appear first and audio tags fill in afterward. Opening a folder does not start BPM or key analysis.
 
-- **Analyze BPM / key** analyzes the selected local files. **Analyze folder** includes all audio files directly in that folder across every page. Subfolders are excluded.
+- **Analyze BPM / key** (`J`) analyzes the selected local files. **Analyze folder** (`Shift+J`) includes all audio files directly in that folder across every page. Subfolders are excluded.
+- Choose a BPM range and Camelot or classic notation before starting. **Don’t ask again** saves the choice to skip this prompt. Re-enable it under **Preferences → BPM and key**. Changing the range can halve or double automatic estimates immediately, leaving manual and tagged values intact.
 - **Edit BPM / key…** lets you correct an estimate. Manual values take precedence over analysis and file tags. These edits stay in the library. A file with no clear key can legitimately have an empty result.
 - For source or Python package installs, local playback and export need FFmpeg and ffprobe on PATH. BPM and key estimation also needs the `analyze` extra.
 
 To prepare files for a gig:
 
-1. Select local files and choose **Export audio…**. For a whole local playlist, use its sidebar menu. From a folder with no selection, the export can include files beyond the current page. Choose **Include subfolders** if needed.
+1. Select local or linked files and press `Ctrl+E`. For a whole local playlist, use its sidebar menu. Skipped playlist tracks are excluded. From a folder with no selection, the export can include files beyond the current page. Choose **Include subfolders** if needed.
 2. Choose your decks and a destination, leaving **Copy** selected to preserve the originals. The **Auto** format picks FLAC when all selected decks support it and WAV otherwise. You can also choose WAV, AIFF, FLAC or 320 kb/s MP3 for lossless source files. Creating a playback copy from incompatible MP3 or AAC, or encoding lossless audio as MP3, requires **Copy** mode.
-3. Review the planned copies, conversions, exceptions and drive warnings before executing. The compatibility rules come from player manuals. A copied folder contains audio files. To create a rekordbox library on a USB device, import those files into rekordbox and use its export workflow. [SoundCloud to rekordbox guide](https://djdigger.app/guides/soundcloud-to-rekordbox/)
-4. If a copy is interrupted, make sure the destination folder is available and choose **Library → Resume interrupted export…**. The app verifies previously written files and reports conflicts with any files that have changed. The report includes copies completed on earlier attempts.
+3. Review the counts by format, problems, deck compatibility and drive warnings. Expand **Show details** for individual files. **Copy** creates a new folder and adds a number if the name is taken. The compatibility rules come from player manuals. A copied folder contains audio files. To create a rekordbox library on a USB device, import those files into rekordbox and use its export workflow. [SoundCloud to rekordbox guide](https://djdigger.app/guides/soundcloud-to-rekordbox/)
+4. Check the final counts and choose **Open folder** to inspect the copy. If interrupted, choose **Resume** when offered, or make sure the destination folder is available and choose **Library → Resume interrupted export…**. The app verifies previously written files and reports conflicts with any files that have changed. The report includes copies completed on earlier attempts.
 
-**Replace originals** is a separate, in-place operation. After verification and a successful update it removes the temporary original. Select it only when you intend to replace the source file.
+**Replace originals** is a separate, in-place operation. After verification and a successful update it removes the temporary original. It requires a separate acknowledgement. Select it only when you intend to replace the source file.
 
 ## Python installs and upgrades
 
