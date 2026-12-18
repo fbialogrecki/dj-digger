@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-18 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->5090<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->5092<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -86,35 +86,35 @@ text is never promoted into the map.
 | 9.1 | ↳ SoundCloud authentication | 2890–2933 |
 | 9.2 | ↳ Gate action consent | 2934–2964 |
 | 9.3 | ↳ YouTube desktop authorization | 2965–2981 |
-| 10 | External integrations | 2982–4136 |
+| 10 | External integrations | 2982–4138 |
 | 10.1 | ↳ SoundCloud API and media | 2984–3107 |
 | 10.2 | ↳ Link hubs and download gates | 3108–3344 |
 | 10.2 · block | ↳ ↳ Hypeddit | 3122–3250 |
 | 10.2 · block | ↳ ↳ ToneDen | 3252–3316 |
 | 10.2 · block | ↳ ↳ Other resolvers | 3318–3327 |
 | 10.2 · block | ↳ ↳ Network-write boundary | 3329–3344 |
-| 10.3 | ↳ Browsers and clipboard | 3345–3985 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3986–4091 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 4092–4136 |
-| 11 | Security requirements and threat model | 4137–4431 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4139–4157 |
-| 11.2 | ↳ Secret and personal-data handling | 4158–4176 |
-| 11.3 | ↳ File and mutation safety | 4177–4218 |
-| 11.4 | ↳ Browser-extension trust boundary | 4219–4431 |
-| 12 | Privacy, lifecycle, and retention | 4432–4587 |
-| 12.1 | ↳ Data stored locally | 4434–4493 |
-| 12.2 | ↳ Data sent to third parties | 4494–4556 |
-| 12.3 | ↳ User-controlled deletion | 4557–4587 |
-| 13 | Failure behavior and current limitations | 4588–4782 |
-| 13.1 | ↳ Error isolation and reporting | 4590–4617 |
-| 13.2 | ↳ Confirmed limitations | 4618–4782 |
-| 14 | Verification, CI, and release | 4783–5039 |
-| 14.1 | ↳ Offline and live test suites | 4785–4879 |
-| 14.2 | ↳ Continuous integration and publishing | 4880–5022 |
-| 14.3 | ↳ Specification-map verification | 5023–5039 |
-| 15 | References | 5040–5090 |
-| 15.1 | ↳ Primary implementation evidence | 5042–5072 |
-| 15.2 | ↳ User and historical documentation | 5073–5090 |
+| 10.3 | ↳ Browsers and clipboard | 3345–3987 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3988–4093 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 4094–4138 |
+| 11 | Security requirements and threat model | 4139–4433 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4141–4159 |
+| 11.2 | ↳ Secret and personal-data handling | 4160–4178 |
+| 11.3 | ↳ File and mutation safety | 4179–4220 |
+| 11.4 | ↳ Browser-extension trust boundary | 4221–4433 |
+| 12 | Privacy, lifecycle, and retention | 4434–4589 |
+| 12.1 | ↳ Data stored locally | 4436–4495 |
+| 12.2 | ↳ Data sent to third parties | 4496–4558 |
+| 12.3 | ↳ User-controlled deletion | 4559–4589 |
+| 13 | Failure behavior and current limitations | 4590–4784 |
+| 13.1 | ↳ Error isolation and reporting | 4592–4619 |
+| 13.2 | ↳ Confirmed limitations | 4620–4784 |
+| 14 | Verification, CI, and release | 4785–5041 |
+| 14.1 | ↳ Offline and live test suites | 4787–4881 |
+| 14.2 | ↳ Continuous integration and publishing | 4882–5024 |
+| 14.3 | ↳ Specification-map verification | 5025–5041 |
+| 15 | References | 5042–5092 |
+| 15.1 | ↳ Primary implementation evidence | 5044–5074 |
+| 15.2 | ↳ User and historical documentation | 5075–5092 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -3932,8 +3932,10 @@ below). Notices take their words from the extension's `_locales/` in the browser
 missing message, and the Polish texts are quoted here. The playlist title is filled in once and shown as plain text.
 The notice joins SoundCloud's own notification column, where its gritter notices (an add's among them) appear 60 px
 from the top and 30 px from the right edge, 300 px wide. It sits below any native notice that is showing and follows
-them as they come and go, stays inside a short or narrow window, holds while hovered or focused, closes with Escape
-and otherwise leaves after 8 s.
+them as they come and go and stays inside a short or narrow window. While the pointer is over it, a press is on it or
+the focus is in it, it keeps its place (still inside the window) and its time stands still, so `Zmień` stays under the
+pointer when native notices expire or arrive. Escape closes it, and otherwise it leaves after 8 s. That lifetime is a CSS
+animation paused by the same states, so the notice also disappears in a tab whose script the browser has stopped.
 
 `Zmień` writes nothing and only opens the track's panel again. In the new layout the page is the one track, so the
 control is the current page frame's one "+", found again each time because a reloaded frame leaves the old button

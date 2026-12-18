@@ -704,3 +704,125 @@ def test_notice_speaks_the_browsers_language_on_a_narrow_screen(stream, ui):
     press_change(page)
     page.wait(PANEL, 3)
     assert page.js("host.current") == "b" and settle(page, .3) == ADDED
+
+
+# Audit W26 (audit/clients/RAPORT.md, P2). Zmień stays where the pointer, a press or the focus found it, even as
+# SoundCloud's own notices expire or grow above it, and its time stands still meanwhile.
+TOP = "(document.querySelector('.djd-notice')?.getBoundingClientRect().top ?? null)"
+BUTTON_CENTRE = """(() => { const r = document.querySelector('.djd-notice button').getBoundingClientRect();
+  return [r.left + r.width / 2, r.top + r.height / 2]; })()"""
+
+
+def key(page, name, code, vk, text=None, modifiers=0, up=True):
+    """A real key press through the browser's input pipeline, as the person's keyboard sends it."""
+    page.browser.command("Input.dispatchKeyEvent", page.session, type="keyDown", key=name, code=code,
+                         windowsVirtualKeyCode=vk, modifiers=modifiers, **({"text": text} if text else {}))
+    if up:
+        page.browser.command("Input.dispatchKeyEvent", page.session, type="keyUp", key=name, code=code,
+                             windowsVirtualKeyCode=vk, modifiers=modifiers)
+
+
+def tab(page, shift=False):
+    key(page, "Tab", "Tab", 9, modifiers=8 if shift else 0)
+
+
+@pytest.mark.parametrize("width", [1280, 340])
+@pytest.mark.parametrize("hold", ["hover", "press", "focus"])
+def test_zmien_stays_put_while_pointed_at_pressed_or_focused(stream, width, hold):
+    """SoundCloud's own notice above ours expires while the person aims at Zmień. Ours stays where it is, inside the
+    window, and joins the column again once let go."""
+    page, _ = stream
+    page.browser.command("Emulation.setDeviceMetricsOverride", page.session, width=width, height=640,
+                         deviceScaleFactor=1, mobile=False)
+    page.js("host.toastMs = 1500; true")
+    quick_add_b(page)
+    page.wait("!!document.getElementById('gritter-notice-wrapper')")
+    time.sleep(.4)
+    top = page.js(TOP)
+    assert top > 100  # below SoundCloud's notice
+    x, y = page.js(BUTTON_CENTRE)
+    if hold == "focus":
+        page.js("document.querySelector('.djd-notice button').focus(); true")
+    else:
+        page.mouse("mouseMoved", x, y, 0)
+        if hold == "press":
+            page.mouse("mousePressed", x, y)
+    page.wait("!document.getElementById('gritter-notice-wrapper')", 4)
+    time.sleep(.5)
+    assert page.js(TOP) == top and page.js(f"document.elementFromPoint({x}, {y})?.closest('.djd-notice button') !== null")
+    box = page.js("(() => { const r = document.querySelector('.djd-notice').getBoundingClientRect();"
+                  " return r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; })()")
+    assert box
+    if hold == "press":  # the press ends on Zmień: that is its click, and the panel opens
+        page.mouse("mouseReleased", x, y, 0)
+        page.wait(PANEL, 3)
+        assert settle(page, .3) == ADDED and page.js("host.current") == "b"
+        return
+    if hold == "focus":
+        page.js("document.querySelector('.djd-notice button').blur(); true")
+    else:
+        page.mouse("mouseMoved", 5, 600, 0)
+    page.wait(f"Math.abs({TOP} - 60) <= 1", 2)  # let go, it moves up into the column again
+
+
+
+def test_zmien_stays_put_while_the_native_column_grows(stream):
+    """A second native notice arrives under a hovering pointer: ours does not move away from it."""
+    page, _ = stream
+    page.js("host.toastMs = 3000; true")
+    quick_add_b(page)
+    page.wait("!!document.getElementById('gritter-notice-wrapper')")
+    time.sleep(.4)
+    top = page.js(TOP)
+    x, y = page.js(BUTTON_CENTRE)
+    page.mouse("mouseMoved", x, y, 0)
+    page.js("host.toast('another native notice'); true")
+    time.sleep(.5)
+    assert page.js(TOP) == top and page.js(f"document.elementFromPoint({x}, {y})?.closest('.djd-notice button') !== null")
+    page.mouse("mouseMoved", 5, 600, 0)
+    page.wait(f"({TOP}) >= document.getElementById('gritter-notice-wrapper').getBoundingClientRect().bottom - 0.5", 2)
+
+
+def test_a_held_notice_outlives_its_8_s_and_leaves_once_let_go(stream):
+    page, _ = stream
+    quick_add_b(page)
+    x, y = page.js(BUTTON_CENTRE)
+    page.mouse("mouseMoved", x, y, 0)
+    time.sleep(9)
+    assert page.js(NOTICE) == "Dodano do „Pierwsza”"
+    page.mouse("mouseMoved", 5, 600, 0)
+    page.wait(f"{NOTICE} === null", 9.5)
+
+
+@pytest.mark.parametrize("width", [1280, 340])
+@pytest.mark.parametrize("press", ["mouse", "enter", "escape"])
+def test_zmien_answers_mouse_enter_and_escape_after_the_column_moved(stream, width, press):
+    page, _ = stream
+    page.browser.command("Emulation.setDeviceMetricsOverride", page.session, width=width, height=640,
+                         deviceScaleFactor=1, mobile=False)
+    page.js("host.toastMs = 1500; true")
+    quick_add_b(page)
+    page.wait("!!document.getElementById('gritter-notice-wrapper')")
+    time.sleep(.4)  # the notice has settled below SoundCloud's own one
+    if press == "mouse":
+        x, y = page.js(BUTTON_CENTRE)
+        page.mouse("mouseMoved", x, y, 0)
+        page.wait("!document.getElementById('gritter-notice-wrapper')", 4)
+        time.sleep(.3)
+        page.mouse("mousePressed", x, y)
+        page.mouse("mouseReleased", x, y, 0)
+    else:
+        page.js("document.querySelector('.djd-notice button').focus(); true")
+        page.wait("!document.getElementById('gritter-notice-wrapper')", 4)
+        time.sleep(.3)
+        if press == "enter":
+            key(page, "Enter", "Enter", 13, text="\r")
+        else:
+            key(page, "Escape", "Escape", 27)
+            assert page.js(NOTICE) is None and settle(page, .5) == ADDED and not page.js(PANEL)
+            return
+    page.wait(PANEL, 3)
+    assert settle(page, .3) == ADDED and page.js("host.current") == "b"
+    click(page, row("Druga"))
+    assert settle(page, 1) == ADDED + MOVED and page.js(NOTICE) == "Przeniesiono do „Druga”"
+

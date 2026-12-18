@@ -390,11 +390,18 @@ if (globalThis.document && window.top === window) {
   }
   // SoundCloud shows its own notices, an add's among them, in a gritter column at the top right. Its shipped CSS
   // of 2026-12-18 fixes that column 60 px from the top and 30 px from the right, 300 px wide with 10 px gaps. Ours
-  // joins it below theirs and follows them as they come and go, on screen in a short or narrow window. Hover or
-  // focus holds it and Escape closes it.
+  // joins it below theirs and follows them as they come and go, on screen in a short or narrow window. While the
+  // pointer is over it, a press is on it or the focus is in it, it stays where it is (inside the window) and its time
+  // stands still. Escape closes it. Its 8 s run out in CSS, so a notice outlives no script that cannot remove it.
+  const NOTE = Object.assign(document.createElement("style"), { textContent:
+    ".djd-notice{animation:djd-notice 8s linear forwards}" +
+    ".djd-notice:hover,.djd-notice:focus-within,.djd-notice:active{animation-play-state:paused}" +
+    "@keyframes djd-notice{to{visibility:hidden}}" });
   function notice(text, change) {
-    note?.remove();
-    const shown = note = document.createElement("div");
+    note?.();
+    if (!text) return;
+    if (!NOTE.isConnected) document.head.append(NOTE);
+    const shown = document.createElement("div");
     shown.className = "djd-notice";
     shown.setAttribute("role", "status");
     shown.style.cssText = "position:fixed;top:60px;right:30px;z-index:2147483647;box-sizing:border-box;width:300px;" +
@@ -410,28 +417,29 @@ if (globalThis.document && window.top === window) {
         "border:1px solid rgba(var(--primary-rgb,18,18,18),.3);border-radius:4px;padding:2px 10px";
       button.addEventListener("click", (e) => {
         if (!e.isTrusted) return;
-        shown.remove();
+        close();
         change();
       });
       shown.append(button);
     }
-    shown.addEventListener("keydown", (e) => e.key === "Escape" && shown.remove());
+    shown.addEventListener("keydown", (e) => e.key === "Escape" && close());
+    shown.addEventListener("animationend", (e) => e.animationName === "djd-notice" && close());
     const place = () => {
       const native = document.getElementById("gritter-notice-wrapper")?.getBoundingClientRect();
-      shown.style.top = `${Math.min(Math.max(60, native?.height ? native.bottom : 0), innerHeight - shown.offsetHeight - 8)}px`;
+      const top = shown.matches(":hover, :focus-within, :active") ? parseFloat(shown.style.top) :
+        Math.max(60, native?.height ? native.bottom : 0);
+      shown.style.top = `${Math.min(top, innerHeight - shown.offsetHeight - 8)}px`;
     };
-    place();
+    const timer = setInterval(() => (shown.isConnected ? place() : close()), 100);
+    function close() {
+      clearInterval(timer);
+      shown.remove();
+      if (note === close) note = null;
+    }
+    note = close;
     document.body.append(shown);
+    place();
     shown.style.transition = "top .2s ease-out";
-    let left = 8000;
-    const timer = setInterval(() => {
-      place();
-      if (!shown.matches(":hover, :focus-within")) left -= 100;
-      if (left <= 0 || !shown.isConnected) {
-        clearInterval(timer);
-        shown.remove();
-      }
-    }, 100);
   }
   // The control that opens the track's panel again, or null. It is checked again before every click, under the same
   // account and page URL as the add. In the new layout the page is that one track, so it is the current frame's one
