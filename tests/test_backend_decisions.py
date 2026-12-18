@@ -421,3 +421,32 @@ def test_decisions_and_queue_reject_a_replacement_at_the_same_url(worker, monkey
     assert state.get('1', 'soundcloud:43') == GOT
     assert state.local_file('1') == 'pinned.wav' and state.is_manual('1')
     assert not worker.undo
+
+
+def test_refresh_during_load_cannot_replace_the_new_playlist(worker, monkeypatch):
+    record = CrateRecord('B', 'Next', [Track('Two', '', id=2)])
+    worker.services.state.db.save_crate(record.to_json())
+
+    async def interleave():
+        entered, release = asyncio.Event(), asyncio.Event()
+        overlay = worker.overlay_stores
+
+        async def hold(tracks):
+            if tracks[0].id == 2:
+                entered.set()
+                await release.wait()
+            else:
+                release.set()
+                await load
+            return await overlay(tracks)
+
+        monkeypatch.setattr(worker, 'overlay_stores', hold)
+        load = asyncio.create_task(worker.action_load({'source': 'B'}))
+        await entered.wait()
+        await worker.refresh_rows()
+        await load
+
+    run(worker, interleave())
+    assert worker.record.source == 'B'
+    assert [row.track.key for row in worker.rows] == ['2']
+    assert worker.events[-1][0] == 'view'

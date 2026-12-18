@@ -658,11 +658,13 @@ class Backend(ProviderImports, StoreSearch):
                     youtubeApi=t.youtube_api, openable=openable, search=row.haystack)
 
     async def refresh_rows(self):
+        original = self.rows
+        self.row_refresh = ticket = object()
         generation = self.generation
         source = self.store_source()
         revision = self.services.state.db.store_revision(source)
-        rows = await self.reloaded(self.rows, self.record)
-        if generation == self.generation:
+        rows = await self.reloaded(original, self.record)
+        if generation == self.generation and self.rows is original and ticket is self.row_refresh:
             if self.store_context and (revision != self.store_context[2] or any(
                 (a.track.key, a.track.title, a.track.artist, a.track.version, a.track.duration, a.track.isrc)
                 != (b.track.key, b.track.title, b.track.artist, b.track.version, b.track.duration, b.track.isrc)

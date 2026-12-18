@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-18 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->5027<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->5030<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -69,52 +69,52 @@ text is never promoted into the map.
 | 5.1 | ↳ Entry, orchestration, and models | 2111–2126 |
 | 5.2 | ↳ Network and external-system adapters | 2127–2166 |
 | 5.3 | ↳ Persistence, local media, and UI | 2167–2215 |
-| 6 | Runtime architecture and environments | 2216–2459 |
+| 6 | Runtime architecture and environments | 2216–2462 |
 | 6.1 | ↳ Runtime and dependencies | 2218–2246 |
-| 6.2 | ↳ Concurrency and lifecycle | 2247–2406 |
-| 6.3 | ↳ Local paths and environment variables | 2407–2459 |
-| 7 | Data model and persistence | 2460–2690 |
-| 7.1 | ↳ Domain objects and identity | 2462–2499 |
-| 7.2 | ↳ SQLite schema and invariants | 2500–2586 |
-| 7.3 | ↳ Crate persistence and deletion | 2587–2619 |
-| 7.4 | ↳ Configuration and credential stores | 2620–2690 |
-| 8 | Public interfaces and contracts | 2691–2859 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2693–2758 |
-| 8.2 | ↳ JSON and CSV summary input | 2759–2844 |
-| 8.3 | ↳ URL-opening contract | 2845–2859 |
-| 9 | Authentication and authorization | 2860–2953 |
-| 9.1 | ↳ SoundCloud authentication | 2862–2905 |
-| 9.2 | ↳ Gate action consent | 2906–2936 |
-| 9.3 | ↳ YouTube desktop authorization | 2937–2953 |
-| 10 | External integrations | 2954–4087 |
-| 10.1 | ↳ SoundCloud API and media | 2956–3079 |
-| 10.2 | ↳ Link hubs and download gates | 3080–3298 |
-| 10.2 · block | ↳ ↳ Hypeddit | 3094–3213 |
-| 10.2 · block | ↳ ↳ ToneDen | 3215–3279 |
-| 10.2 · block | ↳ ↳ Other resolvers | 3281–3290 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 3292–3298 |
-| 10.3 | ↳ Browsers and clipboard | 3299–3936 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3937–4042 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 4043–4087 |
-| 11 | Security requirements and threat model | 4088–4368 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4090–4108 |
-| 11.2 | ↳ Secret and personal-data handling | 4109–4127 |
-| 11.3 | ↳ File and mutation safety | 4128–4155 |
-| 11.4 | ↳ Browser-extension trust boundary | 4156–4368 |
-| 12 | Privacy, lifecycle, and retention | 4369–4524 |
-| 12.1 | ↳ Data stored locally | 4371–4430 |
-| 12.2 | ↳ Data sent to third parties | 4431–4493 |
-| 12.3 | ↳ User-controlled deletion | 4494–4524 |
-| 13 | Failure behavior and current limitations | 4525–4719 |
-| 13.1 | ↳ Error isolation and reporting | 4527–4554 |
-| 13.2 | ↳ Confirmed limitations | 4555–4719 |
-| 14 | Verification, CI, and release | 4720–4976 |
-| 14.1 | ↳ Offline and live test suites | 4722–4816 |
-| 14.2 | ↳ Continuous integration and publishing | 4817–4959 |
-| 14.3 | ↳ Specification-map verification | 4960–4976 |
-| 15 | References | 4977–5027 |
-| 15.1 | ↳ Primary implementation evidence | 4979–5009 |
-| 15.2 | ↳ User and historical documentation | 5010–5027 |
+| 6.2 | ↳ Concurrency and lifecycle | 2247–2409 |
+| 6.3 | ↳ Local paths and environment variables | 2410–2462 |
+| 7 | Data model and persistence | 2463–2693 |
+| 7.1 | ↳ Domain objects and identity | 2465–2502 |
+| 7.2 | ↳ SQLite schema and invariants | 2503–2589 |
+| 7.3 | ↳ Crate persistence and deletion | 2590–2622 |
+| 7.4 | ↳ Configuration and credential stores | 2623–2693 |
+| 8 | Public interfaces and contracts | 2694–2862 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2696–2761 |
+| 8.2 | ↳ JSON and CSV summary input | 2762–2847 |
+| 8.3 | ↳ URL-opening contract | 2848–2862 |
+| 9 | Authentication and authorization | 2863–2956 |
+| 9.1 | ↳ SoundCloud authentication | 2865–2908 |
+| 9.2 | ↳ Gate action consent | 2909–2939 |
+| 9.3 | ↳ YouTube desktop authorization | 2940–2956 |
+| 10 | External integrations | 2957–4090 |
+| 10.1 | ↳ SoundCloud API and media | 2959–3082 |
+| 10.2 | ↳ Link hubs and download gates | 3083–3301 |
+| 10.2 · block | ↳ ↳ Hypeddit | 3097–3216 |
+| 10.2 · block | ↳ ↳ ToneDen | 3218–3282 |
+| 10.2 · block | ↳ ↳ Other resolvers | 3284–3293 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 3295–3301 |
+| 10.3 | ↳ Browsers and clipboard | 3302–3939 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3940–4045 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 4046–4090 |
+| 11 | Security requirements and threat model | 4091–4371 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4093–4111 |
+| 11.2 | ↳ Secret and personal-data handling | 4112–4130 |
+| 11.3 | ↳ File and mutation safety | 4131–4158 |
+| 11.4 | ↳ Browser-extension trust boundary | 4159–4371 |
+| 12 | Privacy, lifecycle, and retention | 4372–4527 |
+| 12.1 | ↳ Data stored locally | 4374–4433 |
+| 12.2 | ↳ Data sent to third parties | 4434–4496 |
+| 12.3 | ↳ User-controlled deletion | 4497–4527 |
+| 13 | Failure behavior and current limitations | 4528–4722 |
+| 13.1 | ↳ Error isolation and reporting | 4530–4557 |
+| 13.2 | ↳ Confirmed limitations | 4558–4722 |
+| 14 | Verification, CI, and release | 4723–4979 |
+| 14.1 | ↳ Offline and live test suites | 4725–4819 |
+| 14.2 | ↳ Continuous integration and publishing | 4820–4962 |
+| 14.3 | ↳ Specification-map verification | 4963–4979 |
+| 15 | References | 4980–5030 |
+| 15.1 | ↳ Primary implementation evidence | 4982–5012 |
+| 15.2 | ↳ User and historical documentation | 5013–5030 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -2261,6 +2261,9 @@ their original sequence, including repeated-key undo and cursor advance. A
 queued mark captures the playlist view generation before waiting and is dropped
 if that view changes. Sidebar loads have a separate request generation so a
 slower previous selection cannot replace the latest selected playlist.
+A row refresh can finish only against its original row list and while it is
+the newest refresh request. A scan finishing during a playlist load cannot
+replace the newly published rows with data from the previous view.
 
 The desktop's mount metadata refresh runs independently of playlist startup.
 Linux mount-table events, macOS changes in `/Volumes`, Windows device-change
