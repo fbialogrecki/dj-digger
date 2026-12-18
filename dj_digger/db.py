@@ -1031,14 +1031,13 @@ class Database:
             return bool(changed)
 
     @owned
-    def rename_media(self, media_id, old_path, new_path, old_signature, new_signature):
-        """The same file under a new name: its analysis, waveform and links follow it."""
+    def rename_media(self, media_id, old_path, new_path, old_signature, *, move_on_disk):
+        """Reserve the destination and stage all path changes before moving the file."""
         with self.connection(write=True) as conn:
-            if not conn.execute('UPDATE media_files SET path=?,signature=? WHERE id=? AND path=?',
-                                (new_path, new_signature, media_id, old_path)).rowcount:
+            self._check_move_target(conn, media_id, new_path)
+            if not conn.execute('UPDATE media_files SET path=? WHERE id=? AND path=? AND signature=?',
+                                (new_path, media_id, old_path, old_signature)).rowcount:
                 raise ValueError('Media identity changed before rename commit')
-            conn.execute('UPDATE media_analysis SET signature=? WHERE media_id=? AND signature=?', (new_signature, media_id, old_signature))
-            conn.execute('UPDATE waveforms SET signature=? WHERE key=? AND signature=?', (new_signature, 'local:' + media_id, old_signature))
             conn.execute('UPDATE track_local_files SET path=? WHERE path=?', (new_path, old_path))
             conn.execute('DELETE FROM local_files WHERE path=?', (old_path,))
             for row in conn.execute("SELECT source,record_json FROM crates WHERE instr(record_json,?) > 0", (json.dumps(old_path, ensure_ascii=False)[1:-1],)).fetchall():
@@ -1047,6 +1046,10 @@ class Database:
                     if track.get('local_path') == old_path:
                         track['local_path'] = new_path
                 self.save_crate(raw)
+            # A rename may change ctime. Refresh the file, its analysis and waveform together.
+            observed = move_on_disk()
+            if not self.relocate_media(media_id, new_path, new_path, old_signature, observed):
+                raise ValueError('Media identity changed before rename commit')
             return True
 
     @owned

@@ -274,10 +274,10 @@ class TrackState:
                         previews[match.key] = match.path, self._revisions.get(match.key, 0)
             return paths
 
-    def commit_file_move(self, move, media_id, old_path, new_path, old_signature, new_signature):
+    def commit_file_move(self, old_path, new_path, commit):
         """Serialize the repository commit and mirror update with decisions and scan results."""
         with self._lock:
-            if move(media_id, old_path, new_path, old_signature, new_signature):
+            if commit():
                 for key, path in (self._files or {}).items():
                     if path == old_path:
                         self._files[key] = new_path

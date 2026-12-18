@@ -4,6 +4,7 @@ import json
 import os
 import re
 import sys
+from functools import partial
 from pathlib import Path
 
 from ..config import DEFAULT_BPM_RANGE, AppConfig, valid_bpm_range
@@ -123,17 +124,46 @@ def media_tracks(db, media_ids) -> dict[str, Track]:
     return {media_id: media_track(db, record) for media_id, record in db.media_many(media_ids).items()}
 
 
+def _rename_file(old: Path, new: Path, expected: str) -> str:
+    # Runs on the SQLite thread while the caller owns the playback and decision locks.
+    if old.is_symlink() or old.resolve(strict=True) != old or signature(old) != expected:
+        raise MediaError('File changed since selection; select it again')
+    try:
+        if new.exists():
+            # Only a spelling change of the same directory entry may use rename.
+            if (old.name.casefold() != new.name.casefold() or new.is_symlink()
+                    or old.stat().st_nlink != 1 or not old.samefile(new)):
+                raise MediaError('A file with this name already exists')
+            os.rename(old, new)
+        else:
+            try:
+                os.link(old, new)
+            except OSError:
+                install_new(old, new)
+            else:
+                if (old.is_symlink() or new.is_symlink() or not old.samefile(new)
+                        or json.loads(signature(old))[:4] != json.loads(expected)[:4]):
+                    raise MediaError('File changed since selection; select it again')
+                os.unlink(old)
+    except FileExistsError:
+        raise MediaError('A file with this name already exists') from None
+    observed = signature(new)
+    if new.is_symlink() or json.loads(observed)[:4] != json.loads(expected)[:4]:
+        raise MediaError('File changed since selection; select it again')
+    return observed
+
+
 class LocalLibrary:
     def __init__(self, db, *, state=None):
         self.db = db
         self.state = state
 
-    def _move(self, move, record, new_path, new_signature):
-        args = record['id'], record['path'], str(new_path), record['signature'], new_signature
+    def _move(self, move, record, new_path, **kwargs):
+        commit = partial(move, record['id'], record['path'], str(new_path), record['signature'], **kwargs)
         if self.state is None:
-            move(*args)
+            commit()
         else:
-            self.state.commit_file_move(move, *args)
+            self.state.commit_file_move(record['path'], str(new_path), commit)
 
     def delete(self, media_id, path: Path, expected: str):
         self.delete_many([(media_id, path, expected)])
@@ -190,26 +220,8 @@ class LocalLibrary:
             new = old.with_name(name + old.suffix)
             if new.name == old.name:
                 return old
-            # An offline entry still owns its path and manual corrections.
-            if self.db.media_many([str(new)], by_path=True):
-                raise MediaError('A file with this name already exists')
-            try:
-                if new.exists():
-                    # Only a spelling change of the same directory entry may use rename.
-                    if (old.name.casefold() != new.name.casefold() or new.is_symlink()
-                            or old.stat().st_nlink != 1 or not old.samefile(new)):
-                        raise MediaError('A file with this name already exists')
-                    os.rename(old, new)
-                else:
-                    try:
-                        os.link(old, new)
-                    except OSError:
-                        install_new(old, new)
-                    else:
-                        os.unlink(old)
-            except FileExistsError:
-                raise MediaError('A file with this name already exists') from None
-            self._move(self.db.rename_media, record, new, signature(new))
+            move = partial(_rename_file, old, new, record['signature'])
+            self._move(self.db.rename_media, record, new, move_on_disk=move)
         return new
 
     def _deletable(self, media_id, path: Path, expected: str) -> Path:
@@ -236,7 +248,7 @@ class LocalLibrary:
             if (existing['path'] != str(path) and json.loads(existing['signature'])[:4] == json.loads(current_signature)[:4]):
                 from ..scanner import confirmed_missing
                 if confirmed_missing(Path(existing['path']), self.db):
-                    self._move(self.db.relocate_media, existing, path, current_signature)
+                    self._move(self.db.relocate_media, existing, path, new_signature=current_signature)
         record = self.db.register_media(str(path), current_signature)
         if inspect and record['metadata_json'] == '{}':
             metadata = probe(path, cancel)
