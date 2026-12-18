@@ -1575,3 +1575,24 @@ def test_local_header_work_does_not_multiply_members_by_removed_keys(db, tmp_pat
 
     # Count VM work, not wall time. A fourfold input permits ample margin for sorting.
     assert steps(256) < 8 * steps(64)
+
+
+def test_hydrating_a_media_track_decodes_metadata_once(db, tmp_path, monkeypatch):
+    import json
+
+    record = db.register_media(str(tmp_path / 'song.wav'), '[1,2]')
+    metadata = {'tags': {'artist': 'Artist', 'bpm': '128', 'genre': 'House'}}
+    assert db.update_media_metadata(record['id'], record['signature'], metadata)
+    row = db.media_many([record['id']])[record['id']]
+    loads = json.loads
+    decoded = []
+
+    def observe(data):
+        if data == row['metadata_json']:
+            decoded.append(data)
+        return loads(data)
+
+    monkeypatch.setattr(json, 'loads', observe)
+    track = media_track(db, row)
+    assert (track.artist, track.bpm, track.genre) == ('Artist', 128, 'House')
+    assert len(decoded) == 1

@@ -45,7 +45,7 @@ def resolved_bpm(track: Track, config: AppConfig | None) -> float | None:
 
 def media_analysis_values(db, record: dict) -> dict:
     """Resolve each displayed value with its source; presentation only, never serialized."""
-    return _media_values(db, record)[0]
+    return _media_values(db, record, json.loads(record['metadata_json']))[0]
 
 
 def _positive_bpm(value, *, tag=False):
@@ -57,9 +57,8 @@ def _positive_bpm(value, *, tag=False):
     return value if type(value) in (int, float) and 0 < value <= sys.float_info.max else None
 
 
-def _media_values(db, record: dict):
+def _media_values(db, record: dict, metadata: dict):
     """The resolved BPM and key with their sources, and the artist: set by hand, else tagged."""
-    metadata = json.loads(record['metadata_json'])
     if 'analysis_signature' in record:
         values, analysis_signature = record, record['analysis_signature']
     else:
@@ -93,7 +92,7 @@ def filename_artist(stem: str) -> str:
 def media_track(db, record: dict) -> Track:
     # The name is the file's own name on disk, so renaming it in the table renames the file.
     metadata = json.loads(record['metadata_json'])
-    resolved, artist = _media_values(db, record)
+    resolved, artist = _media_values(db, record, metadata)
     stem = Path(record['path']).stem
     # Tag names as FFprobe reports them, lower-cased: ID3 TPUB is "publisher", Vorbis has LABEL or ORGANIZATION.
     tags = metadata.get('tags', {})
