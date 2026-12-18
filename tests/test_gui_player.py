@@ -567,7 +567,7 @@ def test_the_light_shows_each_kick_once_at_its_own_strength_at_any_frame_rate(wi
     soft, strengths = np.zeros(4 * RATE), [.25, .75, 1.25, 1.75, 2.25, 2.75]
     for hit, gain in zip(strengths, [.6, .3, .15] * 2):
         add(soft, hit, KICKS['plain'], gain)
-    for audio, hits in (sixteenths(kick='plain'), sixteenths(kick='driven'), (stereo(soft), strengths)):
+    for audio, hits in (*(sixteenths(KICKS[kick]) for kick in ('plain', 'driven', 'punch')), (stereo(soft), strengths)):
         times, levels, shown = frames_over(root, bridge, audio, phase=phase, jitter=jitter)
         at, flash = shown[:, 0], shown[:, 1]
         kicks = [k for k in hits if at[0] + .05 < k < at[-1] - .2]
