@@ -1219,14 +1219,13 @@ class Bridge(QObject):
         self._unshare[values['id']] = dict(accountId=values.get('accountId', ''), ids=[item['id'] for item in items],
                                            action='open' if opening else 'remove')
         # Titles and names are untrusted values, never templates; IDs stay the backend's strings.
-        options = [[item['id'], repost_name(item)] for item in items]
+        options = [[item['id'], repost_name(item), item.get('url', '')] for item in items]
         # Only rows the person picked start ticked; a new repost of unknown origin never does, in any mode.
         ticked = [item['id'] for item in items if item.get('origin') in ('selected', 'browser')]
         if opening:
             title, label, cancel = self.tr('Open tracks on SoundCloud?'), self.tr('Tracks to open'), self.tr('Not now')
             body = self.tr('DJ Digger could not check your reposts on SoundCloud, so it undoes none. It can open the ticked '
                            'tracks on SoundCloud in your browser, where you undo a repost yourself.')
-            counts = [self.tr('Open 1 track') if n == 1 else self.tr('Open %n tracks', '', n) for n in range(len(items) + 1)]
         else:
             title, cancel = self.tr('Undo reposts on SoundCloud?'), self.tr('Keep reposts')
             lines = [self.tr('SoundCloud account: {0}').format(values.get('username', ''))]
@@ -1244,16 +1243,24 @@ class Bridge(QObject):
                     lines.append(self.tr('1 repost from before the downloads is not listed and stays.') if existing == 1 else
                                  self.tr('%n reposts from before the downloads are not listed and stay.', '', existing))
             body = '\n\n'.join(lines)
-            counts = [self.tr('Undo 1 repost') if n == 1 else self.tr('Undo %n reposts', '', n) for n in range(len(items) + 1)]
-        # okCounts names OK after the number ticked and disables it at none.
-        self.question.emit(dict(id=values['id'], title=title, body=body, okCounts=counts, danger=not opening,
-                                fields=[dict(name='ids', label=label, kind='checks', value=ticked, hint='', options=options)],
-                                ok=counts[0], cancel=cancel, error='', info=False))
+        # countOk: the window asks reviewOk for OK's words as the ticks change and disables it at none.
+        self.question.emit(dict(id=values['id'], title=title, body=body, countOk=True, danger=not opening,
+                                fields=[dict(name='ids', label=label, kind='picks', value='', ticked=ticked, hint='', options=options)],
+                                ok='', cancel=cancel, error='', info=False))
+
+    @Slot(str, int, result=str)
+    def reviewOk(self, ident, count):
+        """OK's words for an open repost review with this many ticks."""
+        if (asked := self._unshare.get(ident)) is None:
+            return ''
+        if asked['action'] == 'open':
+            return self.tr('Open 1 track') if count == 1 else self.tr('Open %n tracks', '', count)
+        return self.tr('Undo 1 repost') if count == 1 else self.tr('Undo %n reposts', '', count)
 
     def _unshare_result(self, values):
         """How a repost review ended; tracks with an unconfirmed or no change are named in a dialog."""
         reason, items = values.get('reason', ''), values.get('items') or []
-        names = {item['id']: repost_name(item) for item in items}
+        rows = {item['id']: [item['id'], repost_name(item), item.get('url', '')] for item in items}
         removed, unknown, remaining = (list(values.get(name) or []) for name in ('removed', 'unknown', 'remaining'))
         texts = {
             '': (self.tr('SoundCloud confirms 1 repost undone.') if len(removed) == 1 else
@@ -1275,8 +1282,8 @@ class Bridge(QObject):
         text = texts.get(reason, texts['unavailable'])
         if unknown or remaining:
             def note(name, label, ids):
-                return dict(name=name, label=label.format(len(ids)), kind='note', value='\n'.join(names.get(i, i) for i in ids),
-                            hint='', options=[])
+                return dict(name=name, label=label.format(len(ids)), kind='tracks', value='', hint='',
+                            options=[rows.get(i, [i, i, '']) for i in ids])
             fields = [note(name, label, ids) for name, label, ids in (
                 ('removed', self.tr('Undone, confirmed by SoundCloud: {0}'), removed),
                 ('unknown', self.tr('Not confirmed, check these on SoundCloud: {0}'), unknown),
@@ -1704,7 +1711,8 @@ class Bridge(QObject):
             return
         if ident in self._unshare:
             asked = self._unshare.pop(ident)  # one answer; a second click or key finds nothing
-            chosen = {str(key) for key in values.get('ids', ())} if accepted else set()
+            ticks = values.get('ids') if accepted else None  # the window's map of ticked id -> true
+            chosen = {str(key) for key, on in ticks.items() if on is True} if isinstance(ticks, dict) else set()
             ids = [key for key in asked['ids'] if key in chosen]
             # Account and IDs are the review's own, never the dialog's; nothing ticked closes it unchanged.
             self.backend.answer(ident, dict(accountId=asked['accountId'], ids=ids, action=asked['action']) if ids else None)
