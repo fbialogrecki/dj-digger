@@ -4274,12 +4274,13 @@ GATE_REASONS = frozenset({
     'The browser did not confirm the gate step', 'the hidden browser could not open the gate',
     'the browser is asking where to save the download', 'the browser flagged the download as unsafe',
 })
-GATE_TEMPLATES = (  # in order: the longer sign-in reason first
-    (re.compile(r"(\S+|the provider) wants you to sign in or to allow (\w+); turn on SoundCloud approval in the "
+# The gate's own step comes before any step, which would also match it.
+GATE_TEMPLATES = (
+    (re.compile(r"(?P<where>\S+|the provider) wants you to sign in or to allow (\w+); turn on SoundCloud approval in the "
                 r"dj-digger browser extension's panel or options to let it allow \2 for you"),
      "{0} wants you to sign in or to allow {1}. Turn on SoundCloud approval in the dj-digger browser extension's "
      "panel or options so it can allow {1} for you"),
-    (re.compile(r'(\S+|the provider) wants you to sign in or to allow (\w+)'), '{0} wants you to sign in or to allow {1}'),
+    (re.compile(r'(?P<where>\S+|the provider) wants you to sign in or to allow (\w+)'), '{0} wants you to sign in or to allow {1}'),
     (re.compile(r'(\w+) did not confirm SoundCloud after its consent was approved or may have been'),
      '{0} did not confirm SoundCloud after its consent was approved or may have been'),
     (re.compile(r"the gate's (\w+) step is not one this program knows"), "the gate's {0} step is not one this program knows"),
@@ -4294,8 +4295,10 @@ def gate_reason(reason):
         return [reason]
     for pattern, template in GATE_TEMPLATES:
         if match := pattern.fullmatch(reason):
-            # The driver's own word for a provider without a host is translated too.
-            return [template, *([value] if value == 'the provider' else value for value in match.groups())]
+            values = list(match.groups())
+            if match.groupdict().get('where') == 'the provider':  # the driver's word for a page without a host
+                values[0] = [values[0]]
+            return [template, *values]
     return log_safe_text(reason)
 
 

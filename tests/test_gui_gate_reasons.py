@@ -76,6 +76,7 @@ def test_unknown_reasons_stay_as_they_came():
         assert line_text(['{0}: {1}', LABEL, gate_reason(reason)], tr) == tr('{0}: {1}').format(LABEL, reason)
     # A page's own step title is a value, never looked up.
     assert gate_reason("the gate's Follow {0} step did not clear") == ["the gate's {0} step did not clear", 'Follow {0}']
+    assert gate_reason("the gate's the provider step did not clear") == ["the gate's {0} step did not clear", 'the provider']
     # Unknown text is still shown, without a credential it may carry.
     leaky = gate_reason('see https://x.example/cb?access_token=SECRET123')
     assert leaky.startswith('see https://x.example/cb') and 'SECRET123' not in leaky
