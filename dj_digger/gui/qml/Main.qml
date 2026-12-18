@@ -37,8 +37,8 @@ ApplicationWindow {
     property color rowSelectionText: onColor(rowSelection)
     property color accent: dark ? waveNeonFoot : Qt.darker(waveRestFoot, 1.45)
     property color accent2: dark ? "#c02a4e" : "#8c1a36"
-    // Secondary text (the artist): 4.5:1 against the panel in both themes.
-    property color silver: highContrast ? "#e2e3e6" : dark ? "#c9ccd3" : "#666a73"
+    // Secondary text, the artist, holds 4.5:1 on every row surface in both themes, hover and playing tint included.
+    property color silver: highContrast ? "#e2e3e6" : dark ? "#c9ccd3" : "#5a5e67"
     property color success: dark ? "#6fd08c" : "#1c7a3c"
     property color warning: dark ? "#e3b85c" : "#8a5a00"
     property color danger: dark ? "#ff7088" : "#a3122f"

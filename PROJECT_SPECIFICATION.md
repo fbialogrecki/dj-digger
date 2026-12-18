@@ -1367,7 +1367,7 @@ colour) sit on the panel colour, and the loaded-track bar (half opacity while pa
 download fill and a focus ring or drop outline take that text colour. The store filter or Filters while on, menu,
 combo and Preferences rows use the pair's first resting colour faded into the panel (40 % dark, 30 % light) with white
 (dark) or near-black (light) text; clocks, BPM and
-counts use tabular digits. Secondary (silver) text keeps 4.5:1 against the panel (light `#666a73`), and disabled
+counts use tabular digits. Secondary (silver) text keeps 4.5:1 on every row surface, hover and the playing tint included (light `#5a5e67`), and disabled
 text and icons are clearly dimmer than muted text (dark `#5f626b`, light `#9a9da5`); a disabled menu entry that names
 why it is disabled shows that label in the muted colour instead. Keyboard focus shows as one 2 px ring in the accent
 colour inside whichever control Tab, an arrow move between folder roots or a shortcut focused (Qt `visualFocus`), never after a

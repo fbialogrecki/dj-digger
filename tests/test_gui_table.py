@@ -301,8 +301,8 @@ def test_qml_table_keyboard_drag_density_and_now_playing(app, tmp_path, monkeypa
         assert cell.findChild(QQuickItem, 'nowPlayingBar').property('color') == window.property('rowSelectionText')
         assert cell.findChild(QQuickItem, 'keyboardRow').property('edge') == window.property('rowSelectionText')
         assert not qml('table.itemAtIndex(desktop.model.index(1, 0))').findChild(QQuickItem, 'statusPill').isVisible()
-        # Status words hold 4.5:1 on every row surface, the playing track's tint included, and selected
-        # text on the accent, for every pair and theme.
+        # Status words and the artist hold 4.5:1 on every row surface, the playing track's tint included,
+        # and selected text on the accent, for every pair and theme.
         worst = qml('''(function() {
             let ratio = (a, b) => { let x = luminance(Qt.lighter(a, 1)), y = luminance(Qt.lighter(b, 1)); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05) }
             let tint = Array.prototype.find.call(table.itemAtIndex(desktop.model.index(0, 0)).children, item => item.objectName === "playingTint")
@@ -311,8 +311,9 @@ def test_qml_table_keyboard_drag_density_and_now_playing(app, tmp_path, monkeypa
             let worst = 99, pair = colorPair, theme = themeChoice
             for (let t of ["dark", "light", "contrast"]) for (let p of Object.keys(colorPairs)) {
                 themeChoice = t; colorPair = p
-                for (let s of ["new", "played", "opened", "got", "skip"]) for (let surface of [bg, panel, hoverSurface, tinted(bg), tinted(panel)])
-                    worst = Math.min(worst, ratio(statusColor(s), surface))
+                for (let text of ["new", "played", "opened", "got", "skip"].map(statusColor).concat([silver]))
+                    for (let surface of [bg, panel, hoverSurface, tinted(bg), tinted(panel)])
+                        worst = Math.min(worst, ratio(text, surface))
                 worst = Math.min(worst, ratio(rowSelectionText, rowSelection))
             }
             themeChoice = theme; colorPair = pair
