@@ -125,8 +125,16 @@ def media_tracks(db, media_ids) -> dict[str, Track]:
 
 
 class LocalLibrary:
-    def __init__(self, db):
+    def __init__(self, db, *, state=None):
         self.db = db
+        self.state = state
+
+    def _move(self, move, record, new_path, new_signature):
+        args = record['id'], record['path'], str(new_path), record['signature'], new_signature
+        if self.state is None:
+            move(*args)
+        else:
+            self.state.commit_file_move(move, *args)
 
     def delete(self, media_id, path: Path, expected: str):
         self.delete_many([(media_id, path, expected)])
@@ -198,7 +206,7 @@ class LocalLibrary:
                 os.rename(old, new)
             else:
                 os.unlink(old)
-            self.db.rename_media(record['id'], str(old), str(new), record['signature'], signature(new))
+            self._move(self.db.rename_media, record, new, signature(new))
         return new
 
     def _deletable(self, media_id, path: Path, expected: str) -> Path:
@@ -225,7 +233,7 @@ class LocalLibrary:
             if (existing['path'] != str(path) and json.loads(existing['signature'])[:4] == json.loads(current_signature)[:4]):
                 from ..scanner import confirmed_missing
                 if confirmed_missing(Path(existing['path']), self.db):
-                    self.db.relocate_media(existing['id'], existing['path'], str(path), existing['signature'], current_signature)
+                    self._move(self.db.relocate_media, existing, path, current_signature)
         record = self.db.register_media(str(path), current_signature)
         if inspect and record['metadata_json'] == '{}':
             metadata = probe(path, cancel)

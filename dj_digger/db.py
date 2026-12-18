@@ -1035,6 +1035,7 @@ class Database:
                     if track.get('local_path') == old_path:
                         track['local_path'] = new_path
                 self.save_crate(raw)
+            return True
 
     @owned
     def observe_root(self, path, device, inode):

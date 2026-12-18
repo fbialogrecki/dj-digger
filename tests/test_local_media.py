@@ -1453,3 +1453,38 @@ def test_cancel_partial_copy_keeps_neighbour(tmp_path, db, monkeypatch):
     folder, = Path(plan.folder).glob('.dj-digger-*')
     assert list(folder.iterdir()) == [folder / 'extra']
     assert (folder / 'extra').read_bytes() == b'other'
+
+
+@pytest.mark.parametrize('external', [False, True])
+def test_rename_keeps_live_file_decisions_and_rejects_stale_matches(tmp_path, external):
+    from dj_digger.models import GOT, PLAYED, SKIP
+    from dj_digger.state import FileMatch, TrackState
+
+    state = TrackState(tmp_path / 'state.db')
+    library = LocalLibrary(state.db, state=state)
+    old = tmp_path / 'song.wav'
+    old.write_bytes(b'fixture')
+    track = library.register(old)
+    state.set_many([('42', GOT)], 'A', files={'42': str(old)})
+    state.set_local_file('43', old)
+    state.set('42', SKIP, 'B')
+    before = {key: state.observe_file(key) for key in ('42', '43')}
+    if external:
+        new = old.rename(tmp_path / 'new.wav')
+        assert library.register(new).local_id == track.local_id
+    else:
+        new = library.rename(track, 'new')
+    for key, observed in before.items():
+        current = state.observe_file(key)
+        assert current.path == str(new) and current.revision > observed.revision
+        assert current.manual == observed.manual
+    state.apply_file_matches([FileMatch('43', str(old), True, False, before['43'].revision)])
+    changed = state.set('42', PLAYED, 'A')
+    assert state.get('42', 'A') == PLAYED
+    assert state.db.all_track_local_files() == {'42': str(new), '43': str(new)}
+    assert state.undo(changed)
+    state.db.close()
+    reopened = TrackState(tmp_path / 'state.db')
+    assert reopened.get('42', 'A') == GOT and reopened.get('42', 'B') == SKIP
+    assert reopened.is_manual('42') and not reopened.is_manual('43')
+    assert reopened.db.all_track_local_files() == {'42': str(new), '43': str(new)}
