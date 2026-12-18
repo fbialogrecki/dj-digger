@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-18 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->4987<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->4991<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -86,35 +86,35 @@ text is never promoted into the map.
 | 9.1 | ↳ SoundCloud authentication | 2861–2904 |
 | 9.2 | ↳ Gate action consent | 2905–2935 |
 | 9.3 | ↳ YouTube desktop authorization | 2936–2952 |
-| 10 | External integrations | 2953–4047 |
-| 10.1 | ↳ SoundCloud API and media | 2955–3074 |
-| 10.2 | ↳ Link hubs and download gates | 3075–3293 |
-| 10.2 · block | ↳ ↳ Hypeddit | 3089–3208 |
-| 10.2 · block | ↳ ↳ ToneDen | 3210–3274 |
-| 10.2 · block | ↳ ↳ Other resolvers | 3276–3285 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 3287–3293 |
-| 10.3 | ↳ Browsers and clipboard | 3294–3896 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3897–4002 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 4003–4047 |
-| 11 | Security requirements and threat model | 4048–4328 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4050–4068 |
-| 11.2 | ↳ Secret and personal-data handling | 4069–4087 |
-| 11.3 | ↳ File and mutation safety | 4088–4115 |
-| 11.4 | ↳ Browser-extension trust boundary | 4116–4328 |
-| 12 | Privacy, lifecycle, and retention | 4329–4484 |
-| 12.1 | ↳ Data stored locally | 4331–4390 |
-| 12.2 | ↳ Data sent to third parties | 4391–4453 |
-| 12.3 | ↳ User-controlled deletion | 4454–4484 |
-| 13 | Failure behavior and current limitations | 4485–4679 |
-| 13.1 | ↳ Error isolation and reporting | 4487–4514 |
-| 13.2 | ↳ Confirmed limitations | 4515–4679 |
-| 14 | Verification, CI, and release | 4680–4936 |
-| 14.1 | ↳ Offline and live test suites | 4682–4776 |
-| 14.2 | ↳ Continuous integration and publishing | 4777–4919 |
-| 14.3 | ↳ Specification-map verification | 4920–4936 |
-| 15 | References | 4937–4987 |
-| 15.1 | ↳ Primary implementation evidence | 4939–4969 |
-| 15.2 | ↳ User and historical documentation | 4970–4987 |
+| 10 | External integrations | 2953–4051 |
+| 10.1 | ↳ SoundCloud API and media | 2955–3078 |
+| 10.2 | ↳ Link hubs and download gates | 3079–3297 |
+| 10.2 · block | ↳ ↳ Hypeddit | 3093–3212 |
+| 10.2 · block | ↳ ↳ ToneDen | 3214–3278 |
+| 10.2 · block | ↳ ↳ Other resolvers | 3280–3289 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 3291–3297 |
+| 10.3 | ↳ Browsers and clipboard | 3298–3900 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3901–4006 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 4007–4051 |
+| 11 | Security requirements and threat model | 4052–4332 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4054–4072 |
+| 11.2 | ↳ Secret and personal-data handling | 4073–4091 |
+| 11.3 | ↳ File and mutation safety | 4092–4119 |
+| 11.4 | ↳ Browser-extension trust boundary | 4120–4332 |
+| 12 | Privacy, lifecycle, and retention | 4333–4488 |
+| 12.1 | ↳ Data stored locally | 4335–4394 |
+| 12.2 | ↳ Data sent to third parties | 4395–4457 |
+| 12.3 | ↳ User-controlled deletion | 4458–4488 |
+| 13 | Failure behavior and current limitations | 4489–4683 |
+| 13.1 | ↳ Error isolation and reporting | 4491–4518 |
+| 13.2 | ↳ Confirmed limitations | 4519–4683 |
+| 14 | Verification, CI, and release | 4684–4940 |
+| 14.1 | ↳ Offline and live test suites | 4686–4780 |
+| 14.2 | ↳ Continuous integration and publishing | 4781–4923 |
+| 14.3 | ↳ Specification-map verification | 4924–4940 |
+| 15 | References | 4941–4991 |
+| 15.1 | ↳ Primary implementation evidence | 4943–4973 |
+| 15.2 | ↳ User and historical documentation | 4974–4991 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -3046,7 +3046,11 @@ reposts opens in about one second offline. Ticks start on `selected` rows. They
 start on `browser` rows only when the fallback lists five tracks or fewer, and
 never on `unknown` rows in any mode.
 
-Removal takes two steps under the same question ID. “Undo reposts on
+Removal takes two steps under the same question ID.
+The bridge accepts a positive answer to the read-only confirmation only with an
+empty map. It ignores repeated selection payloads without reopening the
+confirmation, even after the half-second delay.
+“Undo reposts on
 SoundCloud?” names the account as “Signed in to SoundCloud as name (account ID
 n)”, explains the new reposts and any prior count, and in Always mode says that
 none is gate-confirmed. Its OK reads “Continue with N reposts” and is disabled at

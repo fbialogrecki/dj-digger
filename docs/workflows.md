@@ -12,7 +12,7 @@ During import, tracks appear in playlist order. The playlist is saved when colle
 - **YouTube and YouTube Music** also accept CSV. Only YouTube checks the optional Description or Video Description column for product links. The file import works offline without an account. A separate store search can send track details to shops.
 - **YouTube playlist links** on either site need a [configured desktop client](installation.md#playlist-import-requirements). Use `A` for a public or unlisted playlist of up to 5,000 entries. Review the [privacy notice](../PRIVACY.md#playlist-files-and-youtube-links) before choosing whether to grant read-only access in the browser. The session lasts up to an hour. Use **Library → Disconnect YouTube** to end it early. To see titles, channels and links again, reconnect and refresh the playlist. Your playlist link, custom names, decisions and file associations stay in the library. YouTube checks descriptions for product links, Music skips them. Store searches and summary exports are unavailable for these API tracks.
 
-These four services supply metadata only. Link your own file for playback. To update a CSV playlist, refresh it with a new file or select it under **Import into**. The update uses file order and preserves the name, decisions, linked files and local removals. **A new playlist** keeps imports separate. If the file matches a deleted list, review the marked positions and choose explicitly whether to recover its Skip marks. The default starts fresh.
+These four services supply metadata only. Link your own file for playback. To update a CSV playlist, refresh it with a new file or select it under **Import into**. The update uses file order and preserves the name, decisions, linked files and local removals. **A new playlist** keeps imports separate. If the file matches the last saved track list of a deleted CSV playlist, review the marked positions and choose explicitly whether to recover its Skip marks. The default starts fresh.
 
 ### Working with saved playlists
 
@@ -49,7 +49,7 @@ Use `F` to choose or change one file. **Detach file…** (`Shift+F`) leaves the 
 
 Check the source name in the extension panel. Previous, Play/Pause, Next and seeking work on a supported SoundCloud player even with the desktop closed. When both players are active the panel favors the desktop. **Preferences → Accounts → Mutual pause with SoundCloud in the browser** lets starting one pause the other. Neither resumes automatically.
 
-Focus the seek slider in the panel. Arrow keys move five seconds, Page Up and Page Down move 10% of the track, Home jumps to the start and End jumps to one second before the end.
+Focus the seek slider in the panel. Each arrow press moves five seconds. Page Up and Page Down move 10% of the track, Home jumps to the start and End jumps to one second before the end. If desktop playback switches tracks during a drag, release the slider and start a new drag to seek in the new track.
 
 **Next** advances without a Skip mark. **Skip track** marks the playing track in its original saved desktop playlist and advances when possible, even if another playlist is open. Undo restores the status and leaves the queue in place. The panel also shows job progress and offers cancellation while available.
 
@@ -71,7 +71,7 @@ Choose **Download** for a track with an artist-provided download or a supported 
 
 Hypeddit, GateRush and Droploud each have a supported download flow. ToneDen has been decommissioned, so its links fail at once with a message saying so. Some gates require a name or email. The desktop tells you who will receive it before retrying. Review **Allow social actions** in Settings. When enabled, an already-authorized gate app can follow, repost or save through the account signed into your browser. Turn it off to handle required social steps yourself.
 
-If the desktop reports **Gates need you**, open the waiting gates to handle a sign-in, provider approval or CAPTCHA, or skip them. The batch result lists failed items and lets you retry them. See the [browser setup guide](installation.md#connect-your-browser).
+If the desktop reports **Gates need you**, check each reason in the app’s language. Site names and messages from the page may stay in their original language. Open the waiting gates to handle a sign-in, provider approval or CAPTCHA, or skip them. The batch result lists failed items and lets you retry them. See the [browser setup guide](installation.md#connect-your-browser).
 
 ### SoundCloud sign-in
 
@@ -87,7 +87,7 @@ Login checks for a valid existing credential, then a readable Firefox session, t
 
 ### Undo SoundCloud reposts
 
-Sign in to SoundCloud in the desktop app. When the app is idle, select only SoundCloud tracks with public track links, then right-click the selection or open **More actions**. Choose **Undo reposts…**. DJ Digger needs a verified account and a complete list of your reposts. Check the account name, ID and links. Matching reposts start ticked. For one track, choose **Continue with 1 repost**, check the account and link again, then choose **Undo 1 repost**. To cancel, choose **Back** and then **Keep reposts**.
+Sign in to SoundCloud in the desktop app. When the app is idle, select only SoundCloud tracks with public track links, then right-click the selection or open **More actions**. Choose **Undo reposts…**. DJ Digger needs a verified account and a complete list of your reposts. Check the account name, ID and links. Matching reposts start ticked. For one track, choose **Continue with 1 repost**, check the account and link again, then confirm with a separate click or keypress on **Undo 1 repost**. Holding Enter through both steps leaves the repost in place. To cancel, choose **Back** and then **Keep reposts**.
 
 If **Open tracks on SoundCloud?** appears instead, the app can only open the ticked pages. Lists of five or fewer pages start with every page ticked. Longer lists start with no ticks. Choose **Not now** to leave them closed. If a removal result is uncertain, check SoundCloud before doing anything else. DJ Digger never retries it automatically.
 
@@ -105,7 +105,7 @@ The **Stores** column distinguishes Bandcamp, Beatport, Traxsource, Juno Downloa
 
 **Find in stores** uses the connected browser to look up selected tracks. Under **Preferences → Gates and carts**, choose **Ask each time** (default), **Always** or **Never** for searches after import. **Not now** declines an offer. Use **Resume** to continue an interrupted search.
 
-Open **Review…** or **Store results…** and compare artist, version, duration and ISRC. A strong match can be saved automatically. Use **This one** or **None of these** for uncertain matches, **Not this track** for an incorrect match and **Forget result** to remove a saved choice. Rejections and no matches last 30 days. **Search again** checks now. A blocked or incomplete page stays unverified. **Find in** opens a manual search. Saved choices stay separate from the artist’s links. Searching and reviewing leave carts untouched.
+Open **Review…** or **Store results…** and compare artist, version, duration and ISRC. A strong match can be saved automatically. If a name in the title matches the store artist but conflicts with the artist credited in your CSV, review the result even when the ISRC matches. Use **This one** or **None of these** for uncertain matches, **Not this track** for an incorrect match and **Forget result** to remove a saved choice. Rejections and no matches last 30 days. **Search again** checks now. A blocked or incomplete page stays unverified. **Find in** opens a manual search. Saved choices stay separate from the artist’s links. Searching and reviewing leave carts untouched.
 
 1. Select the tracks and choose **Add to store carts…** (`C`). The browser extension checks the product and version on Bandcamp or Beatport, then verifies each addition. A Bandcamp guest cart works. Beatport requires a signed-in browser and an exact track match.
 2. Read the result for each track. Album-only tracks, ambiguous matches and changed prices are reported. For an uncertain result, check the cart before using **Finish in browser**. Avoid repeating a possible addition. Checkout and payment take place in the browser under your control.
