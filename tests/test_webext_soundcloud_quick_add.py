@@ -754,7 +754,7 @@ def test_zmien_stays_put_while_pointed_at_pressed_or_focused(stream, width, hold
     box = page.js("(() => { const r = document.querySelector('.djd-notice').getBoundingClientRect();"
                   " return r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; })()")
     assert box
-    if hold == "press":  # the press ends on Zmień: that is its click, and the panel opens
+    if hold == "press":  # the press ends on Zmień, which makes it a click that opens the panel
         page.mouse("mouseReleased", x, y, 0)
         page.wait(PANEL, 3)
         assert settle(page, .3) == ADDED and page.js("host.current") == "b"
@@ -782,6 +782,24 @@ def test_zmien_stays_put_while_the_native_column_grows(stream):
     assert page.js(TOP) == top and page.js(f"document.elementFromPoint({x}, {y})?.closest('.djd-notice button') !== null")
     page.mouse("mouseMoved", 5, 600, 0)
     page.wait(f"({TOP}) >= document.getElementById('gritter-notice-wrapper').getBoundingClientRect().bottom - 0.5", 2)
+
+
+def test_a_press_while_zmien_slides_stops_it_under_the_pointer(stream):
+    """The column grows and our notice is on its way down when the press lands. The release still clicks Zmień."""
+    page, _ = stream
+    page.js("host.toastMs = 3000; true")
+    quick_add_b(page)
+    page.wait("!!document.getElementById('gritter-notice-wrapper')")
+    time.sleep(.4)
+    page.js("host.toast('another native notice'); true")
+    shown = "document.querySelector('.djd-notice')"
+    page.wait(f"{shown}.getBoundingClientRect().top < parseFloat({shown}.style.top) - 10", 2)
+    x, y = page.js(BUTTON_CENTRE)
+    page.mouse("mousePressed", x, y)
+    time.sleep(.4)
+    page.mouse("mouseReleased", x, y, 0)
+    page.wait(PANEL, 3)
+    assert settle(page, .3) == ADDED and page.js("host.current") == "b"
 
 
 def test_a_held_notice_outlives_its_8_s_and_leaves_once_let_go(stream):

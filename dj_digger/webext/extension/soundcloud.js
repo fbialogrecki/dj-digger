@@ -449,6 +449,10 @@ if (globalThis.document && window.top === window) {
         Math.max(60, native?.height ? native.bottom : 0);
       shown.style.top = `${Math.min(top, innerHeight - shown.offsetHeight - 8)}px`;
     };
+    // a press or focus that arrives while it slides stops it where it is
+    const stop = () => { shown.style.top = `${shown.getBoundingClientRect().top}px`; };
+    shown.addEventListener("pointerdown", stop);
+    shown.addEventListener("focusin", stop);
     const timer = setInterval(() => (shown.isConnected && alive() ? place() : close()), 100);
     function close() {
       clearInterval(timer);
