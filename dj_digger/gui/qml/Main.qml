@@ -4502,7 +4502,7 @@ ApplicationWindow {
                                 validator: fieldItem.modelData.kind === "number" ? numberValidator : null
                                 inputMethodHints: fieldItem.modelData.kind === "number" ? Qt.ImhFormattedNumbersOnly : Qt.ImhNone
                                 Accessible.name: fieldItem.modelData.label
-                                onAccepted: dialog.accept()
+                                // Its Return reaches the dialog's submitKey, which answers once (the backend checks the value).
                                 Component.onCompleted: if (fieldItem.index === 0 && parent.visible) forceActiveFocus()
                             }
                             AppButton {

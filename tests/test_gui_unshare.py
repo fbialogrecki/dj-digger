@@ -777,6 +777,27 @@ def test_return_with_nothing_ticked_keeps_the_review_open(window):
     assert not ok_button(win).property("enabled") and qml(win, "dialog.title") == "Undo reposts on SoundCloud?"
 
 
+def test_return_in_a_text_field_answers_once(window):
+    """The field's own Return and the dialog's Return key are one press, so the form is answered once."""
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+
+    from dj_digger.gui.backend import field
+    win, bridge, answers = recorded(window)
+    for keys in ([], [Qt.Key_Tab]):
+        answers.clear()
+        bridge.receive("question", dict(id="form", title="Two fields", body="", error="", info=False, ok="Save", cancel="",
+                                        fields=[field("first", "First", "alpha"), field("second", "Second", "beta")]))
+        shown(win, "form")
+        for k in keys:
+            QTest.keyClick(win, k)
+        assert win.activeFocusItem().inherits("QQuickTextInput")
+        QTest.keyClick(win, Qt.Key_Return)
+        assert wait(lambda: not qml(win, "dialog.opened"))
+        wait(lambda: False, 200)
+        assert answers == [("form", {"first": "alpha", "second": "beta"})]
+
+
 # End to end: the real Backend, Bridge and Main.qml, with the repost transport faked as above.
 from test_gui_preferences import ui  # noqa: E402,F401
 
