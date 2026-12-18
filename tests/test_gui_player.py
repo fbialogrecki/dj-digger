@@ -140,41 +140,100 @@ def gap_columns(root, waveform):
     return gaps
 
 
+@pytest.mark.parametrize('painted', [True, False])
 @pytest.mark.parametrize('theme', ['dark', 'light'])
-def test_the_loading_noise_keeps_its_gaps_with_one_cover_per_bar(window, theme):
-    """The moving bars keep the one-pixel gap after each bar in both themes, painted once, at the same
-    pixels as the settled waveform's gaps.
+def test_the_loading_noise_keeps_its_gaps_with_few_nodes(window, theme, painted):
+    """The moving bars keep the one-pixel gap after each bar in both themes, at the same pixels as the
+    settled waveform's gaps, whether the covers are painted (software renderer) or rectangles (GPU).
 
     A gap rectangle per bar doubled the nodes the software renderer redraws on every frame of the
-    noise, and frames took up to 420 ms while a waveform loaded."""
+    noise. Frames took up to 249 ms while a waveform loaded, and a rectangle per cover still held
+    the noise near 10 frames a second there."""
     root, bridge = window
     root.setProperty('themeChoice', theme)
     root.setWidth(1205)
+    waveform = find(root.contentItem(), 'waveform')
+    waveform.setProperty('paintCovers', painted)
     bridge.receive('audio', audio('loading', 25))
     settle(root)
-    noise, waveform = find(root.contentItem(), 'noiseBars'), find(root.contentItem(), 'waveform')
+    noise = find(root.contentItem(), 'noiseBars')
     assert noise.isVisible() and not waveform.property('ready') and waveform.width() % 3
 
     def count(item):
         return 1 + sum(count(child) for child in item.childItems())
 
-    assert count(noise) <= waveform.property('columns') + 8
+    assert count(noise) <= (8 if painted else waveform.property('columns') + 8)
     loading = gap_columns(root, waveform)
     bridge.receive('waveform', dict(key='loading', samples=[1000] * 1024))
     settle(root)
     assert not noise.isVisible() and gap_columns(root, waveform) == loading
 
 
+def bar_tops(root, waveform):
+    """The top row of every bar in the window's pixels, from a column in its middle that is not a gap."""
+    from PySide6.QtCore import QPointF
+
+    frame, background = root.grabWindow(), root.property('panel').rgb()
+    scale = frame.width() / root.width()
+    origin = waveform.mapToScene(QPointF(0, 0))
+    top, bottom = round(origin.y() * scale), round((origin.y() + waveform.height()) * scale)
+    step = waveform.width() / waveform.property('columns')
+    tops = []
+    for i in range(2, waveform.property('columns') - 1):
+        x = round((origin.x() + (i + .4) * step) * scale)
+        tops.append(next((y for y in range(top, bottom) if frame.pixel(x, y) != background), None))
+    return [t for t in tops if t is not None]
+
+
+@pytest.mark.parametrize('painted', [True, False])
+def test_a_track_change_scatters_from_the_bars_on_screen(window, painted):
+    """The first frame after a track change, before any frame of the noise, still shows the settled bars it
+    scatters from, also after a theme and width change while the noise was hidden."""
+    root, bridge = window
+    root.setWidth(1200)
+    waveform = find(root.contentItem(), 'waveform')
+    waveform.setProperty('paintCovers', painted)
+    bridge.receive('audio', audio('a', 0))
+    settle(root)
+    bridge.receive('waveform', dict(key='a', samples=[1000] * 1024))
+    settle(root)
+    root.setProperty('themeChoice', 'light' if root.property('dark') else 'dark')
+    root.setWidth(1265)
+    settle(root)
+    root.setProperty('animations', True)
+    bridge.receive('audio', audio('b', 0))
+    assert find(root.contentItem(), 'noiseBars').isVisible() and len(set(bar_tops(root, waveform))) == 1
+    gap_columns(root, waveform)
+    root.setProperty('animations', False)
+
+
+def test_painted_covers_rest_while_the_noise_stands_still(window):
+    """Without motion the painted noise stands still, and nothing repaints it frame after frame."""
+    from PySide6.QtCore import SIGNAL
+    from PySide6.QtTest import QSignalSpy, QTest
+
+    root, bridge = window
+    waveform, mask = find(root.contentItem(), 'waveform'), find(root.contentItem(), 'noiseMask')
+    assert waveform.property('paintCovers')  # the suite runs on the software renderer
+    bridge.receive('audio', audio('a', 0))
+    settle(root)
+    QTest.qWait(100)
+    painted = QSignalSpy(mask, SIGNAL('paint(QRect)'))
+    QTest.qWait(300)
+    assert find(root.contentItem(), 'noiseBars').isVisible() and painted.count() == 0
+
+
 def test_a_track_change_reuses_the_noise_bars(window):
-    """The noise bars outlive the settled waveform. Re-creating them on every track change blocked the
+    """The cover rectangles outlive the settled waveform. Re-creating them on every track change blocked the
     window for about 12 ms just as the next track's first kick played."""
     root, bridge = window
     root.setWidth(1200)
+    noise, waveform = find(root.contentItem(), 'noiseBars'), find(root.contentItem(), 'waveform')
+    waveform.setProperty('paintCovers', False)
     bridge.receive('audio', audio('a', 1))
     settle(root)
     bridge.receive('waveform', dict(key='a', samples=[1000] * 1024))
     settle(root)
-    noise, waveform = find(root.contentItem(), 'noiseBars'), find(root.contentItem(), 'waveform')
 
     def bars():
         return [item for item in noise.childItems() if item.objectName() == 'noiseBar']
@@ -186,20 +245,6 @@ def test_a_track_change_reuses_the_noise_bars(window):
     assert noise.isVisible() and bars()[0].property('kept') is True
     # The kept bars took the new placeholder's heights the moment the noise came back.
     assert len({round(bar.height()) for bar in bars()}) > 10
-    # A theme or width change while the settled waveform shows reaches the noise of the next track.
-    bridge.receive('waveform', dict(key='b', samples=[1000] * 1024))
-    settle(root)
-    root.setProperty('themeChoice', 'light' if root.property('dark') else 'dark')
-    root.setWidth(1265)
-    settle(root)
-    # Rebuilt for the new width, the bars still scatter from the flat waveform on screen, not from noise.
-    root.setProperty('animations', True)
-    bridge.receive('audio', audio('c', 0))
-    assert noise.isVisible() and len(bars()) == waveform.property('columns')
-    assert len({round(v, 3) for v in qml(root, 'waveform.blendFrom').toVariant()}) == 1
-    assert len({round(bar.height()) for bar in bars()}) == 1
-    gap_columns(root, waveform)
-    root.setProperty('animations', False)
 
 
 def test_keys_and_cues(window):

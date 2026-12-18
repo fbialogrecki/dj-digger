@@ -2113,13 +2113,18 @@ ApplicationWindow {
                         // plain rectangles the GPU batches; the canvas only paints the settled waveform. Repainting
                         // the gradient canvas every frame kept a whole CPU core busy at 60 fps.
                         readonly property bool moving: !ready || blend < 1
+                        // The software renderer redraws every rectangle that changes, so a cover per bar held the
+                        // loading noise near 10 frames a second there. It paints the covers onto the mask canvas
+                        // each frame instead. With a GPU that repaint would cost more CPU than the rectangles.
+                        property bool paintCovers: GraphicsInfo.api === GraphicsInfo.Software
+                        onPaintCoversChanged: { noiseRepeater.model = paintCovers ? 0 : columns; refreshNoise() }
                         signal repaint()
                         onLevelsChanged: repaint()
                         // The played and neon canvases are hidden while bars move; once they settle they are
                         // painted again, or they would keep the first frame of the blend (noise over the waveform).
                         onMovingChanged: if (!moving) repaint()
-                        onColumnsChanged: { if (noiseBars.visible) noiseRepeater.model = columns; refreshNoise() }
-                        Component.onCompleted: { noiseRepeater.model = columns; refreshNoise() }
+                        onColumnsChanged: { if (noiseBars.visible && !paintCovers) noiseRepeater.model = columns; refreshNoise() }
+                        Component.onCompleted: { noiseRepeater.model = paintCovers ? 0 : columns; refreshNoise() }
                         onReadyChanged: {
                             // Leaving the noise, take the bars from the noise as it stands now: the frame loop
                             // that records them rests while minimized or inactive, and left them stale.
@@ -2145,11 +2150,13 @@ ApplicationWindow {
                             for (let i = 0; i < columns; i++) {
                                 let value = level(i, shape), item = items[i]
                                 values.push(value)
+                                if (!item) continue
                                 let cover = Math.round((height - Math.max(1, value * (height - 2))) * pixel) / pixel
-                                if (item && item.height !== cover) item.height = cover
+                                if (item.height !== cover) item.height = cover
                             }
                             // What is on screen, for the next track change to scatter from.
                             if (moving) shown = values
+                            if (paintCovers && moving) noiseMask.requestPaint()
                         }
                         // Loading flickers; with nothing loaded the noise rests once the old waveform has
                         // scattered into it (an idle drift every frame cost a fifth of a core at idle).
@@ -2233,7 +2240,7 @@ ApplicationWindow {
                             anchors.fill: parent; clip: true
                             visible: waveform.moving
                             onHeightChanged: waveform.refreshNoise()
-                            onVisibleChanged: if (visible && noiseRepeater.count !== waveform.columns) {
+                            onVisibleChanged: if (visible && !waveform.paintCovers && noiseRepeater.count !== waveform.columns) {
                                 noiseRepeater.model = waveform.columns
                                 waveform.refreshNoise()  // new covers start closed
                             }
@@ -2276,20 +2283,24 @@ ApplicationWindow {
                                     x: index * step; width: step; height: noiseBars.height; color: root.panel
                                 }
                             }
-                            // The gap after each bar, at the settled waveform's pixels. Painted once per size and
+                            // The gap after each bar at the settled waveform's pixels, painted once per size and
                             // theme, since a rectangle per gap doubled what the software renderer redraws each frame.
+                            // With paintCovers it also paints the covers, from the bars on screen.
                             Canvas {
-                                objectName: "noiseGaps"
+                                id: noiseMask; objectName: "noiseMask"
                                 anchors.fill: parent
-                                readonly property var look: [width, height, waveform.columns, root.panel, Screen.devicePixelRatio]
+                                readonly property var look: [width, height, waveform.columns, root.panel, Screen.devicePixelRatio, waveform.paintCovers]
                                 onLookChanged: requestPaint()
                                 onPaint: {
                                     let ctx = getContext("2d"), pixel = Screen.devicePixelRatio || 1, step = width / waveform.columns
+                                    let covers = waveform.paintCovers ? waveform.shown : []
                                     ctx.reset()
                                     ctx.fillStyle = root.panel
                                     for (let i = 0; i < waveform.columns; i++) {
                                         let x = Math.round(i * step * pixel) / pixel, end = Math.round((i + 1) * step * pixel) / pixel
                                         let bar = Math.max(1 / pixel, end - x - 1)
+                                        if (i < covers.length)
+                                            ctx.fillRect(x, 0, bar, Math.round((height - Math.max(1, covers[i] * (height - 2))) * pixel) / pixel)
                                         ctx.fillRect(x + bar, 0, end - x - bar, height)
                                     }
                                 }
