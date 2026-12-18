@@ -651,6 +651,121 @@ def test_a_long_result_lists_every_track_in_a_list_of_its_own(window):
     assert not child(win, f"check-remaining-{items[0]['id']}").property("indicator").property("visible")
 
 
+def key(win, k, release=False, repeat=False):
+    from PySide6.QtCore import QCoreApplication, QEvent, Qt
+    from PySide6.QtGui import QKeyEvent
+    kind = QEvent.KeyRelease if release else QEvent.KeyPress
+    QCoreApplication.sendEvent(win, QKeyEvent(kind, k, Qt.NoModifier, {Qt.Key_Return: "\r", Qt.Key_Space: " "}.get(k, ""), repeat))
+
+
+def hold(win, k, seconds=1.2, interval=0.04, misread=True):
+    """A key held as X11 reports it: after the delay, repeats in release and press pairs marked as repeats. Qt reads a
+    pair from the queue to tell, so a busy window can take one for a real release and a real press."""
+    import time
+    key(win, k)
+    wait(lambda: False, 650)
+    if misread:
+        key(win, k, release=True)
+        key(win, k)
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        key(win, k, release=True, repeat=True)
+        key(win, k, repeat=True)
+        wait(lambda: False, interval * 1000)
+    key(win, k, release=True)
+    wait(lambda: False, 300)
+
+
+def activate(win, how):
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+    if how == "click":
+        click(win, ok_button(win))
+    else:
+        QTest.keyClick(win, Qt.Key_Return if how == "Return" else Qt.Key_Space)
+
+
+def keyboard_on(win, where):
+    (child(win, "list-ids") if where == "list" else ok_button(win)).forceActiveFocus()
+    assert in_list(win) if where == "list" else win.activeFocusItem() == ok_button(win)
+
+
+@pytest.mark.parametrize(("where", "held", "interval"), [("list", "Return", 0.04), ("list", "Space", 0.04),
+                                                         ("Continue", "Space", 0.04), ("Continue", "Space", 0.6)])
+def test_one_held_key_never_also_confirms_the_removal(window, where, held, interval):
+    from PySide6.QtCore import Qt
+    win, bridge, answers = recorded(window)
+    review(bridge, mode="manual", origin="selected")
+    shown(win)
+    keyboard_on(win, where)
+    # A misread pair is two real presses to the row, so a held Space there is checked with the repeats alone.
+    ticking = where == "list" and held == "Space"
+    hold(win, Qt.Key_Return if held == "Return" else Qt.Key_Space, seconds=2.5 if interval > 0.5 else 1.2, interval=interval,
+         misread=not ticking)
+    assert not answers
+    if ticking:  # it ticks the current row once and stays on the list
+        assert qml(win, "dialog.title") == "Undo reposts on SoundCloud?" and qml(win, "dialog.pickedCount") == 1
+        return
+    confirm_step(win, 2)
+    wait(lambda: False, 600)
+    activate(win, held)  # a new press, released and pressed again on purpose, confirms once
+    assert wait(lambda: answers) and answers == [("r1", dict(accountId="7", ids=[BIG, "5"], action="remove"))]
+
+
+@pytest.mark.parametrize("how", ["click", "Return"])
+def test_a_second_click_or_key_queued_while_a_slow_confirmation_is_built_is_refused(window, how):
+    import time
+    win, bridge, answers = recorded(window)
+    review(bridge, mode="manual", origin="selected")
+    shown(win)
+    if how == "Return":
+        keyboard_on(win, "list")
+
+    def slow(question):  # a long list or a busy machine: the window draws the step this much later
+        if question.get("danger"):
+            time.sleep(0.6)
+    bridge.question.connect(slow)
+    try:
+        activate(win, how)
+        assert wait(lambda: qml(win, "dialog.opened") and qml(win, "dialog.danger"))
+    finally:
+        bridge.question.disconnect(slow)
+    activate(win, how)  # the double click's or double press's second half, delivered as the step shows
+    confirm_step(win, 2)
+    assert not answers
+    wait(lambda: False, 600)
+    activate(win, how)
+    assert wait(lambda: answers) and answers == [("r1", dict(accountId="7", ids=[BIG, "5"], action="remove"))]
+
+
+@pytest.mark.parametrize("how", ["click", "Return", "Space"])
+def test_two_deliberate_activations_remove_once(window, how):
+    win, bridge, answers = recorded(window)
+    review(bridge, mode="manual", origin="selected")
+    shown(win)
+    keyboard_on(win, "list" if how == "Return" else "Continue")
+    activate(win, how)
+    confirm_step(win, 2)
+    wait(lambda: False, 600)
+    activate(win, how)
+    assert wait(lambda: answers)
+    wait(lambda: False, 300)
+    assert answers == [("r1", dict(accountId="7", ids=[BIG, "5"], action="remove"))] and not qml(win, "dialog.visible")
+
+
+def test_return_with_nothing_ticked_keeps_the_review_open(window):
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+    win, bridge, answers = recorded(window)
+    review(bridge)  # new reposts: none ticked, so Continue is disabled
+    shown(win)
+    keyboard_on(win, "list")
+    QTest.keyClick(win, Qt.Key_Return)
+    wait(lambda: False, 300)
+    assert not answers and qml(win, "dialog.opened") and qml(win, "dialog.ident") == "r1"
+    assert not ok_button(win).property("enabled") and qml(win, "dialog.title") == "Undo reposts on SoundCloud?"
+
+
 # End to end: the real Backend, Bridge and Main.qml, with the repost transport faked as above.
 from test_gui_preferences import ui  # noqa: E402,F401
 

@@ -12,6 +12,7 @@ from uuid import uuid4
 from PySide6.QtCore import (
     Property,
     QAbstractNativeEventFilter,
+    QEvent,
     QLibraryInfo,
     QLocale,
     QModelIndex,
@@ -110,8 +111,10 @@ def reveal_in_file_manager(path):
 
 # A fallback opens one browser tab per ticked track: only this few start ticked.
 UNSHARE_PRETICK_PAGES = 5
-# A confirmation accepted sooner than this after it was shown is the stray second click of the step before.
+# A confirmation accepted sooner than this after the window drew it, or after a key that activates was released or
+# repeated, is a stray click or key of the step before. X11 can report a held key's repeat as a fresh press.
 UNSHARE_SETTLE_SECONDS = 0.5
+UNSHARE_KEYS = (Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space, Qt.Key_Select)
 
 
 def repost_name(item):
@@ -1278,7 +1281,8 @@ class Bridge(QObject):
     def _unshare_confirm(self, ident):
         """The ticked reposts alone, with the account, before anything is undone. Back returns to the ticks."""
         asked = self._unshare[ident]
-        asked['step'], asked['shown'] = 'confirm', monotonic()
+        # Not on show until the window reports it open through reviewShown, as a long list keeps the main thread busy.
+        asked['step'], asked['shown'], asked['down'] = 'confirm', float('inf'), set()
         count, chosen = len(asked['chosen']), set(asked['chosen'])
         title = self.tr('Undo 1 repost on SoundCloud?') if count == 1 else self.tr('Undo %n reposts on SoundCloud?', '', count)
         body = '\n\n'.join([self._unshare_account(asked), self.tr(
@@ -1288,6 +1292,30 @@ class Bridge(QObject):
                                              options=[row for row in asked['rows'] if row[0] in chosen])],
                                 ok=self.tr('Undo 1 repost') if count == 1 else self.tr('Undo %n reposts', '', count),
                                 cancel=self.tr('Back'), error='', info=False))
+
+    @Slot(str)
+    def reviewShown(self, ident):
+        """The window drew the confirmation of an open repost review, so its settle time starts now."""
+        if (asked := self._unshare.get(ident)) is not None and asked['step'] == 'confirm':
+            asked['shown'] = monotonic()
+            if self.engine is not None and (windows := self.engine.rootObjects()):
+                windows[0].installEventFilter(self)  # for the confirmation's time only, see eventFilter
+
+    def eventFilter(self, window, event):
+        """While a repost confirmation is open, a repeat of a key that activates, or the release of one pressed before,
+        restarts its settle time."""
+        confirming = [asked for asked in self._unshare.values() if asked['step'] == 'confirm']
+        if not confirming:
+            window.removeEventFilter(self)
+        elif event.type() in (QEvent.KeyPress, QEvent.KeyRelease) and (key := event.key()) in UNSHARE_KEYS:
+            for asked in confirming:
+                if event.type() == QEvent.KeyPress and not event.isAutoRepeat():
+                    asked['down'].add(key)  # pressed here, so its own release may click a button
+                elif event.isAutoRepeat() or key not in asked['down']:
+                    asked['shown'] = max(asked['shown'], monotonic())  # one not drawn yet stays unsettled
+                else:
+                    asked['down'].discard(key)
+        return False
 
     @Slot(str, int, result=str)
     def reviewOk(self, ident, count):
@@ -1756,7 +1784,7 @@ class Bridge(QObject):
                 if not accepted:
                     return self._unshare_pick(ident, asked['chosen'])  # Back, with the same ticks
                 if monotonic() - asked['shown'] < UNSHARE_SETTLE_SECONDS:
-                    return self._unshare_confirm(ident)  # the second click of the ticking step's OK; ask again
+                    return self._unshare_confirm(ident)  # a click or key from the ticking step, queued or held; ask again
                 ids = asked['chosen']
             else:
                 ticks = values.get('ids') if accepted else None  # the window's map of ticked id -> true
