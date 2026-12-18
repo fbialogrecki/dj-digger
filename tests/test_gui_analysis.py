@@ -1,12 +1,13 @@
 """Settings asked before analysis, and the same settings in Preferences, in the real window.
 
-The real Backend runs behind the real Bridge and Main.qml; only the analysis engine is replaced, and the
-keyboard drives every dialog. Range and notation changes must reach the visible table and the playing
-track without analyzing again or touching the audio files.
+The real Backend runs behind the real Bridge and Main.qml. Playback uses a null output and the
+analysis engine is replaced. The keyboard drives every dialog. Range and notation changes must
+reach the visible table and the playing track without analyzing again or touching the audio files.
 """
 import json
 import threading
 import wave
+from functools import partial
 from pathlib import Path
 
 import pytest
@@ -159,6 +160,10 @@ def test_early_cancel_and_invalid_ranges_start_and_save_nothing(library):
 
 
 def test_submit_reapplies_range_and_notation_and_preferences_ask_again(library, monkeypatch):
+    import miniaudio
+
+    monkeypatch.setattr(miniaudio, 'PlaybackDevice',
+                        partial(miniaudio.PlaybackDevice, backends=[miniaudio.Backend.NULL]))
     ui = library
     show_playlist(ui)
     ui.qml('previewStart = "30"')
