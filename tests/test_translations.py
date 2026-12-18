@@ -15,6 +15,8 @@ PLACEHOLDERS = re.compile(r'%n|%\d|\{\d*\}|<[^>]+>')
 # Qt's plural rules: Polish and Russian have one / few / many, the others one / other.
 PLURAL_FORMS = {'pl': 3, 'ru': 3}
 QS_TR = re.compile(r'qsTr\(\s*"((?:[^"\\]|\\.)*)"')
+# self.tr('...') in the bridge, including literals continued over several lines.
+SELF_TR = re.compile(r"self\.tr\(\s*((?:'(?:[^'\\]|\\.)*'\s*)+)")
 
 
 def messages(code):
@@ -50,6 +52,14 @@ def test_every_qml_string_is_in_the_catalog():
     # Generic store words are translated; store and site names stay as they are.
     generic = {'No link', 'Shop', 'Gate', 'Hub', 'Streaming', 'Others'}
     assert generic <= model and model.isdisjoint(set(STORE_LABELS.values()) - generic)
+
+
+def test_every_bridge_string_is_in_the_catalog():
+    """Prompts the bridge builds itself (owned files, toasts) would show in English without an entry."""
+    source = Path('dj_digger/gui/bridge.py').read_text(encoding='utf-8')
+    used = {''.join(re.findall(r"'((?:[^'\\]|\\.)*)'", match)) for match in SELF_TR.findall(source)}
+    assert 'Mark without file' in used
+    assert used - {source for context, source, _, _ in messages('pl') if context == 'Bridge'} == set()
 
 
 @pytest.mark.parametrize('code', LANGUAGES)

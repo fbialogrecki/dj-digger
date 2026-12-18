@@ -1336,7 +1336,7 @@ On narrow layouts these commands move into More actions. A right click, Menu, Sh
 Mixed selections disable commands that require all files or all SoundCloud tracks; Mark owned and the file commands below stay available.
 Mark owned (G, the toolbar and the selection menu) is offered while the selection holds a playlist track. When every
 selected track already has a file (registered media, a linked or a found file) it sends `mark` at once. Otherwise one
-prompt covers the selection: for one distinct track Choose file… (preselected, so Enter opens the picker), Mark without
+prompt covers the selection: for one distinct track Choose file… (preselected and filled; Tab reaches it first), Mark without
 file and Cancel; for several, Choose folder…, Mark without files and Cancel, with the count still lacking a file.
 While an operation runs only marking without files is offered. The bridge captures the view generation and the
 distinct selected keys when a prompt or picker opens, so a queue step or a new selection never retargets it. A chosen

@@ -74,7 +74,7 @@ def calls(bridge, *names):
     return [call for call in bridge.backend.calls if call[0] in names]
 
 
-def test_g_on_one_track_without_a_file_asks_and_keeps_the_captured_track(window):  # noqa: F811
+def test_g_on_one_track_without_a_file_asks_and_keeps_the_captured_track(window, tmp_path):  # noqa: F811
     from PySide6.QtCore import Qt
     win, bridge = window
     picks = []
@@ -103,16 +103,36 @@ def test_g_on_one_track_without_a_file_asks_and_keeps_the_captured_track(window)
     back(win)
     assert calls(bridge, 'assign_file', 'mark') == [('assign_file', dict(generation=4, keys=['spotify:a'], path=str(Path('/music/alpha.mp3'))))]
 
+    # From the keyboard alone: Tab reaches the preselected choice first and Space takes it.
+    key(win, Qt.Key_G)
+    key(win, Qt.Key_Tab)
+    key(win, Qt.Key_Space)
+    assert picks[-1] == ('file', '') and qml(win, 'ownedFile.visible')
+    qml(win, 'ownedFile.reject()')  # the picker's own Cancel
+    back(win)
+    assert len(calls(bridge, 'assign_file')) == 1
+
     bridge.table.select(0)
     key(win, Qt.Key_G)
     click(win, find(win, 'choice-none'))
     assert calls(bridge, 'mark')[-1] == ('mark', dict(generation=4, keys=['spotify:a'], status='got'))
+    # F opens the picker straight away, and its Open hands over the file it holds. Offscreen, the fallback
+    # picker's accept() reads its own empty list, so the signal is emitted with the file already selected.
+    settle(win)
+    picks.clear()
+    key(win, Qt.Key_F)
+    assert picks == [('file', '')] and qml(win, 'ownedFile.visible')
+    chosen = tmp_path / 'alpha2.mp3'
+    chosen.write_bytes(b'')
+    qml(win, f'ownedFile.selectedFile = "{chosen.as_uri()}"; ownedFile.accepted(); ownedFile.close()')
+    back(win)
+    assert calls(bridge, 'assign_file')[-1][1]['path'] == str(chosen)
     # A cancelled picker sends nothing.
     key(win, Qt.Key_G)
     click(win, find(win, 'choice-file'))
     qml(win, 'ownedFile.reject()')
     bridge.ownedPicked(Path('/late.mp3').as_uri())
-    assert len(calls(bridge, 'assign_file', 'mark')) == 2
+    assert len(calls(bridge, 'assign_file', 'mark')) == 3
 
 
 def test_tracks_that_have_files_are_marked_at_once(window):  # noqa: F811
@@ -175,9 +195,24 @@ def test_mixed_selection_searches_one_folder_for_every_selected_track(window):  
     assert calls(bridge, 'apply_owned') == [('apply_owned', dict(generation=7, keys=['local:1', 'spotify:a', 'spotify:b'], token='t2'))]
     bridge.receive('rowPatch', dict(generation=7, patches={k: {'status': 'got'} for k in ('local:1', 'spotify:a', 'spotify:b')}))
     assert notices[-1][1] == 'info' and '3' in notices[-1][0]
+    # A file action that ended without its rows changing never claims success later.
+    count = len(notices)
+    bridge.table.select(2)
+    bridge.assignFile()
+    bridge.ownedPicked(Path('/music/beta.mp3').as_uri())
+    qml(win, 'ownedFile.close()')
+    bridge.receive('error', {'text': 'Scanning is still running'})
+    bridge.receive('rowPatch', dict(generation=7, patches={'spotify:b': {'status': 'skip'}}))
+    assert len(notices) == count + 1 and notices[-1][1] == 'error'
+    bridge.assignFile()
+    bridge.ownedPicked(Path('/music/beta.mp3').as_uri())
+    qml(win, 'ownedFile.close()')
+    bridge.receive('busy', {'value': False, 'text': ''})
+    bridge.receive('rowPatch', dict(generation=7, patches={'spotify:b': {'status': 'new'}}))
+    assert len(notices) == count + 1
 
 
-def test_a_view_change_drops_prompts_pickers_and_proposals(window):  # noqa: F811
+def test_a_view_change_drops_prompts_pickers_and_proposals(window, tmp_path):  # noqa: F811
     from PySide6.QtCore import Qt
     win, bridge = window
     notices = []
@@ -196,8 +231,22 @@ def test_a_view_change_drops_prompts_pickers_and_proposals(window):  # noqa: F81
     assert qml(win, 'ownedFile.visible')
     show(bridge, 3, [source('spotify:c', 'Gamma')])
     assert not qml(win, 'ownedFile.visible')
+    # The folder picker's own Choose sends the folder; its Cancel sends nothing.
+    show(bridge, 3, [source('spotify:c', 'Gamma'), source('spotify:d', 'Delta')])
+    bridge.table.selectAll()
+    bridge.markOwned()
+    settle(win)
+    click(win, find(win, 'choice-folder'))
+    qml(win, 'ownedFolder.reject()')
+    assert calls(bridge, 'scan_owned') == []
+    bridge.markOwned()
+    settle(win)
+    click(win, find(win, 'choice-folder'))
+    qml(win, f'ownedFolder.selectedFolder = "{tmp_path.as_uri()}"; ownedFolder.accept()')
+    assert calls(bridge, 'scan_owned') == [('scan_owned', dict(generation=3, keys=['spotify:c', 'spotify:d'], folder=str(tmp_path)))]
+    show(bridge, 4, [source('spotify:c', 'Gamma')])
     bridge.ownedPicked(Path('/m/c.mp3').as_uri())
-    assert calls(bridge, 'assign_file', 'mark', 'scan_owned') == []
+    assert calls(bridge, 'assign_file', 'mark') == [] and len(calls(bridge, 'scan_owned')) == 1
 
     # A proposal for a view that is gone is discarded unseen.
     bridge.receive('ownedMatches', dict(generation=2, token='old', matched=1, ambiguous=0, missing=0))

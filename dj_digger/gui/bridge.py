@@ -453,6 +453,8 @@ class Bridge(QObject):
             return
         elif kind == 'busy':
             self._busy = values['value']
+            if not self._busy:  # a file job ended; its row patch came first or it changed nothing
+                self._expect = None
             if values['text']:
                 self._message, self._level = self.tr(values['text']), 'info'
                 if 'args' in values:
@@ -462,6 +464,8 @@ class Bridge(QObject):
                 # The operation label goes when it ends; a result it reported stays.
                 self._message = ''
         elif kind in ('error', 'message'):
+            if kind == 'error':
+                self._expect = None
             self._message, self._level = self.tr(values['text']), kind if kind == 'error' else 'info'
             args = list(values.get('args', ()))
             if 'shortcut' in values:  # shown as the menu shows it: Strg+Z in German, ⌘Z on macOS
