@@ -385,5 +385,26 @@
  },
  "ext_description": {
   "message": "Lets the dj-digger desktop app drive download gates and store carts in your own browser."
+ },
+ "quick_change": {
+  "message": "Change"
+ },
+ "quick_added": {
+  "message": "Added to “{title}”"
+ },
+ "quick_already": {
+  "message": "Already in “{title}”"
+ },
+ "quick_moved": {
+  "message": "Moved to “{title}”"
+ },
+ "quick_partial": {
+  "message": "Added to “{title}”. Removal from “{source}” not confirmed"
+ },
+ "quick_reopen_failed": {
+  "message": "The dialog didn't reopen. The track is in “{title}”. Its add-to-playlist button changes that."
+ },
+ "quick_reopen_failed_plain": {
+  "message": "The dialog didn't reopen. Use the track's add-to-playlist button."
  }
 }

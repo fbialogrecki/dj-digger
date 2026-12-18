@@ -7,8 +7,9 @@
 - Keep listening to the original queue while browsing elsewhere. The table follows playback without disturbing a separate selection. The waveform keeps played sections bright while loading, and the player light responds to kick attacks.
 - Filter by several store logos, review Beatport and Bandcamp matches and save choices separately from artist links. The combined download and cart command holds uncertain actions for review across restarts.
 - Review and undo selected SoundCloud reposts from the track menu or after downloads. Check the account and track links before confirming. Even Always requires manual selection while gates cannot confirm which reposts they made.
-- Control SoundCloud tabs from the browser toolbar even with the desktop closed. Mutual pause coordinates the two players. Skip track marks the playing desktop playlist while Next just advances.
-- Check progress in the desktop status bar and extension panel. The welcome page shows the browser connection and privacy information.
+- Control SoundCloud tabs from the browser toolbar even with the desktop closed. Mutual pause coordinates the two players. Skip track marks the playing track in its original playlist while Next just advances. If the same track starts again on the desktop, the player ignores pending seeks from the previous play.
+- **Change** now reopens the correct track’s playlist panel after a quick add on SoundCloud. The confirmation appears at the top right, below SoundCloud’s own notices.
+- Check progress in the desktop status bar and extension panel. The desktop explains common gate prompts in your chosen language. The welcome page shows the browser connection and privacy information.
 - Choose BPM bounds and key notation before analysis. Review export counts, problems and deck compatibility, inspect individual files and resume interrupted copies.
 - Windows upgrades keep setup choices and skip repeated questions. Show more reveals the installation stages and log.
 

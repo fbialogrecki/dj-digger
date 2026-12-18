@@ -385,5 +385,26 @@
  },
  "ext_description": {
   "message": "Pozwala aplikacji dj-digger obsługiwać gate'y pobrań i koszyki sklepów w Twojej własnej przeglądarce."
+ },
+ "quick_change": {
+  "message": "Zmień"
+ },
+ "quick_added": {
+  "message": "Dodano do „{title}”"
+ },
+ "quick_already": {
+  "message": "Już jest w „{title}”"
+ },
+ "quick_moved": {
+  "message": "Przeniesiono do „{title}”"
+ },
+ "quick_partial": {
+  "message": "Dodano do „{title}”. Nie potwierdzono usunięcia z „{source}”"
+ },
+ "quick_reopen_failed": {
+  "message": "Panel się nie otworzył. Utwór jest w „{title}”. Zmienisz to przyciskiem dodawania do playlisty."
+ },
+ "quick_reopen_failed_plain": {
+  "message": "Panel się nie otworzył. Użyj przycisku dodawania do playlisty przy utworze."
  }
 }

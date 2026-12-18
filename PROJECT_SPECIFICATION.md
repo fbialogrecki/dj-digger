@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-18 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->4988<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->5027<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -86,35 +86,35 @@ text is never promoted into the map.
 | 9.1 | ↳ SoundCloud authentication | 2862–2905 |
 | 9.2 | ↳ Gate action consent | 2906–2936 |
 | 9.3 | ↳ YouTube desktop authorization | 2937–2953 |
-| 10 | External integrations | 2954–4048 |
-| 10.1 | ↳ SoundCloud API and media | 2956–3075 |
-| 10.2 | ↳ Link hubs and download gates | 3076–3294 |
-| 10.2 · block | ↳ ↳ Hypeddit | 3090–3209 |
-| 10.2 · block | ↳ ↳ ToneDen | 3211–3275 |
-| 10.2 · block | ↳ ↳ Other resolvers | 3277–3286 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 3288–3294 |
-| 10.3 | ↳ Browsers and clipboard | 3295–3897 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3898–4003 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 4004–4048 |
-| 11 | Security requirements and threat model | 4049–4329 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4051–4069 |
-| 11.2 | ↳ Secret and personal-data handling | 4070–4088 |
-| 11.3 | ↳ File and mutation safety | 4089–4116 |
-| 11.4 | ↳ Browser-extension trust boundary | 4117–4329 |
-| 12 | Privacy, lifecycle, and retention | 4330–4485 |
-| 12.1 | ↳ Data stored locally | 4332–4391 |
-| 12.2 | ↳ Data sent to third parties | 4392–4454 |
-| 12.3 | ↳ User-controlled deletion | 4455–4485 |
-| 13 | Failure behavior and current limitations | 4486–4680 |
-| 13.1 | ↳ Error isolation and reporting | 4488–4515 |
-| 13.2 | ↳ Confirmed limitations | 4516–4680 |
-| 14 | Verification, CI, and release | 4681–4937 |
-| 14.1 | ↳ Offline and live test suites | 4683–4777 |
-| 14.2 | ↳ Continuous integration and publishing | 4778–4920 |
-| 14.3 | ↳ Specification-map verification | 4921–4937 |
-| 15 | References | 4938–4988 |
-| 15.1 | ↳ Primary implementation evidence | 4940–4970 |
-| 15.2 | ↳ User and historical documentation | 4971–4988 |
+| 10 | External integrations | 2954–4087 |
+| 10.1 | ↳ SoundCloud API and media | 2956–3079 |
+| 10.2 | ↳ Link hubs and download gates | 3080–3298 |
+| 10.2 · block | ↳ ↳ Hypeddit | 3094–3213 |
+| 10.2 · block | ↳ ↳ ToneDen | 3215–3279 |
+| 10.2 · block | ↳ ↳ Other resolvers | 3281–3290 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 3292–3298 |
+| 10.3 | ↳ Browsers and clipboard | 3299–3936 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3937–4042 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 4043–4087 |
+| 11 | Security requirements and threat model | 4088–4368 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4090–4108 |
+| 11.2 | ↳ Secret and personal-data handling | 4109–4127 |
+| 11.3 | ↳ File and mutation safety | 4128–4155 |
+| 11.4 | ↳ Browser-extension trust boundary | 4156–4368 |
+| 12 | Privacy, lifecycle, and retention | 4369–4524 |
+| 12.1 | ↳ Data stored locally | 4371–4430 |
+| 12.2 | ↳ Data sent to third parties | 4431–4493 |
+| 12.3 | ↳ User-controlled deletion | 4494–4524 |
+| 13 | Failure behavior and current limitations | 4525–4719 |
+| 13.1 | ↳ Error isolation and reporting | 4527–4554 |
+| 13.2 | ↳ Confirmed limitations | 4555–4719 |
+| 14 | Verification, CI, and release | 4720–4976 |
+| 14.1 | ↳ Offline and live test suites | 4722–4816 |
+| 14.2 | ↳ Continuous integration and publishing | 4817–4959 |
+| 14.3 | ↳ Specification-map verification | 4960–4976 |
+| 15 | References | 4977–5027 |
+| 15.1 | ↳ Primary implementation evidence | 4979–5009 |
+| 15.2 | ↳ User and historical documentation | 5010–5027 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -2147,7 +2147,7 @@ resolved for playback separately from saved playlist data.
   `background.js` (dispatcher and trust boundary), `dom.js` (locator engine),
   `soundcloud.js` (SoundCloud import, quick add and tab playback controls),
   `popup.*` (the toolbar panel), `welcome.*` (status, host permissions and links),
-  `_locales/` (both pages' words) and `selftest.*` (manual `dom.js`
+  `_locales/` (the two pages' and quick add's words) and `selftest.*` (manual `dom.js`
   check). `auth.py`, `gates/browser.py`, `services/purchases.py` and
   `stores/bandcamp.py` and `stores/beatport.py` use `webext.page`; desktop player, import
   and playlist operations also use the link directly (§10.3).
@@ -3047,7 +3047,11 @@ reposts opens in about one second offline. Ticks start on `selected` rows. They
 start on `browser` rows only when the fallback lists five tracks or fewer, and
 never on `unknown` rows in any mode.
 
-Removal takes two steps under the same question ID. “Undo reposts on
+Removal takes two steps under the same question ID.
+The bridge accepts a positive answer to the read-only confirmation only with an
+empty map. It ignores repeated selection payloads without reopening the
+confirmation, even after the half-second delay.
+“Undo reposts on
 SoundCloud?” names the account as “Signed in to SoundCloud as name (account ID
 n)”, explains the new reposts and any prior count, and in Always mode says that
 none is gate-confirmed. Its OK reads “Continue with N reposts” and is disabled at
@@ -3744,7 +3748,7 @@ browser's reason), and its header has three keys opening in a new tab:
 `https://www.instagram.com/peregrin.bonheur/`. A held Enter opens one tab or asks once,
 since its later keydowns, flagged as repeats or not, click nothing. It explains the panel's two sources,
 mutual pause (off in the desktop's Preferences) and Skip track against Next. The
-panel and the welcome page take their words from `_locales/` (`default_locale` en;
+panel, the welcome page and quick add's notices on soundcloud.com take their words from `_locales/` (`default_locale` en;
 de, es, fr, it, pl and ru), English for a missing message, through
 `i18n.getMessage`; `{name}` placeholders are filled by the page, so no message
 carries Chrome's `$` substitutions. The manifest's description is `__MSG_ext_description__`, so the
@@ -3863,26 +3867,61 @@ refresh this playlist" result and is never retried.
 
 Quick add on soundcloud.com (`soundcloud.js`, top frame) works in the user's own tab with SoundCloud's own
 add-to-playlist panel. The first use is the normal panel. When the user's trusted click there turns a row of one
-of the signed-in account's own playlists from the free state into the selected state (as above; labels are
+of the signed-in account's own playlists from the free state into the selected state (as above, labels are
 never read, so any interface language works), that playlist becomes the page's quick target, kept in memory until
-the page reloads. A later trusted click on another track's add-to-playlist button (classic
-`button.sc-button-addtoset`, or the new layout's "+" in the page iframe, found as in `playlist.writeTrack`) still opens the panel, hidden for at
-most 4 s while the script waits for the target's one row. A row in the free state gets one click; once the row
-shows the selected state the panel closes and a notice says `Dodano do „<title>”` with `Zmień`. A row already
-selected gets no click and the notice says `Już jest w „<title>”`. `Zmień` only opens the panel again and writes
-nothing. For an add this page made (never for `Już jest`), and only when `Zmień` is the user's one trusted click since
-the notice appeared (an earlier one may still be opening another panel), it arms a move: the panel's DOM never
-names its track, so the first visible panel element within 4 s is taken as that track's, under the same account and page URL as the
-add. Any other trusted click (for example another track's add button or More menu, which then starts no quick add),
-another panel element, account or URL disarms it, as do closing the panel and a click on the source row (the
-user's own SoundCloud toggle). Only when the user's own first row click in that panel adds the track to another of
-the account's playlists and that row shows the selected state does the script click the source row once to undo
-the page's add, and `Przeniesiono do „<title>”` follows its confirmed free state. If the removal cannot be clicked or
-confirmed the new playlist stays, nothing is retried, and the notice says `Dodano do „<title>”; nie potwierdzono
-usunięcia z „<source>”`. A different signed-in account, a missing or duplicated row, an unknown row state,
-an unconfirmed click, any other trusted click during the hidden wait (which then starts no quick add of its own) or
-the timeout shows the normal panel without a notice; nothing is clicked twice. Page
-clicks and the extension's own temporary write tabs (untrusted events) never start or record a quick add.
+the page reloads. A later trusted click on another track's add-to-playlist control (classic
+`button.sc-button-addtoset`, the stream's item in a More dropdown included, or the new layout's "+" in the page iframe,
+found as in `playlist.writeTrack`) still opens the panel. When an add-to-playlist panel is already in the page, open or
+still fading out, nothing more happens and the panel is the user's. Otherwise the panel opens hidden for at most 4 s
+while the script waits for the target's one row. The first panel it reads is bound to the click, and a replaced panel,
+another page URL or another account shows the normal panel without a notice. An add-to-playlist click that starts no
+quick add still has a panel on its way, so until a panel new to the page shows or 4 s pass no other click starts
+one either. A row in the free state gets one click.
+Once the row shows the selected state the panel closes and a notice says `Dodano do „<title>”`. A row already selected
+gets no click and the notice says `Już jest w „<title>”`. Both offer `Zmień` when the track's control is bound (see
+below). Notices take their words from the extension's `_locales/` in the browser's language, with English for a
+missing message, and the Polish texts are quoted here. The playlist title is filled in once and shown as plain text.
+The notice joins SoundCloud's own notification column, where its gritter notices (an add's among them) appear 60 px
+from the top and 30 px from the right edge, 300 px wide. It sits below any native notice that is showing and follows
+them as they come and go, stays inside a short or narrow window, holds while hovered or focused, closes with Escape
+and otherwise leaves after 8 s.
+
+`Zmień` writes nothing and only opens the track's panel again. In the new layout the page is the one track, so the
+control is the current page frame's one "+", found again each time because a reloaded frame leaves the old button
+connected to a dead document. In the classic layout it is the More that owned the add's dropdown (the one element
+whose `aria-owns` names it) or else the add's own opener. Such a control is bound to its row and to the one track
+that row links. The row is the highest ancestor below the body in which the control is the only one of its kind,
+and it ends at the first list item on that way up. A link names a track only on `https://soundcloud.com` with a
+path of two segments, where the first is no reserved page and the second is no profile page such as `sets`, `likes`
+or `reposts`. Its query is ignored, so `?in=` links of the same track agree. A row binds only when its links name
+exactly one track. Statystyki (`/you/insights`), the artist's profile, navigation, links off the site and a feed
+holding other tracks' links prove nothing. On the track page's own toolbar (`.listenEngagement__actions`) the
+binding is the page, and only when the page is a track. A control bound to nothing gets a notice without `Zmień`, and
+its own control in the page works as before. `Zmień` acts once its own click has finished, because SoundCloud
+closes an open modal on any click outside it, and once no panel is left in the page, because a closed one fades for
+500 ms. Before clicking the control, and again
+before clicking the dropdown's one add-to-playlist item, it requires the same account and page URL as the add and the
+same control in the same row bound to the same track, so a row reused for another track never counts. Any other
+trusted click before that stops it. Once the reopening click went out its panel is pending until it shows or 4 s
+pass, and no quick add starts meanwhile, whether a move is armed or not. When no control is provably the track's, or
+no panel shows within 4 s, the notice says
+`Panel się nie otworzył. Utwór jest w „<title>”. Zmienisz to przyciskiem dodawania do playlisty.` while the account and
+page URL are those of the add, and `Panel się nie otworzył. Użyj przycisku dodawania do playlisty przy utworze.`
+otherwise.
+
+For an add this page made (never for `Już jest`), and only when `Zmień` is the user's one trusted click since the
+notice appeared (an earlier one may still be opening another panel), it arms a move. The panel's DOM never names its
+track, so the first visible panel element after the reopening click and within 4 s is taken as that track's, under the
+same account and page URL as the add. Any other trusted click (for example another track's add button or More menu,
+which then starts no quick add), another panel element, account or URL disarms it, as do closing the panel and a click
+on the source row (the user's own SoundCloud toggle). Only when the user's own first row click in that panel adds the
+track to another of the account's playlists and that row shows the selected state does the script click the source row
+once to undo the page's add, and `Przeniesiono do „<title>”` follows its confirmed free state. If the removal cannot be
+clicked or confirmed the new playlist stays, nothing is retried, and the notice says
+`Dodano do „<title>”. Nie potwierdzono usunięcia z „<source>”`. A different signed-in account, a missing or duplicated
+row, an unknown row state, an unconfirmed click, any other trusted click during the hidden wait (which then starts no
+quick add of its own) or the timeout shows the normal panel without a notice. Nothing is clicked twice. Page clicks and
+the extension's own temporary write tabs (untrusted events) never start or record a quick add.
 
 After a confirmed add or removal in that panel the content script sends `playlist-changed` with the plain set
 URL. The worker forwards `{event: "playlist.changed", url}` only while a desktop is connected and never launches

@@ -34,7 +34,9 @@ associate actions with your signed-in account. Their own privacy policies apply.
   tied to its own playback session, without the browser track or tab details.
   It keeps no listening history.
 - **Desktop controls.** The app shares current player and appearance settings,
-  job progress and pending gate counts locally. You can control playback,
+  job progress and pending gate counts locally. A random ID in the player
+  snapshot ties a seek from the toolbar to the current playback. Starting
+  the same track again gives it a new ID. You can control playback,
   cancel a job or answer a gate prompt in the toolbar. Next advances playback.
   Skip track uses a one-time queue token to mark the current track skipped in
   the source playlist on this computer and advance. You can undo that mark in

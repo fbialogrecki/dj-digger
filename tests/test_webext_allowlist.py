@@ -238,8 +238,11 @@ def test_locales_are_complete_plain_and_cover_the_pages():
     used = set()
     for name in ("popup.html", "welcome.html"):
         used |= set(re.findall(r'data-i18n(?:-\w+)?="(\w+)"', (EXTENSION / name).read_text(encoding="utf-8")))
-    for name in ("popup.js", "welcome.js"):
+    for name in ("popup.js", "welcome.js", "soundcloud.js"):
         used |= set(re.findall(r'\bt\("(\w+)"[,)]', (EXTENSION / name).read_text(encoding="utf-8")))
+    assert {key for key in english if key.startswith("quick_")} <= used  # soundcloud.js's quick add uses each one
+    assert not [(lang, key) for lang, messages in locales.items() for key, entry in messages.items()
+                if key.startswith("quick_") and ";" in entry["message"]]  # plain sentences
     # and the keys the panel composes: the background's reply codes and job units
     popup = (EXTENSION / "popup.js").read_text(encoding="utf-8")
     codes = json.loads(re.search(r"const ACTION_CODES = (\[[^\]]+\]);", popup).group(1))

@@ -155,9 +155,68 @@ function djdOwnSet(href, account) {
   const set = djdTarget(href);
   return set && account && set.startsWith(account + "/sets/") && set === href ? set : null;
 }
+// In the stream the opener sits in a dropdown that closes with the click. The one More whose aria-owns names that
+// dropdown (the surface playlist-write.js uses) stays and opens the panel again.
+function djdOwners(id) {
+  return document.querySelectorAll(`[aria-owns~="${CSS.escape(id)}"]`);
+}
+function djdMoreOf(opener) {
+  if (!opener.matches(".moreActions button.moreActions__button")) return null;
+  const owners = [...document.querySelectorAll("button.sc-button-more[aria-owns]")].filter((more) => {
+    const ids = more.getAttribute("aria-owns").match(/\S+/g) ?? [];
+    return ids.length === 1 && djdOwners(ids[0]).length === 1 && djdOne(document, `#${CSS.escape(ids[0])}`)?.contains(opener);
+  });
+  return owners.length === 1 ? owners[0] : null;
+}
+// The one "Dodaj do playlisty" in the open dropdown that `more` alone owns, else null.
+function djdMenuItem(more) {
+  const ids = more.getAttribute("aria-owns")?.match(/\S+/g);
+  if (ids?.length !== 1 || djdOwners(ids[0]).length !== 1) return null;
+  const dropdown = djdOne(document, `#${CSS.escape(ids[0])}`);
+  return dropdown && !dropdown.contains(more) ? djdOne(dropdown, ".moreActions button.sc-button-addtoset.moreActions__button") : null;
+}
+// Profile pages one segment below an account, as playlist-write.js's trackPath excludes them.
+const DJD_PROFILE_PAGES = /^(sets|tracks|albums|popular-tracks|reposts|likes|followers|following|comments|spotlight)$/i;
+// The canonical URL of the one SoundCloud track `href` links to, or null. Its query (a playlist's ?in=) is no part of it.
+function djdTrack(href) {
+  if (typeof href !== "string" || href.length > 512) return null;
+  let u;
+  try {
+    u = new URL(href, "https://soundcloud.com/");
+  } catch {
+    return null;
+  }
+  if (u.protocol !== "https:" || u.hostname !== "soundcloud.com" || u.port || u.username || u.password) return null;
+  const track = /^\/([A-Za-z0-9_-]+)\/([A-Za-z0-9_-]+)\/?$/.exec(u.pathname);
+  return track && !DJD_PAGES.has(track[1].toLowerCase()) && !DJD_PROFILE_PAGES.test(track[2])
+    ? `https://soundcloud.com/${track[1]}/${track[2]}` : null;
+}
+// What binds a classic control to its track. On the track page's own toolbar it is the page, when that is a track.
+// Elsewhere it is the control's row, the nearest list item or else the highest ancestor below the body in which it is
+// the only control of its kind, when the row links exactly one track. Statystyki, the artist and links off the site
+// prove no track, and a row SoundCloud reuses for another track keeps its element but links that track instead.
+function djdRow(control) {
+  if (control.closest(".listenEngagement__actions")) {
+    const track = djdTrack(location.href);
+    return track && { el: null, track };
+  }
+  const kind = control.matches("button.sc-button-more") ? "button.sc-button-more" : DJD_OPENER;
+  let row = null;
+  for (let el = control.parentElement; el && el !== control.ownerDocument.body && el.querySelectorAll(kind).length === 1;
+    el = el.parentElement) {
+    row = el;
+    if (el.matches("li")) break; // the feed around a row is no part of it, even with no other control left in it
+  }
+  const tracks = new Set(row ? [...row.querySelectorAll("a[href]")].map((a) => djdTrack(a.href)) : []);
+  tracks.delete(null);
+  return tracks.size === 1 ? { el: row, track: [...tracks][0] } : null;
+}
 
 if (globalThis.document && window.top === window) {
   const api = globalThis.browser ?? globalThis.chrome;
+  // The extension's catalogues, as popup.js reads them. One pass fills {title} and {source}, so a title's own braces,
+  // dollar signs or markup stay text, and the result only ever reaches the page as textContent.
+  const t = (key, values = {}) => (api.i18n?.getMessage?.(key) || "").replace(/\{(\w+)\}/g, (_, k) => values[k] ?? "");
   // Only the extension's isolated world can call this function. Keep the clock and
   // opaque document/track generation here so a suspended worker loses neither.
   let previous, startedAt = 0, target, pausing;
@@ -317,8 +376,8 @@ if (globalThis.document && window.top === window) {
     api.runtime.sendMessage({ op: "playlist-changed", url: destination }).catch(() => {});
   }
   // Quick add: `last` comes only from the user's own confirmed click in the panel and lives as long as this page.
-  // `pick` is an armed Zmień (see change()); `clicks` counts the user's trusted clicks.
-  let last = null, auto = null, note = null, pick = null, clicks = 0;
+  // `pick` is an armed Zmień and `pending` its requested panel (see change()). `clicks` counts trusted clicks.
+  let last = null, auto = null, note = null, pick = null, pending = null, clicks = 0;
   const hide = Object.assign(document.createElement("style"), {
     textContent: ".modal:has(.addToPlaylistTabs){opacity:0!important;pointer-events:none!important}" });
   function reveal() {
@@ -326,54 +385,132 @@ if (globalThis.document && window.top === window) {
     clearInterval(auto?.timer);
     auto = null;
   }
-  function closePanel() {
-    djdOne(document, ".addToPlaylistTabs")?.closest(".modal")?.querySelector("button.modal__closeButton")?.click();
+  function closePanel(panel) {
+    panel.closest(".modal")?.querySelector("button.modal__closeButton")?.click();
   }
+  // SoundCloud shows its own notices, an add's among them, in a gritter column at the top right. Its shipped CSS
+  // of 2026-12-18 fixes that column 60 px from the top and 30 px from the right, 300 px wide with 10 px gaps. Ours
+  // joins it below theirs and follows them as they come and go, on screen in a short or narrow window. Hover or
+  // focus holds it and Escape closes it.
   function notice(text, change) {
     note?.remove();
-    note = document.createElement("div");
-    note.className = "djd-notice";
-    note.setAttribute("role", "status");
-    note.style.cssText = "position:fixed;left:50%;bottom:64px;transform:translateX(-50%);z-index:2147483647;" +
-      "display:flex;gap:12px;align-items:center;padding:8px 12px;border-radius:4px;background:#333;color:#fff;" +
-      "font:14px/1.4 sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.4)";
-    note.append(Object.assign(document.createElement("span"), { textContent: text }));
+    const shown = note = document.createElement("div");
+    shown.className = "djd-notice";
+    shown.setAttribute("role", "status");
+    shown.style.cssText = "position:fixed;top:60px;right:30px;z-index:2147483647;box-sizing:border-box;width:300px;" +
+      "max-width:calc(100vw - 40px);display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px;" +
+      "border-radius:4px;border:1px solid rgba(var(--primary-rgb,18,18,18),.15);background:var(--highlight-color,#f3f3f3);" +
+      "color:var(--font-primary-color,#121212);box-shadow:0 2px 12px rgba(0,0,0,.2);font-size:14px;line-height:20px";
+    const label = Object.assign(document.createElement("span"), { textContent: text });
+    label.style.cssText = "flex:1 1 160px;overflow-wrap:anywhere";
+    shown.append(label);
     if (change) {
-      const button = Object.assign(document.createElement("button"), { type: "button", textContent: "Zmień" });
-      button.style.cssText = "font:inherit;color:inherit;background:none;border:1px solid currentColor;border-radius:3px;padding:2px 8px;cursor:pointer";
+      const button = Object.assign(document.createElement("button"), { type: "button", textContent: t("quick_change") });
+      button.style.cssText = "flex:none;margin-left:auto;font:inherit;font-weight:600;color:inherit;background:none;cursor:pointer;" +
+        "border:1px solid rgba(var(--primary-rgb,18,18,18),.3);border-radius:4px;padding:2px 10px";
       button.addEventListener("click", (e) => {
         if (!e.isTrusted) return;
-        note.remove();
+        shown.remove();
         change();
       });
-      note.append(button);
+      shown.append(button);
     }
-    document.body.append(note);
-    const shown = note;
-    setTimeout(() => shown.remove(), 8000);
-  }
-  // Zmień only opens the panel again and writes nothing. An add this page made (`made`) is armed only if Zmień was
-  // the user's one click since its notice (an earlier one may still be opening another panel): the first panel
-  // that shows within 4 s is taken as this track's, and any other trusted click, another panel element, account
-  // or route disarms it. Only the user's own confirmed add to another playlist in that panel then undoes `made`.
-  function change(opener, made) {
-    if (!opener.isConnected) return;
-    pick = made && made.clicks === clicks - 1 && made.account === djdAccount() && made.page === location.href &&
-      !djdOne(document, ".addToPlaylistTabs") ? { ...made, panel: null } : null;
-    const armed = pick, until = Date.now() + 4000;
-    const timer = armed && setInterval(() => {
-      if (pick !== armed || armed.panel) return clearInterval(timer);
-      if (Date.now() > until) return void (pick = null, clearInterval(timer));
-      const panel = djdOne(document, ".addToPlaylistTabs");
-      if (panel?.getClientRects().length) armed.panel = panel;
+    shown.addEventListener("keydown", (e) => e.key === "Escape" && shown.remove());
+    const place = () => {
+      const native = document.getElementById("gritter-notice-wrapper")?.getBoundingClientRect();
+      shown.style.top = `${Math.min(Math.max(60, native?.height ? native.bottom : 0), innerHeight - shown.offsetHeight - 8)}px`;
+    };
+    place();
+    document.body.append(shown);
+    shown.style.transition = "top .2s ease-out";
+    let left = 8000;
+    const timer = setInterval(() => {
+      place();
+      if (!shown.matches(":hover, :focus-within")) left -= 100;
+      if (left <= 0 || !shown.isConnected) {
+        clearInterval(timer);
+        shown.remove();
+      }
     }, 100);
-    opener.click();
+  }
+  // The control that opens the track's panel again, or null. It is checked again before every click, under the same
+  // account and page URL as the add. In the new layout the page is that one track, so it is the current frame's one
+  // "+". A reloaded frame leaves the old button connected to a dead document. Otherwise it is the More that owned the
+  // add's dropdown or else the add's own opener, still in the page and bound to the same row and the same track.
+  function reopener(from) {
+    if (djdAccount() !== from.account || location.href !== from.page) return null;
+    if (from.frame) {
+      const frames = [...document.querySelectorAll("iframe.webiIframe")].filter((f) => f.getClientRects().length);
+      try {
+        return frames.length === 1 && frames[0].contentDocument ? djdPlus(frames[0].contentDocument) : null;
+      } catch {
+        return null;
+      }
+    }
+    const control = from.more ?? from.opener, row = control.isConnected && from.row && djdRow(control);
+    return row && row.el === from.row.el && row.track === from.row.track ? control : null;
+  }
+  // Zmień only opens the panel again and writes nothing. It acts once this click is over, because SoundCloud closes
+  // an open modal on any click outside it, this one included. It also waits until no panel is left, because a closed
+  // one fades for 500 ms. Any other trusted click stops it. If no control is provably the track's, or no panel shows
+  // within 4 s, a notice says how to change it by hand. Once the reopening click went out its panel is `pending`
+  // until it shows or 4 s pass, whatever the user does meanwhile, and no quick add starts. An add this page made
+  // (`made`) is armed only if Zmień was the user's one click since its notice, since an earlier one may still be
+  // opening another panel. The first panel that shows after the reopening click is then taken as this track's, and
+  // any other trusted click, another panel element, account or route disarms it. Only the user's own confirmed add
+  // to another playlist in that panel then undoes `made`.
+  function change(from, made) {
+    const stamp = clicks, until = Date.now() + 4000, mine = {};
+    pick = made && made.clicks === stamp - 1 && made.account === djdAccount() && made.page === location.href ?
+      { ...made, panel: null } : null;
+    const armed = pick;
+    let step = "closed";
+    const end = () => {
+      clearInterval(timer);
+      if (pending === mine) pending = null;
+    };
+    // The playlist is named only while account and page are those of the add this page confirmed.
+    const lost = () => {
+      end();
+      if (pick === armed) pick = null;
+      notice(djdAccount() === from.account && location.href === from.page ?
+        t("quick_reopen_failed", { title: from.title }) : t("quick_reopen_failed_plain"));
+    };
+    const tick = () => {
+      const panel = djdOne(document, ".addToPlaylistTabs");
+      if (step === "panel") {
+        if (panel?.getClientRects().length) {
+          if (pick === armed && armed) armed.panel = panel;
+          return end();
+        }
+        if (Date.now() > until) return clicks === stamp ? lost() : end();
+        return;
+      }
+      if (clicks !== stamp) return end();
+      if (Date.now() > until) return lost();
+      if (document.querySelector(".addToPlaylistTabs")) return;
+      if (step === "closed") {
+        const control = reopener(from);
+        if (!control) return lost();
+        if (control !== from.more) return void (control.click(), pending = mine, step = "panel");
+        if (!control.matches(".sc-button-selected")) control.click();
+        step = "menu";
+      }
+      const item = djdMenuItem(from.more);
+      if (!item) return;
+      if (reopener(from) !== from.more) return lost(); // the row may have changed while the dropdown loaded
+      item.click();
+      pending = mine;
+      step = "panel";
+    };
+    const timer = setInterval(tick, 100);
+    setTimeout(tick);
   }
   // After the user's confirmed add to `title` in the armed panel: one click undoes this page's add, never retried.
   function moved(move, title) {
     if (pick !== move) return;
     pick = null;
-    const partial = () => notice(`Dodano do „${title}”; nie potwierdzono usunięcia z „${move.title}”`);
+    const partial = () => notice(t("quick_partial", { title, source: move.title }));
     const row = djdPanelRow(move.destination, move.panel);
     if (!row || djdAccount() !== move.account || location.href !== move.page || djdRowState(row.button) !== "added") {
       return partial();
@@ -381,34 +518,53 @@ if (globalThis.document && window.top === window) {
     row.button.click();
     follow(move.panel, move.destination, "free", () => {
       changed(move.destination);
-      notice(`Przeniesiono do „${title}”`);
+      notice(t("quick_moved", { title }));
     }, partial);
   }
+  // A panel already in the page, open or still fading, belongs to no click of this one. SoundCloud's own panel
+  // then stays with the user. The first panel read is bound, and the page, account and that panel must hold.
   function quick(opener) {
     const account = djdAccount();
-    if (!last || auto || account !== last.account) return;
+    if (!last || auto || account !== last.account || document.querySelector(".addToPlaylistTabs")) return false;
     const { destination, title } = last, page = location.href;
+    const more = djdMoreOf(opener), frame = opener.ownerDocument !== document;
+    const from = { opener, more, frame, page, account, title, row: frame ? null : djdRow(more ?? opener) };
     document.head.append(hide);
-    auto = { clicked: false, until: Date.now() + 4000 };
+    auto = { clicked: false, until: Date.now() + 4000, panel: null };
     auto.timer = setInterval(() => {
-      const row = djdPanelRow(destination);
-      if (row === false || Date.now() > auto.until || djdAccount() !== account) return reveal();
+      const row = djdPanelRow(destination, auto.panel);
+      if (row === false || Date.now() > auto.until || djdAccount() !== account || location.href !== page) return reveal();
       if (!row) return;
+      auto.panel = row.panel;
       const state = djdRowState(row.button);
       if (!auto.clicked && state === "free") {
         auto.clicked = true;
         row.button.click();
       } else if (state === "added") {
         const made = auto.clicked;
-        closePanel();
+        closePanel(row.panel);
         reveal();
         if (made) changed(destination);
         const stamp = clicks;
-        notice(made ? `Dodano do „${title}”` : `Już jest w „${title}”`,
-          () => change(opener, made && { account, page, destination, title, clicks: stamp }));
+        // Without a frame or a bound row nothing proves the track later, so the panel stays the user's to open.
+        notice(made ? t("quick_added", { title }) : t("quick_already", { title }), (frame || from.row) &&
+          (() => change(from, made && { account, page, destination, title, clicks: stamp })));
       } else if (!auto.clicked) {
         reveal();
       }
+    }, 100);
+    return true;
+  }
+  // An opener click that starts no quick add still has a panel on its way, and the panel's DOM cannot tell it from a
+  // later click's. So it is `pending` as well, until a panel that was not in the page yet shows or 4 s pass.
+  function awaiting() {
+    const mine = {}, before = [...document.querySelectorAll(".addToPlaylistTabs")], until = Date.now() + 4000;
+    pending = mine;
+    const timer = setInterval(() => {
+      const panel = djdOne(document, ".addToPlaylistTabs");
+      if (pending === mine && Date.now() <= until && !(panel?.getClientRects().length && !before.includes(panel))) return;
+      clearInterval(timer);
+      if (pending === mine) pending = null;
     }, 100);
   }
   // Wait up to 4 s for the row of `destination` (in `panel`, when given) to show `state`; SoundCloud may redraw
@@ -451,14 +607,14 @@ if (globalThis.document && window.top === window) {
     // Any other trusted click while a quick add or an armed Zmień waits may open another track's panel, which
     // the panel's DOM cannot tell apart: leave SoundCloud's panel to the user and start nothing.
     const inPick = !!pick?.panel?.contains(e.target);
-    const waiting = !!auto || (!!pick && !inPick && pick.panel?.isConnected !== false);
+    const waiting = !!auto || !!pending || (!!pick && !inPick && pick.panel?.isConnected !== false);
     if (auto) reveal();
     if (!inPick) pick = null;
     const row = e.target.closest?.(".addToPlaylistTabs button.addToPlaylistButton");
     if (row) return void remember(row);
     const button = e.target.closest?.("button");
     const opener = button?.matches(DJD_OPENER) ? button : button && button === djdPlus(button.ownerDocument) ? button : null;
-    if (opener && !waiting && !opener.closest(".addToPlaylistTabs")) quick(opener);
+    if (opener && !opener.closest(".addToPlaylistTabs") && (waiting || !quick(opener))) awaiting();
   }
   document.addEventListener("click", clicked, true);
   let art = null, poll = 0;
