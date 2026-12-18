@@ -77,6 +77,10 @@ class Dismissed(Cancelled):
     """A dialog of no running job closed with Cancel or Escape: nothing was cancelled."""
 
 
+class _SourceChanged(Exception):
+    """The file binding changed while the source was being prepared."""
+
+
 class Backend(ProviderImports, StoreSearch):
     def __init__(self, emit, services_factory=ApplicationServices, connect_browser=False, check_updates=False,
                  refresh_playlists=False, watch_volumes=False):
@@ -2736,6 +2740,7 @@ class Backend(ProviderImports, StoreSearch):
         self.queue_token = None
         self.play_loading = True
         previous = self.play_queue
+        retried_index = None
         self.prefetch_attempt = None
         try:
             while queue and generation == self.play_generation and not self.closing:
@@ -2755,7 +2760,7 @@ class Backend(ProviderImports, StoreSearch):
                 try:
                     if prepared is None:
                         prepared = await self.prepare_track(track)
-                    if not await self.prepare_and_play(track, generation, attempt, source, prepared):
+                    if not await self.prepare_and_play(track, generation, attempt, source, prepared, original):
                         LOGGER.info('Playback start superseded: play=%d elapsed=%.3fs',
                                     attempt[0], time.monotonic() - attempt[1])
                         return
@@ -2766,8 +2771,14 @@ class Backend(ProviderImports, StoreSearch):
                                 attempt[0], type(exc).__name__, time.monotonic() - attempt[1])
                     if generation != self.play_generation or self.closing:
                         return
+                    if isinstance(exc, _SourceChanged):
+                        if retried_index != queue.index:
+                            retried_index = queue.index
+                            continue
+                        if not direction:
+                            raise Cancelled() from exc
                     # Device and decoder failures end the attempt. Only skip an unavailable source.
-                    if not direction or prepared is not None:
+                    elif not direction or prepared is not None:
                         raise
                     self.send('queueUnavailable', dict(key=track.key, position=position))
                     queue = queue.step(direction)
@@ -2796,7 +2807,7 @@ class Backend(ProviderImports, StoreSearch):
         if await self.io(self.services.state.mark_played, track.key, queue.scope):
             self.send_statuses([track.key])
 
-    async def prepare_and_play(self, track, generation, attempt, source_kind, prepared):
+    async def prepare_and_play(self, track, generation, attempt, source_kind, prepared, original):
         from ..player import PendingPlaybackError
 
         player = self.services.player
@@ -2807,6 +2818,8 @@ class Backend(ProviderImports, StoreSearch):
             async with self.player_lock:
                 if generation != self.play_generation or self.closing:
                     return
+                if self.playable(original).local_path != prepared.track.local_path:
+                    raise _SourceChanged()
                 event = self.handle_playback_event(player.take_event())
                 if event and event.kind == 'error':
                     self.publish_media()
