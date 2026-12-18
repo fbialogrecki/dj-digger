@@ -20,6 +20,7 @@ class API:
         self.ids = [VIDEO, PRIVATE, VIDEO, MISSING]
         self.calls = []
         self.failure = None
+        self.upload_status = "processed"
 
     def __call__(self, route, params, token=None):
         self.calls.append((route, params))
@@ -48,7 +49,7 @@ class API:
             "description": ("https://bandcamp.com/a https://user@beatport.com/a https://127.0.0.1/ "
                             "https://beatport.com.evil/a https://[oops https://beatport.com:bad/a"),
         }, "contentDetails": {"duration": "PT1H2M3S"},
-            "status": {"privacyStatus": "private" if key == PRIVATE else "public", "uploadStatus": "processed"}}
+            "status": {"privacyStatus": "private" if key == PRIVATE else "public", "uploadStatus": self.upload_status}}
             for key in reversed(params["id"].split(",")) if key != MISSING]
         return {"items": items, "pageInfo": {"totalResults": len(items)}}
 
@@ -133,7 +134,8 @@ def test_session_retention_and_user_decisions(setup, tmp_path):
     assert not session.overlay(mixed, {}).tracks[0].title
 
 
-@pytest.mark.parametrize("bad", ["short", "token", "limit", "malformed", "position", "identity", "video"])
+@pytest.mark.parametrize("bad", ["short", "token", "limit", "malformed", "position", "identity", "video",
+                                 "missing_upload", "invalid_privacy"])
 def test_failed_refresh_leaves_complete_session(setup, monkeypatch, bad):
     session, db, api = setup
     original, _ = session.import_playlist(db, URL)
@@ -155,6 +157,10 @@ def test_failed_refresh_leaves_complete_session(setup, monkeypatch, bad):
         if route == "videos":
             if bad == "malformed":
                 data["items"][-1]["snippet"] = None
+            if bad == "missing_upload":
+                del data["items"][-1]["status"]["uploadStatus"]
+            if bad == "invalid_privacy":
+                data["items"][-1]["status"] = {"privacyStatus": None, "uploadStatus": "deleted"}
             if bad == "video":
                 data["items"].pop()
         return data
@@ -164,6 +170,28 @@ def test_failed_refresh_leaves_complete_session(setup, monkeypatch, bad):
         session.refresh(db, URL)
     assert previous == db.load_crate(URL)
     assert session.overlay(db.load_local_playlist(URL, as_record=True), {}).tracks == original.tracks
+
+
+@pytest.mark.parametrize("status", [None, "", "unexpected", 1, [], {}])
+def test_invalid_upload_status_preserves_previous_mode_and_tracks(setup, status):
+    session, db, api = setup
+    original, _ = session.import_playlist(db, URL)
+    previous = db.load_crate(URL)
+    api.upload_status = status
+    with pytest.raises(YouTubeError, match="incomplete"):
+        session.import_playlist(db, MUSIC, target=URL)
+    assert db.load_crate(URL) == previous
+    assert session.overlay(db.load_local_playlist(URL, as_record=True), {}).tracks == original.tracks
+
+
+@pytest.mark.parametrize("status", ["uploaded", "processed", "deleted", "failed", "rejected"])
+def test_valid_upload_status_counts_omitted_occurrences(setup, status):
+    session, db, api = setup
+    api.upload_status = status
+    record, omitted = session.import_playlist(db, URL)
+    expected = 2 if status in {"uploaded", "processed"} else 0
+    assert len(record.tracks) == expected
+    assert omitted == len(api.ids) - expected
 
 
 def test_cancel_expiry_and_failed_revocation(setup):
