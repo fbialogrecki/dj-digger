@@ -123,6 +123,85 @@ def test_qml_waveform_gaps_survive_live_sidebar_resize(window, playing):
     assert len(widths) == 5 and any(width % 3 for width in widths)
 
 
+def gap_columns(root, waveform):
+    """Window pixels in a row near the waveform's foot that show the panel colour: the gaps between bars."""
+    from PySide6.QtCore import QPointF
+
+    frame, background = root.grabWindow(), root.property('panel').rgb()
+    scale = frame.width() / root.width()
+    origin = waveform.mapToScene(QPointF(0, 0))
+    # Every placeholder bar reaches this low, so the row alternates bar and gap.
+    y = round((origin.y() + waveform.height() - 3) * scale)
+    row = range(round(origin.x() * scale), round((origin.x() + waveform.width()) * scale))
+    gaps = {x for x in row if frame.pixel(x, y) == background}
+    for start, end in ((.08, .18), (.58, .68)):
+        part = row[round(len(row) * start):round(len(row) * end)]
+        assert .15 < len(gaps.intersection(part)) / len(part) < .55
+    return gaps
+
+
+@pytest.mark.parametrize('theme', ['dark', 'light'])
+def test_the_loading_noise_keeps_its_gaps_with_one_cover_per_bar(window, theme):
+    """The moving bars keep the one-pixel gap after each bar in both themes, painted once, at the same
+    pixels as the settled waveform's gaps.
+
+    A gap rectangle per bar doubled the nodes the software renderer redraws on every frame of the
+    noise, and frames took up to 420 ms while a waveform loaded."""
+    root, bridge = window
+    root.setProperty('themeChoice', theme)
+    root.setWidth(1205)
+    bridge.receive('audio', audio('loading', 25))
+    settle(root)
+    noise, waveform = find(root.contentItem(), 'noiseBars'), find(root.contentItem(), 'waveform')
+    assert noise.isVisible() and not waveform.property('ready') and waveform.width() % 3
+
+    def count(item):
+        return 1 + sum(count(child) for child in item.childItems())
+
+    assert count(noise) <= waveform.property('columns') + 8
+    loading = gap_columns(root, waveform)
+    bridge.receive('waveform', dict(key='loading', samples=[1000] * 1024))
+    settle(root)
+    assert not noise.isVisible() and gap_columns(root, waveform) == loading
+
+
+def test_a_track_change_reuses_the_noise_bars(window):
+    """The noise bars outlive the settled waveform. Re-creating them on every track change blocked the
+    window for about 12 ms just as the next track's first kick played."""
+    root, bridge = window
+    root.setWidth(1200)
+    bridge.receive('audio', audio('a', 1))
+    settle(root)
+    bridge.receive('waveform', dict(key='a', samples=[1000] * 1024))
+    settle(root)
+    noise, waveform = find(root.contentItem(), 'noiseBars'), find(root.contentItem(), 'waveform')
+
+    def bars():
+        return [item for item in noise.childItems() if item.objectName() == 'noiseBar']
+
+    assert not noise.isVisible() and len(bars()) == waveform.property('columns')
+    bars()[0].setProperty('kept', True)
+    bridge.receive('audio', audio('b', 0))
+    settle(root)
+    assert noise.isVisible() and bars()[0].property('kept') is True
+    # The kept bars took the new placeholder's heights the moment the noise came back.
+    assert len({round(bar.height()) for bar in bars()}) > 10
+    # A theme or width change while the settled waveform shows reaches the noise of the next track.
+    bridge.receive('waveform', dict(key='b', samples=[1000] * 1024))
+    settle(root)
+    root.setProperty('themeChoice', 'light' if root.property('dark') else 'dark')
+    root.setWidth(1265)
+    settle(root)
+    # Rebuilt for the new width, the bars still scatter from the flat waveform on screen, not from noise.
+    root.setProperty('animations', True)
+    bridge.receive('audio', audio('c', 0))
+    assert noise.isVisible() and len(bars()) == waveform.property('columns')
+    assert len({round(v, 3) for v in qml(root, 'waveform.blendFrom').toVariant()}) == 1
+    assert len({round(bar.height()) for bar in bars()}) == 1
+    gap_columns(root, waveform)
+    root.setProperty('animations', False)
+
+
 def test_keys_and_cues(window):
     from PySide6.QtCore import Qt
     from PySide6.QtTest import QTest

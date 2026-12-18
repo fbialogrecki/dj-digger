@@ -2118,8 +2118,8 @@ ApplicationWindow {
                         // The played and neon canvases are hidden while bars move; once they settle they are
                         // painted again, or they would keep the first frame of the blend (noise over the waveform).
                         onMovingChanged: if (!moving) repaint()
-                        onColumnsChanged: refreshNoise()
-                        Component.onCompleted: refreshNoise()
+                        onColumnsChanged: { if (noiseBars.visible) noiseRepeater.model = columns; refreshNoise() }
+                        Component.onCompleted: { noiseRepeater.model = columns; refreshNoise() }
                         onReadyChanged: {
                             // Leaving the noise, take the bars from the noise as it stands now: the frame loop
                             // that records them rests while minimized or inactive, and left them stale.
@@ -2146,7 +2146,7 @@ ApplicationWindow {
                                 let value = level(i, shape), item = items[i]
                                 values.push(value)
                                 let cover = Math.round((height - Math.max(1, value * (height - 2))) * pixel) / pixel
-                                if (item && item.cover !== cover) item.cover = cover
+                                if (item && item.height !== cover) item.height = cover
                             }
                             // What is on screen, for the next track change to scatter from.
                             if (moving) shown = values
@@ -2233,6 +2233,10 @@ ApplicationWindow {
                             anchors.fill: parent; clip: true
                             visible: waveform.moving
                             onHeightChanged: waveform.refreshNoise()
+                            onVisibleChanged: if (visible && noiseRepeater.count !== waveform.columns) {
+                                noiseRepeater.model = waveform.columns
+                                waveform.refreshNoise()  // new covers start closed
+                            }
                             Rectangle {
                                 anchors.fill: parent; opacity: root.dark ? .38 : .45
                                 gradient: Gradient {
@@ -2254,22 +2258,40 @@ ApplicationWindow {
                                     }
                                 }
                             }
+                            // The covers outlive the settled waveform, so a track change reuses them. Building a few
+                            // hundred again blocked the window just as the next track's first kick played. Their
+                            // count follows the width only while they show, since a new count rebuilds them all.
                             Repeater {
                                 id: noiseRepeater
-                                model: noiseBars.visible ? waveform.columns : 0
+                                model: 0
                                 // The bar items by index, so a frame does not ask the Repeater for each one.
                                 property var bars: []
                                 onItemAdded: (index, item) => { bars[index] = item; Qt.callLater(waveform.refreshNoise) }
                                 onItemRemoved: (index, item) => { if (bars[index] === item) bars[index] = null }
-                                Item {
+                                // Panel colour above the bar, its height set by refreshNoise.
+                                Rectangle {
+                                    objectName: "noiseBar"
                                     required property int index
-                                    // Panel height above the bar, set by refreshNoise straight onto the rectangle.
-                                    property alias cover: coverRect.height
                                     readonly property real step: noiseBars.width / waveform.columns
-                                    readonly property real bar: Math.max(1, step - 1)
-                                    x: index * step; width: step; height: noiseBars.height
-                                    Rectangle { id: coverRect; width: parent.width; height: parent.height; color: root.panel }
-                                    Rectangle { x: parent.bar; width: parent.width - parent.bar; height: parent.height; color: root.panel }
+                                    x: index * step; width: step; height: noiseBars.height; color: root.panel
+                                }
+                            }
+                            // The gap after each bar, at the settled waveform's pixels. Painted once per size and
+                            // theme, since a rectangle per gap doubled what the software renderer redraws each frame.
+                            Canvas {
+                                objectName: "noiseGaps"
+                                anchors.fill: parent
+                                readonly property var look: [width, height, waveform.columns, root.panel, Screen.devicePixelRatio]
+                                onLookChanged: requestPaint()
+                                onPaint: {
+                                    let ctx = getContext("2d"), pixel = Screen.devicePixelRatio || 1, step = width / waveform.columns
+                                    ctx.reset()
+                                    ctx.fillStyle = root.panel
+                                    for (let i = 0; i < waveform.columns; i++) {
+                                        let x = Math.round(i * step * pixel) / pixel, end = Math.round((i + 1) * step * pixel) / pixel
+                                        let bar = Math.max(1 / pixel, end - x - 1)
+                                        ctx.fillRect(x + bar, 0, end - x - bar, height)
+                                    }
                                 }
                             }
                         }

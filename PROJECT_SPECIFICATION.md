@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-18 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->4972<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->4973<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -53,7 +53,7 @@ text is never promoted into the map.
 | 2 | Product purpose and execution modes | 161–224 |
 | 2.1 | ↳ Problem and product boundary | 163–189 |
 | 2.2 | ↳ Execution modes | 190–224 |
-| 3 | User-visible capabilities | 225–2043 |
+| 3 | User-visible capabilities | 225–2044 |
 | 3.1 | ↳ Track collection | 227–259 |
 | 3.2 | ↳ Link classification and exports | 260–280 |
 | 3.3 | ↳ Track statuses | 281–315 |
@@ -61,60 +61,60 @@ text is never promoted into the map.
 | 3.5 | ↳ Downloads and local-file matching | 556–735 |
 | 3.6 | ↳ Store purchase assistance | 736–915 |
 | 3.7 | ↳ Local library, analysis and audio export | 916–1246 |
-| 3.8 | ↳ Qt Quick desktop | 1247–2043 |
-| 4 | System context and data flow | 2044–2092 |
-| 4.1 | ↳ Context diagram | 2046–2073 |
-| 4.2 | ↳ Collection-to-library flow | 2074–2092 |
-| 5 | Repository layout and component ownership | 2093–2199 |
-| 5.1 | ↳ Entry, orchestration, and models | 2095–2110 |
-| 5.2 | ↳ Network and external-system adapters | 2111–2150 |
-| 5.3 | ↳ Persistence, local media, and UI | 2151–2199 |
-| 6 | Runtime architecture and environments | 2200–2443 |
-| 6.1 | ↳ Runtime and dependencies | 2202–2230 |
-| 6.2 | ↳ Concurrency and lifecycle | 2231–2390 |
-| 6.3 | ↳ Local paths and environment variables | 2391–2443 |
-| 7 | Data model and persistence | 2444–2674 |
-| 7.1 | ↳ Domain objects and identity | 2446–2483 |
-| 7.2 | ↳ SQLite schema and invariants | 2484–2570 |
-| 7.3 | ↳ Crate persistence and deletion | 2571–2603 |
-| 7.4 | ↳ Configuration and credential stores | 2604–2674 |
-| 8 | Public interfaces and contracts | 2675–2843 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2677–2742 |
-| 8.2 | ↳ JSON and CSV summary input | 2743–2828 |
-| 8.3 | ↳ URL-opening contract | 2829–2843 |
-| 9 | Authentication and authorization | 2844–2937 |
-| 9.1 | ↳ SoundCloud authentication | 2846–2889 |
-| 9.2 | ↳ Gate action consent | 2890–2920 |
-| 9.3 | ↳ YouTube desktop authorization | 2921–2937 |
-| 10 | External integrations | 2938–4032 |
-| 10.1 | ↳ SoundCloud API and media | 2940–3059 |
-| 10.2 | ↳ Link hubs and download gates | 3060–3278 |
-| 10.2 · block | ↳ ↳ Hypeddit | 3074–3193 |
-| 10.2 · block | ↳ ↳ ToneDen | 3195–3259 |
-| 10.2 · block | ↳ ↳ Other resolvers | 3261–3270 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 3272–3278 |
-| 10.3 | ↳ Browsers and clipboard | 3279–3881 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3882–3987 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 3988–4032 |
-| 11 | Security requirements and threat model | 4033–4313 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4035–4053 |
-| 11.2 | ↳ Secret and personal-data handling | 4054–4072 |
-| 11.3 | ↳ File and mutation safety | 4073–4100 |
-| 11.4 | ↳ Browser-extension trust boundary | 4101–4313 |
-| 12 | Privacy, lifecycle, and retention | 4314–4469 |
-| 12.1 | ↳ Data stored locally | 4316–4375 |
-| 12.2 | ↳ Data sent to third parties | 4376–4438 |
-| 12.3 | ↳ User-controlled deletion | 4439–4469 |
-| 13 | Failure behavior and current limitations | 4470–4664 |
-| 13.1 | ↳ Error isolation and reporting | 4472–4499 |
-| 13.2 | ↳ Confirmed limitations | 4500–4664 |
-| 14 | Verification, CI, and release | 4665–4921 |
-| 14.1 | ↳ Offline and live test suites | 4667–4761 |
-| 14.2 | ↳ Continuous integration and publishing | 4762–4904 |
-| 14.3 | ↳ Specification-map verification | 4905–4921 |
-| 15 | References | 4922–4972 |
-| 15.1 | ↳ Primary implementation evidence | 4924–4954 |
-| 15.2 | ↳ User and historical documentation | 4955–4972 |
+| 3.8 | ↳ Qt Quick desktop | 1247–2044 |
+| 4 | System context and data flow | 2045–2093 |
+| 4.1 | ↳ Context diagram | 2047–2074 |
+| 4.2 | ↳ Collection-to-library flow | 2075–2093 |
+| 5 | Repository layout and component ownership | 2094–2200 |
+| 5.1 | ↳ Entry, orchestration, and models | 2096–2111 |
+| 5.2 | ↳ Network and external-system adapters | 2112–2151 |
+| 5.3 | ↳ Persistence, local media, and UI | 2152–2200 |
+| 6 | Runtime architecture and environments | 2201–2444 |
+| 6.1 | ↳ Runtime and dependencies | 2203–2231 |
+| 6.2 | ↳ Concurrency and lifecycle | 2232–2391 |
+| 6.3 | ↳ Local paths and environment variables | 2392–2444 |
+| 7 | Data model and persistence | 2445–2675 |
+| 7.1 | ↳ Domain objects and identity | 2447–2484 |
+| 7.2 | ↳ SQLite schema and invariants | 2485–2571 |
+| 7.3 | ↳ Crate persistence and deletion | 2572–2604 |
+| 7.4 | ↳ Configuration and credential stores | 2605–2675 |
+| 8 | Public interfaces and contracts | 2676–2844 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2678–2743 |
+| 8.2 | ↳ JSON and CSV summary input | 2744–2829 |
+| 8.3 | ↳ URL-opening contract | 2830–2844 |
+| 9 | Authentication and authorization | 2845–2938 |
+| 9.1 | ↳ SoundCloud authentication | 2847–2890 |
+| 9.2 | ↳ Gate action consent | 2891–2921 |
+| 9.3 | ↳ YouTube desktop authorization | 2922–2938 |
+| 10 | External integrations | 2939–4033 |
+| 10.1 | ↳ SoundCloud API and media | 2941–3060 |
+| 10.2 | ↳ Link hubs and download gates | 3061–3279 |
+| 10.2 · block | ↳ ↳ Hypeddit | 3075–3194 |
+| 10.2 · block | ↳ ↳ ToneDen | 3196–3260 |
+| 10.2 · block | ↳ ↳ Other resolvers | 3262–3271 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 3273–3279 |
+| 10.3 | ↳ Browsers and clipboard | 3280–3882 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3883–3988 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 3989–4033 |
+| 11 | Security requirements and threat model | 4034–4314 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4036–4054 |
+| 11.2 | ↳ Secret and personal-data handling | 4055–4073 |
+| 11.3 | ↳ File and mutation safety | 4074–4101 |
+| 11.4 | ↳ Browser-extension trust boundary | 4102–4314 |
+| 12 | Privacy, lifecycle, and retention | 4315–4470 |
+| 12.1 | ↳ Data stored locally | 4317–4376 |
+| 12.2 | ↳ Data sent to third parties | 4377–4439 |
+| 12.3 | ↳ User-controlled deletion | 4440–4470 |
+| 13 | Failure behavior and current limitations | 4471–4665 |
+| 13.1 | ↳ Error isolation and reporting | 4473–4500 |
+| 13.2 | ↳ Confirmed limitations | 4501–4665 |
+| 14 | Verification, CI, and release | 4666–4922 |
+| 14.1 | ↳ Offline and live test suites | 4668–4762 |
+| 14.2 | ↳ Continuous integration and publishing | 4763–4905 |
+| 14.3 | ↳ Specification-map verification | 4906–4922 |
+| 15 | References | 4923–4973 |
+| 15.1 | ↳ Primary implementation evidence | 4925–4955 |
+| 15.2 | ↳ User and historical documentation | 4956–4973 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -1386,10 +1386,11 @@ transport row asks to select a track. The volume slider fills a 4 px track with 
 pair's rest colours, foot to top across the whole track, and has a 12 px knob in the
 text colour (14 px while hovered or dragged); the slider is 32 px tall to grab it easily. Moving bars (the noise and the blends into and
 out of it) advance on every displayed frame by that frame's duration and are drawn
-as GPU-batched rectangles: the rest gradient at the unplayed opacity, and left of the playhead a copy at full
-opacity clipped to the played fraction, under panel-coloured
-covers above each bar and in its gap, heights set once per frame in whole device
-pixels from per-bar constants computed once per bar count. So while a track loads, seeks or settles the bars left of
+as GPU-batched rectangles. The rest gradient lies at the unplayed opacity, and left of the playhead a copy at full
+opacity is clipped to the played fraction. A panel-coloured cover above each bar takes its height once per frame in whole device
+pixels from per-bar constants computed once per bar count. The one-pixel gaps sit at the settled waveform's gap pixels in one
+layer painted once per size and theme. The covers stay while the settled waveform shows, so a track change reuses them, and
+their count follows the width only while they show. So while a track loads, seeks or settles the bars left of
 the playhead are as bright as the settled played side and the edge follows the real position; with an unknown length
 there is no lit side and no cursor, even while dragging. The canvas paints only the
 settled waveform; its played and kick layers stay hidden until the bars settle and are then
