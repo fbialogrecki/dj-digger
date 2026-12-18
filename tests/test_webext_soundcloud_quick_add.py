@@ -494,6 +494,8 @@ def test_change_reopens_the_new_layouts_plus_after_it_is_redrawn(chromium, case)
     page.wait("!!document.querySelector('.djd-notice button')")
     before = [["x", P1, "add"], ["d", P1, "add"]]
     assert page.js("host.writes") == before and page.js(NOTICE) == "Dodano do „Pierwsza”"
+    page.wait("!!document.getElementById('gritter-notice-wrapper')")
+    time.sleep(.4)  # the notice has settled below SoundCloud's own one, as a person sees it before aiming
     if case == "frame":
         page.wait("document.getElementById('__WEBI_IFRAME_PRELOADED__').contentDocument?.readyState === 'complete'")
     press_change(page)
@@ -813,6 +815,24 @@ def test_a_press_while_zmien_slides_stops_it_under_the_pointer(stream):
     page.mouse("mouseReleased", x, y, 0)
     page.wait(PANEL, 3)
     assert settle(page, .3) == ADDED and page.js("host.current") == "b"
+
+
+def test_a_pointer_arriving_while_zmien_slides_stops_it(stream):
+    """The pointer moves onto the notice on its way down. It stops there, and Zmień stays under the pointer."""
+    page, _ = stream
+    page.js("host.toastMs = 3000; true")
+    quick_add_b(page)
+    page.wait("!!document.getElementById('gritter-notice-wrapper')")
+    time.sleep(.4)
+    page.js("host.toast('another native notice'); true")
+    shown = "document.querySelector('.djd-notice')"
+    page.wait(f"{shown}.getBoundingClientRect().top < parseFloat({shown}.style.top) - 10", 2)
+    x, y = page.js(BUTTON_CENTRE)
+    page.mouse("mouseMoved", x, y, 0)
+    top = page.js(TOP)
+    time.sleep(.5)
+    assert abs(page.js(TOP) - top) < 12
+    assert page.js(f"document.elementFromPoint({x}, {y})?.closest('.djd-notice button') !== null")
 
 
 def test_a_held_notice_outlives_its_8_s_and_leaves_once_let_go(stream):
