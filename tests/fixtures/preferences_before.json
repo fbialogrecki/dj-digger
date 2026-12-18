@@ -1,5 +1,5 @@
 {
- "source": "Preferences payload captured from the real Backend/Bridge/Main.qml (Shift+S) on a synthetic config before the category layout; browser options are machine-dependent and omitted.",
+ "source": "Preferences payload captured from the real Backend/Bridge/Main.qml (Shift+S) on a synthetic config before the category layout; browser options are machine-dependent and omitted. The BPM and key section (W23) joins the captured fields; Key notation moved there from Appearance.",
  "title": "Preferences",
  "ok": "Save",
  "fields": [
@@ -62,16 +62,6 @@
     "gold-chrome",
     "amber-teal",
     "copper-cyan"
-   ]
-  },
-  {
-   "name": "keyNotation",
-   "kind": "choice",
-   "label": "Key notation",
-   "hint": false,
-   "options": [
-    "camelot",
-    "classic"
    ]
   },
   {
@@ -262,6 +252,45 @@
    "name": "hidden_directories",
    "kind": "folders",
    "label": "Hidden folders",
+   "hint": true,
+   "options": []
+  },
+  {
+   "name": "section_analysis",
+   "kind": "section",
+   "label": "BPM and key",
+   "hint": true,
+   "options": [],
+   "collapsed": true
+  },
+  {
+   "name": "analysis_bpm_min",
+   "kind": "number",
+   "label": "Lowest BPM",
+   "hint": false,
+   "options": []
+  },
+  {
+   "name": "analysis_bpm_max",
+   "kind": "number",
+   "label": "Highest BPM",
+   "hint": false,
+   "options": []
+  },
+  {
+   "name": "keyNotation",
+   "kind": "choice",
+   "label": "Key notation",
+   "hint": false,
+   "options": [
+    "camelot",
+    "classic"
+   ]
+  },
+  {
+   "name": "ask_before_analysis",
+   "kind": "bool",
+   "label": "Ask before each analysis",
    "hint": true,
    "options": []
   },

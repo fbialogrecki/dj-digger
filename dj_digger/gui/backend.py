@@ -1536,14 +1536,46 @@ class Backend(ProviderImports, StoreSearch):
 
     async def action_analyze(self, values):
         tracks = [r.track for r in self.targets(values) if r.track.local_path]
-        if self.folder_request:
-            await self.volumes.guard(self.folder_request)
+        request = self.folder_request
+        if request:
+            await self.volumes.guard(request)
         paths = tuple(Path(t.local_path) for t in tracks)
-        await self.analyze_paths(paths)
+        await self.analyze_paths(paths, request=request, notation=values.get('keyNotation', ''))
 
-    async def analyze_paths(self, paths=(), *, folder=None, access=None):
+    async def analysis_preflight(self, notation, folder=None):
+        """The tempo range, key notation and whether to ask, before any analysis; Cancel starts and saves nothing."""
+        config = self.services.config
+        if not config.ask_before_analysis:
+            return False
+        notation = notation if notation in dict(KEY_NOTATIONS) else 'camelot'
+
+        def validate(answer):
+            if answer.get('keyNotation') not in dict(KEY_NOTATIONS):
+                raise FieldError('Key notation', 'keyNotation')
+            return (*bpm_bounds(answer), answer['keyNotation'], answer.get('dont_ask') is True)
+        low, high, chosen, quiet = await self.form('Analyze BPM / key', ANALYSIS_RANGE_HINT, [
+            *bpm_range_fields(config),
+            field('keyNotation', 'Key notation', notation, 'choice', KEY_NOTATIONS),
+            field('dont_ask', "Don't ask again", False, 'bool', hint='Preferences can turn this question back on.'),
+            *([field('folder', 'Folder', str(folder), 'path')] if folder is not None else [])],
+            validate, ok='Analyze', dismiss='Cancel')
+        changed = (low, high) != (config.analysis_bpm_min, config.analysis_bpm_max)
+        values = {**(dict(analysis_bpm_min=low, analysis_bpm_max=high) if changed else {}),
+                  **({'ask_before_analysis': False} if quiet else {})}
+        if values and not await self.io(self.services.accounts.save_preferences, values):
+            raise OSError('Could not save preferences')
+        if changed:
+            self.refresh_analysis_values()
+        if chosen != notation:
+            self.send('presentation', {'keyNotation': chosen})
+        return True
+
+    async def analyze_paths(self, paths=(), *, folder=None, access=None, request=None, notation=''):
+        """``request`` was guarded by the caller; it is guarded again when the settings dialog was open in between."""
         from ..analysis import analyze_track
         from ..analysis_report import AnalysisReport
+        if await self.analysis_preflight(notation, folder) and request:
+            access = await self.volumes.guard(request)
         async def work(handle):
             selected = paths
             if folder is not None:
@@ -1589,16 +1621,26 @@ class Backend(ProviderImports, StoreSearch):
         resolved = await self.io(media_analysis_values, self.services.state.db, record)
         from ..analysis import NOTES, camelot
         KEYS = (*NOTES, *(note + "m" for note in NOTES))
+        shown_bpm = self.effective_bpm(track)
+        seeded = dict(bpm=f'{shown_bpm:g}' if shown_bpm else '', key=track.key_signature if track.key_signature in KEYS else '')
         def validate(answer):
-            bpm = float(answer['bpm']) if str(answer['bpm']).strip() else None
-            if bpm is not None and (not math.isfinite(bpm) or not 0 < bpm <= 999):
-                raise ValueError('BPM must be between 0 and 999')
-            return bpm, answer['key']
-        bpm, key = await self.form('Edit BPM / key', f"BPM: {resolved['bpm'][1]}; Key: {resolved['key'][1]}",
-                                   [field('bpm', 'BPM', str(track.bpm or ''), 'number'),
-                                    field('key', 'Key', track.key_signature if track.key_signature in KEYS else '', 'choice',
-                                          [['', ''], *[[k, f'{k} / {camelot(k)}'] for k in KEYS]])], validate, ok='Save')
-        await self.update_manual(track.local_id, bpm=bpm, key=key)
+            # Saving what was shown keeps an estimate or a tag as it is, so a later range change still applies.
+            changed = {name: str(answer[name]).strip() for name in seeded if str(answer[name]).strip() != seeded[name]}
+            if changed.get('bpm'):
+                try:
+                    bpm = float(changed['bpm'])
+                except ValueError:
+                    bpm = math.nan
+                if not math.isfinite(bpm) or not 0 < bpm <= 999:
+                    raise FieldError('BPM must be between 0 and 999', 'bpm')
+                changed['bpm'] = bpm
+            return changed
+        changed = await self.form('Edit BPM / key', f"BPM: {resolved['bpm'][1]}; Key: {resolved['key'][1]}",
+                                  [field('bpm', 'BPM', seeded['bpm'], 'number'),
+                                   field('key', 'Key', seeded['key'], 'choice',
+                                         [['', ''], *[[k, f'{k} / {camelot(k)}'] for k in KEYS]])], validate, ok='Save')
+        if changed:
+            await self.update_manual(track.local_id, **changed)
         await self.refresh_rows()
 
     async def update_manual(self, media_id, **values):
@@ -2177,6 +2219,9 @@ class Backend(ProviderImports, StoreSearch):
         connection_actions = ('login', 'logout', 'connect_browser', 'disconnect_browsers')
         presentation_names = {'language', 'theme', 'colors', 'keyNotation', 'vinyl', 'animations', 'previewThirty'}
         appearance = [item for item in values.get('appearance', []) if item['name'] in presentation_names]
+        # The notation the table shows sits with the other analysis settings, not under Appearance.
+        notation = [item for item in appearance if item['name'] == 'keyNotation']
+        appearance = [item for item in appearance if item['name'] != 'keyNotation']
         choices, _ = await self.io(self.services.accounts.browser_choices)
         def validate(answer):
             if answer.get('_connectionAction') in connection_actions:
@@ -2185,6 +2230,7 @@ class Backend(ProviderImports, StoreSearch):
                 raise FieldError('SoundCloud playlist sync', 'playlist_sync')
             if 'log_level' in answer and answer['log_level'] not in LOG_LEVELS:
                 raise FieldError('Log level', 'log_level')
+            answer['analysis_bpm_min'], answer['analysis_bpm_max'] = bpm_bounds(answer)
             if 'cart_version' in answer and answer['cart_version'] not in CART_VERSIONS:
                 raise FieldError('Track version to add to the cart', 'cart_version')
             if answer['user_email'] and not is_real_email(answer['user_email']):
@@ -2259,6 +2305,11 @@ class Backend(ProviderImports, StoreSearch):
                   hint='Listed under Folders in the sidebar.'),
             field('hidden_directories', 'Hidden folders', '\n'.join(config.hidden_directories), 'folders',
                   hint='Left out of the folder tree.'),
+            section('section_analysis', 'BPM and key', ANALYSIS_RANGE_HINT, collapsed=True),
+            *bpm_range_fields(config),
+            *notation,
+            field('ask_before_analysis', 'Ask before each analysis', config.ask_before_analysis, 'bool',
+                  hint='Shows these settings before tracks or a folder are analyzed.'),
             section('section_diagnostics', 'Updates and diagnostics', collapsed=True),
             field('check_updates', 'Check for desktop updates daily', config.check_updates, 'bool'),
             field('log_level', 'Log level', config.log_level, 'choice', [[name, LOG_LEVEL_LABELS[name]] for name in LOG_LEVELS])]
@@ -2280,6 +2331,7 @@ class Backend(ProviderImports, StoreSearch):
                         if item['name'] in presentation_names and item['name'] in answer}
         service_preferences = {item['name']: answer[item['name']] for item in fields
                                if item['name'] not in presentation_names and item['name'] in answer and item['kind'] not in DISPLAY_KINDS}
+        bounds = (config.analysis_bpm_min, config.analysis_bpm_max)
         changed_cover = (config.default_artwork, config.artwork_crop) != (service_preferences.get('default_artwork'), service_preferences.get('artwork_crop'))
         # The worker saves, then updates memory and the log level, even if this await is cancelled.
         accounts = self.services.accounts
@@ -2299,6 +2351,8 @@ class Backend(ProviderImports, StoreSearch):
             raise OSError('Could not save preferences')
         if 'mutual_pause' in service_preferences:
             self.publish_browser()
+        if bounds != (config.analysis_bpm_min, config.analysis_bpm_max):
+            self.refresh_analysis_values()
         if changed_cover:
             await self.refresh_default_art()
             if loaded := self.services.player.loaded:
@@ -3183,7 +3237,7 @@ class Backend(ProviderImports, StoreSearch):
             return
         request = values if values.get('path') else self.folder_request or {'path': str(folder)}
         access = await self.volumes.guard(request)
-        await self.analyze_paths(folder=folder, access=access)
+        await self.analyze_paths(folder=folder, access=access, request=request, notation=values.get('keyNotation', ''))
 
     async def action_delete_files(self, values):
         if self.folder is None:
@@ -4139,6 +4193,35 @@ class FieldError(ValueError):
     def __init__(self, message, field):
         super().__init__(message)
         self.field = field
+
+
+ANALYSIS_RANGE_HINT = ('Estimated tempos outside this range are shown doubled or halved to fit it. '
+                       'BPM from file tags or set by hand stays as it is.')
+KEY_NOTATIONS = [['camelot', 'Camelot (8A)'], ['classic', 'Classic (Am)']]
+
+
+def bpm_range_fields(config):
+    return [field('analysis_bpm_min', 'Lowest BPM', f'{config.analysis_bpm_min:g}', 'number'),
+            field('analysis_bpm_max', 'Highest BPM', f'{config.analysis_bpm_max:g}', 'number')]
+
+
+def bpm_bounds(answer):
+    """The typed tempo range as floats, or a FieldError naming the bound to correct."""
+    import math
+
+    from ..config import valid_bpm_range
+    bounds = []
+    for name in ('analysis_bpm_min', 'analysis_bpm_max'):
+        try:
+            value = float(str(answer.get(name, '')).strip())
+        except ValueError:
+            value = math.nan
+        if not (math.isfinite(value) and value > 0):
+            raise FieldError('Enter a BPM above 0', name)
+        bounds.append(value)
+    if not valid_bpm_range(*bounds):
+        raise FieldError('The highest BPM must be above the lowest', 'analysis_bpm_max')
+    return bounds
 
 
 def required(name):

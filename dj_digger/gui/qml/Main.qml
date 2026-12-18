@@ -560,8 +560,8 @@ ApplicationWindow {
             for (let action of actions) if (action && action.shortcut) line(action.shortcut, action.text)
         }
         section(qsTr("Selected tracks"), [openAction, downloadAction, ownedAction, skipAction, resetAction, resetGlobalAction,
-                                          assignFileAction, detachFileAction, editAction, cartAction, removeAction])
-        section(qsTr("Other"), [deletePlaylistAction, searchAction, hideAction, exportLinksAction])
+                                          assignFileAction, detachFileAction, analyzeAction, editAction, cartAction, removeAction])
+        section(qsTr("Other"), [analyzeFolderAction, deletePlaylistAction, searchAction, hideAction, exportLinksAction])
         lines.push("\n" + qsTr("Track list"))
         lines.push("  Enter\t" + qsTr("Play the selected track"), "  Delete\t" + qsTr("Remove from playlist"),
                    "  Esc\t" + qsTr("Clear selection, then search, then filters"), "  Ctrl+C\t" + qsTr("Copy artist and title"),
@@ -691,7 +691,8 @@ ApplicationWindow {
             root.keyNotation = p.keyNotation ?? root.keyNotation
             root.vinylArtwork = p.vinyl ?? root.vinylArtwork
             root.animations = p.animations ?? root.animations
-            root.previewStart = p.previewThirty ? "30" : ""
+            // Analysis settings send only the notation; the preview start stays as it is.
+            if (p.previewThirty !== undefined) root.previewStart = p.previewThirty ? "30" : ""
         }
         function onQuestion(q) { root.pendingQuestions.push(q); root.nextQuestion() }
         // A file or folder for Mark owned / Choose file; no kind closes a picker whose view went away.
@@ -733,7 +734,8 @@ ApplicationWindow {
              property string tip: qsTr("Link the audio file you have, so the track plays, analyzes and exports from here") }
     Action { id: detachFileAction; text: qsTr("Detach file…"); shortcut: "Shift+F"; enabled: root.selectionSources && desktop.model.selectionKinds.assigned > 0; onTriggered: desktop.detachFile()
              property string tip: qsTr("Unlinks the file; it stays on your disk") }
-    Action { id: analyzeAction; text: qsTr("Analyze BPM / key"); enabled: root.hasSelection && !desktop.busy && root.selectionAnalyzable; onTriggered: desktop.action("analyze") }
+    Action { id: analyzeAction; text: qsTr("Analyze BPM / key"); shortcut: "J"; enabled: root.hasSelection && !desktop.busy && root.selectionAnalyzable; onTriggered: desktop.action("analyze") }
+    Action { id: analyzeFolderAction; text: qsTr("Analyze folder"); shortcut: "Shift+J"; enabled: root.folderView && !desktop.busy; onTriggered: desktop.action("analyze_folder") }
     Action { id: editAction; text: qsTr("Edit BPM / key…"); shortcut: "E"; enabled: desktop.model.counts.selected === 1 && root.selectionLocal; onTriggered: desktop.action("edit") }
     Action { id: cartAction; text: qsTr("Add to store carts…"); shortcut: "C"; enabled: root.hasSelection && !desktop.busy && root.selectionRemote; onTriggered: desktop.action("cart") }
     // One job for the selection: download what has a download, else add it to the store carts (Ctrl+A selects all).
@@ -3744,7 +3746,7 @@ ApplicationWindow {
         }
         // After a rejected save: scroll to the field and focus its control once the panel is laid out.
         function focusField() {
-            let item = fieldRepeater.itemAt(fields.findIndex(f => f.name === focusName))
+            let item = fieldRepeater.itemAt(focusName || categories ? fields.findIndex(f => f.name === focusName) : 0)
             if (!item) { if (categories) categoryList.forceActiveFocus(Qt.TabFocusReason); return }
             let flick = dialogScroll.contentItem
             flick.contentY = Math.max(0, Math.min(item.y, item.y + item.height - dialogScroll.height))
@@ -3805,7 +3807,9 @@ ApplicationWindow {
             if (cancel) cancel.text = cancelText || qsTr("Cancel")
         }
         // Again once settled: a change of standardButtons recreates the buttons after this point.
-        onOpened: { dressButtons(); Qt.callLater(dressButtons); if (categories) Qt.callLater(focusField) }
+        // A dialog that starts with a typed value opens with the cursor in it.
+        readonly property bool typedFirst: ["text", "number", "folder", "file", "savefile", "image"].indexOf(fields[0]?.kind) >= 0
+        onOpened: { dressButtons(); Qt.callLater(dressButtons); if (categories || focusName || typedFirst) Qt.callLater(focusField) }
         footer: DialogButtonBox {
             visible: count > 0
             alignment: Qt.AlignRight; spacing: 8
@@ -3893,9 +3897,10 @@ ApplicationWindow {
                 width: dialogScroll.width - 16
                 spacing: 16
                 Label {
+                    objectName: "dialogError"
                     Layout.fillWidth: true; visible: !dialog.categories && dialog.error.length > 0
                     text: dialog.error; textFormat: Text.PlainText; wrapMode: Text.WordWrap; color: root.danger; font.bold: true
-                    Accessible.name: text
+                    Accessible.name: text; Accessible.role: Accessible.AlertMessage
                 }
                 Label { Layout.fillWidth: true; text: dialog.body; textFormat: Text.PlainText; wrapMode: Text.Wrap; visible: text.length > 0 }
                 Repeater {

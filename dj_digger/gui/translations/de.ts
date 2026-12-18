@@ -2808,6 +2808,74 @@
       <source>Store cart step finished</source>
       <translation>Warenkorb-Schritt abgeschlossen</translation>
     </message>
+    <message>
+      <source>Analyze BPM / key</source>
+      <translation>BPM / Tonart analysieren</translation>
+    </message>
+    <message>
+      <source>Analyze</source>
+      <translation>Analysieren</translation>
+    </message>
+    <message>
+      <source>Cancel</source>
+      <translation>Abbrechen</translation>
+    </message>
+    <message>
+      <source>Lowest BPM</source>
+      <translation>Niedrigstes BPM</translation>
+    </message>
+    <message>
+      <source>Highest BPM</source>
+      <translation>Höchstes BPM</translation>
+    </message>
+    <message>
+      <source>Key notation</source>
+      <translation>Tonart-Notation</translation>
+    </message>
+    <message>
+      <source>Camelot (8A)</source>
+      <translation>Camelot (8A)</translation>
+    </message>
+    <message>
+      <source>Classic (Am)</source>
+      <translation>Klassisch (Am)</translation>
+    </message>
+    <message>
+      <source>Don't ask again</source>
+      <translation>Nicht mehr fragen</translation>
+    </message>
+    <message>
+      <source>Preferences can turn this question back on.</source>
+      <translation>In den Einstellungen lässt sich die Frage wieder einschalten.</translation>
+    </message>
+    <message>
+      <source>Folder</source>
+      <translation>Ordner</translation>
+    </message>
+    <message>
+      <source>Estimated tempos outside this range are shown doubled or halved to fit it. BPM from file tags or set by hand stays as it is.</source>
+      <translation>Geschätzte Tempi außerhalb dieses Bereichs werden verdoppelt oder halbiert angezeigt, damit sie hineinpassen. BPM aus Datei-Tags oder von Hand gesetzt bleibt unverändert.</translation>
+    </message>
+    <message>
+      <source>Enter a BPM above 0</source>
+      <translation>Gib ein BPM über 0 ein</translation>
+    </message>
+    <message>
+      <source>The highest BPM must be above the lowest</source>
+      <translation>Das höchste BPM muss über dem niedrigsten liegen</translation>
+    </message>
+    <message>
+      <source>BPM and key</source>
+      <translation>BPM und Tonart</translation>
+    </message>
+    <message>
+      <source>Ask before each analysis</source>
+      <translation>Vor jeder Analyse fragen</translation>
+    </message>
+    <message>
+      <source>Shows these settings before tracks or a folder are analyzed.</source>
+      <translation>Zeigt diese Einstellungen, bevor Titel oder ein Ordner analysiert werden.</translation>
+    </message>
   </context>
   <context>
     <name>TrackModel</name>

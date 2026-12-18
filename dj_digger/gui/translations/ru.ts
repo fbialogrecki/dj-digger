@@ -2818,6 +2818,74 @@
       <source>Store cart step finished</source>
       <translation>Этап корзин завершён</translation>
     </message>
+    <message>
+      <source>Analyze BPM / key</source>
+      <translation>Анализировать BPM / тональность</translation>
+    </message>
+    <message>
+      <source>Analyze</source>
+      <translation>Анализировать</translation>
+    </message>
+    <message>
+      <source>Cancel</source>
+      <translation>Отмена</translation>
+    </message>
+    <message>
+      <source>Lowest BPM</source>
+      <translation>Минимальный BPM</translation>
+    </message>
+    <message>
+      <source>Highest BPM</source>
+      <translation>Максимальный BPM</translation>
+    </message>
+    <message>
+      <source>Key notation</source>
+      <translation>Обозначение тональности</translation>
+    </message>
+    <message>
+      <source>Camelot (8A)</source>
+      <translation>Camelot (8A)</translation>
+    </message>
+    <message>
+      <source>Classic (Am)</source>
+      <translation>Классическое (Am)</translation>
+    </message>
+    <message>
+      <source>Don't ask again</source>
+      <translation>Больше не спрашивать</translation>
+    </message>
+    <message>
+      <source>Preferences can turn this question back on.</source>
+      <translation>Этот вопрос можно снова включить в настройках.</translation>
+    </message>
+    <message>
+      <source>Folder</source>
+      <translation>Папка</translation>
+    </message>
+    <message>
+      <source>Estimated tempos outside this range are shown doubled or halved to fit it. BPM from file tags or set by hand stays as it is.</source>
+      <translation>Оценённый темп вне этого диапазона показывается удвоенным или уменьшенным вдвое, чтобы в него попасть. BPM из тегов файла или заданный вручную не меняется.</translation>
+    </message>
+    <message>
+      <source>Enter a BPM above 0</source>
+      <translation>Введите BPM больше 0</translation>
+    </message>
+    <message>
+      <source>The highest BPM must be above the lowest</source>
+      <translation>Максимальный BPM должен быть больше минимального</translation>
+    </message>
+    <message>
+      <source>BPM and key</source>
+      <translation>BPM и тональность</translation>
+    </message>
+    <message>
+      <source>Ask before each analysis</source>
+      <translation>Спрашивать перед каждым анализом</translation>
+    </message>
+    <message>
+      <source>Shows these settings before tracks or a folder are analyzed.</source>
+      <translation>Показывает эти настройки перед анализом треков или папки.</translation>
+    </message>
   </context>
   <context>
     <name>TrackModel</name>
