@@ -43,35 +43,28 @@ Powstaje `dist/extension/dj-digger-chrome-<wersja>.zip` (oraz
 `key` (sklep go odrzuca i nadaje własne ID), nie ma ustawień Firefoksa ani
 `background.scripts`, nie ma strony testowej `selftest.html`.
 
-## 3. Pierwszy upload (jako szkic) i ID sklepu
+## 3. Identyfikator istniejącego rozszerzenia
 
-1. Dashboard → **New item** → wybierz `dj-digger-chrome-1.4.0.zip`.
-2. Po uploadzie dashboard pokazuje **Item ID** (32 litery a–p) — od razu, jeszcze
-   przed recenzją. Skopiuj je.
-3. W repo ustaw w `dj_digger/webext/register.py`:
-   `CHROME_STORE_ID = "<item id>"`, uruchom testy, commit.
-4. Wydaj nową wersję aplikacji (`CHANGELOG.md`, tag, release — zwykła ścieżka).
-   Dopiero aplikacja z tym ID wpisuje je do `allowed_origins` hosta Native
-   Messaging; bez tego zainstalowane ze sklepu rozszerzenie pokazuje „not
-   connected”. Aplikacja rejestruje hosta przy każdym starcie, więc wystarczy, że
-   użytkownik uruchomi nową wersję.
-
-(Kolejność ma znaczenie: recenzent powinien móc połączyć rozszerzenie ze
-skopiowaną aplikacją, więc najlepiej wysłać do recenzji dopiero po wydaniu
-aplikacji z `CHROME_STORE_ID`.)
+W panelu wybierz istniejącą pozycję. Porównaj **Item ID** z `CHROME_STORE_ID`
+w `dj_digger/webext/register.py` (`ndimmdooibgcajgnoncdnckolhlmnnkb`).
+Host Native Messaging dopuszcza ten identyfikator i osobne ID instalacji
+deweloperskiej. Przed wysłaniem do recenzji sprawdź, czy dostępna wersja
+aplikacji obsługuje funkcje opisywane na karcie. Aktualizację paczki opisują
+sekcje 7 i 8.
 
 ## 4. Wypełnienie karty
 
-Wszystko kopiuj z `CHROMEWEBSTORE.md`:
+Porównaj szkic w `CHROMEWEBSTORE.md` z paczką i aktualnymi polami panelu.
 
 - **Store listing**: opis szczegółowy, kategoria (Productivity → Tools), język
-  (English), ikona 128 px (`dj_digger/webext/extension/icons/icon-128.png`),
+  (English, popup i strona powitalna mają siedem wersji językowych), ikona 128 px (`dj_digger/webext/extension/icons/icon-128.png`),
   4 zrzuty 1280×800 i mały kafelek 440×280 z `docs/store/screenshots/`, strona
   domowa i wsparcie (GitHub, Issues). Opis krótki pochodzi z `manifest.json`.
-- **Privacy practices**: single purpose, uzasadnienie każdego uprawnienia
-  (12 pól) i host permissions (jedno pole), „Are you using remote code?” → **No**,
-  zaznacz typy danych z tabeli (PII, Authentication info, Personal communications,
-  Website content), trzy certyfikaty, URL polityki prywatności.
+- **Privacy practices** obejmuje opis celu, uzasadnienia 12 uprawnień,
+  wymaganych domen i opcjonalnego dostępu do `secure.soundcloud.com`,
+  odpowiedź **No** dla kodu zdalnego oraz URL polityki. Uwzględnij też dane
+  przetwarzane lokalnie, w tym aktywność, odwiedzane adresy i dane transakcyjne.
+  Sprawdź każdy wiersz tabeli oraz treść oświadczeń przed ich potwierdzeniem.
 - **Test instructions** (jeśli dashboard pokazuje to pole): tekst z
   `CHROMEWEBSTORE.md`.
 - **Distribution**: Visibility → **Unlisted**, regiony: wszystkie, za darmo.
@@ -86,7 +79,7 @@ publikację ręczną) kliknij **Publish** w ciągu 30 dni.
 
 ## 6. Jak użytkownicy instalują
 
-Link do strony rozszerzenia: `https://chromewebstore.google.com/detail/<item id>`
+Link do strony rozszerzenia: `https://chromewebstore.google.com/detail/dj-digger/ndimmdooibgcajgnoncdnckolhlmnnkb`
 (Unlisted: nie da się go wyszukać, tylko z linku). Działa w Chrome, Chromium,
 Brave i Edge (Edge: „Allow extensions from other stores”). Kolejność dla
 użytkownika: zainstaluj i uruchom aplikację dj-digger (wersję z `CHROME_STORE_ID`),
@@ -101,9 +94,8 @@ deweloperów. Okno „Connect browser” w aplikacji otwiera stronę w sklepie
    wersję ≤ opublikowanej).
 2. `python3 scripts/package_extension.py`.
 3. Dashboard → item → **Package → Upload new package** → nowy zip → uzupełnij
-   „Version History” w `CHROMEWEBSTORE.md`, zaktualizuj uzasadnienia, jeśli zmieniły
-   się uprawnienia (nowe uprawnienie wyłącza rozszerzenie użytkownikom do czasu
-   akceptacji), odśwież zrzuty, jeśli zmienił się wygląd
+   „Version History” w `CHROMEWEBSTORE.md`, zaktualizuj uzasadnienia i opis
+   przetwarzania danych, odśwież zrzuty, jeśli zmienił się wygląd
    (`uv run --extra gui python scripts/store_screenshots.py dj_digger/webext/extension docs/store/screenshots`).
 4. **Submit for review**. Chrome aktualizuje zainstalowane rozszerzenia sam (w ciągu
    kilku godzin).
