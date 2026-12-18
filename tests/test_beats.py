@@ -250,6 +250,26 @@ def test_falling_sixteenths_do_not_relight_the_kick_tail(kick):
     assert matched(pulses, hits, tolerance=.05)[:3] == (len(hits), 0, 0)
 
 
+@pytest.mark.parametrize('kick, offset', [('punch', 0.), ('plain', .03), ('punch', .09)])
+@pytest.mark.parametrize('frames', [1024, RATE])
+def test_opening_kick_stays_bright_without_retriggering_on_sixteenths(kick, offset, frames):
+    audio, hits = sixteenths(KICKS[kick], offset=offset)
+    times, values = levels(audio[:2 * RATE], chunk=2 * frames)
+    assert at_kicks(times, values, hits[:1])[0] > .9
+    tail = values[(times > offset + .07) & (times <= offset + .15)]
+    assert tail.max() < .15
+
+
+@pytest.mark.parametrize('kick', [KICKS['punch'], KICKS['808'], KICKS['deep'], kick_sound(130, 52, 40, 15)])
+def test_quick_opening_double_before_learning(kick):
+    hits = [.035, .155]
+    mix = np.zeros(RATE)
+    for hit in hits:
+        add(mix, hit, kick, .5)
+    pulses = peaks(list(zip(*levels(stereo(mix)))))
+    assert matched(pulses, hits, tolerance=.05)[:3] == (2, 0, 0)
+
+
 @pytest.mark.parametrize('start, decay, gain', [(200, 13, .9), (260, 24, .55)])
 def test_fast_sweeps_stand_out_before_the_track_is_learned(start, decay, gain):
     kick = kick_sound(start, 58, 65, decay, click=.2)

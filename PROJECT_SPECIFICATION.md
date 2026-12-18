@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-18 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->4932<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->4941<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -53,68 +53,68 @@ text is never promoted into the map.
 | 2 | Product purpose and execution modes | 161–224 |
 | 2.1 | ↳ Problem and product boundary | 163–189 |
 | 2.2 | ↳ Execution modes | 190–224 |
-| 3 | User-visible capabilities | 225–2021 |
+| 3 | User-visible capabilities | 225–2030 |
 | 3.1 | ↳ Track collection | 227–259 |
 | 3.2 | ↳ Link classification and exports | 260–280 |
 | 3.3 | ↳ Track statuses | 281–310 |
-| 3.4 | ↳ Audio preview | 311–533 |
-| 3.5 | ↳ Downloads and local-file matching | 534–713 |
-| 3.6 | ↳ Store purchase assistance | 714–893 |
-| 3.7 | ↳ Local library, analysis and audio export | 894–1224 |
-| 3.8 | ↳ Qt Quick desktop | 1225–2021 |
-| 4 | System context and data flow | 2022–2070 |
-| 4.1 | ↳ Context diagram | 2024–2051 |
-| 4.2 | ↳ Collection-to-library flow | 2052–2070 |
-| 5 | Repository layout and component ownership | 2071–2177 |
-| 5.1 | ↳ Entry, orchestration, and models | 2073–2088 |
-| 5.2 | ↳ Network and external-system adapters | 2089–2128 |
-| 5.3 | ↳ Persistence, local media, and UI | 2129–2177 |
-| 6 | Runtime architecture and environments | 2178–2417 |
-| 6.1 | ↳ Runtime and dependencies | 2180–2208 |
-| 6.2 | ↳ Concurrency and lifecycle | 2209–2364 |
-| 6.3 | ↳ Local paths and environment variables | 2365–2417 |
-| 7 | Data model and persistence | 2418–2648 |
-| 7.1 | ↳ Domain objects and identity | 2420–2457 |
-| 7.2 | ↳ SQLite schema and invariants | 2458–2544 |
-| 7.3 | ↳ Crate persistence and deletion | 2545–2577 |
-| 7.4 | ↳ Configuration and credential stores | 2578–2648 |
-| 8 | Public interfaces and contracts | 2649–2817 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2651–2716 |
-| 8.2 | ↳ JSON and CSV summary input | 2717–2802 |
-| 8.3 | ↳ URL-opening contract | 2803–2817 |
-| 9 | Authentication and authorization | 2818–2911 |
-| 9.1 | ↳ SoundCloud authentication | 2820–2863 |
-| 9.2 | ↳ Gate action consent | 2864–2894 |
-| 9.3 | ↳ YouTube desktop authorization | 2895–2911 |
-| 10 | External integrations | 2912–3996 |
-| 10.1 | ↳ SoundCloud API and media | 2914–3033 |
-| 10.2 | ↳ Link hubs and download gates | 3034–3246 |
-| 10.2 · block | ↳ ↳ Hypeddit | 3048–3161 |
-| 10.2 · block | ↳ ↳ ToneDen | 3163–3227 |
-| 10.2 · block | ↳ ↳ Other resolvers | 3229–3238 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 3240–3246 |
-| 10.3 | ↳ Browsers and clipboard | 3247–3849 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3850–3951 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 3952–3996 |
-| 11 | Security requirements and threat model | 3997–4277 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3999–4017 |
-| 11.2 | ↳ Secret and personal-data handling | 4018–4036 |
-| 11.3 | ↳ File and mutation safety | 4037–4064 |
-| 11.4 | ↳ Browser-extension trust boundary | 4065–4277 |
-| 12 | Privacy, lifecycle, and retention | 4278–4429 |
-| 12.1 | ↳ Data stored locally | 4280–4339 |
-| 12.2 | ↳ Data sent to third parties | 4340–4402 |
-| 12.3 | ↳ User-controlled deletion | 4403–4429 |
-| 13 | Failure behavior and current limitations | 4430–4624 |
-| 13.1 | ↳ Error isolation and reporting | 4432–4459 |
-| 13.2 | ↳ Confirmed limitations | 4460–4624 |
-| 14 | Verification, CI, and release | 4625–4881 |
-| 14.1 | ↳ Offline and live test suites | 4627–4721 |
-| 14.2 | ↳ Continuous integration and publishing | 4722–4864 |
-| 14.3 | ↳ Specification-map verification | 4865–4881 |
-| 15 | References | 4882–4932 |
-| 15.1 | ↳ Primary implementation evidence | 4884–4914 |
-| 15.2 | ↳ User and historical documentation | 4915–4932 |
+| 3.4 | ↳ Audio preview | 311–542 |
+| 3.5 | ↳ Downloads and local-file matching | 543–722 |
+| 3.6 | ↳ Store purchase assistance | 723–902 |
+| 3.7 | ↳ Local library, analysis and audio export | 903–1233 |
+| 3.8 | ↳ Qt Quick desktop | 1234–2030 |
+| 4 | System context and data flow | 2031–2079 |
+| 4.1 | ↳ Context diagram | 2033–2060 |
+| 4.2 | ↳ Collection-to-library flow | 2061–2079 |
+| 5 | Repository layout and component ownership | 2080–2186 |
+| 5.1 | ↳ Entry, orchestration, and models | 2082–2097 |
+| 5.2 | ↳ Network and external-system adapters | 2098–2137 |
+| 5.3 | ↳ Persistence, local media, and UI | 2138–2186 |
+| 6 | Runtime architecture and environments | 2187–2426 |
+| 6.1 | ↳ Runtime and dependencies | 2189–2217 |
+| 6.2 | ↳ Concurrency and lifecycle | 2218–2373 |
+| 6.3 | ↳ Local paths and environment variables | 2374–2426 |
+| 7 | Data model and persistence | 2427–2657 |
+| 7.1 | ↳ Domain objects and identity | 2429–2466 |
+| 7.2 | ↳ SQLite schema and invariants | 2467–2553 |
+| 7.3 | ↳ Crate persistence and deletion | 2554–2586 |
+| 7.4 | ↳ Configuration and credential stores | 2587–2657 |
+| 8 | Public interfaces and contracts | 2658–2826 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2660–2725 |
+| 8.2 | ↳ JSON and CSV summary input | 2726–2811 |
+| 8.3 | ↳ URL-opening contract | 2812–2826 |
+| 9 | Authentication and authorization | 2827–2920 |
+| 9.1 | ↳ SoundCloud authentication | 2829–2872 |
+| 9.2 | ↳ Gate action consent | 2873–2903 |
+| 9.3 | ↳ YouTube desktop authorization | 2904–2920 |
+| 10 | External integrations | 2921–4005 |
+| 10.1 | ↳ SoundCloud API and media | 2923–3042 |
+| 10.2 | ↳ Link hubs and download gates | 3043–3255 |
+| 10.2 · block | ↳ ↳ Hypeddit | 3057–3170 |
+| 10.2 · block | ↳ ↳ ToneDen | 3172–3236 |
+| 10.2 · block | ↳ ↳ Other resolvers | 3238–3247 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 3249–3255 |
+| 10.3 | ↳ Browsers and clipboard | 3256–3858 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3859–3960 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 3961–4005 |
+| 11 | Security requirements and threat model | 4006–4286 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4008–4026 |
+| 11.2 | ↳ Secret and personal-data handling | 4027–4045 |
+| 11.3 | ↳ File and mutation safety | 4046–4073 |
+| 11.4 | ↳ Browser-extension trust boundary | 4074–4286 |
+| 12 | Privacy, lifecycle, and retention | 4287–4438 |
+| 12.1 | ↳ Data stored locally | 4289–4348 |
+| 12.2 | ↳ Data sent to third parties | 4349–4411 |
+| 12.3 | ↳ User-controlled deletion | 4412–4438 |
+| 13 | Failure behavior and current limitations | 4439–4633 |
+| 13.1 | ↳ Error isolation and reporting | 4441–4468 |
+| 13.2 | ↳ Confirmed limitations | 4469–4633 |
+| 14 | Verification, CI, and release | 4634–4890 |
+| 14.1 | ↳ Offline and live test suites | 4636–4730 |
+| 14.2 | ↳ Continuous integration and publishing | 4731–4873 |
+| 14.3 | ↳ Specification-map verification | 4874–4890 |
+| 15 | References | 4891–4941 |
+| 15.1 | ↳ Primary implementation evidence | 4893–4923 |
+| 15.2 | ↳ User and historical documentation | 4924–4941 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -373,8 +373,9 @@ after the jump. The queue lives and dies with its generator.
 0-1 every 10 ms (`KickEnergy`), one per track. The light follows this
 continuous level. `KickEnergy.feed(chunk, start)` takes contiguous stereo s16
 PCM. The first call after `seeked()` sets the first frame's track time.
-Only at time zero, five silent hops precede the opening attack so levels
-start near 0 ms. Every 10 ms it takes a 512-point Hann FFT after averaging to
+Only at time zero, six silent hops precede the opening attack. The detector
+uses the rise one hop before zero for spacing only. Levels start near 0 ms.
+Every 10 ms it takes a 512-point Hann FFT after averaging to
 11.025 kHz (46 ms window), combining channel powers without cancelling opposite
 stereo phases, and keeps 21-215 Hz (ten bins). Each bin's magnitude is compared
 with its median over the surrounding ±12 hops: what holds there (a sustained
@@ -406,7 +407,15 @@ above it counts. The level of a hop is then built in five steps:
   kick-like onset, 97–113 Hz for the mean residual centroid at +10 and +20 ms,
   and 0.92–1 similarity to the learned kick (zero until learned). Substantial
   onsets need generic similarity ≥0.45 and peak band energy over eight hops
-  ≥30 % of the fast reference and ≥0.05. It expires 80 ms after the last such onset.
+  ≥30 % of the fast reference and ≥0.05. The multiplier expires 80 ms after
+  the last such onset. Before hop 13 at track start, only a substantial onset
+  with full generic weight (similarity ≥0.8) and a high attack (mean residual
+  centroid of its first two hops ≥113 Hz) can start the spacing measurement.
+  During warm-up and while the last substantial onset was in warm-up, a full
+  generic match also uses this two-hop centroid in the same attack ramp,
+  taking the higher response so fast repeats stay bright.
+  Subsequent substantial onsets update spacing as usual. After a mid-track seek,
+  spacing measurement waits until hop 13.
 - **Curve:** a 10 % knee, then linear, so a low hit shows in proportion to its
   share of the kick's weighted energy.
 
@@ -417,8 +426,8 @@ beyond the device position.
 
 The track's kick is learned from onsets:
 - An onset is the largest summed rise of the log residual within ±3 hops, at
-  least 2.6, from the 13th hop of an analysis on. Only onsets with a
-  spacing/attack/similarity multiplier of at least 0.8 can teach or refine the kick.
+  least 2.6. Only onsets from hop 13 onward with a spacing/attack/similarity
+  multiplier of at least 0.8 can teach or refine the kick.
 - The pool keeps the last 16 onsets matching `GENERIC` at 0.6 or more.
   A match to `HIGH_ATTACK` at 0.6 also qualifies if the mean centroid of
   hops 4–6 is below 113 Hz, the upper end of the attack ramp. Once five
