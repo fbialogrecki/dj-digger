@@ -390,12 +390,21 @@ def test_footer_cancel_stays_with_the_job_its_interaction_began_on(footer):
     key(Qt.Key_Space, repeat=True)
     key(Qt.Key_Space, QEvent.KeyRelease)
     assert ui.cancels() == [{'id': ID}, {'id': B}]
+    # A held Space repeats as release + press pairs (X11, Wayland): only the real release cancels, the first job.
+    key(Qt.Key_Space)
+    ui.bridge.receive('operationProgress', frame(id=B, name='Scanning', done=6, unit='files'))
+    for _ in range(2):
+        key(Qt.Key_Space, QEvent.KeyRelease, repeat=True)
+        key(Qt.Key_Space, repeat=True)
+    key(Qt.Key_Space, QEvent.KeyRelease)
+    assert ui.cancels() == [{'id': ID}, {'id': B}, {'id': ID}]
+    ui.bridge.receive('operationProgress', frame(name='Downloading', done=2, total=4))
     # The pointer: pressed on one job, released over the next.
     ui.settle()
     QTest.mousePress(ui.window, Qt.LeftButton, pos=centre())
     ui.bridge.receive('operationProgress', frame(id=B, name='Scanning', done=6, unit='files'))
     QTest.mouseRelease(ui.window, Qt.LeftButton, pos=centre())
-    assert ui.cancels()[-1] == {'id': ID}
+    assert ui.cancels()[-1] == {'id': ID} and len(ui.cancels()) == 4
     # A screen reader's press action is its own start: it cancels the job on screen.
     from PySide6.QtGui import QAccessible, QAccessibleActionInterface
     QAccessible.queryAccessibleInterface(cancel).actionInterface().doAction(QAccessibleActionInterface.pressAction())
@@ -403,7 +412,7 @@ def test_footer_cancel_stays_with_the_job_its_interaction_began_on(footer):
     # The slot itself refuses anything but an operation ID.
     for ident in ('', 'B' * 32, 'a' * 31, '../' + 'a' * 29):
         ui.bridge.cancelOperation(ident)
-    assert len(ui.cancels()) == 4
+    assert len(ui.cancels()) == 5
 
 
 def test_background_refresh_neither_locks_actions_nor_offers_cancel(footer):

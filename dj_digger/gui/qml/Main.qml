@@ -3204,6 +3204,9 @@ ApplicationWindow {
                     }
                     Keys.onReturnPressed: event => { if (!event.isAutoRepeat) clicked() }
                     Keys.onEnterPressed: event => { if (!event.isAutoRepeat) clicked() }
+                    // A held Space repeats as release + press pairs; only the real release may click.
+                    Keys.onPressed: event => { event.accepted = event.key === Qt.Key_Space && event.isAutoRepeat }
+                    Keys.onReleased: event => { event.accepted = event.key === Qt.Key_Space && event.isAutoRepeat }
                 }
                 Label {
                     objectName: "statusMessage"
