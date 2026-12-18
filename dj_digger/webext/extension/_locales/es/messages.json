@@ -382,5 +382,8 @@
  },
  "w_privacy": {
   "message": "La extensión solo habla con la app dj-digger de este ordenador y con los sitios que abre para ella. No se envía nada al desarrollador: sin analíticas, sin rastreo, sin anuncios."
+ },
+ "ext_description": {
+  "message": "Permite a la app de escritorio dj-digger manejar los gates de descarga y los carritos de tiendas en tu propio navegador."
  }
 }

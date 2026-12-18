@@ -9,6 +9,7 @@ from dj_digger.db import Database
 from dj_digger.links import candidate_links, categorise
 from dj_digger.models import Track
 from dj_digger.services import store_search as service
+from dj_digger.services.playlist_csv import import_playlist_csv
 from dj_digger.webext.page import Response
 
 BP = "https://www.beatport.com/track/orbit/123"
@@ -344,3 +345,25 @@ def test_two_unique_products_for_one_key_need_review(db, browser, track):
     result = service.search(db, tracks, Event())[0]
     assert result.status == "choose"
     assert {item.url for item in result.candidates} == {BP, BP.replace("/123", "/456")}
+
+
+@pytest.mark.parametrize(("provider", "identifier"), [
+    ("spotify", "0123456789abcdefghijAB"), ("tidal", "123"),
+    ("youtube", "Ab_cd-12345"), ("youtube_music", "Ab_cd-12345"),
+])
+def test_conflicting_prefix_invalidates_an_old_automatic_choice_only(db, browser, tmp_path, provider, identifier):
+    path = tmp_path / "playlist.csv"
+    path.write_text(f"ID,Artist,Title\n{identifier},Another DJ,Supra - Orbit (Original Mix)\n")
+    track, = import_playlist_csv(db, path, provider).tracks
+    candidate = service.Candidate("beatport", BP, "Orbit", "Supra", "Original Mix")
+    pair = track.key, "beatport"
+    db.save_store_decision(*pair, "certain", [asdict(candidate)], 1)
+    assert pair not in service.decisions(db, [track])
+    browser.pages = [(200, BEATPORT), (200, BANDCAMP)]
+    hits = service.search(db, [track], Event(), user_supplied=True)
+    for _, url in browser.visits:
+        assert parse_qs(urlsplit(url).query)["q"] == ["Another DJ Supra - Orbit (Original Mix)"]
+    assert [r.status for r in hits] == ["choose", "choose"]
+    service.decide(db, *pair, candidate)
+    service.apply_decisions([track], service.decisions(db, [track]))
+    assert track.store_links == ((BP, "manual"),)

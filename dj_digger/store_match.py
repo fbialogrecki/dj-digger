@@ -535,9 +535,13 @@ class Candidate:
 
 
 def search_credit(track: Track) -> tuple[str, str]:
-    """An uploader's credit may be a label. Prefer the explicit artist prefix."""
+    """Prefer a title prefix over a SoundCloud uploader, but keep structured credits."""
     title = PROMO_PREFIX.sub("", PROMO_TAG.sub(" ", track.title)).strip()
     parts = re.split(r"\s+[-–—]\s+", title, maxsplit=1)
+    # A dash can belong to the title. Never discard an independent artist field.
+    if (len(parts) == 2 and track.provider != "soundcloud" and track.artist.strip()
+            and _credit(parts[0]) != _credit(track.artist)):
+        return track.artist.strip(), title
     if len(parts) == 2 and re.search(r"[\[(][^\])]*$", parts[0]):
         return track.artist.strip(), title
     if len(parts) == 2 and not re.search(
@@ -589,6 +593,15 @@ def match_search(track: Track, candidates: list[Candidate], preferred="extended"
         other = _normalise(item.artist)
         other_code = _isrc(item.isrc)
         same_code = code == other_code and bool(re.fullmatch(r"[A-Z]{2}[A-Z0-9]{3}\d{7}", code))
+        if version and mix and _normalise(version) != _normalise(mix):
+            continue
+        # A product matching only the apparent prefix is still worth reviewing.
+        same_credit = credit == _credit(item.artist)
+        if track.provider != "soundcloud" and not same_credit:
+            short = _track_title(title, item.artist)
+            if short != title and _search_identity(short, track.version)[0] == target:
+                choices.append(item)
+                continue
         if not same_code and base != target and (
             artist != other or SequenceMatcher(None, base, target).ratio() < 0.78
         ):
@@ -597,11 +610,9 @@ def match_search(track: Track, candidates: list[Candidate], preferred="extended"
             _artists_compatible(artist, other) or SequenceMatcher(None, artist, other).ratio() >= 0.8
         ):
             continue
-        if version and mix and _normalise(version) != _normalise(mix):
-            continue
         choices.append(item)
         if (artist and artist == other and base and base == target and version and version == mix
-                and credit == _credit(item.artist)
+                and same_credit
                 and not _mixed_promo(item.title, item.artist, item.version)
                 and not (conflict or inconsistent or (code and other_code and not same_code))
                 and not (track.duration and item.duration and abs(track.duration - item.duration) > 5000)):

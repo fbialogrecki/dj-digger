@@ -120,6 +120,7 @@ let skipSent = ""; // the queue token Skip track used: one skip per position, ne
 let skipWaiting = ""; // the newest skip sent, until the app's receipt of that very token (skippedToken)
 // What Cancel or Skip track would act on when a press of it began, per kind of press: {id, target, key, used, up}.
 const press = { pointer: null, key: null };
+const down = {}; // Enter and Space: true from a key's keydown until its own keyup
 let cancelSent = ""; // the operation already asked to cancel
 let notice = "", noticeTimer = 0;
 let room = MAX_HEIGHT; // the height the panel may take: lower once a short screen's toolbar container shows it
@@ -169,33 +170,71 @@ function counts({ done, total, unit }) {
   return name ? t("count", { unit: name, n }) : n;
 }
 
+const canSeek = () => !!shown && shown.duration > 0 && (shownSource === "desktop" || shown.seekable === true);
+// What a seek gesture is for, "" while nothing can be sought. The app's occurrence is its playbackId, which a
+// renewed skipToken, a pause or refined details keep and the same recording played again or a new session
+// change. An older app sends none, so its cover seed, title and length stand in, and a tab has its target.
+const trackKey = () => !canSeek() ? "" : shownSource === "desktop" && shown.playbackId ? "desktop|" + shown.playbackId :
+  [shownSource, shownSource === "desktop" ? shown.seed : shown.target, shown.title, shown.duration].join("|");
+// The position the person last asked for, on the bar until the source's state can have it (HOLD ms after the
+// last key or drag), so a reply still on its way never pulls the bar back: {track, playbackId, fraction, at, sent}.
+let hold = null;
+const HOLD = 1500;
+let sending = 0; // the keys' next send is due
+let drag = null; // the drag in hand: {track, playbackId, cancelled}
+let seekKey = null; // the arrow, Home or End held now and the target its press began on: {key, track}
+const held = () => hold && shown?.duration > 0 && hold.track === trackKey() && Date.now() - hold.at < HOLD ?
+  Math.min(shown.duration, hold.fraction * shown.duration + (shown.playing ? (Date.now() - hold.at) / 1000 : 0)) : null;
 function tickSeek() {
-  const on = !!shown && shown.duration > 0 && (shownSource === "desktop" || shown.seekable === true);
+  const on = canSeek();
   $("seek").disabled = !on;
   $("seek").title = shown && !on && shownSource === "soundcloud" ? t("seek_unavailable") : t("seek");
   if (dragging) return;
-  const time = shown?.duration > 0 ? elapsed(shown) : 0;
+  const time = held() ?? (shown?.duration > 0 ? elapsed(shown) : 0);
   $("seek").value = shown?.duration > 0 ? Math.round((time / shown.duration) * 1000) : 0;
   $("elapsed").textContent = clock(time);
   $("total").textContent = clock(shown?.duration > 0 ? shown.duration : 0);
   $("seek").setAttribute("aria-valuetext", `${$("elapsed").textContent} / ${$("total").textContent}`);
 }
 
+// A notice (Skip track's outcome, a changed tab) shows below everything else, in room the size keeps for the
+// language's longest one while one can come. So it changes no size and moves no control as it comes and goes.
+const NOTICES = ["skipped", "skip_unconfirmed", "skip_failed", "tab_changed"];
+const named = (text) => text.replaceAll("dj-digger", "dj-⁠digger"); // a word joiner keeps the name whole
 // Each size is tried until the panel fits; a fake DOM without layout keeps the full one.
 function fit() {
+  const el = $("notice"), text = el.textContent, hidden = el.hidden;
+  if (!hidden || !$("skipTrack").hidden || shownSource === "soundcloud") { // measured with the longest, shown or not
+    el.textContent = named(NOTICES.map((key) => t(key)).reduce((a, b) => (b.length > a.length ? b : a)));
+    el.hidden = false;
+  }
   for (const size of ["full", "medium", "mini", "tight"]) {
     $("panel").dataset.size = size;
-    if (!($("panel").offsetHeight > room)) return;
+    if (!($("panel").offsetHeight > room)) break;
   }
+  el.textContent = text;
+  el.hidden = hidden;
 }
-// The container grows with the panel up to the browser's limit, which a short screen puts under 600 px: a
-// resize that still leaves the page taller than its window has met that limit. Only ever lowered, since a
-// smaller panel shrinks the container too; past the tightest size the page scrolls, never clips.
+// The container grows with the panel up to the browser's limit, which a short screen puts under 600 px. A height
+// is that limit once it has held for SETTLE ms with the page still taller than its window. Firefox passes through
+// lower ones for well under 100 ms as it opens or grows the panel (8 px, or the height before its content grew).
+// A window taller than the limit learned shows it was none. Past the tightest size the page scrolls, never clips.
+const SETTLE = 300;
+let seen = 0, settling = 0;
 addEventListener("resize", () => {
-  if (innerHeight > 0 && innerHeight < room && $("panel").getBoundingClientRect().height > innerHeight + 1) {
-    room = innerHeight;
+  if (innerHeight > room + 1) {
+    room = MAX_HEIGHT;
     render(state);
   }
+  if (innerHeight === seen) return; // Firefox repeats the event at an unchanged size
+  seen = innerHeight;
+  clearTimeout(settling);
+  settling = setTimeout(() => {
+    if (innerHeight === seen && innerHeight > 0 && innerHeight < room && $("panel").getBoundingClientRect().height > innerHeight + 1) {
+      room = innerHeight;
+      render(state);
+    }
+  }, SETTLE);
 });
 // A focused control this render hid or disabled (a finished job's Cancel, answered gates, Skip track at the
 // queue's end, an import on its way) hands the keyboard to the seek bar, whose Enter and Space do nothing, so
@@ -216,6 +255,16 @@ function render(s) {
   shownSource = pick();
   if (s?.playing || webTrack?.playing) remember(shownSource);
   shown = shownSource === "desktop" ? s : shownSource === "soundcloud" ? webTrack : null;
+  // A seek gesture ends with its target, so keys or a drag begun on one occurrence, source or link reach no other.
+  if (hold && hold.track !== trackKey()) {
+    hold = null;
+    clearTimeout(sending);
+    sending = 0;
+  }
+  if (drag && !drag.cancelled && drag.track !== trackKey()) {
+    drag.cancelled = true;
+    dragging = false;
+  }
   const desk = shownSource === "desktop", web = shownSource === "soundcloud";
 
   // The link: the app running, its relay waiting for it, no app, or no link.
@@ -272,7 +321,7 @@ function render(s) {
   const token = desk ? s.skipToken ?? "" : "";
   $("skipTrack").hidden = !token;
   block($("skipTrack"), !!token && token === skipSent);
-  $("notice").textContent = notice.replaceAll("dj-digger", "dj-\u2060digger"); // a word joiner: never "dj-" / "digger"
+  $("notice").textContent = named(notice);
   $("notice").hidden = !notice;
 
   const loaded = desk && !!s.title;
@@ -416,20 +465,33 @@ for (const op of ["prev", "toggle", "next"]) {
 // The queue position Skip track would skip: the app's current token while the app's track is shown.
 const skipTarget = () => (shownSource === "desktop" && state?.skipToken) || "";
 // Cancel and Skip track name the job or queue position they were pressed on, taken when the press begins
-// (pointer, Enter or Space) or, for an assistive click without a press, at the click: a job or track that
+// (pointer, Enter or Space) or, for an assistive click without a press, at the click. A job or track that
 // changed meanwhile is never acted on in its place. A press acts once, so a held key's repeated clicks (also
 // once a refusal re-armed the button) do nothing, nor do repeats of a key pressed elsewhere.
-for (const [id, now] of [["cancel", cancelTarget], ["skipTrack", skipTarget]]) {
-  $(id).addEventListener("pointerdown", () => { press.pointer = { id, target: now() }; });
-  $(id).addEventListener("keydown", (e) => {
-    if (e.key !== "Enter" && e.key !== " ") return;
-    if (!e.repeat) press.key = { id, target: now(), key: e.key };
-    else if (press.key?.id !== id) press.key = { id, target: null, key: e.key };
-  });
-}
+const bound = { cancel: cancelTarget, skipTrack: skipTarget };
+for (const [id, now] of Object.entries(bound)) $(id).addEventListener("pointerdown", () => { press.pointer = { id, target: now() }; });
+// One press of Enter or Space is one click on every control. A key is held from its keydown until its own
+// keyup, whatever `repeat` says, since Firefox on X11 repeats a held key without it, and a held Enter clicks
+// nothing more wherever the focus went. A keyup the panel never saw leaves the key held until its next press
+// comes up, so that one press of Enter does nothing.
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Enter" && e.key !== " ") return;
+  const id = e.target?.id;
+  if (e.repeat || down[e.key]) {
+    if (e.key === "Enter") e.preventDefault();
+    if (bound[id] && press.key?.id !== id) press.key = { id, target: null, key: e.key };
+    return;
+  }
+  down[e.key] = true;
+  if (bound[id]) press.key = { id, target: bound[id](), key: e.key };
+}, true);
 // A press ends by its own release only (a pointer's by the pointer, a key's by that key), wherever it happens.
 for (const type of ["pointerup", "pointercancel"]) document.addEventListener(type, () => { if (press.pointer) press.pointer.up = true; });
-document.addEventListener("keyup", (e) => { if (press.key?.key === e.key) press.key.up = true; });
+document.addEventListener("keyup", (e) => {
+  down[e.key] = false;
+  if (seekKey?.key === e.key) seekKey = null;
+  if (press.key?.key === e.key) press.key.up = true;
+}, true);
 // A keyboard's click has no detail, a pointer's one. Enter clicks while held, Space and a pointer on release; a
 // click once that press is over (released, and Enter's or a used one) is an assistive click without a press.
 function pressed(id, now, e) {
@@ -478,20 +540,73 @@ api.permissions.onAdded.addListener(readApproval);
 api.permissions.onRemoved.addListener(readApproval);
 readApproval();
 $("seek").addEventListener("input", () => {
-  dragging = true;
+  if (drag?.cancelled) return void tickSeek(); // its target went: the bar shows the new one until the release
+  drag ??= { track: trackKey(), playbackId: shown?.playbackId };
+  dragging = true; // the drag takes over from the keys
+  clearTimeout(sending);
+  sending = 0;
+  hold = null;
   $("elapsed").textContent = clock((shown?.duration ?? 0) * ($("seek").value / 1000));
   $("seek").setAttribute("aria-valuetext", `${$("elapsed").textContent} / ${$("total").textContent}`);
 });
+// The app's seek names the occurrence its gesture began on, when the app gave one (an older app gives none).
+const seekTo = (fraction, playbackId) => shownSource === "soundcloud" ? webCommand("seek", fraction) :
+  ask({ op: "seek", fraction, ...(playbackId ? { playbackId } : {}) });
 $("seek").addEventListener("change", () => {
-  const fraction = $("seek").value / 1000;
+  const fraction = $("seek").value / 1000, begun = drag ?? { track: trackKey(), playbackId: shown?.playbackId }; // or a set value
+  drag = null;
   dragging = false;
-  if (shownSource === "soundcloud") return void webCommand("seek", fraction);
-  if (state?.duration) state = { ...state, position: fraction * state.duration, at: Date.now() / 1000 }; // until the app says
-  ask({ op: "seek", fraction });
+  if (begun.cancelled || !begun.track || begun.track !== trackKey()) return void tickSeek();
+  hold = { track: begun.track, playbackId: begun.playbackId, fraction, at: Date.now(), sent: fraction };
+  seekTo(fraction, begun.playbackId);
+});
+// A press on the bar begins its drag, even on the thumb where nothing moves until the pointer does. A release
+// that changed nothing (back where it began, or cancelled) ends it a moment later, after any change it brings.
+$("seek").addEventListener("pointerdown", () => { drag = { track: trackKey(), playbackId: shown?.playbackId }; });
+for (const type of ["pointerup", "pointercancel"]) document.addEventListener(type, () => {
+  const ended = drag;
+  if (ended) setTimeout(() => {
+    if (drag !== ended) return;
+    drag = null;
+    dragging = false;
+    tickSeek();
+  });
+});
+// The keyboard moves STEP seconds an arrow, a tenth of the track a page and to its ends with Home and End, each
+// key from where the last one left the bar, so quick presses add up whatever state arrives meanwhile. Keys stop
+// a second before the end, so a held arrow never ends the track. The source hears the first key at once, then
+// the latest position at most every 250 ms, and only for the occurrence and source the keys were for. A key held
+// while its target changes does nothing more until it is released. A drag in progress takes no keys.
+const STEP = 5;
+function keySeek() {
+  sending = 0;
+  if (!hold || hold.track !== trackKey() || hold.fraction === hold.sent) return;
+  if (shownSource === "soundcloud" && commanding) return void (sending = setTimeout(keySeek, 250)); // its tab answers first
+  hold.sent = hold.fraction;
+  seekTo(hold.sent, hold.playbackId);
+  sending = setTimeout(keySeek, 250);
+}
+$("seek").addEventListener("keydown", (e) => {
+  const length = shown?.duration;
+  const steps = { ArrowRight: STEP, ArrowUp: STEP, ArrowLeft: -STEP, ArrowDown: -STEP, PageUp: length / 10, PageDown: -length / 10,
+    Home: -Infinity, End: Infinity };
+  if (!(e.key in steps) || e.altKey || e.ctrlKey || e.metaKey) return;
+  e.preventDefault();
+  if (dragging || !canSeek()) return;
+  if (seekKey?.key !== e.key) seekKey = { key: e.key, track: trackKey() };
+  else if (seekKey.track !== trackKey()) return; // held, or repeated without its keyup, across a change
+  const from = held();
+  if (from === null) hold = { track: trackKey(), playbackId: shown.playbackId, sent: null };
+  const time = Math.min(Math.max(0, length - 1), Math.max(0, (from ?? elapsed(shown)) + steps[e.key]));
+  hold.fraction = time / length;
+  hold.at = Date.now();
+  tickSeek();
+  if (!sending) keySeek();
 });
 setInterval(tickSeek, 250);
 setInterval(refreshTabs, 2000);
-$("download").addEventListener("click", () => api.tabs.create({ url: DOWNLOAD }));
+// The release page opens in a tab of its own, and the panel goes once it has (Firefox would leave it over the tab).
+$("download").addEventListener("click", () => Promise.resolve(api.tabs.create({ url: DOWNLOAD })).then(() => window.close(), () => {}));
 api.storage.session.onChanged.addListener((changes) => {
   if (changes.djdStatus) {
     status = changes.djdStatus.newValue ?? null;

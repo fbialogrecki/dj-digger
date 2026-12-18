@@ -241,6 +241,24 @@ def test_the_welcome_page_reads_in_every_language_without_sideways_scrolling(ext
     assert browser.requests == []
 
 
+@pytest.mark.parametrize("width", [360, 510, 800])
+def test_the_welcome_record_sits_centred_below_the_status_on_a_narrow_page(extension, width):
+    """In one column (Firefox's narrowest options tab is 510 px) the record sits below the status card, centred in
+    the text column they share."""
+    browser, worker, identifier = extension
+    browser.evaluate(worker, "djdTestSet({djdPlayer: null, djdStatus: {connected: true}}).then(() => true)")
+    target, page = open_page(browser, f"chrome-extension://{identifier}/welcome.html", "en", True, width, 900)
+    try:
+        browser.wait(page, "document.readyState === 'complete' && !!document.getElementById('access').textContent", "the status never rendered")
+        box = browser.evaluate(page, """(() => { const r = (s) => document.querySelector(s).getBoundingClientRect();
+          return {deck: [r(".deck").left, r(".deck").right], column: [r(".hero").left, r(".hero").right], status: r(".status").bottom, top: r(".deck").top}; })()""")
+    finally:
+        browser.command("Target.closeTarget", targetId=target)
+    left, right = box["deck"][0] - box["column"][0], box["column"][1] - box["deck"][1]
+    assert abs(left - right) <= 1 and box["top"] >= box["status"], box
+    assert browser.requests == []
+
+
 def test_the_popup_reads_the_browsers_own_catalogue(extension):
     """No stand-in: the packaged _locales through the real chrome.i18n, in the browser's language."""
     browser, worker, identifier = extension
@@ -261,7 +279,7 @@ def test_the_popup_reads_the_browsers_own_catalogue(extension):
 
 
 def key(browser, page, name):
-    code = {"Tab": 9, "Enter": 13}[name]
+    code = {"Tab": 9, "Enter": 13, "ArrowRight": 39}[name]
     for kind in ("rawKeyDown", "char", "keyUp") if name == "Enter" else ("rawKeyDown", "keyUp"):
         browser.command("Input.dispatchKeyEvent", page, type=kind, key=name, code=name, windowsVirtualKeyCode=code,
                         **({"text": "\r"} if kind == "char" else {}))
@@ -487,6 +505,148 @@ def test_the_focus_stays_in_the_panel_when_its_control_goes_away(extension):
     assert browser.requests == []
 
 
+@pytest.mark.parametrize("flagged", [False, True], ids=["unflagged", "flagged"])
+def test_one_held_key_acts_once_in_real_chromium(extension, flagged):
+    """A held Enter or Space is one press, as Firefox on X11 sends it too: repeated keydowns without `repeat`
+    (unflagged) or with it, and one keyup. Across a new queue position, a desktop session that went and came
+    back, or a new job, Skip track and Cancel act at most once, on what the press began on, and a held Enter
+    whose control went away clicks nothing it lands on (with nothing to seek, the record would open the app).
+    A keyup the panel never saw costs one press of Enter, never a second action. The panel's messages are
+    recorded and answered here, so only the panel is under test."""
+    browser, worker, identifier = extension
+    stub = """globalThis.djdSent = []; const djdSend = chrome.runtime.sendMessage.bind(chrome.runtime);
+      chrome.runtime.sendMessage = (m) => ["skip-track", "cancel", "launch"].includes(m?.op)
+        ? (djdSent.push([m.op, m.token ?? m.operationId ?? ""]), Promise.resolve(m.op === "launch" ? {code: "timeout"} : true)) : djdSend(m);"""
+    base = dict(PLAYER, colors=["#b8286a", "#3a5fd6", "#ff2fa8", "#1e9bff"], dark=True, needs=0, jobs=None)
+    def store(player, shows):
+        state = json.dumps(dict(base, at=time.time(), **player) if player is not None else None)
+        browser.evaluate(worker, f"djdTestSet({{djdPlayer: {state}, djdStatus: {{connected: true}}}}).then(() => true)")
+        browser.wait(page, shows, f"{shows} never held")
+    def token(t):
+        store(dict(skipToken=t), f"!document.getElementById('skipTrack').hidden && !document.getElementById('skipTrack').hasAttribute('aria-disabled')"
+                                 f" && document.getElementById('skipTrack').dataset.at !== '{t}' && (document.getElementById('skipTrack').dataset.at = '{t}')")
+    def job(op, **more):
+        jobs = dict(PLAYER["jobs"], id=op, done=1, total=9, unit="files")
+        store(dict(jobs=jobs, skipToken="", **more), f"!document.getElementById('cancel').hidden && document.getElementById('cancel').dataset.at !== '{op}'"
+                                                     f" && !document.getElementById('cancel').hasAttribute('aria-disabled') && (document.getElementById('cancel').dataset.at = '{op}')")
+    def down(name, repeat=False):
+        text, code = ("\r", 13) if name == "Enter" else (" ", 32)
+        for kind in ("rawKeyDown", "char"):
+            browser.command("Input.dispatchKeyEvent", page, type=kind, key=name, code="Space" if name == " " else name,
+                            windowsVirtualKeyCode=code, autoRepeat=repeat and flagged, text=text)
+    def hold(name, times=4):
+        for _ in range(times):
+            down(name, repeat=True)
+            time.sleep(.05)
+    def up(name):
+        browser.command("Input.dispatchKeyEvent", page, type="keyUp", key=name, code="Space" if name == " " else name,
+                        windowsVirtualKeyCode=13 if name == "Enter" else 32)
+    def focus(id):
+        browser.evaluate(page, f"(document.getElementById('{id}').focus(), true)")
+    sent = lambda: browser.evaluate(page, "djdSent.splice(0)")  # noqa: E731
+    target, page = open_page(browser, f"chrome-extension://{identifier}/popup.html", "en", True, 320, 600, stub)
+    got = {}
+    try:
+        browser.command("Page.bringToFront", page)
+        a, b, c, d, e, f, g, h = (f"{n:032x}" for n in range(1, 9))
+        token(a)
+        focus("skipTrack")
+        down("Enter")
+        token(b)
+        hold("Enter")
+        up("Enter")
+        time.sleep(.2)
+        got["enter over a new position"] = sent()
+        token(c)
+        down(" ")
+        token(d)
+        hold(" ")
+        up(" ")
+        time.sleep(.2)
+        got["space over a new position"] = sent()
+        token(e)
+        down("Enter")
+        store(None, "document.getElementById('skipTrack').hidden")
+        hold("Enter", 2)
+        token(f)
+        focus("skipTrack")
+        hold("Enter")
+        up("Enter")
+        time.sleep(.2)
+        got["enter over another session"] = sent()
+        job(g)
+        focus("cancel")
+        down("Enter")
+        job(h)
+        hold("Enter")
+        up("Enter")
+        down(" ")
+        job(a)
+        hold(" ")
+        up(" ")
+        time.sleep(.2)
+        got["enter, then space, over new jobs"] = sent()
+        job(b, title="", duration=0)  # nothing loaded: with Cancel gone the focus goes to the record
+        focus("cancel")
+        down("Enter")
+        store(dict(title="", duration=0), "document.getElementById('job').hidden && document.activeElement.id === 'record'")
+        hold("Enter")
+        up("Enter")
+        time.sleep(.2)
+        got["enter over the end of the job"] = sent()
+        token(c)
+        focus("skipTrack")
+        down("Enter")  # its keyup goes elsewhere
+        token(d)
+        down("Enter")
+        up("Enter")
+        down("Enter")
+        up("Enter")
+        time.sleep(.2)
+        got["a lost keyup, then two presses"] = sent()
+    finally:
+        browser.command("Target.closeTarget", targetId=target)
+    assert got == {
+        "enter over a new position": [["skip-track", a]],
+        "space over a new position": [],
+        "enter over another session": [["skip-track", e]],
+        "enter, then space, over new jobs": [["cancel", g]],
+        "enter over the end of the job": [["cancel", b]],
+        "a lost keyup, then two presses": [["skip-track", c], ["skip-track", d]],
+    }
+    assert browser.requests == []
+
+
+def test_a_held_enter_opens_one_tab_from_the_welcome_page(extension):
+    """The welcome page's links and keys open or ask once per press of Enter, with the held key's keydowns
+    flagged or not (Firefox on X11). Clicks are counted and kept from navigating."""
+    browser, worker, identifier = extension
+    browser.evaluate(worker, "djdTestSet({djdPlayer: null, djdStatus: {connected: true}}).then(() => true)")
+    count = """globalThis.djdClicks = [];
+      document.addEventListener("click", (e) => { const a = e.target.closest("a"); if (a) { djdClicks.push(a.href); e.preventDefault(); } }, true);"""
+    target, page = open_page(browser, f"chrome-extension://{identifier}/welcome.html", "en", True, 1280, 900, count)
+    def enter(kind, repeat):
+        browser.command("Input.dispatchKeyEvent", page, type=kind, key="Enter", code="Enter", windowsVirtualKeyCode=13,
+                        autoRepeat=repeat, **({"text": "\r"} if kind == "char" else {}))
+    try:
+        browser.command("Page.bringToFront", page)
+        browser.wait(page, "document.readyState === 'complete'", "the page never loaded")
+        browser.evaluate(page, "(document.querySelectorAll('.links a')[1].focus(), true)")
+        for repeat in (False, False, False, True, True):
+            enter("rawKeyDown", repeat)
+            enter("char", repeat)
+            time.sleep(.05)
+        enter("keyUp", False)
+        enter("rawKeyDown", False)
+        enter("char", False)
+        enter("keyUp", False)
+        clicks = browser.evaluate(page, "djdClicks")
+    finally:
+        browser.command("Target.closeTarget", targetId=target)
+    assert clicks == [LINKS[1], LINKS[1]]
+    assert browser.requests == []
+
+
 def test_a_skip_sent_but_never_confirmed_does_not_ask_to_try_again(extension):
     """The worker forwarded the skip, but the app's state still shows the same token after 2 s: the skip
     may yet have landed, and this token is never sent again, so the panel neither says it failed nor offers
@@ -592,9 +752,404 @@ def test_the_real_toolbar_panel_fits_a_short_screen(extension, cards):
             browser.command("Target.closeTarget", targetId=popup)
         browser.command("Target.closeTarget", targetId=tab)
         browser.pages.clear()
-    assert box["inner"][1] < 600 and box["inner"][1] <= box["room"] < 600, box  # the short container, learned
+    assert box["inner"][1] < 600, box  # the short container
+    if cards == "none":  # the player and the import outgrow it: its height is learned
+        assert box["inner"][1] <= box["room"] < 600, box
     assert box["scroll"] <= box["inner"][1] + 1 and box["inner"][0] == 320, box  # no scroll bar; 1 px of rounding
     assert box["cancel"] <= box["inner"][1], box
+    assert browser.requests == []
+
+
+# Where each visible control and the record sit, and the panel's size.
+LAYOUT = """(() => ({size: document.getElementById("panel").dataset.size, room,
+  at: Object.fromEntries([...document.querySelectorAll("#panel button, #panel input")].filter((e) => e.getClientRects().length)
+    .map((e) => [e.id, Math.round(e.getBoundingClientRect().top)]))}))()"""
+
+
+def test_the_real_toolbar_panel_opens_alike_every_time(extension):
+    """Five openings of the browser's own toolbar container over the same state on the short screen learn the
+    same height and show the same size, every control in the same place."""
+    browser, worker, identifier = extension
+    state = dict(PLAYER, colors=["#b8286a", "#3a5fd6", "#ff2fa8", "#1e9bff"], dark=True, at=time.time(), needs=0, jobs=None)
+    browser.evaluate(worker, f"djdTestSet({{djdPlayer: {json.dumps(state)}, djdStatus: {{connected: true}}}}).then(() => true)")
+    browser.pages[SET] = base64.b64encode(b"<!doctype html><title>A synthetic set</title><p>A synthetic page.").decode()
+    browser.pages["https://soundcloud.com/favicon.ico"] = ""
+    tab = browser.command("Target.createTarget", url=SET)["targetId"]
+    seen = []
+    try:
+        for _ in range(100):
+            if browser.evaluate(worker, f"chrome.tabs.query({{url: {json.dumps(SET)}}}).then(([t]) => t?.status === 'complete')"):
+                break
+            time.sleep(.05)
+        for _ in range(5):
+            reply = browser.evaluate(worker, f"chrome.tabs.query({{url: {json.dumps(SET)}}}).then(([t]) => chrome.action.openPopup("
+                                             "{windowId: t.windowId})).then(() => 'ok', (e) => String(e?.message ?? e))")
+            if reply != "ok":
+                pytest.skip(f"this Chromium cannot open the toolbar panel: {reply}")
+            popup = None
+            for _ in range(100):
+                popup = next((t["targetId"] for t in browser.command("Target.getTargets")["targetInfos"]
+                              if t["url"] == f"chrome-extension://{identifier}/popup.html"), None)
+                if popup:
+                    break
+                time.sleep(.05)
+            assert popup, "the toolbar panel never opened"
+            try:
+                page = browser.command("Target.attachToTarget", targetId=popup, flatten=True)["sessionId"]
+                browser.wait(page, "document.readyState === 'complete' && !document.getElementById('skipTrack').hidden", "Skip track never showed")
+                time.sleep(1)  # past the panel's settling of the container's height
+                seen.append(browser.evaluate(page, LAYOUT))
+            finally:
+                browser.command("Target.closeTarget", targetId=popup)
+            for _ in range(100):  # gone before the next opening
+                if not any(t["url"].endswith("/popup.html") for t in browser.command("Target.getTargets")["targetInfos"]):
+                    break
+                time.sleep(.05)
+    finally:
+        browser.command("Target.closeTarget", targetId=tab)
+        browser.pages.clear()
+    assert all(s == seen[0] for s in seen), seen
+    assert seen[0]["room"] < 600, seen[0]  # the short screen's container, learned each time
+    assert browser.requests == []
+
+
+def test_a_passing_height_is_no_limit_and_a_lasting_one_is(extension):
+    """Firefox passes through low heights while it opens or grows the panel (8 px, or the height before its
+    content grew) for well under 100 ms. Such a height never becomes the panel's limit, while one that lasts
+    (a short screen's toolbar container) does, and a taller window later lifts it again."""
+    browser, worker, identifier = extension
+    state = dict(PLAYER, colors=["#b8286a", "#3a5fd6", "#ff2fa8", "#1e9bff"], dark=True, at=time.time(), needs=0, jobs=None)
+    browser.evaluate(worker, f"djdTestSet({{djdPlayer: {json.dumps(state)}, djdStatus: {{connected: true}}}}).then(() => true)")
+    target, page = open_page(browser, f"chrome-extension://{identifier}/popup.html", "en", True, 320, 600)
+    def height(h):
+        browser.command("Emulation.setDeviceMetricsOverride", page, width=320, height=h, deviceScaleFactor=1, mobile=False)
+    seen = {}
+    try:
+        browser.wait(page, "!document.getElementById('skipTrack').hidden", "Skip track never showed")
+        seen["open"] = browser.evaluate(page, LAYOUT)
+        for passing in (8, 300):
+            height(passing)
+            browser.wait(page, f"innerHeight === {passing}", "the window never changed")
+            time.sleep(.05)
+            height(600)
+            browser.wait(page, "innerHeight === 600", "the window never came back")
+            time.sleep(.6)
+            seen[passing] = browser.evaluate(page, LAYOUT)
+        height(380)
+        time.sleep(.8)
+        seen["lasting"] = browser.evaluate(page, LAYOUT)
+        height(600)
+        time.sleep(.8)
+        seen["lifted"] = browser.evaluate(page, LAYOUT)
+    finally:
+        browser.command("Target.closeTarget", targetId=target)
+    assert seen[8] == seen["open"] and seen[300] == seen["open"], seen
+    assert seen["lasting"]["room"] == 380 and seen["lasting"]["size"] in ("mini", "tight"), seen
+    assert seen["lifted"] == seen["open"], seen
+    assert browser.requests == []
+
+
+def test_keyboard_seeking_adds_up_and_stays_with_its_track_in_real_chromium(extension):
+    """Real arrow keys on the seek bar: 5 s a press, quick presses adding up from where the bar was left (a
+    state that answers late never pulls it back), the first sent at once and the latest within 250 ms, a
+    second before the end at most, and nothing sent for a track that replaced the one the keys were for."""
+    browser, worker, identifier = extension
+    stub = """globalThis.djdSeeks = []; const djdSend = chrome.runtime.sendMessage.bind(chrome.runtime);
+      chrome.runtime.sendMessage = (m) => m?.op === "seek" ? (djdSeeks.push(Math.round(m.fraction * 300 * 10) / 10), Promise.resolve(true)) : djdSend(m);"""
+    base = dict(PLAYER, colors=["#b8286a", "#3a5fd6", "#ff2fa8", "#1e9bff"], dark=True, needs=0, jobs=None, playing=False,
+                position=60.0, duration=300.0, seed=11, title="Seek Track")
+    def store(**changes):
+        state = dict(base, at=time.time(), **changes)
+        browser.evaluate(worker, f"djdTestSet({{djdPlayer: {json.dumps(state)}, djdStatus: {{connected: true}}}}).then(() => true)")
+    def press(name, times=1):
+        for _ in range(times):
+            for kind in ("rawKeyDown", "keyUp"):
+                browser.command("Input.dispatchKeyEvent", page, type=kind, key=name, code=name,
+                                windowsVirtualKeyCode={"ArrowRight": 39, "ArrowLeft": 37, "End": 35, "Home": 36}[name])
+    sent = lambda: browser.evaluate(page, "djdSeeks.splice(0)")  # noqa: E731
+    bar = lambda: browser.evaluate(page, "[+document.getElementById('seek').value, document.getElementById('elapsed').textContent]")  # noqa: E731
+    store()
+    target, page = open_page(browser, f"chrome-extension://{identifier}/popup.html", "en", True, 320, 600, stub)
+    got = {}
+    try:
+        browser.wait(page, "!document.getElementById('seek').disabled", "the seek bar never came on")
+        browser.command("Page.bringToFront", page)
+        browser.evaluate(page, "(document.getElementById('seek').focus(), true)")
+        press("ArrowRight", 8)
+        got["bar at once"] = bar()
+        time.sleep(.4)
+        got["eight presses"] = sent()
+        store()  # the app's state from before the seek, arriving late
+        time.sleep(.3)
+        got["bar after a late state"] = bar()
+        press("ArrowLeft")
+        time.sleep(.4)
+        got["then one back"] = sent()
+        press("End")
+        press("ArrowRight", 3)
+        time.sleep(.4)
+        got["past the end"] = sent()
+        press("Home")
+        time.sleep(.6)
+        sent()
+        press("ArrowRight", 2)
+        store(seed=12, title="Next Track", position=0.0)
+        time.sleep(.5)
+        got["the track changed"] = sent()
+    finally:
+        browser.command("Target.closeTarget", targetId=target)
+    assert got == {
+        "bar at once": [333, "1:40"],
+        "eight presses": [65.0, 100.0],
+        "bar after a late state": [333, "1:40"],
+        "then one back": [95.0],
+        "past the end": [299.0],
+        "the track changed": [5.0],
+    }, got
+    assert browser.requests == []
+
+
+def test_a_seek_gesture_stays_with_its_playback_occurrence_in_real_chromium(extension):
+    """The app's playbackId names the occurrence a seek is for. The same recording played again (same seed,
+    title, artist and length) or a new session is another one. A key due within 250 ms, a held key and a held
+    drag begun on the first never reach it. A renewed skipToken in the same occurrence changes nothing, and the
+    seek message carries exactly the fraction and the playbackId the gesture began with."""
+    browser, worker, identifier = extension
+    stub = """globalThis.djdSeeks = []; const djdSend = chrome.runtime.sendMessage.bind(chrome.runtime);
+      chrome.runtime.sendMessage = (m) => m?.op === "seek" ? (djdSeeks.push(m), Promise.resolve(true)) : djdSend(m);"""
+    first, second, third = "1" * 32, "2" * 32, "3" * 32
+    base = dict(PLAYER, colors=["#b8286a", "#3a5fd6", "#ff2fa8", "#1e9bff"], dark=True, needs=0, jobs=None, playing=False,
+                position=60.0, duration=300.0, seed=11, title="Seek Track", artist="Seek Artist", playbackId=first,
+                skipToken="a" * 32)
+    def store(**changes):
+        state = dict(base, at=time.time(), **changes)
+        browser.evaluate(worker, f"djdTestSet({{djdPlayer: {json.dumps(state)}, djdStatus: {{connected: true}}}}).then(() => true)")
+    def key(name, kind="rawKeyDown", repeat=False):
+        browser.command("Input.dispatchKeyEvent", page, type=kind, key=name, code=name, autoRepeat=repeat,
+                        windowsVirtualKeyCode={"ArrowRight": 39, "End": 35, "Home": 36}[name])
+    def press(name, times=1):
+        for _ in range(times):
+            key(name)
+            key(name, "keyUp")
+    def mouse(kind, fraction):
+        browser.command("Input.dispatchMouseEvent", page, type=kind, x=box["left"] + box["width"] * fraction, y=box["y"],
+                        button="left", clickCount=1, buttons=0 if kind == "mouseReleased" else 1)
+    def sent():
+        return [dict(m, fraction=round(m["fraction"] * 300)) for m in browser.evaluate(page, "djdSeeks.splice(0)")]
+    store()
+    target, page = open_page(browser, f"chrome-extension://{identifier}/popup.html", "en", True, 320, 600, stub)
+    got = {}
+    try:
+        browser.wait(page, "!document.getElementById('seek').disabled", "the seek bar never came on")
+        browser.command("Page.bringToFront", page)
+        browser.evaluate(page, "(document.getElementById('seek').focus(), true)")
+        box = browser.evaluate(page, """(() => { const r = document.getElementById('seek').getBoundingClientRect();
+          return {left: r.left + 8, width: r.width - 16, y: r.top + r.height / 2}; })()""")
+        started = time.monotonic()
+        press("ArrowRight", 2)
+        store(playbackId=second, skipToken="b" * 32, position=0.0)  # the same recording again, within 250 ms
+        assert time.monotonic() - started < .2, "too slow to change the occurrence inside the keys' 250 ms"
+        time.sleep(.5)
+        got["two keys, then the next occurrence"] = sent()
+        press("ArrowRight")
+        got["a key right after"] = sent()
+        time.sleep(.4)
+        key("ArrowRight")
+        store(playbackId=third, position=0.0)  # a new session's occurrence while the arrow is held
+        time.sleep(.1)
+        key("ArrowRight", repeat=True)
+        key("ArrowRight", repeat=True)
+        key("ArrowRight", "keyUp")
+        time.sleep(.4)
+        got["a held arrow across a new session"] = sent()
+        press("End")
+        got["End right after"] = sent()
+        press("Home")
+        time.sleep(.7)  # the keys' 250 ms after Home are over
+        sent()
+        press("ArrowRight", 2)
+        store(playbackId=third, skipToken="c" * 32, position=0.0)  # the skipToken renews, the occurrence stays
+        time.sleep(.4)
+        got["a renewed skipToken"] = sent()
+        time.sleep(1.6)  # the keys' hold is over
+        mouse("mousePressed", .2)
+        mouse("mouseMoved", .4)
+        store(playbackId=second, position=0.0)
+        time.sleep(.1)
+        mouse("mouseMoved", .6)
+        mouse("mouseReleased", .6)
+        time.sleep(.4)
+        got["a drag across occurrences"] = sent()
+        got["the bar after it"] = browser.evaluate(page, "document.getElementById('elapsed').textContent")
+        mouse("mousePressed", .5)
+        mouse("mouseMoved", .3)
+        mouse("mouseReleased", .3)
+        time.sleep(.2)
+        got["the next drag"] = [m.get("playbackId") for m in sent()]
+    finally:
+        browser.command("Target.closeTarget", targetId=target)
+    assert got == {
+        "two keys, then the next occurrence": [{"op": "seek", "fraction": 65, "playbackId": first}],
+        "a key right after": [{"op": "seek", "fraction": 5, "playbackId": second}],
+        "a held arrow across a new session": [{"op": "seek", "fraction": 10, "playbackId": second}],
+        "End right after": [{"op": "seek", "fraction": 299, "playbackId": third}],
+        "a renewed skipToken": [{"op": "seek", "fraction": 5, "playbackId": third}, {"op": "seek", "fraction": 10, "playbackId": third}],
+        "a drag across occurrences": [],
+        "the bar after it": "0:00",
+        "the next drag": [second],
+    }, got
+    assert browser.requests == []
+
+
+def test_a_press_on_the_seek_thumb_stays_with_what_it_began_on_in_real_chromium(extension):
+    """A real mouse pressed on the thumb itself moves nothing, so Chromium sends no input until the pointer moves.
+    The press still belongs to what the bar showed. If the next occurrence or the app takes over before the pointer
+    moves, its release seeks nothing. A drag released where it began sends no change and leaves keys, the moving
+    clock, a click on the bar and a value set without a pointer working."""
+    browser, worker, identifier = extension
+    stub = """globalThis.djdSent = []; globalThis.djdInputs = 0; const djdSend = chrome.runtime.sendMessage.bind(chrome.runtime);
+      chrome.runtime.sendMessage = (m) => ["seek", "browser-command"].includes(m?.op) ? (djdSent.push(m), Promise.resolve(true)) : djdSend(m);
+      addEventListener("input", () => djdInputs++, true); addEventListener("change", () => djdInputs += 1000, true);
+      chrome.tabs.query = async () => [{url: 'https://soundcloud.com/someone/sets/a-set'}];"""
+    first, second = "1" * 32, "2" * 32
+    base = dict(PLAYER, colors=["#b8286a", "#3a5fd6", "#ff2fa8", "#1e9bff"], dark=True, needs=0, jobs=None, playing=False,
+                position=60.0, duration=300.0, seed=11, title="Seek Track", artist="Seek Artist", playbackId=first,
+                skipToken="a" * 32)
+    tab = dict(source="soundcloud", target="sc:1", startedAt=1, title="Tab Track", artist="Tab Artist", artwork="",
+               playing=False, duration=200.0, seekable=True, position=40.0, canToggle=True, canPrev=True, canNext=True)
+    def store(state, **extra):
+        state = state and dict(state, at=time.time())
+        browser.evaluate(worker, f"djdTestSet({json.dumps(dict(djdPlayer=state, djdStatus={'connected': True}, **extra))})"
+                                 ".then(() => true)")
+    def opened():
+        target, page = open_page(browser, f"chrome-extension://{identifier}/popup.html", "en", True, 320, 600, stub)
+        browser.wait(page, "!document.getElementById('seek').disabled", "the seek bar never came on")
+        browser.command("Page.bringToFront", page)
+        time.sleep(.3)
+        return target, page
+    def thumb(page, value="s.value"):
+        """Where the thumb's centre is at a value. popup.css makes it 16 px, so it travels the bar's width less 16."""
+        return browser.evaluate(page, f"""(() => {{ const s = document.getElementById('seek'), r = s.getBoundingClientRect();
+          return [r.left + 8 + (r.width - 16) * {value} / 1000, r.top + r.height / 2]; }})()""")
+    def mouse(page, kind, x, y):
+        browser.command("Input.dispatchMouseEvent", page, type=kind, x=x, y=y, button="left", clickCount=1,
+                        buttons=0 if kind == "mouseReleased" else 1)
+    def state(page):
+        return browser.evaluate(page, """[djdSent.splice(0).map((m) => [m.op, m.op === "seek" ? Math.round(m.fraction * 1000)
+          : m.command, m.playbackId || ""]), djdInputs, document.getElementById("elapsed").textContent,
+          +document.getElementById("seek").value]""")
+    def clear(page):
+        browser.evaluate(page, "(djdInputs = 0, djdSent.length = 0, true)")
+    got = {}
+    store(base)
+    target, page = opened()
+    try:
+        x, y = thumb(page)
+        mouse(page, "mousePressed", x, y)
+        time.sleep(.2)
+        got["pressed on the thumb"] = state(page)
+        store(dict(base, playbackId=second, position=0.0, skipToken="b" * 32))  # the same recording again
+        time.sleep(.3)
+        mouse(page, "mouseMoved", x + 60, y)
+        mouse(page, "mouseReleased", x + 60, y)
+        time.sleep(.4)
+        got["moved and released on the next occurrence"] = state(page)[::2]
+        clear(page)
+        x, y = thumb(page)
+        mouse(page, "mousePressed", x, y)
+        mouse(page, "mouseMoved", x + 60, y)
+        time.sleep(.1)
+        mouse(page, "mouseMoved", x, y)
+        mouse(page, "mouseReleased", x, y)
+        time.sleep(.3)
+        sent, inputs = state(page)[:2]
+        got["released where it began"] = [sent, inputs > 0, inputs // 1000]  # it moved, and no change came
+        key(browser, page, "ArrowRight")
+        time.sleep(.3)
+        got["a key after it"] = state(page)[0]
+        store(dict(base, playbackId=second, playing=True, position=100.0))
+        time.sleep(2)  # past the 1.5 s the bar holds a key's position
+        minutes, seconds = state(page)[2].split(":")
+        got["the clock after it moves"] = 100 < int(minutes) * 60 + int(seconds) < 106
+        clear(page)
+        x, y = thumb(page, 800)
+        mouse(page, "mousePressed", x, y)
+        mouse(page, "mouseReleased", x, y)
+        time.sleep(.3)
+        got["a click on the bar"] = state(page)[0]
+        browser.evaluate(page, """(() => { const s = document.getElementById('seek'); s.value = 300;
+          s.dispatchEvent(new Event('input', {bubbles: true})); s.dispatchEvent(new Event('change', {bubbles: true}));
+          return true; })()""")
+        time.sleep(.3)
+        got["a value set without a pointer"] = state(page)[0]
+    finally:
+        browser.command("Target.closeTarget", targetId=target)
+    browser.evaluate(worker, f"(globalThis.djdPlayers = players, players = async () => [{{tab: {{id: 7, active: true}},"
+                             f" state: {json.dumps(dict(tab, at=time.time()))}}}], true)")
+    try:
+        store(None, djdPanelSource="soundcloud")
+        target, page = opened()
+        x, y = thumb(page)
+        mouse(page, "mousePressed", x, y)
+        time.sleep(.2)
+        got["pressed on a tab's thumb"] = state(page)[:2]
+        store(dict(base, playing=True))  # the app starts playing and takes the panel
+        browser.wait(page, "document.getElementById('source').dataset.source === 'desktop'", "the app never took over")
+        mouse(page, "mouseMoved", x + 60, y)
+        mouse(page, "mouseReleased", x + 60, y)
+        time.sleep(.4)
+        got["moved and released on the app"] = state(page)[0]
+    finally:
+        browser.evaluate(worker, "(players = globalThis.djdPlayers, true)")
+        browser.command("Target.closeTarget", targetId=target)
+    assert got == {
+        "pressed on the thumb": [[], 0, "1:00", 200],
+        "moved and released on the next occurrence": [[], "0:00"],
+        "released where it began": [[], True, 0],
+        "a key after it": [["seek", 17, second]],
+        "the clock after it moves": True,
+        "a click on the bar": [["seek", 800, second]],
+        "a value set without a pointer": [["seek", 300, second]],
+        "pressed on a tab's thumb": [[], 0],
+        "moved and released on the app": [],
+    }, got
+    assert browser.requests == []
+
+
+@pytest.mark.parametrize("lang", LANGS)
+def test_a_notice_moves_no_control_in_any_language(extension, lang):
+    """Skip track's outcomes and a changed tab's notice come and go below everything else, in room the panel
+    keeps while one can come, so neither the size nor any control moves (also the job card's Cancel), from the
+    player alone to every card."""
+    browser, worker, identifier = extension
+    pair = ["#b8286a", "#3a5fd6", "#ff2fa8", "#1e9bff"]
+    states = {
+        "player": dict(PLAYER, colors=pair, dark=True, needs=0, jobs=None),
+        "job": dict(PLAYER, colors=pair, dark=True, needs=0),
+        "every card": dict(PLAYER, colors=pair, dark=True),
+    }
+    over = "chrome.tabs.query = async () => [{url: 'https://soundcloud.com/someone/sets/a-set'}];"
+    moved = {}
+    for name, state in states.items():
+        browser.evaluate(worker, f"djdTestSet({{djdPlayer: {json.dumps(dict(state, at=time.time()))}, djdStatus: {{connected: true}}}}).then(() => true)")
+        target, page = open_page(browser, f"chrome-extension://{identifier}/popup.html", lang, True, 320, 600, over)
+        try:
+            browser.wait(page, "!document.getElementById('skipTrack').hidden && document.getElementById('linkText').textContent !== t('link_checking')",
+                         "Skip track never showed")
+            time.sleep(.3)
+            before = browser.evaluate(page, LAYOUT)
+            for key in ("skipped", "skip_unconfirmed", "skip_failed", "tab_changed"):
+                browser.evaluate(page, f"(say(t('{key}')), true)")
+                during = browser.evaluate(page, LAYOUT)
+                height = browser.evaluate(page, "document.getElementById('panel').getBoundingClientRect().height")
+                if during != before or height > 600:
+                    moved[(name, key)] = (before, during, height)
+            browser.evaluate(page, "(notice = '', render(state), true)")
+            if browser.evaluate(page, LAYOUT) != before:
+                moved[(name, "gone")] = before
+        finally:
+            browser.command("Target.closeTarget", targetId=target)
+    assert moved == {}, moved
     assert browser.requests == []
 
 

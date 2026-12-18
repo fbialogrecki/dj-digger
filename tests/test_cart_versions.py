@@ -684,3 +684,19 @@ def test_only_automatic_store_choice_requires_search_evidence_on_first_page(shop
         assert outcome.results[0].code == "unsafe_match"
     else:
         assert shop.added_ids == ["100001"]
+
+
+def test_stale_automatic_prefix_match_cannot_reach_add(shop, monkeypatch, tmp_path):
+    from dj_digger.services.store_search import Result, apply_decisions
+    from dj_digger.store_match import Candidate
+
+    requested = replace(track("Test Artist - Signal (Original Mix)", artist="Other Artist"),
+                        provider="spotify", id=None, provider_track_id="0123456789abcdefghijAB")
+    url = shop.tracks[0]
+    candidate = Candidate(shop.store, url, "Signal", "Test Artist", "Original Mix")
+    decision = Result(requested.key, shop.store, "certain", (candidate,))
+    apply_decisions([requested], {(requested.key, shop.store): decision})
+    _, outcome = batch(shop, monkeypatch, AppConfig(tmp_path / "settings"), requested,
+                       approve=approve_unchanged, url=url)
+    assert not shop.clicked and not shop.added_ids
+    assert outcome.results[0].code == "unsafe_match"

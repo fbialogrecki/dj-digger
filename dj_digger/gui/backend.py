@@ -992,12 +992,14 @@ class Backend(ProviderImports, StoreSearch):
             await self.action_folder(dict(self.folder_request or {'path': str(self.folder)}, offset=self.offset))
 
     async def action_mark(self, values):
+        crate = self.owned_crate()
         rows = self.targets(values)
         status = values['status']
         if status not in {NEW, GOT, SKIP}:
             raise ValueError('Invalid status')
         changes = [(r.track.key, status) for r in rows]
-        decisions = await self.io(self.services.state.set_many, changes, self.view_scope())
+        decisions = await self.io(self.services.state.set_many, changes, self.view_scope(),
+                                  expected_crate=crate)
         self.publish_decisions(decisions)
         if decisions:
             self.send('message', {'text': MARKED[status], 'args': [len(decisions)], 'shortcut': 'Ctrl+Z'})
@@ -1019,6 +1021,7 @@ class Backend(ProviderImports, StoreSearch):
         self.send('ownedError', {'code': code})
 
     async def action_assign_file(self, values):
+        crate = self.owned_crate()
         tracks = self.owned_tracks(values)
         if len(tracks) != 1:
             return self.owned_error('invalid_selection')
@@ -1026,16 +1029,16 @@ class Backend(ProviderImports, StoreSearch):
         if not values.get('path'):
             return self.owned_error('invalid_file')
         revisions = {key: self.services.state.observe_file(key).revision}
-        await self.assign_owned(values['generation'], self.owned_crate(), revisions, {key: (Path(values['path']), None)})
+        await self.assign_owned(values['generation'], crate, revisions, {key: (Path(values['path']), None)})
 
     async def action_scan_owned(self, values):
+        crate = self.owned_crate()
         tracks = [r.track for r in self.targets(values)]
         if not tracks:
             return self.owned_error('invalid_selection')
         if not values.get('folder'):
             return self.owned_error('invalid_folder')
         generation = self.generation
-        crate = self.owned_crate()
         self.owned_pending = None
 
         async def scan(handle):
@@ -1088,15 +1091,19 @@ class Backend(ProviderImports, StoreSearch):
         await self.job('Scanning', assign)
 
     async def action_detach_file(self, values):
+        crate = self.owned_crate()
         tracks = self.owned_tracks(values)
         if not tracks:
             return self.owned_error('invalid_selection')
-        self.publish_decisions(await self.io(self.services.state.detach, tracks, self.view_scope()))
+        self.publish_decisions(await self.io(self.services.state.detach, tracks, self.view_scope(),
+                                             expected_crate=crate))
         await self.refresh_rows()
 
     async def action_reset_global(self, values):
+        crate = self.owned_crate()
         keys = [r.track.key for r in self.targets(values)]
-        self.publish_decisions(await self.io(self.services.state.reset_global, keys, self.view_scope()))
+        self.publish_decisions(await self.io(self.services.state.reset_global, keys, self.view_scope(),
+                                             expected_crate=crate))
 
     async def action_undo(self, values):
         if self.undo:

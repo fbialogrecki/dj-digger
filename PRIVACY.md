@@ -71,11 +71,16 @@ complete repost list with SoundCloud. It rechecks consent and the account
 before each selected removal and verifies the result. It stops on an incomplete
 list and never automatically repeats an uncertain removal. Batch comparisons
 stay in memory. Even with **Always**, newly observed reposts require your
-choice because current gates cannot prove which ones they caused.
+choice because current gates cannot prove which ones they caused. **Never**
+skips both comparison reads. If manual review offers to open track pages,
+your browser requests the selected public links. DJ Digger sends no removal
+request in that case.
 
 ## Downloads and store activity
 
-The app can open temporary tabs, windows or hidden frames. The extension
+The app can open temporary tabs or windows. Chromium can also run Hypeddit
+steps in hidden frames. The Firefox package omits the offscreen permission.
+The extension
 reads page content, navigation and response information to carry out the
 following steps and return results to the app. Provider sign-in windows and
 file hosts can have different addresses from the gate itself.

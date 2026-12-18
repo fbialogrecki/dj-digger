@@ -382,5 +382,8 @@
  },
  "w_privacy": {
   "message": "Rozszerzenie komunikuje się tylko z aplikacją dj-digger na tym komputerze i ze stronami, które otwiera na jej potrzeby. Nic nie trafia do twórcy: bez analityki, śledzenia i reklam."
+ },
+ "ext_description": {
+  "message": "Pozwala aplikacji dj-digger obsługiwać gate'y pobrań i koszyki sklepów w Twojej własnej przeglądarce."
  }
 }
