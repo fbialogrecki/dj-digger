@@ -4154,10 +4154,6 @@
       <source>Tracks to open</source>
       <translation>Pistas que abrir</translation>
     </message>
-    <message>
-      <source>DJ Digger could not check your reposts on SoundCloud, so it undoes none. It can open the ticked tracks on SoundCloud in your browser, where you undo a repost yourself.</source>
-      <translation>DJ Digger no pudo comprobar tus reposts en SoundCloud, así que no deshace ninguno. Puede abrir las pistas marcadas en SoundCloud en tu navegador, donde deshaces tú el repost.</translation>
-    </message>
     <message numerus="yes">
       <source>Open %n tracks</source>
       <translation>
@@ -4174,24 +4170,12 @@
       <translation>Mantener reposts</translation>
     </message>
     <message>
-      <source>SoundCloud account: {0}</source>
-      <translation>Cuenta de SoundCloud: {0}</translation>
-    </message>
-    <message>
       <source>Selected tracks reposted on this account</source>
       <translation>Pistas seleccionadas con repost en esta cuenta</translation>
     </message>
     <message>
-      <source>DJ Digger undoes only the ticked reposts, one at a time, then checks SoundCloud again.</source>
-      <translation>DJ Digger deshace solo los reposts marcados, de uno en uno, y después vuelve a comprobar SoundCloud.</translation>
-    </message>
-    <message>
       <source>New reposts</source>
       <translation>Reposts nuevos</translation>
-    </message>
-    <message>
-      <source>These reposts appeared during the downloads. No gate confirms that it made them, so none is ticked: some may be your own. DJ Digger undoes only the ones you tick, one at a time, then checks SoundCloud again.</source>
-      <translation>Estos reposts aparecieron durante las descargas. Ningún gate confirma que los hiciera, así que ninguno está marcado: algunos pueden ser tuyos. DJ Digger deshace solo los que marques, de uno en uno, y después vuelve a comprobar SoundCloud.</translation>
     </message>
     <message>
       <source>Always undoes only reposts a gate confirms. None is confirmed, so each waits for you.</source>
@@ -4217,10 +4201,6 @@
         <numerusform>SoundCloud confirma %n repost deshecho.</numerusform>
         <numerusform>SoundCloud confirma %n reposts deshechos.</numerusform>
       </translation>
-    </message>
-    <message>
-      <source>The tracks opened on SoundCloud in your browser. Undo the reposts there: DJ Digger did not change or check them.</source>
-      <translation>Las pistas se abrieron en SoundCloud en tu navegador. Deshaz allí los reposts: DJ Digger no los cambió ni los comprobó.</translation>
     </message>
     <message>
       <source>None of these tracks is reposted on your SoundCloud account.</source>
@@ -4255,28 +4235,12 @@
       <translation>Revisión de reposts cancelada.</translation>
     </message>
     <message>
-      <source>Stopped before the next change: the repost review no longer applies.</source>
-      <translation>Detenido antes del siguiente cambio: la revisión de reposts ya no es válida.</translation>
-    </message>
-    <message>
       <source>The ticked reposts no longer matched the review, so none was undone.</source>
       <translation>Los reposts marcados ya no coincidían con la revisión, así que no se deshizo ninguno.</translation>
     </message>
     <message>
       <source>SoundCloud did not confirm every change. DJ Digger did not try again.</source>
       <translation>SoundCloud no confirmó todos los cambios. DJ Digger no lo volvió a intentar.</translation>
-    </message>
-    <message>
-      <source>Undone, confirmed by SoundCloud: {0}</source>
-      <translation>Deshechos, confirmados por SoundCloud: {0}</translation>
-    </message>
-    <message>
-      <source>Not confirmed, check these on SoundCloud: {0}</source>
-      <translation>Sin confirmar, compruébalos en SoundCloud: {0}</translation>
-    </message>
-    <message>
-      <source>Not changed: {0}</source>
-      <translation>Sin cambios: {0}</translation>
     </message>
     <message>
       <source>Undo reposts after downloads</source>
@@ -4309,6 +4273,80 @@
     <message>
       <source>SoundCloud confirms 1 repost undone.</source>
       <translation>SoundCloud confirma 1 repost deshecho.</translation>
+    </message>
+    <message>
+      <source>DJ Digger could not show each repost with its own SoundCloud link, so nothing changed.</source>
+      <translation>DJ Digger no pudo mostrar cada repost con su propio enlace de SoundCloud, así que no cambió nada.</translation>
+    </message>
+    <message>
+      <source>Signed in to SoundCloud as {0} (account ID {1}).</source>
+      <translation>Sesión iniciada en SoundCloud como {0} (ID de cuenta {1}).</translation>
+    </message>
+    <message>
+      <source>DJ Digger could not check your reposts on SoundCloud, so it undoes none. Each row shows the track and its own SoundCloud link. DJ Digger can open the ticked ones in your browser, where you undo a repost yourself.</source>
+      <translation>DJ Digger no pudo comprobar tus reposts en SoundCloud, así que no deshace ninguno. Cada fila muestra la pista y su propio enlace de SoundCloud. DJ Digger puede abrir las marcadas en tu navegador, donde deshaces tú el repost.</translation>
+    </message>
+    <message>
+      <source>These reposts appeared during the downloads. No gate confirms that it made them, so none is ticked. Some may be your own.</source>
+      <translation>Estos reposts aparecieron durante las descargas. Ningún gate confirma que los hiciera, así que ninguno está marcado. Algunos pueden ser tuyos.</translation>
+    </message>
+    <message>
+      <source>Each row shows the track and its own SoundCloud link. You confirm the ticked reposts on the next step.</source>
+      <translation>Cada fila muestra la pista y su propio enlace de SoundCloud. Confirmas los reposts marcados en el siguiente paso.</translation>
+    </message>
+    <message>
+      <source>Undo 1 repost on SoundCloud?</source>
+      <translation>¿Deshacer 1 repost en SoundCloud?</translation>
+    </message>
+    <message numerus="yes">
+      <source>Undo %n reposts on SoundCloud?</source>
+      <translation>
+        <numerusform>¿Deshacer %n repost en SoundCloud?</numerusform>
+        <numerusform>¿Deshacer %n reposts en SoundCloud?</numerusform>
+      </translation>
+    </message>
+    <message>
+      <source>DJ Digger undoes the reposts listed here one at a time and then checks SoundCloud again.</source>
+      <translation>DJ Digger deshace los reposts de esta lista de uno en uno y después vuelve a comprobar SoundCloud.</translation>
+    </message>
+    <message>
+      <source>Reposts to undo</source>
+      <translation>Reposts que deshacer</translation>
+    </message>
+    <message>
+      <source>Back</source>
+      <translation>Atrás</translation>
+    </message>
+    <message>
+      <source>Continue with 1 repost</source>
+      <translation>Continuar con 1 repost</translation>
+    </message>
+    <message numerus="yes">
+      <source>Continue with %n reposts</source>
+      <translation>
+        <numerusform>Continuar con %n repost</numerusform>
+        <numerusform>Continuar con %n reposts</numerusform>
+      </translation>
+    </message>
+    <message>
+      <source>The tracks opened on SoundCloud in your browser. Undo the reposts there. DJ Digger did not change or check them.</source>
+      <translation>Las pistas se abrieron en SoundCloud en tu navegador. Deshaz allí los reposts. DJ Digger no los cambió ni los comprobó.</translation>
+    </message>
+    <message>
+      <source>Stopped before the next change because the repost review no longer applies.</source>
+      <translation>Detenido antes del siguiente cambio porque la revisión de reposts ya no es válida.</translation>
+    </message>
+    <message>
+      <source>Undone and confirmed by SoundCloud ({0})</source>
+      <translation>Deshechos y confirmados por SoundCloud ({0})</translation>
+    </message>
+    <message>
+      <source>Not confirmed, so check these on SoundCloud ({0})</source>
+      <translation>Sin confirmar, así que compruébalos en SoundCloud ({0})</translation>
+    </message>
+    <message>
+      <source>Not changed ({0})</source>
+      <translation>Sin cambios ({0})</translation>
     </message>
   </context>
   <context>

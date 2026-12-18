@@ -15,8 +15,8 @@ const jobs = [
   ["lock-key-open", "Gates de descarga", "Completa los gates de Hypeddit, GateRush y Droploud que la app no puede terminar sola. El archivo va a la app."],
   ["shopping-cart", "Búsqueda en tiendas y carritos", "Busca tus pistas en Bandcamp y Beatport para la app y añade lo que eliges a tus carritos. Nunca finaliza la compra ni paga."],
   ["sign-in", "Inicio de sesión en SoundCloud", "Inicia la sesión de la app con la sesión de SoundCloud que ya tiene tu navegador."],
-  ["play-circle", "Reproductor en tu barra de herramientas", "Reproduce, pausa, cambia de pista y busca en la pista de dj-digger o en la pestaña de SoundCloud que escuchas, incluso con la app cerrada. Lo que inicias pausa lo otro y nada se reanuda solo; puedes desactivarlo en las Preferencias de la app."],
-  ["skip-forward", "Omitir pista y tareas", "Omitir pista marca la pista de la app como Omitida en su playlist y reproduce la siguiente; puedes deshacerlo en la app. Sigue y cancela la tarea en curso de la app, y abre u omite los gates que te esperan."],
+  ["play-circle", "Reproductor en tu barra de herramientas", "Reproduce, pausa, cambia de pista y busca en la pista de dj-digger o en la pestaña de SoundCloud que escuchas, incluso con la app cerrada. Lo que inicias pausa lo otro y nada se reanuda solo. Puedes desactivarlo en las Preferencias de la app."],
+  ["skip-forward", "Omitir pista y tareas", "Omitir pista marca la pista de la app como Omitida en su playlist y reproduce la siguiente. Puedes deshacerlo en la app. Sigue y cancela la tarea en curso de la app, y abre u omite los gates que te esperan."],
   ["soundcloud-logo", "Importar desde SoundCloud", "Envía una playlist, una pista o un perfil a la app desde el panel, el menú contextual o el botón «Import to DJ digger»."],
 ];
 ---
@@ -26,7 +26,7 @@ const jobs = [
     <Fragment slot="heading">La extensión del navegador</Fragment>
     <p class="lede">
       Las manos de la app de escritorio en el navegador que ya usas. Los gates, las tiendas, el inicio de sesión y las
-      importaciones necesitan dj-digger en el mismo equipo; el reproductor de la barra también controla pestañas de
+      importaciones necesitan dj-digger en el mismo equipo. El reproductor de la barra también controla pestañas de
       SoundCloud con la app cerrada.
     </p>
     <div class="cta">
@@ -66,7 +66,7 @@ const jobs = [
       <p class="copy">
         La extensión solo se comunica con la app dj-digger de tu equipo. En las pestañas de SoundCloud que abres añade
         sus botones de importación y una forma de onda, y lee y controla el reproductor para su panel. Lo que escuchas
-        ahí nunca se envía a la app: un inicio, como mucho, pausa la app si está sonando. Un enlace de playlist solo
+        ahí nunca se envía a la app, y un inicio, como mucho, pausa la app si está sonando. Un enlace de playlist solo
         llega a la app cuando lo importas o cuando cambias ahí una de tus playlists con la app abierta. No se envía nada
         al desarrollador: ni analíticas ni anuncios. Solo guarda datos de sesión, que se borran al cerrar el navegador.
       </p>
@@ -107,7 +107,7 @@ const jobs = [
     }
   }
 
-  /* The jobs in two columns; an odd one out takes the whole last row. */
+  /* The jobs sit in two columns, and an odd one out takes the whole last row. */
   @media (min-width: 40rem) {
     :global(#does) .cards {
       grid-template-columns: repeat(2, minmax(0, 1fr));

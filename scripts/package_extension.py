@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 import json
 import zipfile
+from copy import deepcopy
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -24,10 +25,13 @@ EXCLUDE = {"selftest.html", "selftest.js"}  # manual dom.js check, opened by han
 
 
 def manifests(manifest: dict) -> dict[str, dict]:
-    chrome = {k: v for k, v in manifest.items() if k not in ("key", "browser_specific_settings")}
-    chrome["background"] = {"service_worker": manifest["background"]["service_worker"]}
-    firefox = {k: v for k, v in manifest.items() if k != "key"}
-    firefox["background"] = {"scripts": manifest["background"]["scripts"]}
+    common = {k: v for k, v in manifest.items() if k != "key"}
+    chrome = deepcopy(common)
+    chrome.pop("browser_specific_settings", None)
+    chrome["background"] = {"service_worker": chrome["background"]["service_worker"]}
+    firefox = deepcopy(common)
+    firefox["background"] = {"scripts": firefox["background"]["scripts"]}
+    firefox["permissions"] = [p for p in firefox["permissions"] if p != "offscreen"]
     return {"chrome": chrome, "firefox": firefox}
 
 

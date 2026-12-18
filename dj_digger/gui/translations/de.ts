@@ -4154,10 +4154,6 @@
       <source>Tracks to open</source>
       <translation>Zu öffnende Titel</translation>
     </message>
-    <message>
-      <source>DJ Digger could not check your reposts on SoundCloud, so it undoes none. It can open the ticked tracks on SoundCloud in your browser, where you undo a repost yourself.</source>
-      <translation>DJ Digger konnte deine Reposts auf SoundCloud nicht prüfen und nimmt daher keinen zurück. Es kann die angehakten Titel auf SoundCloud in deinem Browser öffnen, wo du einen Repost selbst zurücknimmst.</translation>
-    </message>
     <message numerus="yes">
       <source>Open %n tracks</source>
       <translation>
@@ -4174,24 +4170,12 @@
       <translation>Reposts behalten</translation>
     </message>
     <message>
-      <source>SoundCloud account: {0}</source>
-      <translation>SoundCloud-Konto: {0}</translation>
-    </message>
-    <message>
       <source>Selected tracks reposted on this account</source>
       <translation>Ausgewählte Titel, die dieses Konto repostet hat</translation>
     </message>
     <message>
-      <source>DJ Digger undoes only the ticked reposts, one at a time, then checks SoundCloud again.</source>
-      <translation>DJ Digger nimmt nur die angehakten Reposts zurück, einen nach dem anderen, und prüft danach SoundCloud erneut.</translation>
-    </message>
-    <message>
       <source>New reposts</source>
       <translation>Neue Reposts</translation>
-    </message>
-    <message>
-      <source>These reposts appeared during the downloads. No gate confirms that it made them, so none is ticked: some may be your own. DJ Digger undoes only the ones you tick, one at a time, then checks SoundCloud again.</source>
-      <translation>Diese Reposts sind während der Downloads hinzugekommen. Kein Gate bestätigt, dass es sie gemacht hat, daher ist keiner angehakt: Einige können deine eigenen sein. DJ Digger nimmt nur die zurück, die du anhakst, einen nach dem anderen, und prüft danach SoundCloud erneut.</translation>
     </message>
     <message>
       <source>Always undoes only reposts a gate confirms. None is confirmed, so each waits for you.</source>
@@ -4217,10 +4201,6 @@
         <numerusform>SoundCloud bestätigt: %n Repost zurückgenommen.</numerusform>
         <numerusform>SoundCloud bestätigt: %n Reposts zurückgenommen.</numerusform>
       </translation>
-    </message>
-    <message>
-      <source>The tracks opened on SoundCloud in your browser. Undo the reposts there: DJ Digger did not change or check them.</source>
-      <translation>Die Titel wurden auf SoundCloud in deinem Browser geöffnet. Nimm die Reposts dort zurück: DJ Digger hat sie weder geändert noch geprüft.</translation>
     </message>
     <message>
       <source>None of these tracks is reposted on your SoundCloud account.</source>
@@ -4255,28 +4235,12 @@
       <translation>Repost-Prüfung abgebrochen.</translation>
     </message>
     <message>
-      <source>Stopped before the next change: the repost review no longer applies.</source>
-      <translation>Vor der nächsten Änderung angehalten: Die Repost-Prüfung gilt nicht mehr.</translation>
-    </message>
-    <message>
       <source>The ticked reposts no longer matched the review, so none was undone.</source>
       <translation>Die angehakten Reposts passten nicht mehr zur Prüfung, daher wurde keiner zurückgenommen.</translation>
     </message>
     <message>
       <source>SoundCloud did not confirm every change. DJ Digger did not try again.</source>
       <translation>SoundCloud hat nicht jede Änderung bestätigt. DJ Digger hat es nicht erneut versucht.</translation>
-    </message>
-    <message>
-      <source>Undone, confirmed by SoundCloud: {0}</source>
-      <translation>Zurückgenommen, von SoundCloud bestätigt: {0}</translation>
-    </message>
-    <message>
-      <source>Not confirmed, check these on SoundCloud: {0}</source>
-      <translation>Nicht bestätigt, prüfe diese auf SoundCloud: {0}</translation>
-    </message>
-    <message>
-      <source>Not changed: {0}</source>
-      <translation>Nicht geändert: {0}</translation>
     </message>
     <message>
       <source>Undo reposts after downloads</source>
@@ -4309,6 +4273,80 @@
     <message>
       <source>SoundCloud confirms 1 repost undone.</source>
       <translation>SoundCloud bestätigt: 1 Repost zurückgenommen.</translation>
+    </message>
+    <message>
+      <source>DJ Digger could not show each repost with its own SoundCloud link, so nothing changed.</source>
+      <translation>DJ Digger konnte nicht jeden Repost mit seinem eigenen SoundCloud-Link zeigen und hat daher nichts geändert.</translation>
+    </message>
+    <message>
+      <source>Signed in to SoundCloud as {0} (account ID {1}).</source>
+      <translation>Bei SoundCloud angemeldet als {0} (Konto-ID {1}).</translation>
+    </message>
+    <message>
+      <source>DJ Digger could not check your reposts on SoundCloud, so it undoes none. Each row shows the track and its own SoundCloud link. DJ Digger can open the ticked ones in your browser, where you undo a repost yourself.</source>
+      <translation>DJ Digger konnte deine Reposts auf SoundCloud nicht prüfen und nimmt daher keinen zurück. Jede Zeile zeigt den Titel und seinen eigenen SoundCloud-Link. DJ Digger kann die angehakten in deinem Browser öffnen, wo du einen Repost selbst zurücknimmst.</translation>
+    </message>
+    <message>
+      <source>These reposts appeared during the downloads. No gate confirms that it made them, so none is ticked. Some may be your own.</source>
+      <translation>Diese Reposts sind während der Downloads hinzugekommen. Kein Gate bestätigt, dass es sie gemacht hat, daher ist keiner angehakt. Einige können deine eigenen sein.</translation>
+    </message>
+    <message>
+      <source>Each row shows the track and its own SoundCloud link. You confirm the ticked reposts on the next step.</source>
+      <translation>Jede Zeile zeigt den Titel und seinen eigenen SoundCloud-Link. Die angehakten Reposts bestätigst du im nächsten Schritt.</translation>
+    </message>
+    <message>
+      <source>Undo 1 repost on SoundCloud?</source>
+      <translation>1 Repost auf SoundCloud zurücknehmen?</translation>
+    </message>
+    <message numerus="yes">
+      <source>Undo %n reposts on SoundCloud?</source>
+      <translation>
+        <numerusform>%n Repost auf SoundCloud zurücknehmen?</numerusform>
+        <numerusform>%n Reposts auf SoundCloud zurücknehmen?</numerusform>
+      </translation>
+    </message>
+    <message>
+      <source>DJ Digger undoes the reposts listed here one at a time and then checks SoundCloud again.</source>
+      <translation>DJ Digger nimmt die hier aufgeführten Reposts einen nach dem anderen zurück und prüft danach SoundCloud erneut.</translation>
+    </message>
+    <message>
+      <source>Reposts to undo</source>
+      <translation>Zurückzunehmende Reposts</translation>
+    </message>
+    <message>
+      <source>Back</source>
+      <translation>Zurück</translation>
+    </message>
+    <message>
+      <source>Continue with 1 repost</source>
+      <translation>Weiter mit 1 Repost</translation>
+    </message>
+    <message numerus="yes">
+      <source>Continue with %n reposts</source>
+      <translation>
+        <numerusform>Weiter mit %n Repost</numerusform>
+        <numerusform>Weiter mit %n Reposts</numerusform>
+      </translation>
+    </message>
+    <message>
+      <source>The tracks opened on SoundCloud in your browser. Undo the reposts there. DJ Digger did not change or check them.</source>
+      <translation>Die Titel wurden auf SoundCloud in deinem Browser geöffnet. Nimm die Reposts dort zurück. DJ Digger hat sie weder geändert noch geprüft.</translation>
+    </message>
+    <message>
+      <source>Stopped before the next change because the repost review no longer applies.</source>
+      <translation>Vor der nächsten Änderung angehalten, weil die Repost-Prüfung nicht mehr gilt.</translation>
+    </message>
+    <message>
+      <source>Undone and confirmed by SoundCloud ({0})</source>
+      <translation>Zurückgenommen und von SoundCloud bestätigt ({0})</translation>
+    </message>
+    <message>
+      <source>Not confirmed, so check these on SoundCloud ({0})</source>
+      <translation>Nicht bestätigt, prüfe diese daher auf SoundCloud ({0})</translation>
+    </message>
+    <message>
+      <source>Not changed ({0})</source>
+      <translation>Nicht geändert ({0})</translation>
     </message>
   </context>
   <context>

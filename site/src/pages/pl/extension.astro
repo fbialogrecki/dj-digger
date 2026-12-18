@@ -15,8 +15,8 @@ const jobs = [
   ["lock-key-open", "Bramki pobierania", "Kończy bramki Hypeddit, GateRush i Droploud, których aplikacja nie przejdzie sama. Plik trafia do aplikacji."],
   ["shopping-cart", "Wyszukiwanie w sklepach i koszyki", "Szuka Twoich utworów w Bandcamp i Beatport dla aplikacji i dodaje Twój wybór do koszyków. Nigdy nie finalizuje zakupu ani nie płaci."],
   ["sign-in", "Logowanie do SoundCloud", "Loguje aplikację sesją SoundCloud, którą Twoja przeglądarka już ma."],
-  ["play-circle", "Odtwarzacz na pasku narzędzi", "Odtwarzaj, pauzuj, zmieniaj i przewijaj utwór z dj-digger albo kartę SoundCloud, której słuchasz, nawet przy zamkniętej aplikacji. Start w jednym miejscu pauzuje drugie i nic nie wznawia się samo; wyłączysz to w Preferencjach aplikacji."],
-  ["skip-forward", "Pomiń utwór i zadania", "„Pomiń utwór” oznacza utwór z aplikacji jako Pominięty w jego playliście i włącza następny; cofniesz to w aplikacji. Śledź i anuluj bieżące zadanie aplikacji, otwieraj lub pomijaj bramki, które czekają na Ciebie."],
+  ["play-circle", "Odtwarzacz na pasku narzędzi", "Odtwarzaj, pauzuj, zmieniaj i przewijaj utwór z dj-digger albo kartę SoundCloud, której słuchasz, nawet przy zamkniętej aplikacji. Start w jednym miejscu pauzuje drugie i nic nie wznawia się samo. Wyłączysz to w Preferencjach aplikacji."],
+  ["skip-forward", "Pomiń utwór i zadania", "„Pomiń utwór” oznacza utwór z aplikacji jako Pominięty w jego playliście i włącza następny. Cofniesz to w aplikacji. Śledź i anuluj bieżące zadanie aplikacji, otwieraj lub pomijaj bramki, które czekają na Ciebie."],
   ["soundcloud-logo", "Import z SoundCloud", "Wyślij playlistę, utwór albo profil do aplikacji z panelu, z menu pod prawym przyciskiem myszy albo przyciskiem „Import to DJ digger”."],
 ];
 ---
@@ -26,7 +26,7 @@ const jobs = [
     <Fragment slot="heading">Rozszerzenie przeglądarki</Fragment>
     <p class="lede">
       Ręce aplikacji desktopowej w przeglądarce, której już używasz. Bramki, sklepy, logowanie i import wymagają
-      dj-digger na tym samym komputerze; odtwarzacz na pasku narzędzi steruje też kartami SoundCloud przy zamkniętej
+      dj-digger na tym samym komputerze. Odtwarzacz na pasku narzędzi steruje też kartami SoundCloud przy zamkniętej
       aplikacji.
     </p>
     <div class="cta">
@@ -66,7 +66,7 @@ const jobs = [
       <p class="copy">
         Rozszerzenie rozmawia tylko z aplikacją dj-digger na Twoim komputerze. W kartach SoundCloud, które otwierasz,
         dodaje swoje przyciski importu i waveform, a także odczytuje odtwarzacz i nim steruje na potrzeby panelu. To,
-        czego tam słuchasz, nigdy nie trafia do aplikacji: start najwyżej pauzuje grającą aplikację. Link do playlisty
+        czego tam słuchasz, nigdy nie trafia do aplikacji, a start najwyżej pauzuje grającą aplikację. Link do playlisty
         trafia do aplikacji tylko wtedy, gdy go importujesz albo zmieniasz tam jedną ze swoich playlist przy
         uruchomionej aplikacji. Nic nie trafia do twórcy: żadnej analityki, żadnych reklam. Przechowuje tylko dane
         sesji, czyszczone po zamknięciu przeglądarki.
@@ -106,7 +106,7 @@ const jobs = [
     }
   }
 
-  /* The jobs in two columns; an odd one out takes the whole last row. */
+  /* The jobs sit in two columns, and an odd one out takes the whole last row. */
   @media (min-width: 40rem) {
     :global(#does) .cards {
       grid-template-columns: repeat(2, minmax(0, 1fr));

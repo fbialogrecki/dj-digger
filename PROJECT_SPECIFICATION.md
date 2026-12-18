@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-18 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->4868<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->4932<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -53,7 +53,7 @@ text is never promoted into the map.
 | 2 | Product purpose and execution modes | 161–224 |
 | 2.1 | ↳ Problem and product boundary | 163–189 |
 | 2.2 | ↳ Execution modes | 190–224 |
-| 3 | User-visible capabilities | 225–2018 |
+| 3 | User-visible capabilities | 225–2021 |
 | 3.1 | ↳ Track collection | 227–259 |
 | 3.2 | ↳ Link classification and exports | 260–280 |
 | 3.3 | ↳ Track statuses | 281–310 |
@@ -61,60 +61,60 @@ text is never promoted into the map.
 | 3.5 | ↳ Downloads and local-file matching | 534–713 |
 | 3.6 | ↳ Store purchase assistance | 714–893 |
 | 3.7 | ↳ Local library, analysis and audio export | 894–1224 |
-| 3.8 | ↳ Qt Quick desktop | 1225–2018 |
-| 4 | System context and data flow | 2019–2067 |
-| 4.1 | ↳ Context diagram | 2021–2048 |
-| 4.2 | ↳ Collection-to-library flow | 2049–2067 |
-| 5 | Repository layout and component ownership | 2068–2174 |
-| 5.1 | ↳ Entry, orchestration, and models | 2070–2085 |
-| 5.2 | ↳ Network and external-system adapters | 2086–2125 |
-| 5.3 | ↳ Persistence, local media, and UI | 2126–2174 |
-| 6 | Runtime architecture and environments | 2175–2414 |
-| 6.1 | ↳ Runtime and dependencies | 2177–2205 |
-| 6.2 | ↳ Concurrency and lifecycle | 2206–2361 |
-| 6.3 | ↳ Local paths and environment variables | 2362–2414 |
-| 7 | Data model and persistence | 2415–2645 |
-| 7.1 | ↳ Domain objects and identity | 2417–2454 |
-| 7.2 | ↳ SQLite schema and invariants | 2455–2541 |
-| 7.3 | ↳ Crate persistence and deletion | 2542–2574 |
-| 7.4 | ↳ Configuration and credential stores | 2575–2645 |
-| 8 | Public interfaces and contracts | 2646–2814 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2648–2713 |
-| 8.2 | ↳ JSON and CSV summary input | 2714–2799 |
-| 8.3 | ↳ URL-opening contract | 2800–2814 |
-| 9 | Authentication and authorization | 2815–2908 |
-| 9.1 | ↳ SoundCloud authentication | 2817–2860 |
-| 9.2 | ↳ Gate action consent | 2861–2891 |
-| 9.3 | ↳ YouTube desktop authorization | 2892–2908 |
-| 10 | External integrations | 2909–3937 |
-| 10.1 | ↳ SoundCloud API and media | 2911–3003 |
-| 10.2 | ↳ Link hubs and download gates | 3004–3216 |
-| 10.2 · block | ↳ ↳ Hypeddit | 3018–3131 |
-| 10.2 · block | ↳ ↳ ToneDen | 3133–3197 |
-| 10.2 · block | ↳ ↳ Other resolvers | 3199–3208 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 3210–3216 |
-| 10.3 | ↳ Browsers and clipboard | 3217–3790 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3791–3892 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 3893–3937 |
-| 11 | Security requirements and threat model | 3938–4218 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3940–3958 |
-| 11.2 | ↳ Secret and personal-data handling | 3959–3977 |
-| 11.3 | ↳ File and mutation safety | 3978–4005 |
-| 11.4 | ↳ Browser-extension trust boundary | 4006–4218 |
-| 12 | Privacy, lifecycle, and retention | 4219–4370 |
-| 12.1 | ↳ Data stored locally | 4221–4280 |
-| 12.2 | ↳ Data sent to third parties | 4281–4343 |
-| 12.3 | ↳ User-controlled deletion | 4344–4370 |
-| 13 | Failure behavior and current limitations | 4371–4565 |
-| 13.1 | ↳ Error isolation and reporting | 4373–4400 |
-| 13.2 | ↳ Confirmed limitations | 4401–4565 |
-| 14 | Verification, CI, and release | 4566–4817 |
-| 14.1 | ↳ Offline and live test suites | 4568–4657 |
-| 14.2 | ↳ Continuous integration and publishing | 4658–4800 |
-| 14.3 | ↳ Specification-map verification | 4801–4817 |
-| 15 | References | 4818–4868 |
-| 15.1 | ↳ Primary implementation evidence | 4820–4850 |
-| 15.2 | ↳ User and historical documentation | 4851–4868 |
+| 3.8 | ↳ Qt Quick desktop | 1225–2021 |
+| 4 | System context and data flow | 2022–2070 |
+| 4.1 | ↳ Context diagram | 2024–2051 |
+| 4.2 | ↳ Collection-to-library flow | 2052–2070 |
+| 5 | Repository layout and component ownership | 2071–2177 |
+| 5.1 | ↳ Entry, orchestration, and models | 2073–2088 |
+| 5.2 | ↳ Network and external-system adapters | 2089–2128 |
+| 5.3 | ↳ Persistence, local media, and UI | 2129–2177 |
+| 6 | Runtime architecture and environments | 2178–2417 |
+| 6.1 | ↳ Runtime and dependencies | 2180–2208 |
+| 6.2 | ↳ Concurrency and lifecycle | 2209–2364 |
+| 6.3 | ↳ Local paths and environment variables | 2365–2417 |
+| 7 | Data model and persistence | 2418–2648 |
+| 7.1 | ↳ Domain objects and identity | 2420–2457 |
+| 7.2 | ↳ SQLite schema and invariants | 2458–2544 |
+| 7.3 | ↳ Crate persistence and deletion | 2545–2577 |
+| 7.4 | ↳ Configuration and credential stores | 2578–2648 |
+| 8 | Public interfaces and contracts | 2649–2817 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2651–2716 |
+| 8.2 | ↳ JSON and CSV summary input | 2717–2802 |
+| 8.3 | ↳ URL-opening contract | 2803–2817 |
+| 9 | Authentication and authorization | 2818–2911 |
+| 9.1 | ↳ SoundCloud authentication | 2820–2863 |
+| 9.2 | ↳ Gate action consent | 2864–2894 |
+| 9.3 | ↳ YouTube desktop authorization | 2895–2911 |
+| 10 | External integrations | 2912–3996 |
+| 10.1 | ↳ SoundCloud API and media | 2914–3033 |
+| 10.2 | ↳ Link hubs and download gates | 3034–3246 |
+| 10.2 · block | ↳ ↳ Hypeddit | 3048–3161 |
+| 10.2 · block | ↳ ↳ ToneDen | 3163–3227 |
+| 10.2 · block | ↳ ↳ Other resolvers | 3229–3238 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 3240–3246 |
+| 10.3 | ↳ Browsers and clipboard | 3247–3849 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 3850–3951 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 3952–3996 |
+| 11 | Security requirements and threat model | 3997–4277 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 3999–4017 |
+| 11.2 | ↳ Secret and personal-data handling | 4018–4036 |
+| 11.3 | ↳ File and mutation safety | 4037–4064 |
+| 11.4 | ↳ Browser-extension trust boundary | 4065–4277 |
+| 12 | Privacy, lifecycle, and retention | 4278–4429 |
+| 12.1 | ↳ Data stored locally | 4280–4339 |
+| 12.2 | ↳ Data sent to third parties | 4340–4402 |
+| 12.3 | ↳ User-controlled deletion | 4403–4429 |
+| 13 | Failure behavior and current limitations | 4430–4624 |
+| 13.1 | ↳ Error isolation and reporting | 4432–4459 |
+| 13.2 | ↳ Confirmed limitations | 4460–4624 |
+| 14 | Verification, CI, and release | 4625–4881 |
+| 14.1 | ↳ Offline and live test suites | 4627–4721 |
+| 14.2 | ↳ Continuous integration and publishing | 4722–4864 |
+| 14.3 | ↳ Specification-map verification | 4865–4881 |
+| 15 | References | 4882–4932 |
+| 15.1 | ↳ Primary implementation evidence | 4884–4914 |
+| 15.2 | ↳ User and historical documentation | 4915–4932 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -1646,7 +1646,10 @@ cursor. The 25 ms position snapshots carry only key, title, state, position and 
 notify audio bindings alone. Dragging on the waveform shows the pointer's time and sends one seek on
 release; the target stays displayed until the backend confirms the position or 1.5 s pass. Play/pause
 and seeks publish a snapshot as soon as they are applied; seeks arriving faster than the decoder serves
-them collapse to the newest, and nudges queued behind one add up.
+them collapse to the newest, and nudges queued behind one add up. The backend
+coalesces requests only within the same playback. It checks the loaded object
+and playback identifier again under the player lock before applying each seek
+or nudge, including those from the desktop and older extensions.
 Dialogs size to their content, sit on the elevated surface with a title one step above the body text, and place normal-sized buttons on the right (OK primary, Cancel secondary); Cancel and Close use the application catalog rather than the Qt base translation, which the frozen bundle does not carry. Forms use choice lists for enumerated values,
 numeric validators, framed multi-line editors, labelled checkboxes, inline
 folder/file pickers and a read-only view for logs and plans (in the UI font, which falls back for emoji); the
@@ -2987,19 +2990,46 @@ browser panel. No browser command can answer a repost review.
 
 The window shows `unshareReview` through the ordinary question queue, after any
 question already waiting, such as a gate or cart approval. The bridge keeps the
-account ID, offered IDs and action. The dialog lists each repost as plain
-artist – title text with a tick box and returns only the ticked IDs. Ticks
-start on `selected` and `browser` rows, never on `unknown` rows in any mode.
-The removal dialog, “Undo reposts on SoundCloud?”, names the account and
-explains the new reposts and any prior count; in Always mode it says that none
-is gate-confirmed. Its red OK reads “Undo N reposts” for the current tick count
-and is disabled at none. The fallback, “Open tracks on SoundCloud?”, says DJ
-Digger undoes none and offers “Open N tracks”. Escape, no ticks or a worker
+account ID and name, the offered IDs and the action. It refuses a review whose
+rows lack distinct string IDs or distinct `https://soundcloud.com/` links. Such a
+review is answered as closed and reported as an error, and nothing changes.
+
+Each row reads as plain artist – title text, clamped to two lines, above the
+track's whole SoundCloud link. The link is plain text that wraps anywhere and is
+never elided or clickable, so tracks with the same name stay apart. The row's
+accessible name carries both. The list builds only the rows in view and is one
+tab stop. The arrows, Home, End and the page keys move in it and Space ticks the
+current row once, however long it is held. Ticks are kept in a map by ID and the bridge names OK for each
+count through `reviewOk`. A review at the service's upper bound of 100,000
+reposts opens in about one second offline. Ticks start on `selected` rows. They
+start on `browser` rows only when the fallback lists five tracks or fewer, and
+never on `unknown` rows in any mode.
+
+Removal takes two steps under the same question ID. “Undo reposts on
+SoundCloud?” names the account as “Signed in to SoundCloud as name (account ID
+n)”, explains the new reposts and any prior count, and in Always mode says that
+none is gate-confirmed. Its OK reads “Continue with N reposts” and is disabled at
+none, and Return then does nothing. The confirmation “Undo N reposts on SoundCloud?” repeats the account line
+and lists only the ticked reposts with their links. Its red OK reads “Undo N
+reposts” and Back returns to the same ticks. In every question dialog Return
+accepts once per press and only while OK is enabled, and a held key clicks a
+button once. The window calls `reviewShown` once the confirmation is open, after
+any click or key queued while a long list was built, and the bridge's half-second
+settle time starts there. While the confirmation is open the bridge restarts it
+whenever Return, Enter, Space or Select repeats, or is released after a press on
+the step before, because X11 can report a repeat as a new press. An accept within
+the settle time shows the confirmation again. A double click, a double press, a
+late click or a held key on the first step therefore never confirms, and only a
+new press or click on the confirmation does. Only the confirmation sends
+`remove`. The
+fallback “Open tracks on SoundCloud?” takes one step. It says DJ Digger undoes
+none and offers “Open N tracks”. Escape on the first step, no ticks or a worker
 dismissal closes the review without a removal or open answer, and a SoundCloud
-sign-out closes any open removal review. A second answer to the same review finds nothing. `unshareResult`
-shows SoundCloud's confirmed count, or that opened tracks were neither changed
-nor checked, in the notice. Unconfirmed or untouched tracks appear by name in
-an information dialog, and failures appear as errors.
+sign-out closes any open removal review. A second answer to the same review finds
+nothing. `unshareResult` shows SoundCloud's confirmed count, or that opened
+tracks were neither changed nor checked, in the notice. Unconfirmed or untouched
+tracks appear in an information dialog in the same list, each with its link,
+and failures appear as errors.
 
 ### 10.2 Link hubs and download gates
 
@@ -3327,7 +3357,20 @@ false, a command blocks the transport until its reply (with `aria-disabled`, so
 keyboard focus stays), the tab is read again right after it, and a `false` reply
 says "The SoundCloud tab changed. Try again." without retrying; a successful one is read once
 more 300 ms later. A tab's cover is fetched only while that tab is the shown source. The seek
-bar's `aria-valuetext` is "elapsed / total".
+bar's `aria-valuetext` is "elapsed / total". Its arrow keys move 5 s, Page Up and Page Down a tenth
+of the track, and Home and End go to its ends, each key from where the last one left the bar, so quick
+presses add up whatever state arrives meanwhile. Keys stop a second before the end, so a held arrow never
+ends the track. The bar shows the position asked for, from a key or a drag's release, for 1.5 s after the
+last one, and a reply still on its way never pulls it back. The source hears the first key at once and then
+the latest position at most every 250 ms. A key press or a drag belongs to the target it began on. A drag
+begins with the press on the bar, even on the thumb where nothing moves until the pointer does, and a release
+or a cancelled pointer ends it even when the bar is back where it began and sends nothing. For the
+desktop that is its `playbackId`, which every seek of the gesture carries, and an older desktop that sends
+none is matched by its cover seed, title and length. For a tab it is its target, title and length. When the
+shown source, its occurrence or the link changes, or the bar turns off, a due key position is dropped, a key
+still held does nothing more until it is released, and a drag in hand is cancelled so its release sends
+nothing and the bar shows the new position. A renewed `skipToken`, a pause or a late reply leave the gesture
+alone. Keys pressed during a drag do nothing and the drag's release says where.
 A tab's small public artwork is read from a canonical SoundCloud CDN JPEG
 without credentials, redirects or referrer, up to 48 KiB. The toolbar displays
 it on the vinyl label, falling back to the desktop's optional checked
@@ -3475,7 +3518,19 @@ manifest entry is involved.
 Playback and gate commands use `{event: "player.command", op, ...}`.
 `link.py` validates `prev`, `toggle`, `next`, `cancel`, `seek {fraction}` (0–1)
 and `gates {choice: "open"|"skip"}`, then dispatches them on the desktop backend
-loop. Transport requires a loaded track. A gate choice answers the visible
+loop. Transport requires a loaded track. The desktop publishes an opaque
+`playbackId` of 32 random lowercase hexadecimal characters in `player.state`
+for each load or fresh playback session, including duplicate entries and
+sources without Skip. Pause, resume, seeking and queue token renewal preserve
+it. Only a desktop `seek` from the extension popup may carry this optional
+identifier. The background worker checks it against the latest desktop state,
+the native link validates its format, and the backend rejects stale requests
+before coalescing. A malformed or mismatched identifier never falls back to
+an unscoped seek. Older clients may omit it, in which case the backend binds
+the seek to the playback loaded at dispatch. SoundCloud tab commands use
+their own target independently.
+
+A gate choice answers the visible
 "Gates need you" question. For a structured job the background worker accepts
 `{op: "cancel", operationId}` only for the matching running, cancellable job.
 The native event carries this same 32-character lowercase hexadecimal
@@ -3509,7 +3564,7 @@ Skip does the desktop echo its original token as optional `player.state`
 field `skippedToken`. Later snapshots retain just that latest receipt in
 memory, including after the queue ends. The worker validates the same
 32 lowercase hex format for `djdPlayer`. Only `skipToken` authorizes a
-command. Dispatch and token expiry do not confirm a write.
+Skip command. Dispatch and token expiry do not confirm a write.
 
 The relay advertises `canLaunch` with `app-offline`. The background sends
 `desktop.launch` only in response to the user's Open or Import action. The relay
@@ -3632,7 +3687,8 @@ Firefox; `dj-digger browser register` prints the store link and the folder;
 `welcome.html` shows the link state and can request the host permissions again; it
 also says what the app and the extension do, the three setup steps (install the app,
 start it once, Sign in to SoundCloud) and the privacy line, and its record (the site's)
-turns while `djdStatus.connected`, at rest under reduced motion. It follows the
+turns while `djdStatus.connected`, at rest under reduced motion. In one column, below 880 px, the
+record sits below the status card, centred in the text column. It follows the
 system's light or dark theme with the site's tokens and keys, uses system fonts,
 names the link as running, closed, not installed or not connected (with the
 browser's reason), and its header has three keys opening in a new tab:
@@ -3643,7 +3699,9 @@ mutual pause (off in the desktop's Preferences) and Skip track against Next. The
 panel and the welcome page take their words from `_locales/` (`default_locale` en;
 de, es, fr, it, pl and ru), English for a missing message, through
 `i18n.getMessage`; `{name}` placeholders are filled by the page, so no message
-carries Chrome's `$` substitutions.
+carries Chrome's `$` substitutions. The manifest's description is `__MSG_ext_description__`, so the
+stores and the browser's extension list show it in the browser's language, each at most 132 characters
+and the English one the Chrome Web Store listing's short description.
 The background opens `welcome.html` once, on install. It keeps the link state in
 `storage.session` (`djdStatus`): `connected` when it opens the native port, and on a
 disconnect `connected: false`, the redacted `error` and `missing` when the error says
@@ -3656,13 +3714,14 @@ answers; an installed host whose app is not running stays connected (the relay s
 `welcome.html` and the panel show "The dj-digger desktop app is not installed" with a
 Download link (the panel: a button, `tabs.create`) that opens
 `https://github.com/fbialogrecki/dj-digger/releases/latest` in a new tab; nothing opens
-on its own.
+on its own. The panel closes once that tab is open, in Firefox too, which would otherwise leave it
+over the new tab.
 `scripts/package_extension.py` (stdlib) builds the store uploads
 `dist/extension/dj-digger-chrome-<version>.zip` and `dj-digger-firefox-<version>.zip`
 from the same folder: every file except `selftest.html`/`selftest.js`, sorted entries
 with fixed timestamps, and a per-browser `manifest.json` without `key` (the Chrome
 one also without `browser_specific_settings` and `background.scripts`, the Firefox
-one without `background.service_worker`), otherwise unchanged. The listing,
+one without `background.service_worker` or the Chromium-only `offscreen` permission), otherwise unchanged. The listing,
 permission justifications and data disclosures live in `CHROMEWEBSTORE.md`, the
 extension's privacy policy in `PRIVACY.md`.
 
@@ -4175,7 +4234,7 @@ Python caller, enforces its own limits, whatever the application sends:
   10⁶ s, `at` a non-negative number, `seed` a non-negative 32-bit integer,
   `jobs.done`/`jobs.total` non-negative safe integers, `needs` 0–999, `artwork` and optional `defaultArtwork` only a
   `data:image/jpeg` or `png` base64 URL up to 48 KB, `colors` four `#rrggbb`; anything
-  else falls back to empty, with the optional validated queue token), kept in `storage.session` as `djdPlayer` (set to `null` on
+  else falls back to empty, with optional validated queue and playback identifiers), kept in `storage.session` as `djdPlayer` (set to `null` on
   `app-offline` and when the native port drops, which also clears the badge and hides
   the menu) and read by the panel; it is never sent to the network.
 - **SoundCloud import button and footer waveform.** The static `soundcloud.js` runs in the top frame's
@@ -4621,12 +4680,17 @@ import sender checks and permission changes) and exercises `soundcloud.js` on an
 with playlist, Daily Drops, Weekly Wave, recycled and ambiguous tiles.
 `tests/js/popup_harness.js` covers the panel (Open and Show, the link, translations, both sources and
 which one Play acts on, Skip track tokens, job progress, every cart phase, accepted and stale
-cancellation, legacy jobs and keys held without the `repeat` flag).
+cancellation, legacy jobs, keys held without the `repeat` flag, keyboard seeking and seek gestures bound to
+their `playbackId`, source and link).
 `tests/test_webext_popup_chromium.py` loads the unpacked extension in offline Chromium and checks,
 in every language and both themes, that the panel with every card fits 320 × 600 px without a
-clipped control and that the welcome page never scrolls sideways, with no network request, that a
+clipped control and that the welcome page never scrolls sideways (its record centred in one column),
+with no network request, that a
 notice moves no control in any language, that a passing low window height never becomes the panel's
-limit while a lasting one does, and that five openings of the real toolbar container look alike; and,
+limit while a lasting one does, that five openings of the real toolbar container look alike, and that
+real arrow keys on the seek bar add up, outlast a late state and never seek a track that replaced theirs, and
+real keys and drags carry the `playbackId` they began with and never reach another occurrence of the same
+recording; and,
 with the real worker woken before the relay's replay, that a stored playing desktop hides a playing
 tab and outranks a remembered SoundCloud source, the link states, Tab order and Enter on Skip track;
 and, with real pointer and key events, that Cancel never names a job that replaced the pressed one

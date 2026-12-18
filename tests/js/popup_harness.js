@@ -62,7 +62,7 @@ async function open({ player, missing = false, status, replies = {}, approval = 
     all.push(el);
     if (el.id) elements[el.id] = el;
   }
-  const sent = [], pending = [], saved = [];
+  const sent = [], pending = [], saved = [], created = [];
   let closed = false, reads = 0;
   const changed = [];
   const permissionChanged = [];
@@ -85,6 +85,8 @@ async function open({ player, missing = false, status, replies = {}, approval = 
     runtime: {
       getManifest: () => manifest,
       sendMessage(m) {
+        // a key set to undefined survives a structured clone, and the background reads its presence
+        assert.ok(Object.values(m).every((v) => v !== undefined), `no key without a value: ${Object.keys(m)}`);
         sent.push(JSON.parse(JSON.stringify(m)));
         if (m.op === "page") return Promise.resolve({ kind: null });
         if (m.op === "browser-playing") return Promise.resolve(typeof web === "function" ? web(++reads) : web);
@@ -97,7 +99,7 @@ async function open({ player, missing = false, status, replies = {}, approval = 
       set: async (v) => void saved.push(JSON.parse(JSON.stringify(v))),
       onChanged: { addListener: (f) => changed.push(f) },
     } },
-    tabs: { query: async () => [{ url: "https://example.com/" }], create() {} },
+    tabs: { query: async () => [{ url: "https://example.com/" }], create: ({ url }) => void created.push(url) },
   };
   const select = (selector) => {
     const name = /^\[data-([\w-]+)\]$/.exec(selector)[1].replace(/-(\w)/g, (_, c) => c.toUpperCase());
@@ -116,7 +118,7 @@ async function open({ player, missing = false, status, replies = {}, approval = 
   vm.runInNewContext(source, context);
   await tick();
   return {
-    $: (id) => elements[id], all, sent, saved, closed: () => closed, requested, lang: () => context.document.documentElement.lang,
+    $: (id) => elements[id], all, sent, saved, closed: () => closed, created: () => created, requested, lang: () => context.document.documentElement.lang,
     answer: async () => { pending.shift()(); await tick(); },
     connect: async (next) => { for (const f of changed) f({ djdPlayer: { newValue: next } }); await tick(); },
     later: async () => { for (const f of timers.splice(0)) f(); await tick(); },
@@ -197,6 +199,11 @@ async function open({ player, missing = false, status, replies = {}, approval = 
   p = await open({ player: null, missing: true });
   assert.equal(p.$("record").disabled, true);
   assert.equal(p.$("install").hidden, false);
+  // Download opens the latest release in a tab, and the panel goes once the tab is there.
+  p.$("download").click();
+  await tick();
+  assert.deepEqual(p.created(), ["https://github.com/fbialogrecki/dj-digger/releases/latest"]);
+  assert.equal(p.closed(), true);
 
   // The link to the app, in words beside the dot: running, relay waiting, missing, failing, unknown.
   for (const [player, status, state, text] of [
@@ -260,6 +267,193 @@ async function open({ player, missing = false, status, replies = {}, approval = 
   await tick();
   assert.deepEqual(p.ops("browser-command").at(-1), { op: "browser-command", action: "seek", target: "t1", fraction: 0.5 });
   assert.equal(p.ops("seek").length, 0, "the app's seek is not touched");
+
+  // Seeking from the keyboard: 5 s an arrow, each from where the last left the bar, the first sent at once and
+  // the latest within 250 ms, never past a second before the end and only for the track the keys were for.
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const paused = { ...TRACK, seed: 11, position: 60, at: Date.now() / 1000 };
+  const arrow = (p, key, times = 1) => { for (let i = 0; i < times; i++) assert.equal(p.$("seek").fire("keydown", { key }).defaultPrevented, true); };
+  p = await open({ player: paused });
+  arrow(p, "ArrowRight", 8);
+  assert.equal(p.$("seek").value, Math.round((100 / 300) * 1000), "the bar shows where the keys went at once");
+  assert.equal(p.$("elapsed").textContent, "1:40");
+  await wait(300);
+  assert.deepEqual(p.ops("seek").map((m) => m.fraction * 300), [65, 100], "eight presses add up to 40 s, in two sends");
+  await p.connect({ ...paused, position: 60, at: Date.now() / 1000 }); // a state from before the seek
+  assert.equal(p.$("seek").value, Math.round((100 / 300) * 1000), "a late state never pulls the bar back");
+  arrow(p, "ArrowLeft");
+  await wait(300);
+  assert.deepEqual(p.ops("seek").at(-1).fraction * 300, 95, "the next key steps from the bar, not the late state");
+  arrow(p, "End");
+  arrow(p, "ArrowRight", 3);
+  await wait(300);
+  assert.equal(p.ops("seek").at(-1).fraction * 300, 299, "keys stop a second before the end");
+  arrow(p, "Home");
+  arrow(p, "PageUp");
+  await wait(300);
+  assert.equal(p.ops("seek").at(-1).fraction * 300, 30, "Home, then a tenth");
+  // The track changes before the latest position is sent: it is dropped, never sent to the next track.
+  await wait(300); // the last send's 250 ms are over
+  const sends = p.ops("seek").length;
+  arrow(p, "ArrowRight");
+  arrow(p, "ArrowRight");
+  await p.connect({ ...paused, seed: 12, title: "Next Track", position: 0, at: Date.now() / 1000 });
+  await wait(300);
+  assert.deepEqual(p.ops("seek").slice(sends).map((m) => m.fraction * 300), [35], "only the first, sent at once");
+  // A drag in progress takes no keys, and the drag's release says where.
+  p = await open({ player: paused });
+  p.$("seek").value = 200;
+  p.$("seek").fire("input");
+  arrow(p, "ArrowRight", 3);
+  p.$("seek").fire("change");
+  await wait(300);
+  assert.deepEqual(p.ops("seek").map((m) => m.fraction), [0.2]);
+  assert.equal(p.$("seek").value, 200, "the release holds the bar too");
+  // Other keys and modified arrows are the browser's.
+  assert.equal(p.$("seek").fire("keydown", { key: "Tab" }).defaultPrevented, undefined);
+  assert.equal(p.$("seek").fire("keydown", { key: "ArrowRight", altKey: true }).defaultPrevented, undefined);
+  // A seekable tab: the keys go to its target, and a tab that changed meanwhile gets nothing.
+  p = await open({ player: null, web: { ...WEB, seekable: true, position: 60, playing: false }, replies: { "browser-command": true } });
+  arrow(p, "ArrowRight", 2);
+  await wait(300);
+  assert.deepEqual(p.ops("browser-command").filter((m) => m.action === "seek").map((m) => [m.target, Math.round(m.fraction * 200)]), [["t1", 65], ["t1", 70]]);
+
+  // The app's playbackId is the occurrence a seek is for. The same recording played again (same seed, title,
+  // artist and length) is another occurrence, and a gesture begun on one never reaches the other.
+  const P1 = "1".repeat(32), P2 = "2".repeat(32);
+  const once = { ...paused, playbackId: P1, skipToken: TOKEN };
+  const again = { ...once, playbackId: P2, skipToken: TOKEN2, position: 0, at: Date.now() / 1000 };
+  const seeks = (p) => p.ops("seek").map((m) => ({ ...m, fraction: Math.round(m.fraction * 3000) / 10 }));
+  // Two quick keys: the first goes at once with its playbackId, the second is due within 250 ms. The second
+  // occurrence comes first, so the second key's position is dropped.
+  p = await open({ player: once });
+  arrow(p, "ArrowRight", 2);
+  await p.connect(again);
+  await wait(300);
+  assert.deepEqual(seeks(p), [{ op: "seek", fraction: 65, playbackId: P1 }], "the deferred key never reaches the next occurrence");
+  // A key right after the change is a new gesture on the new occurrence, from its own position.
+  p.release("keyup", { key: "ArrowRight" });
+  arrow(p, "ArrowRight");
+  assert.deepEqual(seeks(p).at(-1), { op: "seek", fraction: 5, playbackId: P2 });
+  // A held arrow (repeats, no keyup) across the change stays with the occurrence it began on.
+  p = await open({ player: once });
+  arrow(p, "ArrowRight");
+  await wait(300);
+  await p.connect(again);
+  for (const repeat of [true, true, false]) p.$("seek").fire("keydown", { key: "ArrowRight", repeat }); // Firefox may flag none
+  await wait(300);
+  assert.deepEqual(seeks(p), [{ op: "seek", fraction: 65, playbackId: P1 }], "one held key, one occurrence");
+  p.release("keyup", { key: "ArrowRight" });
+  arrow(p, "End");
+  arrow(p, "Home");
+  await wait(300);
+  assert.deepEqual(seeks(p).slice(1), [{ op: "seek", fraction: 299, playbackId: P2 }, { op: "seek", fraction: 0, playbackId: P2 }],
+    "fresh keys, End and Home among them, act on the new one");
+  // A skipToken renewed in the same occurrence, a pause and a late reply change nothing: the keys add up.
+  p = await open({ player: once });
+  arrow(p, "ArrowRight", 2);
+  await p.connect({ ...once, skipToken: TOKEN2, at: Date.now() / 1000 });
+  await p.connect({ ...once, skipToken: TOKEN2, playing: false, position: 65, at: Date.now() / 1000 });
+  await wait(300);
+  arrow(p, "ArrowRight");
+  await wait(300);
+  assert.deepEqual(seeks(p), [65, 70, 75].map((fraction) => ({ op: "seek", fraction, playbackId: P1 })));
+  // The app gone and back with the same occurrence: the keys' interaction ended with the link.
+  p = await open({ player: once });
+  arrow(p, "ArrowRight", 2);
+  await p.connect(null);
+  await p.connect(once);
+  await wait(300);
+  assert.deepEqual(seeks(p), [{ op: "seek", fraction: 65, playbackId: P1 }], "nothing after a disconnection");
+  // A slider turned off (no length yet) keeps nothing pending either.
+  p = await open({ player: once });
+  arrow(p, "ArrowRight", 2);
+  await p.connect({ ...once, duration: 0 });
+  await wait(300);
+  assert.equal(p.ops("seek").length, 1, "nothing for a disabled slider");
+  // A drag held while the occurrence changes is cancelled: its release sends nothing, and the bar shows the new one.
+  p = await open({ player: once });
+  p.$("seek").value = 200;
+  p.$("seek").fire("input");
+  await p.connect(again);
+  p.$("seek").value = 400;
+  p.$("seek").fire("input");
+  p.$("seek").fire("change");
+  await wait(300);
+  assert.deepEqual(seeks(p), [], "a drag across occurrences sends nothing");
+  assert.equal(p.$("seek").value, 0, "the bar shows the new occurrence");
+  // The next drag is a gesture of its own, on the new occurrence.
+  p.$("seek").value = 100;
+  p.$("seek").fire("input");
+  p.$("seek").fire("change");
+  assert.deepEqual(seeks(p), [{ op: "seek", fraction: 30, playbackId: P2 }]);
+  // A drag held while the source changes (the app gone, the tab shown, and back) reaches neither source.
+  const tab = { ...WEB, seekable: true, playing: false };
+  p = await open({ player: once, web: tab, replies: { "browser-command": true } });
+  p.$("seek").value = 200;
+  p.$("seek").fire("input");
+  await p.connect(null);
+  assert.equal(p.$("source").dataset.source, "soundcloud");
+  p.$("seek").fire("change");
+  p = await open({ player: null, web: tab, replies: { "browser-command": true } });
+  assert.equal(p.$("source").dataset.source, "soundcloud");
+  p.$("seek").value = 200;
+  p.$("seek").fire("input");
+  await p.connect({ ...once, playing: true });
+  assert.equal(p.$("source").dataset.source, "desktop");
+  p.$("seek").fire("change");
+  await wait(300);
+  assert.deepEqual([...p.ops("seek"), ...p.ops("browser-command")], [], "a drag across sources sends nothing");
+  // A drag across a renewed skipToken in the same occurrence lands as usual.
+  p = await open({ player: once });
+  p.$("seek").value = 200;
+  p.$("seek").fire("input");
+  await p.connect({ ...once, skipToken: TOKEN2, at: Date.now() / 1000 });
+  p.$("seek").fire("change");
+  assert.deepEqual(seeks(p), [{ op: "seek", fraction: 60, playbackId: P1 }]);
+  // An older app sends no playbackId: the seek carries none, and its track key (seed, title, length) still holds.
+  p = await open({ player: paused });
+  arrow(p, "ArrowRight");
+  p.$("seek").value = 500;
+  p.$("seek").fire("input");
+  p.$("seek").fire("change");
+  assert.deepEqual(seeks(p), [{ op: "seek", fraction: 65 }, { op: "seek", fraction: 150 }]);
+  // A press on the thumb itself moves nothing, so no input comes until the pointer moves. The press already
+  // belongs to the occurrence it began on, and its release on the next one sends nothing.
+  const move = (p, ...values) => { for (const value of values) { p.$("seek").value = value; p.$("seek").fire("input"); } };
+  const drag = (p, ...values) => { p.$("seek").fire("pointerdown"); move(p, ...values); };
+  p = await open({ player: once });
+  drag(p);
+  await p.connect(again);
+  move(p, 400);
+  p.release("pointerup");
+  p.$("seek").fire("change");
+  await wait(300);
+  assert.deepEqual(seeks(p), [], "a press on the thumb never reaches the next occurrence");
+  // A release where the drag began (or a cancelled pointer) brings no change, and the drag still ends with it.
+  for (const end of ["pointerup", "pointercancel"]) {
+    p = await open({ player: once });
+    drag(p, 400, 200);
+    p.release(end);
+    await wait(10);
+    arrow(p, "ArrowRight");
+    assert.deepEqual(seeks(p), [{ op: "seek", fraction: 65, playbackId: P1 }], `keys work after a ${end} without a change`);
+    p.release("keyup", { key: "ArrowRight" });
+    await wait(1600); // past the 1.5 s the bar holds a key's position
+    await p.connect({ ...once, playing: true, position: 100, at: Date.now() / 1000 });
+    assert.equal(p.$("elapsed").textContent, "1:40", `the bar follows the app after a ${end}`);
+  }
+  // A drag cancelled by the next occurrence and ended without a change leaves the next drag its own.
+  p = await open({ player: once });
+  drag(p, 400);
+  await p.connect(again);
+  move(p, 0);
+  p.release("pointercancel");
+  await wait(10);
+  drag(p, 100);
+  p.release("pointerup");
+  p.$("seek").fire("change");
+  assert.deepEqual(seeks(p), [{ op: "seek", fraction: 30, playbackId: P2 }]);
 
   // Both at rest: Play stays where it last acted (stored), else with the app; playing always wins.
   const resting = { ...WEB, playing: false };

@@ -167,6 +167,8 @@ def test_manifest_permissions_and_entry_points():
     assert not set(MANIFEST["optional_host_permissions"]) & _host_patterns()
     assert MANIFEST["version"] == "1.6.0"
     assert MANIFEST["name"] == "dj-digger"
+    # The stores' and about:addons' summary, in the browser's language
+    assert MANIFEST["description"] == "__MSG_ext_description__"
     assert MANIFEST["minimum_chrome_version"] == "121"
     assert MANIFEST["browser_specific_settings"]["gecko"] == {
         "id": "dj-digger@fbialogrecki.github.io",
@@ -222,9 +224,12 @@ def test_locales_are_complete_plain_and_cover_the_pages():
     locales = {p.name: json.loads((p / "messages.json").read_text(encoding="utf-8")) for p in (EXTENSION / "_locales").iterdir()}
     assert sorted(locales) == ["de", "en", "es", "fr", "it", "pl", "ru"]
     english = locales["en"]
+    listing = (EXTENSION.parents[2] / "CHROMEWEBSTORE.md").read_text(encoding="utf-8")
+    assert f"\n{english['ext_description']['message']}\n" in listing  # the listing's short description
     for lang, messages in locales.items():
         assert messages.keys() == english.keys(), lang
         assert messages["locale"]["message"] == lang
+        assert len(messages["ext_description"]["message"]) <= 132, lang  # the stores' limit
         for key, entry in messages.items():
             assert set(entry) == {"message"} and entry["message"].strip(), (lang, key)
             assert "$" not in entry["message"] and "://" not in entry["message"] and "<" not in entry["message"], (lang, key)

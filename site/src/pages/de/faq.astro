@@ -21,7 +21,8 @@ const description =
         Browser-Erweiterung. Füg eine SoundCloud-Playlist, Likes, Reposts oder ein Profil ein, und sie importiert jeden
         Track in eine Bibliothek zum Vorhören. Du markierst jeden Track als vorhanden oder übersprungen, und sie findet,
         wo du ihn kaufen kannst (Bandcamp, Beatport, Traxsource, Juno Download, Apple, Plattenläden) oder wie du ihn
-        kostenlos herunterlädst.
+        kostenlos herunterlädst. Außerdem importiert sie Spotify-, TIDAL-, YouTube- und YouTube-Music-Playlists aus
+        CSV-Dateien, und diese Tracks spielen nur von einer verknüpften lokalen Datei.
       </p>
     </div>
     <div class="stack">
@@ -44,7 +45,8 @@ const description =
       <p class="copy">
         Es durchsucht die Musikordner, die du auswählst. Ein sicherer Treffer bei Artist und Titel markiert den Track
         als vorhanden und spielt ihn von der Festplatte ab, und diese Markierung gilt in jeder Playlist, in der er
-        vorkommt.
+        vorkommt. Die Datei eines Tracks kannst du auch von Hand wählen. Ein Überspringen gilt dagegen nur in der
+        Playlist, in der du es gesetzt hast.
       </p>
     </div>
   </Track>
@@ -61,10 +63,12 @@ const description =
     <div class="stack">
       <h3>Was macht es mit Download-Gates wie Hypeddit?</h3>
       <p class="copy">
-        Gates bei Hypeddit, GateRush und Droploud werden über ihre eigenen Download-Abläufe abgeschlossen.
-        Braucht ein Gate den Browser, geht die Erweiterung seine Schritte durch, und die Datei landet in der App.
-        Social-Schritte folgen <em>Soziale Aktionen erlauben</em> in den Einstellungen; CAPTCHAs, Anmeldungen und erste
-        Freigaben bleiben bei dir.
+        Gates bei Hypeddit, GateRush und Droploud werden über ihre eigenen Download-Abläufe abgeschlossen. Braucht ein
+        Gate den Browser, geht die Erweiterung seine Schritte durch, und die Datei landet in der App. Social-Schritte
+        folgen <em>Soziale Aktionen erlauben</em> in den Einstellungen; CAPTCHAs, Anmeldungen und erste Freigaben
+        bleiben bei dir. Ein Gate-Schritt kann auch einen Repost hinterlassen. Nach der Anmeldung bei SoundCloud bittet
+        <em>Reposts zurücknehmen…</em> im Track-Menü SoundCloud, nur die angehakten Reposts zurückzunehmen, und prüft
+        das Ergebnis. Das Öffnen einer Track-Seite lässt einen Repost bestehen.
       </p>
       <p class="copy"><a href="/guides/hypeddit-download-gates/" hreflang="en" lang="en">How Hypeddit download gates work</a> (Englisch)</p>
     </div>
@@ -95,7 +99,10 @@ const description =
       <h3>Wohin gehen meine Daten?</h3>
       <p class="copy">
         Deine Bibliothek, Entscheidungen und Einstellungen bleiben auf deinem Computer: Es gibt keinen dj-digger-Server.
-        Die Erweiterung spricht nur mit der App auf demselben Computer, und nichts wird an den Entwickler gesendet.
+        Die Erweiterung spricht nur mit der App auf demselben Computer, und nichts wird an den Entwickler gesendet. Die
+        App verbindet sich mit den Diensten, die du nutzt, etwa SoundCloud, Gates und Shops, und mit GitHub für die
+        Update-Prüfung. Während du Ergebnisse der Shop-Suche prüfst, lädt sie deren Cover von den Bildservern von
+        Bandcamp und Beatport, ohne Cookies.
       </p>
     </div>
   </Track>

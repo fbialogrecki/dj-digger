@@ -15,8 +15,8 @@ const jobs = [
   ["lock-key-open", "Gate di download", "Completa i gate Hypeddit, GateRush e Droploud che l'app non riesce a completare da sola. Il file va all'app."],
   ["shopping-cart", "Ricerca negli store e carrelli", "Cerca i tuoi brani su Bandcamp e Beatport per l'app e aggiunge i brani scelti ai tuoi carrelli. Non fa mai il checkout e non paga."],
   ["sign-in", "Accesso a SoundCloud", "Fa accedere l'app con la sessione SoundCloud che il tuo browser ha già."],
-  ["play-circle", "Player nella barra degli strumenti", "Riproduci, metti in pausa, cambia brano e scorri il brano di dj-digger o la scheda SoundCloud che ascolti, anche con l'app chiusa. Avviarne uno mette in pausa l'altro e niente riprende da solo; puoi disattivarlo nelle Preferenze dell'app."],
-  ["skip-forward", "Salta brano e operazioni", "Salta brano segna il brano dell'app come Saltato nella sua playlist e riproduce il successivo; puoi annullarlo nell'app. Segui e annulla l'operazione in corso dell'app, apri o salta i gate che ti aspettano."],
+  ["play-circle", "Player nella barra degli strumenti", "Riproduci, metti in pausa, cambia brano e scorri il brano di dj-digger o la scheda SoundCloud che ascolti, anche con l'app chiusa. Avviarne uno mette in pausa l'altro e niente riprende da solo. Puoi disattivarlo nelle Preferenze dell'app."],
+  ["skip-forward", "Salta brano e operazioni", "Salta brano segna il brano dell'app come Saltato nella sua playlist e riproduce il successivo. Puoi annullarlo nell'app. Segui e annulla l'operazione in corso dell'app, apri o salta i gate che ti aspettano."],
   ["soundcloud-logo", "Importa da SoundCloud", "Invia all'app una playlist, un brano o un profilo dal pannello, dal menu del tasto destro o dal pulsante «Import to DJ digger»."],
 ];
 ---
@@ -26,7 +26,7 @@ const jobs = [
     <Fragment slot="heading">L'estensione del browser</Fragment>
     <p class="lede">
       Le mani dell'app desktop nel browser che usi già. Gate, store, accesso e importazioni richiedono dj-digger sullo
-      stesso computer; il player nella barra comanda anche le schede SoundCloud ad app chiusa.
+      stesso computer. Il player nella barra comanda anche le schede SoundCloud ad app chiusa.
     </p>
     <div class="cta">
       <a class="button primary" href={chromeStore}><Icon name="google-chrome-logo" />Aggiungi dal Chrome Web Store</a>
@@ -65,8 +65,8 @@ const jobs = [
       <p class="copy">
         L'estensione comunica solo con l'app dj-digger sul tuo computer. Nelle schede SoundCloud che apri aggiunge i
         suoi pulsanti di importazione e una forma d'onda, e legge e comanda il player per il suo pannello. Ciò che
-        ascolti lì non viene mai inviato all'app: un avvio al massimo mette in pausa l'app che sta suonando. Un link di
-        playlist arriva all'app solo quando lo importi o lì modifichi una tua playlist mentre l'app è in esecuzione.
+        ascolti lì non viene mai inviato all'app, e un avvio al massimo mette in pausa l'app che sta suonando. Un link
+        di playlist arriva all'app solo quando lo importi o lì modifichi una tua playlist mentre l'app è in esecuzione.
         Allo sviluppatore non viene inviato nulla: nessuna statistica d'uso, nessuna pubblicità. Conserva solo dati di
         sessione, cancellati alla chiusura del browser.
       </p>
@@ -105,7 +105,7 @@ const jobs = [
     }
   }
 
-  /* The jobs in two columns; an odd one out takes the whole last row. */
+  /* The jobs sit in two columns, and an odd one out takes the whole last row. */
   @media (min-width: 40rem) {
     :global(#does) .cards {
       grid-template-columns: repeat(2, minmax(0, 1fr));

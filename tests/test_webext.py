@@ -438,7 +438,12 @@ def test_player_commands_reach_the_callback_not_the_sessions(listener, address):
 
 def test_player_commands_carry_only_their_own_checked_arguments():
     url = "https://soundcloud.com/a/sets/b"
+    seek = {"op": "seek", "fraction": 0.3, "playbackId": "a" * 32}
+    for invalid in (None, False, [], "", "a" * 31, "A" * 32, "a" * 32 + "\n"):
+        assert link.player_command(dict(seek, playbackId=invalid)) is None
+    assert link.player_command(dict(seek, op="next")) is None
     accepted = [
+        (dict(seek, extra=True), seek),
         ({"op": "pause", "startedAt": 17, "artist": "x"}, {"op": "pause", "startedAt": 17}),
         ({"op": "skip-track", "token": "b" * 32, "id": 7}, {"op": "skip-track", "token": "b" * 32}),
         ({"op": "cancel", "id": 4}, {"op": "cancel"}),

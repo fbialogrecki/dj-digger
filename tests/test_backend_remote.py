@@ -77,6 +77,7 @@ def test_confirmed_start_idempotent_pause_and_saved_opt_out(remote):
         config = remote.services.config
         player = remote.services.player
         state = remote.browser_state
+        playback = state['playbackId']
         start = state['startedAt']
         assert state['mutualPause'] and state['playing'] and abs(start - time.time() * 1000) < 5000
         await command(remote, 'seek', fraction=.2)
@@ -86,6 +87,7 @@ def test_confirmed_start_idempotent_pause_and_saved_opt_out(remote):
         assert not player.playing and remote.browser_state['position'] == 20
         await command(remote, 'toggle')
         assert remote.browser_state['startedAt'] > start
+        assert remote.browser_state['playbackId'] == playback
         await command(remote, 'pause', startedAt=start)
         assert player.playing
         assert await remote.io(remote.services.accounts.save_preferences, {'mutual_pause': False})
@@ -107,11 +109,13 @@ def test_paused_token_renews_and_skip_follows_the_original_playlist(remote):
         scope = remote.play_queue.scope
         await command(remote, 'toggle')
         token = remote.browser_state['skipToken']
+        playback = remote.browser_state['playbackId']
         remote.queue_token = token, time.monotonic() - 1
         async with asyncio.timeout(2):
             while remote.browser_state['skipToken'] == token:
                 await asyncio.sleep(.01)
         await command(remote, 'skip-track', token=token)
+        assert remote.browser_state['playbackId'] == playback
         assert remote.play_queue.index == 0 and not remote.undo
         assert 'skippedToken' not in remote.browser_state
         remote.record = CrateRecord('B', 'Other', provider_id=2)
@@ -130,6 +134,71 @@ def test_paused_token_renews_and_skip_follows_the_original_playlist(remote):
         assert not remote.services.player.loaded and not remote.browser_state.get('skipToken')
         await remote.action_undo({})
         assert state.get('3', scope) != SKIP and not remote.services.player.playing
+
+    run(remote, exercise())
+
+
+@pytest.mark.parametrize('duplicate', [False, True])
+def test_seeks_stay_with_the_loaded_occurrence(remote, duplicate):
+    remote.services.client = SimpleNamespace(session=None)
+
+    async def exercise():
+        p = remote.services.player
+        if duplicate:
+            await remote.action_transport({'operation': 'stop'})
+            remote.rows[1] = Row(1, remote.rows[0].track, [])
+            await remote.action_play(dict(generation=0, keys=['1']))
+        old = remote.browser_state['playbackId']
+        entered, release = asyncio.Event(), asyncio.Event()
+        io = remote.io
+
+        async def hold(function, *args, **kwargs):
+            if function == p.load:
+                entered.set()
+                await release.wait()
+            return await io(function, *args, **kwargs)
+
+        remote.io = hold
+        moving = asyncio.create_task(command(remote, 'next'))
+        await entered.wait()
+        seek = asyncio.create_task(command(remote, 'seek', fraction=.81))
+        await asyncio.sleep(0)
+        await remote.action_transport(dict(operation='seek', value=42))
+        await remote.action_transport(dict(operation='nudge', value=5))
+        release.set()
+        await asyncio.gather(moving, seek)
+        assert remote.play_queue.index == 1 and p.position == remote.seeks == 0
+        current = remote.browser_state['playbackId']
+        assert old != current
+        await command(remote, 'seek', fraction=.81, playbackId=old)
+        assert p.position == 0
+        await command(remote, 'seek', fraction=.17, playbackId=current)
+        assert p.position == 17 and remote.browser_state['playbackId'] == current
+
+    run(remote, exercise())
+
+
+def test_seek_during_start_uses_new_load_before_queue_is_published(remote):
+    async def exercise():
+        p = remote.services.player
+        old = remote.browser_state['playbackId']
+        pending = []
+        io = remote.io
+
+        async def hold(function, *args, **kwargs):
+            if function == p.play:
+                remote.publish_browser()
+                current = remote.browser_state['playbackId']
+                assert current != old and not remote.play_queue
+                for target, fraction in [(current, .23), (old, .81)]:
+                    pending.append(asyncio.create_task(command(remote, 'seek', fraction=fraction, playbackId=target)))
+                await asyncio.sleep(0)
+            return await io(function, *args, **kwargs)
+
+        remote.io = hold
+        await command(remote, 'next')
+        await asyncio.gather(*pending)
+        assert p.position == 23 and remote.seeks == 1
 
     run(remote, exercise())
 
@@ -275,6 +344,9 @@ def test_unbound_or_deleted_playlist_refuses_skip(remote):
         remote.provisional_scope = 'pending'
         remote.play_queue = remote.capture_queue(dict(generation=0, keys=['1']))
         assert not remote.queue_position_token()
+        remote.publish_browser()
+        await command(remote, 'seek', fraction=.37, playbackId=remote.browser_state['playbackId'])
+        assert remote.services.player.position == 37
 
     run(remote, exercise())
 

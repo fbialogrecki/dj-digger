@@ -4154,10 +4154,6 @@
       <source>Tracks to open</source>
       <translation>Brani da aprire</translation>
     </message>
-    <message>
-      <source>DJ Digger could not check your reposts on SoundCloud, so it undoes none. It can open the ticked tracks on SoundCloud in your browser, where you undo a repost yourself.</source>
-      <translation>DJ Digger non ha potuto controllare i tuoi repost su SoundCloud, quindi non ne annulla nessuno. Può aprire i brani spuntati su SoundCloud nel browser, dove annulli tu il repost.</translation>
-    </message>
     <message numerus="yes">
       <source>Open %n tracks</source>
       <translation>
@@ -4174,24 +4170,12 @@
       <translation>Mantieni i repost</translation>
     </message>
     <message>
-      <source>SoundCloud account: {0}</source>
-      <translation>Account SoundCloud: {0}</translation>
-    </message>
-    <message>
       <source>Selected tracks reposted on this account</source>
       <translation>Brani selezionati ripostati da questo account</translation>
     </message>
     <message>
-      <source>DJ Digger undoes only the ticked reposts, one at a time, then checks SoundCloud again.</source>
-      <translation>DJ Digger annulla solo i repost spuntati, uno alla volta, poi ricontrolla SoundCloud.</translation>
-    </message>
-    <message>
       <source>New reposts</source>
       <translation>Nuovi repost</translation>
-    </message>
-    <message>
-      <source>These reposts appeared during the downloads. No gate confirms that it made them, so none is ticked: some may be your own. DJ Digger undoes only the ones you tick, one at a time, then checks SoundCloud again.</source>
-      <translation>Questi repost sono comparsi durante i download. Nessun gate conferma di averli fatti, quindi nessuno è spuntato: alcuni potrebbero essere tuoi. DJ Digger annulla solo quelli che spunti, uno alla volta, poi ricontrolla SoundCloud.</translation>
     </message>
     <message>
       <source>Always undoes only reposts a gate confirms. None is confirmed, so each waits for you.</source>
@@ -4217,10 +4201,6 @@
         <numerusform>SoundCloud conferma %n repost annullato.</numerusform>
         <numerusform>SoundCloud conferma %n repost annullati.</numerusform>
       </translation>
-    </message>
-    <message>
-      <source>The tracks opened on SoundCloud in your browser. Undo the reposts there: DJ Digger did not change or check them.</source>
-      <translation>I brani si sono aperti su SoundCloud nel browser. Annulla lì i repost: DJ Digger non li ha modificati né controllati.</translation>
     </message>
     <message>
       <source>None of these tracks is reposted on your SoundCloud account.</source>
@@ -4255,28 +4235,12 @@
       <translation>Revisione dei repost annullata.</translation>
     </message>
     <message>
-      <source>Stopped before the next change: the repost review no longer applies.</source>
-      <translation>Interrotto prima della modifica successiva: la revisione dei repost non è più valida.</translation>
-    </message>
-    <message>
       <source>The ticked reposts no longer matched the review, so none was undone.</source>
       <translation>I repost spuntati non corrispondevano più alla revisione, quindi nessuno è stato annullato.</translation>
     </message>
     <message>
       <source>SoundCloud did not confirm every change. DJ Digger did not try again.</source>
       <translation>SoundCloud non ha confermato tutte le modifiche. DJ Digger non ha riprovato.</translation>
-    </message>
-    <message>
-      <source>Undone, confirmed by SoundCloud: {0}</source>
-      <translation>Annullati, confermati da SoundCloud: {0}</translation>
-    </message>
-    <message>
-      <source>Not confirmed, check these on SoundCloud: {0}</source>
-      <translation>Non confermati, controllali su SoundCloud: {0}</translation>
-    </message>
-    <message>
-      <source>Not changed: {0}</source>
-      <translation>Non modificati: {0}</translation>
     </message>
     <message>
       <source>Undo reposts after downloads</source>
@@ -4309,6 +4273,80 @@
     <message>
       <source>SoundCloud confirms 1 repost undone.</source>
       <translation>SoundCloud conferma 1 repost annullato.</translation>
+    </message>
+    <message>
+      <source>DJ Digger could not show each repost with its own SoundCloud link, so nothing changed.</source>
+      <translation>DJ Digger non ha potuto mostrare ogni repost con il proprio link SoundCloud, quindi non ha cambiato nulla.</translation>
+    </message>
+    <message>
+      <source>Signed in to SoundCloud as {0} (account ID {1}).</source>
+      <translation>Accesso a SoundCloud come {0} (ID account {1}).</translation>
+    </message>
+    <message>
+      <source>DJ Digger could not check your reposts on SoundCloud, so it undoes none. Each row shows the track and its own SoundCloud link. DJ Digger can open the ticked ones in your browser, where you undo a repost yourself.</source>
+      <translation>DJ Digger non ha potuto controllare i tuoi repost su SoundCloud, quindi non ne annulla nessuno. Ogni riga mostra il brano e il suo link SoundCloud. DJ Digger può aprire quelli spuntati nel browser, dove annulli tu il repost.</translation>
+    </message>
+    <message>
+      <source>These reposts appeared during the downloads. No gate confirms that it made them, so none is ticked. Some may be your own.</source>
+      <translation>Questi repost sono comparsi durante i download. Nessun gate conferma di averli fatti, quindi nessuno è spuntato. Alcuni potrebbero essere tuoi.</translation>
+    </message>
+    <message>
+      <source>Each row shows the track and its own SoundCloud link. You confirm the ticked reposts on the next step.</source>
+      <translation>Ogni riga mostra il brano e il suo link SoundCloud. Confermi i repost spuntati nel passaggio successivo.</translation>
+    </message>
+    <message>
+      <source>Undo 1 repost on SoundCloud?</source>
+      <translation>Annullare 1 repost su SoundCloud?</translation>
+    </message>
+    <message numerus="yes">
+      <source>Undo %n reposts on SoundCloud?</source>
+      <translation>
+        <numerusform>Annullare %n repost su SoundCloud?</numerusform>
+        <numerusform>Annullare %n repost su SoundCloud?</numerusform>
+      </translation>
+    </message>
+    <message>
+      <source>DJ Digger undoes the reposts listed here one at a time and then checks SoundCloud again.</source>
+      <translation>DJ Digger annulla i repost elencati qui uno alla volta e poi ricontrolla SoundCloud.</translation>
+    </message>
+    <message>
+      <source>Reposts to undo</source>
+      <translation>Repost da annullare</translation>
+    </message>
+    <message>
+      <source>Back</source>
+      <translation>Indietro</translation>
+    </message>
+    <message>
+      <source>Continue with 1 repost</source>
+      <translation>Continua con 1 repost</translation>
+    </message>
+    <message numerus="yes">
+      <source>Continue with %n reposts</source>
+      <translation>
+        <numerusform>Continua con %n repost</numerusform>
+        <numerusform>Continua con %n repost</numerusform>
+      </translation>
+    </message>
+    <message>
+      <source>The tracks opened on SoundCloud in your browser. Undo the reposts there. DJ Digger did not change or check them.</source>
+      <translation>I brani si sono aperti su SoundCloud nel browser. Annulla lì i repost. DJ Digger non li ha modificati né controllati.</translation>
+    </message>
+    <message>
+      <source>Stopped before the next change because the repost review no longer applies.</source>
+      <translation>Interrotto prima della modifica successiva perché la revisione dei repost non è più valida.</translation>
+    </message>
+    <message>
+      <source>Undone and confirmed by SoundCloud ({0})</source>
+      <translation>Annullati e confermati da SoundCloud ({0})</translation>
+    </message>
+    <message>
+      <source>Not confirmed, so check these on SoundCloud ({0})</source>
+      <translation>Non confermati, quindi controllali su SoundCloud ({0})</translation>
+    </message>
+    <message>
+      <source>Not changed ({0})</source>
+      <translation>Non modificati ({0})</translation>
     </message>
   </context>
   <context>

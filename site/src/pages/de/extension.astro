@@ -15,8 +15,8 @@ const jobs = [
   ["lock-key-open", "Download-Gates", "Schließt die Hypeddit-, GateRush- und Droploud-Gates ab, die die App allein nicht schafft. Die Datei geht an die App."],
   ["shopping-cart", "Shop-Suche und Warenkörbe", "Sucht deine Tracks für die App bei Bandcamp und Beatport und legt deine Auswahl in deine Warenkörbe. Sie geht nie zur Kasse und bezahlt nie."],
   ["sign-in", "SoundCloud-Anmeldung", "Meldet die App mit der SoundCloud-Sitzung an, die dein Browser schon hat."],
-  ["play-circle", "Player in deiner Symbolleiste", "Spielen, pausieren, Track wechseln und spulen im dj-digger-Track oder im SoundCloud-Tab, den du hörst, auch bei geschlossener App. Was du startest, pausiert das andere, und nichts setzt von selbst fort; abschalten lässt sich das in den Einstellungen der App."],
-  ["skip-forward", "Track überspringen und Aufträge", "„Track überspringen“ markiert den Track der App in seiner Playlist als Übersprungen und spielt den nächsten; rückgängig machst du das in der App. Verfolge den laufenden Auftrag der App und brich ihn ab, öffne oder überspringe Gates, die auf dich warten."],
+  ["play-circle", "Player in deiner Symbolleiste", "Spielen, pausieren, Track wechseln und spulen im dj-digger-Track oder im SoundCloud-Tab, den du hörst, auch bei geschlossener App. Was du startest, pausiert das andere, und nichts setzt von selbst fort. Abschalten lässt sich das in den Einstellungen der App."],
+  ["skip-forward", "Track überspringen und Aufträge", "„Track überspringen“ markiert den Track der App in seiner Playlist als Übersprungen und spielt den nächsten. Rückgängig machst du das in der App. Verfolge den laufenden Auftrag der App und brich ihn ab, öffne oder überspringe Gates, die auf dich warten."],
   ["soundcloud-logo", "Import von SoundCloud", "Schick eine Playlist, einen Track oder ein Profil an die App: aus dem Panel, dem Rechtsklickmenü oder mit der Schaltfläche „Import to DJ digger“."],
 ];
 ---
@@ -26,7 +26,7 @@ const jobs = [
     <Fragment slot="heading">Die Browser-Erweiterung</Fragment>
     <p class="lede">
       Die Hände der Desktop-App in dem Browser, den du schon nutzt. Gates, Shops, Anmeldung und Importe brauchen
-      dj-digger auf demselben Computer; der Player in der Symbolleiste steuert SoundCloud-Tabs auch bei geschlossener
+      dj-digger auf demselben Computer. Der Player in der Symbolleiste steuert SoundCloud-Tabs auch bei geschlossener
       App.
     </p>
     <div class="cta">
@@ -66,10 +66,10 @@ const jobs = [
       <p class="copy">
         Die Erweiterung spricht nur mit der dj-digger-App auf deinem Computer. In den SoundCloud-Tabs, die du öffnest,
         fügt sie ihre Import-Schaltflächen und eine Wellenform hinzu und liest und steuert den Player für ihr Panel. Was
-        du dort hörst, geht nie an die App: Ein Start pausiert höchstens die spielende App. Ein Playlist-Link erreicht
-        die App nur, wenn du ihn importierst oder dort eine deiner Playlists änderst, während die App läuft. An den
-        Entwickler wird nichts gesendet: keine Analyse-Tools, keine Werbung. Sie speichert nur Sitzungsdaten, die beim
-        Schließen des Browsers gelöscht werden.
+        du dort hörst, geht nie an die App, und ein Start pausiert höchstens die spielende App. Ein Playlist-Link
+        erreicht die App nur, wenn du ihn importierst oder dort eine deiner Playlists änderst, während die App läuft. An
+        den Entwickler wird nichts gesendet: keine Analyse-Tools, keine Werbung. Sie speichert nur Sitzungsdaten, die
+        beim Schließen des Browsers gelöscht werden.
       </p>
     </div>
   </Track>
@@ -108,7 +108,7 @@ const jobs = [
     }
   }
 
-  /* The jobs in two columns; an odd one out takes the whole last row. */
+  /* The jobs sit in two columns, and an odd one out takes the whole last row. */
   @media (min-width: 40rem) {
     :global(#does) .cards {
       grid-template-columns: repeat(2, minmax(0, 1fr));
