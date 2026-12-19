@@ -263,3 +263,21 @@ def test_undo_pins_promoted_scope_even_during_commit(tmp_path, monkeypatch):
     assert state.get(track.key, "soundcloud:43") == GOT
     assert state.get(track.key, "soundcloud:42") == SKIP
     assert state.local_file(track.key) == "earlier.wav" and state.is_manual(track.key)
+
+
+def test_undo_local_skip_and_reset_leave_global_tables_untouched(tmp_path):
+    state = TrackState(tmp_path / "db")
+    skip = state.set("one", SKIP, "A")
+    reset = state.set("one", NEW, "A")
+    state.set_many([("one", GOT)], "B", files={"one": "later.wav"})
+    db = state.db
+    statements = []
+    db._executor.submit(db._conn.set_trace_callback, statements.append).result()
+    try:
+        assert state.undo(reset) and state.get("one", "A") == SKIP
+        assert state.undo(skip) and state.get("one", "A") == GOT
+    finally:
+        db._executor.submit(db._conn.set_trace_callback, None).result()
+    assert state.local_file("one") == "later.wav" and state.is_manual("one")
+    writes = [sql for sql in statements if sql.startswith(("INSERT", "DELETE", "UPDATE", "REPLACE"))]
+    assert len(writes) == 2 and all("playlist_skips" in sql for sql in writes)
