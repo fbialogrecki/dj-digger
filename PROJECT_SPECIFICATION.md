@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-18 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->5142<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->5145<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -86,35 +86,35 @@ text is never promoted into the map.
 | 9.1 | ↳ SoundCloud authentication | 2897–2940 |
 | 9.2 | ↳ Gate action consent | 2941–2971 |
 | 9.3 | ↳ YouTube desktop authorization | 2972–2988 |
-| 10 | External integrations | 2989–4178 |
+| 10 | External integrations | 2989–4181 |
 | 10.1 | ↳ SoundCloud API and media | 2991–3114 |
 | 10.2 | ↳ Link hubs and download gates | 3115–3354 |
 | 10.2 · block | ↳ ↳ Hypeddit | 3129–3260 |
 | 10.2 · block | ↳ ↳ ToneDen | 3262–3326 |
 | 10.2 · block | ↳ ↳ Other resolvers | 3328–3337 |
 | 10.2 · block | ↳ ↳ Network-write boundary | 3339–3354 |
-| 10.3 | ↳ Browsers and clipboard | 3355–4025 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 4026–4131 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 4132–4178 |
-| 11 | Security requirements and threat model | 4179–4473 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4181–4199 |
-| 11.2 | ↳ Secret and personal-data handling | 4200–4218 |
-| 11.3 | ↳ File and mutation safety | 4219–4260 |
-| 11.4 | ↳ Browser-extension trust boundary | 4261–4473 |
-| 12 | Privacy, lifecycle, and retention | 4474–4629 |
-| 12.1 | ↳ Data stored locally | 4476–4535 |
-| 12.2 | ↳ Data sent to third parties | 4536–4598 |
-| 12.3 | ↳ User-controlled deletion | 4599–4629 |
-| 13 | Failure behavior and current limitations | 4630–4834 |
-| 13.1 | ↳ Error isolation and reporting | 4632–4669 |
-| 13.2 | ↳ Confirmed limitations | 4670–4834 |
-| 14 | Verification, CI, and release | 4835–5091 |
-| 14.1 | ↳ Offline and live test suites | 4837–4931 |
-| 14.2 | ↳ Continuous integration and publishing | 4932–5074 |
-| 14.3 | ↳ Specification-map verification | 5075–5091 |
-| 15 | References | 5092–5142 |
-| 15.1 | ↳ Primary implementation evidence | 5094–5124 |
-| 15.2 | ↳ User and historical documentation | 5125–5142 |
+| 10.3 | ↳ Browsers and clipboard | 3355–4028 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 4029–4134 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 4135–4181 |
+| 11 | Security requirements and threat model | 4182–4476 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4184–4202 |
+| 11.2 | ↳ Secret and personal-data handling | 4203–4221 |
+| 11.3 | ↳ File and mutation safety | 4222–4263 |
+| 11.4 | ↳ Browser-extension trust boundary | 4264–4476 |
+| 12 | Privacy, lifecycle, and retention | 4477–4632 |
+| 12.1 | ↳ Data stored locally | 4479–4538 |
+| 12.2 | ↳ Data sent to third parties | 4539–4601 |
+| 12.3 | ↳ User-controlled deletion | 4602–4632 |
+| 13 | Failure behavior and current limitations | 4633–4837 |
+| 13.1 | ↳ Error isolation and reporting | 4635–4672 |
+| 13.2 | ↳ Confirmed limitations | 4673–4837 |
+| 14 | Verification, CI, and release | 4838–5094 |
+| 14.1 | ↳ Offline and live test suites | 4840–4934 |
+| 14.2 | ↳ Continuous integration and publishing | 4935–5077 |
+| 14.3 | ↳ Specification-map verification | 5078–5094 |
+| 15 | References | 5095–5145 |
+| 15.1 | ↳ Primary implementation evidence | 5097–5127 |
+| 15.2 | ↳ User and historical documentation | 5128–5145 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -3805,7 +3805,10 @@ names the link as running, closed, not installed or not connected (with the
 browser's reason), and its header has three keys opening in a new tab:
 `https://djdigger.app/`, `https://github.com/fbialogrecki/dj-digger` and
 `https://www.instagram.com/peregrin.bonheur/`. A held Enter opens one tab or asks once,
-since its later keydowns, flagged as repeats or not, click nothing. It explains the panel's two sources,
+since its later keydowns, flagged as repeats or not, click nothing. Enter counts as held from its keydown
+until an Enter keyup reaches the page; only that keyup clears it, not a focus or visibility change. When the
+page never gets the keyup, as when a link's new tab takes the focus before the release, the next press of
+Enter back on the page clicks nothing and its own keyup ends the hold, so the press after it acts. It explains the panel's two sources,
 mutual pause (off in the desktop's Preferences) and Skip track against Next. The
 panel, the welcome page and quick add's notices on soundcloud.com take their words from `_locales/` (`default_locale` en;
 de, es, fr, it, pl and ru), English for a missing message, through
