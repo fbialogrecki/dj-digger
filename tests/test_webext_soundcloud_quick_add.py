@@ -404,6 +404,64 @@ def test_change_moves_only_after_the_same_panels_confirmed_choice(stream, case):
     assert page.js(NOTICE) == (PARTIAL if case.startswith("route") else None if case.startswith("account") else NO_MOVE)
 
 
+# Audit 2026-12-19: a choice made the moment Zmień's panel showed, before the script next looked at the page, left the
+# track in both playlists (3/3, while 50 ms later moved 9/9). Here the host draws that panel with no box of its own
+# (`display:contents`: its rows are there to click, yet no look at the page sees the panel) and gives it one in the
+# user's click itself, at the window, before the script hears that click. So the script first sees the panel in the
+# click, whatever the timing.
+UNSEEN = """const open = host.open.bind(host);
+host.open = (track) => {
+  open(track);
+  if (host.unseen) document.querySelector('.modal:not(.closing) .addToPlaylistTabs').style.display = 'contents';
+};
+addEventListener('click', (e) => {
+  const tabs = document.querySelector('.modal:not(.closing) .addToPlaylistTabs');
+  if (e.isTrusted && tabs?.style.display && tabs.contains(e.target)) tabs.style.display = '';
+}, true); true"""
+
+
+@pytest.mark.parametrize("case", ["move", "keyboard", "own-toggle", "already", "stray", "account", "route", "replaced",
+                                  "two-panels", "close"])
+def test_a_choice_in_the_instant_zmien_s_panel_shows(stream, case):
+    page, _ = stream
+    page.js(UNSEEN)
+    choose_first(page)
+    if case == "already":  # b was in Pierwsza before: never this page's add, never removed
+        page.js(f"host.members.b = ['{P1}']; true")
+    click(page, '[data-track="b"]')
+    page.wait("!!document.querySelector('.djd-notice button')")
+    before = page.js("host.writes")
+    assert before == ([["a", P1, "add"]] if case == "already" else ADDED)
+    page.js("host.unseen = true")
+    if case == "stray":  # another click since the notice, its own text included: Zmień can only open the panel
+        click(page, ".djd-notice span")
+    press_change(page, keyboard=case == "keyboard")
+    page.wait("!!document.querySelector('.modal:not(.closing) .addToPlaylistTabs')")
+    time.sleep(.3)  # several of the script's looks at the page, none of which can see this panel
+    assert page.js("document.querySelector('.addToPlaylistTabs').getClientRects().length") == 0 and page.js(PANEL)
+    assert page.js("host.writes") == before
+    page.js({"account": ACCOUNT_CHANGE, "route": ROUTE_CHANGE, "replaced": "host.lag = 1000",
+             "two-panels": "document.body.insertAdjacentHTML('beforeend', '<div class=\"addToPlaylistTabs\">x</div>')"}
+            .get(case, "0") + "; true")
+    if case == "close":  # closing it is no choice: nothing is removed, and the notice says so
+        click(page, ".modal:not(.closing) .modal__closeButton")
+        assert settle(page, 1) == ADDED and page.js("host.members.b") == [P1] and page.js(NOTICE) == NO_MOVE
+        return
+    click(page, row("Pierwsza" if case == "own-toggle" else "Druga"))
+    if case == "replaced":  # SoundCloud draws the panel anew before the choice is confirmed
+        page.js("host.open('b'); true")
+    writes = settle(page, 1.6)
+    if case in ("move", "keyboard"):  # the same panel, account, page, track and this page's own add: a move
+        assert writes == ADDED + MOVED
+        assert page.js("host.members.b") == [P2] and page.js(NOTICE) == "Przeniesiono do „Druga”"
+        return
+    if case == "own-toggle":  # the user's own removal from the source, with no notice
+        assert writes == ADDED + [["b", P1, "remove"]] and page.js(NOTICE) is None
+        return
+    assert writes == before + [["b", P2, "add"]] and page.js("host.members.b") == [P1, P2]  # never a removal
+    assert page.js(NOTICE) == {"account": None, "route": PARTIAL}.get(case, NO_MOVE)
+
+
 # Reported 2026-12-18. After a manual add, a quick add to the same playlist showed a notice whose Zmień did nothing,
 # away from SoundCloud's own notices. The cases below turn on SoundCloud's timing from its shipped code.
 REAL = "host.fade = true; host.outside = true; host.toastMs = 1500"
