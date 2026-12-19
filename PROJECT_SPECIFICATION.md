@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-19 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->5157<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->5159<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -53,68 +53,68 @@ text is never promoted into the map.
 | 2 | Product purpose and execution modes | 161–224 |
 | 2.1 | ↳ Problem and product boundary | 163–189 |
 | 2.2 | ↳ Execution modes | 190–224 |
-| 3 | User-visible capabilities | 225–2081 |
+| 3 | User-visible capabilities | 225–2083 |
 | 3.1 | ↳ Track collection | 227–259 |
 | 3.2 | ↳ Link classification and exports | 260–280 |
-| 3.3 | ↳ Track statuses | 281–318 |
-| 3.4 | ↳ Audio preview | 319–562 |
-| 3.5 | ↳ Downloads and local-file matching | 563–742 |
-| 3.6 | ↳ Store purchase assistance | 743–922 |
-| 3.7 | ↳ Local library, analysis and audio export | 923–1270 |
-| 3.8 | ↳ Qt Quick desktop | 1271–2081 |
-| 4 | System context and data flow | 2082–2134 |
-| 4.1 | ↳ Context diagram | 2084–2111 |
-| 4.2 | ↳ Collection-to-library flow | 2112–2134 |
-| 5 | Repository layout and component ownership | 2135–2241 |
-| 5.1 | ↳ Entry, orchestration, and models | 2137–2152 |
-| 5.2 | ↳ Network and external-system adapters | 2153–2192 |
-| 5.3 | ↳ Persistence, local media, and UI | 2193–2241 |
-| 6 | Runtime architecture and environments | 2242–2489 |
-| 6.1 | ↳ Runtime and dependencies | 2244–2272 |
-| 6.2 | ↳ Concurrency and lifecycle | 2273–2436 |
-| 6.3 | ↳ Local paths and environment variables | 2437–2489 |
-| 7 | Data model and persistence | 2490–2738 |
-| 7.1 | ↳ Domain objects and identity | 2492–2529 |
-| 7.2 | ↳ SQLite schema and invariants | 2530–2634 |
-| 7.3 | ↳ Crate persistence and deletion | 2635–2667 |
-| 7.4 | ↳ Configuration and credential stores | 2668–2738 |
-| 8 | Public interfaces and contracts | 2739–2907 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2741–2806 |
-| 8.2 | ↳ JSON and CSV summary input | 2807–2892 |
-| 8.3 | ↳ URL-opening contract | 2893–2907 |
-| 9 | Authentication and authorization | 2908–3001 |
-| 9.1 | ↳ SoundCloud authentication | 2910–2953 |
-| 9.2 | ↳ Gate action consent | 2954–2984 |
-| 9.3 | ↳ YouTube desktop authorization | 2985–3001 |
-| 10 | External integrations | 3002–4191 |
-| 10.1 | ↳ SoundCloud API and media | 3004–3127 |
-| 10.2 | ↳ Link hubs and download gates | 3128–3367 |
-| 10.2 · block | ↳ ↳ Hypeddit | 3142–3273 |
-| 10.2 · block | ↳ ↳ ToneDen | 3275–3339 |
-| 10.2 · block | ↳ ↳ Other resolvers | 3341–3350 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 3352–3367 |
-| 10.3 | ↳ Browsers and clipboard | 3368–4038 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 4039–4144 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 4145–4191 |
-| 11 | Security requirements and threat model | 4192–4488 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4194–4212 |
-| 11.2 | ↳ Secret and personal-data handling | 4213–4231 |
-| 11.3 | ↳ File and mutation safety | 4232–4275 |
-| 11.4 | ↳ Browser-extension trust boundary | 4276–4488 |
-| 12 | Privacy, lifecycle, and retention | 4489–4644 |
-| 12.1 | ↳ Data stored locally | 4491–4550 |
-| 12.2 | ↳ Data sent to third parties | 4551–4613 |
-| 12.3 | ↳ User-controlled deletion | 4614–4644 |
-| 13 | Failure behavior and current limitations | 4645–4849 |
-| 13.1 | ↳ Error isolation and reporting | 4647–4684 |
-| 13.2 | ↳ Confirmed limitations | 4685–4849 |
-| 14 | Verification, CI, and release | 4850–5106 |
-| 14.1 | ↳ Offline and live test suites | 4852–4946 |
-| 14.2 | ↳ Continuous integration and publishing | 4947–5089 |
-| 14.3 | ↳ Specification-map verification | 5090–5106 |
-| 15 | References | 5107–5157 |
-| 15.1 | ↳ Primary implementation evidence | 5109–5139 |
-| 15.2 | ↳ User and historical documentation | 5140–5157 |
+| 3.3 | ↳ Track statuses | 281–320 |
+| 3.4 | ↳ Audio preview | 321–564 |
+| 3.5 | ↳ Downloads and local-file matching | 565–744 |
+| 3.6 | ↳ Store purchase assistance | 745–924 |
+| 3.7 | ↳ Local library, analysis and audio export | 925–1272 |
+| 3.8 | ↳ Qt Quick desktop | 1273–2083 |
+| 4 | System context and data flow | 2084–2136 |
+| 4.1 | ↳ Context diagram | 2086–2113 |
+| 4.2 | ↳ Collection-to-library flow | 2114–2136 |
+| 5 | Repository layout and component ownership | 2137–2243 |
+| 5.1 | ↳ Entry, orchestration, and models | 2139–2154 |
+| 5.2 | ↳ Network and external-system adapters | 2155–2194 |
+| 5.3 | ↳ Persistence, local media, and UI | 2195–2243 |
+| 6 | Runtime architecture and environments | 2244–2491 |
+| 6.1 | ↳ Runtime and dependencies | 2246–2274 |
+| 6.2 | ↳ Concurrency and lifecycle | 2275–2438 |
+| 6.3 | ↳ Local paths and environment variables | 2439–2491 |
+| 7 | Data model and persistence | 2492–2740 |
+| 7.1 | ↳ Domain objects and identity | 2494–2531 |
+| 7.2 | ↳ SQLite schema and invariants | 2532–2636 |
+| 7.3 | ↳ Crate persistence and deletion | 2637–2669 |
+| 7.4 | ↳ Configuration and credential stores | 2670–2740 |
+| 8 | Public interfaces and contracts | 2741–2909 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2743–2808 |
+| 8.2 | ↳ JSON and CSV summary input | 2809–2894 |
+| 8.3 | ↳ URL-opening contract | 2895–2909 |
+| 9 | Authentication and authorization | 2910–3003 |
+| 9.1 | ↳ SoundCloud authentication | 2912–2955 |
+| 9.2 | ↳ Gate action consent | 2956–2986 |
+| 9.3 | ↳ YouTube desktop authorization | 2987–3003 |
+| 10 | External integrations | 3004–4193 |
+| 10.1 | ↳ SoundCloud API and media | 3006–3129 |
+| 10.2 | ↳ Link hubs and download gates | 3130–3369 |
+| 10.2 · block | ↳ ↳ Hypeddit | 3144–3275 |
+| 10.2 · block | ↳ ↳ ToneDen | 3277–3341 |
+| 10.2 · block | ↳ ↳ Other resolvers | 3343–3352 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 3354–3369 |
+| 10.3 | ↳ Browsers and clipboard | 3370–4040 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 4041–4146 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 4147–4193 |
+| 11 | Security requirements and threat model | 4194–4490 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4196–4214 |
+| 11.2 | ↳ Secret and personal-data handling | 4215–4233 |
+| 11.3 | ↳ File and mutation safety | 4234–4277 |
+| 11.4 | ↳ Browser-extension trust boundary | 4278–4490 |
+| 12 | Privacy, lifecycle, and retention | 4491–4646 |
+| 12.1 | ↳ Data stored locally | 4493–4552 |
+| 12.2 | ↳ Data sent to third parties | 4553–4615 |
+| 12.3 | ↳ User-controlled deletion | 4616–4646 |
+| 13 | Failure behavior and current limitations | 4647–4851 |
+| 13.1 | ↳ Error isolation and reporting | 4649–4686 |
+| 13.2 | ↳ Confirmed limitations | 4687–4851 |
+| 14 | Verification, CI, and release | 4852–5108 |
+| 14.1 | ↳ Offline and live test suites | 4854–4948 |
+| 14.2 | ↳ Continuous integration and publishing | 4949–5091 |
+| 14.3 | ↳ Specification-map verification | 5092–5108 |
+| 15 | References | 5109–5159 |
+| 15.1 | ↳ Primary implementation evidence | 5111–5141 |
+| 15.2 | ↳ User and historical documentation | 5142–5159 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -294,7 +294,9 @@ manual provenance and skip. For indexed paths they also retain the media ID
 on each side of the change. Undo resolves these IDs to the latest indexed paths
 before comparing and restoring values, even when the disk is offline. It skips a
 file change if either recorded ID no longer exists. Unindexed links retain their
-path. Undoing a skip alone preserves later global changes. Pending undo records for a legacy
+path. Undoing a playlist skip or its removal preserves later global changes.
+It updates the playlist skip without rewriting the global status, file link
+or manual provenance. Pending undo records for a legacy
 playlist follow its first resolved provider ID, even if its URL is reused after
 deletion. Deleting a legacy URL without resolving its identity invalidates
 those records. The database owner checks the original playlist generation for

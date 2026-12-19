@@ -112,6 +112,9 @@ class TrackState:
             decisions = [replace(item, media_id=ids.get(item.path),
                                  previous=replace(item.previous, media_id=ids.get(item.previous.path)))
                          if item.previous else item for item in decisions]
+        return self._apply(decisions, expected_crate=expected_crate)
+
+    def _apply(self, decisions, *, expected_crate=None):
         if decisions and not self.db.apply_decisions(decisions, expected_crate=expected_crate):
             return ()
         for item in decisions:
@@ -195,7 +198,8 @@ class TrackState:
                 if replace(item, skipped=before.skipped) == before:
                     # An unrelated global mark in B cannot prevent undoing a skip in A.
                     if current.skipped == item.skipped:
-                        restored.append(replace(current, skipped=before.skipped, origin=item.origin))
+                        restored.append(replace(current, skipped=before.skipped, origin=item.origin,
+                                                previous=current))
                     continue
                 if any(d.media_id and d.media_id not in indexed for d in (item, before)):
                     continue
@@ -205,7 +209,8 @@ class TrackState:
                     if before.media_id:
                         before = replace(before, path=indexed[before.media_id]['path'])
                     restored.append(before)
-            return self._commit(restored)
+            # Drop the comparison snapshot so undo cannot itself be undone.
+            return tuple(replace(d, previous=None) if d.previous else d for d in self._apply(restored))
 
     def mark_opened(self, key: str, scope: str = "") -> None:
         """A completed browser handoff never replaces a later got/skip decision."""
