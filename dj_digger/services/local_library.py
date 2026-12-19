@@ -243,6 +243,13 @@ class LocalLibrary:
         path = path.resolve(strict=True)
         if path.suffix.lower() not in FORMATS:
             raise MediaError('Unsupported audio file')
+        for media_id, (old, new) in self.db.pending_renames.copy().items():
+            if str(path) in (old, new):
+                recover = partial(self.db.recover_rename, media_id)
+                if self.state is None:
+                    recover()
+                else:
+                    self.state.commit_file_move(old, new, recover)
         current_signature = signature(path)
         for existing in self.db.media_at_identity(current_signature):
             if (existing['path'] != str(path) and json.loads(existing['signature'])[:4] == json.loads(current_signature)[:4]):

@@ -97,6 +97,9 @@ class Database:
     def _open(self) -> None:
         self._owner = threading.get_ident()
         self._conn = open_database(self.path)
+        self.pending_renames = {}
+        for operation, in self._conn.execute("SELECT id FROM media_operations WHERE id GLOB 'rename:*'").fetchall():
+            self.recover_rename(operation.removeprefix('rename:'))
         # Shared with TrackState: legacy URL-only playlists can gain an ID on refresh.
         self._scopes = {source: self._alias_scope(key)
                         for key, source in self._conn.execute("SELECT provider_id, source FROM playlist_aliases")}
@@ -736,6 +739,9 @@ class Database:
             else:
                 media_id = row['id']
                 if row['signature'] != signature:
+                    if conn.execute("SELECT 1 FROM media_operations WHERE id=?", ('rename:' + media_id,)).fetchone():
+                        from .media import MediaError
+                        raise MediaError('File changed since selection; select it again')
                     conn.execute("UPDATE media_files SET signature=?,metadata_json='{}',available=1 WHERE id=?",
                                  (signature, media_id))
                 elif not row['available']:
@@ -907,6 +913,14 @@ class Database:
                         if track_key(track) not in provider_keys:
                             track['local_path'] = member['path']
                             tracks.append(track)
+            if self.pending_renames:
+                blocked = {source for source, _ in self.pending_renames.values()}
+                for track in tracks:
+                    if isinstance(track, dict):
+                        if track.get('local_path') in blocked:
+                            track.pop('local_path', None)
+                    elif track.local_path in blocked:
+                        track.local_path = None
             if as_record:
                 tracks = [track_from_json(track) if isinstance(track, dict) else track
                           for track in record.get('tracks') or ()]
@@ -970,8 +984,8 @@ class Database:
     def media_operations(self, *, unfinished=False):
         with self.connection() as conn:
             return {row['id']: json.loads(row['record_json']) for row in conn.execute(
-                "SELECT * FROM media_operations WHERE json_extract(record_json,'$.stage') != 'done' ORDER BY rowid"
-                if unfinished else 'SELECT * FROM media_operations ORDER BY rowid')}
+                "SELECT * FROM media_operations WHERE id NOT GLOB 'rename:*' AND json_extract(record_json,'$.stage') != 'done' ORDER BY rowid"
+                if unfinished else "SELECT * FROM media_operations WHERE id NOT GLOB 'rename:*' ORDER BY rowid")}
 
     @owned
     def commit_media_replacement(self, media_id, old_path, new_path, signature, metadata):
@@ -1031,12 +1045,81 @@ class Database:
                                  (new_signature, 'local:' + media_id, old_signature))
                 else:
                     conn.execute('UPDATE track_local_files SET path=? WHERE path=?', (new_path, old_path))
-            return bool(changed)
+                    conn.execute('DELETE FROM media_operations WHERE id=?', ('rename:' + media_id,))
+        if changed and old_path != new_path:
+            self.pending_renames.pop(media_id, None)
+        return bool(changed)
 
     @owned
     def rename_media(self, media_id, old_path, new_path, old_signature, *, move_on_disk):
-        """Reserve the destination and stage all path changes before moving the file."""
+        from .media import MediaError
+        folder = Path(old_path).parent.stat()
+        intent = json.dumps(dict(source=old_path, target=new_path, signature=old_signature,
+                                 folder=[folder.st_dev, folder.st_ino], token=uuid4().hex))
         with self.connection(write=True) as conn:
+            self._check_move_target(conn, media_id, new_path)
+            if not conn.execute("""INSERT OR IGNORE INTO media_operations
+                                   SELECT ?,? FROM media_files WHERE id=? AND path=? AND signature=?""",
+                                ('rename:' + media_id, intent, media_id, old_path, old_signature)).rowcount:
+                raise MediaError('File changed since selection; select it again')
+        try:
+            return self._finish_rename(media_id, old_path, new_path, old_signature, move_on_disk, intent)
+        except BaseException:
+            self.recover_rename(media_id, failed_intent=intent)
+            raise
+
+    @owned
+    def recover_rename(self, media_id, *, failed_intent=None):
+        """Reconcile the index only. Never replay or undo a filesystem operation."""
+        from .media import MediaError, signature
+        try:
+            with self.connection(write=True) as conn:
+                row = conn.execute("""SELECT path,signature,record_json FROM media_files m
+                                    JOIN media_operations o ON o.id='rename:'||m.id WHERE m.id=?""",
+                                   (media_id,)).fetchone()
+                if not row:
+                    self.pending_renames.pop(media_id, None)
+                    return False
+                source, expected, raw = row
+                if failed_intent is not None and failed_intent != raw:
+                    return False
+                self.pending_renames[media_id] = (source, None)
+                intent = json.loads(raw)
+                old, new = Path(source), Path(intent['target'])
+                if (intent['source'] != source or intent['signature'] != expected
+                        or not old.is_absolute() or old.parent != new.parent or old.name == new.name):
+                    return False
+                self.pending_renames[media_id] = (source, str(new))
+                folder = old.parent.stat()
+                if [folder.st_dev, folder.st_ino] != intent['folder'] or old.parent.resolve(strict=True) != old.parent:
+                    return False
+                if old.is_file() and not old.is_symlink() and signature(old) == expected:
+                    conn.execute('DELETE FROM media_operations WHERE id=?', ('rename:' + media_id,))
+                    changed = False
+                elif failed_intent is not None:
+                    return False
+                else:
+                    def observed():
+                        current = signature(new)
+                        if (new.is_symlink() or new.stat().st_nlink != 1
+                                or json.loads(current)[:4] != json.loads(expected)[:4]):
+                            raise MediaError('File changed since selection; select it again')
+                        return current
+
+                    observed()
+                    changed = self._finish_rename(media_id, source, str(new), expected, observed, raw)
+        except (OSError, MediaError, ValueError, TypeError, KeyError, sqlite3.Error):
+            return False
+        self.pending_renames.pop(media_id, None)
+        return changed
+
+    def _finish_rename(self, media_id, old_path, new_path, old_signature, move_on_disk, intent):
+        with self.connection(write=True) as conn:
+            # Another connection may have reconciled or replaced this intent since reservation.
+            if not conn.execute('DELETE FROM media_operations WHERE id=? AND record_json=?',
+                                ('rename:' + media_id, intent)).rowcount:
+                from .media import MediaError
+                raise MediaError('File changed since selection; select it again')
             self._check_move_target(conn, media_id, new_path)
             if not conn.execute('UPDATE media_files SET path=? WHERE id=? AND path=? AND signature=?',
                                 (new_path, media_id, old_path, old_signature)).rowcount:

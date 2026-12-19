@@ -1629,24 +1629,30 @@ def test_external_move_to_another_indexed_path_is_a_single_folder_error(tmp_path
     assert remaining.read_bytes() == b'unrelated'
 
 
-@pytest.mark.parametrize('fault', ['media_files', 'track_local_files', 'commit'])
+@pytest.mark.parametrize('fault', ['media_files', 'track_local_files', 'commit', 'reuse', 'reuse_live', 'reuse_offline'])
 def test_rename_database_failure_preserves_the_file_and_manual_assignment(tmp_path, fault):
     from contextlib import closing
 
-    from dj_digger.models import GOT
+    from dj_digger.models import GOT, NEW, SKIP
     from dj_digger.state import TrackState
 
-    old, new = tmp_path / 'old.wav', tmp_path / 'new.wav'
+    late = fault in ('commit', 'reuse', 'reuse_live', 'reuse_offline')
+    # In the current session encounter the substitute before seeing the moved file.
+    old = tmp_path / ('first.wav' if fault == 'reuse_live' else 'old.wav')
+    new = tmp_path / 'new.wav'
     old.write_bytes(b'original')
     state = TrackState(tmp_path / 'state.db')
     db = state.db
     library = LocalLibrary(db, state=state)
     track = library.register(old)
-    db.set_media_manual(track.local_id, {'bpm': 127})
+    db.set_media_manual(track.local_id, {'bpm': 127, 'artist': 'Original', 'key': 'Am'})
+    db.save_local_playlist('local-playlist:L', 'L', [track])
     state.set_many([('42', GOT)], 'A', files={'42': str(old)})
+    state.set('42', SKIP, 'B')
+    state.set(track.key, SKIP, 'local-playlist:L')
     before = state.observe_file('42')
     with closing(sqlite3.connect(db.path)) as conn:
-        if fault == 'commit':
+        if late:
             conn.executescript("""
                 CREATE TABLE deferred (id TEXT REFERENCES media_files(id) DEFERRABLE INITIALLY DEFERRED);
                 CREATE TRIGGER blocked AFTER UPDATE OF path ON media_files
@@ -1655,31 +1661,61 @@ def test_rename_database_failure_preserves_the_file_and_manual_assignment(tmp_pa
         else:
             conn.execute(f"""CREATE TRIGGER blocked BEFORE UPDATE ON {fault}
                              BEGIN SELECT RAISE(ABORT, 'fixture'); END""")
-        with pytest.raises(sqlite3.IntegrityError, match='FOREIGN KEY' if fault == 'commit' else 'fixture'):
+        with pytest.raises(sqlite3.IntegrityError, match='FOREIGN KEY' if late else 'fixture'):
             library.rename(track, 'new')
         conn.execute('DROP TRIGGER blocked')
-        if fault == 'commit':
+        if late:
             conn.execute('DROP TABLE deferred')
     assert db.media(track.local_id)['path'] == str(old)
     assert db.all_track_local_files() == {'42': str(old)}
     assert state.observe_file('42') == before
-    if fault == 'commit':
+    if late:
         # The file already moved. Do not risk overwriting a third party's file by undoing it.
         assert not old.exists() and new.read_bytes() == b'original'
-        db.close()
-        state = TrackState(tmp_path / 'state.db')
-        library = LocalLibrary(state.db, state=state)
+        if fault.startswith('reuse'):
+            old.write_bytes(b'unrelated')
+        if fault == 'reuse_offline':
+            new.rename(tmp_path / 'offline')
+        if fault != 'reuse_live':
+            db.close()
+            state = TrackState(tmp_path / 'state.db')
+            library = LocalLibrary(state.db, state=state)
+            state.observe_file('42')
     else:
         assert old.read_bytes() == b'original' and not new.exists()
         new.write_bytes(b'other')
+    if fault == 'reuse_offline':
+        assert recover(state.db) == []
+        assert not state.local_file('42')
+        assert not state.db.load_local_playlist('local-playlist:L', as_record=True).tracks[0].local_path
+        assert state.is_manual('42') and state.get('42', 'A') == GOT
+        assert state.db.media(track.local_id)['signature'] != signature(old)
+        assert library.page(tmp_path)[3]
+        assert old.read_bytes() == b'unrelated'
+        (tmp_path / 'offline').rename(new)
     tracks, _, _, failures = library.page(tmp_path)
     assert not failures
     same, = [t for t in tracks if t.local_id == track.local_id]
     assert same.bpm == 127 and Path(same.local_path).read_bytes() == b'original'
     assert state.is_manual('42') and state.local_file('42') == same.local_path
     assert state.db.all_track_local_files() == {'42': same.local_path}
-    if fault != 'commit':
+    if fault.startswith('reuse'):
+        other, = [t for t in tracks if t.local_path == str(old)]
+        assert other.local_id != same.local_id and not other.bpm
+        assert old.read_bytes() == b'unrelated'
+        assert (same.artist, same.key_signature) == ('Original', 'Am')
+        assert state.db.load_local_playlist('local-playlist:L', as_record=True).tracks[0].local_path == str(new)
+        assert state.get(track.key, 'local-playlist:L') == SKIP
+        assert state.get(other.key, 'local-playlist:L') == NEW
+        assert state.get('42', 'A') == GOT and state.get('42', 'B') == SKIP
+        cleared = state.set('42', NEW, 'B')
+        assert state.get('42', 'B') == GOT and state.undo(cleared)
+        assert state.undo(state.detach(['42']))
+        assert state.get('42', 'B') == SKIP and state.local_file('42') == str(new)
+        assert recover(state.db) == []
+    if not late:
         assert new.read_bytes() == b'other'
+        assert library.rename(track, 'retry').read_bytes() == b'original'
 
 
 def test_rename_does_not_unlink_a_substitute_after_link_creation(tmp_path, db, monkeypatch):
@@ -1706,3 +1742,42 @@ def test_rename_does_not_unlink_a_substitute_after_link_creation(tmp_path, db, m
     assert new.read_bytes() == (tmp_path / 'saved.wav').read_bytes() == b'original'
     assert db.media(track.local_id)['path'] == str(old)
     assert db.all_track_local_files() == {'42': str(old)}
+
+
+def test_rename_rechecks_its_journal_after_another_database_opens(tmp_path, db, monkeypatch):
+    from dj_digger.media import MediaError
+
+    old = tmp_path / 'old.wav'
+    old.write_bytes(b'original')
+    library = LocalLibrary(db)
+    track = library.register(old)
+    finish = db._finish_rename
+
+    def concurrent_open(*args):
+        Database(db.path).close()
+        return finish(*args)
+
+    monkeypatch.setattr(db, '_finish_rename', concurrent_open)
+    with pytest.raises(MediaError):
+        library.rename(track, 'new')
+    assert old.read_bytes() == b'original'
+    assert not (tmp_path / 'new.wav').exists()
+
+
+@pytest.mark.parametrize('bad', [{'target': None}, {'target': 'old', 'source': 'stale'}])
+def test_broken_rename_journal_fails_closed_for_that_file_only(tmp_path, db, bad):
+    from dj_digger.media import MediaError
+
+    old = tmp_path / 'old.wav'
+    old.write_bytes(b'original')
+    track = LocalLibrary(db).register(old)
+    db.record_media_operation('rename:' + track.local_id, bad)
+    old.write_bytes(b'new')
+    other = Database(db.path)
+    try:
+        with pytest.raises(MediaError):
+            other.register_media(str(old), signature(old))
+        assert other.register_media('other', '[1,2]')
+        assert recover(other) == []
+    finally:
+        other.close()

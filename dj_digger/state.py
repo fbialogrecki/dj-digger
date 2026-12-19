@@ -236,7 +236,10 @@ class TrackState:
         if self._files is None:
             with self._lock:
                 self._load()
-        return self._files.get(str(key))
+        path = self._files.get(str(key))
+        if self.db.pending_renames and any(path == old for old, _ in self.db.pending_renames.copy().values()):
+            return None
+        return path
 
     def is_manual(self, key: str) -> bool:
         if self._files is None:

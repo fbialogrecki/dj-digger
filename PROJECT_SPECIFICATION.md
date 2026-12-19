@@ -5,9 +5,9 @@
 | **Status** | Accepted — describes shipped behavior |
 | **Version** | 1.3.0 |
 | **Owner** | Filip Białogrecki |
-| **Last updated** | 2026-12-18 |
+| **Last updated** | 2026-12-19 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->5142<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->5153<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -53,68 +53,68 @@ text is never promoted into the map.
 | 2 | Product purpose and execution modes | 161–224 |
 | 2.1 | ↳ Problem and product boundary | 163–189 |
 | 2.2 | ↳ Execution modes | 190–224 |
-| 3 | User-visible capabilities | 225–2079 |
+| 3 | User-visible capabilities | 225–2081 |
 | 3.1 | ↳ Track collection | 227–259 |
 | 3.2 | ↳ Link classification and exports | 260–280 |
 | 3.3 | ↳ Track statuses | 281–318 |
 | 3.4 | ↳ Audio preview | 319–562 |
 | 3.5 | ↳ Downloads and local-file matching | 563–742 |
 | 3.6 | ↳ Store purchase assistance | 743–922 |
-| 3.7 | ↳ Local library, analysis and audio export | 923–1268 |
-| 3.8 | ↳ Qt Quick desktop | 1269–2079 |
-| 4 | System context and data flow | 2080–2132 |
-| 4.1 | ↳ Context diagram | 2082–2109 |
-| 4.2 | ↳ Collection-to-library flow | 2110–2132 |
-| 5 | Repository layout and component ownership | 2133–2239 |
-| 5.1 | ↳ Entry, orchestration, and models | 2135–2150 |
-| 5.2 | ↳ Network and external-system adapters | 2151–2190 |
-| 5.3 | ↳ Persistence, local media, and UI | 2191–2239 |
-| 6 | Runtime architecture and environments | 2240–2487 |
-| 6.1 | ↳ Runtime and dependencies | 2242–2270 |
-| 6.2 | ↳ Concurrency and lifecycle | 2271–2434 |
-| 6.3 | ↳ Local paths and environment variables | 2435–2487 |
-| 7 | Data model and persistence | 2488–2725 |
-| 7.1 | ↳ Domain objects and identity | 2490–2527 |
-| 7.2 | ↳ SQLite schema and invariants | 2528–2621 |
-| 7.3 | ↳ Crate persistence and deletion | 2622–2654 |
-| 7.4 | ↳ Configuration and credential stores | 2655–2725 |
-| 8 | Public interfaces and contracts | 2726–2894 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2728–2793 |
-| 8.2 | ↳ JSON and CSV summary input | 2794–2879 |
-| 8.3 | ↳ URL-opening contract | 2880–2894 |
-| 9 | Authentication and authorization | 2895–2988 |
-| 9.1 | ↳ SoundCloud authentication | 2897–2940 |
-| 9.2 | ↳ Gate action consent | 2941–2971 |
-| 9.3 | ↳ YouTube desktop authorization | 2972–2988 |
-| 10 | External integrations | 2989–4178 |
-| 10.1 | ↳ SoundCloud API and media | 2991–3114 |
-| 10.2 | ↳ Link hubs and download gates | 3115–3354 |
-| 10.2 · block | ↳ ↳ Hypeddit | 3129–3260 |
-| 10.2 · block | ↳ ↳ ToneDen | 3262–3326 |
-| 10.2 · block | ↳ ↳ Other resolvers | 3328–3337 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 3339–3354 |
-| 10.3 | ↳ Browsers and clipboard | 3355–4025 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 4026–4131 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 4132–4178 |
-| 11 | Security requirements and threat model | 4179–4473 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4181–4199 |
-| 11.2 | ↳ Secret and personal-data handling | 4200–4218 |
-| 11.3 | ↳ File and mutation safety | 4219–4260 |
-| 11.4 | ↳ Browser-extension trust boundary | 4261–4473 |
-| 12 | Privacy, lifecycle, and retention | 4474–4629 |
-| 12.1 | ↳ Data stored locally | 4476–4535 |
-| 12.2 | ↳ Data sent to third parties | 4536–4598 |
-| 12.3 | ↳ User-controlled deletion | 4599–4629 |
-| 13 | Failure behavior and current limitations | 4630–4834 |
-| 13.1 | ↳ Error isolation and reporting | 4632–4669 |
-| 13.2 | ↳ Confirmed limitations | 4670–4834 |
-| 14 | Verification, CI, and release | 4835–5091 |
-| 14.1 | ↳ Offline and live test suites | 4837–4931 |
-| 14.2 | ↳ Continuous integration and publishing | 4932–5074 |
-| 14.3 | ↳ Specification-map verification | 5075–5091 |
-| 15 | References | 5092–5142 |
-| 15.1 | ↳ Primary implementation evidence | 5094–5124 |
-| 15.2 | ↳ User and historical documentation | 5125–5142 |
+| 3.7 | ↳ Local library, analysis and audio export | 923–1270 |
+| 3.8 | ↳ Qt Quick desktop | 1271–2081 |
+| 4 | System context and data flow | 2082–2134 |
+| 4.1 | ↳ Context diagram | 2084–2111 |
+| 4.2 | ↳ Collection-to-library flow | 2112–2134 |
+| 5 | Repository layout and component ownership | 2135–2241 |
+| 5.1 | ↳ Entry, orchestration, and models | 2137–2152 |
+| 5.2 | ↳ Network and external-system adapters | 2153–2192 |
+| 5.3 | ↳ Persistence, local media, and UI | 2193–2241 |
+| 6 | Runtime architecture and environments | 2242–2489 |
+| 6.1 | ↳ Runtime and dependencies | 2244–2272 |
+| 6.2 | ↳ Concurrency and lifecycle | 2273–2436 |
+| 6.3 | ↳ Local paths and environment variables | 2437–2489 |
+| 7 | Data model and persistence | 2490–2734 |
+| 7.1 | ↳ Domain objects and identity | 2492–2529 |
+| 7.2 | ↳ SQLite schema and invariants | 2530–2630 |
+| 7.3 | ↳ Crate persistence and deletion | 2631–2663 |
+| 7.4 | ↳ Configuration and credential stores | 2664–2734 |
+| 8 | Public interfaces and contracts | 2735–2903 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2737–2802 |
+| 8.2 | ↳ JSON and CSV summary input | 2803–2888 |
+| 8.3 | ↳ URL-opening contract | 2889–2903 |
+| 9 | Authentication and authorization | 2904–2997 |
+| 9.1 | ↳ SoundCloud authentication | 2906–2949 |
+| 9.2 | ↳ Gate action consent | 2950–2980 |
+| 9.3 | ↳ YouTube desktop authorization | 2981–2997 |
+| 10 | External integrations | 2998–4187 |
+| 10.1 | ↳ SoundCloud API and media | 3000–3123 |
+| 10.2 | ↳ Link hubs and download gates | 3124–3363 |
+| 10.2 · block | ↳ ↳ Hypeddit | 3138–3269 |
+| 10.2 · block | ↳ ↳ ToneDen | 3271–3335 |
+| 10.2 · block | ↳ ↳ Other resolvers | 3337–3346 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 3348–3363 |
+| 10.3 | ↳ Browsers and clipboard | 3364–4034 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 4035–4140 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 4141–4187 |
+| 11 | Security requirements and threat model | 4188–4484 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4190–4208 |
+| 11.2 | ↳ Secret and personal-data handling | 4209–4227 |
+| 11.3 | ↳ File and mutation safety | 4228–4271 |
+| 11.4 | ↳ Browser-extension trust boundary | 4272–4484 |
+| 12 | Privacy, lifecycle, and retention | 4485–4640 |
+| 12.1 | ↳ Data stored locally | 4487–4546 |
+| 12.2 | ↳ Data sent to third parties | 4547–4609 |
+| 12.3 | ↳ User-controlled deletion | 4610–4640 |
+| 13 | Failure behavior and current limitations | 4641–4845 |
+| 13.1 | ↳ Error isolation and reporting | 4643–4680 |
+| 13.2 | ↳ Confirmed limitations | 4681–4845 |
+| 14 | Verification, CI, and release | 4846–5102 |
+| 14.1 | ↳ Offline and live test suites | 4848–4942 |
+| 14.2 | ↳ Continuous integration and publishing | 4943–5085 |
+| 14.3 | ↳ Specification-map verification | 5086–5102 |
+| 15 | References | 5103–5153 |
+| 15.1 | ↳ Primary implementation evidence | 5105–5135 |
+| 15.2 | ↳ User and historical documentation | 5136–5153 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -945,7 +945,9 @@ even when that file is offline. A separate hard link or symbolic link is also
 refused. Only case changes of the same single directory entry use ordinary
 rename. Other names use an exclusive hard link followed by unlink, falling back
 to exclusive rename where hard links are unavailable. `Database.rename_media`
-stages the indexed path, linked track paths and crate edits in a write transaction.
+first commits a rename intent (§7.2), then stages the indexed path, linked
+track paths and crate edits in a write transaction. It consumes its exact
+reservation in that transaction before calling the filesystem.
 It checks the source ID, old path and signature before a filesystem callback
 revalidates and renames the file. The observed signature then updates the media
 record, matching analysis and cached waveform before commit.
@@ -2566,6 +2568,13 @@ same filesystem can relocate the record; similar titles never merge versions.
 If another media ID owns the destination, the repository refuses the move
 inside its write transaction. Folder browsing reports that entry as a failure
 and continues with the remaining files, leaving both identities and links intact.
+The `rename:<media ID>` rows in `media_operations` hold a unique token, both
+paths, original signature and parent device/inode. Export listing and recovery
+exclude these rows. On database open and when registering either pending name,
+the repository reconciles only the index under a write lock (§11.3). While
+unresolved, the original ID and manual assignments remain stored. Playlists
+and `TrackState.local_file` withhold the pending source path, and a different
+signature there cannot replace the indexed record.
 Filesystem device/inode IDs retain their full precision, including oversized
 Windows IDs. `media_roots` stores IDs outside signed 64-bit range as ASCII decimal
 BLOBs in its existing columns; repository reads return Python integers for both
@@ -4247,10 +4256,12 @@ in place. Under the playback and decision locks the SQLite thread runs only the
 short filesystem checks and move between staging the paths and committing the
 actual signature. An interruption between link and unlink can leave both names.
 A failure after the move, including a failed commit, can leave the file under
-its new name and the library pointing to the old path. The app does not attempt
-an unverified reverse move. Reopening the folder can recover a same-inode move
-if the old name is still free (§7.2). The replacement journal in §3.7 covers
-audio replacement only.
+its new name with the original index and intent intact. Recovery neither
+moves nor deletes files. In the verified parent directory, an unchanged source
+clears the intent. Otherwise a single-link, non-symlink target must match the
+original device, inode, size and mtime before the index can follow it, even
+if another file now occupies the old name. Other confirmed external moves
+still use §7.2. The replacement journal in §3.7 covers audio replacement only.
 
 Store-cart writes require exact-item preflight and immediate revalidation.
 Network write calls
