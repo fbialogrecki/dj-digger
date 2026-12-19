@@ -749,7 +749,12 @@ class Database:
             return dict(row) if row is not None else None
 
     @owned
-    def media_many(self, keys, *, by_path=False) -> dict[str, dict]:
+    def media_many(self, keys, *, by_path=False, identity_only=False) -> dict[str, dict]:
+        if identity_only:
+            select = "SELECT m.id, m.path FROM media_files m"
+        else:
+            select = """SELECT m.*, a.manual_json, a.result_json, a.signature AS analysis_signature
+                        FROM media_files m LEFT JOIN media_analysis a ON a.media_id=m.id"""
         column = 'path' if by_path else 'id'
         keys = list(dict.fromkeys(keys))
         with self.connection() as conn:
@@ -757,9 +762,7 @@ class Database:
             # SQLite caps bound parameters; 500 per query stays well under every build's limit.
             for start in range(0, len(keys), 500):
                 chunk = keys[start:start + 500]
-                rows += conn.execute(f"""SELECT m.*, a.manual_json, a.result_json, a.signature AS analysis_signature
-                    FROM media_files m LEFT JOIN media_analysis a ON a.media_id=m.id
-                    WHERE m.{column} IN ({','.join('?' * len(chunk))})""", chunk).fetchall()
+                rows += conn.execute(f"{select} WHERE m.{column} IN ({','.join('?' * len(chunk))})", chunk).fetchall()
             return {row[column]: dict(row) for row in rows}
 
     @owned

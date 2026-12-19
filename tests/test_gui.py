@@ -91,6 +91,18 @@ def test_table_visible_width_samples_and_header_names(app):
     assert TrackModel().columnTexts(2) == []
 
 
+def file_drop_events(point, mime):
+    """Enter, move and drop of ``mime`` at the scene ``point``, as a file manager sends them."""
+    from PySide6.QtCore import QPointF
+    from PySide6.QtGui import QDragEnterEvent, QDragMoveEvent, QDropEvent
+    actions = (Qt.CopyAction, mime, Qt.LeftButton, Qt.NoModifier)
+    try:  # PySide6 6.12 deprecates the QPoint form, the only one 6.10 and 6.11 have
+        drag = [QDragEnterEvent(QPointF(point), *actions), QDragMoveEvent(QPointF(point), *actions)]
+    except TypeError:
+        drag = [QDragEnterEvent(point, *actions), QDragMoveEvent(point, *actions)]
+    return [*drag, QDropEvent(QPointF(point), *actions)]
+
+
 def wait_event(events, kind):
     while True:
         received, value = events.get(timeout=10)

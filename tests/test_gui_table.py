@@ -1,6 +1,7 @@
 """Track table: selection, keyboard row, sorting, columns and the QML interactions on top of them."""
 import json
 import os
+from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
@@ -712,3 +713,295 @@ def test_the_table_scrolls_with_a_queue_step_only_while_the_finished_row_is_in_s
         assert not warnings, warnings
     finally:
         shiboken6.delete(engine)
+
+
+@contextmanager
+def table_window(tmp_path, monkeypatch, width=1400, bridge_class=None):
+    """Main.qml over a passive backend: the bridge, a QML evaluator and every QML warning while the window lives."""
+    import shiboken6
+    from PySide6.QtCore import QUrl
+    from PySide6.QtQml import QQmlApplicationEngine, QQmlEngine, QQmlExpression
+
+    from dj_digger.gui.bridge import Bridge
+
+    class PassiveBackend:
+        def __init__(self, emit):
+            pass
+
+        def submit(self, *args):
+            pass
+
+    monkeypatch.setenv('XDG_CONFIG_HOME', str(tmp_path / 'config'))
+    engine = QQmlApplicationEngine()
+    warnings = []
+    engine.warnings.connect(lambda items: warnings.extend(str(w) for w in items))
+    bridge = (bridge_class or Bridge)(engine, backend_factory=PassiveBackend, home_path=tmp_path)
+    engine.rootContext().setContextProperty('desktop', bridge)
+    engine.rootContext().setContextProperty('systemLanguage', 'en')
+    engine.load(QUrl.fromLocalFile(str(Path('dj_digger/gui/qml/Main.qml').resolve())))
+    try:
+        window = engine.rootObjects()[0]
+        window.setProperty('animations', False)
+        window.setWidth(width)
+        bridge.receive('ready', {})
+
+        def qml(expression):
+            result = QQmlExpression(QQmlEngine.contextForObject(window), window, expression)
+            value, _ = result.evaluate()
+            assert not result.hasError(), result.error().toString()
+            return value
+        yield bridge, qml, warnings
+    finally:
+        shiboken6.delete(engine)
+
+
+def test_store_badges_show_their_names_as_plain_text(app, tmp_path, monkeypatch):
+    from PySide6.QtTest import QTest
+    name = '<b>Gate</b> & Co'
+    with table_window(tmp_path, monkeypatch) as (bridge, qml, warnings):
+        bridge.receive('view', dict(source='playlist', title='Set', local=False, generation=1,
+                                    rows=[dict(row('a', 'T'), stores='gate', storeNames=name)]))
+        QTest.qWait(80)
+        found = json.loads(qml(f'JSON.stringify((function find(item) {{ let out = []; for (let c of item.children) {{'
+                               f' if (c.visible && c.text === {json.dumps(name)} && c.textFormat !== undefined)'
+                               ' out.push([c.textFormat, c.implicitWidth, badgeMetrics.advanceWidth(c.text)]);'
+                               ' out = out.concat(find(c)) } return out })(table.contentItem))'))
+        assert found and all(text_format == 0 and abs(width - advance) < 1 for text_format, width, advance in found), found
+        assert not warnings, warnings
+
+
+def counted(model, name):
+    """Calls of the model's ``name`` method from now on."""
+    calls, method = [], getattr(model, name)
+    setattr(model, name, lambda *args: calls.append(args) or method(*args))
+    return calls
+
+
+def test_a_status_patch_keeps_the_store_counts_and_a_store_patch_renews_them(app):
+    model = TrackModel()
+    model.replace([named('a', 'One'), dict(named('b', 'Two'), stores='beatport'), named('c', 'Three')])
+    calls, renewed = counted(model, 'store_counts'), []
+    model.storesChanged.connect(lambda: renewed.append(True))
+    assert [s['name'] for s in model.stores] == ['bandcamp', 'beatport']
+    model.patch_rows({'a': {'status': 'skip'}})
+    model.filter('t', {})
+    model.sortBy(2)
+    model.patch_rows({'b': {'status': 'got'}})  # sorted by title, a status patch skips the refilter
+    model.filter('', {'statuses': ['new']})
+    model.patch_rows({'c': {'status': 'skip'}})  # with a status filter it refilters
+    assert [s['name'] for s in model.stores] == ['bandcamp', 'beatport'] and len(calls) == 1 and not renewed
+    # Only rows the store fields changed on count again, and the Stores filter hears of it.
+    model.patch_rows({'c': {'stores': 'traxsource', 'storeNames': 'traxsource'}})
+    assert renewed and {s['name']: s['count'] for s in model.stores} == {'bandcamp': 1, 'beatport': 1, 'traxsource': 1}
+    assert len(calls) == 2
+
+
+def mixed_rows(rng, count=40):
+    """Rows of several providers in which some tracks repeat at another position."""
+    tracks = {}
+    for i in range(count // 2):
+        provider = rng.choice(['soundcloud', 'spotify', 'youtube', 'tidal', 'local'])
+        local = provider == 'local' or rng.random() < .2
+        tracks[f'k{i}'] = dict(row(f'k{i}', f'Title {i % 7}'), provider=provider, openable=rng.random() < .6,
+                               url=f'https://soundcloud.com/a/t{i}' if provider == 'soundcloud' else f'https://example.com/{i}',
+                               youtubeApi=provider == 'youtube' and rng.random() < .5, media=local and rng.random() < .7,
+                               local=local, analyzable=local and rng.random() < .8, exportable=local and rng.random() < .8,
+                               assigned=rng.random() < .2, storeSearch=rng.random() < .5, storeSaved=rng.random() < .2,
+                               playable=rng.random() < .9, stores=rng.choice(['bandcamp', 'beatport', 'gate', 'no-link']),
+                               status=rng.choice(['new', 'got', 'skip', 'opened', 'played']))
+    keys = list(tracks)
+    return [dict(tracks[rng.choice(keys)], position=i) for i in range(count)]
+
+
+def recounted(model):
+    """The values QML reads, from a model with the same state and nothing cached."""
+    fresh = TrackModel()
+    fresh.rows, fresh.visible, fresh.selected = model.rows, model.visible, model.selected
+    fresh.cursor, fresh.cursor_position, fresh.progress = model.cursor, model.cursor_position, model.progress
+    return [fresh.counts, fresh.selectionKinds, fresh.stores, fresh.cursorRow, fresh.firstSelectedKey]
+
+
+def test_cached_counters_match_a_recount_after_every_change(app):
+    import random
+    rng = random.Random(7)
+    model = TrackModel()
+    model.replace(mixed_rows(rng))
+    fields = ['status', 'media', 'local', 'exportable', 'youtubeApi', 'assigned', 'storeSearch', 'stores']
+    for step in range(600):
+        size = len(model.visible)
+        action = rng.randrange(12)
+        if action < 4 and size:
+            model.select(rng.randrange(size), rng.random() < .4, rng.random() < .3)
+        elif action == 4:
+            rng.choice([model.selectAll, model.invertSelection, model.clearSelection])()
+        elif action == 5:  # often hides selected rows and repeats of selected tracks
+            model.filter(rng.choice(['', 'title 1', 'title', '3']),
+                         rng.choice([{}, {'statuses': ['new', 'skip']}, {'stores': ['Bandcamp']}]))
+        elif action == 6:
+            model.sortBy(rng.choice([1, 2, 6, 12]))
+        elif action in (7, 8) and model.rows:
+            name = rng.choice(fields)
+            value = rng.choice(['new', 'got', 'skip']) if name == 'status' else rng.choice(['beatport', 'gate']) \
+                if name == 'stores' else rng.random() < .5
+            model.patch_rows({rng.choice(model.rows)['key']: {name: value}})
+        elif action == 9:  # a refresh with the same tracks, some of them changed
+            model.update_rows([dict(r, status=rng.choice(['new', 'got'])) if rng.random() < .2 else dict(r) for r in model.rows])
+        elif action == 10:
+            model.replace(mixed_rows(rng, rng.choice([0, 12, 40])) if rng.random() < .2 else [dict(r) for r in model.rows])
+        else:
+            model._changed(stores=True)  # a language change
+        reads = [model.counts, model.selectionKinds, model.stores, model.cursorRow, model.firstSelectedKey]
+        assert reads == recounted(model), (step, action)
+
+
+def test_a_click_reads_the_rows_fewer_times(app):
+    class Passes(list):
+        def __iter__(self):
+            passes.append(1)
+            return super().__iter__()
+    import random
+    model = TrackModel()
+    model.replace(mixed_rows(random.Random(3), 1000))
+    model.rows, model.visible = Passes(model.rows), Passes(model.visible)
+    passes = []
+    model.counts, model.selectionKinds
+    for index in range(5):
+        passes.clear()
+        model.select(index * 7, index % 2 == 1, False)
+        model.counts, model.selectionKinds, model.firstSelectedKey, model.cursorRow
+        # The flipped rows, the first selected key, the keyboard row, the picked rows and the selected keys.
+        assert len(passes) <= 5, passes
+
+
+def test_cells_follow_folder_and_playlist_views_without_reading_the_view_each(app, tmp_path, monkeypatch):
+    from PySide6.QtCore import Property
+    from PySide6.QtTest import QTest
+
+    from dj_digger.gui.bridge import Bridge
+    reads = []
+
+    class CountingBridge(Bridge):
+        view = Property('QVariantMap', lambda self: reads.append(1) or self._view, notify=Bridge.changed)
+
+    rows = [dict(named(str(i), f'Title {i}', 'Artist'), local=i % 2 == 0, media=i % 2 == 0) for i in range(30)]
+    folder = dict(source='folder:/music', title='Music', local=True, generation=1, rows=rows)
+    mixed = dict(source='local-playlist:1', title='Mix', local=False, localPlaylist=True, mixedPlaylist=True, generation=2, rows=rows)
+    marks = ['skip', 'got']
+    with table_window(tmp_path, monkeypatch, bridge_class=CountingBridge) as (bridge, qml, warnings):
+        def cells():
+            return json.loads(qml('JSON.stringify(Array.from(table.contentItem.children).filter(c => c.visible && c.column !== undefined'
+                                  ' && [1, 2, 6].indexOf(c.column) >= 0).map(c => [c.row, c.column, c.local, c.found, c.editable]))'))
+        # The same pooled cells switch between a folder, a mixed playlist and the folder again.
+        for view in (folder, mixed, folder):
+            bridge.receive('view', view)
+            QTest.qWait(80)
+            shown = cells()
+            assert len(shown) > 30
+            for _, column, local, found, editable in shown:
+                assert found == (column == 2 and local and not view['local'])
+                assert editable == (view['local'] and column in (1, 2))
+        # A status mark and its notice read the view as often with twice the cells in sight (440 and more before).
+        counted_reads = []
+        for height in (500, 1000):
+            qml(f'height = {height}')
+            QTest.qWait(80)
+            reads.clear()
+            bridge.receive('rowPatch', dict(generation=1, patches={'0': {'status': marks.pop()}}))
+            bridge.receive('message', dict(text='Marked as Skipped'))
+            QTest.qWait(50)
+            counted_reads.append((len(cells()), len(reads)))
+        (few, first), (many, second) = counted_reads
+        assert many > few and first == second, counted_reads
+        assert not warnings, warnings
+
+
+def test_only_shown_columns_are_measured_and_a_shown_column_fits_the_current_rows(app, tmp_path, monkeypatch):
+    from PySide6.QtTest import QTest
+    with table_window(tmp_path, monkeypatch, width=1800) as (bridge, qml, warnings):
+        def widest(column, texts):
+            """The column's width straight from the font metrics, as the header and cells draw them."""
+            return qml(f'Math.ceil(Math.max(40, fitMetrics.advanceWidth(desktop.model.headerName({column}) + " ▲") + 14,'
+                       f' ...{json.dumps(texts)}.map(t => cellMetrics.advanceWidth(t) + 14)))')
+
+        def shown_width(column):
+            return qml(f'table.columnWidth(columnOrder.indexOf({column}))')
+
+        short = [named(str(i), f'Title {i}', 'Ann') for i in range(20)]
+        bridge.receive('view', dict(source='playlist', title='Set', local=False, generation=1, rows=short))
+        QTest.qWait(80)
+        # Unavailable outside folders (BPM, key, format, comment): not measured.
+        assert [qml(f'measuredWidths[{c}]') for c in (4, 5, 10, 11)] == [0, 0, 0, 0]
+        assert qml('measuredWidths[1]') == widest(1, ['Ann']) == shown_width(1)
+        qml('toggleColumn(1)')
+        assert qml('measuredWidths[1]') == 0 and shown_width(1) <= 0
+        # Hidden while another list with a much longer artist opens, then shown again in the same step.
+        wide = [named(str(i), f'Title {i}', 'W' * 30 if i == 17 else 'Bo') for i in range(20)]
+        bridge.receive('view', dict(source='other', title='Other', local=False, generation=2, rows=wide))
+        QTest.qWait(80)
+        qml('toggleColumn(1)')
+        assert qml('measuredWidths[1]') == widest(1, ['W' * 30, 'Bo']) == shown_width(1) > widest(1, ['Ann'])
+        # The same after a filter that leaves only the short artists, with the column hidden meanwhile.
+        qml('toggleColumn(1)')
+        bridge.table.filter('Title 1', {})
+        QTest.qWait(80)
+        qml('toggleColumn(1)')
+        texts = sorted({r['artist'] for r in bridge.table.visible})
+        assert 'W' * 30 in texts and qml('measuredWidths[1]') == widest(1, texts) == shown_width(1)
+        bridge.table.filter('Title 2', {})
+        QTest.qWait(80)
+        assert qml('measuredWidths[1]') == widest(1, ['Bo']) == shown_width(1)
+        assert not warnings, warnings
+
+
+# The pre-audit column width, straight from the font metrics, for checking the remembered text widths.
+MEASURED = ('(function(column) { let inset = column === 0 || column === titleColumn ? 32 : 14;'
+            ' let width = Math.max(40, fitMetrics.advanceWidth(desktop.model.headerName(column) + " ▲") + inset);'
+            ' for (let text of desktop.model.columnTexts(column)) { let needed;'
+            ' if (column === 9) { let badges = text ? text.split(", ") : []; needed = 14 + Math.max(0, badges.length - 1) * 4;'
+            ' for (let badge of badges) needed += badgeMetrics.advanceWidth(badge) + 30 }'
+            ' else if (column === 4 || column === 5) needed = chipMetrics.advanceWidth(text) + 26;'
+            ' else needed = cellMetrics.advanceWidth(text) + (column === titleColumn ? 52 : inset);'
+            ' width = Math.max(width, needed) } return Math.ceil(width) })')
+
+
+def test_remembered_text_widths_stay_exact_through_fonts_languages_views_and_odd_titles(app, tmp_path, monkeypatch):
+    from PySide6.QtTest import QTest
+    with table_window(tmp_path, monkeypatch, width=1800) as (bridge, qml, warnings):
+        def exact(step):
+            QTest.qWait(80)
+            assert json.loads(qml(f'JSON.stringify(allColumns.map(c => columnVisible(c) ? {MEASURED}(c) : 0))')) \
+                == json.loads(qml('JSON.stringify(measuredWidths)')), step
+
+        odd = ['__proto__', 'constructor', 'toString', 'hasOwnProperty', '#', '', 'W' * 40]
+        rows = [dict(named(str(i), title, odd[-1 - i]), genre=odd[i], label=odd[i], storeNames='__proto__, constructor',
+                     stores='gate, bandcamp', bpm=120 + i, camelot=f'{i + 1}A', classicKey=f'{"CDEFGAB"[i]} minor',
+                     local=True) for i, title in enumerate(odd)]
+        bridge.receive('view', dict(source='playlist', title='Set', local=False, generation=1, rows=rows))
+        exact('odd titles')
+        # Asked twice, the second answer comes from the store; a name like "__proto__" or "constructor" is no exception.
+        assert all(qml(f'textWidth(knownWidths(), "cell", cellMetrics, {json.dumps(text)})') == qml(
+            f'cellMetrics.advanceWidth({json.dumps(text)})') for text in odd + odd)
+        # A filter and its undoing measure no text again, so the store and its texts stay the same.
+        known = qml('textWidths.kept = Object.keys(textWidths.cell).length')
+        bridge.table.filter('W', {})
+        exact('filter')
+        bridge.table.filter('', {})
+        exact('no filter')
+        assert qml('textWidths.kept') == known == qml('Object.keys(textWidths.cell).length')
+        # The same rows sent again are new rows all the same, and the store starts afresh.
+        bridge.receive('view', dict(source='folder:/music', title='Music', local=True, generation=2, rows=rows))
+        assert qml('textWidths') is None
+        exact('folder')
+        bridge.table.setKeyNotation('classic')
+        exact('classic key notation')
+        bridge.language('pl')
+        exact('Polish')
+        qml('font.pixelSize = font.pixelSize + 5')
+        exact('a larger font')
+        # Another view keeps none of the widths from this one.
+        bridge.receive('view', dict(source='playlist:2', title='Two', local=False, generation=3,
+                                    rows=[named('a', 'Alone', 'Solo')]))
+        exact('another view')
+        assert not [text for text in odd if text and qml(f'{json.dumps(text)} in textWidths.cell')]
+        bridge.language('en')
+        assert not warnings, warnings

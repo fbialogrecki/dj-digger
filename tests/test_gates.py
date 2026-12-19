@@ -2175,7 +2175,7 @@ def test_a_page_the_browser_could_not_load_is_a_browser_failure_not_a_gone_gate(
     assert _gate_failure_group(failure) == 'navigation'
 
 
-def _name_gate_session(*, verified="T", unlocked=True, page=None):
+def _name_gate_session(*, verification=None, unlocked=True, page=None):
     """The trimmed name gate, answering /verifyEmailAddress and the unlock the way Hypeddit does."""
 
     session = MagicMock(spec=requests.Session)
@@ -2184,7 +2184,9 @@ def _name_gate_session(*, verified="T", unlocked=True, page=None):
     def post(url, **kwargs):
         response = MagicMock(status_code=200)
         if url.endswith("/verifyEmailAddress"):
-            response.json.return_value = {"status": verified, "eventID": "fixture-event"}
+            response.json.return_value = (
+                {"status": "T", "eventID": "fixture-event"} if verification is None else verification
+            )
         elif url.endswith("/gate/download/ul"):
             response.json.return_value = (
                 {"download_status": True, "URL": "https://hypeddit.com/download/fixture-name.wav"}
@@ -2292,12 +2294,21 @@ def test_a_name_gate_without_a_real_name_sends_no_name_and_goes_to_the_browser()
 
 
 def test_a_refused_email_check_is_rejected_before_any_unlock():
-    session = _name_gate_session(verified="F")
+    session = _name_gate_session(verification={"status": "F"})
 
     with pytest.raises(gate_models.GateRejected, match="email"):
         resolve_hypeddit_download_url("https://hypeddit.com/fixture/name", session, config=_named())
 
     assert _posted_to(session, "/gate/download/ul") == []
+
+
+def test_email_check_challenge_takes_precedence_over_a_missing_status():
+    session = _name_gate_session(verification={"captcha_required": True})
+
+    with pytest.raises(gate_models.GateCaptchaRequired):
+        resolve_hypeddit_download_url("https://hypeddit.com/fixture/name", session, config=_named())
+
+    assert not _posted_to(session, "/gate/download/ul")
 
 
 def test_a_name_gate_past_its_email_attempts_wants_the_captcha_in_a_browser():

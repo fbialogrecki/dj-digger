@@ -528,8 +528,11 @@ def _verify_email(
         raise GateEffectUnknown("Hypeddit returned an unreadable email check reply") from exc
     if isinstance(result, dict) and _reply_requests_captcha(result):
         raise GateCaptchaRequired("Hypeddit CAPTCHA requires browser completion")
-    if not isinstance(result, dict) or result.get("status") != "T":
+    status = result.get("status") if isinstance(result, dict) else None
+    if status == "F":
         raise GateRejected("Hypeddit did not accept the email")
+    if status != "T":
+        raise GateEffectUnknown("Gate submission was not confirmed")
 
 
 def _step_cost(step: str, config: Any) -> int:

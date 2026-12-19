@@ -3021,7 +3021,7 @@ class Backend(ProviderImports, StoreSearch):
         except Exception as exc:
             LOGGER.warning('Waveform unavailable: %s', log_safe_text(exc))
             if not cancel.is_set():
-                self.send('error', {'text': 'Waveform unavailable: ' + log_safe_text(exc)})
+                self.send('error', {'text': 'The waveform is unavailable. {0}', 'args': [[log_safe_text(exc)]]})
         # Sent even when empty: the window stops waiting for it and shows the track.
         async with self.player_lock:
             if not cancel.is_set() and self.services.player.loaded is loaded:

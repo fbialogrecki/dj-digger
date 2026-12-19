@@ -58,6 +58,8 @@ class TrackModel(QAbstractTableModel):
     changed = Signal()
     storesChanged = Signal()
     columnContentsChanged = Signal()
+    # Any change to the rows themselves (a new list, an update or a patch), emitted within the call that makes it.
+    rowsChanged = Signal()
     # Track key -> new status, for rows whose status just changed.
     statusFlashed = Signal('QVariantMap')
 
@@ -89,8 +91,10 @@ class TrackModel(QAbstractTableModel):
         # Bindings read counts and stores many times per change; each is computed once per change.
         self._cache = {}
 
-    def _changed(self, stores=False):
-        self._cache.clear()
+    def _changed(self, stores=False, selection=False):
+        # Store counts read only the rows' store fields, so they go with ``stores`` alone; row totals ignore the selection.
+        kept = () if stores else ('stores', 'content') if selection else ('stores',)
+        self._cache = {name: value for name, value in self._cache.items() if name in kept}
         if stores:
             self.storesChanged.emit()
         self.changed.emit()
@@ -188,6 +192,7 @@ class TrackModel(QAbstractTableModel):
         self.progress.clear()
         self.selected.intersection_update(r['key'] for r in rows)
         self.refilter(stores=True)
+        self.rowsChanged.emit()
         self.columnContentsChanged.emit()
 
     def update_progress(self, updates):
@@ -209,14 +214,16 @@ class TrackModel(QAbstractTableModel):
                 row.update(patch)
         if not fields:
             return
+        stores = not fields.isdisjoint(('stores', 'storeNames'))
         if (self.statuses and 'status' in fields or self.filtering() and fields != {'status'}
                 or self.sort_column >= 0 and fields.intersection((COLUMNS[self.sort_column], 'artist', 'title'))):
-            self.refilter()
+            self.refilter(stores)
         else:
             for index, row in enumerate(self.visible):
                 if row['key'] in patches:
                     self.dataChanged.emit(self.index(index, 0), self.index(index, len(COLUMNS) - 1))
-            self._changed()
+            self._changed(stores)
+        self.rowsChanged.emit()
         if 0 < len(flashed) <= FLASH_LIMIT:
             self.statusFlashed.emit(flashed)
 
@@ -239,6 +246,7 @@ class TrackModel(QAbstractTableModel):
                     self.dataChanged.emit(self.index(i, 0), self.index(i, len(COLUMNS)-1))
             self._changed(stores=True)
         if changed:
+            self.rowsChanged.emit()
             self.columnContentsChanged.emit()
         if 0 < len(flashed) <= FLASH_LIMIT:
             self.statusFlashed.emit(flashed)
@@ -281,10 +289,17 @@ class TrackModel(QAbstractTableModel):
         return [dict(name=name, label=self.store_label(name), count=count, category=categories[name])
                 for name, count in sorted(counts.items(), key=lambda item: -item[1])]
 
+    def content_counts(self):
+        """Totals over all rows and the filtered ones, which a click leaves as they are."""
+        return dict(visible=len(self.visible), total=len(self.rows),
+                    got=sum(r['status'] == 'got' for r in self.rows), skipped=sum(r['status'] == 'skip' for r in self.rows),
+                    visibleFiles=sum(bool(r.get('media')) for r in self.visible),
+                    visibleExportable=sum(bool(r.get('exportable', r.get('local'))) for r in self.visible),
+                    visibleApi=sum(bool(r.get('youtubeApi')) for r in self.visible))
+
     def summary(self):
-        got = sum(r['status'] == 'got' for r in self.rows)
-        skipped = sum(r['status'] == 'skip' for r in self.rows)
-        return dict(visible=len(self.visible), total=len(self.rows), got=got, skipped=skipped, selected=len(self.keys()))
+        content = self._cached('content', self.content_counts)
+        return dict({name: content[name] for name in ('visible', 'total', 'got', 'skipped')}, selected=len(self.keys()))
 
     stores = Property('QVariantList', lambda self: self._cached('stores', self.store_counts), notify=storesChanged)
     counts = Property('QVariantMap', lambda self: self._cached('counts', self.summary), notify=changed)
@@ -423,7 +438,7 @@ class TrackModel(QAbstractTableModel):
                 if hit:
                     run = list(run)
                     self.dataChanged.emit(self.index(run[0][0], 0), self.index(run[-1][0], len(COLUMNS)-1), [Qt.UserRole + 1])
-        self._changed()
+        self._changed(selection=True)
 
     firstSelectedKey = Property(str, lambda self: self._cached(
         'first', lambda: next((r['key'] for r in self.visible if r['key'] in self.selected), '')), notify=changed)
@@ -431,25 +446,23 @@ class TrackModel(QAbstractTableModel):
     def selection_kinds(self):
         from ..services.opening import soundcloud_track_url
 
+        content = self._cached('content', self.content_counts)
         picked = [r for r in self.visible if r['key'] in self.selected]
         # Each track once: a repeated track is one decision and one file.
         tracks = list({r['key']: r for r in picked}.values())
-        return dict(files=sum(bool(r.get('media')) for r in picked),
-                    publishable=bool(picked) and all(r.get('publishable') for r in picked),
-                    visibleFiles=sum(bool(r.get('media')) for r in self.visible),
+        return dict(files=sum(bool(r.get('media')) for r in picked), visibleFiles=content['visibleFiles'],
                     soundcloud=bool(picked) and all(soundcloud_track_url(r.get('url')) for r in picked),
                     tracks=len(tracks), sources=sum(not r.get('media') for r in tracks),
                     withFile=sum(bool(r.get('local')) for r in tracks),
                     analyzable=sum(bool(r.get('analyzable', r.get('local'))) for r in tracks),
                     exportable=sum(bool(r.get('exportable', r.get('local'))) for r in tracks),
-                    visibleExportable=sum(bool(r.get('exportable', r.get('local'))) for r in self.visible),
+                    visibleExportable=content['visibleExportable'],
                     assigned=sum(bool(r.get('assigned')) for r in tracks),
-                    manual=sum(bool(r.get('manual')) for r in tracks),
                     # Rows from before these flags existed play as they always did.
                     playable=sum(r.get('playable', True) is not False for r in tracks),
                     # YouTube API videos: their titles and links stay in the app (§10.5).
                     api=sum(bool(r.get('youtubeApi')) for r in tracks),
-                    visibleApi=sum(bool(r.get('youtubeApi')) for r in self.visible),
+                    visibleApi=content['visibleApi'],
                     # Tracks the store search may look up, and tracks with a saved store result to review.
                     storeSearch=sum(bool(r.get('storeSearch')) for r in tracks),
                     storeSaved=sum(bool(r.get('storeSaved')) for r in tracks),

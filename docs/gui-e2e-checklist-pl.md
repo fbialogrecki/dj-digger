@@ -155,6 +155,7 @@ Do TABLE-17 możesz zapisać poniższy tekst jako `~/dj-digger-e2e/summaries/lit
 - [ ] **STATE-07 — Usunięcie i przywrócenie.** Potwierdź usunięcie kilku wierszy ze zwykłej playlisty, zrestartuj, potem wybierz `Restore removed tracks…` w menu tej playlisty w panelu bocznym. Przywrócenie ma odzyskać pozycje w lokalnym zapisie playlisty.
 - [ ] **STATE-08 — Usunięcie całej playlisty.** PPM playlisty → Delete playlist lub Shift+X: najpierw Cancel, potem Delete na playliście testowej. Oczekiwane: po potwierdzeniu znika zapis w panelu; audio na dysku i oryginalna playlista w serwisie nie są kasowane.
 - [ ] **STATE-09 — Własny plik.** Na pozycji CSV bez pliku anuluj G, potem oznacz ją bez pliku. Sam status nie umożliwia odsłuchu. F pozwala wskazać i zmienić plik. Sprawdź odsłuch, analizę i eksport. Shift+F po potwierdzeniu odłącza plik, zachowując status i nagranie na dysku. Ctrl+Z przywraca powiązanie.
+  - W folderze testowym odłącz zindeksowany plik, zmień jego nazwę w bibliotece i dodaj pod starą nazwą inne nagranie. Wróć do playlisty i naciśnij Ctrl+Z. Sprawdź ścieżkę i odsłuch oryginału pod nową nazwą. Powtórz po zastąpieniu pliku przez F zamiast odłączenia.
 - [ ] **STATE-10 — Grupa.** G → Choose folder… na pozycjach z jednoznacznym, wielokrotnym i brakującym dopasowaniem. Anulowanie pozostawia stan bez zmian. Po potwierdzeniu wszystkie są Owned, tylko pewne dopasowania otrzymują nowe pliki. Cofnij całość jednym Ctrl+Z.
 
 ## 7. Eksplorator i lokalne playlisty
@@ -229,7 +230,7 @@ Do TABLE-17 możesz zapisać poniższy tekst jako `~/dj-digger-e2e/summaries/lit
 
 - [ ] **GATE-01 — Sam hub sklepów.** Dodaj źródło prowadzące do strony z linkami do sklepów, bez downloadu. Oczekiwane: rozpoznane linki albo wyjaśniony brak możliwości pobrania; sam hub nie staje się plikiem audio.
 - [ ] **GATE-02 — Prosty Hypeddit.** D na bramce bez ręcznego kroku. Oczekiwane: dozwolone rozwiązanie bramki, plik przechodzi zwykłą walidację i uzyskuje got; podgląd HTML nie jest wynikiem.
-- [ ] **GATE-03 — Brak profilu i e-mail.** Na bramce wymagającej profilu rozpocznij bez prawdziwego e-maila, anuluj ustawienia; potem powtórz z własnym poprawnym adresem. Oczekiwane: brak wysyłki placeholdera; po prawidłowym profilu próba może być wznowiona.
+- [ ] **GATE-03 — Brak profilu i e-mail.** Na atrapie Hypeddit bez sieci anuluj uzupełnianie profilu. Sprawdź brak wysyłki. Uzupełnij profil danymi testowymi i wznów próbę. Niech atrapa zwróci przy weryfikacji e-maila HTTP 200 z `{}` bez CAPTCHA. Sprawdź osobno pobieranie i pobieranie z koszykiem. W każdej próbie ma być jedno zapytanie o e-mail, bez odblokowania pliku, ponowienia ani otwierania formularza w przeglądarce.
 - [ ] **GATE-04 — Wyłączone kroki społecznościowe.** Wyłącz zgodę, uruchom bramkę deklarującą takie kroki. Oczekiwane: automatyka nie traktuje starej zgody jako aktualnej; pojawia się odmowa albo ręczna ścieżka. Nie wykonuj ręcznie działań, których nie chcesz.
 - [ ] **GATE-05 — CAPTCHA/nieobsługiwany krok.** Użyj bramki wymagającej człowieka. Oczekiwane: okno robocze rozszerzenia pojawia się na wierzchu (to samo, w którym działał ukryty przebieg), możliwość samodzielnego ukończenia lub przerwania, bez pozorowania rozwiązanej CAPTCHA.
 - [ ] **GATE-06 — Wiele kart ręcznych.** Uruchom kilka bramek z ręcznymi krokami. Ukończ jedną, zamknij drugą, pozostaw trzecią. Oczekiwane: zamknięcie jednej nie niszczy pozostałych; pobrany plik zachowuje sukces, zamknięta niedokończona ścieżka ma właściwy wynik.
@@ -402,10 +403,12 @@ Korzystaj wyłącznie z profili testowych. Zapisuj wyniki osobno dla każdego sy
 - [ ] **W22 — Next i Skip track.** Podczas odsłuchu P1 przejdź do P2. Next zmienia pozycję bez oznaczania. Skip track pomija bieżący utwór w P1 i przechodzi dalej lub kończy odsłuch. Ctrl+Z przywraca status bez cofnięcia kolejki. Sprawdź brak Skip track przy sterowaniu kartą SoundCloud i folderem. W trakcie pracy porównaj postęp i możliwość anulowania w aplikacji i panelu.
 - [ ] **W23 — Zmień po szybkim dodaniu.** Użyj atrapy SoundCloud z dwiema własnymi playlistami A i B oraz trzema utworami poza nimi.
   1. Ręcznie dodaj pierwszy utwór do A w panelu SoundCloud. Bez przeładowania strony kliknij dodawanie przy drugim utworze. Sprawdź, czy drugi utwór trafił do A tylko raz. W prawym górnym rogu pod powiadomieniami SoundCloud powinien pojawić się komunikat `Dodano do „A”` z przyciskiem „Zmień”.
-  2. Od razu kliknij „Zmień”. Powinien otworzyć się panel drugiego utworu bez zmian na playlistach. Zamknij go bez wyboru. Drugi utwór ma pozostać tylko w A.
+  2. Najedź na „Zmień”. Gdy powiadomienie SoundCloud zniknie, przycisk ma pozostać pod kursorem. Kliknij bez poruszania myszą. Powinien otworzyć się panel drugiego utworu bez zmian na playlistach. Zamknij go bez wyboru. Drugi utwór ma pozostać tylko w A.
   3. Powtórz szybkie dodanie z trzecim utworem. Od razu wybierz „Zmień”, potem B. Dopiero po potwierdzeniu dodania do B może nastąpić usunięcie z A. Przy niepewnym wyniku przerwij próbę bez ponawiania.
-  4. Przeładuj stronę i ręcznie dodaj trzeci utwór do A, aby ponownie zapamiętać A. Przy drugim wybierz dodawanie. Po komunikacie `Już jest w „A”` kliknij „Zmień” i wybierz B. Drugi utwór ma pozostać w obu playlistach bez duplikatów.
+  4. Na świeżej atrapie z drugim utworem już w A ręcznie dodaj pierwszy do A. Przy drugim wybierz dodawanie. Po komunikacie `Już jest w „A”` kliknij „Zmień” i wybierz B. Drugi utwór ma pozostać w obu playlistach bez duplikatów.
   5. Powtórz krok 1 na świeżej atrapie. Przed kliknięciem „Zmień” podmień w tym samym wierszu odnośnik drugiego utworu na odnośnik trzeciego. Rozszerzenie powinno wskazać ręczny wybór przez „Dodaj do playlisty” przy właściwym utworze. Nie może otworzyć panelu trzeciego utworu ani zmienić playlist.
+  6. Powtórz krok 1. Kliknij puste miejsce na stronie, potem „Zmień”. W zwykłym panelu wybierz B. Drugi utwór powinien pozostać także w A.
+  7. Po aktualizacji z 1.5.2 na atrapie sprawdź zawartość A, jeśli w starej karcie zabrakło potwierdzenia. Nie ponawiaj dodania w ciemno. Odśwież każdą kartę lub otwórz nową. Sprawdź, czy pierwsze dodanie w każdej karcie otwiera zwykły panel bez automatycznego zapisu.
 
 Dodatkowo: `npx web-ext lint` w `dj_digger/webext/extension` bez błędów (lokalnie, przed podpisem XPI) i zielony domyślny pytest w CI na trzech systemach.
 

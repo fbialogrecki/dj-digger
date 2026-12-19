@@ -4495,6 +4495,18 @@
       <translation>Dekoder przestał odpowiadać</translation>
     </message>
     <message>
+      <source>Decoder failed</source>
+      <translation>Dekoder zgłosił błąd</translation>
+    </message>
+    <message>
+      <source>This action needs FFmpeg. Install FFmpeg and try again.</source>
+      <translation>Ta czynność wymaga FFmpeg. Zainstaluj FFmpeg i spróbuj ponownie.</translation>
+    </message>
+    <message>
+      <source>The waveform is unavailable. {0}</source>
+      <translation>Przebieg dźwięku jest niedostępny. {0}</translation>
+    </message>
+    <message>
       <source>Exactly one audio stream is required</source>
       <translation>Plik musi zawierać dokładnie jedną ścieżkę dźwiękową</translation>
     </message>

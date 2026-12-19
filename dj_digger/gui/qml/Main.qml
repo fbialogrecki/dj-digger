@@ -283,30 +283,49 @@ ApplicationWindow {
     readonly property int firstVisibleColumn: columnOrder.find(c => columnVisible(c)) ?? 0
     readonly property int lastVisibleColumn: columnOrder.slice().reverse().find(c => columnVisible(c)) ?? 0
     function columnVisible(column) { return columnAvailable(column) && hiddenColumns.indexOf(column) < 0 }
+    // Text widths measured for the table's current rows, one table per FontMetrics below, so a filter, a sort or another
+    // language measures only texts it has not seen. Every change to the rows drops them in the same call (onRowsChanged
+    // below), so they never hold a title the rows no longer carry, from a YouTube session or any other, and they hold
+    // no more than the rows' texts and the headers. A font or the screen's scale starts afresh too.
+    // Objects without a prototype, so a title like "constructor" finds nothing inherited (a Map here searches entry by entry).
+    property var textWidths: null
+    function knownWidths() {
+        if (!textWidths || textWidths.scale !== Screen.devicePixelRatio)
+            textWidths = { scale: Screen.devicePixelRatio, fit: Object.create(null), cell: Object.create(null), badge: Object.create(null), chip: Object.create(null) }
+        return textWidths
+    }
+    function textWidth(known, kind, metrics, text) {
+        let width = known[kind][text]
+        if (width === undefined) known[kind][text] = width = metrics.advanceWidth(text)
+        return width
+    }
     // Width of the widest visible value (or the header) in a column, in cell pixels.
     function contentWidth(column) {
         // Header and cell text sit 7 px from both edges, past the 25 px icon slot in Status and the title.
         let inset = column === 0 || column === titleColumn ? 32 : 14
-        let width = Math.max(40, fitMetrics.advanceWidth(desktop.model.headerName(column) + " ▲") + inset)
+        let known = knownWidths()
+        let width = Math.max(40, textWidth(known, "fit", fitMetrics, desktop.model.headerName(column) + " ▲") + inset)
         for (let text of desktop.model.columnTexts(column)) {
             let needed
             if (column === 9) {
                 let badges = text ? text.split(", ") : []
                 needed = 14 + Math.max(0, badges.length - 1) * 4
-                for (let badge of badges) needed += badgeMetrics.advanceWidth(badge) + 30
+                for (let badge of badges) needed += textWidth(known, "badge", badgeMetrics, badge) + 30
             } else if (column === 4 || column === 5) {
-                needed = chipMetrics.advanceWidth(text) + 26
+                needed = textWidth(known, "chip", chipMetrics, text) + 26
             } else {
-                needed = cellMetrics.advanceWidth(text) + (column === titleColumn ? 52 : inset)
+                needed = textWidth(known, "cell", cellMetrics, text) + (column === titleColumn ? 52 : inset)
             }
             width = Math.max(width, needed)
         }
         return Math.ceil(width)
     }
-    function measureColumns() {
-        measuredWidths = allColumns.map(c => contentWidth(c))
+    // Only shown columns: one hidden or unavailable stays at 0 until it appears, then it is measured.
+    function measureColumns(missing) {
+        measuredWidths = allColumns.map(c => !columnVisible(c) ? 0 : missing && measuredWidths[c] ? measuredWidths[c] : contentWidth(c))
         table.forceLayout()
     }
+    onHiddenColumnsChanged: measureColumns(true)
     function fitColumn(column) {
         if (!columnVisible(column)) return
         table.setColumnWidth(columnOrder.indexOf(column), measuredWidths[column])
@@ -2967,6 +2986,7 @@ ApplicationWindow {
                     Connections {
                         target: desktop.model
                         function onColumnContentsChanged() { Qt.callLater(root.measureColumns) }
+                        function onRowsChanged() { root.textWidths = null }
                         function onModelReset() {
                             // Qt 6.11: moving a column also freezes a row mapping sized to the rows of that
                             // moment, and the next larger view aborted the app in getRowHeight. Rows are
@@ -3077,7 +3097,7 @@ ApplicationWindow {
                             Rectangle { visible: cell.column === root.lastVisibleColumn; anchors.right: parent.right; width: 1; height: parent.height; color: parent.edge }
                         }
                         // In a playlist, a folder before the name says the track is on this computer.
-                        readonly property bool found: cell.titleCell && cell.local && !desktop.view.local
+                        readonly property bool found: cell.titleCell && cell.local && !table.localView
                         // A YouTube API video carries the YouTube mark before its title, as YouTube published it.
                         required property bool youtubeApi
                         readonly property bool fromYouTube: cell.titleCell && cell.youtubeApi
@@ -3170,7 +3190,7 @@ ApplicationWindow {
                                     anchors.verticalCenter: parent ? parent.verticalCenter : undefined
                                     color: cell.chosen ? root.panel : root.alternate
                                     StoreMark { x: 3; anchors.verticalCenter: parent.verticalCenter; category: parent.modelData.category || ""; scale: root.compactRows ? .875 : 1 }
-                                    Label { id: badge; x: 23; anchors.verticalCenter: parent.verticalCenter; text: parent.modelData.name; font.pixelSize: root.fontCaption; color: root.storeColor(parent.modelData.category) }
+                                    Label { id: badge; x: 23; anchors.verticalCenter: parent.verticalCenter; text: parent.modelData.name; textFormat: Text.PlainText; font.pixelSize: root.fontCaption; color: root.storeColor(parent.modelData.category) }
                                 }
                             }
                         }
@@ -3242,7 +3262,7 @@ ApplicationWindow {
                         }
                         // In folder views the artist and the file's name are edited in place;
                         // a new name renames the file on disk.
-                        readonly property bool editable: !!desktop.view.local && (cell.column === 1 || cell.column === root.titleColumn)
+                        readonly property bool editable: table.localView && (cell.column === 1 || cell.column === root.titleColumn)
                         Loader {
                             active: cell.editable && table.editKey === cell.trackKey && table.editColumn === cell.column
                             anchors.fill: parent; anchors.margins: 2; z: 2
@@ -3802,10 +3822,12 @@ ApplicationWindow {
             }
         }
     }
-    FontMetrics { id: fitMetrics; font: root.font; onFontChanged: Qt.callLater(root.measureColumns) }
-    FontMetrics { id: cellMetrics; font.features: root.tabular }
-    FontMetrics { id: badgeMetrics; font.pixelSize: root.fontCaption }
-    FontMetrics { id: chipMetrics; font.pixelSize: root.fontCaption; font.bold: true; font.features: root.tabular }
+    // A new font forgets the widths measured with the old one and measures the columns again.
+    component ColumnMetrics: FontMetrics { onFontChanged: { root.textWidths = null; Qt.callLater(root.measureColumns) } }
+    ColumnMetrics { id: fitMetrics; font: root.font }
+    ColumnMetrics { id: cellMetrics; font.features: root.tabular }
+    ColumnMetrics { id: badgeMetrics; font.pixelSize: root.fontCaption }
+    ColumnMetrics { id: chipMetrics; font.pixelSize: root.fontCaption; font.bold: true; font.features: root.tabular }
     AppMenu {
         id: columnMenu
         property int column: 0
@@ -4108,7 +4130,8 @@ ApplicationWindow {
                             storeList.step(event.key === Qt.Key_Home ? -storeList.count : storeList.count); event.accepted = true
                         }
                     }
-                    TapHandler { onTapped: storeList.currentIndex = storeRow.index }
+                    // A click makes the row current the way Up and Down do, so the keyboard leaves the old row's buttons first.
+                    TapHandler { onTapped: storeList.step(storeRow.index - storeList.currentIndex) }
                     // A row's buttons are in the Tab order only while it is the current row.
                     ColumnLayout {
                         id: rowColumn

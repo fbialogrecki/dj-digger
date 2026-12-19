@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-18 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->5120<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->5142<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -53,68 +53,68 @@ text is never promoted into the map.
 | 2 | Product purpose and execution modes | 161–224 |
 | 2.1 | ↳ Problem and product boundary | 163–189 |
 | 2.2 | ↳ Execution modes | 190–224 |
-| 3 | User-visible capabilities | 225–2074 |
+| 3 | User-visible capabilities | 225–2079 |
 | 3.1 | ↳ Track collection | 227–259 |
 | 3.2 | ↳ Link classification and exports | 260–280 |
-| 3.3 | ↳ Track statuses | 281–315 |
-| 3.4 | ↳ Audio preview | 316–559 |
-| 3.5 | ↳ Downloads and local-file matching | 560–739 |
-| 3.6 | ↳ Store purchase assistance | 740–919 |
-| 3.7 | ↳ Local library, analysis and audio export | 920–1265 |
-| 3.8 | ↳ Qt Quick desktop | 1266–2074 |
-| 4 | System context and data flow | 2075–2127 |
-| 4.1 | ↳ Context diagram | 2077–2104 |
-| 4.2 | ↳ Collection-to-library flow | 2105–2127 |
-| 5 | Repository layout and component ownership | 2128–2234 |
-| 5.1 | ↳ Entry, orchestration, and models | 2130–2145 |
-| 5.2 | ↳ Network and external-system adapters | 2146–2185 |
-| 5.3 | ↳ Persistence, local media, and UI | 2186–2234 |
-| 6 | Runtime architecture and environments | 2235–2482 |
-| 6.1 | ↳ Runtime and dependencies | 2237–2265 |
-| 6.2 | ↳ Concurrency and lifecycle | 2266–2429 |
-| 6.3 | ↳ Local paths and environment variables | 2430–2482 |
-| 7 | Data model and persistence | 2483–2718 |
-| 7.1 | ↳ Domain objects and identity | 2485–2522 |
-| 7.2 | ↳ SQLite schema and invariants | 2523–2614 |
-| 7.3 | ↳ Crate persistence and deletion | 2615–2647 |
-| 7.4 | ↳ Configuration and credential stores | 2648–2718 |
-| 8 | Public interfaces and contracts | 2719–2887 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2721–2786 |
-| 8.2 | ↳ JSON and CSV summary input | 2787–2872 |
-| 8.3 | ↳ URL-opening contract | 2873–2887 |
-| 9 | Authentication and authorization | 2888–2981 |
-| 9.1 | ↳ SoundCloud authentication | 2890–2933 |
-| 9.2 | ↳ Gate action consent | 2934–2964 |
-| 9.3 | ↳ YouTube desktop authorization | 2965–2981 |
-| 10 | External integrations | 2982–4166 |
-| 10.1 | ↳ SoundCloud API and media | 2984–3107 |
-| 10.2 | ↳ Link hubs and download gates | 3108–3344 |
-| 10.2 · block | ↳ ↳ Hypeddit | 3122–3250 |
-| 10.2 · block | ↳ ↳ ToneDen | 3252–3316 |
-| 10.2 · block | ↳ ↳ Other resolvers | 3318–3327 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 3329–3344 |
-| 10.3 | ↳ Browsers and clipboard | 3345–4015 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 4016–4121 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 4122–4166 |
-| 11 | Security requirements and threat model | 4167–4461 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4169–4187 |
-| 11.2 | ↳ Secret and personal-data handling | 4188–4206 |
-| 11.3 | ↳ File and mutation safety | 4207–4248 |
-| 11.4 | ↳ Browser-extension trust boundary | 4249–4461 |
-| 12 | Privacy, lifecycle, and retention | 4462–4617 |
-| 12.1 | ↳ Data stored locally | 4464–4523 |
-| 12.2 | ↳ Data sent to third parties | 4524–4586 |
-| 12.3 | ↳ User-controlled deletion | 4587–4617 |
-| 13 | Failure behavior and current limitations | 4618–4812 |
-| 13.1 | ↳ Error isolation and reporting | 4620–4647 |
-| 13.2 | ↳ Confirmed limitations | 4648–4812 |
-| 14 | Verification, CI, and release | 4813–5069 |
-| 14.1 | ↳ Offline and live test suites | 4815–4909 |
-| 14.2 | ↳ Continuous integration and publishing | 4910–5052 |
-| 14.3 | ↳ Specification-map verification | 5053–5069 |
-| 15 | References | 5070–5120 |
-| 15.1 | ↳ Primary implementation evidence | 5072–5102 |
-| 15.2 | ↳ User and historical documentation | 5103–5120 |
+| 3.3 | ↳ Track statuses | 281–318 |
+| 3.4 | ↳ Audio preview | 319–562 |
+| 3.5 | ↳ Downloads and local-file matching | 563–742 |
+| 3.6 | ↳ Store purchase assistance | 743–922 |
+| 3.7 | ↳ Local library, analysis and audio export | 923–1268 |
+| 3.8 | ↳ Qt Quick desktop | 1269–2079 |
+| 4 | System context and data flow | 2080–2132 |
+| 4.1 | ↳ Context diagram | 2082–2109 |
+| 4.2 | ↳ Collection-to-library flow | 2110–2132 |
+| 5 | Repository layout and component ownership | 2133–2239 |
+| 5.1 | ↳ Entry, orchestration, and models | 2135–2150 |
+| 5.2 | ↳ Network and external-system adapters | 2151–2190 |
+| 5.3 | ↳ Persistence, local media, and UI | 2191–2239 |
+| 6 | Runtime architecture and environments | 2240–2487 |
+| 6.1 | ↳ Runtime and dependencies | 2242–2270 |
+| 6.2 | ↳ Concurrency and lifecycle | 2271–2434 |
+| 6.3 | ↳ Local paths and environment variables | 2435–2487 |
+| 7 | Data model and persistence | 2488–2725 |
+| 7.1 | ↳ Domain objects and identity | 2490–2527 |
+| 7.2 | ↳ SQLite schema and invariants | 2528–2621 |
+| 7.3 | ↳ Crate persistence and deletion | 2622–2654 |
+| 7.4 | ↳ Configuration and credential stores | 2655–2725 |
+| 8 | Public interfaces and contracts | 2726–2894 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2728–2793 |
+| 8.2 | ↳ JSON and CSV summary input | 2794–2879 |
+| 8.3 | ↳ URL-opening contract | 2880–2894 |
+| 9 | Authentication and authorization | 2895–2988 |
+| 9.1 | ↳ SoundCloud authentication | 2897–2940 |
+| 9.2 | ↳ Gate action consent | 2941–2971 |
+| 9.3 | ↳ YouTube desktop authorization | 2972–2988 |
+| 10 | External integrations | 2989–4178 |
+| 10.1 | ↳ SoundCloud API and media | 2991–3114 |
+| 10.2 | ↳ Link hubs and download gates | 3115–3354 |
+| 10.2 · block | ↳ ↳ Hypeddit | 3129–3260 |
+| 10.2 · block | ↳ ↳ ToneDen | 3262–3326 |
+| 10.2 · block | ↳ ↳ Other resolvers | 3328–3337 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 3339–3354 |
+| 10.3 | ↳ Browsers and clipboard | 3355–4025 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 4026–4131 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 4132–4178 |
+| 11 | Security requirements and threat model | 4179–4473 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4181–4199 |
+| 11.2 | ↳ Secret and personal-data handling | 4200–4218 |
+| 11.3 | ↳ File and mutation safety | 4219–4260 |
+| 11.4 | ↳ Browser-extension trust boundary | 4261–4473 |
+| 12 | Privacy, lifecycle, and retention | 4474–4629 |
+| 12.1 | ↳ Data stored locally | 4476–4535 |
+| 12.2 | ↳ Data sent to third parties | 4536–4598 |
+| 12.3 | ↳ User-controlled deletion | 4599–4629 |
+| 13 | Failure behavior and current limitations | 4630–4834 |
+| 13.1 | ↳ Error isolation and reporting | 4632–4669 |
+| 13.2 | ↳ Confirmed limitations | 4670–4834 |
+| 14 | Verification, CI, and release | 4835–5091 |
+| 14.1 | ↳ Offline and live test suites | 4837–4931 |
+| 14.2 | ↳ Continuous integration and publishing | 4932–5074 |
+| 14.3 | ↳ Specification-map verification | 5075–5091 |
+| 15 | References | 5092–5142 |
+| 15.1 | ↳ Primary implementation evidence | 5094–5124 |
+| 15.2 | ↳ User and historical documentation | 5125–5142 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -290,8 +290,11 @@ removes its skip and reveals the underlying status and file. Marking it got
 clears that skip and sets global ownership. Folder skips use the empty scope.
 Automatic played and opened promotions check the supplied scope.
 Scoped decisions return undo records containing the prior status, file path,
-manual provenance and skip. Undo checks the committed values, and undoing a
-skip alone preserves later global changes. Pending undo records for a legacy
+manual provenance and skip. For indexed paths they also retain the media ID
+on each side of the change. Undo resolves these IDs to the latest indexed paths
+before comparing and restoring values, even when the disk is offline. It skips a
+file change if either recorded ID no longer exists. Unindexed links retain their
+path. Undoing a skip alone preserves later global changes. Pending undo records for a legacy
 playlist follow its first resolved provider ID, even if its URL is reused after
 deletion. Deleting a legacy URL without resolving its identity invalidates
 those records. The database owner checks the original playlist generation for
@@ -1522,7 +1525,7 @@ folders with only files or hidden subfolders remain selectable leaves.
 Selecting a folder opens its tracks in the paged table, and the page range appears only for folders above one page. Root and tree rows highlight only the folder whose tracks are loaded (paths compared after normalization), so opening a playlist clears the folder highlight. It provides
 search, multi-select store filtering with per-store counts derived from the loaded view,
 status, BPM, key and genre filtering, stable-key selection, numeric sorting with a header
-arrow (a click sorts ascending, a second descending, a third returns to source order; ties fall back to artist, then title, ascending; the sort persists across restarts), resizable columns, keyboard navigation and native clipboard copying. Each column fits the pixel width of its translated header and the widest displayed value across the filtered rows, including offscreen rows, badges and space for icons. Track name takes the width the other columns leave, down to 240 px (or its own width when narrower), and elides beyond it, so Stores, Time and Label stay in view; only when the other columns alone need more than that does the table scroll horizontally. Headers sit exactly over their cells' text, past the icon slot in Status and the title, and numeric columns (BPM, Year, Time, #) align right. Dragging a divider overrides the automatic width for that field across moves and restarts. Reset column widths restores automatic sizing. Older saved arrays mixed calculated sizes with unloaded columns, so they return to automatic sizing on upgrade. Double-clicking a divider fits the column to its widest visible value or header; the divider strip does not sort. Right-clicking a header opens a column menu with Fit column to contents, Fit all columns, Reset column widths, Reset column order and a checkable entry per column; the title column cannot be hidden and BPM/key stay unavailable outside local views. Two more columns, Format (the file's extension plus its bitrate once probed, e.g. `MP3 320 kbps`) and Comment (the file's comment tag on one line), exist for local views only and are hidden by default, also for settings saved before they existed; date added, last played, rating and energy are not shown because no per-track value for them is stored. Dragging a header previews its position by moving and shading the entire column. Release commits the order and Escape restores the previous position. Delegates, widths and sorting keep their logical column, and the visual order is restored at startup. Rows are never reordered: every model reset drops the row mapping that Qt 6.11 freezes when a column moves, which otherwise aborted the app when a larger view loaded, while the column order stays.
+arrow (a click sorts ascending, a second descending, a third returns to source order; ties fall back to artist, then title, ascending; the sort persists across restarts), resizable columns, keyboard navigation and native clipboard copying. Each column fits the pixel width of its translated header and the widest displayed value across the filtered rows, including offscreen rows, badges and space for icons. Filters, sorting and a new language reuse the text widths already measured for the current rows, and any change to the rows (a new view, an update or a patch) drops them in the same call, before the window paints or runs queued work. Track name takes the width the other columns leave, down to 240 px (or its own width when narrower), and elides beyond it, so Stores, Time and Label stay in view; only when the other columns alone need more than that does the table scroll horizontally. Headers sit exactly over their cells' text, past the icon slot in Status and the title, and numeric columns (BPM, Year, Time, #) align right. Dragging a divider overrides the automatic width for that field across moves and restarts. Reset column widths restores automatic sizing. Older saved arrays mixed calculated sizes with unloaded columns, so they return to automatic sizing on upgrade. Double-clicking a divider fits the column to its widest visible value or header; the divider strip does not sort. Right-clicking a header opens a column menu with Fit column to contents, Fit all columns, Reset column widths, Reset column order and a checkable entry per column; the title column cannot be hidden and BPM/key stay unavailable outside local views. Two more columns, Format (the file's extension plus its bitrate once probed, e.g. `MP3 320 kbps`) and Comment (the file's comment tag on one line), exist for local views only and are hidden by default, also for settings saved before they existed; date added, last played, rating and energy are not shown because no per-track value for them is stored. Dragging a header previews its position by moving and shading the entire column. Release commits the order and Escape restores the previous position. Delegates, widths and sorting keep their logical column, and the visual order is restored at startup. Rows are never reordered: every model reset drops the row mapping that Qt 6.11 freezes when a column moves, which otherwise aborted the app when a larger view loaded, while the column order stays.
 Mark, undo and first playback send the changed track keys to the model. All occurrences
 share the status, including filtered rows, and unrelated download progress is preserved.
 Status cells read `New`, `Played`, `Opened`, `Owned` and `Skipped`, the decided ones after a 12 px icon in the same colour (play,
@@ -1993,7 +1996,9 @@ choose; Not this track rejects a found match; Forget result removes a saved one;
 Find in <store> opens that store's own search for unchecked, not found and rejected
 rows; Search again runs Find in stores for that track. A decided row reads Saved or
 Forgotten and keeps only Search again. Up and Down (Page, Home and End) move between
-rows and Tab goes through the current row's buttons only. All metadata is plain
+rows and Tab goes through the current row's buttons only. A click on a row makes it
+current in the same way, so its first button takes the keyboard and the previous
+row's buttons leave the Tab order. All metadata is plain
 text, nothing in the dialog adds to a cart, and its note says Add to store carts
 checks the product, price and cart again. Covers are asked for by result token and
 candidate index (`store_cover`) only while the review is open and their row exists,
@@ -2551,7 +2556,9 @@ file assignment batches can carry revisions to reject obsolete results.
 Schema 2 additionally contains `media_files`, `media_analysis`, ordered
 `local_playlist_items`, `playlist_aliases`, `media_operations`, and `media_roots`.
 Local playlist JSON keeps user edits while memberships refer to centrally stored
-file records; `media_analysis.manual_json` holds the values set by hand (`bpm`, `key`,
+file records. `Database.media_many(identity_only=True)` retrieves just IDs and
+paths in batches of up to 500 without loading metadata or analysis.
+`media_analysis.manual_json` holds the values set by hand (`bpm`, `key`,
 `artist`), and changing one keeps the others; `LibraryService.load` hydrates metadata and analysis on demand.
 Export copies have separate file IDs and a parent-file reference. Replacement
 preserves file identity and manual values. Confirmed same-inode renames on the
@@ -3127,8 +3134,11 @@ flow. When the email slide also asks for a first name (`#email_name`), the email
 chosen and the profile has a real name (not the placeholder), the email and name are first posted to
 `/verifyEmailAddress` with the page's numeric `fan_gate_id`, `adcode` and `hypesource`, as
 the page's own script does, after the telemetry ping and before the unlock, under the same
-consent and profile-change guards; a reply other than `status` `T` is rejected and the unlock
-is not sent, and a page whose email attempts are over (`#captchalog` `data-attempts` `over`,
+consent and profile-change guards. An explicit CAPTCHA challenge takes precedence.
+Otherwise only `status` equal to `T` allows the unlock. `F` means refusal.
+Any other HTTP 200 reply to the email check yields `GateEffectUnknown` without
+an automatic retry or browser handoff in either download mode.
+A page whose email attempts are over (`#captchalog` `data-attempts` `over`,
 which needs reCAPTCHA) is typed CAPTCHA before any post. Without a real name nothing extra is
 sent, so the refused unlock reaches the browser pass. When the page offers alternatives (`steps_select`), the cheapest of each
 group is chosen: a direct download over a click-through step, a click-through
@@ -4149,7 +4159,9 @@ The worker retains access and playlist metadata only in memory until token
 expiry (at most one hour), logout or session replacement. Logout clears
 local session data even if the single Google revocation attempt fails.
 Consumers discard display copies on disconnection and call `forget` on
-playlist deletion. SQLite saves the normalized user reference, mode,
+playlist deletion. The desktop's remembered column text widths are display
+copies that last only until the table's rows change, so the view that drops
+the session's rows also drops their measured titles. SQLite saves the normalized user reference, mode,
 timestamps and user decisions, including manual names and removals. API
 membership, titles and links are excluded. The local decision key is
 `youtube:api:` plus the SHA-256 digest of the video ID. Local playlist
@@ -4627,6 +4639,16 @@ results leave the cached copy usable. Startup refresh diagnostics record the fai
 status at debug level, with no playlist URLs, credentials or exception tracebacks.
 Link-hub failures are warnings and do not sink a crate. Invalid summary structure
 fails loudly before any URL is opened.
+
+FFmpeg, ffprobe and the spawned analyzer fail with fixed `MediaError` catalog sentences
+in `media.py`. A missing tool gives “This action needs FFmpeg. Install FFmpeg and try
+again.” for either binary. A non-zero exit gives “Decoder failed”, and a decoder that
+closes its output without exiting within 5 s gives “Decoder stalled”. Their stderr
+goes directly to the null device, so it never reaches an exception or its chain, the log, the
+analysis report, a stored export result or the window. The analyzer's own messages
+still travel in its JSON result. These sentences reach the error banner, a playback
+event, an export result line or the waveform notice “The waveform is unavailable. {0}”
+and are translated there in all six catalogs.
 
 Gate failures remain typed so the desktop can distinguish a profile prompt,
 SoundCloud login, browser/manual completion, protocol failure, or terminal

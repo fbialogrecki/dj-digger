@@ -8,9 +8,13 @@ During import, tracks appear in playlist order. The playlist is saved when colle
 
 ### Quick add on SoundCloud
 
-After updating the extension, open SoundCloud in a new tab. Add a track to one of your playlists manually. Until you reload the page, **Add to playlist** on another track in that tab can reuse your last choice.
+After updating the extension, finish any work in progress, then refresh each open SoundCloud tab or replace it with a new one. Tabs left open from version 1.5.2 can still add a track without showing confirmation. **Check the playlist before trying again** if you see no confirmation.
 
-Choose **Change** in the top-right notice to reopen that track’s panel. Closing it without choosing leaves the playlists unchanged. If you choose another playlist right away, the extension waits for SoundCloud to confirm the new addition before undoing its own quick add. **Already in** means the track stays on the original playlist too. If the extension cannot identify the track, find that track and use **Add to playlist** to choose manually.
+In each tab, add the first track to one of your playlists manually. Until you reload the page, **Add to playlist** on another track in that tab can reuse your last choice.
+
+To move a newly added track, click **Change** in the top-right notice before clicking anywhere else. Choose another playlist. The extension waits for SoundCloud to confirm the new addition before undoing its quick add. Closing the panel without choosing changes nothing.
+
+If you saw **Already in** or clicked elsewhere before **Change**, the panel works as usual. Adding to another playlist keeps the original entry. If **Change** is unavailable, use **Add to playlist** on the track itself.
 
 ### Other playlist sources
 
@@ -49,7 +53,7 @@ On Linux with QtDBus, an MPRIS-aware desktop can route media controls to a playi
 
 Press `G` on a playlist track. If the track has no file, select **Choose file…** or **Mark without file**. For several tracks, **Choose folder…** shows matches, ambiguous files and missing files before you commit. Confirming marks the whole selection owned, including unmatched tracks. Only unambiguous matches get new links. **Mark without files** skips the scan.
 
-Use `F` to choose or change one file. **Detach file…** (`Shift+F`) leaves the status and audio on disk intact. **Tracks → Undo status or file change** (`Ctrl+Z`) reverses the last manual change. Linked files work for playback, analysis, export and reveal in the file manager. Open the file in a folder view to edit BPM or key.
+Use `F` to choose or change one file. **Detach file…** (`Shift+F`) leaves the status and audio on disk intact. **Tracks → Undo status or file change** (`Ctrl+Z`) reverses the last manual change. If you rename an indexed file in the library after detaching or replacing it, Undo follows the original file even if another recording now has its old name. Linked files work for playback, analysis, export and reveal in the file manager. Open the file in a folder view to edit BPM or key.
 
 ### Browser playback
 
@@ -79,7 +83,7 @@ Hypeddit, GateRush and Droploud each have a supported download flow. ToneDen has
 
 If the desktop reports **Gates need you**, check each reason in the app’s language. Site names and messages from the page may stay in their original language. Open the waiting gates to handle a sign-in, provider approval or CAPTCHA, or skip them. See the [browser setup guide](installation.md#connect-your-browser).
 
-The batch results list failed downloads. **Before you retry**, check your download folder and the account you used for the gate. If the gate stopped responding after submission, it may already have completed the action. DJ Digger won’t repeat an unconfirmed submission automatically. If the file was saved but the library update failed, use `F` to link the saved file.
+The batch results list failed downloads. **Before you retry**, check your download folder and the account you used for the gate. If the gate stopped responding after submission, it may already have completed the action. DJ Digger won’t repeat an unconfirmed submission automatically. If Hypeddit returns an unclear email check result, DJ Digger also stops before opening the form in a browser. If the file was saved but the library update failed, use `F` to link the saved file.
 
 ### SoundCloud sign-in
 

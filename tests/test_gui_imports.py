@@ -2,6 +2,7 @@
 attribution and link summaries, with the real backend or the real window (offline)."""
 import json
 import os
+import queue
 import time
 from pathlib import Path
 
@@ -12,8 +13,14 @@ os.environ.setdefault('QT_QUICK_BACKEND', 'software')
 pytest.importorskip('PySide6')
 from PySide6.QtCore import QCoreApplication, QPointF, Qt, QUrl  # noqa: E402
 
+from dj_digger.services import youtube_auth  # noqa: E402
 from tests import test_gui  # noqa: E402
+from tests.test_backend_imports import dispatch  # noqa: E402
 from tests.test_gui import online_rows  # noqa: E402
+from tests.test_youtube import API  # noqa: E402
+from tests.test_youtube import MUSIC as API_MUSIC  # noqa: E402
+from tests.test_youtube import URL as API_URL  # noqa: E402
+from tests.test_youtube import VIDEO as API_VIDEO  # noqa: E402
 
 app, backend = test_gui.app, test_gui.backend  # shared fixtures
 
@@ -796,7 +803,7 @@ def test_csv_recovery_asks_for_one_explicit_choice(ui):
 
 def test_dropped_files_choose_their_import(ui, tmp_path):
     from PySide6.QtCore import QMimeData
-    from PySide6.QtGui import QDragEnterEvent, QDragMoveEvent, QDropEvent, QGuiApplication
+    from PySide6.QtGui import QGuiApplication
     csv, summary, other = tmp_path / 'set.csv', tmp_path / 'links.JSON', tmp_path / 'notes.txt'
     for path in (csv, summary, other):
         path.write_text('x')
@@ -822,9 +829,7 @@ def test_dropped_files_choose_their_import(ui, tmp_path):
     mime.setUrls([QUrl.fromLocalFile(str(csv))])
     table = ui.item('trackTable')
     point = table.mapToScene(QPointF(table.width() / 2, table.height() / 2)).toPoint()
-    for event in (QDragEnterEvent(point, Qt.CopyAction, mime, Qt.LeftButton, Qt.NoModifier),
-                  QDragMoveEvent(point, Qt.CopyAction, mime, Qt.LeftButton, Qt.NoModifier),
-                  QDropEvent(QPointF(point), Qt.CopyAction, mime, Qt.LeftButton, Qt.NoModifier)):
+    for event in test_gui.file_drop_events(point, mime):
         QGuiApplication.sendEvent(ui.window, event)
     assert ui.calls('import_csv') == [dict(path=str(csv))]
 
@@ -989,3 +994,159 @@ def test_long_translations_fit_the_smallest_window(ui, code):
     ui.bridge.receive('error', summary_error(PlaylistCsvError('encoding', 4)))
     shown = ui.qml('root.errorMessage')
     assert '4' in shown and 'Line' not in shown and 'UTF-8 text' not in shown, shown
+
+
+# --- Measured text widths last exactly as long as the rows they were measured for ---
+
+SESSION = ('Secret Mix', 'Secret Song', 'Artist – Topic', API_VIDEO, 'entry-0')
+
+
+def remembered(ui):
+    """Session texts the window's width measurements still hold."""
+    found = ui.qml('JSON.stringify(root.textWidths || {})')
+    return [text for text in SESSION if text in found]
+
+
+class Session:
+    """A synthetic YouTube session through the real worker into the real window. Each event reaches the window on
+    its own, and right after it, before the window runs anything queued or paints, the measurements may hold no
+    session text the table's rows no longer carry. No timer or frame takes part in that check."""
+
+    def __init__(self, backend, ui, monkeypatch):
+        self.worker, self.events = backend
+        self.ui, self.monkeypatch = ui, monkeypatch
+        monkeypatch.setattr(self.worker.services.collection, 'collect', lambda *a: pytest.fail('SoundCloud read'))
+        monkeypatch.setattr(youtube_auth, 'authorize', lambda *a, **kw: ('fake', 3600))
+        self.connect(API())
+
+    def connect(self, api):
+        self.api = api
+        self.monkeypatch.setattr(youtube_auth, 'request', api)
+        dispatch(self.worker, 'youtube_login')
+
+    def relay(self, done):
+        """Hands over events up to the one ``done`` accepts and whatever is already queued after it."""
+        finished = False
+        while True:
+            try:
+                kind, value = self.events.get_nowait() if finished else self.events.get(timeout=10)
+            except queue.Empty:
+                break
+            assert kind != 'error', value
+            self.ui.bridge.receive(kind, value)
+            rows = repr(self.ui.bridge.table.rows)
+            assert not [text for text in remembered(self.ui) if text not in rows], kind
+            if kind == 'question':
+                self.worker.answer(value['id'], {})
+            finished = finished or done(kind, value)
+        self.ui.settle()
+        assert not [text for text in remembered(self.ui) if text not in repr(self.ui.bridge.table.rows)]
+
+    def open(self, route):
+        dispatch(self.worker, 'import_youtube', url=route)
+        self.relay(lambda kind, value: kind == 'providerImport')
+        assert 'Secret Song' in repr(self.ui.bridge.table.visible)
+        assert 'Secret Song' in remembered(self.ui), 'the widths were measured while connected'
+
+    def end(self, ending):
+        if ending == 'expired':
+            self.api.failure = 'expired'
+            dispatch(self.worker, 'refresh', source=API_URL)
+        else:
+            if ending == 'revoke':
+                self.api.failure = 'network'
+            dispatch(self.worker, 'youtube_logout')
+        disconnected = False
+
+        def done(kind, value):
+            nonlocal disconnected
+            disconnected = disconnected or kind == 'youtubeState' and not value['connected']
+            return disconnected and kind == 'sidebar'
+        self.relay(done)
+        assert not self.worker.youtube.connected
+
+
+@pytest.fixture
+def session(backend, ui, monkeypatch):
+    return Session(backend, ui, monkeypatch)
+
+
+@pytest.mark.parametrize('route', [API_URL, API_MUSIC])
+@pytest.mark.parametrize('ending', ['logout', 'expired', 'revoke'])
+@pytest.mark.parametrize('filtered', [False, True], ids=['shown', 'filtered'])
+def test_disconnection_leaves_no_session_text_in_the_measurements(session, route, ending, filtered):
+    session.open(route)
+    if filtered:
+        # Rows a filter hides at the moment of disconnection were measured before it and count as well.
+        session.ui.bridge.table.filter('no such text', {})
+        session.ui.settle()
+        assert not session.ui.bridge.table.visible and 'Secret Song' in remembered(session.ui)
+    session.end(ending)
+    assert not remembered(session.ui)
+
+
+def test_a_local_playlist_keeps_its_rows_and_drops_their_session_text_with_the_session(session):
+    session.open(API_URL)
+    worker = session.worker
+    local = 'local-playlist:mixed'
+    worker.services.state.db.save_local_playlist(local, 'User', [worker.rows[0].track])
+    dispatch(worker, 'load', source=local)
+    session.relay(lambda kind, value: kind == 'view' and value['source'] == local and value['rows'])
+    assert 'Secret Song' in remembered(session.ui)
+    session.end('logout')
+    assert session.ui.bridge.table.visible and session.ui.bridge._view['source'] == local
+    assert not remembered(session.ui)
+
+
+def test_deleting_the_open_playlist_forgets_its_text_while_the_session_lasts(session):
+    session.open(API_URL)
+    session.worker.submit('delete_playlist', {'source': API_URL})
+    session.relay(lambda kind, value: kind == 'view' and not value['rows'])
+    assert session.worker.youtube.connected and not session.ui.bridge.table.rows
+    assert not remembered(session.ui)
+
+
+class Other(API):
+    """A second account whose playlist names its tracks differently."""
+
+    def __call__(self, route, params, token=None):
+        found = json.dumps(super().__call__(route, params, token), ensure_ascii=False)
+        return json.loads(found.replace('Secret', 'Second').replace('Artist', 'Singer'))
+
+
+def test_the_next_session_finds_nothing_of_the_one_before(session):
+    session.open(API_URL)
+    session.end('logout')
+    session.connect(Other())
+    dispatch(session.worker, 'refresh', source=API_URL)
+    session.relay(lambda kind, value: kind == 'view' and value['rows'])
+    session.ui.settle()
+    found = session.ui.qml('JSON.stringify(root.textWidths || {})')
+    assert 'Second Song' in found and 'Singer – Topic' in found
+    assert not [text for text in ('Secret Mix', 'Secret Song', 'Artist – Topic') if text in found]
+
+
+def test_every_row_change_drops_the_widths_in_the_same_call(ui):
+    """A patch, an update and a new view each replace the remembered widths at once, also two in a row."""
+    youtube_view(ui)
+    widths = lambda: ui.qml('JSON.stringify(root.textWidths || {})')  # noqa: E731
+    key = 'youtube:api:' + 'a' * 64
+    assert MARKER in widths()
+    ui.bridge.receive('rowPatch', dict(generation=3, patches={key: {'title': 'Patched'}}))
+    assert MARKER not in widths()
+    # A patch measures nothing anew, as before widths were remembered, and the next filter measures the patched title.
+    ui.bridge.table.filter('', {})
+    ui.settle()
+    assert 'Patched' in widths() and MARKER not in widths()
+    rows = [dict(row, title='Updated') if row['key'] == key else row for row in ui.bridge.table.rows]
+    ui.bridge.receive('rows', dict(generation=3, rows=rows))
+    assert 'Patched' not in widths()
+    ui.settle()
+    assert 'Updated' in widths()
+    # Two changes in a row before the window runs anything leave nothing measured for either earlier list.
+    ui.bridge.receive('rowPatch', dict(generation=3, patches={key: {'title': 'Again'}}))
+    ui.bridge.receive('view', dict(generation=4, title='Playlist', source=URL, provider='youtube', youtubeApi=True,
+                                   csv=False, refreshable=True, local=False, rows=[]))
+    assert not [text for text in ('Updated', 'Again', MARKER) if text in widths()]
+    ui.settle()
+    assert not [text for text in ('Updated', 'Again', MARKER) if text in widths()]
