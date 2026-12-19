@@ -1629,14 +1629,16 @@ def test_external_move_to_another_indexed_path_is_a_single_folder_error(tmp_path
     assert remaining.read_bytes() == b'unrelated'
 
 
-@pytest.mark.parametrize('fault', ['media_files', 'track_local_files', 'commit', 'reuse', 'reuse_live', 'reuse_offline'])
+@pytest.mark.parametrize('fault', [
+    'media_files', 'track_local_files', 'commit', 'reuse', 'reuse_live', 'reuse_offline', 'reuse_second', 'links',
+])
 def test_rename_database_failure_preserves_the_file_and_manual_assignment(tmp_path, fault):
     from contextlib import closing
 
     from dj_digger.models import GOT, NEW, SKIP
     from dj_digger.state import TrackState
 
-    late = fault in ('commit', 'reuse', 'reuse_live', 'reuse_offline')
+    late = fault not in ('media_files', 'track_local_files')
     # In the current session encounter the substitute before seeing the moved file.
     old = tmp_path / ('first.wav' if fault == 'reuse_live' else 'old.wav')
     new = tmp_path / 'new.wav'
@@ -1668,9 +1670,11 @@ def test_rename_database_failure_preserves_the_file_and_manual_assignment(tmp_pa
             conn.execute('DROP TABLE deferred')
     assert db.media(track.local_id)['path'] == str(old)
     if late:
+        from dj_digger.services.local_library import media_tracks
         from dj_digger.state import FileMatch
         assert not db.all_track_local_files()
-        from dj_digger.services.local_library import media_tracks
+        if fault == 'reuse':
+            assert media_track(db, db.media(track.local_id)).local_path is None
         assert state.observe_file('42').path is None
         assert media_tracks(db, [track.local_id])[track.local_id].local_path is None
         matches = [FileMatch('42', str(old), True, False, before.revision),
@@ -1687,7 +1691,24 @@ def test_rename_database_failure_preserves_the_file_and_manual_assignment(tmp_pa
             old.write_bytes(b'unrelated')
         if fault == 'reuse_offline':
             new.rename(tmp_path / 'offline')
-        if fault != 'reuse_live':
+        if fault == 'reuse_second':
+            with closing(Database(db.path)) as second:
+                assert second.all_track_local_files()['42'] == str(new)
+            assert library.register(old).local_id != track.local_id
+            assert state.local_file('42') == str(new)
+            assert state.observe_file('42').revision > before.revision
+        elif fault == 'links':
+            from dj_digger.media import MediaError
+            alias = tmp_path / 'alias.wav'
+            alias.hardlink_to(new)
+            for path in (new, alias):
+                with pytest.raises(MediaError):
+                    library.register(path)
+                assert not db.media_many([str(path)], by_path=True)
+                assert state.local_file('42') is None
+            assert new.read_bytes() == alias.read_bytes() == b'original'
+            alias.unlink()
+        elif fault != 'reuse_live':
             db.close()
             state = TrackState(tmp_path / 'state.db')
             library = LocalLibrary(state.db, state=state)

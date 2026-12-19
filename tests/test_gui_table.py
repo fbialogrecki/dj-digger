@@ -152,6 +152,8 @@ def test_played_status_and_local_format_and_comment(app):
     assert model.headerName(COLUMNS.index('comment')) == 'Comment'
 
     class Db:
+        pending_renames = {}
+
         def media_values(self, media_id):
             return {}
     metadata = {'bit_rate': 320000, 'duration': 60, 'tags': {'comment': 'Peak\ntime  edit'}}

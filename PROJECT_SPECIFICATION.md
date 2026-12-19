@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-19 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->5157<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->5165<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -53,68 +53,68 @@ text is never promoted into the map.
 | 2 | Product purpose and execution modes | 161–224 |
 | 2.1 | ↳ Problem and product boundary | 163–189 |
 | 2.2 | ↳ Execution modes | 190–224 |
-| 3 | User-visible capabilities | 225–2081 |
+| 3 | User-visible capabilities | 225–2087 |
 | 3.1 | ↳ Track collection | 227–259 |
 | 3.2 | ↳ Link classification and exports | 260–280 |
 | 3.3 | ↳ Track statuses | 281–318 |
 | 3.4 | ↳ Audio preview | 319–562 |
 | 3.5 | ↳ Downloads and local-file matching | 563–742 |
 | 3.6 | ↳ Store purchase assistance | 743–922 |
-| 3.7 | ↳ Local library, analysis and audio export | 923–1270 |
-| 3.8 | ↳ Qt Quick desktop | 1271–2081 |
-| 4 | System context and data flow | 2082–2134 |
-| 4.1 | ↳ Context diagram | 2084–2111 |
-| 4.2 | ↳ Collection-to-library flow | 2112–2134 |
-| 5 | Repository layout and component ownership | 2135–2241 |
-| 5.1 | ↳ Entry, orchestration, and models | 2137–2152 |
-| 5.2 | ↳ Network and external-system adapters | 2153–2192 |
-| 5.3 | ↳ Persistence, local media, and UI | 2193–2241 |
-| 6 | Runtime architecture and environments | 2242–2489 |
-| 6.1 | ↳ Runtime and dependencies | 2244–2272 |
-| 6.2 | ↳ Concurrency and lifecycle | 2273–2436 |
-| 6.3 | ↳ Local paths and environment variables | 2437–2489 |
-| 7 | Data model and persistence | 2490–2738 |
-| 7.1 | ↳ Domain objects and identity | 2492–2529 |
-| 7.2 | ↳ SQLite schema and invariants | 2530–2634 |
-| 7.3 | ↳ Crate persistence and deletion | 2635–2667 |
-| 7.4 | ↳ Configuration and credential stores | 2668–2738 |
-| 8 | Public interfaces and contracts | 2739–2907 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2741–2806 |
-| 8.2 | ↳ JSON and CSV summary input | 2807–2892 |
-| 8.3 | ↳ URL-opening contract | 2893–2907 |
-| 9 | Authentication and authorization | 2908–3001 |
-| 9.1 | ↳ SoundCloud authentication | 2910–2953 |
-| 9.2 | ↳ Gate action consent | 2954–2984 |
-| 9.3 | ↳ YouTube desktop authorization | 2985–3001 |
-| 10 | External integrations | 3002–4191 |
-| 10.1 | ↳ SoundCloud API and media | 3004–3127 |
-| 10.2 | ↳ Link hubs and download gates | 3128–3367 |
-| 10.2 · block | ↳ ↳ Hypeddit | 3142–3273 |
-| 10.2 · block | ↳ ↳ ToneDen | 3275–3339 |
-| 10.2 · block | ↳ ↳ Other resolvers | 3341–3350 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 3352–3367 |
-| 10.3 | ↳ Browsers and clipboard | 3368–4038 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 4039–4144 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 4145–4191 |
-| 11 | Security requirements and threat model | 4192–4488 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4194–4212 |
-| 11.2 | ↳ Secret and personal-data handling | 4213–4231 |
-| 11.3 | ↳ File and mutation safety | 4232–4275 |
-| 11.4 | ↳ Browser-extension trust boundary | 4276–4488 |
-| 12 | Privacy, lifecycle, and retention | 4489–4644 |
-| 12.1 | ↳ Data stored locally | 4491–4550 |
-| 12.2 | ↳ Data sent to third parties | 4551–4613 |
-| 12.3 | ↳ User-controlled deletion | 4614–4644 |
-| 13 | Failure behavior and current limitations | 4645–4849 |
-| 13.1 | ↳ Error isolation and reporting | 4647–4684 |
-| 13.2 | ↳ Confirmed limitations | 4685–4849 |
-| 14 | Verification, CI, and release | 4850–5106 |
-| 14.1 | ↳ Offline and live test suites | 4852–4946 |
-| 14.2 | ↳ Continuous integration and publishing | 4947–5089 |
-| 14.3 | ↳ Specification-map verification | 5090–5106 |
-| 15 | References | 5107–5157 |
-| 15.1 | ↳ Primary implementation evidence | 5109–5139 |
-| 15.2 | ↳ User and historical documentation | 5140–5157 |
+| 3.7 | ↳ Local library, analysis and audio export | 923–1276 |
+| 3.8 | ↳ Qt Quick desktop | 1277–2087 |
+| 4 | System context and data flow | 2088–2140 |
+| 4.1 | ↳ Context diagram | 2090–2117 |
+| 4.2 | ↳ Collection-to-library flow | 2118–2140 |
+| 5 | Repository layout and component ownership | 2141–2247 |
+| 5.1 | ↳ Entry, orchestration, and models | 2143–2158 |
+| 5.2 | ↳ Network and external-system adapters | 2159–2198 |
+| 5.3 | ↳ Persistence, local media, and UI | 2199–2247 |
+| 6 | Runtime architecture and environments | 2248–2495 |
+| 6.1 | ↳ Runtime and dependencies | 2250–2278 |
+| 6.2 | ↳ Concurrency and lifecycle | 2279–2442 |
+| 6.3 | ↳ Local paths and environment variables | 2443–2495 |
+| 7 | Data model and persistence | 2496–2744 |
+| 7.1 | ↳ Domain objects and identity | 2498–2535 |
+| 7.2 | ↳ SQLite schema and invariants | 2536–2640 |
+| 7.3 | ↳ Crate persistence and deletion | 2641–2673 |
+| 7.4 | ↳ Configuration and credential stores | 2674–2744 |
+| 8 | Public interfaces and contracts | 2745–2913 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2747–2812 |
+| 8.2 | ↳ JSON and CSV summary input | 2813–2898 |
+| 8.3 | ↳ URL-opening contract | 2899–2913 |
+| 9 | Authentication and authorization | 2914–3007 |
+| 9.1 | ↳ SoundCloud authentication | 2916–2959 |
+| 9.2 | ↳ Gate action consent | 2960–2990 |
+| 9.3 | ↳ YouTube desktop authorization | 2991–3007 |
+| 10 | External integrations | 3008–4197 |
+| 10.1 | ↳ SoundCloud API and media | 3010–3133 |
+| 10.2 | ↳ Link hubs and download gates | 3134–3373 |
+| 10.2 · block | ↳ ↳ Hypeddit | 3148–3279 |
+| 10.2 · block | ↳ ↳ ToneDen | 3281–3345 |
+| 10.2 · block | ↳ ↳ Other resolvers | 3347–3356 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 3358–3373 |
+| 10.3 | ↳ Browsers and clipboard | 3374–4044 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 4045–4150 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 4151–4197 |
+| 11 | Security requirements and threat model | 4198–4496 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4200–4218 |
+| 11.2 | ↳ Secret and personal-data handling | 4219–4237 |
+| 11.3 | ↳ File and mutation safety | 4238–4283 |
+| 11.4 | ↳ Browser-extension trust boundary | 4284–4496 |
+| 12 | Privacy, lifecycle, and retention | 4497–4652 |
+| 12.1 | ↳ Data stored locally | 4499–4558 |
+| 12.2 | ↳ Data sent to third parties | 4559–4621 |
+| 12.3 | ↳ User-controlled deletion | 4622–4652 |
+| 13 | Failure behavior and current limitations | 4653–4857 |
+| 13.1 | ↳ Error isolation and reporting | 4655–4692 |
+| 13.2 | ↳ Confirmed limitations | 4693–4857 |
+| 14 | Verification, CI, and release | 4858–5114 |
+| 14.1 | ↳ Offline and live test suites | 4860–4954 |
+| 14.2 | ↳ Continuous integration and publishing | 4955–5097 |
+| 14.3 | ↳ Specification-map verification | 5098–5114 |
+| 15 | References | 5115–5165 |
+| 15.1 | ↳ Primary implementation evidence | 5117–5147 |
+| 15.2 | ↳ User and historical documentation | 5148–5165 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -953,7 +953,13 @@ revalidates and renames the file. The observed signature then updates the media
 record, matching analysis and cached waveform before commit.
 Both explicit renames and confirmed external moves update the live file map
 under the decision lock and invalidate pending scan results for the changed
-links. Manual provenance and playlist skips remain intact.
+links. If another connection completed a pending rename, registering either
+name reloads committed assignments under the decision lock before exposing them.
+Manual provenance and playlist skips remain intact. The session remembers
+current paths for moved IDs, including newly verified aliases. The desktop
+withholds stale or unresolved paths from detached row selections, playback,
+analysis, copying and selected-file exports. Local playback also checks the
+resolved path against the indexed ID under the playback lock on a worker.
 Automatic scans skip inaccessible folders without an error banner; explicitly
 opening an inaccessible folder reports the access error.
 The clickable footer switches to local actions for folder/local-playlist views:
@@ -4264,8 +4270,10 @@ its new name with the original index and intent intact. Recovery neither
 moves nor deletes files. In the verified parent directory, an unchanged source
 clears the intent. Otherwise a single-link, non-symlink target must match the
 original device, inode, size and mtime before the index can follow it, even
-if another file now occupies the old name. Other confirmed external moves
-still use §7.2. The replacement journal in §3.7 covers audio replacement only.
+if another file now occupies the old name. Registration cannot create a
+second ID for the pending file or bypass a rejected target through external
+move detection. A third name can still qualify as an external move (§7.2)
+after the old name is confirmed missing and the single link is revalidated. The replacement journal in §3.7 covers audio replacement only.
 
 Store-cart writes require exact-item preflight and immediate revalidation.
 Network write calls

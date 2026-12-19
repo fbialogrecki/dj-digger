@@ -232,3 +232,23 @@ def test_resume_offers_only_the_named_consistent_journal(desktop):
     for name in ('legacy', 'latest'):
         db.finish_copy_report(plans[name].id)
     assert offered({}) == 'No unfinished folder exports'
+
+
+def test_selected_folder_export_rejects_reused_name_before_review(desktop, monkeypatch):
+    worker, _, old = desktop
+    original = worker.local.register(old)
+    from dj_digger.rows import Row
+    worker.record, worker.folder = None, old.parent
+    worker.rows = [Row(0, original, [])]
+    new = worker.local.rename(original, 'new')
+    before = new.read_bytes()
+    old.write_bytes(b'unrelated')
+    assert worker.local.register(old).local_id != original.local_id
+
+    async def refuse(*args):
+        pytest.fail('A stale selection reached the export dialog')
+
+    monkeypatch.setattr(worker, 'export_form', refuse)
+    values = dict(generation=worker.generation, keys=[original.key], selected=True)
+    run_in(worker, worker.action_export(values)).result(10)
+    assert old.read_bytes() == b'unrelated' and new.read_bytes() == before

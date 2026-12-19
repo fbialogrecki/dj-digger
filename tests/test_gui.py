@@ -1539,7 +1539,6 @@ def test_local_waveform_arrives_after_pause_without_blocking_play(backend, tmp_p
     from types import SimpleNamespace
 
     from dj_digger import local_audio
-    from dj_digger.models import Track
     from dj_digger.rows import Row
 
     if not shutil.which('ffmpeg') or not shutil.which('ffprobe'):
@@ -1552,7 +1551,8 @@ def test_local_waveform_arrives_after_pause_without_blocking_play(backend, tmp_p
             samples.byteswap()
         output.writeframes(samples.tobytes())
     worker, events = backend
-    track = Track('Local waveform', '', local_path=str(path), local_id='test')
+    track = worker.local.register(path)
+    track.title = 'Local waveform'
     worker.rows = [Row(0, track, [])]
     device = SimpleNamespace(start=lambda generator: None)
     monkeypatch.setattr(worker.services.player, '_device_for', lambda *args: device)

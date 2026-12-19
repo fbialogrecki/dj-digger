@@ -720,6 +720,8 @@ class Backend(ProviderImports, StoreSearch):
             raise Cancelled()
         keys = set(values.get('keys', []))
         rows = [row for row in self.rows if row.track.key in keys]
+        rows = [r if self.services.state.current_source(r.track)
+                else replace(r, track=replace(r.track, local_path=None)) for r in rows]
         return deepcopy(rows) if snapshot else rows
 
     def new_view(self):
@@ -1558,6 +1560,8 @@ class Backend(ProviderImports, StoreSearch):
         for row in rows:
             check_cancelled(handle.cancel)
             if row.track.local_path:
+                if not self.services.state.current_source(row.track):
+                    raise Cancelled()
                 if await self.io(self.services.library.needs_copy, row.track.local_path, directory):
                     await self.io(self.services.downloads.copy, row.track.key, Path(row.track.local_path), directory, handle.cancel)
                 else:
@@ -1569,12 +1573,11 @@ class Backend(ProviderImports, StoreSearch):
         return remote
 
     async def action_analyze(self, values):
-        selected = dict.fromkeys(r.track.local_path for r in self.targets(values, snapshot=False) if r.track.local_path)
+        selected = {Path(r.track.local_path): r.track for r in self.targets(values, snapshot=False) if r.track.local_path}
         request = self.folder_request
         if request:
             await self.volumes.guard(request)
-        paths = tuple(map(Path, selected))
-        await self.analyze_paths(paths, request=request, notation=values.get('keyNotation', ''))
+        await self.analyze_paths(tuple(selected), sources=selected, request=request, notation=values.get('keyNotation', ''))
 
     async def analysis_preflight(self, notation, folder=None):
         """The tempo range, key notation and whether to ask, before any analysis; Cancel starts and saves nothing."""
@@ -1604,7 +1607,7 @@ class Backend(ProviderImports, StoreSearch):
             self.send('presentation', {'keyNotation': chosen})
         return True
 
-    async def analyze_paths(self, paths=(), *, folder=None, access=None, request=None, notation=''):
+    async def analyze_paths(self, paths=(), *, sources=None, folder=None, access=None, request=None, notation=''):
         """``request`` was guarded by the caller; it is guarded again when the settings dialog was open in between."""
         from ..analysis import analyze_track
         from ..analysis_report import AnalysisReport
@@ -1627,6 +1630,8 @@ class Backend(ProviderImports, StoreSearch):
                     for index, path in enumerate(selected, 1):
                         check_cancelled(handle.cancel)
                         try:
+                            if sources and not self.services.state.current_source(sources[path]):
+                                raise Cancelled()
                             track = self.local.register(path, cancel=handle.cancel)
                             report.record(path, analyze_track(self.services.state.db, track, handle.cancel))
                         except Cancelled:
@@ -1750,7 +1755,8 @@ class Backend(ProviderImports, StoreSearch):
             else:
                 name, scope = folder.name if folder else '', self.view_scope()
                 tracks = [row.track for row in self.targets(values)]
-            paths = tuple(t.local_path for t in tracks if t.local_path and state.get(t.key, scope) != SKIP)
+            paths = tuple(t.local_path for t in tracks
+                          if t.local_path and state.current_source(t) and state.get(t.key, scope) != SKIP)
             return name, paths, len(tracks) - len(paths)
 
         whole_folder = folder and not values.get('selected')
@@ -3248,7 +3254,7 @@ class Backend(ProviderImports, StoreSearch):
 
     def playable(self, track):
         if track.local_id:
-            return track
+            return track if self.services.state.current_source(track) else replace(track, local_path=None)
         observed = self.services.state.observe_file(track.key)
         path = observed.path or self.preview_path(track.key)
         if path or observed.revision:
@@ -3261,9 +3267,14 @@ class Backend(ProviderImports, StoreSearch):
             from ..local_audio import prepare_local
             if track.local_id:
                 def prepare_file():
-                    record = self.services.state.db.media(track.local_id)
-                    cached = json.loads(record['metadata_json']) if record else None
-                    return prepare_local(track, cached)
+                    from ..local_audio import LEASE_LOCK
+                    with LEASE_LOCK:
+                        state = self.services.state
+                        record = state.db.media(track.local_id)
+                        if (not record or not state.current_source(track)
+                                or str(Path(track.local_path).resolve(strict=True)) != record['path']):
+                            raise Cancelled()
+                        return prepare_local(track, json.loads(record['metadata_json']))
                 return await self.io(prepare_file)
             return await self.io(prepare_local, track)
         if track.provider != "soundcloud" or not track.id:
