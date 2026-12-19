@@ -462,6 +462,42 @@ def test_a_choice_in_the_instant_zmien_s_panel_shows(stream, case):
     assert page.js(NOTICE) == {"account": None, "route": PARTIAL}.get(case, NO_MOVE)
 
 
+# Audit 2026-12-19: Zmień's panel counts only within 4 s, yet a tab the browser or the machine stopped runs the script
+# again later. A synchronous loop in the page holds the one thread the page and the script share, so no tick runs
+# while the clock goes on: the script first sees the panel (by a tick, or by the user's click) past the limit.
+STALL = "(() => { const t = Date.now() + 4300; while (Date.now() < t); })()"
+
+
+@pytest.mark.parametrize("case", ["late-tick", "late-click", "bound-before"])
+def test_zmien_s_panel_first_seen_past_4_s_removes_nothing(stream, case):
+    page, _ = stream
+    if case != "bound-before":
+        page.js(UNSEEN)
+    page.js(f"addEventListener('click', (e) => {{ if (e.isTrusted && host.stall) {{ host.stall = false; {STALL}; }} }}, true); true")
+    quick_add_b(page)
+    if case != "bound-before":
+        page.js("host.unseen = true")
+    press_change(page)
+    page.wait("!!document.querySelector('.modal:not(.closing) .addToPlaylistTabs')")
+    time.sleep(.3)
+    assert page.js(NOTICE) is None and page.js("host.writes") == ADDED and page.js(PANEL)
+    if case == "late-tick":  # the stall ends with the panel shown, and the next tick sees it past the 4 s
+        page.js(STALL + "; document.querySelector('.addToPlaylistTabs').style.display = ''; true")
+        time.sleep(.3)
+    elif case == "late-click":  # the user's click in the panel is heard only past the 4 s, before any tick
+        page.js("host.stall = true")
+    else:  # seen by a tick within the 4 s, then the stall: that panel still carries the move
+        page.js(STALL + "; true")
+    click(page, row("Druga"))
+    writes = settle(page, 1.6)
+    if case == "bound-before":
+        assert writes == ADDED + MOVED
+        assert page.js("host.members.b") == [P2] and page.js(NOTICE) == "Przeniesiono do „Druga”"
+        return
+    assert writes == ADDED + [["b", P2, "add"]] and page.js("host.members.b") == [P1, P2]  # never a removal
+    assert page.js(NOTICE) == (RECOVER if case == "late-tick" else NO_MOVE)
+
+
 # Reported 2026-12-18. After a manual add, a quick add to the same playlist showed a notice whose Zmień did nothing,
 # away from SoundCloud's own notices. The cases below turn on SoundCloud's timing from its shipped code.
 REAL = "host.fade = true; host.outside = true; host.toastMs = 1500"

@@ -581,8 +581,10 @@ if (globalThis.document && window.top === window) {
       item.click();
       opened();
     };
-    // While `pending`: the one visible panel is the one asked for (inside it, for the user's `target`).
+    // While `pending`: the one visible panel is the one asked for (inside it, for the user's `target`). Only within
+    // the 4 s: a tab the browser or the machine stopped may show it later, and then it proves nothing.
     mine.bind = (target) => {
+      if (Date.now() > until) return false;
       const panel = djdOne(document, ".addToPlaylistTabs");
       if (!panel?.getClientRects().length || (target && !panel.contains(target))) return false;
       if (pick === armed && armed) armed.panel = panel;
