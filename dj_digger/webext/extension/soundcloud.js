@@ -532,9 +532,9 @@ if (globalThis.document && window.top === window) {
   // within 4 s, a notice says how to change it by hand. Once the reopening click went out its panel is `pending`
   // until it shows or 4 s pass, whatever the user does meanwhile, and no quick add starts. An add this page made
   // (`made`) is armed only if Zmień was the user's one click since its notice, since an earlier one may still be
-  // opening another panel. The first panel that shows after the reopening click is then taken as this track's, and
-  // any other trusted click, another panel element, account or route disarms it. Only the user's own confirmed add
-  // to another playlist in that panel then undoes `made`.
+  // opening another panel. The first panel that shows after the reopening click is then taken as this track's (seen
+  // by a tick or, before one comes, by the user's click in it), and any other trusted click, another panel element,
+  // account or route disarms it. Only the user's own confirmed add to another playlist in that panel then undoes `made`.
   function change(from, made) {
     const stamp = clicks, until = Date.now() + 4000, mine = {};
     pick = made && made.clicks === stamp - 1 && made.account === djdAccount() && made.page === location.href ?
@@ -557,12 +557,8 @@ if (globalThis.document && window.top === window) {
         if (pick === armed) pick = null;
         return end();
       }
-      const panel = djdOne(document, ".addToPlaylistTabs");
       if (step === "panel") {
-        if (panel?.getClientRects().length) {
-          if (pick === armed && armed) armed.panel = panel;
-          return end();
-        }
+        if (mine.bind()) return;
         if (Date.now() > until) return clicks === stamp ? lost() : end();
         return;
       }
@@ -584,6 +580,14 @@ if (globalThis.document && window.top === window) {
       if (reopener(from) !== from.more) return lost(); // the row may have changed while the dropdown loaded
       item.click();
       opened();
+    };
+    // While `pending`: the one visible panel is the one asked for (inside it, for the user's `target`).
+    mine.bind = (target) => {
+      const panel = djdOne(document, ".addToPlaylistTabs");
+      if (!panel?.getClientRects().length || (target && !panel.contains(target))) return false;
+      if (pick === armed && armed) armed.panel = panel;
+      end();
+      return true;
     };
     // Without an armed move the panel is only SoundCloud's, and the notice says nothing will be removed.
     const opened = () => {
@@ -702,6 +706,7 @@ if (globalThis.document && window.top === window) {
       return;
     }
     clicks++;
+    pending?.bind?.(e.target); // a click in Zmień's panel before any tick saw it binds it, as that tick would
     // Any other trusted click while a quick add or an armed Zmień waits may open another track's panel, which
     // the panel's DOM cannot tell apart: leave SoundCloud's panel to the user and start nothing.
     const inPick = !!pick?.panel?.contains(e.target);

@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-19 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->5175<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->5177<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -86,35 +86,35 @@ text is never promoted into the map.
 | 9.1 | ↳ SoundCloud authentication | 2923–2966 |
 | 9.2 | ↳ Gate action consent | 2967–2997 |
 | 9.3 | ↳ YouTube desktop authorization | 2998–3014 |
-| 10 | External integrations | 3015–4207 |
+| 10 | External integrations | 3015–4209 |
 | 10.1 | ↳ SoundCloud API and media | 3017–3140 |
 | 10.2 | ↳ Link hubs and download gates | 3141–3380 |
 | 10.2 · block | ↳ ↳ Hypeddit | 3155–3286 |
 | 10.2 · block | ↳ ↳ ToneDen | 3288–3352 |
 | 10.2 · block | ↳ ↳ Other resolvers | 3354–3363 |
 | 10.2 · block | ↳ ↳ Network-write boundary | 3365–3380 |
-| 10.3 | ↳ Browsers and clipboard | 3381–4054 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 4055–4160 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 4161–4207 |
-| 11 | Security requirements and threat model | 4208–4506 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4210–4228 |
-| 11.2 | ↳ Secret and personal-data handling | 4229–4247 |
-| 11.3 | ↳ File and mutation safety | 4248–4293 |
-| 11.4 | ↳ Browser-extension trust boundary | 4294–4506 |
-| 12 | Privacy, lifecycle, and retention | 4507–4662 |
-| 12.1 | ↳ Data stored locally | 4509–4568 |
-| 12.2 | ↳ Data sent to third parties | 4569–4631 |
-| 12.3 | ↳ User-controlled deletion | 4632–4662 |
-| 13 | Failure behavior and current limitations | 4663–4867 |
-| 13.1 | ↳ Error isolation and reporting | 4665–4702 |
-| 13.2 | ↳ Confirmed limitations | 4703–4867 |
-| 14 | Verification, CI, and release | 4868–5124 |
-| 14.1 | ↳ Offline and live test suites | 4870–4964 |
-| 14.2 | ↳ Continuous integration and publishing | 4965–5107 |
-| 14.3 | ↳ Specification-map verification | 5108–5124 |
-| 15 | References | 5125–5175 |
-| 15.1 | ↳ Primary implementation evidence | 5127–5157 |
-| 15.2 | ↳ User and historical documentation | 5158–5175 |
+| 10.3 | ↳ Browsers and clipboard | 3381–4056 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 4057–4162 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 4163–4209 |
+| 11 | Security requirements and threat model | 4210–4508 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4212–4230 |
+| 11.2 | ↳ Secret and personal-data handling | 4231–4249 |
+| 11.3 | ↳ File and mutation safety | 4250–4295 |
+| 11.4 | ↳ Browser-extension trust boundary | 4296–4508 |
+| 12 | Privacy, lifecycle, and retention | 4509–4664 |
+| 12.1 | ↳ Data stored locally | 4511–4570 |
+| 12.2 | ↳ Data sent to third parties | 4571–4633 |
+| 12.3 | ↳ User-controlled deletion | 4634–4664 |
+| 13 | Failure behavior and current limitations | 4665–4869 |
+| 13.1 | ↳ Error isolation and reporting | 4667–4704 |
+| 13.2 | ↳ Confirmed limitations | 4705–4869 |
+| 14 | Verification, CI, and release | 4870–5126 |
+| 14.1 | ↳ Offline and live test suites | 4872–4966 |
+| 14.2 | ↳ Continuous integration and publishing | 4967–5109 |
+| 14.3 | ↳ Specification-map verification | 5110–5126 |
+| 15 | References | 5127–5177 |
+| 15.1 | ↳ Primary implementation evidence | 5129–5159 |
+| 15.2 | ↳ User and historical documentation | 5160–5177 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -4012,7 +4012,9 @@ For an add this page made (never for `Już jest`), and only when `Zmień` is the
 notice appeared (an earlier one may still be opening another panel, and one on the notice's own text counts as well),
 it arms a move. The panel's DOM never names its
 track, so the first visible panel element after the reopening click and within 4 s is taken as that track's, under the
-same account and page URL as the add. Any other trusted click (for example another track's add button or More menu,
+same account and page URL as the add. The script sees it in its next 100 ms look at the page or, when the user's click
+lands in that one visible panel first, in that click, so a choice made the instant the panel shows still counts and
+needs no wait. Any other trusted click (for example another track's add button or More menu,
 which then starts no quick add), another panel element, account or URL disarms it, as do closing the panel and a click
 on the source row (the user's own SoundCloud toggle). Only when the user's own first row click in that panel adds the
 track to another of the account's playlists and that row shows the selected state does the script click the source row
