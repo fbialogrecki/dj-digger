@@ -246,6 +246,18 @@ class TrackState:
             return None
         return path
 
+    def current_source(self, track):
+        """Check detached rows against moves without performing I/O on the UI thread."""
+        path = track.local_path
+        if not path:
+            return True
+        if track.local_id:
+            moved = self.db.moved_media.get(track.local_id)
+            return track.local_id not in self.db.pending_renames and (moved is None or path in moved)
+        if self.db.pending_renames and path in self.db.pending_sources():
+            return False
+        return (self._files or {}).get(track.key, path) == path
+
     def is_manual(self, key: str) -> bool:
         if self._files is None:
             with self._lock:
@@ -317,12 +329,20 @@ class TrackState:
                         self._files[key] = new_path
                         self._revisions[key] = self._revisions.get(key, 0) + 1
 
-    def reload_file_paths(self):
-        """Refresh the mirror after a journaled replacement, invalidating old scans."""
+    def reload_file_paths(self, *, recover_media_id=None):
+        """Refresh the mirror after a journaled operation, invalidating old scans."""
         with self._lock:
+            self._load()
+            previous = self._files
+            if recover_media_id is not None:
+                # A second connection may have consumed the intent. Keep the old
+                # path out of lock-free reads until we have the committed links.
+                blocked = self.db.pending_sources()
+                self._files = {k: path for k, path in previous.items() if path not in blocked}
+                self.db.recover_rename(recover_media_id)
             paths = self.db.all_track_local_files(include_pending=True)
-            for key in set(paths) | set(self._files or {}):
-                if paths.get(key) != (self._files or {}).get(key):
+            for key in set(paths) | set(previous):
+                if paths.get(key) != previous.get(key):
                     self._revisions[key] = self._revisions.get(key, 0) + 1
             self._files = paths
             self._manual.intersection_update(paths)

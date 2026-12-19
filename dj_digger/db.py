@@ -97,6 +97,8 @@ class Database:
     def _open(self) -> None:
         self._owner = threading.get_ident()
         self._conn = open_database(self.path)
+        # Only IDs moved in this session need to invalidate existing row snapshots.
+        self.moved_media = {}
         self.pending_renames = {}
         for operation, in self._conn.execute("SELECT id FROM media_operations WHERE id GLOB 'rename:*'").fetchall():
             self.recover_rename(operation.removeprefix('rename:'))
@@ -739,6 +741,9 @@ class Database:
         with self.connection(write=True) as conn:
             row = conn.execute('SELECT * FROM media_files WHERE path=?', (path,)).fetchone()
             if row is None:
+                if self.pending_renames and any(r['id'] in self.pending_renames for r in self.media_at_identity(signature)):
+                    from .media import MediaError
+                    raise MediaError('File changed since selection; select it again')
                 media_id = uuid4().hex
                 conn.execute('INSERT INTO media_files(id,path,signature,parent_id) VALUES(?,?,?,?)',
                              (media_id, path, signature, parent_id))
@@ -1009,7 +1014,8 @@ class Database:
                     if track.get('local_path') == old_path:
                         track['local_path'] = new_path
                 self.save_crate(raw)
-
+        if old_path != new_path:
+            self.moved_media[media_id] = {new_path}
 
     @owned
     def remember_provider_playlist(self, provider_id, incoming, generation):
@@ -1042,6 +1048,15 @@ class Database:
         with self.connection(write=True) as conn:
             if old_path != new_path:
                 self._check_move_target(conn, media_id, new_path)
+                if media_id in self.pending_renames:
+                    from .media import MediaError, signature
+                    # A refused rename target must not fall through to external
+                    # relocation. Only an unambiguous third name can supersede it.
+                    source, target = self.pending_renames[media_id]
+                    path = Path(new_path)
+                    if (source != old_path or not target or target == new_path or path.is_symlink()
+                            or path.stat().st_nlink != 1 or signature(path) != new_signature):
+                        raise MediaError('File changed since selection; select it again')
             changed = conn.execute('UPDATE media_files SET path=?,signature=? WHERE id=? AND path=? AND signature=?',
                                    (new_path, new_signature, media_id, old_path, old_signature)).rowcount
             if changed:
@@ -1053,6 +1068,7 @@ class Database:
                     conn.execute('UPDATE track_local_files SET path=? WHERE path=?', (new_path, old_path))
                     conn.execute('DELETE FROM media_operations WHERE id=?', ('rename:' + media_id,))
         if changed and old_path != new_path:
+            self.moved_media[media_id] = {new_path}
             self.pending_renames.pop(media_id, None)
         return bool(changed)
 
@@ -1069,7 +1085,9 @@ class Database:
                                 ('rename:' + media_id, intent, media_id, old_path, old_signature)).rowcount:
                 raise MediaError('File changed since selection; select it again')
         try:
-            return self._finish_rename(media_id, old_path, new_path, old_signature, move_on_disk, intent)
+            self._finish_rename(media_id, old_path, new_path, old_signature, move_on_disk, intent)
+            self.moved_media[media_id] = {new_path}
+            return True
         except BaseException:
             self.recover_rename(media_id, failed_intent=intent)
             raise
@@ -1084,6 +1102,8 @@ class Database:
                                     JOIN media_operations o ON o.id='rename:'||m.id WHERE m.id=?""",
                                    (media_id,)).fetchone()
                 if not row:
+                    if current := self.media(media_id):
+                        self.moved_media[media_id] = {current['path']}
                     self.pending_renames.pop(media_id, None)
                     return False
                 source, expected, raw = row
@@ -1116,6 +1136,8 @@ class Database:
                     changed = self._finish_rename(media_id, source, str(new), expected, observed, raw)
         except (OSError, MediaError, ValueError, TypeError, KeyError, sqlite3.Error):
             return False
+        if changed:
+            self.moved_media[media_id] = {str(new)}
         self.pending_renames.pop(media_id, None)
         return changed
 

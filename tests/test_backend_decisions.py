@@ -567,3 +567,45 @@ def test_row_file_flags_match_track_capabilities(worker, provider, path):
     fields = worker.file_fields(Row(0, track, []))
     caps = track.capabilities
     assert (fields['analyzable'], fields['exportable'], fields['downloadable']) == (caps.analysis, caps.export, caps.download)
+
+
+def test_stale_folder_selection_cannot_use_another_recording(worker, tmp_path, monkeypatch):
+    from dj_digger.models import Cancelled
+
+    worker.record, worker.folder = None, tmp_path
+    old = tmp_path / 'old.wav'
+    old.write_bytes(b'original')
+    original = worker.local.register(old)
+    worker.rows = [Row(0, original, [])]
+    values = dict(generation=0, keys=[original.key], selected=True)
+    assert worker.playable(original).local_path == str(old)
+    worker.local.rename(original, 'new')
+    old.write_bytes(b'unrelated')
+    other = worker.local.register(old)
+    assert other.local_id != original.local_id
+    assert worker.playable(original).local_path is None
+    assert worker.playable(other).local_path == str(old)
+
+    async def analyze(paths, **kwargs):
+        assert not paths
+
+    monkeypatch.setattr(worker, 'analyze_paths', analyze)
+    run(worker, worker.action_analyze(values))
+    run(worker, worker.action_export(values))
+    with pytest.raises(Cancelled):
+        run(worker, worker.settle_local(worker.rows, tmp_path, SimpleNamespace(cancel=None, files=lambda *_: None)))
+    assert old.read_bytes() == b'unrelated'
+
+
+def test_registered_link_after_rename_remains_playable(worker, tmp_path):
+    from conftest import make_symlink
+
+    old = tmp_path / 'old.wav'
+    old.write_bytes(b'original')
+    original = worker.local.register(old)
+    new = worker.local.rename(original, 'new')
+    link = make_symlink(tmp_path / 'link.wav', new)
+    current = worker.local.register(link)
+    assert current.local_id == original.local_id
+    assert worker.playable(current).local_path == str(link)
+    assert worker.playable(original).local_path is None

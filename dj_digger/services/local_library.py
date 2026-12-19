@@ -103,7 +103,8 @@ def media_track(db, record: dict) -> Track:
     kbps = round(int(metadata.get('bit_rate') or 0) / 1000)
     audio_format = Path(record['path']).suffix[1:].upper() + (f' {kbps} kbps' if kbps else '')
     return Track(title=stem, permalink_url='', artist=artist or filename_artist(stem),
-                 local_id=record['id'], local_path=record['path'], duration=int(metadata.get('duration', 0) * 1000),
+                 local_id=record['id'], local_path=None if record['id'] in db.pending_renames else record['path'],
+                 duration=int(metadata.get('duration', 0) * 1000),
                  bpm=resolved['bpm'][0], key_signature=resolved['key'][0],
                  genre=str(tags.get('genre') or '').strip(), release_year=year, label_name=label,
                  audio_format=audio_format, comment=' '.join(str(tags.get('comment') or '').split()))
@@ -121,11 +122,7 @@ def valid_file_name(name: str) -> str:
 
 def media_tracks(db, media_ids) -> dict[str, Track]:
     """Current tracks for local media ids, in one query; ids no longer indexed are left out."""
-    tracks = {media_id: media_track(db, record) for media_id, record in db.media_many(media_ids).items()}
-    if db.pending_renames:
-        for media_id in db.pending_renames.copy().keys() & tracks.keys():
-            tracks[media_id].local_path = None
-    return tracks
+    return {media_id: media_track(db, record) for media_id, record in db.media_many(media_ids).items()}
 
 
 def _rename_file(old: Path, new: Path, expected: str) -> str:
@@ -249,11 +246,10 @@ class LocalLibrary:
             raise MediaError('Unsupported audio file')
         for media_id, (old, new) in self.db.pending_renames.copy().items():
             if str(path) in (old, new):
-                recover = partial(self.db.recover_rename, media_id)
                 if self.state is None:
-                    recover()
+                    self.db.recover_rename(media_id)
                 else:
-                    self.state.commit_file_move(old, new, recover)
+                    self.state.reload_file_paths(recover_media_id=media_id)
         current_signature = signature(path)
         for existing in self.db.media_at_identity(current_signature):
             if (existing['path'] != str(path) and json.loads(existing['signature'])[:4] == json.loads(current_signature)[:4]):
@@ -267,7 +263,13 @@ class LocalLibrary:
                 raise MediaError('File changed during inspection')
             record = self.db.media(record['id'])
         track = media_track(self.db, record)
-        track.local_path = str(selected_path)
+        if track.local_path:
+            track.local_path = str(selected_path)
+            # Retain the selected spelling for symlink protections. Every move
+            # replaces this set, invalidating aliases of the previous location.
+            moved = self.db.moved_media.get(track.local_id)
+            if moved and str(path) in moved:
+                moved.add(track.local_path)
         return track
 
     def page(self, folder: Path, offset=0, *, cancel=None, access=None):
