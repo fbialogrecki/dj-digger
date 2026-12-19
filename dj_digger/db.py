@@ -284,11 +284,17 @@ class Database:
             rows = conn.execute("SELECT key, status FROM track_states").fetchall()
             return {row["key"]: row["status"] for row in rows}
 
+    def pending_sources(self):
+        return {source for source, _ in self.pending_renames.copy().values()}
+
     @owned
-    def all_track_local_files(self) -> dict[str, str]:
+    def all_track_local_files(self, *, include_pending=False) -> dict[str, str]:
         with self.connection() as conn:
-            rows = conn.execute("SELECT key, path FROM track_local_files").fetchall()
-            return {row["key"]: row["path"] for row in rows}
+            files = dict(conn.execute("SELECT key, path FROM track_local_files"))
+            if self.pending_renames and not include_pending:
+                blocked = self.pending_sources()
+                return {key: path for key, path in files.items() if path not in blocked}
+            return files
 
     @owned
     def set_track_local_file(self, key: str, path: str) -> None:
@@ -914,7 +920,7 @@ class Database:
                             track['local_path'] = member['path']
                             tracks.append(track)
             if self.pending_renames:
-                blocked = {source for source, _ in self.pending_renames.values()}
+                blocked = self.pending_sources()
                 for track in tracks:
                     if isinstance(track, dict):
                         if track.get('local_path') in blocked:

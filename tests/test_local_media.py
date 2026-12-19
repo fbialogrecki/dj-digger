@@ -1667,8 +1667,19 @@ def test_rename_database_failure_preserves_the_file_and_manual_assignment(tmp_pa
         if late:
             conn.execute('DROP TABLE deferred')
     assert db.media(track.local_id)['path'] == str(old)
-    assert db.all_track_local_files() == {'42': str(old)}
-    assert state.observe_file('42') == before
+    if late:
+        from dj_digger.state import FileMatch
+        assert not db.all_track_local_files()
+        from dj_digger.services.local_library import media_tracks
+        assert state.observe_file('42').path is None
+        assert media_tracks(db, [track.local_id])[track.local_id].local_path is None
+        matches = [FileMatch('42', str(old), True, False, before.revision),
+                   FileMatch('candidate', str(old), True, False, 0)]
+        assert state.apply_file_matches(matches) == {'42': None, 'candidate': None}
+        assert db.all_track_local_files(include_pending=True) == {'42': str(old)}
+    else:
+        assert db.all_track_local_files() == {'42': str(old)}
+        assert state.observe_file('42') == before
     if late:
         # The file already moved. Do not risk overwriting a third party's file by undoing it.
         assert not old.exists() and new.read_bytes() == b'original'
@@ -1741,7 +1752,8 @@ def test_rename_does_not_unlink_a_substitute_after_link_creation(tmp_path, db, m
     assert old.read_bytes() == b'substitute'
     assert new.read_bytes() == (tmp_path / 'saved.wav').read_bytes() == b'original'
     assert db.media(track.local_id)['path'] == str(old)
-    assert db.all_track_local_files() == {'42': str(old)}
+    assert not db.all_track_local_files()
+    assert db.all_track_local_files(include_pending=True) == {'42': str(old)}
 
 
 def test_rename_rechecks_its_journal_after_another_database_opens(tmp_path, db, monkeypatch):

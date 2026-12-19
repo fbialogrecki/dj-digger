@@ -84,7 +84,7 @@ class TrackState:
                 if status in STATUSES
             }
         if self._files is None:
-            self._files = self.db.all_track_local_files()
+            self._files = self.db.all_track_local_files(include_pending=True)
 
     def get(self, key: str, scope: str = "") -> str:
         if self._statuses is None:
@@ -237,7 +237,7 @@ class TrackState:
             with self._lock:
                 self._load()
         path = self._files.get(str(key))
-        if self.db.pending_renames and any(path == old for old, _ in self.db.pending_renames.copy().values()):
+        if self.db.pending_renames and path in self.db.pending_sources():
             return None
         return path
 
@@ -250,7 +250,7 @@ class TrackState:
     def set_local_file(self, key: str, path: str | Path) -> None:
         with self._lock:
             self._load()
-            if str(key) in self._manual:
+            if str(key) in self._manual or (self.db.pending_renames and str(path) in self.db.pending_sources()):
                 return
             self.db.set_track_state(key, GOT, str(path))
             self._remember(key, GOT)
@@ -260,7 +260,11 @@ class TrackState:
         """Read provenance and its revision together before inspecting the disk."""
         with self._lock:
             self._load()
-            return FileObservation(self._files.get(str(key)), self._revisions.get(str(key), 0), str(key) in self._manual)
+            key = str(key)
+            if self.db.pending_renames and self._files.get(key) in self.db.pending_sources():
+                # Invalidate old previews and prevent a held observation from matching a later scan.
+                return FileObservation(None, -1, key in self._manual)
+            return FileObservation(self._files.get(key), self._revisions.get(key, 0), key in self._manual)
 
     def apply_file_matches(self, matches: list[FileMatch], *, previews=None) -> dict[str, str | None]:
         """Commit one scanner batch, then publish its status/provenance mirrors."""
@@ -268,11 +272,13 @@ class TrackState:
             self._load()
             updates = []
             paths = {}
+            blocked = self.db.pending_sources() if self.db.pending_renames else None
             for match in matches:
                 key, path = match.key, match.path
                 confident, stale = match.confident, match.stale
-                if key in self._manual or match.revision != self._revisions.get(key, 0):
-                    paths[key] = self._files.get(key)
+                if (key in self._manual or match.revision != self._revisions.get(key, 0)
+                        or (blocked and (path in blocked or self._files.get(key) in blocked))):
+                    paths[key] = self.local_file(key)
                     continue
                 if path or stale:
                     paths[key] = path
@@ -309,7 +315,7 @@ class TrackState:
     def reload_file_paths(self):
         """Refresh the mirror after a journaled replacement, invalidating old scans."""
         with self._lock:
-            paths = self.db.all_track_local_files()
+            paths = self.db.all_track_local_files(include_pending=True)
             for key in set(paths) | set(self._files or {}):
                 if paths.get(key) != (self._files or {}).get(key):
                     self._revisions[key] = self._revisions.get(key, 0) + 1

@@ -121,7 +121,11 @@ def valid_file_name(name: str) -> str:
 
 def media_tracks(db, media_ids) -> dict[str, Track]:
     """Current tracks for local media ids, in one query; ids no longer indexed are left out."""
-    return {media_id: media_track(db, record) for media_id, record in db.media_many(media_ids).items()}
+    tracks = {media_id: media_track(db, record) for media_id, record in db.media_many(media_ids).items()}
+    if db.pending_renames:
+        for media_id in db.pending_renames.copy().keys() & tracks.keys():
+            tracks[media_id].local_path = None
+    return tracks
 
 
 def _rename_file(old: Path, new: Path, expected: str) -> str:

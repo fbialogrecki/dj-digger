@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-19 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->5153<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->5157<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -73,48 +73,48 @@ text is never promoted into the map.
 | 6.1 | ↳ Runtime and dependencies | 2244–2272 |
 | 6.2 | ↳ Concurrency and lifecycle | 2273–2436 |
 | 6.3 | ↳ Local paths and environment variables | 2437–2489 |
-| 7 | Data model and persistence | 2490–2734 |
+| 7 | Data model and persistence | 2490–2738 |
 | 7.1 | ↳ Domain objects and identity | 2492–2529 |
-| 7.2 | ↳ SQLite schema and invariants | 2530–2630 |
-| 7.3 | ↳ Crate persistence and deletion | 2631–2663 |
-| 7.4 | ↳ Configuration and credential stores | 2664–2734 |
-| 8 | Public interfaces and contracts | 2735–2903 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2737–2802 |
-| 8.2 | ↳ JSON and CSV summary input | 2803–2888 |
-| 8.3 | ↳ URL-opening contract | 2889–2903 |
-| 9 | Authentication and authorization | 2904–2997 |
-| 9.1 | ↳ SoundCloud authentication | 2906–2949 |
-| 9.2 | ↳ Gate action consent | 2950–2980 |
-| 9.3 | ↳ YouTube desktop authorization | 2981–2997 |
-| 10 | External integrations | 2998–4187 |
-| 10.1 | ↳ SoundCloud API and media | 3000–3123 |
-| 10.2 | ↳ Link hubs and download gates | 3124–3363 |
-| 10.2 · block | ↳ ↳ Hypeddit | 3138–3269 |
-| 10.2 · block | ↳ ↳ ToneDen | 3271–3335 |
-| 10.2 · block | ↳ ↳ Other resolvers | 3337–3346 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 3348–3363 |
-| 10.3 | ↳ Browsers and clipboard | 3364–4034 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 4035–4140 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 4141–4187 |
-| 11 | Security requirements and threat model | 4188–4484 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4190–4208 |
-| 11.2 | ↳ Secret and personal-data handling | 4209–4227 |
-| 11.3 | ↳ File and mutation safety | 4228–4271 |
-| 11.4 | ↳ Browser-extension trust boundary | 4272–4484 |
-| 12 | Privacy, lifecycle, and retention | 4485–4640 |
-| 12.1 | ↳ Data stored locally | 4487–4546 |
-| 12.2 | ↳ Data sent to third parties | 4547–4609 |
-| 12.3 | ↳ User-controlled deletion | 4610–4640 |
-| 13 | Failure behavior and current limitations | 4641–4845 |
-| 13.1 | ↳ Error isolation and reporting | 4643–4680 |
-| 13.2 | ↳ Confirmed limitations | 4681–4845 |
-| 14 | Verification, CI, and release | 4846–5102 |
-| 14.1 | ↳ Offline and live test suites | 4848–4942 |
-| 14.2 | ↳ Continuous integration and publishing | 4943–5085 |
-| 14.3 | ↳ Specification-map verification | 5086–5102 |
-| 15 | References | 5103–5153 |
-| 15.1 | ↳ Primary implementation evidence | 5105–5135 |
-| 15.2 | ↳ User and historical documentation | 5136–5153 |
+| 7.2 | ↳ SQLite schema and invariants | 2530–2634 |
+| 7.3 | ↳ Crate persistence and deletion | 2635–2667 |
+| 7.4 | ↳ Configuration and credential stores | 2668–2738 |
+| 8 | Public interfaces and contracts | 2739–2907 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2741–2806 |
+| 8.2 | ↳ JSON and CSV summary input | 2807–2892 |
+| 8.3 | ↳ URL-opening contract | 2893–2907 |
+| 9 | Authentication and authorization | 2908–3001 |
+| 9.1 | ↳ SoundCloud authentication | 2910–2953 |
+| 9.2 | ↳ Gate action consent | 2954–2984 |
+| 9.3 | ↳ YouTube desktop authorization | 2985–3001 |
+| 10 | External integrations | 3002–4191 |
+| 10.1 | ↳ SoundCloud API and media | 3004–3127 |
+| 10.2 | ↳ Link hubs and download gates | 3128–3367 |
+| 10.2 · block | ↳ ↳ Hypeddit | 3142–3273 |
+| 10.2 · block | ↳ ↳ ToneDen | 3275–3339 |
+| 10.2 · block | ↳ ↳ Other resolvers | 3341–3350 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 3352–3367 |
+| 10.3 | ↳ Browsers and clipboard | 3368–4038 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 4039–4144 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 4145–4191 |
+| 11 | Security requirements and threat model | 4192–4488 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4194–4212 |
+| 11.2 | ↳ Secret and personal-data handling | 4213–4231 |
+| 11.3 | ↳ File and mutation safety | 4232–4275 |
+| 11.4 | ↳ Browser-extension trust boundary | 4276–4488 |
+| 12 | Privacy, lifecycle, and retention | 4489–4644 |
+| 12.1 | ↳ Data stored locally | 4491–4550 |
+| 12.2 | ↳ Data sent to third parties | 4551–4613 |
+| 12.3 | ↳ User-controlled deletion | 4614–4644 |
+| 13 | Failure behavior and current limitations | 4645–4849 |
+| 13.1 | ↳ Error isolation and reporting | 4647–4684 |
+| 13.2 | ↳ Confirmed limitations | 4685–4849 |
+| 14 | Verification, CI, and release | 4850–5106 |
+| 14.1 | ↳ Offline and live test suites | 4852–4946 |
+| 14.2 | ↳ Continuous integration and publishing | 4947–5089 |
+| 14.3 | ↳ Specification-map verification | 5090–5106 |
+| 15 | References | 5107–5157 |
+| 15.1 | ↳ Primary implementation evidence | 5109–5139 |
+| 15.2 | ↳ User and historical documentation | 5140–5157 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -2572,9 +2572,13 @@ The `rename:<media ID>` rows in `media_operations` hold a unique token, both
 paths, original signature and parent device/inode. Export listing and recovery
 exclude these rows. On database open and when registering either pending name,
 the repository reconciles only the index under a write lock (§11.3). While
-unresolved, the original ID and manual assignments remain stored. Playlists
-and `TrackState.local_file` withhold the pending source path, and a different
-signature there cannot replace the indexed record.
+unresolved, the original ID and manual assignments remain stored. Playlists,
+local row refreshes and provider overlays withhold the pending source path. Only the internal
+decision mirror requests `all_track_local_files(include_pending=True)`.
+`TrackState.local_file` and scan observations also withhold it. A held
+observation has revision -1, invalidating previews and delayed matches.
+Scans cannot bind this path or replace its link, and a different signature
+there cannot replace the indexed record.
 Filesystem device/inode IDs retain their full precision, including oversized
 Windows IDs. `media_roots` stores IDs outside signed 64-bit range as ASCII decimal
 BLOBs in its existing columns; repository reads return Python integers for both
