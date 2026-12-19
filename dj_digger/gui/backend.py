@@ -25,7 +25,13 @@ from ..models import GOT, NEW, SKIP, Cancelled, Crate, check_cancelled, is_cance
 from ..paths import playlist_download_directory
 from ..services.collection import DigOptions
 from ..services.downloads import acquisition_download_link
-from ..services.local_library import LocalLibrary, media_tracks, resolved_bpm
+from ..services.local_library import (
+    LocalLibrary,
+    matches_record,
+    media_tracks,
+    resolved_bpm,
+    verified_sources,
+)
 from ..services.opening import soundcloud_track_url
 from ..services.operations import OperationBusy
 from ..services.playback import PlaybackQueue
@@ -1560,7 +1566,10 @@ class Backend(ProviderImports, StoreSearch):
         for row in rows:
             check_cancelled(handle.cancel)
             if row.track.local_path:
-                if not self.services.state.current_source(row.track):
+                state = self.services.state
+                track = row.track
+                if not state.current_source(track) or (track.local_id and not await self.io(
+                        lambda: matches_record(track.local_path, state.db.media(track.local_id)))):
                     raise Cancelled()
                 if await self.io(self.services.library.needs_copy, row.track.local_path, directory):
                     await self.io(self.services.downloads.copy, row.track.key, Path(row.track.local_path), directory, handle.cancel)
@@ -1630,8 +1639,12 @@ class Backend(ProviderImports, StoreSearch):
                     for index, path in enumerate(selected, 1):
                         check_cancelled(handle.cancel)
                         try:
-                            if sources and not self.services.state.current_source(sources[path]):
-                                raise Cancelled()
+                            if sources:
+                                source = sources[path]
+                                state = self.services.state
+                                if not state.current_source(source) or (source.local_id and not matches_record(
+                                        path, state.db.media(source.local_id))):
+                                    raise Cancelled()
                             track = self.local.register(path, cancel=handle.cancel)
                             report.record(path, analyze_track(self.services.state.db, track, handle.cancel))
                         except Cancelled:
@@ -1755,8 +1768,13 @@ class Backend(ProviderImports, StoreSearch):
             else:
                 name, scope = folder.name if folder else '', self.view_scope()
                 tracks = [row.track for row in self.targets(values)]
-            paths = tuple(t.local_path for t in tracks
-                          if t.local_path and state.current_source(t) and state.get(t.key, scope) != SKIP)
+            selected = [t for t in tracks if t.local_path and state.current_source(t) and state.get(t.key, scope) != SKIP]
+            local = {(t.local_id, t.local_path) for t in selected if t.local_id}
+            if local and not whole_folder:
+                verified = await self.io(verified_sources, state.db, local)
+                current()
+                selected = [t for t in selected if not t.local_id or (t.local_id, t.local_path) in verified]
+            paths = tuple(t.local_path for t in selected)
             return name, paths, len(tracks) - len(paths)
 
         whole_folder = folder and not values.get('selected')
@@ -3271,8 +3289,7 @@ class Backend(ProviderImports, StoreSearch):
                     with LEASE_LOCK:
                         state = self.services.state
                         record = state.db.media(track.local_id)
-                        if (not record or not state.current_source(track)
-                                or str(Path(track.local_path).resolve(strict=True)) != record['path']):
+                        if not state.current_source(track) or not matches_record(track.local_path, record):
                             raise Cancelled()
                         return prepare_local(track, json.loads(record['metadata_json']))
                 return await self.io(prepare_file)

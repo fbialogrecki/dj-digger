@@ -768,7 +768,7 @@ class Database:
     @owned
     def media_many(self, keys, *, by_path=False, identity_only=False) -> dict[str, dict]:
         if identity_only:
-            select = "SELECT m.id, m.path FROM media_files m"
+            select = "SELECT m.id, m.path, m.signature FROM media_files m"
         else:
             select = """SELECT m.*, a.manual_json, a.result_json, a.signature AS analysis_signature
                         FROM media_files m LEFT JOIN media_analysis a ON a.media_id=m.id"""

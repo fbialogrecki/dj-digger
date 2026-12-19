@@ -120,6 +120,22 @@ def valid_file_name(name: str) -> str:
     return name
 
 
+def matches_record(path, record):
+    """Worker check for a detached selection. A remembered alias can now name another file."""
+    if not record:
+        return False
+    try:
+        resolved = Path(path).resolve(strict=True)
+        return str(resolved) == record['path'] and signature(resolved) == record['signature']
+    except (OSError, RuntimeError, ValueError):
+        return False
+
+
+def verified_sources(db, sources):
+    records = db.media_many((key for key, _ in sources), identity_only=True)
+    return {(key, path) for key, path in sources if matches_record(path, records.get(key))}
+
+
 def media_tracks(db, media_ids) -> dict[str, Track]:
     """Current tracks for local media ids, in one query; ids no longer indexed are left out."""
     return {media_id: media_track(db, record) for media_id, record in db.media_many(media_ids).items()}

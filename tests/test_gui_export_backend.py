@@ -252,3 +252,59 @@ def test_selected_folder_export_rejects_reused_name_before_review(desktop, monke
     values = dict(generation=worker.generation, keys=[original.key], selected=True)
     run_in(worker, worker.action_export(values)).result(10)
     assert old.read_bytes() == b'unrelated' and new.read_bytes() == before
+
+
+@pytest.mark.parametrize('when', ['before', 'options', 'review'])
+def test_replaced_alias_cannot_be_exported(desktop, monkeypatch, when):
+    from dj_digger.rows import Row
+    from tests.conftest import make_symlink
+
+    worker, _, audio = desktop
+    link = make_symlink(audio.with_name('alias.wav'), audio)
+    track = worker.local.register(link)
+    worker.record, worker.folder = None, audio.parent
+    worker.rows = [Row(0, track, [])]
+    values = dict(generation=worker.generation, keys=[track.key], selected=True)
+    reached = []
+
+    def substitute():
+        link.unlink()
+        link.write_bytes(audio.read_bytes())
+
+    async def options(config):
+        reached.append('options')
+        if when == 'options':
+            substitute()
+        return dict(folder='', decks=list(DEFAULT_DECKS), format='aiff', mode='replace', recursive=False)
+
+    async def review(plan, cancel):
+        reached.append('review')
+        if when == 'review':
+            substitute()
+
+    monkeypatch.setattr(worker, 'export_form', options)
+    monkeypatch.setattr(worker, 'review_export', review)
+    monkeypatch.setattr(export, 'execute', lambda *a, **kw: pytest.fail('A substituted alias reached export'))
+    if when == 'before':
+        substitute()
+        run_in(worker, worker.action_export(values)).result(10)
+        assert not reached
+    else:
+        with pytest.raises(Cancelled):
+            run_in(worker, worker.action_export(values)).result(10)
+        assert reached == (['options'] if when == 'options' else ['options', 'review'])
+    assert link.read_bytes() == audio.read_bytes()
+
+
+def test_selected_alias_still_exports_the_indexed_recording(desktop):
+    from dj_digger.rows import Row
+    from tests.conftest import make_symlink
+
+    worker, _, audio = desktop
+    link = make_symlink(audio.with_name('alias.wav'), audio)
+    track = worker.local.register(link)
+    worker.record, worker.folder = None, audio.parent
+    worker.rows = [Row(0, track, [])]
+    values = dict(generation=worker.generation, keys=[track.key], selected=True)
+    run_in(worker, worker.action_export(values)).result(10)
+    assert (audio.parents[1] / 'out' / 'music' / link.name).read_bytes() == audio.read_bytes()
