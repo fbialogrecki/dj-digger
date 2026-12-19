@@ -409,9 +409,11 @@ if (globalThis.document && window.top === window) {
   }
   // SoundCloud shows its own notices, an add's among them, in a gritter column at the top right. Its shipped CSS
   // of 2026-12-18 fixes that column 60 px from the top and 30 px from the right, 300 px wide with 10 px gaps. Ours
-  // joins it below theirs and follows them as they come and go, on screen in a short or narrow window. While the
+  // joins it below theirs and moves at once, in the same frame, as they come and go, so it never shows anywhere else
+  // and never slides away from a pointer that aims at it. It stays on screen in a short or narrow window. While the
   // pointer is over it, a press is on it or the focus is in it, it stays where it is (inside the window) and its time
-  // stands still. Escape closes it. Its 8 s run out in CSS, so a notice outlives no script that cannot remove it.
+  // stands still. Escape closes it. Its 8 s run out in CSS, so a notice outlives no script that cannot remove it, and
+  // the script counts the same 8 s, so page styles that stop animations cannot keep it either.
   const NOTE = Object.assign(document.createElement("style"), { textContent:
     ".djd-notice{animation:djd-notice 8s linear forwards}" +
     ".djd-notice:hover,.djd-notice:focus-within,.djd-notice:active{animation-play-state:paused}" +
@@ -463,26 +465,37 @@ if (globalThis.document && window.top === window) {
     };
     for (const doc of docs) doc.addEventListener("keydown", tabbed, true);
     shown.addEventListener("animationend", (e) => e.animationName === "djd-notice" && close());
+    const held = () => shown.matches(":hover, :focus-within, :active");
     const place = () => {
       const native = document.getElementById("gritter-notice-wrapper")?.getBoundingClientRect();
-      const top = shown.matches(":hover, :focus-within, :active") ? parseFloat(shown.style.top) :
-        Math.max(60, native?.height ? native.bottom : 0);
+      const top = held() ? parseFloat(shown.style.top) : Math.max(60, native?.height ? native.bottom : 0);
       shown.style.top = `${Math.min(top, innerHeight - shown.offsetHeight - 8)}px`;
     };
-    // a pointer moving on it, a press or focus that arrives while it slides stops it where it is
-    const stop = () => { shown.style.top = `${shown.getBoundingClientRect().top}px`; };
-    for (const type of ["pointermove", "pointerdown", "focusin"]) shown.addEventListener(type, stop);
-    const timer = setInterval(() => (shown.isConnected && alive() && djdAccount() === owner ? place() : close()), 100);
+    // Mutation callbacks run before the next frame is drawn, so a native notice that comes, grows or goes moves ours
+    // in the frame it shows in.
+    let column = null;
+    const restack = () => {
+      const wrapper = document.getElementById("gritter-notice-wrapper");
+      if (wrapper && wrapper !== column) watcher.observe(column = wrapper, { childList: true, subtree: true, attributes: true });
+      place();
+    };
+    const watcher = new MutationObserver(restack);
+    watcher.observe(document.body, { childList: true });
+    let ticks = 0;
+    const timer = setInterval(() => {
+      if (!shown.isConnected || !alive() || djdAccount() !== owner || (!held() && ++ticks > 80)) return close();
+      place();
+    }, 100);
     function close() {
       clearInterval(timer);
+      watcher.disconnect();
       for (const doc of docs) doc.removeEventListener("keydown", tabbed, true);
       shown.remove();
       if (note === close) note = null;
     }
     note = close;
     document.body.append(shown);
-    place();
-    shown.style.transition = "top .2s ease-out";
+    restack();
   }
   // A move that will not happen. Its panel may by now be another track's, so the notice says only what the script
   // will not remove, by name on the add's page. Another account gets no notice, and neither does the user's own

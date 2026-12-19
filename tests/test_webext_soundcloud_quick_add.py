@@ -494,8 +494,6 @@ def test_change_reopens_the_new_layouts_plus_after_it_is_redrawn(chromium, case)
     page.wait("!!document.querySelector('.djd-notice button')")
     before = [["x", P1, "add"], ["d", P1, "add"]]
     assert page.js("host.writes") == before and page.js(NOTICE) == "Dodano do „Pierwsza”"
-    page.wait("!!document.getElementById('gritter-notice-wrapper')")
-    time.sleep(.4)  # the notice has settled below SoundCloud's own one, as a person sees it before aiming
     if case == "frame":
         page.wait("document.getElementById('__WEBI_IFRAME_PRELOADED__').contentDocument?.readyState === 'complete'")
     press_change(page)
@@ -753,7 +751,6 @@ def test_zmien_stays_put_while_pointed_at_pressed_or_focused(stream, width, hold
     page.js("host.toastMs = 1500; true")
     quick_add_b(page)
     page.wait("!!document.getElementById('gritter-notice-wrapper')")
-    time.sleep(.4)
     top = page.js(TOP)
     assert top > 100  # below SoundCloud's notice
     x, y = page.js(BUTTON_CENTRE)
@@ -788,7 +785,6 @@ def test_zmien_stays_put_while_the_native_column_grows(stream):
     page.js("host.toastMs = 3000; true")
     quick_add_b(page)
     page.wait("!!document.getElementById('gritter-notice-wrapper')")
-    time.sleep(.4)
     top = page.js(TOP)
     x, y = page.js(BUTTON_CENTRE)
     page.mouse("mouseMoved", x, y, 0)
@@ -799,40 +795,55 @@ def test_zmien_stays_put_while_the_native_column_grows(stream):
     page.wait(f"({TOP}) >= document.getElementById('gritter-notice-wrapper').getBoundingClientRect().bottom - 0.5", 2)
 
 
-def test_a_press_while_zmien_slides_stops_it_under_the_pointer(stream):
-    """The column grows and our notice is on its way down when the press lands. The release still clicks Zmień."""
+# Each drawn frame from the first one with Zmień, recorded in the page: the notice's top, where the native column puts
+# it, whether Zmień is what a pointer at its centre hits, and whether the person holds it there.
+FRAMES = """(() => { window.djdFrames = []; const step = () => {
+  const n = document.querySelector('.djd-notice'), b = n?.querySelector('button');
+  if (b) {
+    const r = n.getBoundingClientRect(), c = b.getBoundingClientRect();
+    const w = document.getElementById('gritter-notice-wrapper')?.getBoundingClientRect();
+    djdFrames.push([r.top, Math.min(Math.max(60, w?.height ? w.bottom : 0), innerHeight - r.height - 8),
+      document.elementFromPoint(c.left + c.width / 2, c.top + c.height / 2) === b, n.matches(':hover, :focus-within, :active')]);
+  }
+  requestAnimationFrame(step); }; requestAnimationFrame(step); return true; })()"""
+
+
+@pytest.mark.parametrize("width", [1280, 340])
+def test_zmien_is_in_its_place_in_every_frame_and_takes_a_real_click(stream, width):
+    """The native column gets a notice before ours, grows while the person aims and empties while they hover. Ours is in
+    its place from its first frame on and moves only between frames, so the pointer aimed during the change hits Zmień
+    and the press opens the panel."""
     page, _ = stream
-    page.js("host.toastMs = 3000; true")
-    quick_add_b(page)
-    page.wait("!!document.getElementById('gritter-notice-wrapper')")
-    time.sleep(.4)
+    page.browser.command("Emulation.setDeviceMetricsOverride", page.session, width=width, height=640,
+                         deviceScaleFactor=1, mobile=False)
+    page.js("host.toastMs = 1500; true")
+    page.js(FRAMES)
+    quick_add_b(page)  # SoundCloud's notice for b comes with the add, ahead of ours
+    page.mouse("mouseMoved", 5, 600, 0)
     page.js("host.toast('another native notice'); true")
-    shown = "document.querySelector('.djd-notice')"
-    page.wait(f"{shown}.getBoundingClientRect().top < parseFloat({shown}.style.top) - 10", 2)
-    x, y = page.js(BUTTON_CENTRE)
+    x, y = page.js(BUTTON_CENTRE)  # aimed in the frame the column grew
+    page.mouse("mouseMoved", x, y, 0)
+    hit = f"document.elementFromPoint({x}, {y})?.closest('.djd-notice button') !== null"
+    assert page.js(hit)
+    page.wait("!document.getElementById('gritter-notice-wrapper')", 4)
+    assert page.js(hit)  # held under the pointer while the column empties
+    frames = page.js("djdFrames")
+    assert frames and all(on for _, _, on, _ in frames), frames
+    assert all(abs(top - place) < .5 for top, place, _, held in frames if not held), frames
     page.mouse("mousePressed", x, y)
-    time.sleep(.4)
     page.mouse("mouseReleased", x, y, 0)
     page.wait(PANEL, 3)
     assert settle(page, .3) == ADDED and page.js("host.current") == "b"
 
 
-def test_a_pointer_arriving_while_zmien_slides_stops_it(stream):
-    """The pointer moves onto the notice on its way down. It stops there, and Zmień stays under the pointer."""
+def test_a_notice_leaves_after_8_s_where_the_page_stops_animations(stream):
     page, _ = stream
-    page.js("host.toastMs = 3000; true")
+    page.js("document.head.insertAdjacentHTML('beforeend', '<style>*{animation:none!important}</style>'); true")
     quick_add_b(page)
-    page.wait("!!document.getElementById('gritter-notice-wrapper')")
-    time.sleep(.4)
-    page.js("host.toast('another native notice'); true")
-    shown = "document.querySelector('.djd-notice')"
-    page.wait(f"{shown}.getBoundingClientRect().top < parseFloat({shown}.style.top) - 10", 2)
-    x, y = page.js(BUTTON_CENTRE)
-    page.mouse("mouseMoved", x, y, 0)
-    top = page.js(TOP)
-    time.sleep(.5)
-    assert abs(page.js(TOP) - top) < 12
-    assert page.js(f"document.elementFromPoint({x}, {y})?.closest('.djd-notice button') !== null")
+    page.mouse("mouseMoved", 5, 600, 0)
+    shown = time.monotonic()
+    page.wait(f"{NOTICE} === null", 10)
+    assert time.monotonic() - shown > 7 and settle(page, .3) == ADDED
 
 
 def test_a_held_notice_outlives_its_8_s_and_leaves_once_let_go(stream):
@@ -855,7 +866,6 @@ def test_zmien_answers_mouse_enter_and_escape_after_the_column_moved(stream, wid
     page.js("host.toastMs = 1500; true")
     quick_add_b(page)
     page.wait("!!document.getElementById('gritter-notice-wrapper')")
-    time.sleep(.4)  # the notice has settled below SoundCloud's own one
     if press == "mouse":
         x, y = page.js(BUTTON_CENTRE)
         page.mouse("mouseMoved", x, y, 0)

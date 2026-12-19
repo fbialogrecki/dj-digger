@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-18 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->5119<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->5120<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -86,35 +86,35 @@ text is never promoted into the map.
 | 9.1 | ↳ SoundCloud authentication | 2890–2933 |
 | 9.2 | ↳ Gate action consent | 2934–2964 |
 | 9.3 | ↳ YouTube desktop authorization | 2965–2981 |
-| 10 | External integrations | 2982–4165 |
+| 10 | External integrations | 2982–4166 |
 | 10.1 | ↳ SoundCloud API and media | 2984–3107 |
 | 10.2 | ↳ Link hubs and download gates | 3108–3344 |
 | 10.2 · block | ↳ ↳ Hypeddit | 3122–3250 |
 | 10.2 · block | ↳ ↳ ToneDen | 3252–3316 |
 | 10.2 · block | ↳ ↳ Other resolvers | 3318–3327 |
 | 10.2 · block | ↳ ↳ Network-write boundary | 3329–3344 |
-| 10.3 | ↳ Browsers and clipboard | 3345–4014 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 4015–4120 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 4121–4165 |
-| 11 | Security requirements and threat model | 4166–4460 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4168–4186 |
-| 11.2 | ↳ Secret and personal-data handling | 4187–4205 |
-| 11.3 | ↳ File and mutation safety | 4206–4247 |
-| 11.4 | ↳ Browser-extension trust boundary | 4248–4460 |
-| 12 | Privacy, lifecycle, and retention | 4461–4616 |
-| 12.1 | ↳ Data stored locally | 4463–4522 |
-| 12.2 | ↳ Data sent to third parties | 4523–4585 |
-| 12.3 | ↳ User-controlled deletion | 4586–4616 |
-| 13 | Failure behavior and current limitations | 4617–4811 |
-| 13.1 | ↳ Error isolation and reporting | 4619–4646 |
-| 13.2 | ↳ Confirmed limitations | 4647–4811 |
-| 14 | Verification, CI, and release | 4812–5068 |
-| 14.1 | ↳ Offline and live test suites | 4814–4908 |
-| 14.2 | ↳ Continuous integration and publishing | 4909–5051 |
-| 14.3 | ↳ Specification-map verification | 5052–5068 |
-| 15 | References | 5069–5119 |
-| 15.1 | ↳ Primary implementation evidence | 5071–5101 |
-| 15.2 | ↳ User and historical documentation | 5102–5119 |
+| 10.3 | ↳ Browsers and clipboard | 3345–4015 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 4016–4121 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 4122–4166 |
+| 11 | Security requirements and threat model | 4167–4461 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4169–4187 |
+| 11.2 | ↳ Secret and personal-data handling | 4188–4206 |
+| 11.3 | ↳ File and mutation safety | 4207–4248 |
+| 11.4 | ↳ Browser-extension trust boundary | 4249–4461 |
+| 12 | Privacy, lifecycle, and retention | 4462–4617 |
+| 12.1 | ↳ Data stored locally | 4464–4523 |
+| 12.2 | ↳ Data sent to third parties | 4524–4586 |
+| 12.3 | ↳ User-controlled deletion | 4587–4617 |
+| 13 | Failure behavior and current limitations | 4618–4812 |
+| 13.1 | ↳ Error isolation and reporting | 4620–4647 |
+| 13.2 | ↳ Confirmed limitations | 4648–4812 |
+| 14 | Verification, CI, and release | 4813–5069 |
+| 14.1 | ↳ Offline and live test suites | 4815–4909 |
+| 14.2 | ↳ Continuous integration and publishing | 4910–5052 |
+| 14.3 | ↳ Specification-map verification | 5053–5069 |
+| 15 | References | 5070–5120 |
+| 15.1 | ↳ Primary implementation evidence | 5072–5102 |
+| 15.2 | ↳ User and historical documentation | 5103–5120 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -3932,13 +3932,14 @@ gets no click and the notice says `Już jest w „<title>”`. Both offer `Zmie�
 below). Notices take their words from the extension's `_locales/` in the browser's language, with English for a
 missing message, and the Polish texts are quoted here. The playlist title is filled in once and shown as plain text.
 The notice joins SoundCloud's own notification column, where its gritter notices (an add's among them) appear 60 px
-from the top and 30 px from the right edge, 300 px wide. It sits below any native notice that is showing and follows
-them as they come and go and stays inside a short or narrow window. While the pointer is over it, a press is on it or
-the focus is in it, it keeps its place (still inside the window) and its time stands still, so `Zmień` stays under the
-pointer when native notices expire or arrive. A pointer moving onto it, a press or focus that comes while it is still
-sliding to a new place stops it right there, so `Zmień` stays under the pointer and the release lands on it. Escape
-closes it, and otherwise it leaves after 8 s. That lifetime is a CSS animation paused by the same states, so the
-notice also disappears in a tab whose script the browser has stopped. The notice ends the page's Tab order. While
+from the top and 30 px from the right edge, 300 px wide. It sits below any native notice that is showing and stays
+inside a short or narrow window. It shows in that place from its first drawn frame and moves without any slide, in
+the frame in which a native notice comes, grows or goes, so `Zmień` is never on its way somewhere else while the
+person aims at it. While the pointer is over it, a press is on it or the focus is in it, it keeps its place (still
+inside the window) and its time stands still, so `Zmień` stays under the pointer when native notices expire or arrive.
+Escape closes it, and otherwise it leaves after 8 s. That lifetime is a CSS animation paused by the same states, so
+the notice also disappears in a tab whose script the browser has stopped. The script counts the same 8 s outside
+those states, so page styles that switch animations off cannot keep the notice or its timer. The notice ends the page's Tab order. While
 it offers `Zmień`, the person's own Tab from the control that made the add (the "+", also inside the new layout's frame,
 or the More that owned the dropdown) moves the focus to `Zmień`. Tab from `Zmień` goes on from that control in the
 page's order, and Shift+Tab from `Zmień` returns to it. Escape with the focus in the notice closes it and gives the focus
