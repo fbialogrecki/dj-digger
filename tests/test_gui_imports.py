@@ -883,6 +883,86 @@ def test_a_waiting_import_never_resumes_after_an_interruption(ui, interruption):
     assert bridge._after_connect is None
 
 
+@pytest.mark.parametrize('steps, imported', [
+    (['connected'], False),  # asked, never answered
+    (['unticked', 'connected'], False),  # asked again, never agreed
+    (['unticked', 'ticked', 'connected'], True),  # a mistaken first answer, then the agreement: the link is still wanted
+    (['ticked', 'connected', 'connected'], True),  # once only
+    (['cancel', 'ticked', 'connected'], False),  # Cancel while the question was open
+    (['cancel', 'unticked', 'ticked', 'connected'], False),  # ... and the question asked again keeps nothing
+    (['view', 'ticked', 'connected'], False),  # another view while the question was open
+    (['ticked', 'cancel', 'connected'], False),
+    (['ticked', 'view', 'connected'], False),
+])
+def test_only_a_consent_given_for_the_link_imports_it(ui, steps, imported):
+    """The link waits for the agreement given for it: a question asked is not a consent, and an interruption ends
+    both the open question's link and an agreement already sent."""
+    bridge = ui.bridge
+    bridge.receive('youtubeState', {'connected': False})
+    bridge.receive('providerImport', dict(provider='youtube', source=URL, code='expired', line=0, omitted=0))
+    for step in steps:
+        if step in ('ticked', 'unticked'):
+            bridge.answer(ui.questions[-1]['id'], {'agree': step == 'ticked'}, True)
+        elif step == 'cancel':
+            bridge.cancelOperation('a' * 32)
+        elif step == 'view':
+            bridge.receive('view', dict(generation=7, title='Other', source='local-playlist:a', provider='local',
+                                        youtubeApi=False, csv=False, refreshable=False, local=False, rows=[]))
+        else:
+            bridge.receive('youtubeState', {'connected': True})
+    assert ui.calls('import_youtube') == ([{'url': URL}] if imported else [])
+    assert len(ui.calls('youtube_login')) == steps.count('ticked')
+    assert bridge._after_connect is None
+
+
+def test_an_agreement_for_a_link_ends_with_a_failed_sign_in(ui):
+    """A sign-in that failed without an import result must not let a later consent without the link import it."""
+    bridge = ui.bridge
+    bridge.receive('youtubeState', {'connected': False})
+    bridge.connectYouTube()
+    menu = ui.questions[-1]['id']
+    bridge.receive('providerImport', dict(provider='youtube', source=URL, code='expired', line=0, omitted=0))
+    bridge.answer(ui.questions[-1]['id'], {'agree': True}, True)
+    bridge.receive('error', {'text': 'Signing in failed'})
+    bridge.answer(menu, {'agree': True}, True)
+    bridge.receive('youtubeState', {'connected': True})
+    assert len(ui.calls('youtube_login')) == 2 and not ui.calls('import_youtube')
+
+
+@pytest.mark.parametrize('interruption', ['view', 'cancel'])
+def test_a_late_refresh_answer_after_an_interruption_refreshes_nothing(ui, interruption):
+    bridge = ui.bridge
+    bridge.receive('sidebar', dict(items=playlists(), pinned=[], hidden=[]))
+    consent_for(ui)
+    bridge.receive('youtubeState', {'connected': True})
+    assert ui.wait(lambda: ui.qml('dialog.visible') and ui.qml('dialog.okText') == 'Refresh')
+    if interruption == 'view':
+        bridge.receive('view', dict(generation=7, title='Other', source='local-playlist:a', provider='local',
+                                    youtubeApi=False, csv=False, refreshable=False, local=False, rows=[]))
+    else:
+        bridge.cancelOperation('a' * 32)
+    bridge.answer(ui.questions[-1]['id'], {}, True)
+    assert not ui.calls('refresh') and not ui.calls('import_youtube')
+
+
+def test_the_worker_opens_only_the_current_video_page(backend, monkeypatch):
+    """A stale view, an unknown key or a supplied address opens nothing but the video's own canonical page."""
+    worker, events = backend
+    monkeypatch.setattr(youtube_auth, 'request', API())
+    monkeypatch.setattr(youtube_auth, 'authorize', lambda *a, **kw: ('fake', 3600))
+    opened = []
+    monkeypatch.setattr(worker.services.opening, 'open_one', lambda url, *_: opened.append(url) or True)
+    dispatch(worker, 'youtube_login')
+    dispatch(worker, 'import_youtube', url=API_URL)
+    key = next(r.track.key for r in worker.rows if API_VIDEO in r.track.permalink_url)
+    generation = worker.generation
+    dispatch(worker, 'open_provider', keys=[key], generation=generation - 1)
+    dispatch(worker, 'open_provider', keys=['absent'], generation=generation)
+    assert not opened
+    dispatch(worker, 'open_provider', keys=[key], generation=generation, url='https://example.invalid/')
+    assert opened == ['https://www.youtube.com/watch?v=' + API_VIDEO]
+
+
 def test_a_connection_from_the_menu_imports_nothing(ui):
     ui.bridge.receive('youtubeState', {'connected': False})
     ui.bridge.connectYouTube()

@@ -241,8 +241,9 @@ class Bridge(QObject):
         # Open repost reviews: the backend's id -> its account and offered IDs; the dialog only says which were ticked.
         self._unshare = {}
         self._youtube = False
-        # The YouTube playlist (provider, canonical source, view generation) whose import waits for the consented
-        # sign-in. Any other import result, cancellation, closed question, view or new request drops it.
+        # The YouTube playlist (provider, canonical source, view generation) waiting on the question asked for it;
+        # True appended once that very question was agreed to. Only an agreed one imports when the connection
+        # comes. Any other import result, cancellation, closed question, view or new request drops it either way.
         self._after_connect = None
         # The open question offering a track's page at its service, so a held play key cannot stack another.
         self._offer = None
@@ -1228,13 +1229,19 @@ class Bridge(QObject):
             self._notify(self.tr('Disconnected from YouTube. Video titles and channels were cleared from DJ Digger.'), 'info')
         elif connected and not was and (pending := self._after_connect):
             self._after_connect = None
-            provider, source, generation = pending
-            if generation != self._view['generation']:
-                return
+            if len(pending) != 4 or pending[2] != self._view['generation']:
+                return  # asked but never agreed, or another view since
+            provider, source, generation, _ = pending
             if any(item.get('source') == source for item in self._sidebar):
-                # Replacing a saved list's tracks stays a choice of its own.
+                # Replacing a saved list's tracks stays a choice of its own, and an interruption meanwhile ends it.
+                self._after_connect = ticket = (provider, source, generation)
+
+                def refresh(_):
+                    if self._after_connect is ticket and generation == self._view['generation']:
+                        self._after_connect = None
+                        self.backend.submit('refresh', {'source': source})
                 self._prompt(self.tr('YouTube is connected'), self.tr('Refresh the playlist from YouTube now?'),
-                             self.tr('Refresh'), lambda _: self.backend.submit('refresh', {'source': source}))
+                             self.tr('Refresh'), refresh)
             else:
                 # The new list the person asked for; without a target the worker still refuses to overwrite (exists).
                 url = source.replace('www.youtube.com', 'music.youtube.com', 1) if provider == 'youtube_music' else source
@@ -1458,8 +1465,12 @@ class Bridge(QObject):
                      kind='bool', value=False, hint=error, options=[])
 
         def connect(values):
+            # The link only while nothing interrupted since it was asked for; a late answer connects without it.
+            current = after if after is not None and self._after_connect is after else None
             if values.get('agree') is not True:
-                return self.connectYouTube(after, self.tr('Tick the agreement to continue, or cancel.'))
+                return self.connectYouTube(current, self.tr('Tick the agreement to continue, or cancel.'))
+            # A consent without the link also ends an earlier agreed one, whose sign-in may have failed unreported.
+            self._after_connect = (*current, True) if current is not None else None
             self.backend.submit('youtube_login', dict(
                 callbackText=self.tr('DJ Digger is connected to YouTube. You can close this tab.'),
                 errorText=self.tr('DJ Digger was not connected to YouTube. You can close this tab.')))

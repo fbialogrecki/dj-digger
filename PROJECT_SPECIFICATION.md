@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-22 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->5189<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->5193<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -53,7 +53,7 @@ text is never promoted into the map.
 | 2 | Product purpose and execution modes | 161–224 |
 | 2.1 | ↳ Problem and product boundary | 163–189 |
 | 2.2 | ↳ Execution modes | 190–224 |
-| 3 | User-visible capabilities | 225–2104 |
+| 3 | User-visible capabilities | 225–2108 |
 | 3.1 | ↳ Track collection | 227–259 |
 | 3.2 | ↳ Link classification and exports | 260–280 |
 | 3.3 | ↳ Track statuses | 281–320 |
@@ -61,60 +61,60 @@ text is never promoted into the map.
 | 3.5 | ↳ Downloads and local-file matching | 565–744 |
 | 3.6 | ↳ Store purchase assistance | 745–924 |
 | 3.7 | ↳ Local library, analysis and audio export | 925–1283 |
-| 3.8 | ↳ Qt Quick desktop | 1284–2104 |
-| 4 | System context and data flow | 2105–2157 |
-| 4.1 | ↳ Context diagram | 2107–2134 |
-| 4.2 | ↳ Collection-to-library flow | 2135–2157 |
-| 5 | Repository layout and component ownership | 2158–2264 |
-| 5.1 | ↳ Entry, orchestration, and models | 2160–2175 |
-| 5.2 | ↳ Network and external-system adapters | 2176–2215 |
-| 5.3 | ↳ Persistence, local media, and UI | 2216–2264 |
-| 6 | Runtime architecture and environments | 2265–2512 |
-| 6.1 | ↳ Runtime and dependencies | 2267–2295 |
-| 6.2 | ↳ Concurrency and lifecycle | 2296–2459 |
-| 6.3 | ↳ Local paths and environment variables | 2460–2512 |
-| 7 | Data model and persistence | 2513–2761 |
-| 7.1 | ↳ Domain objects and identity | 2515–2552 |
-| 7.2 | ↳ SQLite schema and invariants | 2553–2657 |
-| 7.3 | ↳ Crate persistence and deletion | 2658–2690 |
-| 7.4 | ↳ Configuration and credential stores | 2691–2761 |
-| 8 | Public interfaces and contracts | 2762–2930 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2764–2829 |
-| 8.2 | ↳ JSON and CSV summary input | 2830–2915 |
-| 8.3 | ↳ URL-opening contract | 2916–2930 |
-| 9 | Authentication and authorization | 2931–3024 |
-| 9.1 | ↳ SoundCloud authentication | 2933–2976 |
-| 9.2 | ↳ Gate action consent | 2977–3007 |
-| 9.3 | ↳ YouTube desktop authorization | 3008–3024 |
-| 10 | External integrations | 3025–4221 |
-| 10.1 | ↳ SoundCloud API and media | 3027–3150 |
-| 10.2 | ↳ Link hubs and download gates | 3151–3390 |
-| 10.2 · block | ↳ ↳ Hypeddit | 3165–3296 |
-| 10.2 · block | ↳ ↳ ToneDen | 3298–3362 |
-| 10.2 · block | ↳ ↳ Other resolvers | 3364–3373 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 3375–3390 |
-| 10.3 | ↳ Browsers and clipboard | 3391–4068 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 4069–4174 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 4175–4221 |
-| 11 | Security requirements and threat model | 4222–4520 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4224–4242 |
-| 11.2 | ↳ Secret and personal-data handling | 4243–4261 |
-| 11.3 | ↳ File and mutation safety | 4262–4307 |
-| 11.4 | ↳ Browser-extension trust boundary | 4308–4520 |
-| 12 | Privacy, lifecycle, and retention | 4521–4676 |
-| 12.1 | ↳ Data stored locally | 4523–4582 |
-| 12.2 | ↳ Data sent to third parties | 4583–4645 |
-| 12.3 | ↳ User-controlled deletion | 4646–4676 |
-| 13 | Failure behavior and current limitations | 4677–4881 |
-| 13.1 | ↳ Error isolation and reporting | 4679–4716 |
-| 13.2 | ↳ Confirmed limitations | 4717–4881 |
-| 14 | Verification, CI, and release | 4882–5138 |
-| 14.1 | ↳ Offline and live test suites | 4884–4978 |
-| 14.2 | ↳ Continuous integration and publishing | 4979–5121 |
-| 14.3 | ↳ Specification-map verification | 5122–5138 |
-| 15 | References | 5139–5189 |
-| 15.1 | ↳ Primary implementation evidence | 5141–5171 |
-| 15.2 | ↳ User and historical documentation | 5172–5189 |
+| 3.8 | ↳ Qt Quick desktop | 1284–2108 |
+| 4 | System context and data flow | 2109–2161 |
+| 4.1 | ↳ Context diagram | 2111–2138 |
+| 4.2 | ↳ Collection-to-library flow | 2139–2161 |
+| 5 | Repository layout and component ownership | 2162–2268 |
+| 5.1 | ↳ Entry, orchestration, and models | 2164–2179 |
+| 5.2 | ↳ Network and external-system adapters | 2180–2219 |
+| 5.3 | ↳ Persistence, local media, and UI | 2220–2268 |
+| 6 | Runtime architecture and environments | 2269–2516 |
+| 6.1 | ↳ Runtime and dependencies | 2271–2299 |
+| 6.2 | ↳ Concurrency and lifecycle | 2300–2463 |
+| 6.3 | ↳ Local paths and environment variables | 2464–2516 |
+| 7 | Data model and persistence | 2517–2765 |
+| 7.1 | ↳ Domain objects and identity | 2519–2556 |
+| 7.2 | ↳ SQLite schema and invariants | 2557–2661 |
+| 7.3 | ↳ Crate persistence and deletion | 2662–2694 |
+| 7.4 | ↳ Configuration and credential stores | 2695–2765 |
+| 8 | Public interfaces and contracts | 2766–2934 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2768–2833 |
+| 8.2 | ↳ JSON and CSV summary input | 2834–2919 |
+| 8.3 | ↳ URL-opening contract | 2920–2934 |
+| 9 | Authentication and authorization | 2935–3028 |
+| 9.1 | ↳ SoundCloud authentication | 2937–2980 |
+| 9.2 | ↳ Gate action consent | 2981–3011 |
+| 9.3 | ↳ YouTube desktop authorization | 3012–3028 |
+| 10 | External integrations | 3029–4225 |
+| 10.1 | ↳ SoundCloud API and media | 3031–3154 |
+| 10.2 | ↳ Link hubs and download gates | 3155–3394 |
+| 10.2 · block | ↳ ↳ Hypeddit | 3169–3300 |
+| 10.2 · block | ↳ ↳ ToneDen | 3302–3366 |
+| 10.2 · block | ↳ ↳ Other resolvers | 3368–3377 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 3379–3394 |
+| 10.3 | ↳ Browsers and clipboard | 3395–4072 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 4073–4178 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 4179–4225 |
+| 11 | Security requirements and threat model | 4226–4524 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4228–4246 |
+| 11.2 | ↳ Secret and personal-data handling | 4247–4265 |
+| 11.3 | ↳ File and mutation safety | 4266–4311 |
+| 11.4 | ↳ Browser-extension trust boundary | 4312–4524 |
+| 12 | Privacy, lifecycle, and retention | 4525–4680 |
+| 12.1 | ↳ Data stored locally | 4527–4586 |
+| 12.2 | ↳ Data sent to third parties | 4587–4649 |
+| 12.3 | ↳ User-controlled deletion | 4650–4680 |
+| 13 | Failure behavior and current limitations | 4681–4885 |
+| 13.1 | ↳ Error isolation and reporting | 4683–4720 |
+| 13.2 | ↳ Confirmed limitations | 4721–4885 |
+| 14 | Verification, CI, and release | 4886–5142 |
+| 14.1 | ↳ Offline and live test suites | 4888–4982 |
+| 14.2 | ↳ Continuous integration and publishing | 4983–5125 |
+| 14.3 | ↳ Specification-map verification | 5126–5142 |
+| 15 | References | 5143–5193 |
+| 15.1 | ↳ Primary implementation evidence | 5145–5175 |
+| 15.2 | ↳ User and historical documentation | 5176–5193 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -1968,7 +1968,11 @@ when the first connection after that ticked consent arrives in the same view. A 
 Refresh first, and an import without a target still meets `exists`. The waiting link is dropped by any
 other import result, a closed question, Cancel, Disconnect or another view. It is also dropped by CSV
 import, a dropped file, opening a playlist or folder, a sidebar playlist or folder action, or a table action
-other than Play. A connection started anywhere else imports nothing.
+other than Play. A connection started anywhere else imports nothing. Asking is not agreeing: only the tick
+given in the question asked for that link imports it, so a connection before that answer or after an
+unticked one imports nothing. An unticked answer asks again for the same link unless something dropped it
+meanwhile. A tick given after a drop still connects but imports nothing, and a late Refresh after a drop or
+another view refreshes nothing.
 Disconnect YouTube sits in the Library menu and Preferences → Accounts. Sidebar items show a 21 px monochrome
 service mark (TIDAL with its name) whose name is the tooltip and accessible name; a YouTube API view shows
 an attribution banner, a Channel column and a YouTube mark beside each video title. Open in <service>
