@@ -54,8 +54,6 @@ YOUTUBE_POLICIES = {'terms': 'https://www.youtube.com/t/terms',
                     'security': 'https://security.google.com/settings/security/permissions'}
 # The developer's privacy contact, the same as PRIVACY.md's Contact section.
 PRIVACY_CONTACT = 'fbialogrecki@gmail.com'
-# Sign-in failures: a pending import that waited for the connection is dropped with them.
-YOUTUBE_SIGN_IN_CODES = {'client', 'browser', 'callback', 'timeout', 'denied'}
 # Store search results: the ones to act on first, then what was found, then what was not.
 STORE_ORDER = ('choose', 'blocked', 'unverified', 'certain', 'manual', 'none', 'rejected')
 STORE_NAMES = {'beatport': 'Beatport', 'bandcamp': 'Bandcamp'}
@@ -243,8 +241,11 @@ class Bridge(QObject):
         # Open repost reviews: the backend's id -> its account and offered IDs; the dialog only says which were ticked.
         self._unshare = {}
         self._youtube = False
-        # The YouTube playlist (provider, canonical source) that waited for a connection, offered again once connected.
+        # The YouTube playlist (provider, canonical source, view generation) whose import waits for the consented
+        # sign-in. Any other import result, cancellation, closed question, view or new request drops it.
         self._after_connect = None
+        # The open question offering a track's page at its service, so a held play key cannot stack another.
+        self._offer = None
         # Store search (§3.8): the open offer, the results' list and report, the last request, covers.
         self._store_results = StoreResults(self)
         self._store_offer = {}
@@ -709,7 +710,14 @@ class Bridge(QObject):
         values = dict(keys=keys, order=[r['key'] for r in self.table.visible], selected=selected, search=self.table.search,
                       statuses=sorted(self.table.statuses), stores=sorted(self.table.store_filter), generation=self._view['generation'])
         if name == 'play' and not everything:
+            kinds = self.table.selection_kinds()
+            if not kinds['playable'] and (service := PROVIDER_NAMES.get(kinds['provider'])):
+                if self._offer not in self._prompts:  # one offer at a time; a repeated play gesture adds none
+                    self._offer_page(service, dict(keys=self.table.keys(), generation=self._view['generation']))
+                return
             values.update(self.table.play_request())
+        if name != 'play':
+            self._after_connect = None
         if name == 'export':  # a whole folder is filtered again in the worker, across every page
             values.update(bpm=list(self.table.bpm), keyCodes=sorted(self.table.key_codes), genre=self.table.genre)
         if name in ('analyze', 'analyze_folder'):  # the settings asked before analysis open on the notation the table shows
@@ -744,9 +752,24 @@ class Bridge(QObject):
             return words[key]
         return '' if MACHINE_KEY.fullmatch(key or '_') else self.tr(key)
 
+    def _offer_page(self, service, request):
+        """No file and no stream: the service's page, opened only by this button, chosen after the play gesture."""
+        # ponytail: settle counts from the question's emission, not its first frame; the offer follows a play gesture
+        # in an idle window, so it opens at once. Use reviewShown's frame signal if it ever queues behind another dialog.
+        shown = monotonic()
+
+        def open_page(_):
+            if monotonic() - shown < UNSHARE_SETTLE_SECONDS:
+                return self._offer_page(service, request)  # the play key held, repeated or pressed twice: ask again
+            self.backend.submit('open_provider', request)
+        self._offer = self._prompt(self.tr('Not playable in DJ Digger'), self.tr(
+            'This track has no file on this computer, so DJ Digger cannot play it. Listen to it on {0} in your '
+            'browser, or choose a file for it.').format(service), self.tr('Open in {0}').format(service), open_page)
+
     @Slot(str)
     def cancelOperation(self, ident):
         """Cancel the operation the person saw, never an unnamed one; the worker ignores an id no longer visible."""
+        self._after_connect = None
         if re.fullmatch(r'[0-9a-f]{32}', ident):
             self.backend.submit('cancel', {'id': ident})
 
@@ -1129,6 +1152,7 @@ class Bridge(QObject):
         self._prompts[ident] = act
         self.question.emit(dict(id=ident, title=title, body=body, fields=list(fields), ok=ok, cancel=cancel, error=error,
                                 focus=focus, info=info))
+        return ident
 
     def _import_text(self, code, provider):
         texts = {
@@ -1172,6 +1196,7 @@ class Bridge(QObject):
         line, omitted = values.get('line', 0), values.get('omitted', 0)
         youtube = provider in ('youtube', 'youtube_music') and source.startswith(YOUTUBE_PLAYLIST)
         url = source.replace('www.youtube.com', 'music.youtube.com', 1) if provider == 'youtube_music' else source
+        self._after_connect = None
         if code == 'ok':
             text = (self.tr('Playlist imported. Left out unavailable, private or deleted videos: {0}').format(omitted)
                     if omitted else self.tr('Playlist imported'))
@@ -1185,9 +1210,7 @@ class Bridge(QObject):
                                         'Your statuses, linked files, removed tracks and its name stay.'),
                                 self.tr('Update'), lambda _: self.backend.submit('import_youtube', dict(url=url, target=source)))
         if code == 'expired' and youtube and not self._youtube:
-            return self.connectYouTube(after=(provider, source))
-        if code in YOUTUBE_SIGN_IN_CODES:
-            self._after_connect = None
+            return self.connectYouTube(after=(provider, source, self._view['generation']))
         if code == 'client':
             return self._prompt(self.tr('YouTube sign-in is not available'),
                                 self.tr('This copy of DJ Digger has no YouTube connection set up. Export the playlist as a '
@@ -1205,14 +1228,17 @@ class Bridge(QObject):
             self._notify(self.tr('Disconnected from YouTube. Video titles and channels were cleared from DJ Digger.'), 'info')
         elif connected and not was and (pending := self._after_connect):
             self._after_connect = None
-            provider, source = pending
+            provider, source, generation = pending
+            if generation != self._view['generation']:
+                return
             if any(item.get('source') == source for item in self._sidebar):
+                # Replacing a saved list's tracks stays a choice of its own.
                 self._prompt(self.tr('YouTube is connected'), self.tr('Refresh the playlist from YouTube now?'),
                              self.tr('Refresh'), lambda _: self.backend.submit('refresh', {'source': source}))
             else:
+                # The new list the person asked for; without a target the worker still refuses to overwrite (exists).
                 url = source.replace('www.youtube.com', 'music.youtube.com', 1) if provider == 'youtube_music' else source
-                self._prompt(self.tr('YouTube is connected'), self.tr('Import the playlist you pasted now?'),
-                             self.tr('Import'), lambda _: self.backend.submit('import_youtube', {'url': url}))
+                self.backend.submit('import_youtube', {'url': url})
 
     def _csv_recovery(self, values):
         """A new CSV import matching deleted playlists: one explicit choice, a new playlist by default."""
@@ -1444,6 +1470,7 @@ class Bridge(QObject):
 
     @Slot()
     def disconnectYouTube(self):
+        self._after_connect = None
         self.backend.submit('youtube_logout')
 
     @Slot(str)
@@ -1456,6 +1483,7 @@ class Bridge(QObject):
 
     @Slot()
     def importCsv(self):
+        self._after_connect = None
         self.backend.submit('import_csv', {})
 
     @Slot('QVariantList', result=bool)
@@ -1480,6 +1508,7 @@ class Bridge(QObject):
         if path.suffix.lower() not in ('.csv', '.json'):
             self._notify(self.tr('Drop one CSV or JSON file: a playlist export or a DJ Digger link summary.'), 'error')
             return False
+        self._after_connect = None
         self.backend.submit('import_summary' if path.suffix.lower() == '.json' else 'import_csv', {'path': str(path)})
         return True
 
@@ -1490,6 +1519,7 @@ class Bridge(QObject):
 
     @Slot(str)
     def load(self, source):
+        self._after_connect = None
         self.backend.submit('load', {'source': source})
 
     @Slot(str, str, str)
@@ -1605,11 +1635,13 @@ class Bridge(QObject):
             values['token'] = token
         if name == 'analyze_folder':
             values['keyNotation'] = self.table.key_notation
+        self._after_connect = None
         self.backend.submit(name, values)
 
     @Slot(str, str)
     def playlistAction(self, name, source):
         """A sidebar playlist menu action (refresh, rename_playlist, duplicate_playlist, export) on that playlist."""
+        self._after_connect = None
         self.backend.submit(name, {'source': source})
 
     @Slot(str)
@@ -1712,6 +1744,7 @@ class Bridge(QObject):
         values = {'path': self.localPath(path), 'offset': offset}
         if token:
             values['token'] = token
+        self._after_connect = None
         self.backend.submit('folder', values)
 
     # The copy slots return how many lines they copied, so the window confirms only a real copy.
@@ -1791,6 +1824,8 @@ class Bridge(QObject):
         if ident.startswith('import-'):
             if (act := self._prompts.pop(ident, None)) and accepted:
                 act(values)
+            elif act:
+                self._after_connect = None
             return
         if ident in self._unshare:
             asked = self._unshare[ident]

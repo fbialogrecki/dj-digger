@@ -583,6 +583,116 @@ def test_youtube_rows_carry_their_mark_and_open_only_at_youtube(ui):
     assert ui.bridge.model.rowCount() == 0, 'search finds nothing of a cleared title'
 
 
+def test_a_track_without_audio_offers_its_service_page_only_on_request(ui):
+    youtube_view(ui)
+    ui.bridge.model.select(0)
+    ui.settle()
+    ui.qml('table.forceActiveFocus()')
+    ui.key(Qt.Key_Return)  # Enter, a double click and Space all ask to play
+    assert ui.wait(lambda: ui.qml('dialog.visible'))
+    question = ui.questions[-1]
+    assert question['title'] == 'Not playable in DJ Digger' and question['ok'] == 'Open in YouTube'
+    assert 'YouTube' in question['body'] and 'browser' in question['body']
+    assert MARKER not in json.dumps(question) and 'Channel One' not in json.dumps(question)
+    assert not ui.calls('play') and not ui.calls('open_provider')
+    ui.key(Qt.Key_Escape)
+    assert ui.wait(lambda: not ui.qml('dialog.visible'))
+    assert not ui.calls('open_provider') and not ui.calls('play')
+    # The play gesture never answers it: a second play adds no question, and Return or OK at once (a held key,
+    # or a repeat some systems report as a new press) only asks again.
+    from dj_digger.gui.bridge import UNSHARE_SETTLE_SECONDS
+    asked = len(ui.questions)
+    ui.bridge.action('play')
+    ui.bridge.action('play')
+    assert ui.wait(lambda: ui.qml('dialog.opened')) and len(ui.questions) == asked + 1
+    ui.settle()
+    ui.key(Qt.Key_Return)  # wherever the window sends it, the open offer neither stacks nor opens
+    assert len(ui.questions) == asked + 1 and not ui.calls('open_provider')
+    ui.qml('dialog.submitKey({isAutoRepeat: false, accepted: true})')  # the dialog's own Return, as a new press
+    assert ui.wait(lambda: ui.qml('dialog.visible')) and len(ui.questions) == asked + 2
+    ui.qml('dialog.accept()')
+    assert ui.wait(lambda: ui.qml('dialog.visible')) and len(ui.questions) == asked + 3
+    assert not ui.calls('open_provider') and not ui.calls('play')
+    # Only a later, deliberate OK opens the page, the one current track's, through open_provider.
+    time.sleep(UNSHARE_SETTLE_SECONDS)
+    ui.qml('dialog.accept()')
+    opened = [dict(keys=['youtube:api:' + 'a' * 64], generation=3)]
+    assert ui.calls('open_provider') == opened and not ui.calls('play')
+    # Queue steps never ask or open anything.
+    ui.bridge.step(1)
+    ui.bridge.step(-1)
+    assert len(ui.calls('step')) == 2 and ui.calls('open_provider') == opened
+    # A track with audio plays as before: the Spotify row, then a video with its own file.
+    ui.bridge.model.select(1)
+    ui.bridge.action('play')
+    assert len(ui.calls('play')) == 1
+    ui.bridge.receive('view', dict(generation=4, title='Playlist', source=URL, provider='youtube', youtubeApi=True,
+                                   csv=False, refreshable=True, local=False, rows=[dict(
+                                       test_gui.row('youtube:api:' + 'b' * 64, MARKER), provider='youtube', youtubeApi=True,
+                                       openable=True, playable=True, url='https://www.youtube.com/watch?v=0123456789B')]))
+    ui.bridge.model.select(0)
+    ui.bridge.action('play')
+    assert len(ui.calls('play')) == 2 and ui.calls('open_provider') == opened
+
+
+@pytest.mark.parametrize('route, page', [(API_URL, 'https://www.youtube.com/watch?v='),
+                                         (API_MUSIC, 'https://music.youtube.com/watch?v=')])
+def test_a_video_without_a_file_opens_its_official_page_only_on_request(backend, ui, monkeypatch, route, page):
+    """The real worker turns the offer's answer into the video's own canonical page, and nothing before it."""
+    from dj_digger.gui.bridge import UNSHARE_SETTLE_SECONDS
+    worker, events = backend
+    monkeypatch.setattr(youtube_auth, 'request', API())
+    monkeypatch.setattr(youtube_auth, 'authorize', lambda *a, **kw: ('fake', 3600))
+    monkeypatch.setattr(worker.services.collection, 'collect', lambda *a: pytest.fail('SoundCloud read'))
+    opened = []
+    monkeypatch.setattr(worker.services.opening, 'open_one', lambda url, *_: opened.append(url) or True)
+    monkeypatch.setattr(browser_module(), 'open_url', lambda url, *_: pytest.fail('a browser outside open_provider'))
+    dispatch(worker, 'youtube_login')
+    dispatch(worker, 'import_youtube', url=route)
+    sent = ui.bridge.backend.calls
+
+    def relay(stop=lambda kind, value: False):
+        while True:
+            try:
+                kind, value = events.get(timeout=.5)
+            except queue.Empty:
+                return
+            assert kind != 'error', value
+            ui.bridge.receive(kind, value)
+            if stop(kind, value):
+                return
+
+    relay(lambda kind, value: kind == 'providerImport' and value['code'] == 'ok')
+    relay()
+    video = next(i for i, r in enumerate(ui.bridge.table.visible) if API_VIDEO in r.get('url', ''))
+    assert ui.bridge.table.visible[video]['playable'] is False
+    ui.bridge.model.select(video)
+    ui.bridge.action('play')
+    assert ui.wait(lambda: ui.qml('dialog.visible') and ui.qml('dialog.title') == 'Not playable in DJ Digger')
+    assert ui.qml('dialog.okText') == ('Open in YouTube Music' if 'music.' in page else 'Open in YouTube')
+    assert not opened and not [c for c in sent if c[0] in ('play', 'open_provider')]
+    time.sleep(UNSHARE_SETTLE_SECONDS)
+    ui.qml('dialog.accept()')
+    (action, values), = [c for c in sent if c[0] == 'open_provider']
+    dispatch(worker, action, **values)
+    assert opened == [page + API_VIDEO]
+
+
+def browser_module():
+    from dj_digger import browser
+    return browser
+
+
+@pytest.mark.parametrize('code', LANGUAGES)
+def test_the_service_page_offer_is_translated(code):
+    from PySide6.QtCore import QTranslator
+    translator = QTranslator()
+    assert translator.load(f'dj_digger/gui/translations/{code}.qm')
+    for text in ('Not playable in DJ Digger', 'Open in {0}', 'This track has no file on this computer, so DJ Digger '
+                 'cannot play it. Listen to it on {0} in your browser, or choose a file for it.'):
+        assert translator.translate('Bridge', text) not in ('', text), text
+
+
 @pytest.mark.parametrize('code, line, text', [
     ('identity', 7, 'Line 7: This row has no valid track ID or link of this service.'),
     ('quota', 0, 'YouTube has no more requests for DJ Digger today. Try again later, or import a CSV file.'),
@@ -629,7 +739,7 @@ def focus(ui, name):
     raise AssertionError(name)
 
 
-def test_youtube_consent_comes_first_and_nothing_imports_without_a_fresh_choice(ui, monkeypatch):
+def test_youtube_consent_comes_first_and_the_pasted_list_imports_once_connected(ui, monkeypatch):
     from dj_digger import browser
     opened = []
     monkeypatch.setattr(browser, 'open_url', lambda url, *_: opened.append(url) or True)
@@ -675,12 +785,17 @@ def test_youtube_consent_comes_first_and_nothing_imports_without_a_fresh_choice(
     login, = ui.calls('youtube_login')
     assert login['callbackText'] == 'DJ Digger is connected to YouTube. You can close this tab.'
     assert login['errorText'].startswith('DJ Digger was not connected')
-    # Connected: the pasted list waits for a fresh choice instead of being fetched at once.
+    # Connected: the new list pasted before the consent is imported at once, from its own host, without asking again.
+    asked = len(ui.questions)
     bridge.receive('youtubeState', {'connected': True})
-    assert ui.wait(lambda: ui.qml('dialog.visible'))
-    assert ui.questions[-1]['title'] == 'YouTube is connected' and not ui.calls('import_youtube')
-    ui.qml('dialog.reject()')
-    assert not ui.calls('import_youtube')
+    assert ui.calls('import_youtube') == [{'url': MUSIC}]
+    ui.settle()
+    assert len(ui.questions) == asked and not ui.qml('dialog.visible')
+    # Only once: the same state again, or a later reconnection, imports nothing more.
+    bridge.receive('youtubeState', {'connected': True})
+    bridge.receive('youtubeState', {'connected': False})
+    bridge.receive('youtubeState', {'connected': True})
+    assert ui.calls('import_youtube') == [{'url': MUSIC}]
     # A refresh that needed the connection asks again, with the agreement unticked; Cancel connects nothing.
     bridge.receive('youtubeState', {'connected': False})
     bridge.receive('sidebar', dict(items=playlists(), pinned=[], hidden=[]))
@@ -698,6 +813,122 @@ def test_youtube_consent_comes_first_and_nothing_imports_without_a_fresh_choice(
     ui.settle()
     assert ui.questions[-1]['title'] == 'Connect YouTube', 'a refused sign-in drops the waiting list'
     assert ui.notices[-1] == ('YouTube access was not granted.', 'error')
+
+
+def consent_for(ui, source=URL, provider='youtube'):
+    """A link that needed the connection, then a ticked consent: the sign-in is on its way."""
+    ui.bridge.receive('youtubeState', {'connected': False})
+    ui.bridge.receive('providerImport', dict(provider=provider, source=source, code='expired', line=0, omitted=0))
+    assert ui.wait(lambda: ui.qml('dialog.visible') and ui.questions[-1]['title'] == 'Connect YouTube')
+    ui.qml('dialog.setValue("agree", true)')
+    ui.qml('dialog.accept()')
+    assert ui.wait(lambda: not ui.qml('dialog.visible'))
+    assert len(ui.calls('youtube_login')) == 1
+
+
+def test_an_existing_list_still_asks_before_it_is_refreshed(ui):
+    ui.bridge.receive('sidebar', dict(items=playlists(), pinned=[], hidden=[]))
+    consent_for(ui)
+    ui.bridge.receive('youtubeState', {'connected': True})
+    assert ui.wait(lambda: ui.qml('dialog.visible'))
+    assert ui.questions[-1]['title'] == 'YouTube is connected' and ui.qml('dialog.okText') == 'Refresh'
+    assert not ui.calls('import_youtube') and not ui.calls('refresh')
+    ui.qml('dialog.accept()')
+    assert ui.calls('refresh') == [{'source': URL}] and not ui.calls('import_youtube')
+
+
+@pytest.mark.parametrize('interruption', [
+    'consent closed', 'sign-in cancelled', 'offline', 'denied', 'timeout', 'another view', 'another playlist opened',
+    'another action', 'CSV import', 'playlist action', 'folder opened', 'disconnect', 'connect from the menu'])
+def test_a_waiting_import_never_resumes_after_an_interruption(ui, interruption):
+    bridge = ui.bridge
+    if interruption == 'consent closed':
+        bridge.receive('youtubeState', {'connected': False})
+        bridge.receive('providerImport', dict(provider='youtube', source=URL, code='expired', line=0, omitted=0))
+        assert ui.wait(lambda: ui.qml('dialog.visible'))
+        ui.key(Qt.Key_Escape)
+        assert ui.wait(lambda: not ui.qml('dialog.visible')) and not ui.calls('youtube_login')
+    else:
+        consent_for(ui)
+    if interruption == 'sign-in cancelled':
+        bridge.cancelOperation('0' * 32)
+        bridge.receive('message', {'text': 'Cancelled'})
+    elif interruption in ('offline', 'denied', 'timeout'):
+        bridge.receive('providerImport', dict(provider='youtube', source='', code=interruption, line=0, omitted=0))
+    elif interruption == 'another view':
+        bridge.receive('view', dict(generation=7, title='Other', source='local-playlist:a', provider='local', youtubeApi=False,
+                                    csv=False, refreshable=False, local=False, rows=[]))
+    elif interruption == 'another playlist opened':
+        bridge.load('local-playlist:a')
+    elif interruption == 'another action':
+        bridge.action('dig')
+    elif interruption == 'CSV import':
+        bridge.importCsv()
+    elif interruption == 'playlist action':
+        bridge.playlistAction('duplicate_playlist', 'https://soundcloud.com/a/sets/b')
+    elif interruption == 'folder opened':
+        bridge.openFolder(str(Path.home()))
+    elif interruption == 'disconnect':
+        bridge.disconnectYouTube()
+    elif interruption == 'connect from the menu':
+        bridge.connectYouTube()
+        assert ui.wait(lambda: ui.qml('dialog.visible'))
+        ui.qml('dialog.setValue("agree", true)')
+        ui.qml('dialog.accept()')
+    asked = len(ui.questions)
+    # However the connection comes about afterwards, nothing is imported and nothing is offered.
+    bridge.receive('youtubeState', {'connected': True})
+    ui.settle()
+    assert not ui.calls('import_youtube') and not ui.calls('refresh') and len(ui.questions) == asked
+    assert bridge._after_connect is None
+
+
+def test_a_connection_from_the_menu_imports_nothing(ui):
+    ui.bridge.receive('youtubeState', {'connected': False})
+    ui.bridge.connectYouTube()
+    assert ui.wait(lambda: ui.qml('dialog.visible'))
+    ui.qml('dialog.setValue("agree", true)')
+    ui.qml('dialog.accept()')
+    asked = len(ui.questions)
+    ui.bridge.receive('youtubeState', {'connected': True})
+    ui.settle()
+    assert len(ui.calls('youtube_login')) == 1 and not ui.calls('import_youtube') and len(ui.questions) == asked
+
+
+@pytest.mark.parametrize('route', [API_URL, API_MUSIC])
+def test_the_pasted_list_imports_through_the_real_worker_right_after_the_sign_in(backend, ui, monkeypatch, route):
+    """The import follows the very event that ends the sign-in job; the worker must have freed its slot by then."""
+    worker, events = backend
+    api = API()
+    monkeypatch.setattr(youtube_auth, 'request', api)
+    monkeypatch.setattr(youtube_auth, 'authorize', lambda *a, **kw: ('fake', 3600))
+    monkeypatch.setattr(worker.services.collection, 'collect', lambda *a: pytest.fail('SoundCloud read'))
+    sent, forwarded = ui.bridge.backend.calls, []
+
+    def relay(stop):
+        while True:
+            kind, value = events.get(timeout=10)
+            assert kind != 'error', value
+            ui.bridge.receive(kind, value)
+            while sent:  # what the window asks for goes straight to the worker, as soon as it is asked
+                action, *rest = sent.pop(0)
+                forwarded.append(action)
+                worker.submit(action, *rest)
+            if stop(kind, value):
+                return value
+
+    worker.submit('import_youtube', {'url': route})
+    assert relay(lambda kind, value: kind == 'providerImport')['code'] == 'expired'
+    assert ui.wait(lambda: ui.qml('dialog.visible') and ui.questions[-1]['title'] == 'Connect YouTube')
+    ui.qml('dialog.setValue("agree", true)')
+    ui.qml('dialog.accept()')
+    asked = len(ui.questions)
+    result = relay(lambda kind, value: kind == 'providerImport')
+    assert result['code'] == 'ok' and result['source'] == API_URL and result['omitted'] == 2
+    # The worker's own first-run welcome may ask; the window asks nothing between the consent and the list.
+    assert not [q for q in ui.questions[asked:] if q['id'].startswith('import-')]
+    assert forwarded.count('youtube_login') == 1 and forwarded.count('import_youtube') == 1, forwarded
+    assert ui.qml('desktop.view.source') == API_URL
 
 
 def test_the_privacy_notice_can_be_read_at_any_time_and_never_connects(ui, tmp_path, monkeypatch):
