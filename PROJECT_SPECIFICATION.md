@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-22 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->5193<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->5194<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -53,7 +53,7 @@ text is never promoted into the map.
 | 2 | Product purpose and execution modes | 161–224 |
 | 2.1 | ↳ Problem and product boundary | 163–189 |
 | 2.2 | ↳ Execution modes | 190–224 |
-| 3 | User-visible capabilities | 225–2108 |
+| 3 | User-visible capabilities | 225–2109 |
 | 3.1 | ↳ Track collection | 227–259 |
 | 3.2 | ↳ Link classification and exports | 260–280 |
 | 3.3 | ↳ Track statuses | 281–320 |
@@ -61,60 +61,60 @@ text is never promoted into the map.
 | 3.5 | ↳ Downloads and local-file matching | 565–744 |
 | 3.6 | ↳ Store purchase assistance | 745–924 |
 | 3.7 | ↳ Local library, analysis and audio export | 925–1283 |
-| 3.8 | ↳ Qt Quick desktop | 1284–2108 |
-| 4 | System context and data flow | 2109–2161 |
-| 4.1 | ↳ Context diagram | 2111–2138 |
-| 4.2 | ↳ Collection-to-library flow | 2139–2161 |
-| 5 | Repository layout and component ownership | 2162–2268 |
-| 5.1 | ↳ Entry, orchestration, and models | 2164–2179 |
-| 5.2 | ↳ Network and external-system adapters | 2180–2219 |
-| 5.3 | ↳ Persistence, local media, and UI | 2220–2268 |
-| 6 | Runtime architecture and environments | 2269–2516 |
-| 6.1 | ↳ Runtime and dependencies | 2271–2299 |
-| 6.2 | ↳ Concurrency and lifecycle | 2300–2463 |
-| 6.3 | ↳ Local paths and environment variables | 2464–2516 |
-| 7 | Data model and persistence | 2517–2765 |
-| 7.1 | ↳ Domain objects and identity | 2519–2556 |
-| 7.2 | ↳ SQLite schema and invariants | 2557–2661 |
-| 7.3 | ↳ Crate persistence and deletion | 2662–2694 |
-| 7.4 | ↳ Configuration and credential stores | 2695–2765 |
-| 8 | Public interfaces and contracts | 2766–2934 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2768–2833 |
-| 8.2 | ↳ JSON and CSV summary input | 2834–2919 |
-| 8.3 | ↳ URL-opening contract | 2920–2934 |
-| 9 | Authentication and authorization | 2935–3028 |
-| 9.1 | ↳ SoundCloud authentication | 2937–2980 |
-| 9.2 | ↳ Gate action consent | 2981–3011 |
-| 9.3 | ↳ YouTube desktop authorization | 3012–3028 |
-| 10 | External integrations | 3029–4225 |
-| 10.1 | ↳ SoundCloud API and media | 3031–3154 |
-| 10.2 | ↳ Link hubs and download gates | 3155–3394 |
-| 10.2 · block | ↳ ↳ Hypeddit | 3169–3300 |
-| 10.2 · block | ↳ ↳ ToneDen | 3302–3366 |
-| 10.2 · block | ↳ ↳ Other resolvers | 3368–3377 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 3379–3394 |
-| 10.3 | ↳ Browsers and clipboard | 3395–4072 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 4073–4178 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 4179–4225 |
-| 11 | Security requirements and threat model | 4226–4524 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4228–4246 |
-| 11.2 | ↳ Secret and personal-data handling | 4247–4265 |
-| 11.3 | ↳ File and mutation safety | 4266–4311 |
-| 11.4 | ↳ Browser-extension trust boundary | 4312–4524 |
-| 12 | Privacy, lifecycle, and retention | 4525–4680 |
-| 12.1 | ↳ Data stored locally | 4527–4586 |
-| 12.2 | ↳ Data sent to third parties | 4587–4649 |
-| 12.3 | ↳ User-controlled deletion | 4650–4680 |
-| 13 | Failure behavior and current limitations | 4681–4885 |
-| 13.1 | ↳ Error isolation and reporting | 4683–4720 |
-| 13.2 | ↳ Confirmed limitations | 4721–4885 |
-| 14 | Verification, CI, and release | 4886–5142 |
-| 14.1 | ↳ Offline and live test suites | 4888–4982 |
-| 14.2 | ↳ Continuous integration and publishing | 4983–5125 |
-| 14.3 | ↳ Specification-map verification | 5126–5142 |
-| 15 | References | 5143–5193 |
-| 15.1 | ↳ Primary implementation evidence | 5145–5175 |
-| 15.2 | ↳ User and historical documentation | 5176–5193 |
+| 3.8 | ↳ Qt Quick desktop | 1284–2109 |
+| 4 | System context and data flow | 2110–2162 |
+| 4.1 | ↳ Context diagram | 2112–2139 |
+| 4.2 | ↳ Collection-to-library flow | 2140–2162 |
+| 5 | Repository layout and component ownership | 2163–2269 |
+| 5.1 | ↳ Entry, orchestration, and models | 2165–2180 |
+| 5.2 | ↳ Network and external-system adapters | 2181–2220 |
+| 5.3 | ↳ Persistence, local media, and UI | 2221–2269 |
+| 6 | Runtime architecture and environments | 2270–2517 |
+| 6.1 | ↳ Runtime and dependencies | 2272–2300 |
+| 6.2 | ↳ Concurrency and lifecycle | 2301–2464 |
+| 6.3 | ↳ Local paths and environment variables | 2465–2517 |
+| 7 | Data model and persistence | 2518–2766 |
+| 7.1 | ↳ Domain objects and identity | 2520–2557 |
+| 7.2 | ↳ SQLite schema and invariants | 2558–2662 |
+| 7.3 | ↳ Crate persistence and deletion | 2663–2695 |
+| 7.4 | ↳ Configuration and credential stores | 2696–2766 |
+| 8 | Public interfaces and contracts | 2767–2935 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2769–2834 |
+| 8.2 | ↳ JSON and CSV summary input | 2835–2920 |
+| 8.3 | ↳ URL-opening contract | 2921–2935 |
+| 9 | Authentication and authorization | 2936–3029 |
+| 9.1 | ↳ SoundCloud authentication | 2938–2981 |
+| 9.2 | ↳ Gate action consent | 2982–3012 |
+| 9.3 | ↳ YouTube desktop authorization | 3013–3029 |
+| 10 | External integrations | 3030–4226 |
+| 10.1 | ↳ SoundCloud API and media | 3032–3155 |
+| 10.2 | ↳ Link hubs and download gates | 3156–3395 |
+| 10.2 · block | ↳ ↳ Hypeddit | 3170–3301 |
+| 10.2 · block | ↳ ↳ ToneDen | 3303–3367 |
+| 10.2 · block | ↳ ↳ Other resolvers | 3369–3378 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 3380–3395 |
+| 10.3 | ↳ Browsers and clipboard | 3396–4073 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 4074–4179 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 4180–4226 |
+| 11 | Security requirements and threat model | 4227–4525 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4229–4247 |
+| 11.2 | ↳ Secret and personal-data handling | 4248–4266 |
+| 11.3 | ↳ File and mutation safety | 4267–4312 |
+| 11.4 | ↳ Browser-extension trust boundary | 4313–4525 |
+| 12 | Privacy, lifecycle, and retention | 4526–4681 |
+| 12.1 | ↳ Data stored locally | 4528–4587 |
+| 12.2 | ↳ Data sent to third parties | 4588–4650 |
+| 12.3 | ↳ User-controlled deletion | 4651–4681 |
+| 13 | Failure behavior and current limitations | 4682–4886 |
+| 13.1 | ↳ Error isolation and reporting | 4684–4721 |
+| 13.2 | ↳ Confirmed limitations | 4722–4886 |
+| 14 | Verification, CI, and release | 4887–5143 |
+| 14.1 | ↳ Offline and live test suites | 4889–4983 |
+| 14.2 | ↳ Continuous integration and publishing | 4984–5126 |
+| 14.3 | ↳ Specification-map verification | 5127–5143 |
+| 15 | References | 5144–5194 |
+| 15.1 | ↳ Primary implementation evidence | 5146–5176 |
+| 15.2 | ↳ User and historical documentation | 5177–5194 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -1964,15 +1964,16 @@ question returns with an error and the box focused. The agreement is asked at ev
 stored. YouTube privacy notice… in the Library menu (available while busy, signing in or connected) and
 Privacy notice in the table banner show the same notice read-only, with Close only, so reading it can
 never connect. A new playlist link whose import met `expired` is imported once, with no further question,
-when the first connection after that ticked consent arrives in the same view. A saved list still asks
+when the first connection after that ticked consent arrives while the same list or folder is open (the
+worker's own reload of the open list after expiry keeps it). A saved list still asks
 Refresh first, and an import without a target still meets `exists`. The waiting link is dropped by any
-other import result, a closed question, Cancel, Disconnect or another view. It is also dropped by CSV
-import, a dropped file, opening a playlist or folder, a sidebar playlist or folder action, or a table action
+other import result, a closed question, Cancel, Disconnect or another list or folder opening. It is also dropped by CSV
+import, a dropped file, opening a playlist or folder, deleting playlists, a sidebar playlist or folder action, or a table action
 other than Play. A connection started anywhere else imports nothing. Asking is not agreeing: only the tick
 given in the question asked for that link imports it, so a connection before that answer or after an
 unticked one imports nothing. An unticked answer asks again for the same link unless something dropped it
 meanwhile. A tick given after a drop still connects but imports nothing, and a late Refresh after a drop or
-another view refreshes nothing.
+another list or folder opening refreshes nothing.
 Disconnect YouTube sits in the Library menu and Preferences → Accounts. Sidebar items show a 21 px monochrome
 service mark (TIDAL with its name) whose name is the tooltip and accessible name; a YouTube API view shows
 an attribution banner, a Channel column and a YouTube mark beside each video title. Open in <service>

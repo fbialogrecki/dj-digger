@@ -241,10 +241,13 @@ class Bridge(QObject):
         # Open repost reviews: the backend's id -> its account and offered IDs; the dialog only says which were ticked.
         self._unshare = {}
         self._youtube = False
-        # The YouTube playlist (provider, canonical source, view generation) waiting on the question asked for it;
+        # The YouTube playlist (provider, canonical source, open view's source) waiting on the question asked for it;
         # True appended once that very question was agreed to. Only an agreed one imports when the connection
         # comes. Any other import result, cancellation, closed question, view or new request drops it either way.
         self._after_connect = None
+        # The list open when the YouTube session ended and the generation of the blank view the worker shows next,
+        # before it reloads that list; it stands for the list only while that very blank view is open.
+        self._session_list = ('', -1)
         # The open question offering a track's page at its service, so a held play key cannot stack another.
         self._offer = None
         # Store search (§3.8): the open offer, the results' list and report, the last request, covers.
@@ -1211,7 +1214,10 @@ class Bridge(QObject):
                                         'Your statuses, linked files, removed tracks and its name stay.'),
                                 self.tr('Update'), lambda _: self.backend.submit('import_youtube', dict(url=url, target=source)))
         if code == 'expired' and youtube and not self._youtube:
-            return self.connectYouTube(after=(provider, source, self._view['generation']))
+            # The open list, not the view's generation: expiry blanks the view and reloads that same list afterwards.
+            listed, blank = self._session_list
+            opened = self._view.get('source', '') or (listed if self._view['generation'] == blank else '')
+            return self.connectYouTube(after=(provider, source, opened))
         if code == 'client':
             return self._prompt(self.tr('YouTube sign-in is not available'),
                                 self.tr('This copy of DJ Digger has no YouTube connection set up. Export the playlist as a '
@@ -1226,18 +1232,20 @@ class Bridge(QObject):
         was, self._youtube = self._youtube, connected
         if was and not connected:
             self._after_connect = None
+            # The worker's disconnection takes one new view for the blank one (§3.8), then loads the list again.
+            self._session_list = (self._view.get('source', ''), self._view['generation'] + 1)
             self._notify(self.tr('Disconnected from YouTube. Video titles and channels were cleared from DJ Digger.'), 'info')
         elif connected and not was and (pending := self._after_connect):
             self._after_connect = None
-            if len(pending) != 4 or pending[2] != self._view['generation']:
-                return  # asked but never agreed, or another view since
-            provider, source, generation, _ = pending
+            if len(pending) != 4 or pending[2] != self._view.get('source', ''):
+                return  # asked but never agreed, or another list or folder open since
+            provider, source, opened, _ = pending
             if any(item.get('source') == source for item in self._sidebar):
                 # Replacing a saved list's tracks stays a choice of its own, and an interruption meanwhile ends it.
-                self._after_connect = ticket = (provider, source, generation)
+                self._after_connect = ticket = (provider, source, opened)
 
                 def refresh(_):
-                    if self._after_connect is ticket and generation == self._view['generation']:
+                    if self._after_connect is ticket and opened == self._view.get('source', ''):
                         self._after_connect = None
                         self.backend.submit('refresh', {'source': source})
                 self._prompt(self.tr('YouTube is connected'), self.tr('Refresh the playlist from YouTube now?'),
@@ -1540,6 +1548,7 @@ class Bridge(QObject):
 
     @Slot('QVariantList')
     def deletePlaylists(self, sources):
+        self._after_connect = None
         self.backend.submit('delete_playlist', {'sources': sources})
 
     def _route_contains(self, token, path):
