@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-19 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->5179<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->5184<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -82,39 +82,39 @@ text is never promoted into the map.
 | 8.1 | ↳ CLI arguments and exit behavior | 2754–2819 |
 | 8.2 | ↳ JSON and CSV summary input | 2820–2905 |
 | 8.3 | ↳ URL-opening contract | 2906–2920 |
-| 9 | Authentication and authorization | 2921–3014 |
+| 9 | Authentication and authorization | 2921–3019 |
 | 9.1 | ↳ SoundCloud authentication | 2923–2966 |
 | 9.2 | ↳ Gate action consent | 2967–2997 |
-| 9.3 | ↳ YouTube desktop authorization | 2998–3014 |
-| 10 | External integrations | 3015–4211 |
-| 10.1 | ↳ SoundCloud API and media | 3017–3140 |
-| 10.2 | ↳ Link hubs and download gates | 3141–3380 |
-| 10.2 · block | ↳ ↳ Hypeddit | 3155–3286 |
-| 10.2 · block | ↳ ↳ ToneDen | 3288–3352 |
-| 10.2 · block | ↳ ↳ Other resolvers | 3354–3363 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 3365–3380 |
-| 10.3 | ↳ Browsers and clipboard | 3381–4058 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 4059–4164 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 4165–4211 |
-| 11 | Security requirements and threat model | 4212–4510 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4214–4232 |
-| 11.2 | ↳ Secret and personal-data handling | 4233–4251 |
-| 11.3 | ↳ File and mutation safety | 4252–4297 |
-| 11.4 | ↳ Browser-extension trust boundary | 4298–4510 |
-| 12 | Privacy, lifecycle, and retention | 4511–4666 |
-| 12.1 | ↳ Data stored locally | 4513–4572 |
-| 12.2 | ↳ Data sent to third parties | 4573–4635 |
-| 12.3 | ↳ User-controlled deletion | 4636–4666 |
-| 13 | Failure behavior and current limitations | 4667–4871 |
-| 13.1 | ↳ Error isolation and reporting | 4669–4706 |
-| 13.2 | ↳ Confirmed limitations | 4707–4871 |
-| 14 | Verification, CI, and release | 4872–5128 |
-| 14.1 | ↳ Offline and live test suites | 4874–4968 |
-| 14.2 | ↳ Continuous integration and publishing | 4969–5111 |
-| 14.3 | ↳ Specification-map verification | 5112–5128 |
-| 15 | References | 5129–5179 |
-| 15.1 | ↳ Primary implementation evidence | 5131–5161 |
-| 15.2 | ↳ User and historical documentation | 5162–5179 |
+| 9.3 | ↳ YouTube desktop authorization | 2998–3019 |
+| 10 | External integrations | 3020–4216 |
+| 10.1 | ↳ SoundCloud API and media | 3022–3145 |
+| 10.2 | ↳ Link hubs and download gates | 3146–3385 |
+| 10.2 · block | ↳ ↳ Hypeddit | 3160–3291 |
+| 10.2 · block | ↳ ↳ ToneDen | 3293–3357 |
+| 10.2 · block | ↳ ↳ Other resolvers | 3359–3368 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 3370–3385 |
+| 10.3 | ↳ Browsers and clipboard | 3386–4063 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 4064–4169 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 4170–4216 |
+| 11 | Security requirements and threat model | 4217–4515 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4219–4237 |
+| 11.2 | ↳ Secret and personal-data handling | 4238–4256 |
+| 11.3 | ↳ File and mutation safety | 4257–4302 |
+| 11.4 | ↳ Browser-extension trust boundary | 4303–4515 |
+| 12 | Privacy, lifecycle, and retention | 4516–4671 |
+| 12.1 | ↳ Data stored locally | 4518–4577 |
+| 12.2 | ↳ Data sent to third parties | 4578–4640 |
+| 12.3 | ↳ User-controlled deletion | 4641–4671 |
+| 13 | Failure behavior and current limitations | 4672–4876 |
+| 13.1 | ↳ Error isolation and reporting | 4674–4711 |
+| 13.2 | ↳ Confirmed limitations | 4712–4876 |
+| 14 | Verification, CI, and release | 4877–5133 |
+| 14.1 | ↳ Offline and live test suites | 4879–4973 |
+| 14.2 | ↳ Continuous integration and publishing | 4974–5116 |
+| 14.3 | ↳ Specification-map verification | 5117–5133 |
+| 15 | References | 5134–5184 |
+| 15.1 | ↳ Primary implementation evidence | 5136–5166 |
+| 15.2 | ↳ User and historical documentation | 5167–5184 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -2997,9 +2997,14 @@ GateRush and Droploud apps (§10.2, §11.4), pressed only while this flag holds.
 
 ### 9.3 YouTube desktop authorization
 
-The worker adapter `services/youtube_auth.py` reads only the installed desktop
-client ID and secret from the owner's `config_dir()/youtube-client.json`
-(regular private file, POSIX owner only). An explicit call launches the injected
+The worker adapter `services/youtube_auth.py` prefers the owner's private
+`config_dir()/youtube-client.json` (regular file, POSIX owner only). Only when
+absent does it use the optional packaged `services/youtube-desktop.json`.
+Both files are limited to 64 KiB. Invalid configuration fails with `client`.
+For wheels and PyInstaller builds, `scripts/prepare_youtube_client.py` stages
+only the public Desktop client's installed ID and Google `client_secret`
+field. Both are readable by recipients. No user configuration is needed in
+such builds. An explicit call launches the injected
 system browser with only `youtube.readonly`, random state and PKCE S256.
 The one-use listener accepts the matching loopback Host at the root of
 `127.0.0.1` on an ephemeral port for up to 180 seconds, checks cancellation,

@@ -10,11 +10,13 @@ import socket
 import stat
 import time
 from http.client import HTTPException, HTTPSConnection
+from pathlib import Path
 from urllib.parse import parse_qs, urlencode, urlsplit
 
 from ..models import check_cancelled
 from ..paths import config_dir
 
+_BUNDLED_CLIENT = Path(__file__).with_name("youtube-desktop.json")
 _SCOPE = "https://www.googleapis.com/auth/youtube.readonly"
 _ROUTES = {
     "token": ("oauth2.googleapis.com", "/token"),
@@ -75,15 +77,40 @@ def request(route, params, token=None):
 
 
 def _client():
-    path = config_dir() / "youtube-client.json"
+    try:
+        return read_client(config_dir() / "youtube-client.json")
+    except FileNotFoundError:
+        try:
+            return read_client(_BUNDLED_CLIENT, bundled=True)
+        except FileNotFoundError:
+            raise YouTubeError("client") from None
+
+
+def read_client(path, *, bundled=False, packaging=False):
     try:
         info = path.lstat()
+    except FileNotFoundError:
+        raise
+    except OSError:
+        raise YouTubeError("client") from None
+    try:
         if not stat.S_ISREG(info.st_mode) or info.st_size > 65536 or (
-            os.name == "posix" and (info.st_uid != os.getuid() or info.st_mode & 0o077)
+            not bundled and os.name == "posix" and (info.st_uid != os.getuid() or info.st_mode & 0o077)
         ):
             raise YouTubeError("client")
         with path.open("rb") as stream:
-            installed = json.loads(stream.read(65537))["installed"]
+            if not os.path.samestat(info, os.fstat(stream.fileno())):
+                raise YouTubeError("client")
+            raw = stream.read(65537)
+        if len(raw) > 65536:
+            raise YouTubeError("client")
+        data = json.loads(raw)
+        installed = data["installed"]
+        if packaging and (set(data) != {"installed"} or set(installed) - {
+            "client_id", "client_secret", "project_id", "auth_uri", "token_uri",
+            "auth_provider_x509_cert_url", "redirect_uris",
+        }):
+            raise YouTubeError("client")
         client_id = installed["client_id"]
         secret = installed["client_secret"]
         if (re.fullmatch(r"[a-zA-Z0-9_-]{1,256}\.apps\.googleusercontent\.com", client_id)

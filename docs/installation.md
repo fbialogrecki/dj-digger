@@ -300,12 +300,49 @@ variables, never in the repository or on the command line.
   quota. Reconnect and refresh after session expiry. These imports provide
   metadata only. See [retention and access](../PRIVACY.md#playlist-files-and-youtube-links).
 
-**For maintainers configuring link imports.** Enable YouTube Data API v3 and
-use a [Google Desktop OAuth client](https://developers.google.com/identity/protocols/oauth2/native-app).
-Keep its downloaded configuration private as `youtube-client.json` in
+### Preparing YouTube link imports for distribution
+
+In a configured build the user signs in and grants read-only access in the
+system browser. Both YouTube and YouTube Music links use the same permission.
+
+1. In the DJ Digger Google Cloud project, enable YouTube Data API v3, configure
+   the consent screen, audience and test accounts, and register a dedicated
+   [Desktop app OAuth client](https://developers.google.com/identity/protocols/oauth2/native-app).
+   Declare only `https://www.googleapis.com/auth/youtube.readonly`. Before
+   public use, check the scope classification in Google Auth Platform, set
+   the production audience and complete any required [verification](https://developers.google.com/identity/protocols/oauth2/production-readiness/sensitive-scope-verification).
+   Check project quota and test consent and revocation with an authorized account.
+2. Keep the unmodified Desktop JSON outside the checkout with owner-only
+   permissions (POSIX `0600`). Never supply web, backend, service-account
+   or user credentials. Google calls one Desktop field `client_secret`.
+   Every recipient can extract it along with the client ID. Neither proves
+   app identity. Use this pair only for this public client, follow
+   [Google's OAuth policies](https://developers.google.com/identity/protocols/oauth2/policies)
+   and never commit the input or generated file.
+3. In a clean disposable checkout, with build dependencies cached for offline
+   use, run the following from the root. Stop on any failure.
+
+   ```sh
+   python3 -m scripts.prepare_youtube_client /private/desktop.json &&
+     uv build --offline --wheel
+   ```
+
+   For native packaging use the same preparation step before building
+   `packaging/desktop.spec` in that checkout. The script exclusively creates
+   the ignored `dj_digger/services/youtube-desktop.json` containing only
+   `installed.client_id` and `installed.client_secret`. Verify the resource
+   is present in the wheel or frozen bundle without printing its contents.
+   Discard the staging checkout after packaging. A clean checkout without
+   this step produces an unconfigured build. The source distribution does
+   not supply the generated client. Automated releases need a separate
+   preparation step in each build environment.
+
+**Local maintainer override.** For development, place the private Desktop
+JSON as `youtube-client.json` in
 `$XDG_CONFIG_HOME/dj-digger` (default `~/.config/dj-digger`). Use a regular
 file up to 64 KiB. On Linux and Mac the account running the app must own it
-and group and other access must be disabled (mode `0600`).
+and group and other access must be disabled (mode `0600`). An invalid override
+blocks sign-in even if the build includes a client.
 
 ## Updating manually or removing the app
 

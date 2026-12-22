@@ -1,6 +1,7 @@
 import base64
 import hashlib
 import json
+import os
 import socket
 import threading
 from http.client import HTTPConnection
@@ -26,6 +27,9 @@ def client(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize("result", ["code=abc", "error=access_denied", "cancel"])
 def test_loopback(client, monkeypatch, result):
+    if result == "code=abc":
+        bundled = client.rename(client.with_name("youtube-desktop.json"))
+        monkeypatch.setattr(auth, "_BUNDLED_CLIENT", bundled)
     cancel = threading.Event()
     calls = []
     replies = []
@@ -51,6 +55,8 @@ def test_loopback(client, monkeypatch, result):
 
         def request(route, data):
             assert route == "token" and data["code"] == "abc"
+            assert data["client_secret"] == "fixture"
+            assert params["client_id"] == [data["client_id"]]
             digest = hashlib.sha256(data["code_verifier"].encode()).digest()
             assert params["code_challenge"] == [base64.urlsafe_b64encode(digest).decode().rstrip("=")]
             with pytest.raises(OSError):
@@ -112,3 +118,43 @@ def test_transport(monkeypatch, status, payload, code):
     monkeypatch.setattr(auth, "HTTPSConnection", Response)
     with pytest.raises(auth.YouTubeError, match=f"^{code}$"):
         auth.request("revoke", {"token": "fake"})
+
+
+def test_packaged_client(client, monkeypatch):
+    from scripts.prepare_youtube_client import prepare
+
+    bundled = client.with_name("youtube-desktop.json")
+    monkeypatch.setattr(auth, "_BUNDLED_CLIENT", bundled)
+    prepare(client, bundled)
+    installed = json.loads(client.read_bytes())["installed"]
+    installed.pop("token_uri")
+    assert json.loads(bundled.read_bytes()) == {"installed": installed}
+    bundled.chmod(0o644)
+    client.write_text('{"installed":{"client_id":"override.apps.googleusercontent.com","client_secret":"fixture"}}')
+    assert auth._client()["client_id"].startswith("override.")
+    if os.name == "posix":
+        client.chmod(0o644)
+        with pytest.raises(auth.YouTubeError, match="^client$"):
+            auth._client()
+        client.chmod(0o600)
+    client.write_text("{}")
+    with pytest.raises(auth.YouTubeError, match="^client$"):
+        auth._client()
+    client.unlink()
+    assert auth._client() == installed
+    bundled.unlink()
+    with pytest.raises(auth.YouTubeError, match="^client$"):
+        auth.authorize(lambda _: pytest.fail("opened"))
+
+
+@pytest.mark.parametrize("extra", ["web", "refresh_token", "private_key", "access_token"])
+def test_reject_mixed_build_input(client, extra):
+    from scripts.prepare_youtube_client import prepare
+
+    bundled = client.with_name("youtube-desktop.json")
+    data = json.loads(client.read_bytes())
+    (data if extra == "web" else data["installed"])[extra] = "unexpected"
+    client.write_text(json.dumps(data))
+    with pytest.raises(auth.YouTubeError, match="^client$"):
+        prepare(client, bundled)
+    assert not bundled.exists()
