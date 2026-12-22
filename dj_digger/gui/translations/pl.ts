@@ -3827,8 +3827,16 @@
       <translation>Odśwież</translation>
     </message>
     <message>
-      <source>Import the playlist you pasted now?</source>
-      <translation>Zaimportować teraz wklejoną playlistę?</translation>
+      <source>Not playable in DJ Digger</source>
+      <translation>Nie można odtworzyć w DJ Digger</translation>
+    </message>
+    <message>
+      <source>This track has no file on this computer, so DJ Digger cannot play it. Listen to it on {0} in your browser, or choose a file for it.</source>
+      <translation>Ten utwór nie ma pliku na tym komputerze, więc DJ Digger nie może go odtworzyć. Posłuchaj go w serwisie {0} w przeglądarce albo wskaż dla niego plik.</translation>
+    </message>
+    <message>
+      <source>Open in {0}</source>
+      <translation>Otwórz w {0}</translation>
     </message>
     <message>
       <source>New playlist, no earlier marks</source>

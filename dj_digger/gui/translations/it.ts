@@ -3815,8 +3815,16 @@
       <translation>Aggiorna</translation>
     </message>
     <message>
-      <source>Import the playlist you pasted now?</source>
-      <translation>Importare ora la playlist che hai incollato?</translation>
+      <source>Not playable in DJ Digger</source>
+      <translation>Non riproducibile in DJ Digger</translation>
+    </message>
+    <message>
+      <source>This track has no file on this computer, so DJ Digger cannot play it. Listen to it on {0} in your browser, or choose a file for it.</source>
+      <translation>Questo brano non ha un file su questo computer, quindi DJ Digger non può riprodurlo. Ascoltalo su {0} nel browser o scegli un file per il brano.</translation>
+    </message>
+    <message>
+      <source>Open in {0}</source>
+      <translation>Apri in {0}</translation>
     </message>
     <message>
       <source>New playlist, no earlier marks</source>
