@@ -1541,6 +1541,7 @@ def test_qml_kick_light_follows_the_heard_clock(ui):
     assert light() == (.25, .1 / .85)
     qml('pulseTick(5050)')
     assert light() == (1, 1) and kick.property('opacity') == ui.item('coverGlow').property('opacity') == pytest.approx(1)
+    assert ui.item('kickGlow').property('active') is False  # no shader glow under the software renderer: the bars show it
     # It then dies away like a lamp, by e every 75 ms, and is out within 150 ms.
     qml('pulseTick(5125)')
     assert light() == (math.exp(-1), (math.exp(-1) - .15) / .85)

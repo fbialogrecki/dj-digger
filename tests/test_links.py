@@ -360,7 +360,7 @@ def test_invalid_json_record(tmp_path, fields, reason):
 
 def test_unreadable_summary_files(tmp_path):
     path = tmp_path / "bad.json"
-    for text, reason in (("[]", "mapping"), ("[" * 10_000 + "]" * 10_000, "Invalid JSON")):
+    for text, reason in (("[]", "mapping"), ("[" * 10_000 + "]" * 10_000, "Invalid JSON|mapping")):  # Python 3.14 parses it
         path.write_text(text, encoding="utf-8")
         with pytest.raises(ValueError, match=reason):
             links.load_summary(path)
