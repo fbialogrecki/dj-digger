@@ -12,6 +12,7 @@ import threading
 from collections import Counter
 from collections.abc import Callable, Iterable
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from contextlib import nullcontext
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
@@ -90,6 +91,7 @@ class DigOptions:
 
     limit: int | None = None
     timeout: float = 20.0
+    manual_import: bool = False
 
 
 class TargetNotFound(ValueError):
@@ -270,8 +272,12 @@ class CollectionResult:
     exported: Path | None
 
 
+_PLAYBACK = re.compile(r"https://soundcloud\.com/discover/sets/your-playback::[A-Za-z0-9_-]+:[0-9]{4}-liked-by/?(?:[?#].*)?")
+
+
 class CollectionService:
-    def __init__(self, get_db):
+    def __init__(self, get_db, *, playback_session=None):
+        self.playback_session = playback_session
         self.get_db = get_db
 
     @property
@@ -321,7 +327,11 @@ class CollectionService:
             record.preserve_order = True
             saved = self.db.remember_snapshot(record.to_json(), generation)
             return CollectionResult(CrateRecord.from_json(saved) if saved else None, None)
-        crate = self.read(target, options, cancel=cancel, progress=progress, on_tracks=on_tracks)
+        session = nullcontext()
+        if options.manual_import and self.playback_session and _PLAYBACK.fullmatch(target.strip()):
+            session = self.playback_session(cancel)
+        with session:
+            crate = self.read(target, options, cancel=cancel, progress=progress, on_tracks=on_tracks)
         check_cancelled(cancel)
         if not crate.tracks:
             raise ValueError(f"Found no tracks behind {crate.source}")

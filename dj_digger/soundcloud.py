@@ -16,7 +16,7 @@ import os
 import re
 import threading
 from collections.abc import Callable, Sequence
-from contextlib import closing
+from contextlib import closing, nullcontext
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 from itertools import batched
@@ -120,6 +120,10 @@ def _retry_after(value: str) -> float | None:
     except (ValueError, TypeError, OverflowError):
         return None
     return max(0., seconds) if isfinite(seconds) else None
+
+
+class ResolveNotFound(SoundCloudError):
+    """The source URL itself could not be resolved."""
 
 
 class SoundCloudClient:
@@ -234,7 +238,13 @@ class SoundCloudClient:
                                       retry_after=_retry_after(response.headers.get("Retry-After", "").strip()))
         return response
 
-    def _request(self, url: str, params: dict[str, Any] | None = None) -> Any:
+    def check_login(self, guard):
+        # Check before client-ID discovery too, without locking across network I/O.
+        with guard():
+            pass
+        self._request(f"{API_ROOT}/me", guard=guard)
+
+    def _request(self, url: str, params: dict[str, Any] | None = None, *, guard=nullcontext) -> Any:
         """GET with one automatic retry against a freshly discovered client_id."""
 
         parsed = urlparse(url)
@@ -245,7 +255,8 @@ class SoundCloudClient:
             merged = dict(params or {})
             merged["client_id"] = self.client_id
             kwargs: dict[str, Any] = {"params": merged, "timeout": self._timeout, "allow_redirects": False}
-            token = None if anonymous else self.oauth_token
+            with guard():
+                token = None if anonymous else self.oauth_token
             if token:
                 kwargs["headers"] = {"Authorization": f"OAuth {token}"}
             try:
@@ -254,23 +265,24 @@ class SoundCloudClient:
                 raise SoundCloudError(f"Request to {url} failed: {log_safe_text(exc)}") from exc
 
             try:
+                with guard():
+                    if response.status_code == 401 and token and refreshed and parsed.path == "/me":
+                        self._reject_token(token)
                 if response.status_code in self._refresh_statuses and not refreshed:
                     refreshed = True
                     LOGGER.info("client_id rejected (%s), refreshing", response.status_code)
                     self._client_id = self._discover_client_id(force=True)
                     continue
-                if response.status_code == 401 and token:
-                    if parsed.path == "/me":
-                        self._reject_token(token)
-                    else:
-                        # Public resources can reject a signed-in request even while /me accepts it.
-                        anonymous = True
-                        continue
+                if response.status_code == 401 and token and parsed.path != "/me":
+                    # Public resources can reject a signed-in request even while /me accepts it.
+                    anonymous = True
+                    continue
 
                 if 300 <= response.status_code < 400:
                     raise SoundCloudError("SoundCloud API redirected unexpectedly")
                 if response.status_code == 404:
-                    raise SoundCloudError(
+                    error = ResolveNotFound if parsed.path == "/resolve" else SoundCloudError
+                    raise error(
                         "SoundCloud returned 404. Check the link; for your own private "
                         "playlists, sign in to SoundCloud first."
                     )
