@@ -35,6 +35,14 @@ def test_the_start_state_offers_the_first_steps_at_any_width(ui):
     ui.bridge.language('de')
     ui.settle()
     assert steps[2].property('text') == 'Profil-Playlists importieren…' and len(places()) == 1
+    # Wider than the text above them, as in Russian and French, the row still stands in the middle.
+    for language in ('de', 'ru'):
+        ui.bridge.language(language)
+        ui.settle()
+        area, buttons = state.parentItem(), steps[0].parentItem()
+        middle = buttons.mapToItem(area, QPointF(buttons.width() / 2, 0)).x()
+        assert len(places()) == 1 and abs(middle - area.width() / 2) <= 2, language
+    ui.bridge.language('de')
     ui.window.setWidth(ui.window.minimumWidth())
     ui.settle()
     assert places()

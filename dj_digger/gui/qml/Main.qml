@@ -3332,7 +3332,8 @@ ApplicationWindow {
                 }
                 ColumnLayout {
                     id: emptyState; objectName: "emptyState"
-                    anchors.centerIn: parent; width: Math.min(parent.width - 40, 520); spacing: 12
+                    // As wide as the buttons in the languages that need more: past the column they would hang off to the right.
+                    anchors.centerIn: parent; width: Math.min(parent.width - 40, Math.max(520, start ? startButtons.implicitWidth : 0)); spacing: 12
                     visible: !root.hasRows && desktop.ready
                     // Nothing open yet: what to do first, as buttons, with the keys underneath.
                     readonly property bool start: !desktop.view.title
@@ -3353,8 +3354,7 @@ ApplicationWindow {
                             : desktop.view.title ? qsTr("This view has no tracks.")
                             : qsTr("Pick a playlist or folder in the sidebar, or add one.")
                     }
-                    // One row while the buttons fit the table area, which may be wider than the text column above,
-                    // else two rows (most languages at 760 px), else one per row.
+                    // One row while the buttons fit the table area, else two rows (most languages at 760 px), else one per row.
                     GridLayout {
                         id: startButtons
                         visible: emptyState.start; Layout.alignment: Qt.AlignHCenter; columnSpacing: 8; rowSpacing: 8

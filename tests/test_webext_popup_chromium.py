@@ -30,9 +30,6 @@ PLAYER = dict(
 # A pair the app may send that is too pale to ring a focused control with.
 PALE = ["#ffd6ea", "#d6e0ff", "#ffe0f4", "#e0f2ff"]
 LINKS = ["https://djdigger.app/", "https://github.com/fbialogrecki/dj-digger", "https://www.instagram.com/peregrin.bonheur/"]
-# The one name too long for three lines beside Cancel when the system's font is wide (DejaVu Sans, Verdana). Its end
-# is cut there and the whole name stays in the label's tooltip.
-CUT_IN_A_WIDE_FONT = {"de": {"job_downloading_or_adding_to_carts"}}
 
 
 class PanelBrowser(Browser):
@@ -202,7 +199,7 @@ def test_the_popup_fits_with_every_card_in_every_language(extension, panel, lang
     assert result["untranslated"] == []
     assert result["job"] == names[longest]
     assert "9" in result["count"] and "/" in result["count"], result["count"]  # 2^53 - 1, grouped for the language
-    assert len(names) > 30 and set(result["cut"]) <= CUT_IN_A_WIDE_FONT.get(lang, set()), result["cut"]
+    assert len(names) > 30 and result["cut"] == [], result["cut"]
 
 
 def test_a_notice_moves_no_control_in_any_language(extension, panel, lang):
