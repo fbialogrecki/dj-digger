@@ -2,18 +2,11 @@
 // The record from the app icon, seen from straight above. Its radial code is drawn by
 // the same seeded generator as scripts/app_icon.py (and the artwork in Main.qml), so
 // the site, the icon and the app carry the same record.
-import { ARM, ARM_REST, ARM_START, ARM_END, PIVOT } from "../scripts/geometry.js";
 import { hash, radialCode, seeded } from "../scripts/seeded.js";
-import css from "../styles/global.css?raw";
 
 const random = seeded(hash("dj-digger"));
 const [inner, outer] = [36.5, 92.2]; // the icon's .19 and .48 of the record's width
 const { strokes, dots } = radialCode(random, inner, outer);
-
-// The arm's angles live in global.css (a style attribute would need a looser content
-// security policy); fail the build if they drift from the geometry.
-const angles = `--arm-start: ${ARM_START.toFixed(2)}deg;\n  --arm-end: ${ARM_END.toFixed(2)}deg;\n  --arm-rest: ${(ARM_REST - ARM_START).toFixed(2)}deg;`;
-if (!css.includes(angles)) throw new Error(`global.css must define on .record:\n  ${angles}`);
 ---
 
 <svg class="record" viewBox="-104 -104 232 208" aria-hidden="true">
@@ -53,20 +46,4 @@ if (!css.includes(angles)) throw new Error(`global.css must define on .record:\n
     </g>
   </g>
   <circle class="sheen" r="96"></circle>
-</svg>
-
-{/* Its own element, so that between pages the arm can lift off before the disc turns over. */}
-<svg class="tonearm" viewBox="-104 -104 232 208" aria-hidden="true">
-  <g transform={`translate(${PIVOT.join(" ")})`}>
-    <g class="drop">
-      <g class="arm">
-        <path class="tube" d={`M-18 0H${ARM - 16}`}></path>
-        <rect class="weight" x="-30" y="-6.5" width="16" height="13" rx="2.5"></rect>
-        <path class="shell" d={`M${ARM - 18} -4.2h15l5 4.2l-5 4.2h-15z`}></path>
-        <circle class="stylus" cx={ARM} cy="0" r="1.6"></circle>
-      </g>
-    </g>
-    <circle class="bearing" r="9.5"></circle>
-    <circle class="bearing-cap" r="4"></circle>
-  </g>
 </svg>

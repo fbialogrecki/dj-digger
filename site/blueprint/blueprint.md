@@ -133,7 +133,7 @@ dj-digger is a free, open-source, local-first crate-digging desktop app for DJs,
 ## 404
 
 1. **This groove is empty** (`empty`)
-   - Purpose: A still record with the needle in the run-out groove, one sentence, and a primary button back home.
+   - Purpose: A still record, one sentence, and a primary button back home.
 
 ## Questions and answers (`/faq/`)
 

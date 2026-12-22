@@ -1,0 +1,5 @@
+---
+// A translated sentence as plain text; *stars* mark the words set in `as` (strong, em, kbd or code).
+const { text, as: Tag = "strong" } = Astro.props;
+---
+{text.split("*").map((part, i) => (i % 2 ? <Tag>{part}</Tag> : part))}

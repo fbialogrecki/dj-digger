@@ -10,10 +10,8 @@ import { baseOf, langOf, languages, pathIn, ui } from "../i18n/index.mjs";
 import { languagesOf, partial } from "../i18n/pages.mjs";
 
 // `label` picks the record label's colours for this page (global.css: [data-label]).
-// `tracks` is accepted and ignored: there is no tracklist any more.
-// `crumb` names the page in its breadcrumb when it is not one of the pages named below.
 // `article` ({ published, modified? } as YYYY-MM-DD) marks a guide as an article with dates.
-const { title, description, label = "home", noindex = false, crumb, article } = Astro.props;
+const { title, description, label = "home", noindex = false, article } = Astro.props;
 const articleDate = article?.modified ?? article?.published;
 const here = Astro.url.pathname;
 const lang = langOf(here);
@@ -54,7 +52,7 @@ const guides = Object.entries(partial).map(([path, names]) => ({
 const base = baseOf(here);
 const site = (path) => new URL(path, Astro.site).href;
 const id = (name) => `${site("/")}#${name}`;
-const pageName = crumb ?? partial[base]?.[lang] ?? { "/app/": t.nav.app, "/extension/": t.nav.extension, "/about/": t.nav.about, "/download/": t.nav.download, "/privacy/": t.legal.privacy, "/terms/": t.legal.terms }[base];
+const pageName = partial[base]?.[lang] ?? { "/app/": t.nav.app, "/extension/": t.nav.extension, "/about/": t.nav.about, "/download/": t.nav.download, "/privacy/": t.legal.privacy, "/terms/": t.legal.terms }[base];
 const free = { "@type": "Offer", price: "0", priceCurrency: "USD" };
 const license = "https://www.apache.org/licenses/LICENSE-2.0";
 const graph = [

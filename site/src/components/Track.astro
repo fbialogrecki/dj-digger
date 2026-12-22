@@ -1,7 +1,6 @@
 ---
 // One section of the page, with its heading. `hero` makes it the page's opening (an h1);
 // `sub` is the quieter hero of every page but the landing page.
-// `no` and `label` are accepted and ignored: sections carry no numbers or overlines any more.
 const { id, title, heading = title, hero = false, sub = false } = Astro.props;
 const Heading = hero ? "h1" : "h2";
 ---

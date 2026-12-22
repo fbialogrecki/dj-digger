@@ -19,19 +19,20 @@ Node 22.23.4 or newer (Astro's minimum).
 
 | Path | File | Role |
 | --- | --- | --- |
-| `/` | `src/pages/index.astro` | What it is, the player, the pinned three-step scene (Collect, Decide, Buy or download), the app and the extension, trust, download |
-| `/app/` | `src/pages/app.astro` | The desktop app, section by section, each with a crop of the real window |
-| `/extension/` | `src/pages/extension.astro` | The browser extension (Chrome, Edge and Brave), permissions, privacy |
-| `/download/` | `src/pages/download.astro` | One box with a tab per system (the visitor's first), checksums, then the extension |
-| `/about/` | `src/pages/about.astro` | How it is built, and the credits (`#credits`). `/liner-notes/` redirects here (301, `firebase.json`) |
+| `/` | `src/pages/[...lang]/index.astro` | What it is, the player, the pinned three-step scene (Collect, Decide, Buy or download), the app and the extension, trust, download |
+| `/app/` | `src/pages/[...lang]/app.astro` | The desktop app, section by section, each with a crop of the real window |
+| `/extension/` | `src/pages/[...lang]/extension.astro` | The browser extension (Chrome, Edge and Brave), permissions, privacy |
+| `/download/` | `src/pages/[...lang]/download.astro` | One box with a tab per system (the visitor's first), checksums, then the extension |
+| `/about/` | `src/pages/[...lang]/about.astro` | How it is built, and the credits (`#credits`). `/liner-notes/` redirects here (301, `firebase.json`) |
 | `/privacy/`, `/terms/` | `src/pages/[...policy].astro` | Website privacy, consent choices, terms of use and third-party licences in all seven languages |
-| `/faq/` | `src/pages/faq.astro` | Questions and answers (English, German, Polish) |
+| `/faq/` | `src/pages/[...lang]/faq.astro` | Questions and answers (English, German, Polish) |
 | `/guides/…/` | `src/pages/guides/*.astro` | SoundCloud to rekordbox and where to buy a SoundCloud track (English, German, Polish); Hypeddit gates, organizing downloads and FLAC vs WAV for DJs (English) |
 | `/llms.txt` | `src/pages/llms.txt.js` | A plain-text map of the site for language models |
 | 404 | `src/pages/404.astro` | One sentence and the way home |
 
-Every page but the 404, the questions and the guides also exists in the app's other languages, under the
-language's code: `src/pages/de/app.astro` is `/de/app/`, and so on for `es`, `fr`, `it`, `pl`, `ru`.
+Every page but the 404, the questions and the guides exists in all the app's languages, under the
+language's code: `src/pages/[...lang]/app.astro` is `/app/`, `/de/app/`, and so on for `es`, `fr`, `it`,
+`pl`, `ru`. A guide is an article of its own per language (`src/pages/de/guides/…`).
 `src/i18n/pages.mjs` lists every page and the languages it exists in; the hreflang links, the
 language switcher, the footer, the sitemap and `scripts/check-languages.mjs` all read it, so a new
 page or translation is added there. Pages carry schema.org JSON-LD from `Base.astro`; a guide passes
@@ -53,7 +54,7 @@ purpose. Only describe features that ship; `PROJECT_SPECIFICATION.md`, `README.m
   every `<Shot>` opens in; on phones the lightbox shows the picture at the size it was taken and
   pans. The analytics consent box sits under the header, above the page, centred. A page
   passes `title`, `description` and `label` (which colours its record label takes:
-  `home`, `app`, `extension`, `download`, `about`); `tracks` is accepted and ignored.
+  `home`, `app`, `extension`, `download`, `about`).
 - **Sections.** A page is a list of sections, each a `<Track id title heading>`, with
   no numbers and no overline labels. The first is its hero: `<Track hero …>` renders
   an `h1`, and `<Track hero sub …>` is the quieter opening of every page but the
@@ -61,10 +62,8 @@ purpose. Only describe features that ship; `PROJECT_SPECIFICATION.md`, `README.m
   capitals; `h2` is sentence case. The deck is sticky inside the page grid, so the record stops
   where the text ends and the footer runs under it. On wide screens the record is large and a
   little under half of it is tucked past the window's right edge (`--disc`, `--hidden`).
-- **`src/components/Record.astro`** draws the record and, as a separate element, the
-  tonearm, as inline SVG; the tonearm is drawn but hidden (its bearing would sit past the
-  window's edge). The record's radial code comes from the same seeded generator
-  as `scripts/app_icon.py`. `src/scripts/geometry.js` holds the arm's angles.
+- **`src/components/Record.astro`** draws the record as inline SVG. Its radial code comes from the same
+  seeded generator as `scripts/app_icon.py`.
 - **`src/scripts/deck.js`** lets the record be grabbed and turned (the page scrolls by
   the same share of its length, all the way to the footer), runs the Copy buttons and
   the theme button, and is the fallback where CSS scroll-driven animations are missing.
@@ -83,17 +82,19 @@ purpose. Only describe features that ship; `PROJECT_SPECIFICATION.md`, `README.m
 
 The site speaks the app's seven languages, English at the root. `src/i18n/index.mjs`
 lists them and maps paths between them; `src/i18n/<code>.json` holds the layout's and
-components' strings (header, footer, Copy, the extension's data-flow diagram). A
-language's page is a copy of the English one with its text translated: imports one
-folder deeper, internal links under `/<code>/`, its own screenshots from
-`src/assets/screenshots/<code>/` (the extension panel and the player are shared;
-the extension has no translations). Name the app's buttons and dialogs as the app's
+components' strings (header, footer, Copy, the extension's data-flow diagram) and, under
+`pages`, the text of every page in `src/pages/[...lang]/`, named by section. The page itself is written
+once: `pageIn` in `src/i18n/page.mjs` gives it `t` (its text), `to("/app/")` (a link in its language)
+and `shot("crops/cart")` (its language's screenshot from `src/assets/screenshots/<code>/`; the extension
+panel and the player are shared, as the extension's shots are English only). In a sentence shown with
+`<Text>`, `*stars*` mark the words set in bold, or in the element named by `as`; a language that puts
+them in quotation marks instead has no stars. Text is escaped, so it carries no HTML. Name the app's buttons and dialogs as the app's
 catalog does (`dj_digger/gui/translations/<code>.ts`).
 
 `npm run build` runs `scripts/check-languages.mjs`: every translation listed in the route registry must have
-the English page's section ids (in order), pictures and commands, the same
-`<style>` and `<script>`, the right `lang` and links that stay in its language. So a change to a
-fully translated English page requires corresponding changes in all seven versions. After building,
+the English page's section ids (in order), pictures and commands, the right `lang` and links that stay in
+its language, and every language's JSON the same keys as English, none empty but the two it names, with stars in pairs. So new
+text on a shared page goes into all seven files (three for the questions). After building,
 run `python3 scripts/check-seo.py` from this directory to verify canonical URLs, the sitemap,
 language clusters, metadata, structured data and internal links. The Hosting workflow runs this check before deployment.
 
@@ -109,16 +110,15 @@ writing page-specific CSS; put what is truly page-specific in the page's own `<s
 | Piece | Use |
 | --- | --- |
 | `<Track id title heading? hero? sub?>` | A section with its heading; no numbers, no overline |
-| `<Shot src alt caption? full? eager? wide?>` | A real screenshot or crop, always whole at its own shape. `wide` (one main window shot per page) shows the window's top-left corner, larger, on phones. A click opens it larger in the lightbox: `full` (the whole-window shot it was cut from) or the same image. Without a script it is a link to that image (WebP, up to 2560 px) |
+| `<Shot src alt full? eager? wide?>` | A real screenshot or crop, always whole at its own shape. `wide` (one main window shot per page) shows the window's top-left corner, larger, on phones. A click opens it larger in the lightbox: `full` (the whole-window shot it was cut from) or the same image. Without a script it is a link to that image (WebP, up to 2560 px) |
 | `<Code code label?>` | A command with a Copy key |
-| `<Loop>` | The player, recreated in HTML: cover with the track's artwork, title, waveform and transport; no audio (one per page; slot and props ignored) |
+| `<Loop>` | The player, recreated in HTML: cover with the track's artwork, title, waveform and transport; no audio (one per page) |
 | `<Icon name weight?>` | A [Phosphor](https://phosphoricons.com) icon inlined at build time, `aria-hidden`, 1.15em; `weight` is `regular` (default), `thin`, `light`, `bold`, `fill` or `duotone` |
 | `.lede`, `.copy` | Opening paragraph, body paragraph |
 | `.stack` | Vertical rhythm between children |
 | `.movement` | A sub-point inside a track: `h3`, text, usually a shot |
 | `.ticks` | A short list of facts |
 | `.cta`, `.button`, `.button.primary`, `.button.compact`, `.button.icon-only` | Actions, drawn as the player's keys: mono uppercase label after an icon (`<a class="button primary"><Icon name="download-simple" />Download</a>`). One magenta primary per screen; the rest are dark keys whose blue edge lights on hover and focus. `compact` is the small key (Copy, header, player); `icon-only` needs an `aria-label`. No text-link style: a link is a button, or plain in running text |
-| `.notice` | A calm aside to read before acting |
 | `.with-shot` | Text with a small upright shot beside it |
 | `.cards`, `.card` | A few parallel items |
 | `.spec` | Label and value pairs (`dl`) |

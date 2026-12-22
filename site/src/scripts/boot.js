@@ -20,12 +20,7 @@ try {
   if (!localStorage.getItem("djdAnalyticsConsent")) root.dataset.firstVisit = "";
 } catch {}
 
-// Animate navigation with the current document's position, without persisting scroll history.
+// A page reached through the record-flip view transition skips the needle drop (global.css: .played).
 addEventListener("pagereveal", (event) => {
-  if (!event.viewTransition) return;
-  root.classList.add("played");
-  const css = getComputedStyle(root);
-  const [start, end, rest] = ["--arm-start", "--arm-end", "--arm-rest"].map((name) => parseFloat(css.getPropertyValue(name)));
-  const position = Math.min(scrollY / Math.max(root.scrollHeight - innerHeight, 1), 1);
-  root.style.setProperty("--drop", `${rest - start - position * (end - start)}deg`);
+  if (event.viewTransition) root.classList.add("played");
 });

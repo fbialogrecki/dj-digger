@@ -3,7 +3,12 @@ import Base from "../../layouts/Base.astro";
 import Track from "../../components/Track.astro";
 import Code from "../../components/Code.astro";
 import Icon from "../../components/Icon.astro";
+import Text from "../../components/Text.astro";
 import { asset, releaseDate, repo, version } from "../../../site.config.mjs";
+import { pageIn, paths } from "../../i18n/page.mjs";
+
+export const getStaticPaths = paths("/download/");
+const { t, to, lang } = pageIn(Astro.url.pathname, "download");
 
 const fileName = (url) => url.split("/").pop();
 const windows = asset("windows-x64-test.exe");
@@ -12,18 +17,17 @@ const intel = asset("macos-x86_64-test.dmg");
 const guide = `${repo}/blob/main/docs/installation.md`;
 const script = new URL("install.sh", Astro.site).href;
 
-const description = `Téléchargez dj-digger ${version} pour Windows 10 et 11 ou macOS 15 et plus récent, ou installez-le sous Linux en une commande. Chaque fichier a une somme de contrôle SHA-256.`;
 // The release date in this page's language, from the changelog.
-const released = new Date(releaseDate).toLocaleDateString("fr", { dateStyle: "long", timeZone: "UTC" });
+const released = new Date(releaseDate).toLocaleDateString(lang, { dateStyle: "long", timeZone: "UTC" });
 ---
 
-<Base title={`Télécharger dj-digger ${version} pour Windows, macOS et Linux`} description={description} label="download">
-  <Track id="download" title="Télécharger dj-digger" hero sub>
-    <p class="lede"><strong>Version {version}</strong>, publiée le <time datetime={releaseDate}>{released}</time>, libre et gratuite.</p>
+<Base title={t.title.replace("{version}", version)} description={t.description.replace("{version}", version)} label="download">
+  <Track id="download" title={t.intro.heading} hero sub>
+    <p class="lede"><strong>{t.intro.version} {version}</strong>{t.intro.released} <time datetime={releaseDate}>{released}</time>{t.intro.free}</p>
 
     {/* Without a script the three systems stand one under another; the script below makes them tabs. */}
     <div class="systems" data-systems>
-      <div class="tabs" role="tablist" aria-label="Système" hidden>
+      <div class="tabs" role="tablist" aria-label={t.systems} hidden>
         <button class="button compact" type="button" role="tab" id="tab-windows" aria-controls="windows" aria-selected="false" tabindex="-1">
           <Icon name="windows-logo" />Windows
         </button>
@@ -37,26 +41,25 @@ const released = new Date(releaseDate).toLocaleDateString("fr", { dateStyle: "lo
 
       <div class="panel stack" id="windows">
         <h2><Icon name="windows-logo" />Windows</h2>
-        <p class="copy">Windows 10 (version 1809 ou plus récente) ou Windows 11, 64 bits.</p>
+        <p class="copy">{t.windows.requirements}</p>
         <div class="cta">
-          <a class="button primary" href={windows} data-installer="windows-x64"><Icon name="download-simple" />Télécharger pour Windows</a>
+          <a class="button primary" href={windows} data-installer="windows-x64"><Icon name="download-simple" />{t.windows.download}</a>
         </div>
         <p class="note">
           <Icon name="info" />
           <span>
-            Une préversion non signée : si SmartScreen affiche <strong>Windows a protégé votre ordinateur</strong>, choisissez
-            <strong>Informations complémentaires</strong>, puis <strong>Exécuter quand même</strong>.
+            <Text text={t.windows.unsigned} />
           </span>
         </p>
-        <p class="copy">Les versions suivantes s'installent depuis l'application. Elle demande d'abord, vérifie l'installateur par rapport à la version publiée, garde votre dossier, votre langue et votre choix de raccourci, puis se rouvre une fois terminé.</p>
+        <p class="copy">{t.windows.updates}</p>
         <div class="cta">
-          <a class="button" href={`${guide}#windows`}><Icon name="book-open" />Guide d'installation</a>
+          <a class="button" href={`${guide}#windows`}><Icon name="book-open" />{t.windows.guide}</a>
         </div>
       </div>
 
       <div class="panel stack" id="macos">
         <h2><Icon name="apple-logo" />macOS</h2>
-        <p class="copy">macOS 15 ou plus récent. <strong>À propos de ce Mac</strong> indique une puce Apple ou un processeur Intel.</p>
+        <p class="copy"><Text text={t.macos.requirements} /></p>
         <div class="cta">
           <a class="button" href={arm} data-installer="macos-arm64"><Icon name="download-simple" />Apple Silicon</a>
           <a class="button" href={intel} data-installer="macos-x86_64"><Icon name="download-simple" />Intel</a>
@@ -64,42 +67,38 @@ const released = new Date(releaseDate).toLocaleDateString("fr", { dateStyle: "lo
         <p class="note">
           <Icon name="info" />
           <span>
-            Une préversion non signée : si macOS ne peut pas vérifier l'application, ouvrez <strong>Réglages Système,
-            Confidentialité et sécurité</strong> et cliquez sur <strong>Ouvrir quand même</strong>.
+            <Text text={t.macos.unsigned} />
           </span>
         </p>
         <div class="cta">
-          <a class="button" href={`${guide}#mac`}><Icon name="book-open" />Guide d'installation</a>
+          <a class="button" href={`${guide}#mac`}><Icon name="book-open" />{t.macos.guide}</a>
         </div>
       </div>
 
       <div class="panel stack" id="linux">
         <h2><Icon name="linux-logo" />Linux</h2>
         <Code code={`wget -qO- ${script} | sh`} />
-        <p class="copy">
-          Collez cette commande dans un terminal : elle installe dj-digger avec ce dont il a besoin, demande avant tout ce qui
-          nécessite <code>sudo</code>, et le met à jour quand vous la relancez.
-        </p>
+        <p class="copy"><Text text={t.linux.text} as="code" /></p>
         <div class="cta">
-          <a class="button" href="/install.sh"><Icon name="terminal-window" />Lire le script</a>
+          <a class="button" href="/install.sh"><Icon name="terminal-window" />{t.linux.script}</a>
         </div>
       </div>
     </div>
   </Track>
 
-  <Track id="verify" title="Vérifiez votre téléchargement">
-    <p class="copy">Comparez le résultat avec le fichier <code>.sha256</code> placé à côté de votre téléchargement sur la page de la version.</p>
+  <Track id="verify" title={t.verify.heading}>
+    <p class="copy"><Text text={t.verify.text} as="code" /></p>
     <Code label="Windows, PowerShell" code={`Get-FileHash .\\${fileName(windows)} -Algorithm SHA256`} />
-    <Code label="macOS, Terminal" code={`shasum -a 256 dj-digger-${version}-macos-*.dmg`} />
+    <Code label={t.verify.terminal} code={`shasum -a 256 dj-digger-${version}-macos-*.dmg`} />
     <div class="cta">
-      <a class="button" href={`${repo}/releases`}><Icon name="github-logo" />Toutes les versions et sommes de contrôle</a>
+      <a class="button" href={`${repo}/releases`}><Icon name="github-logo" />{t.verify.releases}</a>
     </div>
   </Track>
 
-  <Track id="next" title="Après l'installation" heading="Connectez ensuite votre navigateur">
-    <p class="copy">Les gates de téléchargement et les paniers passent par l'extension dj-digger dans Chrome, Edge et Brave.</p>
+  <Track id="next" title={t.next.heading}>
+    <p class="copy">{t.next.text}</p>
     <div class="cta">
-      <a class="button" href="/fr/extension/"><Icon name="puzzle-piece" />Obtenir l'extension</a>
+      <a class="button" href={to("/extension/")}><Icon name="puzzle-piece" />{t.next.extension}</a>
     </div>
   </Track>
 </Base>
@@ -203,8 +202,8 @@ const released = new Date(releaseDate).toLocaleDateString("fr", { dateStyle: "lo
     margin-top: 0.15em;
     color: var(--accent-2);
   }
-  .note strong,
-  .panel .copy strong {
+  .note :global(strong),
+  .panel .copy :global(strong) {
     color: var(--fg);
     font-weight: 600;
   }

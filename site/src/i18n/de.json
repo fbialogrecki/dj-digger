@@ -82,7 +82,6 @@
     "site": "Website",
     "project": "Projekt",
     "guides": "Anleitungen",
-    "privacy": "Datenschutzerklärung",
     "license": "Lizenz",
     "madeBy": "Gemacht von",
     "credits": "Nachweise"
@@ -123,5 +122,382 @@
     "developer": "Entwickler",
     "developerNote": "nichts gesendet",
     "sites": "Websites"
+  },
+  "pages": {
+    "home": {
+      "title": "dj-digger: kostenlose SoundCloud-App fürs Crate Digging",
+      "description": "Importiere SoundCloud-Playlists und Likes, hör Tracks vor und markiere, was du schon hast. Finde die Shops und Downloads, die Artists verlinken.",
+      "start": {
+        "heading": "Die Crate-Digging-App für SoundCloud-DJs",
+        "intro": "bringt eine SoundCloud-Playlist oder deine Likes bis zu den Dateien auf deinen Decks. Hör jeden Track vor, markiere, was du hast, und öffne den Shop-Link oder Gratis-Download des Artists direkt aus derselben Crate.",
+        "download": "Download",
+        "free": "Kostenlos und Open Source",
+        "local": "Kein Konto, kein Backend"
+      },
+      "loop": {
+        "heading": "Drei Schritte von der Playlist zur Datei",
+        "collect": {
+          "name": "Sammeln",
+          "text": "Füge einen Link zu einer Playlist, deinen Likes oder einem Profil ein. Die ganze Liste kommt an, nicht nur die Zeilen, die eine Seite geladen hat.",
+          "alt": "Das dj-digger-Fenster: die Playlist Late Night Selects in der Seitenleiste geöffnet, der Player auf Drift Away von JMHBM bei 1:21 von 3:01 mit seiner Wellenform, Shop-Filter wie Bandcamp 4 und Beatport 3 und die ersten Zeilen der Tracktabelle."
+        },
+        "decide": {
+          "name": "Entscheiden",
+          "text": "Markiere Tracks als vorhanden oder übersprungen. „Vorhanden“ folgt dem Track in jede Playlist, in der er vorkommt, und ein Überspringen gilt nur in der Playlist, in der du es gesetzt hast.",
+          "alt": "Die Tracktabelle mit geöffnetem Statusfilter: Zeilen mit „Habe ich“, „Gespielt“, „Geöffnet“ und „Neu“ und ein Menü mit „Alle Status“, „Unerledigt“, „Neu“, „Geöffnet“, „Vorhanden“ und „Übersprungen“."
+        },
+        "get": {
+          "name": "Kaufen oder herunterladen",
+          "text": "Ab hier erledigt die Browser-Erweiterung den Rest, in deinem eigenen Browser: Sie löst Download-Gates und füllt deine Shop-Warenkörbe. Den Checkout machst du selbst.",
+          "alt": "Das Panel der dj-digger-Browser-Erweiterung: Drift Away von JMHBM bei 1:27 von 3:01, die Transporttasten und darunter „Adding to store carts“ mit einer Schaltfläche „Cancel“."
+        }
+      },
+      "app": {
+        "heading": "Die Desktop-App",
+        "alt": "Das dj-digger-Hauptfenster mit dem lokalen Ordner Digging 2026: der Player auf Drift Away von JMHBM bei 1:27 von 3:01 und sieben Tracks mit BPM-Chips von 120 bis 130 und Tonarten wie 9A, 8A und 5A.",
+        "owned": "Weiß, was du schon hast",
+        "analysis": "Schätzt BPM und Tonart",
+        "exports": "Exportiert für deine Decks",
+        "link": "Die App ansehen",
+        "guide": "Eine SoundCloud-Playlist für rekordbox vorbereiten"
+      },
+      "extension": {
+        "heading": "Die Browser-Erweiterung",
+        "text": "In deinem eigenen Chrome, Edge oder Brave löst sie Download-Gates, füllt deine Shop-Warenkörbe und holt den Player in die Symbolleiste.",
+        "link": "Die Erweiterung ansehen",
+        "alt": "Das dj-digger-Panel in der Symbolleiste spielt Drift Away von JMHBM: eine Platte auf dem Cover, eine Fortschrittsleiste bei 1:25 von 3:01 und die Tasten für zurück, Pause und weiter."
+      },
+      "trust": {
+        "heading": "Was bei dir bleibt",
+        "local": "Deine Playlists und Entscheidungen bleiben auf deinem Computer.",
+        "checkout": "Es bezahlt nie für dich und geht nie für dich zur Kasse.",
+        "unclear": "Es rät nie: Ein unklarer Treffer hält an und wird gemeldet."
+      },
+      "get": {
+        "heading": "dj-digger herunterladen",
+        "text": ", kostenlos für Windows, macOS und Linux.",
+        "download": "Download"
+      }
+    },
+    "app": {
+      "title": "Desktop-App: SoundCloud-Playlists als DJ-Bibliothek · dj-digger",
+      "description": "Importiere ganze SoundCloud-Playlists, Likes und Profile, hör mit BPM und Tonart vor, markiere, was du hast, schließ Hypeddit-Gates ab, exportiere für deine Decks.",
+      "overview": {
+        "heading": "Der ganze Digging-Loop in einem Fenster",
+        "intro": "Sammeln, vorhören, entscheiden, kaufen und exportieren, ohne das Fenster zu verlassen. Jedes Bild hier zeigt die echte App mit Demodaten.",
+        "download": "Download",
+        "alt": "Das dj-digger-Hauptfenster. Eine Seitenleiste listet drei SoundCloud-Playlists, ausgewählt ist Late Night Selects, über den Ordnern Downloads und Musik. Der Player oben zeigt Drift Away von JMHBM bei 1:21 von 3:01, mit generiertem Plattencover und magentafarbener Wellenform. Darunter ein Suchfeld, Shop-Filter (Bandcamp 4, Beatport 3, Hypeddit 3, Traxsource 1, Juno Download 1), ein Statusfilter und eine Tabelle mit 14 Tracks, jeder mit Status, Interpret, Trackname, Genre, Jahr, Label, Zeit und einem Shop-Badge."
+      },
+      "collect": {
+        "heading": "Ganze SoundCloud-Playlists, keine gescrollte Seite",
+        "intro": "Die App liest die ganze Sammlung über die SoundCloud-API.",
+        "sources": "Playlists und Sets, Likes, Reposts, Künstlerprofile und einzelne Tracks",
+        "saving": "Der Import füllt die Tabelle Stapel für Stapel und wird gespeichert, sobald alles angekommen ist",
+        "signIn": "Melde dich bei SoundCloud an, um deine eigenen privaten Playlists zu lesen",
+        "csv": "Spotify-, TIDAL-, YouTube- und YouTube-Music-Playlists aus einer exportierten CSV-Datei, auf deinem Computer gelesen, ohne Anmeldung, bis 8 MiB und 20.000 Tracks",
+        "refresh": "Beim Aktualisieren einer Playlist landet alles Neue oben, markiert als *Neu*",
+        "alt": "Die Seitenleiste: ein Feld zum Filtern von Playlists und Ordnern; drei SoundCloud-Playlists, Late Night Selects mit 14 Tracks, Sunday Balcony mit 4 und Warehouse Warmups mit 6, und eine Plus-Taste, um eine hinzuzufügen; darunter der Ordner-Explorer mit Downloads und Musik, in dem der Ordner Digging 2026 mit sieben Dateien ausgewählt ist."
+      },
+      "audition": {
+        "heading": "Vorhören auf einer Wellenform, die die Kick spürt",
+        "intro": "Streame eine SoundCloud-Vorschau oder spiel die Datei von der Festplatte, wenn du sie hast. Tracks aus CSV-Playlists spielen nur von einer verknüpften lokalen Datei.",
+        "seek": "Spule auf der Wellenform; der nächste Track wird vorab vorbereitet",
+        "kick": "Bei jeder Kick leuchtet der gespielte Teil der Wellenform auf, im Takt der Kickdrum, nicht der Bassline",
+        "memory": "Vorschauen werden im Arbeitsspeicher dekodiert und nie auf der Festplatte gespeichert",
+        "shortcuts": "Suchen, filtern und sortieren, ohne die Playlist zu verlassen; *?* listet jedes Tastenkürzel",
+        "animations": "Ansicht → Animationen schaltet das Licht ab"
+      },
+      "decide": {
+        "heading": "Crates, die sich merken, was du hast und was nicht",
+        "intro": "Jeder Track behält seinen Status. Vorhanden, gespielt und geöffnet folgen ihm in jede Playlist, und übersprungen gilt nur in der Playlist, in der du es gesetzt hast.",
+        "alt": "Die Tracktabelle mit geöffnetem Statusfilter, der „Alle Status“, „Unerledigt“, „Neu“, „Geöffnet“, „Vorhanden“ und „Übersprungen“ anbietet. In der Spalte Status steht „Habe ich“, „Habe ich“, „Gespielt“, „Habe ich“, „Geöffnet“ und „Neu“ neben Nightglass, Coral Engine, Sable Fern, Tidewell, Ostra Lumen und Pale Circuit; über der Tabelle Shop-Filter wie Bandcamp 4 und Beatport 3.",
+        "scan": "Durchsucht deine Musikordner, markiert einen Track bei eindeutigem Treffer von Interpret und Titel als vorhanden und spielt ihn von der Festplatte, und die Datei eines Tracks kannst du auch von Hand wählen",
+        "unhandled": "*H* zeigt nur die Tracks, die noch zu erledigen sind, und dann wieder alle",
+        "filters": "Filter nach Status, Shop, Genre und mehr"
+      },
+      "acquire": {
+        "heading": "Kaufen oder gratis herunterladen",
+        "intro": "Drei Wege zur Datei. Bei jedem steht, was bei dir bleibt.",
+        "staysWithYou": "Bleibt bei dir",
+        "links": {
+          "heading": "Jeder Link, sortiert",
+          "text": "Kauf- und Download-Links werden über strikten Domainabgleich eingeordnet: Bandcamp, Beatport, Traxsource, Juno Download, Apple, Plattenläden, Download-Gates und kostenlose SoundCloud-Downloads; Smart Links erscheinen als ein Hub-Badge. Ein Link, der sich als Liste von Shops entpuppt, wird geöffnet, und die Bandcamp- und Beatport-Links dahinter landen beim Track.",
+          "search": "Kein Shop-Link? „In Shops suchen“ im Track-Menü oder die Suche, die die App nach einem Import anbietet, schlägt den Track über die Erweiterung in deinem Browser bei Bandcamp und Beatport nach und liest dabei nur die Ergebnisse. Ein eindeutiger Treffer landet beim Track, unter ähnlichen wählst du selbst und kannst jeden ablehnen. Ein CAPTCHA oder eine Sperre stoppt diesen Shop. Während du die Ergebnisse prüfst, lädt die App ihre Cover direkt von den Bildservern der Shops, ohne Cookies.",
+          "yours": "Welcher Link geöffnet wird: *O* oder *Enter* öffnet die Links der ausgewählten Tracks in deinem Browser.",
+          "alt": "Die Tracktabelle, gefiltert mit den Shop-Filtern Bandcamp 4 und Beatport 3, zeigt 7 von 14 Tracks, jeder mit einem Bandcamp- oder Beatport-Badge in der Spalte Shops."
+        },
+        "gates": {
+          "heading": "Download-Gates, erledigt",
+          "text": "Follow-to-Download-Gates bei Hypeddit, GateRush und Droploud werden über ihre eigenen Download-Abläufe gelöst. Braucht ein Gate den Browser, geht die Erweiterung seine Schritte unsichtbar durch, und die Datei landet in der App. Soziale Schritte richten sich nach *Soziale Aktionen erlauben* in den Einstellungen, standardmäßig an; schaltest du es ab, bleiben diese Gates Handarbeit.",
+          "reposts": "Ein Gate-Schritt kann einen Repost auf deinem SoundCloud-Konto hinterlassen. Wenn die App bei SoundCloud angemeldet ist, wähle Tracks aus und dann „Reposts zurücknehmen…“ im Track-Menü. Die App listet die auf, die du repostet hast, jeweils angehakt, und bittet SoundCloud nach deiner Bestätigung, nur die angehakten Reposts zurückzunehmen. Tracks ohne öffentlichen Link lassen sich nicht anhaken. Nach Downloads kann die App auch Reposts auflisten, die in der Zwischenzeit dazugekommen sind. Keiner davon ist für dich angehakt, denn kein Gate bestätigt, welche Reposts es gesetzt hat, und manche können deine eigenen sein. Reposts von vor den Downloads bleiben. Nach dem Zurücknehmen prüft die App SoundCloud erneut und nennt jeden Track, den sie nicht bestätigen konnte. Kann sie deine Reposts nicht prüfen, kann sie die Tracks stattdessen auf SoundCloud öffnen. Das Öffnen einer Seite lässt den Repost bestehen, und du nimmst ihn dort selbst zurück.",
+          "yours": "CAPTCHAs, Anmeldungen bei Anbietern und erste Freigaben. Die App fragt vorher, und ein Browserfenster öffnet sich nur, wenn du es willst.",
+          "alt": "Der Dialog „Gates brauchen dich“: „Diese Gates verlangen etwas, das nur du erledigen kannst, z. B. eine Anmeldung oder ein CAPTCHA.“ Darunter eine Liste von drei Tracks, jeder mit dem Grund „the gate wants a CAPTCHA solved“, und die Schaltflächen „Im Browser öffnen“, „Diese überspringen“ und „Download stoppen“."
+        },
+        "carts": {
+          "heading": "Warenkörbe, nie der Checkout",
+          "text": "Hak Tracks an, und die App füllt deinen Bandcamp-Warenkorb, und deinen Beatport-Warenkorb, wenn der genaue Track bekannt ist, in Hintergrund-Tabs deines eigenen Browsers. Jede Produktseite wird direkt vor ihrem Klick erneut geprüft; ein uneindeutiger Titel, ein geänderter Preis oder ein Track, den es nur im Album gibt, hält an, statt zu raten.",
+          "yours": "Der Checkout. Pro Shop gehört dir danach ein Warenkorb-Tab; die App liest nie dein Passwort, wählt keine Zahlungsart und bezahlt nichts.",
+          "alt": "Der Dialog „Warenkorb-Ergebnisse“: „In die Warenkörbe gelegt: 4. Nicht hinzugefügt: 1.“ Eine Liste von fünf Tracks mit Ergebnissen wie „in Bandcamp cart“, „already in Bandcamp cart“ und „to playlist“ und die Schaltflächen „Nicht hinzugefügte Links öffnen“, „Warenkörbe zeigen“ und „Schließen“."
+        }
+      },
+      "prepare": {
+        "heading": "Dateien, die deine CDJs und XDJs lesen",
+        "intro": "Ordner auf der Festplatte öffnen sich in derselben Tabelle und verlassen sie als Kopien, die deine Decks lesen können.",
+        "library": {
+          "heading": "Deine lokale Bibliothek",
+          "text": "Durchstöbere Ordner neben deinen Playlists und bau daraus lokale Playlists. BPM und Tonart werden auf deinem Computer geschätzt, im BPM-Bereich, den du festlegst, und in Camelot- oder klassischer Notation, und lassen sich von Hand korrigieren. Die Analyse schreibt nie Audio-Tags oder rekordbox-Daten. WAV, AIFF, FLAC, MP3, AAC und M4A.",
+          "guide": "Heruntergeladene DJ-Tracks organisieren (auf Englisch)",
+          "alt": "Ein lokaler Ordner in der Tracktabelle: sieben Dateien, Drift Away von JMHBM als „Gespielt“ markiert und der Rest „Neu“, mit BPM-Chips von 120 bis 130 und Tonart-Chips 9A, 8A, 10A, 5A, 7A und 8B."
+        },
+        "export": {
+          "heading": "Export für die Decks",
+          "text": "Hak die Decks an, auf denen die Dateien laufen müssen, und die App wählt das beste Format, das alle lesen: FLAC, wenn jedes gewählte Deck es liest, sonst WAV, mit der höchsten Bittiefe und Samplerate, die sie gemeinsam haben. Dateien, die die Decks schon abspielen, werden unverändert kopiert, und nur der Rest wird umgewandelt. Alles landet in einem neuen Ordner mit dem Namen der Playlist oder des Ordners. „Unterbrochenen Export fortsetzen…“ beendet einen abgebrochenen Export.",
+          "limitsLabel": "Wo es aufhört",
+          "limits": "Die Regeln stammen aus dem Handbuch jedes Decks: Es geht um Kompatibilität von Audiodateien, nicht um Hardwaretests oder einen rekordbox-Export. Es wird nie hochgesampelt und nie ein Laufwerk formatiert.",
+          "guide": "FLAC oder WAV für deine Player wählen (auf Englisch)",
+          "alt": "Der Dialog „Audio exportieren“: „Wähle die Decks, auf denen diese Dateien laufen müssen; das beste Format, das alle abspielen, wird automatisch gewählt.“ Zehn Deck-Gruppen als Kontrollkästchen, von CDJ-350 bis OMNIS-DUO und XDJ-AN, fünf davon angehakt; ein leerer Zielordner mit „Durchsuchen…“, Modus auf „Kopieren“, „Unterordner einbeziehen“ nicht angehakt und die Schaltflächen „Exportieren“ und „Abbrechen“."
+        }
+      },
+      "requirements": {
+        "heading": "Systemvoraussetzungen",
+        "text": "Windows 10+, macOS 15+ und Linux."
+      },
+      "end": {
+        "heading": "dj-digger herunterladen",
+        "text": "Dann verbinde deinen Browser: Download-Gates und Shop-Warenkörbe laufen über die Erweiterung.",
+        "download": "Download",
+        "extension": "Die Erweiterung ansehen"
+      }
+    },
+    "about": {
+      "title": "Über dj-digger: wie es funktioniert und wohin deine Daten gehen",
+      "description": "dj-digger ist eine kostenlose Open-Source-App fürs Crate Digging mit Browser-Erweiterung, gemacht von {name}. Wie sie funktioniert, wohin deine Daten gehen, Credits.",
+      "intro": {
+        "heading": "Über dj-digger",
+        "text": "dj-digger ist eine kostenlose Open-Source-Desktop-App fürs Crate Digging, mit Browser-Erweiterung. Gemacht von"
+      },
+      "how": {
+        "heading": "So funktioniert es",
+        "text": "Alles läuft auf deinem Computer. Es gibt keinen dj-digger-Server und kein Konto.",
+        "diagram": {
+          "title": "So funktioniert dj-digger",
+          "desc": "Eine SoundCloud-Playlist geht in die dj-digger-App auf deinem Computer. Die App sammelt die ganze Liste über die SoundCloud-API, merkt sich deine Entscheidungen in einer lokalen Datenbank und gleicht deine Musikordner ab. Sie führt zu Shop-Links, nach Shop sortiert, etwa Bandcamp, Beatport und Traxsource, zu Download-Gates bei Hypeddit und zu Kopien, exportiert für deine Decks.",
+          "playlist": "SoundCloud-Playlist",
+          "computer": "Dein Computer",
+          "app": "dj-digger-App"
+        },
+        "steps": {
+          "collect": "Sammelt die ganze Liste",
+          "collectNote": "über die SoundCloud-API",
+          "remember": "Behält deine Entscheidungen",
+          "rememberNote": "in einer lokalen Datenbank",
+          "match": "Gleicht deine Musikordner ab",
+          "matchNote": "damit du siehst, was du schon hast"
+        },
+        "outs": {
+          "stores": "Shop-Links",
+          "storesNote": "Bandcamp, Beatport, Traxsource und mehr",
+          "gates": "Download-Gates",
+          "decks": "Deine Decks",
+          "decksNote": "exportierte Kopien für deine Player"
+        }
+      },
+      "browser": {
+        "heading": "Downloads und Warenkörbe",
+        "text": "Bei einem Gate oder Warenkorb schickt die App jeden Schritt an die Erweiterung, die nur in den Tabs arbeitet, die sie geöffnet hat.",
+        "diagram": {
+          "title": "App und Erweiterung bei Gates und Warenkörben",
+          "desc": "Die dj-digger-App und die dj-digger-Erweiterung sind über Native Messaging verbunden, ihren einzigen Kanal. Die Erweiterung arbeitet nur in Tabs, die sie geöffnet hat: Bei SoundCloud meldet sie die App an, bei Hypeddit schließt sie das Gate ab und die Datei geht an die App, bei Bandcamp und Beatport legt sie deine Auswahl in deinen Warenkorb. Ein Tab auf dem Weg zu einer Checkout- oder Zahlungsseite wird geschlossen; den Warenkorb-Tab prüfst und bezahlst du selbst.",
+          "app": "dj-digger-App",
+          "appNote": "sendet jeden Schritt",
+          "native": "Native Messaging",
+          "nativeNote": "der einzige Kanal",
+          "extension": "dj-digger-Erweiterung",
+          "extensionNote": "nur in Tabs, die sie geöffnet hat",
+          "closed": "Checkout, Zahlung: Tab geschlossen",
+          "yours": "Warenkorb-Tab: du prüfst und zahlst"
+        },
+        "tabs": {
+          "signIn": "meldet die App an",
+          "gates": "schließt das Gate ab, Datei an die App",
+          "cart": "legt deine Auswahl in den Warenkorb"
+        }
+      },
+      "data": {
+        "heading": "Wohin deine Daten gehen",
+        "text": "Deine Bibliothek, Entscheidungen und Einstellungen bleiben auf deinem Computer. Die Erweiterung spricht nur mit der App, und an den Entwickler wird nichts gesendet."
+      },
+      "kick": {
+        "heading": "Das Kick-Licht",
+        "text": "Das Licht des Players folgt der Kickdrum. Sein Pegel wird vor der Wiedergabe aus dem Audio berechnet, und das Licht wurde im echten Fenster Bild für Bild geprüft.",
+        "notes": "Validierungsnotizen"
+      },
+      "credits": {
+        "heading": "Credits und Quellen",
+        "license": "dj-digger ist Open Source unter der Apache License 2.0.",
+        "source": "Quellcode",
+        "specification": "Spezifikation",
+        "changelog": "Änderungsprotokoll",
+        "report": "Problem melden",
+        "fonts": "Schriften",
+        "fontsText": "Archivo, Roboto Flex (Kyrillisch) und JetBrains Mono, SIL Open Font License.",
+        "icons": "Icons",
+        "iconsLicense": ", MIT-Lizenz.",
+        "screenshots": "Screenshots",
+        "demoTrack": "Der Demo-Track in den Screenshots von App und Erweiterung ist „Drift Away“ von JMHBM (Johnathon M. Horner, Beat Mekanik),",
+        "demoTrackVia": ", über"
+      }
+    },
+    "download": {
+      "title": "dj-digger {version} für Windows, macOS und Linux herunterladen",
+      "description": "Lade dj-digger {version} für Windows 10 und 11 oder macOS 15 und neuer herunter, oder installiere es unter Linux mit einem Befehl. Jede Datei hat eine SHA-256-Prüfsumme.",
+      "intro": {
+        "heading": "dj-digger herunterladen",
+        "version": "Version",
+        "released": ", veröffentlicht am",
+        "free": ", kostenlos und Open Source."
+      },
+      "systems": "System",
+      "windows": {
+        "requirements": "Windows 10 (Version 1809 oder neuer) oder Windows 11, 64 Bit.",
+        "download": "Für Windows herunterladen",
+        "unsigned": "Eine unsignierte Vorschau: Meldet SmartScreen *Der Computer wurde durch Windows geschützt*, wähle *Weitere Informationen* und dann *Trotzdem ausführen*.",
+        "updates": "Spätere Versionen installierst du aus der App. Sie fragt vorher, prüft den Installer gegen das Release, behält Ordner, Sprache und Verknüpfungswahl und öffnet sich danach wieder.",
+        "guide": "Installationsanleitung"
+      },
+      "macos": {
+        "requirements": "macOS 15 oder neuer. *Über diesen Mac* zeigt einen Apple-Chip oder einen Intel-Prozessor.",
+        "unsigned": "Eine unsignierte Vorschau: Kann macOS die App nicht überprüfen, öffne *Systemeinstellungen, Datenschutz & Sicherheit* und klicke auf *Dennoch öffnen*.",
+        "guide": "Installationsanleitung"
+      },
+      "linux": {
+        "text": "Füge ihn in ein Terminal ein: Er installiert dj-digger mit allem, was es braucht, fragt vor allem, was *sudo* braucht, und aktualisiert es, wenn du ihn noch einmal ausführst.",
+        "script": "Das Skript lesen"
+      },
+      "verify": {
+        "heading": "Prüfe deinen Download",
+        "text": "Vergleiche das Ergebnis mit der *.sha256*-Datei neben deinem Download auf der Release-Seite.",
+        "terminal": "macOS, Terminal",
+        "releases": "Alle Releases und Prüfsummen"
+      },
+      "next": {
+        "heading": "Dann verbinde deinen Browser",
+        "text": "Download-Gates und Shop-Warenkörbe laufen über die dj-digger-Erweiterung in Chrome, Edge und Brave.",
+        "extension": "Die Erweiterung holen"
+      }
+    },
+    "extension": {
+      "title": "Browser-Erweiterung für Download-Gates und Warenkörbe · dj-digger",
+      "description": "Erweiterung für Chrome, Edge und Brave: schließt Download-Gates bei Hypeddit ab und füllt deine Warenkörbe bei Bandcamp und Beatport. Bezahlen bleibt bei dir.",
+      "overview": {
+        "heading": "Die Browser-Erweiterung",
+        "intro": "Die Hände der Desktop-App in dem Browser, den du schon nutzt. Gates, Shops, Anmeldung und Importe brauchen dj-digger auf demselben Computer. Der Player in der Symbolleiste steuert SoundCloud-Tabs auch bei geschlossener App.",
+        "install": "Im Chrome Web Store hinzufügen",
+        "alt": "Das dj-digger-Panel in der Symbolleiste spielt Drift Away von JMHBM: eine Platte auf dem Cover, eine Fortschrittsleiste bei 1:25 von 3:01 und die Tasten für zurück, Pause und weiter."
+      },
+      "jobs": {
+        "heading": "Sechs Aufgaben in deinem Browser",
+        "gates": {
+          "name": "Download-Gates",
+          "text": "Schließt die Hypeddit-, GateRush- und Droploud-Gates ab, die die App allein nicht schafft. Die Datei geht an die App."
+        },
+        "stores": {
+          "name": "Shop-Suche und Warenkörbe",
+          "text": "Sucht deine Tracks für die App bei Bandcamp und Beatport und legt deine Auswahl in deine Warenkörbe. Sie geht nie zur Kasse und bezahlt nie."
+        },
+        "signIn": {
+          "name": "SoundCloud-Anmeldung",
+          "text": "Meldet die App mit der SoundCloud-Sitzung an, die dein Browser schon hat."
+        },
+        "player": {
+          "name": "Player in deiner Symbolleiste",
+          "text": "Spielen, pausieren, Track wechseln und spulen im dj-digger-Track oder im SoundCloud-Tab, den du hörst, auch bei geschlossener App. Was du startest, pausiert das andere, und nichts setzt von selbst fort. Abschalten lässt sich das in den Einstellungen der App."
+        },
+        "skip": {
+          "name": "Track überspringen und Aufträge",
+          "text": "„Track überspringen“ markiert den Track der App in seiner Playlist als Übersprungen und spielt den nächsten. Rückgängig machst du das in der App. Verfolge den laufenden Auftrag der App und brich ihn ab, öffne oder überspringe Gates, die auf dich warten."
+        },
+        "import": {
+          "name": "Import von SoundCloud",
+          "text": "Schick eine Playlist, einen Track oder ein Profil an die App: aus dem Panel, dem Rechtsklickmenü oder mit der Schaltfläche „Import to DJ digger“."
+        }
+      },
+      "browsers": {
+        "heading": "Unterstützte Browser",
+        "supported": "Chrome, Edge und Brave. Edge fragt, ob Erweiterungen aus anderen Stores erlaubt werden sollen.",
+        "sandboxed": "Als Flatpak oder Snap installierte Browser können die Verbindung zur App nicht starten."
+      },
+      "data": {
+        "heading": "Wohin deine Daten gehen",
+        "text": "Die Erweiterung spricht nur mit der dj-digger-App auf deinem Computer. In den SoundCloud-Tabs, die du öffnest, fügt sie ihre Import-Schaltflächen und eine Wellenform hinzu und liest und steuert den Player für ihr Panel. Was du dort hörst, geht nie an die App, und ein Start pausiert höchstens die spielende App. Ein Playlist-Link erreicht die App nur, wenn du ihn importierst oder dort eine deiner Playlists änderst, während die App läuft. An den Entwickler wird nichts gesendet: keine Analyse-Tools, keine Werbung. Sie speichert nur Sitzungsdaten, die beim Schließen des Browsers gelöscht werden."
+      },
+      "end": {
+        "heading": "Fang mit der App an",
+        "text": "Gates, Warenkörbe und Importe laufen über die Desktop-App. Installiere sie und starte sie einmal.",
+        "download": "Die Desktop-App holen"
+      }
+    },
+    "faq": {
+      "title": "dj-digger: Fragen und Antworten",
+      "description": "Antworten zu dj-digger: was es ist, was es kostet, auf welchen Computern und Browsern es läuft, was es mit SoundCloud, Download-Gates, Warenkörben, rekordbox und deinen Daten macht.",
+      "intro": {
+        "heading": "Fragen und Antworten",
+        "text": "Was dj-digger tut, was es dir überlässt und was es nicht tut."
+      },
+      "basics": {
+        "heading": "Die App",
+        "what": {
+          "question": "Was ist dj-digger?",
+          "answer": "dj-digger ist eine kostenlose Open-Source-App fürs Crate Digging für DJs unter Windows, macOS und Linux, mit Browser-Erweiterung. Füg eine SoundCloud-Playlist, Likes, Reposts oder ein Profil ein, und sie importiert jeden Track in eine Bibliothek zum Vorhören. Du markierst jeden Track als vorhanden oder übersprungen, und sie findet, wo du ihn kaufen kannst (Bandcamp, Beatport, Traxsource, Juno Download, Apple, Plattenläden) oder wie du ihn kostenlos herunterlädst. Außerdem importiert sie Spotify-, TIDAL-, YouTube- und YouTube-Music-Playlists aus CSV-Dateien, und diese Tracks spielen nur von einer verknüpften lokalen Datei."
+        },
+        "price": {
+          "question": "Ist es kostenlos?",
+          "answer": "Ja. dj-digger ist Open Source unter der Apache License 2.0, ohne Konto, ohne Abo und ohne Werbung. Die Tracks, die du kaufst, bezahlst du selbst in den Shops."
+        },
+        "systems": {
+          "question": "Auf welchen Computern und Browsern läuft es?",
+          "answer": "Windows 10 (Version 1809 oder neuer) und 11, macOS 15 oder neuer auf Apple Silicon und Intel, und Linux. Die Erweiterung läuft in Chrome, Edge und Brave; als Flatpak oder Snap installierte Browser können sich nicht mit der App verbinden."
+        },
+        "owned": {
+          "question": "Weiß es, welche Tracks ich schon habe?",
+          "answer": "Es durchsucht die Musikordner, die du auswählst. Ein sicherer Treffer bei Artist und Titel markiert den Track als vorhanden und spielt ihn von der Festplatte ab, und diese Markierung gilt in jeder Playlist, in der er vorkommt. Die Datei eines Tracks kannst du auch von Hand wählen. Ein Überspringen gilt dagegen nur in der Playlist, in der du es gesetzt hast."
+        }
+      },
+      "files": {
+        "heading": "Downloads und Kaufen",
+        "rip": {
+          "question": "Rippt es Musik von SoundCloud?",
+          "answer": "Nein. Es liest Playlists über die API von SoundCloud, und Vorschauen werden im Arbeitsspeicher dekodiert, nie gespeichert. Dateien kommen nur über Wege, die der Artist anbietet: einen von ihm freigegebenen SoundCloud-Download, sein Download-Gate oder einen Shop, in dem du den Track kaufst."
+        },
+        "gates": {
+          "question": "Was macht es mit Download-Gates wie Hypeddit?",
+          "answer": "Gates bei Hypeddit, GateRush und Droploud werden über ihre eigenen Download-Abläufe abgeschlossen. Braucht ein Gate den Browser, geht die Erweiterung seine Schritte durch, und die Datei landet in der App. Social-Schritte folgen *Soziale Aktionen erlauben* in den Einstellungen; CAPTCHAs, Anmeldungen und erste Freigaben bleiben bei dir. Ein Gate-Schritt kann auch einen Repost hinterlassen. Nach der Anmeldung bei SoundCloud bittet *Reposts zurücknehmen…* im Track-Menü SoundCloud, nur die angehakten Reposts zurückzunehmen, und prüft das Ergebnis. Das Öffnen einer Track-Seite lässt einen Repost bestehen.",
+          "guideNote": "(Englisch)"
+        },
+        "buying": {
+          "question": "Kauft es Tracks für mich?",
+          "answer": "Es füllt deinen Bandcamp-Warenkorb und, wenn der genaue Track bekannt ist, deinen Beatport-Warenkorb, in deinem eigenen Browser. Jede Produktseite wird direkt vor dem Hinzufügen noch einmal geprüft. Es liest nie dein Passwort, wählt keine Zahlungsart und schließt keinen Kauf ab."
+        }
+      },
+      "decks": {
+        "heading": "DJ-Software und Decks",
+        "software": {
+          "question": "Funktioniert es mit rekordbox, Serato oder Traktor?",
+          "answer": "Es arbeitet daneben. dj-digger schreibt nie in rekordbox-Daten oder Audio-Tags. Es exportiert Kopien deiner Dateien in einem Format, das die angehakten Decks abspielen, FLAC oder WAV, in einen neuen Ordner, den deine DJ-Software wie jeden anderen importieren kann.",
+          "guide": "Von einer SoundCloud-Playlist zu rekordbox"
+        }
+      },
+      "privacy": {
+        "heading": "Deine Daten",
+        "data": {
+          "question": "Wohin gehen meine Daten?",
+          "answer": "Deine Bibliothek, Entscheidungen und Einstellungen bleiben auf deinem Computer: Es gibt keinen dj-digger-Server. Die Erweiterung spricht nur mit der App auf demselben Computer, und nichts wird an den Entwickler gesendet. Die App verbindet sich mit den Diensten, die du nutzt, etwa SoundCloud, Gates und Shops, und mit GitHub für die Update-Prüfung. Während du Ergebnisse der Shop-Suche prüfst, lädt sie deren Cover von den Bildservern von Bandcamp und Beatport, ohne Cookies."
+        }
+      },
+      "get": {
+        "heading": "dj-digger herunterladen",
+        "download": "Herunterladen"
+      }
+    }
   }
 }

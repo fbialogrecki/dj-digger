@@ -4,63 +4,41 @@ import Icon from "../../components/Icon.astro";
 import Loop from "../../components/Loop.astro";
 import Shot from "../../components/Shot.astro";
 import Track from "../../components/Track.astro";
-import collect from "../../assets/screenshots/pl/crops/collect.png";
-import decisions from "../../assets/screenshots/pl/crops/decisions.png";
 import panelJob from "../../assets/screenshots/extension-panel-job.png";
 import panel from "../../assets/screenshots/extension-panel.png";
-import libraryWindow from "../../assets/screenshots/pl/desktop-local-library.png";
-import playerWindow from "../../assets/screenshots/pl/desktop-player.png";
-import decisionsWindow from "../../assets/screenshots/pl/desktop-crates-decisions.png";
 import { version } from "../../../site.config.mjs";
+import { pageIn, paths } from "../../i18n/page.mjs";
 
-const description =
-  "Importuj playlisty i polubienia z SoundCloud, odsłuchuj utwory i oznaczaj te, które już masz. Znajdź linki artysty do zakupu lub pobrania muzyki na set.";
+export const getStaticPaths = paths("/");
+const { t, to, shot } = pageIn(Astro.url.pathname, "home");
+
 const loop = [
-  {
-    name: "Zbierz",
-    text: "Wklej link do playlisty, polubień albo profilu. Przychodzi cała lista, a nie tylko wiersze, które wyrenderowała strona.",
-    src: collect,
-    full: playerWindow,
-    alt: "Okno dj-digger: w panelu bocznym otwarta playlista Late Night Selects, odtwarzacz na utworze Drift Away w wykonaniu JMHBM na 1:21 z 3:01 z przebiegiem dźwięku, przyciski sklepów, takie jak Bandcamp 4 i Beatport 3, oraz pierwsze wiersze tabeli utworów.",
-  },
-  {
-    name: "Zdecyduj",
-    text: "Oznaczaj utwory jako posiadane albo pominięte. „Mam” idzie za utworem na każdą playlistę, na której się pojawia, a pominięcie obowiązuje tylko na playliście, na której je zaznaczysz.",
-    src: decisions,
-    full: decisionsWindow,
-    alt: "Tabela utworów z otwartym filtrem statusu: wiersze ze statusem Mam, Odtworzony, Otwarty i Nowy oraz menu z opcjami Wszystkie statusy, Nieobsłużone, Nowy, Otwarte, Posiadane i Pominięte.",
-  },
-  {
-    name: "Kup lub pobierz",
-    text: "Dalej resztę robi rozszerzenie, w Twojej własnej przeglądarce: przechodzi bramki pobierania i wypełnia koszyki w sklepach. Płatność zostaje po Twojej stronie.",
-    src: panelJob,
-    alt: "Panel rozszerzenia przeglądarki dj-digger: Drift Away w wykonaniu JMHBM na 1:27 z 3:01, przyciski sterowania, a pod nimi komunikat „Adding to store carts” z przyciskiem Cancel.",
-  },
+  { ...t.loop.collect, src: shot("crops/collect"), full: shot("desktop-player") },
+  { ...t.loop.decide, src: shot("crops/decisions"), full: shot("desktop-crates-decisions") },
+  { ...t.loop.get, src: panelJob },
 ];
 ---
 
-<Base title="dj-digger: darmowa aplikacja do digowania z SoundCloud" description={description}>
+<Base title={t.title} description={t.description}>
   <section class="hero" id="start" aria-labelledby="start-title">
-    <h1 id="start-title">Aplikacja do digowania w SoundCloud dla DJ-ów</h1>
-    <p class="lede">
-      <strong>dj-digger</strong> prowadzi playlistę z SoundCloud albo Twoje polubienia aż do plików na deckach. Odsłuchaj każdy utwór, zaznacz, co już masz, i otwórz link artysty do sklepu albo darmowego pobrania z tej samej listy.
-    </p>
+    <h1 id="start-title">{t.start.heading}</h1>
+    <p class="lede"><strong>dj-digger</strong> {t.start.intro}</p>
     <div class="cta">
-      <a class="button primary" href="/pl/download/"><Icon name="download-simple" />Pobierz</a>
+      <a class="button primary" href={to("/download/")}><Icon name="download-simple" />{t.start.download}</a>
     </div>
     <ul class="facts">
-      <li>Bezpłatny i otwartoźródłowy</li>
+      <li>{t.start.free}</li>
       <li>Windows, macOS, Linux</li>
-      <li>Bez konta, bez serwera</li>
+      <li>{t.start.local}</li>
     </ul>
-    <Loop eager />
+    <Loop />
   </section>
 
   {/* Wide screens with scroll-driven animations: a tall section whose stage pins and plays the three steps
       one at a time. Everywhere else, and without the CSS below, three stacked steps. */}
   <section id="loop" class="loop" aria-labelledby="loop-title">
     <div class="stage stack">
-      <h2 id="loop-title">Trzy kroki od playlisty do plików</h2>
+      <h2 id="loop-title">{t.loop.heading}</h2>
       <ol class="meter" aria-hidden="true">
         {loop.map((step) => <li>{step.name}</li>)}
       </ol>
@@ -82,45 +60,38 @@ const loop = [
     </div>
   </section>
 
-  <Track id="app" title="Aplikacja desktopowa">
-    <Shot
-      wide
-      src={libraryWindow}
-      alt="Okno główne dj-digger na lokalnym folderze Digging 2026: odtwarzacz na utworze Drift Away w wykonaniu JMHBM na 1:27 z 3:01 i siedem utworów z wartościami BPM od 120 do 130 oraz tonacjami takimi jak 9A, 8A i 5A."
-    />
+  <Track id="app" title={t.app.heading}>
+    <Shot wide src={shot("desktop-local-library")} alt={t.app.alt} />
     <ul class="ticks">
-      <li>Wie, co już masz</li>
-      <li>Szacuje BPM i tonację</li>
-      <li>Eksportuje pod Twoje decki</li>
+      <li>{t.app.owned}</li>
+      <li>{t.app.analysis}</li>
+      <li>{t.app.exports}</li>
     </ul>
-    <div class="cta"><a class="button" href="/pl/app/"><Icon name="desktop" />Poznaj aplikację</a></div>
-    <p class="copy"><a href="/pl/guides/soundcloud-to-rekordbox/">Przygotuj playlistę z SoundCloud do rekordbox</a></p>
+    <div class="cta"><a class="button" href={to("/app/")}><Icon name="desktop" />{t.app.link}</a></div>
+    {t.app.guide && <p class="copy"><a href={to("/guides/soundcloud-to-rekordbox/")}>{t.app.guide}</a></p>}
   </Track>
 
-  <Track id="extension" title="Rozszerzenie przeglądarki">
+  <Track id="extension" title={t.extension.heading}>
     <div class="with-shot">
       <div class="stack">
-      <p class="copy">
-        W Twoim własnym Chrome, Edge albo Brave przechodzi bramki pobierania, wypełnia koszyki w sklepach i umieszcza
-        odtwarzacz na pasku narzędzi.
-      </p>
-      <div class="cta"><a class="button" href="/pl/extension/"><Icon name="puzzle-piece" />Poznaj rozszerzenie</a></div>
+      <p class="copy">{t.extension.text}</p>
+      <div class="cta"><a class="button" href={to("/extension/")}><Icon name="puzzle-piece" />{t.extension.link}</a></div>
       </div>
-      <Shot src={panel} sizes="13rem" alt="Panel dj-digger na pasku narzędzi odtwarza Drift Away w wykonaniu JMHBM: płyta na okładce, pasek przewijania na 1:25 z 3:01 oraz przyciski poprzedni, pauza i następny." />
+      <Shot src={panel} sizes="13rem" alt={t.extension.alt} />
     </div>
   </Track>
 
-  <Track id="trust" title="Co zostaje u Ciebie">
+  <Track id="trust" title={t.trust.heading}>
     <ul class="ticks">
-      <li>Twoje playlisty i decyzje zostają na Twoim komputerze.</li>
-      <li>Nigdy nie płaci ani nie finalizuje zakupu za Ciebie.</li>
-      <li>Nigdy nie zgaduje: przy niejasnym dopasowaniu zatrzymuje się i to zgłasza.</li>
+      <li>{t.trust.local}</li>
+      <li>{t.trust.checkout}</li>
+      <li>{t.trust.unclear}</li>
     </ul>
   </Track>
 
-  <Track id="get" title="Pobierz" heading="Pobierz dj-digger">
-    <p class="copy">dj-digger {version}, bezpłatnie na Windows, macOS i Linux.</p>
-    <div class="cta"><a class="button primary" href="/pl/download/"><Icon name="download-simple" />Pobierz</a></div>
+  <Track id="get" title={t.get.heading}>
+    <p class="copy">dj-digger {version}{t.get.text}</p>
+    <div class="cta"><a class="button primary" href={to("/download/")}><Icon name="download-simple" />{t.get.download}</a></div>
   </Track>
 </Base>
 

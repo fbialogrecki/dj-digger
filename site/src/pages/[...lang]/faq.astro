@@ -1,0 +1,70 @@
+---
+import Base from "../../layouts/Base.astro";
+import Icon from "../../components/Icon.astro";
+import Track from "../../components/Track.astro";
+import Text from "../../components/Text.astro";
+import { pageIn, paths } from "../../i18n/page.mjs";
+
+export const getStaticPaths = paths("/faq/");
+const { t, to, foreign } = pageIn(Astro.url.pathname, "faq");
+---
+
+<Base title={t.title} description={t.description} label="about">
+  <Track id="faq" title={t.intro.heading} hero sub>
+    <p class="lede">{t.intro.text}</p>
+  </Track>
+
+  <Track id="basics" title={t.basics.heading}>
+    <div class="stack">
+      <h3>{t.basics.what.question}</h3>
+      <p class="copy">{t.basics.what.answer}</p>
+    </div>
+    <div class="stack">
+      <h3>{t.basics.price.question}</h3>
+      <p class="copy">{t.basics.price.answer}</p>
+    </div>
+    <div class="stack">
+      <h3>{t.basics.systems.question}</h3>
+      <p class="copy">{t.basics.systems.answer}</p>
+    </div>
+    <div class="stack">
+      <h3>{t.basics.owned.question}</h3>
+      <p class="copy">{t.basics.owned.answer}</p>
+    </div>
+  </Track>
+
+  <Track id="files" title={t.files.heading}>
+    <div class="stack">
+      <h3>{t.files.rip.question}</h3>
+      <p class="copy">{t.files.rip.answer}</p>
+    </div>
+    <div class="stack">
+      <h3>{t.files.gates.question}</h3>
+      <p class="copy"><Text text={t.files.gates.answer} as="em" /></p>
+      <p class="copy"><a href="/guides/hypeddit-download-gates/" hreflang={foreign} lang={foreign}>How Hypeddit download gates work</a>{t.files.gates.guideNote && ` ${t.files.gates.guideNote}`}</p>
+    </div>
+    <div class="stack">
+      <h3>{t.files.buying.question}</h3>
+      <p class="copy">{t.files.buying.answer}</p>
+    </div>
+  </Track>
+
+  <Track id="decks" title={t.decks.heading}>
+    <div class="stack">
+      <h3>{t.decks.software.question}</h3>
+      <p class="copy">{t.decks.software.answer}</p>
+      <p class="copy"><a href={to("/guides/soundcloud-to-rekordbox/")}>{t.decks.software.guide}</a></p>
+    </div>
+  </Track>
+
+  <Track id="privacy" title={t.privacy.heading}>
+    <div class="stack">
+      <h3>{t.privacy.data.question}</h3>
+      <p class="copy">{t.privacy.data.answer}</p>
+    </div>
+  </Track>
+
+  <Track id="get" title={t.get.heading}>
+    <div class="cta"><a class="button primary" href={to("/download/")}><Icon name="download-simple" />{t.get.download}</a></div>
+  </Track>
+</Base>

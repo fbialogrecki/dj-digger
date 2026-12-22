@@ -408,7 +408,7 @@ def desktop(files):
     bridge.load(source)
     wait(lambda: model.rowCount() == len(tracks), 'the playlist')
     select('Copper Rain')
-    shoot('desktop-player', player=(4, 'rect(player)'), collect=(6, 'rect(player)', 'rows(5)', 'rect(table, 5 * table.rowHeight)'))
+    shoot('desktop-player', collect=(6, 'rect(player)', 'rows(5)', 'rect(table, 5 * table.rowHeight)'))
     playing = panel(lambda state: state['playing'])
 
     qml('root.toggleStore("bandcamp"); root.toggleStore("beatport")')
@@ -457,10 +457,6 @@ def desktop(files):
     select(*(r['title'] for r in model.visible))
     ask('Export audio', bridge.action, 'export')
     shoot('desktop-export', export=(8, 'rect(dialog.background)'))
-    dismiss()
-
-    ask('Connect browser', backend.submit, 'connect_browser', {})
-    shoot('desktop-browser-connect', connect=(8, 'rect(dialog.background)'))
     dismiss()
 
     window.close()

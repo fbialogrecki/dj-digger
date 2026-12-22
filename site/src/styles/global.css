@@ -60,8 +60,6 @@
   --accent: #ff2fa8;
   --accent-2: #1e9bff;
   --on-accent: #0b0b0e; /* text on an --accent fill: 5.8:1 dark, 6.7:1 light */
-  --metal: #c9ccd3;
-  --shell: #ececef;
   --shadow: #000;
   --control: #5d5d66; /* a control's edge: 3:1 on --bg */
   --overlay: 0 1px 2px var(--shadow), 0 24px 48px -16px var(--shadow); /* menus and dialogs only */
@@ -91,13 +89,6 @@
   --target: 2.75rem; /* 44 px, the smallest thing to tap */
   --top: 4rem;
   --beat: 483.87ms; /* one kick at 124 BPM */
-  /* The tonearm's angles, from src/scripts/geometry.js; Record.astro fails the build if these drift. */
-  --arm-start: 103.28deg;
-  --arm-end: 127.42deg;
-  --arm-rest: -4.99deg;
-  /* How far the arm swings off and back on when the record is turned over (set by boot.js). */
-  --lift: -5deg;
-  --drop: -5deg;
   color-scheme: dark;
 }
 /* Day and night, as in the app: the system's choice unless the header button set
@@ -122,8 +113,6 @@
     --on-accent: light-dark(#fff, #0b0b0e);
     --rest-foot: light-dark(#ff2187, #b8286a);
     --rest-top: light-dark(#4d77ff, #3a5fd6);
-    --metal: light-dark(#7d818b, #c9ccd3);
-    --shell: light-dark(#9a9da5, #ececef);
     --shadow: light-dark(rgb(17 18 23 / 0.3), #000);
   }
   :root[data-theme="light"] {
@@ -210,8 +199,7 @@ ol {
   list-style: none;
 }
 code,
-pre,
-.no {
+pre {
   font-family: var(--mono);
 }
 
@@ -658,24 +646,11 @@ ol.ticks li::before {
   overflow: hidden;
   background: var(--panel);
 }
-.shot .frame {
-  position: relative;
-}
 /* Always the whole screenshot, at its own shape. */
 .shot img {
   width: 100%;
   height: auto;
   object-fit: contain;
-}
-.shot figcaption {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--s-4);
-  padding: var(--s-2) var(--s-4);
-  border-top: 1px solid var(--line);
-  font: 400 var(--fs-xs)/1.35 var(--mono);
-  color: var(--muted);
 }
 
 /* ---------- page kit: the shared pieces every page is built from ---------- */
@@ -731,7 +706,6 @@ ol.ticks li::before {
 /* On phones the page's main window shot shows the window's top-left corner (sidebar, player, first rows) at a size
    that can be read; the lightbox still opens the whole window. */
 @media (width < 40rem) {
-  .shot.wide .frame,
   .shot.wide a {
     aspect-ratio: 4 / 3;
   }
@@ -807,8 +781,7 @@ kbd {
   clip-path: inset(50%);
   white-space: nowrap;
 }
-/* A calm aside: something to know before acting. Not an error. The consent box is one too. */
-.notice,
+/* The consent box is a calm aside, not an error. */
 .consent {
   max-width: 44rem;
   padding: var(--s-4) var(--s-5);
@@ -817,10 +790,6 @@ kbd {
   border-radius: var(--r-card);
   background: var(--panel);
   color: var(--muted);
-}
-.notice strong,
-.notice h3 {
-  color: var(--fg);
 }
 .cards {
   display: grid;
@@ -839,16 +808,6 @@ kbd {
 }
 .card h3 {
   color: var(--fg);
-}
-a.card {
-  text-decoration: none;
-  transition:
-    border-color 0.15s,
-    transform 0.15s;
-}
-a.card:hover {
-  border-color: var(--edge);
-  transform: translateY(-2px);
 }
 /* Label and value pairs: requirements, colophon. */
 .spec {
@@ -920,41 +879,15 @@ a.card:hover {
   padding-block: clamp(var(--s-7), 8vh, var(--s-9)) clamp(var(--s-7), 7vh, var(--s-8));
 }
 
-/* Going to another page turns the record over. Seen from straight above: the arm
-   lifts off, the disc narrows to its edge and opens on its other side, the arm comes
-   back down. Wide screens only, where the deck stands whole beside the text. */
+/* Going to another page turns the record over. Seen from straight above: the disc
+   narrows to its edge and opens on its other side. Wide screens only, where the deck
+   stands whole beside the text. */
 @view-transition {
   navigation: auto;
 }
 @media (min-width: 68rem) {
   .record {
     view-transition-name: disc;
-  }
-  .tonearm {
-    view-transition-name: arm;
-  }
-}
-@keyframes arm-off {
-  27% {
-    rotate: var(--lift);
-    opacity: 1;
-  }
-  28%,
-  100% {
-    rotate: var(--lift);
-    opacity: 0;
-  }
-}
-@keyframes arm-on {
-  0%,
-  27% {
-    rotate: var(--drop);
-    opacity: 0;
-  }
-  28%,
-  72% {
-    rotate: var(--drop);
-    opacity: 1;
   }
 }
 @keyframes disc-away {
@@ -987,21 +920,10 @@ a.card:hover {
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  ::view-transition-old(arm),
-  ::view-transition-new(arm) {
-    transform-origin: 93.1% 9.62%; /* the bearing, within the tonearm's box */
-    mix-blend-mode: normal;
-  }
   ::view-transition-old(disc),
   ::view-transition-new(disc) {
     transform-origin: 44.83% 50%; /* the spindle, within the record's box */
     mix-blend-mode: normal;
-  }
-  ::view-transition-old(arm) {
-    animation: arm-off 0.85s ease-in-out both;
-  }
-  ::view-transition-new(arm) {
-    animation: arm-on 0.85s ease-in-out both;
   }
   ::view-transition-old(disc) {
     animation: disc-away 0.85s ease-in-out both;
@@ -1018,7 +940,7 @@ a.card:hover {
   }
 }
 
-/* ---------- the deck: record and tonearm ---------- */
+/* ---------- the deck: the record ---------- */
 .platter {
   position: relative;
 }
@@ -1045,14 +967,6 @@ a.card:hover {
 .record.grabbing .vinyl,
 .record.grabbing .disc {
   cursor: grabbing;
-}
-.tonearm {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-  pointer-events: none;
 }
 .record .code {
   fill: #fff;
@@ -1085,41 +999,14 @@ a.card:hover {
   fill: url(#sheen);
   pointer-events: none;
 }
-.tonearm .tube {
-  fill: none;
-  stroke: var(--metal);
-  stroke-width: 2.6;
-  stroke-linecap: round;
-}
-.tonearm .weight,
-.tonearm .bearing {
-  fill: #2c2c34;
-  stroke: #6a6d76;
-  stroke-width: 0.6;
-}
-.tonearm .bearing-cap {
-  fill: var(--metal);
-}
-.tonearm .shell {
-  fill: var(--shell);
-}
-.tonearm .stylus {
-  fill: var(--neon-foot);
-}
 
-/* Scroll is playback: the disc turns and the arm travels from the edge to the label. */
+/* Scroll is playback: the disc turns. */
 @media (prefers-reduced-motion: no-preference) {
   .record .disc {
     rotate: calc(var(--p, 0) * 1080deg);
   }
 }
-.tonearm .arm {
-  rotate: calc(var(--arm-start) + var(--p, 0) * (var(--arm-end) - var(--arm-start)));
-}
 @supports (animation-timeline: scroll()) {
-  .tonearm .arm {
-    animation: arm 1ms linear both;
-  }
   @media (prefers-reduced-motion: no-preference) {
     .record .disc {
       animation: turn 1ms linear both;
@@ -1127,17 +1014,8 @@ a.card:hover {
   }
   /* Its own rule on purpose: the CSS minifier folds animation-timeline into the
      animation shorthand of the same rule, and browsers then drop the timeline. */
-  :root .tonearm .arm,
   :root .record .disc {
     animation-timeline: scroll(root);
-  }
-}
-@keyframes arm {
-  from {
-    rotate: var(--arm-start);
-  }
-  to {
-    rotate: var(--arm-end);
   }
 }
 @keyframes turn {
@@ -1162,11 +1040,6 @@ a.card:hover {
     opacity: 0;
   }
 }
-@keyframes drop {
-  from {
-    rotate: var(--arm-rest);
-  }
-}
 /* A whole turn: the first frame matches the disc as it was, so a reload spins it without a jump. */
 @keyframes spin-up {
   from {
@@ -1174,12 +1047,9 @@ a.card:hover {
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  /* Needle drop on every load, reloads included: the arm lands and the record spins up on
-     three kicks, then turns only with the page. A page reached through the record-flip
-     view transition skips it (boot.js marks those .played). */
-  html:not(.played) .tonearm .drop {
-    animation: drop 0.6s cubic-bezier(0.3, 0.7, 0.2, 1) both;
-  }
+  /* Needle drop on every load, reloads included: the record spins up on three kicks, then
+     turns only with the page. A page reached through the record-flip view transition
+     skips it (boot.js marks those .played). */
   html:not(.played) .record .spin-up {
     animation: spin-up 1.7s 0.3s cubic-bezier(0.16, 0.6, 0.2, 1) both;
   }
@@ -1562,10 +1432,6 @@ a.card:hover {
     -webkit-mask-image: none;
     mask-image: none;
   }
-}
-/* The arm's bearing sits past the window's edge with the record, so the arm stays off. */
-.tonearm {
-  display: none;
 }
 
 @media (max-width: 24rem) {

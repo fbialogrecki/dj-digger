@@ -1,0 +1,116 @@
+---
+import Base from "../../layouts/Base.astro";
+import Loop from "../../components/Loop.astro";
+import Track from "../../components/Track.astro";
+import Icon from "../../components/Icon.astro";
+import DataFlow from "../../components/extension/DataFlow.astro";
+import HowItWorks from "../../components/about/HowItWorks.astro";
+import BrowserFlow from "../../components/about/BrowserFlow.astro";
+import { author, repo, version } from "../../../site.config.mjs";
+import { pageIn, paths } from "../../i18n/page.mjs";
+
+export const getStaticPaths = paths("/about/");
+const { t } = pageIn(Astro.url.pathname, "about");
+
+// Sources at the released tag, so they describe what has shipped.
+const release = `${repo}/blob/v${version}`;
+---
+
+<Base title={t.title} description={t.description.replace("{name}", author.name)} label="about">
+  <Track id="about" title={t.intro.heading} hero sub>
+    <p class="lede">{t.intro.text} <a href={author.url}>{author.name}</a>.</p>
+  </Track>
+
+  <Track id="how" title={t.how.heading}>
+    <p class="copy">{t.how.text}</p>
+    <HowItWorks
+      {...t.how.diagram}
+      steps={[
+        [t.how.steps.collect, t.how.steps.collectNote],
+        [t.how.steps.remember, t.how.steps.rememberNote],
+        [t.how.steps.match, t.how.steps.matchNote],
+      ]}
+      outs={[
+        [t.how.outs.stores, t.how.outs.storesNote],
+        [t.how.outs.gates, "Hypeddit"],
+        [t.how.outs.decks, t.how.outs.decksNote],
+      ]}
+    />
+  </Track>
+
+  <Track id="browser" title={t.browser.heading}>
+    <p class="copy">{t.browser.text}</p>
+    <BrowserFlow
+      {...t.browser.diagram}
+      signin={["SoundCloud", t.browser.tabs.signIn]}
+      gates={["Hypeddit", t.browser.tabs.gates]}
+      cart={["Bandcamp, Beatport", t.browser.tabs.cart]}
+    />
+  </Track>
+
+  <Track id="data" title={t.data.heading}>
+    <div class="split">
+      <DataFlow />
+      <p class="copy">{t.data.text}</p>
+    </div>
+  </Track>
+
+  <Track id="kick" title={t.kick.heading}>
+    <p class="copy">{t.kick.text}</p>
+    <Loop />
+    <div class="cta">
+      <a class="button" href={`${release}/docs/kick-pulse-validation.md`}><Icon name="book-open" />{t.kick.notes}</a>
+    </div>
+  </Track>
+
+  <Track id="credits" title={t.credits.heading}>
+    <p class="copy">{t.credits.license}</p>
+    <div class="cta">
+      <a class="button" href={repo}><Icon name="github-logo" />{t.credits.source}</a>
+      <a class="button" href={`${release}/PROJECT_SPECIFICATION.md`}><Icon name="book-open" />{t.credits.specification}</a>
+      <a class="button" href={`${release}/CHANGELOG.md`}><Icon name="clock-counter-clockwise" />{t.credits.changelog}</a>
+      <a class="button" href={`${repo}/issues`}><Icon name="bug" />{t.credits.report}</a>
+    </div>
+    <dl class="spec sources">
+      <dt>{t.credits.fonts}</dt>
+      <dd>{t.credits.fontsText}</dd>
+      <dt>{t.credits.icons}</dt>
+      <dd><a href="https://phosphoricons.com">Phosphor Icons</a>{t.credits.iconsLicense}</dd>
+      <dt>{t.credits.screenshots}</dt>
+      <dd>
+        {t.credits.demoTrack} <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>{t.credits.demoTrackVia}{" "}
+        <a href="https://freemusicarchive.org/music/beat-mekanik/single/drift-away/">Free Music Archive</a>.
+      </dd>
+    </dl>
+  </Track>
+</Base>
+
+<style>
+  .split {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+    gap: var(--s-7);
+    align-items: center;
+  }
+  .sources dd {
+    color: var(--muted);
+  }
+  .sources a {
+    font-weight: 600;
+    color: var(--accent);
+    text-decoration: none;
+  }
+  .sources a:hover,
+  .sources a:focus-visible {
+    text-decoration: underline;
+  }
+  @media (max-width: 30rem) {
+    .spec {
+      grid-template-columns: 1fr;
+    }
+    .spec dd {
+      padding-top: 0;
+      border-top: 0;
+    }
+  }
+</style>

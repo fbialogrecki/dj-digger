@@ -14,14 +14,9 @@ import Icon from "../components/Icon.astro";
 </Base>
 
 <style is:global>
-  /* Nothing to play here: the needle sits in the run-out groove and the record is still. */
-  .tonearm .arm {
-    animation: none !important;
-    rotate: var(--arm-end) !important;
-  }
+  /* Nothing to play here: the record is still. */
   .record .disc,
-  .record .spin-up,
-  .tonearm .drop {
+  .record .spin-up {
     animation: none !important;
   }
 </style>

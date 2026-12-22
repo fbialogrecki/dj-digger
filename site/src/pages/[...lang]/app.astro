@@ -1,0 +1,154 @@
+---
+import Base from "../../layouts/Base.astro";
+import Icon from "../../components/Icon.astro";
+import Loop from "../../components/Loop.astro";
+import Track from "../../components/Track.astro";
+import Shot from "../../components/Shot.astro";
+import Text from "../../components/Text.astro";
+import { pageIn, paths } from "../../i18n/page.mjs";
+
+export const getStaticPaths = paths("/app/");
+const { t, to, foreign, shot } = pageIn(Astro.url.pathname, "app");
+---
+
+<Base title={t.title} description={t.description} label="app">
+  <Track hero sub id="overview" title={t.overview.heading}>
+    <p class="lede">{t.overview.intro}</p>
+    <div class="cta">
+      <a class="button primary" href={to("/download/")}><Icon name="download-simple" />{t.overview.download}</a>
+    </div>
+    <Shot wide src={shot("desktop-player")} eager alt={t.overview.alt} />
+  </Track>
+
+  <Track id="collect" title={t.collect.heading}>
+    <div class="beside">
+      <div class="beside-grid">
+        <div class="stack">
+          <p class="lede">{t.collect.intro}</p>
+          <ul class="ticks">
+            <li>{t.collect.sources}</li>
+            <li>{t.collect.saving}</li>
+            <li>{t.collect.signIn}</li>
+            <li>{t.collect.csv}</li>
+            <li><Text text={t.collect.refresh} as="code" /></li>
+          </ul>
+        </div>
+        <Shot src={shot("crops/sidebar")} full={shot("desktop-local-library")} sizes="220px" alt={t.collect.alt} />
+      </div>
+    </div>
+  </Track>
+
+  <Track id="audition" title={t.audition.heading}>
+    <p class="lede">{t.audition.intro}</p>
+    <Loop />
+    <ul class="ticks">
+      <li>{t.audition.seek}</li>
+      <li>{t.audition.kick}</li>
+      <li>{t.audition.memory}</li>
+      <li><Text text={t.audition.shortcuts} as="kbd" /></li>
+      <li>{t.audition.animations}</li>
+    </ul>
+  </Track>
+
+  <Track id="decide" title={t.decide.heading}>
+    <p class="lede">{t.decide.intro}</p>
+    <Shot src={shot("crops/decisions")} full={shot("desktop-crates-decisions")} alt={t.decide.alt} />
+    <ul class="ticks">
+      <li>{t.decide.scan}</li>
+      <li><Text text={t.decide.unhandled} as="kbd" /></li>
+      <li>{t.decide.filters}</li>
+    </ul>
+  </Track>
+
+  <Track id="acquire" title={t.acquire.heading}>
+    <p class="lede">{t.acquire.intro}</p>
+
+    <div class="movement stack">
+      <h3>{t.acquire.links.heading}</h3>
+      <p class="copy">{t.acquire.links.text}</p>
+      <p class="copy"><Text text={t.acquire.links.search} /></p>
+      <p class="manual"><strong>{t.acquire.staysWithYou}</strong> <Text text={t.acquire.links.yours} as="kbd" /></p>
+      <Shot src={shot("crops/stores")} full={shot("desktop-store-links")} alt={t.acquire.links.alt} />
+    </div>
+
+    <div class="movement stack">
+      <h3>{t.acquire.gates.heading}</h3>
+      <p class="copy"><Text text={t.acquire.gates.text} as="em" /></p>
+      <p class="copy"><Text text={t.acquire.gates.reposts} /></p>
+      <p class="manual"><strong>{t.acquire.staysWithYou}</strong> {t.acquire.gates.yours}</p>
+      <Shot src={shot("crops/gates")} full={shot("desktop-jobs-gates")} alt={t.acquire.gates.alt} />
+    </div>
+
+    <div class="movement stack">
+      <h3>{t.acquire.carts.heading}</h3>
+      <p class="copy">{t.acquire.carts.text}</p>
+      <p class="manual"><strong>{t.acquire.staysWithYou}</strong> {t.acquire.carts.yours}</p>
+      <Shot src={shot("crops/cart")} full={shot("desktop-cart")} alt={t.acquire.carts.alt} />
+    </div>
+  </Track>
+
+  <Track id="prepare" title={t.prepare.heading}>
+    <p class="lede">{t.prepare.intro}</p>
+
+    <div class="movement stack">
+      <h3>{t.prepare.library.heading}</h3>
+      <p class="copy">{t.prepare.library.text}</p>
+      <p class="copy"><a href="/guides/organize-downloaded-dj-tracks/" hreflang={foreign}>{t.prepare.library.guide}</a></p>
+      <Shot src={shot("crops/library")} full={shot("desktop-local-library")} alt={t.prepare.library.alt} />
+    </div>
+
+    <div class="movement stack">
+      <h3>{t.prepare.export.heading}</h3>
+      <p class="copy"><Text text={t.prepare.export.text} /></p>
+      <p class="manual"><strong>{t.prepare.export.limitsLabel}</strong> {t.prepare.export.limits}</p>
+      <p class="copy"><a href="/guides/flac-vs-wav-for-djs/" hreflang={foreign}>{t.prepare.export.guide}</a></p>
+      <Shot src={shot("crops/export")} full={shot("desktop-export")} alt={t.prepare.export.alt} />
+    </div>
+  </Track>
+
+  <Track id="requirements" title={t.requirements.heading}>
+    <p class="copy">{t.requirements.text}</p>
+  </Track>
+
+  <Track id="end" title={t.end.heading}>
+    <p class="copy">{t.end.text}</p>
+    <div class="cta">
+      <a class="button primary" href={to("/download/")}><Icon name="download-simple" />{t.end.download}</a>
+      <a class="button" href={to("/extension/")}><Icon name="puzzle-piece" />{t.end.extension}</a>
+    </div>
+  </Track>
+</Base>
+
+<style>
+  /* Collect: the tall sidebar crop stands beside its text once the column has room. */
+  .beside {
+    container-type: inline-size;
+  }
+  .beside-grid {
+    display: grid;
+    gap: var(--s-6);
+  }
+  /* The figure is rendered by <Shot>, outside this page's scope. */
+  .beside :global(.shot) {
+    max-width: 13.75rem;
+  }
+  @container (min-width: 36rem) {
+    .beside-grid {
+      grid-template-columns: minmax(0, 1fr) 13.75rem;
+      align-items: start;
+    }
+  }
+
+  /* What each way to a track leaves to you: a margin note, not an alert. */
+  .manual {
+    max-width: 36rem;
+    padding-left: var(--s-4);
+    border-left: 2px solid var(--edge);
+    color: var(--muted);
+  }
+  .manual strong {
+    display: block;
+    margin-bottom: var(--s-1);
+    color: var(--fg);
+  }
+</style>

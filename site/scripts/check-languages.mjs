@@ -5,6 +5,7 @@ import { bases, codes as languages, languagesOf } from "../src/i18n/pages.mjs";
 // Served once for every language: build output, the script and the preview card.
 const shared = /^\/(_astro\/|install\.sh$|licenses\.txt$|og\.png$|sitemap\.xml$|robots\.txt$)/;
 const problems = [];
+const strings = Object.fromEntries(languages.map((code) => [code, JSON.parse(readFileSync(`src/i18n/${code}.json`, "utf8"))]));
 
 const shape = (html) => ({
   sections: [...html.matchAll(/<section\b[^>]*?\sid="([^"]+)"/g)].map((m) => m[1]).join(" "),
@@ -32,7 +33,7 @@ for (const base of bases) {
       if (page[key] !== english[key]) problems.push(`${path}: ${key} differ from English\n  ${page[key]}\n  ${english[key]}`);
     if (!html.includes(`<html lang="${lang}"`)) problems.push(`${path}: not marked lang="${lang}"`);
     const prefix = lang === "en" ? "" : "/" + lang;
-    const { legal } = JSON.parse(readFileSync(`src/i18n/${lang}.json`, "utf8"));
+    const { legal } = strings[lang];
     for (const policy of ["privacy", "terms"]) {
       if (!html.includes(`href="${prefix}/${policy}/"`) || !html.includes(legal[policy]))
         problems.push(`${path}: missing localized ${policy} link`);
@@ -50,18 +51,20 @@ for (const base of bases) {
   }
 }
 
-// A page's own styles and scripts are copied into every language: they must stay the same.
-const blocks = (source) => source.match(/<(style|script)\b[\s\S]*?<\/\1>/g) ?? [];
-for (const page of ["index", "app", "extension", "download", "about"]) {
-  const english = blocks(readFileSync(`src/pages/${page}.astro`, "utf8")).join("\n");
-  for (const lang of languages.slice(1)) {
-    let source;
-    try {
-      source = readFileSync(`src/pages/${lang}/${page}.astro`, "utf8");
-    } catch {
-      continue; // reported above as missing
-    }
-    if (blocks(source).join("\n") !== english) problems.push(`src/pages/${lang}/${page}.astro: <style> or <script> differs from English`);
+// Every language has the same text as English: the same keys, none left empty, and *stars* in pairs (Text.astro).
+const flat = (value, key = "") =>
+  typeof value === "object" ? Object.entries(value).flatMap(([name, inner]) => flat(inner, key ? `${key}.${name}` : name)) : [[key, value]];
+// Empty on purpose: a link to a guide this language lacks, and the "(in English)" note on the English page.
+const empty = (lang, key) =>
+  (key === "pages.home.app.guide" && !languagesOf("/guides/soundcloud-to-rekordbox/").includes(lang)) || (key === "pages.faq.files.gates.guideNote" && lang === "en");
+for (const lang of languages) {
+  const own = new Map(flat(strings[lang]));
+  const wanted = new Map(flat(strings.en).filter(([key]) => !key.startsWith("pages.faq.") || languagesOf("/faq/").includes(lang)));
+  for (const key of wanted.keys()) if (!own.has(key)) problems.push(`src/i18n/${lang}.json: missing ${key}`);
+  for (const [key, text] of own) {
+    if (!wanted.has(key)) problems.push(`src/i18n/${lang}.json: extra ${key}`);
+    if (!text !== empty(lang, key)) problems.push(`src/i18n/${lang}.json: ${text ? "expected empty" : "empty"} ${key}`);
+    if (key.startsWith("pages.") && text.split("*").length % 2 === 0) problems.push(`src/i18n/${lang}.json: unpaired * in ${key}`);
   }
 }
 

@@ -58,10 +58,10 @@ if (record) {
     spindle = [box.left + (box.width * 104) / 232, box.top + box.height / 2];
     record.setPointerCapture(event.pointerId);
     record.classList.add("grabbing");
-    // A grab mid needle drop holds it where it is (disc, arm and kicks); letting go finishes it.
+    // A grab mid needle drop holds it where it is (disc and kicks); letting go finishes it.
     // A second finger must not replace the list, or nothing would resume what the first one paused.
     if (!held.length)
-      held = [...document.querySelectorAll(".record .spin-up, .record .neon, .tonearm .drop")]
+      held = [...document.querySelectorAll(".record .spin-up, .record .neon")]
         .flatMap((element) => element.getAnimations())
         .filter((animation) => animation.playState === "running");
     for (const animation of held) animation.pause();
