@@ -44,13 +44,15 @@ def test_loopback(client, monkeypatch, result):
         assert target.hostname == "127.0.0.1" and target.path == "/"
 
         def callback():
-            for field in ("state=wrong&code=x", "state=" + params["state"][0] + "&" + result):
+            answer = "state=" + params["state"][0] + "&"
+            # A page that points its own name at this computer sends that name as the Host.
+            for host, field in (("evil.example", answer + "code=x"), (None, "state=wrong&code=x"), (None, answer + result)):
                 connection = HTTPConnection(target.hostname, target.port, timeout=3)
-                if result == "cancel" and field.startswith("state=" + params["state"][0]):
+                if field == answer + "cancel":
                     cancel.set()
                     connection.close()
                     return
-                connection.request("GET", "/?" + field)
+                connection.request("GET", "/?" + field, headers={"Host": host} if host else {})
                 response = connection.getresponse()
                 replies.append((response.status, response.read()))
                 connection.close()
@@ -83,9 +85,9 @@ def test_loopback(client, monkeypatch, result):
     finally:
         for thread in threads:
             thread.join()
-    assert replies[0][0] == 400
+    assert [status for status, _ in replies[:2]] == [400, 400]
     if result != "cancel":
-        assert replies[1] == ((200, b"ok") if calls else (400, b"bad"))
+        assert replies[2] == ((200, b"ok") if calls else (400, b"bad"))
 
 
 def test_private_client_and_safe_browser_error(client):

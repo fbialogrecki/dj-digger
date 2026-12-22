@@ -94,6 +94,7 @@ def test_video_references_artist_and_canonical_domain(provider, host, db, tmp_pa
     ("youtube", "https://[::1"),
     ("tidal", "file:///track/123"),
     ("tidal", "https://tidal.com:88/track/12"),
+    ("tidal", "https://eviltidal.com/track/12"),
     ("tidal", "001"),
     ("tidal", "١٢٣"),
 ])
@@ -115,6 +116,7 @@ def test_rejects_bad_identity_without_echoing_input(provider, reference, db, tmp
     (b'Title,ID\n"a\nb",1\n"oops,2', ("syntax", 4)),
     (b"Title,ID\na,1\n,2", ("title", 3)),
     (b"Title,ID\na,1\na", ("columns", 3)),
+    (b"Title,ID\na,1,2", ("columns", 2)),
     (b"Title,ID,URL\na,1,https://tidal.com/track/2", ("identity", 2)),
     (b"Title,ID,Duration\na,1,4:90", ("duration", 2)),
     (b"Title,ID,ISRC\na,1,invalid", ("isrc", 2)),

@@ -529,7 +529,7 @@ def test_a_login_is_kept_when_soundcloud_refuses_the_request_without_it_too(monk
     assert rejected == [] and client.oauth_token == "good"
 
 
-@pytest.mark.parametrize("status,message", [(404, "private"), (500, "500")])
+@pytest.mark.parametrize("status,message", [(302, "redirected"), (404, "private"), (500, "500")])
 def test_request_explains_http_errors(status, message):
     client = make_client(FakeSession([FakeResponse(status)]))
     with pytest.raises(SoundCloudError, match=message):

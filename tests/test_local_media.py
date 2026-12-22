@@ -1,7 +1,9 @@
+import json
 import shutil
 import sqlite3
 import subprocess
 from contextlib import contextmanager
+from dataclasses import replace
 from functools import cache
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -383,6 +385,31 @@ def test_changed_source_refused_and_lossy_32khz_shows_actual_compatibility(tmp_p
     assert states['CDJ-3000'] == 'incompatible'
 
 
+def test_a_conversion_is_refused_when_the_audio_is_not_the_reviewed_one(tmp_path):
+    path = audio(tmp_path, rate=48000)
+    item, = plan_export([path], tmp_path / 'out', requested_format='aiff').items
+    target = tmp_path / 'out.aiff'
+    # Same size and signature, other bytes: only the reviewed checksum tells.
+    with pytest.raises(MediaError, match='Source changed since'):
+        prepare(replace(item, sha256='0' * 64), Profile(), target)
+    assert not target.exists()
+    metadata = json.loads(item.metadata_json)
+    metadata['source_pcm'][0] = 'other samples'
+    with pytest.raises(MediaError, match='changed audio samples'):
+        prepare(replace(item, metadata_json=json.dumps(metadata)), Profile(), target)
+
+
+def test_a_conversion_keeps_the_descriptive_tags(tmp_path):
+    tags = dict(title='Night', artist='Ola', album='Sets', date='2020', genre='Techno', track='3', comment='late', copyright='me')
+    path = tmp_path / 'tagged.flac'
+    subprocess.run(['ffmpeg', '-v', 'error', '-i', str(audio(tmp_path, 'source.flac', 'flac')), '-c', 'copy',
+                    *(part for item in {**tags, 'private': 'x'}.items() for part in ('-metadata', '='.join(item))), str(path)], check=True)
+    item, = plan_export([path], tmp_path / 'out', requested_format='mp3').items
+    prepare(item, Profile(), target := tmp_path / 'out.mp3')
+    kept = probe(target)['tags']
+    assert {key: kept.get(key) for key in tags} == tags and 'private' not in kept
+
+
 def test_symbolic_link_inplace_refused(tmp_path):
     path = audio(tmp_path)
     link = make_symlink(tmp_path / 'link.wav', path)
@@ -437,6 +464,69 @@ def test_a_file_the_player_holds_is_never_replaced(tmp_path, db):
     with leased(path), pytest.raises(MediaError, match='Stop playback'):
         replace_one(db, media_id, item, staged)
     assert path.read_bytes() == before and staged.exists() and not db.media_operations(unfinished=True)
+
+
+def test_a_file_added_after_the_review_is_not_replaced(tmp_path, db):
+    source = audio(tmp_path, 'source.flac', 'flac')
+    item, staged, media_id = replacement(db, source, 'wav')
+    Path(item.destination).write_bytes(b'foreign')
+    with pytest.raises(MediaError, match='already exists'):
+        replace_one(db, media_id, item, staged)
+    assert Path(item.destination).read_bytes() == b'foreign' and source.exists() and staged.exists()
+    assert not db.media_operations(unfinished=True)
+
+
+@pytest.mark.parametrize('stage', ['original_saved', 'installed'])
+def test_recovery_preserves_an_original_whose_content_changed(tmp_path, db, stage):
+    path = audio(tmp_path)
+    item, staged, media_id = replacement(db, path)
+
+    def change(current):
+        if current == stage:
+            original, = tmp_path.glob('*.original')
+            original.write_bytes(b'damaged')  # the same file, so only the checksum tells
+            raise InterruptedError
+
+    with pytest.raises(InterruptedError):
+        replace_one(db, media_id, item, staged, failpoint=change)
+    assert recover(db) and db.media_operations(unfinished=True)
+    original, = tmp_path.glob('*.original')
+    assert original.read_bytes() == b'damaged' and path.exists() == (stage == 'installed')
+
+
+@pytest.mark.parametrize('swapped', ['original', 'result'])
+def test_recovery_refuses_an_equal_file_that_is_not_its_own(tmp_path, db, swapped):
+    path = audio(tmp_path)
+    item, staged, media_id = replacement(db, path)
+
+    def swap(stage):
+        if stage == 'installed':
+            file = next(tmp_path.glob('*.original')) if swapped == 'original' else path
+            kept = file.rename(tmp_path / 'kept')
+            shutil.copyfile(kept, file)
+            raise InterruptedError
+
+    with pytest.raises(InterruptedError):
+        replace_one(db, media_id, item, staged, failpoint=swap)
+    assert recover(db) and list(tmp_path.glob('*.original'))
+
+
+def test_recovery_reports_a_finished_file_that_changed(tmp_path, db):
+    path = audio(tmp_path)
+    item, staged, media_id = replacement(db, path)
+
+    def stop(stage):
+        if stage == 'committed':
+            raise InterruptedError
+
+    with pytest.raises(InterruptedError):
+        replace_one(db, media_id, item, staged, failpoint=stop)
+    next(tmp_path.glob('*.original')).unlink()
+    data = path.read_bytes()
+    path.write_bytes(b'changed')
+    assert 'ambiguous' in recover(db)[0] and db.media_operations(unfinished=True)
+    path.write_bytes(data)
+    assert recover(db) == [] and not db.media_operations(unfinished=True)
 
 
 def test_missing_media_identity_preserves_recovery_original(tmp_path, db):
@@ -1010,6 +1100,8 @@ def test_export_resume_requires_original_folder_even_when_empty(tmp_path, db):
     cancel.set()
     assert execute(plan, db, cancel=cancel)['status'] == 'cancelled'
     saved = resume_plan(db.media_operations()[plan.id])
+    with pytest.raises(MediaError, match='No matching trusted journal'):
+        execute(replace(saved, folder=str(tmp_path / 'elsewhere')), db, resume=True)
     folder = Path(saved.folder)
     moved = folder.rename(base / 'moved')
     folder.mkdir()

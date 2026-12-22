@@ -474,6 +474,14 @@ def test_qml_local_folder_click_unfolds_when_child_scan_finishes(app, tmp_path, 
         assert [call[1] for call in bridge.backend.calls if call[0] == 'folder'] == [{'path': branch.as_posix(), 'offset': 0}]
         release.set()
         wait(lambda: visible(child_name))
+        # The root's own music is all in folders below as well: a click opens it and unfolds them.
+        root = ui.item('root-music')
+        root.forceActiveFocus()
+        QTest.keyClick(ui.window, Qt.Key_Left)
+        wait(lambda: not visible(branch_name))
+        ui.click(root)
+        wait(lambda: visible(branch_name))
+        assert bridge.backend.calls[-1] == ('folder', {'path': branch.parent.as_posix(), 'offset': 0})
     finally:
         release.set()
         bridge._folders.stop()

@@ -757,6 +757,7 @@ INTERRUPTIONS = {
     'another playlist opened': lambda desk: desk.bridge.load('local-playlist:a'),
     'another action': lambda desk: desk.bridge.action('dig'),
     'CSV import': lambda desk: desk.bridge.importCsv(),
+    'dropped file': lambda desk: desk.bridge.dropFiles([(Path.home() / 'set.csv').as_uri()]),
     'playlist action': lambda desk: desk.bridge.playlistAction('duplicate_playlist', 'https://soundcloud.com/a/sets/b'),
     'playlist deleted': lambda desk: desk.bridge.deletePlaylists([URL]),
     'folder opened': lambda desk: desk.bridge.openFolder(str(Path.home())),

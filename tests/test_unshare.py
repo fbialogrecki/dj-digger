@@ -142,9 +142,11 @@ def test_complete_pages(api):
             "next_href": "https://api.soundcloud.com@evil.example/me/reposts/tracks?cursor=abc",
         },
         {"collection": [item(1)], "next_href": u._LIST + "?cursor=1&access=playable"},
+        {"collection": [item(1)], "next_href": u._LIST.replace("tracks", "albums") + "?cursor=abc"},
         {"collection": [item(1)], "next_href": u._LIST + "?offset=2"},
         {"collection": [item(1)], "next_href": u._LIST + "?cursor=a&cursor=b"},
         {"collection": [item(1)], "next_href": False},
+        {"collection": [], "padding": "x" * 8_000_000},
     ],
 )
 def test_incomplete_or_hostile_page(api, page):
@@ -173,11 +175,13 @@ def test_public_api_unavailable(api, status, reason):
     assert len(api.calls) == 1 and not api.deletes
 
 
-@pytest.mark.parametrize("change", ["account", "token", "logout", "client", "cancel"])
+@pytest.mark.parametrize("change", ["account", "name", "token", "logout", "client", "cancel"])
 def test_batch_invalidated(api, change):
     api.service.before(api.cancel)
     if change == "account":
         api.account = 9
+    elif change == "name":
+        api.me = lambda: dict(urn="soundcloud:users:7", username="Other")
     elif change == "token":
         api.client.oauth_token = "changed"
     elif change == "logout":
@@ -269,6 +273,23 @@ def test_a_change_during_consent_prevents_dispatch(api, change, reason):
         return True
 
     assert api.service.remove([1], api.cancel, consent) == u.Result((), (), (1,), reason)
+    assert not api.deletes
+
+
+@pytest.mark.parametrize("answers", [[1], [True, 1]])
+def test_only_true_is_consent(api, answers):
+    api.service.manual([track(1)], api.cancel)
+    assert api.service.remove([1], api.cancel, iter(answers).__next__) == u.Result((), (), (1,), "consent")
+    assert not api.deletes
+
+
+def test_only_a_reviewed_track_still_at_its_address_is_removed(api):
+    api.service.manual([track(1)], api.cancel)
+    assert api.service.remove([True], api.cancel, lambda: True).reason == "selection"
+    api.service = u.Unshare(lambda: api.client)
+    api.service.manual([track(1)], api.cancel)
+    api.page = lambda url: dict(collection=[dict(item(1), permalink_url="https://soundcloud.com/artist/renamed")])
+    assert api.service.remove([1], api.cancel, lambda: True) == u.Result((), (), (1,), "unconfirmed")
     assert not api.deletes
 
 

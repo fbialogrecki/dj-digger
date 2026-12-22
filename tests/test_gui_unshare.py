@@ -145,6 +145,24 @@ def test_browser_fallback_only_by_explicit_consent(desktop):
     assert not state.calls
 
 
+def test_cancelling_the_fallback_opens_no_further_page(desktop, monkeypatch):
+    worker, events, state = desktop
+    worker.services.client.oauth_token = None
+    worker.submit("unshare", dict(generation=worker.generation, keys=["1", "2"]))
+    review = wait_event(events, "unshareReview")
+
+    def open_url(url, choice):
+        state.opened.append(url)
+        worker.submit("cancel", {"id": review["operation"]})  # reaches the worker before this page counts as open
+        return True
+
+    monkeypatch.setattr(browser, "open_url", open_url)
+    answer(worker, review, action="open", ids=["1", "2"])
+    result = wait_event(events, "unshareResult")
+    assert (result["reason"], result["remaining"]) == ("cancelled", ["2"])
+    assert state.opened == ["https://soundcloud.com/example/t1"]
+
+
 @pytest.mark.parametrize("action,mode", [("download", "ask"), ("acquire", "always")])
 def test_whole_batch_includes_retry_and_other_users_activity(desktop, action, mode):
     worker, events, state = desktop
@@ -642,6 +660,45 @@ def activate(win, how):
 def keyboard_on(win, where):
     (child(win, "list-ids") if where == "list" else ok_button(win)).forceActiveFocus()
     assert in_list(win) if where == "list" else win.activeFocusItem() == ok_button(win)
+
+
+def test_the_repeats_of_a_held_key_press_nothing_in_a_dialog(window):
+    from PySide6.QtCore import Qt
+    win, bridge, answers = recorded(window)
+
+    def ask(ident):
+        bridge.receive("question", dict(id=ident, title="Gate", body="", fields=[], ok="OK", cancel="Cancel", error=""))
+        shown(win, ident)
+        settle(win)
+
+    # Return held since before the dialog opened reaches it as repeats only.
+    ask("held")
+    qml(win, "dialogScroll.forceActiveFocus()")
+    key(win, Qt.Key_Return, repeat=True)
+    settle(win)
+    assert not answers and qml(win, "dialog.visible")
+    key(win, Qt.Key_Return)
+    assert qt.wait(lambda: [ident for ident, _ in answers] == ["held"])
+    # A held Space repeats as release and press pairs: one of them alone must not click.
+    ask("button")
+    keyboard_on(win, "OK")
+    key(win, Qt.Key_Space)
+    key(win, Qt.Key_Space, release=True, repeat=True)
+    settle(win)
+    assert len(answers) == 1 and qml(win, "dialog.visible")
+    key(win, Qt.Key_Space, repeat=True)
+    key(win, Qt.Key_Space, release=True)
+    assert qt.wait(lambda: [ident for ident, _ in answers] == ["held", "button"])
+    review(bridge, mode="manual", origin="selected")
+    shown(win)
+    keyboard_on(win, "list")
+    ticked = qml(win, "dialog.pickedCount")
+    key(win, Qt.Key_Space)
+    key(win, Qt.Key_Space, release=True, repeat=True)
+    assert qml(win, "dialog.pickedCount") == ticked
+    key(win, Qt.Key_Space, repeat=True)
+    key(win, Qt.Key_Space, release=True)
+    assert abs(qml(win, "dialog.pickedCount") - ticked) == 1
 
 
 @pytest.mark.parametrize(("where", "interval"), [("list", 0.04), ("Continue", 0.04), ("Continue", 0.6)])

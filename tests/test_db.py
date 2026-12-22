@@ -137,7 +137,7 @@ def test_legacy_cache_migration_preserves_library_and_backup(legacy_cache_databa
     assert list((path.parent / 'backups').glob('*.db')) == copies
 
 
-@pytest.mark.parametrize('failure', ['backup', 'migration'])
+@pytest.mark.parametrize('failure', ['backup', 'timeout', 'migration'])
 def test_legacy_cache_failure_preserves_original(legacy_cache_database, monkeypatch, failure):
     from dj_digger import schema
 
@@ -148,6 +148,8 @@ def test_legacy_cache_failure_preserves_original(legacy_cache_database, monkeypa
         def fail(*args):
             raise OSError('backup denied')
         monkeypatch.setattr(schema, 'backup', fail)
+    elif failure == 'timeout':
+        monkeypatch.setattr(schema, 'BACKUP_TIMEOUT', 0)
     else:
         # Fail after the legacy columns have been dropped, exercising rollback.
         monkeypatch.setattr(schema, 'MEDIA_DDL', ('CREATE TABLE local_files (duplicate TEXT)',))
@@ -155,6 +157,52 @@ def test_legacy_cache_failure_preserves_original(legacy_cache_database, monkeypa
         Database(path)
     assert writer.execute('PRAGMA user_version').fetchone()[0] == 1
     assert list(writer.iterdump()) == before
+    # A backup that did not finish leaves nothing behind that could pass for one.
+    assert len(list(path.parent.glob('backups/*'))) == (failure == 'migration')
+
+
+def test_a_damaged_library_is_neither_backed_up_nor_migrated(tmp_path):
+    from dj_digger.schema import DDL
+
+    path = tmp_path / 'library.db'
+    with closing(sqlite3.connect(path)) as conn:
+        for sql in DDL:
+            # A row its own table forbids, which SQLite reports as damage.
+            conn.execute(sql.replace(' NOT NULL', '') if 'track_states' in sql else sql)
+        conn.execute("INSERT INTO track_states VALUES ('one', NULL, 'now')")
+        conn.execute('PRAGMA writable_schema=ON')
+        conn.execute("UPDATE sqlite_master SET sql=? WHERE name='track_states'", (DDL[0],))
+        conn.execute('PRAGMA user_version=1')
+        conn.commit()
+    before = path.read_bytes()
+    with pytest.raises(UnsupportedSchema, match='backup failed'):
+        Database(path)
+    assert path.read_bytes() == before and not list((tmp_path / 'backups').iterdir())
+
+
+def test_a_migration_that_breaks_a_reference_is_undone(tmp_path):
+    path = tmp_path / 'library.db'
+    Database(path).close()
+    with closing(sqlite3.connect(path)) as conn:
+        for table in ('csv_skip_recovery', 'store_decisions'):
+            conn.execute(f'DROP TABLE {table}')
+        conn.execute("INSERT INTO manual_files VALUES ('no such track')")
+        conn.execute('PRAGMA user_version=6')
+        conn.commit()
+        before = list(conn.iterdump())
+        with pytest.raises(UnsupportedSchema, match='Migrated library'):
+            Database(path)
+        assert list(conn.iterdump()) == before and conn.execute('PRAGMA user_version').fetchone() == (6,)
+
+
+def test_a_library_from_a_newer_version_is_left_alone(tmp_path):
+    path = tmp_path / 'library.db'
+    Database(path).close()
+    with closing(sqlite3.connect(path)) as conn:
+        conn.execute('PRAGMA user_version=9')  # the same tables, so only the number tells
+        with pytest.raises(UnsupportedSchema, match='version 9'):
+            Database(path)
+        assert conn.execute('PRAGMA user_version').fetchone() == (9,)
 
 
 def test_legacy_cache_with_unknown_constraint_is_rejected(legacy_cache_database):

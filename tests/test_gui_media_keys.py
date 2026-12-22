@@ -21,7 +21,7 @@ def media(epoch, track=3, playing=True, next=True, previous=True):
 
 def test_foreground_pass_through_and_single_owner(window):  # noqa: F811
     from PySide6.QtCore import QCoreApplication, QEvent, QObject, Qt
-    from PySide6.QtGui import QKeyEvent
+    from PySide6.QtGui import QKeyEvent, QWindow
     from PySide6.QtTest import QTest
 
     from dj_digger.gui.media_keys import COMMANDS, MediaKeys
@@ -77,6 +77,16 @@ def test_foreground_pass_through_and_single_owner(window):  # noqa: F811
     native.epoch = 0
     press(Qt.Key_MediaTogglePlayPause)
     assert bridge.backend.calls == [('media', dict(epoch=1, command='toggle'))]
+
+    other = QWindow()
+    other.show()
+    other.requestActivate()
+    assert qt.wait(lambda: not root.isActive())
+    press(Qt.Key_MediaNext)
+    assert passed[-1] == Qt.Key_MediaNext and len(bridge.backend.calls) == 1, 'another window has the keys'
+    other.destroy()
+    root.requestActivate()
+    assert QTest.qWaitForWindowActive(root)
 
     root.showMinimized()
     press(Qt.Key_MediaPlay)

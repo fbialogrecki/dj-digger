@@ -44,6 +44,7 @@ def png_header(width, height):
 
 
 def test_store_cover_reads_the_header_before_decoding(app):
+    from PySide6.QtCore import QBuffer
     from PySide6.QtGui import QImage
 
     from dj_digger.gui.artwork import store_cover
@@ -52,7 +53,9 @@ def test_store_cover_reads_the_header_before_decoding(app):
     import base64
     decoded = QImage.fromData(base64.b64decode(image.partition(',')[2]))
     assert (decoded.width(), decoded.height()) == (96, 96)
-    for refused in (b'', b'not a picture', png_header(100_000, 100_000), coloured(5000, 1), b'GIF89a' + b'\0' * 32,
+    bitmap = QBuffer()
+    QImage.fromData(coloured(300, 200)).save(bitmap, 'BMP')  # Qt decodes it, but no store sends one
+    for refused in (bytes(bitmap.data()), b'', b'not a picture', png_header(100_000, 100_000), coloured(5000, 1), b'GIF89a' + b'\0' * 32,
                     coloured(300, 200)[:40]):
         assert store_cover(refused) == ''
 

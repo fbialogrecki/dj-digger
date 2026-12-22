@@ -189,6 +189,14 @@ def test_retention_preserves_foreign_entries_and_skips_symlink_collision(clock, 
         assert current_log_path().name == 'dj-digger-2026-01-21.1.log'
 
 
+def test_a_log_path_that_is_another_name_of_a_file_is_refused(tmp_path):
+    target = tmp_path / 'foreign.txt'
+    target.write_text('keep me', encoding='utf-8')
+    (tmp_path / 'app.log').hardlink_to(target)
+    assert configure_logging('INFO', str(tmp_path / 'app.log')) is None
+    assert target.read_text(encoding='utf-8') == 'keep me'
+
+
 def test_default_limits_count_utf8_bytes_and_preserve_active_segment(clock, monkeypatch):
     from dj_digger import logging_setup as setup
 
@@ -261,13 +269,14 @@ def test_debug_redacts_relative_queries_bytes_and_header_pairs(tmp_path):
     logger.debug("%r", {'Authorization': b'OAuth TOK2', 'Cookie': b'sid=COOK3'})
     logger.debug("%r", [('Set-Cookie', "sid=COOK4'quoted"), (b'Authorization', b'Bearer TOK3')])
     logger.info('payload=%s', {'access_token': 'secret-token', 'password': 'secret phrase'})
+    logger.info(r'{"password": "quoted \" PASS7", "to": "dj.person%%40example.com"}', extra={})
     try:
         raise ValueError('Cookie: a=COOK5; second=COOK6; dj.person@example.com')
     except ValueError:
         logger.exception('Address: dj.person@example.com')
     contents = path.read_text(encoding='utf-8')
     for sentinel in ('SIG1', 'CID1', 'SIG2', 'TOK2', 'TOK3', 'COOK3', 'COOK4', 'COOK5', 'COOK6',
-                     'secret-token', 'secret phrase', 'dj.person@example.com'):
+                     'secret-token', 'secret phrase', 'dj.person', 'PASS7'):
         assert sentinel not in contents
     assert '/tracks HTTP' in contents and '/file?name' in contents
     assert 'run=abcd1234 op=11223344 play=1' in contents
