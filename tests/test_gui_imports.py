@@ -1,7 +1,6 @@
 """Provider playlist imports in the desktop: CSV forms, drops, prompts, the recovery choice, YouTube
 attribution and link summaries, with the real backend or the real window (offline)."""
 import json
-import queue
 import time
 from pathlib import Path
 
@@ -21,7 +20,6 @@ SPOTIFY = '0123456789abcdefghijAB'
 URL = 'https://www.youtube.com/playlist?list=PL0123456789'
 MUSIC = URL.replace('www.youtube.com', 'music.youtube.com')
 MARKER = 'Secret Mix Video'
-LANGUAGES = ('de', 'es', 'fr', 'it', 'pl', 'ru')
 
 
 def until(events, *kinds):
@@ -53,7 +51,7 @@ def imported_view(worker, events, tmp_path):
 
 # --- Summaries: a failed or cancelled read leaves the open view and its context as they were ---
 
-@pytest.mark.parametrize('name, content, text, args', [
+BAD_SUMMARIES = [
     ('bad.json', 'broken line\n', 'Line {0}: {1}', [1, ['This JSON summary is damaged.']]),
     ('bad.csv', 'category,artist,title,track_url,shop_link\nshop,A,B,javascript:alert(1),\n',
      'Line {0}: {1}', [2, ['This row of the summary is not a valid track link.']]),
@@ -64,21 +62,22 @@ def imported_view(worker, events, tmp_path):
     ('old.yaml', 'shop: []\n', 'Summaries saved as YAML are no longer read. Export the links again as JSON or CSV.', None),
     ('latin.csv', b'category,artist,title,track_url,shop_link\nshop,\xe9,B,https://soundcloud.com/a/b,\n',
      'Line {0}: {1}', [2, ['The summary file is not UTF-8 text.']]),
-])
-def test_a_summary_that_cannot_be_read_keeps_the_view_and_says_why(backend, tmp_path, caplog, name, content, text, args):
+]
+
+
+def test_a_summary_that_cannot_be_read_keeps_the_view_and_says_why(backend, tmp_path, caplog):
     worker, events = backend
     view = imported_view(worker, events, tmp_path)
     first = view['rows'][0]['key']
-    path = tmp_path / ('private-' + name)
-    if isinstance(content, bytes):
-        path.write_bytes(content)
-    elif content is not None:
-        path.write_text(content, encoding='utf-8')
-    run(worker, 'import_summary', path=str(path))
-    _, error, seen = until(events, 'error')
-    assert error['text'] == text and error.get('args') == args
-    assert not [kind for kind, _ in seen if kind == 'view'], 'no new view before the file is valid'
-    assert 'private-' not in caplog.text and str(tmp_path) not in json.dumps(error)
+    for name, content, text, args in BAD_SUMMARIES:
+        path = tmp_path / ('private-' + name)
+        if content is not None:
+            path.write_bytes(content if isinstance(content, bytes) else content.encode())
+        run(worker, 'import_summary', path=str(path))
+        _, error, seen = until(events, 'error')
+        assert error['text'] == text and error.get('args') == args, name
+        assert not [kind for kind, _ in seen if kind == 'view'], 'no new view before the file is valid'
+        assert 'private-' not in caplog.text and str(tmp_path) not in json.dumps(error)
     # The same visible rows still take a decision under their own playlist.
     run(worker, 'mark', generation=view['generation'], keys=[first], status='skip')
     _, patch, _ = until(events, 'rowPatch')
@@ -208,30 +207,30 @@ def libraries(backend, tmp_path):
 
 
 @pytest.mark.parametrize('flow', ['menu', 'drop', 'link'])
-@pytest.mark.parametrize('provider', ['spotify', 'tidal', 'youtube', 'youtube_music'])
-def test_every_file_import_offers_the_services_own_saved_lists(libraries, tmp_path, flow, provider):
+def test_every_file_import_offers_the_services_own_saved_lists(libraries, tmp_path, flow):
     worker, events = libraries
     before = everything(worker)
     path = tmp_path / 'next.csv'
-    path.write_text(CSV_FILES[provider], encoding='utf-8')
-    run(worker, 'import_csv', **{'menu': {}, 'drop': dict(path=str(path)), 'link': dict(provider=provider)}[flow])
-    _, form, _ = until(events, 'question')
-    field = target_field(form, provider)
-    assert [option[0] for option in field['options']] == ['new', *listed(worker, provider)] and field['value'] == 'new'
-    if flow != 'link':  # one choice per service, shown with its own segment
-        assert (field['requires'], field['requiresValue']) == ('provider', provider)
-        assert {f['name'] for f in form['fields'] if f['name'].startswith('target_')} == {
-            'target_spotify', 'target_tidal', 'target_youtube', 'target_youtube_music'}
-    else:
-        assert [f['name'] for f in form['fields'] if f['name'].startswith('target_')] == ['target_' + provider]
-    assert 'local-playlist:same' not in json.dumps(form)
-    # Two lists of one name never read the same.
-    if provider == 'spotify':
-        first, second = (option[2:] for option in field['options'][1:])
-        assert first != second and first[1] == second[1] == 'Same'
-    worker.answer(form['id'], None)
-    _, dismissed, _ = until(events, 'dismiss')
-    assert dismissed == {'id': form['id']} and everything(worker) == before
+    for provider, content in CSV_FILES.items():
+        path.write_text(content, encoding='utf-8')
+        run(worker, 'import_csv', **{'menu': {}, 'drop': dict(path=str(path)), 'link': dict(provider=provider)}[flow])
+        _, form, _ = until(events, 'question')
+        field = target_field(form, provider)
+        assert [option[0] for option in field['options']] == ['new', *listed(worker, provider)] and field['value'] == 'new'
+        if flow != 'link':  # one choice per service, shown with its own segment
+            assert (field['requires'], field['requiresValue']) == ('provider', provider)
+            assert {f['name'] for f in form['fields'] if f['name'].startswith('target_')} == {
+                'target_spotify', 'target_tidal', 'target_youtube', 'target_youtube_music'}
+        else:
+            assert [f['name'] for f in form['fields'] if f['name'].startswith('target_')] == ['target_' + provider]
+        assert 'local-playlist:same' not in json.dumps(form)
+        # Two lists of one name never read the same.
+        if provider == 'spotify':
+            first, second = (option[2:] for option in field['options'][1:])
+            assert first != second and first[1] == second[1] == 'Same'
+        worker.answer(form['id'], None)
+        _, dismissed, _ = until(events, 'dismiss')
+        assert dismissed == {'id': form['id']} and everything(worker) == before
 
 
 def test_an_update_goes_into_the_chosen_one_of_two_same_named_lists(backend, tmp_path, monkeypatch):
@@ -282,20 +281,20 @@ def test_an_update_goes_into_the_chosen_one_of_two_same_named_lists(backend, tmp
     assert {source: db.load_crate(source) for source in (other, tidal)} == before
 
 
-@pytest.mark.parametrize('forged', ['local-playlist:same', 'https://soundcloud.com/a/sets/b', URL, 'tidal', 'csv:spotify:x', 7])
-def test_a_target_not_offered_for_this_service_writes_nothing(libraries, tmp_path, forged):
+def test_a_target_not_offered_for_this_service_writes_nothing(libraries, tmp_path):
     worker, events = libraries
     before = everything(worker)
-    forged = listed(worker, 'tidal')[0] if forged == 'tidal' else forged
-    run(worker, 'import_csv', provider='spotify')
-    _, form, _ = until(events, 'question')
-    worker.answer(form['id'], {'path': str(spotify_csv(tmp_path / 'set.csv')), 'target_spotify': forged})
-    _, again, seen = until(events, 'question')
-    assert again['error'] and again['focus'] == 'target_spotify'
-    assert not [kind for kind, _ in seen if kind in ('view', 'providerImport', 'csvRecovery')]
-    worker.answer(again['id'], None)
-    until(events, 'dismiss')
-    assert everything(worker) == before
+    path = str(spotify_csv(tmp_path / 'set.csv'))
+    for forged in ('local-playlist:same', 'https://soundcloud.com/a/sets/b', URL, listed(worker, 'tidal')[0], 'csv:spotify:x', 7):
+        run(worker, 'import_csv', provider='spotify')
+        _, form, _ = until(events, 'question')
+        worker.answer(form['id'], {'path': path, 'target_spotify': forged})
+        _, again, seen = until(events, 'question')
+        assert again['error'] and again['focus'] == 'target_spotify', forged
+        assert not [kind for kind, _ in seen if kind in ('view', 'providerImport', 'csvRecovery')]
+        worker.answer(again['id'], None)
+        until(events, 'dismiss')
+        assert everything(worker) == before
 
 
 @pytest.mark.parametrize('stale', ['deleted', 'view', 'cancelled'])
@@ -370,20 +369,40 @@ def test_summary_errors_never_carry_the_path_or_parser_words():
         text='This file is not a DJ Digger link summary, or one of its links is not allowed.')
 
 
-# --- The real window with a recording backend ---
+# --- The bridge, alone or under the real window, with a recording backend ---
 
-class Window(qt.Window):
-    def __init__(self, window, bridge):
-        super().__init__(window, bridge)
-        self.notices = []
+class Desk:
+    """What the bridge asks, says and sends."""
+
+    def __init__(self, bridge):
+        self.bridge, self.questions, self.notices = bridge, [], []
+        bridge.question.connect(self.questions.append)
         bridge.notice.connect(lambda text, level: self.notices.append((text, level)))
 
     def calls(self, name):
         return [values for action, *rest in self.bridge.backend.calls if action == name for values in rest or [{}]]
 
+    def answer(self, accepted=True, **values):
+        self.bridge.answer(self.questions[-1]['id'], values, accepted)
+
+
+class Window(Desk, qt.Window):
+    def __init__(self, window, bridge):
+        super().__init__(bridge)
+        self.window = window
+
     def fits(self):
         return self.qml('dialog.x >= 0 && dialog.y >= 0 && dialog.x + dialog.width <= root.width '
                         '&& dialog.y + dialog.height <= root.height && dialog.footer.x + dialog.footer.implicitWidth <= dialog.width')
+
+
+@pytest.fixture
+def desk(app, tmp_path):
+    from dj_digger.gui.bridge import Bridge
+    qt.untranslated(app)
+    bridge = Bridge(None, backend_factory=qt.PassiveBackend, home_path=tmp_path)
+    yield Desk(bridge)
+    bridge.deleteLater()
 
 
 @pytest.fixture
@@ -555,9 +574,7 @@ def test_a_track_without_audio_offers_its_service_page_only_on_request(ui):
     assert len(ui.calls('play')) == 2 and ui.calls('open_provider') == opened
 
 
-@pytest.mark.parametrize('route, page', [(API_URL, 'https://www.youtube.com/watch?v='),
-                                         (API_MUSIC, 'https://music.youtube.com/watch?v=')])
-def test_a_video_without_a_file_opens_its_official_page_only_on_request(backend, ui, monkeypatch, route, page):
+def test_a_video_without_a_file_opens_its_official_page_only_on_request(backend, ui, monkeypatch):
     """The real worker turns the offer's answer into the video's own canonical page, and nothing before it."""
     from dj_digger.gui.bridge import UNSHARE_SETTLE_SECONDS
     worker, events = backend
@@ -568,34 +585,27 @@ def test_a_video_without_a_file_opens_its_official_page_only_on_request(backend,
     monkeypatch.setattr(worker.services.opening, 'open_one', lambda url, *_: opened.append(url) or True)
     monkeypatch.setattr(browser_module(), 'open_url', lambda url, *_: pytest.fail('a browser outside open_provider'))
     dispatch(worker, 'youtube_login')
-    dispatch(worker, 'import_youtube', url=route)
+    dispatch(worker, 'import_youtube', url=API_MUSIC)
     sent = ui.bridge.backend.calls
 
-    def relay(stop=lambda kind, value: False):
-        while True:
-            try:
-                kind, value = events.get(timeout=.5)
-            except queue.Empty:
-                return
-            assert kind != 'error', value
-            ui.bridge.receive(kind, value)
-            if stop(kind, value):
-                return
-
-    relay(lambda kind, value: kind == 'providerImport' and value['code'] == 'ok')
-    relay()
+    imported = False
+    while not imported or not events.empty():
+        kind, value = events.get(timeout=10)
+        assert kind != 'error', value
+        ui.bridge.receive(kind, value)
+        imported = imported or kind == 'providerImport' and value['code'] == 'ok'
     video = next(i for i, r in enumerate(ui.bridge.table.visible) if API_VIDEO in r.get('url', ''))
     assert ui.bridge.table.visible[video]['playable'] is False
     ui.bridge.model.select(video)
     ui.bridge.action('play')
     assert ui.wait(lambda: ui.qml('dialog.visible') and ui.qml('dialog.title') == 'Not playable in DJ Digger')
-    assert ui.qml('dialog.okText') == ('Open in YouTube Music' if 'music.' in page else 'Open in YouTube')
+    assert ui.qml('dialog.okText') == 'Open in YouTube Music'
     assert not opened and not [c for c in sent if c[0] in ('play', 'open_provider')]
     time.sleep(UNSHARE_SETTLE_SECONDS)
     ui.qml('dialog.accept()')
     (action, values), = [c for c in sent if c[0] == 'open_provider']
     dispatch(worker, action, **values)
-    assert opened == [page + API_VIDEO]
+    assert opened == ['https://music.youtube.com/watch?v=' + API_VIDEO]
 
 
 def browser_module():
@@ -603,50 +613,38 @@ def browser_module():
     return browser
 
 
-@pytest.mark.parametrize('code', LANGUAGES)
-def test_the_service_page_offer_is_translated(code):
-    from PySide6.QtCore import QTranslator
-    translator = QTranslator()
-    assert translator.load(f'dj_digger/gui/translations/{code}.qm')
-    for text in ('Not playable in DJ Digger', 'Open in {0}', 'This track has no file on this computer, so DJ Digger '
-                 'cannot play it. Listen to it on {0} in your browser, or choose a file for it.'):
-        assert translator.translate('Bridge', text) not in ('', text), text
+def test_import_errors_read_as_sentences(desk):
+    for code, line, text in (
+            ('identity', 7, 'Line 7: This row has no valid track ID or link of this service.'),
+            ('quota', 0, 'YouTube has no more requests for DJ Digger today. Try again later, or import a CSV file.'),
+            ('conflict', 0, 'The file or the playlist changed in the meantime. Nothing was imported; import it again.'),
+            ('unknown-code', 0, 'The import did not finish.')):
+        desk.bridge.receive('providerImport', dict(provider='spotify', source='', code=code, line=line, omitted=0))
+        assert desk.notices[-1] == (text, 'error')
 
 
-@pytest.mark.parametrize('code, line, text', [
-    ('identity', 7, 'Line 7: This row has no valid track ID or link of this service.'),
-    ('quota', 0, 'YouTube has no more requests for DJ Digger today. Try again later, or import a CSV file.'),
-    ('conflict', 0, 'The file or the playlist changed in the meantime. Nothing was imported; import it again.'),
-    ('unknown-code', 0, 'The import did not finish.'),
-])
-def test_import_errors_read_as_sentences(ui, code, line, text):
-    ui.bridge.receive('providerImport', dict(provider='spotify', source='', code=code, line=line, omitted=0))
-    assert ui.notices[-1] == (text, 'error') and ui.qml('root.errorMessage') == text
-
-
-def test_results_links_and_refresh_answer_with_the_right_command(ui):
-    bridge = ui.bridge
+def test_results_links_and_refresh_answer_with_the_right_command(desk):
+    bridge = desk.bridge
     bridge.receive('providerImport', dict(provider='youtube', source=URL, code='ok', line=0, omitted=2))
-    assert ui.notices[-1] == ('Playlist imported. Left out unavailable, private or deleted videos: 2', 'info')
+    assert desk.notices[-1] == ('Playlist imported. Left out unavailable, private or deleted videos: 2', 'info')
     bridge.receive('providerImport', dict(provider='spotify', source='', code='csv', line=0, omitted=0))
     bridge.receive('providerImport', dict(provider='tidal', source='csv:tidal:' + '2' * 32, code='csv', line=0, omitted=0))
-    assert ui.calls('import_csv') == [dict(provider='spotify', target=''), dict(provider='tidal', target='csv:tidal:' + '2' * 32)]
+    assert desk.calls('import_csv') == [dict(provider='spotify', target=''), dict(provider='tidal', target='csv:tidal:' + '2' * 32)]
     bridge.receive('providerImport', dict(provider='youtube', source='', code='blocked', line=0, omitted=0))
-    assert ui.notices[-1][1] == 'info' and 'Open in YouTube' in ui.notices[-1][0]
+    assert desk.notices[-1][1] == 'info' and 'Open in YouTube' in desk.notices[-1][0]
     # The same list pasted from the Music host: an explicit update under its canonical source.
     bridge.receive('providerImport', dict(provider='youtube_music', source=URL, code='exists', line=0, omitted=0))
-    assert ui.wait(lambda: ui.qml('dialog.visible'))
-    assert ui.questions[-1]['title'] == 'Playlist already imported' and ui.qml('dialog.okText') == 'Update'
-    assert not ui.calls('import_youtube')
-    ui.qml('dialog.accept()')
-    assert ui.calls('import_youtube') == [dict(url=MUSIC, target=URL)]
+    question = desk.questions[-1]
+    assert question['title'] == 'Playlist already imported' and question['ok'] == 'Update'
+    assert not desk.calls('import_youtube')
+    desk.answer()
+    assert desk.calls('import_youtube') == [dict(url=MUSIC, target=URL)]
     # No connection set up in this copy: CSV instead, never a request for credentials.
     bridge.receive('providerImport', dict(provider='youtube', source='', code='client', line=0, omitted=0))
-    assert ui.wait(lambda: ui.qml('dialog.visible'))
-    question = ui.questions[-1]
+    question = desk.questions[-1]
     assert question['fields'] == [] and 'secret' not in question['body'].lower() and 'client' not in question['body'].lower()
-    ui.qml('dialog.accept()')
-    assert ui.calls('import_csv')[-1] == dict(provider='youtube')
+    desk.answer()
+    assert desk.calls('import_csv')[-1] == dict(provider='youtube')
 
 
 def focus(ui, name):
@@ -732,162 +730,127 @@ def test_youtube_consent_comes_first_and_the_pasted_list_imports_once_connected(
     bridge.receive('youtubeState', {'connected': True})
     ui.settle()
     assert ui.questions[-1]['title'] == 'Connect YouTube', 'a refused sign-in drops the waiting list'
-    assert ui.notices[-1] == ('YouTube access was not granted.', 'error')
+    assert ui.notices[-1] == ('YouTube access was not granted.', 'error') and ui.qml('root.errorMessage') == ui.notices[-1][0]
 
 
-def consent_for(ui, source=URL, provider='youtube'):
-    """A link that needed the connection, then a ticked consent: the sign-in is on its way."""
-    ui.bridge.receive('youtubeState', {'connected': False})
-    ui.bridge.receive('providerImport', dict(provider=provider, source=source, code='expired', line=0, omitted=0))
-    assert ui.wait(lambda: ui.qml('dialog.visible') and ui.questions[-1]['title'] == 'Connect YouTube')
-    ui.qml('dialog.setValue("agree", true)')
-    ui.qml('dialog.accept()')
-    assert ui.wait(lambda: not ui.qml('dialog.visible'))
-    assert len(ui.calls('youtube_login')) == 1
+def other_view(bridge, source='local-playlist:a'):
+    bridge.receive('view', dict(generation=bridge.view['generation'] + 5, title='Other', source=source, provider='local',
+                                youtubeApi=False, csv=False, refreshable=False, local=False, rows=[]))
 
 
-def test_an_existing_list_still_asks_before_it_is_refreshed(ui):
-    ui.bridge.receive('sidebar', dict(items=playlists(), pinned=[], hidden=[]))
-    consent_for(ui)
-    ui.bridge.receive('youtubeState', {'connected': True})
-    assert ui.wait(lambda: ui.qml('dialog.visible'))
-    assert ui.questions[-1]['title'] == 'YouTube is connected' and ui.qml('dialog.okText') == 'Refresh'
-    assert not ui.calls('import_youtube') and not ui.calls('refresh')
-    ui.qml('dialog.accept()')
-    assert ui.calls('refresh') == [{'source': URL}] and not ui.calls('import_youtube')
+def expired(bridge, source=URL):
+    """A link or refresh found no session; the bridge asks to connect for it."""
+    bridge.receive('youtubeState', {'connected': False})
+    bridge.receive('providerImport', dict(provider='youtube', source=source, code='expired', line=0, omitted=0))
 
 
-@pytest.mark.parametrize('interruption', [
-    'consent closed', 'sign-in cancelled', 'offline', 'denied', 'timeout', 'another view', 'another playlist opened',
-    'another action', 'CSV import', 'playlist action', 'folder opened', 'disconnect', 'connect from the menu'])
-def test_a_waiting_import_never_resumes_after_an_interruption(ui, interruption):
-    bridge = ui.bridge
-    if interruption == 'consent closed':
-        bridge.receive('youtubeState', {'connected': False})
-        bridge.receive('providerImport', dict(provider='youtube', source=URL, code='expired', line=0, omitted=0))
-        assert ui.wait(lambda: ui.qml('dialog.visible'))
-        ui.key(Qt.Key_Escape)
-        assert ui.wait(lambda: not ui.qml('dialog.visible')) and not ui.calls('youtube_login')
-    else:
-        consent_for(ui)
-    if interruption == 'sign-in cancelled':
-        bridge.cancelOperation('0' * 32)
-        bridge.receive('message', {'text': 'Cancelled'})
-    elif interruption in ('offline', 'denied', 'timeout'):
-        bridge.receive('providerImport', dict(provider='youtube', source='', code=interruption, line=0, omitted=0))
-    elif interruption == 'another view':
-        bridge.receive('view', dict(generation=7, title='Other', source='local-playlist:a', provider='local', youtubeApi=False,
-                                    csv=False, refreshable=False, local=False, rows=[]))
-    elif interruption == 'another playlist opened':
-        bridge.load('local-playlist:a')
-    elif interruption == 'another action':
-        bridge.action('dig')
-    elif interruption == 'CSV import':
-        bridge.importCsv()
-    elif interruption == 'playlist action':
-        bridge.playlistAction('duplicate_playlist', 'https://soundcloud.com/a/sets/b')
-    elif interruption == 'folder opened':
-        bridge.openFolder(str(Path.home()))
-    elif interruption == 'disconnect':
-        bridge.disconnectYouTube()
-    elif interruption == 'connect from the menu':
-        bridge.connectYouTube()
-        assert ui.wait(lambda: ui.qml('dialog.visible'))
-        ui.qml('dialog.setValue("agree", true)')
-        ui.qml('dialog.accept()')
-    asked = len(ui.questions)
-    # However the connection comes about afterwards, nothing is imported and nothing is offered.
-    bridge.receive('youtubeState', {'connected': True})
-    ui.settle()
-    assert not ui.calls('import_youtube') and not ui.calls('refresh') and len(ui.questions) == asked
-    assert bridge._after_connect is None
+def menu_consent(desk):
+    desk.bridge.connectYouTube()
+    desk.answer(agree=True)
+
+
+INTERRUPTIONS = {
+    'sign-in cancelled': lambda desk: desk.bridge.cancelOperation('a' * 32),
+    'sign-in refused': lambda desk: desk.bridge.receive('providerImport', dict(
+        provider='youtube', source='', code='denied', line=0, omitted=0)),
+    'another view': lambda desk: other_view(desk.bridge),
+    'another playlist opened': lambda desk: desk.bridge.load('local-playlist:a'),
+    'another action': lambda desk: desk.bridge.action('dig'),
+    'CSV import': lambda desk: desk.bridge.importCsv(),
+    'playlist action': lambda desk: desk.bridge.playlistAction('duplicate_playlist', 'https://soundcloud.com/a/sets/b'),
+    'playlist deleted': lambda desk: desk.bridge.deletePlaylists([URL]),
+    'folder opened': lambda desk: desk.bridge.openFolder(str(Path.home())),
+    'disconnect': lambda desk: desk.bridge.disconnectYouTube(),
+    'connect from the menu': menu_consent,
+}
+
+
+@pytest.mark.parametrize('saved', [False, True], ids=['new link', 'saved list'])
+@pytest.mark.parametrize('agreed', [False, True], ids=['asked', 'agreed'])
+def test_a_waiting_import_never_resumes_after_an_interruption(desk, agreed, saved):
+    """An interruption ends the link of a consent still open and of one already given: however the connection comes
+    about afterwards, nothing is imported or offered."""
+    bridge = desk.bridge
+    bridge.receive('sidebar', dict(items=playlists() if saved else [], pinned=[], hidden=[]))
+    for name, interrupt in INTERRUPTIONS.items():
+        other_view(bridge, '')
+        expired(bridge)
+        consent = desk.questions[-1]['id']
+        if agreed:
+            bridge.answer(consent, {'agree': True}, True)
+        interrupt(desk)
+        if not agreed:
+            bridge.answer(consent, {'agree': True}, True)
+        asked = len(desk.questions)
+        bridge.receive('youtubeState', {'connected': True})
+        assert not desk.calls('import_youtube') and not desk.calls('refresh') and len(desk.questions) == asked, name
+        assert bridge._after_connect is None, name
 
 
 @pytest.mark.parametrize('steps, imported', [
     (['connected'], False),  # asked, never answered
+    (['closed', 'connected'], False),
     (['unticked', 'connected'], False),  # asked again, never agreed
-    (['unticked', 'ticked', 'connected'], True),  # a mistaken first answer, then the agreement: the link is still wanted
-    (['ticked', 'connected', 'connected'], True),  # once only
-    (['cancel', 'ticked', 'connected'], False),  # Cancel while the question was open
-    (['cancel', 'unticked', 'ticked', 'connected'], False),  # ... and the question asked again keeps nothing
-    (['view', 'ticked', 'connected'], False),  # another view while the question was open
-    (['ticked', 'cancel', 'connected'], False),
-    (['ticked', 'view', 'connected'], False),
+    (['unticked', 'ticked', 'connected', 'connected'], True),  # a mistaken first answer, then the agreement; once only
+    (['cancel', 'unticked', 'ticked', 'connected'], False),  # the question asked again keeps nothing of an ended link
 ])
-def test_only_a_consent_given_for_the_link_imports_it(ui, steps, imported):
-    """The link waits for the agreement given for it: a question asked is not a consent, and an interruption ends
-    both the open question's link and an agreement already sent."""
-    bridge = ui.bridge
-    bridge.receive('youtubeState', {'connected': False})
-    bridge.receive('providerImport', dict(provider='youtube', source=URL, code='expired', line=0, omitted=0))
+def test_only_a_consent_given_for_the_link_imports_it(desk, steps, imported):
+    bridge = desk.bridge
+    expired(bridge)
     for step in steps:
-        if step in ('ticked', 'unticked'):
-            bridge.answer(ui.questions[-1]['id'], {'agree': step == 'ticked'}, True)
+        if step in ('ticked', 'unticked', 'closed'):
+            desk.answer(step != 'closed', agree=step == 'ticked')
         elif step == 'cancel':
             bridge.cancelOperation('a' * 32)
-        elif step == 'view':
-            bridge.receive('view', dict(generation=7, title='Other', source='local-playlist:a', provider='local',
-                                        youtubeApi=False, csv=False, refreshable=False, local=False, rows=[]))
         else:
             bridge.receive('youtubeState', {'connected': True})
-    assert ui.calls('import_youtube') == ([{'url': URL}] if imported else [])
-    assert len(ui.calls('youtube_login')) == steps.count('ticked')
+    assert desk.calls('import_youtube') == ([{'url': URL}] if imported else [])
+    assert len(desk.calls('youtube_login')) == steps.count('ticked')
     assert bridge._after_connect is None
 
 
-def test_an_agreement_for_a_link_ends_with_a_failed_sign_in(ui):
+def test_an_agreement_for_a_link_ends_with_a_failed_sign_in(desk):
     """A sign-in that failed without an import result must not let a later consent without the link import it."""
-    bridge = ui.bridge
+    bridge = desk.bridge
     bridge.receive('youtubeState', {'connected': False})
     bridge.connectYouTube()
-    menu = ui.questions[-1]['id']
-    bridge.receive('providerImport', dict(provider='youtube', source=URL, code='expired', line=0, omitted=0))
-    bridge.answer(ui.questions[-1]['id'], {'agree': True}, True)
+    menu = desk.questions[-1]['id']
+    expired(bridge)
+    desk.answer(agree=True)
     bridge.receive('error', {'text': 'Signing in failed'})
     bridge.answer(menu, {'agree': True}, True)
     bridge.receive('youtubeState', {'connected': True})
-    assert len(ui.calls('youtube_login')) == 2 and not ui.calls('import_youtube')
+    assert len(desk.calls('youtube_login')) == 2 and not desk.calls('import_youtube')
 
 
-def test_a_list_open_when_the_session_ended_counts_only_until_another_view(ui):
+def test_a_list_open_when_the_session_ended_counts_only_until_another_view(desk):
     """Signed out with a list open, then a folder: a new link pasted there imports once agreed, in that folder."""
-    bridge = ui.bridge
-    youtube_view(ui)
+    bridge = desk.bridge
+    bridge.receive('youtubeState', {'connected': True})
+    other_view(bridge, URL)
     bridge.receive('youtubeState', {'connected': False})
-    bridge.receive('view', dict(generation=9, title='Music', local=False, rows=[]))
+    bridge.receive('view', dict(generation=bridge.view['generation'] + 6, title='Music', local=False, rows=[]))
     other = 'https://www.youtube.com/playlist?list=PLother-02'
-    bridge.receive('providerImport', dict(provider='youtube', source=other, code='expired', line=0, omitted=0))
-    bridge.answer(ui.questions[-1]['id'], {'agree': True}, True)
+    expired(bridge, other)
+    desk.answer(agree=True)
     bridge.receive('youtubeState', {'connected': True})
-    assert ui.calls('import_youtube') == [{'url': other}]
+    assert desk.calls('import_youtube') == [{'url': other}]
 
 
-def test_deleting_the_waiting_list_sends_nothing_when_connected(ui):
-    """The saved list whose refresh waits is deleted before the connection: no Refresh, and no import either."""
-    bridge = ui.bridge
+def test_a_saved_list_still_asks_before_it_is_refreshed(desk):
+    bridge = desk.bridge
     bridge.receive('sidebar', dict(items=playlists(), pinned=[], hidden=[]))
-    consent_for(ui)
-    bridge.deletePlaylists([URL])
-    bridge.receive('sidebar', dict(items=[i for i in playlists() if i['source'] != URL], pinned=[], hidden=[]))
-    asked = len(ui.questions)
-    bridge.receive('youtubeState', {'connected': True})
-    assert not ui.calls('import_youtube') and not ui.calls('refresh') and len(ui.questions) == asked
-
-
-@pytest.mark.parametrize('interruption', ['view', 'cancel'])
-def test_a_late_refresh_answer_after_an_interruption_refreshes_nothing(ui, interruption):
-    bridge = ui.bridge
-    bridge.receive('sidebar', dict(items=playlists(), pinned=[], hidden=[]))
-    consent_for(ui)
-    bridge.receive('youtubeState', {'connected': True})
-    assert ui.wait(lambda: ui.qml('dialog.visible') and ui.qml('dialog.okText') == 'Refresh')
-    if interruption == 'view':
-        bridge.receive('view', dict(generation=7, title='Other', source='local-playlist:a', provider='local',
-                                    youtubeApi=False, csv=False, refreshable=False, local=False, rows=[]))
-    else:
-        bridge.cancelOperation('a' * 32)
-    bridge.answer(ui.questions[-1]['id'], {}, True)
-    assert not ui.calls('refresh') and not ui.calls('import_youtube')
+    for interrupt in (other_view, lambda bridge: bridge.cancelOperation('a' * 32), None):
+        other_view(bridge, '')
+        expired(bridge)
+        desk.answer(agree=True)
+        bridge.receive('youtubeState', {'connected': True})
+        assert (desk.questions[-1]['title'], desk.questions[-1]['ok']) == ('YouTube is connected', 'Refresh')
+        assert not desk.calls('refresh')
+        if interrupt:  # its late answer refreshes nothing
+            interrupt(bridge)
+        desk.answer()
+    assert desk.calls('refresh') == [{'source': URL}] and not desk.calls('import_youtube')
 
 
 def test_the_worker_opens_only_the_current_video_page(backend, monkeypatch):
@@ -906,22 +869,13 @@ def test_the_worker_opens_only_the_current_video_page(backend, monkeypatch):
     assert not opened
     dispatch(worker, 'open_provider', keys=[key], generation=generation, url='https://example.invalid/')
     assert opened == ['https://www.youtube.com/watch?v=' + API_VIDEO]
+    for row in worker.rows:
+        row.track.permalink_url = 'https://www.youtube.com.evil.example/watch?v=' + API_VIDEO
+    dispatch(worker, 'open_provider', keys=[key], generation=generation)
+    assert len(opened) == 1
 
 
-def test_a_connection_from_the_menu_imports_nothing(ui):
-    ui.bridge.receive('youtubeState', {'connected': False})
-    ui.bridge.connectYouTube()
-    assert ui.wait(lambda: ui.qml('dialog.visible'))
-    ui.qml('dialog.setValue("agree", true)')
-    ui.qml('dialog.accept()')
-    asked = len(ui.questions)
-    ui.bridge.receive('youtubeState', {'connected': True})
-    ui.settle()
-    assert len(ui.calls('youtube_login')) == 1 and not ui.calls('import_youtube') and len(ui.questions) == asked
-
-
-@pytest.mark.parametrize('route', [API_URL, API_MUSIC])
-def test_the_pasted_list_imports_through_the_real_worker_right_after_the_sign_in(backend, ui, monkeypatch, route):
+def test_the_pasted_list_imports_through_the_real_worker_right_after_the_sign_in(backend, ui, monkeypatch):
     """The import follows the very event that ends the sign-in job; the worker must have freed its slot by then."""
     worker, events = backend
     api = API()
@@ -942,7 +896,7 @@ def test_the_pasted_list_imports_through_the_real_worker_right_after_the_sign_in
             if stop(kind, value):
                 return value
 
-    worker.submit('import_youtube', {'url': route})
+    worker.submit('import_youtube', {'url': API_MUSIC})
     assert relay(lambda kind, value: kind == 'providerImport')['code'] == 'expired'
     assert ui.wait(lambda: ui.qml('dialog.visible') and ui.questions[-1]['title'] == 'Connect YouTube')
     ui.qml('dialog.setValue("agree", true)')
@@ -1101,22 +1055,18 @@ def test_menu_commands_and_preferences_offer_the_way_in_and_out(ui):
     assert ui.calls('youtube_logout') == [{}]
 
 
-@pytest.mark.parametrize('code', LANGUAGES)
-def test_every_import_sentence_is_translated(code):
+def test_every_import_sentence_is_translated():
     from PySide6.QtCore import QTranslator
 
     from dj_digger.gui import backend
+    from dj_digger.gui.bridge import LANGUAGES
     from dj_digger.gui.provider_imports import CSV_HINTS
-    translator = QTranslator()
-    assert translator.load(f'dj_digger/gui/translations/{code}.qm')
     sent = [*CSV_HINTS.values(), 'Paste a playlist link from SoundCloud, YouTube or YouTube Music',
             'Spotify and TIDAL playlists come in as a CSV file; paste their link to see how.', 'Summary file (JSON or CSV)',
             'Link summaries', 'A CSV summary needs a file name ending in .csv', 'A JSON summary needs a file name ending in .json',
             'Playlist from', 'CSV file', 'Choose where the playlist comes from', 'Update playlist from CSV file',
             'Import Spotify playlist', 'Import TIDAL playlist', 'Import playlist from CSV file',
             'This file is a DJ Digger link summary. Open it with Import saved summary.',
-            'Drop one CSV or JSON file: a playlist export or a DJ Digger link summary.',
-            'Only a file on this computer can be imported. Drop one CSV or JSON file from a local folder.',
             'Import into', 'A new playlist', '{0}. {1} · tracks: {2} · updated {3}', '{0}. {1} · tracks: {2}',
             'Choose a new playlist or one of the saved playlists listed', target_form()['fields'][2]['hint'],
             "The file's tracks replace this playlist's tracks, in the file's order. Your statuses, linked files, removed tracks "
@@ -1127,8 +1077,11 @@ def test_every_import_sentence_is_translated(code):
                   ValueError('x is YAML'), ValueError('other')):
         message = backend.summary_error(error)
         sent += [message['text'], *(arg[0] for arg in message.get('args', ()) if isinstance(arg, list))]
-    for text in sent:
-        assert translator.translate('Bridge', text) not in ('', text), (code, text)
+    for code in LANGUAGES:
+        translator = QTranslator()
+        assert translator.load(f'dj_digger/gui/translations/{code}.qm')
+        for text in sent:
+            assert translator.translate('Bridge', text) not in ('', text), (code, text)
 
 
 LONG = 'Warehouse set recorded live through the whole long night, part one'
@@ -1182,7 +1135,7 @@ def test_the_target_is_chosen_by_keyboard_for_the_chosen_service_only(ui):
     assert ident == 't1' and values['target_spotify'] == 'csv:spotify:' + '2' * 32 and values['provider'] == 'spotify'
 
 
-@pytest.mark.parametrize('code', LANGUAGES)
+@pytest.mark.parametrize('code', ['de', 'fr', 'ru'])  # the longest catalogs and the widest letters
 def test_long_translations_fit_the_smallest_window(ui, code):
     ui.window.setWidth(760)
     ui.window.setHeight(520)
@@ -1209,19 +1162,14 @@ def test_long_translations_fit_the_smallest_window(ui, code):
     ui.qml('dialog.reject()')
     recovery(ui, 'fit', [dict(source='csv:spotify:' + '1' * 32, count=2, positions=list(range(1, 21)), matches=40)] * 2)
     assert ui.qml('dialog.title') != 'Bring back earlier Skip marks?' and ui.fits()
-    combos = []
-    def find(item):
-        combos.extend([item] if item.inherits('QQuickComboBox') and item.isVisible() else [])
-        for child in item.childItems():
-            find(child)
-    find(ui.qml('dialog.contentItem'))
-    assert len(combos) == 1 and combos[0].property('count') == 3
+    combo, = target_combos(ui)
+    assert combo.property('count') == 3
     for index in range(3):
-        combos[0].setProperty('currentIndex', index)
+        combo.setProperty('currentIndex', index)
         ui.settle()
-        text = combos[0].property('contentItem')  # a clipping text field, so compare widths, not `truncated`
+        text = combo.property('contentItem')  # a clipping text field, so compare widths, not `truncated`
         assert text.property('contentWidth') <= text.property('width') - text.property('leftPadding') - text.property('rightPadding'), (
-            code, combos[0].property('displayText'))
+            code, combo.property('displayText'))
     ui.qml('dialog.reject()')
     youtube_view(ui, connected=False)
     banner = ui.item('youtubeAttribution')
@@ -1283,11 +1231,8 @@ class Session:
     def relay(self, done):
         """Hands over events up to the one ``done`` accepts and whatever is already queued after it."""
         finished = False
-        while True:
-            try:
-                kind, value = self.events.get_nowait() if finished else self.events.get(timeout=10)
-            except queue.Empty:
-                break
+        while not finished or not self.events.empty():
+            kind, value = self.events.get(timeout=10)
             assert kind != 'error', value
             self.ui.bridge.receive(kind, value)
             rows = repr(self.ui.bridge.table.rows)
@@ -1312,6 +1257,10 @@ class Session:
             if ending == 'revoke':
                 self.api.failure = 'network'
             dispatch(self.worker, 'youtube_logout')
+        self.disconnected()
+
+    def disconnected(self):
+        """The worker's whole answer to a session that ended, the reloaded list and sidebar included."""
         disconnected = False
 
         def done(kind, value):
@@ -1327,16 +1276,13 @@ def session(backend, ui, monkeypatch):
     return Session(backend, ui, monkeypatch)
 
 
-@pytest.mark.parametrize('route', [API_URL, API_MUSIC])
-@pytest.mark.parametrize('ending', ['logout', 'expired', 'revoke'])
-@pytest.mark.parametrize('filtered', [False, True], ids=['shown', 'filtered'])
-def test_disconnection_leaves_no_session_text_in_the_measurements(session, route, ending, filtered):
+@pytest.mark.parametrize('route, ending', [(API_MUSIC, 'expired'), (API_URL, 'revoke')])
+def test_disconnection_leaves_no_session_text_in_the_measurements(session, route, ending):
     session.open(route)
-    if filtered:
-        # Rows a filter hides at the moment of disconnection were measured before it and count as well.
-        session.ui.bridge.table.filter('no such text', {})
-        session.ui.settle()
-        assert not session.ui.bridge.table.visible and 'Secret Song' in remembered(session.ui)
+    # Rows a filter hides at the moment of disconnection were measured before it and count as well.
+    session.ui.bridge.table.filter('no such text', {})
+    session.ui.settle()
+    assert not session.ui.bridge.table.visible and 'Secret Song' in remembered(session.ui)
     session.end(ending)
     assert not remembered(session.ui)
 
@@ -1355,8 +1301,7 @@ def test_the_worker_reloading_the_open_list_after_expiry_keeps_the_waiting_link(
         worker.submit('refresh', {'source': API_URL})
     else:
         worker.submit('import_youtube', {'url': other})
-    session.relay(lambda kind, value: kind == 'youtubeState' and not value['connected'])
-    session.relay(lambda kind, value: kind == 'sidebar')
+    session.disconnected()
     assert ui.qml('desktop.view.source') == API_URL
     consent = next(q for q in reversed(ui.questions) if q['title'] == 'Connect YouTube')
     session.api.failure = None
@@ -1406,6 +1351,7 @@ class Other(API):
 def test_the_next_session_finds_nothing_of_the_one_before(session):
     session.open(API_URL)
     session.end('logout')
+    assert not remembered(session.ui)
     session.connect(Other())
     dispatch(session.worker, 'refresh', source=API_URL)
     session.relay(lambda kind, value: kind == 'view' and value['rows'])

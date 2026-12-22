@@ -37,22 +37,15 @@ def test_app_config_save_load(tmp_path):
     assert loaded.browser == "firefox" and loaded.download_directory == incoming
 
 
-def test_the_retired_default_address_is_not_kept(tmp_path):
-    """Nobody chose it, and it belongs to a stranger, so it does not survive a load."""
+def test_an_older_config_loses_the_retired_address_and_gets_a_download_directory(tmp_path):
+    """Nobody chose the address, and it belongs to a stranger, so it does not survive a load."""
 
     path = tmp_path / "config.json"
-    path.write_text(json.dumps({"user_email": "music.listener@yahoo.com"}), encoding="utf-8")
-
-    assert AppConfig(path).user_email == DEFAULT_EMAIL
-
-
-def test_an_address_the_user_chose_is_left_alone(tmp_path):
-    path = tmp_path / "config.json"
-    path.write_text(json.dumps({"user_email": "dj@example.com"}), encoding="utf-8")
+    path.write_text(json.dumps({"user_name": "DJ Test", "user_email": "music.listener@yahoo.com"}), encoding="utf-8")
 
     config = AppConfig(path)
-    assert config.user_email == "dj@example.com"
-    assert config.has_real_email() is True
+    assert (config.user_name, config.user_email) == ("DJ Test", DEFAULT_EMAIL)
+    assert config.download_directory.endswith("Downloads")
 
 
 def test_gate_email_rejects_whitespace_and_malformed_addresses(tmp_path):
@@ -64,16 +57,6 @@ def test_gate_email_rejects_whitespace_and_malformed_addresses(tmp_path):
 
     config.user_email = "listener+gates@example.com"
     assert config.has_real_email() is True
-
-
-def test_an_older_config_without_a_download_directory_still_gets_one(tmp_path):
-    path = tmp_path / "config.json"
-    path.write_text(json.dumps({"user_name": "DJ Test"}), encoding="utf-8")
-
-    config = AppConfig(path)
-
-    assert config.user_name == "DJ Test"
-    assert config.download_directory.endswith("Downloads")
 
 
 def test_public_json_is_atomic_and_ordinarily_readable(tmp_path):
@@ -93,39 +76,21 @@ def test_public_json_is_atomic_and_ordinarily_readable(tmp_path):
     assert [p.name for p in path.parent.iterdir()] == ["summary.json"]
 
 
-def test_nyp_price_is_minimum_unless_a_known_choice_was_saved(tmp_path):
-    path = tmp_path / "config.json"
-    assert AppConfig(path).nyp_price == "minimum"
-    config = AppConfig(path)
-    config.nyp_price = "suggested"
-    config.save()
-    assert AppConfig(path).nyp_price == "suggested"
-    path.write_text('{"nyp_price": "everything"}')
-    assert AppConfig(path).nyp_price == "minimum"
-
-
-def test_cart_version_round_trips_and_invalid_values_read_as_extended(tmp_path):
+@pytest.mark.parametrize("name,default,choices,unknown", [
+    ("nyp_price", "minimum", ["suggested"], "everything"),
+    ("cart_version", "extended", ["original", "extended"], "remix"),
+    ("playlist_sync", "", ["off", "auto", "ask"], ["auto"]),
+])
+def test_a_known_choice_is_kept_and_anything_else_reads_as_the_default(tmp_path, name, default, choices, unknown):
     path = tmp_path / "config.json"
     config = AppConfig(path)
-    assert config.cart_version == "extended"
-    for version in ("original", "extended"):
-        config.cart_version = version
+    assert getattr(config, name) == default
+    for choice in choices:
+        setattr(config, name, choice)
         assert config.save()
-        assert AppConfig(path).cart_version == version
-    path.write_text('{"cart_version": "remix"}')
-    assert AppConfig(path).cart_version == "extended"
-
-
-def test_playlist_sync_requires_a_recognized_explicit_choice(tmp_path):
-    path = tmp_path / 'config.json'
-    cfg = AppConfig(path)
-    assert cfg.playlist_sync == ''
-    for mode in ('off', 'auto', 'ask'):
-        cfg.playlist_sync = mode
-        cfg.save()
-        assert AppConfig(path).playlist_sync == mode
-    path.write_text('{"playlist_sync": ["auto"]}')
-    assert AppConfig(path).playlist_sync == ''
+        assert getattr(AppConfig(path), name) == choice
+    path.write_text(json.dumps({name: unknown}), encoding="utf-8")
+    assert getattr(AppConfig(path), name) == default
 
 
 def test_analysis_preferences_are_validated_before_commit(tmp_path):
@@ -134,7 +99,7 @@ def test_analysis_preferences_are_validated_before_commit(tmp_path):
     from dj_digger.services.accounts import AccountService
 
     path = tmp_path / "config.json"
-    path.write_text('{"analysis_bpm_min": 90, "analysis_bpm_max": 80, "ask_before_analysis": 0}')
+    path.write_text('{"analysis_bpm_min": 90, "analysis_bpm_max": 80, "ask_before_analysis": 0}', encoding="utf-8")
     config = AppConfig(path)
     assert (config.analysis_bpm_min, config.analysis_bpm_max, config.ask_before_analysis) == (60, 200, True)
     accounts = AccountService(config, None, nullcontext)
@@ -160,7 +125,7 @@ def test_automatic_actions_require_boolean_preferences(tmp_path, flag):
     from dj_digger.services.accounts import AccountService
 
     path = tmp_path / 'config.json'
-    path.write_text('{}')
+    path.write_text('{}', encoding="utf-8")
     config = AppConfig(path)
     assert getattr(config, flag) is True
     accounts = AccountService(config, None, nullcontext)
@@ -171,7 +136,7 @@ def test_automatic_actions_require_boolean_preferences(tmp_path, flag):
         assert path.read_bytes() == saved
         assert getattr(config, flag) is False and config.volume == 0.8
         malformed = tmp_path / 'malformed.json'
-        malformed.write_text(json.dumps({flag: bad}))
+        malformed.write_text(json.dumps({flag: bad}), encoding="utf-8")
         assert getattr(AppConfig(malformed), flag) is False
     assert accounts.save_preferences({flag: True})
     assert getattr(AppConfig(path), flag) is True
@@ -181,7 +146,7 @@ def test_automatic_actions_require_boolean_preferences(tmp_path, flag):
 def test_extreme_volume_does_not_block_preference_loading(tmp_path, volume, expected):
     path = tmp_path / 'config.json'
     path.write_text(json.dumps(dict(volume=volume, gate_social_actions=False, mutual_pause=False,
-                                    check_updates=False, playlist_sync='off')))
+                                    check_updates=False, playlist_sync='off')), encoding="utf-8")
     config = AppConfig(path)
     assert config.volume == expected
     assert config.gate_social_actions is False and config.mutual_pause is False

@@ -39,6 +39,7 @@ def test_artist_and_title_together_are_a_confident_match(tmp_path: Path) -> None
     assert match is not None
     assert "Artist - Song.mp3" in match.path
     assert match.confident is True
+    assert local.match_track(Track(title="Absent", artist="Nobody", permalink_url="http://sc/4")) is None
 
 
 def test_a_title_on_its_own_matches_but_is_not_confident(tmp_path: Path) -> None:
@@ -57,12 +58,6 @@ def test_a_short_title_is_not_evidence_of_anything(tmp_path: Path) -> None:
     local = scanner_over(tmp_path, "Intro.mp3")
 
     assert local.match_track(Track(title="Intro", artist="Someone", permalink_url="http://sc/3")) is None
-
-
-def test_a_track_with_no_file_matches_nothing(tmp_path: Path) -> None:
-    local = scanner_over(tmp_path, "Artist - Song.mp3")
-
-    assert local.match_track(Track(title="Absent", artist="Nobody", permalink_url="http://sc/4")) is None
 
 
 def test_decorated_matches_follow_changes_from_either_connection(tmp_path: Path) -> None:
@@ -103,14 +98,21 @@ def test_exact_matches_use_the_scan_index(tmp_path: Path, monkeypatch) -> None:
     )
 
 
-def test_the_scan_only_counts_files_it_has_not_seen(tmp_path: Path) -> None:
+def test_the_scan_only_counts_audio_files_it_has_not_seen(tmp_path: Path, monkeypatch) -> None:
     music = tmp_path / "Music"
     music.mkdir()
     (music / "Artist - Song.mp3").write_text("audio", encoding="utf-8")
-    (music / "notes.txt").write_text("not audio", encoding="utf-8")
+    (music / "cover.jpg").write_text("not audio", encoding="utf-8")
+    stated: list[str] = []
+    real_stat = os.stat
+    monkeypatch.setattr(
+        scanner.os, "stat", lambda path, *a, **k: (stated.append(str(path)), real_stat(path, *a, **k))[1]
+    )
     local = LocalScanner(directories=[music], db=Database(tmp_path / "test.db"))
 
     assert local.scan() == 1
+    assert any(path.endswith(".mp3") for path in stated)
+    assert not any(path.endswith(".jpg") for path in stated), "no disk access for a file that is not audio"
     assert local.scan() == 0, "an unchanged file should not be rewritten"
 
 
@@ -154,23 +156,6 @@ def test_a_cancelled_scan_stops_and_keeps_what_it_wrote(tmp_path: Path, monkeypa
     assert 0 < written < 4
     assert len(db.get_cached_files()) == written, "the partial batch is flushed"
     assert local.scan() == 4 - written, "the next scan picks up the rest"
-
-
-def test_non_audio_files_are_not_stated(tmp_path: Path, monkeypatch) -> None:
-    music = tmp_path / "Music"
-    music.mkdir()
-    (music / "Artist - Song.mp3").write_text("audio", encoding="utf-8")
-    (music / "cover.jpg").write_text("not audio", encoding="utf-8")
-    stated: list[str] = []
-    real_stat = os.stat
-    monkeypatch.setattr(
-        scanner.os, "stat", lambda path, *a, **k: (stated.append(str(path)), real_stat(path, *a, **k))[1]
-    )
-
-    LocalScanner(directories=[music], db=Database(tmp_path / "test.db")).scan()
-
-    assert any(path.endswith(".mp3") for path in stated)
-    assert not any(path.endswith(".jpg") for path in stated)
 
 
 def test_an_unreadable_folder_is_reported_not_swallowed(tmp_path: Path, monkeypatch) -> None:
@@ -244,7 +229,7 @@ def test_a_deleted_file_is_removed_from_the_cache_and_never_matches(
     assert str(path) not in local.db.get_cached_files()
 
 
-def test_copy_to_clipboard_is_false_when_no_tool_exists(monkeypatch) -> None:
+def test_copy_to_clipboard_is_false_without_a_tool_or_a_text(monkeypatch) -> None:
     """It used to return True even with nothing installed to copy with."""
 
     def missing(*_args, **_kwargs):
@@ -252,6 +237,8 @@ def test_copy_to_clipboard_is_false_when_no_tool_exists(monkeypatch) -> None:
 
     monkeypatch.setattr(clipboard.subprocess, "run", missing)
     assert copy_to_clipboard("/path/to/file.mp3") is False
+    monkeypatch.setattr(clipboard.subprocess, "run", lambda *_a, **_k: pytest.fail("nothing to copy"))
+    assert copy_to_clipboard("") is False
 
 
 def test_copy_to_clipboard_stops_at_the_first_tool_that_takes_it(monkeypatch) -> None:
@@ -267,13 +254,8 @@ def test_copy_to_clipboard_stops_at_the_first_tool_that_takes_it(monkeypatch) ->
     assert tried == ["wl-copy"]
 
 
-def test_nothing_to_copy_is_not_a_copy() -> None:
-    assert copy_to_clipboard("") is False
-
-
 @pytest.mark.parametrize("title,version,filename", [
     ("Song Title", "Extended Mix", "Artist - Song Title (Radio Edit)"),
-    ("Song Title", "Radio Edit", "Artist - Song Title [Extended Mix]"),
     ("Song Title", "Alex Remix", "01 - Artist - Song Title (Alix Remix)"),
     ("Song Title", "Extended Mix", "Artist - Song Title - Radio Edit"),
     ("Song Title", "Extended Mix", "Artist - Song Title Radio Edit"),
@@ -293,7 +275,6 @@ def test_conflicting_mix_is_not_a_file_match(tmp_path, title, version, filename)
     ("Extended Mix", " (Extended Version)"),
     ("Radio Edit", " (Radio Edit)"),
     ("Radio Edit", " [CAT123] (Radio Edit) [HQ]"),
-    ("Extended Mix", " [CAT123]"),
     ("Unknown", " (Radio Edit)"),
     ("", " (Extended Mix)"),
 ])

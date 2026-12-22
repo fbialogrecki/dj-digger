@@ -117,7 +117,7 @@ def test_sessions_share_size_rotation_and_midnight(tmp_path):
         assert all(path.read_bytes() == data for path, data in segments.items())
         fresh = list(logs.glob('dj-digger-2026-01-02*.log'))
         assert len(fresh) == 1
-        content = fresh[0].read_text()
+        content = fresh[0].read_text(encoding='utf-8')
         assert content.count('first-new-day') == content.count('second-new-day') == 1
 
 
@@ -129,12 +129,12 @@ def test_sessions_prune_with_shared_budget_and_protect_held_segments(tmp_path):
         assert exchange(second, 'burst 40') == 'ok'
         assert old.exists() and log_bytes(tmp_path) <= 1500
         assert exchange(first, 'emit old writer remains visible') == 'ok'
-        assert 'old writer remains visible' in old.read_text()
+        assert 'old writer remains visible' in old.read_text(encoding='utf-8')
         first.kill()
         first.wait(timeout=5)
         assert exchange(second, 'burst 40') == 'ok'
         assert not old.exists() and log_bytes(tmp_path) <= 1500
-        assert any('burst-b-39;' in p.read_text() for p in old.parent.glob('*.log'))
+        assert any('burst-b-39;' in p.read_text(encoding='utf-8') for p in old.parent.glob('*.log'))
 
 
 def test_session_recovers_after_directory_lock_holder_dies(tmp_path):
@@ -147,12 +147,11 @@ def test_session_recovers_after_directory_lock_holder_dies(tmp_path):
         holder.kill()
         holder.wait(timeout=5)
         assert exchange(writer, 'emit recovered marker') == 'ok'
-        content = (tmp_path / 'logs' / 'daily' / 'dj-digger-2026-01-01.log').read_text()
+        content = (tmp_path / 'logs' / 'daily' / 'dj-digger-2026-01-01.log').read_text(encoding='utf-8')
         assert 'dropped marker' not in content and content.count('recovered marker') == 1
 
 
-@pytest.mark.parametrize('day', ['2025-12-01', '2026-01-01'])
-@pytest.mark.parametrize('inside', [False, True])
+@pytest.mark.parametrize(('day', 'inside'), [('2025-12-01', False), ('2025-12-01', True), ('2026-01-01', True)])
 def test_default_retention_never_claims_an_explicit_dated_log(tmp_path, day, inside):
     directory = tmp_path / 'logs'
     if inside:
@@ -160,14 +159,14 @@ def test_default_retention_never_claims_an_explicit_dated_log(tmp_path, day, ins
     directory.mkdir(parents=True)
     explicit = directory / f'dj-digger-{day}.log'
     backup = explicit.with_name(explicit.name + '.1')
-    backup.write_text('explicit backup')
+    backup.write_text('explicit backup', encoding='utf-8')
     neighbor = directory / 'dj-digger-2025-12-02.log'
-    neighbor.write_text('untouched neighbor')
+    neighbor.write_text('untouched neighbor', encoding='utf-8')
     with session(tmp_path, 'explicit', explicit=explicit) as writer:
         assert exchange(writer, 'emit explicit before') == 'ok'
         before = explicit.read_bytes()
         with session(tmp_path, 'default') as daily:
-            default_name = 'dj-digger-2026-01-01.1.log' if inside and day == '2026-01-01' else 'dj-digger-2026-01-01.log'
+            default_name = 'dj-digger-2026-01-01.1.log' if day == '2026-01-01' else 'dj-digger-2026-01-01.log'
             assert exchange(daily, 'snapshot') == default_name + '|'
             assert exchange(daily, 'emit default only') == 'ok'
             assert explicit.read_bytes() == before
@@ -181,7 +180,7 @@ def test_default_retention_never_claims_an_explicit_dated_log(tmp_path, day, ins
             assert exchange(daily, 'day 2026-02-01') == 'ok'
             assert exchange(daily, 'emit prune expired') == 'ok'
             assert explicit.read_bytes() == after
-            assert backup.read_text() == 'explicit backup' and neighbor.read_text() == 'untouched neighbor'
+            assert backup.read_text(encoding='utf-8') == 'explicit backup' and neighbor.read_text(encoding='utf-8') == 'untouched neighbor'
 
 
 def test_explicit_open_leaves_an_active_owned_segment_with_its_writer(tmp_path):

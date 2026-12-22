@@ -8,7 +8,7 @@ from dj_digger.store_match import Candidate, match_search
 
 def test_labelled_search_corpus():
     counts = Counter()
-    with (Path(__file__).parent / "fixtures/store_match.csv").open() as stream:
+    with (Path(__file__).parent / "fixtures/store_match.csv").open(encoding="utf-8", newline="") as stream:
         for i, row in enumerate(csv.DictReader(stream)):
             item = Candidate("beatport", f"https://www.beatport.com/track/test/{i + 1}",
                              row["product"], row["credit"], row["mix"],

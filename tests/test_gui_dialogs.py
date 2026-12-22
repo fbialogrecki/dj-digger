@@ -1,7 +1,10 @@
 """Welcome onboarding, profile import results and the generic dialogs' wording (offline)."""
 
 import json
+import queue
 import threading
+import time
+from contextlib import contextmanager
 
 import pytest
 import qt
@@ -14,22 +17,16 @@ from dj_digger.soundcloud import API_ROOT
 from dj_digger.soundcloud_errors import SoundCloudError
 
 
-@pytest.mark.parametrize('value', [
-    'https://soundcloud.com/digger', 'soundcloud.com/digger', 'http://www.soundcloud.com/digger/',
-    'm.soundcloud.com/digger/sets', 'https://soundcloud.com/digger/sets/one?si=abc#x', '  SOUNDCLOUD.COM/digger  ',
-])
-def test_profile_links_are_normalised(value):
-    assert profile_url(value) == 'https://soundcloud.com/digger'
-
-
-@pytest.mark.parametrize('value', [
-    '', 'digger', 'https://soundcloud.com/', 'https://evil.example/soundcloud.com/digger',
-    'https://soundcloud.com.evil.example/digger', 'https://on.soundcloud.com/AbCd', 'https://api.soundcloud.com/digger',
-    'javascript:alert(1)', 'https://user@soundcloud.com.evil/x', 'https://soundcloud.com/%2e%2e', 'ftp://soundcloud.com/digger',
-])
-def test_other_links_are_refused(value):
-    with pytest.raises(ValueError):
-        profile_url(value)
+def test_profile_links_are_normalised_and_others_refused():
+    for value in ('https://soundcloud.com/digger', 'soundcloud.com/digger', 'http://www.soundcloud.com/digger/',
+                  'm.soundcloud.com/digger/sets', 'https://soundcloud.com/digger/sets/one?si=abc#x', '  SOUNDCLOUD.COM/digger  '):
+        assert profile_url(value) == 'https://soundcloud.com/digger', value
+    for value in ('', 'digger', 'https://soundcloud.com/', 'https://evil.example/soundcloud.com/digger',
+                  'https://soundcloud.com.evil.example/digger', 'https://on.soundcloud.com/AbCd',
+                  'https://api.soundcloud.com/digger', 'javascript:alert(1)', 'https://user@soundcloud.com.evil/x',
+                  'https://soundcloud.com/%2e%2e', 'ftp://soundcloud.com/digger'):
+        with pytest.raises(ValueError):
+            pytest.fail(f'{value!r} was accepted as {profile_url(value)}')
 
 
 class Profile:
@@ -72,7 +69,7 @@ def test_profile_import_reports_every_set_with_progress(tmp_path):
                                               'Broken: failed, SoundCloud returned HTTP 500']
 
 
-@pytest.mark.parametrize('group, message, text, human', [
+FAILURES = [
     ('captcha', 'Hypeddit CAPTCHA requires browser completion', 'needs a CAPTCHA solved (Hypeddit CAPTCHA requires browser completion)', True),
     ('download', 'the gate page no longer exists', 'the gate is gone (the gate page no longer exists)', True),
     ('download', 'Read timed out', 'timed out (Read timed out)', False),
@@ -92,15 +89,16 @@ def test_profile_import_reports_every_set_with_progress(tmp_path):
      'version 1.4.5 cannot open Droploud gates)', False),
     ('navigation', 'Hypeddit did not load in the browser: Error code 2152398850',
      'the browser could not open the gate page (Hypeddit did not load in the browser: Error code 2152398850)', False),
-])
-def test_download_failures_read_as_plain_reasons(group, message, text, human):
-    assert failure_reason(group, message) == (text, human)
+]
+
+
+def test_download_failures_read_as_plain_reasons():
+    for group, message, text, human in FAILURES:
+        assert failure_reason(group, message) == (text, human)
 
 
 def answer_titles(events, worker, answers, until):
     """Answer each question by title until `until` returns True; return the titles in order."""
-    import queue
-    import time
     asked, deadline = [], time.monotonic() + 10
     while not until():
         assert time.monotonic() < deadline, asked
@@ -159,12 +157,9 @@ def test_welcome_skipped_everywhere_is_not_shown_again(extension, tmp_path):
     assert asked == ['Welcome to dj-digger', 'Downloads and gates', 'Connect your browser']
     assert prefilled == [''], 'the placeholder name is not offered as an answer'
     assert worker.services.config.name_asked, 'Welcome asked for the name: the start does not ask again'
-    welcome = []
     worker.submit('welcome', {})
     worker.submit('logs', {})  # a later action; Welcome would have asked before it
-    event = next_of(events, 'question')
-    welcome.append(event[1]['title'])
-    assert welcome == ['Diagnostics']
+    assert wait_event(events, 'question')['title'] == 'Diagnostics'
 
 
 def test_welcome_rejects_a_link_that_is_not_a_profile(extension):
@@ -179,83 +174,67 @@ def test_welcome_rejects_a_link_that_is_not_a_profile(extension):
     assert retry['fields'][0]['value'] == 'https://evil.example/digger'
 
 
-def test_ready_asks_for_welcome_only_until_done(tmp_path, monkeypatch):
-    import queue
-
+@pytest.fixture
+def start(tmp_path, monkeypatch):
+    """Start the app again on the same preferences; each start gives its worker, events, config and ready answer."""
     from dj_digger.config import AppConfig
     from dj_digger.gui.backend import Backend
     from dj_digger.services.runtime import ApplicationServices
     from dj_digger.state import TrackState
     for name in ('XDG_DATA_HOME', 'XDG_CONFIG_HOME', 'XDG_CACHE_HOME', 'XDG_STATE_HOME'):
         monkeypatch.setenv(name, str(tmp_path / name))
-    flags = []
-    for onboarded in (False, True):
-        config = AppConfig(tmp_path / 'config.json')
-        config.onboarded = onboarded
-        events = queue.Queue()
+
+    @contextmanager
+    def start():
+        config, events = AppConfig(tmp_path / 'config.json'), queue.Queue()
         worker = Backend(lambda kind, value: events.put((kind, value)),
                          lambda: ApplicationServices(state=TrackState(tmp_path / 'test.sqlite'), config=config))
-        worker.submit('start')
-        flags.append(wait_event(events, 'ready')['welcome'])
-        worker.close()
-        worker.thread.join(timeout=10)
-    assert flags == [True, False]
+        try:
+            worker.submit('start')
+            yield worker, events, config, wait_event(events, 'ready')
+        finally:
+            worker.close()
+            worker.thread.join(timeout=10)
+    return start
+
+
+def test_ready_asks_for_welcome_only_until_done(start, tmp_path):
+    for onboarded in (False, True):
+        (tmp_path / 'config.json').write_text(json.dumps({'onboarded': onboarded}), encoding='utf-8')
+        with start() as (*_, ready):
+            assert ready['welcome'] is not onboarded
 
 
 @pytest.mark.parametrize('name', [None, 'Digger'])
-def test_an_install_still_named_music_listener_is_asked_once_at_start(tmp_path, monkeypatch, name):
+def test_an_install_still_named_music_listener_is_asked_once_at_start(start, tmp_path, name):
     """Saved or skipped, the name is asked for once; the browser pass then fills #email_name from the same config."""
-    import queue
-    import time
-
-    from dj_digger.config import DEFAULT_NAME, AppConfig
+    from dj_digger.config import DEFAULT_NAME
     from dj_digger.gates import browser as gate_browser
-    from dj_digger.gui.backend import Backend
-    from dj_digger.services.runtime import ApplicationServices
-    from dj_digger.state import TrackState
-    for variable in ('XDG_DATA_HOME', 'XDG_CONFIG_HOME', 'XDG_CACHE_HOME', 'XDG_STATE_HOME'):
-        monkeypatch.setenv(variable, str(tmp_path / variable))
+
     path = tmp_path / 'config.json'
-    path.write_text(json.dumps({'onboarded': True, 'user_name': DEFAULT_NAME}))
-    asked = []
-    for _ in range(2):
-        config = AppConfig(path)
-        events = queue.Queue()
-        worker = Backend(lambda kind, value: events.put((kind, value)),
-                         lambda: ApplicationServices(state=TrackState(tmp_path / 'test.sqlite'), config=config))
-        worker.submit('start')
-        ready = wait_event(events, 'ready')
-        asked.append(ready.get('askName'))
-        if ready.get('askName'):
-            worker.submit('gate_name', {})
-            question = wait_event(events, 'question')
-            values = {f['name']: f['value'] for f in question['fields']}
-            assert question['title'] == 'Downloads and gates' and values['user_name'] == ''
-            worker.answer(question['id'], None if name is None else dict(values, user_name=name))
-            deadline = time.monotonic() + 10
-            while not config.name_asked:
-                assert time.monotonic() < deadline
-                time.sleep(.05)
-            assert gate_browser._gate_name(worker.services.config) == name
-        worker.close()
-        worker.thread.join(timeout=10)
-    assert asked == [True, False]
-    saved = json.loads(path.read_text())
+    path.write_text(json.dumps({'onboarded': True, 'user_name': DEFAULT_NAME}), encoding='utf-8')
+    with start() as (worker, events, config, ready):
+        assert ready['askName']
+        worker.submit('gate_name', {})
+        question = wait_event(events, 'question')
+        values = {f['name']: f['value'] for f in question['fields']}
+        assert question['title'] == 'Downloads and gates' and values['user_name'] == ''
+        worker.answer(question['id'], None if name is None else dict(values, user_name=name))
+        assert qt.wait(lambda: config.name_asked, 10000)
+        assert gate_browser._gate_name(config) == name
+    with start() as (*_, ready):
+        assert ready['askName'] is False
+    saved = json.loads(path.read_text(encoding='utf-8'))
     assert saved['name_asked'] is True and saved['user_name'] == (name or DEFAULT_NAME)
 
 
-@pytest.mark.parametrize('ready, asked', [({'welcome': True, 'askName': False}, ('welcome',)),
-                                          ({'welcome': False, 'askName': True}, ('gate_name',)),
-                                          ({'welcome': False, 'askName': False}, None)])
-def test_the_window_asks_for_welcome_or_the_name_once_it_is_up(app, tmp_path, ready, asked):
-    from PySide6.QtQml import QQmlApplicationEngine
-
+def test_the_window_asks_for_welcome_or_the_name_once_it_is_up(app, tmp_path):
     from dj_digger.gui.bridge import Bridge
 
-    engine = QQmlApplicationEngine()
-    bridge = Bridge(engine, backend_factory=qt.PassiveBackend, home_path=tmp_path)
-    bridge.receive('ready', ready)
-    assert bridge.backend.calls[1:] == ([asked] if asked else [])
+    for welcome, name, asked in ((True, False, [('welcome',)]), (False, True, [('gate_name',)]), (False, False, [])):
+        bridge = Bridge(None, backend_factory=qt.PassiveBackend, home_path=tmp_path)
+        bridge.receive('ready', {'welcome': welcome, 'askName': name})
+        assert bridge.backend.calls[1:] == asked
 
 
 def test_connect_browser_says_so_while_the_extension_is_missing_then_names_the_browser(extension):

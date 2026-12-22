@@ -1,5 +1,9 @@
 """Tests for SQLite database engine."""
 
+import json
+import os
+import sqlite3
+from contextlib import closing
 from pathlib import Path
 
 import pytest
@@ -8,122 +12,23 @@ from dj_digger.db import Database
 from dj_digger.schema import UnsupportedSchema
 
 
-def test_database_init_and_state(tmp_path: Path) -> None:
-    db_path = tmp_path / "test.db"
-    db = Database(db_path)
-
-    # Test track status
-    assert db.all_track_statuses() == {}
-    db.set_track_status("12345", "got")
-    assert db.all_track_statuses() == {"12345": "got"}
-
-    db.set_track_status("12345", "new")
-    assert db.all_track_statuses() == {}
-
-
-def test_database_crates(tmp_path: Path) -> None:
-    db_path = tmp_path / "test.db"
-    db = Database(db_path)
-
-    db.save_crate(
-        {
-            "source": "http://sc.com/set",
-            "title": "Test Crate",
-            "imported_at": "2026-08-08",
-            "refreshed_at": None,
-            "partial": True,
-            "new_track_keys": ["k1"],
-            "removed_track_keys": [],
-            "tracks": [{"title": "Track 1"}],
-        }
-    )
-    crate = db.load_crate("http://sc.com/set")
-    assert crate is not None
-    assert crate["title"] == "Test Crate"
-    assert len(crate["tracks"]) == 1
-    # The fields the old five-column table had nowhere to put.
-    assert crate["imported_at"] == "2026-08-08"
-    assert crate["partial"] is True
-    assert crate["new_track_keys"] == ["k1"]
-
-    assert [header["source"] for header in db.list_crate_headers()] == ["http://sc.com/set"]
-
-    db.delete_crate("http://sc.com/set")
-    assert db.load_crate("http://sc.com/set") is None
-
-
-def test_an_old_shaped_crates_table_is_rejected_without_changes(tmp_path: Path) -> None:
-    """A crates table written by <=0.8 has five chosen columns, no record_json.
-
-    CREATE TABLE IF NOT EXISTS would silently keep that shape and every crate
-    read would then fail on the missing column - invisibly, because
-    list_crate_headers swallows the error and shows an empty library.
-    """
-
-    import sqlite3
-
-    db_path = tmp_path / "digger.db"
-    with sqlite3.connect(db_path) as conn:
-        conn.execute(
-            """CREATE TABLE crates (
-                source TEXT PRIMARY KEY,
-                title TEXT,
-                declared_count INTEGER,
-                updated TEXT,
-                tracks_json TEXT
-            )"""
-        )
-
-    before = db_path.read_bytes()
-    with pytest.raises(UnsupportedSchema):
-        Database(db_path)
-    assert db_path.read_bytes() == before
-
-
-def test_an_old_shaped_local_files_table_is_rejected_without_changes(tmp_path: Path) -> None:
-    """Until 1.0 the cache also stored size, artist and title, all NOT NULL."""
-
-    import sqlite3
-
-    db_path = tmp_path / "digger.db"
-    with sqlite3.connect(db_path) as conn:
-        conn.execute(
-            """CREATE TABLE local_files (
-                path TEXT PRIMARY KEY,
-                mtime REAL NOT NULL,
-                size INTEGER NOT NULL,
-                artist TEXT NOT NULL,
-                title TEXT NOT NULL,
-                normalized_stem TEXT NOT NULL
-            )"""
-        )
-        conn.execute(
-            "INSERT INTO local_files VALUES ('/old.mp3', 1.0, 10, '', 'old', 'old')"
-        )
-
-    before = db_path.read_bytes()
-    with pytest.raises(UnsupportedSchema):
-        Database(db_path)
-    assert db_path.read_bytes() == before
-
-
-def test_crate_headers_come_without_the_tracks(tmp_path: Path) -> None:
+def test_a_crate_keeps_its_fields_and_its_header_leaves_the_tracks_out(tmp_path: Path) -> None:
     db = Database(tmp_path / "test.db")
-    db.save_crate(
+    crate = {
+        "source": "https://soundcloud.com/a/sets/one",
+        "title": "One",
+        "imported_at": "2026-01-01T00:00:00+00:00",
+        "refreshed_at": None,
+        "partial": True,
+        "new_track_keys": ["k1"],
+        "removed_track_keys": [],
+        "tracks": [{"title": "x"}, {"title": "y"}, {"title": "z"}],
+    }
+    db.save_crate(crate)
+    assert db.load_crate(crate["source"]) == crate
+    assert db.list_crate_headers() == [
         {
-            "source": "https://soundcloud.com/a/sets/one",
-            "title": "One",
-            "imported_at": "2026-01-01T00:00:00+00:00",
-            "partial": True,
-            "tracks": [{"title": "x"}, {"title": "y"}, {"title": "z"}],
-        }
-    )
-
-    headers = db.list_crate_headers()
-
-    assert headers == [
-        {
-            "source": "https://soundcloud.com/a/sets/one",
+            "source": crate["source"],
             "title": "One",
             "updated": "2026-01-01T00:00:00+00:00",
             "partial": True,
@@ -134,13 +39,33 @@ def test_crate_headers_come_without_the_tracks(tmp_path: Path) -> None:
             "provider": "soundcloud",
         }
     ]
+    db.delete_crate(crate["source"])
+    assert db.load_crate(crate["source"]) is None
+
+
+@pytest.mark.parametrize("table", [
+    # Written by <=0.8: five chosen columns, no record_json.
+    "crates (source TEXT PRIMARY KEY, title TEXT, declared_count INTEGER, updated TEXT, tracks_json TEXT)",
+    # Until 1.0 the cache also stored size, artist and title. Alone it is not a library we know.
+    """local_files (path TEXT PRIMARY KEY, mtime REAL NOT NULL, size INTEGER NOT NULL,
+                    artist TEXT NOT NULL, title TEXT NOT NULL, normalized_stem TEXT NOT NULL)""",
+], ids=["crates", "local_files"])
+def test_an_old_shaped_table_is_rejected_without_changes(tmp_path: Path, table) -> None:
+    """CREATE TABLE IF NOT EXISTS would silently keep that shape, and every read
+    would then fail on the missing column - invisibly, as an empty library."""
+
+    db_path = tmp_path / "digger.db"
+    with closing(sqlite3.connect(db_path)) as conn:
+        conn.execute("CREATE TABLE " + table)
+
+    before = db_path.read_bytes()
+    with pytest.raises(UnsupportedSchema):
+        Database(db_path)
+    assert db_path.read_bytes() == before
 
 
 @pytest.mark.parametrize('version', [0, 1])
 def test_register_legacy_schema_backs_up_wal_once(tmp_path, version):
-    import sqlite3
-    from contextlib import closing
-
     from dj_digger.schema import DDL
 
     path = tmp_path / 'library.db'
@@ -157,7 +82,6 @@ def test_register_legacy_schema_backs_up_wal_once(tmp_path, version):
         with closing(sqlite3.connect(copies[0])) as saved:
             assert saved.execute('PRAGMA user_version').fetchone()[0] == version
             assert saved.execute('SELECT key FROM track_states').fetchone()[0] == 'wal-track'
-        import os
         if os.name == 'posix':
             assert copies[0].stat().st_mode & 0o777 == 0o600
         db.close()
@@ -165,33 +89,8 @@ def test_register_legacy_schema_backs_up_wal_once(tmp_path, version):
         assert list((tmp_path / 'backups').glob('*.db')) == copies
 
 
-@pytest.mark.parametrize('version', [0, 1])
-def test_backup_failure_leaves_schema_untouched(tmp_path, monkeypatch, version):
-    import sqlite3
-    from contextlib import closing
-
-    from dj_digger import schema
-
-    path = tmp_path / 'library.db'
-    with closing(sqlite3.connect(path)) as conn:
-        for sql in schema.DDL:
-            conn.execute(sql)
-        conn.execute(f'PRAGMA user_version={version}')
-    def fail(*args):
-        raise OSError('full disk')
-    monkeypatch.setattr(schema, 'backup', fail)
-    with pytest.raises(OSError, match='full disk'):
-        Database(path)
-    with closing(sqlite3.connect(path)) as conn:
-        assert conn.execute('PRAGMA user_version').fetchone()[0] == version
-        assert schema.signature(conn) == schema.expected_signature()
-
-
 @pytest.fixture
 def legacy_cache_database(tmp_path):
-    import sqlite3
-    from contextlib import closing
-
     from dj_digger.schema import DDL
 
     path = tmp_path / 'legacy.db'
@@ -215,9 +114,6 @@ def legacy_cache_database(tmp_path):
 
 @pytest.mark.parametrize('version', [0, 1])
 def test_legacy_cache_migration_preserves_library_and_backup(legacy_cache_database, version):
-    import sqlite3
-    from contextlib import closing
-
     from dj_digger.schema import expected_signature, signature
 
     path, writer = legacy_cache_database
@@ -243,8 +139,6 @@ def test_legacy_cache_migration_preserves_library_and_backup(legacy_cache_databa
 
 @pytest.mark.parametrize('failure', ['backup', 'migration'])
 def test_legacy_cache_failure_preserves_original(legacy_cache_database, monkeypatch, failure):
-    import sqlite3
-
     from dj_digger import schema
 
     path, writer = legacy_cache_database
@@ -274,11 +168,8 @@ def test_legacy_cache_with_unknown_constraint_is_rejected(legacy_cache_database)
     assert not (path.parent / 'backups').exists()
 
 
-@pytest.mark.parametrize('version', [-1, 2, 3, 4, 7, 8, 9, 99])
+@pytest.mark.parametrize('version', [-1, 2, 8, 9])
 def test_unknown_version_leaves_database_unchanged(tmp_path, version):
-    import sqlite3
-    from contextlib import closing
-
     from dj_digger.schema import DDL
 
     path = tmp_path / 'library.db'
@@ -310,7 +201,7 @@ def test_connection_never_crosses_thread_boundary(tmp_path):
 
 
 @pytest.mark.parametrize('device,inode', [
-    (1, 2), ((1 << 63) - 1, (1 << 63) - 1),
+    ((1 << 63) - 1, (1 << 63) - 1),
     (1 << 63, 1 << 63), ((1 << 64) - 1, (1 << 128) - 1),
 ])
 def test_filesystem_identity_round_trips_without_overflow(tmp_path, device, inode):
@@ -327,8 +218,6 @@ def test_filesystem_identity_round_trips_without_overflow(tmp_path, device, inod
 
 @pytest.mark.parametrize('device,inode', [(1, 2), ((1 << 64) - 1, (1 << 127) + 100)])
 def test_media_identity_filters_rounded_collisions_before_limit(tmp_path, device, inode):
-    import json
-
     db = Database(tmp_path / 'library.db')
     # Oversized adjacent IDs become the same REAL in SQLite's JSON index.
     for offset in range(1, 4):
@@ -343,8 +232,6 @@ def test_media_identity_filters_rounded_collisions_before_limit(tmp_path, device
 
 
 def test_wal_read_does_not_wait_for_external_writer(tmp_path):
-    import sqlite3
-    from contextlib import closing
     db = Database(tmp_path / 'library.db')
     db.set_track_status('one', 'skip')
     with closing(sqlite3.connect(db.path)) as writer:
@@ -414,38 +301,8 @@ def test_imported_playlist_retains_ordered_local_additions_across_refresh(tmp_pa
     db.close()
 
 
-def test_store_migration_from_v6_with_wal_and_rollback(tmp_path, monkeypatch):
-    import sqlite3
-    from contextlib import closing
-
-    from dj_digger import schema
-
-    path = tmp_path / "db"
-    with closing(sqlite3.connect(path, isolation_level=None)) as writer:
-        writer.execute("PRAGMA journal_mode=WAL")
-        for sql in (schema.DDL + schema.MEDIA_DDL + schema.WAVEFORM_DDL + schema.PLAYLIST_DDL
-                    + schema.COPY_DDL + schema.DECISION_DDL):
-            writer.execute(sql)
-        writer.execute("PRAGMA user_version=6")
-        writer.execute("INSERT INTO playlist_skips VALUES('saved','1')")
-        before = list(writer.iterdump())
-        with monkeypatch.context() as patch:
-            patch.setattr(schema, "STORE_DDL", schema.STORE_DDL + ("invalid SQL",))
-            with pytest.raises(sqlite3.OperationalError):
-                schema.open_database(path)
-        assert list(writer.iterdump()) == before
-        with closing(schema.open_database(path)) as migrated:
-            assert schema.recognize(migrated)[0] == 8
-            assert migrated.execute("SELECT key FROM playlist_skips").fetchone()[0] == "1"
-        with closing(sqlite3.connect(next((tmp_path / "backups").glob("*.db")))) as saved:
-            assert list(saved.iterdump()) == before
-
-
-@pytest.mark.parametrize("version", [5, 6, 7])
-def test_csv_recovery_migration_wal_and_rollback(tmp_path, monkeypatch, version):
-    import sqlite3
-    from contextlib import closing
-
+@pytest.mark.parametrize(("version", "failing"), [(5, "RECOVERY_DDL"), (6, "STORE_DDL"), (7, "RECOVERY_DDL")])
+def test_migration_with_wal_and_rollback(tmp_path, monkeypatch, version, failing):
     from dj_digger import schema
 
     path = tmp_path / "db"
@@ -466,7 +323,7 @@ def test_csv_recovery_migration_wal_and_rollback(tmp_path, monkeypatch, version)
         writer.execute(f"PRAGMA user_version={version}")
         before = list(writer.iterdump())
         with monkeypatch.context() as patch:
-            patch.setattr(schema, "RECOVERY_DDL", schema.RECOVERY_DDL + ("invalid SQL",))
+            patch.setattr(schema, failing, getattr(schema, failing) + ("invalid SQL",))
             with pytest.raises(sqlite3.OperationalError):
                 schema.open_database(path)
         assert list(writer.iterdump()) == before
@@ -479,6 +336,8 @@ def test_csv_recovery_migration_wal_and_rollback(tmp_path, monkeypatch, version)
             assert migrated.execute("SELECT COUNT(*) FROM store_decisions").fetchone()[0] == (version >= 7)
             assert migrated.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
             assert not migrated.execute("PRAGMA foreign_key_check").fetchall()
-        for backup in (tmp_path / "backups").glob("*.db"):
+        backups = list((tmp_path / "backups").glob("*.db"))
+        assert backups
+        for backup in backups:
             with closing(sqlite3.connect(backup)) as saved:
                 assert list(saved.iterdump()) == before

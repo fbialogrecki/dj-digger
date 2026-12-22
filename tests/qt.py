@@ -2,6 +2,7 @@
 import asyncio
 import gc
 import os
+import tempfile
 import time
 from contextlib import contextmanager
 from pathlib import Path
@@ -17,6 +18,10 @@ from PySide6.QtQml import QQmlApplicationEngine, QQmlEngine, QQmlExpression
 from PySide6.QtTest import QSignalSpy, QTest
 
 from dj_digger.gui.bridge import Bridge
+
+# Main.qml takes seconds to compile, and every test has a cache directory of its own: compile it once per run instead.
+_qml_cache = tempfile.TemporaryDirectory(prefix='djd-qml-', ignore_cleanup_errors=True)
+os.environ.setdefault('QML_DISK_CACHE_PATH', _qml_cache.name)
 
 
 class PassiveBackend:
@@ -88,8 +93,23 @@ def find(item, name):
     return next((found for child in item.childItems() if (found := find(child, name))), None)
 
 
+def center(item):
+    return item.mapToScene(QPointF(item.width() / 2, item.height() / 2)).toPoint()
+
+
 def click(window, item):
-    QTest.mouseClick(window, Qt.LeftButton, pos=item.mapToScene(QPointF(item.width() / 2, item.height() / 2)).toPoint())
+    QTest.mouseClick(window, Qt.LeftButton, pos=center(item))
+
+
+def luminance(color):
+    """The WCAG relative luminance of a QColor."""
+    r, g, b = (c / 12.92 if c <= .04045 else ((c + .055) / 1.055) ** 2.4 for c in (color.redF(), color.greenF(), color.blueF()))
+    return .2126 * r + .7152 * g + .0722 * b
+
+
+def contrast(a, b):
+    light, dark = sorted((luminance(a), luminance(b)), reverse=True)
+    return (light + .05) / (dark + .05)
 
 
 def untranslated(app):
@@ -117,6 +137,10 @@ class Window:
 
     def item(self, name, root=None):
         return find(root or self.window.contentItem(), name)
+
+    def click(self, item, button=Qt.LeftButton, modifier=Qt.NoModifier):
+        QTest.mouseClick(self.window, button, modifier, center(item))
+        self.settle()
 
     def key(self, code, modifier=Qt.NoModifier, times=1):
         for _ in range(times):
@@ -189,3 +213,15 @@ def file_drop_events(point, mime):
     except TypeError:
         drag = [QDragEnterEvent(point, *actions), QDragMoveEvent(point, *actions)]
     return [*drag, QDropEvent(QPointF(point), *actions)]
+
+
+@contextmanager
+def desk(tmp_path, width=1400, **options):
+    """A started window over a passive backend, as a ``Window``; no QML warning may appear while it lives."""
+    with main_window(tmp_path, **options) as (window, bridge, warnings):
+        window.setWidth(width)
+        bridge.receive('ready', {})
+        ui = Window(window, bridge)
+        ui.settle()
+        yield ui
+        assert not warnings, warnings

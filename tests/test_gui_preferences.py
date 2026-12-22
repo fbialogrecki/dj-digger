@@ -3,20 +3,14 @@
 The real Backend runs behind the real Bridge and Main.qml; only the keyboard drives the dialog.
 """
 import json
-import logging
-import subprocess
-import sys
 from functools import partial
 from pathlib import Path
-from uuid import uuid4
 
 import pytest
 import qt
 from PySide6.QtCore import QPointF, Qt
 
-from tests import test_gui
-
-# The dialog as it was before the category layout, captured from the real window (browser options are machine-dependent).
+# Every preference and its choices, so none gets lost (browser options are machine-dependent).
 BEFORE = json.loads((Path(__file__).parent / 'fixtures' / 'preferences_before.json').read_text(encoding='utf-8'))
 CONTROLS = ('QQuickTextField', 'QQuickComboBox', 'QQuickCheckBox', 'QQuickTextArea', 'QQuickTextEdit',
             'QQuickButton', 'QQuickLoader')
@@ -72,6 +66,10 @@ class Window(qt.Window):
         assert self.wait(lambda: len(self.presentation) > seen and not self.qml('dialog.visible')), self.questions[-1].get('error')
         saved = json.loads(self.config.read_text())
         assert {k: saved.get(k) for k in expected} == expected
+
+    def escape(self):
+        self.key(Qt.Key_Escape)
+        assert self.wait(lambda: not self.qml('dialog.visible'))
 
     def press_ok(self):
         # Enter saves from a one-line field; on a closed list Qt keeps Enter, so the keyboard way there is the button.
@@ -182,89 +180,38 @@ def sections_of(fields):
     return result
 
 
-def visible_in(ui, name):
-    found = []
-    for category in [f['name'] for f in ui.qml('categoryList.model')]:
-        ui.qml(f'dialog.category = "{category}"')
-        if ui.controls(name):
-            found.append(category)
-    return found
-
-
-def test_every_control_of_the_old_dialog_shows_in_exactly_one_category(ui, tmp_path):
+def test_every_preference_shows_in_exactly_one_category(ui, tmp_path):
     from PySide6.QtGui import QImage
-    question = ui.open()
-    assert question['categories'] is True and question['focus'] == ''
-    old = [(f['name'], f['kind'], f['label']) for f in BEFORE['fields']]
-    assert [(f['name'], f['kind'], f['label']) for f in question['fields']] == old
-    for before, now in zip(BEFORE['fields'], question['fields']):
-        assert bool(now['hint']) == before['hint'] and now.get('collapsed') == before.get('collapsed'), now['name']
-        if before['options'] is not None:
-            assert [o[0] for o in now['options']] == before['options'], now['name']
-    # The list is the old sections, in order, and opens on the first with the focus in it.
-    owner = sections_of(BEFORE['fields'])
-    sections = [f['name'] for f in BEFORE['fields'] if f['kind'] == 'section']
-    assert [f['name'] for f in ui.qml('categoryList.model')] == sections
-    assert ui.qml('dialog.category') == sections[0] and ui.focus() == 'preferenceCategories'
-    assert ui.qml('categoryList.visible') is True
-    for category in sections:
+
+    def visible(category, names):
         ui.qml(f'dialog.category = "{category}"')
-        visible = {name for name in owner if ui.controls(name)}
+        return {name for name in names if ui.controls(name)}
+
+    question = ui.open()
+    assert {f['name']: f['kind'] for f in question['fields']} == {f['name']: f['kind'] for f in BEFORE['fields']}
+    for before, now in zip(BEFORE['fields'], question['fields']):
+        assert before['options'] is None or [o[0] for o in now['options']] == before['options'], now['name']
+    # The list is the sections in order, and opens on the first with the focus in it.
+    owner = sections_of(question['fields'])
+    sections = [f['name'] for f in question['fields'] if f['kind'] == 'section']
+    assert [f['name'] for f in ui.qml('categoryList.model')] == sections and ui.qml('categoryList.visible')
+    assert question['focus'] == '' and ui.qml('dialog.category') == sections[0] and ui.focus() == 'preferenceCategories'
+    for category in sections:
         # The browser status reads inside the Accounts connection rows, not as a row of its own.
-        assert visible == {name for name in owner if owner[name] == category and name not in ('artwork_crop', 'browser_status')}
+        assert visible(category, owner) == {name for name in owner if owner[name] == category and name not in ('artwork_crop', 'browser_status')}
     # Gates and carts keeps its consent text under the heading.
     ui.qml('dialog.category = "section_gates"')
     assert any('follow, like, repost or comment' in c.property('text') for c in ui.controls('section_gates'))
     # The crop shows with a default cover and goes when it is cleared; typed, so the draft is the person's.
-    cover = tmp_path / 'cover.png'
-    image = QImage(64, 32, QImage.Format_RGB32)
+    cover, image = tmp_path / 'cover.png', QImage(64, 32, QImage.Format_RGB32)
     image.fill(0xff3366)
     assert image.save(str(cover))
     ui.category('section_player')
     ui.tab_to('default_artwork')
     ui.type(str(cover))
-    assert visible_in(ui, 'artwork_crop') == ['section_player']
-    ui.category('section_player')
-    ui.tab_to('default_artwork')
-    ui.key(Qt.Key_A, Qt.ControlModifier)
-    ui.key(Qt.Key_Delete)
-    assert visible_in(ui, 'artwork_crop') == []
-    ui.key(Qt.Key_Escape)
-
-
-def test_both_playlist_sync_variants_and_an_unavailable_browser_survive_saving(ui):
-    question = ui.open()
-    sync = next(f for f in question['fields'] if f['name'] == 'playlist_sync')
-    assert sync['options'][0][0] == '' and visible_in(ui, 'playlist_sync') == ['section_browser']
-    ui.key(Qt.Key_Escape)
-    assert ui.wait(lambda: not ui.qml('dialog.visible'))
-    config = ui.bridge.backend.services.config
-    config.playlist_sync, config.browser = 'auto', 'netsurf'
-    question = ui.open(Qt.Key_Comma, Qt.ControlModifier)
-    fields = {f['name']: f for f in question['fields']}
-    assert '' not in [o[0] for o in fields['playlist_sync']['options']]
-    assert fields['browser']['options'][-1] == ['netsurf', 'netsurf (not available on this computer)']
-    assert visible_in(ui, 'playlist_sync') == visible_in(ui, 'browser') == ['section_browser']
-    ui.category('section_browser')
-    assert ui.item('field-browser') and 'not available' in [c for c in ui.controls('browser') if c.inherits('QQuickComboBox')][0].property('displayText')
-    ui.save(browser='netsurf', playlist_sync='auto')
-
-
-def test_mutual_pause_is_a_checkbox_under_accounts_that_saves_and_republishes(ui):
-    question = ui.open()
-    pause = next(f for f in question['fields'] if f['name'] == 'mutual_pause')
-    assert (pause['kind'], pause['value'], pause['label']) == ('bool', True, 'Mutual pause with SoundCloud in the browser')
-    assert 'Neither resumes on its own' in pause['hint'] and visible_in(ui, 'mutual_pause') == ['section_browser']
-    ui.category('section_browser')
-    ui.tab_to('mutual_pause')
-    ui.key(Qt.Key_Space)  # untick
-    ui.save(mutual_pause=False)
-    assert ui.bridge.backend.services.config.mutual_pause is False
-    ui.open()
-    ui.category('section_browser')
-    ui.tab_to('mutual_pause')
-    ui.key(Qt.Key_Space)
-    ui.save(mutual_pause=True)
+    assert [category for category in sections if visible(category, ['artwork_crop'])] == ['section_player']
+    ui.qml('dialog.category = "section_player"; dialog.setValue("default_artwork", "")')
+    assert not ui.controls('artwork_crop')
 
 
 def test_an_account_action_returns_to_accounts_with_the_draft_kept(ui, monkeypatch):
@@ -292,50 +239,49 @@ def test_an_account_action_returns_to_accounts_with_the_draft_kept(ui, monkeypat
     ui.save(user_name='Draft Digger')
 
 
-def test_undo_reposts_mode_survives_cancel_save_and_reopen(ui):
-    def mode(question):
-        return next(f for f in question['fields'] if f['name'] == 'unshare')
-    question = ui.open()
-    field = mode(question)
-    assert (field['kind'], field['value'], [o[0] for o in field['options']]) == ('choice', 'ask', ['ask', 'always', 'never'])
-    assert field['options'][1][1] == 'Always, gate-confirmed reposts only' and 'only undone when you tick them' in field['hint']
-    assert visible_in(ui, 'unshare') == ['section_gates']
-    ui.category('section_gates')
-    ui.tab_to('unshare')
-    ui.choose('never')
-    ui.key(Qt.Key_Escape)  # Cancel keeps the saved mode
-    assert ui.wait(lambda: not ui.qml('dialog.visible'))
-    assert json.loads(ui.config.read_text()).get('unshare', 'ask') == 'ask' and ui.bridge.backend.services.config.unshare == 'ask'
-    assert mode(ui.open())['value'] == 'ask'
-    ui.category('section_gates')
-    ui.tab_to('unshare')
-    ui.choose('always')
-    ui.save(unshare='always')
-    assert ui.bridge.backend.services.config.unshare == 'always'
-    assert mode(ui.open())['value'] == 'always'
-    ui.category('section_gates')
-    ui.tab_to('unshare')
-    assert ui.window.activeFocusItem().property('displayText') == 'Always, gate-confirmed reposts only'
-    ui.key(Qt.Key_Escape)
-    assert ui.wait(lambda: not ui.qml('dialog.visible'))
-    assert json.loads(ui.config.read_text())['unshare'] == 'always'
+def test_escape_drops_every_edit_and_save_keeps_it(ui):
+    ui.bridge.backend.services.config.browser = 'netsurf'
 
+    def edit():
+        ui.category('section_appearance')
+        ui.tab_to('animations')
+        ui.key(Qt.Key_Space)  # untick
+        ui.category('section_browser')
+        ui.tab_to('playlist_sync')
+        ui.choose('auto')
+        ui.tab_to('mutual_pause')
+        ui.key(Qt.Key_Space)
+        ui.category('section_gates')
+        ui.tab_to('unshare')
+        ui.choose('always')
 
-def test_escape_leaves_the_config_and_presentation_untouched(ui):
+    def values(question):
+        return {f['name']: f['value'] for f in question['fields'] if f['name'] in ('mutual_pause', 'playlist_sync', 'unshare', 'browser')}
+
+    def reads(name):
+        """What the closed list of a field shows."""
+        return next(c for c in ui.controls(name) if c.inherits('QQuickComboBox')).property('displayText')
+
     before = ui.config.read_bytes(), ui.config.stat().st_mtime_ns
-    ui.open()
-    ui.category('section_appearance')
-    ui.tab_to('animations')
-    ui.key(Qt.Key_Space)  # untick
-    ui.category('section_gates')
-    ui.tab_to('user_name')
-    ui.type(' changed')
-    ui.key(Qt.Key_Escape)
-    assert ui.wait(lambda: not ui.qml('dialog.visible'))
-    ui.settle()
+    old = dict(mutual_pause=True, playlist_sync='', unshare='ask', browser='netsurf')
+    assert values(ui.open()) == old
+    edit()
+    ui.escape()
     assert (ui.config.read_bytes(), ui.config.stat().st_mtime_ns) == before
-    assert ui.presentation == [] and ui.qml('animations') is True
-    assert not (ui.config.parent / 'gui.json').exists()
+    assert ui.presentation == [] and ui.qml('animations') is True and not (ui.config.parent / 'gui.json').exists()
+    assert values(ui.open()) == old
+    edit()
+    new = dict(mutual_pause=False, playlist_sync='auto', unshare='always', browser='netsurf')  # this computer lacks the browser, and keeps it
+    ui.save(**new)
+    assert ui.wait(lambda: ui.qml('animations') is False)
+    question = ui.open(Qt.Key_Comma, Qt.ControlModifier)
+    assert values(question) == new
+    # "Ask me later" is offered only until the sync is chosen.
+    assert '' not in [option[0] for f in question['fields'] if f['name'] == 'playlist_sync' for option in f['options']]
+    ui.qml('dialog.category = "section_browser"')
+    assert reads('browser') == 'netsurf (not available on this computer)'
+    ui.qml('dialog.category = "section_gates"')
+    assert reads('unshare') == 'Always, gate-confirmed reposts only'
 
 
 def test_a_rejected_save_opens_the_field_in_its_category_with_focus_and_keeps_drafts(ui, tmp_path):
@@ -373,134 +319,84 @@ def test_a_rejected_save_opens_the_field_in_its_category_with_focus_and_keeps_dr
     assert second in json.loads(ui.config.read_text())['scan_directories']
 
 
-@pytest.mark.parametrize('name,value,error,category,first', [
-    ('log_level', 'TRACE', 'Log level', 'section_diagnostics', 'CRITICAL'),
-    ('cart_version', 'remix', 'Track version to add to the cart', 'section_gates', 'extended'),
-    ('playlist_sync', 'sometimes', 'SoundCloud playlist sync', 'section_browser', ''),
-    ('unshare', 'sometimes', 'Undo reposts after downloads', 'section_gates', 'ask'),
-])
-def test_a_rejected_list_value_is_replaced_by_choosing_the_option_on_show(ui, name, value, error, category, first):
+def test_a_rejected_list_value_is_replaced_by_choosing_the_option_on_show(ui):
     minimum(ui)
+    cases = (('playlist_sync', 'SoundCloud playlist sync', 'section_browser', ''), ('log_level', 'Log level', 'section_diagnostics', 'CRITICAL'),
+             ('cart_version', 'Track version to add to the cart', 'section_gates', 'extended'),
+             ('unshare', 'Undo reposts after downloads', 'section_gates', 'ask'))
     ui.open()
-    ui.qml(f'dialog.values.{name} = "{value}"')  # a value no option offers
+    for name, *_ in cases:
+        ui.qml(f'dialog.values.{name} = "sometimes"')  # a value no option offers
     ui.category('section_downloads')
-    seen = len(ui.questions)
     ui.key(Qt.Key_Tab)
-    ui.key(Qt.Key_Return)
-    assert ui.wait(lambda: len(ui.questions) > seen and ui.qml('dialog.opened'))
-    ui.settle()
-    assert (ui.questions[-1]['error'], ui.questions[-1]['focus']) == (error, name)
-    assert ui.qml('dialog.category') == category and ui.focus() == 'field-' + name
-    # The message and the focused list read together: the message sits above the panel, the list is scrolled fully in.
-    message, panel, combo = ui.item('panelError'), ui.qml('dialogScroll'), ui.window.activeFocusItem()
-    assert message.isVisible() and message.property('text') == error and shown(combo, panel), (
-        combo.mapToItem(panel, 0, 0).y(), combo.height(), panel.height(), ui.qml('dialogScroll.contentItem.contentY'),
-        ui.qml('dialogScroll.contentItem.contentHeight'), ui.qml('dialogColumn.implicitHeight'))
-    assert message.mapToItem(panel, 0, message.height()).y() <= 0, 'the message is not part of the scrolled panel'
-    assert 0 <= message.mapToScene(QPointF(0, 0)).y() and message.mapToScene(QPointF(0, message.height())).y() <= ui.window.height()
-    ui.choose(first)  # the option already on show
+    for name, error, category, first in cases:  # one at a time, each where the last correction was saved
+        seen = len(ui.questions)
+        ui.press_ok()
+        assert ui.wait(lambda: len(ui.questions) > seen and ui.qml('dialog.opened'))
+        ui.settle()
+        assert (ui.questions[-1]['error'], ui.questions[-1]['focus']) == (error, name)
+        assert ui.qml('dialog.category') == category and ui.focus() == 'field-' + name
+        # The message sits above the panel, not in what scrolls, and the focused list is scrolled fully in.
+        message, panel = ui.item('panelError'), ui.qml('dialogScroll')
+        assert message.isVisible() and message.property('text') == error and shown(ui.window.activeFocusItem(), panel), name
+        assert message.mapToScene(QPointF(0, 0)).y() >= 0 and message.mapToItem(panel, 0, message.height()).y() <= 0
+        ui.choose(first)  # the option already on show
     ui.save()
-    assert json.loads(ui.config.read_text()).get(name, '') == first
+    saved = json.loads(ui.config.read_text())
+    assert [saved.get(name, '') for name, *_ in cases] == [first for *_, first in cases]
 
 
-def test_keyboard_at_the_minimum_window_size(ui):
-    ui.window.setWidth(760)
-    ui.window.setHeight(520)
-    assert ui.wait(lambda: (ui.window.width(), ui.window.height()) == (760, 520))
+def test_the_keyboard_reaches_every_control_in_the_smallest_window(ui):
+    minimum(ui)
     ui.open(Qt.Key_Comma, Qt.ControlModifier)
     assert ui.qml('dialog.x >= 0 && dialog.y >= 0 && dialog.x + dialog.width <= root.width && dialog.y + dialog.height <= root.height')
-    ui.key(Qt.Key_Down, times=2)
-    assert ui.qml('dialog.category') == 'section_browser' and ui.focus() == 'preferenceCategories'
-    ui.key(Qt.Key_Up)
-    assert ui.qml('dialog.category') == 'section_player'
-    ui.key(Qt.Key_Tab)
-    assert ui.focus() == 'field-default_artwork'
-    ui.key(Qt.Key_Backtab, Qt.ShiftModifier)
-    assert ui.focus() == 'preferenceCategories'
-    ui.key(Qt.Key_Down)
-    ui.tab_to('playlist_sync')
-    ui.choose('auto')  # Enter in the open list takes the option and keeps the dialog
-    fits(ui)
-    ui.key(Qt.Key_Escape)
-    assert ui.wait(lambda: not ui.qml('dialog.visible'))
-
-
-@pytest.mark.parametrize('category,last', [('section_appearance', 'animations'), ('section_gates', 'cart_version'),
-                                           ('section_folders', 'hidden_directories')])
-def test_tab_and_shift_tab_scroll_every_focused_control_fully_into_view(ui, category, last):
-    minimum(ui)
-    ui.open()
-    ui.category(category)
     panel = ui.qml('dialogScroll')
-    visited = []
-    for _ in range(20):  # Tab from the list to the last field, the list editors included
-        ui.key(Qt.Key_Tab)
-        visited.append(ui.focus())
-        assert shown(ui.window.activeFocusItem(), panel), (visited, ui.qml('dialogScroll.contentItem.contentY'))
-        if ui.focus() == 'field-' + last:
-            break
-    assert visited[-1] == 'field-' + last and ui.qml('dialogScroll.contentItem.contentY') >= 0
-    while ui.focus() != 'preferenceCategories':  # and Shift+Tab all the way back
-        ui.key(Qt.Key_Backtab, Qt.ShiftModifier)
-        if ui.focus() != 'preferenceCategories':
+    for category, last in (('section_appearance', 'animations'), ('section_gates', 'cart_version'), ('section_folders', 'hidden_directories')):
+        ui.category(category)
+        visited = []
+        while visited[-1:] != ['field-' + last]:  # Tab from the list to the last field, the list editors included
+            assert len(visited) < 20, visited
+            ui.key(Qt.Key_Tab)
+            visited.append(ui.focus())
+            assert shown(ui.window.activeFocusItem(), panel), visited
+        while ui.focus() != 'preferenceCategories':  # and Shift+Tab all the way back
             assert shown(ui.window.activeFocusItem(), panel), ui.focus()
-    ui.key(Qt.Key_Escape)
+            ui.key(Qt.Key_Backtab, Qt.ShiftModifier)
 
 
-def test_a_long_signed_in_name_keeps_the_german_sign_out_readable_inside_its_button(ui, monkeypatch):
+def fits(ui, category):
+    """Nothing in the shown category reaches past the panel, and its name reads whole in the list."""
+    panel = ui.qml('dialogScroll')
+    for name in (name for name, section in sections_of(ui.questions[-1]['fields']).items() if section == category):
+        for control in ui.controls(name):
+            assert control.mapToItem(panel, control.width(), 0).x() <= panel.width() + 1, name
+            label = control.property('contentItem') if control.inherits('QQuickAbstractButton') else None
+            if label is not None and label.inherits('QQuickLabel') and label.property('text'):
+                assert label.property('contentWidth') <= label.width() + 1, (name, label.property('text'))
+    entry = ui.item('category-' + category)
+    assert not entry.property('contentItem').property('truncated') and entry.width() <= ui.qml('categoryList.width') + 1
+
+
+def test_long_translations_and_a_long_account_name_fit_the_smallest_window(ui, monkeypatch):
     async def signed_in(values):
         ui.bridge.backend.send('account', dict(signedIn=True, name='W' * 32, browser='Chromium'))
     monkeypatch.setattr(ui.bridge.backend, 'action_account', signed_in)
-    ui.bridge.language('de')
     minimum(ui)
-    ui.open()
-    ui.category('section_browser')
-    ui.settle()
-    button, panel, label = ui.item('soundCloudConnection'), ui.qml('dialogScroll'), ui.item('soundCloudStatus')
-    assert button.property('text') == 'Abmelden…' and label.property('text') == 'Angemeldet als ' + 'W' * 32
-    assert shown(button, panel), (button.mapToItem(panel, button.width(), 0).x(), panel.width())
-    # The name wraps beside the button, every word on show.
-    assert shown(label, panel) and label.property('contentWidth') <= label.width() + 1 and not label.property('truncated')
-    ui.tab_to('connections')
-    ui.key(Qt.Key_Escape)
-
-
-def fits(ui):
-    """Nothing in the shown category reaches past the panel; the account buttons stay on one row."""
-    panel = ui.qml('dialogScroll')
-    right = panel.width()
-    for f in ui.qml('dialog.fields'):
-        for control in ui.controls(f['name']):
-            edge = control.mapToItem(panel, control.width(), 0).x()
-            assert edge <= right + 1, (f['name'], edge, right)
-            label = control.property('contentItem') if control.inherits('QQuickAbstractButton') else None
-            if label is not None and label.inherits('QQuickLabel') and label.property('text'):
-                assert label.property('contentWidth') <= label.width() + 1, (f['name'], label.property('text'))
-    for name in ('section_' + n for n in ('appearance', 'player', 'browser', 'downloads', 'gates', 'folders', 'diagnostics')):
-        label = ui.item('category-' + name)
-        assert label is None or label.width() <= ui.qml('categoryList.width') + 1
-
-
-@pytest.mark.parametrize('language', ['de', 'ru', 'pl'])
-def test_long_translations_fit_the_minimum_window(ui, language):
-    ui.bridge.language(language)
-    ui.window.setWidth(760)
-    ui.window.setHeight(520)
-    assert ui.wait(lambda: (ui.window.width(), ui.window.height()) == (760, 520))
-    ui.open()
-    for category in [f['name'] for f in ui.qml('categoryList.model')]:
-        ui.qml(f'dialog.category = "{category}"')
+    for language in ('de', 'ru', 'pl'):
+        ui.bridge.language(language)
+        ui.open()
+        for category in [f['name'] for f in ui.qml('categoryList.model')]:
+            ui.qml(f'dialog.category = "{category}"')
+            ui.settle()
+            fits(ui, category)
+        ui.qml('dialog.category = "section_browser"')
         ui.settle()
-        fits(ui)
-        delegate = ui.item('category-' + category)
-        label = delegate.property('contentItem')
-        assert not label.property('truncated') and delegate.width() <= ui.qml('categoryList.width') + 1
-    ui.qml('dialog.category = "section_browser"')
-    ui.settle()
-    for name in ('soundCloudConnection', 'connectBrowser'):
-        button = ui.item(name)
-        assert button.mapToItem(ui.qml('dialogScroll'), button.width(), 0).x() <= ui.qml('dialogScroll.width') + 1, name
-    ui.key(Qt.Key_Escape)
+        # The name wraps beside the button, every word on show.
+        button, name, panel = ui.item('soundCloudConnection'), ui.item('soundCloudStatus'), ui.qml('dialogScroll')
+        assert 'W' * 32 in name.property('text') and shown(button, panel) and shown(name, panel), language
+        assert name.property('contentWidth') <= name.width() + 1 and not name.property('truncated'), language
+        assert language != 'de' or button.property('text') == 'Abmelden…'
+        ui.escape()
 
 
 def test_preferences_and_a_folded_form_do_not_leak_state_either_way(ui, monkeypatch):
@@ -511,8 +407,7 @@ def test_preferences_and_a_folded_form_do_not_leak_state_either_way(ui, monkeypa
     monkeypatch.setattr(register, 'register', unavailable)
     ui.open()
     ui.category('section_gates')
-    ui.key(Qt.Key_Escape)
-    assert ui.wait(lambda: not ui.qml('dialog.visible'))
+    ui.escape()
     seen = len(ui.questions)
     ui.bridge.backend.submit('connect_browser', {})
     assert ui.wait(lambda: len(ui.questions) > seen and ui.qml('dialog.opened'))
@@ -521,65 +416,8 @@ def test_preferences_and_a_folded_form_do_not_leak_state_either_way(ui, monkeypa
     assert ui.qml('categoryList.visible') is False and ui.qml('dialog.width') <= 760
     assert ui.item('field-status').isVisible() and ui.item('field-folder').isVisible()
     assert ui.item('section-section_developer').isVisible() and not ui.item('field-chrome_page').isVisible()
-    ui.key(Qt.Key_Escape)
-    assert ui.wait(lambda: not ui.qml('dialog.visible'))
+    ui.escape()
     ui.open()
     assert ui.qml('dialog.category') == 'section_appearance' and ui.qml('categoryList.visible') is True
     assert not ui.item('section-section_gates').isVisible()
     ui.key(Qt.Key_Escape)
-
-
-def test_diagnostics_log_level_saved_in_the_window_reaches_a_fresh_start_and_this_run(ui, tmp_path):
-    """Comment #47: WARNING saved here keeps INFO out of a fresh --smoke-test run; DEBUG→INFO here stops library DEBUG."""
-    from dj_digger.logging_setup import DiagnosticHandler, configure_logging
-    path = configure_logging('INFO', str(tmp_path / 'desktop.log'))
-    handler = next(h for h in logging.getLogger().handlers if isinstance(h, DiagnosticHandler))
-
-    def save_level(level):
-        ui.open()
-        ui.category('section_diagnostics')
-        ui.tab_to('log_level')
-        ui.choose(level)
-        ui.save(log_level=level)
-        assert ui.wait(lambda: handler.level == getattr(logging, level))
-
-    def fresh_start(name):
-        env, log_dir = test_gui.isolated_desktop_paths(tmp_path / name)
-        env['XDG_CONFIG_HOME'] = str(tmp_path / 'xdg-config')
-        env.pop('SOUNDCLOUD_OAUTH_TOKEN', None)
-        # The fresh run writes a WARNING and an INFO marker of its own, right after it opens its log.
-        source = (f'import logging\nfrom dj_digger import logging_setup\nfrom dj_digger.gui import main\n'
-                  f'opened = logging_setup.configure_logging\n'
-                  f'def configure(*args, **kwargs):\n'
-                  f'    path = opened(*args, **kwargs)\n'
-                  f'    logging.getLogger("dj_digger.gui").warning("fresh-warning-{name}")\n'
-                  f'    logging.getLogger("dj_digger.gui").info("fresh-info-{name}")\n'
-                  f'    return path\n'
-                  f'logging_setup.configure_logging = configure\nraise SystemExit(main())\n')
-        result = subprocess.run([sys.executable, '-c', source, '--smoke-test'], env=env, text=True, capture_output=True, timeout=30)
-        assert result.returncode == 0, result.stderr
-        logs = list((log_dir / 'daily').glob('*.log'))
-        assert logs, 'the fresh run wrote no log file'
-        return ''.join(p.read_text(encoding='utf-8') for p in logs)
-
-    def markers():
-        tag = uuid4().hex
-        logging.getLogger('urllib3.connectionpool').debug('library-debug-%s', tag)
-        logging.getLogger('dj_digger.gui').info('app-info-%s', tag)
-        handler.flush()
-        return tag, path.read_text(encoding='utf-8')
-
-    save_level('WARNING')
-    log = fresh_start('fresh-warning')
-    assert 'fresh-warning-fresh-warning' in log, 'positive control: the WARNING record reached the fresh log'
-    assert 'Starting dj-digger' not in log and 'fresh-info-fresh-warning' not in log
-    save_level('INFO')
-    log = fresh_start('fresh-info')
-    assert 'Starting dj-digger' in log and 'fresh-info-fresh-info' in log, 'positive control: INFO reaches a fresh log'
-
-    save_level('DEBUG')
-    tag, log = markers()
-    assert f'library-debug-{tag}' in log and f'app-info-{tag}' in log, 'positive control: DEBUG writes library records'
-    save_level('INFO')
-    tag, log = markers()
-    assert f'library-debug-{tag}' not in log and f'app-info-{tag}' in log

@@ -4,11 +4,11 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SCRIPT = (ROOT / 'scripts/site_screenshots.py').read_text()
+SCRIPT = (ROOT / 'scripts/site_screenshots.py').read_text(encoding='utf-8')
 
 
 def test_every_qml_id_the_crops_name_is_in_the_window():
-    main = (ROOT / 'dj_digger/gui/qml/Main.qml').read_text()
+    main = (ROOT / 'dj_digger/gui/qml/Main.qml').read_text(encoding='utf-8')
     used = set(re.findall(r"(?:rect|down)\((\w+)", SCRIPT)) | set(re.findall(r"qml\('(\w+)\.", SCRIPT))
     used |= {'sidebar', 'table', 'header', 'foldersScroll', 'player', 'dialog', 'statusBox'}
     used -= {'i', 'root', 'column'}
@@ -17,7 +17,7 @@ def test_every_qml_id_the_crops_name_is_in_the_window():
 
 
 def test_the_panel_stub_answers_every_extension_call_of_the_popup():
-    popup = (ROOT / 'dj_digger/webext/extension/popup.js').read_text()
+    popup = (ROOT / 'dj_digger/webext/extension/popup.js').read_text(encoding='utf-8')
     stub = SCRIPT[SCRIPT.index('STUB = """'):SCRIPT.index('MEASURE = """')]
     calls = set(re.findall(r'\bapi\.(\w+)\.(\w+)', popup))
     assert calls, 'popup.js no longer reaches the extension API through api.*'

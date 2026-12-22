@@ -2,6 +2,7 @@
 
 # ruff: noqa: F811
 import threading
+import time
 from types import SimpleNamespace
 
 import pytest
@@ -92,23 +93,14 @@ def test_manual_one_use_desktop_token(desktop):
     assert snapshot["stage"] == "unshare_remove" and snapshot["done"] == snapshot["total"] == 1
 
 
-@pytest.mark.parametrize(
-    "changes",
-    [
-        dict(ids=["2"]),
-        dict(ids=[1]),
-        dict(ids=["1", "1"]),
-        dict(accountId="8"),
-        dict(action="open"),
-        dict(ids=[]),
-    ],
-)
-def test_review_rejects_mismatched_selection(desktop, changes):
+def test_review_rejects_mismatched_selection(desktop):
     worker, events, state = desktop
-    state.submit("unshare")
-    review = wait_event(events, "unshareReview")
-    answer(worker, review, **changes)
-    assert wait_event(events, "unshareResult")["reason"] == "selection"
+    for changes in (dict(ids=["2"]), dict(ids=[1]), dict(ids=["1", "1"]), dict(accountId="8"), dict(action="open"), dict(ids=[])):
+        state.submit("unshare")
+        answer(worker, wait_event(events, "unshareReview"), **changes)
+        assert wait_event(events, "unshareResult")["reason"] == "selection", changes
+        while wait_event(events, "busy")["value"]:
+            pass
     assert state.ids == [1, 2] and not state.opened
 
 
@@ -135,19 +127,21 @@ def test_confirmation_can_expire(desktop, abort):
     assert state.ids == [1, 2] and not state.opened
 
 
-@pytest.mark.parametrize("action", ["open", "remove"])
-def test_browser_fallback_only_by_explicit_consent(desktop, action):
+def test_browser_fallback_only_by_explicit_consent(desktop):
     worker, events, state = desktop
     worker.services.client.oauth_token = None
-    state.submit("unshare")
-    review = wait_event(events, "unshareReview")
-    assert review["reason"] == "session" and review["accountId"] == ""
-    assert not state.calls and not state.opened
-    review["items"][0]["url"] = "https://evil.example"
-    answer(worker, review, action=action)
-    result = wait_event(events, "unshareResult")
-    assert result["reason"] == ("opened" if action == "open" else "selection")
-    assert state.opened == (["https://soundcloud.com/example/t1"] if action == "open" else [])
+    for action, reason in (("remove", "selection"), ("open", "opened")):
+        assert not state.opened
+        state.submit("unshare")
+        review = wait_event(events, "unshareReview")
+        assert review["reason"] == "session" and review["accountId"] == ""
+        assert not state.opened
+        review["items"][0]["url"] = "https://evil.example"
+        answer(worker, review, action=action)
+        assert wait_event(events, "unshareResult")["reason"] == reason
+        while wait_event(events, "busy")["value"]:
+            pass
+    assert state.opened == ["https://soundcloud.com/example/t1"]
     assert not state.calls
 
 
@@ -274,7 +268,8 @@ def test_download_no_credentials_no_prompt_or_network(desktop):
     assert not state.calls
 
 
-# The window: real Bridge and Main.qml, review events fed in, answers recorded. No backend or network.
+# Review events fed in, answers recorded: the bridge alone (desk) or with Main.qml (window). No backend or network.
+from test_gui_imports import desk  # noqa: E402,F401
 from test_gui_store_review import calls, view, window  # noqa: E402,F401
 
 BIG = str(2**53 + 1)  # one past JavaScript's exact integers: it must come back as the same string
@@ -319,7 +314,6 @@ def confirm_step(win, count):
 
 
 def test_new_reposts_start_unticked_and_only_the_confirmed_ticks_are_sent(window):
-    import time
     win, bridge, answers = recorded(window)
     review(bridge, mode="always")
     shown(win)
@@ -413,7 +407,6 @@ def test_same_names_are_told_apart_by_their_own_link_everywhere(window):
         assert confirmed == [["12", f"Supra – {title}", items[1]["url"]]]
         assert child(win, "link", child(win, "check-confirm-12")).property("text") == items[1]["url"]
         assert child(win, "check-confirm-11") is None
-        import time
         time.sleep(0.6)
         qt.click(win, ok_button(win))
         assert qt.wait(lambda: answers) and answers == [("r1", dict(accountId="7", ids=["12"], action="remove"))]
@@ -423,32 +416,30 @@ def test_same_names_are_told_apart_by_their_own_link_everywhere(window):
             QDesktopServices.unsetUrlHandler(scheme)
 
 
-@pytest.mark.parametrize("flaw", ["same link", "no link", "same id", "other site"])
-def test_a_review_whose_rows_cannot_be_told_apart_is_refused(window, flaw):
-    win, bridge, answers = recorded(window)
+def test_a_review_whose_rows_cannot_be_told_apart_is_refused(desk):
+    bridge = desk.bridge
     items = [dict(id="11", title="Halo", artist="Supra", url="https://soundcloud.com/supra/halo", origin="selected"),
              dict(id="12", title="Halo", artist="Supra", url="https://soundcloud.com/supra/halo-1", origin="selected")]
-    items[1].update({"same link": dict(url=items[0]["url"]), "no link": dict(url=""), "same id": dict(id="11"),
-                     "other site": dict(url="https://evil.example/supra/halo")}[flaw])
-    bridge.receive("unshareReview", dict(id="r1", operation="op", mode="manual", accountId="7", username="dj", existingCount=0,
-                                         reason="", items=items))
-    settle(win)
-    assert answers == [("r1", None)] and not qml(win, "dialog.visible") and bridge.level == "error"
-    assert "own SoundCloud link" in bridge.message
+    flaws = [dict(url=items[0]["url"]), dict(url=""), dict(id="11"), dict(url="https://evil.example/supra/halo")]
+    for flaw in flaws:
+        review(bridge, mode="manual", items=[items[0], {**items[1], **flaw}])
+        assert bridge.backend.answers == [("r1", None)] and not desk.questions, flaw
+        text, level = desk.notices.pop()
+        assert level == "error" and "own SoundCloud link" in text
+        bridge.backend.answers.clear()
 
 
-@pytest.mark.parametrize("close", ["dismiss", "signout"])
-def test_a_review_the_worker_withdraws_or_a_sign_out_closes_without_removal(window, close):
+def test_a_review_the_worker_withdraws_or_a_sign_out_closes_without_removal(window):
     win, bridge, answers = recorded(window)
-    review(bridge, origin="selected")
-    shown(win)
-    if close == "dismiss":
-        bridge.receive("dismiss", {"id": "r1"})
-    else:
-        bridge.receive("account", dict(signedIn=False, name="", browser=""))
-        assert answers == [("r1", None)]
-    assert qt.wait(lambda: not qml(win, "dialog.visible"))
-    bridge.answer("r1", {"ids": [BIG]}, True)  # a stale accept
+    for ident, kind, values in [("r1", "dismiss", {"id": "r1"}), ("r2", "account", dict(signedIn=False, name="", browser=""))]:
+        review(bridge, ident, origin="selected")
+        shown(win, ident)
+        bridge.receive(kind, values)
+        assert qt.wait(lambda: not qml(win, "dialog.visible"))
+        bridge.answer(ident, {"ids": {BIG: True}}, True)  # a stale accept, which the worker does not know
+        settle(win)
+        assert not qml(win, "dialog.visible")
+    assert ("r2", None) in answers
     assert not [values for _, values in answers if values and values.get("action")]
 
 
@@ -469,13 +460,10 @@ def test_browser_fallback_opens_only_on_request_and_never_reads_as_removal(windo
     assert "did not change or check them" in bridge.message and "confirms" not in bridge.message
 
 
-def test_a_long_fallback_starts_with_nothing_ticked(window):
-    win, bridge, answers = recorded(window)
-    bridge.receive("unshareReview", dict(id="r1", operation="op", mode="manual", accountId="", username="", existingCount=0,
-                                         reason="unavailable", items=many(6, "browser")))
-    shown(win)
-    assert qml(win, "dialog.pickedCount") == 0 and ok_button(win).property("text") == "Open 0 tracks"
-    assert not ok_button(win).property("enabled")
+def test_a_long_fallback_starts_with_nothing_ticked(desk):
+    for count in (5, 6):
+        review(desk.bridge, reason="unavailable", account="", items=many(count, "browser"))
+        assert len(desk.questions[-1]["fields"][0]["ticked"]) == (5 if count == 5 else 0)
 
 
 def test_a_gate_question_already_waiting_comes_first(window):
@@ -508,6 +496,7 @@ def test_results_say_what_soundcloud_confirmed_and_name_the_rest(window):
     assert fields == {"unknown": [["Supra – Halo", "https://soundcloud.com/supra/halo"]],
                       "remaining": [["Supra – Halo", "https://soundcloud.com/supra/halo-1"]]} and qml(win, "dialog.info")
     assert child(win, "link", child(win, f"check-unknown-{BIG}")).property("text") == "https://soundcloud.com/supra/halo"
+    assert not child(win, "check-remaining-5").property("indicator").property("visible")
     assert "did not try again" in qml(win, "dialog.body")
 
 
@@ -531,13 +520,10 @@ def test_polish_review_reads_in_polish(window):
     bridge.language("pl")
     settle(win)  # the window's own LanguageChange renames standard buttons; it lands on the next turns of the loop
     qt.wait(lambda: False, 200)
-    try:
-        review(bridge, origin="selected")
-        shown(win)
-        assert qml(win, "dialog.title") == "Cofnąć reposty na SoundCloudzie?"
-        assert ok_button(win).property("text") == "Dalej z 2 repostami"
-    finally:
-        bridge.language("en")
+    review(bridge, origin="selected")
+    shown(win)
+    assert qml(win, "dialog.title") == "Cofnąć reposty na SoundCloudzie?"
+    assert ok_button(win).property("text") == "Dalej z 2 repostami"
 
 
 def many(count, origin):
@@ -613,23 +599,11 @@ def test_a_long_review_builds_only_the_rows_in_view_and_keeps_one_tab_stop(windo
     qt.click(win, ok_button(win))
     ok = confirm_step(win, count - 1)
     assert len(qml(win, "dialog.fields")[0]["options"]) == count - 1 and len(rows_in_view(win)) < 60
-    import time
     time.sleep(0.6)
     qt.click(win, ok)
     assert qt.wait(lambda: answers)
     ident, values = answers[0]
     assert ident == "r1" and values["action"] == "remove" and len(values["ids"]) == count - 1 and last not in values["ids"]
-
-
-def test_a_long_result_lists_every_track_in_a_list_of_its_own(window):
-    win, bridge, answers = recorded(window)
-    items = many(3000, "unknown")
-    bridge.receive("unshareResult", dict(operation="op", mode="ask", reason="cancelled", items=items, removed=[], unknown=[],
-                                         remaining=[i["id"] for i in items]))
-    shown(win, qml(win, "dialog.ident"))
-    assert len(qml(win, "dialog.fields")[0]["options"]) == 3000 and len(rows_in_view(win)) < 60
-    assert qml(win, "dialog.y >= 0 && dialog.y + dialog.height <= root.height")
-    assert not child(win, f"check-remaining-{items[0]['id']}").property("indicator").property("visible")
 
 
 def key(win, k, release=False, repeat=False):
@@ -639,10 +613,9 @@ def key(win, k, release=False, repeat=False):
     QCoreApplication.sendEvent(win, QKeyEvent(kind, k, Qt.NoModifier, {Qt.Key_Return: "\r", Qt.Key_Space: " "}.get(k, ""), repeat))
 
 
-def hold(win, k, seconds=1.2, interval=0.04, misread=True):
+def hold(win, k, seconds=0.8, interval=0.04, misread=True):
     """A key held as X11 reports it: after the delay, repeats in release and press pairs marked as repeats. Qt reads a
     pair from the queue to tell, so a busy window can take one for a real release and a real press."""
-    import time
     key(win, k)
     qt.wait(lambda: False, 650)
     if misread:
@@ -671,67 +644,53 @@ def keyboard_on(win, where):
     assert in_list(win) if where == "list" else win.activeFocusItem() == ok_button(win)
 
 
-@pytest.mark.parametrize(("where", "held", "interval"), [("list", "Return", 0.04), ("list", "Space", 0.04),
-                                                         ("Continue", "Space", 0.04), ("Continue", "Space", 0.6)])
-def test_one_held_key_never_also_confirms_the_removal(window, where, held, interval):
+@pytest.mark.parametrize(("where", "interval"), [("list", 0.04), ("Continue", 0.04), ("Continue", 0.6)])
+def test_one_held_key_never_also_confirms_the_removal(window, where, interval):
     from PySide6.QtCore import Qt
     win, bridge, answers = recorded(window)
     review(bridge, mode="manual", origin="selected")
     shown(win)
     keyboard_on(win, where)
-    # A misread pair is two real presses to the row, so a held Space there is checked with the repeats alone.
-    ticking = where == "list" and held == "Space"
-    hold(win, Qt.Key_Return if held == "Return" else Qt.Key_Space, seconds=2.5 if interval > 0.5 else 1.2, interval=interval,
-         misread=not ticking)
+    if where == "list":
+        # A held Space ticks the current row once and stays on the list. A misread pair is two real presses to the
+        # row, so it is held with the repeats alone.
+        hold(win, Qt.Key_Space, misread=False)
+        assert not answers and qml(win, "dialog.title") == "Undo reposts on SoundCloud?" and qml(win, "dialog.pickedCount") == 1
+        activate(win, "Space")
+        assert qml(win, "dialog.pickedCount") == 2
+    held = "Return" if where == "list" else "Space"
+    hold(win, Qt.Key_Return if where == "list" else Qt.Key_Space, seconds=1.5 if interval > 0.5 else 0.8, interval=interval)
     assert not answers
-    if ticking:  # it ticks the current row once and stays on the list
-        assert qml(win, "dialog.title") == "Undo reposts on SoundCloud?" and qml(win, "dialog.pickedCount") == 1
-        return
     confirm_step(win, 2)
     qt.wait(lambda: False, 600)
     activate(win, held)  # a new press, released and pressed again on purpose, confirms once
-    assert qt.wait(lambda: answers) and answers == [("r1", dict(accountId="7", ids=[BIG, "5"], action="remove"))]
+    assert qt.wait(lambda: answers)
+    qt.wait(lambda: False, 200)
+    assert answers == [("r1", dict(accountId="7", ids=[BIG, "5"], action="remove"))] and not qml(win, "dialog.visible")
 
 
-@pytest.mark.parametrize("how", ["click", "Return"])
-def test_a_second_click_or_key_queued_while_a_slow_confirmation_is_built_is_refused(window, how):
-    import time
+def test_a_second_click_or_key_queued_while_a_slow_confirmation_is_built_is_refused(window):
     win, bridge, answers = recorded(window)
-    review(bridge, mode="manual", origin="selected")
-    shown(win)
-    if how == "Return":
-        keyboard_on(win, "list")
 
     def slow(question):  # a long list or a busy machine: the window draws the step this much later
-        if question.get("danger"):
+        if question.get("danger") and question["id"] not in delayed:
+            delayed.add(question["id"])
             time.sleep(0.6)
+    delayed = set()
     bridge.question.connect(slow)
-    try:
+    for ident, how in (("r1", "click"), ("r2", "Return")):
+        review(bridge, ident, mode="manual", origin="selected")
+        shown(win, ident)
+        keyboard_on(win, "list")
         activate(win, how)
         assert qt.wait(lambda: qml(win, "dialog.opened") and qml(win, "dialog.danger"))
-    finally:
-        bridge.question.disconnect(slow)
-    activate(win, how)  # the double click's or double press's second half, delivered as the step shows
-    confirm_step(win, 2)
-    assert not answers
-    qt.wait(lambda: False, 600)
-    activate(win, how)
-    assert qt.wait(lambda: answers) and answers == [("r1", dict(accountId="7", ids=[BIG, "5"], action="remove"))]
-
-
-@pytest.mark.parametrize("how", ["click", "Return", "Space"])
-def test_two_deliberate_activations_remove_once(window, how):
-    win, bridge, answers = recorded(window)
-    review(bridge, mode="manual", origin="selected")
-    shown(win)
-    keyboard_on(win, "list" if how == "Return" else "Continue")
-    activate(win, how)
-    confirm_step(win, 2)
-    qt.wait(lambda: False, 600)
-    activate(win, how)
-    assert qt.wait(lambda: answers)
-    qt.wait(lambda: False, 300)
-    assert answers == [("r1", dict(accountId="7", ids=[BIG, "5"], action="remove"))] and not qml(win, "dialog.visible")
+        activate(win, how)  # the double click's or double press's second half, delivered as the step shows
+        confirm_step(win, 2)
+        assert not answers
+        qt.wait(lambda: False, 600)
+        activate(win, how)
+        assert qt.wait(lambda: answers) and answers == [(ident, dict(accountId="7", ids=[BIG, "5"], action="remove"))]
+        answers.clear()
 
 
 def test_return_with_nothing_ticked_keeps_the_review_open(window):

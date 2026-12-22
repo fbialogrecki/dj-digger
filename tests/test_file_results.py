@@ -232,16 +232,16 @@ def test_failed_csv_keeps_prior_contents_and_permissions(tmp_path):
     tmp_path = tmp_path / 'output'
     tmp_path.mkdir()
     path = tmp_path / 'export.csv'
-    path.write_text('old')
+    path.write_text('old', encoding='utf-8')
     path.chmod(0o600)
     with pytest.raises(ValueError), atomic_csv(path) as stream:
         stream.write('partial')
         raise ValueError('bad row')
-    assert path.read_text() == 'old' and list(tmp_path.iterdir()) == [path]
+    assert path.read_text(encoding='utf-8') == 'old' and list(tmp_path.iterdir()) == [path]
     mode = stat.S_IMODE(path.stat().st_mode)
     with atomic_csv(path) as stream:
         stream.write('new')
-    assert path.read_text() == 'new' and stat.S_IMODE(path.stat().st_mode) == mode
+    assert path.read_text(encoding='utf-8') == 'new' and stat.S_IMODE(path.stat().st_mode) == mode
 
 
 def test_empty_browser_download_keeps_original_and_long_collision_fits(tmp_path):

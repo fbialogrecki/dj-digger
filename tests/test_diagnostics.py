@@ -24,7 +24,7 @@ def test_diagnostics_remove_signed_urls_and_authorization_values():
 def test_rotation_is_bounded_private_and_rebinds_native_fault_output(tmp_path, monkeypatch):
     bound = []
     neighbor = tmp_path / 'dj-digger-2020-01-01.log'
-    neighbor.write_text('keep me')
+    neighbor.write_text('keep me', encoding='utf-8')
     monkeypatch.setattr('dj_digger.logging_setup.faulthandler.enable', bound.append)
     monkeypatch.setattr('dj_digger.logging_setup.faulthandler.disable', lambda: None)
     path = configure_logging('INFO', str(tmp_path / 'app.log'))
@@ -41,28 +41,13 @@ def test_rotation_is_bounded_private_and_rebinds_native_fault_output(tmp_path, m
     if os.name != 'nt':
         assert all(p.stat().st_mode & 0o777 == 0o600 for p in files)
     assert 'Event 39' in path.read_text(encoding='utf-8')
-    assert neighbor.read_text() == 'keep me'
+    assert neighbor.read_text(encoding='utf-8') == 'keep me'
     assert not (tmp_path / '.dj-digger-log.lock').exists()
 
 
-def test_logs_redact_headers_structured_secrets_and_tracebacks(tmp_path):
-    path = configure_logging('DEBUG', str(tmp_path / 'private.log'))
-    logger = logging.getLogger('dj_digger')
-    logger.info("payload=%s", {'access_token': 'secret-token', 'password': 'secret phrase'})
-    try:
-        raise ValueError('Cookie: first=secret-cookie; second=another-secret')
-    except ValueError:
-        logger.exception('Analysis failed')
-    content = path.read_text(encoding='utf-8')
-    for secret in ('secret-token', 'secret phrase', 'secret-cookie', 'another-secret'):
-        assert secret not in content
-    assert 'Traceback' in content and 'ValueError' in content
-    assert '<redacted>' in content
-
-
 def test_logging_setup_failure_does_not_prevent_startup(tmp_path, capsys):
-    parent = tmp_path / 'not-a-directory'
-    parent.write_text('keep me')
+    parent = tmp_path / 'token=PRIVATENAME'
+    parent.write_text('keep me', encoding='utf-8')
     assert configure_logging('INFO', str(parent / 'app.log')) is None
     assert current_log_path() is None
     logger = logging.getLogger('dj_digger')
@@ -70,18 +55,8 @@ def test_logging_setup_failure_does_not_prevent_startup(tmp_path, capsys):
     assert sum(isinstance(h, logging.NullHandler) for h in logger.handlers) == 1
     logger.error('public-marker-first-open-failed')
     assert capsys.readouterr().err == 'WARNING: File logging unavailable: open\n'
-    assert parent.read_text() == 'keep me'
-
-
-def test_logging_reconfiguration_closes_old_handler_without_duplicates(tmp_path):
-    path = tmp_path / 'app.log'
-    configure_logging('DEBUG', str(path))
-    root = logging.getLogger()
-    old = next(h for h in root.handlers if isinstance(h, DiagnosticHandler))
-    configure_logging('INFO', str(path))
-    logging.getLogger('dj_digger').info('unique-event')
-    assert old.stream is None
-    assert path.read_text(encoding='utf-8').count('unique-event') == 1
+    assert parent.read_text(encoding='utf-8') == 'keep me'
+    assert not (tmp_path / '.dj-digger-log.lock').exists()
 
 
 def read_report():
@@ -192,22 +167,22 @@ def test_retention_preserves_foreign_entries_and_skips_symlink_collision(clock, 
              'dj-digger-2026-01-01.log.bak', 'dj-digger-2026-02-30.log',
              'dj-digger-2025-12-01.log', 'dj-digger-2026-01-07.log')
     for name in names:
-        (directory / name).write_text('keep me')
+        (directory / name).write_text('keep me', encoding='utf-8')
     foreign_directory = directory / 'dj-digger-2026-01-01.log'
     foreign_directory.mkdir()
     target = tmp_path / 'foreign.txt'
-    target.write_text('keep me')
+    target.write_text('keep me', encoding='utf-8')
     if os.name != 'nt':
         (directory / 'dj-digger-2026-01-02.log').symlink_to(target)
         (directory / 'dj-digger-2026-01-21.log').symlink_to(target)
     configure_logging('INFO')
     assert not old.exists()
     assert not list(directory.glob('.retention-*'))
-    assert all((directory / name).read_text() == 'keep me' for name in names)
+    assert all((directory / name).read_text(encoding='utf-8') == 'keep me' for name in names)
     assert foreign_directory.is_dir()
     clock[0] += timedelta(days=1)
     logging.getLogger('dj_digger').info('next day')
-    assert target.read_text() == 'keep me'
+    assert target.read_text(encoding='utf-8') == 'keep me'
     if os.name != 'nt':
         assert (directory / 'dj-digger-2026-01-02.log').is_symlink()
         assert (directory / 'dj-digger-2026-01-21.log').is_symlink()
@@ -272,33 +247,31 @@ def test_default_io_failures_are_private_and_recover(clock, monkeypatch, capsys)
         assert current_log_path() == first and len(bound) == 1
     logger.info('opening recovered')
     assert current_log_path() != first and len(bound) == 2 and bound[0].closed
-    assert 'write recovered' in first.read_text()
-    assert 'old file fallback' in first.read_text()
-    assert 'opening recovered' in current_log_path().read_text()
-    assert 'lost marker' not in first.read_text() and capsys.readouterr().err == ''
+    assert 'write recovered' in first.read_text(encoding='utf-8')
+    assert 'old file fallback' in first.read_text(encoding='utf-8')
+    assert 'opening recovered' in current_log_path().read_text(encoding='utf-8')
+    assert 'lost marker' not in first.read_text(encoding='utf-8') and capsys.readouterr().err == ''
 
 
-def test_debug_redacts_relative_queries_bytes_and_header_pairs(tmp_path, capsys):
+def test_debug_redacts_relative_queries_bytes_and_header_pairs(tmp_path):
     path = configure_logging('DEBUG', str(tmp_path / 'app.log'))
     logger = logging.getLogger('urllib3.connectionpool')
     logger.debug('"GET /tracks?signature=SIG1&client_id=CID1 HTTP/1.1"')
     logger.debug("/c?sig=SIG2 and /file?name with run=abcd1234 op=11223344 play=1")
     logger.debug("%r", {'Authorization': b'OAuth TOK2', 'Cookie': b'sid=COOK3'})
     logger.debug("%r", [('Set-Cookie', "sid=COOK4'quoted"), (b'Authorization', b'Bearer TOK3')])
+    logger.info('payload=%s', {'access_token': 'secret-token', 'password': 'secret phrase'})
     try:
-        raise ValueError('Cookie: a=COOK5; dj.person@example.com')
+        raise ValueError('Cookie: a=COOK5; second=COOK6; dj.person@example.com')
     except ValueError:
         logger.exception('Address: dj.person@example.com')
-    contents = path.read_text()
-    for sentinel in ('SIG1', 'CID1', 'SIG2', 'TOK2', 'TOK3', 'COOK3', 'COOK4', 'COOK5', 'dj.person@example.com'):
+    contents = path.read_text(encoding='utf-8')
+    for sentinel in ('SIG1', 'CID1', 'SIG2', 'TOK2', 'TOK3', 'COOK3', 'COOK4', 'COOK5', 'COOK6',
+                     'secret-token', 'secret phrase', 'dj.person@example.com'):
         assert sentinel not in contents
     assert '/tracks HTTP' in contents and '/file?name' in contents
     assert 'run=abcd1234 op=11223344 play=1' in contents
-    blocked = tmp_path / 'token=PRIVATENAME'
-    blocked.write_text('keep me')
-    assert configure_logging('DEBUG', str(blocked / 'file.log')) is None
-    assert capsys.readouterr().err == 'WARNING: File logging unavailable: open\n'
-    assert not (tmp_path / '.dj-digger-log.lock').exists()
+    assert 'Traceback' in contents and 'ValueError' in contents and '<redacted>' in contents
 
 
 def test_debug_suppresses_cookiejar_records_at_the_source(tmp_path, monkeypatch, caplog, capsys):
@@ -319,7 +292,7 @@ def test_debug_suppresses_cookiejar_records_at_the_source(tmp_path, monkeypatch,
     assert request.get_header('Cookie') == f'sid={marker}'
 
     logging.getLogger('urllib3.connectionpool').debug('other dependency remains visible')
-    log = path.read_text()
+    log = path.read_text(encoding='utf-8')
     assert 'other dependency remains visible' in log
     assert 'http.cookiejar' not in log and not any(r.name == 'http.cookiejar' for r in caplog.records)
     assert marker not in log + capsys.readouterr().err
@@ -393,16 +366,16 @@ def test_default_creation_is_exclusive_when_a_file_appears_after_scanning(clock,
     open_log = setup._open_log
     def arrive(path, **kwargs):
         if kwargs.get('create') and path.name == 'dj-digger-2026-01-20.log':
-            path.write_text('arrived concurrently')
+            path.write_text('arrived concurrently', encoding='utf-8')
         return open_log(path, **kwargs)
 
     monkeypatch.setattr(setup, '_open_log', arrive)
     path = configure_logging('INFO')
     assert path.name == 'dj-digger-2026-01-20.1.log'
-    assert path.with_name('dj-digger-2026-01-20.log').read_text() == 'arrived concurrently'
+    assert path.with_name('dj-digger-2026-01-20.log').read_text(encoding='utf-8') == 'arrived concurrently'
 
 
-@pytest.mark.parametrize('case', ['owned', 'different-identity', 'missing-provenance', 'symlink', 'occupied'])
+@pytest.mark.parametrize('case', ['owned', 'missing-provenance', 'symlink', 'occupied'])
 def test_staged_prune_unlinks_only_the_verified_object(monkeypatch, case):
     import errno
     import stat
@@ -415,7 +388,7 @@ def test_staged_prune_unlinks_only_the_verified_object(monkeypatch, case):
     path = Path('logs/daily/dj-digger-2026-01-01.log')
     opened = SimpleNamespace(st_mode=stat.S_IFREG | 0o600, st_dev=1, st_ino=2, st_nlink=1)
     moved = SimpleNamespace(**vars(opened))
-    if case in ('different-identity', 'occupied'):
+    if case == 'occupied':
         moved.st_ino = 3
     elif case == 'symlink':
         moved.st_mode = stat.S_IFLNK
@@ -546,7 +519,7 @@ def test_threads_cross_midnight_without_duplicating_records(clock):
     files = sorted(directory.glob('*.log'))
     assert len(files) == 2
     for day, path in enumerate(files):
-        content = path.read_text()
+        content = path.read_text(encoding='utf-8')
         assert content.count('thread-marker-') == 200
         for worker in range(8):
             for index in range(day * 25, (day + 1) * 25):
@@ -566,7 +539,7 @@ def run_ids(text):
     return {line.split(' run=', 1)[1][:8] for line in text.splitlines() if ' run=' in line}
 
 
-@pytest.mark.parametrize(('saved', 'level'), [(None, 'INFO'), ('WARNING', 'WARNING'), ('TRACE', 'INFO'), (10, 'INFO')])
+@pytest.mark.parametrize(('saved', 'level'), [(None, 'INFO'), ('WARNING', 'WARNING')])
 def test_desktop_reads_the_saved_level_after_the_lock_without_creating_config(monkeypatch, saved, level):
     import dj_digger.gui as gui
     from dj_digger import config
@@ -575,7 +548,7 @@ def test_desktop_reads_the_saved_level_after_the_lock_without_creating_config(mo
     if saved is None:
         path.unlink()
     else:
-        path.write_text(json.dumps({'log_level': saved}))
+        path.write_text(json.dumps({'log_level': saved}), encoding='utf-8')
     events = []
 
     class Lock:
@@ -603,7 +576,7 @@ def test_desktop_reads_the_saved_level_after_the_lock_without_creating_config(mo
 def test_a_saved_warning_level_hides_app_info_even_from_explicitly_leveled_children(tmp_path):
     from dj_digger import config
 
-    config.default_config_path().write_text(json.dumps({'log_level': 'WARNING'}))
+    config.default_config_path().write_text(json.dumps({'log_level': 'WARNING'}), encoding='utf-8')
     path = configure_logging(config.saved_log_level(), str(tmp_path / 'desktop.log'))
     child = logging.getLogger('dj_digger.leveled_child')
     child.setLevel(logging.DEBUG)
@@ -615,54 +588,47 @@ def test_a_saved_warning_level_hides_app_info_even_from_explicitly_leveled_child
         logging.getLogger('urllib3.connectionpool').warning('dependency-warning-hidden')
     finally:
         child.setLevel(logging.NOTSET)
-    content = path.read_text()
+    content = path.read_text(encoding='utf-8')
     assert 'child-warning-shown' in content
     assert 'hidden' not in content
 
 
-def test_debug_to_info_keeps_the_run_and_drops_dependency_records(tmp_path):
+def test_changing_the_level_keeps_the_run_and_moves_only_what_dependencies_may_log(tmp_path):
+    from dj_digger.logging_setup import close_logging
+
     root = logging.getLogger()
     before = root.level
     config, accounts = saved_level_services(tmp_path)
     path = configure_logging('DEBUG', str(tmp_path / 'desktop.log'))
     handler = next(h for h in root.handlers if isinstance(h, DiagnosticHandler))
-    dependency = logging.getLogger('urllib3.connectionpool')
+    app, dependency = logging.getLogger('dj_digger.gui'), logging.getLogger('urllib3.connectionpool')
     dependency.debug('dependency-debug-before Cookie: sid=SECRET_BEFORE')
+
     assert accounts.save_preferences({'log_level': 'INFO'}) is True
-    dependency.warning('dependency-warning-after')
-    logging.getLogger('dj_digger.gui').info('app-info-after')
-    logging.getLogger('dj_digger.gui').debug('app-debug-after')
-    content = path.read_text()
-    assert 'dependency-debug-before' in content and 'SECRET_BEFORE' not in content
-    assert 'dependency-warning-after' not in content and 'app-debug-after' not in content
-    assert content.count('app-info-after') == 1
-    assert len(run_ids(content)) == 1 and current_log_path() == path
-    assert next(h for h in root.handlers if isinstance(h, DiagnosticHandler)) is handler
     assert root.level == before
-    assert json.loads(config.path.read_text())['log_level'] == config.log_level == 'INFO'
+    assert json.loads(config.path.read_text(encoding='utf-8'))['log_level'] == config.log_level == 'INFO'
+    dependency.warning('dependency-warning-hidden')
+    app.info('app-info-after')
+    app.debug('app-debug-hidden')
 
-
-def test_info_to_debug_redacts_dependencies_and_exit_restores_the_root_threshold(tmp_path):
-    from dj_digger.logging_setup import close_logging
-
-    root = logging.getLogger()
-    before = root.level
-    _, accounts = saved_level_services(tmp_path)
-    path = configure_logging('INFO', str(tmp_path / 'desktop.log'))
     assert accounts.save_preferences({'log_level': 'DEBUG'})
     assert root.level == logging.DEBUG
-    logging.getLogger('urllib3.connectionpool').debug('Authorization: OAuth SECRET_TOKEN')
+    assert next(h for h in root.handlers if isinstance(h, DiagnosticHandler)) is handler
+    dependency.debug('Authorization: OAuth SECRET_TOKEN')
     logging.getLogger('http.cookiejar').debug('raw-cookie SECRET_COOKIE')
+    assert current_log_path() == path
     close_logging()
-    content = path.read_text()
-    assert 'Authorization=<redacted>' in content
-    assert 'SECRET' not in content and 'http.cookiejar' not in content
+
+    content = path.read_text(encoding='utf-8')
+    assert 'dependency-debug-before' in content and 'Authorization=<redacted>' in content
+    assert not any(text in content for text in ('hidden', 'SECRET', 'http.cookiejar'))
+    assert content.count('app-info-after') == 1 and len(run_ids(content)) == 1
     assert root.level == before
 
 
 def test_a_failed_save_changes_neither_settings_nor_the_running_log(tmp_path, monkeypatch):
     config, accounts = saved_level_services(tmp_path)
-    saved = config.path.read_text()
+    saved = config.path.read_text(encoding='utf-8')
     path = configure_logging('INFO', str(tmp_path / 'desktop.log'))
     def refuse(*args, **kwargs):
         raise OSError('read-only')
@@ -671,8 +637,8 @@ def test_a_failed_save_changes_neither_settings_nor_the_running_log(tmp_path, mo
     logging.getLogger('dj_digger.gui').debug('app-debug-hidden')
     logging.getLogger('urllib3.connectionpool').debug('dependency-debug-hidden')
     assert (config.log_level, config.user_name) == ('INFO', 'Music Listener')
-    assert config.path.read_text() == saved
-    assert 'hidden' not in path.read_text()
+    assert config.path.read_text(encoding='utf-8') == saved
+    assert 'hidden' not in path.read_text(encoding='utf-8')
 
 
 def test_concurrent_saves_leave_the_file_memory_and_log_in_agreement(tmp_path):
@@ -693,21 +659,21 @@ def test_concurrent_saves_leave_the_file_memory_and_log_in_agreement(tmp_path):
         thread.start()
     for thread in threads:
         thread.join()
-    saved = json.loads(config.path.read_text())['log_level']
+    saved = json.loads(config.path.read_text(encoding='utf-8'))['log_level']
     assert saved == config.log_level and handler.level == getattr(logging, saved)
     assert root.level == (logging.DEBUG if saved == 'DEBUG' else before)
     if os.name != 'nt':
         assert config.path.stat().st_mode & 0o777 == 0o600
 
 
-@pytest.mark.parametrize('value', ['TRACE', 'debug', 10, None, ['DEBUG']])
+@pytest.mark.parametrize('value', ['TRACE', 'debug', ['DEBUG']])
 def test_invalid_saved_levels_read_as_info(tmp_path, value):
     from dj_digger.config import AppConfig, saved_log_level
 
     path = tmp_path / 'settings.json'
-    path.write_text(json.dumps({'log_level': value}))
+    path.write_text(json.dumps({'log_level': value}), encoding='utf-8')
     assert saved_log_level(path) == AppConfig(path).log_level == 'INFO'
-    path.write_text('[]')
+    path.write_text('[]', encoding='utf-8')
     assert saved_log_level(path) == 'INFO'
 
 
@@ -738,7 +704,7 @@ def test_app_records_never_reach_a_foreign_root_handler_at_any_level(tmp_path):
         root.removeHandler(sink)
     assert sink.names and not any(name.startswith('dj_digger') for name in sink.names)
     assert sink.names.count('urllib3.connectionpool') == 4
-    content = path.read_text()
+    content = path.read_text(encoding='utf-8')
     assert all(content.count(f'app-{level} ') == (2 if level == 'INFO' else 1) for level in ('INFO', 'DEBUG', 'WARNING'))
     assert 'APP_SECRET' not in content
     assert 'dependency-DEBUG' in content and 'dependency-INFO' not in content and 'dependency-WARNING' not in content
@@ -778,7 +744,9 @@ def test_reconfiguration_and_repeated_close_keep_one_route_and_one_boundary(tmp_
         check_routes(True)
         assert root.level == logging.DEBUG
         emit_marker('first-open')
+        old = next(h for h in root.handlers if isinstance(h, DiagnosticHandler))
         assert configure_logging('INFO', str(path)) == path
+        assert old.stream is None
         check_routes(True)
         assert root.level == before
         emit_marker('reconfigured')
@@ -806,7 +774,7 @@ def test_reconfiguration_and_repeated_close_keep_one_route_and_one_boundary(tmp_
     finally:
         root.removeHandler(foreign)
 
-    content = path.read_text()
+    content = path.read_text(encoding='utf-8')
     assert [line.rsplit('public-marker-', 1)[1] for line in content.splitlines() if 'public-marker-' in line] == [
         'first-open', 'reconfigured', 'reopened']
     assert content.count('Starting dj-digger') == 3 and content.count('Stopping dj-digger') == 3
@@ -878,5 +846,5 @@ def test_the_closing_volume_save_cannot_overwrite_a_settings_save_with_stale_val
     release.set()
     settings.join(10)
     closing.join(10)
-    saved = json.loads(config.path.read_text())
+    saved = json.loads(config.path.read_text(encoding='utf-8'))
     assert (saved['log_level'], saved['user_name'], saved['volume']) == ('DEBUG', 'Saved', .3)

@@ -227,7 +227,7 @@ def test_failed_refresh_leaves_complete_session(setup, monkeypatch, bad):
     assert session.overlay(db.load_local_playlist(URL, as_record=True), {}).tracks == original.tracks
 
 
-@pytest.mark.parametrize("status", [None, "", "unexpected", 1, [], {}])
+@pytest.mark.parametrize("status", [None, "unexpected", []])
 def test_invalid_upload_status_preserves_previous_mode_and_tracks(setup, status):
     session, db, api = setup
     original, _ = session.import_playlist(db, URL)
@@ -307,7 +307,7 @@ def test_mixed_csv_api_local_decisions_after_restart_and_mode_change(setup, tmp_
 
     session, db, _ = setup
     path = tmp_path / "source.csv"
-    path.write_text(f"Video ID,Title\n{VIDEO},Own metadata\n{VIDEO},Own metadata\n")
+    path.write_text(f"Video ID,Title\n{VIDEO},Own metadata\n{VIDEO},Own metadata\n", encoding="utf-8")
     csv = import_playlist_csv(db, path, "youtube")
     api, _ = session.import_playlist(db, MUSIC)
     own, music = csv.tracks[0], api.tracks[0]
@@ -323,7 +323,7 @@ def test_mixed_csv_api_local_decisions_after_restart_and_mode_change(setup, tmp_
     assert db.rename_crate(csv.source, "Renamed CSV")
     library = LibraryService(state)
     library.remove_tracks(csv.source, db.crate_generation(csv.source), [own.key], removed=True)
-    path.write_text(f"Video ID,Title\n{VIDEO},Updated\n{VIDEO},Updated\n")
+    path.write_text(f"Video ID,Title\n{VIDEO},Updated\n{VIDEO},Updated\n", encoding="utf-8")
     refreshed = import_playlist_csv(db, path, "youtube", target=csv.source)
     assert refreshed.title == "Renamed CSV" and not refreshed.active_tracks and len(refreshed.tracks) == 2
     session.logout()

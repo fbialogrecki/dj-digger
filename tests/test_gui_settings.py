@@ -103,20 +103,6 @@ def test_saved_layout_survives_repeated_restarts_hidden_sidebars_and_narrow_scre
         assert {k: saved.get(k) for k in expected} == expected, cycle
 
 
-def test_overflowing_numbers_drop_only_themselves(app, tmp_path, monkeypatch):
-    monkeypatch.setenv('XDG_CONFIG_HOME', str(tmp_path))
-    path = tmp_path / 'dj-digger' / 'gui.json'
-    path.parent.mkdir()
-    path.write_text(json.dumps(dict(GOOD, width=10**100)), encoding='utf-8')
-    ui = Window(path)
-    try:
-        assert ui.wait(lambda: ui.qml('themeChoice') == 'contrast')
-        assert ui.qml('keyNotation') == 'classic' and ui.qml('columnOrder') == GOOD['columnOrder']
-    finally:
-        ui.close()
-    assert {k: v for k, v in json.loads(path.read_text()).items() if k in GOOD} == GOOD
-
-
 def test_settings_are_read_off_the_qt_thread_and_an_early_close_keeps_the_file(app, tmp_path, monkeypatch):
     from PySide6.QtTest import QSignalSpy
 

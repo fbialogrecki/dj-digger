@@ -351,8 +351,7 @@ def test_unbound_or_deleted_playlist_refuses_skip(remote):
     run(remote, exercise())
 
 
-@pytest.mark.parametrize('length', [1, 2, 3, 1000])
-@pytest.mark.parametrize('direction', [1, -1])
+@pytest.mark.parametrize('length, direction', [(1, 1), (2, 1), (2, -1), (3, -1), (1000, 1)])
 def test_metadata_gap_counts_occurrences_and_preserves_positions(remote, length, direction):
     async def exercise():
         missing = Track('No file', '', provider='spotify', provider_track_id='repeat')

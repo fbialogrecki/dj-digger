@@ -133,7 +133,3 @@ uniqueness check refused for every later track. Hidden sliders are now skipped
   that path were add-to-playlist buttons (one visible). Panel rows had no `aria-pressed`. All 30 loaded rows,
   including 9 private playlists (`.addToPlaylistItem__private`), link a plain `/<user>/sets/<name>` without a
   share token. The panel was opened and closed; no row was clicked.
-
-`tests/fixtures/soundcloud_seek/` and `tests/test_webext_seek_fixture.py` (from commit
-`6f2056a`) are the **native baseline only**: they prove the scenario harness and native seek on
-a synthetic page, not SoundCloud selectors or any extension behaviour.

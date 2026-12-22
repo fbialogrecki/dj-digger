@@ -17,40 +17,6 @@ from dj_digger.store_match import Candidate
 
 SOURCE = 'csv:spotify:abc'
 COVER = 'https://geo-media.beatport.com/image_size/500x500/cover.jpg'
-LANGUAGES = ('de', 'es', 'fr', 'it', 'pl', 'ru')
-
-
-def png(width, height):
-    from PySide6.QtCore import QBuffer, QByteArray
-    from PySide6.QtGui import QColor, QImage
-    image = QImage(width, height, QImage.Format_RGB32)
-    image.fill(QColor('#408294'))
-    data = QByteArray()
-    buffer = QBuffer(data)
-    buffer.open(QBuffer.WriteOnly)
-    image.save(buffer, 'PNG')
-    return bytes(data)
-
-
-def png_header(width, height):
-    """A PNG that only claims its size: decoding it would need width × height × 4 bytes."""
-    body = struct.pack('>IIBBBBB', width, height, 8, 6, 0, 0, 0)
-    chunk = b'IHDR' + body
-    return b'\x89PNG\r\n\x1a\n' + struct.pack('>I', len(body)) + chunk + struct.pack('>I', zlib.crc32(chunk))
-
-
-def test_store_cover_reads_the_header_before_decoding(app):
-    from PySide6.QtGui import QImage
-
-    from dj_digger.gui.artwork import store_cover
-    image = store_cover(png(300, 200))
-    assert image.startswith('data:image/png;base64,')
-    import base64
-    decoded = QImage.fromData(base64.b64decode(image.partition(',')[2]))
-    assert (decoded.width(), decoded.height()) == (96, 96)
-    for refused in (b'', b'not a picture', png_header(100_000, 100_000), png(5000, 1), b'GIF89a' + b'\0' * 32,
-                    png(300, 200)[:40]):
-        assert store_cover(refused) == ''
 
 
 def coloured(width, height, kind='PNG'):
@@ -70,6 +36,27 @@ def coloured(width, height, kind='PNG'):
     return bytes(data)
 
 
+def png_header(width, height):
+    """A PNG that only claims its size: decoding it would need width × height × 4 bytes."""
+    body = struct.pack('>IIBBBBB', width, height, 8, 6, 0, 0, 0)
+    chunk = b'IHDR' + body
+    return b'\x89PNG\r\n\x1a\n' + struct.pack('>I', len(body)) + chunk + struct.pack('>I', zlib.crc32(chunk))
+
+
+def test_store_cover_reads_the_header_before_decoding(app):
+    from PySide6.QtGui import QImage
+
+    from dj_digger.gui.artwork import store_cover
+    image = store_cover(coloured(300, 200))
+    assert image.startswith('data:image/png;base64,')
+    import base64
+    decoded = QImage.fromData(base64.b64decode(image.partition(',')[2]))
+    assert (decoded.width(), decoded.height()) == (96, 96)
+    for refused in (b'', b'not a picture', png_header(100_000, 100_000), coloured(5000, 1), b'GIF89a' + b'\0' * 32,
+                    coloured(300, 200)[:40]):
+        assert store_cover(refused) == ''
+
+
 def cover_pixels(url):
     import base64
 
@@ -78,8 +65,7 @@ def cover_pixels(url):
     return QImage.fromData(base64.b64decode(url.partition(',')[2]))
 
 
-@pytest.mark.parametrize('width, height', [(400, 3), (3, 400)])
-def test_store_cover_never_makes_a_picture_bigger_than_the_one_it_read(app, monkeypatch, width, height):
+def test_store_cover_never_makes_a_picture_bigger_than_the_one_it_read(app, monkeypatch):
     """Cropping a long thin cover: no step may hold more pixels than the decoded picture or the result."""
     from PySide6.QtGui import QImage, QImageReader
 
@@ -100,24 +86,26 @@ def test_store_cover_never_makes_a_picture_bigger_than_the_one_it_read(app, monk
             return Watched(super().read())
 
     monkeypatch.setattr(artwork, 'QImageReader', Reader)
-    picture = cover_pixels(artwork.store_cover(coloured(width, height)))
-    assert (picture.width(), picture.height()) == (96, 96)
-    assert max([size.width() * size.height() for size in made], default=0) <= max(width * height, 96 * 96), made
+    for width, height in ((400, 3), (3, 400)):
+        made.clear()
+        picture = cover_pixels(artwork.store_cover(coloured(width, height)))
+        assert (picture.width(), picture.height()) == (96, 96)
+        assert max([size.width() * size.height() for size in made], default=0) <= max(width * height, 96 * 96), made
 
 
-@pytest.mark.parametrize('kind', ['PNG', 'JPEG', 'WEBP'])
-@pytest.mark.parametrize('width, height', [(4096, 1), (1, 4096), (300, 120), (120, 300), (200, 200)])
-def test_store_cover_keeps_the_centre_of_any_shape(app, kind, width, height):
+def test_store_cover_keeps_the_centre_of_any_shape(app):
     from PySide6.QtGui import QColor
 
     from dj_digger.gui.artwork import store_cover
-    picture = cover_pixels(store_cover(coloured(width, height, kind)))
-    assert (picture.width(), picture.height()) == (96, 96)
-    if min(width, height) > 1:  # one pixel row: a lossy format blends it with its red neighbours
+    for kind, width, height in (('PNG', 4096, 1), ('PNG', 1, 4096), ('PNG', 300, 120), ('PNG', 120, 300), ('PNG', 200, 200),
+                                ('JPEG', 300, 120), ('WEBP', 120, 300)):
+        picture = cover_pixels(store_cover(coloured(width, height, kind)))
+        assert (picture.width(), picture.height()) == (96, 96)
         centre = picture.pixelColor(48, 48)
-        assert centre.green() > 200 and centre.red() < 60, (kind, width, height, centre.name())
-    else:
-        assert picture.pixelColor(48, 48) == picture.pixelColor(0, 95) != QColor('transparent'), 'one pixel fills it'
+        if min(width, height) > 1:
+            assert centre.green() > 200 and centre.red() < 60, (kind, width, height, centre.name())
+        else:
+            assert centre == picture.pixelColor(0, 95) != QColor('transparent'), 'one pixel fills it'
 
 
 @pytest.fixture
@@ -210,7 +198,7 @@ def test_long_results_list_only_what_is_shown_and_fetch_few_covers_at_a_time(win
     spy = QSignalSpy(bridge.storeCover)
     first = requested[0]
     import base64
-    picture = 'data:image/png;base64,' + base64.b64encode(png(4, 4)).decode()
+    picture = 'data:image/png;base64,' + base64.b64encode(coloured(4, 4)).decode()
     bridge.receive('storeCover', dict(first, image=picture))
     assert bridge.storeCoverFor(first['token'], first['index']) == picture and spy.count() == 1
     assert len(calls(bridge, 'store_cover')) == 4, 'the next shown cover is asked for once one is back'
@@ -345,7 +333,7 @@ def test_cover_is_fetched_by_token_only_and_always_answered(backend, monkeypatch
     import dj_digger.stores.search as transport
     worker, events = backend
     fetched = []
-    replies = {COVER: png(200, 200), COVER + '2': png_header(100_000, 100_000), COVER + '3': b''}
+    replies = {COVER: coloured(200, 200), COVER + '2': png_header(100_000, 100_000), COVER + '3': b''}
 
     def fake(url):
         fetched.append(url)
@@ -385,7 +373,7 @@ def test_preferences_ask_when_to_search_the_stores(backend, tmp_path):
     assert json.loads((tmp_path / 'config.json').read_text())['store_search'] == 'never'
 
 
-@pytest.mark.parametrize('code', LANGUAGES)
+@pytest.mark.parametrize('code', ['de', 'es', 'fr', 'it', 'pl', 'ru'])
 def test_cart_safety_stops_read_in_every_language(app, code):
     from PySide6.QtCore import QTranslator
 
@@ -448,7 +436,7 @@ def test_closing_waits_out_a_cover_in_flight_and_sends_nothing_after(backend, mo
     def slow(url):
         started.set()
         release.wait(5)  # the real transport gives up within its own time limit
-        return png(10, 10)
+        return coloured(10, 10)
 
     monkeypatch.setattr(transport, 'artwork_bytes', slow)
     worker.store_choices['tok'] = Result('k', 'beatport', 'choose', (
@@ -571,62 +559,60 @@ def two_to_choose(win, bridge, code):
     assert qml(win, 'storeList.itemAtIndex(0).entry.token') == 'a-beatport'
 
 
-@pytest.mark.parametrize('code', ['pl', 'ru'])
-@pytest.mark.parametrize('key', ['Space', 'Enter', 'Tab', 'Backtab'])
-def test_a_click_on_another_result_takes_the_keyboard_with_it(window, code, key):
+@pytest.fixture
+def focus_messages():
+    """What Qt says about focus while the test runs: a conflict is reported there and nowhere else."""
+    from PySide6.QtCore import qInstallMessageHandler
+    messages = []
+    previous = qInstallMessageHandler(lambda kind, context, text: messages.append(text))
+    yield
+    qInstallMessageHandler(previous)
+    assert not [text for text in messages if 'focus' in text.casefold()], messages
+
+
+def test_a_click_on_another_result_takes_the_keyboard_with_it(window, focus_messages):
     """A button of one result has the keyboard when a click on the text of another result makes that one current.
     The next key acts there, nothing reaches the result left behind, and Qt reports no focus conflict."""
-    from PySide6.QtCore import Qt, qInstallMessageHandler
+    from PySide6.QtCore import Qt
     from PySide6.QtTest import QTest
     win, bridge = window
-    messages = []
-    try:
-        two_to_choose(win, bridge, code)
-        previous = qInstallMessageHandler(lambda kind, context, text: messages.append(text))
-        try:
-            QTest.mouseClick(win, Qt.LeftButton, Qt.NoModifier, item_text(win, 1, 'storeHint'))
-            settle(win)
-            assert qml(win, 'storeList.currentIndex') == 1 and qml(win, INSIDE + '(1)'), 'the keyboard went with the click'
-            assert win.activeFocusItem().objectName() == 'storeChoose' and 'Extended Mix' not in qml(win, 'activeFocusItem.Accessible.name')
-            assert json.loads(qml(win, TABBED + '(0)')) == [], 'the old result leaves the Tab order'
-            assert json.loads(qml(win, TABBED + '(1)')) == ['storeChoose', 'storeChoose', 'storeReject']
-            if key == 'Backtab':
-                QTest.keyClick(win, Qt.Key_Tab, Qt.ShiftModifier)
-                assert not qml(win, INSIDE + '(0)'), 'Shift+Tab never lands on the old result'
-                QTest.keyClick(win, Qt.Key_Space)
-            else:
-                QTest.keyClick(win, {'Space': Qt.Key_Space, 'Enter': Qt.Key_Return, 'Tab': Qt.Key_Tab}[key])
-            settle(win)
-        finally:
-            qInstallMessageHandler(previous)
-        decided = calls(bridge, 'store_decide')
-        if key == 'Space':
-            assert decided == [dict(generation=1, source=SOURCE, token='b-beatport', choice=0)]
-        else:
-            assert not decided, decided
-        if key == 'Tab':
-            assert qml(win, INSIDE + '(1)') and 'Extended Mix' in qml(win, 'activeFocusItem.Accessible.name')
-        assert not [text for text in messages if 'focus' in text.casefold()], messages
-    finally:
-        bridge.language('en')
+    two_to_choose(win, bridge, 'ru')
+
+    def click_the_second():
+        QTest.mouseClick(win, Qt.LeftButton, Qt.NoModifier, item_text(win, 1, 'storeHint'))
+        settle(win)
+        assert qml(win, 'storeList.currentIndex') == 1 and qml(win, INSIDE + '(1)'), 'the keyboard went with the click'
+        assert win.activeFocusItem().objectName() == 'storeChoose' and 'Extended Mix' not in qml(win, 'activeFocusItem.Accessible.name')
+        assert json.loads(qml(win, TABBED + '(0)')) == [], 'the old result leaves the Tab order'
+        assert json.loads(qml(win, TABBED + '(1)')) == ['storeChoose', 'storeChoose', 'storeReject']
+
+    click_the_second()
+    QTest.keyClick(win, Qt.Key_Return)
+    QTest.keyClick(win, Qt.Key_Tab)
+    settle(win)
+    assert qml(win, INSIDE + '(1)') and 'Extended Mix' in qml(win, 'activeFocusItem.Accessible.name')
+    QTest.keyClick(win, Qt.Key_Tab, Qt.ShiftModifier)
+    assert qml(win, INSIDE + '(1)')
+    QTest.keyClick(win, Qt.Key_Tab, Qt.ShiftModifier)
+    assert not qml(win, INSIDE + '(0)'), 'Shift+Tab never lands on the old result'
+    assert not calls(bridge, 'store_decide')
+    qml(win, 'storeList.itemAtIndex(0).forceActiveFocus()')
+    QTest.keyClick(win, Qt.Key_Home)
+    settle(win)
+    assert qml(win, INSIDE + '(0)')
+    click_the_second()
+    QTest.keyClick(win, Qt.Key_Space)
+    settle(win)
+    assert calls(bridge, 'store_decide') == [dict(generation=1, source=SOURCE, token='b-beatport', choice=0)]
 
 
-def test_a_click_on_another_results_button_decides_that_result(window):
-    from PySide6.QtCore import Qt, qInstallMessageHandler
+def test_a_click_on_another_results_button_decides_that_result(window, focus_messages):
+    from PySide6.QtCore import Qt
     from PySide6.QtTest import QTest
     win, bridge = window
-    messages = []
-    try:
-        two_to_choose(win, bridge, 'pl')
-        previous = qInstallMessageHandler(lambda kind, context, text: messages.append(text))
-        try:
-            QTest.mouseClick(win, Qt.LeftButton, Qt.NoModifier, item_text(win, 1, 'storeReject'))
-            settle(win)
-        finally:
-            qInstallMessageHandler(previous)
-        assert calls(bridge, 'store_decide') == [dict(generation=1, source=SOURCE, token='b-beatport', choice='reject')]
-        assert qml(win, 'storeList.currentIndex') == 1 and qml(win, INSIDE + '(1)')
-        assert json.loads(qml(win, TABBED + '(0)')) == []
-        assert not [text for text in messages if 'focus' in text.casefold()], messages
-    finally:
-        bridge.language('en')
+    two_to_choose(win, bridge, 'pl')
+    QTest.mouseClick(win, Qt.LeftButton, Qt.NoModifier, item_text(win, 1, 'storeReject'))
+    settle(win)
+    assert calls(bridge, 'store_decide') == [dict(generation=1, source=SOURCE, token='b-beatport', choice='reject')]
+    assert qml(win, 'storeList.currentIndex') == 1 and qml(win, INSIDE + '(1)')
+    assert json.loads(qml(win, TABBED + '(0)')) == []

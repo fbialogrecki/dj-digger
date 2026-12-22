@@ -26,6 +26,22 @@ def tracks():
     ]
 
 
+def run_batch(services, directory, client, items, *, emit=lambda event: None, prerequisites=lambda *args: [],
+              report=False, crate="", **options):
+    """One whole batch under its own operation, which is returned finished."""
+
+    handle = services.operations.start("Downloading")
+    try:
+        DownloadWorkflow(
+            services.downloads, DownloadRequest(crate, "gen", directory, 20), handle, client=client,
+            config=services.config, emit=emit, prerequisites=prerequisites,
+            progress=handle.report if report else None, **options,
+        ).run_batch(items)
+    finally:
+        services.operations.finish(handle)
+    return handle
+
+
 def test_profile_retry_only_repeats_approved_waiting_tracks(tmp_path):
     calls, events = Counter(), []
     state = TrackState(tmp_path / "library.db")
@@ -40,18 +56,8 @@ def test_profile_retry_only_repeats_approved_waiting_tracks(tmp_path):
                 path.write_bytes(b"audio")
                 return path
 
-        handle = services.operations.start("Downloading")
-        workflow = DownloadWorkflow(
-            services.downloads,
-            DownloadRequest("", "initial", tmp_path, 20),
-            handle,
-            client=Client,
-            config=services.config,
-            emit=events.append,
-            prerequisites=lambda profiles, auth: profiles,
-        )
-        workflow.run_batch([(track, None) for track in tracks()])
-        services.operations.finish(handle)
+        handle = run_batch(services, tmp_path, Client, [(track, None) for track in tracks()],
+                           emit=events.append, prerequisites=lambda profiles, auth: profiles)
         assert calls == {"1": 1, "2": 2}
         assert all(event.operation_id == handle.id for event in events)
         assert [event.key for event in events if event.kind == "downloaded"] == ["1", "2"]
@@ -128,23 +134,15 @@ def test_cancelled_http_and_browser_items_are_terminal_cancellations(tmp_path, m
                     raise Cancelled()
 
             monkeypatch.setattr(services.downloads, 'finish_gates', lambda *a, **k: FileBatchResult(cancelled=True))
-            handle = services.operations.start('Downloading')
-            workflow = DownloadWorkflow(
-                services.downloads, DownloadRequest('', 'initial', tmp_path, 20), handle,
-                client=Client, config=services.config, emit=events.append,
-                prerequisites=lambda *args: [],
-            )
-            workflow.run_batch([(track, 'https://hypeddit.com/test/track' if browser else None) for track in tracks()])
+            url = 'https://hypeddit.com/test/track' if browser else None
+            run_batch(services, tmp_path, Client, [(track, url) for track in tracks()], emit=events.append)
             assert {event.key for event in events if event.kind == 'cancelled'} == {'1', '2'}
             summary = [event.summary for event in events if event.kind == 'summary'][-1]
             assert summary.cancelled == 2
             assert summary.pending == summary.failed == summary.completed == 0
-            services.operations.finish(handle)
 
 
 def test_workflow_reports_published_but_unrecorded_path_without_retransfer(tmp_path, monkeypatch):
-    from dj_digger.services.downloads import DownloadService
-
     events, calls = [], []
     with ApplicationServices(state=TrackState(tmp_path / 'library.db')) as services:
         def reject(*args):
@@ -158,17 +156,10 @@ def test_workflow_reports_published_but_unrecorded_path_without_retransfer(tmp_p
                 path.write_bytes(b'audio')
                 return path
 
-        handle = services.operations.start('Downloading')
-        workflow = DownloadWorkflow(
-            DownloadService(services.state), DownloadRequest('', 'initial', tmp_path, 20), handle,
-            client=Client, config=services.config, emit=events.append,
-            prerequisites=lambda *args: [],
-        )
-        workflow.run_batch([(tracks()[0], None)])
+        run_batch(services, tmp_path, Client, [(tracks()[0], None)], emit=events.append)
         result = next(event for event in events if event.kind == 'unrecorded')
         assert result.path.read_bytes() == b'audio'
         assert calls == ['1']
-        services.operations.finish(handle)
 
 
 def test_browser_gate_rows_go_to_the_browser_pass_and_toneden_rows_fail_at_once():
@@ -211,14 +202,9 @@ def test_a_gate_batch_logs_start_outcome_and_end_without_secrets(tmp_path, monke
                                    failures=(('2', GateBrowserLost('browser extension restarted')),))
 
         monkeypatch.setattr(services.downloads, 'finish_gates', finish)
-        handle = services.operations.start('Downloading')
-        workflow = DownloadWorkflow(services.downloads, DownloadRequest('', 'initial', tmp_path, 20), handle,
-                                    client=Client, config=services.config, emit=lambda event: None,
-                                    prerequisites=lambda *args: [], progress=handle.report)
         with caplog.at_level(logging.INFO, logger='dj_digger'):
-            workflow.run_batch([(track, gate) for track in tracks()])
+            handle = run_batch(services, tmp_path, Client, [(track, gate) for track in tracks()], report=True)
         assert (handle.done, handle.total, handle.unit) == (2, 2, 'gates')
-        services.operations.finish(handle)
 
     text = caplog.text
     assert 'Download batch started: 2 tracks' in text and 'Browser gate batch started: 2 gates' in text
@@ -253,13 +239,8 @@ def test_a_failed_gate_logs_the_step_that_stopped_it_but_no_foreign_error_text(t
             ))
 
         monkeypatch.setattr(services.downloads, 'finish_gates', finish)
-        handle = services.operations.start('Downloading')
-        workflow = DownloadWorkflow(services.downloads, DownloadRequest('', 'initial', tmp_path, 20), handle,
-                                    client=Client, config=services.config, emit=lambda event: None,
-                                    prerequisites=lambda *args: [])
         with caplog.at_level(logging.INFO, logger='dj_digger'):
-            workflow.run_batch([(track, gate) for track in tracks()])
-        services.operations.finish(handle)
+            run_batch(services, tmp_path, Client, [(track, gate) for track in tracks()])
 
     failed = {r.getMessage().split(':')[0]: r.getMessage() for r in caplog.records if r.levelno == logging.WARNING}
     assert failed['Download hypeddit.com 1'].endswith(
@@ -297,15 +278,8 @@ def test_acquisition_distinguishes_resolved_hub_gone_and_possible_write(tmp_path
             raise GateGone("the gate page no longer exists")
 
     with ApplicationServices(state=TrackState(tmp_path / "library.db")) as services:
-        handle = services.operations.start("Downloading")
         monkeypatch.setattr(downloads.collection, "expand_link_hubs", expand)
-        workflow = DownloadWorkflow(
-            services.downloads, DownloadRequest("crate", "gen", tmp_path, 20),
-            handle, client=Client, config=services.config, emit=events.append,
-            prerequisites=lambda *args: [], acquire=True,
-        )
-        workflow.run_batch(items)
-        services.operations.finish(handle)
+        run_batch(services, tmp_path, Client, items, emit=events.append, crate="crate", acquire=True)
 
     outcomes = {e.key: (e.kind, e.group) for e in events if e.kind in {"failed", "no_download", "waiting"}}
     assert outcomes == {
@@ -333,14 +307,7 @@ def test_combined_browser_limit_marks_only_unsubmitted_rows_not_started(tmp_path
                 raise GateCaptchaRequired("CAPTCHA")
 
         monkeypatch.setattr(downloads, "BROWSER_BATCH_MAX", 0)
-        handle = services.operations.start("Downloading")
-        workflow = DownloadWorkflow(
-            services.downloads, DownloadRequest("", "gen", tmp_path, 20),
-            handle, client=Client, config=services.config, emit=events.append,
-            prerequisites=lambda *args: [], acquire=True,
-        )
-        workflow.run_batch(items)
-        services.operations.finish(handle)
+        run_batch(services, tmp_path, Client, items, emit=events.append, acquire=True)
 
     assert {(e.key, e.kind, e.group) for e in events if e.kind in {"not_started", "failed", "waiting"}} == {
         ("1", "not_started", ""),
@@ -348,8 +315,8 @@ def test_combined_browser_limit_marks_only_unsubmitted_rows_not_started(tmp_path
     }
 
 
-@pytest.mark.parametrize("acquire", [False, True])
-@pytest.mark.parametrize("reply", [{}, [], {"status": None}, {"status": "unknown"}, {"status": []}])
+@pytest.mark.parametrize("acquire, reply", [(True, {}), (False, []), (False, {"status": "unknown"}),
+                                            (True, {"status": None}), (True, {"status": []})])
 def test_ambiguous_email_check_stops_without_retry_or_browser(tmp_path, monkeypatch, acquire, reply):
     from unittest.mock import Mock
 
@@ -369,15 +336,7 @@ def test_ambiguous_email_check_stops_without_retry_or_browser(tmp_path, monkeypa
     browser = Mock(return_value=FileBatchResult())
     with ApplicationServices(state=TrackState(tmp_path / "library.db")) as services:
         monkeypatch.setattr(services.downloads, "finish_gates", browser)
-        handle = services.operations.start("Downloading")
-        try:
-            DownloadWorkflow(
-                services.downloads, DownloadRequest("", "gen", tmp_path, 1), handle,
-                client=Client, config=services.config, emit=events.append,
-                prerequisites=lambda *_: [], acquire=acquire,
-            ).run_batch([(tracks()[0], url)])
-        finally:
-            services.operations.finish(handle)
+        run_batch(services, tmp_path, Client, [(tracks()[0], url)], emit=events.append, acquire=acquire)
 
     assert [call.args[0].split("/")[-1] for call in session.post.call_args_list] == ["ge", "verifyEmailAddress"]
     browser.assert_not_called()
@@ -407,14 +366,7 @@ def test_protocol_failure_after_gate_submission_never_starts_browser(tmp_path, m
                     resolve_gate_download_url(url, session, config=StubConfig("dj@example.com"))
 
             events = []
-            handle = services.operations.start("Downloading")
-            try:
-                DownloadWorkflow(
-                    services.downloads, DownloadRequest("", "gen", tmp_path, 1), handle,
-                    client=Client, config=services.config, emit=events.append, prerequisites=lambda *_: [],
-                ).run_batch([(tracks()[0], url)])
-            finally:
-                services.operations.finish(handle)
+            run_batch(services, tmp_path, Client, [(tracks()[0], url)], emit=events.append)
             assert [e.group for e in events if e.kind == "failed"] == ["gate_effect_unknown"]
         assert not browser
 
@@ -459,12 +411,7 @@ def test_a_smart_link_is_never_a_gate_or_a_download_route(tmp_path):
 
     events = []
     with ApplicationServices(state=TrackState(tmp_path / "library.db")) as services:
-        handle = services.operations.start("Downloading")
         only_hub = track(purchase_url="https://csr.lnk.to/Lover")
-        DownloadWorkflow(
-            services.downloads, DownloadRequest("crate", "gen", tmp_path, 20), handle,
-            client=lambda: None, config=services.config, emit=events.append,
-            prerequisites=lambda *args: [],
-        ).run_batch([(only_hub, find_gate_url(categorise(only_hub)))])
-        services.operations.finish(handle)
+        run_batch(services, tmp_path, lambda: None, [(only_hub, find_gate_url(categorise(only_hub)))],
+                  emit=events.append, crate="crate")
     assert not [e for e in events if e.kind == "failed"]

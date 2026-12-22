@@ -3,7 +3,6 @@
 The real Backend runs behind the real Bridge and Main.qml on synthetic WAV files in a temporary folder. Only
 the media probe and the encoder are replaced, and opening a folder in the file manager is recorded instead.
 """
-import os
 import threading
 import wave
 from pathlib import Path
@@ -16,8 +15,6 @@ from PySide6.QtCore import QEvent, Qt
 from tests import test_gui_preferences as preferences
 
 ui, minimum = preferences.ui, preferences.minimum  # ui is a shared fixture
-# Set to a folder to keep a screenshot of each dialog as evidence.
-SHOTS = os.environ.get('DJ_DIGGER_EXPORT_SHOTS')
 
 
 def silence(path):
@@ -108,11 +105,6 @@ def press(ui, name):
     ui.key(Qt.Key_Space)
 
 
-def shot(ui, name):
-    if SHOTS:
-        ui.window.grabWindow().save(str(Path(SHOTS) / f'{name}.png'))
-
-
 def export_view(ui):
     """Ctrl+E from the track list: the selection, else everything in view."""
     seen = len(ui.questions)
@@ -159,7 +151,6 @@ def test_linked_playlist_review_details_result_and_open_folder(library):
     export_view(ui)
     seen = destination(ui, str(ui.out))
     review = asked(ui, seen)
-    shot(ui, 'review-copy')
     found = fields(review)
     assert review['title'] == 'Review export' and ui.qml('dialog.okText') == 'Export'
     assert found['summary']['value'].splitlines() == ['Copy unchanged: 1', 'Convert to FLAC: 1', 'Skip: 1', 'Problems: 1']
@@ -178,11 +169,9 @@ def test_linked_playlist_review_details_result_and_open_folder(library):
     assert shown(ui, 'summary') and not shown(ui, 'operations')
     press(ui, 'section-details')
     assert shown(ui, 'operations')
-    shot(ui, 'review-details')
     seen = len(ui.questions)
     ui.press_ok()
     result = asked(ui, seen)
-    shot(ui, 'result-partial')
     found = fields(result)
     assert result['title'] == 'Export finished with problems'
     assert found['summary']['value'].splitlines() == ['Copied: 1', 'Converted to FLAC: 1', 'Skipped: 1', 'Failed: 1']
@@ -221,7 +210,6 @@ def test_filtered_folder_cancel_and_resume(library):
     assert ui.qml('desktop.operation.unit') == 'files' and ui.qml('desktop.operation.total') == 2
     cancel = ui.item('operationCancel')
     assert cancel.isVisible()
-    shot(ui, 'writing')
     from PySide6.QtGui import QGuiApplication, QKeyEvent
     cancel.forceActiveFocus(Qt.TabFocusReason)
     for kind in (QEvent.KeyPress, QEvent.KeyRelease):
@@ -229,7 +217,6 @@ def test_filtered_folder_cancel_and_resume(library):
     assert ui.wait(lambda: ui.qml('desktop.operation.state') in ('cancelling', 'idle', 'finished'))
     ui.hold.set()
     stopped = asked(ui, seen)
-    shot(ui, 'result-stopped')
     assert stopped['title'] == 'Export stopped'
     assert fields(stopped)['summary']['value'].splitlines() == ['Copied: 1', 'Converted: 0', 'Skipped: 0', 'Not started: 1']
     folder = Path(fields(stopped)['folder']['value'])
@@ -271,7 +258,6 @@ def test_replace_needs_its_own_tick_and_keeps_the_safety_notices(library):
     seen = len(ui.questions)
     ui.press_ok()
     review = asked(ui, seen)
-    shot(ui, 'review-replace')
     found = fields(review)
     assert review['body'] == 'Replacing originals permanently removes them after verification.'
     assert ui.qml('dialog.okText') == 'Replace' and not ui.qml('dialog.dangerous')
@@ -293,7 +279,6 @@ def test_replace_needs_its_own_tick_and_keeps_the_safety_notices(library):
     ui.key(Qt.Key_Space)
     assert ui.qml('dialog.values.confirm') is True and ui.qml('dialog.dangerous')
     assert ui.qml('dialog.standardButton(Dialog.Ok).danger')
-    shot(ui, 'review-replace-ticked')
     ui.key(Qt.Key_Escape)
     assert ui.wait(lambda: ('Cancelled', 'info') in ui.notices)
     assert [p.read_bytes() for p in ui.files] == before and not list(ui.music.glob('.dj-digger-*'))
@@ -329,13 +314,11 @@ def test_long_translations_fit_a_small_window(library, monkeypatch):
         warning = fields(review)['notes']['value']
         assert not warning.startswith('The destination') and decks[-1] in warning and 'FAT32' in warning
         press(ui, 'section-details')
-        shot(ui, f'review-{code}')
         assert ui.qml('dialog.x >= 0 && dialog.y >= 0 && dialog.x + dialog.width <= root.width && dialog.y + dialog.height <= root.height')
         assert ui.qml('dialog.footer.x + dialog.footer.implicitWidth <= dialog.width')
         seen = len(ui.questions)
         ui.press_ok()
         result = asked(ui, seen)
-        shot(ui, f'result-{code}')
         assert result['title'] not in ('Export finished with problems', 'Export finished')
         assert ui.qml('dialog.x + dialog.width <= root.width && dialog.y + dialog.height <= root.height')
         assert ui.qml('dialog.footer.x + dialog.footer.implicitWidth <= dialog.width')
@@ -349,7 +332,6 @@ def test_long_translations_fit_a_small_window(library, monkeypatch):
         ui.press_ok()
         asked(ui, seen)
         focus_on(ui, 'bool-confirm')
-        shot(ui, f'review-replace-{code}')
         # Tab brought the tick into view and it wraps inside the panel.
         box, panel = ui.item('bool-confirm'), ui.qml('dialogScroll')
         assert preferences.shown(box, panel)

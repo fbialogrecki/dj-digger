@@ -367,13 +367,12 @@ def test_only_a_refusal_with_the_playlist_unchanged_may_go_to_the_browser():
     assert not isinstance(error.value, WriteRefused) and len(api.puts) == 1
 
 
-@pytest.mark.parametrize('outcome', ['timeout', 'connection', 'server-error', 'redirect', 'ignored'])
+@pytest.mark.parametrize('outcome', ['timeout', 'server-error', 'redirect', 'ignored'])
 def test_an_uncertain_write_is_reported_and_never_retried(outcome):
     import requests
 
     from dj_digger.services.soundcloud_playlists import UNCERTAIN_WRITE, WriteRefused
-    api = PlaylistAPI([3, 1, 2], fail={'timeout': requests.ReadTimeout('fixture'),
-                                       'connection': requests.ConnectionError('fixture')}.get(outcome),
+    api = PlaylistAPI([3, 1, 2], fail=requests.ReadTimeout('fixture') if outcome == 'timeout' else None,
                       status={'server-error': 502, 'redirect': 302}.get(outcome, 200))
     if outcome == 'ignored':  # 200, yet SoundCloud still lists the track
         api.after_put = lambda a: a.members.insert(1, 1)

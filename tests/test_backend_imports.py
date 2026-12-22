@@ -21,7 +21,7 @@ def dispatch(worker, action, **values):
     run_in(worker, worker.dispatch(action, values)).result(timeout=5)
 
 
-@pytest.mark.parametrize("path", [
+BAD_PATHS = [
     None, "relative.csv", "https://evil/file.csv", "//evil/share/foo.csv", r"\\evil\share\foo.csv",
     "file://evil/share/file.csv", "file:////evil/share/foo.csv", "file://///evil/share/foo.csv",
     "file://////evil/share/foo.csv", "file://localhost//evil/share/foo.csv",
@@ -29,23 +29,26 @@ def dispatch(worker, action, **values):
     "file:///a%00.csv", "file:///a%ff.csv", "file:///a%2.csv", "file://[bad/foo.csv",
     "file://local\nhost/foo.csv", "file:///a\tb.csv", "file:///a.csv ", "file:relative.csv",
     "file:///a.csv?redirect=https://evil/", "file:///a.csv#x", "file:///a.csv?", "file:///a.csv#",
-])
-def test_local_files_only(path):
-    with pytest.raises(PlaylistCsvError) as error:
-        csv_path(path)
-    assert error.value.args == ("file", 0)
+]
 
 
-@pytest.mark.parametrize(("header", "expected"), [
-    ('"category";artist;title;track_url;shop_link', True),
-    ("Track Name,Track URI", False),
-    ('category,artist,title,track_url,"shop_link', False),
-    ("x" * 131073, False),
-], ids=["summary", "playlist", "missing-quote", "oversized"])
-def test_summary_csv_checks_only_the_first_physical_line(tmp_path, header, expected):
+def test_local_files_only():
+    for path in BAD_PATHS:
+        with pytest.raises(PlaylistCsvError) as error:
+            pytest.fail(f"{path!r} was accepted as {csv_path(path)}")
+        assert error.value.args == ("file", 0), path
+
+
+def test_summary_csv_checks_only_the_first_physical_line(tmp_path):
     path = tmp_path / "drop.csv"
-    path.write_bytes((header + "\rA,B\r").encode("utf-8-sig"))
-    assert summary_csv(path) is expected
+    for header, expected in (
+        ('"category";artist;title;track_url;shop_link', True),
+        ("Track Name,Track URI", False),
+        ('category,artist,title,track_url,"shop_link', False),
+        ("x" * 131073, False),
+    ):
+        path.write_bytes((header + "\rA,B\r").encode("utf-8-sig"))
+        assert summary_csv(path) is expected, header[:50]
 
 
 def test_local_csv_filename_decodes_once(tmp_path):

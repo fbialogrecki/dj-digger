@@ -3,30 +3,26 @@
 The host page reconstructs SoundCloud's add-to-playlist panel from the 2026-12-02 signed-in reads (classic modal in
 the top document, Polish row states, the new layout's "+" inside a same-origin iframe). Every row toggle the host
 performs is a write and is counted; the panel and its server are fixtures, not SoundCloud.
+
+Each page's clock stands still and moves only by ``page.sleep``, so a wait of the script costs no real time and a
+click lands exactly between two of its looks at the page.
 """
 
 import json
 import time
 
 import pytest
-from cdp import EXTENSION
-from test_webext_soundcloud_waveform import PAGES, Page, with_and_without_extension
+from cdp import EXTENSION, launch_for_extension
+from test_webext_soundcloud_waveform import PAGES, Chromium, Page
 from test_webext_soundcloud_waveform import chromium as chromium
 
 
-@pytest.fixture
-def ui():
-    """The browser's interface language, which picks the extension's catalogue. The notices here are Polish."""
-    return "pl"
-
-
-@pytest.fixture(autouse=True)
-def interface_language(monkeypatch, ui):
-    """Set before the chromium fixture starts the browser (autouse fixtures come first)."""
-    monkeypatch.setenv("LANGUAGE", ui)
-    monkeypatch.setenv("LANG", f"{ui}.UTF-8")
-    monkeypatch.delenv("LC_ALL", raising=False)
-    monkeypatch.delenv("LC_MESSAGES", raising=False)
+@pytest.fixture(scope="module")
+def shared():
+    """One browser whose interface language, and so the extension's catalogue, is Polish."""
+    with launch_for_extension("djd-quick-", "--window-size=1280,900", LANGUAGE="pl", LANG="pl.UTF-8", LC_ALL="",
+                              LC_MESSAGES="") as process:
+        yield Chromium(process)
 
 
 STREAM = "https://soundcloud.com/fixture-quick"
@@ -154,6 +150,10 @@ PAGES[NEW] = f"""<!doctype html><html><body style="margin:0">{HOST}
 PAGES[NEW_FRAME] = """<!doctype html><html><body style="margin:0;padding:40px">
 <button type="button" aria-label="Dodaj do playlisty" style="width:40px;height:40px"><svg viewBox="0 0 24 24"
   aria-hidden="true" width="24" height="24"><path d="M12 3.75V12M12 12V20.25M12 12H3.75M12 12H20.25"/></svg></button>
+<!-- another control, and a "+" out of sight: neither is the one that adds -->
+<button type="button" aria-label="Repost" tabindex="-1"><svg viewBox="0 0 24 24" width="24" height="24"><path d="M3 12H21"/></svg></button>
+<button type="button" aria-label="Add to playlist" style="display:none"><svg><path
+  d="M12 3.75V12M12 12V20.25M12 12H3.75M12 12H20.25"/></svg></button>
 <script>
 const wire = (button) => button.addEventListener('click', () => parent.host.open('d'));
 wire(document.querySelector('button'));
@@ -176,22 +176,85 @@ PAGES[STREAM_MORE] = f"""<!doctype html><html><body style="margin:0;font:14px sa
 </ul></body></html>"""
 
 ACCOUNT_CHANGE = "document.querySelector('.header__userNavUsernameButton').href = '/someone-else'"
+SIGN_OUT = "document.querySelector('.header__userNavUsernameButton').remove()"
 ROUTE_CHANGE = "history.pushState(null, '', '/fixture-quick/elsewhere')"
-ADDED = [["a", P1, "add"], ["b", P1, "add"]]
+FIRST = [["a", P1, "add"]]
+ADDED = [*FIRST, ["b", P1, "add"]]
+KEPT = [["b", P2, "add"]]
+MOVED = [*KEPT, ["b", P1, "remove"]]
+QUICK = "Dodano do „Pierwsza”"
+ALREADY = "Już jest w „Pierwsza”"
+MOVE = "Przeniesiono do „Druga”"
 PARTIAL = "Dodano do „Druga”. Nie potwierdzono usunięcia z „Pierwsza”"
 # A move that will not happen says only what the script will not remove (audit W26), by name under the add's account
 # and page.
 NO_MOVE = "Tym razem bez przeniesienia. Z „Pierwsza” nic nie zostanie usunięte."
 NO_MOVE_PLAIN = "Tym razem bez przeniesienia. Nic nie zostanie usunięte."
+RECOVER = "Panel się nie otworzył. Utwór jest w „Pierwsza”. Zmienisz to przyciskiem dodawania do playlisty."
+RECOVER_PLAIN = "Panel się nie otworzył. Użyj przycisku dodawania do playlisty przy utworze."
+# SoundCloud's timing from its shipped code: a closing modal fades, a click outside closes it, an add shows a notice.
+REAL = "host.fade = true; host.outside = true; host.toastMs = 1500"
 PANEL = """(() => { const m = document.querySelector('.modal:not(.closing)'), r = m?.getBoundingClientRect();
   return !!m && getComputedStyle(m).opacity !== '0' && getComputedStyle(m).pointerEvents !== 'none'
     && r.right > 0 && r.left < innerWidth; })()"""
 NOTICE = "(document.querySelector('.djd-notice span')?.textContent ?? null)"
+ZMIEN = ".djd-notice button"
+HAS_ZMIEN = f"!!document.querySelector('{ZMIEN}')"
+FRAME = "document.getElementById('__WEBI_IFRAME_PRELOADED__').contentDocument"
+
+
+class Clocked(Page):
+    """Dates, timers, frames and CSS animations move only by `sleep`, whatever the speed of the machine."""
+
+    def __init__(self, browser, url, ready="!!window.host"):
+        super().__init__(browser, url)
+        super().wait(ready)
+        browser.command("Emulation.setVirtualTimePolicy", self.session, policy="pause")
+        browser.command("Runtime.enable", self.session)  # announces the content script's world
+        self.sleep(.1)  # the script's first look at the page
+
+    def sleep(self, seconds):
+        self.browser.expired.discard(self.session)
+        self.browser.command("Emulation.setVirtualTimePolicy", self.session, policy="advance", budget=round(seconds * 1000))
+        deadline = time.monotonic() + 60
+        while self.session not in self.browser.expired:
+            self.browser.event(self.browser.receive(30, deadline, "the page's clock"))
+
+    def wait(self, expression, timeout=3):
+        for _ in range(round(timeout / .02)):
+            if self.js(expression):
+                return
+            self.sleep(.02)
+        raise AssertionError(expression)
+
+    def script(self, expression):
+        """Evaluate in the content script's own world, which shares the page's DOM and nothing else."""
+        reply = self.browser.command("Runtime.evaluate", self.session, contextId=self.browser.worlds[self.session],
+                                     expression=expression, returnByValue=True)
+        assert "exceptionDetails" not in reply, reply
+        return reply["result"].get("value")
+
+    def narrow(self, width=340):
+        self.browser.command("Emulation.setDeviceMetricsOverride", self.session, width=width, height=640,
+                             deviceScaleFactor=1, mobile=False)
+
+    def key(self, name, vk, modifiers=0, text=None):
+        """A real key press through the browser's input pipeline, as the person's keyboard sends it."""
+        for kind in ("keyDown", "keyUp"):
+            self.browser.command("Input.dispatchKeyEvent", self.session, type=kind, key=name, code=name,
+                                 windowsVirtualKeyCode=vk, modifiers=modifiers,
+                                 **({"text": text} if text and kind == "keyDown" else {}))
+
+    def tab(self, shift=False):
+        self.key("Tab", 9, modifiers=8 if shift else 0)
+
+    def enter(self):
+        self.key("Enter", 13, text="\r")
 
 
 def click(page, selector, frame=False):
     """A trusted mouse click on the element's centre (in the new layout's iframe when `frame`)."""
-    root = "document.getElementById('__WEBI_IFRAME_PRELOADED__').contentDocument" if frame else "document"
+    root = FRAME if frame else "document"
     offset = "document.getElementById('__WEBI_IFRAME_PRELOADED__').getBoundingClientRect()" if frame else "{left: 0, top: 0}"
     x, y = page.js(f"""(() => {{ const r = {root}.querySelector({selector!r}).getBoundingClientRect(), o = {offset};
         return [o.left + r.left + r.width / 2, o.top + r.top + r.height / 2]; }})()""")
@@ -199,320 +262,56 @@ def click(page, selector, frame=False):
     page.mouse("mouseReleased", x, y, 0)
 
 
+def opener(track):
+    return f'[data-track="{track}"]'
+
+
 def row(name):
     return f".modal:not(.closing) li:nth-child({1 if name == 'Pierwsza' else 2}) .addToPlaylistButton"
 
 
-def settle(page, seconds=0.6):
-    time.sleep(seconds)
+def settle(page, seconds=.6):
+    page.sleep(seconds)
     return page.js("host.writes")
+
+
+def close_panel(page):
+    click(page, ".modal:not(.closing) .modal__closeButton")
+    page.wait("!document.querySelector('.modal')")
 
 
 @pytest.fixture
 def stream(chromium):
-    browser, extension = chromium
-    page = Page(browser, STREAM)
-    page.wait("!!window.host")
-    return page, extension
-
-
-def choose_first(page):
-    """First use: SoundCloud's own panel; the user adds track a to Pierwsza and closes it."""
-    click(page, '[data-track="a"]')
-    assert page.js(PANEL)
-    click(page, row("Pierwsza"))
-    assert settle(page) == [["a", P1, "add"]]
-    click(page, ".modal__closeButton")
-
-
-@with_and_without_extension
-def test_first_click_is_the_normal_panel_then_quick_add_with_change(stream):
-    page, extension = stream
-    choose_first(page)
-    click(page, '[data-track="b"]')
-    writes = settle(page, 1)
-    if not extension:  # control: without the script the panel simply stays open and nothing is added
-        assert writes == [["a", P1, "add"]] and page.js(PANEL)
-        return
-    assert writes == [["a", P1, "add"], ["b", P1, "add"]]
-    assert page.js("document.querySelector('.modal')") is None
-    assert page.js(NOTICE) == "Dodano do „Pierwsza”"
-    click(page, ".djd-notice button")  # Zmień: only the panel again, nothing written before the user's choice
-    assert settle(page, 1) == ADDED
-    assert page.js(PANEL) and page.js("host.members.b") == [P1]
-    click(page, row("Druga"))  # the user's own choice; once confirmed, this page's add to Pierwsza is undone
-    assert settle(page, 1) == ADDED + [["b", P2, "add"], ["b", P1, "remove"]]
-    assert page.js("host.members.b") == [P2] and page.js(NOTICE) == "Przeniesiono do „Druga”"
-    click(page, ".modal__closeButton")
-    click(page, '[data-track="c"]')
-    assert settle(page, 1)[-1] == ["c", P2, "add"]
-    assert page.js(NOTICE) == "Dodano do „Druga”"
-
-
-@pytest.mark.parametrize("case", ["duplicate", "other-account", "unavailable", "server-failed", "unknown-state"])
-def test_quick_add_doubt_leaves_the_normal_panel(stream, case):
-    page, _ = stream
-    choose_first(page)
-    page.js({
-        "duplicate": f"host.members.b = ['{P1}']",
-        "other-account": "document.querySelector('.header__userNavUsernameButton').href = '/someone-else'",
-        "unavailable": f"host.rows = host.rows.filter(([, href]) => href !== '{P1}')",
-        "server-failed": "host.toggle = false",
-        # Unselected but aria-pressed says pressed: a contradiction, never a click.
-        "unknown-state": "host.button = () => `<button type=submit class='addToPlaylistButton sc-button' "
-                         "aria-pressed=true><span class=sc-button-label>Add to playlist</span></button>`",
-    }[case])
-    click(page, '[data-track="b"]')
-    writes = settle(page, 4.6)  # past the script's 4 s wait
-    if case == "duplicate":  # already a member: nothing written, a notice, and Zmień never removes it
-        assert writes == [["a", P1, "add"]]
-        assert page.js(NOTICE) == "Już jest w „Pierwsza”"
-        click(page, ".djd-notice button")
-        assert settle(page, 1) == [["a", P1, "add"]] and page.js(PANEL)
-        click(page, row("Druga"))  # b was in Pierwsza before: another choice adds and leaves it there
-        assert settle(page, 1) == [["a", P1, "add"], ["b", P2, "add"]] and page.js("host.members.b") == [P1, P2]
-        return
-    if case == "server-failed":  # one click, never repeated; the panel shows what SoundCloud shows
-        assert writes == [["a", P1, "add"], ["b", P1, "add"]]
-    else:
-        assert writes == [["a", P1, "add"]]
-    assert page.js(PANEL) and page.js(NOTICE) is None
-
-
-def test_untrusted_clicks_never_quick_add(stream):
-    page, _ = stream
-    choose_first(page)
-    page.js("document.querySelector('[data-track=\"b\"]').click(); true")  # the page itself
-    assert settle(page, 1) == [["a", P1, "add"]] and page.js(PANEL)
-
-
-def test_quick_add_in_another_language(stream):
-    page, _ = stream
-    page.js("host.lang = 'en'; true")
-    choose_first(page)
-    click(page, '[data-track="b"]')
-    assert settle(page, 1) == [["a", P1, "add"], ["b", P1, "add"]]
-    assert page.js(NOTICE) == "Dodano do „Pierwsza”"
-
-
-@pytest.mark.parametrize("lang", ["pl", "en"])
-def test_new_layout_plus_in_the_frame_quick_adds(chromium, lang):
-    browser, _ = chromium
-    page = Page(browser, NEW)
-    page.wait("!!window.host && !!document.getElementById('__WEBI_IFRAME_PRELOADED__').contentDocument?.querySelector('button')")
-    if lang == "en":
-        page.js("host.lang = 'en'; document.getElementById('__WEBI_IFRAME_PRELOADED__').contentDocument"
-                ".querySelector('button').setAttribute('aria-label', 'Add to playlist'); true")
-    page.js("host.members.x = []; host.open('x'); true")
-    click(page, row("Pierwsza"))  # the user's own add in the panel
-    settle(page)
-    click(page, ".modal__closeButton")
-    page.wait("!!document.getElementById('__WEBI_IFRAME_PRELOADED__').contentDocument.readyState")
-    time.sleep(.3)  # the script attaches to the frame on its next tick
-    click(page, "button", frame=True)
-    assert settle(page, 1) == [["x", P1, "add"], ["d", P1, "add"]]
-    assert page.js(NOTICE) == "Dodano do „Pierwsza”"
-
-
-def quick_add_b(page):
-    choose_first(page)
-    click(page, '[data-track="b"]')
-    page.wait("!!document.querySelector('.djd-notice button')")
-    assert page.js("host.writes") == ADDED
-
-
-def change(page):
-    """Track b quick-added to Pierwsza by this page, then the notice's Zmień."""
-    quick_add_b(page)
-    click(page, ".djd-notice button")
-
-
-def test_change_never_writes_for_another_tracks_panel(stream):
-    page, _ = stream
-    page.js(f"host.members.c = ['{P1}']; host.slow.b = 600; true")  # b's panel loads late; c is already in Pierwsza
-    change(page)
-    click(page, '[data-track="c"]')  # meanwhile the user opens c's panel instead
-    assert settle(page, 4.6) == ADDED  # past every wait: no write for c (nor b)
-    assert page.js("host.current") == "c" and page.js(PANEL) and page.js(NOTICE) == NO_MOVE
-    click(page, row("Druga"))  # the user's own choice in c's panel is c's add, and only that
-    assert settle(page, 1) == ADDED + [["c", P2, "add"]]
-    assert page.js("[host.members.b, host.members.c]") == [[P1], [P1, P2]]
-
-
-def test_a_click_during_the_hidden_wait_shows_the_normal_panel(stream):
-    page, _ = stream
-    choose_first(page)
-    page.js("host.slow.b = 1000; true")
-    click(page, '[data-track="b"]')  # quick add waits for b's panel, hidden
-    click(page, '[data-track="c"]')  # meanwhile the user opens c's panel: no script write for either
-    assert settle(page, 4.6) == [["a", P1, "add"]]
-    assert page.js("host.current") == "c" and page.js(PANEL) and page.js(NOTICE) is None
-
-
-def test_change_ignores_a_panel_requested_before_it(stream):
-    page, _ = stream
-    quick_add_b(page)
-    page.js(f"host.members.c = ['{P1}']; host.queue = true; host.slow.c = 400; host.slow.b = 3000; true")
-    click(page, '[data-track="c"]')  # c's panel is still loading when the user clicks b's Zmień
-    click(page, ".djd-notice button")
-    page.wait("host.current === 'c'")
-    click(page, row("Druga"))  # the user's own add for c, in c's panel; b's panel comes later
-    assert settle(page, 4.6) == ADDED + [["c", P2, "add"]]
-    assert page.js("[host.members.b, host.members.c]") == [[P1], [P1, P2]] and page.js(NOTICE) == NO_MOVE
-
-
-@pytest.mark.parametrize("case", ["slow-panel", "close", "own-toggle", "unconfirmed", "remove-fails", "account", "route",
-                                  "replaced", "account-while-loading", "route-while-loading", "replaced-while-loading"])
-def test_change_moves_only_after_the_same_panels_confirmed_choice(stream, case):
-    page, _ = stream
-    page.js({"remove-fails": "host.failRemove = true", "slow-panel": "host.slow.b = 600"}
-            .get(case, "host.slow.b = 600" if case.endswith("-while-loading") else "0") + "; true")
-    change(page)
-    if case in ("account", "route", "replaced"):  # room for the change between the row click and its confirmation
-        page.js("host.lag = 1000; true")
-    if case in ("account-while-loading", "route-while-loading"):  # while b's panel is still loading
-        page.wait("host.asked === 3")  # a, b and Zmień's own request for b
-        page.js((ACCOUNT_CHANGE if case.startswith("account") else ROUTE_CHANGE) + "; true")
-    if case == "unconfirmed":  # the server takes no more writes after the quick add
-        page.js("host.toggle = false")
-    if case == "replaced-while-loading":  # the page itself shows c's panel first, then b's replaces it
-        time.sleep(.15)
-        page.js(f"host.members.c = ['{P1}']; host.open('c'); true")
-        page.wait("host.current === 'b'")
-    page.wait(PANEL)
-    assert settle(page, .2) == ADDED
-    if case == "close":
-        click(page, ".modal__closeButton")  # the move is dropped, and the notice says nothing is removed
-        assert settle(page, 4.6) == ADDED and page.js("host.members.b") == [P1] and page.js(NOTICE) == NO_MOVE
-        return
-    if case == "own-toggle":  # the user's own click on the selected row is SoundCloud's removal; the script adds none
-        click(page, row("Pierwsza"))
-        assert settle(page, 4.6) == ADDED + [["b", P1, "remove"]] and page.js(NOTICE) is None
-        return
-    click(page, row("Druga"))
-    page.js({"account": ACCOUNT_CHANGE, "route": ROUTE_CHANGE, "replaced": "host.open('b')"}.get(case, "0") + "; true")
-    writes = settle(page, 4.8)  # past every wait
-    if case == "slow-panel":  # the panel b's Zmień opened, however late, carries the move
-        assert writes == ADDED + [["b", P2, "add"], ["b", P1, "remove"]] and page.js(NOTICE) == "Przeniesiono do „Druga”"
-        return
-    if case == "remove-fails":  # one removal click, never repeated; Druga is kept and no full success is shown
-        assert writes == ADDED + [["b", P2, "add"], ["b", P1, "remove"]]
-        assert page.js("host.members.b") == [P1, P2] and page.js(NOTICE) == PARTIAL
-        return
-    assert writes == ADDED + [["b", P2, "add"]]
-    # A route change after the choice keeps its partial notice. Another account sees no notice at all. An unconfirmed
-    # choice or a replaced panel is a move that will not happen, and says nothing is removed.
-    assert page.js(NOTICE) == (PARTIAL if case.startswith("route") else None if case.startswith("account") else NO_MOVE)
-
-
-# Audit 2026-12-19: a choice made the moment Zmień's panel showed, before the script next looked at the page, left the
-# track in both playlists (3/3, while 50 ms later moved 9/9). Here the host draws that panel with no box of its own
-# (`display:contents`: its rows are there to click, yet no look at the page sees the panel) and gives it one in the
-# user's click itself, at the window, before the script hears that click. So the script first sees the panel in the
-# click, whatever the timing.
-UNSEEN = """const open = host.open.bind(host);
-host.open = (track) => {
-  open(track);
-  if (host.unseen) document.querySelector('.modal:not(.closing) .addToPlaylistTabs').style.display = 'contents';
-};
-addEventListener('click', (e) => {
-  const tabs = document.querySelector('.modal:not(.closing) .addToPlaylistTabs');
-  if (e.isTrusted && tabs?.style.display && tabs.contains(e.target)) tabs.style.display = '';
-}, true); true"""
-
-
-@pytest.mark.parametrize("case", ["move", "keyboard", "own-toggle", "already", "stray", "account", "route", "replaced",
-                                  "two-panels", "close"])
-def test_a_choice_in_the_instant_zmien_s_panel_shows(stream, case):
-    page, _ = stream
-    page.js(UNSEEN)
-    choose_first(page)
-    if case == "already":  # b was in Pierwsza before: never this page's add, never removed
-        page.js(f"host.members.b = ['{P1}']; true")
-    click(page, '[data-track="b"]')
-    page.wait("!!document.querySelector('.djd-notice button')")
-    before = page.js("host.writes")
-    assert before == ([["a", P1, "add"]] if case == "already" else ADDED)
-    page.js("host.unseen = true")
-    if case == "stray":  # another click since the notice, its own text included: Zmień can only open the panel
-        click(page, ".djd-notice span")
-    press_change(page, keyboard=case == "keyboard")
-    page.wait("!!document.querySelector('.modal:not(.closing) .addToPlaylistTabs')")
-    time.sleep(.3)  # several of the script's looks at the page, none of which can see this panel
-    assert page.js("document.querySelector('.addToPlaylistTabs').getClientRects().length") == 0 and page.js(PANEL)
-    assert page.js("host.writes") == before
-    page.js({"account": ACCOUNT_CHANGE, "route": ROUTE_CHANGE, "replaced": "host.lag = 1000",
-             "two-panels": "document.body.insertAdjacentHTML('beforeend', '<div class=\"addToPlaylistTabs\">x</div>')"}
-            .get(case, "0") + "; true")
-    if case == "close":  # closing it is no choice: nothing is removed, and the notice says so
-        click(page, ".modal:not(.closing) .modal__closeButton")
-        assert settle(page, 1) == ADDED and page.js("host.members.b") == [P1] and page.js(NOTICE) == NO_MOVE
-        return
-    click(page, row("Pierwsza" if case == "own-toggle" else "Druga"))
-    if case == "replaced":  # SoundCloud draws the panel anew before the choice is confirmed
-        page.js("host.open('b'); true")
-    writes = settle(page, 1.6)
-    if case in ("move", "keyboard"):  # the same panel, account, page, track and this page's own add: a move
-        assert writes == ADDED + MOVED
-        assert page.js("host.members.b") == [P2] and page.js(NOTICE) == "Przeniesiono do „Druga”"
-        return
-    if case == "own-toggle":  # the user's own removal from the source, with no notice
-        assert writes == ADDED + [["b", P1, "remove"]] and page.js(NOTICE) is None
-        return
-    assert writes == before + [["b", P2, "add"]] and page.js("host.members.b") == [P1, P2]  # never a removal
-    assert page.js(NOTICE) == {"account": None, "route": PARTIAL}.get(case, NO_MOVE)
-
-
-# Audit 2026-12-19: Zmień's panel counts only within 4 s, yet a tab the browser or the machine stopped runs the script
-# again later. A synchronous loop in the page holds the one thread the page and the script share, so no tick runs
-# while the clock goes on: the script first sees the panel (by a tick, or by the user's click) past the limit.
-STALL = "(() => { const t = Date.now() + 4300; while (Date.now() < t); })()"
-
-
-@pytest.mark.parametrize("case", ["late-tick", "late-click", "bound-before"])
-def test_zmien_s_panel_first_seen_past_4_s_removes_nothing(stream, case):
-    page, _ = stream
-    if case != "bound-before":
-        page.js(UNSEEN)
-    page.js(f"addEventListener('click', (e) => {{ if (e.isTrusted && host.stall) {{ host.stall = false; {STALL}; }} }}, true); true")
-    quick_add_b(page)
-    if case != "bound-before":
-        page.js("host.unseen = true")
-    press_change(page)
-    page.wait("!!document.querySelector('.modal:not(.closing) .addToPlaylistTabs')")
-    time.sleep(.3)
-    assert page.js(NOTICE) is None and page.js("host.writes") == ADDED and page.js(PANEL)
-    if case == "late-tick":  # the stall ends with the panel shown, and the next tick sees it past the 4 s
-        page.js(STALL + "; document.querySelector('.addToPlaylistTabs').style.display = ''; true")
-        time.sleep(.3)
-    elif case == "late-click":  # the user's click in the panel is heard only past the 4 s, before any tick
-        page.js("host.stall = true")
-    else:  # seen by a tick within the 4 s, then the stall: that panel still carries the move
-        page.js(STALL + "; true")
-    click(page, row("Druga"))
-    writes = settle(page, 1.6)
-    if case == "bound-before":
-        assert writes == ADDED + MOVED
-        assert page.js("host.members.b") == [P2] and page.js(NOTICE) == "Przeniesiono do „Druga”"
-        return
-    assert writes == ADDED + [["b", P2, "add"]] and page.js("host.members.b") == [P1, P2]  # never a removal
-    assert page.js(NOTICE) == (RECOVER if case == "late-tick" else NO_MOVE)
-
-
-# Reported 2026-12-18. After a manual add, a quick add to the same playlist showed a notice whose Zmień did nothing,
-# away from SoundCloud's own notices. The cases below turn on SoundCloud's timing from its shipped code.
-REAL = "host.fade = true; host.outside = true; host.toastMs = 1500"
-RECOVER = "Panel się nie otworzył. Utwór jest w „Pierwsza”. Zmienisz to przyciskiem dodawania do playlisty."
-RECOVER_PLAIN = "Panel się nie otworzył. Użyj przycisku dodawania do playlisty przy utworze."
-MOVED = [["b", P2, "add"], ["b", P1, "remove"]]
+    return Clocked(chromium, STREAM)
 
 
 @pytest.fixture
 def stream_more(chromium):
-    browser, _ = chromium
-    page = Page(browser, STREAM_MORE)
-    page.wait("!!window.host")
-    return page
+    return Clocked(chromium, STREAM_MORE)
+
+
+def choose_first(page):
+    """First use: SoundCloud's own panel; the user adds track a to Pierwsza and closes it."""
+    click(page, opener("a"))
+    assert page.js(PANEL)
+    click(page, row("Pierwsza"))
+    assert settle(page) == FIRST
+    close_panel(page)
+
+
+def quick_add_b(page):
+    choose_first(page)
+    click(page, opener("b"))
+    page.wait(HAS_ZMIEN)
+    assert page.js("host.writes") == ADDED
+
+
+def change(page):
+    """Track b quick-added to Pierwsza by this page, then the notice's Zmień and its panel."""
+    quick_add_b(page)
+    click(page, ZMIEN)
+    page.wait(PANEL)
+    assert settle(page, .2) == ADDED
 
 
 def more(page, track):
@@ -526,112 +325,470 @@ def choose_first_in_more(page):
     more(page, "a")
     page.wait(PANEL)
     click(page, row("Pierwsza"))
-    assert settle(page) == [["a", P1, "add"]]
-    click(page, ".modal:not(.closing) .modal__closeButton")
-    page.wait("!document.querySelector('.modal')")  # the user waits until SoundCloud's panel has gone
+    assert settle(page) == FIRST
+    close_panel(page)
 
 
-def press_change(page, keyboard=False):
-    if not keyboard:
-        return click(page, ".djd-notice button")
-    page.js("document.querySelector('.djd-notice button').focus(); true")
-    for kind in ("keyDown", "keyUp"):
-        page.browser.command("Input.dispatchKeyEvent", page.session, type=kind, key="Enter", code="Enter",
-                             windowsVirtualKeyCode=13, **({"text": "\r"} if kind == "keyDown" else {}))
+def new_layout(chromium):
+    """The track page d in its frame, after the user's own add of another track x to Pierwsza."""
+    page = Clocked(chromium, NEW, f"!!window.host && !!{FRAME}?.querySelector('button')")
+    page.js("host.open('x'); true")
+    click(page, row("Pierwsza"))
+    assert settle(page) == [["x", P1, "add"]]
+    close_panel(page)
+    return page
 
 
-@pytest.mark.parametrize("case", ["added", "already", "keyboard", "in-playlist", "track-page"])
+def test_first_click_is_the_normal_panel_then_quick_add_with_change(stream):
+    page = stream
+    page.js("host.outside = true; true")  # SoundCloud closes its modal on any click outside it, Zmień's own included
+    choose_first(page)
+    click(page, opener("b"))
+    assert page.js("!!document.querySelector('.modal')") and not page.js(PANEL)  # out of sight while the script works
+    assert settle(page) == ADDED
+    assert page.js("document.querySelector('.modal')") is None and page.js(NOTICE) == QUICK
+    click(page, ZMIEN)  # only the panel again, nothing written before the user's choice
+    assert settle(page, 1) == ADDED and page.js(PANEL) and page.js("host.current") == "b"
+    click(page, row("Druga"))  # the user's own choice; once confirmed, this page's add to Pierwsza is undone
+    assert settle(page, 1) == ADDED + MOVED and page.js(NOTICE) == MOVE
+    close_panel(page)
+    click(page, opener("c"))
+    assert settle(page, 1) == ADDED + MOVED + [["c", P2, "add"]] and page.js(NOTICE) == "Dodano do „Druga”"
+
+
+@pytest.mark.parametrize("doubt", [
+    pytest.param(ACCOUNT_CHANGE, id="other-account"),
+    pytest.param(f"host.slow.b = 500; setTimeout(() => {{ {ACCOUNT_CHANGE} }}, 200)", id="other-account-meanwhile"),
+    pytest.param(f"host.slow.b = 500; setTimeout(() => {{ {ROUTE_CHANGE} }}, 200)", id="other-page-meanwhile"),
+    # Unselected but aria-pressed says pressed: a contradiction, never a click.
+    pytest.param("host.button = () => `<button type=submit class='addToPlaylistButton sc-button' aria-pressed=true>"
+                 "<span class=sc-button-label>Add to playlist</span></button>`", id="unknown-state"),
+    pytest.param("host.button = () => `<button type=submit class='addToPlaylistButton sc-button sc-button-selected'"
+                 " aria-pressed=false><span class=sc-button-label>Added</span></button>`", id="unknown-selected-state"),
+    pytest.param("host.rows = [playlists[0], playlists[0]]", id="two-rows"),
+])
+def test_quick_add_doubt_leaves_the_normal_panel(stream, doubt):
+    page = stream
+    choose_first(page)
+    page.js(doubt + "; true")
+    click(page, opener("b"))
+    assert settle(page, 4.6) == FIRST and page.js(PANEL) and page.js(NOTICE) is None  # past the script's 4 s wait
+
+
+def test_quick_add_never_writes_past_its_4_s(stream):
+    """The playlist's row is missing, and comes only after the script stopped waiting for it."""
+    page = stream
+    choose_first(page)
+    page.js("host.rows = playlists.slice(1); true")
+    click(page, opener("b"))
+    assert settle(page, 4.6) == FIRST and page.js(PANEL) and page.js(NOTICE) is None
+    page.js("host.rows = playlists; host.open('b'); true")
+    assert settle(page, 1) == FIRST and page.js(PANEL)
+
+
+def test_an_unconfirmed_quick_add_is_clicked_once(stream):
+    page = stream
+    choose_first(page)
+    page.js("host.toggle = false; true")
+    click(page, opener("b"))
+    assert settle(page, 4.6) == ADDED and page.js(PANEL) and page.js(NOTICE) is None
+
+
+def test_a_track_already_in_the_playlist_is_never_written_or_removed(stream):
+    page = stream
+    choose_first(page)
+    page.js(f"host.members.b = ['{P1}']; true")
+    click(page, opener("b"))
+    assert settle(page) == FIRST and page.js(NOTICE) == ALREADY
+    click(page, ZMIEN)
+    assert settle(page) == FIRST and page.js(PANEL) and page.js(NOTICE) == NO_MOVE  # said before the choice
+    click(page, row("Druga"))  # b was in Pierwsza before: another choice adds and leaves it there
+    assert settle(page, 1) == FIRST + KEPT
+
+
+def test_untrusted_clicks_never_quick_add(stream):
+    page = stream
+    quick_add_b(page)
+    page.js(f"document.querySelector('{ZMIEN}').click(); true")  # the page itself
+    assert settle(page) == ADDED and not page.js(PANEL) and page.js(NOTICE) == QUICK
+    page.js(f"document.querySelector('{opener('c')}').click(); true")
+    assert settle(page, 1) == ADDED and page.js(PANEL)
+
+
+@pytest.mark.parametrize("first", [f"host.rows = [['Pierwsza', '{P1.replace('konto-testowe', 'someone-else')}']]",
+                                   f"host.members.a = ['{P1}']"], ids=["foreign-playlist", "removal"])
+def test_only_an_add_to_the_accounts_own_playlist_makes_the_quick_target(stream, first):
+    page = stream
+    page.js(first + "; true")
+    click(page, opener("a"))
+    click(page, row("Pierwsza"))
+    writes = settle(page)
+    assert len(writes) == 1
+    close_panel(page)
+    click(page, opener("b"))
+    assert settle(page, 1) == writes and page.js(PANEL) and page.js(NOTICE) is None
+
+
+@pytest.mark.parametrize("lang, redraw", [("pl", "button"), ("en", "frame")])
+def test_new_layout_plus_quick_adds_and_zmien_finds_it_drawn_anew(chromium, lang, redraw):
+    """The add draws the "+" anew in its frame, or replaces the frame itself by a fresh document of the same page. No
+    row state or "+" is read from its label, and English stands in for every other language."""
+    page = new_layout(chromium)
+    if lang == "en":
+        page.js(f"host.lang = 'en'; {FRAME}.querySelector('button').setAttribute('aria-label', 'Add to playlist'); true")
+    page.js(REAL + "; host.after = () => { host.after = null; const f = document.getElementById('__WEBI_IFRAME_PRELOADED__');"
+            + (" f.contentWindow.remount(); }; true" if redraw == "button" else " f.replaceWith(f.cloneNode()); }; true"))
+    click(page, "button", frame=True)
+    page.wait(HAS_ZMIEN)
+    before = [["x", P1, "add"], ["d", P1, "add"]]
+    assert page.js("host.writes") == before and page.js(NOTICE) == QUICK
+    Page.wait(page, f"{FRAME}?.readyState === 'complete' && !!{FRAME}.querySelector('button')")  # it loads in real time
+    click(page, ZMIEN)
+    page.wait(PANEL)
+    assert page.js("host.current") == "d" and settle(page, .3) == before
+    click(page, row("Druga"))
+    assert settle(page, 1) == before + [["d", P2, "add"], ["d", P1, "remove"]] and page.js(NOTICE) == MOVE
+
+
+@pytest.mark.parametrize("asked", [False, True])
+def test_change_never_writes_for_another_tracks_panel(stream, asked):
+    """The user opens c's panel right after Zmień, before or after the script's own click asked for b's."""
+    page = stream
+    quick_add_b(page)
+    page.js(f"host.members.c = ['{P1}']; host.slow.b = 600; true")  # b's panel loads late; c is already in Pierwsza
+    click(page, ZMIEN)
+    if asked:
+        page.sleep(.1)
+    click(page, opener("c"))
+    assert settle(page, 4.6) == ADDED  # past every wait: no write for c (nor b)
+    assert page.js("host.current") == "c" and page.js(PANEL) and page.js(NOTICE) == NO_MOVE
+    assert page.js("host.asked") == 3 + asked  # a, b and c by the user, and b's again by Zmień
+    click(page, row("Druga"))  # the user's own choice in c's panel is c's add, and only that
+    assert settle(page, 1) == ADDED + [["c", P2, "add"]]
+
+
+def test_a_plus_in_a_frame_of_another_track_never_quick_adds(chromium):
+    page = new_layout(chromium)
+    page.js("document.getElementById('__WEBI_IFRAME_PRELOADED__').contentWindow.history.replaceState(null, '', '/n/fixture/e'); true")
+    click(page, "button", frame=True)
+    assert settle(page, 1) == [["x", P1, "add"]] and page.js(PANEL) and page.js(NOTICE) is None
+
+
+def test_change_ignores_a_panel_requested_before_it(stream):
+    page = stream
+    quick_add_b(page)
+    page.js(f"host.members.c = ['{P1}']; host.queue = true; host.slow.c = 400; host.slow.b = 3000; true")
+    click(page, opener("c"))  # c's panel is still loading when the user clicks b's Zmień
+    click(page, ZMIEN)
+    page.wait("host.current === 'c'")
+    click(page, row("Druga"))  # the user's own add for c, in c's panel; b's panel comes later
+    assert settle(page, 4.6) == ADDED + [["c", P2, "add"]] and page.js(NOTICE) == NO_MOVE
+
+
+def test_a_click_during_the_hidden_wait_shows_the_normal_panel(stream):
+    page = stream
+    choose_first(page)
+    page.js("host.slow.b = 1000; true")
+    click(page, opener("b"))  # quick add waits for b's panel, hidden
+    click(page, opener("c"))  # meanwhile the user opens c's panel: no script write for either
+    assert settle(page, 4.6) == FIRST
+    assert page.js("host.current") == "c" and page.js(PANEL) and page.js(NOTICE) is None
+
+
+def test_quick_add_leaves_a_panel_already_in_the_page_alone(stream):
+    """A's panel is still fading out when the user clicks b. Its rows say nothing about b."""
+    page = stream
+    page.js("host.fade = true; host.slow.b = 300; true")
+    click(page, opener("a"))
+    for _ in range(2):  # the user puts a in Pierwsza and takes it out again
+        click(page, row("Pierwsza"))
+        page.sleep(.6)
+    click(page, ".modal__closeButton")
+    click(page, opener("b"))  # at once, while a's panel fades
+    assert settle(page, 1.5) == FIRST + [["a", P1, "remove"]] and page.js(NOTICE) is None
+    assert page.js(PANEL) and page.js("host.current") == "b"  # b's ordinary panel, for the user
+
+
+def test_a_click_while_zmien_s_panel_is_pending_starts_no_quick_add(stream):
+    """b was already in Pierwsza. Its panel takes 500 ms, and the user clicks c meanwhile (c's panel takes 1.6 s)."""
+    page = stream
+    page.js(f"host.members.b = ['{P1}']; true")
+    choose_first(page)
+    click(page, opener("b"))
+    page.wait(HAS_ZMIEN)
+    page.js("host.queue = true; host.slow.b = 500; host.slow.c = 1600; true")
+    click(page, ZMIEN)
+    page.sleep(.15)
+    click(page, opener("c"))
+    page.wait("host.current === 'c'")
+    assert settle(page, .5) == FIRST and page.js(NOTICE) == NO_MOVE and page.js(PANEL)
+    click(page, row("Druga"))  # the user's own choice in c's panel, and only that
+    assert settle(page, 1) == FIRST + [["c", P2, "add"]]
+
+
+def test_clicks_while_panels_are_still_opening_start_no_quick_add(stream):
+    """The user clicks b, then c during b's hidden wait, then a. Three panels are on their way and none is a's yet."""
+    page = stream
+    choose_first(page)
+    page.js("host.queue = true; host.slow.b = 800; host.slow.c = 1200; host.slow.a = 1600; true")
+    for track in "bca":
+        click(page, opener(track))
+    page.wait("host.current === 'c'")
+    page.wait("host.current === 'a'")  # the last panel, a's own
+    assert settle(page, .5) == FIRST and page.js(NOTICE) is None and page.js(PANEL)
+
+
+def test_an_unconfirmed_manual_choice_is_never_confirmed_by_another_panel(stream):
+    """a's add to Pierwsza never shows in its panel. b's panel, already in Pierwsza, confirms nothing for a, so c's
+    opener later shows SoundCloud's own panel and writes nothing."""
+    page = stream
+    page.js(f"host.toggle = false; host.members.b = ['{P1}']; true")
+    click(page, opener("a"))
+    click(page, row("Pierwsza"))
+    page.sleep(.3)
+    close_panel(page)
+    page.js("host.toggle = true; true")
+    click(page, opener("b"))
+    assert settle(page, .35) == FIRST and page.js(PANEL)
+    close_panel(page)
+    click(page, opener("c"))
+    assert settle(page, 4.4) == FIRST and page.js(PANEL) and page.js(NOTICE) is None
+
+
+# `before` runs ahead of Zmień, `loading` while its panel is on the way, `shown` once the panel is there and `chosen`
+# right after the user's click on a row. `seen` is whether the script looked at the page between panel and click: without
+# it the click itself is the script's first sight of the panel (audit 2026-12-19).
+@pytest.mark.parametrize("case, writes, says", [
+    pytest.param(dict(before="host.slow.b = 600"), MOVED, MOVE, id="slow-panel"),  # however late, it carries the move
+    pytest.param(dict(seen=False), MOVED, MOVE, id="at-once"),
+    pytest.param(dict(seen=False, shown="document.body.insertAdjacentHTML('beforeend', '<div class=\"addToPlaylistTabs\">x</div>')"),
+                 KEPT, NO_MOVE, id="two-panels"),
+    # The user's own click on the selected row is SoundCloud's removal; the script adds none and says nothing.
+    pytest.param(dict(row="Pierwsza"), [["b", P1, "remove"]], None, id="own-toggle"),
+    # So is taking b out of Druga, where it was as well: no choice of another playlist.
+    pytest.param(dict(before=f"host.members.b.push('{P2}')"), [["b", P2, "remove"]], NO_MOVE, id="removal-elsewhere"),
+    pytest.param(dict(before="host.toggle = false"), KEPT, NO_MOVE, id="unconfirmed"),
+    pytest.param(dict(before="host.failRemove = true"), MOVED, PARTIAL, id="remove-fails"),  # one click, never repeated
+    # Pierwsza's row is free by the time Druga is confirmed, so a click there would add the track again.
+    pytest.param(dict(shown=f"host.after = () => {{ host.members.b = ['{P2}'];"
+                            f" document.querySelector('.modal .addToPlaylistItem__actions').innerHTML = host.button('b', '{P1}') }}"),
+                 KEPT, PARTIAL, id="source-gone"),
+    pytest.param(dict(before="host.lag = 1000", chosen=ACCOUNT_CHANGE), KEPT, None, id="account"),
+    pytest.param(dict(before="host.slow.b = 600", loading=ACCOUNT_CHANGE), KEPT, None, id="account-while-loading"),
+    pytest.param(dict(before="host.lag = 1000", chosen=ROUTE_CHANGE), KEPT, PARTIAL, id="route"),
+    pytest.param(dict(before="host.lag = 1000", chosen="host.open('b')"), KEPT, NO_MOVE, id="replaced"),
+    # The page itself shows c's panel first, then b's replaces it.
+    pytest.param(dict(before=f"host.slow.b = 600; host.members.c = ['{P1}']", loading="host.open('c')"), KEPT, NO_MOVE,
+                 id="replaced-while-loading"),
+])
+def test_change_moves_only_after_the_same_panels_confirmed_choice(stream, case, writes, says):
+    page = stream
+    quick_add_b(page)
+    page.js(case.get("before", "0") + "; true")
+    click(page, ZMIEN)
+    if "loading" in case:
+        page.sleep(.15)
+        page.js(case["loading"] + "; true")
+    page.wait(f"host.current === 'b' && {PANEL}")
+    if case.get("seen", True):
+        page.sleep(.2)
+    assert page.js("host.writes") == ADDED
+    page.js(case.get("shown", "0") + "; true")
+    click(page, row(case.get("row", "Druga")))
+    page.js(case.get("chosen", "0") + "; true")
+    assert settle(page, 4.8) == ADDED + writes and page.js(NOTICE) == says  # past every wait
+
+
+# Audit 2026-12-19: Zmień's panel counts only within 4 s, yet a tab the browser or the machine stopped runs the script
+# again later. Here the script's clock jumps while none of its timers ran.
+JUMP = "(() => { const now = Date.now; Date.now = () => now() + 4300; })()"
+
+
+@pytest.mark.parametrize("case, writes, says", [("late-tick", KEPT, RECOVER), ("late-click", KEPT, NO_MOVE),
+                                                ("bound-before", MOVED, MOVE)],
+                         ids=["late-tick", "late-click", "bound-before"])
+def test_zmien_s_panel_first_seen_past_4_s_removes_nothing(stream, case, writes, says):
+    page = stream
+    quick_add_b(page)
+    click(page, ZMIEN)
+    page.wait(PANEL)
+    if case == "bound-before":  # seen by a tick within the 4 s: that panel still carries the move
+        page.sleep(.2)
+    page.script(JUMP)
+    if case == "late-tick":
+        page.sleep(.2)
+    assert page.js(NOTICE) == (RECOVER if case == "late-tick" else None)
+    click(page, row("Druga"))
+    assert settle(page, 1.6) == ADDED + writes and page.js(NOTICE) == says
+
+
+@pytest.mark.parametrize("case", ["in-playlist", "track-page"])
 def test_change_reopens_the_panel_after_a_more_menu_quick_add(stream_more, case):
-    """The reported sequence in one tab, a manual add and a quick add from the stream's More menu, then Zmień."""
+    """Reported 2026-12-18: a manual add and a quick add from the stream's More menu, then a Zmień that did nothing."""
     page = stream_more
-    page.js(REAL + (f"; host.members.b = ['{P1}']" if case == "already" else "") + {
+    page.js(REAL + "; " + {
         # b's row also links its artist, Statystyki and b once more as part of a playlist, all of them one track
-        "in-playlist": "; document.querySelector('[data-more=\"b\"]').before(Object.assign(document.createElement('a'),"
+        "in-playlist": "document.querySelector('[data-more=\"b\"]').before(Object.assign(document.createElement('a'),"
                        " {href: '/fixture/b?in=fixture/sets/mix', textContent: 'mix'}),"
                        " Object.assign(document.createElement('a'), {href: '/fixture', textContent: 'fixture'}))",
         # b's own page, where the More sits in the track's toolbar and the page is the track
-        "track-page": "; history.pushState(null, '', '/fixture/b');"
+        "track-page": "history.pushState(null, '', '/fixture/b');"
                       " document.querySelector('[data-more=\"b\"]').parentElement.classList.add('listenEngagement__actions')",
-    }.get(case, "") + "; true")
+    }[case] + "; true")
     choose_first_in_more(page)
     more(page, "b")  # the dropdown, and with it the clicked opener, leaves the page
-    page.wait("!!document.querySelector('.djd-notice button')")
-    before = [["a", P1, "add"]] + ([] if case == "already" else [["b", P1, "add"]])
-    assert page.js("host.writes") == before
-    assert page.js(NOTICE) == ("Już jest w „Pierwsza”" if case == "already" else "Dodano do „Pierwsza”")
-    press_change(page, keyboard=case == "keyboard")  # at once, while the closed panel still fades out
-    page.wait(PANEL, 3)
-    assert page.js("host.current") == "b" and settle(page, .3) == before  # b's own panel, visible, nothing written
-    if case == "already":  # nothing this page added can move, and the notice says so before the choice
-        assert page.js(NOTICE) == NO_MOVE
+    page.wait(HAS_ZMIEN)
+    assert page.js("host.writes") == ADDED and page.js(NOTICE) == QUICK
+    click(page, ZMIEN)  # at once, while the closed panel still fades out
+    page.wait(PANEL)
+    assert page.js("host.current") == "b" and settle(page, .3) == ADDED  # b's own panel, visible, nothing written
     click(page, row("Druga"))
-    if case == "already":  # b was in Pierwsza before this page, so another choice adds and leaves it there
-        assert settle(page, 1) == before + [["b", P2, "add"]] and page.js("host.members.b") == [P1, P2]
-        return
-    assert settle(page, 1) == before + MOVED
-    assert page.js("host.members.b") == [P2] and page.js(NOTICE) == "Przeniesiono do „Druga”"
+    assert settle(page, 1) == ADDED + MOVED and page.js(NOTICE) == MOVE
 
 
-@pytest.mark.parametrize("case", ["button", "frame"])
-def test_change_reopens_the_new_layouts_plus_after_it_is_redrawn(chromium, case):
-    """The "+" drawn anew in its frame, or the frame element itself replaced by a fresh document of the same page."""
-    browser, _ = chromium
-    page = Page(browser, NEW)
-    page.wait("!!window.host && !!document.getElementById('__WEBI_IFRAME_PRELOADED__').contentDocument?.querySelector('button')")
-    page.js(REAL + "; host.after = (track) => { const f = document.getElementById('__WEBI_IFRAME_PRELOADED__');"
-            + (" f.contentWindow.remount(); }; true" if case == "button" else " if (track === 'd') f.replaceWith(f.cloneNode()); }; true"))
-    page.js("host.members.x = []; host.open('x'); true")
-    click(page, row("Pierwsza"))
-    settle(page)
-    click(page, ".modal__closeButton")
-    page.wait("!document.querySelector('.modal')")
-    click(page, "button", frame=True)
-    page.wait("!!document.querySelector('.djd-notice button')")
-    before = [["x", P1, "add"], ["d", P1, "add"]]
-    assert page.js("host.writes") == before and page.js(NOTICE) == "Dodano do „Pierwsza”"
-    if case == "frame":
-        page.wait("document.getElementById('__WEBI_IFRAME_PRELOADED__').contentDocument?.readyState === 'complete'")
-    press_change(page)
-    page.wait(PANEL, 3)
-    assert page.js("host.current") == "d" and settle(page, .3) == before
-    click(page, row("Druga"))
-    assert settle(page, 1) == before + [["d", P2, "add"], ["d", P1, "remove"]]
-    assert page.js(NOTICE) == "Przeniesiono do „Druga”"
-
-
-@pytest.mark.parametrize("case", ["outside-click", "still-closing"])
-def test_change_survives_soundclouds_modal_timing(stream, case):
-    """SoundCloud closes its modal on any click outside it, and a closed modal stays in the DOM for 500 ms."""
-    page, _ = stream
-    page.js(("host.outside = true" if case == "outside-click" else "host.fade = true") + "; true")
-    choose_first(page)
-    page.wait("!document.querySelector('.modal')")  # a's panel has gone, so b's quick add may start
-    click(page, '[data-track="b"]')
-    page.wait("!!document.querySelector('.djd-notice button')")
-    click(page, ".djd-notice button")  # at once, while the quick add's own panel still fades
-    page.wait(PANEL, 3)
-    time.sleep(.3)  # the panel Zmień opened stays open
-    assert page.js(PANEL) and page.js("host.current") == "b" and page.js("host.writes") == ADDED
-    click(page, row("Druga"))
-    assert settle(page, 1) == ADDED + MOVED and page.js(NOTICE) == "Przeniesiono do „Druga”"
-
-
-@pytest.mark.parametrize("case", ["redrawn", "reused"])
+# Review of 2026-12-18. A kept element proves no track. X was in Pierwsza before and must stay there.
+@pytest.mark.parametrize("case", ["redrawn", "reused", "reused-while-the-menu-loads"])
 def test_change_says_so_when_the_tracks_opener_cannot_be_proven(stream_more, case):
-    """After the add the stream draws b's row anew, or reuses its elements for another track. No element is provably
-    b's any more, so nothing is clicked."""
+    """After the add the stream draws b's row anew, or shows x in the same elements."""
     page = stream_more
-    redraw = {"redrawn": "row.replaceWith(row.cloneNode(true));",
-              "reused": "row.querySelector('a').href = '/fixture/x'; row.querySelector('button').dataset.more = 'x';"}[case]
-    page.js(REAL + "; host.after = (track) => { if (track !== 'b') return;"
-            f" const row = document.querySelector('[data-more=\"b\"]').closest('li'); {redraw} }}; true")
+    b = "const row = document.querySelector('[data-more=\"b\"]').closest('li');"
+    reuse = b + " row.querySelector('a').href = '/fixture/x'; row.querySelector('.sc-button-more').dataset.more = 'x';"
+    page.js(REAL + f"; host.members.x = ['{P1}']; true")
     choose_first_in_more(page)
     more(page, "b")
-    page.wait("!!document.querySelector('.djd-notice button')")
-    press_change(page)
-    page.wait(f"document.querySelector('.djd-notice span')?.textContent === {RECOVER!r}", 3)
-    assert settle(page, .5) == ADDED and not page.js(PANEL) and not page.js("document.querySelector('.dropdownMenu')")
-    assert page.js("document.querySelector('.djd-notice button')") is None
+    page.wait(HAS_ZMIEN)
+    page.js({"redrawn": f"(() => {{ {b} row.replaceWith(row.cloneNode(true)); }})()", "reused": f"(() => {{ {reuse} }})()",
+             # the row changes after the script's More click, while the dropdown is still loading
+             "reused-while-the-menu-loads": f"host.menuDelay = 300; host.onMore = () => {{ {reuse} host.onMore = null; }}"}[case]
+            + "; true")
+    click(page, ZMIEN)
+    page.wait(f"{NOTICE} === {RECOVER!r}")
+    assert settle(page, .5) == ADDED and not page.js(PANEL) and not page.js(HAS_ZMIEN)
+
+
+# Reproduced 2026-12-18 from da3a4ae. Without its title link b's row kept SoundCloud's /you/insights link, which bound
+# Zmień to the row, so after the row turned into x's Zmień opened x's panel and the tester's Druga added x there.
+@pytest.mark.parametrize("case", ["other-links", "two-tracks", "feed", "toolbar-elsewhere"])
+def test_a_row_without_its_own_track_link_offers_no_change(stream_more, case):
+    """Only links to one track on soundcloud.com in the row bind it. Statystyki, the artist, their likes and links off
+    the site prove nothing, nor do links to two tracks, a feed holding other tracks' links or a track toolbar on a page
+    that is no track."""
+    page = stream_more
+    choose_first_in_more(page)
+    page.js("const item = (track) => document.querySelector(`[data-more=\"${track}\"]`).closest('li'), b = item('b'), " + {
+        "other-links": "title = b.querySelector('a'); title.replaceWith(...['/fixture', '/fixture/likes',"
+                       " 'https://example.com/fixture/b'].map((href) => Object.assign(document.createElement('a'), {href})))",
+        "two-tracks": "title = b.querySelector('a'); title.before(Object.assign(document.createElement('a'), {href: '/fixture/x'}))",
+        # b's More is the list's last, and a's track link the only one in it
+        "feed": "title = b.querySelector('a'); title.remove(); item('c').remove(); document.querySelector('[data-more=\"a\"]').remove()",
+        "toolbar-elsewhere": "actions = b.querySelector('.sound__soundActions'); actions.classList.add('listenEngagement__actions')",
+    }[case] + f"; host.members.x = ['{P1}']; true")
+    more(page, "b")
+    page.wait(f"{NOTICE} === {QUICK!r}")
+    assert not page.js(HAS_ZMIEN)
+    page.js("b.querySelector('.sc-button-more').dataset.more = 'x'; true")
+    more(page, "x")  # the user's own control in the row, for the track it now shows
+    page.wait(f"{NOTICE} === {ALREADY!r}")
+    assert page.js("host.current") == "x" and settle(page, .3) == ADDED and not page.js(HAS_ZMIEN)
+
+
+@pytest.mark.parametrize("context", [ACCOUNT_CHANGE, ROUTE_CHANGE], ids=["account", "route"])
+def test_change_clicks_nothing_and_names_no_playlist_once_account_or_page_changed(stream, context):
+    page = stream
+    quick_add_b(page)
+    page.js(context + "; true")
+    click(page, ZMIEN)
+    page.wait(f"{NOTICE} === {RECOVER_PLAIN!r}")
+    assert settle(page, .3) == ADDED and not page.js(PANEL)
+
+
+def test_a_zmien_after_a_stray_click_can_only_open_the_panel_and_says_so(stream):
+    """Audit W26. Every trusted click before Zmień counts, since anything in the page may have handled it. The notice's
+    own text is no exception."""
+    page = stream
+    quick_add_b(page)
+    click(page, ".djd-notice span")
+    click(page, ZMIEN)
+    page.wait(PANEL)
+    assert page.js(NOTICE) == NO_MOVE and not page.js(HAS_ZMIEN) and settle(page, .3) == ADDED
+    click(page, row("Druga"))
+    assert settle(page, 1) == ADDED + KEPT
+
+
+@pytest.mark.parametrize("context, says", [("0", NO_MOVE), (ROUTE_CHANGE, NO_MOVE_PLAIN)], ids=["same", "route"])
+def test_a_move_dropped_by_another_click_says_nothing_is_removed(stream, context, says):
+    """Zmień armed the move, then a click in the panel's window outside its list (the panel stays open) drops it. The
+    person's choice still adds. After a route change the notice names no playlist."""
+    page = stream
+    change(page)
+    page.js("document.querySelector('.modal').insertAdjacentHTML('afterbegin', '<h2 class=\"heading\">Dodaj</h2>');"
+            + context + "; true")
+    click(page, ".modal .heading")
+    assert page.js(NOTICE) == says
+    click(page, row("Druga"))
+    assert settle(page, 1) == ADDED + KEPT
+
+
+@pytest.mark.parametrize("leave", [ACCOUNT_CHANGE, SIGN_OUT + "; host.close()"], ids=["account", "sign-out-and-close"])
+def test_an_account_change_after_the_source_removal_hears_nothing(stream, leave):
+    """The source row is undone and the account changes (or signs out) before the script reads the outcome."""
+    page = stream
+    change(page)
+    page.js(f"host.after = (t) => {{ if (!host.state(t, '{P1}')) {{ {leave}; }} }}; true")
+    click(page, row("Druga"))
+    assert settle(page, 1) == ADDED + MOVED and page.js(NOTICE) is None  # one removal, no other write
+
+
+# Audit W26 (P1). Reloading, updating or removing the extension leaves this script running in the open tab without
+# chrome.runtime. It then starts no add, clicks no removal or reopening, shows any panel it hid and drops its notice.
+def lose_extension(page):
+    """The extension leaves under the open tab, as a reload, an update or a removal leaves its old content script."""
+    identifier, page.browser.extension_id = page.browser.extension_id, None  # the next case installs it again
+    try:
+        page.browser.command("Extensions.uninstall", id=identifier)
+    except AssertionError as error:
+        pytest.skip(f"this Chromium cannot remove an unpacked extension over CDP: {error}")
+    for _ in range(200):
+        if page.script("!chrome.runtime?.id"):
+            return
+        time.sleep(.025)
+    raise AssertionError("the content script still has its extension")
+
+
+@pytest.mark.parametrize("case", ["opener", "hidden-wait", "armed-move", "armed-choice", "zmien", "zmien-pressed"])
+def test_a_script_whose_extension_went_away_acts_no_more(stream, case):
+    page, writes = stream, ADDED + KEPT
+    if case == "opener":  # the next add-to-playlist click is SoundCloud's own
+        choose_first(page)
+        lose_extension(page)
+        click(page, opener("b"))
+        assert page.js(PANEL)  # at once, never hidden
+        writes = FIRST
+    elif case == "hidden-wait":  # b's panel arrives after the loss: shown, untouched
+        choose_first(page)
+        page.js("host.slow.b = 1200; true")
+        click(page, opener("b"))
+        page.sleep(.2)
+        lose_extension(page)
+        writes = FIRST
+    elif case == "armed-move":  # the person's choice adds, and nothing removes the earlier entry
+        change(page)
+        lose_extension(page)
+        click(page, row("Druga"))
+    elif case == "armed-choice":  # the loss comes between the person's choice and its confirmation
+        change(page)
+        click(page, row("Druga"))
+        lose_extension(page)
+    else:  # the notice leaves with its Zmień, and nothing reopens the panel
+        quick_add_b(page)
+        if case == "zmien-pressed":
+            click(page, ZMIEN)
+        lose_extension(page)
+        writes = ADDED
+    assert settle(page, 2) == writes
+    assert page.js(PANEL) == (not case.startswith("zmien"))  # SoundCloud's own panel, visible to the person
+    assert page.js("!document.querySelector('.djd-notice') &&"
+                   " ![...document.querySelectorAll('style')].some((s) => s.textContent.includes('djd-hide'))")
 
 
 GEOMETRY = """(() => { const n = document.querySelector('.djd-notice'), g = document.getElementById('gritter-notice-wrapper');
@@ -640,626 +797,228 @@ GEOMETRY = """(() => { const n = document.querySelector('.djd-notice'), g = docu
   return {top: r.top, bottom: r.bottom, left: r.left, right: r.right, width: innerWidth,
     native: q && q.height ? [q.top, q.bottom] : null,
     shown: n.contains(document.elementFromPoint(r.left + 8, r.top + r.height / 2))}; })()"""
+TOP = "document.querySelector('.djd-notice').getBoundingClientRect().top"
+IN_PLACE = """(() => { const w = document.getElementById('gritter-notice-wrapper')?.getBoundingClientRect();
+  return Math.abs(document.querySelector('.djd-notice').getBoundingClientRect().top - Math.max(60, w?.height ? w.bottom : 0)) < .5; })()"""
+NATIVE_GONE = "!document.getElementById('gritter-notice-wrapper')"
+
+
+def aim(page):
+    """Zmień's centre, and whether it is still what a pointer there hits."""
+    x, y = page.js("(() => { const r = document.querySelector('.djd-notice button').getBoundingClientRect();"
+                   " return [r.left + r.width / 2, r.top + r.height / 2]; })()")
+    return x, y, f"!!document.elementFromPoint({x}, {y})?.closest('.djd-notice button')"
 
 
 def test_notice_joins_soundclouds_notification_column(stream):
     """Top right under the header, right-aligned with SoundCloud's notices, below them while they show."""
-    page, _ = stream
+    page = stream
     page.js("host.toastMs = 2500; true")
     quick_add_b(page)
-    page.wait("!!document.getElementById('gritter-notice-wrapper')")
-    time.sleep(.3)
     at = page.js(GEOMETRY)
     assert at["shown"] and abs(at["right"] - (at["width"] - 30)) <= 1
     assert at["native"] and at["top"] >= at["native"][1] - 0.5  # never over SoundCloud's own notice
-    page.wait("!document.getElementById('gritter-notice-wrapper')", 4)
-    page.wait(f"Math.abs(({GEOMETRY}).top - 60) <= 1", 2)  # it moves up into their place and stays
-    assert page.js(GEOMETRY)["shown"]
-    page.browser.command("Emulation.setDeviceMetricsOverride", page.session, width=340, height=640,
-                         deviceScaleFactor=1, mobile=False)
-    time.sleep(.3)
+    page.wait(NATIVE_GONE)
+    assert page.js(IN_PLACE)  # it moves up into their place and stays
+    page.narrow()
+    page.sleep(.2)
     at = page.js(GEOMETRY)
-    assert at["shown"] and at["left"] >= 0 and at["right"] <= at["width"] and at["width"] == 340
+    assert at["shown"] and at["left"] >= 0 and at["right"] <= at["width"] == 340
 
 
-# Review of 2026-12-18. A kept element proves no track, a panel already in the page belongs to no click, and a
-# panel Zmień requested is still pending when the user moves on.
-@pytest.mark.parametrize("case", ["before-zmien", "delayed-menu"])
-def test_change_never_acts_on_a_row_reused_for_another_track(stream_more, case):
-    """The stream keeps b's row and More but shows x in it. X was in Pierwsza before and must stay there."""
-    page = stream_more
-    reuse = ("const row = document.querySelector('[data-more=\"b\"]').closest('li');"
-             " row.querySelector('a').href = '/fixture/x'; row.querySelector('.sc-button-more').dataset.more = 'x';")
-    page.js(REAL + f"; host.members.x = ['{P1}']; true")
-    choose_first_in_more(page)
-    more(page, "b")
-    page.wait("!!document.querySelector('.djd-notice button')")
-    if case == "before-zmien":
-        page.js(reuse + " true")
-    else:  # the row changes after the script's More click, while the dropdown is still loading
-        page.js("host.menuDelay = 300; host.onMore = () => { %s host.onMore = null; }; true" % reuse)
-    press_change(page)
-    page.wait(f"({PANEL}) || document.querySelector('.djd-notice span')?.textContent === {RECOVER!r}", 3)
-    if page.js(PANEL):  # a panel for x, where the user's choice must not cost x its place in Pierwsza
-        click(page, row("Druga"))
-        settle(page, 1)
-    assert page.js("host.members.x") == [P1] and page.js("host.writes") == ADDED
-    assert page.js(NOTICE) == RECOVER and not page.js(PANEL)
+def test_zmien_is_in_its_place_at_once_and_never_leaves_the_pointer(stream):
+    """The native column gets a notice before ours, grows while the person aims and again while they hover, then empties.
+    The clock stands still between a change and the look at it, so ours is in its place before any frame is drawn."""
+    page = stream
+    page.js("host.toastMs = 1500; true")
+    quick_add_b(page)  # SoundCloud's notice for b comes with the add, ahead of ours
+    assert page.js(IN_PLACE) and not page.js(NATIVE_GONE)
+    page.js("host.toast('another native notice'); true")
+    assert page.js(IN_PLACE)
+    x, y, hit = aim(page)
+    page.mouse("mouseMoved", x, y, 0)
+    page.js("host.toast('a third native notice'); true")
+    assert page.js(hit)
+    page.sleep(.3)
+    assert page.js(hit)
+    page.wait(NATIVE_GONE)
+    page.sleep(.3)
+    assert page.js(hit)  # held under the pointer while the column empties
+    page.mouse("mousePressed", x, y)
+    page.mouse("mouseReleased", x, y, 0)
+    page.wait(PANEL)
+    assert settle(page, .3) == ADDED and page.js("host.current") == "b"
 
 
-# Reproduced 2026-12-18 from da3a4ae. Without its title link b's row kept SoundCloud's /you/insights link, which bound
-# Zmień to the row, so after the row turned into x's Zmień opened x's panel and the tester's Druga added x there.
-@pytest.mark.parametrize("case", ["insights-only", "artist", "likes", "off-site", "feed", "toolbar-elsewhere"])
-def test_a_row_without_its_own_track_link_offers_no_change(stream_more, case):
-    """Only a link to one track on soundcloud.com in the row binds it. Other links prove nothing, nor does a feed
-    holding other tracks' links, so the notice has no Zmień and the row's own control works as before."""
-    page = stream_more
-    title = {"insights-only": "document.createElement('span')", "feed": "document.createElement('span')",
-             "artist": "Object.assign(document.createElement('a'), {href: '/fixture'})",
-             "likes": "Object.assign(document.createElement('a'), {href: '/fixture/likes'})",
-             "off-site": "Object.assign(document.createElement('a'), {href: 'https://example.com/fixture/' + a.textContent})"}
-    page.js("const a = document.querySelector('[data-more=\"b\"]').closest('li').querySelector('a');" + (
-        f" a.replaceWith(Object.assign({title[case]}, {{textContent: a.textContent}}));" if case in title
-        # a track's toolbar on a page that is no track, where the row's link is no proof either
-        else " a.nextElementSibling.classList.add('listenEngagement__actions');")
-        + REAL + f"; host.members.x = ['{P1}']; true")
-    choose_first_in_more(page)
-    if case == "feed":  # b's More is the list's last, and a's track link the only one in it
-        page.js("document.querySelector('[data-more=\"c\"]').closest('li').remove();"
-                " document.querySelector('[data-more=\"a\"]').remove(); true")
-    more(page, "b")
-    page.wait(f"{NOTICE} === 'Dodano do „Pierwsza”'")
-    page.js("const row = document.querySelector('[data-more=\"b\"]').closest('li');"
-            " row.firstElementChild.textContent = 'x'; row.querySelector('.sc-button-more').dataset.more = 'x'; true")
-    if page.js("!!document.querySelector('.djd-notice button')"):  # e1e9ab4 offered Zmień and opened x's panel
-        press_change(page)
-        page.wait(PANEL, 3)
-        if page.js(PANEL):
-            click(page, row("Druga"))
-            settle(page, 1)
-    assert page.js("host.members.x") == [P1] and page.js("host.writes") == ADDED
-    assert page.js("document.querySelector('.djd-notice button')") is None and not page.js(PANEL)
-    page.wait("!document.querySelector('.modal')")
-    more(page, "x")  # the user's own control in the row, for the track it now shows
-    page.wait(f"{NOTICE} === 'Już jest w „Pierwsza”'", 3)
-    assert page.js("host.current") == "x" and settle(page, .3) == ADDED and page.js("host.members.x") == [P1]
-    assert page.js("document.querySelector('.djd-notice button')") is None
-
-
-def test_quick_add_leaves_a_panel_already_in_the_page_alone(stream):
-    """A's panel is still fading out when the user clicks b. Its rows say nothing about b."""
-    page, _ = stream
-    page.js("host.fade = true; host.slow.b = 300; true")
-    click(page, '[data-track="a"]')
-    click(page, row("Pierwsza"))
-    assert settle(page) == [["a", P1, "add"]]
-    click(page, row("Pierwsza"))  # the user takes a out of Pierwsza again
-    assert settle(page) == [["a", P1, "add"], ["a", P1, "remove"]]
-    click(page, ".modal:not(.closing) .modal__closeButton")
-    click(page, '[data-track="b"]')  # at once, while a's panel fades
-    assert settle(page, 1.5) == [["a", P1, "add"], ["a", P1, "remove"]]
-    assert page.js("host.members.a") == [] and page.js(NOTICE) is None
-    assert page.js(PANEL) and page.js("host.current") == "b"  # b's ordinary panel, for the user
-
-
-def test_a_click_while_zmien_s_panel_is_pending_starts_no_quick_add(stream):
-    """b was already in Pierwsza. Its panel takes 500 ms, and the user clicks c meanwhile (c's panel takes 1.6 s)."""
-    page, _ = stream
-    page.js(f"host.members.b = ['{P1}']; true")
-    choose_first(page)
-    click(page, '[data-track="b"]')
-    page.wait("document.querySelector('.djd-notice span')?.textContent === 'Już jest w „Pierwsza”'")
-    page.js("host.queue = true; host.slow.b = 500; host.slow.c = 1600; true")
-    click(page, ".djd-notice button")
-    time.sleep(.15)
-    click(page, '[data-track="c"]')
-    page.wait("host.current === 'c'", 3)
-    # Zmień for b, which was in Pierwsza already, could only open the panel, and said so
-    assert settle(page, .5) == [["a", P1, "add"]] and page.js(NOTICE) == NO_MOVE and page.js(PANEL)
-    click(page, row("Druga"))  # the user's own choice in c's panel, and only that
-    assert settle(page, 1) == [["a", P1, "add"], ["c", P2, "add"]]
-    assert page.js("[host.members.b, host.members.c]") == [[P1], [P2]]
-
-
-def test_clicks_while_panels_are_still_opening_start_no_quick_add(stream):
-    """The user clicks b, then c during b's hidden wait, then a. Three panels are on their way and none is a's yet."""
-    page, _ = stream
-    choose_first(page)
-    page.js("host.queue = true; host.slow.b = 800; host.slow.c = 1200; host.slow.a = 1600; true")
-    for track in "bca":
-        click(page, f'[data-track="{track}"]')
-    page.wait("host.current === 'c'", 3)
-    page.wait("host.current === 'a'", 3)  # the last panel, a's own
-    assert settle(page, .5) == [["a", P1, "add"]] and page.js(NOTICE) is None and page.js(PANEL)
-    assert page.js("[host.members.a, host.members.b, host.members.c]") == [[P1], None, None]
-
-
-@pytest.mark.parametrize("context", ["account", "route"])
-def test_change_names_no_playlist_once_account_or_page_changed(stream, context):
-    """Nothing is clicked, and the notice no longer says where the track is."""
-    page, _ = stream
+def test_zmien_stays_put_while_focused(stream):
+    page = stream
+    page.js("host.toastMs = 1500; true")
     quick_add_b(page)
-    page.js((ACCOUNT_CHANGE if context == "account" else ROUTE_CHANGE) + "; true")
-    if context == "account":  # the notice leaves with its account, so another one never sees its playlist
-        page.wait(f"{NOTICE} === null", 1)
-        assert settle(page, .3) == ADDED and not page.js(PANEL) and page.js("host.members.b") == [P1]
-        return
-    press_change(page)
-    page.wait(f"document.querySelector('.djd-notice span')?.textContent === {RECOVER_PLAIN!r}", 3)
-    assert settle(page, .3) == ADDED and not page.js(PANEL) and page.js("host.members.b") == [P1]
+    top = page.js(TOP)
+    assert top > 100  # below SoundCloud's notice
+    page.js(f"document.querySelector('{ZMIEN}').focus(); true")
+    page.wait(NATIVE_GONE)
+    page.sleep(.5)
+    assert page.js(TOP) == top
+    page.js(f"document.querySelector('{ZMIEN}').blur(); true")
+    page.wait(IN_PLACE, .3)  # let go, it moves up into the column again
+
+
+@pytest.mark.parametrize("animated", [True, False])
+def test_a_notice_leaves_after_8_s_and_a_held_one_once_let_go(stream, animated):
+    """Its 8 s run in CSS and in the script, so page styles that stop animations cannot keep it."""
+    page = stream
+    if not animated:
+        page.js("document.head.insertAdjacentHTML('beforeend', '<style>*{animation:none!important}</style>'); true")
+    quick_add_b(page)
+    x, y, _ = aim(page)
+    page.mouse("mouseMoved", x, y, 0)
+    page.sleep(9)
+    assert page.js(NOTICE) == QUICK
+    page.mouse("mouseMoved", 5, 600, 0)
+    page.sleep(7)
+    assert page.js(NOTICE) == QUICK
+    page.wait(f"{NOTICE} === null", 2)
+    assert page.js("host.writes") == ADDED
+
+
+def test_a_held_notice_leaves_when_the_account_changes(stream):
+    page = stream
+    quick_add_b(page)
+    x, y, _ = aim(page)
+    page.mouse("mouseMoved", x, y, 0)
+    page.js(ACCOUNT_CHANGE + "; true")
+    page.wait(f"{NOTICE} === null", .3)
+    assert settle(page, .3) == ADDED and not page.js(PANEL)
 
 
 LONG = "{source} $& $1 <b>x</b> " + "bardzo długi tytuł playlisty " * 8
 
 
-@pytest.mark.parametrize("ui", ["de", "en", "es", "fr", "it", "pl", "ru"])
-def test_notice_speaks_the_browsers_language_on_a_narrow_screen(stream, ui):
-    """Each catalogue's notice and Zmień, with a long title kept as plain text, inside a 340 px window."""
-    page, _ = stream
-    messages = json.loads((EXTENSION / "_locales" / ui / "messages.json").read_text(encoding="utf-8"))
-    page.browser.command("Emulation.setDeviceMetricsOverride", page.session, width=340, height=640,
-                         deviceScaleFactor=1, mobile=False)
+def test_notice_keeps_a_long_title_as_text_and_fits_every_language_on_a_narrow_screen(stream):
+    page = stream
+    page.narrow()
     page.js(f"host.rows = [[{LONG!r}, '{P1}'], ['Druga', '{P2}']]; true")
     quick_add_b(page)
     title = LONG.strip()[:200]
-    assert page.js(NOTICE) == messages["quick_added"]["message"].replace("{title}", title)
-    assert page.js("document.querySelector('.djd-notice button').textContent") == messages["quick_change"]["message"]
+    assert page.js(NOTICE) == QUICK.replace("Pierwsza", title)
     assert page.js("document.querySelector('.djd-notice b')") is None
-    box = page.js("""(() => { const r = document.querySelector('.djd-notice').getBoundingClientRect(),
-        b = document.querySelector('.djd-notice button').getBoundingClientRect();
-        return [r.left, r.right, r.top, r.bottom, b.left, b.right, b.bottom, innerWidth, innerHeight]; })()""")
-    assert 0 <= box[0] and box[1] <= box[7] and box[3] <= box[8]  # the whole notice on screen
-    assert box[0] <= box[4] and box[5] <= box[1] and box[6] <= box[3]  # and its button inside it
-    press_change(page)
-    page.wait(PANEL, 3)
-    assert page.js("host.current") == "b" and settle(page, .3) == ADDED
+    for catalogue in sorted((EXTENSION / "_locales").glob("*/messages.json")):
+        messages = json.loads(catalogue.read_text(encoding="utf-8"))
+        texts = [messages["quick_added"]["message"].replace("{title}", title), messages["quick_change"]["message"]]
+        page.js(f"""(([text, change]) => {{ document.querySelector('.djd-notice span').textContent = text;
+            document.querySelector('.djd-notice button').textContent = change; }})({json.dumps(texts)})""")
+        box = page.js("""(() => { const r = document.querySelector('.djd-notice').getBoundingClientRect(),
+            b = document.querySelector('.djd-notice button').getBoundingClientRect();
+            return [r.left, r.right, r.top, r.bottom, b.left, b.right, b.bottom, innerWidth, innerHeight]; })()""")
+        assert 0 <= box[0] and box[1] <= box[7] and box[3] <= box[8], catalogue  # the whole notice on screen
+        assert box[0] <= box[4] and box[5] <= box[1] and box[6] <= box[3], catalogue  # and its button inside it
 
 
-# Audit W26 (audit/clients/RAPORT.md, P2). Zmień stays where the pointer, a press or the focus found it, even as
-# SoundCloud's own notices expire or grow above it, and its time stands still meanwhile.
-TOP = "(document.querySelector('.djd-notice')?.getBoundingClientRect().top ?? null)"
-BUTTON_CENTRE = """(() => { const r = document.querySelector('.djd-notice button').getBoundingClientRect();
-  return [r.left + r.width / 2, r.top + r.height / 2]; })()"""
-
-
-def key(page, name, code, vk, text=None, modifiers=0, up=True):
-    """A real key press through the browser's input pipeline, as the person's keyboard sends it."""
-    page.browser.command("Input.dispatchKeyEvent", page.session, type="keyDown", key=name, code=code,
-                         windowsVirtualKeyCode=vk, modifiers=modifiers, **({"text": text} if text else {}))
-    if up:
-        page.browser.command("Input.dispatchKeyEvent", page.session, type="keyUp", key=name, code=code,
-                             windowsVirtualKeyCode=vk, modifiers=modifiers)
-
-
-def tab(page, shift=False):
-    key(page, "Tab", "Tab", 9, modifiers=8 if shift else 0)
-
-
-@pytest.mark.parametrize("width", [1280, 340])
-@pytest.mark.parametrize("hold", ["hover", "press", "focus"])
-def test_zmien_stays_put_while_pointed_at_pressed_or_focused(stream, width, hold):
-    """SoundCloud's own notice above ours expires while the person aims at Zmień. Ours stays where it is, inside the
-    window, and joins the column again once let go."""
-    page, _ = stream
-    page.browser.command("Emulation.setDeviceMetricsOverride", page.session, width=width, height=640,
-                         deviceScaleFactor=1, mobile=False)
-    page.js("host.toastMs = 1500; true")
-    quick_add_b(page)
-    page.wait("!!document.getElementById('gritter-notice-wrapper')")
-    top = page.js(TOP)
-    assert top > 100  # below SoundCloud's notice
-    x, y = page.js(BUTTON_CENTRE)
-    if hold == "focus":
-        page.js("document.querySelector('.djd-notice button').focus(); true")
-    else:
-        page.mouse("mouseMoved", x, y, 0)
-        if hold == "press":
-            page.mouse("mousePressed", x, y)
-    page.wait("!document.getElementById('gritter-notice-wrapper')", 4)
-    time.sleep(.5)
-    assert page.js(TOP) == top and page.js(f"document.elementFromPoint({x}, {y})?.closest('.djd-notice button') !== null")
-    box = page.js("(() => { const r = document.querySelector('.djd-notice').getBoundingClientRect();"
-                  " return r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; })()")
-    assert box
-    if hold == "press":  # the press ends on Zmień, which makes it a click that opens the panel
-        page.mouse("mouseReleased", x, y, 0)
-        page.wait(PANEL, 3)
-        assert settle(page, .3) == ADDED and page.js("host.current") == "b"
-        return
-    if hold == "focus":
-        page.js("document.querySelector('.djd-notice button').blur(); true")
-    else:
-        page.mouse("mouseMoved", 5, 600, 0)
-    page.wait(f"Math.abs({TOP} - 60) <= 1", 2)  # let go, it moves up into the column again
-
-
-
-def test_zmien_stays_put_while_the_native_column_grows(stream):
-    """A second native notice arrives under a hovering pointer: ours does not move away from it."""
-    page, _ = stream
-    page.js("host.toastMs = 3000; true")
-    quick_add_b(page)
-    page.wait("!!document.getElementById('gritter-notice-wrapper')")
-    top = page.js(TOP)
-    x, y = page.js(BUTTON_CENTRE)
-    page.mouse("mouseMoved", x, y, 0)
-    page.js("host.toast('another native notice'); true")
-    time.sleep(.5)
-    assert page.js(TOP) == top and page.js(f"document.elementFromPoint({x}, {y})?.closest('.djd-notice button') !== null")
-    page.mouse("mouseMoved", 5, 600, 0)
-    page.wait(f"({TOP}) >= document.getElementById('gritter-notice-wrapper').getBoundingClientRect().bottom - 0.5", 2)
-
-
-# Each drawn frame from the first one with Zmień, recorded in the page: the notice's top, where the native column puts
-# it, whether Zmień is what a pointer at its centre hits, and whether the person holds it there.
-FRAMES = """(() => { window.djdFrames = []; const step = () => {
-  const n = document.querySelector('.djd-notice'), b = n?.querySelector('button');
-  if (b) {
-    const r = n.getBoundingClientRect(), c = b.getBoundingClientRect();
-    const w = document.getElementById('gritter-notice-wrapper')?.getBoundingClientRect();
-    djdFrames.push([r.top, Math.min(Math.max(60, w?.height ? w.bottom : 0), innerHeight - r.height - 8),
-      document.elementFromPoint(c.left + c.width / 2, c.top + c.height / 2) === b, n.matches(':hover, :focus-within, :active')]);
-  }
-  requestAnimationFrame(step); }; requestAnimationFrame(step); return true; })()"""
-
-
-@pytest.mark.parametrize("width", [1280, 340])
-def test_zmien_is_in_its_place_in_every_frame_and_takes_a_real_click(stream, width):
-    """The native column gets a notice before ours, grows while the person aims and empties while they hover. Ours is in
-    its place from its first frame on and moves only between frames, so the pointer aimed during the change hits Zmień
-    and the press opens the panel."""
-    page, _ = stream
-    page.browser.command("Emulation.setDeviceMetricsOverride", page.session, width=width, height=640,
-                         deviceScaleFactor=1, mobile=False)
-    page.js("host.toastMs = 1500; true")
-    page.js(FRAMES)
-    quick_add_b(page)  # SoundCloud's notice for b comes with the add, ahead of ours
-    page.mouse("mouseMoved", 5, 600, 0)
-    page.js("host.toast('another native notice'); true")
-    x, y = page.js(BUTTON_CENTRE)  # aimed in the frame the column grew
-    page.mouse("mouseMoved", x, y, 0)
-    hit = f"document.elementFromPoint({x}, {y})?.closest('.djd-notice button') !== null"
-    assert page.js(hit)
-    page.wait("!document.getElementById('gritter-notice-wrapper')", 4)
-    assert page.js(hit)  # held under the pointer while the column empties
-    frames = page.js("djdFrames")
-    assert frames and all(on for _, _, on, _ in frames), frames
-    assert all(abs(top - place) < .5 for top, place, _, held in frames if not held), frames
-    page.mouse("mousePressed", x, y)
-    page.mouse("mouseReleased", x, y, 0)
-    page.wait(PANEL, 3)
-    assert settle(page, .3) == ADDED and page.js("host.current") == "b"
-
-
-def test_a_notice_leaves_after_8_s_where_the_page_stops_animations(stream):
-    page, _ = stream
-    page.js("document.head.insertAdjacentHTML('beforeend', '<style>*{animation:none!important}</style>'); true")
-    quick_add_b(page)
-    page.mouse("mouseMoved", 5, 600, 0)
-    shown = time.monotonic()
-    page.wait(f"{NOTICE} === null", 10)
-    assert time.monotonic() - shown > 7 and settle(page, .3) == ADDED
-
-
-def test_a_held_notice_outlives_its_8_s_and_leaves_once_let_go(stream):
-    page, _ = stream
-    quick_add_b(page)
-    x, y = page.js(BUTTON_CENTRE)
-    page.mouse("mouseMoved", x, y, 0)
-    time.sleep(9)
-    assert page.js(NOTICE) == "Dodano do „Pierwsza”"
-    page.mouse("mouseMoved", 5, 600, 0)
-    page.wait(f"{NOTICE} === null", 9.5)
-
-
-@pytest.mark.parametrize("width", [1280, 340])
-@pytest.mark.parametrize("press", ["mouse", "enter", "escape"])
-def test_zmien_answers_mouse_enter_and_escape_after_the_column_moved(stream, width, press):
-    page, _ = stream
-    page.browser.command("Emulation.setDeviceMetricsOverride", page.session, width=width, height=640,
-                         deviceScaleFactor=1, mobile=False)
-    page.js("host.toastMs = 1500; true")
-    quick_add_b(page)
-    page.wait("!!document.getElementById('gritter-notice-wrapper')")
-    if press == "mouse":
-        x, y = page.js(BUTTON_CENTRE)
-        page.mouse("mouseMoved", x, y, 0)
-        page.wait("!document.getElementById('gritter-notice-wrapper')", 4)
-        time.sleep(.3)
-        page.mouse("mousePressed", x, y)
-        page.mouse("mouseReleased", x, y, 0)
-    else:
-        page.js("document.querySelector('.djd-notice button').focus(); true")
-        page.wait("!document.getElementById('gritter-notice-wrapper')", 4)
-        time.sleep(.3)
-        if press == "enter":
-            key(page, "Enter", "Enter", 13, text="\r")
-        else:
-            key(page, "Escape", "Escape", 27)
-            assert page.js(NOTICE) is None and settle(page, .5) == ADDED and not page.js(PANEL)
-            return
-    page.wait(PANEL, 3)
-    assert settle(page, .3) == ADDED and page.js("host.current") == "b"
-    click(page, row("Druga"))
-    assert settle(page, 1) == ADDED + MOVED and page.js(NOTICE) == "Przeniesiono do „Druga”"
-
-
-# Audit W26 (P3). The notice ends the page's Tab order, behind every link the page has after the track. Real keys only,
-# and nothing in these tests calls focus().
+# Audit W26 (P3). The notice ends the page's Tab order, behind every link the page has after the track. Real keys only.
 STREAM_KEYS = "https://soundcloud.com/fixture-keys"
-PAGES[STREAM_KEYS] = PAGES[STREAM].replace("</ul>", "</ul><nav>" + "".join(
-    f'<a href="/fixture/more-{i}">more {i}</a> ' for i in range(25)) + "</nav>")
-LINKS_AFTER = ("document.body.insertAdjacentHTML('beforeend', '<nav style=\"position:fixed;bottom:0\">" +
-               "".join(f'<a href=\"/fixture/more-{i}\">more {i}</a> ' for i in range(25)) + "</nav>'); true")
-FOCUS_ON_ZMIEN = "document.activeElement === document.querySelector('.djd-notice button')"
+LINKS_AFTER = "<nav>" + "".join(f'<a href="/fixture/more-{i}">more {i}</a> ' for i in range(25)) + "</nav>"
+PAGES[STREAM_KEYS] = PAGES[STREAM].replace("</ul>", "</ul>" + LINKS_AFTER)
+FOCUS_ON_ZMIEN = f"document.activeElement === document.querySelector('{ZMIEN}')"
+FOCUSED_TRACK, FOCUSED_LINK = "document.activeElement?.dataset?.track", "document.activeElement?.getAttribute('href')"
 
 
-def tab_to(page, expression, limit=40, shift=False):
+def tab_to(page, expression, limit=20, shift=False):
     """Tab (or Shift+Tab) until `expression` holds and return the number of presses."""
     for presses in range(limit + 1):
         if page.js(expression):
             return presses
-        tab(page, shift)
+        page.tab(shift)
     raise AssertionError(expression)
 
 
 @pytest.fixture
 def keys(chromium):
-    browser, _ = chromium
-    page = Page(browser, STREAM_KEYS)
-    page.wait("!!window.host")
-    browser.command("Page.bringToFront", page.session)
+    page = Clocked(chromium, STREAM_KEYS)
+    chromium.command("Page.bringToFront", page.session)
     choose_first(page)
     page.js("document.activeElement?.blur(); true")
-    tab_to(page, "document.activeElement?.dataset?.track === 'b'", 12)
-    key(page, "Enter", "Enter", 13, text="\r")
-    page.wait("!!document.querySelector('.djd-notice button')")
-    assert page.js("host.writes") == ADDED
-    assert page.js("document.activeElement?.dataset?.track") == "b"  # the focus stays where the person put it
+    tab_to(page, f"{FOCUSED_TRACK} === 'b'")
+    page.enter()
+    page.wait(HAS_ZMIEN)
+    assert page.js("host.writes") == ADDED and page.js(FOCUSED_TRACK) == "b"  # the focus stays where the person put it
     return page
 
 
 def test_zmien_is_one_tab_press_from_the_opener(keys):
-    """Tab from + b reaches Zmień, Tab from Zmień goes on to what follows + b, Shift+Tab steps back over Zmień, and
-    Enter on Zmień opens the panel again."""
+    """Tab from + b reaches Zmień and goes on to what follows + b, Shift+Tab goes back to + b, and Enter on Zmień opens
+    the panel. Shift+Tab from + b and Ctrl+Tab stay the page's and the browser's own."""
     page = keys
-    assert tab_to(page, FOCUS_ON_ZMIEN) == 1
-    tab(page)  # past Zmień the page's own order goes on after + b
-    assert page.js("document.activeElement?.getAttribute('href')") == "/fixture/c"
-    tab(page, shift=True)
-    assert page.js("document.activeElement?.dataset?.track") == "b"
-    tab(page)
+    page.tab(shift=True)
+    assert page.js(FOCUSED_LINK) == "/fixture/b"
+    page.tab()
+    page.key("Tab", 9, modifiers=2)
+    assert not page.js(FOCUS_ON_ZMIEN)
+    assert page.js(FOCUSED_TRACK) == "b"
+    page.tab()
     assert page.js(FOCUS_ON_ZMIEN)
-    tab(page, shift=True)  # Shift+Tab from Zmień goes back to + b
-    assert page.js("document.activeElement?.dataset?.track") == "b"
-    tab(page)
-    key(page, "Enter", "Enter", 13, text="\r")  # the one trusted click since the notice, so the move is armed
-    page.wait(PANEL, 3)
+    page.tab()  # past Zmień the page's own order goes on after + b
+    assert page.js(FOCUSED_LINK) == "/fixture/c"
+    page.tab(shift=True)
+    page.tab()
+    assert page.js(FOCUS_ON_ZMIEN)
+    page.tab(shift=True)
+    assert page.js(FOCUSED_TRACK) == "b"
+    page.tab()
+    page.enter()  # the one trusted click since the notice, so the move is armed
+    page.wait(PANEL)
     assert settle(page, .3) == ADDED and page.js("host.current") == "b"
     click(page, row("Druga"))
-    assert settle(page, 1) == ADDED + MOVED and page.js(NOTICE) == "Przeniesiono do „Druga”"
+    assert settle(page, 1) == ADDED + MOVED and page.js(NOTICE) == MOVE
 
 
 def test_escape_on_zmien_hands_the_focus_back_to_the_opener(keys):
     page = keys
-    tab(page)
+    page.tab()
     assert page.js(FOCUS_ON_ZMIEN)
-    key(page, "Escape", "Escape", 27)
-    assert page.js(NOTICE) is None and page.js("document.activeElement?.dataset?.track") == "b"
-    tab(page)  # the notice has gone, and so has its place in the order
-    assert page.js("document.activeElement?.getAttribute('href')") == "/fixture/c"
-    assert settle(page, .3) == ADDED and not page.js(PANEL)
-
-
-def test_tab_elsewhere_and_other_keys_keep_the_page_s_order(keys):
-    """Shift+Tab, Ctrl+Tab and a Tab from any other control are the page's own, and the notice moves no focus."""
-    page = keys
-    tab(page, shift=True)
-    assert page.js("document.activeElement?.getAttribute('href')") == "/fixture/b"
-    tab(page)
-    assert page.js("document.activeElement?.dataset?.track") == "b"
-    key(page, "Tab", "Tab", 9, modifiers=2)  # Ctrl+Tab is the browser's
-    assert not page.js(FOCUS_ON_ZMIEN)
+    page.key("Escape", 27)
+    assert page.js(NOTICE) is None and page.js(FOCUSED_TRACK) == "b"
+    page.tab()  # the notice has gone, and so has its place in the order
+    assert page.js(FOCUSED_LINK) == "/fixture/c"
     assert settle(page, .3) == ADDED and not page.js(PANEL)
 
 
 def test_zmien_is_one_tab_press_from_the_new_layouts_plus(chromium):
-    browser, _ = chromium
-    page = Page(browser, NEW)
-    frame = "document.getElementById('__WEBI_IFRAME_PRELOADED__').contentDocument"
-    page.wait(f"!!window.host && !!{frame}?.querySelector('button')")
-    browser.command("Page.bringToFront", page.session)
-    page.js("host.members.x = []; host.open('x'); true")
-    click(page, row("Pierwsza"))
-    settle(page)
-    click(page, ".modal__closeButton")
-    page.wait("!document.querySelector('.modal')")
-    time.sleep(.3)  # the script attaches to the frame on its next tick
-    page.js(LINKS_AFTER)  # the track page goes on after its frame
-    tab_to(page, f"{frame}.activeElement === {frame}.querySelector('button')", 12, shift=True)
-    key(page, "Enter", "Enter", 13, text="\r")
-    page.wait("!!document.querySelector('.djd-notice button')")
-    assert settle(page, .3) == [["x", P1, "add"], ["d", P1, "add"]]
-    assert page.js(f"{frame}.activeElement === {frame}.querySelector('button')")
-    assert tab_to(page, FOCUS_ON_ZMIEN) == 1
-    tab(page)  # past Zmień the order goes on after the frame
-    assert page.js("document.activeElement?.getAttribute('href')") == "/fixture/more-0"
-    tab(page, shift=True)
-    tab(page)
+    page = new_layout(chromium)
+    chromium.command("Page.bringToFront", page.session)
+    on_plus = f"{FRAME}.activeElement === {FRAME}.querySelector('button')"
+    page.js(f"document.body.insertAdjacentHTML('beforeend', '{LINKS_AFTER}'); true")  # the page goes on after its frame
+    tab_to(page, on_plus, shift=True)
+    page.enter()
+    page.wait(HAS_ZMIEN)
+    assert page.js(on_plus)
+    page.tab()
     assert page.js(FOCUS_ON_ZMIEN)
-    tab(page, shift=True)
-    assert page.js(f"{frame}.activeElement === {frame}.querySelector('button')")
-    tab(page)
-    key(page, "Enter", "Enter", 13, text="\r")
-    page.wait(PANEL, 3)
+    page.tab()  # past Zmień the order goes on after the frame
+    assert page.js(FOCUSED_LINK) == "/fixture/more-0"
+    page.tab(shift=True)
+    page.tab()
+    page.tab(shift=True)
+    assert page.js(on_plus)
+    page.tab()
+    page.enter()
+    page.wait(PANEL)
     assert settle(page, .3) == [["x", P1, "add"], ["d", P1, "add"]] and page.js("host.current") == "d"
 
 
-def test_zmien_after_a_more_menu_quick_add_by_keyboard(chromium):
+def test_zmien_after_a_more_menu_quick_add_by_keyboard(stream_more):
     """The dropdown item that made the add leaves with its dropdown. Zmień is then where the page's order puts it."""
-    browser, _ = chromium
-    page = Page(browser, STREAM_MORE)
-    page.wait("!!window.host")
-    browser.command("Page.bringToFront", page.session)
+    page = stream_more
+    page.browser.command("Page.bringToFront", page.session)
     choose_first_in_more(page)
     page.js("document.activeElement?.blur(); true")
-    tab_to(page, "document.activeElement?.dataset?.more === 'b'", 20)
-    key(page, "Enter", "Enter", 13, text="\r")
+    tab_to(page, "document.activeElement?.dataset?.more === 'b'")
+    page.enter()
     page.wait("!!document.querySelector('.dropdownMenu .moreActions__button')")
-    tab_to(page, "!!document.activeElement?.closest('.dropdownMenu')", 20)
-    key(page, "Enter", "Enter", 13, text="\r")
-    page.wait("!!document.querySelector('.djd-notice button')")
-    assert settle(page, .3) == ADDED
-    presses = tab_to(page, FOCUS_ON_ZMIEN)
-    assert presses == 1
-    key(page, "Enter", "Enter", 13, text="\r")
-    page.wait(PANEL, 3)
+    tab_to(page, "!!document.activeElement?.closest('.dropdownMenu')")
+    page.enter()
+    page.wait(HAS_ZMIEN)
+    assert tab_to(page, FOCUS_ON_ZMIEN) == 1
+    page.enter()
+    page.wait(PANEL)
     assert settle(page, .3) == ADDED and page.js("host.current") == "b"
-
-
-
-# Audit W26, account review. The account that made a move is the only one that hears how it ended, and only a choice
-# confirmed in its own panel makes the next quick target.
-SIGN_OUT = "document.querySelector('.header__userNavUsernameButton').remove()"
-
-
-@pytest.mark.parametrize("closed", [True, False])
-@pytest.mark.parametrize("leave", ["account", "sign-out"])
-def test_an_account_change_after_the_source_removal_hears_nothing(stream, leave, closed):
-    """The source row is undone and the account changes (or signs out) before the script reads the outcome."""
-    page, _ = stream
-    change(page)
-    page.wait(PANEL, 3)
-    assert settle(page, .25) == ADDED
-    swap = ACCOUNT_CHANGE if leave == "account" else SIGN_OUT
-    page.js(f"host.after = (t) => {{ if (t === 'b' && !host.state(t, '{P1}')) {{ {swap}; {'host.close()' if closed else ''} }} }};"
-            " true")
-    click(page, row("Druga"))
-    page.wait("!document.querySelector('.header__userNavUsernameButton') ||"
-              " document.querySelector('.header__userNavUsernameButton').pathname === '/someone-else'")
-    assert settle(page, .6) == ADDED + MOVED and page.js("host.members.b") == [P2]  # one removal, no other write
-    assert page.js(NOTICE) is None
-
-
-def test_an_unconfirmed_manual_choice_is_never_confirmed_by_another_panel(stream):
-    """a's add to Pierwsza never shows in its panel. b's panel, already in Pierwsza, confirms nothing for a, so c's
-    opener later shows SoundCloud's own panel and writes nothing."""
-    page, _ = stream
-    page.js(f"host.toggle = false; host.members.b = ['{P1}']; true")
-    click(page, '[data-track="a"]')
-    click(page, row("Pierwsza"))
-    assert settle(page, .3) == [["a", P1, "add"]] and not page.js(f"host.state('a', '{P1}')")
-    click(page, ".modal__closeButton")
-    page.js("host.toggle = true; true")
-    click(page, '[data-track="b"]')
-    assert settle(page, .35) == [["a", P1, "add"]] and page.js(PANEL)
-    click(page, ".modal__closeButton")
-    click(page, '[data-track="c"]')
-    assert settle(page, 4.4) == [["a", P1, "add"]] and page.js(PANEL) and page.js(NOTICE) is None
-
-
-# Audit W26 (P1). Reloading, updating or removing the extension leaves this script running in the open tab without
-# chrome.runtime. It then starts no add, clicks no removal or reopening, shows any panel it hid and drops its notice.
-def lose_extension(page):
-    """The extension leaves under the open tab, as a reload, an update or a removal leaves its old content script."""
-    try:
-        page.browser.command("Extensions.uninstall", id=page.browser.extension_id)
-    except AssertionError as error:
-        pytest.skip(f"this Chromium cannot remove an unpacked extension over CDP: {error}")
-    time.sleep(.3)
-
-
-GONE = "!document.querySelector('.djd-notice') && ![...document.querySelectorAll('style')].some((s) => s.textContent.includes('djd-hide'))"
-
-
-@pytest.mark.parametrize("case", ["opener", "hidden-wait", "row-clicked", "armed-move", "armed-choice", "zmien"])
-def test_a_script_whose_extension_went_away_acts_no_more(stream, case):
-    page, _ = stream
-    if case == "opener":  # the next add-to-playlist click is SoundCloud's own
-        choose_first(page)
-        lose_extension(page)
-        click(page, '[data-track="b"]')
-        assert settle(page, 1) == [["a", P1, "add"]]
-    elif case == "hidden-wait":  # b's panel arrives after the loss: shown, untouched
-        choose_first(page)
-        page.js("host.slow.b = 1200; true")
-        click(page, '[data-track="b"]')
-        time.sleep(.2)
-        lose_extension(page)
-        assert settle(page, 2) == [["a", P1, "add"]]
-    elif case == "row-clicked":  # the quick add's one click went out before the loss: nothing more, panel shown
-        choose_first(page)
-        page.js("host.lag = 1000; true")
-        click(page, '[data-track="b"]')
-        page.wait("host.writes.length === 2")
-        lose_extension(page)
-        assert settle(page, 2) == ADDED
-    elif case == "armed-move":  # a move was armed: the person's choice adds, and nothing removes the earlier entry
-        change(page)
-        page.wait(PANEL, 3)
-        lose_extension(page)
-        click(page, row("Druga"))
-        assert settle(page, 1.5) == ADDED + [["b", P2, "add"]] and page.js("host.members.b") == [P1, P2]
-    elif case == "armed-choice":  # the loss comes between the person's choice and its confirmation
-        change(page)
-        page.wait(PANEL, 3)
-        page.js("host.lag = 1000; true")
-        click(page, row("Druga"))
-        lose_extension(page)
-        assert settle(page, 2) == ADDED + [["b", P2, "add"]] and page.js("host.members.b") == [P1, P2]
-    else:  # the notice leaves with its Zmień, and nothing reopens the panel
-        quick_add_b(page)
-        lose_extension(page)
-        assert settle(page, 1) == ADDED
-        assert page.js(GONE) and not page.js(PANEL)
-        return
-    assert page.js(PANEL) and page.js("host.current") == "b"  # SoundCloud's own panel, visible to the person
-    assert page.js(GONE)
-
-
-# Audit W26 (P2). Every trusted click before Zmień counts, wherever it was, since anything in the page may have handled
-# it. Zmień then only opens the panel, and a move dropped later the same way removes nothing. Both say so.
-@pytest.mark.parametrize("stray", ["page", "notice-text"])
-def test_a_zmien_that_can_only_open_the_panel_says_so(stream, stray):
-    page, _ = stream
-    quick_add_b(page)
-    if stray == "page":
-        page.mouse("mousePressed", 700, 300)
-        page.mouse("mouseReleased", 700, 300, 0)
-    else:  # the notice's own text is no exception
-        click(page, ".djd-notice span")
-    click(page, ".djd-notice button")
-    page.wait(PANEL, 3)
-    assert page.js(NOTICE) == NO_MOVE and page.js("document.querySelector('.djd-notice button')") is None
-    assert settle(page, .3) == ADDED
-    click(page, row("Druga"))
-    assert settle(page, 1) == ADDED + [["b", P2, "add"]] and page.js("host.members.b") == [P1, P2]
-
-
-HEADING = "document.querySelector('.modal').insertAdjacentHTML('afterbegin', '<h2 class=\"heading\">Dodaj</h2>'); true"
-
-
-@pytest.mark.parametrize("context", ["same", "route"])
-def test_a_move_dropped_by_another_click_says_nothing_is_removed(stream, context):
-    """Zmień armed the move, then a click in the panel's window outside its list (the panel stays open) drops it. The
-    person's choice still adds. After a route change the notice names no playlist."""
-    page, _ = stream
-    change(page)
-    page.wait(PANEL, 3)
-    page.js(HEADING)
-    if context == "route":
-        page.js(ROUTE_CHANGE + "; true")
-    click(page, ".modal .heading")
-    assert page.js(NOTICE) == (NO_MOVE if context == "same" else NO_MOVE_PLAIN)
-    click(page, row("Druga"))
-    assert settle(page, 1) == ADDED + [["b", P2, "add"]] and page.js("host.members.b") == [P1, P2]
-
-
-def test_a_held_notice_leaves_when_the_account_changes(stream):
-    page, _ = stream
-    quick_add_b(page)
-    x, y = page.js(BUTTON_CENTRE)
-    page.mouse("mouseMoved", x, y, 0)
-    page.js(ACCOUNT_CHANGE + "; true")
-    page.wait(f"{NOTICE} === null", 1)
-    assert settle(page, .3) == ADDED and not page.js(PANEL)

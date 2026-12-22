@@ -5,11 +5,11 @@ import queue
 import threading
 import time
 from contextlib import contextmanager
-from functools import partial
 from pathlib import Path
 
 import pytest
 import qt
+from PySide6.QtCore import QPointF, Qt
 from PySide6.QtTest import QTest
 from qt import run_in, wait_event
 
@@ -333,7 +333,6 @@ def test_windows_native_event_requests_refresh_for_same_letter_replacements():
 
 def test_qml_cold_inventory_keeps_verified_local_actions_available(app, tmp_path, monkeypatch):
     import shiboken6
-    from PySide6.QtCore import Qt
     from PySide6.QtQml import QQmlApplicationEngine
 
 
@@ -428,7 +427,6 @@ def test_qml_cold_inventory_keeps_verified_local_actions_available(app, tmp_path
 
 def test_qml_local_folder_click_unfolds_when_child_scan_finishes(app, tmp_path, monkeypatch):
     import shiboken6
-    from PySide6.QtCore import QPointF, Qt
     from PySide6.QtQml import QQmlApplicationEngine
 
     from dj_digger.gui import directories
@@ -482,142 +480,125 @@ def test_qml_local_folder_click_unfolds_when_child_scan_finishes(app, tmp_path, 
         shiboken6.delete(engine)
 
 
-def test_qml_device_rows_detached_pins_menus_and_stale_tokens(app, tmp_path, monkeypatch):
-    import shiboken6
-    from PySide6.QtCore import QPointF, Qt
-    from PySide6.QtQml import QQmlApplicationEngine
+@pytest.fixture
+def device(app, tmp_path):
+    """The window with a connected foreign disk, a pin on the disk that used to be there, and a legacy pin.
 
-    monkeypatch.setenv('XDG_CONFIG_HOME', str(tmp_path / 'config'))
-    monkeypatch.setenv('XDG_CACHE_HOME', str(tmp_path / 'cache'))
-    home = tmp_path / 'home'
+    Nothing below the mount exists, and no disk read of it may be tried."""
+    home, media = tmp_path / 'home', tmp_path / 'media'
     (home / 'Downloads').mkdir(parents=True)
-    media = tmp_path / 'media'
-    # Nothing below the mount exists: a disk read of a device row would fail loudly or find nothing.
-    device, legacy, child = str(media / 'USB'), str(media / 'Old' / 'Sets'), str(media / 'USB' / 'Crates')
-    engine = QQmlApplicationEngine()
-    bridge = Bridge(engine, backend_factory=qt.PassiveBackend, home_path=home)
     probes = []
-    real_root = bridge._directories.setRootPath
-    monkeypatch.setattr(bridge._directories, 'setRootPath', lambda path: probes.append(path) or real_root(path))
-    monkeypatch.setattr(bridge._folders, '_scan', lambda *args: probes.append(args[0]))
-    window = qt.load(engine, bridge)
-    errors = []
-    engine.warnings.connect(lambda warnings: errors.extend(str(w) for w in warnings))
-    calls = bridge.backend.calls
-    try:
-        window.setProperty('animations', False)
-        bridge.receive('ready', {})
-        volumes_payload = [dict(path=device, name='USB Stick', token='dev')]
-        sidebar = dict(items=[], pinned=[device, legacy], hidden=[],
-                       bound={device: dict(path=None, token='det')}, legacy={legacy: 'leg'},
-                       volumes=volumes_payload, protected=[str(media)])
-        bridge.receive('sidebar', sidebar)
 
-        def qml(expression, scope=window):
-            return qt.qml(scope, expression)
+    class WatchedBridge(Bridge):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            set_root = self._directories.setRootPath
+            self._directories.setRootPath = lambda path: probes.append(path) or set_root(path)
+            self._folders._scan = lambda *args: probes.append(args[0])
 
-        def find(name, item=None):
-            return qt.find(item or window.contentItem(), name)
+    with qt.desk(home, width=1024, bridge_class=WatchedBridge) as ui:
+        ui.path, ui.legacy, ui.child = (str(media / name) for name in ('USB', 'Old/Sets', 'USB/Crates'))
+        ui.row = 'root-device-' + ui.path
+        ui.calls = ui.bridge.backend.calls
+        plug(ui, dict(path=ui.path, name='USB Stick', token='dev'))
+        ui.calls.clear()
+        yield ui
+    assert not [path for path in probes if str(path).startswith(str(media))]
 
-        settle = partial(qt.settle, window)
 
-        def click(item, button=Qt.LeftButton):
-            QTest.mouseClick(window, button, pos=item.mapToScene(QPointF(8, item.height() / 2)).toPoint())
+def plug(ui, *volumes):
+    ui.bridge.receive('sidebar', dict(items=[], pinned=[ui.path, ui.legacy], hidden=[], bound={ui.path: dict(path=None, token='det')},
+                                      legacy={ui.legacy: 'leg'}, volumes=list(volumes), protected=[str(Path(ui.path).parent)]))
+    ui.settle()
 
-        def visible_entries():
-            count = qml('folderMenu.count')
-            return [qml(f'folderMenu.itemAt({i}).text') for i in range(count)
-                    if qml(f'folderMenu.itemAt({i}).visible') and qml(f'folderMenu.itemAt({i}).text')]
 
-        settle()
-        # The detached pin keeps its slot, greyed and named "not connected"; a live foreign disk at the same
-        # path is a separate device row with the drive icon and its label.
-        detached, live = find('root-' + device), find('root-device-' + device)
-        assert detached is not None and live is not None and find('root-' + legacy) is not None
-        assert detached.parentItem().y() < live.parentItem().y()
-        assert qml('Accessible.name', detached) == 'USB, Not connected'
-        assert find('rootStatus', detached).isVisible()
-        assert qml('Accessible.name', live) == 'USB Stick, Device'
-        assert find('rootIcon', live).property('source').toString().endswith('icons/drive.svg')
-        before = len(calls)
-        click(detached)
-        detached.forceActiveFocus()
-        for key in (Qt.Key_Return, Qt.Key_Right):
-            QTest.keyClick(window, key)
-        assert calls[before:] == []
-        QTest.keyClick(window, Qt.Key_Menu)
-        assert qml('folderMenu.visible') and visible_entries() == ['Copy path', 'Unpin folder']
-        qml('folderMenu.itemAt(8).triggered(); folderMenu.close()')
-        assert calls[-1] == ('unpin', dict(path=device, token='det'))
+def read_as(item):
+    return qt.qml(item, 'Accessible.name')
 
-        # Keyboard: Down reaches the device row, Right asks for one listing level and unfolds when it lands.
-        detached.forceActiveFocus()
-        walked = []
-        for _ in range(4):
-            QTest.keyClick(window, Qt.Key_Down)
-            walked.append(window.activeFocusItem().objectName())
-        assert walked == ['root-' + legacy, 'root-downloads', 'root-music', 'root-device-' + device]
-        QTest.keyClick(window, Qt.Key_Right)
-        assert calls[-1] == ('folder_children', dict(path=device, token='dev'))
-        assert not find('directoryTree-device-' + device).isVisible()
-        bridge.receive('folderChildren', dict(path=device, token='dev', children=[child]))
-        settle()
-        assert find('directory-' + child) is not None and find('directory-' + child).isVisible()
-        # An unread subfolder shows a chevron; Enter opens it through the device route.
-        assert find('pendingIndicator', find('directory-' + child)).isVisible()
-        click(find('directory-' + child), Qt.LeftButton)
-        assert calls[-1] == ('folder', dict(path=child, offset=0, token='dev'))
 
-        # Pages of a device folder keep its route token.
-        bridge.receive('view', dict(title=device, source='', local=True, generation=1, rows=[]))
-        bridge.receive('folder', dict(path=device, token='dev', offset=0, total=600, directories=[]))
-        settle()
-        assert live.property('highlighted') and not detached.property('highlighted')
-        qml('desktop.openFolder(desktop.folder.path, desktop.folder.offset + 250, desktop.folder.token || "")')
-        assert calls[-1] == ('folder', dict(path=device, offset=250, token='dev'))
+def press(ui, item):
+    """A click at the start of a row."""
+    QTest.mouseClick(ui.window, Qt.LeftButton, pos=item.mapToScene(QPointF(8, item.height() / 2)).toPoint())
 
-        # A legacy path pin on a recognised device offers explicit binding through its route.
-        qml(f'root.folderMenuAt({json.dumps(legacy)}, desktop.directoryRoots.find(r => r.pin === {json.dumps(legacy)}))')
-        assert 'Pin to this device' in visible_entries() and 'Unpin folder' in visible_entries()
-        qml('folderMenu.itemAt(10).triggered(); folderMenu.close()')
-        assert calls[-1] == ('pin', dict(path=legacy, token='leg'))
 
-        # A sidebar update rebuilds the rows: the device row keeps its unfolding and the focus.
-        live.forceActiveFocus()
-        assert live.hasActiveFocus() and qml('root.folderFocusKey') == 'device:dev', qml('root.folderFocusKey')
-        bridge.receive('sidebar', dict(sidebar, volumes=[*volumes_payload, dict(path=str(media / 'B'), name='B', token='b')]))
-        settle()
-        live = find('root-device-' + device)
-        assert find('directory-' + child).isVisible() and live.hasActiveFocus()
+def folder_menu(ui, pin=None):
+    """The entries shown by the open folder menu, or by one opened here on the ``pin`` row's route."""
+    if pin:
+        ui.qml(f'root.folderMenuAt({json.dumps(pin)}, desktop.directoryRoots.find(r => r.pin === {json.dumps(pin)}))')
+    assert ui.qml('folderMenu.visible')
+    entries = {i: ui.qml(f'folderMenu.itemAt({i}).text') for i in range(int(ui.qml('folderMenu.count'))) if ui.qml(f'folderMenu.itemAt({i}).visible')}
+    return {text: i for i, text in entries.items() if text}
 
-        # The device goes away while its menu is open: the menu closes and a late trigger sends nothing.
-        qml(f'root.folderMenuAt({json.dumps(device)}, desktop.directoryRoots.find(r => r.kind === "device"))')
-        assert qml('folderMenu.token') == 'dev' and qml('folderMenu.visible')
-        bridge.receive('sidebar', dict(sidebar, volumes=[]))
-        assert not qml('folderMenu.visible')
-        before = len(calls)
-        qml('folderMenu.itemAt(0).triggered()')
-        assert calls[before:] == []
-        late = len(calls)
-        bridge.receive('folderChildren', dict(path=device, token='dev', children=[child]))
-        settle()
-        assert find('root-device-' + device) is None and calls[late:] == []
-        bridge.receive('sidebar', dict(sidebar, volumes=[dict(path=device, name='USB Stick', token='unknown',
-                                                              browsable=False)]))
-        settle()
-        present = find('root-device-' + device)
-        assert qml('Accessible.name', present) == 'USB Stick, Device'
-        assert find('rootIcon', present).property('source').toString().endswith('icons/drive.svg')
-        assert find('rootStatus', present).isVisible() and find('rootStatus', present).property('text') == 'Device'
-        before = len(calls)
-        click(present)
-        present.forceActiveFocus()
-        QTest.keyClick(window, Qt.Key_Right)
-        QTest.keyClick(window, Qt.Key_Menu)
-        assert visible_entries() == ['Copy path']
-        assert calls[before:] == []
-        assert not [path for path in probes if str(path).startswith(str(media))]
-        assert not errors, errors
-    finally:
-        bridge._folders.stop()
-        shiboken6.delete(engine)
+
+def test_qml_a_detached_pin_only_copies_and_unpins(device):
+    ui, detached, live = device, device.item('root-' + device.path), device.item(device.row)
+    # It keeps its slot, greyed and named; the live foreign disk at the same path is a row of its own.
+    assert detached.parentItem().y() < live.parentItem().y() and ui.item('root-' + ui.legacy) is not None
+    assert read_as(detached) == 'USB, Not connected' and ui.item('rootStatus', detached).isVisible()
+    assert read_as(live) == 'USB Stick, Device' and ui.item('rootIcon', live).property('source').toString().endswith('icons/drive.svg')
+    press(ui, detached)
+    detached.forceActiveFocus()
+    for key in (Qt.Key_Return, Qt.Key_Right, Qt.Key_Menu):
+        ui.key(key)
+    assert not ui.calls
+    entries = folder_menu(ui)
+    assert list(entries) == ['Copy path', 'Unpin folder']
+    ui.qml(f'folderMenu.itemAt({entries["Unpin folder"]}).triggered(); folderMenu.close()')
+    assert ui.calls == [('unpin', dict(path=ui.path, token='det'))]
+    # A legacy path pin on a recognised device offers explicit binding through its route.
+    entries = folder_menu(ui, pin=ui.legacy)
+    assert {'Pin to this device', 'Unpin folder'} <= set(entries)
+    ui.qml(f'folderMenu.itemAt({entries["Pin to this device"]}).triggered(); folderMenu.close()')
+    assert ui.calls[-1] == ('pin', dict(path=ui.legacy, token='leg'))
+
+
+def test_qml_a_device_is_listed_a_level_at_a_time_through_its_route(device):
+    ui, calls = device, device.calls
+    # Down reaches the device row, Right asks for one listing level and unfolds when it lands.
+    ui.item('root-' + ui.path).forceActiveFocus()
+    walked = []
+    for _ in range(4):
+        ui.key(Qt.Key_Down)
+        walked.append(ui.window.activeFocusItem().objectName())
+    assert walked == ['root-' + ui.legacy, 'root-downloads', 'root-music', ui.row]
+    ui.key(Qt.Key_Right)
+    assert calls == [('folder_children', dict(path=ui.path, token='dev'))]
+    assert not ui.item('directoryTree-device-' + ui.path).isVisible()
+    ui.bridge.receive('folderChildren', dict(path=ui.path, token='dev', children=[ui.child]))
+    ui.settle()
+    child = ui.item('directory-' + ui.child)
+    assert child.isVisible() and ui.item('pendingIndicator', child).isVisible()  # an unread subfolder shows a chevron
+    press(ui, child)
+    assert calls[-1] == ('folder', dict(path=ui.child, offset=0, token='dev'))
+    # Pages of a device folder keep its route token.
+    ui.bridge.receive('view', dict(title=ui.path, source='', local=True, generation=1, rows=[]))
+    ui.bridge.receive('folder', dict(path=ui.path, token='dev', offset=0, total=600, directories=[]))
+    ui.settle()
+    assert ui.item(ui.row).property('highlighted') and not ui.item('root-' + ui.path).property('highlighted')
+    ui.qml('desktop.openFolder(desktop.folder.path, desktop.folder.offset + 250, desktop.folder.token || "")')
+    assert calls[-1] == ('folder', dict(path=ui.path, offset=250, token='dev'))
+    # A sidebar update rebuilds the rows: the device row keeps its unfolding and the focus.
+    ui.item(ui.row).forceActiveFocus()
+    plug(ui, dict(path=ui.path, name='USB Stick', token='dev'), dict(path=str(Path(ui.path).parent / 'B'), name='B', token='b'))
+    assert ui.item('directory-' + ui.child).isVisible() and ui.item(ui.row).hasActiveFocus()
+
+
+def test_qml_a_device_that_leaves_takes_its_menu_and_late_answers_along(device):
+    ui = device
+    ui.qml(f'root.folderMenuAt({json.dumps(ui.path)}, desktop.directoryRoots.find(r => r.kind === "device"))')
+    assert ui.qml('folderMenu.token') == 'dev' and ui.qml('folderMenu.visible')
+    plug(ui)
+    assert not ui.qml('folderMenu.visible')
+    ui.qml('folderMenu.itemAt(0).triggered()')
+    ui.bridge.receive('folderChildren', dict(path=ui.path, token='dev', children=[ui.child]))
+    ui.settle()
+    assert ui.item(ui.row) is None and not ui.calls
+    # Back, but not as a disk that can be recognised: shown, and nothing more than its path to copy.
+    plug(ui, dict(path=ui.path, name='USB Stick', token='unknown', browsable=False))
+    present = ui.item(ui.row)
+    assert read_as(present) == 'USB Stick, Device' and ui.item('rootStatus', present).property('text') == 'Device'
+    press(ui, present)
+    present.forceActiveFocus()
+    for key in (Qt.Key_Right, Qt.Key_Menu):
+        ui.key(key)
+    assert list(folder_menu(ui)) == ['Copy path'] and not ui.calls

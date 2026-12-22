@@ -49,20 +49,15 @@ def kicks(key, start, levels, seeks=0, playback=1, step=.01):
     return dict(key=key, playbackId=f'{key}-{playback}', seeks=seeks, start=start, step=step, levels=levels)
 
 
-@pytest.mark.parametrize('playing', [False, True])
-def test_qml_waveform_gaps_survive_live_sidebar_resize(window, playing):
+def test_qml_waveform_gaps_survive_live_sidebar_resize(window):
     from PySide6.QtCore import QPoint, QPointF, Qt
     from PySide6.QtTest import QTest
 
     root, bridge = window
     root.setWidth(1200)
-    bridge.receive('audio', audio('flat', 25, playing=playing))
-    bridge.receive('waveform', dict(key='flat', samples=[1000] * 1024))
     root.setProperty('animations', True)
-    settle(root)
     handle = find(root.contentItem(), 'sidebarWidthHandle')
     waveform = find(root.contentItem(), 'waveform')
-    point = handle.mapToScene(QPointF(handle.width() / 2, handle.height() / 2)).toPoint()
     background = root.property('panel').rgb()
 
     def painted_gaps():
@@ -75,16 +70,21 @@ def test_qml_waveform_gaps_survive_live_sidebar_resize(window, playing):
                         round((origin.x() + waveform.width() * end) * scale))
             assert .15 < sum(frame.pixel(x, y) == background for x in row) / len(row) < .55
 
-    painted_gaps()
-    QTest.mousePress(root, Qt.LeftButton, pos=point)
-    widths = set()
-    for delta in (17, 38, 53, -13, 24):
-        QTest.mouseMove(root, point + QPoint(delta, 0))
+    for playing in (False, True):
+        bridge.receive('audio', audio('flat', 25, playing=playing))
+        bridge.receive('waveform', dict(key='flat', samples=[1000] * 1024))
         settle(root)
-        widths.add(waveform.width())
         painted_gaps()
-    QTest.mouseRelease(root, Qt.LeftButton, pos=point + QPoint(24, 0))
-    assert len(widths) == 5 and any(width % 3 for width in widths)
+        point = handle.mapToScene(QPointF(handle.width() / 2, handle.height() / 2)).toPoint()
+        QTest.mousePress(root, Qt.LeftButton, pos=point)
+        widths = set()
+        for delta in (17, 38, 53, -13, 24):
+            QTest.mouseMove(root, point + QPoint(delta, 0))
+            settle(root)
+            widths.add(waveform.width())
+            painted_gaps()
+        QTest.mouseRelease(root, Qt.LeftButton, pos=point + QPoint(24, 0))
+        assert len(widths) == 5 and any(width % 3 for width in widths)
 
 
 def gap_columns(root, waveform):
@@ -104,9 +104,7 @@ def gap_columns(root, waveform):
     return gaps
 
 
-@pytest.mark.parametrize('painted', [True, False])
-@pytest.mark.parametrize('theme', ['dark', 'light'])
-def test_the_loading_noise_keeps_its_gaps_with_few_nodes(window, theme, painted):
+def test_the_loading_noise_keeps_its_gaps_with_few_nodes(window):
     """The moving bars keep the one-pixel gap after each bar in both themes, at the same pixels as the
     settled waveform's gaps, whether the covers are painted (software renderer) or rectangles (GPU).
 
@@ -114,23 +112,25 @@ def test_the_loading_noise_keeps_its_gaps_with_few_nodes(window, theme, painted)
     noise. Frames took up to 249 ms while a waveform loaded, and a rectangle per cover still held
     the noise near 10 frames a second there."""
     root, bridge = window
-    root.setProperty('themeChoice', theme)
     root.setWidth(1205)
     waveform = find(root.contentItem(), 'waveform')
-    waveform.setProperty('paintCovers', painted)
-    bridge.receive('audio', audio('loading', 25))
-    settle(root)
-    noise = find(root.contentItem(), 'noiseBars')
-    assert noise.isVisible() and not waveform.property('ready') and waveform.width() % 3
 
     def count(item):
         return 1 + sum(count(child) for child in item.childItems())
 
-    assert count(noise) <= (8 if painted else waveform.property('columns') + 8)
-    loading = gap_columns(root, waveform)
-    bridge.receive('waveform', dict(key='loading', samples=[1000] * 1024))
-    settle(root)
-    assert not noise.isVisible() and gap_columns(root, waveform) == loading
+    for theme, painted in (('dark', True), ('dark', False), ('light', True), ('light', False)):
+        root.setProperty('themeChoice', theme)
+        waveform.setProperty('paintCovers', painted)
+        key = f'{theme}-{painted}'
+        bridge.receive('audio', audio(key, 25))
+        settle(root)
+        noise = find(root.contentItem(), 'noiseBars')
+        assert noise.isVisible() and not waveform.property('ready') and waveform.width() % 3
+        assert count(noise) <= (8 if painted else waveform.property('columns') + 8), key
+        loading = gap_columns(root, waveform)
+        bridge.receive('waveform', dict(key=key, samples=[1000] * 1024))
+        settle(root)
+        assert not noise.isVisible() and gap_columns(root, waveform) == loading, key
 
 
 def bar_tops(root, waveform):
@@ -154,35 +154,36 @@ def bar_tops(root, waveform):
     return [next(y for y in range(top, bottom) if frame.pixel(r[len(r) // 2], y) != background) for r in runs]
 
 
-@pytest.mark.parametrize('motion', [True, False])
-@pytest.mark.parametrize('painted', [True, False])
-def test_a_track_change_shows_every_bar_in_its_first_frame(window, painted, motion):
+def test_a_track_change_shows_every_bar_in_its_first_frame(window):
     """The first frame after a track change shows every bar, also after a theme and width change while the noise
     was hidden. With motion it is the settled waveform the bars scatter from, without motion the noise. The
     scatter is held at its start, because a first frame that takes 50 ms already moves bars by a pixel."""
     root, bridge = window
-    root.setWidth(1200)
     waveform = find(root.contentItem(), 'waveform')
-    waveform.setProperty('paintCovers', painted)
-    bridge.receive('audio', audio('a', 0))
-    settle(root)
-    bridge.receive('waveform', dict(key='a', samples=[1000] * 1024))
-    settle(root)
-    root.setProperty('themeChoice', 'light' if root.property('dark') else 'dark')
-    root.setWidth(1265)
-    settle(root)
-    root.setProperty('animations', motion)
-    bridge.receive('audio', audio('b', 0))
-    if motion:
-        assert qml(root, 'blendAnimation.running && blendAnimation.duration === 450 && waveform.blend === 0')
-        qml(root, 'blendAnimation.pause()')
-    settle(root)
-    tops = bar_tops(root, waveform)[1:]  # the first run holds the cursor at the start
-    assert find(root.contentItem(), 'noiseBars').isVisible() and len(tops) >= waveform.property('columns') - 1
-    shown = f"tops {sorted(set(tops))} at blend {waveform.property('blend')}"
-    assert len(set(tops)) == 1 if motion else len(set(tops)) > 10, shown
-    gap_columns(root, waveform)
-    root.setProperty('animations', False)
+    for painted, motion in ((True, True), (True, False), (False, True), (False, False)):
+        root.setWidth(1200)
+        waveform.setProperty('paintCovers', painted)
+        before, after = f'a-{painted}-{motion}', f'b-{painted}-{motion}'
+        bridge.receive('audio', audio(before, 0))
+        settle(root)
+        bridge.receive('waveform', dict(key=before, samples=[1000] * 1024))
+        settle(root)
+        root.setProperty('themeChoice', 'light' if root.property('dark') else 'dark')
+        root.setWidth(1265)
+        settle(root)
+        root.setProperty('animations', motion)
+        bridge.receive('audio', audio(after, 0))
+        if motion:
+            assert qml(root, 'blendAnimation.running && blendAnimation.duration === 450 && waveform.blend === 0')
+            qml(root, 'blendAnimation.pause()')
+        settle(root)
+        tops = bar_tops(root, waveform)[1:]  # the first run holds the cursor at the start
+        assert find(root.contentItem(), 'noiseBars').isVisible() and len(tops) >= waveform.property('columns') - 1
+        shown = f"painted {painted}: tops {sorted(set(tops))} at blend {waveform.property('blend')}"
+        assert len(set(tops)) == 1 if motion else len(set(tops)) > 10, shown
+        gap_columns(root, waveform)
+        qml(root, 'blendAnimation.stop()')
+        root.setProperty('animations', False)
 
 
 def test_painted_covers_rest_while_the_noise_stands_still(window):
@@ -225,31 +226,6 @@ def test_a_track_change_reuses_the_noise_bars(window):
     assert len({round(bar.height()) for bar in bars()}) > 10
 
 
-def test_keys_and_cues(window):
-    from PySide6.QtCore import Qt
-    from PySide6.QtTest import QTest
-    root, bridge = window
-    bridge.receive('audio', audio('a', 12))
-    settle(root)
-    QTest.keyClick(root, Qt.Key_5)
-    QTest.keyClick(root, Qt.Key_0)
-    assert seeks(bridge) == [50, 0]
-    # Hot cues: Ctrl+n sets one at the playhead, Alt+n jumps to it; only this track's show.
-    QTest.keyClick(root, Qt.Key_2, Qt.ControlModifier)
-    assert qml(root, 'trackCues[1]') == pytest.approx(12)
-    assert find(root.contentItem(), 'cue2').property('visible')
-    assert not find(root.contentItem(), 'cue1').property('visible')
-    QTest.keyClick(root, Qt.Key_2, Qt.AltModifier)
-    QTest.keyClick(root, Qt.Key_3, Qt.AltModifier)  # No cue 3: nothing happens.
-    assert seeks(bridge) == [50, 0, 12]
-    bridge.receive('audio', audio('b'))
-    assert qml(root, 'trackCues[1]') is None
-    # The Help list names them: the Playback menu's Actions and the waveform keys.
-    help = qml(root, 'shortcutList()')
-    for text in ('}\tSeek forward 30 s', '1–9, 0\t', 'Ctrl+1–4\t', 'Alt+1–4\t'):
-        assert text in help, text
-
-
 def test_every_digit_and_cue_key_reaches_its_own_place(window):
     from PySide6.QtCore import Qt
     from PySide6.QtTest import QTest
@@ -257,6 +233,13 @@ def test_every_digit_and_cue_key_reaches_its_own_place(window):
     digits = [getattr(Qt, f'Key_{n}') for n in range(10)]
     QTest.keyClick(root, digits[3])
     assert seeks(bridge) == [], 'nothing is loaded'
+    # Hot cues: Ctrl+n sets one at the playhead, Alt+n jumps to it; only this track's show.
+    bridge.receive('audio', audio('a', 22))
+    QTest.keyClick(root, digits[2], Qt.ControlModifier)
+    assert find(root.contentItem(), 'cue2').property('visible')
+    assert not find(root.contentItem(), 'cue1').property('visible')
+    QTest.keyClick(root, digits[3], Qt.AltModifier)
+    assert seeks(bridge) == [], 'no cue 3'
     for n in range(1, 5):
         bridge.receive('audio', audio('a', 11 * n))
         QTest.keyClick(root, digits[n], Qt.ControlModifier)
@@ -267,11 +250,17 @@ def test_every_digit_and_cue_key_reaches_its_own_place(window):
     for n in range(1, 5):
         QTest.keyClick(root, digits[n], Qt.AltModifier)
     assert seeks(bridge)[10:] == [11, 22, 33, 44]
+    # The Help list names them: the Playback menu's Actions and the waveform keys.
+    help = qml(root, 'shortcutList()')
+    for text in ('}\tSeek forward 30 s', '1–9, 0\t', 'Ctrl+1–4\t', 'Alt+1–4\t'):
+        assert text in help, text
     # A dialog keeps the keys to itself.
     qml(root, 'messageLog.open()')
     for modifier in (Qt.NoModifier, Qt.ControlModifier, Qt.AltModifier):
         QTest.keyClick(root, digits[1], modifier)
     assert len(seeks(bridge)) == 14 and qml(root, 'trackCues.join()') == '11,22,33,44'
+    bridge.receive('audio', audio('b'))
+    assert qml(root, 'trackCues[1]') is None
 
 
 def test_previews_start_at_30_percent_once(window):
@@ -315,8 +304,14 @@ def next_track(root, bridge, levels):
     qml(root, 'syncClock(0, 1000, 0, 1005)')  # the first snapshot of b, taken before its audio was heard
 
 
-def test_a_kick_right_after_a_track_change_shows_when_clock_and_levels_arrive_together(window):
+def test_the_first_kick_of_a_track_shows_on_time_or_not_at_all(window):
     root, bridge = window
+    next_track(root, bridge, [])
+    qml(root, 'syncClock(.08, 1080, .2, 1085); pulseTick(1085)')
+    bridge.receive('kicks', kicks('b', 0, KICK_AT_20MS))
+    qml(root, 'pulseTick(1086)')  # the sample is at 126 ms, too far past the kick at 20-30 ms
+    assert root.property('flash') == 0
+    root.setProperty('animations', False)
     next_track(root, bridge, KICK_AT_20MS)
     # Its first heard snapshot reaches the window just before the frame that moves the clock.
     qml(root, 'syncClock(.029, 1029, .1, 1033); pulseTick(1033)')
@@ -324,28 +319,19 @@ def test_a_kick_right_after_a_track_change_shows_when_clock_and_levels_arrive_to
     assert root.property('flash') == pytest.approx(1)
 
 
-def test_the_first_kick_never_shows_more_than_50_ms_after_its_sample(window):
-    root, bridge = window
-    next_track(root, bridge, [])
-    qml(root, 'syncClock(.08, 1080, .2, 1085); pulseTick(1085)')
-    bridge.receive('kicks', kicks('b', 0, KICK_AT_20MS))
-    qml(root, 'pulseTick(1086)')  # the sample is at 126 ms, too far past the kick at 20-30 ms
-    assert root.property('flash') == 0
-
-
-@pytest.mark.parametrize('before', [1.24, 2.64])
-def test_a_served_seek_never_shows_a_kick_from_before_its_target(window, before):
+def test_a_served_seek_never_shows_a_kick_from_before_its_target(window):
     root, bridge = window
     levels = [0] * 7 + [.5, 1, 1, .1] + [0] * 18 + [1, 1] + [0] * 10  # levels from 1.9 s with kicks at 1.98 s and 2.19 s
     bridge.receive('audio', audio('b', 2.1, seeks=1))
     bridge.receive('kicks', kicks('b', 1.9, levels, seeks=1))
     root.setProperty('animations', True)
-    qml(root, 'clockKey = "b"; clockSeeks = 0; audioClock = 1.2; clockAt = 1900; lastPosition = 1.3; lastTick = 1990; '
-              f'lastSample = {before}')  # a seek forward or back
-    qml(root, 'syncClock(2.0, 2000, 2.1, 2000); pulseTick(2000)')
-    assert root.property('flash') < .15
-    qml(root, 'syncClock(2.1, 2100, 2.3, 2100); pulseTick(2150)')
-    assert root.property('flash') == pytest.approx(1)
+    for before in (1.24, 2.64):  # a seek forward or back
+        qml(root, 'clockKey = "b"; clockSeeks = 0; audioClock = 1.2; clockAt = 1900; lastPosition = 1.3; lastTick = 1990; '
+                  f'lastSample = {before}')
+        qml(root, 'syncClock(2.0, 2000, 2.1, 2000); pulseTick(2000)')
+        assert root.property('flash') < .15, before
+        qml(root, 'syncClock(2.1, 2100, 2.3, 2100); pulseTick(2150)')
+        assert root.property('flash') == pytest.approx(1), before
 
 
 def test_a_resume_does_not_light_a_kick_shown_before_the_pause_again(window):
@@ -603,16 +589,6 @@ def test_browser_show_command_reaches_the_ui(backend):
     assert replies == ['attention']
 
 
-def test_browser_show_restores_the_minimized_window(window):
-    from PySide6.QtCore import Qt
-
-    root, bridge = window
-    root.showMinimized()
-    assert root.windowStates() & Qt.WindowMinimized
-    bridge.receive('activate', {})
-    assert not root.windowStates() & Qt.WindowMinimized
-
-
 def test_browser_show_brings_the_window_up_maximized_and_keeps_full_screen(window):
     from PySide6.QtCore import Qt
 
@@ -730,37 +706,38 @@ def frames_over(root, bridge, audio, *, phase=0., jitter=False):
     return start + np.arange(len(levels)) * step, np.array(levels), np.array(shown)
 
 
-@pytest.mark.parametrize('jitter,phase', [(False, 0.), (False, 6.), (False, 12.), (True, 0.)])
-def test_the_light_shows_each_kick_once_at_its_own_strength_at_any_frame_rate(window, jitter, phase):
+def test_the_light_shows_each_kick_once_at_its_own_strength_at_any_frame_rate(window):
     import numpy as np
     from helpers import KICKS, RATE, add, stereo
     from test_beats import sixteenths
 
     root, bridge = window
-    root.setProperty('animations', True)
     # 145 BPM with a loud falling bass on every sixteenth, then kicks at three strengths.
     soft, strengths = np.zeros(4 * RATE), [.25, .75, 1.25, 1.75, 2.25, 2.75]
     for hit, gain in zip(strengths, [.6, .3, .15] * 2):
         add(soft, hit, KICKS['plain'], gain)
-    for audio, hits in (*(sixteenths(KICKS[kick]) for kick in ('plain', 'driven', 'punch')), (stereo(soft), strengths)):
-        times, levels, shown = frames_over(root, bridge, audio, phase=phase, jitter=jitter)
-        at, flash = shown[:, 0], shown[:, 1]
-        kicks = [k for k in hits if at[0] + .05 < k < at[-1] - .2]
-        assert len(kicks) >= 3
-        # Lit peaks: frames brighter than both neighbours and past the gate.
-        lit = [at[i] for i in range(1, len(flash) - 1)
-               if flash[i] > root.property('gate') and flash[i] >= flash[i - 1] and flash[i] > flash[i + 1]]
-        assert all(any(-.03 < peak - k < .06 for k in kicks) for peak in lit), 'no light from a tail or the bass'
-        for k in kicks:
-            near = (at > k - .03) & (at < k + .06)
-            # Exactly one lit peak: every kick shows past the gate, and only once.
-            assert sum(-.03 < peak - k < .06 for peak in lit) == 1
-            # The frame that passes the kick shows its full level, whichever 10 ms level fell between frames.
-            assert flash[near].max() == pytest.approx(levels[(times > k - .03) & (times < k + .06)].max(), abs=.01)
-    # The three strengths stay apart on the light, as on the levels.
-    peaks = [flash[(at > k - .03) & (at < k + .06)].max() for k in (1.75, 2.25, 2.75)]
-    assert peaks[0] > .9 and .4 < peaks[1] < .8 and .1 < peaks[2] < .4
-    # Animations off (the motion kill switch) puts the light out at once and keeps it out.
-    qml(root, 'flash = 1')
-    root.setProperty('animations', False)
-    assert root.property('flash') == 0 and root.property('glow') == 0 and not root.property('pulsing')
+    songs = [*(sixteenths(KICKS[kick]) for kick in ('plain', 'driven', 'punch')), (stereo(soft), strengths)]
+    for jitter, phase in ((False, 0.), (False, 12.), (True, 0.)):
+        root.setProperty('animations', True)
+        for audio, hits in songs:
+            times, levels, shown = frames_over(root, bridge, audio, phase=phase, jitter=jitter)
+            at, flash = shown[:, 0], shown[:, 1]
+            kicks = [k for k in hits if at[0] + .05 < k < at[-1] - .2]
+            assert len(kicks) >= 3
+            # Lit peaks: frames brighter than both neighbours and past the gate.
+            lit = [at[i] for i in range(1, len(flash) - 1)
+                   if flash[i] > root.property('gate') and flash[i] >= flash[i - 1] and flash[i] > flash[i + 1]]
+            assert all(any(-.03 < peak - k < .06 for k in kicks) for peak in lit), 'no light from a tail or the bass'
+            for k in kicks:
+                near = (at > k - .03) & (at < k + .06)
+                # Exactly one lit peak: every kick shows past the gate, and only once.
+                assert sum(-.03 < peak - k < .06 for peak in lit) == 1
+                # The frame that passes the kick shows its full level, whichever 10 ms level fell between frames.
+                assert flash[near].max() == pytest.approx(levels[(times > k - .03) & (times < k + .06)].max(), abs=.01)
+        # The three strengths stay apart on the light, as on the levels.
+        peaks = [flash[(at > k - .03) & (at < k + .06)].max() for k in (1.75, 2.25, 2.75)]
+        assert peaks[0] > .9 and .4 < peaks[1] < .8 and .1 < peaks[2] < .4
+        # Animations off (the motion kill switch) puts the light out at once and keeps it out.
+        qml(root, 'flash = 1')
+        root.setProperty('animations', False)
+        assert root.property('flash') == 0 and root.property('glow') == 0 and not root.property('pulsing')

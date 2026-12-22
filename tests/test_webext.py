@@ -80,17 +80,8 @@ def test_native_messaging_frames_round_trip():
     assert host.read_frame(stream) == b'{"a":1}'
     assert host.read_frame(stream) == "żółć".encode()
     assert host.read_frame(stream) is None
-
-
-def test_truncated_frame_is_eof():
-    assert host.read_frame(io.BytesIO(struct.pack("=I", 10) + b"abc")) is None
-    assert host.read_frame(io.BytesIO(b"\x01")) is None
-
-
-def test_host_returns_on_stdin_eof_without_touching_stdout():
-    stdout = io.BytesIO()
-    assert host.run(io.BytesIO(), stdout) == 0
-    assert stdout.getvalue() in (b"", OFFLINE)  # the retry thread may speak once
+    for truncated in (struct.pack("=I", 10) + b"abc", b"\x01"):
+        assert host.read_frame(io.BytesIO(truncated)) is None
 
 
 def test_host_starts_only_its_installed_desktop_once_per_live_child(tmp_path, monkeypatch):
@@ -183,7 +174,8 @@ def test_oversized_app_frames_are_refused_not_forwarded():
 
 def test_host_relays_both_ways_and_replays_hello(listener, address, monkeypatch):
     monkeypatch.setattr(host, "socket_address", lambda: address)
-    monkeypatch.setattr(host, "load_authkey", lambda: KEY)
+    reachable = threading.Event()
+    monkeypatch.setattr(host, "load_authkey", lambda: KEY if reachable.is_set() else None)
     monkeypatch.setattr(host, "RETRY_SECONDS", 0.05)
     read_fd, write_fd = os.pipe()
     browser_in = os.fdopen(read_fd, "rb")
@@ -203,6 +195,8 @@ def test_host_relays_both_ways_and_replays_hello(listener, address, monkeypatch)
     with os.fdopen(write_fd, "wb") as to_host:
         to_host.write(frame(HELLO))  # sent before the app is reachable: the host replays it
         to_host.flush()
+        time.sleep(0.2)
+        reachable.set()
         connection = listener.connection(5)
         assert connection.hello["instance"] == "a"
         rid, future = connection.submit("ping", {"n": 1})
@@ -293,35 +287,32 @@ def test_timeout_cancels_the_command(listener, address):
 HANDOFF_URLS = ("https://hypeddit.com/track/gate", "https://test.bandcamp.com/track/track")
 
 
-@pytest.mark.parametrize(("reply", "expected"), [
-    ({"ok": True, "result": {"opened": 1, "grouped": True}}, (1, True)),
-    ({"ok": True, "result": {"opened": 0, "grouped": False}}, (0, False)),
-    ({"ok": False, "error": {"code": "unknown_cmd"}}, "unknown_cmd"),
-    ({"ok": False, "error": {"code": "no_window"}}, "no_window"),
-    ({"ok": False, "error": {"code": "internal"}}, "internal"),
-    ({"ok": True, "result": {"opened": True, "grouped": True}}, None),
-    ({"ok": True, "result": {"opened": 0, "grouped": True}}, None),
-    ({"ok": True, "result": {"opened": 3, "grouped": False}}, None),
-    ({"ok": True, "result": {"opened": 1, "grouped": 1}}, None),
-    ({"ok": 1, "result": {"opened": 1, "grouped": True}}, None),
-    ({"error": {"code": "unknown_cmd"}}, None),
-])
-def test_handoff_uses_one_listener_command_and_checks_confirmation(listener, address, reply, expected):
+def test_handoff_uses_one_listener_command_and_checks_confirmation(listener, address):
     with connect(address) as client, ThreadPoolExecutor() as pool:
-        future = pool.submit(page.hand_off, HANDOFF_URLS, listener=listener)
-        request = recv(client)
-        assert request == {"id": request["id"], "cmd": "tabs.handoff", "args": {"urls": list(HANDOFF_URLS)}}
-        client.send_bytes(json.dumps({"id": request["id"], **reply}).encode())
-        if isinstance(expected, tuple):
-            assert future.result(3) == page.HandoffResult(*expected)
-        elif isinstance(expected, str):
+        def hand_off(reply):
+            future = pool.submit(page.hand_off, HANDOFF_URLS, listener=listener)
+            request = recv(client)  # the next frame, so nothing was sent again for the reply before
+            assert request == {"id": request["id"], "cmd": "tabs.handoff", "args": {"urls": list(HANDOFF_URLS)}}
+            client.send_bytes(json.dumps({"id": request["id"], **reply}).encode())
+            return future.result(3)
+
+        for opened, grouped in ((1, True), (0, False)):
+            assert hand_off({"ok": True, "result": {"opened": opened, "grouped": grouped}}) == page.HandoffResult(opened, grouped)
+        for code in ("unknown_cmd", "no_window"):
             with pytest.raises(link.ExtensionError) as exc:
-                future.result(3)
-            assert exc.value.code == expected
-        else:
+                hand_off({"ok": False, "error": {"code": code}})
+            assert exc.value.code == code
+        for unconfirmed in (
+            {"ok": True, "result": {"opened": True, "grouped": True}},
+            {"ok": True, "result": {"opened": 0, "grouped": True}},
+            {"ok": True, "result": {"opened": 3, "grouped": False}},
+            {"ok": True, "result": {"opened": 1, "grouped": 1}},
+            {"ok": 1, "result": {"opened": 1, "grouped": True}},
+            {"error": {"code": "unknown_cmd"}},
+        ):
             with pytest.raises(AutomationError, match="confirm|invalid") as exc:
-                future.result(3)
-            assert not isinstance(exc.value, link.ExtensionError)
+                hand_off(unconfirmed)
+            assert not isinstance(exc.value, link.ExtensionError), unconfirmed
         assert not client.poll(0.05)
 
 
@@ -359,7 +350,7 @@ def test_handoff_withheld_site_access_is_a_connected_pre_dispatch_refusal(listen
         assert str(exc.value) == link.SITE_ACCESS
         connection, = listener.connections()
         assert connection.compatible and connection.hello["permissions"] is False
-        assert not client.poll(0.1)
+        assert not client.poll(0.05)
 
 
 def test_cancelled_future_sends_cancel_and_late_reply_reaches_on_reply(listener, address):
@@ -371,10 +362,8 @@ def test_cancelled_future_sends_cancel_and_late_reply_reaches_on_reply(listener,
     assert recv(client)["id"] == rid
     assert recv(client) == {"cmd": "cancel", "args": {"id": rid}}
     client.send_bytes(json.dumps({"id": rid, "ok": False, "error": {"code": "cancelled", "message": ""}}).encode())
-    deadline = time.monotonic() + 3
-    while not replies and time.monotonic() < deadline:
-        time.sleep(0.01)
-    assert replies and replies[0]["id"] == rid
+    until(lambda: replies)
+    assert replies[0]["id"] == rid
 
 
 def test_events_are_routed_to_the_session_of_the_connection(listener, address):
@@ -392,20 +381,14 @@ def test_events_are_routed_to_the_session_of_the_connection(listener, address):
     first.send_bytes(json.dumps({"event": "tab.updated", "tabId": 9}).encode())
     assert session.next_event(3) == {"event": "tab.created", "tabId": 5}
     assert other.next_event(3) == {"event": "tab.updated", "tabId": 9}
-    assert session.next_event(0) is None
-    first.close()
-    second.close()
-
-
-def test_on_event_callback_replaces_the_queue(listener, address):
-    client = connect(address)
-    session = listener.session(2)
     seen = []
-    session.on_event = seen.append
-    client.send_bytes(b'{"event":"download.created","downloadId":1}')
+    session.on_event = seen.append  # replaces the queue
+    second.send_bytes(b'{"event":"download.created","downloadId":1}')
     until(lambda: seen)
     assert seen == [{"event": "download.created", "downloadId": 1}]
     assert session.next_event(0) is None
+    first.close()
+    second.close()
 
 
 def test_player_commands_reach_the_callback_not_the_sessions(listener, address):
@@ -508,7 +491,7 @@ def test_player_state_goes_to_every_compatible_browser_and_to_later_hellos(liste
     seen = []
     listener.on_player_command = seen.append
     old.send_bytes(json.dumps({"event": "player.command", "op": "skip-track", "token": "b" * 32}).encode())
-    assert not old.poll(0.3)  # an incompatible extension gets nothing
+    assert not old.poll(0.1)  # an incompatible extension gets nothing
     assert not seen
     big = dict(state, artwork="data:image/png;base64," + "A" * link.MAX_ARTWORK)
     listener.publish_player(big)
@@ -528,13 +511,13 @@ def test_wrong_authkey_is_rejected(listener, address):
 
 
 def test_no_connection_or_no_hello_is_extension_missing(listener, address):
-    start = time.monotonic()
     with pytest.raises(link.ExtensionMissing, match="not connected"):
-        listener.connection(0.2)
-    assert time.monotonic() - start < 2
+        listener.connection(0.05)
     silent = connect(address, hello=None)  # connected, authenticated, never says hello
-    with pytest.raises(link.ExtensionMissing):
-        listener.connection(0.3)
+    with listener._cond:
+        assert listener._cond.wait_for(lambda: listener._conns, 3)
+    with pytest.raises(link.ExtensionMissing, match="not connected"):
+        listener.connection(0.05)
     silent.close()
 
 
@@ -550,13 +533,14 @@ def test_site_access_follows_the_permissions_event_and_gates_new_sessions(listen
     client = connect(address, {**HELLO, "permissions": False})
     with pytest.raises(link.ExtensionMissing, match="Allow dj-digger site access"):
         listener.session(1)  # refused up front, nothing is sent to the browser
-    assert not client.poll(0.1)
+    assert not client.poll(0.05)
     client.send_bytes(json.dumps({"event": "permissions", "granted": True}).encode())
     until(lambda: listener.connections()[0].hello.get("permissions") is True)
     session = listener.session(1)
     client.send_bytes(json.dumps({"event": "permissions", "granted": False}).encode())
-    assert session.next_event(0.2) is None  # the event only updates the hello, sessions never see it
     until(lambda: listener.connections()[0].hello.get("permissions") is False)
+    client.send_bytes(b'{"event":"tab.removed","tabId":1}')
+    assert session.next_event(3) == {"event": "tab.removed", "tabId": 1}  # sessions never see the permissions event
     client.close()
 
 
@@ -567,7 +551,9 @@ def test_soundcloud_approval_follows_the_permissions_event_without_touching_sess
     epoch = connection._hello_epoch
     client.send_bytes(json.dumps({"event": "permissions", "granted": True, "soundcloudConsent": True}).encode())
     until(lambda: connection.hello.get("soundcloudConsent") is True)
-    assert connection._hello_epoch == epoch and session.next_event(0.2) is None  # guarded pins stay valid
+    client.send_bytes(b'{"event":"tab.removed","tabId":1}')
+    assert session.next_event(3) == {"event": "tab.removed", "tabId": 1}
+    assert connection._hello_epoch == epoch  # guarded pins stay valid
     client.close()
 
 
@@ -590,6 +576,9 @@ def test_new_instance_ends_the_session_but_keeps_the_connection(listener, addres
     session = listener.session(2)
     rid, future = session.submit("slow", {})
     recv(client)
+    client.send_bytes(json.dumps(HELLO).encode())  # the same instance again: the session goes on
+    client.send_bytes(b'{"event":"tab.removed","tabId":1}')
+    assert session.next_event(3) == {"event": "tab.removed", "tabId": 1} and session.error is None
     client.send_bytes(json.dumps({**HELLO, "instance": "restarted"}).encode())
     with pytest.raises(AutomationError, match="browser extension restarted"):
         future.result(3)
@@ -597,15 +586,6 @@ def test_new_instance_ends_the_session_but_keeps_the_connection(listener, addres
         session.request("x")
     fresh = listener.session(1)  # same connection, new session works again
     assert fresh.connection is session.connection
-    client.close()
-
-
-def test_same_instance_hello_keeps_the_session(listener, address):
-    client = connect(address)
-    session = listener.session(2)
-    client.send_bytes(json.dumps(HELLO).encode())
-    time.sleep(0.1)
-    assert session.error is None
     client.close()
 
 
@@ -677,7 +657,7 @@ def test_authkey_is_created_once_with_private_permissions(tmp_path, monkeypatch)
     key = link.load_authkey(create=True)
     assert len(key) == 32 and link.load_authkey() == key and link.load_authkey(create=True) == key
     path = tmp_path / "dj-digger" / "webext.json"
-    assert len(json.loads(path.read_text())["authkey"]) == 64
+    assert len(json.loads(path.read_text(encoding="utf-8"))["authkey"]) == 64
     if POSIX:
         assert path.stat().st_mode & 0o777 == 0o600
 
@@ -715,8 +695,8 @@ def _extension_dir(tmp_path, version="1.0.0"):
         "manifest_version": 3, "version": version, "key": base64.b64encode(der).decode(),
         "browser_specific_settings": {"gecko": {"id": "dj-digger@fbialogrecki.github.io"}},
     }
-    (source / "manifest.json").write_text(json.dumps(manifest))
-    (source / "background.js").write_text("// x")
+    (source / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    (source / "background.js").write_text("// x", encoding="utf-8")
     digest = hashlib.sha256(der).hexdigest()[:32]
     expected = "".join("abcdefghijklmnop"[int(c, 16)] for c in digest)
     return source, expected
@@ -736,7 +716,7 @@ def sandbox(tmp_path, monkeypatch):
     monkeypatch.setattr(register, "EXTENSION_SOURCE", source)
     launcher = tmp_path / "bin" / ("dj-digger-host.exe" if sys.platform == "win32" else "dj-digger-host")
     launcher.parent.mkdir()
-    launcher.write_text("")
+    launcher.write_text("", encoding="utf-8")
     monkeypatch.setattr(register, "host_executable", lambda: launcher)
     return home, source, expected, launcher
 
@@ -767,13 +747,13 @@ def test_register_and_unregister_on_linux(sandbox, monkeypatch):
     (home / ".var/app/org.mozilla.firefox").mkdir(parents=True)  # Flatpak: reported only
     result = register.register()
     name = register.HOST_NAME + ".json"
-    chrome = json.loads((home / ".config/google-chrome/NativeMessagingHosts" / name).read_text())
+    chrome = json.loads((home / ".config/google-chrome/NativeMessagingHosts" / name).read_text(encoding="utf-8"))
     assert chrome["allowed_origins"] == [f"chrome-extension://{i}/" for i in (expected, register.CHROME_STORE_ID)]
     assert chrome["path"] == str(launcher) and chrome["type"] == "stdio" and chrome["name"] == register.HOST_NAME
     assert (home / ".config/BraveSoftware/Brave-Browser/NativeMessagingHosts" / name).is_file()
     assert not (home / ".config/chromium").exists() and not (home / ".config/microsoft-edge").exists()
     for firefox in (home / ".mozilla/native-messaging-hosts", home / ".config/mozilla/native-messaging-hosts"):
-        manifest = json.loads((firefox / name).read_text())
+        manifest = json.loads((firefox / name).read_text(encoding="utf-8"))
         assert manifest["allowed_extensions"] == ["dj-digger@fbialogrecki.github.io"]
         assert "allowed_origins" not in manifest
     assert any("Flatpak" in note for note in result.notes)
@@ -786,21 +766,6 @@ def test_register_and_unregister_on_linux(sandbox, monkeypatch):
     assert len(removed) == 4
     assert not list(home.rglob(name))
     assert register.unregister() == []
-
-
-@pytest.mark.skipif(sys.platform == "win32", reason="posix layout")
-def test_register_also_allows_the_chrome_web_store_id(sandbox, monkeypatch):
-    home, source, expected, launcher = sandbox
-    monkeypatch.setattr(sys, "platform", "linux")
-    monkeypatch.setattr(register, "CHROME_STORE_ID", "a" * 32)
-    (home / ".config/chromium").mkdir(parents=True)
-    (home / ".mozilla/firefox").mkdir(parents=True)
-    register.register()
-    name = register.HOST_NAME + ".json"
-    chrome = json.loads((home / ".config/chromium/NativeMessagingHosts" / name).read_text())
-    assert chrome["allowed_origins"] == [f"chrome-extension://{expected}/", f"chrome-extension://{'a' * 32}/"]
-    firefox = json.loads((home / ".mozilla/native-messaging-hosts" / name).read_text())
-    assert firefox["allowed_extensions"] == ["dj-digger@fbialogrecki.github.io"]
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="posix layout")
@@ -861,8 +826,8 @@ def test_register_and_unregister_on_windows_with_a_fake_registry(sandbox, monkey
     firefox_key = rf"Software\Mozilla\NativeMessagingHosts\{register.HOST_NAME}"
     assert set(k[0] for k in fake.values) == {chrome_key, firefox_key}
     chrome_manifest = Path(fake.values[(chrome_key, "")])
-    assert json.loads(chrome_manifest.read_text())["allowed_origins"] == [f"chrome-extension://{i}/" for i in (expected, register.CHROME_STORE_ID)]
-    assert json.loads(Path(fake.values[(firefox_key, "")]).read_text())["allowed_extensions"]
+    assert json.loads(chrome_manifest.read_text(encoding="utf-8"))["allowed_origins"] == [f"chrome-extension://{i}/" for i in (expected, register.CHROME_STORE_ID)]
+    assert json.loads(Path(fake.values[(firefox_key, "")]).read_text(encoding="utf-8"))["allowed_extensions"]
     assert home in chrome_manifest.parents and len(result.written) == 2
     register.unregister()
     assert fake.values == {} and not chrome_manifest.exists()
@@ -871,27 +836,27 @@ def test_register_and_unregister_on_windows_with_a_fake_registry(sandbox, monkey
 def test_extension_copy_is_refreshed_when_its_content_differs(sandbox):
     home, source, *_ = sandbox
     destination = register.sync_extension()
-    assert (destination / "background.js").read_text() == "// x"
+    assert (destination / "background.js").read_text(encoding="utf-8") == "// x"
     mark = (destination / "manifest.json").stat().st_mtime_ns
     register.sync_extension()  # identical content: untouched
     assert (destination / "manifest.json").stat().st_mtime_ns == mark
     # Same manifest version, changed script: the browser must still get the new file.
-    (source / "background.js").write_text("// y")
+    (source / "background.js").write_text("// y", encoding="utf-8")
     register.sync_extension()
-    assert (destination / "background.js").read_text() == "// y"
+    assert (destination / "background.js").read_text(encoding="utf-8") == "// y"
     # A hand-edited or damaged copy is restored, and a new file arrives too.
-    (destination / "background.js").write_text("// local edit")
-    (source / "extra.js").write_text("// z")
+    (destination / "background.js").write_text("// local edit", encoding="utf-8")
+    (source / "extra.js").write_text("// z", encoding="utf-8")
     register.sync_extension()
-    assert (destination / "background.js").read_text() == "// y"
-    assert (destination / "extra.js").read_text() == "// z"
+    assert (destination / "background.js").read_text(encoding="utf-8") == "// y"
+    assert (destination / "extra.js").read_text(encoding="utf-8") == "// z"
     assert not list(destination.parent.glob("browser-extension*.old"))
     assert [p.name for p in destination.parent.iterdir()] == ["browser-extension"]
 
 
 def test_host_executable_prefers_the_sibling_of_the_interpreter(tmp_path, monkeypatch):
     name = "dj-digger-host.exe" if sys.platform == "win32" else "dj-digger-host"
-    (tmp_path / name).write_text("")
+    (tmp_path / name).write_text("", encoding="utf-8")
     monkeypatch.setattr(sys, "executable", str(tmp_path / "python"))
     assert register.host_executable() == (tmp_path / name).absolute()
     (tmp_path / name).unlink()

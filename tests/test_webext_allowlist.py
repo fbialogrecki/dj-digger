@@ -16,6 +16,7 @@ import pytest
 from dj_digger import links, store_urls
 from dj_digger.cart_models import CartPhase, CartProgress
 from dj_digger.webext.handoff import handoff_key
+from dj_digger.webext.register import HOST_NAME
 
 EXTENSION = Path(__file__).parents[1] / "dj_digger" / "webext" / "extension"
 ALLOWLIST = json.loads((EXTENSION / "allowlist.json").read_text(encoding="utf-8"))
@@ -54,33 +55,21 @@ def _allowed(url: str) -> bool:
     return False
 
 
-def test_hypeddit_hosts_mirror_links_py():
-    group = GROUPS["hypeddit"]
-    assert set(group["hosts"]) == links.HYPEDDIT_HOSTS
-    assert group["www"] is True  # host_of strips one www.
-    assert group["subdomains"] is False
-
-
-def test_droploud_and_gaterush_hosts_mirror_links_py():
-    # links.browser_gate_site: host_of(url) is the bare host; the gates refuse framing, so no "frames"
+def test_allowlist_groups_mirror_links_py_and_store_urls_py():
+    assert set(GROUPS) == {"hypeddit", "droploud", "gaterush", "soundcloud", *store_urls.STORE_HOSTS}
+    assert set(GROUPS["hypeddit"]["hosts"]) == links.HYPEDDIT_HOSTS
+    # links.browser_gate_site: host_of(url) is the bare host, less one www.
     for name, host in (("droploud", "droploud.com"), ("gaterush", "gaterush.me")):
-        group = GROUPS[name]
-        assert group["hosts"] == [host] and links.browser_gate_site(f"https://{host}/x") is not None
-        assert group["www"] is True and group["subdomains"] is False
-        assert "allowedPaths" not in group and not group.get("frames")
+        assert GROUPS[name]["hosts"] == [host] and links.browser_gate_site(f"https://{host}/x") is not None
+        assert "allowedPaths" not in GROUPS[name]
+    for name in ("hypeddit", "droploud", "gaterush"):
+        assert GROUPS[name]["www"] is True and GROUPS[name]["subdomains"] is False
+    assert {name for name, group in GROUPS.items() if group.get("frames")} == {"hypeddit"}  # the others refuse framing
     assert GROUPS["droploud"]["forbiddenPaths"] == ["/cart"]  # its shop's cart leads to the checkout
     assert GROUPS["gaterush"]["forbiddenPaths"] == []
-
-
-def test_only_the_gates_run_in_offscreen_frames():
-    assert {name for name, group in GROUPS.items() if group.get("frames")} == {"hypeddit"}
-
-
-def test_store_hosts_mirror_store_urls_py():
     for store, domain in store_urls.STORE_HOSTS.items():
-        assert GROUPS[store]["hosts"] == [domain]
-        assert GROUPS[store]["subdomains"] is True
-    assert set(GROUPS) == {"hypeddit", "droploud", "gaterush", "soundcloud", *store_urls.STORE_HOSTS}
+        assert GROUPS[store]["hosts"] == [domain] and GROUPS[store]["subdomains"] is True
+        assert {"/checkout", "/cart/checkout", "/payment"} <= set(GROUPS[store]["forbiddenPaths"])
 
 
 def test_soundcloud_is_signin_only_and_never_scripted():
@@ -91,9 +80,8 @@ def test_soundcloud_is_signin_only_and_never_scripted():
     assert not group["www"] and not group["subdomains"]  # so secure.soundcloud.com is not allowlisted
 
 
-@pytest.mark.parametrize(
-    "url",
-    [
+def test_allowlist_agrees_with_the_python_url_checks():
+    for url in (
         "https://hypeddit.com/abc",
         "https://www.hypeddit.com/abc",
         "https://hypd.it/x",
@@ -120,19 +108,17 @@ def test_soundcloud_is_signin_only_and_never_scripted():
         "https://user:pw@bandcamp.com/",
         "https://bandcamp.com:8443/",
         "http://bandcamp.com/",
-    ],
-)
-def test_allowlist_agrees_with_the_python_url_checks(url):
-    parsed = urlparse(url)
-    plain = parsed.scheme == "https" and not (parsed.username or parsed.password or parsed.port)
-    python_says = plain and (
-        links.is_hypeddit_url(url)
-        or links.browser_gate_site(url) is not None
-        or store_urls.is_store_url(url, "bandcamp")
-        or store_urls.is_store_url(url, "beatport")
-        or links.host_of(url) == "soundcloud.com"
-    )
-    assert _allowed(url) == python_says
+    ):
+        parsed = urlparse(url)
+        plain = parsed.scheme == "https" and not (parsed.username or parsed.password or parsed.port)
+        python_says = plain and (
+            links.is_hypeddit_url(url)
+            or links.browser_gate_site(url) is not None
+            or store_urls.is_store_url(url, "bandcamp")
+            or store_urls.is_store_url(url, "beatport")
+            or links.host_of(url) == "soundcloud.com"
+        )
+        assert _allowed(url) == python_says, url
 
 
 def test_manifest_host_permissions_match_allowlist():
@@ -165,7 +151,6 @@ def test_manifest_permissions_and_entry_points():
     # extension until accepted; only tab.approveSoundCloud uses it, the allowlist stays without the host
     assert MANIFEST["optional_host_permissions"] == ["https://secure.soundcloud.com/*"]
     assert not set(MANIFEST["optional_host_permissions"]) & _host_patterns()
-    assert MANIFEST["version"] == "1.6.0"
     assert MANIFEST["name"] == "dj-digger"
     # The stores' and about:addons' summary, in the browser's language
     assert MANIFEST["description"] == "__MSG_ext_description__"
@@ -194,10 +179,8 @@ def test_manifest_key_is_a_public_rsa_2048_key():
 
 
 def test_native_host_name_is_pinned():
-    assert (
-        'const HOST = "com.github.fbialogrecki.djdigger"'
-        in (EXTENSION / "background.js").read_text()
-    )
+    assert HOST_NAME == "com.github.fbialogrecki.djdigger"
+    assert f'const HOST = "{HOST_NAME}"' in (EXTENSION / "background.js").read_text(encoding="utf-8")
 
 
 def test_a_missing_app_is_offered_from_its_latest_release_only():
@@ -296,11 +279,6 @@ def test_the_popup_fetches_only_the_canonical_soundcloud_thumbnail():
     assert "innerHTML" not in (EXTENSION / "welcome.js").read_text(encoding="utf-8")
 
 
-def test_forbidden_paths_cover_checkout_for_both_stores():
-    for store in store_urls.STORE_HOSTS:
-        assert {"/checkout", "/cart/checkout", "/payment"} <= set(GROUPS[store]["forbiddenPaths"])
-
-
 def test_click_denylist():
     deny = ALLOWLIST["clickDenylist"]
     pattern = re.compile(deny["pattern"], re.IGNORECASE if "i" in deny["flags"] else 0)
@@ -321,65 +299,65 @@ def test_click_denylist():
     assert re.fullmatch(deny["exceptions"][0]["pattern"], "buy digital track", re.IGNORECASE)
 
 
-@pytest.mark.parametrize("path", JS_FILES, ids=lambda p: p.name)
-def test_no_remote_code_and_one_input_channel(path):
-    source = path.read_text(encoding="utf-8")
-    assert "eval(" not in source
-    assert "new Function" not in source
-    assert "importScripts(" not in source or path.name == "background.js"
-    for forbidden in (
-        "onMessageExternal", "onConnectExternal", "externally_connectable",
-        'addEventListener("message"', "executeScript({ target, code",
-    ):  # fmt: skip
-        assert forbidden not in source, forbidden
-    # The toolbar panel: popup.js sends {op}, the background's one onMessage hears only popup.html.
-    assert ("runtime.onMessage" in source) == (path.name == "background.js")
-    assert source.count("runtime.onMessage") <= 1
-    assert ("sendMessage(" in source) == (path.name in {"popup.js", "soundcloud.js"})
-    if path.name == "background.js":
-        assert 'sender.url !== api.runtime.getURL("popup.html")' in source
-        assert "sender.id !== api.runtime.id" in source
-        # soundcloud.js is heard only from a soundcloud.com top frame, for an import, a playback hint or a pull-only playlist hint
-        # that reaches only an already connected app
-        assert 'sender.frameId === 0 && parse(sender.url)?.origin === "https://soundcloud.com"' in source
-        assert 'const target = m.op === "import" ? importTarget(m.url) : null;' in source
-        assert ('if (desktop && set?.kind === "set" && set.url === m.url) send({ event: "playlist.changed", url: set.url });'
-                in source)
-        assert 'target?.url === importTarget(sender.url)?.url' in source
-        assert 'm.tilePage === parse(sender.url).pathname' in source
-    if path.name == "soundcloud.js":
-        assert source.count("sendMessage(") == 3 and 'sendMessage({ op: "import", url,' in source
-        assert 'sendMessage({ op: "playlist-changed", url: destination })' in source
-        assert 'sendMessage({ op: "playback-started" })' in source
-        assert 'if (!e.isTrusted) return;' in source
-    # plan F13: the context menu is the background's, and only the popup reads the active tab (activeTab)
-    assert ("contextMenus." in source) == (path.name == "background.js")
-    assert source.count("contextMenus.onClicked") <= 1
-    assert ("tabs.query(" in source) == (path.name in {"background.js", "popup.js"})
-    if path.name == "popup.js":
-        assert source.count("tabs.query(") == 1 and "tabs.query({ active: true, currentWindow: true })" in source
-    # plan F4b: the offscreen document and the frame content script each open one port to
-    # the background, which has the one runtime.onConnect (it admits only those two, see
-    # the harness); nothing else listens for or opens a runtime channel.
-    assert ("runtime.onConnect" in source) == (path.name == "background.js")
-    assert ("runtime.connect(" in source) == (path.name in {"offscreen.js", "frame.js"})
-    assert source.count("runtime.onConnect") <= 1
+def test_no_remote_code_and_one_input_channel():
+    for path in JS_FILES:
+        source = path.read_text(encoding="utf-8")
+        assert "eval(" not in source
+        assert "new Function" not in source
+        assert "importScripts(" not in source or path.name == "background.js"
+        for forbidden in (
+            "onMessageExternal", "onConnectExternal", "externally_connectable",
+            'addEventListener("message"', "executeScript({ target, code",
+        ):  # fmt: skip
+            assert forbidden not in source, forbidden
+        # The toolbar panel: popup.js sends {op}, the background's one onMessage hears only popup.html.
+        assert ("runtime.onMessage" in source) == (path.name == "background.js")
+        assert source.count("runtime.onMessage") <= 1
+        assert ("sendMessage(" in source) == (path.name in {"popup.js", "soundcloud.js"})
+        if path.name == "background.js":
+            assert 'sender.url !== api.runtime.getURL("popup.html")' in source
+            assert "sender.id !== api.runtime.id" in source
+            # soundcloud.js is heard only from a soundcloud.com top frame, for an import, a playback hint or a pull-only playlist hint
+            # that reaches only an already connected app
+            assert 'sender.frameId === 0 && parse(sender.url)?.origin === "https://soundcloud.com"' in source
+            assert 'const target = m.op === "import" ? importTarget(m.url) : null;' in source
+            assert ('if (desktop && set?.kind === "set" && set.url === m.url) send({ event: "playlist.changed", url: set.url });'
+                    in source)
+            assert 'target?.url === importTarget(sender.url)?.url' in source
+            assert 'm.tilePage === parse(sender.url).pathname' in source
+        if path.name == "soundcloud.js":
+            assert source.count("sendMessage(") == 3 and 'sendMessage({ op: "import", url,' in source
+            assert 'sendMessage({ op: "playlist-changed", url: destination })' in source
+            assert 'sendMessage({ op: "playback-started" })' in source
+            assert 'if (!e.isTrusted) return;' in source
+        # plan F13: the context menu is the background's, and only the popup reads the active tab (activeTab)
+        assert ("contextMenus." in source) == (path.name == "background.js")
+        assert source.count("contextMenus.onClicked") <= 1
+        assert ("tabs.query(" in source) == (path.name in {"background.js", "popup.js"})
+        if path.name == "popup.js":
+            assert source.count("tabs.query(") == 1 and "tabs.query({ active: true, currentWindow: true })" in source
+        # plan F4b: the offscreen document and the frame content script each open one port to
+        # the background, which has the one runtime.onConnect (it admits only those two, see
+        # the harness); nothing else listens for or opens a runtime channel.
+        assert ("runtime.onConnect" in source) == (path.name == "background.js")
+        assert ("runtime.connect(" in source) == (path.name in {"offscreen.js", "frame.js"})
+        assert source.count("runtime.onConnect") <= 1
 
 
-def test_the_frame_script_is_inert_outside_the_offscreen_document():
-    source = (EXTENSION / "frame.js").read_text(encoding="utf-8")
-    assert "window.top === window" in source
-    assert "location.ancestorOrigins?.[0] !== new URL(api.runtime.getURL(\"\")).origin" in source
-    assert source.index("ancestorOrigins") < source.index("runtime.connect(")
-
-
-def test_the_frame_script_is_registered_dynamically_for_the_gate_hosts_only():
+def test_the_frame_scripts_run_only_in_the_extensions_own_gate_frames():
+    frame = (EXTENSION / "frame.js").read_text(encoding="utf-8")
+    assert "window.top === window" in frame
+    assert "location.ancestorOrigins?.[0] !== new URL(api.runtime.getURL(\"\")).origin" in frame
+    assert frame.index("ancestorOrigins") < frame.index("runtime.connect(")
+    page_world = (EXTENSION / "frame-main.js").read_text(encoding="utf-8")
+    assert page_world.index('ancestorOrigins?.[0]?.startsWith("chrome-extension://")') < page_world.index("window.open =")
+    assert (EXTENSION / "offscreen.html").is_file()
+    # registered while an offscreen session exists, for the groups with "frames" (above), never in the manifest
     background = (EXTENSION / "background.js").read_text(encoding="utf-8")
-    assert [script["js"] for script in MANIFEST["content_scripts"]] == [["soundcloud.js"]]
     assert background.count("scripting.registerContentScripts(") == 1
     start = background.index("async function startOffscreen")
     registering = background[start : background.index("scripting.registerContentScripts(")]
-    assert "filter((g) => g.frames)" in registering  # see test_only_the_gates_run_in_offscreen_frames
+    assert "filter((g) => g.frames)" in registering
     assert 'js: ["dom.js", "frame.js"]' in background
     assert 'js: ["frame-main.js"]' in background  # page world: no popups, no sound
 
@@ -391,40 +369,23 @@ def test_the_soundcloud_button_shows_the_app_icon():
     assert "window.top === window" in source  # top frames only, like the manifest's default
 
 
-def test_the_page_world_frame_script_is_inert_outside_an_extension_frame():
-    source = (EXTENSION / "frame-main.js").read_text(encoding="utf-8")
-    assert source.index('ancestorOrigins?.[0]?.startsWith("chrome-extension://")') < source.index("window.open =")
-    assert (EXTENSION / "offscreen.html").is_file()
-
-
 @pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
-@pytest.mark.parametrize("path", JS_FILES, ids=lambda p: p.name)
-def test_javascript_parses(path):
-    subprocess.run(["node", "--check", str(path)], check=True, capture_output=True, timeout=30)
-
-
-@pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
-def test_background_keeps_one_work_window_per_session():
-    """The real background.js on a fake browser: sessions never touch each other's window."""
-
-    harness = Path(__file__).parent / "js" / "background_harness.js"
-    result = subprocess.run(
-        ["node", str(harness), str(EXTENSION)], capture_output=True, text=True, timeout=60
-    )
+def test_javascript_parses():
+    check = 'for (const f of process.argv.slice(1)) new (require("vm").Script)(require("fs").readFileSync(f, "utf8"), {filename: f})'
+    result = subprocess.run(["node", "-e", check, *map(str, JS_FILES)], capture_output=True, text=True, encoding="utf-8", timeout=30)
     assert result.returncode == 0, result.stderr
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
-def test_popup_offers_open_only_without_the_app_and_its_record_shows_the_app():
-    """The real popup.js on a stub DOM: Open hides while the app runs, the record button asks it to show."""
-
-    harness = Path(__file__).parent / "js" / "popup_harness.js"
-    result = subprocess.run(["node", str(harness), str(EXTENSION)], capture_output=True, text=True, timeout=60)
+@pytest.mark.parametrize("script", ["background", "popup"])
+def test_the_real_script_behaves_on_a_fake_browser(script):
+    harness = Path(__file__).parent / "js" / f"{script}_harness.js"
+    result = subprocess.run(["node", str(harness), str(EXTENSION)], capture_output=True, text=True, encoding="utf-8", timeout=60)
     assert result.returncode == 0, result.stderr
 
 
 def test_handoff_url_rules_match_fixtures_shared_with_background_harness():
-    cases = json.loads((Path(__file__).parent / "fixtures" / "handoff_urls.json").read_text())
+    cases = json.loads((Path(__file__).parent / "fixtures" / "handoff_urls.json").read_text(encoding="utf-8"))
     assert all(handoff_key(url) for url in cases["accepted"])
     assert not any(handoff_key(url) for url in cases["refused"])
     assert not handoff_key("https://hypeddit.com/track/" + "x" * 512)

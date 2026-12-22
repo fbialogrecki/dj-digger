@@ -376,7 +376,7 @@ def test_uncertain_verification_is_reported_and_the_click_is_not_repeated():
 
 def test_billing_pages_are_forbidden_to_the_extension():
     group = json.loads(
-        (Path(__file__).parents[1] / "dj_digger/webext/extension/allowlist.json").read_text()
+        (Path(__file__).parents[1] / "dj_digger/webext/extension/allowlist.json").read_text(encoding="utf-8")
     )["groups"]["beatport"]
 
     assert {"/checkout", "/account/billing", "/subscriptions/billing"} <= set(group["forbiddenPaths"])

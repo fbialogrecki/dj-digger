@@ -22,7 +22,7 @@ from dj_digger.webext import link
 pytestmark = pytest.mark.skipif(sys.platform != 'linux', reason='Linux AF_UNIX writer')
 KEY = b'fixture-key' * 3
 HELLO = dict(event='hello', protocol=1, instance='fixture', browser='Fixture', permissions=True, testGuard=True)
-BOUND = 1.0
+BOUND = 5.0  # seconds a slow machine may take; nothing here waits for it to pass
 
 
 @pytest.fixture
@@ -335,10 +335,9 @@ def test_writer_handle_keeps_reader_blocking_with_a_process_default_timeout(list
             assert not os.get_inheritable(writer.fileno())
 
 
-@pytest.mark.parametrize('platform', ['darwin', 'win32'])
-def test_non_linux_keeps_legacy_transport_and_refuses_new_guard(listener, monkeypatch, platform):
+def test_non_linux_keeps_legacy_transport_and_refuses_new_guard(listener, monkeypatch):
     # Select the legacy branch on the local family; this isn't native AF_PIPE QA.
-    monkeypatch.setattr(link, 'sys', SimpleNamespace(platform=platform))
+    monkeypatch.setattr(link, 'sys', SimpleNamespace(platform='darwin'))
     with mpc.Client(listener.address, authkey=KEY) as peer:
         send(peer, **HELLO)
         conn = listener.connection(BOUND)

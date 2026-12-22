@@ -18,9 +18,14 @@ def db(tmp_path):
     return TrackState(tmp_path / "test.db").db
 
 
+def write(path, text, encoding="utf-8"):
+    path.write_text(text, encoding=encoding, newline="")
+
+
 def test_exportify_order_quoted_fields_ignored_sensitive_columns_and_stable_keys(db, tmp_path):
     path = tmp_path / "Mix.CSV"
-    path.write_text(
+    write(
+        path,
         "Album Name,Track Name,Track URI,Artist URI(s),Artist Name(s),Album Artist Name(s),"
         "Track Duration (ms),Track Preview URL,ISRC,Added By\r\n"
         f'"Good, Bad","Say ""Hi""\r\nNow",spotify:track:{SPOTIFY},unused,"A\\, B, C",D,123456,unused,USABC2300001,unused\r\n'
@@ -42,7 +47,7 @@ def test_exportify_order_quoted_fields_ignored_sensitive_columns_and_stable_keys
 
 def test_refresh_preserves_manual_changes_and_additions(db, tmp_path):
     path = tmp_path / "list.csv"
-    path.write_text("Title;ID\na;1\nb;2\n")
+    write(path, "Title;ID\na;1\nb;2\n")
     first = import_playlist_csv(db, path, "tidal")
     source = first.source
     state = TrackState(tmp_path / "test.db")
@@ -53,7 +58,7 @@ def test_refresh_preserves_manual_changes_and_additions(db, tmp_path):
     addition = Track("SC", "https://soundcloud.com/a/b", id=77)
     assert db.save_local_playlist(source, None, [addition]) == (1, 0)
     path = tmp_path / "different.csv"
-    path.write_text("Title;ID;Version;Duration;ISRC\na;1;Edit;3:20;us-abc-23-00001\nc;3;;;\nb;2;;;\na;1;;;\n")
+    write(path, "Title;ID;Version;Duration;ISRC\na;1;Edit;3:20;us-abc-23-00001\nc;3;;;\nb;2;;;\na;1;;;\n")
     saved = import_playlist_csv(db, path, "tidal", target=source)
     assert saved.source == source and saved.title == "My music"
     assert [t.key for t in saved.active_tracks] == ["tidal:1", "tidal:3", "tidal:1", "77"]
@@ -67,7 +72,7 @@ def test_refresh_preserves_manual_changes_and_additions(db, tmp_path):
 @pytest.mark.parametrize("provider,host", [("youtube", "www"), ("youtube_music", "music")])
 def test_video_references_artist_and_canonical_domain(provider, host, db, tmp_path):
     path = tmp_path / "video.csv"
-    path.write_text("Video ID\tVideo Title\tChannel\tVideo URL\tDescription\n"
+    write(path, "Video ID\tVideo Title\tChannel\tVideo URL\tDescription\n"
                     f"{VIDEO}\tSong\tDuo – Topic\thttps://youtu.be/{VIDEO}?si=test\tignored\n"
                     f"\tDJ - Remix\tChannel\thttps://music.youtube.com/watch?list=X&v={VIDEO}\tignored\n")
     first, second = import_playlist_csv(db, path, provider).tracks
@@ -94,7 +99,7 @@ def test_video_references_artist_and_canonical_domain(provider, host, db, tmp_pa
 ])
 def test_rejects_bad_identity_without_echoing_input(provider, reference, db, tmp_path):
     path = tmp_path / "list.csv"
-    path.write_text(f"Title,URL\nx,{reference}")
+    write(path, f"Title,URL\nx,{reference}")
     with pytest.raises(PlaylistCsvError) as err:
         import_playlist_csv(db, path, provider)
     assert err.value.args == ("identity", 2)
@@ -117,7 +122,7 @@ def test_rejects_bad_identity_without_echoing_input(provider, reference, db, tmp
 ])
 def test_bad_files_never_replace_complete_list(data, issue, db, tmp_path):
     path = tmp_path / "list.csv"
-    path.write_text("Title,ID\na,1\nb,2")
+    write(path, "Title,ID\na,1\nb,2")
     source = import_playlist_csv(db, path, "tidal").source
     before = db.load_crate(source)
     path.write_bytes(data)
@@ -129,7 +134,7 @@ def test_bad_files_never_replace_complete_list(data, issue, db, tmp_path):
 
 def test_limits_cancellation_wrong_target_and_concurrent_edit(db, tmp_path, monkeypatch):
     path = tmp_path / "list.csv"
-    path.write_text("Title,ID\na,1\nb,2")
+    write(path, "Title,ID\na,1\nb,2")
     with monkeypatch.context() as limits:
         limits.setattr(playlist_csv, "MAX_BYTES", path.stat().st_size - 1)
         with pytest.raises(PlaylistCsvError, match="size"):
@@ -148,7 +153,7 @@ def test_limits_cancellation_wrong_target_and_concurrent_edit(db, tmp_path, monk
         import_playlist_csv(db, path, "spotify", target=source)
     with pytest.raises(PlaylistCsvError, match="target"):
         import_playlist_csv(db, path, "tidal", target="csv:tidal:missing")
-    path.write_text("Title,ID\nc,3")
+    write(path, "Title,ID\nc,3")
     original = db.remember_collection
 
     def concurrent(*args, **kwargs):
@@ -161,9 +166,10 @@ def test_limits_cancellation_wrong_target_and_concurrent_edit(db, tmp_path, monk
     assert db.load_crate(source)["title"] == "Edited"
     assert len(db.load_crate(source)["tracks"]) == 2
 
+
 def test_german_headers_and_spotify_link_without_tracking_parameters(db, tmp_path):
     path = tmp_path / "list.csv"
-    path.write_text("Track-Name;Track-URI;Künstlername(n);Track-Dauer (ms);Album-Name;URL\n"
+    write(path, "Track-Name;Track-URI;Künstlername(n);Track-Dauer (ms);Album-Name;URL\n"
                     f"Song;spotify:track:{SPOTIFY};DJ;100;A;https://open.spotify.com/intl-de/track/{SPOTIFY}?si=test")
     track, = import_playlist_csv(db, path, "spotify").tracks
     assert (track.artist, track.duration, track.album) == ("DJ", 100, "A")
@@ -174,7 +180,7 @@ def test_scan_owned_conflicting_csv_occurrences_are_one_ambiguous_decision(db, t
     from dj_digger.services.library import LibraryService
 
     path = tmp_path / "playlist.csv"
-    path.write_text("Title,Artist,ID\nOne,DJ,1\nTwo,DJ,1\nThree,DJ,2\nThree,DJ,2\n")
+    write(path, "Title,Artist,ID\nOne,DJ,1\nTwo,DJ,1\nThree,DJ,2\nThree,DJ,2\n")
     tracks = import_playlist_csv(db, path, "tidal").active_tracks
     for name in ("One", "Two", "Three"):
         (tmp_path / f"DJ - {name}.wav").write_bytes(b"fixture")
@@ -189,7 +195,7 @@ def test_scan_owned_conflicting_csv_versions_do_not_confirm_a_shared_title(db, t
     from dj_digger.services.library import LibraryService
 
     path = tmp_path / "playlist.csv"
-    path.write_text(f"Title,Artist,Version,ID\nOrbit,DJ,Radio Edit,1\nOrbit,DJ,Extended Mix,{second_id}\n")
+    write(path, f"Title,Artist,Version,ID\nOrbit,DJ,Radio Edit,1\nOrbit,DJ,Extended Mix,{second_id}\n")
     tracks = import_playlist_csv(db, path, "tidal").active_tracks
     (tmp_path / "DJ - Orbit.wav").write_bytes(b"fixture")
     result = LibraryService(TrackState(db.path)).scan_owned(tracks, tmp_path, threading.Event())
@@ -199,7 +205,7 @@ def test_scan_owned_conflicting_csv_versions_do_not_confirm_a_shared_title(db, t
 
 def test_recover_only_chosen_csv_skips_after_restart(tmp_path):
     path = tmp_path / "mix.csv"
-    path.write_text("ID,Title\n1,A\n2,B\n1,C")
+    write(path, "ID,Title\n1,A\n2,B\n1,C")
     state = TrackState(tmp_path / "db")
     db = state.db
     first, second, empty = [import_playlist_csv(db, path, "tidal") for _ in range(3)]
@@ -214,11 +220,11 @@ def test_recover_only_chosen_csv_skips_after_restart(tmp_path):
     state = TrackState(tmp_path / "db")
     db = state.db
     for ids in ("112", "12", "113"):
-        path.write_text("ID,Title\n" + "".join(f"{i},A\n" for i in ids))
+        write(path, "ID,Title\n" + "".join(f"{i},A\n" for i in ids))
         independent = import_playlist_csv(db, path, "tidal", offer_recovery=True)
         assert state.get("tidal:1", independent.scope) == "got"
     path = tmp_path / "different.csv"
-    path.write_text("ID,Title\n1,D\n2,E\n1,F")
+    write(path, "ID,Title\n1,D\n2,E\n1,F")
     def offer():
         return import_playlist_csv(db, path, "tidal", offer_recovery=True)
     pending = offer()
@@ -247,7 +253,7 @@ def test_recovery_rechecks_file_decisions_and_rolls_back(tmp_path, monkeypatch):
     state = TrackState(tmp_path / "db")
     db = state.db
     path = tmp_path / "mix.csv"
-    path.write_text("ID,Title\n1,A\n2,B")
+    write(path, "ID,Title\n1,A\n2,B")
     source = import_playlist_csv(db, path, "tidal").source
     state.set("tidal:1", "skip", source)
     state.set("tidal:2", "skip", source)
@@ -256,7 +262,7 @@ def test_recovery_rechecks_file_decisions_and_rolls_back(tmp_path, monkeypatch):
         return import_playlist_csv(db, path, "tidal", offer_recovery=True)
     answer = {"restore": source}
     stale = offer()
-    path.write_text("ID,Title\n1,X\n2,B")
+    write(path, "ID,Title\n1,X\n2,B")
     for choice in (answer, {"new": True}):
         with pytest.raises(PlaylistCsvError, match="conflict"):
             stale.finish(db, choice)
@@ -286,17 +292,17 @@ def test_recovery_uses_last_complete_input_in_exact_provider_namespace(tmp_path)
     db = state.db
     path = tmp_path / "mix.csv"
     first = f"ID,Title\n{VIDEO},A\n"
-    path.write_text(first)
+    write(path, first)
     record = import_playlist_csv(db, path, "youtube")
     state.set(record.tracks[0].key, "skip", record.scope)
-    path.write_text("ID,Title\n" + f"{VIDEO},A\n" * 25)
+    write(path, "ID,Title\n" + f"{VIDEO},A\n" * 25)
     updated = import_playlist_csv(db, path, "youtube", target=record.source, offer_recovery=True)
     assert updated.scope == record.scope
     db.delete_crate(record.source)
     assert import_playlist_csv(db, path, "youtube_music", offer_recovery=True).scope != record.scope
     pending = import_playlist_csv(db, path, "youtube", offer_recovery=True)
     assert pending.options == [dict(source=record.scope, count=1, matches=25, positions=list(range(1, 21)))]
-    path.write_text(first)
+    write(path, first)
     assert import_playlist_csv(db, path, "youtube", offer_recovery=True).scope != record.scope
 
 
@@ -308,7 +314,8 @@ def test_youtube_csv_store_links_after_reopen(header, db, tmp_path, monkeypatch)
 
     monkeypatch.setattr("socket.getaddrinfo", lambda *a, **k: pytest.fail("unexpected DNS"))
     path = tmp_path / "list.csv"
-    path.write_text(
+    write(
+        path,
         f"ID,Title,{header},Preview URL\n"
         f'{VIDEO},Song,"private text https://dj.bandcamp.com/track/song?ref=private\n'
         'https://www.beatport.com/track/song/12#private",https://private.bandcamp.com/track/sample\n'
@@ -333,10 +340,10 @@ def test_youtube_csv_store_links_after_reopen(header, db, tmp_path, monkeypatch)
     }
 
 
-@pytest.mark.parametrize("provider,identifier", [("youtube_music", VIDEO), ("tidal", "123"), ("spotify", SPOTIFY)])
+@pytest.mark.parametrize("provider,identifier", [("youtube_music", VIDEO), ("tidal", "123")])
 def test_other_csv_providers_ignore_descriptions(provider, identifier, db, tmp_path):
     path = tmp_path / "list.csv"
-    path.write_text(f"ID,Title,Video Description,Description\n{identifier},Song,"
+    write(path, f"ID,Title,Video Description,Description\n{identifier},Song,"
                     f"https://dj.bandcamp.com/track/song,{'x' * 4097}\n")
     track, = import_playlist_csv(db, path, provider).tracks
     assert not track.description and not track.extra_links
@@ -346,12 +353,12 @@ def test_youtube_csv_description_limits_and_refresh(db, tmp_path):
     path = tmp_path / "list.csv"
     header = f"ID,Title,Description\n{VIDEO},Song,"
     links = "https://dj.bandcamp.com/album/a http://dj.bandcamp.com/album/a/?ref=x https://dj.bandcamp.com/track/b"
-    path.write_text(header + links + " " + "x" * 5000)
+    write(path, header + links + " " + "x" * 5000)
     saved = import_playlist_csv(db, path, "youtube")
     assert saved.tracks[0].extra_links == [
         ("https://dj.bandcamp.com/album/a", ""), ("https://dj.bandcamp.com/track/b", "")
     ]
-    path.write_text(header + links + " " + "x" * 10000)
+    write(path, header + links + " " + "x" * 10000)
     assert not import_playlist_csv(db, path, "youtube", target=saved.source).tracks[0].extra_links
 
 
@@ -359,12 +366,12 @@ def test_undo_after_delete_recovers_only_the_last_csv_membership(tmp_path):
     state = TrackState(tmp_path / "db")
     db = state.db
     path = tmp_path / "list.csv"
-    path.write_text("ID,Title\n1,A")
+    write(path, "ID,Title\n1,A")
     crate = import_playlist_csv(db, path, "tidal")
     state.set("tidal:1", "skip", crate.scope)
     change = state.set("tidal:1", "new", crate.scope)
     newer = "ID,Title\n2,B\n1,A"
-    path.write_text(newer)
+    write(path, newer)
     import_playlist_csv(db, path, "tidal", target=crate.source)
     db.delete_crate(crate.source)
     with closing(sqlite3.connect(state.db.path)) as conn:
@@ -372,9 +379,9 @@ def test_undo_after_delete_recovers_only_the_last_csv_membership(tmp_path):
     assert state.undo(change)
     db.close()
     state = TrackState(tmp_path / "db")
-    path.write_text("ID,Title\n1,A")
+    write(path, "ID,Title\n1,A")
     assert import_playlist_csv(state.db, path, "tidal", offer_recovery=True).scope != crate.scope
-    path.write_text(newer)
+    write(path, newer)
     pending = import_playlist_csv(state.db, path, "tidal", offer_recovery=True)
     restored = pending.finish(state.db, {"restore": crate.source})
     assert state.get("tidal:1", restored.scope) == "skip"

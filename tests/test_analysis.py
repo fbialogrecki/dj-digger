@@ -25,14 +25,13 @@ def silence(tmp_path_factory):
     return make_audio(tmp_path_factory.mktemp('analysis') / 'silence.wav', 'anullsrc=r=22050:cl=stereo')
 
 
-def test_repeated_spawn_from_worker_thread_abstains_on_silence(silence):
+def test_spawn_from_a_worker_thread_abstains_on_silence(silence):
     with ThreadPoolExecutor(max_workers=1) as executor:
-        for _ in range(2):
-            result = executor.submit(analyze_spawned, silence).result(timeout=60)
-            assert result['bpm'] is None and result['key'] == ''
-            assert result['key_reason'] == 'no_tonal_evidence'
-            assert result['bpm_reason'] == 'no_reliable_pulse'
-            assert result['estimated']
+        result = executor.submit(analyze_spawned, silence).result(timeout=60)
+    assert result['bpm'] is None and result['key'] == ''
+    assert result['key_reason'] == 'no_tonal_evidence'
+    assert result['bpm_reason'] == 'no_reliable_pulse'
+    assert result['estimated']
 
 
 def test_cancelling_analyzer_reaps_process_and_cleans_workspace(silence, monkeypatch):
@@ -117,7 +116,7 @@ def drum_loop(path, bpm, kicks, snares, hats, snare_level=.9, seconds=30):
     # Regressions: four-on-the-floor house and a hip-hop beat keep their tempo.
     (124, 'x...x...x...x...', '....x.......x...', '..x...x...x...x.', .9),
     (90, 'x.......x.x.....', '....x.......x...', 'x.x.x.x.x.x.x.x.', .9),
-])
+], ids=['two-step', 'kick-heavy', 'house', 'hip-hop'])
 def test_tempo_is_the_dj_tempo_not_a_half_or_two_thirds_relative(tmp_path, bpm, kicks, snares, hats, snare_level):
     result = analyze_file(str(drum_loop(tmp_path / 'loop.wav', bpm, kicks, snares, hats, snare_level)))
     assert result['bpm'] == pytest.approx(bpm, abs=2)

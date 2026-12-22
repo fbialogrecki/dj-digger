@@ -19,7 +19,7 @@ def client(tmp_path, monkeypatch):
     path = tmp_path / "youtube-client.json"
     path.write_text(json.dumps({"installed": {"client_id": "test.apps.googleusercontent.com",
                                              "client_secret": "fixture",
-                                             "token_uri": "https://invalid.invalid"}}))
+                                             "token_uri": "https://invalid.invalid"}}), encoding="utf-8")
     path.chmod(0o600)
     monkeypatch.setattr(auth, "request", lambda *a: pytest.fail("unexpected request"))
     return path
@@ -30,7 +30,7 @@ def test_loopback(client, monkeypatch, result):
     if result == "code=abc":
         client.unlink()
         bundled = client.with_name("youtube-desktop-id.json")
-        bundled.write_text(json.dumps({"client_id": "test.apps.googleusercontent.com"}))
+        bundled.write_text(json.dumps({"client_id": "test.apps.googleusercontent.com"}), encoding="utf-8")
         monkeypatch.setattr(auth, "_BUNDLED_CLIENT", bundled)
     cancel = threading.Event()
     calls = []
@@ -91,7 +91,7 @@ def test_loopback(client, monkeypatch, result):
 def test_private_client_and_safe_browser_error(client):
     with pytest.raises(auth.YouTubeError, match="^browser$"):
         auth.authorize(lambda url: (_ for _ in ()).throw(ValueError(url)))
-    client.write_text('{"web":{}}')
+    client.write_text('{"web":{}}', encoding="utf-8")
     with pytest.raises(auth.YouTubeError, match="client"):
         auth.authorize(lambda _: pytest.fail("opened"))
 
@@ -99,7 +99,7 @@ def test_private_client_and_safe_browser_error(client):
 @pytest.mark.parametrize("status,payload,code", [
     (302, b"{}", "unavailable"), (403, b'{"error":"quotaExceeded"}', "quota"),
     (401, b"secret", "expired"), (200, b"x" * 65537, "limit"), (500, b"", "offline"),
-])
+], ids=["redirect", "quota", "expired", "too-large", "offline"])
 def test_transport(monkeypatch, status, payload, code):
     class Response:
         def __init__(self, host, timeout):
@@ -132,14 +132,14 @@ def test_packaged_client(client, monkeypatch):
     prepare(installed["client_id"], bundled)
     assert json.loads(bundled.read_bytes()) == installed
     bundled.chmod(0o644)
-    client.write_text('{"installed":{"client_id":"override.apps.googleusercontent.com","client_secret":"fixture"}}')
+    client.write_text('{"installed":{"client_id":"override.apps.googleusercontent.com","client_secret":"fixture"}}', encoding="utf-8")
     assert auth._client() == {"client_id": "override.apps.googleusercontent.com", "client_secret": "fixture"}
     if os.name == "posix":
         client.chmod(0o644)
         with pytest.raises(auth.YouTubeError, match="^client$"):
             auth._client()
         client.chmod(0o600)
-    client.write_text("{}")
+    client.write_text("{}", encoding="utf-8")
     with pytest.raises(auth.YouTubeError, match="^client$"):
         auth._client()
     client.unlink()
@@ -163,7 +163,7 @@ def test_build_id_optional_and_validated(tmp_path):
 
 def test_bundled_secret_rejected(client, monkeypatch):
     bundled = client.rename(client.with_name("youtube-desktop-id.json"))
-    bundled.write_text(json.dumps({"client_id": "test.apps.googleusercontent.com", "client_secret": "fixture"}))
+    bundled.write_text(json.dumps({"client_id": "test.apps.googleusercontent.com", "client_secret": "fixture"}), encoding="utf-8")
     monkeypatch.setattr(auth, "_BUNDLED_CLIENT", bundled)
     with pytest.raises(auth.YouTubeError, match="^client$"):
         auth._client()

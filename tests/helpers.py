@@ -33,27 +33,15 @@ def a_crate(
     )
 
 
+def drums(kicks, seconds):
+    """Stereo 16-bit audio at 44.1 kHz: a pitched-down kick at each time over hats."""
 
-def drums(kicks, seconds, *, snares=(), bass=0.0, bass_notes=()):
-    """Stereo 16-bit audio at 44.1 kHz: a pitched-down kick at each time over hats,
-    noise-burst snares, short 55 Hz bass notes and an optional held 45 Hz bass."""
-
-    rate = 44100
     noise = np.random.default_rng(1)
-    time = np.arange(int(seconds * rate)) / rate
-    out = .15 * noise.uniform(-1, 1, len(time)) + bass * np.sin(2 * np.pi * 45 * time)
-
-    def add(start, length, sound):
-        first = int(start * rate)
-        x = np.arange(max(0, min(int(length * rate), len(out) - first))) / rate
-        out[first:first + len(x)] += sound(x)
-
+    out = .15 * noise.uniform(-1, 1, int(seconds * RATE))
+    x = np.arange(int(.25 * RATE)) / RATE
+    kick = .6 * np.exp(-x * 12) * np.sin(2 * np.pi * (50 * x + 2 * (1 - np.exp(-x * 40))))
     for start in kicks:
-        add(start, .25, lambda x: .6 * np.exp(-x * 12) * np.sin(2 * np.pi * (50 * x + 2 * (1 - np.exp(-x * 40)))))
-    for start in snares:
-        add(start, .25, lambda x: .4 * np.exp(-x * 25) * noise.uniform(-1, 1, len(x)))
-    for start in bass_notes:
-        add(start, .1, lambda x: .25 * np.sin(2 * np.pi * 55 * x))
+        add(out, start, kick)
     return array.array("h", (np.repeat(np.clip(out, -1, 1), 2) * 32767).astype(np.int16).tobytes())
 
 
@@ -91,13 +79,13 @@ def add(out, time, sound, gain=1.):
     out[first:first + count] += gain * sound[:count]
 
 
-def song(bass, kick='plain', bars=12, gain=1., kicks_from=0):
+def song(bass, kick='plain', bars=12, gain=1.):
     """Kicks on every beat of 128 BPM over offbeat hats and one kind of bass, soft-limited."""
     rng = np.random.default_rng(0)
     out = np.zeros(int((bars * 4 * BEAT + .6) * RATE))
     time = np.arange(len(out)) / RATE
     beats = [.25 + i * BEAT for i in range(bars * 4)]
-    kicks = [] if bass.startswith('kickless') else beats[4 * kicks_from:]
+    kicks = [] if bass.startswith('kickless') else beats
     for at in kicks:
         add(out, at, .5 * KICKS[kick])
     hat = .08 * rng.standard_normal(int(.03 * RATE)) * np.exp(-np.arange(int(.03 * RATE)) / RATE * 150)
@@ -140,5 +128,3 @@ def matched(found, truth, tolerance=.025):
             remaining.remove(near)
             errors.append(abs(near - time))
     return len(errors), len(found) - len(errors), len(remaining), max(errors, default=0)
-
-

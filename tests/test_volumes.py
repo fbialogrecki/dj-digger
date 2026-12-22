@@ -179,7 +179,7 @@ def test_linux_export_requires_removable_or_usb_evidence(tmp_path, monkeypatch, 
     partition.mkdir(parents=True)
     (partition / 'partition').touch()
     if flag is not None:
-        (device / 'removable').write_text(flag)
+        (device / 'removable').write_text(flag, encoding='utf-8')
     mount = volumes.Mount(str(drive), '1', device='8:1', kind='ntfs3')
     monkeypatch.setattr(volumes.sys, 'platform', 'linux')
     monkeypatch.setattr(volumes, 'discover_mounts', lambda anchors: [mount])

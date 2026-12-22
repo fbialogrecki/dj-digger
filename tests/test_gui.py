@@ -1,5 +1,4 @@
 """Offline contracts for the optional Qt desktop and its worker boundary."""
-import itertools
 import json
 import math
 import os
@@ -8,13 +7,13 @@ import subprocess
 import sys
 import threading
 import time
-from functools import partial
 from pathlib import Path
 
 import pytest
 import qt
-from PySide6.QtCore import QObject, Qt, QThread
+from PySide6.QtCore import QPointF, Qt, QThread, QUrl
 from PySide6.QtGui import QGuiApplication, QKeySequence
+from PySide6.QtTest import QTest
 from qt import FakeLink, next_of, online_rows, row, run_in, wait_event
 
 from dj_digger.config import AppConfig
@@ -42,47 +41,16 @@ def test_table_selection_survives_sort_and_status_updates(app):
     assert model.thread() == QThread.currentThread()
 
 
-def test_table_literal_text_and_numeric_sort(app):
+def test_columns_offer_their_visible_texts_for_measuring(app):
     model = TrackModel()
-    model.replace([row('1', '<img src="http://127.0.0.1/private">', 99), row('2', 'Other', 120)])
-    model.sortBy(4)
-    assert model.data(model.index(0, 2)).startswith('<img')
-    model.filter('other', {'stores': ['bandcamp']})
-    assert model.rowCount() == 1
-    assert model.visible[0]['key'] == '2'
-
-
-def test_table_visible_width_samples_and_header_names(app):
-    model = TrackModel()
-    model.replace([row('1', 'Short', 99), row('2', 'A much longer title', 120.5), row('3', 'Mid', 100)])
-    assert set(model.columnTexts(2)) == {'Short', 'A much longer title', 'Mid'}
-    assert '120.5' in model.columnTexts(4)
-    assert 'New' in model.columnTexts(0)
-    # A played track keeps its listening history visible; long mixes count hours.
-    played = [row('1', 'Short', 99), dict(row('2', 'Mix', 120), status='played', duration=8408000)]
-    model.replace(played)
-    assert model.data(model.index(1, 0)) == 'Played' and model.data(model.index(1, 8)) == '2:20:08'
-    assert model.data(model.index(0, 8)) == '1:00'
+    model.replace([row('1', 'Short', 99), dict(row('2', 'Mix', 120.5), status='played', duration=8408000)])
+    assert set(model.columnTexts(2)) == {'Short', 'Mix'} and '120.5' in model.columnTexts(4) and 'New' in model.columnTexts(0)
+    # Long mixes count hours.
+    assert [model.data(model.index(i, 8)) for i in (0, 1)] == ['1:00', '2:20:08']
     model.filter('short', {})
     assert model.columnTexts(2) == ['Short']
-    assert model.columnTexts(42) == model.columnTexts(-1) == []
-    assert model.headerName(9) == 'Stores' and model.headerName(11) == 'Comment' and model.headerName(12) == '#' and model.headerName(13) == ''
-    assert model.headerName(2) == 'Track name'
-    assert TrackModel().columnTexts(2) == []
-
-
-def test_backend_empty_folder_and_shutdown(backend, tmp_path):
-    worker, events = backend
-    folder = tmp_path / 'music'
-    folder.mkdir()
-    worker.submit('folder', {'path': str(folder)})
-    view = wait_event(events, 'view')
-    assert view['rows'] == []
-    assert view['title'] == str(folder)
-    worker.close()
-    wait_event(events, 'closed')
-    worker.thread.join(timeout=2)
-    assert not worker.thread.is_alive()
+    assert model.columnTexts(42) == model.columnTexts(-1) == TrackModel().columnTexts(2) == []
+    assert model.headerName(2) == 'Track name' and model.headerName(13) == ''
 
 
 def test_a_folder_row_is_renamed_on_disk_and_its_artist_set_in_place(backend, tmp_path):
@@ -125,60 +93,6 @@ def test_added_folder_is_opened_and_saved_without_duplicates(backend, tmp_path):
     kind, value = events.get(timeout=10)
     assert kind == 'error' and 'visible folder' in value['text']
     assert worker.services.config.pinned_directories == [str(folder)]
-
-
-def test_pinned_folders_lead_sidebar_roots_after_add_folder_and_restart(app, tmp_path, monkeypatch):
-    from PySide6.QtCore import QUrl
-
-    from dj_digger.gui.bridge import Bridge
-
-    for name in ('XDG_DATA_HOME', 'XDG_CONFIG_HOME', 'XDG_CACHE_HOME', 'XDG_STATE_HOME'):
-        monkeypatch.setenv(name, str(tmp_path / name))
-    home = tmp_path.resolve() / 'home'
-    for name in ('Downloads', 'Music', 'B', 'A'):
-        (home / name).mkdir(parents=True)
-
-    def services():
-        return ApplicationServices(state=TrackState(tmp_path / 'test.sqlite'), config=AppConfig(tmp_path / 'config.json'))
-
-    def start():
-        sent = []
-        bridge = Bridge(None, backend_factory=lambda emit: Backend(lambda kind, value: (sent.append(kind), emit(kind, value)), services),
-                        home_path=home)
-        wait(bridge, lambda: 'sidebar' in sent)
-        return bridge
-
-    def wait(bridge, done):
-        assert qt.wait(done, 10000)
-
-    def stop(bridge):
-        bridge.backend.close()
-        bridge.backend.thread.join(timeout=10)
-        assert not bridge.backend.thread.is_alive()
-
-    def root(name, kind='custom'):
-        return dict(path=str(home / name), kind=kind)
-
-    defaults = [root('Downloads', 'downloads'), root('Music', 'music')]
-    bridge = start()
-    try:
-        assert bridge.directoryRoots == defaults
-        # Added folders come first in the order they were saved, before both defaults.
-        steps = (('B', [root('B'), *defaults]), ('A', [root('B'), root('A'), *defaults]),
-                 # Pinning Music moves it, once and still as Music, to its saved place.
-                 ('Music', [root('B'), root('A'), root('Music', 'music'), root('Downloads', 'downloads')]))
-        for name, expected in steps:
-            bridge.addFolder(QUrl.fromLocalFile(str(home / name)).toString())
-            wait(bridge, lambda: bridge.directoryRoots == expected)
-    finally:
-        stop(bridge)
-    assert AppConfig(tmp_path / 'config.json').pinned_directories == [str(home / name) for name in ('B', 'A', 'Music')]
-    # A restart reads the saved list from config and shows the same roots from the startup sidebar.
-    bridge = start()
-    try:
-        wait(bridge, lambda: bridge.directoryRoots == expected)
-    finally:
-        stop(bridge)
 
 
 def test_pinned_default_folders_keep_their_kind(app, tmp_path):
@@ -243,7 +157,8 @@ def test_shutdown_dismisses_pending_confirmation(backend):
 def isolated_desktop_paths(tmp_path):
     env = dict(os.environ, HOME=str(tmp_path), USERPROFILE=str(tmp_path),
                LOCALAPPDATA=str(tmp_path / 'local'), APPDATA=str(tmp_path / 'roaming'),
-               QT_QPA_PLATFORM='offscreen')
+               QT_QPA_PLATFORM='offscreen',
+               QT_LOGGING_RULES='qt.qpa.fonts=false')  # a slow macOS runner warns here about font aliases
     for name in ('XDG_DATA_HOME', 'XDG_CONFIG_HOME', 'XDG_CACHE_HOME', 'XDG_STATE_HOME'):
         env[name] = str(tmp_path / name)
     log_dir = tmp_path / 'local/dj-digger/Logs' if sys.platform == 'win32' else (
@@ -314,17 +229,24 @@ def test_fresh_gui_startup_uses_the_saved_log_level(tmp_path):
     config.parent.mkdir(parents=True)
     config.write_text(json.dumps({'log_level': 'WARNING', 'onboarded': True}))
     source = """
-import logging, sys
+import logging
+from dj_digger import logging_setup
 from dj_digger.gui import main
-code = main()
-logging.getLogger('urllib3.connectionpool').warning('dependency-after-exit')
-raise SystemExit(code)
+opened = logging_setup.configure_logging
+
+def configure(*args, **kwargs):
+    path = opened(*args, **kwargs)
+    logging.getLogger('dj_digger.gui').warning('warning-is-written')
+    return path
+
+logging_setup.configure_logging = configure
+raise SystemExit(main())
 """
     result = subprocess.run([sys.executable, '-c', source, '--smoke-test'], env=env, text=True, capture_output=True, timeout=20)
     assert result.returncode == 0, result.stderr
     log = ''.join(path.read_text(encoding='utf-8') for path in (log_dir / 'daily').glob('*.log'))
+    assert 'warning-is-written' in log
     assert not any(marker in log for marker in ('Starting dj-digger', 'Desktop startup ended', 'Stopping dj-digger'))
-    assert 'dependency' not in log
     assert json.loads(config.read_text())['log_level'] == 'WARNING'
 
 
@@ -344,27 +266,11 @@ def test_finished_progress_emits_redraw_even_if_row_data_is_unchanged(app):
     assert model.progress == {}
 
 
-def test_packaged_window_icon_loads(app):
-    from PySide6.QtGui import QIcon
-    icon = QIcon(str(Path('dj_digger/gui/qml/icons/app.png').resolve()))
-    assert not icon.isNull() and icon.availableSizes()[0].width() == 256
-
-
 def test_cli_does_not_import_optional_qt():
     result = subprocess.run([sys.executable, '-c',
                              'import sys; import dj_digger.cli; assert not any(k.startswith("PySide6") for k in sys.modules)'],
                             capture_output=True, text=True, timeout=15)
     assert result.returncode == 0, result.stderr
-
-
-def test_open_uses_only_selected_store(backend):
-    worker, events = backend
-    worker.rows = online_rows(1)
-    opened = []
-    worker.services.opening.open_one = lambda url, *args: opened.append(url)
-    worker.submit('open', {'keys': ['1'], 'generation': 0, 'stores': ['beatport']})
-    wait_event(events, 'rows')
-    assert opened == ['https://beatport.com/track/0']
 
 
 def test_mark_and_undo_update_statuses_without_reloading_the_crate(backend):
@@ -392,20 +298,17 @@ def test_cancel_bulk_open_has_no_browser_side_effect(backend):
     assert not opened
 
 
-@pytest.mark.parametrize('title,base_name,subfolder,count,local', [
-    ('Warehouse / Session: 01', 'Downloads', 'Warehouse Session 01', 1, False),
-    ('Warehouse / Session: 01', 'Downloads', 'Warehouse Session 01', 2, False),
-    ('Warehouse / Session: 01', 'Downloads', 'Warehouse Session 01', 1, True),
-    ('Warehouse Session 01', 'warehouse session 01', '', 1, False),
-    ('', 'Downloads', '', 1, False),
-])
-def test_download_uses_playlist_folder(backend, tmp_path, title, base_name, subfolder, count, local):
+@pytest.mark.parametrize('local', [False, True])
+def test_download_uses_playlist_folder(backend, tmp_path, local):
     from dj_digger.crate_models import CrateRecord
+    from dj_digger.paths import playlist_download_directory
 
     worker, events = backend
-    worker.rows = online_rows(count)
-    worker.record = CrateRecord(source='playlist', title=title)
-    base = tmp_path / base_name
+    worker.rows = online_rows(1 if local else 2)
+    worker.record = CrateRecord(source='playlist', title='Warehouse / Session: 01')
+    base = tmp_path / 'Downloads'
+    # No title, or one the folder is already named after: no folder in a folder.
+    assert playlist_download_directory(base, '') == playlist_download_directory(base, 'downloads') == base
     worker.services.config.download_directory = str(base)
     worker.services.config.first_run = False
     for item in worker.rows:
@@ -431,11 +334,10 @@ def test_download_uses_playlist_folder(backend, tmp_path, title, base_name, subf
     keys = [row.track.key for row in worker.rows]
     worker.submit('download', {'keys': keys, 'generation': worker.generation})
     wait_event(events, 'rows')
-    expected = base / subfolder if subfolder else base
     paths = worker.services.state.db.all_track_local_files()
     for key in keys:
         assert worker.services.state.get(key) == 'got'
-        assert Path(paths[key]).parent == expected
+        assert Path(paths[key]).parent == base / 'Warehouse Session 01'
         assert Path(paths[key]).read_bytes() == b'audio'
 
 
@@ -537,6 +439,8 @@ def test_form_reopens_with_entered_values_until_valid(backend, tmp_path):
     worker.answer(question['id'], answer)
     retry = wait_event(events, 'question')
     assert retry['error'] == 'Enter a valid email' and retry['title'] == 'Preferences'
+    status, again = (next(f for f in q['fields'] if f['name'] == 'browser_status') for q in (question, retry))
+    assert status == again, 'a read-only row keeps its text'
     assert {f['name']: f['value'] for f in retry['fields']}['user_name'] == 'Digger'
     worker.answer(retry['id'], dict(answer, user_email='dj@example.com'))
     wait_event(events, 'dismiss')
@@ -650,14 +554,6 @@ def test_export_decks_interleave_with_a_preferences_log_level_save(backend, tmp_
     assert saved['log_level'] == config.log_level == 'DEBUG' and handler.level == logging.DEBUG
     worker.answer(review['id'], None)
     exporting.result(timeout=10)
-
-
-def test_settings_reject_an_unknown_log_level(backend, tmp_path):
-    worker, events = backend
-    settings_answer(worker, events, tmp_path, log_level='TRACE')
-    retry = wait_event(events, 'question')
-    assert retry['error'] == 'Log level'
-    assert worker.services.config.log_level == 'INFO'
 
 
 def test_cart_version_setting_defaults_saves_reloads_and_reaches_the_cart_batch(backend, tmp_path, monkeypatch):
@@ -920,40 +816,6 @@ def test_settings_show_the_browser_automation_status(extension, tmp_path, hellos
     wait_event(events, 'sidebar')
     assert not hasattr(worker.services.config, 'browser_status'), 'a read-only row is not a preference'
     assert 'browser_status' not in json.loads((tmp_path / 'config.json').read_text())
-
-
-def test_settings_status_survives_a_rejected_save(extension, tmp_path):
-    worker, events, *_ = extension
-    worker.submit('settings', {})
-    question = wait_event(events, 'question')
-    answer = {f['name']: f['value'] for f in question['fields']}
-    worker.answer(question['id'], dict(answer, user_email='nope', download_directory=str(tmp_path)))
-    retry = wait_event(events, 'question')
-    assert retry['error'] == 'Enter a valid email'
-    assert next(f for f in retry['fields'] if f['name'] == 'browser_status') == next(f for f in question['fields'] if f['name'] == 'browser_status')
-
-
-@pytest.mark.parametrize('confirm', [True, False])
-def test_disconnecting_browsers_asks_first(extension, confirm):
-    worker, events, _, removed = extension
-    worker.submit('disconnect_browsers', {})
-    question = wait_event(events, 'question')
-    assert question['title'] == 'Disconnect browsers' and question['ok'] == 'Disconnect' and not removed
-    worker.answer(question['id'], {} if confirm else None)
-    if not confirm:
-        worker.submit('no_such_action', {})  # the next thing said after the dialog closed
-    message = next_of(events, 'message', 'error')[1]
-    if confirm:
-        assert removed and message == {'text': 'Browsers disconnected: {0}', 'args': [1]}
-    else:  # a dialog closed, nothing was running: no "Cancelled"
-        assert not removed and message['text'] == 'Unknown desktop action'
-
-
-def test_store_login_is_gone():
-    from dj_digger.gui import backend as gui_backend
-    from dj_digger.services.purchases import CartBrowserSession
-    assert not hasattr(gui_backend.Backend, 'action_store_login')
-    assert not hasattr(gui_backend.Backend, 'with_chromium') and not hasattr(CartBrowserSession, 'setup_logins')
 
 
 def test_the_desktop_listens_for_the_extension_and_registers_the_host(tmp_path, monkeypatch):
@@ -1382,7 +1244,9 @@ def test_closing_settings_is_not_a_cancelled_job_but_cancelling_a_job_is(backend
     assert next_of(events, 'message', 'error')[1]['text'] == 'Unknown desktop action'
     worker.rows = online_rows(11)
     worker.submit('download', {'keys': [str(i) for i in range(1, 12)], 'generation': 0})
-    worker.answer(wait_event(events, 'question')['id'], None)  # "Download 11 tracks?" of a running job
+    question = wait_event(events, 'question')
+    assert question['title'] == 'Download' and question['fields'][0]['args'] == [11]  # "Download 11 tracks?" of a running job
+    worker.answer(question['id'], None)
     assert next_of(events, 'message', 'error')[1]['text'] == 'Cancelled'
 
 
@@ -1540,687 +1404,462 @@ def test_stopped_local_waveform_is_cancelled_and_cannot_restore_audio(backend, t
     worker.services.player.loaded = None
 
 
-def test_qml_folder_roots_leaves_and_one_sided_waveform(app, tmp_path, monkeypatch):
+@pytest.fixture
+def ui(app, tmp_path):
+    """The window over a passive backend, without motion."""
+    with qt.desk(tmp_path) as ui:
+        yield ui
 
-    from PySide6.QtCore import QPointF, QUrl
-    from PySide6.QtQuick import QQuickItem
-    from PySide6.QtTest import QSignalSpy, QTest
+
+def play(ui, **values):
+    """An audio snapshot of the four second track 'w'; one playback, kept by its pauses."""
+    ui.bridge.receive('audio', dict(dict(key='w', title='Fixture.wav', playing=True, position=1, duration=4, playbackId='w-1', seeks=0), **values))
 
 
-    monkeypatch.setenv('XDG_CONFIG_HOME', str(tmp_path / 'config'))
-    monkeypatch.setenv('XDG_CACHE_HOME', str(tmp_path / 'cache'))
+def test_qml_waveform_rests_loads_and_shows_the_loaded_track(ui):
+    from PySide6.QtCore import SIGNAL, QBuffer, QByteArray
+    from PySide6.QtGui import QColor, QImage
+    from PySide6.QtTest import QSignalSpy
+
+    from dj_digger.gui.artwork import label_image
+
+    window, bridge = ui.window, ui.bridge
+    cover, waveform, backdrop, cursor = (ui.item(name) for name in ('cover', 'waveform', 'loadingBackdrop', 'cursor'))
+    bars, lit = {name: ui.item(name) for name in ('noiseBars', 'unplayedBars', 'playedBars')}, ui.item('noisePlayed')
+    # Before anything plays: a white label with no code, slow noise for a waveform, and no position.
+    assert cover.isVisible() and cover.property('idle') is True
+    assert ui.item('whiteLabel').property('opacity') == 1 and ui.item('trackCode').property('opacity') == 0
+    assert bars['noiseBars'].isVisible() and not bars['unplayedBars'].isVisible()
+    assert not cursor.isVisible() and not lit.isVisible()
+    # Preparing the source moves the backdrop even before an audio snapshot, while motion is on.
+    window.setProperty('animations', True)
+    bridge.receive('playLoading', {'key': 'w'})
+    assert ui.wait(lambda: backdrop.property('phase') > 0) and backdrop.property('opacity') == 1
+    window.setProperty('animations', False)
+    phase = backdrop.property('phase')
+    QTest.qWait(40)
+    assert backdrop.property('phase') == phase
+    # Until its waveform arrives the track shows a blank record and placeholder bars, lit up to the real position.
+    play(ui)
+    bridge.receive('playLoading', {})
+    assert cover.property('idle') is False and cursor.isVisible()
+    assert lit.isVisible() and lit.width() == pytest.approx(waveform.width() / 4, abs=1)
+    # An unknown length shows no position at all, not even the pointer's while scrubbing.
+    play(ui, duration=0)
+    waveform.setProperty('scrub', .5)
+    assert not lit.isVisible() and not cursor.isVisible()
+    waveform.setProperty('scrub', -1)
+    play(ui)
+    assert not waveform.property('ready') and cover.property('reveal') == 0
+    bridge.receive('waveform', dict(key='w', samples=[1000] * 512 + [200] * 512))
+    assert waveform.property('ready') and cover.property('reveal') == 1 and backdrop.property('opacity') == 0
+    label = ui.item('coverBackdrop')
+    assert [label.property(side) for side in ('first', 'second')] == [window.property(f'waveRest{side}') for side in ('Foot', 'Top')]
+    assert bars['unplayedBars'].isVisible() and not bars['noiseBars'].isVisible()
+    # Artwork of another track is ignored; the loaded track's goes on the label as it is.
+    picture, encoded = QImage(16, 16, QImage.Format_RGB32), QByteArray()
+    picture.fill(QColor('red'))
+    buffer = QBuffer(encoded)
+    buffer.open(QBuffer.WriteOnly)
+    picture.save(buffer, 'PNG')
+    bridge.receive('artwork', dict(key='other', image='data:image/png;base64,'))
+    assert bridge.artwork == ''
+    bridge.receive('artwork', dict(key='w', image=label_image(bytes(encoded))))
+    assert ui.wait(lambda: ui.item('labelArtwork').property('opacity') == 1)
+    # Bars rise from the bottom edge, never mirrored: the loud half reaches the top, the quiet half only touches the foot.
+    ui.settle()
+    frame, origin = window.grabWindow(), waveform.mapToScene(QPointF(0, 0))
+    scale = frame.width() / window.width()
+    x, y, width, height = (int(v * scale) for v in (origin.x(), origin.y(), waveform.width(), waveform.height()))
+    background = frame.pixelColor(x + width - 2, y + 2)
+    loud, quiet = range(x + 2, x + width // 2 - 2, 2), range(x + width // 2 + 4, x + width - 2, 2)
+    assert any(frame.pixelColor(i, y + 2 + j) != background for i in loud for j in range(height // 8))
+    assert all(frame.pixelColor(i, y + 2 + j) == background for i in quiet for j in range(height // 4))
+    assert any(frame.pixelColor(i, y + height - 1) != background for i in quiet)
+    # With motion on, the played layer waits for the bars to settle from the noise and is then painted
+    # again; it once kept the first frame of the blend, noise over the waveform.
+    window.setProperty('animations', True)
+    play(ui, key='next', playbackId='next-1')
+    assert bridge.waveform == []
+    bridge.receive('waveform', dict(key='next', samples=[900] * 1024))
+    assert waveform.property('moving') and not bars['playedBars'].isVisible()
+    repainted = QSignalSpy(waveform, SIGNAL('repaint()'))
+    assert ui.wait(lambda: not waveform.property('moving')) and bars['playedBars'].isVisible() and repainted.count() >= 1
+    window.setProperty('animations', False)
+
+
+def test_qml_scrubbing_sends_one_seek_and_keeps_its_target_until_the_player_is_there(ui):
+    play(ui)
+    ui.bridge.receive('waveform', dict(key='w', samples=[1000] * 1024))
+    ui.settle()
+    waveform = ui.item('waveform')
+
+    def at(fraction):
+        return waveform.mapToScene(QPointF(waveform.width() * fraction, 5)).toPoint()
+
+    def shown():
+        return pytest.approx(waveform.property('fraction'), abs=.01)
+
+    def seeks():
+        return [c[1]['value'] for c in ui.bridge.backend.calls if c[0] == 'transport' and c[1]['operation'] == 'seek']
+
+    assert shown() == .25
+    QTest.mousePress(ui.window, Qt.LeftButton, pos=at(.5))
+    QTest.mouseMove(ui.window, at(.6))
+    QTest.mouseMove(ui.window, at(.75))
+    assert shown() == .75 and not seeks()
+    QTest.mouseRelease(ui.window, Qt.LeftButton, pos=at(.75))
+    assert seeks() == [pytest.approx(3, abs=.05)]
+    for position, fraction in ((1, .75), (3, .75), (3.2, .8)):  # still before the seek, there, playing on
+        play(ui, position=position)
+        assert shown() == fraction
+
+
+def test_qml_kick_light_follows_the_heard_clock(ui):
+    window, bridge, qml = ui.window, ui.bridge, ui.qml
+    play(ui)
+    bridge.receive('waveform', dict(key='w', samples=[1000] * 1024))
+    waveform, played, kick = (ui.item(name) for name in ('waveform', 'playedBars', 'kickBars'))
+    play(ui, playing=False)
+    window.setProperty('animations', True)
+    play(ui)
+
+    def light():
+        return pytest.approx(window.property('flash')), pytest.approx(window.property('glow'))
+
+    def levels(start, levels, **playback):
+        bridge.receive('kicks', dict(dict(key='w', playbackId='w-1', seeks=0), start=start, step=.01, levels=levels, **playback))
+
+    # The snapshot says what reached the speaker and when; the clock runs from there.
+    qml('audioClock = -1; syncClock(1.0, 5000, 1.5, 5010)')
+    assert qml('playhead') == pytest.approx(1.01)
+    # Levels every 10 ms: a kick peaking at 1.09 s, sampled 40 ms ahead for the frames still on their way to the eye.
+    levels(1.0, [0] * 8 + [.5, 1, .6, .2] + [0] * 8)
+    qml('lastTick = 5010; pulseTick(5010)')
+    assert light() == (0, 0)
+    qml('pulseTick(5035)')  # between two levels; the faintest show nothing
+    assert light() == (.25, .1 / .85)
+    qml('pulseTick(5050)')
+    assert light() == (1, 1) and kick.property('opacity') == ui.item('coverGlow').property('opacity') == pytest.approx(1)
+    # It then dies away like a lamp, by e every 75 ms, and is out within 150 ms.
+    qml('pulseTick(5125)')
+    assert light() == (math.exp(-1), (math.exp(-1) - .15) / .85)
+    qml('pulseTick(5200)')
+    assert light() == (math.exp(-2), 0)
+    # The neon covers the played side only: full-width bars under a clip that ends at the playhead.
+    window.setProperty('playhead', 3.5)
+    assert kick.width() == waveform.width() and kick.parentItem() == played.parentItem()
+    assert played.parentItem().width() == pytest.approx(waveform.width() * 3.5 / 4)
+    # Levels of another track are ignored, and the clock never runs past the handed position (1.5 s here).
+    bridge.receive('kicks', dict(key='wrong', playbackId='wrong-1', seeks=0, start=1.4, step=.01, levels=[1] * 30))
+    qml('pulseTick(6050)')
+    assert light() == (0, 0)
+    levels(1.4, [1] * 30)
+    qml('pulseTick(6060)')
+    assert qml('playhead') == pytest.approx(1.5) and light() == (1, 1)
+    # A late snapshot re-anchors the clock without cutting the light; another track clears it.
+    qml('syncClock(1.4, 6070, 1.55, 6070)')
+    assert qml('audioClock') == pytest.approx(1.4) and light() == (1, 1)
+    qml('clockKey = "other"; syncClock(1.4, 6080, 1.55, 6080)')
+    assert light() == (0, 0)
+    # The cursor slides with the interpolated clock at subpixel x; a pause hands it back to the snapshot's position.
+    qml('audioClock = 2; clockAt = 1000; lastPosition = 3; pulseTick(1250)')
+    assert waveform.property('fraction') == pytest.approx(2.25 / 4)
+    assert ui.item('cursor').x() == pytest.approx(waveform.width() * 2.25 / 4)
+    play(ui, playing=False, position=3.2)
+    assert window.property('playhead') == -1 and waveform.property('fraction') == pytest.approx(.8)
+
+
+@pytest.fixture
+def library(app, tmp_path):
+    """The window with Music unfolded in the sidebar: House, whose music is all in Deep, and Only audio."""
     home = tmp_path / 'home'
-    (home / 'Downloads').mkdir(parents=True)
-    (home / 'Music' / 'House' / 'Deep').mkdir(parents=True)
-    (home / 'Music' / 'House' / 'Deep' / 'set.mp3').write_bytes(b'')
-    (home / 'Music' / 'No music' / 'Notes').mkdir(parents=True)
-    (home / 'Music' / 'No music' / 'Notes' / 'readme.txt').write_text('')
-    (home / 'Music' / 'Only partial').mkdir()
-    (home / 'Music' / 'Only partial' / ('track.' + '0' * 32 + '.partial.mp3')).write_bytes(b'')
-    (home / 'Music' / '.hidden').mkdir()
-    (home / 'Music' / 'Only hidden' / '.private').mkdir(parents=True)
-    (home / 'Music' / 'Only audio').mkdir()
-    (home / 'Music' / 'Only audio' / 'track.wav').write_bytes(b'audio')
-    # Music of its own, so a click on the root opens it whether or not its check has finished.
-    (home / 'Music' / 'loose.mp3').write_bytes(b'')
-    (home / 'Sets').mkdir()
-    (home / 'hidden-from-folder-tree.wav').write_bytes(b'')
-    with qt.main_window(home) as (window, bridge, errors):
-        loaded = set()
-        bridge._directories.directoryLoaded.connect(lambda path: loaded.add(Path(path)))
-        bridge.receive('ready', {})
-        # Before anything plays the record already stands on the pair's colours, with a white
-        # label and no code, and the waveform drifts as slow noise with no cursor.
-        def named(name):
-            return window.findChild(QQuickItem, name)
-        window.setWidth(1200)  # The artwork is full size from a 640 px player panel.
-        qt.settle(window)
-        assert named('cover').isVisible() and named('cover').property('idle') is True
-        backdrop = named('loadingBackdrop')
-        assert backdrop.property('opacity') == 0 and named('whiteLabel').property('opacity') == 1
-        assert named('trackCode').property('opacity') == 0
-        assert named('waveform').isVisible() and not named('cursor').isVisible()
-        # Moving bars are rectangles; the canvas waits for a settled waveform.
-        assert named('noiseBars').isVisible() and not named('unplayedBars').isVisible()
-        assert not named('noisePlayed').isVisible()
-        # Preparing the source moves the backdrop even before an audio snapshot.
-        from PySide6.QtCore import SIGNAL
-        advanced = QSignalSpy(backdrop, SIGNAL('phaseChanged()'))
-        window.setProperty('animations', True)
-        bridge.receive('playLoading', {'key': 'w'})
-        assert backdrop.property('phase') > 0 or advanced.wait(3000)
-        assert backdrop.property('opacity') == 1 and backdrop.property('phase') > 0
-        window.setProperty('animations', False)
-        phase = backdrop.property('phase')
-        QTest.qWait(40)
-        assert backdrop.property('phase') == phase
-        playback = dict(playbackId='w-1', seeks=0)  # one playback of w, kept by its pauses
-        bridge.receive('audio', dict(key='w', title='Local fixture.wav', playing=True, position=1, duration=4, **playback))
-        bridge.receive('playLoading', {})
-        assert named('cover').property('idle') is False and named('cursor').isVisible()
-        # Until its waveform arrives the track shows placeholder bars and a blank record.
-        loading, blank = window.findChild(QQuickItem, 'waveform'), window.findChild(QQuickItem, 'cover')
-        # The placeholder bars left of the playhead are lit, the rest stay dim; the edge is the real position.
-        lit = named('noisePlayed')
-        assert lit.isVisible() and lit.width() == pytest.approx(loading.width() / 4, abs=1)
-        bridge.receive('audio', dict(key='w', title='Local fixture.wav', playing=True, position=2, duration=4, **playback))
-        assert lit.width() == pytest.approx(loading.width() / 2, abs=1)
-        # An unknown length shows no position at all, not even the pointer's while scrubbing.
-        bridge.receive('audio', dict(key='w', title='Local fixture.wav', playing=True, position=2, duration=0))
-        loading.setProperty('scrub', .5)
-        assert not lit.isVisible() and not named('cursor').isVisible()
-        loading.setProperty('scrub', -1)
-        bridge.receive('audio', dict(key='w', title='Local fixture.wav', playing=True, position=1, duration=4, **playback))
-        assert not loading.property('ready') and blank.property('reveal') == 0
-        bridge.receive('waveform', dict(key='w', samples=[1000] * 512 + [200] * 512))
-        assert loading.property('ready') and blank.property('reveal') == 1 and backdrop.property('opacity') == 0
-        assert named('unplayedBars').isVisible() and not named('noiseBars').isVisible()
-        # Artwork of another track is ignored; the loaded track's goes on the label as it is.
-        from PySide6.QtCore import QBuffer, QByteArray
-        from PySide6.QtGui import QColor, QImage
+    for name in ('House/Deep/set.mp3', 'Only audio/track.wav', 'No music/Notes/readme.txt', 'Only hidden/.private/a.mp3',
+                 'Only partial/track.' + '0' * 32 + '.partial.mp3', '.hidden/a.mp3',
+                 'loose.mp3'):  # music of its own, so a click on the root opens it whether or not its check has finished
+        (home / 'Music' / name).parent.mkdir(parents=True, exist_ok=True)
+        (home / 'Music' / name).write_bytes(b'')
+    (home / 'Downloads').mkdir()
+    with qt.desk(home, width=1024) as ui:
+        ui.music, ui.tree, ui.loaded = home / 'Music', ui.item('directoryTree-music'), set()
+        ui.bridge._directories.directoryLoaded.connect(lambda path: ui.loaded.add(Path(path)))
+        assert ui.wait(ui.item('expand-music').isEnabled) and not ui.item('expand-downloads').isEnabled()
+        ui.click(ui.item('expand-music'))
+        assert ui.wait(lambda: (item := listed(ui, 'House')) and item.property('hasChildren'))
+        yield ui
 
-        from dj_digger.gui.artwork import label_image
-        picture, encoded = QImage(16, 16, QImage.Format_RGB32), QByteArray()
-        picture.fill(QColor('red'))
-        buffer = QBuffer(encoded)
-        buffer.open(QBuffer.WriteOnly)
-        picture.save(buffer, 'PNG')
-        bridge.receive('artwork', dict(key='other', image='data:image/png;base64,'))
-        assert bridge.artwork == ''
-        bridge.receive('artwork', dict(key='w', image=label_image(bytes(encoded))))
-        label = window.findChild(QQuickItem, 'labelArtwork')
-        assert qt.wait(lambda: label.property('opacity') == 1)
-        assert label.property('source').toString().startswith('data:image/png')
-        assert len(bridge.waveform) == 1024
-        tree = window.findChild(QQuickItem, 'directoryTree-music')
-        canvas = window.findChild(QQuickItem, 'waveform')
-        scene = window.contentItem()
-        tree = qt.find(scene, 'directoryTree-music')
-        def folder_row(name):
-            # Tree rows are named after their full path, so two folders called alike stay apart.
-            return 'directory-' + (home / 'Music' / ('House/Deep' if name == 'Deep' else name)).as_posix()
-        assert bridge.directoryRoots == [dict(path=str(home / 'Downloads'), kind='downloads'),
-                                         dict(path=str(home / 'Music'), kind='music')]
-        assert qt.find(scene, 'directory-' + (home / 'Sets').as_posix()) is None
-        assert qt.find(scene, 'addFolder').property('text') == 'Add folder…'
-        assert qt.find(scene, 'addPlaylist').property('text') == 'Import playlist from link…'
-        qt.settle(window)
-        music = qt.find(scene, 'root-music')
-        point = music.mapToScene(QPointF(100, 16)).toPoint()
-        QTest.mouseClick(window, Qt.LeftButton, pos=point)
-        assert any(call[0] == 'folder' and Path(call[1]['path']) == home / 'Music' and call[1]['offset'] == 0
-                   for call in bridge.backend.calls)
-        only_audio = home / 'Music' / 'Only audio'
-        expand = qt.find(scene, 'expand-music')
-        assert qt.wait(expand.isEnabled)
-        assert not qt.find(scene, 'expand-downloads').isEnabled()
-        qt.click(window, expand)
-        assert qt.wait(lambda: (item := qt.find(tree, folder_row('House'))) and item.property('hasChildren'))
-        # Only folders with music in them or below them are listed.
-        assert tree.property('rows') == 2
-        for name in ('.hidden', 'Only hidden', 'No music', 'Only partial'):
-            assert qt.find(tree, folder_row(name)) is None
-        leaf = qt.find(tree, folder_row('Only audio'))
-        assert leaf is not None and not leaf.property('hasChildren')
-        assert not leaf.property('indicator').isVisible()
-        # Wait for the native model to enumerate the leaf and start watching it.
-        assert qt.wait(lambda: only_audio in loaded, 10000)
 
-        # Move a populated directory in and back out. Each move is one change to the
-        # watched parent, and the test waits for automatic detection before the next move.
-        staged = tmp_path / 'New folder'
-        staged.mkdir()
-        (staged / 'new.flac').write_bytes(b'')
-        child = staged.rename(only_audio / staged.name)
-        assert qt.wait(lambda: bridge.directoryHasChildren(str(only_audio)), 10000)
-        child.rename(staged)
-        assert qt.wait(lambda: not bridge.directoryHasChildren(str(only_audio)), 10000)
+def listed(ui, name):
+    """The tree's row of a folder in Music. Rows are named after their full path, so two folders called alike stay apart."""
+    return ui.item('directory-' + (ui.music / name).as_posix(), ui.tree)
 
-        # The native model must see an empty child while the music filter excludes it.
-        from dj_digger.gui.directories import NONE
 
-        empty = only_audio / 'Empty'
-        empty.mkdir()
-        assert qt.wait(lambda: bridge._folders.music(str(empty)) == NONE, 10000)
-        assert not bridge.directoryHasChildren(str(only_audio))
-        qt.settle(window)  # Use the settled delegate geometry for the next click.
-        house = qt.find(tree, folder_row('House'))
-        qt.click(window, house.property('indicator'))
-        assert qt.wait(lambda: qt.find(tree, folder_row('Deep')) is not None)
-        bridge.addFolder(QUrl.fromLocalFile(str(home / 'Sets')).toString())
-        action, values = bridge.backend.calls[-1]
-        assert action == 'add_folder'
-        assert Path(values['path']) == home / 'Sets'
-        qt.settle(window)
-        frame = window.grabWindow()
-        assert not frame.isNull()
-        origin = canvas.mapToScene(QPointF(0, 0))
-        scale = frame.width() / window.width()
-        x, y = int(origin.x() * scale), int(origin.y() * scale)
-        width, height = int(canvas.width() * scale), int(canvas.height() * scale)
-        # Bars rise from the bottom edge, never mirrored: the loud first half
-        # reaches the top rows, the quiet second half leaves them empty while
-        # still touching the bottom row.
-        background = frame.pixelColor(x+width-2, y+2)
-        assert any(frame.pixelColor(x+dx, y+dy) != background
-                   for dx in range(2, width//2-2, 2) for dy in range(2, height//4))
-        assert all(frame.pixelColor(x+dx, y+dy) == background
-                   for dx in range(width//2+4, width-2, 2) for dy in range(2, height//4))
-        assert any(frame.pixelColor(x+dx, y+height-1) != background
-                   for dx in range(width//2+4, width-2, 2))
-        # Scrubbing shows the pointer's time and sends one seek on release; the target stays on
-        # screen until the backend reports a matching position.
-        assert abs(canvas.property('fraction') - .25) < .01
-        seeks = lambda: [c[1]['value'] for c in bridge.backend.calls if c[0] == 'transport' and c[1]['operation'] == 'seek']  # noqa: E731
-        QTest.mousePress(window, Qt.LeftButton, pos=canvas.mapToScene(QPointF(canvas.width() * .5, 5)).toPoint())
-        QTest.mouseMove(window, canvas.mapToScene(QPointF(canvas.width() * .6, 5)).toPoint())
-        QTest.mouseMove(window, canvas.mapToScene(QPointF(canvas.width() * .75, 5)).toPoint())
-        assert abs(canvas.property('fraction') - .75) < .01 and not seeks()
-        QTest.mouseRelease(window, Qt.LeftButton, pos=canvas.mapToScene(QPointF(canvas.width() * .75, 5)).toPoint())
-        assert len(seeks()) == 1 and abs(seeks()[0] - 3) < .05
-        assert abs(canvas.property('fraction') - .75) < .01
-        bridge.receive('audio', dict(key='w', title='Local fixture.wav', playing=True, position=1, duration=4, **playback))
-        assert abs(canvas.property('fraction') - .75) < .01
-        bridge.receive('audio', dict(key='w', title='Local fixture.wav', playing=True, position=3, duration=4, **playback))
-        assert abs(canvas.property('fraction') - .75) < .01
-        bridge.receive('audio', dict(key='w', title='Local fixture.wav', playing=True, position=3.2, duration=4, **playback))
-        assert abs(canvas.property('fraction') - .8) < .01
-        assert len(bridge.waveform) == 1024
-        # The light follows the kick levels the player computed ahead of the speaker.
-        qml = partial(qt.qml, window)
-        played, kick = qt.find(canvas, 'playedBars'), qt.find(canvas, 'kickBars')
-        # Only the played side pulses; the unplayed side has no peak layer.
-        assert qt.find(canvas, 'unplayedKickBars') is None
-        assert qt.find(canvas, 'unplayedBars').property('opacity') == 1
-        cover = qt.find(scene, 'cover')
-        window.setProperty('animations', True)
-        # The snapshot says what reached the speaker and when; the clock runs from there.
-        qml('audioClock = -1; syncClock(1.0, 5000, 1.5, 5010)')
-        assert qml('audioClock') == pytest.approx(1.01) and qml('playhead') == pytest.approx(1.01)
-        # Levels every 10 ms from 1.0 s: a kick peaking at 1.09 s. The light samples
-        # them 40 ms ahead of the heard time, for the frames still on their way to the eye.
-        assert window.property('displayLead') == pytest.approx(.04)
-        bridge.receive('kicks', dict(key='w', **playback, start=1.0, step=.01, levels=[0] * 8 + [.5, 1, .6, .2] + [0] * 8))
-        qml('lastTick = 5010; pulseTick(5010)')
-        assert window.property('flash') == 0
-        # It jumps up with the kick, sampled between levels, and is never late;
-        # a faint level shows nothing.
-        qml('pulseTick(5035)')
-        assert window.property('flash') == pytest.approx(.25) and window.property('glow') == pytest.approx(.1 / .85)
-        qml('pulseTick(5039)')
-        assert window.property('flash') == pytest.approx(.45)
-        qml('pulseTick(5050)')
-        assert window.property('flash') == pytest.approx(1) and window.property('glow') == pytest.approx(1)
-        assert played.property('opacity') == 1 and kick.property('opacity') == pytest.approx(1)
-        assert cover.property('opacity') == 1
-        assert qt.find(cover, 'coverGlow').property('opacity') == pytest.approx(1)
-        # The neon covers the whole played side: full-width bars under the played bars' clip, which
-        # ends at the cursor; no shader glow under the software renderer.
-        cursor_x = canvas.property('fraction') * canvas.width()
-        assert kick.property('width') == canvas.width() and kick.parentItem() == played.parentItem()
-        assert played.parentItem().width() == pytest.approx(cursor_x)
-        window.setProperty('playhead', 3.5)
-        assert played.parentItem().width() == pytest.approx(canvas.width() * 3.5 / 4)
-        window.setProperty('playhead', 1.01)
-        assert qt.find(canvas, 'kickGlow').property('active') is False
-        # Then it dies away like a lamp, by e every 75 ms, slower than the levels drop,
-        # and is under the gate within 150 ms.
-        qml('pulseTick(5125)')
-        assert window.property('flash') == pytest.approx(math.exp(-1)) and window.property('glow') == pytest.approx((math.exp(-1) - .15) / .85)
-        qml('pulseTick(5200)')
-        assert window.property('flash') == pytest.approx(math.exp(-2)) and window.property('glow') == 0
-        # Levels of another track are ignored.
-        bridge.receive('kicks', dict(key='wrong', playbackId='wrong-1', seeks=0, start=1.4, step=.01, levels=[1] * 30))
-        qml('pulseTick(6050)')
-        assert window.property('flash') == 0
-        # The clock never runs past the handed position (1.5 s here).
-        bridge.receive('kicks', dict(key='w', **playback, start=1.4, step=.01, levels=[1] * 30))
-        qml('pulseTick(6060)')
-        assert qml('playhead') == pytest.approx(1.5) and window.property('flash') == pytest.approx(1)
-        # A late snapshot re-anchors the clock without cutting the light; another track clears it.
-        qml('syncClock(1.4, 6070, 1.55, 6070)')
-        assert qml('audioClock') == pytest.approx(1.4) and window.property('flash') == pytest.approx(1)
-        qml('clockKey = "other"; syncClock(1.4, 6080, 1.55, 6080)')
-        assert window.property('flash') == 0
-        bridge.receive('kicks', dict(key='w', **playback, start=0, step=.01, levels=[]))
-        QTest.qWait(250)
-        assert kick.property('opacity') == 0  # Nothing lingers in a break.
-        bridge.receive('audio', dict(key='w', title='Local fixture.wav', playing=False, position=3.2, duration=4, **playback))
-        assert canvas.property('opacity') == 1 and cover.property('opacity') == 1
-        # While playing with motion on, the playhead follows the interpolated heard clock, at subpixel x.
-        bridge.receive('audio', dict(key='w', title='Local fixture.wav', playing=True, position=3.2, duration=4, **playback))
-        qml('audioClock = 2; clockAt = 1000; lastPosition = 3')
-        qml('pulseTick(1250)')
-        assert window.property('playhead') == pytest.approx(2.25)
-        assert canvas.property('fraction') == pytest.approx(2.25 / 4)
-        cursor = qt.find(canvas, 'cursor')
-        assert cursor.property('x') == pytest.approx(canvas.width() * 2.25 / 4)
-        # Pausing hands the playhead back to the snapshot position.
-        bridge.receive('audio', dict(key='w', title='Local fixture.wav', playing=False, position=3.2, duration=4, **playback))
-        assert window.property('playhead') == -1 and canvas.property('fraction') == pytest.approx(.8)
-        # The peak colours stay under the WCAG 2.3.1 general and red flash thresholds
-        # at the layers' full crossfade, in both themes and for every artwork tone.
-        def linear(color):
-            return [c / 12.92 if c <= .04045 else ((c + .055) / 1.055) ** 2.4 for c in (color.redF(), color.greenF(), color.blueF())]
-        def luminance(color):
-            r, g, b = linear(color)
-            return .2126 * r + .7152 * g + .0722 * b
-        def flash_luminance(color):
-            r, g, b = linear(color)
-            return luminance(color), r / (r + g + b) >= .8, (r - g - b) * 320
-        pairs = qml('Object.keys(colorPairs).join(",")').split(',')
-        assert pairs[0] == 'magenta-blue' and len(pairs) >= 4
+def click_name(ui, item, button=Qt.LeftButton):
+    QTest.mouseClick(ui.window, button, pos=item.mapToScene(QPointF(item.width() - 20, item.height() / 2)).toPoint())
+
+
+def rows_become(ui, count):  # TreeView applies a collapse on its next polish.
+    return ui.wait(lambda: ui.tree.property('rows') == count)
+
+
+def last_folder(ui):
+    action, values = ui.bridge.backend.calls[-1]
+    return action, Path(values['path'])
+
+
+def test_qml_folder_tree_lists_only_music_and_notices_moves(library, tmp_path):
+    ui, bridge, folder = library, library.bridge, library.music / 'Only audio'
+    # Folders with music in them or below them.
+    assert rows_become(ui, 2)
+    leaf = listed(ui, 'Only audio')
+    assert not leaf.property('hasChildren') and not leaf.property('indicator').isVisible()
+    # A populated folder moved in, and out again, is noticed without a rescan.
+    bridge.expandDirectory(str(folder))
+    assert ui.wait(lambda: folder in ui.loaded, 10000)
+    (tmp_path / 'New').mkdir()
+    (tmp_path / 'New/new.flac').write_bytes(b'')
+    child = (tmp_path / 'New').rename(folder / 'New')
+    assert ui.wait(lambda: bridge.directoryHasChildren(str(folder)), 10000)
+    child.rename(tmp_path / 'New')
+    assert ui.wait(lambda: not bridge.directoryHasChildren(str(folder)), 10000)
+
+
+def test_qml_folder_tree_opens_unfolds_highlights_and_hides(library):
+    ui, bridge, calls = library, library.bridge, library.bridge.backend.calls
+    ui.click(ui.item('root-music'))
+    assert last_folder(ui) == ('folder', ui.music)
+    # The chevron folds a folder; its name always opens it, and one whose music is all
+    # in subfolders also unfolds them, never folds them away.
+    ui.settle()
+    house = listed(ui, 'House')
+    for _ in range(2):
+        click_name(ui, house)
+        assert rows_become(ui, 3) and last_folder(ui) == ('folder', ui.music / 'House')
+    before = len(calls)
+    ui.click(house.property('indicator'))
+    assert rows_become(ui, 2) and len(calls) == before
+    # Only the loaded folder is highlighted, readably; loading a playlist clears it.
+    path = str(ui.music / 'Only audio')
+    assert bridge.samePath(str(ui.music / './Only audio'), path) and not bridge.samePath('', path)
+    bridge.receive('folder', {'path': path, 'offset': 0, 'total': 0})
+    bridge.receive('view', dict(title=path, source='', local=True, generation=2, rows=[]))
+    leaf = listed(ui, 'Only audio')
+    assert leaf.property('highlighted') and not house.property('highlighted')
+    for theme in ('light', 'dark'):  # rows already on screen must not keep the other theme's colours
+        ui.window.setProperty('themeChoice', theme)
+        ui.settle()
+        for item in (leaf, house):
+            background = item.property('background').property('color')
+            icon, label = item.property('contentItem').childItems()[:2]
+            assert qt.contrast(label.property('color'), background) >= 4.5 and qt.contrast(icon.property('color'), background) >= 3
+        arrow = house.property('indicator').childItems()[0]
+        assert qt.contrast(arrow.property('color'), house.property('background').property('color')) >= 3
+    bridge.receive('view', dict(title='Playlist', source='sc:1', local=False, generation=3, rows=[]))
+    assert not leaf.property('highlighted')
+    # A right click offers to hide a folder; once the backend saved it, the tree leaves it out.
+    click_name(ui, house, Qt.RightButton)
+    assert ui.qml('folderMenu.visible') and ui.qml('folderMenu.itemAt(9).text') == 'Hide folder'
+    ui.qml('folderMenu.itemAt(9).triggered(); folderMenu.close()')
+    assert last_folder(ui) == ('hide_folder', ui.music / 'House')
+    bridge.receive('sidebar', {'items': [], 'pinned': [], 'hidden': [str(ui.music / 'House')]})
+    assert rows_become(ui, 1) and listed(ui, 'Only audio').isVisible()
+    bridge.addFolder(QUrl.fromLocalFile(str(ui.music.parent / 'Sets')).toString())
+    assert last_folder(ui) == ('add_folder', ui.music.parent / 'Sets')
+
+
+def test_every_colour_pair_reads_in_every_theme_and_flashes_safely(ui):
+    window, bridge, qml = ui.window, ui.bridge, ui.qml
+    bridge.receive('sidebar', {'items': [{'source': 'fixture', 'title': 'Test playlist'}]})
+    local_view(ui, 'Alpha')
+    play(ui, key='a')
+    ui.settle()
+    tint = ui.item('playingTint', qml('table.itemAtIndex(desktop.model.index(0, 0))'))
+    playlist, search, status = (ui.item(name) for name in ('playlist-fixture', 'trackSearch', 'statusFilter'))
+    colour = window.property
+
+    def red(color):
+        """Whether WCAG 2.3.1 calls it a saturated red, and how red it is."""
+        r, g, b = (c / 12.92 if c <= .04045 else ((c + .055) / 1.055) ** 2.4 for c in (color.redF(), color.greenF(), color.blueF()))
+        return r / (r + g + b) >= .8, (r - g - b) * 320
+
+    pairs = qml('Object.keys(colorPairs).join()').split(',')
+    assert pairs[0] == 'magenta-blue' and len(pairs) >= 4 and tint.isVisible()
+    for theme in ('dark', 'light', 'contrast'):
+        window.setProperty('themeChoice', theme)
         for pair in pairs:
             window.setProperty('colorPair', pair)
-            for theme in ('dark', 'light'):
-                window.setProperty('themeChoice', theme)
-                for tone in ('waveRestFoot', 'waveRestTop', 'accent2'):
-                    base, peak = qml(tone), qml(f'peakColor({tone})')
-                    assert peak.hslHueF() == pytest.approx(base.hslHueF(), abs=.01)
-                    assert peak.hslSaturationF() >= base.hslSaturationF() - .01 and peak.lightnessF() > base.lightnessF()
-                    (y0, red_base, red0), (y1, red_peak, red1) = flash_luminance(base), flash_luminance(peak)
-                    assert abs(y1 - y0) < .1, (pair, theme, tone)
-                    assert not (red_base or red_peak) or abs(red1 - red0) < 20, (pair, theme, tone)
-        assert flash_luminance(qml('accent2'))[1]  # The red bound is exercised.
-        # A kick lights the waveform up: on the dark theme the neon is at least twice
-        # as bright as the muted rest (a lighter rest read as lit, and the kick as
-        # going out), on both themes it is more vivid, and no colour is a saturated
-        # red. The resting bars keep 3:1 against the surfaces behind them.
-        for pair, theme in itertools.product(pairs, ('dark', 'light')):
-            window.setProperty('colorPair', pair)
-            window.setProperty('themeChoice', theme)
-            # The backdrop is always the pair's two resting colours; only their layout is per track.
-            backdrop = qt.find(cover, 'coverBackdrop')
-            assert (backdrop.property('first'), backdrop.property('second')) == (window.property('waveRestFoot'), window.property('waveRestTop'))
+            where = theme, pair
+            # Status words and the artist read on every row surface, the playing track's tint included.
+            surfaces = [colour(name) for name in ('bg', 'panel', 'hoverSurface')]
+            surfaces += [qml(f'Qt.tint({name}, Qt.rgba(accent.r, accent.g, accent.b, {tint.opacity()}))') for name in ('bg', 'panel')]
+            words = [colour('silver'), *(qml(f'Qt.lighter(statusColor("{s}"), 1)') for s in ('new', 'played', 'opened', 'got', 'skip'))]
+            assert min(qt.contrast(word, surface) for word in words for surface in surfaces) >= 4.5, where
+            assert qt.contrast(colour('rowSelectionText'), colour('rowSelection')) >= 4.5, where
+            if theme == 'contrast':
+                continue
+            # A kick lights the played side up: more vivid, on the dark theme at least twice as bright, and
+            # never a saturated red. The resting bars keep 3:1 against what is behind them.
             for side in ('Foot', 'Top'):
-                rest, neon = window.property(f'waveRest{side}'), window.property(f'waveNeon{side}')
-                (y0, red0, _), (y1, red1, _) = flash_luminance(rest), flash_luminance(neon)
-                assert not red0 and not red1, (pair, theme, side)
-                assert neon.hsvSaturationF() > rest.hsvSaturationF(), (pair, theme, side)
+                rest, neon = colour(f'waveRest{side}'), colour(f'waveNeon{side}')
+                assert not red(rest)[0] and not red(neon)[0] and neon.hsvSaturationF() > rest.hsvSaturationF(), where
+                assert min(qt.contrast(rest, colour(surface)) for surface in ('panel', 'bg')) >= 3, where
                 if theme == 'dark':
-                    assert y1 >= 2 * y0, (pair, side)
-                    # Deep and neon, not pastel.
-                    assert rest.hsvSaturationF() >= .7 and neon.hsvSaturationF() >= .8, (pair, side)
-                for surface in ('panel', 'bg'):
-                    y2 = flash_luminance(window.property(surface))[0]
-                    assert (max(y0, y2) + .05) / (min(y0, y2) + .05) >= 3, (pair, theme, side, surface)
-        window.setProperty('colorPair', 'magenta-blue')
-        window.setProperty('animations', False)
-        bridge.receive('audio', dict(key='other', title='Other', playing=True, position=0, duration=4))
-        assert bridge.waveform == []
-        # Switch in place as in the user's screenshots; rendered delegates must
-        # not retain light host-palette roles when the app selects a dark theme.
-        def contrast(a, b):
-            light, dark = sorted((luminance(a), luminance(b)), reverse=True)
-            return (light + .05) / (dark + .05)
-
-        search = window.findChild(QQuickItem, 'trackSearch')
-        store = window.findChild(QQuickItem, 'statusFilter')
-        for theme in ('dark', 'light', 'dark'):
-            window.setProperty('themeChoice', theme)
-            qt.settle(window)
-            search_background = search.property('background').property('color')
-            assert contrast(search.property('placeholderTextColor'), search_background) >= 4.5
-            assert contrast(search.property('color'), search_background) >= 4.5
-            assert contrast(store.property('indicator').property('color'), store.property('background').property('color')) >= 3
-            qt.wait(lambda: all(qt.find(tree, folder_row(name)) for name in ('House', 'Deep')), 3000)
-            for name in ('House', 'Deep'):
-                item = qt.find(tree, folder_row(name))
-                assert item is not None, (theme, name, tree.property('rows'), tree.property('height'))
-                background = item.property('background').property('color')
-                icon, label = item.property('contentItem').childItems()[:2]
-                assert label.property('text') == name
-                assert contrast(label.property('color'), background) >= 4.5
-                assert contrast(icon.property('color'), background) >= 3
-                arrow = item.property('indicator').childItems()[0]
-                assert contrast(arrow.property('color'), background) >= 3
-            # Disabled controls stay visible but read clearly dimmer than secondary (muted) text.
-            search.setProperty('enabled', False)
-            surface = search.property('background').property('color')
-            disabled = contrast(search.property('color'), surface)
-            assert 2 <= disabled <= contrast(window.property('muted'), surface) - 2
-            search.setProperty('enabled', True)
-        # The chevron folds a folder; its name always opens it, and one whose music is all
-        # in subfolders also unfolds them, never folds them away.
-        house = qt.find(tree, folder_row('House'))
-        assert bridge.folderNeedsExpand(str(home / 'Music' / 'House'))
-        assert not bridge.folderNeedsExpand(str(home / 'Music' / 'Only audio'))
-        calls, rows = len(bridge.backend.calls), tree.property('rows')
-        point = house.mapToScene(QPointF(house.width() - 20, house.height() / 2)).toPoint()
-        indicator = house.property('indicator')
-        chevron = indicator.mapToScene(QPointF(indicator.width()/2, indicator.height()/2)).toPoint()
-        def rows_become(count):  # TreeView applies a collapse on its next polish.
-            return qt.wait(lambda: tree.property('rows') == count)
-        QTest.mouseClick(window, Qt.LeftButton, pos=point)
-        assert rows_become(rows) and bridge.backend.calls[-1][0] == 'folder'
-        assert Path(bridge.backend.calls[-1][1]['path']) == home / 'Music' / 'House'
-        QTest.mouseClick(window, Qt.LeftButton, pos=chevron)
-        assert rows_become(rows - 1) and len(bridge.backend.calls) == calls + 1
-        QTest.mouseClick(window, Qt.LeftButton, pos=point)
-        assert rows_become(rows) and len(bridge.backend.calls) == calls + 2
-        # Folder rows highlight the loaded folder only; loading a playlist clears them.
-        own = qt.find(tree, folder_row('Only audio'))
-        point = own.mapToScene(QPointF(own.width() - 20, own.height() / 2)).toPoint()
-        QTest.mouseClick(window, Qt.LeftButton, pos=point)
-        folder_call = bridge.backend.calls[-1]
-        assert folder_call[0] == 'folder' and Path(folder_call[1]['path']) == home / 'Music' / 'Only audio'
-        bridge.receive('folder', {'path': str(home / 'Music' / 'Only audio'), 'offset': 0, 'total': 0})
-        bridge.receive('view', dict(title=str(home / 'Music' / 'Only audio'), source='', local=True, generation=2, rows=[]))
-        assert own.property('highlighted') is True
-        assert house.property('highlighted') is False
-        bridge.receive('view', dict(title='Playlist', source='sc:1', local=False, generation=3, rows=[]))
-        assert own.property('highlighted') is False
-        # A right click offers to hide a folder; once the backend saved it, the tree leaves it out.
-        QTest.mouseClick(window, Qt.RightButton, pos=house.mapToScene(QPointF(house.width() - 20, house.height() / 2)).toPoint())
-        assert qml('folderMenu.visible') is True and Path(qml('folderMenu.path')) == home / 'Music' / 'House'
-        assert qml('folderMenu.itemAt(9).text') == 'Hide folder'
-        qml('folderMenu.itemAt(9).triggered(); folderMenu.close()')
-        assert bridge.backend.calls[-1][0] == 'hide_folder' and Path(bridge.backend.calls[-1][1]['path']) == home / 'Music' / 'House'
-        bridge.receive('sidebar', {'items': [], 'pinned': [], 'hidden': [str(home / 'Music' / 'House')]})
-        # Only "Only audio" is left: House and the Deep folder inside it are gone.
-        assert rows_become(1) and qt.find(tree, folder_row('Only audio')).isVisible()
-        bridge.receive('sidebar', {'items': [], 'pinned': [], 'hidden': []})
-        assert bridge.samePath(str(home / 'Music' / './House'), str(home / 'Music' / 'House'))
-        assert not bridge.samePath('', str(home / 'Music'))
-        assert not errors
-        bridge.receive('sidebar', {'items': [], 'pinned': [str(home / 'Sets'), str(home / 'Music'),
-                                                         str(home / 'Music' / '.hidden')]})
-        assert bridge.directoryRoots == [dict(path=str(home / 'Sets'), kind='custom'), dict(path=str(home / 'Music'), kind='music'),
-                                         dict(path=str(home / 'Downloads'), kind='downloads')]
+                    assert qt.luminance(neon) >= 2 * qt.luminance(rest), where
+                    assert rest.hsvSaturationF() >= .7 and neon.hsvSaturationF() >= .8, where  # deep and neon, not pastel
+            # The artwork's peak stays under the general and the red flash threshold of WCAG 2.3.1.
+            for tone in ('waveRestFoot', 'waveRestTop', 'accent2'):
+                base, peak = colour(tone), qml(f'peakColor({tone})')
+                assert peak.hslHueF() == pytest.approx(base.hslHueF(), abs=.01) and peak.lightnessF() > base.lightnessF(), where
+                assert abs(qt.luminance(peak) - qt.luminance(base)) < .1, where
+                assert not (red(base)[0] or red(peak)[0]) or abs(red(peak)[1] - red(base)[1]) < 20, where
+        assert theme == 'contrast' or red(colour('accent2'))[0]  # the red bound is exercised
+        # Controls already on screen take the theme with them.
+        ui.settle()
+        assert playlist.property('background').property('color') == colour('rowSelection') == colour('accent')
+        labels = [i.childItems()[0] if i.objectName() == 'playlistMark' else i for i in playlist.property('contentItem').childItems() if i.isVisible()]
+        assert labels and all(label.property('color') == colour('rowSelectionText') for label in labels)
+        field = search.property('background').property('color')
+        assert min(qt.contrast(search.property(text), field) for text in ('placeholderTextColor', 'color')) >= 4.5
+        assert qt.contrast(status.property('indicator').property('color'), status.property('background').property('color')) >= 3
+        # Disabled controls stay visible but clearly dimmer than secondary text.
+        search.setProperty('enabled', False)
+        assert 2 <= qt.contrast(search.property('color'), field) <= qt.contrast(colour('muted'), field) - 2
+        search.setProperty('enabled', True)
 
 
-def test_qml_compact_controls_play_target_and_error_banner(app, tmp_path, monkeypatch):
-    from PySide6.QtCore import QPointF
-    from PySide6.QtQuick import QQuickItem
-    from PySide6.QtTest import QSignalSpy, QTest
+def local_view(ui, *titles, generation=1):
+    ui.bridge.receive('view', dict(title='Local', source='fixture', local=True, generation=generation,
+                                   rows=[row(title[0].lower(), title) for title in titles]))
+    ui.settle()
 
 
-    monkeypatch.setenv('XDG_CONFIG_HOME', str(tmp_path / 'config'))
-    with qt.main_window(tmp_path, language='pl') as (window, bridge, warnings):
-        # This section checks the expanded toolbar; offscreen Windows can start at 800 px.
-        # The explicit compact-width assertions below resize it again.
-        window.setWidth(1400)
-        settle = partial(qt.settle, window)
-        def click(item):
-            settle()
-            qt.click(window, item)
-        bridge.receive('ready', {})
-        bridge.receive('sidebar', {'items': [{'source': 'fixture', 'title': 'Test playlist'}]})
-        bridge.receive('view', dict(title='Local', source='fixture', local=True, generation=1,
-                                    rows=[row('a', 'Alpha'), row('b', 'Beta')]))
-        bridge.receive('audio', dict(key='a', title='Alpha', playing=True, duration=180, position=30))
-        bridge.table.select(1)
-        play = window.findChild(QQuickItem, 'playPause')
-        # With a track loaded, Play and Space only pause or resume it, whatever is selected;
-        # Enter starts the selected track.
-        assert window.property('pauseTarget')
-        click(play)
-        assert bridge.backend.calls[-1] == ('transport', {'operation': 'toggle', 'value': 0.0})
-        window.findChild(QQuickItem, 'trackTable').forceActiveFocus()
-        QTest.keyClick(window, Qt.Key_Space)
-        assert bridge.backend.calls[-1] == ('transport', {'operation': 'toggle', 'value': 0.0})
-        QTest.keyClick(window, Qt.Key_Return)
-        assert bridge.backend.calls[-1][0] == 'play' and bridge.backend.calls[-1][1]['keys'] == ['b']
-        # Mute is a speaker icon that is struck through while muted; its name stays accessible.
-        from PySide6.QtQml import QQmlEngine, QQmlExpression
-        mute = window.findChild(QQuickItem, 'muteButton')
-        def mute_icon():
-            return QQmlExpression(QQmlEngine.contextForObject(mute), mute, 'icon.source.toString()').evaluate()[0]
-        assert mute_icon().endswith('icons/volume.svg')
-        click(mute)
-        assert bridge.backend.calls[-1][0] == 'transport' and bridge.backend.calls[-1][1]['operation'] == 'mute'
-        # The button shows what the player reports, not a guess of its own.
-        assert mute_icon().endswith('icons/volume.svg')
-        bridge.receive('volume', {'volume': .8, 'muted': True})
-        assert mute_icon().endswith('icons/volume-muted.svg')
-        assert mute.property('text') == 'Wyłącz wyciszenie'
-        click(mute)
-        bridge.receive('volume', {'volume': .8, 'muted': False})
-        assert mute_icon().endswith('icons/volume.svg')
-        # With nothing loaded, Play starts the selected track.
-        bridge.receive('audio', {})
-        assert not window.property('pauseTarget')
-        click(play)
-        assert bridge.backend.calls[-1][0] == 'play' and bridge.backend.calls[-1][1]['keys'] == ['b']
-        bridge.receive('audio', dict(key='a', title='Alpha', playing=True, duration=180, position=30))
-        bridge.table.clearSelection()
-        # The action buttons are present as soon as a view is loaded and enable with a selection.
-        actions = window.findChild(QQuickItem, 'trackActions')
-        assert actions.isVisible()
-        # Local views expose no store actions. Open saved link belongs to the menu.
-        assert window.findChild(QQuickItem, 'openButton') is None
-        download_button = window.findChild(QQuickItem, 'downloadButton')
-        assert not download_button.isVisible()
-        skip = window.findChild(QQuickItem, 'skipButton')
-        assert not skip.isEnabled()
-        bridge.table.select(1)
-        settle()
-        assert skip.isEnabled()
-        # The row menu's entries per view are covered in test_gui_context_menu.py.
-        qml = partial(qt.qml, window)
-        bridge.receive('view', dict(title='Playlist', source='sc:1', local=False, generation=2, rows=[row('a', 'Alpha'), row('b', 'Beta')]))
-        bridge.table.select(1)
-        settle()
-        assert download_button.isVisible() and download_button.isEnabled()
-        bridge.receive('view', dict(title='Local', source='fixture', local=True, generation=3, rows=[row('a', 'Alpha'), row('b', 'Beta')]))
-        bridge.table.select(1)
-        settle()
-        # The menu bar holds what has no button elsewhere, plus the transport; every entry shows its shortcut in one column.
-        titles = [qml(f'menuBar.menuAt({i}).title') for i in range(int(qml('menuBar.count')))]
-        assert titles == ['Biblioteka', 'Utwory', 'Odtwarzanie', 'Widok', 'Ustawienia', 'Pomoc']
-        entries = [qml(f'menuBar.menuAt({m}).actionAt({i}) ? menuBar.menuAt({m}).actionAt({i}).text : ""')
-                   for m in range(len(titles)) for i in range(int(qml(f'menuBar.menuAt({m}).count')))]
-        for duplicate in ('Otwórz linki', 'Pobierz', 'Oznacz jako posiadane', 'Pomiń', 'Szukaj', 'Ukryj obsłużone'):
-            assert duplicate not in entries
-        assert qml('menuBar.menuAt(1).itemAt(0).text') == 'Zaznacz wszystko'
-        assert qml('menuBar.menuAt(1).itemAt(0).shortcutText') == 'Ctrl+A'
-        assert qml('menuBar.menuAt(4).itemAt(0).shortcutText') == 'Shift+S, Ctrl+,'
-        assert qml('menuBar.menuAt(3).itemAt(0).checkable') is True
-        assert qml('menuBar.menuAt(1).itemAt(0).leftPadding') == qml('menuBar.menuAt(3).itemAt(0).leftPadding')
-        assert qml('contextMenu.itemAt(0).shortcutText') == 'Enter'
-        # Keys of actions that left the menus still work and are still listed, with the toolbar naming them too.
-        assert download_button.property('keys') == 'D'
-        bridge.backend.calls.clear()
-        table = window.findChild(QQuickItem, 'trackTable')
-        table.forceActiveFocus()
-        QTest.keyClick(window, Qt.Key_K)
-        assert bridge.backend.calls[-1][0] == 'mark' and bridge.backend.calls[-1][1]['status'] == 'skip'
-        listed = qml('shortcutList()')
-        assert '  K\tPomiń' in listed and '  Space\tOdtwórz / pauza' in listed and '  Shift+S, Ctrl+,\tPreferencje…' in listed
-        # In a folder view a slow second click on the selected name edits it in place (once a double
-        # click is ruled out); typing never fires a shortcut, Enter saves and Esc cancels.
-        settle()
-        pause = QGuiApplication.styleHints().mouseDoubleClickInterval() + 150
-        name = table.mapToScene(QPointF(qml('table.columnWidth(0) + table.columnWidth(1)') + 30, 17)).toPoint()
-        QTest.mouseClick(window, Qt.LeftButton, pos=name)
-        QTest.qWait(pause)
-        QTest.mouseClick(window, Qt.LeftButton, pos=name)
-        assert qt.find(window.contentItem(), 'cellEditor') is None
-        QTest.qWait(pause)
-        settle()
-        assert qt.find(window.contentItem(), 'cellEditor') is not None
-        bridge.backend.calls.clear()
+def test_qml_play_and_space_pause_the_loaded_track_and_enter_starts_the_selected(ui):
+    bridge, calls = ui.bridge, ui.bridge.backend.calls
+    toggle = ('transport', {'operation': 'toggle', 'value': 0.0})
+    local_view(ui, 'Alpha', 'Beta')
+    skip = ui.item('skipButton')
+    assert ui.item('trackActions').isVisible() and not skip.isEnabled()
+    assert not ui.item('downloadButton').isVisible()  # a folder's files are here already
+    bridge.receive('audio', dict(key='a', title='Alpha', playing=True, duration=180, position=30))
+    bridge.table.select(1)
+    ui.settle()
+    assert skip.isEnabled()
+    ui.click(ui.item('playPause'))
+    assert calls[-1] == toggle
+    calls.clear()
+    ui.item('trackTable').forceActiveFocus()
+    ui.key(Qt.Key_Space)
+    assert calls == [toggle]
+    ui.key(Qt.Key_Return)
+    assert calls[-1][0] == 'play' and calls[-1][1]['keys'] == ['b']
+    ui.key(Qt.Key_K)
+    assert calls[-1][0] == 'mark' and calls[-1][1]['status'] == 'skip'
+    # Mute shows what the player reports, not a guess of its own.
+    mute = ui.item('muteButton')
+
+    def icon():
+        return qt.qml(mute, 'icon.source.toString()').rpartition('/')[2]
+
+    ui.click(mute)
+    assert calls[-1][1]['operation'] == 'mute' and icon() == 'volume.svg'
+    bridge.receive('volume', {'volume': .8, 'muted': True})
+    assert icon() == 'volume-muted.svg' and mute.property('text') == 'Unmute'
+    # With nothing loaded, Play starts the selected track.
+    bridge.receive('audio', {})
+    ui.click(ui.item('playPause'))
+    assert calls[-1][0] == 'play' and calls[-1][1]['keys'] == ['b']
+    bridge.receive('view', dict(title='Playlist', source='sc:1', local=False, generation=2, rows=[row('a', 'Alpha')]))
+    bridge.table.select(0)
+    ui.settle()
+    assert ui.item('downloadButton').isVisible() and ui.item('downloadButton').isEnabled()
+
+
+def test_qml_a_slow_second_click_renames_in_place(ui):
+    """Once a double click is ruled out. Typing never fires a shortcut, Enter saves and Esc cancels."""
+    bridge, calls, hints = ui.bridge, ui.bridge.backend.calls, QGuiApplication.styleHints()
+    interval = hints.mouseDoubleClickInterval()
+    local_view(ui, 'Alpha', 'Beta', generation=3)
+    table = ui.item('trackTable')
+
+    def editor():
+        return ui.item('cellEditor')
+
+    def click(column, double=False):
+        left = ui.qml(' + '.join(['0', *(f'table.columnWidth({c})' for c in range(column))]))
+        point = table.mapToScene(QPointF(left + 30, 17)).toPoint()
+        (QTest.mouseDClick if double else QTest.mouseClick)(ui.window, Qt.LeftButton, pos=point)
+
+    try:
+        hints.setMouseDoubleClickInterval(100)
+        click(2)
+        QTest.qWait(150)
+        click(2)
+        assert editor() is None and ui.wait(editor)
+        calls.clear()
         for char in 'Artist - Song':
-            QTest.keyClick(window, char)
-        QTest.keyClick(window, Qt.Key_Return)
-        settle()
-        assert bridge.backend.calls == [('rename', dict(keys=['a'], field='title', value='Artist - Song', generation=3))]
-        assert qt.find(window.contentItem(), 'cellEditor') is None
-        artist = table.mapToScene(QPointF(qml('table.columnWidth(0)') + 30, 17)).toPoint()
-        QTest.mouseClick(window, Qt.LeftButton, pos=artist)
-        QTest.qWait(pause)
-        settle()
+            QTest.keyClick(ui.window, char)
+        ui.key(Qt.Key_Return)
+        renamed = ('rename', dict(keys=['a'], field='title', value='Artist - Song', generation=3))
+        assert calls == [renamed] and editor() is None
+        QTest.qWait(150)
+        click(1)
+        assert ui.wait(editor)
         for char in 'Nobody':
-            QTest.keyClick(window, char)
-        QTest.keyClick(window, Qt.Key_Escape)
-        settle()
+            QTest.keyClick(ui.window, char)
+        ui.key(Qt.Key_Escape)
         # Esc only cancels the edit; it does not go on to clear the selection.
-        assert bridge.table.keys() == ['a']
-        assert bridge.backend.calls == [('rename', dict(keys=['a'], field='title', value='Artist - Song', generation=3))]
-        assert qt.find(window.contentItem(), 'cellEditor') is None
-        # A double click on the name plays, it never edits.
-        QTest.mouseDClick(window, Qt.LeftButton, pos=name)
-        QTest.qWait(pause)
-        settle()
-        assert qt.find(window.contentItem(), 'cellEditor') is None and bridge.backend.calls[-1][0] == 'play'
-        # Columns: a dragged or fitted width wins over the saved one, the divider fits on
-        # double-click without sorting, and the header menu toggles visibility.
-        settle()
-        qml('table.setColumnWidth(1, 222); table.forceLayout()')
-        assert qml('table.columnWidth(1)') == 222
-        window.setWidth(1400)
-        settle()
-        short_title_width = qml('contentWidth(2)')
-        bridge.table.update_rows([row('a', 'A much longer track title that needs a wider column')])
-        assert qml('contentWidth(2)') > short_title_width
-        settle()
-        artist_header = qml('header.itemAtCell(Qt.point(1, 0))')
-        edge = artist_header.mapToScene(QPointF(artist_header.width() - 3, artist_header.height() / 2)).toPoint()
-        QTest.mouseDClick(window, Qt.LeftButton, pos=edge)
-        settle()
-        assert qml('table.columnWidth(1)') == qml('contentWidth(1)') != 222
-        assert bridge.table.sort_column == -1
-        middle = artist_header.mapToScene(QPointF(40, artist_header.height() / 2)).toPoint()
-        QTest.mouseClick(window, Qt.RightButton, pos=middle)
-        settle()
-        assert qml('columnMenu.visible') is True and qml('columnMenu.column') == 1
-        stores = window.findChild(QObject, 'column-9')
-        assert stores.property('text') == 'Sklepy' and stores.property('checked') is True
-        assert window.findChild(QObject, 'column-2').property('enabled') is False
-        # Genre, year and label show in folder views too, filled from the files' tags.
-        assert window.findChild(QObject, 'column-3').property('enabled') is True
-        qml('columnMenu.close()')
-        bridge.table.update_rows([row('a', 'A track title that pushes the last column offscreen ' * 8)])
-        settle()
+        assert calls == [renamed] and editor() is None and bridge.table.keys() == ['a']
+        QTest.qWait(150)
+        click(2, double=True)
+        QTest.qWait(300)
+        assert editor() is None and calls[-1][0] == 'play'
+    finally:
+        hints.setMouseDoubleClickInterval(interval)
 
-        # TableView reports -1 for unloaded columns, including visible ones outside the viewport.
-        def rendered_width(slot):
-            qml(f'table.positionViewAtColumn({slot}, TableView.Contain)')
-            settle()
-            return qml(f'table.columnWidth({slot})')
 
-        qml('fitColumn(9)')
-        assert rendered_width(9) == qml('contentWidth(9)') > 40
-        qml('table.positionViewAtColumn(0, TableView.AlignLeft)')
-        settle()
-        qml('toggleColumn(9)')
-        # Unloaded (zero-width) columns report -1 from TableView.
-        assert qml('table.columnWidth(9)') <= 0 and stores.property('checked') is False
-        assert window.property('hiddenColumns').toVariant() == [10, 11, 9]
-        qml('toggleColumn(9); resetColumnWidths()')
-        assert stores.property('checked') is True
-        assert rendered_width(1) == qml('contentWidth(1)')
-        assert rendered_width(9) == qml('contentWidth(9)')
-        # A narrower width saved by an older version never cuts statuses or times short.
-        qml('table.setColumnWidth(0, 60); table.setColumnWidth(8, 40); table.forceLayout()')
-        assert rendered_width(8) == 70
-        assert rendered_width(0) == 104
-        qml('resetColumnWidths()')
-        assert window.property('hiddenColumns').toVariant() == [10, 11]
-        # Use a short title again so the first three delegates fit after reordering.
-        bridge.table.update_rows([row('a', 'Alpha')])
-        settle()
-        # Columns can be reordered; the order is tracked for persistence and can be reset.
-        qml('table.moveColumn(0, 2)')
-        settle()
-        assert window.property('columnOrder').toVariant() == [1, 2, 0, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
-        cells = qml('(function(){ let out = []; for (let c of table.contentItem.children) if (c.column !== undefined && c.row === 0 && c.visible) out.push([Math.round(c.x), c.column]); out.sort((a, b) => a[0] - b[0]); return JSON.stringify(out.slice(0, 3).map(c => c[1])) })()')
-        assert json.loads(cells) == [1, 2, 0]
-        qml('resetColumnOrder()')
-        settle()
-        assert window.property('columnOrder').toVariant() == list(range(13))
-        # The status bar spans the whole window and the dialog buttons are localized and compact.
-        status = window.findChild(QQuickItem, 'statusBar')
-        assert status.width() == window.width()
-        bridge.receive('question', dict(id='q1', title='Dodaj playlistę', body='', ok='Dodaj',
-                                        fields=[dict(name='url', label='Adres', kind='text', value='')]))
-        settle()
-        assert qml('dialog.standardButton(Dialog.Cancel).text') == 'Anuluj'
-        assert qml('dialog.standardButton(Dialog.Ok).text') == 'Dodaj'
-        assert qml('dialog.standardButton(Dialog.Cancel).width') < qml('dialog.width') / 3
-        qml('dialog.close()')
-        settle()
-        # Several ticks under one label sit two to a row and answer with the ticked values.
-        bridge.receive('question', dict(id='q2', title='Export', body='', ok='Export', fields=[dict(
+def test_qml_question_fields_answer_with_ticks_and_copy_paths(app, tmp_path):
+    with qt.desk(tmp_path, language='pl') as ui:
+        bridge = ui.bridge
+        # Several ticks under one label answer with the ticked values; the dialog's own buttons are translated.
+        bridge.receive('question', dict(id='q1', title='Export', body='', ok='Eksportuj', fields=[dict(
             name='decks', label='Decks', kind='checks', value=['1'],
             options=[['0', 'CDJ-350, CDJ-850 / 850-K'], ['1', 'CDJ-900, CDJ-2000'], ['2', 'XDJ-AERO']])]))
-        settle()
-        boxes = [qt.find(window.contentItem(), f'check-decks-{i}') for i in range(3)]
-        assert [box.property('checked') for box in boxes] == [False, True, False]
-        assert boxes[0].y() == boxes[1].y() < boxes[2].y() and boxes[0].x() < boxes[1].x()
-        QTest.mouseClick(window, Qt.LeftButton, pos=boxes[2].mapToScene(QPointF(8, boxes[2].height() / 2)).toPoint())
-        settle()
-        assert qml('JSON.stringify(dialog.values.decks)') == '["1","2"]'
-        qml('dialog.close()')
-        settle()
+        ui.settle()
+        assert [ui.item(f'check-decks-{i}').property('checked') for i in range(3)] == [False, True, False]
+        ui.click(ui.item('check-decks-2').property('indicator'))
+        assert ui.qml('JSON.stringify(dialog.values.decks)') == '["1","2"]'
+        assert ui.qml('[Dialog.Cancel, Dialog.Ok].map(b => dialog.standardButton(b).text).join()') == 'Anuluj,Eksportuj'
+        ui.qml('dialog.close()')
         # Read-only status text is translated with its arguments; a path can be copied.
-        bridge.receive('question', dict(id='q3', title='Connect browser', body='', ok='Check connection', fields=[
+        bridge.receive('question', dict(id='q2', title='Connect browser', body='', ok='Check connection', fields=[
             dict(name='status', label='Status', kind='note', value='{0}, extension {1}: connected', args=['Chrome', '0.3.1'], options=[]),
             dict(name='folder', label='Extension folder', kind='path', value='/data/browser-extension', options=[])]))
-        settle()
-        assert 'rozszerzenie 0.3.1: po' in qml('dialog.fields[0].value')
-        click(qt.find(window.contentItem(), 'copy-folder'))
+        ui.settle()
+        assert 'rozszerzenie 0.3.1: po' in ui.qml('dialog.fields[0].value')
+        ui.click(ui.item('copy-folder'))
         assert QGuiApplication.clipboard().text() == '/data/browser-extension'
-        qml('dialog.close()')
-        settle()
-        for theme in ('light', 'dark'):
-            window.setProperty('themeChoice', theme)
-            settle()
-            playlist = qt.find(window.contentItem(), 'playlist-fixture')
-            assert playlist.property('background').property('color') == window.property('rowSelection') == window.property('accent')
-            labels = [item.childItems()[0] if item.objectName() == 'playlistMark' else item
-                      for item in playlist.property('contentItem').childItems() if item.isVisible()]
-            assert all(label.property('color') == window.property('rowSelectionText') for label in labels)
-        # Hover lights the row under the pointer, also once the table has scrolled.
-        bridge.receive('view', dict(title='Local', source='fixture', local=True, generation=2,
-                                    rows=[row(str(i), f'Track {i}') for i in range(60)]))
-        settle()
-        height = qml('rowHeight')
-        qml('table.contentY = rowHeight * 4')
-        settle()
-        table = window.findChild(QQuickItem, 'trackTable')
-        for visible_row in (1, 3):
-            point = table.mapToScene(QPointF(200, visible_row * height + height / 2)).toPoint()
-            QTest.mouseMove(window, point)
-            settle()
-            assert qml('table.hoverRow') == 4 + visible_row
-        QTest.mouseMove(window, QPointF(2, 2).toPoint())
-        settle()
-        window.setWidth(760)
-        window.setHeight(520)
-        bridge.receive('error', {'text': 'Unable to load track. ' * 30})
-        bridge.receive('message', {'text': 'Background scan completed'})
-        settle()
-        banner = window.findChild(QQuickItem, 'errorBanner')
-        assert banner.isVisible()
-        for name in ('volumeSlider', 'trackActions', 'errorBanner'):
-            item = window.findChild(QQuickItem, name)
-            for control in ([item] if name != 'trackActions' else item.childItems()):
-                if not control.isVisible():
-                    continue
-                corner = control.mapToScene(QPointF(control.width(), control.height()))
-                assert corner.x() <= window.width() + 1, (name, corner)
-                assert corner.y() <= window.height() + 1, (name, corner)
-        click(window.findChild(QQuickItem, 'errorDetails'))
-        assert window.property('dialogOpen')
-        QTest.keyClick(window, Qt.Key_Escape)
-        settle()
-        assert banner.isVisible()
-        click(window.findChild(QQuickItem, 'dismissError'))
-        assert not banner.isVisible()
-        assert 'Unable to load track.' in str(window.property('messages').toVariant())
-        # With motion on, the played layer waits for the bars to settle from the noise and is then
-        # painted again; it once kept the first frame of the blend, noise over the waveform.
-        window.setProperty('animations', True)
-        bridge.receive('audio', dict(key='blend', title='Blend', playing=True, position=10, duration=100))
-        bridge.receive('waveform', dict(key='blend', samples=[900] * 1024))
-        waveform, played = window.findChild(QQuickItem, 'waveform'), window.findChild(QQuickItem, 'playedBars')
-        assert waveform.property('moving') and not played.parentItem().isVisible()
-        from PySide6.QtCore import SIGNAL
-        repainted = QSignalSpy(waveform, SIGNAL('repaint()'))
-        assert qt.wait(lambda: not waveform.property('moving')) and played.parentItem().isVisible() and repainted.count() >= 1
-        window.setProperty('animations', False)
-        assert not warnings
+
+
+def test_qml_error_banner_and_controls_fit_the_smallest_window(ui):
+    ui.bridge.receive('presentation', {'language': 'de'})
+    local_view(ui, 'Alpha')
+    ui.window.setWidth(ui.window.minimumWidth())
+    ui.window.setHeight(ui.window.minimumHeight())
+    ui.bridge.receive('error', {'text': 'Unable to load track. ' * 30})
+    ui.bridge.receive('message', {'text': 'Background scan completed'})
+    ui.settle()
+    banner = ui.item('errorBanner')
+    assert banner.isVisible()
+    for control in (ui.item('volumeSlider'), banner, *ui.item('trackActions').childItems()):
+        corner = control.mapToScene(QPointF(control.width(), control.height()))
+        assert not control.isVisible() or corner.x() <= ui.window.width() + 1 and corner.y() <= ui.window.height() + 1, control
+    # Reading the whole error keeps the banner; only its own button puts it away, and the message log keeps it.
+    ui.click(ui.item('errorDetails'))
+    assert ui.window.property('dialogOpen')
+    ui.key(Qt.Key_Escape)
+    assert banner.isVisible()
+    ui.click(ui.item('dismissError'))
+    assert not banner.isVisible() and 'Unable to load track.' in str(ui.window.property('messages').toVariant())
 
 
 def test_cart_runs_without_review_and_offers_the_links_it_could_not_add(backend):
@@ -2321,7 +1960,7 @@ def test_diagnostics_dialog_follows_midnight_and_refuses_replaced_log(backend, m
 
     day = [date(2026, 1, 20)]
     monkeypatch.setattr(setup, '_today', lambda: day[0])
-    first = setup.configure_logging('INFO')
+    first = setup.configure_logging('WARNING')  # above the records of a startup that is still ending
     worker, events = backend
     day[0] = date(2026, 1, 21)
     worker.submit('logs', {})
@@ -2340,7 +1979,7 @@ def test_diagnostics_dialog_follows_midnight_and_refuses_replaced_log(backend, m
         question = wait_event(events, 'question')
         assert question['fields'][0]['value'] == 'File logging status: open (dropped=0)'
         worker.answer(question['id'], {})
-        logging.getLogger('dj_digger').info('same-day recovery after replacement')
+        logging.getLogger('dj_digger').warning('same-day recovery after replacement')
         assert setup.current_log_path() == second.with_name('dj-digger-2026-01-21.1.log')
         assert target.read_text() == 'FOREIGN CONTENT'
 

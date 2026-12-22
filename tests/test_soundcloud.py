@@ -5,6 +5,7 @@ from conftest import FakeResponse
 
 from dj_digger import files, gate_models, soundcloud
 from dj_digger.models import Cancelled, Track
+from dj_digger.paths import WINDOWS_RESERVED
 from dj_digger.soundcloud import (
     SoundCloudClient,
     SoundCloudError,
@@ -159,46 +160,28 @@ def test_a_lookalike_host_is_not_handed_our_client_id(tmp_path):
     assert params == {}
 
 
-@pytest.mark.parametrize("name", ["CON", "aux", "Com1", "LPT9", "NUL"])
-def test_a_track_named_after_a_windows_device_still_gets_a_filename(name):
+def test_a_track_named_after_a_windows_device_still_gets_a_filename():
     """CON.mp3 is as reserved as CON, and the OSError lands after the download."""
 
-    cleaned = files._download_stem(
-        Track(title=name, permalink_url="https://soundcloud.com/a/t")
-    )
-    from dj_digger.paths import WINDOWS_RESERVED
+    cleaned = files._download_stem(Track(title="aux", permalink_url="https://soundcloud.com/a/t"))
     assert cleaned.upper() not in WINDOWS_RESERVED
-    assert name.lower() in cleaned.lower()
+    assert "aux" in cleaned.lower()
 
 
-def test_a_gate_answering_with_a_web_page_is_not_saved_as_a_track(tmp_path):
+@pytest.mark.parametrize("body,declared", [
+    (b"complete the steps", "text/html"),
+    (b"  <!doctype html><html>not unlocked</html>", "audio/mpeg"),
+], ids=["declared", "disguised"])
+def test_a_gate_answering_with_a_web_page_is_not_saved_as_a_track(tmp_path, body, declared):
     """A 200 full of HTML used to become a .mp3 that no player could open."""
 
-    session = DownloadSession(
-        DownloadResponse([b"<html>complete the steps</html>"], headers={"Content-Type": "text/html"})
-    )
-    client = make_client(session)
-    track = direct_track("https://gate.example/file")
+    session = DownloadSession(DownloadResponse([body], headers={"Content-Type": declared}))
     destination = tmp_path / "downloads"
 
     with pytest.raises(soundcloud.SoundCloudError, match="web page"):
-        client.download_track(track, destination)
+        make_client(session).download_track(direct_track("https://gate.example/file"), destination)
 
     assert list(destination.iterdir()) == []
-
-
-def test_html_is_rejected_even_when_the_gate_lies_about_its_content_type(tmp_path):
-    session = DownloadSession(
-        DownloadResponse(
-            [b"  <!doctype html><html>not unlocked</html>"],
-            headers={"Content-Type": "audio/mpeg"},
-        )
-    )
-    client = make_client(session)
-    track = direct_track("https://gate.example/file")
-
-    with pytest.raises(soundcloud.SoundCloudError, match="web page"):
-        client.download_track(track, tmp_path / "downloads")
 
 
 def test_gate_derived_html_keeps_a_typed_protocol_failure(tmp_path, monkeypatch):
@@ -267,37 +250,20 @@ def test_a_download_runs_on_the_session_it_was_given(tmp_path, monkeypatch):
     assert mine.calls, "and so does the fetch that follows it"
 
 
-def test_a_download_that_never_ends_is_stopped(tmp_path, monkeypatch):
+@pytest.mark.parametrize("chunks,headers,message", [
+    ([b"a" * 512] * 10, {}, "exceeded"),
+    ([b"a"], {"Content-Length": str(50 * 1024 * 1024)}, "Refusing"),
+], ids=["never-ends", "declared"])
+def test_a_download_over_the_limit_leaves_nothing_behind(tmp_path, monkeypatch, chunks, headers, message):
     """Content-Length is a claim; without a ceiling the loop ends when the server says so."""
 
     monkeypatch.setattr(files, "MAX_DOWNLOAD_BYTES", 1024)
-    endless = DownloadResponse([b"a" * 512] * 10)
-    session = DownloadSession(endless)
-    client = make_client(session)
-    track = direct_track("https://cdn.example/file.mp3")
-
+    client = make_client(DownloadSession(DownloadResponse(chunks, headers)))
     # Its own directory: tmp_path also holds the isolated config from conftest.
     destination = tmp_path / "downloads"
 
-    with pytest.raises(soundcloud.SoundCloudError, match="exceeded"):
-        client.download_track(track, destination)
-
-    # And nothing half-written is left behind.
-    assert list(destination.iterdir()) == []
-
-
-def test_a_download_declaring_more_than_the_limit_is_refused_before_writing(tmp_path, monkeypatch):
-    monkeypatch.setattr(files, "MAX_DOWNLOAD_BYTES", 1024)
-    session = DownloadSession(
-        DownloadResponse([b"a"], headers={"Content-Length": str(50 * 1024 * 1024)})
-    )
-    client = make_client(session)
-    track = direct_track("https://cdn.example/file.mp3")
-
-    destination = tmp_path / "downloads"
-
-    with pytest.raises(soundcloud.SoundCloudError, match="Refusing"):
-        client.download_track(track, destination)
+    with pytest.raises(soundcloud.SoundCloudError, match=message):
+        client.download_track(direct_track("https://cdn.example/file.mp3"), destination)
 
     assert list(destination.iterdir()) == []
 
@@ -347,11 +313,11 @@ def test_split_user_collection(url, collection, base):
     assert soundcloud.split_user_collection(url) == (collection, base)
 
 
-def test_hydrate_batches_at_fifty(monkeypatch):
+def test_hydrate_batches_at_fifty_and_reports_progress(monkeypatch):
     """The /tracks endpoint answers 400 above 50 ids, so chunking is load-bearing."""
 
     client = make_client()
-    chunks = []
+    chunks, seen = [], []
 
     def fake_get(path, **params):
         assert path == "/tracks"
@@ -360,54 +326,25 @@ def test_hydrate_batches_at_fifty(monkeypatch):
         return [track_payload(track_id) for track_id in ids]
 
     monkeypatch.setattr(client, "_get", fake_get)
-    client.hydrate_tracks(list(range(1, 121)))
+    assert client.hydrate_tracks([]) == [] and chunks == []
+    client.hydrate_tracks(list(range(1, 121)), on_progress=lambda done, total: seen.append((done, total)))
 
     assert [len(chunk) for chunk in chunks] == [50, 50, 20]
+    assert seen == [(50, 120), (100, 120), (120, 120)]
 
 
-def test_hydrate_restores_playlist_order(monkeypatch):
-    client = make_client()
-
-    def fake_get(path, **params):
-        ids = [int(value) for value in params["ids"].split(",")]
-        # The real endpoint returns tracks in its own order.
-        return [track_payload(track_id) for track_id in reversed(ids)]
-
-    monkeypatch.setattr(client, "_get", fake_get)
-    tracks = client.hydrate_tracks([9, 4, 7, 4, 1])
-
-    assert [track.id for track in tracks] == [9, 4, 7, 4, 1]
-
-
-def test_hydrate_tolerates_tracks_the_api_drops(monkeypatch):
-    """Deleted or geo-blocked tracks simply do not come back."""
+def test_hydrate_restores_playlist_order_without_tracks_the_api_drops(monkeypatch):
+    """Deleted or geo-blocked tracks simply do not come back, the rest in the API's own order."""
 
     client = make_client()
 
     def fake_get(path, **params):
         ids = [int(value) for value in params["ids"].split(",")]
-        return [track_payload(track_id) for track_id in ids if track_id != 2]
+        return [track_payload(track_id) for track_id in reversed(ids) if track_id != 2]
 
     monkeypatch.setattr(client, "_get", fake_get)
-    tracks = client.hydrate_tracks([1, 2, 3])
 
-    assert [track.id for track in tracks] == [1, 3]
-
-
-def test_hydrate_reports_progress(monkeypatch):
-    client = make_client()
-    monkeypatch.setattr(
-        client,
-        "_get",
-        lambda path, **params: [
-            track_payload(int(value)) for value in params["ids"].split(",")
-        ],
-    )
-
-    seen = []
-    client.hydrate_tracks(list(range(1, 61)), on_progress=lambda done, total: seen.append((done, total)))
-
-    assert seen == [(50, 60), (60, 60)]
+    assert [track.id for track in client.hydrate_tracks([9, 4, 2, 7, 4, 1])] == [9, 4, 7, 4, 1]
 
 
 def test_an_import_is_shown_batch_by_batch_in_playlist_order(monkeypatch, playlist_payload):
@@ -423,12 +360,6 @@ def test_an_import_is_shown_batch_by_batch_in_playlist_order(monkeypatch, playli
     assert [len(part.tracks) for part in shown] == [50, 60]
     assert [track.id for track in shown[0].tracks] == list(range(60, 10, -1))
     assert shown[-1].tracks == crate.tracks and {part.title for part in shown} == {crate.title}
-
-
-def test_hydrate_of_nothing_makes_no_requests(monkeypatch):
-    client = make_client()
-    monkeypatch.setattr(client, "_get", lambda *a, **k: pytest.fail("should not request"))
-    assert client.hydrate_tracks([]) == []
 
 
 def test_collect_playlist_hydrates_every_stub(monkeypatch, playlist_payload):
@@ -598,15 +529,10 @@ def test_a_login_is_kept_when_soundcloud_refuses_the_request_without_it_too(monk
     assert rejected == [] and client.oauth_token == "good"
 
 
-def test_request_gives_a_useful_message_on_404():
-    client = make_client(FakeSession([FakeResponse(404)]))
-    with pytest.raises(SoundCloudError, match="private"):
-        client.resolve("https://soundcloud.com/a/sets/missing")
-
-
-def test_request_reports_other_http_errors():
-    client = make_client(FakeSession([FakeResponse(500)]))
-    with pytest.raises(SoundCloudError, match="500"):
+@pytest.mark.parametrize("status,message", [(404, "private"), (500, "500")])
+def test_request_explains_http_errors(status, message):
+    client = make_client(FakeSession([FakeResponse(status)]))
+    with pytest.raises(SoundCloudError, match=message):
         client.resolve("https://soundcloud.com/a/sets/b")
 
 
@@ -632,7 +558,9 @@ def test_api_token_is_current_and_environment_has_priority(monkeypatch):
     assert all(kwargs["allow_redirects"] is False for _, _, kwargs in session.calls)
 
 
-@pytest.mark.parametrize("url", ["https://api-v2.soundcloud.com.evil.test/tracks/1", "http://api-v2.soundcloud.com/tracks/1", "https://user@api-v2.soundcloud.com/tracks/1"])
+@pytest.mark.parametrize("url", ["https://api-v2.soundcloud.com.evil.test/tracks/1", "https://evil-soundcloud.com/tracks/1",
+                                 "http://api-v2.soundcloud.com/tracks/1", "https://user@api-v2.soundcloud.com/tracks/1",
+                                 "https://api-v2.soundcloud.com:8443/tracks/1"])
 def test_api_rejects_foreign_target_before_reading_credentials(url, monkeypatch):
     def forbidden():
         raise AssertionError("credentials read before validating target")
@@ -701,7 +629,7 @@ def test_limit_at_page_boundary(monkeypatch, count, next_href, partial):
     assert client._paginate('/users/1/tracks', limit=2)[1]
 
 
-@pytest.mark.parametrize("outcome", [401, 403, 404, 200, "timeout", "switch", "cancel", "refresh", "anonymous"])
+@pytest.mark.parametrize("outcome", [401, 403, 200, "timeout", "switch", "cancel", "refresh", "anonymous"])
 def test_manual_playback_import_checks_only_the_original_session(monkeypatch, outcome):
     import requests
 

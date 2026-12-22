@@ -95,26 +95,84 @@ class _NamedConfig(StubConfig):
         self.user_name = name
 
 
-# ------------------------------------------------------------------ Droploud over HTTP
+_GR_EMAIL = {"id": "email", "name": "Email", "allowSkip": False, "data": {"collectName": True, "slug": "9w9HQB"}}
+_GR_IG = {"id": "instagram", "name": "Instagram Follow", "allowSkip": False,
+          "data": {"igFollowAccounts": "[{\"url\":\"https://instagram.com/_blotterr\",\"username\":\"_blotterr\"}]"}}
+_GR_SC_SKIPPABLE = {"id": "soundcloud", "name": "SoundCloud Actions", "allowSkip": True,
+                    "data": {"enableScComment": False, "actions": ["like"]}}
 
 
-def test_a_droploud_gate_with_soundcloud_steps_goes_to_the_browser_before_anything_is_posted():
-    session = _session({_DL_GATE: _reply(text=_droploud_page())})
+def _gaterush_session(page, download=None):
+    download = download or _reply(status=302, headers={"Location": _GR_FILE})
+    return _session(
+        {"/download/9w9HQB": download, _GR_GATE: _reply(text=page)},
+        {"/save-email/9w9HQB": _reply(body={"success": True}), "/gate-step/9w9HQB": _reply(body={"success": True})},
+    )
 
+
+# ------------------------------------------------------------------ both over HTTP
+
+_DL_EMAIL = [{"id": "email", "type": "email"}]
+
+
+def _droploud_session(steps=None, download=None):
+    return _session(
+        {_DL_GATE: _reply(text=_droploud_page(steps))},
+        {"/step": _reply(body={"ok": True}),
+         "/download": download or _reply(body={"download_url": _DL_FILE, "type": "r2"})},
+    )
+
+
+@pytest.mark.parametrize("gate, session", [
+    (_DL_GATE, _droploud_session()), (_GR_GATE, _gaterush_session(_gaterush_page())),
+], ids=["droploud", "gaterush"])
+def test_a_soundcloud_step_goes_to_the_browser_before_anything_is_posted(gate, session):
     with pytest.raises(gate_models.GateAuthenticationRequired, match="SoundCloud"):
-        resolve_gate_download_url(_DL_GATE, session, config=_DJ)
+        resolve_gate_download_url(gate, session, config=_DJ)
 
     session.post.assert_not_called()
 
 
+@pytest.mark.parametrize("gate, session", [
+    (_DL_GATE, _droploud_session(_DL_EMAIL)), (_GR_GATE, _gaterush_session(_gaterush_page([_GR_EMAIL]))),
+], ids=["droploud", "gaterush"])
+def test_an_email_step_waits_for_a_real_address(gate, session):
+    with pytest.raises(gate_models.GateProfileRequired):
+        resolve_gate_download_url(gate, session, config=_NamedConfig("dj-digger@example.invalid", "DJ Seven"))
+
+    session.post.assert_not_called()
+
+
+@pytest.mark.parametrize("gate, session, error", [
+    pytest.param(_DL_GATE, _droploud_session(_DL_EMAIL, _reply(status=403, body={"error": "step not completed"})),
+                 gate_models.GateRejected, id="droploud refused"),
+    pytest.param(_DL_GATE, _droploud_session(_DL_EMAIL, _reply(body={"download_url": "http://127.0.0.1/file.wav"})),
+                 gate_models.GateProtocolChanged, id="droploud private address"),
+    pytest.param(_DL_GATE, _droploud_session(_DL_EMAIL, _reply(body={"type": "r2"})),
+                 gate_models.GateProtocolChanged, id="droploud no address"),
+    pytest.param(_GR_GATE, _gaterush_session(_gaterush_page([_GR_IG]), _reply(status=403)),
+                 gate_models.GateRejected, id="gaterush refused"),
+    pytest.param(_GR_GATE, _gaterush_session(
+        _gaterush_page([_GR_IG]), _reply(status=302, headers={"Location": "http://10.0.0.1/file.wav"})),
+                 gate_models.GateProtocolChanged, id="gaterush private address"),
+])
+def test_a_download_that_is_refused_or_unsafe_is_never_a_file(gate, session, error):
+    with pytest.raises(error):
+        resolve_gate_download_url(gate, session, config=_DJ)
+    assert session.post.called, "the steps were done; the download itself was refused"
+
+
+@pytest.mark.parametrize("gate", [_DL_GATE, _GR_GATE], ids=["droploud", "gaterush"])
+def test_a_page_that_is_gone_says_so(gate):
+    with pytest.raises(gate_models.GateGone):
+        resolve_gate_download_url(gate, _session({gate: _reply(status=404)}), config=_DJ)
+
+
+# ------------------------------------------------------------------ Droploud over HTTP
+
+
 def test_a_droploud_gate_with_only_an_email_step_sends_it_with_consent_then_takes_the_file():
-    session = _session(
-        {_DL_GATE: _reply(text=_droploud_page([{"id": "email", "type": "email", "label": "Enter your email"}]))},
-        {
-            f"/gate/{_DL_ID}/step": _reply(body={"ok": True}),
-            f"/gate/{_DL_ID}/download": _reply(body={"download_url": _DL_FILE, "type": "r2"}),
-        },
-    )
+    session = _droploud_session(_DL_EMAIL)
 
     assert resolve_gate_download_url(_DL_GATE, session, config=_DJ) == _DL_FILE
 
@@ -126,37 +184,6 @@ def test_a_droploud_gate_with_only_an_email_step_sends_it_with_consent_then_take
     assert re.fullmatch(r"[0-9a-f-]{36}", step["session_id"])
 
 
-def test_a_droploud_email_step_waits_for_a_real_address():
-    session = _session({_DL_GATE: _reply(text=_droploud_page([{"id": "email", "type": "email"}]))})
-
-    with pytest.raises(gate_models.GateProfileRequired):
-        resolve_droploud_download_url(_DL_GATE, session, config=StubConfig("dj-digger@example.invalid"))
-
-    session.post.assert_not_called()
-
-
-@pytest.mark.parametrize("download, error", [
-    (_reply(status=403, body={"error": "SoundCloud follow step not completed"}), gate_models.GateRejected),
-    (_reply(body={"download_url": "http://127.0.0.1/file.wav", "type": "r2"}), gate_models.GateProtocolChanged),
-    (_reply(body={"type": "r2"}), gate_models.GateProtocolChanged),
-])
-def test_a_droploud_download_that_is_refused_or_unsafe_is_never_a_file(download, error):
-    session = _session(
-        {_DL_GATE: _reply(text=_droploud_page([{"id": "email", "type": "email"}]))},
-        {"/step": _reply(body={"ok": True}), "/download": download},
-    )
-
-    with pytest.raises(error):
-        resolve_droploud_download_url(_DL_GATE, session, config=_DJ)
-
-
-def test_a_droploud_page_that_is_gone_says_so():
-    session = _session({_DL_GATE: _reply(status=404)})
-
-    with pytest.raises(gate_models.GateGone):
-        resolve_droploud_download_url(_DL_GATE, session, config=_DJ)
-
-
 def test_a_droploud_page_without_gate_data_is_a_protocol_change_not_a_silent_none():
     session = _session({_DL_GATE: _reply(text="<html><body>maintenance</body></html>")})
 
@@ -165,29 +192,6 @@ def test_a_droploud_page_without_gate_data_is_a_protocol_change_not_a_silent_non
 
 
 # ------------------------------------------------------------------ GateRush over HTTP
-
-_GR_EMAIL = {"id": "email", "name": "Email", "allowSkip": False, "data": {"collectName": True, "slug": "9w9HQB"}}
-_GR_IG = {"id": "instagram", "name": "Instagram Follow", "allowSkip": False,
-          "data": {"igFollowAccounts": "[{\"url\":\"https://instagram.com/_blotterr\",\"username\":\"_blotterr\"}]"}}
-_GR_SC_SKIPPABLE = {"id": "soundcloud", "name": "SoundCloud Actions", "allowSkip": True,
-                    "data": {"enableScComment": False, "actions": ["like"]}}
-
-
-def _gaterush_session(page):
-    return _session(
-        {"/download/9w9HQB": _reply(status=302, headers={"Location": _GR_FILE}), _GR_GATE: _reply(text=page)},
-        {"/save-email/9w9HQB": _reply(body={"success": True}), "/gate-step/9w9HQB": _reply(body={"success": True})},
-    )
-
-
-def test_a_gaterush_soundcloud_step_goes_to_the_browser_before_anything_is_posted():
-    session = _gaterush_session(_gaterush_page())
-
-    with pytest.raises(gate_models.GateAuthenticationRequired, match="SoundCloud"):
-        resolve_gate_download_url(_GR_GATE, session, config=_DJ)
-
-    session.post.assert_not_called()
-
 
 def test_a_gaterush_gate_posts_only_its_required_steps_and_never_a_comment():
     skippable_email = {**_GR_EMAIL, "allowSkip": True}
@@ -220,17 +224,6 @@ def test_a_gaterush_gate_that_wants_a_name_the_profile_lacks_is_left_to_a_person
     session.post.assert_not_called()
 
 
-def test_a_gaterush_email_step_waits_for_a_real_address():
-    session = _gaterush_session(_gaterush_page([_GR_EMAIL]))
-
-    with pytest.raises(gate_models.GateProfileRequired):
-        resolve_gaterush_download_url(
-            _GR_GATE, session, config=_NamedConfig("dj-digger@example.invalid", "DJ Seven"),
-        )
-
-    session.post.assert_not_called()
-
-
 def test_a_gaterush_follow_step_is_not_claimed_once_social_actions_are_refused():
     session = _gaterush_session(_gaterush_page([_GR_IG]))
 
@@ -238,25 +231,6 @@ def test_a_gaterush_follow_step_is_not_claimed_once_social_actions_are_refused()
         resolve_gaterush_download_url(_GR_GATE, session, config=StubConfig("dj@example.com", gate_social_actions=False))
 
     session.post.assert_not_called()
-
-
-@pytest.mark.parametrize("download, error", [
-    (_reply(status=403), gate_models.GateRejected),
-    (_reply(status=302, headers={"Location": "http://10.0.0.1/file.wav"}), gate_models.GateProtocolChanged),
-])
-def test_a_gaterush_download_that_is_refused_or_unsafe_is_never_a_file(download, error):
-    session = _gaterush_session(_gaterush_page([_GR_IG]))
-    session.get.side_effect = lambda url, **_kw: download if "/download/" in url else _reply(text=_gaterush_page([_GR_IG]))
-
-    with pytest.raises(error):
-        resolve_gaterush_download_url(_GR_GATE, session, config=_DJ)
-
-
-def test_a_gaterush_page_that_is_gone_says_so():
-    session = _session({_GR_GATE: _reply(status=404)})
-
-    with pytest.raises(gate_models.GateGone):
-        resolve_gaterush_download_url(_GR_GATE, session, config=_DJ)
 
 
 # ------------------------------------------------------------------ the browser drivers (hidden work window)
@@ -419,21 +393,6 @@ def _batch(monkeypatch, tmp_path, factory, url, *, profile=_PROFILE, attend=None
     return launches, asked, result
 
 
-def test_a_gaterush_gate_finishes_in_a_hidden_window_not_an_offscreen_frame(tmp_path, monkeypatch):
-    launches, asked, result = _batch(
-        monkeypatch, tmp_path, lambda ctx: _GateRushPage(ctx, collect_name=True, comment=True), _GR_GATE,
-    )
-
-    assert asked == [] and [(hidden, ctx.asked_offscreen, ctx.shows) for hidden, ctx in launches] == [(True, False, 0)]
-    [page] = launches[0][1].made
-    assert page.posted == [
-        ("save-email", "DJ Seven", "dj@example.com"), ("soundcloud", "Massive tune!"), ("gate-step", "instagram"),
-    ]
-    assert all(popup.closed for popup in page.popups), "the Instagram profile and the callback were closed"
-    [(key, path)] = result.completed
-    assert key == "7" and path.read_bytes() == b"RIFF-gr" and result.failures == ()
-
-
 def test_a_gaterush_step_the_gate_lets_you_skip_is_skipped_without_sending_anything(tmp_path, monkeypatch):
     launches, _asked, result = _batch(
         monkeypatch, tmp_path, lambda ctx: _GateRushPage(ctx, skippable={"email", "soundcloud"}), _GR_GATE,
@@ -547,27 +506,23 @@ class _DroploudPage(_SitePage):
             self.index += 1
 
 
-def test_a_droploud_gate_finishes_in_a_hidden_window_not_an_offscreen_frame(tmp_path, monkeypatch):
-    launches, asked, result = _batch(monkeypatch, tmp_path, _DroploudPage, _DL_GATE)
+@pytest.mark.parametrize("gate, factory, posted, body", [
+    (_GR_GATE, lambda ctx: _GateRushPage(ctx, collect_name=True, comment=True),
+     [("save-email", "DJ Seven", "dj@example.com"), ("soundcloud", "Massive tune!"), ("gate-step", "instagram")],
+     b"RIFF-gr"),
+    (_DL_GATE, _DroploudPage, [("email", "dj@example.com"), ("soundcloud",), ("instagram",)], b"RIFF-dl"),
+], ids=["gaterush", "droploud"])
+def test_a_gate_finishes_in_a_hidden_window_not_an_offscreen_frame(tmp_path, monkeypatch, gate, factory, posted, body):
+    launches, asked, result = _batch(monkeypatch, tmp_path, factory, gate)
 
     assert asked == [] and [(hidden, ctx.asked_offscreen, ctx.shows) for hidden, ctx in launches] == [(True, False, 0)]
     [page] = launches[0][1].made
-    assert page.posted == [("email", "dj@example.com"), ("soundcloud",), ("instagram",)]
-    assert all(popup.closed for popup in page.popups), "the connect popup and the profile were closed"
+    assert page.posted == posted
+    # Droploud's Open button is refused without a user gesture; its name link records the visit.
+    assert gate_browser.DROPLOUD_HONOR_BLOCKED not in page.clicked
+    assert page.popups and all(popup.closed for popup in page.popups), "every provider page was closed"
     [(key, path)] = result.completed
-    assert key == "7" and path.read_bytes() == b"RIFF-dl" and result.failures == ()
-
-
-def test_a_droploud_link_step_is_marked_opened_by_its_name_link_not_a_refused_popup(tmp_path, monkeypatch):
-    """The owner's Droploud rows ended "the gate's link did not open": the Open button's window.open is
-    refused without a user gesture, so the row read "Didn't open". Its name link records the visit."""
-    launches, asked, result = _batch(monkeypatch, tmp_path, lambda ctx: _DroploudPage(ctx, steps=("instagram",)),
-                                     _DL_GATE)
-
-    [page] = launches[0][1].made
-    assert asked == [] and page.posted == [("instagram",)] and page.popups == []
-    assert gate_browser.DROPLOUD_HONOR_OPEN in page.clicked and gate_browser.DROPLOUD_HONOR_BLOCKED not in page.clicked
-    assert [key for key, _path in result.completed] == ["7"] and result.failures == ()
+    assert key == "7" and path.read_bytes() == body and result.failures == ()
 
 
 def test_a_droploud_gate_without_an_email_step_is_opened_by_its_own_button(tmp_path, monkeypatch):

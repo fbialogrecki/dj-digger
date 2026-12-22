@@ -1,4 +1,3 @@
-
 import pytest
 
 from dj_digger.db import Database

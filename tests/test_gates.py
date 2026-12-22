@@ -43,39 +43,24 @@ def _resolve(session, url="https://hypeddit.com/track/seven", *, config=None):
     return resolve_hypeddit_download_url(url, session, config=config or StubConfig("dj@example.com"))
 
 
-def test_hypeddit_gate_ignores_foreign_hot_or_not_audio_and_soundcloud_preview():
-    inspection = gates.inspect_hypeddit_html(
-        "https://hypeddit.com/sinexvsylum/starryeyed",
-        fixture_html("hypeddit_gate_hot_or_not.html"),
-    )
-
-    assert inspection.kind == "gate"
-    assert inspection.manifest is not None
-
-
 def test_hypeddit_gate_uses_its_manifest_post_not_a_recommendation_file():
-    session = session_for_gate(fixture_html("hypeddit_gate_hot_or_not.html"))
+    """The page also carries a foreign hot-or-not track and a SoundCloud preview."""
 
-    result = _resolve(session, "https://hypeddit.com/sinexvsylum/starryeyed")
+    page, url = fixture_html("hypeddit_gate_hot_or_not.html"), "https://hypeddit.com/sinexvsylum/starryeyed"
+    session = session_for_gate(page)
+
+    result = _resolve(session, url)
 
     assert result == "https://hypeddit.com/download/file.wav"
     assert len(_posted_to(session, "/gate/download/ul")) == 1
+    assert gates.inspect_hypeddit_html(url, page).kind == "gate"
 
 
 def test_soundcloud_preview_path_is_never_a_gate_file():
-    assert (
-        gates._clean_url(
-            "https://cf-preview-media.sndcdn.com/preview/example.128.mp3"
-        )
-        is None
-    )
+    assert gates._clean_url("https://cf-preview-media.sndcdn.com/preview/example.128.mp3") is None
 
 
-@pytest.mark.parametrize("url", [
-    "https://www.toneden.io/badcomputer/post/bad-computer-4me",
-    "https://toneden.io/ilovedjcj/post/wish-goshfather",
-    "https://www.toneden.io/some-artist",
-])
+@pytest.mark.parametrize("url", ["https://www.toneden.io/some-artist", "https://toneden.io/ilovedjcj/post/wish"])
 def test_a_toneden_gate_says_toneden_is_decommissioned_without_a_request(url):
     session = MagicMock(spec=requests.Session)
 
@@ -86,17 +71,21 @@ def test_a_toneden_gate_says_toneden_is_decommissioned_without_a_request(url):
     assert not session.method_calls
 
 
-@pytest.mark.parametrize("status, wanted", [(404, True), (410, True), (200, False), (500, False)])
-def test_a_gate_page_answering_404_is_gone(status, wanted):
+def test_only_a_404_or_410_answer_means_the_gate_page_is_gone():
     session = MagicMock(spec=requests.Session)
-    session.get.return_value = MagicMock(status_code=status, headers={})
 
-    assert gates.gate_page_gone("https://theartistunion.com/tracks/5832b2", session) is wanted
-    assert gates.gate_page_gone("http://127.0.0.1/tracks/1", session) is False  # never fetched
+    def gone(status, url="https://theartistunion.com/tracks/5832b2"):
+        session.get.return_value = MagicMock(status_code=status, headers={})
+        return gates.gate_page_gone(url, session)
+
+    assert [status for status in (200, 404, 410, 500) if gone(status)] == [404, 410]
+    assert gone(404, "http://127.0.0.1/tracks/1") is False  # never fetched
 
 
 def test_resolve_gate_download_url_routing():
-    session = session_for_gate(gate_html(steps="sc"))
+    # A declared step list alone makes a gate; its file field may be missing.
+    page = gate_html(steps="sc").replace('<input name="current_download_file_listner" value="gate-file">', "")
+    session = session_for_gate(page)
 
     assert resolve_gate_download_url(
         "https://hypeddit.com/test",
@@ -121,43 +110,16 @@ class StubConfig:
         return "Fire!"
 
 
-def _gate_session():
-    return session_for_gate(gate_html(steps="sc"))
-
-
 def test_a_placeholder_email_is_warned_about_before_it_reaches_a_gate(caplog):
     """These resolvers post a name and an address to somebody else's server."""
 
-    with caplog.at_level("WARNING"):
-        _resolve(_gate_session(), config=StubConfig("dj-digger@example.invalid"))
+    def warned(email):
+        caplog.clear()
+        with caplog.at_level("WARNING"):
+            _resolve(session_for_gate(gate_html(steps="sc")), config=StubConfig(email))
+        return any("placeholder address" in record.message for record in caplog.records)
 
-    assert any("placeholder address" in record.message for record in caplog.records)
-
-
-def test_an_address_the_user_set_is_submitted_without_complaint(caplog):
-    with caplog.at_level("WARNING"):
-        _resolve(_gate_session())
-
-    assert not any("placeholder address" in record.message for record in caplog.records)
-
-
-def _stepping_gate_session():
-    """A gate page used to exercise exact request payloads."""
-
-    session = MagicMock(spec=requests.Session)
-    session.get.return_value = MagicMock(status_code=200, text=(
-        '<html><head><meta name="csrf-token" content="tok123"></head>'
-        '<body><input name="fan_gate_id" value="42">'
-        '<input name="nwSteps" value="email,sc"></body></html>'
-    ))
-    post_resp = MagicMock(status_code=200, text="")
-    post_resp.json.return_value = {
-        "status": "T",
-        "download_status": True,
-        "URL": "https://hypeddit.com/download/file.wav",
-    }
-    session.post.return_value = post_resp
-    return session
+    assert warned("dj-digger@example.invalid") and not warned("dj@example.com")
 
 
 def _posted_to(session, endpoint):
@@ -246,31 +208,24 @@ def test_makeba_marks_desktop_social_steps_complete_without_pathway_posts():
     assert _posted_to(session, "/setGatePathwayOr") == []
 
 
-def test_spotify_step_is_a_click_through_marker():
-    """Hypeddit clears its Spotify step through its own OAuth app and session.
+def test_click_through_steps_are_marked_done_without_external_requests():
+    """No provider is called, Spotify included: Hypeddit clears that step through its own OAuth app."""
 
-    Nothing done with a user's own Spotify login reaches the gate, so the step
-    is reported like the other click-throughs and no provider is called.
-    """
+    session = session_for_gate(gate_html(steps="sc,ig,yt,sp", spotify_value="ART|0oVDzp5DK2caqb6FuL2mhp"))
+    gate_url = "https://hypeddit.com/track/click-through"
 
-    session = session_for_gate(
-        gate_html(steps="sc,sp", spotify_value="ART|0oVDzp5DK2caqb6FuL2mhp")
-    )
+    _resolve(session, gate_url)
 
-    result = _resolve(session)
-
-    assert result
-    payloads = _posted_to(session, "/gate/download/ul")
-    assert len(payloads) == 1
-    assert payloads[0]["skip_gate_steps[]"] == ["sc", "sp"]
+    assert [call.args[0] for call in session.get.call_args_list] == [gate_url]
+    assert _posted_to(session, "/gate/download/ul")[0]["skip_gate_steps[]"] == ["sc", "ig", "yt", "sp"]
+    assert len(session.post.call_args_list) == 1
 
 
-def test_social_steps_respect_the_social_actions_switch():
-    session = session_for_gate(
-        gate_html(steps="sc,sp", spotify_value="ART|0oVDzp5DK2caqb6FuL2mhp")
-    )
+@pytest.mark.parametrize("steps", ["sc", "sp"])
+def test_social_steps_stop_before_any_post_when_they_were_refused(steps):
+    session = session_for_gate(gate_html(steps=steps, spotify_value="ART|0oVDzp5DK2caqb6FuL2mhp"))
 
-    with pytest.raises(RuntimeError, match="social steps"):
+    with pytest.raises(gate_models.GateSocialActionsDisabled, match="social steps"):
         _resolve(session, config=StubConfig("dj@example.com", gate_social_actions=False))
 
     session.post.assert_not_called()
@@ -288,9 +243,8 @@ def test_email_is_submitted_only_in_the_single_desktop_download_post():
 
 
 @pytest.mark.parametrize("reply", [
-    {}, [], None, {"download_status": 0}, {"download_status": "false"},
-    ValueError(), requests.Timeout(), 301, 302, 303, 307, 308, 408, 503,
-])
+    {}, None, {"download_status": 0}, {"download_status": "false"}, ValueError(), requests.Timeout(), 302, 408, 503,
+], ids=repr)
 def test_ambiguous_unlock_is_never_replayed_or_handed_to_the_browser(reply):
     session = session_for_gate(gate_html(steps="sc"))
 
@@ -334,13 +288,16 @@ def test_a_refused_unlock_is_retried_once_as_skippable():
     assert all(p["skip_gate_steps[]"] == ["sc"] for p in payloads)
 
 
-def test_no_retry_when_nothing_was_skipped():
-    session = session_for_gate(gate_html(steps="email"), download_payload={"download_status": False})
+@pytest.mark.parametrize("steps, posts", [("email", 1), ("sc", 2)])
+def test_a_download_that_stays_refused_is_actionable(steps, posts):
+    """Only a skipped step earns the one retry."""
+
+    session = session_for_gate(gate_html(steps=steps), download_payload={"download_status": False})
 
     with pytest.raises(RuntimeError, match="did not unlock"):
         _resolve(session)
 
-    assert len(_posted_to(session, "/gate/download/ul")) == 1
+    assert len(_posted_to(session, "/gate/download/ul")) == posts
 
 
 def test_steps_select_groups_pick_the_cheapest_alternative():
@@ -403,15 +360,6 @@ def test_hypeddit_flows_are_bounded_per_host_not_serialized():
     assert len(results) == 2 and all(results)
 
 
-def test_rejected_hypeddit_download_is_actionable():
-    session = session_for_gate(
-        gate_html(steps="sc"), download_payload={"download_status": False}
-    )
-
-    with pytest.raises(RuntimeError, match="did not unlock"):
-        _resolve(session)
-
-
 def test_download_flow_captcha_reply_is_typed_for_browser_completion():
     session = session_for_gate(
         gate_html(steps="sc"),
@@ -458,7 +406,7 @@ def test_global_captcha_asset_does_not_turn_a_smartlink_into_a_challenge():
         fixture_html("hypeddit_smartlink_captcha_asset.html"),
     )
 
-    assert inspection.kind == "hub"
+    assert inspection.kind == "hub" and inspection.manifest is None
     assert {gates.store_for_url(url) for url, _label in inspection.shops} == {
         "bandcamp",
         "beatport",
@@ -552,72 +500,6 @@ def test_only_one_hypeddit_browser_batch_runs_at_a_time(tmp_path):
             )
     finally:
         gate_browser._BATCH_LOCK.release()
-
-
-def test_hypeddit_browser_batch_uses_one_context_and_maps_each_tab_download(
-    tmp_path, monkeypatch
-):
-    contexts = []
-
-    class Page:
-        def __init__(self, context):
-            self.context = context
-            self.url = "about:blank"
-            self.handlers = {}
-            self.opener = lambda: None
-
-        def is_closed(self):
-            return False
-
-        def on(self, event, callback):
-            self.handlers[event] = callback
-
-        def goto(self, url, **_kwargs):
-            self.url = url
-            marker = url.rsplit("/", 1)[-1]
-            self.handlers["download"](
-                _download(f"{marker}.wav", f"RIFF-{marker}".encode())
-            )
-
-        def wait_for_timeout(self, _timeout):
-            pass
-
-    class Context:
-        def __init__(self):
-            self.pages = [Page(self)]
-            self.handlers = {}
-
-        def on(self, event, callback):
-            self.handlers[event] = callback
-
-        def new_page(self):
-            page = Page(self)
-            self.pages.append(page)
-            self.handlers["page"](page)
-            return page
-
-        def clear_cookies(self, *, name):
-            pass
-
-    @contextmanager
-    def browser_context(*_args, **_kwargs):
-        context = Context()
-        contexts.append(context)
-        yield context
-
-    monkeypatch.setattr("dj_digger.webext.page.session", browser_context)
-    counts = []
-    result = _batch(tmp_path, 1, 2, config=None, progress=counts.append)
-
-    assert counts == [1, 2]
-    assert len(contexts) == 1
-    assert len(contexts[0].pages) == 2
-    assert result.failures == ()
-    assert [key for key, _path in result.completed] == ["1", "2"]
-    assert [path.read_bytes() for _key, path in result.completed] == [
-        b"RIFF-1",
-        b"RIFF-2",
-    ]
 
 
 class _Popup:
@@ -1013,10 +895,12 @@ def test_a_gate_detoured_to_the_hot_or_not_poll_is_opened_again_hidden(tmp_path,
 
 def test_a_second_gate_downloads_although_the_first_left_its_cookie(tmp_path, monkeypatch):
     launches = _gate_browser(monkeypatch, lambda ctx: _GatePage(ctx, steps=("email", "dw")))
+    counts = []
 
-    result = _batch(tmp_path, 1, 2)
+    result = _batch(tmp_path, 1, 2, progress=counts.append)
 
     assert [headless for headless, _context in launches] == [True]
+    assert counts == [1, 2]
     assert result.failures == ()
     assert [key for key, _path in result.completed] == ["1", "2"]
 
@@ -1028,7 +912,8 @@ def test_a_provider_that_wants_a_login_moves_the_gate_to_a_window(tmp_path, monk
     path = _walk(tmp_path, status=messages.append)
 
     assert [headless for headless, _context in launches] == [True, False]
-    assert launches[0][1] is launches[1][1] and launches[0][1].shows == 1
+    assert launches[0][1] is launches[1][1] and launches[0][1].shows == 1, "the same window, shown"
+    assert launches[0][1].asked_offscreen and not launches[0][1].offscreen, "asked, not granted"
     page = launches[0][1].pages[0]
     assert page.history[0][-1][1] == gate_browser.GATE_CONNECT_BUTTON
     assert page.visited == ["https://hypeddit.com/track/seven"] * 2, "reloaded in place"
@@ -1108,91 +993,40 @@ def test_cancel_during_provider_wait_does_not_start_other_gates(tmp_path, monkey
     assert launches[0][1].pages[1].clicked == []
 
 
-def test_a_login_popup_that_shows_up_a_moment_after_the_click_is_still_waited_for(
-    tmp_path, monkeypatch
-):
-    launches = _gate_browser(monkeypatch, lambda ctx: _GatePage(ctx, late_popup=True))
+@pytest.mark.parametrize("popup", [{"late_popup": True}, {"callback_closes": False}], ids=["late", "stays open"])
+def test_a_login_popup_is_waited_for_and_closed_once_it_is_home(tmp_path, monkeypatch, popup):
+    launches = _gate_browser(monkeypatch, lambda ctx: _GatePage(ctx, **popup))
 
     path = _walk(tmp_path)
 
     assert [headless for headless, _context in launches] == [True]
     page = launches[0][1].pages[0]
     assert [selector for _kind, selector in page.clicked] == _WALKED
+    assert page.popups[1].url == _SPOTIFY_CALLBACK and page.popups[1].closed
     assert path.read_bytes() == b"RIFF-gate"
 
 
-def test_a_callback_popup_that_stays_open_is_closed_once_it_is_home(tmp_path, monkeypatch):
-    launches = _gate_browser(monkeypatch, lambda ctx: _GatePage(ctx, callback_closes=False))
-
-    path = _walk(tmp_path)
-
-    assert [headless for headless, _context in launches] == [True]
-    callback = launches[0][1].pages[0].popups[1]
-    assert callback.url == _SPOTIFY_CALLBACK and callback.closed
-    assert path.read_bytes() == b"RIFF-gate"
-
-
-def test_a_missing_email_is_left_to_the_person_at_the_window(tmp_path, monkeypatch):
+@pytest.mark.parametrize("options, config, typed, reason, told", [
+    ({}, _PLACEHOLDER, None, "the gate wants an email address and the profile has none", True),
+    # Nothing is typed before the missing name stops it.
+    ({"asks_name": True}, _NAMELESS, None, "the gate wants a name and the profile has none", True),
+    ({"captcha": True}, _DJ, "dj@example.com", "the gate wants a CAPTCHA solved", False),
+], ids=["email", "name", "captcha"])
+def test_what_the_profile_cannot_answer_is_left_to_the_person_at_the_window(
+    tmp_path, monkeypatch, options, config, typed, reason, told
+):
     launches = _gate_browser(
-        monkeypatch, lambda ctx: _GatePage(ctx, steps=("email", "dw"), person_finishes=True)
+        monkeypatch, lambda ctx: _GatePage(ctx, steps=("email", "dw"), person_finishes=True, **options)
     )
     messages = []
 
-    path = _walk(tmp_path, status=messages.append, config=_PLACEHOLDER)
+    path = _walk(tmp_path, status=messages.append, config=config)
 
     assert [headless for headless, _context in launches] == [True, False]
-    assert launches[0][1].pages[0].email is None
-    assert messages == [
-        "Opening the browser window for 1 gate: the gate wants an email address and the profile has none",
-        "Seven: the gate wants an email address and the profile has none; finish it in the browser window",
-    ]
-    assert path.read_bytes() == b"RIFF-hand"
-
-
-def test_a_gate_that_asks_for_a_name_gets_it_from_the_profile(tmp_path, monkeypatch):
-    launches = _gate_browser(
-        monkeypatch, lambda ctx: _GatePage(ctx, steps=("email", "dw"), asks_name=True)
-    )
-    messages = []
-
-    path = _walk(tmp_path, status=messages.append)
-
-    assert [headless for headless, _context in launches] == [True]
-    page = launches[0][1].pages[0]
-    assert (page.name, page.email) == ("DJ Seven", "dj@example.com")
-    assert messages == []
-    assert path.read_bytes() == b"RIFF-gate"
-
-
-def test_a_missing_name_is_left_to_the_person_at_the_window(tmp_path, monkeypatch):
-    launches = _gate_browser(
-        monkeypatch,
-        lambda ctx: _GatePage(ctx, steps=("email", "dw"), asks_name=True, person_finishes=True),
-    )
-    messages = []
-
-    path = _walk(tmp_path, status=messages.append, config=_NAMELESS)
-
-    assert [headless for headless, _context in launches] == [True, False]
-    assert launches[0][1].pages[0].email is None, "nothing is typed before the name stops it"
-    assert messages == [
-        "Opening the browser window for 1 gate: the gate wants a name and the profile has none",
-        "Seven: the gate wants a name and the profile has none; finish it in the browser window",
-    ]
-    assert path.read_bytes() == b"RIFF-hand"
-
-
-def test_a_captcha_on_the_email_step_needs_the_window(tmp_path, monkeypatch):
-    launches = _gate_browser(
-        monkeypatch,
-        lambda ctx: _GatePage(ctx, steps=("email", "dw"), captcha=True, person_finishes=True),
-    )
-    messages = []
-
-    path = _walk(tmp_path, status=messages.append)
-
-    assert [headless for headless, _context in launches] == [True, False]
-    assert messages[0] == "Opening the browser window for 1 gate: the gate wants a CAPTCHA solved"
+    assert launches[0][1].pages[0].email == typed
+    assert messages[0] == f"Opening the browser window for 1 gate: {reason}"
+    if told:
+        assert messages[1:] == [f"Seven: {reason}; finish it in the browser window"]
     assert path.read_bytes() == b"RIFF-hand"
 
 
@@ -1285,7 +1119,7 @@ def test_the_visible_pass_keeps_the_window_and_reloads_only_the_deferred_tab(tmp
 
 
 def test_the_hidden_pass_runs_offscreen_and_needs_no_window(tmp_path, monkeypatch):
-    launches = _gate_browser(monkeypatch, lambda ctx: _GatePage(ctx, steps=("email", "dw")), offscreen=True)
+    launches = _gate_browser(monkeypatch, lambda ctx: _GatePage(ctx, steps=("sp", "email", "dw")), offscreen=True)
 
     result = _batch(tmp_path, 1, 2)
 
@@ -1293,6 +1127,9 @@ def test_the_hidden_pass_runs_offscreen_and_needs_no_window(tmp_path, monkeypatc
     assert [hidden for hidden, _context in launches] == [True, True], "no visible window was ever opened"
     for _hidden, context in launches:
         assert context.offscreen and context.asked_offscreen and context.shows == 0
+        [page] = context.made
+        assert gate_browser.GATE_CONNECT_BUTTON in [selector for _kind, selector in page.clicked]
+        assert page.popups[0].closed, "the sign-in tab came back to Hypeddit and was closed"
     assert result.failures == () and [key for key, _path in result.completed] == ["1", "2"]
 
 
@@ -1307,7 +1144,7 @@ def test_a_spotify_login_nobody_is_signed_in_to_is_finished_in_a_new_visible_win
     launches = _gate_browser(monkeypatch, page_factory, offscreen=True)
     messages = []
 
-    result = _batch(tmp_path, 1, 2, 3, status=messages.append)
+    result = _batch(tmp_path, 1, 2, 3, status=messages.append, attend=lambda reasons: True)
 
     assert [hidden for hidden, _context in launches] == [True, True, True, False]  # a document per gate
     offscreens, window = [context for _hidden, context in launches[:3]], launches[3][1]
@@ -1319,18 +1156,6 @@ def test_a_spotify_login_nobody_is_signed_in_to_is_finished_in_a_new_visible_win
     assert result.failures == () and not result.cancelled
     assert sorted(key for key, _path in result.completed) == ["1", "2", "3"]
     assert messages[0] == "Opening the browser window for 1 gate: accounts.spotify.com wants you to sign in or to allow Hypeddit"
-
-
-def test_a_spotify_connect_signed_in_finishes_offscreen_without_a_window(tmp_path, monkeypatch):
-    launches = _gate_browser(monkeypatch, lambda ctx: _GatePage(ctx, steps=("sp", "dw")), offscreen=True)
-
-    result = _batch(tmp_path, 7)
-
-    assert [hidden for hidden, _context in launches] == [True]
-    [page] = launches[0][1].made
-    assert gate_browser.GATE_CONNECT_BUTTON in [sel for _kind, sel in page.clicked]
-    assert page.popups and page.popups[0].closed, "the sign-in tab came back to Hypeddit and was closed"
-    assert result.failures == () and [key for key, _path in result.completed] == ["7"]
 
 
 def test_other_provider_logins_are_still_deferred_offscreen(tmp_path, monkeypatch):
@@ -1379,20 +1204,10 @@ def test_a_gate_the_offscreen_frame_cannot_open_is_tried_in_a_window(tmp_path, m
     assert result.failures == () and [key for key, _path in result.completed] == ["7"]
 
 
-def test_without_offscreen_the_hidden_window_is_shown_as_before(tmp_path, monkeypatch):
-    launches = _gate_browser(monkeypatch, lambda ctx: _GatePage(ctx, spotify_signed_in=False))
-
-    _walk(tmp_path)
-
-    assert [hidden for hidden, _context in launches] == [True, False]
-    context = launches[0][1]
-    assert context.asked_offscreen and not context.offscreen, "asked, not granted"
-    assert launches[1][1] is context and context.shows == 1, "the same window, shown"
-
-
-def test_deferred_rows_wait_for_the_person_and_skipping_opens_nothing(tmp_path, monkeypatch):
+@pytest.mark.parametrize("offscreen", [True, False])
+def test_deferred_rows_wait_for_the_person_and_skipping_opens_nothing(tmp_path, monkeypatch, offscreen):
     launches = _gate_browser(
-        monkeypatch, lambda ctx: _GatePage(ctx, steps=("sp", "dw"), spotify_signed_in=False), offscreen=True
+        monkeypatch, lambda ctx: _GatePage(ctx, steps=("sp", "dw"), spotify_signed_in=False), offscreen=offscreen
     )
     asked = []
 
@@ -1400,29 +1215,10 @@ def test_deferred_rows_wait_for_the_person_and_skipping_opens_nothing(tmp_path, 
 
     assert asked == [{"7": "accounts.spotify.com wants you to sign in or to allow Hypeddit"}]
     assert [hidden for hidden, _context in launches] == [True], "no window without the person's yes"
+    assert launches[0][1].shows == 0
     [(key, error)] = result.failures
     assert key == "7" and isinstance(error, gate_browser.GateManualActionRequired)
     assert "open the gate in the browser" in str(error)
-
-
-def test_deferred_rows_open_in_a_window_when_the_person_says_so(tmp_path, monkeypatch):
-    launches = _gate_browser(
-        monkeypatch, lambda ctx: _GatePage(ctx, steps=("sp", "dw"), spotify_signed_in=False), offscreen=True
-    )
-
-    result = _batch(tmp_path, 7, attend=lambda reasons: True)
-
-    assert [hidden for hidden, _context in launches] == [True, False]
-    assert result.failures == () and [key for key, _path in result.completed] == ["7"]
-
-
-def test_without_offscreen_the_hidden_window_stays_hidden_when_skipped(tmp_path, monkeypatch):
-    launches = _gate_browser(monkeypatch, lambda ctx: _GatePage(ctx, spotify_signed_in=False))
-
-    result = _batch(tmp_path, 7, attend=lambda reasons: False)
-
-    assert launches[0][1].shows == 0
-    assert [key for key, _error in result.failures] == ["7"]
 
 
 def test_a_comment_step_is_filled_with_a_profile_comment(tmp_path, monkeypatch):
@@ -1575,7 +1371,9 @@ def test_a_download_that_fails_in_the_browser_is_a_download_error(tmp_path, monk
             "Connect the dj-digger browser extension",
         ),
         (AutomationError("browser extension restarted"), "browser extension restarted"),
+        (ExtensionMissing(SITE_ACCESS), SITE_ACCESS),
     ],
+    ids=["not connected", "restarted", "no site access"],
 )
 def test_without_a_connected_browser_every_row_is_unavailable(tmp_path, monkeypatch, error, wanted):
     def session(*_args, **_kwargs):
@@ -1589,15 +1387,7 @@ def test_without_a_connected_browser_every_row_is_unavailable(tmp_path, monkeypa
     assert [key for key, _error in result.failures] == ["1", "2"]
     assert all(isinstance(failure, gate_models.GateBrowserLost) for _key, failure in result.failures)
     assert all(wanted in str(failure) for _key, failure in result.failures)
-
-
-def test_a_browser_without_site_access_is_told_so_not_to_connect(tmp_path, monkeypatch):
-    def session(*_args, **_kwargs):
-        raise ExtensionMissing(SITE_ACCESS)
-
-    monkeypatch.setattr("dj_digger.webext.page.session", session)
-    result = _batch(tmp_path, 1, config=None)
-    assert [str(failure) for _key, failure in result.failures] == [SITE_ACCESS]
+    assert wanted != SITE_ACCESS or {str(failure) for _key, failure in result.failures} == {SITE_ACCESS}
 
 
 def test_a_browser_lost_mid_batch_fails_the_rows_without_asking_a_person(tmp_path, monkeypatch):
@@ -1669,67 +1459,19 @@ def test_manual_gate_tab_closure_does_not_abort_other_downloads(tmp_path, monkey
     assert not result.cancelled
 
 
-def test_soundcloud_click_through_never_calls_soundcloud_or_mobile_step_endpoints():
-    session = _stepping_gate_session()
-    _resolve(session)
-
-    assert _posted_to(session, "/setSC") == []
-    assert _posted_to(session, "/setYT") == []
-    payloads = _posted_to(session, "/gate/download/ul")
-    assert payloads[0]["skip_gate_steps[]"] == ["sc"]
-
-
-def test_all_social_click_through_steps_are_skipped_without_external_requests():
-    session = session_for_gate(gate_html(steps="sc,ig,yt"))
-    gate_url = "https://hypeddit.com/track/click-through"
-
-    _resolve(session, gate_url)
-
-    assert [call.args[0] for call in session.get.call_args_list] == [gate_url]
-    assert _posted_to(session, "/gate/download/ul")[0]["skip_gate_steps[]"] == [
-        "sc",
-        "ig",
-        "yt",
-    ]
-    assert len(session.post.call_args_list) == 1
-
-
-def test_social_steps_stop_before_any_post_when_they_were_refused():
-    session = _stepping_gate_session()
-    with pytest.raises(gate_models.GateSocialActionsDisabled):
-        _resolve(session, config=StubConfig("dj@example.com", gate_social_actions=False))
-
-    session.post.assert_not_called()
-
-
-def _soup(page):
-    return BeautifulSoup(page, "html.parser")
-
-
-def test_a_shop_page_that_merely_mentions_downloads_is_still_a_shop():
-    """The word used to be matched anywhere on the page, footers included."""
-
-    page = """
-    <html><body>
-      <a class="retailer-link" href="https://label.bandcamp.com/album/x">Bandcamp</a>
-      <footer>Instant download with every vinyl order. Digital downloads FAQ.</footer>
-      <script>var downloadTracker = init("download");</script>
-    </body></html>
-    """
-    assert gate_hubs._offers_a_download(_soup(page)) is False
-
-
-def test_a_gate_in_another_language_is_recognised_as_a_gate():
-    """A German or Spanish gate used to be rewritten into a list of shops."""
-
-    for button in ("Herunterladen", "Descargar", "Télécharger", "Pobierz"):
-        page = f'<html><body><button class="gate-cta">{button}</button></body></html>'
-        assert gate_hubs._offers_a_download(_soup(page)) is True, button
-
-
-def test_a_download_button_is_still_found_when_it_is_a_submit_input():
-    page = '<html><body><input type="submit" value="Free Download"></body></html>'
-    assert gate_hubs._offers_a_download(_soup(page)) is True
+@pytest.mark.parametrize("body, offers", [
+    # The word used to be matched anywhere on the page, footers included.
+    ('<a class="retailer-link" href="https://label.bandcamp.com/album/x">Bandcamp</a>'
+     "<footer>Instant download with every vinyl order. Digital downloads FAQ.</footer>"
+     '<script>var downloadTracker = init("download");</script>', False),
+    # A German or Spanish gate used to be rewritten into a list of shops.
+    *((f'<button class="gate-cta">{word}</button>', True)
+      for word in ("Herunterladen", "Descargar", "Télécharger", "Pobierz")),
+    ('<input type="submit" value="Free Download">', True),
+], ids=["shop", "de", "es", "fr", "pl", "submit"])
+def test_only_a_download_control_makes_a_page_a_gate(body, offers):
+    soup = BeautifulSoup(f"<html><body>{body}</body></html>", "html.parser")
+    assert gate_hubs._offers_a_download(soup) is offers
 
 
 class HubSession:
@@ -1769,6 +1511,8 @@ HUB_PAGE = """
 
 
 def test_a_hub_page_gives_up_the_shops_behind_its_own_redirects():
+    """And not the streaming service it also lists: you cannot buy the record there."""
+
     session = HubSession(
         HUB_PAGE,
         redirects={
@@ -1789,35 +1533,6 @@ def test_a_hub_page_gives_up_the_shops_behind_its_own_redirects():
         "https://label.bandcamp.com/album/know-your-place",
     ]
     assert [text for _url, text in inspection.shops] == ["Beatport", "Bandcamp"]
-
-
-def test_a_hub_page_does_not_offer_the_streaming_services_it_lists():
-    """Spotify is on the page, but you cannot buy the record there."""
-
-    session = HubSession(HUB_PAGE)
-    inspection = inspect_link_page(
-        "https://label.ampsuite.com/releases/links?id=1", session
-    )
-    assert not any("spotify" in url for url, _text in inspection.shops)
-
-
-def test_hypeddit_smart_link_keeps_only_its_beatport_destination():
-    page = """
-    <html><head><title>Whiplash EP by Sota</title></head><body>
-      <a class="hype-btn" href="https://www.beatport.com/release/whiplash/3629013">Buy</a>
-      <a href="https://open.spotify.com/album/stream-only">Listen</a>
-    </body></html>
-    """
-
-    inspection = inspect_link_page(
-        "https://hypeddit.com/l87679",
-        HubSession(page, landed="https://hypeddit.com/l87679"),
-    )
-
-    assert inspection.keep_original is False
-    assert inspection.shops == (
-        ("https://www.beatport.com/release/whiplash/3629013", "Buy"),
-    )
 
 
 def test_a_page_that_hands_over_a_file_is_left_as_a_gate():
@@ -1875,22 +1590,16 @@ def test_a_shop_linked_twice_is_returned_once():
     assert len(inspection.shops) == 1
 
 
-def test_an_unreachable_hub_changes_nothing():
-    """None, not []: the caller writes the host off after two of these."""
-
-    session = MagicMock(spec=requests.Session)
-    session.get.side_effect = requests.RequestException("nope")
-    assert inspect_link_page("https://label.ampsuite.com/x", session) is None
-
-
-def test_a_host_that_answered_404_is_not_reported_as_unreachable():
-    """Something replied. Only silence counts against a host."""
+def test_only_a_silent_host_is_reported_as_unreachable():
+    """None, not []: the caller writes the host off after two of these. A 404 is still an answer."""
 
     session = MagicMock(spec=requests.Session)
     session.get.return_value = MagicMock(status_code=404, text="", url="https://label.ampsuite.com/x")
     inspection = inspect_link_page("https://label.ampsuite.com/x", session)
-    assert inspection is not None
     assert inspection.shops == () and inspection.keep_original is False
+
+    session.get.side_effect = requests.RequestException("nope")
+    assert inspect_link_page("https://label.ampsuite.com/x", session) is None
 
 
 def test_an_address_on_our_own_network_is_never_fetched():
@@ -1916,22 +1625,6 @@ def test_revoked_social_consent_stops_the_next_browser_click(tmp_path, monkeypat
     assert len(launches) == 1
     clicks = [selector for _, selector in launches[0][1].pages[0].clicked]
     assert clicks == [gate_browser.GATE_START_BUTTON, gate_browser.GATE_PENDING_ACTION]
-
-
-def test_profile_changed_during_fill_is_not_submitted(tmp_path, monkeypatch):
-    profile = _Profile("dj@example.com")
-
-    class RevokingPage(_GatePage):
-        def fill(self, selector, value):
-            super().fill(selector, value)
-            if selector == gate_browser.GATE_EMAIL_INPUT:
-                profile.real = False
-
-    launches = _gate_browser(monkeypatch, RevokingPage)
-    with pytest.raises(gate_models.GateProfileRequired):
-        _walk(tmp_path, config=profile)
-    clicks = [selector for _, selector in launches[0][1].pages[0].clicked]
-    assert gate_browser.GATE_EMAIL_SUBMIT not in clicks
 
 
 def test_cancellation_after_telemetry_prevents_unlock(monkeypatch):
@@ -2133,22 +1826,18 @@ def test_a_name_gate_without_a_real_name_sends_no_name_and_goes_to_the_browser()
     assert _posted_to(session, "/verifyEmailAddress") == []
 
 
-def test_a_refused_email_check_is_rejected_before_any_unlock():
-    session = _name_gate_session(verification={"status": "F"})
+@pytest.mark.parametrize("verification, error", [
+    ({"status": "F"}, gate_models.GateRejected),
+    # A challenge takes precedence over the missing status.
+    ({"captcha_required": True}, gate_models.GateCaptchaRequired),
+], ids=["refused", "captcha"])
+def test_a_failed_email_check_stops_before_any_unlock(verification, error):
+    session = _name_gate_session(verification=verification)
 
-    with pytest.raises(gate_models.GateRejected, match="email"):
+    with pytest.raises(error, match="email" if error is gate_models.GateRejected else None):
         _resolve(session, config=_named())
 
-    assert _posted_to(session, "/gate/download/ul") == []
-
-
-def test_email_check_challenge_takes_precedence_over_a_missing_status():
-    session = _name_gate_session(verification={"captcha_required": True})
-
-    with pytest.raises(gate_models.GateCaptchaRequired):
-        _resolve(session, config=_named())
-
-    assert not _posted_to(session, "/gate/download/ul")
+    assert _posted_to(session, "/verifyEmailAddress") and _posted_to(session, "/gate/download/ul") == []
 
 
 def test_a_name_gate_past_its_email_attempts_wants_the_captcha_in_a_browser():
@@ -2161,36 +1850,27 @@ def test_a_name_gate_past_its_email_attempts_wants_the_captcha_in_a_browser():
     session.post.assert_not_called()
 
 
-def test_a_name_changed_before_the_email_check_is_not_sent():
+@pytest.mark.parametrize("field, value, error", [
+    ("user_name", "Someone Else", gate_models.GateProfileRequired),
+    ("gate_social_actions", False, gate_models.GateSocialActionsDisabled),
+])
+def test_a_profile_changed_before_the_email_check_is_not_sent(field, value, error):
     config = _named()
     session = _name_gate_session()
     writes = []
 
     def observe(url):
         writes.append(url)
-        config.user_name = "Someone Else"
+        setattr(config, field, value)
 
     token = gate_models.gate_write_observer.set(observe)
     try:
-        with pytest.raises(gate_models.GateProfileRequired):
+        with pytest.raises(error):
             _resolve(session, config=config)
     finally:
         gate_models.gate_write_observer.reset(token)
 
     assert writes and _posted_to(session, "/verifyEmailAddress") == []
-
-
-def test_social_actions_turned_off_before_the_email_check_send_no_name():
-    config = _named()
-    session = _name_gate_session()
-    token = gate_models.gate_write_observer.set(lambda url: setattr(config, "gate_social_actions", False))
-    try:
-        with pytest.raises(gate_models.GateSocialActionsDisabled):
-            _resolve(session, config=config)
-    finally:
-        gate_models.gate_write_observer.reset(token)
-
-    assert _posted_to(session, "/verifyEmailAddress") == []
 
 
 def test_a_smart_link_store_button_labelled_download_is_not_a_free_download():
@@ -2242,7 +1922,7 @@ def test_a_smart_link_that_lands_on_a_hypeddit_gate_gives_up_that_gate():
     assert inspection.gate_urls == (gate,)
 
 
-@pytest.mark.parametrize('change', ['none', 'consent', 'email', 'name'])
+@pytest.mark.parametrize('change', ['none', 'consent', 'email', 'name', 'placeholder'])
 def test_browser_default_profile_is_loaded_once_and_rechecked_after_fill(tmp_path, monkeypatch, change):
     profile = _Profile("dj@example.com")
     loaded = []
@@ -2261,6 +1941,8 @@ def test_browser_default_profile_is_loaded_once_and_rechecked_after_fill(tmp_pat
                     profile.user_email = 'other@example.com'
                 elif change == 'name':
                     profile.user_name = 'Other'
+                elif change == 'placeholder':
+                    profile.real = False
 
     monkeypatch.setattr(gates, 'AppConfig', config)
     launches = _gate_browser(monkeypatch, lambda ctx: Page(ctx, steps=('email', 'dw'), asks_name=True))

@@ -1,5 +1,6 @@
 """Desktop discovery through the production worker, repository and a fake extension."""
 
+import asyncio
 import threading
 from dataclasses import replace
 
@@ -90,20 +91,32 @@ def test_mode_and_manual_bypass(backend, browser, tmp_path, mode):  # noqa: F811
     assert wait_event(events, "storeResults")["results"][0]["status"] == "certain"
 
 
-def test_reject_stale_choice_and_switched_view(backend, browser, tmp_path):  # noqa: F811
+def test_only_a_current_choice_is_decided(backend, browser, tmp_path):  # noqa: F811
     worker, events = backend
     scope = add_csv(worker, tmp_path)
     browser.pages = [(200, BEATPORT), (200, BANDCAMP)]
     dispatch(worker, "store_search", **wait_event(events, "storeOffer"))
     a, b = wait_event(events, "storeResults")["results"]
+    for change in ({"source": "other"}, {"generation": scope["generation"] + 1}):
+        dispatch(worker, "store_decide", **(scope | change), token=a["token"], choice="forget")
+        assert wait_event(events, "storeResults")["code"] == "stale"
+    dispatch(worker, "store_decide", **scope, token=a["token"], choice=-1)
+    assert wait_event(events, "storeResults")["code"] == "blocked"
+    dispatch(worker, "store_decide", **scope, token=b["token"], choice="reject")
+    assert wait_event(events, "storeDecision")["status"] == "rejected"
+    assert all(row.categories == ["beatport"] for row in worker.rows)
+    # Decided meanwhile, then another view: neither choice changes what is saved.
+    dispatch(worker, "store_review", **scope, keys=[a["key"]])
+    tokens = {r["store"]: r["token"] for r in wait_event(events, "storeResults")["results"]}
     db = worker.services.state.db
     service.decide(db, a["key"], a["store"], None)
-    dispatch(worker, "store_decide", **scope, token=a["token"], choice=0)
+    dispatch(worker, "store_decide", **scope, token=tokens[a["store"]], choice=0)
     assert wait_event(events, "storeResults")["code"] == "stale"
     dispatch(worker, "load", source=scope["source"])
-    dispatch(worker, "store_decide", **scope, token=b["token"], choice="forget")
+    dispatch(worker, "store_decide", **scope, token=tokens[b["store"]], choice="forget")
     assert wait_event(events, "storeResults")["code"] == "stale"
-    assert db.store_decisions([a["key"]])[a["key"], a["store"]][0] == "rejected"
+    assert {store: value[0] for (_, store), value in db.store_decisions([a["key"]]).items()} == {
+        "beatport": "rejected", "bandcamp": "rejected"}
 
 
 @pytest.mark.parametrize("interrupt", ["cancel", "reload", "refresh"])
@@ -178,22 +191,6 @@ def test_soundcloud_partial_and_refresh_never_offer(backend, browser, monkeypatc
     assert wait_event(events, "storeOffer")["count"] == 1
 
 
-def test_wrong_source_out_of_range_and_wrong_generation(backend, browser, tmp_path):  # noqa: F811
-    worker, events = backend
-    scope = add_csv(worker, tmp_path)
-    browser.pages = [(200, BEATPORT), (200, BANDCAMP)]
-    dispatch(worker, "store_search", **wait_event(events, "storeOffer"))
-    a, b = wait_event(events, "storeResults")["results"]
-    for change in ({"source": "other"}, {"generation": scope["generation"] + 1}):
-        dispatch(worker, "store_decide", **(scope | change), token=a["token"], choice="forget")
-        assert wait_event(events, "storeResults")["code"] == "stale"
-    dispatch(worker, "store_decide", **scope, token=a["token"], choice=-1)
-    assert wait_event(events, "storeResults")["code"] == "blocked"
-    dispatch(worker, "store_decide", **scope, token=b["token"], choice="reject")
-    assert wait_event(events, "storeDecision")["status"] == "rejected"
-    assert all(row.categories == ["beatport"] for row in worker.rows)
-
-
 def test_missing_extension_explicit_resume_only(backend, browser, tmp_path, monkeypatch):  # noqa: F811
     from dj_digger.webext.link import ExtensionMissing
     worker, events = backend
@@ -249,6 +246,11 @@ def test_load_checks_owner_without_aggregating_track_capabilities(backend, monke
     record = CrateRecord("sc", "Saved", [Track("Song", "", id=1)], provider_id=3, owner_id=7)
     worker.services.state.db.save_crate(record.to_json())
     monkeypatch.setattr(CrateRecord, "capabilities", property(lambda self: pytest.fail("Scanned playlist")))
+
+    async def started():
+        await asyncio.gather(*worker.tasks)  # the start still reads the account, and with it the owner
+
+    run_in(worker, started()).result(timeout=5)
     for owner in (8, 7):
         worker.playlist_owner = owner
         dispatch(worker, "load", source=record.source)

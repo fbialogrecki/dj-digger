@@ -1,10 +1,11 @@
 """The desktop menu bar: account state, Help entries, selection commands and the QML menus."""
-from functools import partial
 from pathlib import Path
 
 import pytest
 import qt
-from qt import FakeLink, find, next_of, row, run_in, wait_event
+from PySide6.QtCore import QPointF, Qt
+from PySide6.QtGui import QAccessible
+from qt import FakeLink, next_of, row, run_in, wait_event
 
 
 class Relay:
@@ -51,8 +52,9 @@ def test_sign_out_and_disconnect_refresh_the_menu_state(started, monkeypatch):
     from dj_digger import auth
     from dj_digger.webext import register
     worker, events = started
+    removed = []
     monkeypatch.delenv('SOUNDCLOUD_OAUTH_TOKEN', raising=False)
-    monkeypatch.setattr(register, 'unregister', lambda: ['manifest.json'])
+    monkeypatch.setattr(register, 'unregister', lambda: removed.append(True) or ['manifest.json'])
     auth.save_token('secret-token', 'digger', 7)
     relay = Relay('chrome')
     link = FakeLink()
@@ -61,11 +63,17 @@ def test_sign_out_and_disconnect_refresh_the_menu_state(started, monkeypatch):
     worker.submit('logout', {})
     worker.answer(wait_event(events, 'question')['id'], {})
     assert next_of(events, 'account')[1]['signedIn'] is False
-    worker.submit('disconnect_browsers', {})
-    worker.answer(wait_event(events, 'question')['id'], {})
-    state = next_of(events, 'account')[1]
-    assert relay.closed, 'a relay still running would keep the menu saying Connected'
-    assert state['browser'] == 'Chrome', 'the fake link does not forget a closed relay'
+    # Every browser goes with one press, so it asks first, and Cancel removes nothing.
+    for answer in (None, {}):
+        worker.submit('disconnect_browsers', {})
+        question = wait_event(events, 'question')
+        assert question['title'] == 'Disconnect browsers' and not removed and not relay.closed
+        worker.answer(question['id'], answer)
+        if answer is None:
+            wait_event(events, 'dismiss')
+            assert not removed and not relay.closed
+    assert next_of(events, 'account')[1]['browser'] == 'Chrome', 'the fake link does not forget a closed relay'
+    assert removed and relay.closed, 'a relay still running would keep the menu saying Connected'
 
 
 def test_about_shows_version_licence_and_data_folder_and_manual_update_checks(backend, monkeypatch):
@@ -98,188 +106,159 @@ def test_reveal_opens_the_data_and_log_folders(app, monkeypatch, tmp_path):
     bridge.revealFolder('data')
     bridge.revealFolder('logs')
     assert opened == [data_dir(), tmp_path / 'logs']
-    bridge._stored_settings.result(5)
-    bridge.settings()
-    bridge.saveSettings({'recent': [{'kind': 'folder', 'target': '/music'}], 'token': 'x'})
-    assert bridge._settings == {'recent': [{'kind': 'folder', 'target': '/music'}]}
 
 
-def test_qml_menu_bar(app, tmp_path, monkeypatch):
+@pytest.fixture
+def ui(app, tmp_path):
+    qt.untranslated(app)
+    with qt.desk(tmp_path) as ui:
+        yield ui
+
+
+def texts(ui, menu):
+    return [text for i in range(int(ui.qml(f'{menu}.count'))) if (text := ui.qml(f'{menu}.itemAt({i}).text'))]
+
+
+def test_qml_menus_list_every_command_with_its_keys_and_counts(ui):
+    window, bridge, qml = ui.window, ui.bridge, ui.qml
+    library, tracks, playback, view, settings = (f'menuBar.menuAt({i})' for i in range(5))
+    assert [qml(f'menuBar.menuAt({i}).title') for i in range(int(qml('menuBar.count')))] == \
+        ['Library', 'Tracks', 'Playback', 'View', 'Settings', 'Help']
+    assert texts(ui, library) == ['Import playlist from link…', 'Import playlist from CSV file…', 'Add folder…', 'Import profile playlists…',
+                                  'Import saved summary…', 'Connect YouTube…', 'YouTube privacy notice…', 'Open recent', 'Refresh',
+                                  'Scan local library', 'Resume interrupted export…', 'Quit']
+    assert texts(ui, playback) == ['Play / pause', 'Stop', 'Previous track', 'Next track', 'Seek backward 10 s', 'Seek forward 10 s',
+                                   'Seek backward 30 s', 'Seek forward 30 s', 'Volume down', 'Volume up', 'Mute']
+    assert texts(ui, view) == ['Show sidebar', 'Full screen', 'Columns', 'Compact rows', 'Reset layout']
+    assert texts(ui, settings) == ['Preferences…']
+    # While something runs a profile cannot be imported.
+    for busy in (True, False):
+        bridge.receive('busy', {'value': busy, 'text': ''})
+        assert qml(f'{library}.itemAt(3).enabled') is not busy
+    # Checked follows the state whichever side changes it.
+    for change, visible in (('sidebarAction.trigger()', False), ('root.sidebarVisible = true', True)):
+        qml(change)
+        assert window.property('sidebarVisible') is visible and qml(f'{view}.itemAt(0).checked') is visible
+    # The keyboard help lists menu entries once with every key, and those only the toolbar names.
+    listed = qml('shortcutList()')
+    for line in ('  F1, ?\tKeyboard shortcuts', '  Shift+S, Ctrl+,\tPreferences…', '  Space\tPlay / pause',
+                 '  Ctrl+I\tInvert selection', '  F11\tFull screen', '  K\tSkip'):
+        assert line in listed
+    assert listed.count('\tPlay / pause') == 1
+    bridge.table.replace([row('a', 'Night mix'), row('b', 'Night dub'), row('c', 'Day mix')])
+    bridge.table.select(0)
+    for search, selected, visible in (('Night', 1, 2), ('no match', 0, 0)):
+        bridge.table.filter(search, {})
+        assert {f'Open saved links for all visible tracks ({visible})', f'Download all visible ({visible})',
+                f'Add all visible to store carts ({visible})…'} <= set(texts(ui, tracks))
+        assert texts(ui, f'{tracks}.menuAt({tracks}.count - 1)') == [f'Selected tracks ({selected})…', f'All visible tracks ({visible})…']
+    # Recently opened playlists and folders, newest first; playlists gone from the sidebar drop out.
+    bridge.receive('sidebar', {'items': [{'source': 'sc:1', 'title': 'Peak time'}]})
+    bridge.receive('view', dict(title='Peak time', source='sc:1', local=False, generation=1, rows=[]))
+    bridge.receive('folder', dict(path='/music/House', offset=0, total=0, directories=[]))
+    bridge.receive('view', dict(title='/music/House', local=True, generation=2, rows=[]))
+    assert [(e['kind'], e['title']) for e in window.property('recentEntries').toVariant()] == [('folder', 'House'), ('playlist', 'Peak time')]
+    assert texts(ui, 'recentMenu')[:2] == ['House', 'Peak time']
+    bridge.receive('sidebar', {'items': []})
+    assert [e['kind'] for e in window.property('recentEntries').toVariant()] == ['folder']
+
+
+def test_qml_preferences_apply_appearance_and_act_on_the_account(ui):
+    from dj_digger.gui.backend import field, section
+
+    bridge, qml = ui.bridge, ui.qml
+    qml('preferencesAction.trigger()')
+    operation, sent = bridge.backend.calls[-1]
+    appearance = {f['name']: f for f in sent['appearance']}
+    assert operation == 'settings' and sent['previewThirty'] is False
+    assert set(appearance) == {'language', 'theme', 'colors', 'keyNotation', 'vinyl', 'animations'}
+    bridge.receive('question', dict(id='prefs', title='Preferences', ok='Save', fields=[
+        section('section_appearance', 'Appearance', collapsed=True), *appearance.values(),
+        section('section_browser', 'Accounts and browser', collapsed=True), field('connections', '', kind='connections')]))
+    assert qml('dialog.visible && dialog.collapsed.section_appearance && dialog.collapsed.section_browser')
+    qml('dialog.collapsed = {}')
+    bridge.receive('account', dict(signedIn=True, name='digger', browser='Chrome'))
+    account, status = ui.item('soundCloudConnection'), ui.item('statusMessage')
+    for busy in ('Signing in', ''):
+        bridge.receive('busy', {'value': bool(busy), 'text': busy})
+        ui.settle()
+        assert account.isEnabled() == (not busy) and status.property('text') == busy
+    assert account.property('text') == 'Sign out…' and ui.item('soundCloudStatus').property('text') == 'Signed in as digger'
+    qml('dialog.connectionAction("logout")')
+    ident, values = bridge.backend.answers[-1]
+    assert ident == 'prefs' and values['_connectionAction'] == 'logout'
+    bridge.receive('presentation', dict(previewThirty=True, animations=False, colors='green-yellow'))
+    assert qml('previewStart') == '30' and not ui.window.property('animations') and qml('colorPair') == 'green-yellow'
+    # A field that needs another one shows once that is ticked.
+    bridge.receive('question', dict(id='playlist', title='New Playlist', ok='Create', fields=[
+        field('soundcloud', 'Also create on SoundCloud', False, 'bool'),
+        dict(field('sharing', 'SoundCloud visibility', 'private', 'choice', [['private', 'Private'], ['public', 'Public']]), requires='soundcloud')]))
+    ui.settle()
+    assert not ui.item('field-sharing').isVisible()
+    qml('dialog.setValue("soundcloud", true)')
+    assert ui.item('field-sharing').isVisible()
+
+
+def test_qml_footer_opens_the_update_and_the_profile_and_fits_a_narrow_window(ui, monkeypatch):
+    import queue
     from types import SimpleNamespace
 
-    from PySide6.QtCore import QPointF, Qt
-    from PySide6.QtGui import QAccessible
-    from PySide6.QtQuick import QQuickItem
-    from PySide6.QtTest import QTest
+    from dj_digger import __version__, browser
 
-    from dj_digger import __version__
-    qt.untranslated(app)
-    monkeypatch.setenv('XDG_CONFIG_HOME', str(tmp_path / 'config'))
-    monkeypatch.setenv('XDG_CACHE_HOME', str(tmp_path / 'cache'))
-    (tmp_path / 'home').mkdir()
-    with qt.main_window(tmp_path / 'home') as (window, bridge, warnings):
-        qml, settle = partial(qt.qml, window), partial(qt.settle, window)
+    window, bridge = ui.window, ui.bridge
+    version, update, message, signature = (ui.item(name) for name in ('statusVersion', 'statusUpdate', 'statusMessage', 'signature'))
 
-        def texts(menu):
-            return [qml(f'{menu}.itemAt({i}).text') for i in range(int(qml(f'{menu}.count')))]
+    def named(item):
+        return QAccessible.queryAccessibleInterface(item).text(QAccessible.Text.Name)
 
-        bridge.receive('ready', {})
-        assert [qml(f'menuBar.menuAt({i}).title') for i in range(int(qml('menuBar.count')))] == \
-            ['Library', 'Tracks', 'Playback', 'View', 'Settings', 'Help']
-        # Playback lists the player's own Actions, so their keys stay the same.
-        assert qml('menuBar.menuAt(2).itemAt(0).action === playAction') is True
-        assert [t for t in texts('menuBar.menuAt(2)') if t] == ['Play / pause', 'Stop', 'Previous track', 'Next track',
-                                                               'Seek backward 10 s', 'Seek forward 10 s', 'Seek backward 30 s',
-                                                               'Seek forward 30 s', 'Volume down', 'Volume up', 'Mute']
-        library = texts('menuBar.menuAt(0)')
-        assert [name for name in library if name] == ['Import playlist from link…', 'Import playlist from CSV file…', 'Add folder…',
-                                                       'Import profile playlists…', 'Import saved summary…', 'Connect YouTube…', 'YouTube privacy notice…',
-                                                       'Open recent', 'Refresh', 'Scan local library',
-                                                       'Resume interrupted export…', 'Quit']
-        assert qml('menuBar.menuAt(0).itemAt(3).tip').startswith('Add every playlist')
-        bridge.receive('busy', {'value': True, 'text': ''})
-        assert qml('menuBar.menuAt(0).itemAt(3).enabled') is False
-        bridge.receive('busy', {'value': False, 'text': ''})
-        assert texts('menuBar.menuAt(4)') == ['Preferences…']
-        assert [name for name in texts('menuBar.menuAt(3)') if name] == ['Show sidebar', 'Full screen', 'Columns', 'Compact rows', 'Reset layout']
-        qml('preferencesAction.trigger()')
-        operation, preferences = bridge.backend.calls[-1]
-        assert operation == 'settings' and preferences['previewThirty'] is False
-        appearance = {f['name']: f for f in preferences['appearance']}
-        assert set(appearance) == {'language', 'theme', 'colors', 'keyNotation', 'vinyl', 'animations'}
-        assert appearance['colors']['options'][0] == ['magenta-blue', 'Magenta and blue']
-        from dj_digger.gui.backend import field, section
-        bridge.receive('question', dict(id='prefs', title='Preferences', ok='Save', fields=[
-            section('section_appearance', 'Appearance', collapsed=True), *appearance.values(),
-            section('section_browser', 'Accounts and browser', collapsed=True),
-            field('connections', '', kind='connections'),
-        ]))
-        assert qml('dialog.visible && dialog.collapsed.section_appearance && dialog.collapsed.section_browser')
-        qml('dialog.collapsed = {}')
-        bridge.receive('busy', {'value': True, 'text': 'Signing in'})
-        bridge.receive('account', dict(signedIn=True, name='digger', browser='Chrome'))
-        settle()
-        account = find(window.contentItem(), 'soundCloudConnection')
-        status = find(window.contentItem(), 'statusMessage')
-        detail = find(window.contentItem(), 'soundCloudStatus')
-        assert account is not None and account.property('text') == 'Sign out…' and detail.property('text') == 'Signed in as digger'
-        assert not account.isEnabled() and status.property('text') == 'Signing in'
-        bridge.receive('busy', {'value': False, 'text': ''})
-        assert account.isEnabled() and status.property('text') == ''
-        qml('dialog.connectionAction("logout")')
-        ident, values = bridge.backend.answers[-1]
-        assert ident == 'prefs' and values['_connectionAction'] == 'logout'
-        bridge.receive('presentation', dict(previewThirty=True, animations=False, colors='green-yellow'))
-        assert qml('previewStart') == '30' and not window.property('animations') and qml('colorPair') == 'green-yellow'
-        bridge.receive('question', dict(id='playlist', title='New Playlist', ok='Create', fields=[
-            field('soundcloud', 'Also create on SoundCloud', False, 'bool'),
-            dict(field('sharing', 'SoundCloud visibility', 'private', 'choice',
-                       [['private', 'Private'], ['public', 'Public']]), requires='soundcloud'),
-        ]))
-        settle()
-        sharing = find(window.contentItem(), 'field-sharing')
-        assert sharing is not None and not sharing.isVisible()
-        qml('dialog.setValue("soundcloud", true)')
-        assert sharing.isVisible()
-        qml('dialog.reject()')
-        # Checked follows the state whichever side changes it.
-        sidebar = 'menuBar.menuAt(3).itemAt(0)'
-        qml('sidebarAction.trigger()')
-        assert window.property('sidebarVisible') is False and qml(f'{sidebar}.checked') is False
-        window.setProperty('sidebarVisible', True)
-        assert qml(f'{sidebar}.checked') is True
-        qml('sidebarAction.trigger(); sidebarAction.trigger()')
-        assert window.property('sidebarVisible') is True and qml('sidebarAction.checked') is True
-        # Shortcuts list menu entries with every key, including those only the menus name.
-        listed = qml('shortcutList()')
-        for line in ('  F1, ?\tKeyboard shortcuts', '  Shift+S, Ctrl+,\tPreferences…', '  Space\tPlay / pause',
-                     '  Ctrl+I\tInvert selection', '  F11\tFull screen', '  K\tSkip'):
-            assert line in listed
-        assert listed.count('\tPlay / pause') == 1
-        bridge.table.replace([row('a', 'Night mix'), row('b', 'Night dub'), row('c', 'Day mix')])
-        bridge.table.filter('Night', {})
-        bridge.table.select(0)
-        tracks = 'menuBar.menuAt(1)'
-        assert {'Select all', 'Invert selection', 'Open saved links for all visible tracks (2)',
-                'Download all visible (2)', 'Add all visible to store carts (2)…', 'Download or add to carts'} <= set(texts(tracks))
-        export = f'{tracks}.menuAt({tracks}.count - 1)'
-        assert texts(export) == ['Selected tracks (1)…', 'All visible tracks (2)…']
-        bridge.table.filter('no match', {})
-        assert 'Download all visible (0)' in texts(tracks)
-        assert texts(export) == ['Selected tracks (0)…', 'All visible tracks (0)…']
-        # Recently opened playlists and folders, newest first; playlists gone from the sidebar drop out.
-        bridge.receive('sidebar', {'items': [{'source': 'sc:1', 'title': 'Peak time'}]})
-        bridge.receive('view', dict(title='Peak time', source='sc:1', local=False, generation=1, rows=[]))
-        bridge.receive('folder', dict(path='/music/House', offset=0, total=0, directories=[]))
-        bridge.receive('view', dict(title='/music/House', local=True, generation=2, rows=[]))
-        assert [(e['kind'], e['title']) for e in window.property('recentEntries').toVariant()] == [('folder', 'House'), ('playlist', 'Peak time')]
-        assert texts('recentMenu')[:2] == ['House', 'Peak time']
-        bridge.receive('sidebar', {'items': []})
-        assert [e['kind'] for e in window.property('recentEntries').toVariant()] == ['folder']
-        footer = find(window.contentItem(), 'statusBar')
-        version = find(footer, 'statusVersion')
-        update = find(footer, 'statusUpdate')
-        message = find(footer, 'statusMessage')
-        assert version.property('text') == __version__ and not update.isVisible()
-        bridge.receive('updateAvailable', {'version': '2.0.0'})
-        assert update.isVisible()
-        assert QAccessible.queryAccessibleInterface(update).text(QAccessible.Text.Name) == 'Desktop update available · 2.0.0'
-        assert update.focusPolicy() == Qt.StrongFocus
-        bridge.receive('importProgress', {'stage': 'Collecting' * 30, 'done': 1, 'total': 2})
-        bridge.receive('busy', {'value': True, 'text': ''})
-        # The version sits just left of the signature at the far right; a narrow window keeps its icon only,
-        # and none while an operation needs the room.
-        signature = find(footer, 'signature')
-        for width in (1200, window.minimumWidth()):
-            window.setWidth(width)
-            settle()
-            assert message.mapToScene(QPointF(message.width(), 0)).x() < update.mapToScene(QPointF()).x()
-            last = signature if signature.isVisible() else version
-            edge = last.mapToScene(QPointF(last.width(), 0)).x()
-            assert 0 < window.width() - edge <= 12
-            assert signature.isVisible() == (width == 1200)
-        signature.forceActiveFocus(Qt.TabFocusReason)
-        bridge.receive('busy', {'value': False, 'text': ''})
-        settle()
-        assert signature.isVisible() and signature.width() < 40  # the icon alone
-        assert version.mapToScene(QPointF(version.width(), 0)).x() < signature.mapToScene(QPointF()).x()
-        signature.forceActiveFocus(Qt.TabFocusReason)
-        bridge.receive('busy', {'value': True, 'text': ''})
-        assert not signature.isVisible() and not signature.hasActiveFocus()
-        assert window.activeFocusItem() is window.findChild(QQuickItem, 'trackTable')
-        bridge.receive('busy', {'value': False, 'text': ''})
-        window.setWidth(1200)
-        settle()
-        assert signature.width() > 40  # the name beside the icon
-        assert QAccessible.queryAccessibleInterface(signature).text(QAccessible.Text.Name) == 'Peregrin on Instagram'
-        assert signature.focusPolicy() == Qt.StrongFocus
-        # Click and Return open the profile off the UI thread, in the system browser before the library loads.
-        import queue
+    def span(item):
+        return item.mapToScene(QPointF(0, 0)).x(), item.mapToScene(QPointF(item.width(), 0)).x()
 
-        from dj_digger import browser
-        from dj_digger.gui.bridge import PROFILE_URL
-        opened = queue.Queue()
-        monkeypatch.setattr(browser, 'open_url', lambda url, choice: opened.put((url, choice)))
-        QTest.mouseClick(window, Qt.LeftButton, pos=signature.mapToScene(QPointF(signature.width() / 2, signature.height() / 2)).toPoint())
-        signature.forceActiveFocus(Qt.TabFocusReason)
-        QTest.keyClick(window, Qt.Key_Return)
-        assert [opened.get(timeout=5) for _ in range(2)] == [(PROFILE_URL, browser.SYSTEM_DEFAULT)] * 2
-        # Once the library has loaded, the "Open links in" browser opens it.
-        bridge.backend.services = SimpleNamespace(config=SimpleNamespace(browser='firefox'))
-        QTest.keyClick(window, Qt.Key_Return)
-        assert opened.get(timeout=5) == (PROFILE_URL, 'firefox')
-        del bridge.backend.services
-        assert PROFILE_URL == 'https://www.instagram.com/peregrin.bonheur/'
-        point = update.mapToScene(QPointF(update.width() / 2, update.height() / 2)).toPoint()
-        QTest.mouseClick(window, Qt.LeftButton, pos=point)
-        assert bridge.backend.calls[-1] == ('updates',)
-        update.forceActiveFocus(Qt.TabFocusReason)
-        before = len(bridge.backend.calls)
-        QTest.keyClick(window, Qt.Key_Return)
-        assert bridge.backend.calls[before:] == [('updates',)]
-        bridge.receive('updateAvailable', {'version': ''})
-        assert not update.isVisible()
-        assert not [w for w in warnings if 'Main.qml' in w], warnings
+    def twice(item):
+        """A click on ``item``, then Return on it, as Tab reaches it."""
+        assert item.focusPolicy() == Qt.StrongFocus
+        ui.click(item)
+        item.forceActiveFocus(Qt.TabFocusReason)
+        ui.key(Qt.Key_Return)
+
+    assert version.property('text') == __version__ and not update.isVisible()
+    bridge.receive('updateAvailable', {'version': '2.0.0'})
+    assert update.isVisible() and named(update) == 'Desktop update available · 2.0.0'
+    bridge.receive('importProgress', {'stage': 'Collecting' * 30, 'done': 1, 'total': 2})
+    # The version sits just left of the signature at the far right; a narrow window keeps its icon only,
+    # and none while an operation needs the room.
+    narrow = window.minimumWidth()
+    for width, busy, shown in ((1200, True, True), (narrow, True, False), (narrow, False, True), (1200, False, True)):
+        bridge.receive('busy', {'value': busy, 'text': ''})
+        window.setWidth(width)
+        ui.settle()
+        assert signature.isVisible() == shown and span(message)[1] < span(update)[0]
+        assert 0 < width - span(signature if shown else version)[1] <= 12
+        assert not shown or span(version)[1] < span(signature)[0] and (signature.width() < 40) == (width == narrow)
+    # Hidden while it has the focus, it hands that to the table.
+    window.setWidth(narrow)
+    ui.settle()
+    signature.forceActiveFocus(Qt.TabFocusReason)
+    bridge.receive('busy', {'value': True, 'text': ''})
+    assert not signature.isVisible() and window.activeFocusItem() is ui.item('trackTable')
+    bridge.receive('busy', {'value': False, 'text': ''})
+    window.setWidth(1200)
+    ui.settle()
+    # The profile opens off the UI thread, in the system browser before the library loads and then in the
+    # one chosen for links.
+    opened, profile = queue.Queue(), 'https://www.instagram.com/peregrin.bonheur/'
+    monkeypatch.setattr(browser, 'open_url', lambda url, choice: opened.put((url, choice)))
+    twice(signature)
+    assert [opened.get(timeout=5) for _ in range(2)] == [(profile, browser.SYSTEM_DEFAULT)] * 2
+    bridge.backend.services = SimpleNamespace(config=SimpleNamespace(browser='firefox'))
+    ui.key(Qt.Key_Return)
+    assert opened.get(timeout=5) == (profile, 'firefox') and named(signature) == 'Peregrin on Instagram'
+    del bridge.backend.services
+    before = len(bridge.backend.calls)
+    twice(update)
+    assert bridge.backend.calls[before:] == [('updates',)] * 2
+    bridge.receive('updateAvailable', {'version': ''})
+    assert not update.isVisible()
 
 
 def test_update_needs_confirmation_and_idle_desktop(backend, monkeypatch):

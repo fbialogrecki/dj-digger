@@ -161,6 +161,8 @@ def test_mixed_selection_searches_one_folder_for_every_selected_track(window):  
     rows = [native('local:1', 'One', '/m/1.wav'), linked('spotify:a', 'Alpha', '/m/a.mp3'), source('spotify:b', 'Beta'),
             dict(source('spotify:b', 'Beta'), position=4)]
     show(bridge, 7, rows, mixed=True)
+    manual = next(role for role, name in bridge.table.roleNames().items() if name == b'manual')
+    assert [bridge.table.data(bridge.table.index(i, 0), manual) for i in range(3)] == [False, True, False]
     bridge.table.selectAll()
     focus_table(win)
     assert qml(win, 'root.mixedSelection') and qml(win, 'ownedButton.visible')
@@ -320,29 +322,6 @@ def test_menu_offers_file_actions_and_says_why_others_are_off(window):  # noqa: 
     settle(win)
     assert find(win, 'choice-none') and not find(win, 'choice-file')
     qml(win, 'dialog.reject()')
-
-
-def test_linked_file_role_and_translated_prompt(window):  # noqa: F811
-    from PySide6.QtCore import Qt, QTranslator
-    from PySide6.QtGui import QGuiApplication
-    win, bridge = window
-    show(bridge, 1, [linked('spotify:a', 'Alpha', '/m/a.mp3'), source('spotify:b', 'Beta')])
-    settle(win)
-    assert bridge.table.roleNames()[Qt.UserRole + 7] == b'manual'
-    assert bridge.table.data(bridge.table.index(0, 0), Qt.UserRole + 7) is True
-    assert bridge.table.data(bridge.table.index(1, 0), Qt.UserRole + 7) is False
-    translator = QTranslator()
-    assert translator.load('dj_digger/gui/translations/pl.qm')
-    QGuiApplication.installTranslator(translator)
-    try:
-        bridge.table.select(1)
-        bridge.markOwned()
-        settle(win)
-        assert find(win, 'choice-file').property('text') == 'Wskaż plik…'
-        assert find(win, 'choice-none').property('text') == 'Oznacz bez pliku'
-        qml(win, 'dialog.reject()')
-    finally:
-        QGuiApplication.removeTranslator(translator)
 
 
 class Recorder:

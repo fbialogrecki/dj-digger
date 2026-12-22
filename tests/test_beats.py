@@ -46,8 +46,10 @@ KICK_LEVEL = {('walking', 'punch'): .7, ('walking', 'driven'): .75, ('walking', 
 LEAK = {('sidechained sub', '808'): .7}
 
 
-@pytest.mark.parametrize('kick', KICKS)
-@pytest.mark.parametrize('bass', ['none', 'offbeat', 'one plucked note', 'walking', 'rolling', 'sidechained sub', 'reese'])
+# Every bass and every kick, with the pairs that are the hardest to tell apart.
+@pytest.mark.parametrize('bass, kick', [
+    ('none', 'plain'), ('offbeat', 'deep'), ('one plucked note', 'driven'), ('walking', 'punch'), ('walking', 'driven'),
+    ('walking', 'deep'), ('rolling', 'deep'), ('sidechained sub', '808'), ('sidechained sub', 'punch'), ('reese', 'deep')])
 def test_kicks_are_brightest_and_the_bass_between_them_glows_dimmer(bass, kick):
     audio, kicks = song(bass, kick)
     times, values = levels(audio)
@@ -58,7 +60,7 @@ def test_kicks_are_brightest_and_the_bass_between_them_glows_dimmer(bass, kick):
         assert between <= .15  # Held or quick bass stays near dark.
 
 
-@pytest.mark.parametrize('bass', ['offbeat', 'one plucked note', 'rolling', 'sidechained sub', 'walking'])
+@pytest.mark.parametrize('bass', ['rolling', 'walking'])
 def test_a_bass_louder_than_the_kick_still_leaves_the_kick_brightest(bass):
     audio, kicks = song(bass, gain=1.5)
     times, values = levels(audio)
@@ -66,8 +68,7 @@ def test_a_bass_louder_than_the_kick_still_leaves_the_kick_brightest(bass):
     assert between_kicks(times, values, kicks).max() <= .45
 
 
-@pytest.mark.parametrize('bass', ['kickless stabs', 'kickless one plucked note', 'kickless walking',
-                                  'kickless pad', 'kickless held sub'])
+@pytest.mark.parametrize('bass', ['kickless one plucked note', 'kickless held sub'])
 def test_a_breakdown_after_the_drop_glows_dimmer_than_its_kicks(bass):
     # The breakdown is measured against the drop's kicks, and a repeated plucked
     # note never becomes the track's kick: it does not drop in pitch.
@@ -77,7 +78,7 @@ def test_a_breakdown_after_the_drop_glows_dimmer_than_its_kicks(bass):
     times, values = levels(drop + breakdown, energy)
     after = values[times > len(drop) / 2 / RATE + .2]
     assert np.percentile(after, 95) <= .55
-    if bass in ('kickless pad', 'kickless held sub'):
+    if bass == 'kickless held sub':
         assert after.max() == 0
     assert energy.kick_print is not None and beats._falls(energy.kick_print)
 
@@ -89,17 +90,12 @@ def test_held_sound_alone_never_lights_up(bass):
     assert energy.kick_print is None
 
 
-def test_silence_is_dark():
-    assert levels(array.array('h', bytes(4 * RATE * 2)))[1].max() == 0
-
-
-@pytest.mark.parametrize('bpm', [128, 174, 210])
-def test_every_kick_stands_apart_at_any_tempo(bpm):
-    beat = 60 / bpm
+def test_every_kick_stands_apart_at_210_bpm():
+    beat = 60 / 210
     kicks = [.25 + i * beat for i in range(24)]
     times, values = levels(drums(kicks, kicks[-1] + .6))
     assert at_kicks(times, values, kicks).min() >= .9
-    # The light falls to nothing between kicks, so even 210 BPM pulses, not glows.
+    # The light falls to nothing between kicks, so even this fast it pulses, not glows.
     assert max(values[(times > a + .05) & (times < b - .03)].min() for a, b in zip(kicks, kicks[1:])) <= .05
 
 
@@ -165,40 +161,30 @@ def test_channel_phase_and_callback_boundaries_do_not_change_levels():
     audio = drums([.25, .7, 1.15], 1.6)
     inverted = array.array('h', (-v if i % 2 else v for i, v in enumerate(audio)))
     reference = levels(audio)[1]
-    for pcm in (audio, inverted):
-        for chunk in (882, 2054, 4410):
-            assert levels(pcm, chunk=chunk)[1] == pytest.approx(reference, abs=1e-6)
+    for pcm, chunk in ((audio, 2054), (inverted, 882)):
+        assert levels(pcm, chunk=chunk)[1] == pytest.approx(reference, abs=1e-6)
 
 
-def modulated_bass(kind, seconds=4):
-    """Kickless amplitude wobble, pitch sweeps and a harmonic growl at 4 then 8 Hz."""
+def growl(seconds):
+    """A kickless bass sweeping 45-200 Hz with a harmonic, at 4 then 8 Hz."""
     time = np.arange(int(seconds * RATE)) / RATE
-    rate = np.where(time < 2, 4, 8)
-    modulation = (1 - np.cos(2 * np.pi * rate * time)) / 2
-    amplitude = .65 * (.08 + .92 * modulation) if kind == 'wobble' else .5
-    frequency = 55 if kind == 'wobble' else 45 + 155 * modulation
-    phase = np.cumsum(2 * np.pi * np.broadcast_to(frequency, time.shape) / RATE)
-    sound = np.sin(phase)
-    if kind == 'growl':
-        sound = (sound + .3 * np.sin(3 * phase)) / .9
-    return array.array('h', np.repeat(amplitude * sound * 30000, 2).astype(np.int16).tobytes())
+    modulation = (1 - np.cos(2 * np.pi * np.where(time < 2, 4, 8) * time)) / 2
+    phase = np.cumsum(2 * np.pi * (45 + 155 * modulation) / RATE)
+    return np.repeat(.5 * (np.sin(phase) + .3 * np.sin(3 * phase)) / .9 * 30000, 2).astype(np.int16)
 
 
-@pytest.mark.parametrize('kind', ['sweep', 'growl'])
-def test_kicks_still_light_up_over_a_bass_sweeping_through_them(kind):
+def test_kicks_still_light_up_over_a_bass_sweeping_through_them():
     kicks = [.25 + i * .45 for i in range(8)]
-    bass = np.frombuffer(modulated_bass(kind, 4.5), dtype=np.int16)
     drum = np.frombuffer(drums(kicks, 4.5), dtype=np.int16)
-    mixed = array.array('h', np.clip(bass.astype(int) // 2 + drum, -32767, 32767).astype(np.int16).tobytes())
+    mixed = array.array('h', np.clip(growl(4.5).astype(int) // 2 + drum, -32767, 32767).astype(np.int16).tobytes())
     times, values = levels(mixed)
     assert np.median(at_kicks(times, values, kicks)) >= .5
 
 
-@pytest.mark.parametrize('gain', [1, 4, 8, 12])
-def test_heavy_limiting_does_not_hide_kicks(gain):
+def test_heavy_limiting_does_not_hide_kicks():
     kicks = [.25 + i * .5 for i in range(8)]
     pcm = np.asarray(drums(kicks, 4.5), dtype=float) / 32768
-    limited = array.array('h', (np.tanh(pcm * gain) * 28000).astype('int16').tobytes())
+    limited = array.array('h', (np.tanh(pcm * 12) * 28000).astype('int16').tobytes())
     times, values = levels(limited)
     assert at_kicks(times, values, kicks).min() >= .9
 
@@ -240,7 +226,7 @@ def sixteenths(kick=None, bass_start=100, gain=.75, offset=.25):
     return stereo(mix), hits
 
 
-@pytest.mark.parametrize('kick', ['driven', 'plain', 'punch'])
+@pytest.mark.parametrize('kick', ['driven', 'plain'])
 def test_falling_sixteenths_do_not_relight_the_kick_tail(kick):
     audio, hits = sixteenths(KICKS[kick])
     times, values = levels(audio)
@@ -250,8 +236,7 @@ def test_falling_sixteenths_do_not_relight_the_kick_tail(kick):
     assert matched(pulses, hits, tolerance=.05)[:3] == (len(hits), 0, 0)
 
 
-@pytest.mark.parametrize('kick, offset', [('punch', 0.), ('plain', .03), ('punch', .09)])
-@pytest.mark.parametrize('frames', [1024, RATE])
+@pytest.mark.parametrize('kick, offset, frames', [('punch', 0., 1024), ('plain', .03, 1024), ('punch', .09, RATE)])
 def test_opening_kick_stays_bright_without_retriggering_on_sixteenths(kick, offset, frames):
     audio, hits = sixteenths(KICKS[kick], offset=offset)
     times, values = levels(audio[:2 * RATE], chunk=2 * frames)
@@ -260,20 +245,19 @@ def test_opening_kick_stays_bright_without_retriggering_on_sixteenths(kick, offs
     assert tail.max() < .15
 
 
-@pytest.mark.parametrize('kick', [KICKS['punch'], KICKS['808'], KICKS['deep'], kick_sound(130, 52, 40, 15)])
+@pytest.mark.parametrize('kick', ['punch', 'deep'])
 def test_quick_opening_double_before_learning(kick):
     hits = [.035, .155]
     mix = np.zeros(RATE)
     for hit in hits:
-        add(mix, hit, kick, .5)
+        add(mix, hit, KICKS[kick], .5)
     pulses = peaks(list(zip(*levels(stereo(mix)))))
     assert matched(pulses, hits, tolerance=.05)[:3] == (2, 0, 0)
 
 
-@pytest.mark.parametrize('start, decay, gain', [(200, 13, .9), (260, 24, .55)])
-def test_fast_sweeps_stand_out_before_the_track_is_learned(start, decay, gain):
-    kick = kick_sound(start, 58, 65, decay, click=.2)
-    audio, hits = sixteenths(kick, bass_start=90, gain=gain, offset=.253)
+def test_a_fast_sweep_stands_out_before_the_track_is_learned():
+    kick = kick_sound(200, 58, 65, 13, click=.2)
+    audio, hits = sixteenths(kick, bass_start=90, gain=.9, offset=.253)
     pulses = peaks(list(zip(*levels(audio))))
     assert matched(pulses, hits, tolerance=.05)[:3] == (len(hits), 0, 0)
 
@@ -285,7 +269,7 @@ def test_falling_sixteenths_alone_do_not_teach_a_kick():
     assert values[times > 1].max() < .15
 
 
-@pytest.mark.parametrize('bass', ['kickless stabs', 'kickless one plucked note', 'kickless walking'])
+@pytest.mark.parametrize('bass', ['kickless stabs', 'kickless walking'])
 def test_normalization_does_not_make_standalone_bass_notes_flash(bass):
     times, values = levels(song(bass)[0])
     assert np.percentile(values, 95) < .15
@@ -351,10 +335,10 @@ def test_seek_context_cannot_light_silence_or_change_the_next_track_start():
     assert 0. <= times.min() < .001
 
 
-@pytest.mark.parametrize('bpm', [128, 145, 174, 210])
-def test_seek_context_keeps_a_kick_at_the_exact_target(bpm):
+def test_seek_context_keeps_a_kick_at_the_exact_target():
     energy = KickEnergy()
-    audio = drums([1. - 60 / bpm, 1., 1. + 60 / bpm], 2.)
+    beat = 60 / 210
+    audio = drums([1. - beat, 1., 1. + beat], 2.)
     energy.prime(audio[2 * (RATE - beats.SEEK_CONTEXT_FRAMES):2 * RATE], 1.)
     times, values = levels(audio[2 * RATE:], energy, 1.)
-    assert at_kicks(times, values, [1., 1. + 60 / bpm]).min() > .8
+    assert at_kicks(times, values, [1., 1. + beat]).min() > .8

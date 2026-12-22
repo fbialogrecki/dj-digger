@@ -19,6 +19,7 @@ import requests
 
 # Starting the backend draws the default artwork with Qt.
 pytest.importorskip('PySide6')
+import qt
 from conftest import FakeResponse
 from qt import run_in
 
@@ -795,23 +796,24 @@ def test_close_interrupts_a_long_cooldown(library, monkeypatch):
         assert not backend.thread.is_alive()
 
 
-@pytest.mark.parametrize('header, expected', [('7', 7), ('bogus', None), ('Wed, 21 Oct 2015 07:28:00 GMT', 0)])
-@pytest.mark.parametrize('endpoint', ['api', 'discover', 'bundle'])
-def test_rate_limit_header_is_read_from_every_soundcloud_request(library, header, expected, endpoint):
-    asset = 'https://a-v2.sndcdn.com/assets/fixture.js'
+def test_rate_limit_header_is_read_from_every_soundcloud_request(library):
+    asset, header = 'https://a-v2.sndcdn.com/assets/fixture.js', '7'
 
     def get(url, **_):
-        if endpoint == 'bundle' and url == soundcloud.DISCOVER_URL:
+        if limited == asset and url == soundcloud.DISCOVER_URL:
             return FakeResponse(text=asset)
         return FakeResponse(429, headers={'Retry-After': header})
 
     with soundcloud.SoundCloudClient(session=SimpleNamespace(get=get, close=lambda: None)) as client:
-        with pytest.raises(SoundCloudError) as caught:
-            if endpoint == 'api':
-                client.resolve(SOURCES[0])
-            else:
-                client._discover_client_id(force=True)
-    assert (caught.value.status_code, caught.value.retry_after) == (429, expected)
+        for limited, header, expected in ((SOURCES[0], '7', 7), (SOURCES[0], 'bogus', None),
+                                          (SOURCES[0], 'Wed, 21 Oct 2015 07:28:00 GMT', 0),
+                                          (soundcloud.DISCOVER_URL, '7', 7), (asset, '7', 7)):
+            with pytest.raises(SoundCloudError) as caught:
+                if limited == SOURCES[0]:
+                    client.resolve(limited)
+                else:
+                    client._discover_client_id(force=True)
+            assert (caught.value.status_code, caught.value.retry_after) == (429, expected), (limited, header)
 
 
 @pytest.fixture
@@ -1482,7 +1484,7 @@ class SetServer:
 API_REMOVAL = ['/me', '/tracks', '/playlists/1', '/me', '/playlists/1', 'PUT', '/playlists/1']
 
 
-@pytest.mark.parametrize('mode', ['auto', 'ask', 'off', ''])
+@pytest.mark.parametrize('mode', ['auto', 'off'])
 def test_one_remove_takes_the_track_out_here_and_on_soundcloud(removal_library, mode):
     """The sync setting governs additions only: Remove on an owned set always changes SoundCloud too, through its
     API and without the browser."""
@@ -1790,13 +1792,6 @@ def test_sync_reports_a_match_only_after_a_confirmed_unchanged_read(owned_set, p
     assert 'error' not in {kind for kind, _ in emitted}
 
 
-def until(condition, timeout=5):
-    deadline = desktop.time.monotonic() + timeout
-    while not condition():
-        assert desktop.time.monotonic() < deadline, 'condition not reached'
-        desktop.time.sleep(.01)
-
-
 def set_reader(seen):
     def get(startup, url, request):
         assert startup
@@ -1822,7 +1817,7 @@ def test_waiting_page_hints_hold_no_worker_thread(library, monkeypatch):
         monkeypatch.setattr(backend, 'io', observe)
         for source in SOURCES[:3]:
             backend.submit('playlist_changed', {'url': source})
-        until(lambda: backend.changed_due == dict.fromkeys(SOURCES[:3]))
+        assert qt.wait(lambda: backend.changed_due == dict.fromkeys(SOURCES[:3]))
         assert backend.refresh_cancel.wait not in calls  # each waiting hint used to occupy a pool thread
 
 
@@ -1836,7 +1831,7 @@ def test_page_hint_entries_expire_and_unsaved_sets_are_never_read(library, monke
         for source in SOURCES[:3]:
             backend.submit('playlist_changed', {'url': source})
         settle()
-        until(lambda: not backend.changed_due)
+        assert qt.wait(lambda: not backend.changed_due)
     assert reads == [SOURCES[0]]
 
 

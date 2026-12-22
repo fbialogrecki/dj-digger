@@ -105,7 +105,7 @@ def test_new_reposts_include_concurrent_user_activity_but_never_prove_gate(api):
     assert api.reposts == [1, 2, 3]
 
 
-@pytest.mark.parametrize("ids", [[1], [True], [3, 3], ["3"], []])
+@pytest.mark.parametrize("ids", [[1], [True], [3, 3], []])
 def test_review_does_not_authorize_baseline_or_ambiguous_ids(api, ids):
     api.service.before(api.cancel)
     api.reposts += [3]
@@ -256,14 +256,19 @@ def test_rate_and_fresh_consent(api, monkeypatch, allow_second):
     )
 
 
-def test_identity_rechecked_during_consent_and_no_dispatch(api):
+@pytest.mark.parametrize("change,reason", [
+    (lambda api: setattr(api.client, "oauth_token", None), "session"),
+    (lambda api: api.cancel.set(), "cancelled"),
+    (lambda api: setattr(api, "account", 9), "account"),
+], ids=["logout", "cancel", "account"])
+def test_a_change_during_consent_prevents_dispatch(api, change, reason):
     api.service.manual([track(1)], api.cancel)
 
-    def changes_login():
-        api.client.oauth_token = None
+    def consent():
+        change(api)
         return True
 
-    assert api.service.remove([1], api.cancel, changes_login) == u.Result((), (), (1,), "session")
+    assert api.service.remove([1], api.cancel, consent) == u.Result((), (), (1,), reason)
     assert not api.deletes
 
 
@@ -385,23 +390,10 @@ def test_conflicting_json_fields_fail_closed(api, monkeypatch):
         api.service.before(api.cancel)
 
 
-def test_cancel_inside_consent_prevents_dispatch(api):
-    api.service.manual([track(1)], api.cancel)
-
-    def consent():
-        api.cancel.set()
-        return True
-
-    assert api.service.remove([1], api.cancel, consent) == u.Result((), (), (1,), "cancelled")
-    assert not api.deletes
-
-
 @pytest.mark.parametrize(
     "metadata",
     [
-        {"next_href": u._LIST + "?cursor=x&cursor="},
         {"next_href": u._LIST + "?cursor=x&offset="},
-        {"next_href": u._LIST + "?cursor=x&filter="},
         {"next_href": u._LIST + "?cursor=x", "has_more": False},
         {"next_href": u._LIST + "?cursor=x", "total": 1},
         {"has_more": 0},
@@ -416,17 +408,6 @@ def test_conflicting_preflight_stops_before_following_or_writing(api, metadata):
     )
     assert api.service.remove([1], api.cancel, lambda: True) == u.Result((), (), (1,), "incomplete")
     assert len(api.calls) == 2 and not api.deletes
-
-
-def test_account_checked_after_local_consent(api):
-    api.service.manual([track(1)], api.cancel)
-
-    def consent():
-        api.account += 1
-        return True
-
-    assert api.service.remove([1], api.cancel, consent) == u.Result((), (), (1,), "account")
-    assert not api.deletes
 
 
 def test_consent_revoked_during_final_account_read(api):

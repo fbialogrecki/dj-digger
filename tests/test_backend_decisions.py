@@ -1,6 +1,7 @@
 """Backend commands without a window, devices, accounts or network."""
 
 import asyncio
+import itertools
 import shutil
 import wave
 from types import SimpleNamespace
@@ -163,8 +164,7 @@ def test_provider_assignment_replacement_detach_and_reopen(worker, tmp_path):
     assert state.get(track.key, record.scope) == SKIP and not state.observe_file(track.key).manual
 
 
-@pytest.mark.parametrize("replacement", [False, True])
-@pytest.mark.parametrize("old_name", ["free", "reused", "offline"])
+@pytest.mark.parametrize("replacement, old_name", [(False, "free"), (True, "reused"), (False, "offline")])
 def test_undo_follows_renamed_assignment(worker, tmp_path, replacement, old_name):
     state = worker.services.state
     library = LocalLibrary(state.db, state=state)
@@ -559,14 +559,14 @@ def test_full_source_order_needs_no_position_index(worker, monkeypatch):
         assert len(worker.record.tracks) == 3
 
 
-@pytest.mark.parametrize('provider', ['soundcloud', 'local', 'tidal', 'spotify', 'youtube', 'youtube_music'])
-@pytest.mark.parametrize('path', [None, 'song.wav'])
-def test_row_file_flags_match_track_capabilities(worker, provider, path):
-    track = Track('Tune', '', provider=provider, provider_track_id='x', local_path=path,
-                  local_id='1' if provider == 'local' else None, downloadable=True, has_downloads_left=True)
-    fields = worker.file_fields(Row(0, track, []))
-    caps = track.capabilities
-    assert (fields['analyzable'], fields['exportable'], fields['downloadable']) == (caps.analysis, caps.export, caps.download)
+def test_row_file_flags_match_track_capabilities(worker):
+    for provider, path in itertools.product(('soundcloud', 'local', 'tidal', 'spotify', 'youtube', 'youtube_music'),
+                                            (None, 'song.wav')):
+        track = Track('Tune', '', provider=provider, provider_track_id='x', local_path=path,
+                      local_id='1' if provider == 'local' else None, downloadable=True, has_downloads_left=True)
+        fields, caps = worker.file_fields(Row(0, track, [])), track.capabilities
+        assert (fields['analyzable'], fields['exportable'], fields['downloadable']) == (
+            caps.analysis, caps.export, caps.download), (provider, path)
 
 
 def test_stale_folder_selection_cannot_use_another_recording(worker, tmp_path, monkeypatch):

@@ -139,12 +139,12 @@ def launch(profile, *flags, env=None):
 
 
 @contextmanager
-def launch_for_extension(prefix, *flags):
+def launch_for_extension(prefix, *flags, **variables):
     """No user native-host manifests or browser state: a private HOME and XDG tree under a new profile."""
     profile = tempfile.mkdtemp(prefix=prefix)  # short: Chromium's singleton socket path is length limited
     env = {k: v for k, v in os.environ.items() if k not in ("TMPDIR", "DBUS_SESSION_BUS_ADDRESS")}
     env.update(HOME=profile, XDG_CONFIG_HOME=f"{profile}/config", XDG_CACHE_HOME=f"{profile}/cache",
-               XDG_DATA_HOME=f"{profile}/data")
+               XDG_DATA_HOME=f"{profile}/data", **variables)
     try:
         with launch(profile, "--enable-unsafe-extension-debugging", *flags, env=env) as process:
             yield process

@@ -221,24 +221,28 @@ def test_provider_boundary_and_metadata_eligibility(db, browser, track):
     assert service.eligible(db, [spotify]) == [(spotify, "bandcamp")]
 
 
-@pytest.mark.parametrize("url", [
-    "https://beatport.com.evil.example/track/1/1", "https://evil@www.beatport.com/track/a/1",
-    "https://www.beatport.com:555/track/a/1", BC, "file:///track/a/1",
-    "https://www.beatport.com/track/../1", "https://www.beatport.com/release/a/1",
-])
-def test_reject_unsafe_decision(db, track, url):
-    with pytest.raises(ValueError):
-        service.decide(db, track.key, "beatport", service.Candidate("beatport", url, "Orbit"))
+def test_reject_unsafe_decision(db, track):
+    for url in (
+        "https://beatport.com.evil.example/track/1/1", "https://evil@www.beatport.com/track/a/1",
+        "https://www.beatport.com:555/track/a/1", BC, "file:///track/a/1",
+        "https://www.beatport.com/track/../1", "https://www.beatport.com/release/a/1",
+    ):
+        with pytest.raises(ValueError):
+            service.decide(db, track.key, "beatport", service.Candidate("beatport", url, "Orbit"))
     assert not service.decisions(db, [track])
 
 
 @pytest.mark.parametrize(("title", "expected"), [
     ("Orbit (Original Mix)", "certain"), ("Orbit", "choose"), ("Somewhere Else", "unverified")
 ])
-def test_prefer_bandcamp_autocomplete_and_never_treat_it_as_absence(db, browser, track, title, expected):
+def test_prefer_bandcamp_autocomplete_and_never_treat_it_as_absence(
+    db, browser, track, monkeypatch, title, expected
+):
     browser.suggestions = [{"attrs": {"href": BC + "?from=search&search_item_id=1"},
                             "text": title + "\nby Supra"}]
-    hits = service.search(db, [track], Event(), completed={(track.key, "beatport")})
+    cancel = Event()
+    monkeypatch.setattr(cancel, "wait", lambda _seconds: cancel.is_set())
+    hits = service.search(db, [track], cancel, completed={(track.key, "beatport")})
     assert hits[0].status == expected and not browser.visits
     if expected == "unverified":
         assert not service.decisions(db, [track])
@@ -353,7 +357,7 @@ def test_two_unique_products_for_one_key_need_review(db, browser, track):
 ])
 def test_conflicting_prefix_invalidates_an_old_automatic_choice_only(db, browser, tmp_path, provider, identifier):
     path = tmp_path / "playlist.csv"
-    path.write_text(f"ID,Artist,Title\n{identifier},Another DJ,Supra - Orbit (Original Mix)\n")
+    path.write_text(f"ID,Artist,Title\n{identifier},Another DJ,Supra - Orbit (Original Mix)\n", encoding="utf-8")
     track, = import_playlist_csv(db, path, provider).tracks
     candidate = service.Candidate("beatport", BP, "Orbit", "Supra", "Original Mix")
     pair = track.key, "beatport"

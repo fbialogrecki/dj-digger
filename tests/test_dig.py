@@ -3,7 +3,7 @@ import threading
 import pytest
 from helpers import a_crate
 
-from dj_digger import gate_models
+from dj_digger import gate_models, links
 from dj_digger.models import Cancelled, Track
 from dj_digger.services import collection as dig
 
@@ -17,7 +17,7 @@ def test_a_soundcloud_link_goes_through_the_api(monkeypatch):
         return a_crate()
 
     monkeypatch.setattr("dj_digger.soundcloud.collect_tracks", fake_collect)
-    dig.dig("https://soundcloud.com/a/sets/b", limit=5)
+    dig.dig("  https://soundcloud.com/a/sets/b\n", limit=5)  # people paste a trailing newline all the time
 
     assert seen == {"url": "https://soundcloud.com/a/sets/b", "limit": 5}
 
@@ -28,13 +28,6 @@ def test_anything_but_a_soundcloud_link_is_rejected_with_a_readable_message(tmp_
     for target in ("definitely-not-here.html", str(saved), "https://example.com/sets/b"):
         with pytest.raises(dig.TargetNotFound, match="not a soundcloud.com link"):
             dig.dig(target)
-
-
-def test_surrounding_whitespace_is_forgiven(monkeypatch):
-    """People paste links with a trailing newline all the time."""
-
-    monkeypatch.setattr("dj_digger.soundcloud.collect_tracks", lambda url, **kw: a_crate())
-    dig.dig("  https://soundcloud.com/a/sets/b\n")
 
 
 def test_progress_is_reported_by_stage(monkeypatch):
@@ -55,169 +48,101 @@ def test_progress_is_reported_by_stage(monkeypatch):
     assert seen[1:] == [(dig.STAGE_TRACKS, 50, 120), (dig.STAGE_TRACKS, 120, 120)]
 
 
-def test_default_options():
-    options = dig.DigOptions()
-    assert (options.limit, options.timeout) == (None, 20.0)
+class FakeSession:
+    def close(self):
+        pass
 
 
-def a_hub_track():
-    return Track(
-        title="Know Your Place",
-        permalink_url="https://soundcloud.com/a/kyp",
-        id=1,
-        purchase_url="https://sonaxx.ampsuite.com/releases/links?id=447",
-        purchase_title="Buy",
-    )
+@pytest.fixture
+def hub_answers(monkeypatch):
+    """Answer every inspected hub; the URLs asked for are returned."""
+
+    def install(answer):
+        asked = []
+
+        def inspect(url, session, timeout=10.0):
+            asked.append(url)
+            return answer() if callable(answer) else answer
+
+        monkeypatch.setattr("dj_digger.gates.hubs.inspect_link_page", inspect)
+        monkeypatch.setattr("dj_digger.soundcloud.create_requests_session", lambda **kw: FakeSession())
+        return asked
+
+    return install
 
 
-def test_a_link_hub_is_replaced_by_the_shops_behind_it(monkeypatch):
-    from dj_digger import links
+def hub_tracks(count=1, url="https://sonaxx.ampsuite.com/releases/links?id={}"):
+    return [
+        Track(title=f"T{n}", permalink_url=f"https://soundcloud.com/a/{n}", id=n, purchase_url=url.format(n))
+        for n in range(count)
+    ]
 
-    monkeypatch.setattr(
-        "dj_digger.gates.hubs.inspect_link_page",
-        lambda url, session, timeout=10.0: gate_models.LinkPageInspection(
-            shops=(
-                ("https://www.beatport.com/release/kyp/7057750", "Beatport"),
-                ("https://label.bandcamp.com/album/kyp", "Bandcamp"),
-            )
-        ),
-    )
-    monkeypatch.setattr("dj_digger.soundcloud.create_requests_session", lambda **kw: FakeSession())
 
-    track = a_hub_track()
-    assert dig.expand_link_hubs([track]) == 1
+SHOPS = (
+    ("https://www.beatport.com/release/kyp/7057750", "Beatport"),
+    ("https://label.bandcamp.com/album/kyp", "Bandcamp"),
+)
+
+
+def test_a_link_hub_is_replaced_by_the_gate_and_shops_behind_it(hub_answers):
+    nested = "https://hypeddit.com/track/nmqt0z"
+    hub_answers(gate_models.LinkPageInspection(shops=SHOPS, gate_urls=(nested,)))
+
+    [track] = hub_tracks()
+    seen = []
+    assert dig.expand_link_hubs([track], on_progress=lambda *args: seen.append(args)) == 1
 
     assert track.purchase_url is None, "the hub itself does not survive"
-    assert [url for url, _text in track.extra_links] == [
-        "https://www.beatport.com/release/kyp/7057750",
-        "https://label.bandcamp.com/album/kyp",
-    ]
-    # And the point of all of it: no gate badge, two shops instead.
-    assert sorted(record.category for record in links.categorise(track)) == ["bandcamp", "beatport"]
+    assert [url for url, _text in track.extra_links] == [*(url for url, _text in SHOPS), nested]
+    assert sorted(record.category for record in links.categorise(track)) == ["bandcamp", "beatport", "gate"]
+    assert seen == [(dig.STAGE_HUBS, 1, 1)]
 
 
-def test_hub_expansion_stops_when_cancelled(monkeypatch):
+def test_hub_expansion_stops_when_cancelled(hub_answers):
     cancel = threading.Event()
-    inspected = []
 
-    def inspect(url, session, timeout=10.0):
-        inspected.append(url)
+    def answer():
         cancel.set()
-        return gate_models.LinkPageInspection(shops=(("https://label.bandcamp.com/album/x", "Bandcamp"),))
+        return gate_models.LinkPageInspection(shops=SHOPS)
 
-    monkeypatch.setattr("dj_digger.gates.hubs.inspect_link_page", inspect)
-    monkeypatch.setattr("dj_digger.soundcloud.create_requests_session", lambda **kw: FakeSession())
-    tracks = [a_hub_track() for _ in range(40)]
+    asked = hub_answers(answer)
 
     with pytest.raises(Cancelled):
-        dig.expand_link_hubs(tracks, cancel=cancel)
+        dig.expand_link_hubs(hub_tracks(40), cancel=cancel)
 
-    assert len(inspected) < 40, "the queue is dropped once the event is set"
+    assert len(asked) < 40, "the queue is dropped once the event is set"
 
 
-def test_a_hub_that_turned_out_to_be_a_gate_is_left_alone(monkeypatch):
-    from dj_digger import links
+def test_a_hub_that_turned_out_to_be_a_gate_is_left_alone(hub_answers):
+    hub_answers(gate_models.LinkPageInspection(keep_original=True))
 
-    monkeypatch.setattr(
-        "dj_digger.gates.hubs.inspect_link_page",
-        lambda *a, **kw: gate_models.LinkPageInspection(keep_original=True),
-    )
-    monkeypatch.setattr("dj_digger.soundcloud.create_requests_session", lambda **kw: FakeSession())
-
-    track = Track(
-        title="T",
-        permalink_url="https://soundcloud.com/a/t",
-        purchase_url="https://hypeddit.com/track/abc",
-    )
+    [track] = hub_tracks(url="https://hypeddit.com/track/abc")
     assert dig.expand_link_hubs([track]) == 0
     assert track.purchase_url == "https://hypeddit.com/track/abc"
     assert [record.category for record in links.categorise(track)] == ["gate"]
 
 
-def test_hypeddit_smartlink_becomes_nested_gate_and_shops(monkeypatch):
-    nested = "https://hypeddit.com/track/nmqt0z"
-    monkeypatch.setattr(
-        "dj_digger.gates.hubs.inspect_link_page",
-        lambda *a, **kw: gate_models.LinkPageInspection(
-            shops=(
-                ("https://www.beatport.com/release/ghetto-bass/2470877", "Beatport"),
-                ("https://terrenceandphillip.bandcamp.com/", "Bandcamp"),
-            ),
-            gate_urls=(nested,),
-        ),
-    )
-    monkeypatch.setattr("dj_digger.soundcloud.create_requests_session", lambda **kw: FakeSession())
-    track = Track(
-        title="Ghetto Bass",
-        permalink_url="https://soundcloud.com/a/ghetto-bass",
-        purchase_url="https://hypeddit.com/link/ky9i8z",
-    )
-
-    assert dig.expand_link_hubs([track]) == 1
-
-    assert track.purchase_url is None
-    assert [url for url, _label in track.extra_links] == [
-        "https://www.beatport.com/release/ghetto-bass/2470877",
-        "https://terrenceandphillip.bandcamp.com/",
-        nested,
-    ]
-
-
-def test_hypeddit_in_a_description_is_expanded_without_scraping_other_description_links(
-    monkeypatch,
-):
-    from dj_digger import links
-
+def test_hypeddit_in_a_description_is_expanded_without_scraping_other_description_links(hub_answers):
     hypeddit = "https://hypeddit.com/duxnbass/epitome"
-    inspected = []
-
-    def inspect(url, *_args, **_kwargs):
-        inspected.append(url)
-        return gate_models.LinkPageInspection(
-            shops=(
-                ("https://www.beatport.com/release/epitome/4194268", "Beatport"),
-                ("https://duxnbass.bandcamp.com/album/epitome", "Bandcamp"),
-            ),
-            recognized=True,
-        )
-
-    monkeypatch.setattr("dj_digger.gates.hubs.inspect_link_page", inspect)
-    monkeypatch.setattr(
-        "dj_digger.soundcloud.create_requests_session", lambda **kw: FakeSession()
-    )
+    asked = hub_answers(gate_models.LinkPageInspection(shops=SHOPS, recognized=True))
     track = Track(
         title="Epitome",
         permalink_url="https://soundcloud.com/duxnbass/epitome",
-        description=(
-            f"Download: {hypeddit}\n"
-            "Label boilerplate: https://linktr.ee/duxnbass"
-        ),
+        description=f"Download: {hypeddit}\nLabel boilerplate: https://linktr.ee/duxnbass",
     )
 
     assert dig.expand_link_hubs([track]) == 1
-    assert inspected == [hypeddit]
+    assert asked == [hypeddit]
     assert hypeddit not in track.description
-    assert sorted(record.category for record in links.categorise(track)) == [
-        "bandcamp",
-        "beatport",
-    ]
+    assert sorted(record.category for record in links.categorise(track)) == ["bandcamp", "beatport"]
 
 
-def test_a_recognised_empty_hypeddit_hub_becomes_no_link(monkeypatch):
-    from dj_digger import links
-
-    wrapper = "https://hypeddit.com/empty"
-    monkeypatch.setattr(
-        "dj_digger.gates.hubs.inspect_link_page",
-        lambda *_args, **_kwargs: gate_models.LinkPageInspection(recognized=True),
-    )
-    monkeypatch.setattr(
-        "dj_digger.soundcloud.create_requests_session", lambda **kw: FakeSession()
-    )
+def test_a_recognised_empty_hypeddit_hub_becomes_no_link(hub_answers):
+    hub_answers(gate_models.LinkPageInspection(recognized=True))
     track = Track(
         title="Empty hub",
         permalink_url="https://soundcloud.com/a/empty",
-        extra_links=[(wrapper, "Download")],
+        extra_links=[("https://hypeddit.com/empty", "Download")],
     )
 
     assert dig.expand_link_hubs([track]) == 1
@@ -232,91 +157,32 @@ def test_a_crate_of_plain_shop_links_costs_no_requests(monkeypatch):
         "dj_digger.soundcloud.create_requests_session",
         lambda **kw: pytest.fail("should not open a session"),
     )
-    track = Track(
-        title="T",
-        permalink_url="https://soundcloud.com/a/t",
-        purchase_url="https://label.bandcamp.com/track/a",
-    )
     seen = []
-    assert dig.expand_link_hubs([track], on_progress=lambda *args: seen.append(args)) == 0
+    shops = hub_tracks(url="https://label.bandcamp.com/track/{}")
+    assert dig.expand_link_hubs(shops, on_progress=lambda *args: seen.append(args)) == 0
     assert seen == []
 
 
-def test_a_host_that_stops_answering_is_asked_twice_and_no_more(monkeypatch):
+def test_a_host_that_stops_answering_is_asked_twice_and_no_more(hub_answers):
     """A playlist names the same smart-link domain over and over.
 
     Each attempt costs the full connect timeout, so one dead host used to be one
     wasted wait per track that mentioned it - minutes, on a real crate.
     """
 
-    asked = []
+    asked = hub_answers(None)  # the host said nothing at all
 
-    def never_answers(url, session, timeout=10.0):
-        asked.append(url)
-        return None  # the host said nothing at all
-
-    monkeypatch.setattr("dj_digger.gates.hubs.inspect_link_page", never_answers)
-    monkeypatch.setattr("dj_digger.soundcloud.create_requests_session", lambda **kw: FakeSession())
-
-    # Forty tracks, all pointing at the same dead host.
-    tracks = [
-        Track(
-            title=f"T{index}",
-            permalink_url=f"https://soundcloud.com/a/{index}",
-            id=index,
-            purchase_url=f"https://smartlinks.gone.example/l/{index}",
-        )
-        for index in range(40)
-    ]
-
-    assert dig.expand_link_hubs(tracks) == 0
+    assert dig.expand_link_hubs(hub_tracks(40, "https://smartlinks.gone.example/l/{}")) == 0
     # Not exactly HOST_FAILURE_LIMIT: whatever the pool already had in flight
     # when the count reached the limit still finishes. The guarantee is that no
     # further request is started, which bounds it by the worker count.
-    assert len(asked) <= dig.HUB_WORKERS
-    assert len(asked) < len(tracks)
+    assert len(asked) <= dig.HUB_WORKERS < 40
 
 
-def test_a_host_that_answers_is_asked_every_time(monkeypatch):
+def test_a_host_that_answers_is_asked_every_time(hub_answers):
     """The breaker must not trip on a working host that has nothing to give."""
 
-    asked = []
+    asked = hub_answers(gate_models.LinkPageInspection())
 
-    def answers_with_nothing(url, session, timeout=10.0):
-        asked.append(url)
-        return gate_models.LinkPageInspection()
-
-    monkeypatch.setattr("dj_digger.gates.hubs.inspect_link_page", answers_with_nothing)
-    monkeypatch.setattr("dj_digger.soundcloud.create_requests_session", lambda **kw: FakeSession())
-
-    tracks = [
-        Track(
-            title=f"T{index}",
-            permalink_url=f"https://soundcloud.com/a/{index}",
-            id=index,
-            purchase_url=f"https://hypeddit.com/track/{index}",
-        )
-        for index in range(5)
-    ]
-
-    dig.expand_link_hubs(tracks)
+    dig.expand_link_hubs(hub_tracks(5, "https://hypeddit.com/track/{}"))
     assert len(asked) == 5
-
-
-def test_hub_expansion_reports_progress(monkeypatch):
-    monkeypatch.setattr(
-        "dj_digger.gates.hubs.inspect_link_page",
-        lambda *a, **kw: gate_models.LinkPageInspection(
-            shops=(("https://label.bandcamp.com/album/a", "Bandcamp"),)
-        ),
-    )
-    monkeypatch.setattr("dj_digger.soundcloud.create_requests_session", lambda **kw: FakeSession())
-
-    seen = []
-    dig.expand_link_hubs([a_hub_track()], on_progress=lambda *args: seen.append(args))
-    assert seen == [(dig.STAGE_HUBS, 1, 1)]
-
-
-class FakeSession:
-    def close(self):
-        pass

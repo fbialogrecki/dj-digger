@@ -310,7 +310,6 @@ def test_the_key_is_listed_and_long_translations_fit_a_small_window(library):
 
 
 def test_edit_saved_unchanged_keeps_the_estimate_automatic(library, monkeypatch):
-    import threading
     ui = library
     backend = ui.bridge.backend
     db = backend.services.state.db

@@ -165,15 +165,17 @@ def test_one_remove_entry_also_in_an_owned_soundcloud_playlist(window):
 def test_nothing_animates_or_ticks_at_idle(window):
     """No track, nothing busy, window active: no frame loop, animation or timer is left running (idle CPU)."""
     from PySide6.QtCore import QObject
-    from PySide6.QtTest import QTest
     win, _bridge = window
     win.setProperty('animations', True)
     win.show()
     win.requestActivate()
     settle(win)
-    QTest.qWait(1000)  # start-up one-shots (the play button's pop, 50 ms settles) end
+    assert qml(win, 'motion') is True
 
-    running = sorted(o.objectName() or o.metaObject().className() for o in win.findChildren(QObject)
-                     if any(kind in o.metaObject().className() for kind in ('Animation', 'Timer'))
-                     and o.property('running') and not o.property('paused'))
-    assert qml(win, 'motion') is True and running == []
+    def running():
+        return sorted(o.objectName() or o.metaObject().className() for o in win.findChildren(QObject)
+                      if any(kind in o.metaObject().className() for kind in ('Animation', 'Timer'))
+                      and o.property('running') and not o.property('paused'))
+
+    # Start-up one-shots (the play button's pop, 50 ms settles) end first.
+    assert qt.wait(lambda: not running(), 3000), running()

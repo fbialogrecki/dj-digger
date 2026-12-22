@@ -29,16 +29,15 @@ def reply(https, body=JPEG, mime="image/jpeg", headers="", status=200):
     return stream
 
 
-@pytest.mark.parametrize("url", [
-    None, "", BC.replace("https", "http"), BC.replace("f4", "user@f4"),
-    BC.replace(".com", ".com.evil"), BC.replace(".com", ".com:443"),
-    BC.replace("/img/", "/other/"), BP.replace("image_size", "image_sizes"),
-    BC + "?key=x", BC + "#x", BC + "\n", BC + "\\x", BC + "/../x", BC + "/./x",
-    BC + "//x", BC + "/%252e%252e/x", BC + "%2f", BC + "Ｋ", BC + "\u200f", BC * 50,
-])
-def test_invalid_url_never_connects(https, url):
-    assert not search.artwork_url(url)
-    assert search.artwork_bytes(url) == b""
+def test_invalid_url_never_connects(https):
+    urls = [
+        None, "", BC.replace("https", "http"), BC.replace("f4", "user@f4"),
+        BC.replace(".com", ".com.evil"), BC.replace(".com", ".com:443"),
+        BC.replace("/img/", "/other/"), BP.replace("image_size", "image_sizes"),
+        BC + "?key=x", BC + "#x", BC + "\n", BC + "\\x", BC + "/../x", BC + "/./x",
+        BC + "//x", BC + "/%252e%252e/x", BC + "%2f", BC + "Ｋ", BC + "\u200f", BC * 50,
+    ]
+    assert [url for url in urls if search.artwork_url(url) or search.artwork_bytes(url) != b""] == []
     https.assert_not_called()
 
 

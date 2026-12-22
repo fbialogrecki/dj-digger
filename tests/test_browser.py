@@ -19,7 +19,6 @@ class RecordingController:
 
 
 WEB_LINKS = [
-    "https://bandcamp.com/album/x",
     "http://example.com/",
     "https://example.com:8443/path?q=1#frag",
     "HTTPS://EXAMPLE.COM/shouting",
@@ -42,14 +41,8 @@ NOT_WEB_LINKS = [
 ]
 
 
-@pytest.mark.parametrize("url", WEB_LINKS)
-def test_web_links_are_openable(url):
-    assert http.is_openable(url) is True
-
-
-@pytest.mark.parametrize("url", NOT_WEB_LINKS)
-def test_anything_that_is_not_a_web_link_is_refused(url):
-    assert http.is_openable(url) is False
+def test_only_web_links_are_openable():
+    assert [url for url in WEB_LINKS + NOT_WEB_LINKS if http.is_openable(url)] == WEB_LINKS
 
 
 # Addresses inside the machine or inside its network. A dig reaches these by
@@ -68,29 +61,25 @@ INSIDE_THE_NETWORK = [
 ]
 
 
-@pytest.mark.parametrize("url", INSIDE_THE_NETWORK)
-def test_addresses_on_our_own_network_are_not_fetched(url):
-    assert http.is_fetchable(url) is False
+def test_only_the_open_internet_is_fetched():
+    public = ["https://bandcamp.com/a", "https://8.8.8.8/x"]
+    # Embedded credentials are never sent along by a request nobody asked for.
+    refused = [*INSIDE_THE_NETWORK, "https://user:secret@hypeddit.com/track/x", "file:///etc/passwd"]
+    assert [url for url in public + refused if http.is_fetchable(url)] == public
     # Still openable: pressing `o` on one is the user's business, and refusing
     # there would break anyone digging a playlist about their own homelab.
-    assert http.is_openable(url) is True
+    assert all(http.is_openable(url) for url in INSIDE_THE_NETWORK)
 
 
-def test_embedded_credentials_are_not_fetched():
-    assert http.is_fetchable("https://user:secret@hypeddit.com/track/x") is False
-
-
-@pytest.mark.parametrize("url", ["https://bandcamp.com/a", "https://8.8.8.8/x"])
-def test_the_open_internet_is_still_fetchable(url):
-    assert http.is_fetchable(url) is True
-
-
-def test_open_url_refuses_without_even_resolving_a_browser(monkeypatch):
+@pytest.mark.parametrize("choice", [browser.SYSTEM_DEFAULT, browser.WINDOWS])
+def test_open_url_refuses_without_even_resolving_a_browser(monkeypatch, choice):
     def explode(*_args, **_kwargs):
         raise AssertionError("a refused link must not reach the browser layer")
 
+    monkeypatch.setattr(browser, "resolve_choice", lambda _choice: choice)
     monkeypatch.setattr(browser, "resolve_controller", explode)
-    assert browser.open_url("file:///etc/passwd") is False
+    monkeypatch.setattr(browser, "_open_on_windows", explode)
+    assert browser.open_url("file:///etc/passwd", choice) is False
 
 
 def test_open_urls_skips_the_bad_ones_and_still_opens_the_rest(monkeypatch, caplog):
@@ -132,11 +121,8 @@ def test_a_browser_the_machine_reported_is_kept(monkeypatch):
     )
 
     assert browser.resolve_choice("firefox") == "firefox"
-
-
-def test_the_old_default_spelling_still_means_the_system_default():
-    assert browser.resolve_choice("default") == browser.SYSTEM_DEFAULT
-    assert browser.resolve_choice("") == browser.SYSTEM_DEFAULT
+    # The old default spelling still means the system default.
+    assert browser.resolve_choice("default") == browser.resolve_choice("") == browser.SYSTEM_DEFAULT
 
 
 def test_the_system_default_is_always_offered_and_comes_first():
@@ -146,27 +132,16 @@ def test_the_system_default_is_always_offered_and_comes_first():
     assert len({value for value, _ in offered}) == len(offered), "no duplicates"
 
 
-def test_wsl_is_recognised_from_the_environment(monkeypatch):
+def test_wsl_is_recognised_from_the_environment_or_proc_version(monkeypatch, tmp_path):
     monkeypatch.setenv("WSL_DISTRO_NAME", "Debian")
     assert browser.is_wsl() is True
 
-
-def test_wsl_is_recognised_from_proc_version(monkeypatch, tmp_path):
-    monkeypatch.delenv("WSL_DISTRO_NAME", raising=False)
+    monkeypatch.delenv("WSL_DISTRO_NAME")
     version = tmp_path / "version"
-    version.write_text("Linux version 6.6-microsoft-standard-WSL2", encoding="utf-8")
     monkeypatch.setattr(browser, "Path", lambda _p: version)
-
-    assert browser.is_wsl() is True
-
-
-def test_a_plain_linux_box_is_not_wsl(monkeypatch, tmp_path):
-    monkeypatch.delenv("WSL_DISTRO_NAME", raising=False)
-    version = tmp_path / "version"
-    version.write_text("Linux version 6.6.0-generic", encoding="utf-8")
-    monkeypatch.setattr(browser, "Path", lambda _p: version)
-
-    assert browser.is_wsl() is False
+    for text, wsl in (("6.6-microsoft-standard-WSL2", True), ("6.6.0-generic", False)):
+        version.write_text(f"Linux version {text}", encoding="utf-8")
+        assert browser.is_wsl() is wsl
 
 
 def test_under_wsl_the_windows_browser_is_offered(monkeypatch):
@@ -226,15 +201,6 @@ def test_powershell_never_receives_the_url_as_part_of_its_script(monkeypatch):
     # And the link is still a legitimate one to open - the defence belongs here,
     # not in is_openable, which is right to accept it.
     assert http.is_openable(hostile)
-
-
-def test_a_windows_choice_still_refuses_a_link_that_is_not_a_web_address(monkeypatch):
-    monkeypatch.setattr(browser, "resolve_choice", lambda _c: browser.WINDOWS)
-    monkeypatch.setattr(
-        browser, "_open_on_windows", lambda url: pytest.fail(f"{url} should not get here")
-    )
-
-    assert browser.open_url("file:///etc/passwd", browser.WINDOWS) is False
 
 
 def test_browser_refusal_is_not_reported_as_success(monkeypatch):

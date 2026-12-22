@@ -7,7 +7,7 @@ from unittest.mock import Mock
 import pytest
 from conftest import FakeResponse
 
-from dj_digger import auth, automation_errors, private_json
+from dj_digger import auth, automation_errors
 
 
 class _Page:
@@ -75,44 +75,30 @@ def _no_browser(monkeypatch):
     )
 
 
-def test_private_json_writer_is_atomic_and_owner_only(tmp_path):
-    target = tmp_path / "credentials" / "auth.json"
-
-    private_json.write_private_json(target, {"refresh_token": "secret"})
-
-    assert json.loads(target.read_text(encoding="utf-8")) == {
-        "refresh_token": "secret"
-    }
-    assert list(target.parent.glob(".auth-*")) == []
-    if os.name == "posix":
-        assert os.stat(target).st_mode & 0o777 == 0o600
-        assert os.stat(target.parent).st_mode & 0o777 == 0o700
-
-
 def test_get_stored_token_from_env(monkeypatch):
     monkeypatch.setenv("SOUNDCLOUD_OAUTH_TOKEN", "env-token-123")
     assert auth.get_stored_token() == "env-token-123"
 
 
-def test_save_and_get_stored_token(tmp_path, monkeypatch):
+def _file_store(tmp_path, monkeypatch):
     monkeypatch.setenv("SOUNDCLOUD_OAUTH_TOKEN", "")
-    auth_file = tmp_path / "auth.json"
+    auth_file = tmp_path / "cfg" / "auth.json"
     monkeypatch.setattr(auth, "AUTH_FILE", auth_file)
-    monkeypatch.setattr(auth, "CONFIG_DIR", tmp_path)
+    monkeypatch.setattr(auth, "CONFIG_DIR", auth_file.parent)
+    return auth_file
 
+
+def test_save_and_get_stored_token(tmp_path, monkeypatch):
+    auth_file = _file_store(tmp_path, monkeypatch)
     assert auth.get_stored_token() is None
 
     auth.save_token("my-oauth-token", username="testuser", user_id=999)
     assert auth.get_stored_token() == "my-oauth-token"
-
     info = auth.get_stored_auth_info()
-    assert info.get("username") == "testuser"
-    assert info.get("user_id") == 999
-
-    # Check 0600 file permissions on Unix
+    assert (info["username"], info["user_id"]) == ("testuser", 999)
+    assert list(auth_file.parent.iterdir()) == [auth_file], "no temporary is left behind"
     if os.name == "posix":
-        mode = os.stat(auth_file).st_mode & 0o777
-        assert mode == 0o600
+        assert os.stat(auth_file.parent).st_mode & 0o777 == 0o700
 
     auth.clear_token()
     assert auth.get_stored_token() is None
@@ -132,7 +118,7 @@ def test_the_token_goes_to_the_system_keyring_and_never_into_auth_json(system_ke
 
 def test_a_token_left_in_auth_json_moves_into_the_keyring_on_first_read(system_keyring):
     auth.AUTH_FILE.parent.mkdir(parents=True)
-    auth.AUTH_FILE.write_text(json.dumps({"oauth_token": "old-token", "username": "digger", "user_id": 7}))
+    auth.AUTH_FILE.write_text(json.dumps({"oauth_token": "old-token", "username": "digger", "user_id": 7}), encoding="utf-8")
 
     assert auth.get_stored_token() == "old-token"
     assert "old-token" not in auth.AUTH_FILE.read_text(encoding="utf-8")
@@ -162,23 +148,11 @@ def test_a_refused_keyring_is_asked_once_per_change_of_the_login(system_keyring,
     assert asked == [1]
 
 
-def test_verify_token_valid(monkeypatch):
-    monkeypatch.setattr(
-        auth.requests,
-        "get",
-        lambda url, headers=None, timeout=10.0: FakeResponse(200, {"username": "valid_user", "id": 123}),
-    )
-    user = auth.verify_token("token_abc", "dummy_client")
-    assert user is not None
-    assert user["username"] == "valid_user"
-
-
-def test_verify_token_invalid(monkeypatch):
-    monkeypatch.setattr(
-        auth.requests,
-        "get",
-        lambda url, headers=None, timeout=10.0: FakeResponse(401),
-    )
+def test_verify_token(monkeypatch):
+    reply = FakeResponse(200, {"username": "valid_user", "id": 123})
+    monkeypatch.setattr(auth.requests, "get", lambda url, headers=None, timeout=10.0: reply)
+    assert auth.verify_token("token_abc", "dummy_client")["username"] == "valid_user"
+    reply = FakeResponse(401)
     assert auth.verify_token("invalid_token", "dummy_client") is None
 
 
@@ -189,10 +163,7 @@ def test_the_token_file_is_owner_only_without_relying_on_a_later_chmod(tmp_path,
     rather than from a narrowing that happens once the secret is already on disk.
     """
 
-    monkeypatch.setenv("SOUNDCLOUD_OAUTH_TOKEN", "")
-    auth_file = tmp_path / "cfg" / "auth.json"
-    monkeypatch.setattr(auth, "AUTH_FILE", auth_file)
-    monkeypatch.setattr(auth, "CONFIG_DIR", auth_file.parent)
+    auth_file = _file_store(tmp_path, monkeypatch)
     monkeypatch.setattr(os, "chmod", lambda *args, **kwargs: None)
 
     auth.save_token("secret-token")
@@ -200,19 +171,6 @@ def test_the_token_file_is_owner_only_without_relying_on_a_later_chmod(tmp_path,
     assert auth.get_stored_token() == "secret-token"
     if os.name == "posix":
         assert os.stat(auth_file).st_mode & 0o777 == 0o600
-
-
-def test_saving_a_token_leaves_no_temporary_behind(tmp_path, monkeypatch):
-    monkeypatch.setenv("SOUNDCLOUD_OAUTH_TOKEN", "")
-    auth_file = tmp_path / "cfg" / "auth.json"
-    monkeypatch.setattr(auth, "AUTH_FILE", auth_file)
-    monkeypatch.setattr(auth, "CONFIG_DIR", auth_file.parent)
-
-    auth.save_token("secret-token")
-
-    assert list(auth_file.parent.glob(".auth-*")) == []
-    if os.name == "posix":
-        assert os.stat(auth_file.parent).st_mode & 0o777 == 0o700
 
 
 def _verify(monkeypatch, accepted, saved):
@@ -350,27 +308,19 @@ def test_cancelling_while_waiting_for_the_sign_in_raises_cancelled(monkeypatch):
         auth.login_with_browser("client", cancel=cancel)
 
 
-def test_a_missing_extension_tells_the_user_to_connect_it(monkeypatch):
+@pytest.mark.parametrize("error, told", [
+    (auth.link.ExtensionMissing("not connected"), "Connect the dj-digger browser extension"),
+    (automation_errors.AutomationError("browser extension restarted"), "browser extension restarted"),
+], ids=["not connected", "restarted"])
+def test_a_browser_failure_with_a_known_reason_is_reported(monkeypatch, error, told):
     @contextmanager
     def session(**_kwargs):
-        raise auth.link.ExtensionMissing("not connected")
+        raise error
         yield
 
     monkeypatch.setattr(auth.webpage, "session", session)
 
-    with pytest.raises(auth.SoundCloudAuthError, match="Connect the dj-digger browser extension"):
-        auth.login_with_browser("client")
-
-
-def test_an_application_diagnosed_failure_is_reported_with_its_reason(monkeypatch):
-    @contextmanager
-    def session(**_kwargs):
-        raise automation_errors.AutomationError("browser extension restarted")
-        yield
-
-    monkeypatch.setattr(auth.webpage, "session", session)
-
-    with pytest.raises(auth.SoundCloudAuthError, match="browser extension restarted"):
+    with pytest.raises(auth.SoundCloudAuthError, match=told):
         auth.login_with_browser("client")
 
 

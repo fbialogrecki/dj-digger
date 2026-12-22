@@ -33,7 +33,7 @@ def fake_tool(folder: Path, name: str, body: str = 'sys.exit(1)') -> Path:
     folder.mkdir(exist_ok=True)
     script = folder / name
     script.write_text(f'#!{sys.executable}\nimport os, sys, time\nsys.stderr.write({MARKER!r} * 40)\n'
-                      f'sys.stderr.flush()\n{body}\n')
+                      f'sys.stderr.flush()\n{body}\n', encoding='utf-8')
     script.chmod(0o700)
     return script
 
@@ -79,23 +79,26 @@ def test_decoder_rejects_stdout_over_the_limit(tmp_path):
     assert_clean(caught.value)
 
 
-def test_a_failed_child_process_reports_a_catalog_sentence_without_its_stderr(tmp_path, caplog):
-    tool = fake_tool(tmp_path / 'bin', 'ffprobe')
-    with caplog.at_level(logging.DEBUG), pytest.raises(MediaError) as caught:
-        media.run([str(tool)], timeout=30)
-    assert str(caught.value) == FAILED
-    assert_clean(caught.value, caplog.text)
-
-
-def test_a_failed_decoder_reports_a_catalog_sentence_without_its_stderr(tmp_path, monkeypatch, caplog):
+@pytest.mark.parametrize('call', ['run', 'pcm_blocks'])
+def test_a_failed_tool_reports_a_catalog_sentence_without_its_stderr(tmp_path, monkeypatch, caplog, call):
     with caplog.at_level(logging.DEBUG):
-        exc = decoder_error(tmp_path, monkeypatch)
+        if call == 'run':
+            with pytest.raises(MediaError) as caught:
+                media.run([str(fake_tool(tmp_path / 'bin', 'ffprobe'))], timeout=30)
+            exc = caught.value
+        else:
+            exc = decoder_error(tmp_path, monkeypatch)
     assert str(exc) == FAILED
     assert_clean(exc, caplog.text)
 
 
 def test_a_decoder_that_closes_its_output_but_keeps_running_names_no_path(tmp_path, monkeypatch):
     # Its stdout ends while it keeps running, and the bounded wait gives up without quoting the command line.
+    class Impatient(subprocess.Popen):
+        def wait(self, timeout=None):
+            return super().wait(timeout and .2)
+
+    monkeypatch.setattr(media.subprocess, 'Popen', Impatient)
     exc = decoder_error(tmp_path, monkeypatch, 'os.close(1)\ntime.sleep(30)')
     assert str(exc) == 'Decoder stalled'
     assert_clean(exc)
@@ -158,12 +161,12 @@ def translator(code):
     return lambda text: catalog.translate('Bridge', text) or text
 
 
-@pytest.mark.parametrize('code', LANGUAGES)
-def test_every_new_media_sentence_is_translated(code):
-    tr = translator(code)
-    for text in (FAILED, MISSING, WAVEFORM, 'Decoder stalled', 'Decoder output limit or timeout exceeded'):
-        assert tr(text) != text and ';' not in tr(text), (code, text)
-    assert '{0}' in tr(WAVEFORM)
+def test_every_media_sentence_is_translated():
+    for code in LANGUAGES:
+        tr = translator(code)
+        for text in (FAILED, MISSING, WAVEFORM, 'Decoder stalled', 'Decoder output limit or timeout exceeded'):
+            assert tr(text) != text and ';' not in tr(text), (code, text)
+        assert '{0}' in tr(WAVEFORM), code
 
 
 def polish_bridge():

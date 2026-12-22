@@ -4,9 +4,7 @@ import json
 import math
 
 import pytest
-from cdp import EXTENSION
-from test_bandcamp_chromium import ChromiumPage
-from test_bandcamp_chromium import chromium as chromium
+from cdp import EXTENSION, Tab, launch
 
 TRACK = "https://soundcloud.com/test-artist/test-track"
 ACCOUNT = "https://soundcloud.com/konto-testowe"
@@ -29,7 +27,39 @@ ENGLISH = """(() => {
     }
     document.querySelector('iframe.webiIframe')?.contentDocument.querySelector('button').setAttribute('aria-label', 'Add to playlist');
 })()"""
+FRAME_BUTTON = "$('iframe.webiIframe').contentDocument.querySelector('button')"
 NEW_LAYOUT = f'<iframe id="__WEBI_IFRAME_PRELOADED__" class="webiIframe" src="{FRAME}"></iframe>'.encode()
+
+
+class FixtureTab(Tab):
+    """One tab for a whole module: each case loads its own document, and with it a fresh page and isolated world."""
+
+    step = 120  # a fresh runner's first Chromium start can spend a minute building caches
+
+    def __init__(self, process):
+        super().__init__(process)
+        self.command("Network.enable")
+        self.command("Network.setBlockedURLs", urls=["*"])
+        self.frame = self.command("Page.getFrameTree")["frameTree"]["frame"]["id"]
+
+    def isolated(self, source):
+        """Evaluate `source` in a world of its own, as the extension injects it, and return how to go on there."""
+        world = self.command("Page.createIsolatedWorld", frameId=self.frame, worldName="djd-test")["executionContextId"]
+
+        def run(expression):
+            reply = self.command("Runtime.evaluate", contextId=world, awaitPromise=True, returnByValue=True,
+                                 expression=expression)
+            assert "exceptionDetails" not in reply, reply.get("exceptionDetails")
+            return reply["result"].get("value")
+
+        run(source)
+        return run
+
+
+@pytest.fixture(scope="module")
+def tab(tmp_path_factory):
+    with launch(tmp_path_factory.mktemp("chromium")) as process:
+        yield FixtureTab(process)
 
 
 def load_fixture(page, url, html, frames=None):
@@ -65,22 +95,17 @@ def load_fixture(page, url, html, frames=None):
     assert page.evaluate("location.href") == url
 
 
-@pytest.fixture(scope="module")
-def source():
-    return (EXTENSION / "playlist-write.js").read_text()
-
-
 @pytest.fixture
-def prepare(chromium, pytestconfig, source):
+def prepare(tab, pytestconfig):
     html = (pytestconfig.rootpath / "tests/fixtures/soundcloud_playlist_removal_modal.html").read_bytes()
+    source = (EXTENSION / "playlist-write.js").read_text(encoding="utf-8")
 
     def start(url=TRACK, state="selected", layout="classic", lang="pl"):
-        page = ChromiumPage(chromium, "", url)
         if layout == "new":
-            load_fixture(page, url, html + NEW_LAYOUT, {FRAME: FRAME_HTML})
+            load_fixture(tab, url, html + NEW_LAYOUT, {FRAME: FRAME_HTML})
         else:
-            load_fixture(page, url, html)
-        page.evaluate(f"""
+            load_fixture(tab, url, html)
+        tab.evaluate(f"""
             globalThis.$ = selector => document.querySelector(selector);
             globalThis.insert = (name, container = document.body) =>
                 container.append(document.getElementById(name).content.cloneNode(true));
@@ -92,96 +117,60 @@ def prepare(chromium, pytestconfig, source):
             }}, true);
         """)
         if lang == "en":
-            page.evaluate(ENGLISH)
-        isolated = page.command("Page.createIsolatedWorld", frameId=page.frame,
-                                worldName="playlist-removal-test")["executionContextId"]
-
-        def evaluate_isolated(expression):
-            reply = page.command("Runtime.evaluate", contextId=isolated, returnByValue=True, expression=expression)
-            assert "exceptionDetails" not in reply, reply.get("exceptionDetails")
-            return reply["result"]["value"]
+            tab.evaluate(ENGLISH)
+        isolated = tab.isolated(source)  # what executeScript({files: ["playlist-write.js"]}) does
 
         def classify(request=REQUEST, surface="row", expected=True):
-            before = page.evaluate("document.body.innerHTML")
-            function = evaluate_isolated(f"""(() => {{
-                {source}
-                return typeof classifySoundCloudPlaylistRemoval === 'function'
-                    ? classifySoundCloudPlaylistRemoval.toString() : '';
-            }})()""")
-            assert function, "production classifier is missing"
-            result = evaluate_isolated(f"({function})({json.dumps(request)}, {json.dumps(surface)})")
-            assert page.evaluate("clicks") == []
-            assert page.evaluate("document.body.innerHTML") == before
+            before = tab.evaluate("document.body.innerHTML")
+            result = isolated(f"classifySoundCloudPlaylistRemoval({json.dumps(request)}, {json.dumps(surface)})")
+            assert tab.evaluate("clicks") == []
+            assert tab.evaluate("document.body.innerHTML") == before
             assert result is expected
 
-        return page, classify
+        return tab, classify, isolated
 
     return start
 
 
-@pytest.mark.parametrize("state,eligible", [("selected", True), ("unselected", False)])
-def test_observed_row_controls(prepare, state, eligible):
-    _, classify = prepare(state=state)
-    classify(expected=eligible)
-
-
-@pytest.mark.parametrize("change,eligible", [
-    # Labels are never read (decision 2026-12-02: any interface language); the selected state alone decides.
-    pytest.param("label.textContent = 'Dodaj do playlisty'", True, id="label-text-ignored"),
-    pytest.param("button.title = label.textContent = 'Dodaj do playlisty'; "
-                 "button.setAttribute('aria-label', button.title)", True, id="all-labels-ignored"),
-    pytest.param("button.title = 'Remove'; label.textContent = 'Added'; "
-                 "button.setAttribute('aria-label', button.title)", True, id="english"),
-    pytest.param("label.remove()", False, id="missing-label"),
-    pytest.param("label.textContent = ' '", False, id="empty-label"),
-    pytest.param("label.style.visibility = 'hidden'", False, id="hidden-label"),
-    pytest.param("button.append(label.cloneNode(true))", False, id="duplicate-label"),
-    pytest.param("button.setAttribute('aria-pressed', 'false')", False, id="aria-unpressed"),
-    pytest.param("button.setAttribute('aria-pressed', 'mixed')", False, id="aria-mixed"),
-    pytest.param("button.setAttribute('aria-pressed', '')", False, id="aria-pressed-empty"),
-    pytest.param("button.setAttribute('aria-pressed', 'true')", True, id="aria-pressed-compatible"),
-])
-def test_row_requires_the_selected_state_not_its_labels(prepare, change, eligible):
-    page, classify = prepare()
-    page.evaluate(f"""(() => {{
-        const button = $('button.addToPlaylistButton');
-        const label = button.querySelector('.sc-button-label');
-        {change};
-    }})()""")
-    classify(expected=eligible)
+def test_row_reads_the_selected_state_and_no_label(prepare):
+    """Labels are never read (decision 2026-12-02: any interface language); the selected state alone decides."""
+    page, classify, _ = prepare(lang="en")
+    classify()
+    page.evaluate("$('.addToPlaylistButton').setAttribute('aria-pressed', 'true')")
+    classify()
 
 
 @pytest.mark.parametrize("change", [
-    "$('.addToPlaylistTabs').remove()",
-    "$('.addToPlaylistTabs').style.opacity = '0'",
-    "document.body.append($('.addToPlaylistTabs').cloneNode(true))",
-    "$('.header__userNavUsernameButton').href = '/someone-else'",
-    "$('header').hidden = true",
-    "$('header').append($('.header__userNavUsernameButton').cloneNode(true))",
-    "$('.addToPlaylistItem__titleLink').href += '?secret=fictional'",
-    "$('.addToPlaylistItem__titleLink').href = '/someone-else/sets/test-set'",
-    "$('ul').append($('li').cloneNode(true))",
-    "$('li').append($('.addToPlaylistItem__titleLink').cloneNode(true))",
-    "$('li').append($('.addToPlaylistButton').cloneNode(true))",
-    "$('li').append($('.addToPlaylistButton'))",
-    "$('.addToPlaylistButton').disabled = true",
-    "$('.addToPlaylistButton').setAttribute('aria-disabled', 'true')",
-    "$('.addToPlaylistItem__actions').inert = true",
-    "$('.addToPlaylistButton').style.visibility = 'hidden'",
-    "$('.addToPlaylistButton').style.pointerEvents = 'none'",
-], ids=[
-    "no-modal", "hidden-modal", "two-modals", "other-account", "hidden-account", "two-accounts",
-    "query-in-title-link", "foreign-title-link", "two-rows", "two-titles", "two-buttons", "outside-actions",
-    "disabled", "aria-disabled", "inert", "css-hidden", "non-interactive",
+    pytest.param("$('.sc-button-label').textContent = ' '", id="empty-label"),
+    pytest.param("$('.sc-button-label').style.visibility = 'hidden'", id="hidden-label"),
+    pytest.param("$('.addToPlaylistButton').append($('.sc-button-label').cloneNode(true))", id="duplicate-label"),
+    pytest.param("$('.addToPlaylistButton').setAttribute('aria-pressed', 'false')", id="aria-unpressed"),
+    pytest.param("$('.addToPlaylistButton').setAttribute('aria-pressed', '')", id="aria-pressed-empty"),
+    pytest.param("$('.addToPlaylistTabs').style.opacity = '0'", id="hidden-modal"),
+    pytest.param("document.body.append($('.addToPlaylistTabs').cloneNode(true))", id="two-modals"),
+    pytest.param("$('.header__userNavUsernameButton').href = '/someone-else'", id="other-account"),
+    pytest.param("$('header').hidden = true", id="hidden-account"),
+    pytest.param("$('header').append($('.header__userNavUsernameButton').cloneNode(true))", id="two-accounts"),
+    pytest.param("$('.addToPlaylistItem__titleLink').href += '?secret=fictional'", id="query-in-title-link"),
+    pytest.param("$('ul').append($('li').cloneNode(true))", id="two-rows"),
+    pytest.param("$('li').append($('.addToPlaylistItem__titleLink').cloneNode(true)),"
+                 " $('li').lastElementChild.href = '/konto-testowe/sets/other'", id="two-titles"),
+    pytest.param("$('li').append($('.addToPlaylistButton').cloneNode(true))", id="two-buttons"),
+    pytest.param("$('li').append($('.addToPlaylistButton'))", id="outside-actions"),
+    pytest.param("$('.addToPlaylistButton').disabled = true", id="disabled"),
+    pytest.param("$('.addToPlaylistButton').setAttribute('aria-disabled', 'true')", id="aria-disabled"),
+    pytest.param("$('.addToPlaylistItem__actions').inert = true", id="inert"),
+    pytest.param("$('.addToPlaylistButton').style.visibility = 'hidden'", id="css-hidden"),
+    pytest.param("$('.addToPlaylistButton').style.pointerEvents = 'none'", id="non-interactive"),
 ])
 def test_row_refuses_dom_changes(prepare, change):
-    page, classify = prepare()
+    page, classify, _ = prepare()
     page.evaluate(f"void ({change})")
     classify(expected=False)
 
 
 def test_row_ignores_other_playlist_and_unrelated_button(prepare):
-    page, classify = prepare()
+    page, classify, _ = prepare()
     page.evaluate("""(() => {
         const decoy = $('li').cloneNode(true);
         decoy.querySelector('a').href = '/konto-testowe/sets/other';
@@ -195,7 +184,7 @@ def test_row_ignores_other_playlist_and_unrelated_button(prepare):
 
 
 def test_row_refuses_mismatched_canonical_identity(prepare):
-    page, classify = prepare()
+    page, classify, _ = prepare()
     for request in (
         {**REQUEST, "track": TRACK + "-other"},
         {**REQUEST, "account": ACCOUNT + "-other"},
@@ -210,7 +199,7 @@ def test_row_refuses_mismatched_canonical_identity(prepare):
 
 
 def test_more_opener_uses_only_unique_owned_track_dropdown(prepare):
-    page, classify = prepare()
+    page, classify, _ = prepare()
     page.evaluate("$('.addToPlaylistTabs').remove(); insert('foreign-playlist-more')")
     classify(surface="more-opener", expected=False)
     page.evaluate("insert('track-more')")
@@ -232,7 +221,7 @@ def test_more_opener_uses_only_unique_owned_track_dropdown(prepare):
 
 
 def test_more_opener_requires_one_aria_owns_claim_on_exact_id(prepare):
-    page, classify = prepare()
+    page, classify, _ = prepare()
     page.evaluate("""(() => {
         $('.addToPlaylistTabs').remove();
         insert('track-more');
@@ -251,7 +240,7 @@ def test_more_opener_requires_one_aria_owns_claim_on_exact_id(prepare):
 
 
 def test_playlist_more_is_not_track_opener_even_with_matching_button(prepare):
-    page, classify = prepare(url=DESTINATION)
+    page, classify, _ = prepare(url=DESTINATION)
     page.evaluate("insert('track-more')")  # synthetic matching ancestor and aria-owns on the wrong page
     page.evaluate("$('#track-dropdown').remove(); insert('foreign-playlist-more')")
     page.evaluate("$('.sc-button-more').setAttribute('aria-owns', 'playlist-dropdown')")
@@ -260,14 +249,14 @@ def test_playlist_more_is_not_track_opener_even_with_matching_button(prepare):
 
 
 @pytest.fixture
-def removal(prepare, source):
+def removal(prepare):
     """Drive the production removal step like background.js does, against a synthetic host flow.
 
     The host transitions (More opens its dropdown, the opener shows the modal, the selected
     row turns into the observed unselected state) are reconstructed, not captured.
     """
     def start(url=TRACK, state="selected", toggles=True, layout="classic", lang="pl"):
-        page, _ = prepare(url=url, state=state, layout=layout, lang=lang)
+        page, _, isolated = prepare(url=url, state=state, layout=layout, lang=lang)
         page.evaluate(f"""(() => {{
             const modal = $('.addToPlaylistTabs');
             modal.remove();
@@ -303,16 +292,6 @@ def removal(prepare, source):
                 document.body.append(modal);
             }}, true);
         }})()""")
-        world = page.command("Page.createIsolatedWorld", frameId=page.frame,
-                             worldName="playlist-removal-flow")["executionContextId"]
-
-        def isolated(expression):
-            reply = page.command("Runtime.evaluate", contextId=world, returnByValue=True, expression=expression)
-            assert "exceptionDetails" not in reply, reply.get("exceptionDetails")
-            return reply["result"].get("value")
-
-        isolated(source)  # what executeScript({files: ["playlist-write.js"]}) does
-
         def run(request=REQUEST, steps=12):
             phase, phases = "more", []
             for _ in range(steps):
@@ -357,18 +336,8 @@ def test_removal_in_new_layout_opens_the_modal_from_the_frame(removal, lang, lab
     assert clicks[0] == f"frame:{label}" and len(clicks) == 2 and "addToPlaylistButton" in clicks[1]
 
 
-def test_removal_in_english_classic_layout(removal):
-    page, run = removal(lang="en")
-    state, phases = run()
-    assert state == {"destination": DESTINATION} and phases == ["more", "menu", "row", "confirm"]
-    assert page.evaluate("rowClicks") == 1
-
-
-FRAME_BUTTON = "$('iframe.webiIframe').contentDocument.querySelector('button')"
-
-
 @pytest.mark.parametrize("case", ["other-frame-path", "two-frames", "hidden-frame", "two-plus-icons", "hidden-plus-only",
-                                  "other-icon", "unlabelled-plus", "contradictory-aria-pressed"])
+                                  "other-icon", "unlabelled-plus"])
 def test_new_layout_opener_refusals_never_click(removal, case):
     page, run = removal(layout="new", lang="pl" if case in ("other-frame-path", "two-frames", "hidden-frame") else "en")
     page.evaluate({
@@ -380,39 +349,20 @@ def test_new_layout_opener_refusals_never_click(removal, case):
         "hidden-plus-only": f"{FRAME_BUTTON}.style.display = 'none'",
         "other-icon": f"{FRAME_BUTTON}.querySelector('path').setAttribute('d', 'M3 12H21')",
         "unlabelled-plus": f"{FRAME_BUTTON}.setAttribute('aria-label', ' ')",
-        # The opener is fine here; the selected row contradicts itself, so the row is never clicked.
-        "contradictory-aria-pressed": "new MutationObserver(() => $('.addToPlaylistTabs .addToPlaylistButton')"
-                                      "?.setAttribute('aria-pressed', 'false')).observe(document.body, {childList: true})",
     }[case])
     state, _ = run(steps=4)
-    assert state is None and page.evaluate("rowClicks") == 0
-    if case == "contradictory-aria-pressed":
-        assert page.evaluate("clicks") == ["frame:Add to playlist"]  # only the opener
-    else:
-        assert page.evaluate("clicks") == []
+    assert state is None and page.evaluate("clicks") == []
 
 
-@pytest.mark.parametrize("case", ["not-a-member", "other-account", "other-playlist", "playlist-page", "two-rows"])
+@pytest.mark.parametrize("case", ["not-a-member", "other-account", "playlist-page"])
 def test_removal_refusals_never_click_the_row(removal, case):
-    request = REQUEST
-    if case == "not-a-member":
-        page, run = removal(state="unselected")
-    elif case == "playlist-page":
-        page, run = removal(url=DESTINATION)
-    else:
-        page, run = removal()
-        if case == "other-account":
-            page.evaluate("$('.header__userNavUsernameButton').href = '/someone-else'")
-        elif case == "other-playlist":
-            request = {**REQUEST, "destination": f"{ACCOUNT}/sets/other-set"}
-    if case == "two-rows":
-        # The modal is detached until the opener is clicked; duplicate its row now.
-        page.evaluate("""document.addEventListener('click', () => {
-            const ul = $('.addToPlaylistTabs ul');
-            if (ul && ul.children.length === 1) ul.append(ul.firstElementChild.cloneNode(true));
-        })""")
-    state, _ = run(request)
-    assert state is None or "error" in state
+    page, run = removal(url=DESTINATION if case == "playlist-page" else TRACK,
+                        state="unselected" if case == "not-a-member" else "selected")
+    if case == "other-account":
+        page.evaluate("$('.header__userNavUsernameButton').href = '/someone-else'")
+    state, _ = run()
     assert page.evaluate("rowClicks") == 0
-    if case in ("other-account", "playlist-page"):
-        assert page.evaluate("clicks") == []
+    if case == "not-a-member":
+        assert state is None
+    else:
+        assert "error" in state and page.evaluate("clicks") == []

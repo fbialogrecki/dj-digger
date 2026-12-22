@@ -1,159 +1,123 @@
-"""Cross-cutting desktop polish: focus ring, toasts, error banner, start state and themes."""
-import json
-from functools import partial
-
+"""Cross-cutting desktop polish: focus ring, toasts, error banner and start state."""
+import pytest
 import qt
+from PySide6.QtCore import QPointF, Qt
+from PySide6.QtGui import QGuiApplication
 from qt import row
 
-# The desktop's Qt application fixture, shared with the main GUI tests.
 
-
-def test_focus_ring_toasts_banner_start_state_and_high_contrast(app, tmp_path, monkeypatch):
-    from PySide6.QtCore import SIGNAL, Qt, QTranslator
-    from PySide6.QtGui import QGuiApplication
-    from PySide6.QtQuick import QQuickItem
-    from PySide6.QtTest import QSignalSpy, QTest
-
-
+@pytest.fixture
+def ui(app, tmp_path):
     qt.untranslated(app)
-    monkeypatch.setenv('XDG_CONFIG_HOME', str(tmp_path / 'config'))
-    # A saved high-contrast theme survives a restart.
-    (tmp_path / 'config' / 'dj-digger').mkdir(parents=True)
-    (tmp_path / 'config' / 'dj-digger' / 'gui.json').write_text(json.dumps({'theme': 'contrast'}), encoding='utf-8')
-    with qt.main_window(tmp_path) as (window, bridge, warnings):
-        qml = partial(qt.qml, window)
-        settle = partial(qt.settle, window)
-        def item(name):
-            return window.findChild(QQuickItem, name)
-        assert qml('themeChoice') == 'contrast' and qml('dark') and qml('String(bg)') == '#000000'
-        window.setProperty('themeChoice', 'dark')
-        bridge.receive('ready', {})
-        settle()
-        # Nothing open: the start state names the first steps as buttons.
-        assert item('emptyState').isVisible() and item('emptyAddPlaylist').isVisible()
-        assert item('emptyAddPlaylist').property('text') == 'Import playlist from link…'
-        # Its buttons share a row while they fit and stack inside the column when they do not (German at 760 px).
-        from PySide6.QtCore import QPointF
-        starts = ('emptyAddPlaylist', 'emptyAddFolder', 'emptyImportProfile')
-        def inside(name):
-            left = item(name).mapToItem(item('emptyState'), QPointF(0, 0)).x()
-            return left >= 0 and left + item(name).width() <= item('emptyState').width()
-        width = window.width()
-        window.setWidth(1400)
-        settle()
-        assert all(inside(name) for name in starts) and len({item(name).y() for name in starts}) == 1
-        german = QTranslator()
-        assert german.load('dj_digger/gui/translations/de.qm')
-        app.installTranslator(german)
-        bridge.engine.retranslate()
-        settle()
-        assert item('emptyImportProfile').property('text') == 'Profil-Playlists importieren…'
-        assert len({item(name).y() for name in starts}) == 1, 'a wide window keeps one row'
-        window.setWidth(760)
-        settle()
-        assert all(inside(name) for name in starts)
-        app.removeTranslator(german)
-        bridge.engine.retranslate()
-        window.setWidth(width)
-        bridge.receive('view', dict(title='Playlist', source='sc:1', local=False, generation=1,
-                                    rows=[row('a', 'Alpha'), row('b', 'Beta')]))
-        settle()
-        assert not item('emptyState').isVisible()
-        bridge.receive('view', dict(title='Empty', source='sc:2', local=False, generation=2, rows=[]))
-        settle()
-        assert item('emptyState').isVisible() and not item('emptyAddPlaylist').isVisible()
-        bridge.receive('view', dict(title='Playlist', source='sc:1', local=False, generation=3,
-                                    rows=[row('a', 'Alpha'), row('b', 'Beta')]))
-        settle()
-        # The ring follows keyboard focus only; a click (any other reason) leaves it off.
-        ring = item('focusRing')
-        qml('moreActions.forceActiveFocus(Qt.TabFocusReason)')
-        settle()
-        assert ring.isVisible() and ring.parentItem().property('text') == 'More actions'
-        assert ring.width() == ring.parentItem().width() and qml('focusRing.border.width') == 2
-        qml('table.forceActiveFocus(); moreActions.forceActiveFocus()')
-        settle()
-        assert not ring.isVisible()
-        # Tab from the search field lands on the next control with the ring on it.
-        qml('search.forceActiveFocus(Qt.TabFocusReason)')
-        QTest.keyClick(window, Qt.Key_Tab)
-        settle()
-        assert ring.isVisible() and ring.parentItem() is not None
-        # Information is confirmed in toasts, at most three; errors go to the banner instead.
-        for text in ('one', 'two', 'three', 'four'):
-            bridge.receive('message', {'text': text})
-        settle()
-        assert [qml(f'toastModel.get({i}).text') for i in range(qml('toastModel.count'))] == ['two', 'three', 'four']
-        assert qml('toasts.visible')
-        qml('toastModel.clear()')
-        bridge.receive('error', {'text': 'Something broke. ' * 40})
-        settle()
-        assert qml('toastModel.count') == 0 and item('errorBanner').isVisible()
-        # Cut to three lines, the banner's button says there is more; the status bar points at it.
-        assert item('errorDetails').property('text') == 'Show full error'
-        assert item('statusMessage').property('text') == 'Error — see the message above'
-        qml('errorMessage = ""')
-        settle()
-        assert item('statusMessage').property('text') == ''
-        # Copying confirms itself only when something was copied.
-        qml('root.copied(desktop.copy())')
-        assert qml('toastModel.count') == 0
-        bridge.model.select(0, False, False)
-        qml('root.copied(desktop.copy())')
-        assert qml('toastModel.count') == 1 and qml('toastModel.get(0).text') == 'Copied to the clipboard'
-        assert QGuiApplication.clipboard().text().endswith('Alpha')
-        # Check the shipped lifetime, then let the same timer expire on the next tick.
-        settle()
-        toast = qml('toastList.itemAtIndex(0)')
-        timer, = [child for child in toast.children() if child.inherits('QQmlTimer')]
-        assert timer.property('running') and timer.property('interval') == 3000
-        expired = QSignalSpy(qml('toastModel'), SIGNAL('countChanged()'))
-        timer.setProperty('interval', 1)
-        assert expired.wait(3000) and qml('toastModel.count') == 0
-        # Disabled text reads clearly dimmer than secondary text in every theme.
-        for theme in ('dark', 'light', 'contrast'):
-            window.setProperty('themeChoice', theme)
-            assert qml('Math.abs(disabledFg.hslLightness - muted.hslLightness)') > .15, theme
-        assert not [w for w in warnings if 'Main.qml' in w], warnings
+    with qt.desk(tmp_path) as ui:
+        yield ui
 
 
-def test_a_late_toast_timer_or_click_never_removes_another_toast(app, tmp_path, monkeypatch):
+def show(ui, *rows, generation=1):
+    ui.bridge.receive('view', dict(title='Playlist', source='sc:1', local=False, generation=generation, rows=rows))
+    ui.settle()
+
+
+def test_the_start_state_offers_the_first_steps_at_any_width(ui):
+    state = ui.item('emptyState')
+    steps = [ui.item(name) for name in ('emptyAddPlaylist', 'emptyAddFolder', 'emptyImportProfile')]
+
+    def places():
+        """The steps' heights, once all of them are seen to be inside the table area."""
+        area = state.parentItem()
+        for step in steps:
+            left = step.mapToItem(area, QPointF(0, 0)).x()
+            assert step.isVisible() and left >= 0 and left + step.width() <= area.width(), step.property('text')
+        return {step.y() for step in steps}
+
+    assert steps[0].property('text') == 'Import playlist from link…' and len(places()) == 1
+    # They share a row while they fit and stack when they do not, as in German in the narrowest window.
+    ui.bridge.language('de')
+    ui.settle()
+    assert steps[2].property('text') == 'Profil-Playlists importieren…' and len(places()) == 1
+    ui.window.setWidth(ui.window.minimumWidth())
+    ui.settle()
+    assert places()
+    ui.bridge.language('')
+    # An open playlist has no first steps, not even an empty one, which says so instead.
+    show(ui, row('a', 'Alpha'))
+    assert not state.isVisible()
+    show(ui, generation=2)
+    assert state.isVisible() and not steps[0].isVisible()
+
+
+def test_the_focus_ring_follows_the_keyboard_only(ui):
+    show(ui, row('a', 'Alpha'))
+    ring = ui.item('focusRing')
+    for change, shown in (('moreActions.forceActiveFocus(Qt.TabFocusReason)', True),
+                          ('table.forceActiveFocus(); moreActions.forceActiveFocus()', False)):  # a click, or any other reason
+        ui.qml(change)
+        ui.settle()
+        assert ring.isVisible() == shown
+        if shown:
+            assert ring.parentItem().property('text') == 'More actions' and ring.width() == ring.parentItem().width()
+    ui.qml('search.forceActiveFocus(Qt.TabFocusReason)')
+    ui.key(Qt.Key_Tab)
+    assert ring.isVisible() and ring.parentItem() is not None
+
+
+def test_notices_are_toasts_and_errors_stay_in_the_banner(ui):
+    bridge, qml, status = ui.bridge, ui.qml, ui.item('statusMessage')
+    show(ui, row('a', 'Alpha'), row('b', 'Beta'))
+    for text in ('one', 'two', 'three', 'four'):
+        bridge.receive('message', {'text': text})
+    ui.settle()
+    assert toasts(ui) == ['two', 'three', 'four'] and qml('toasts.visible')
+    qml('toastModel.clear()')
+    bridge.receive('error', {'text': 'Something broke. ' * 40})
+    ui.settle()
+    # Cut to three lines, the banner's button says there is more; the status bar points at it.
+    assert not toasts(ui) and ui.item('errorBanner').isVisible()
+    assert ui.item('errorDetails').property('text') == 'Show full error'
+    assert status.property('text') == 'Error — see the message above'
+    qml('errorMessage = ""')
+    ui.settle()
+    assert status.property('text') == ''
+    # Copying confirms itself only when something was copied.
+    qml('root.copied(desktop.copy())')
+    assert not toasts(ui)
+    bridge.model.select(0, False, False)
+    qml('root.copied(desktop.copy())')
+    assert toasts(ui) == ['Copied to the clipboard'] and QGuiApplication.clipboard().text().endswith('Alpha')
+    # It lasts three seconds: checked as set, then shortened to end on the next tick.
+    ui.settle()
+    timer = toast_timer(ui, 0)
+    assert timer.property('running') and timer.property('interval') == 3000
+    timer.setProperty('interval', 1)
+    assert ui.wait(lambda: not toasts(ui))
+
+
+def toasts(ui):
+    return [ui.qml(f'toastModel.get({i}).text') for i in range(int(ui.qml('toastModel.count')))]
+
+
+def toast_timer(ui, index):
+    """The timer in a toast's delegate, created on the list's next polish."""
+    ident = ui.qml(f'toastModel.get({index}).ident')
+    found = []
+    assert ui.wait(lambda: found.extend(d for d in ui.qml('toastList.contentItem').childItems() if d.property('ident') == ident) or found)
+    timer, = [child for child in found[0].children() if child.inherits('QQmlTimer')]
+    return timer
+
+
+@pytest.mark.parametrize('motion', [False, True])
+def test_a_late_toast_timer_or_click_never_removes_another_toast(ui, motion):
     """An evicted toast's delegate outlives its row briefly; its timer or a click must not hit a newer one."""
-    from PySide6.QtTest import QTest
-
-
-    monkeypatch.setenv('XDG_CONFIG_HOME', str(tmp_path / 'config'))
-    with qt.main_window(tmp_path) as (window, bridge, warnings):
-        qml = partial(qt.qml, window)
-        def texts():
-            return [qml(f'toastModel.get({i}).text') for i in range(int(qml('toastModel.count')))]
-        bridge.receive('ready', {})
-        def delegate(row):
-            ident = qml(f'toastModel.get({row}).ident')
-            for _ in range(200):  # created on the list's next polish
-                found = [d for d in qml('toastList.contentItem').childItems() if d.property('ident') == ident]
-                if found:
-                    return found[0]
-                QTest.qWait(10)
-            raise AssertionError(ident)
-        for motion in (False, True):
-            window.setProperty('animations', motion)
-            qml('toastModel.clear()')
-            for text in ('one', 'two', 'three'):
-                qml(f'toast("{text}")')
-            app.processEvents()
-            oldest = delegate(0)
-            timer, = [child for child in oldest.children() if child.inherits('QQmlTimer')]
-            evicted = oldest.property('ident')
-            qml('toast("four")')  # evicts "one" while its delegate, timer and handler still exist
-            timer.triggered.emit()
-            qml(f'dismissToast({evicted})')  # what its TapHandler calls on a late click
-            assert texts() == ['two', 'three', 'four'], motion
-            assert not [w for w in warnings if 'Main.qml' in w], warnings
-            # The newest toast's own timer still dismisses exactly that toast.
-            newest = delegate(2)
-            timer, = [child for child in newest.children() if child.inherits('QQmlTimer')]
-            timer.triggered.emit()
-            timer.triggered.emit()  # a second, late shot finds nothing to remove
-            assert texts() == ['two', 'three'], motion
-        assert not [w for w in warnings if 'Main.qml' in w], warnings
+    ui.window.setProperty('animations', motion)
+    for text in ('one', 'two', 'three'):
+        ui.qml(f'toast("{text}")')
+    evicted, ident = toast_timer(ui, 0), ui.qml('toastModel.get(0).ident')
+    ui.qml('toast("four")')  # evicts "one" while its delegate, timer and handler still exist
+    evicted.triggered.emit()
+    ui.qml(f'dismissToast({ident})')  # what its TapHandler calls on a late click
+    assert toasts(ui) == ['two', 'three', 'four']
+    # The newest toast's own timer still dismisses exactly that toast, and a second, late shot nothing.
+    newest = toast_timer(ui, 2)
+    newest.triggered.emit()
+    newest.triggered.emit()
+    assert toasts(ui) == ['two', 'three']

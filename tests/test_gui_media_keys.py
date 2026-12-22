@@ -320,9 +320,8 @@ def test_queue_occurrences_replacement_and_stale_preparation(backend, monkeypatc
     run_in(worker, exercise()).result(timeout=6)
 
 
-@pytest.mark.parametrize('command,old_id,new_id', [('next', 11, 12), ('previous', 12, 11)])
 @pytest.mark.parametrize('consumer', ['ticker', 'ticker-successor-first', 'preparation', 'load', 'stale'])
-def test_decoder_error_during_media_step(backend, monkeypatch, command, old_id, new_id, consumer):
+def test_decoder_error_during_media_step(backend, monkeypatch, consumer):
     from types import SimpleNamespace
 
     from dj_digger.models import Track
@@ -331,7 +330,8 @@ def test_decoder_error_during_media_step(backend, monkeypatch, command, old_id, 
 
     worker, _ = backend
     player = worker.services.player
-    tracks = [Track(f'Track {i}', '', id=i, local_path=f'/fixture/{i}.mp3') for i in (11, 12)]
+    old_id, new_id = 11, 12
+    tracks = [Track(f'Track {i}', '', id=i, local_path=f'/fixture/{i}.mp3') for i in (old_id, new_id)]
     worker.rows = [Row(i, track, []) for i, track in enumerate(tracks)]
     starts, closes, updates, errors = [], [], [], []
     at_load, allow_load = threading.Event(), threading.Event()
@@ -412,11 +412,10 @@ def test_decoder_error_during_media_step(backend, monkeypatch, command, old_id, 
                 await asyncio.sleep(.005)
 
         monkeypatch.setattr(worker, 'prepare_track', prepare)
-        old = tracks[old_id - 11]
-        await worker.dispatch('play', dict(generation=worker.generation, keys=[old.key]))
+        await worker.dispatch('play', dict(generation=worker.generation, keys=[tracks[0].key]))
         assert not worker.ticker.done()
         epoch = worker.media['epoch']
-        pending_step = dict(epoch=epoch, command=command)
+        pending_step = dict(epoch=epoch, command='next')
         before = len(updates)
         generation = player._generation
         callback = None

@@ -1,13 +1,13 @@
 """The desktop sidebar: playlist and folder menus, counts, filter, sections and drag and drop."""
 import os
-from functools import partial
 from pathlib import Path
 
 import pytest
 import qt
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QMimeData, QPoint, QPointF, Qt, QUrl
 from PySide6.QtGui import QGuiApplication
-from qt import next_of, run_in, wait_event
+from PySide6.QtTest import QTest
+from qt import next_of, row, run_in, wait_event
 
 
 def test_headers_count_active_tracks_and_a_renamed_title_survives_refresh(tmp_path):
@@ -454,169 +454,159 @@ def test_music_folders_rescan_and_match_names_below(app, tmp_path):
         folders.stop()
 
 
-def test_qml_sidebar_sections_filter_keyboard_menus_and_track_drop(app, tmp_path, monkeypatch):
-    from PySide6.QtCore import QPoint, QPointF, QUrl
-    from PySide6.QtTest import QTest
+LOCAL, REMOTE = 'local-playlist:1', 'https://soundcloud.com/a/sets/x'
 
 
-    monkeypatch.setenv('XDG_CONFIG_HOME', str(tmp_path / 'config'))
-    monkeypatch.setenv('XDG_CACHE_HOME', str(tmp_path / 'cache'))
-    home = tmp_path / 'home'
-    (home / 'Downloads').mkdir(parents=True)
-    (home / 'Music').mkdir()
-    (home / 'Sets').mkdir()
-    with qt.main_window(home) as (window, bridge, errors):
-        bridge.receive('ready', {})
-        local, remote = 'local-playlist:1', 'https://soundcloud.com/a/sets/x'
-        sidebar = {'items': [dict(title='Mine', source=local, count=3, mediaCount=3),
-                             dict(title='Set', source=remote, count=12, mediaCount=0)],
-                   'pinned': [str(home / 'Sets')], 'hidden': [str(home / 'Music' / 'Secret')]}
-        bridge.receive('sidebar', sidebar)
+@pytest.fixture
+def sidebar(app, tmp_path):
+    """The window with a local and a remote playlist, the pinned folder Sets and the hidden one Music/Secret."""
+    for name in ('Downloads', 'Music', 'Sets'):
+        (tmp_path / 'home' / name).mkdir(parents=True)
+    with qt.desk(tmp_path / 'home') as ui:
+        ui.home, ui.calls = tmp_path / 'home', ui.bridge.backend.calls
+        fill(ui)
+        yield ui
 
-        qml = partial(qt.qml, window)
 
-        settle = partial(qt.settle, window)
+def fill(ui, media=3, **values):
+    ui.bridge.receive('sidebar', dict(dict(
+        items=[dict(title='Mine', source=LOCAL, count=3, mediaCount=media), dict(title='Set', source=REMOTE, count=12, mediaCount=0)],
+        pinned=[str(ui.home / 'Sets')], hidden=[str(ui.home / 'Music' / 'Secret')]), **values))
+    ui.settle()
 
-        def center(item):
-            return item.mapToScene(QPointF(item.width() / 2, item.height() / 2)).toPoint()
 
-        scene = window.contentItem()
-        settle()
-        mine = qt.find(scene, 'playlist-' + local)
-        assert qt.find(mine, 'playlistCount').property('text') == '3'
-        # The filter narrows playlists and folders by name.
-        qml('sidebarFilter.text = "SET"')
-        assert qml('playlistList.count') == 1
-        assert qt.find(scene, 'root-' + str(home / 'Sets')).parentItem().isVisible()
-        assert not qt.find(scene, 'root-downloads').parentItem().isVisible()
-        qml('sidebarFilter.text = ""')
-        # A header folds its section away and back; the state is what gui.json saves.
-        header = qt.find(scene, 'playlistsHeader')
-        QTest.mouseClick(window, Qt.LeftButton, pos=center(header))
-        assert not qt.find(scene, 'playlistList').isVisible() and qml('root.sidebarCollapsed.join()') == 'playlists'
-        QTest.mouseClick(window, Qt.LeftButton, pos=center(header))
-        assert qt.find(scene, 'playlistList').isVisible() and qml('root.sidebarCollapsed.join()') == ''
-        settle()
-        # Arrows and Enter open a playlist as a click does.
-        qml('playlistList.forceActiveFocus()')
-        QTest.keyClick(window, Qt.Key_Down)
-        QTest.keyClick(window, Qt.Key_Up)
-        QTest.keyClick(window, Qt.Key_Return)
-        assert bridge.backend.calls[-1] == ('load', {'source': local})
-        mine = qt.find(scene, 'playlist-' + local)
-        other = qt.find(scene, 'playlist-' + remote)
-        QTest.mouseClick(window, Qt.LeftButton, pos=center(mine))
-        QTest.mouseClick(window, Qt.LeftButton, Qt.ControlModifier, center(other))
-        assert qml('root.selectedPlaylists.join("|")') == f'{local}|{remote}'
-        qml(f'root.playlistMenuAt("{local}"); playlistMenu.itemAt(8).triggered(); playlistMenu.close()')
-        assert bridge.backend.calls[-1] == ('delete_playlist', {'sources': [local, remote]})
-        # A long press opens the menu without opening the playlist.
-        calls = len(bridge.backend.calls)
-        mine = qt.find(scene, 'playlist-' + local)
-        QTest.mousePress(window, Qt.LeftButton, pos=center(mine))
-        QTest.qWait(1200)
-        QTest.mouseRelease(window, Qt.LeftButton, pos=center(mine))
-        assert qml('playlistMenu.visible') and qml('playlistMenu.source') == local
-        assert len(bridge.backend.calls) == calls
+def test_qml_playlists_are_filtered_folded_and_opened(sidebar):
+    ui, calls, qml = sidebar, sidebar.calls, sidebar.qml
+
+    def shown():
+        """Which playlists and folders the sidebar lists."""
+        return [name for name in ('playlist-' + LOCAL, 'playlist-' + REMOTE, 'root-downloads', 'root-' + str(ui.home / 'Sets'))
+                if (item := ui.item(name)) and item.parentItem().isVisible()]
+
+    everything = shown()
+    assert len(everything) == 4 and ui.item('playlistCount', ui.item('playlist-' + LOCAL)).property('text') == '3'
+    qml('sidebarFilter.text = "SET"')
+    ui.settle()
+    assert shown() == everything[1::2]
+    qml('sidebarFilter.text = ""')
+    # A header folds its section away and back; the state is what gui.json saves.
+    for folded in ('playlists', ''):
+        ui.click(ui.item('playlistsHeader'))
+        assert ui.item('playlistList').isVisible() == (not folded) and qml('root.sidebarCollapsed.join()') == folded
+    qml('root.sidebarCollapsed = ["folders"]')
+    ui.click(ui.item('playlistsHeader'))
+    assert qml('root.sidebarCollapsed.join()') == 'folders,playlists'
+    qml('root.sidebarCollapsed = []')
+    ui.settle()
+    # Arrows and Enter open a playlist as a click does.
+    qml('playlistList.forceActiveFocus()')
+    for key in (Qt.Key_Down, Qt.Key_Up, Qt.Key_Return):
+        ui.key(key)
+    assert [call for call in calls if call[0] == 'load'] == [('load', {'source': LOCAL})]
+    ui.click(ui.item('playlist-' + LOCAL))
+    ui.click(ui.item('playlist-' + REMOTE), modifier=Qt.ControlModifier)
+    assert qml('root.selectedPlaylists.join("|")') == f'{LOCAL}|{REMOTE}'
+    qml(f'root.playlistMenuAt("{LOCAL}"); playlistMenu.itemAt(8).triggered(); playlistMenu.close()')
+    assert calls[-1] == ('delete_playlist', {'sources': [LOCAL, REMOTE]})
+    # A long press opens the menu without opening the playlist.
+    calls.clear()
+    hints, point = QGuiApplication.styleHints(), qt.center(ui.item('playlist-' + LOCAL))
+    interval = hints.mousePressAndHoldInterval()
+    try:
+        hints.setMousePressAndHoldInterval(50)
+        QTest.mousePress(ui.window, Qt.LeftButton, pos=point)
+        assert ui.wait(lambda: qml('playlistMenu.visible'))
+        QTest.mouseRelease(ui.window, Qt.LeftButton, pos=point)
+    finally:
+        hints.setMousePressAndHoldInterval(interval)
+    assert qml('playlistMenu.source') == LOCAL and not calls
+
+
+def test_qml_playlist_and_folder_menus_act_on_the_row_they_opened_on(sidebar):
+    ui, calls, qml = sidebar, sidebar.calls, sidebar.qml
+
+    def pick(menu, target, index):
+        """The backend call of an entry, or what the entry shows when it is hidden."""
+        qml(f'root.{menu}At("{target}")')
+        if not qml(f'{menu}.itemAt({index}).visible'):
+            qml(f'{menu}.close()')
+            return None
+        qml(f'{menu}.itemAt({index}).triggered(); {menu}.close()')
+        return calls[-1]
+
+    assert pick('playlistMenu', REMOTE, 1) == ('refresh', {'source': REMOTE})
+    assert pick('playlistMenu', REMOTE, 2) == ('restore', {'source': REMOTE})
+    assert pick('playlistMenu', LOCAL, 3) == ('rename_playlist', {'source': LOCAL})
+    assert pick('playlistMenu', LOCAL, 5) == ('export', {'source': LOCAL})
+    # Only a local playlist's files can be exported, and only a set the signed-in account owns synchronized.
+    assert [qml(f'playlistMenu.itemAt({i}).text') for i in (5, 6)] == ['Export audio…', 'Sync with SoundCloud…']
+    assert [pick('playlistMenu', REMOTE, index) for index in (4, 5, 6)] == [None] * 3
+    for count in (1, 0):  # some or no files here
+        fill(ui, media=count)
+        qml(f'root.playlistMenuAt("{LOCAL}")')
+        assert qml('playlistMenu.itemAt(5).text') == f'Export local files ({count})…'
+        assert qml('playlistMenu.itemAt(5).enabled') == bool(count)
         qml('playlistMenu.close()')
-        # The menus act on the row they were opened on.
-        qml(f'root.playlistMenuAt("{remote}")')
-        assert qml('playlistMenu.itemAt(1).visible') and not qml('playlistMenu.itemAt(4).visible')
-        # Only a local playlist's files can be exported from here.
-        assert qml('playlistMenu.itemAt(5).text') == 'Export audio…' and not qml('playlistMenu.itemAt(5).visible')
-        # Sync with SoundCloud… only for a set the signed-in account owns, which this one is not.
-        assert qml('playlistMenu.itemAt(6).text') == 'Sync with SoundCloud…' and not qml('playlistMenu.itemAt(6).visible')
-        qml('playlistMenu.itemAt(1).triggered(); playlistMenu.close()')
-        assert bridge.backend.calls[-1] == ('refresh', {'source': remote})
-        qml(f'root.playlistMenuAt("{remote}"); playlistMenu.itemAt(2).triggered(); playlistMenu.close()')
-        assert bridge.backend.calls[-1] == ('restore', {'source': remote})
-        qml(f'root.playlistMenuAt("{local}")')
-        qml('playlistMenu.itemAt(3).triggered(); playlistMenu.close()')
-        assert bridge.backend.calls[-1] == ('rename_playlist', {'source': local})
-        qml(f'root.playlistMenuAt("{local}")')
-        assert qml('playlistMenu.itemAt(5).visible') and qml('playlistMenu.itemAt(5).enabled')
-        qml('playlistMenu.itemAt(5).triggered(); playlistMenu.close()')
-        assert bridge.backend.calls[-1] == ('export', {'source': local})
-        for count in (1, 0):
-            sidebar['items'][0]['mediaCount'] = count
-            bridge.receive('sidebar', sidebar)
-            qml(f'root.playlistMenuAt("{local}")')
-            assert qml('playlistMenu.itemAt(5).text') == f'Export local files ({count})…'
-            assert qml('playlistMenu.itemAt(5).enabled') == bool(count)
-            qml('playlistMenu.close()')
-        sets = (home / 'Sets').as_posix()
-        qml(f'root.folderMenuAt("{sets}")')
-        assert qml('folderMenu.pinned') and qml('folderMenu.itemAt(8).text') == 'Unpin folder'
-        qml('folderMenu.itemAt(8).triggered(); folderMenu.close()')
-        assert bridge.backend.calls[-1][0] == 'unpin' and Path(bridge.backend.calls[-1][1]['path']) == home / 'Sets'
-        qml(f'root.folderMenuAt("{sets}"); folderMenu.itemAt(1).triggered(); folderMenu.close()')
-        assert bridge.backend.calls[-1][0] == 'analyze_folder' and Path(bridge.backend.calls[-1][1]['path']) == home / 'Sets'
-        # Hidden folders come back from the Folders menu.
-        assert qml('hiddenFoldersMenu.itemAt(1).text') == str(home / 'Music' / 'Secret')
-        qml('hiddenFoldersMenu.itemAt(1).triggered()')
-        assert bridge.backend.calls[-1] == ('unhide_folder', {'path': str(home / 'Music' / 'Secret')})
-        # Selected local tracks dragged onto a local playlist join it.
-        rows = [dict(key=f'local:{i}', title=f'Track {i}', artist='', genre='', bpm='', keySignature='', classicKey='', camelot='',
-                     year='', label='', duration=60000, status='new', stores='', storeNames='', local=True, path='', search='')
-                for i in range(3)]
-        bridge.receive('view', dict(title=str(home / 'Music'), source='', local=True, generation=5, rows=rows))
-        settle()
-        table = qt.find(scene, 'trackTable')
-        start = table.mapToScene(QPointF(300, 50)).toPoint()
-        target = center(qt.find(scene, 'playlist-' + local))
-        def drag_to_playlist():
-            QTest.mousePress(window, Qt.LeftButton, pos=start)
-            for step in range(1, 11):
-                QTest.mouseMove(window, start + (target - start) * step / 10)
-                QTest.qWait(10)
-            assert qt.find(scene, 'trackDrag').isVisible()
-            QTest.mouseRelease(window, Qt.LeftButton, pos=target)
-            assert not qt.find(scene, 'trackDrag').isVisible()
+    sets = (ui.home / 'Sets').as_posix()
+    for index, action in ((8, 'unpin'), (1, 'analyze_folder')):
+        name, values = pick('folderMenu', sets, index)
+        assert name == action and Path(values['path']) == ui.home / 'Sets'
+    assert qml('folderMenu.itemAt(8).text') == 'Unpin folder'
+    # Hidden folders come back from the Folders menu.
+    secret = str(ui.home / 'Music' / 'Secret')
+    assert qml('hiddenFoldersMenu.itemAt(1).text') == secret
+    qml('hiddenFoldersMenu.itemAt(1).triggered()')
+    assert calls[-1] == ('unhide_folder', {'path': secret})
 
-        # The very first press can copy one track. Dragging an already selected
-        # row preserves all selected tracks, including their visible order.
-        drag_to_playlist()
-        assert bridge.backend.calls[-1] == ('add_to_playlist', dict(source=local, keys=['local:1'], generation=5))
-        first = table.mapToScene(QPointF(300, 17)).toPoint()
-        QTest.mouseClick(window, Qt.LeftButton, Qt.ControlModifier, first)
-        drag_to_playlist()
-        assert bridge.backend.calls[-1] == ('add_to_playlist', dict(source=local, keys=['local:0', 'local:1'], generation=5))
-        # A folder dropped on the Folders section from a file manager is added.
-        from PySide6.QtCore import QMimeData
-        from qt import file_drop_events
-        mime = QMimeData()
-        mime.setUrls([QUrl.fromLocalFile(str(home / 'Sets'))])
-        point = center(qt.find(scene, 'foldersHeader'))
-        for event in file_drop_events(point, mime):
-            QGuiApplication.sendEvent(window, event)
-        assert bridge.backend.calls[-1][0] == 'add_folder' and Path(bridge.backend.calls[-1][1]['path']) == home / 'Sets'
-        # Overflow is local to each pane and cannot move the divider or either header.
-        position = qml('playlistsPane.height')
-        pinned = [str(home / f'Folder {i}') for i in range(50)]
-        for path in pinned:
-            Path(path).mkdir()
-        bridge.receive('sidebar', {'items': [dict(title=f'Set {i}', source=f'sc:{i}') for i in range(50)], 'pinned': pinned})
-        settle()
-        assert qml('playlistsPane.height') == position
-        assert qml('playlistList.contentHeight > playlistList.height && foldersScroll.contentHeight > foldersScroll.height')
-        qml('playlistList.contentY += 120')
-        assert qml('playlistList.contentY') > 0 and qml('foldersScroll.contentItem.contentY') == 0
-        qml('foldersScroll.contentItem.contentY += 120')
-        assert qml('foldersScroll.contentItem.contentY') > 0 and qml('playlistList.contentY') == 120
-        splitter = qt.find(scene, 'sidebarSectionHandle')
-        point = center(splitter)
-        target = point + QPoint(0, 45)
-        QTest.mousePress(window, Qt.LeftButton, pos=point)
-        QTest.mouseMove(window, target)
-        QTest.mouseRelease(window, Qt.LeftButton, pos=target)
-        settle()
-        assert qml('playlistsPane.height') == position + 45
-        ratio = window.property('sidebarSplit')
-        assert ratio > .5
-        window.setHeight(window.height() + 80)
-        settle()
-        assert qml('playlistsPane.height') == pytest.approx(qml('sidebarSections.available') * ratio, abs=1)
-        assert not errors
+
+def test_qml_tracks_and_folders_are_dropped_on_the_sidebar(sidebar):
+    ui, calls = sidebar, sidebar.calls
+    ui.bridge.receive('view', dict(title=str(ui.home / 'Music'), source='', local=True, generation=5,
+                                   rows=[dict(row(f'local:{i}', f'Track {i}'), local=True) for i in range(3)]))
+    ui.settle()
+    table, target = ui.item('trackTable'), qt.center(ui.item('playlist-' + LOCAL))
+    first, second = (table.mapToScene(QPointF(300, qt.qml(ui.window, 'rowHeight') * (i + .5))).toPoint() for i in (0, 1))
+    # The very first press can copy one track; dragging a selected row takes every selected one, in the visible order.
+    for keys in (['local:1'], ['local:0', 'local:1']):
+        QTest.mousePress(ui.window, Qt.LeftButton, pos=second)
+        for step in range(1, 5):
+            QTest.mouseMove(ui.window, second + (target - second) * step / 4)
+            ui.settle()
+        assert ui.item('trackDrag').isVisible()
+        QTest.mouseRelease(ui.window, Qt.LeftButton, pos=target)
+        assert not ui.item('trackDrag').isVisible()
+        assert calls[-1] == ('add_to_playlist', dict(source=LOCAL, keys=keys, generation=5))
+        QTest.mouseClick(ui.window, Qt.LeftButton, Qt.ControlModifier, first)
+    # A folder dropped on the Folders section from a file manager is added.
+    mime = QMimeData()
+    mime.setUrls([QUrl.fromLocalFile(str(ui.home / 'Sets'))])
+    for event in qt.file_drop_events(qt.center(ui.item('foldersHeader')), mime):
+        QGuiApplication.sendEvent(ui.window, event)
+    assert calls[-1][0] == 'add_folder' and Path(calls[-1][1]['path']) == ui.home / 'Sets'
+
+
+def test_qml_long_sidebar_sections_scroll_apart_and_keep_the_divider(sidebar):
+    ui, qml, height = sidebar, sidebar.qml, sidebar.qml('playlistsPane.height')
+    pinned = [str(ui.home / f'Folder {i}') for i in range(50)]
+    for path in pinned:
+        Path(path).mkdir()
+    fill(ui, items=[dict(title=f'Set {i}', source=f'sc:{i}') for i in range(50)], pinned=pinned)
+    assert qml('playlistsPane.height') == height
+    assert qml('playlistList.contentHeight > playlistList.height && foldersScroll.contentHeight > foldersScroll.height')
+    qml('playlistList.contentY += 120')
+    assert (qml('playlistList.contentY'), qml('foldersScroll.contentItem.contentY')) == (120, 0)
+    # The divider can be dragged, and keeps its share when the window grows.
+    start = qt.center(ui.item('sidebarSectionHandle'))
+    target = start + QPoint(0, 45)
+    QTest.mousePress(ui.window, Qt.LeftButton, pos=start)
+    QTest.mouseMove(ui.window, target)
+    QTest.mouseRelease(ui.window, Qt.LeftButton, pos=target)
+    ui.settle()
+    assert qml('playlistsPane.height') == height + 45
+    share = ui.window.property('sidebarSplit')
+    ui.window.setHeight(ui.window.height() + 80)
+    ui.settle()
+    assert share > .5 and qml('playlistsPane.height') == pytest.approx(qml('sidebarSections.available') * share, abs=1)
 
 
 def test_batch_delete_confirms_once_and_preserves_source_numbers(backend):

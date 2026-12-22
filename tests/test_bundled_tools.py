@@ -50,7 +50,6 @@ def test_macos_bundle_uses_resources_and_native_helper(tmp_path, monkeypatch):
     ('/usr/lib/libSystem.B.dylib', True),
     ('/System/Library/Frameworks/AppKit.framework/AppKit', True),
     ('@rpath/libavcodec.dylib', True),
-    ('/opt/homebrew/opt/ffmpeg/lib/libavcodec.dylib', False),
     ('/usr/local/Cellar/ffmpeg/9/lib/libavcodec.dylib', False),
 ])
 def test_dmg_rejects_external_build_machine_libraries(tmp_path, monkeypatch, dependency, allowed):

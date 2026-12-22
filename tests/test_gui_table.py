@@ -1,10 +1,10 @@
 """Track table: selection, keyboard row, sorting, columns and the QML interactions on top of them."""
 import json
-from contextlib import contextmanager
-from functools import partial
 
+import pytest
 import qt
-from PySide6.QtCore import QPointF, Qt
+from PySide6.QtCore import QObject, QPoint, QPointF, Qt
+from PySide6.QtTest import QTest
 from qt import row
 
 from dj_digger.gui.bridge import Bridge
@@ -130,13 +130,8 @@ def test_selection_repaints_only_the_rows_that_changed(app):
     assert spans == [(0, 0), (2, 5), (8, 8)]
 
 
-def test_played_status_and_local_format_and_comment(app):
+def test_a_files_format_and_comment_come_from_its_probe():
     from dj_digger.services.local_library import media_track
-    model = TrackModel()
-    model.replace([dict(row('a', 'A'), status='played', format='MP3 320 kbps', comment='Peak time')])
-    assert model.data(model.index(0, 0)) == 'Played'
-    assert model.columnTexts(COLUMNS.index('format')) == ['MP3 320 kbps']
-    assert model.headerName(COLUMNS.index('comment')) == 'Comment'
 
     class Db:
         pending_renames = {}
@@ -150,180 +145,191 @@ def test_played_status_and_local_format_and_comment(app):
     assert unprobed.audio_format == 'FLAC' and unprobed.comment == ''
 
 
-def test_qml_table_keyboard_drag_density_and_now_playing(app, tmp_path, monkeypatch):
-    from PySide6.QtQuick import QQuickItem
-    from PySide6.QtTest import QTest
+def tracks(count, title='Track'):
+    return [row(str(i), f'{title} {i}') for i in range(count)]
 
 
-    # Settings from a version with ten columns: Format and Comment arrive hidden, the sort comes back.
+@pytest.fixture
+def ui(app, tmp_path, monkeypatch):
+    """Three tracks, with settings from a version that had ten columns."""
     monkeypatch.setenv('XDG_CONFIG_HOME', str(tmp_path / 'config'))
     (tmp_path / 'config' / 'dj-digger').mkdir(parents=True)
     (tmp_path / 'config' / 'dj-digger' / 'gui.json').write_text(json.dumps({
         'columnWidths': [110, 150, 280, 85, 64, 64, 58, 95, 70, 140], 'hiddenColumns': [3],
         'columnOrder': list(range(10)), 'sortColumn': 2, 'sortReverse': True}), encoding='utf-8')
-    with qt.main_window(tmp_path) as (window, bridge, warnings):
+    with qt.desk(tmp_path, width=1800) as ui:
+        # Format and Comment arrive hidden, the sort comes back.
+        assert columns(ui, 'hiddenColumns') == [3, 10, 11] and columns(ui, 'columnOrder') == list(range(13))
+        assert ui.bridge.table.sort_column == 2 and ui.bridge.table.reverse
+        ui.qml('desktop.model.setSort(-1, false)')
+        ui.bridge.receive('view', dict(title='Local', source='fixture', local=True, generation=1, rows=tracks(3)))
+        ui.settle()
+        yield ui
 
-        settle = partial(qt.settle, window)
 
-        qml = partial(qt.qml, window)
-        assert window.property('hiddenColumns').toVariant() == [3, 10, 11]
-        assert window.property('columnOrder').toVariant() == list(range(13))
-        assert bridge.table.sort_column == 2 and bridge.table.reverse
-        qml('desktop.model.setSort(-1, false)')
-        bridge.receive('ready', {})
-        bridge.receive('view', dict(title='Local', source='fixture', local=True, generation=1,
-                                    rows=[row(str(i), f'Track {i}') for i in range(60)]))
-        settle()
-        table = window.findChild(QQuickItem, 'trackTable')
-        start = qml('header.mapToItem(null, 45, 16)').toPoint()
-        middle = qml('header.mapToItem(null, table.columnWidth(0) + 40, 16)').toPoint()
-        end = qml('header.mapToItem(null, table.columnWidth(0) + table.columnWidth(1) + 40, 16)').toPoint()
-        for cancel in (True, False):
-            QTest.mousePress(window, Qt.LeftButton, pos=start)
-            QTest.mouseMove(window, middle)
-            settle()
-            QTest.mouseMove(window, end)
-            settle()
-            assert qml('columnDrag.dragging') and qml('columnDrag.source') == 0
-            assert window.property('columnOrder').toVariant()[:3] == [1, 2, 0]
-            assert qml('table.itemAtIndex(desktop.model.index(0, 0)).x') > qml('table.itemAtIndex(desktop.model.index(0, 2)).x')
-            for logical_column in (0, 1, 2):
-                cell = qml(f'table.itemAtIndex(desktop.model.index(0, {logical_column}))')
-                assert cell.findChild(QQuickItem, 'columnDragShade').isVisible() == (logical_column == 0)
-            if cancel:
-                QTest.keyClick(window, Qt.Key_Escape)
-            QTest.mouseRelease(window, Qt.LeftButton, pos=end)
-            settle()
-            assert not qml('columnDrag.dragging')
-            assert window.property('columnOrder').toVariant()[:3] == ([0, 1, 2] if cancel else [1, 2, 0])
-            assert bridge.table.sort_column == -1
-        qml('resetColumnOrder(); applyColumnOrder([2, 1, 0].concat(allColumns.slice(3)))')
-        settle()
-        assert window.property('columnOrder').toVariant()[:3] == [2, 1, 0]
-        qml('resetColumnOrder()')
-        settle()
-        QTest.mouseClick(window, Qt.LeftButton, pos=middle)
-        assert bridge.table.sort_column == 1
-        edge = qml('header.mapToItem(null, table.columnWidth(0) - 1, 16)').toPoint()
-        wider = qml('header.mapToItem(null, table.columnWidth(0) + 35, 16)').toPoint()
-        QTest.mouseMove(window, edge)
-        settle()
-        QTest.mousePress(window, Qt.LeftButton, pos=edge)
-        QTest.mouseMove(window, (edge + wider) / 2)
-        QTest.mouseMove(window, wider)
-        QTest.mouseRelease(window, Qt.LeftButton, pos=wider)
-        settle()
-        assert qml('table.columnWidth(0)') > 110 and bridge.table.sort_column == 1
-        qml('resetColumnWidths(); desktop.model.setSort(-1, false)')
+def columns(ui, name):
+    return ui.window.property(name).toVariant()
+
+
+def header(ui, slot, x=40):
+    """A point ``x`` px into the header of the column shown ``slot``-th."""
+    left = '+'.join(['0', *(f'table.columnWidth({i})' for i in range(slot))])
+    return ui.qml(f'header.mapToItem(null, {left} + {x}, 16)').toPoint()
+
+
+def test_qml_a_dragged_header_moves_its_column(ui):
+    window, qml, table = ui.window, ui.qml, ui.bridge.table
+    points = header(ui, 0), header(ui, 1), header(ui, 2)
+    # The column follows, shaded, and nothing is sorted; Esc puts it back.
+    for cancel, order in ((True, [0, 1, 2]), (False, [1, 2, 0])):
+        QTest.mousePress(window, Qt.LeftButton, pos=points[0])
+        for point in points[1:]:
+            QTest.mouseMove(window, point)
+            ui.settle()
+        assert columns(ui, 'columnOrder')[:3] == [1, 2, 0]
+        shades = [ui.item('columnDragShade', qml(f'table.itemAtIndex(desktop.model.index(0, {c}))')) for c in range(3)]
+        assert [shade.isVisible() for shade in shades] == [True, False, False]
+        if cancel:
+            QTest.keyClick(window, Qt.Key_Escape)
+        QTest.mouseRelease(window, Qt.LeftButton, pos=points[-1])
+        ui.settle()
+        assert columns(ui, 'columnOrder')[:3] == order and table.sort_column == -1
+    # After a move Qt 6.11 kept a row mapping of the old size, and a longer list aborted the app.
+    ui.bridge.receive('view', dict(title='Longer', source='longer', local=True, generation=2, rows=tracks(60)))
+    ui.settle()
+    assert qml('table.bottomRow') > 3 and columns(ui, 'columnOrder')[:3] == [1, 2, 0]
+    # A saved order replaces the current one, and the reset undoes both.
+    for change, order in (('resetColumnOrder(); applyColumnOrder([2, 1, 0].concat(allColumns.slice(3)))', [2, 1, 0]), ('resetColumnOrder()', [0, 1, 2])):
+        qml(change)
+        ui.settle()
+        places = [qml(f'table.itemAtIndex(desktop.model.index(0, {c})).x') for c in order]
+        assert columns(ui, 'columnOrder')[:3] == order and places == sorted(places)
+
+
+def test_qml_columns_sort_resize_fit_and_hide_from_their_headers(ui):
+    window, qml, table = ui.window, ui.qml, ui.bridge.table
+    QTest.mouseClick(window, Qt.LeftButton, pos=header(ui, 1))
+    assert table.sort_column == 1
+    # The divider resizes without sorting, and fits its column on a double click.
+    edge, before = header(ui, 1, -1), qml('table.columnWidth(0)')
+    QTest.mouseMove(window, edge)
+    ui.settle()
+    QTest.mousePress(window, Qt.LeftButton, pos=edge)
+    for step in (18, 36):
+        QTest.mouseMove(window, edge + QPoint(step, 0))
+    QTest.mouseRelease(window, Qt.LeftButton, pos=edge + QPoint(36, 0))
+    ui.settle()
+    assert qml('table.columnWidth(0)') > before and table.sort_column == 1
+    qml('table.setColumnWidth(1, 222); table.forceLayout()')
+    QTest.mouseDClick(window, Qt.LeftButton, pos=header(ui, 2, -3))
+    ui.settle()
+    assert qml('table.columnWidth(1)') == qml('contentWidth(1)') != 222 and table.sort_column == 1
+    # A width saved by an older version never cuts statuses or times short.
+    qml('table.setColumnWidth(0, 60); table.setColumnWidth(8, 40); table.forceLayout()')
+    assert (qml('table.columnWidth(0)'), qml('table.columnWidth(8)')) == (104, 70)
+    # The header's menu hides and shows every column but the title.
+    QTest.mouseClick(window, Qt.RightButton, pos=header(ui, 1))
+    ui.settle()
+    assert qml('columnMenu.visible') and qml('columnMenu.column') == 1
+    title, genre, stores = (window.findChild(QObject, f'column-{c}') for c in (2, 3, 9))
+    assert [choice.property('checked') for choice in (title, genre, stores)] == [True, False, True]
+    assert not title.property('enabled') and genre.property('enabled')
+    qml('columnMenu.close(); toggleColumn(9); toggleColumn(2)')
+    ui.settle()
+    assert columns(ui, 'hiddenColumns') == [3, 10, 11, 9] and qml('table.columnWidth(9)') <= 0 and not stores.property('checked')
+    qml('toggleColumn(9); resetColumnWidths()')
+    ui.settle()
+    assert columns(ui, 'hiddenColumns') == [3, 10, 11] and qml('table.columnWidth(9)') == qml('contentWidth(9)') > 40
+
+
+def test_qml_rows_are_selected_by_keys_and_by_dragging(app, tmp_path):
+    from PySide6.QtGui import QAccessible
+
+    with qt.desk(tmp_path) as ui:
+        bridge, qml, table = ui.bridge, ui.qml, ui.item('trackTable')
+        bridge.receive('view', dict(title='Local', source='fixture', local=True, generation=1, rows=tracks(60)))
+        ui.settle()
         table.forceActiveFocus()
-        # Down with no keyboard row starts at the first row.
+        # Down with no keyboard row starts at the first row; with Shift the range grows and shrinks.
         assert qml('table.keyboardRow') == -1
-        QTest.keyClick(window, Qt.Key_Down)
-        assert bridge.table.keys() == ['0'] and qml('table.keyboardRow') == 0
-        QTest.keyClick(window, Qt.Key_Down, Qt.ShiftModifier)
-        QTest.keyClick(window, Qt.Key_Down, Qt.ShiftModifier)
-        assert bridge.table.keys() == ['0', '1', '2']
-        QTest.keyClick(window, Qt.Key_Up, Qt.ShiftModifier)
-        assert bridge.table.keys() == ['0', '1']
+        for key, modifier, times, selected in ((Qt.Key_Down, Qt.NoModifier, 1, ['0']), (Qt.Key_Down, Qt.ShiftModifier, 2, ['0', '1', '2']),
+                                               (Qt.Key_Up, Qt.ShiftModifier, 1, ['0', '1'])):
+            ui.key(key, modifier, times)
+            assert bridge.table.keys() == selected
         # Screen readers read the keyboard row, its selection and its place from the table.
-        from PySide6.QtGui import QAccessible
-        described = lambda: QAccessible.queryAccessibleInterface(table).text(QAccessible.Description)  # noqa: E731
-        assert described() == 'Track 1, New, selected, 2 of 60'
-        bridge.table.select(1, True)
-        assert described() == 'Track 1, New, 2 of 60'
-        bridge.table.select(1, True)
+        for description in ('Track 1, New, selected, 2 of 60', 'Track 1, New, 2 of 60'):
+            assert QAccessible.queryAccessibleInterface(table).text(QAccessible.Description) == description
+            bridge.table.select(1, True)
         # Press on one row and drag to another: the rows between are selected.
-        x = qml('table.columnWidth(0) + table.columnWidth(1) + 40')
-        start = table.mapToScene(QPointF(x, qml('rowHeight') * 4.5)).toPoint()
-        end = table.mapToScene(QPointF(x, qml('rowHeight') * 7.5)).toPoint()
-        QTest.mousePress(window, Qt.LeftButton, pos=start)
+        height = qml('rowHeight')
+        pressed, over, released = (table.mapToScene(QPointF(300, height * (r + .5))).toPoint() for r in (4, 5, 7))
+        QTest.mousePress(ui.window, Qt.LeftButton, pos=pressed)
         assert bridge.table.keys() == ['4']
-        QTest.mouseMove(window, table.mapToScene(QPointF(x, qml('rowHeight') * 5.5)).toPoint())
-        QTest.mouseMove(window, end)
-        QTest.mouseRelease(window, Qt.LeftButton, pos=end)
+        QTest.mouseMove(ui.window, over)
+        QTest.mouseMove(ui.window, released)
+        QTest.mouseRelease(ui.window, Qt.LeftButton, pos=released)
         assert bridge.table.keys() == ['4', '5', '6', '7'] and qml('table.keyboardRow') == 7
-        # Page Down moves by the rows that fit at the current density.
+        # Page Down moves by the rows that fit, more of them when rows are compact.
         page = qml('table.pageRows')
-        QTest.keyClick(window, Qt.Key_PageDown)
-        assert qml('table.keyboardRow') == 7 + page
-        window.setProperty('compactRows', True)
-        settle()
-        assert qml('table.rowHeight') == 24 and qml('table.pageRows') > page
-        # The loaded track's row carries the bar; the play state sits in a fixed slot before the name.
-        bridge.receive('audio', dict(key='0', title='Track 0', playing=True, duration=180, position=3))
-        qml('table.contentY = 0')
-        settle()
+        ui.key(Qt.Key_PageDown)
+        assert page > 5 and qml('table.keyboardRow') == 7 + page
+        ui.window.setProperty('compactRows', True)
+        ui.settle()
+        assert qml('table.rowHeight') < height and qml('table.pageRows') > page
 
-        def visible_items(name):
-            found, stack = [], [window.contentItem()]
-            while stack:
-                item = stack.pop()
-                if item.objectName() == name and item.isVisible():
-                    found.append(item)
-                stack.extend(item.childItems())
-            return found
-        assert len(visible_items('nowPlayingBar')) == 1
-        assert len(visible_items('playState')) == 1
-        # A selected row fills with the accent; its marks take the colour that reads on it, and the
-        # status keeps its own colour on a panel pill.
-        qml('desktop.model.select(0, false, false)')
-        settle()
-        cell = qml('table.itemAtIndex(desktop.model.index(0, 0))')
-        assert cell.property('color') == window.property('rowSelection') == window.property('accent')
-        assert cell.findChild(QQuickItem, 'statusPill').isVisible()
-        assert cell.findChild(QQuickItem, 'nowPlayingBar').property('color') == window.property('rowSelectionText')
-        assert cell.findChild(QQuickItem, 'keyboardRow').property('edge') == window.property('rowSelectionText')
-        assert not qml('table.itemAtIndex(desktop.model.index(1, 0))').findChild(QQuickItem, 'statusPill').isVisible()
-        # Status words and the artist hold 4.5:1 on every row surface, the playing track's tint included,
-        # and selected text on the accent, for every pair and theme.
-        worst = qml('''(function() {
-            let ratio = (a, b) => { let x = luminance(Qt.lighter(a, 1)), y = luminance(Qt.lighter(b, 1)); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05) }
-            let tint = Array.prototype.find.call(table.itemAtIndex(desktop.model.index(0, 0)).children, item => item.objectName === "playingTint")
-            if (!tint.visible) return 0
-            let tinted = surface => Qt.tint(surface, Qt.rgba(accent.r, accent.g, accent.b, tint.opacity))
-            let worst = 99, pair = colorPair, theme = themeChoice
-            for (let t of ["dark", "light", "contrast"]) for (let p of Object.keys(colorPairs)) {
-                themeChoice = t; colorPair = p
-                for (let text of ["new", "played", "opened", "got", "skip"].map(statusColor).concat([silver]))
-                    for (let surface of [bg, panel, hoverSurface, tinted(bg), tinted(panel)])
-                        worst = Math.min(worst, ratio(text, surface))
-                worst = Math.min(worst, ratio(rowSelectionText, rowSelection))
-            }
-            themeChoice = theme; colorPair = pair
-            return worst
-        })()''')
-        assert worst >= 4.5
-        # The hover shade never stacks under that tint, where it would take the words below 4.5:1.
+
+def test_qml_playing_selected_and_hovered_rows_are_marked_and_lists_keep_their_place(app, tmp_path):
+    with qt.desk(tmp_path) as ui:
+        bridge, qml, table = ui.bridge, ui.qml, ui.item('trackTable')
+        rows = tracks(60)
+
+        def opened(title, source, generation, local=True):
+            bridge.receive('view', dict(title=title, source=source, local=local, generation=generation, rows=rows))
+            ui.settle()
+
+        def cell(row, column=0):
+            return qml(f'table.itemAtIndex(desktop.model.index({row}, {column}))')
+
+        def shown(name, column=0):
+            return [r for r in range(5) if ui.item(name, cell(r, column)).isVisible()]
+
+        def hover(line):
+            QTest.mouseMove(ui.window, table.mapToScene(QPointF(300, qml('rowHeight') * (line + .5))).toPoint())
+            ui.settle()
+
+        opened('Local', 'fixture', 1)
         bridge.receive('audio', dict(key='1', title='Track 1', playing=True, duration=180, position=3))
-        settle()
-        QTest.mouseMove(window, table.mapToScene(QPointF(x, qml('rowHeight') * 1.5)).toPoint())
-        settle()
-        assert qml('table.hoverRow') == 1
-        hovered = qml('table.itemAtIndex(desktop.model.index(1, 0))')
-        assert hovered.findChild(QQuickItem, 'playingTint').isVisible()
-        assert hovered.findChild(QQuickItem, 'hoverShade').property('opacity') == 0
-        # A refresh of the open list keeps its place, and another list opens at its top.
-        tracks = [row(str(i), f'Track {i}') for i in range(60)]
-        qml('table.positionViewAtRow(59, TableView.Contain)')
-        settle()
-        bridge.receive('view', dict(title='Local', source='fixture', local=True, generation=2, rows=tracks))
-        settle()
-        assert qml('table.topRow') > 30
-        bridge.receive('view', dict(title='Other', source='other', local=True, generation=3, rows=tracks))
-        settle()
-        assert qml('table.topRow') == 0
-        # So does an opened link summary, which has a file name and no source.
-        qml('table.positionViewAtRow(59, TableView.Contain)')
-        settle()
-        bridge.receive('view', dict(title='summary.csv', local=False, generation=4, rows=tracks))
-        settle()
-        assert qml('table.topRow') == 0
-        assert not warnings, warnings
+        bridge.table.select(1)
+        ui.settle()
+        # A selected row fills with the accent: its marks take the colour that reads on it, and the
+        # status keeps its own colour on a pill.
+        assert shown('nowPlayingBar') == shown('playState', 2) == shown('statusPill') == [1]
+        filled, text = ui.window.property('rowSelection'), ui.window.property('rowSelectionText')
+        assert cell(1).property('color') == filled and ui.item('nowPlayingBar', cell(1)).property('color') == text
+        assert ui.item('keyboardRow', cell(1)).property('edge') == text
+        # The hover shade lights a plain row, but never stacks under the playing row's tint, where the
+        # words would stop being readable.
+        bridge.table.clearSelection()
+        for row_, lit in ((1, 0), (2, 1)):
+            hover(row_)
+            assert qml('table.hoverRow') == row_ and ui.item('hoverShade', cell(row_)).property('opacity') == lit
+        assert shown('playingTint') == [1]
+        # Hover lights the row under the pointer also once the table has scrolled.
+        qml('table.contentY = rowHeight * 4')
+        ui.settle()
+        hover(3)
+        assert qml('table.hoverRow') == 7
+        # A refresh of the open list keeps its place; another list, or a link summary, which has a file
+        # name and no source, opens at its top.
+        for title, source, local, stays in (('Local', 'fixture', True, True), ('Other', 'other', True, False), ('summary.csv', '', False, False)):
+            qml('table.positionViewAtRow(59, TableView.Contain)')
+            ui.settle()
+            opened(title, source, 2, local)
+            assert (qml('table.topRow') > 30) == stays and (stays or qml('table.topRow') == 0)
 
 
 def test_autosize_follows_the_field_across_moves_and_restarts(app, tmp_path, monkeypatch):
     from PySide6.QtCore import Slot
-    from PySide6.QtTest import QTest
 
     monkeypatch.setenv('XDG_CONFIG_HOME', str(tmp_path))
     settings = tmp_path / 'dj-digger' / 'gui.json'
@@ -340,17 +346,16 @@ def test_autosize_follows_the_field_across_moves_and_restarts(app, tmp_path, mon
             settings.write_text(json.dumps(self._settings))
 
     for restart in (False, True):
-        with qt.main_window(tmp_path, bridge_class=TestBridge) as (window, bridge, warnings):
-            qml = partial(qt.qml, window)
-
+        with qt.desk(tmp_path, width=1024, bridge_class=TestBridge) as ui:
+            window, bridge, qml = ui.window, ui.bridge, ui.qml
             bridge.receive('view', dict(source='playlist', title='Set', local=False, rows=rows, generation=1))
-            QTest.qWait(80)
+            ui.settle()
             assert qml('columnOrder[0]') == 12
             assert qml('table.columnWidth(0)') < qml('table.columnWidth(1)')  # # and Status
             # A title wider than the room elides instead of pushing the other columns away: it takes what
             # they leave, down to 240 px (here they already fill the narrow test window).
             assert qml('cellMetrics.advanceWidth("W".repeat(95)) + 52') > 600
-            assert qml('table.columnWidth(3)') == 240
+            assert qml('table.columnWidth(columnOrder.indexOf(2))') == 240
             artist = int(qml('columnOrder.indexOf(1)'))
             if restart:
                 assert qml(f'table.columnWidth({artist})') == 211
@@ -358,31 +363,26 @@ def test_autosize_follows_the_field_across_moves_and_restarts(app, tmp_path, mon
             assert qml(f'table.columnWidth({artist})') >= qml('cellMetrics.advanceWidth("WWWWWWWWWW") + 14')
             assert qml(f'table.columnWidth({artist})') == qml('contentWidth(1)')
             if not restart:
-                qml(f'table.setColumnWidth({artist}, 211); table.moveColumn({artist}, 1)')
-                QTest.qWait(50)
+                qml(f'table.setColumnWidth({artist}, 211); table.moveColumn({artist}, 3)')
+                ui.settle()
             window.close()
             saved = json.loads(settings.read_text())
             assert saved['columnWidthOverrides'] == ({} if restart else {'1': 211})
-            assert saved['columnOrder'][:4] == [12, 1, 0, 2]
+            assert saved['columnOrder'][:4] == [12, 0, 2, 1]
 
 
-def test_fit_leaves_room_for_status_icons_and_header_insets_in_long_languages(app, tmp_path, monkeypatch):
-    from PySide6.QtTest import QTest
-
-
-    with qt.main_window(tmp_path) as (window, bridge, warnings):
-        qml = partial(qt.qml, window)
-
-        window.setWidth(1800)
+def test_fit_leaves_room_for_status_icons_and_header_insets_in_long_languages(app, tmp_path):
+    with qt.desk(tmp_path, width=1800) as ui:
+        bridge, qml = ui.bridge, ui.qml
         # Short titles and no genre: the title and Genre headers (sorted, with the arrow) are their columns' widest text.
         bridge.receive('view', dict(source='playlist', title='Set', local=False, rows=[row('a', 'T'), dict(row('b', 'T'), status='skip')], generation=1))
         bridge.table.update_progress({'a': -1})
         bridge.table.sortBy(3)
         for language in ('de', 'pl', 'it'):
             bridge.language(language)
-            QTest.qWait(80)
+            ui.settle()
             qml('measureColumns(); fitAllColumns()')
-            QTest.qWait(80)
+            ui.settle()
             # The status text starts past the 25 px icon slot, so the longest one ("✗ Fehlgeschlagen") still fits whole.
             cells = json.loads(qml('JSON.stringify(Array.from(table.contentItem.children).filter(c => c.column === 0 && c.visible)'
                                    '.map(c => Array.from(c.children).find(l => l.elide !== undefined && l.visible))'
@@ -544,17 +544,10 @@ def test_a_grouped_run_of_unplayable_entries_shows_one_counted_notice_in_any_vie
     assert notices[8][0] == 'Пропущен 21 трек, который не удаётся воспроизвести'
 
 
-def test_the_table_scrolls_with_a_queue_step_only_while_the_finished_row_is_in_sight(app, tmp_path, monkeypatch):
-
-
-    monkeypatch.setenv('XDG_CONFIG_HOME', str(tmp_path / 'config'))
-    with qt.main_window(tmp_path) as (window, bridge, warnings):
-        bridge.receive('ready', {})
+def test_the_table_scrolls_with_a_queue_step_only_while_the_finished_row_is_in_sight(app, tmp_path):
+    with qt.desk(tmp_path) as ui:
+        bridge, qml, settle = ui.bridge, ui.qml, ui.settle
         bridge.receive('view', queue_view())
-
-        qml = partial(qt.qml, window)
-
-        settle = partial(qt.settle, window)
 
         def step(previous, key):
             bridge.receive('playLoading', {'key': key})
@@ -575,31 +568,20 @@ def test_the_table_scrolls_with_a_queue_step_only_while_the_finished_row_is_in_s
         top = qml('table.topRow')
         step(str(bottom + 1), str(bottom + 2))
         assert bridge.table.keys() == [str(bottom + 2)] and qml('table.topRow') == top
-        assert not warnings, warnings
 
 
-@contextmanager
-def table_window(tmp_path, width=1400, bridge_class=Bridge):
-    """Main.qml over a passive backend: the bridge, a QML evaluator and every QML warning while the window lives."""
-    with qt.main_window(tmp_path, bridge_class=bridge_class) as (window, bridge, warnings):
-        window.setWidth(width)
-        bridge.receive('ready', {})
-        yield bridge, partial(qt.qml, window), warnings
-
-
-def test_store_badges_show_their_names_as_plain_text(app, tmp_path, monkeypatch):
-    from PySide6.QtTest import QTest
+def test_store_badges_show_their_names_as_plain_text(app, tmp_path):
     name = '<b>Gate</b> & Co'
-    with table_window(tmp_path) as (bridge, qml, warnings):
+    with qt.desk(tmp_path) as ui:
+        bridge, qml = ui.bridge, ui.qml
         bridge.receive('view', dict(source='playlist', title='Set', local=False, generation=1,
                                     rows=[dict(row('a', 'T'), stores='gate', storeNames=name)]))
-        QTest.qWait(80)
+        ui.settle()
         found = json.loads(qml(f'JSON.stringify((function find(item) {{ let out = []; for (let c of item.children) {{'
                                f' if (c.visible && c.text === {json.dumps(name)} && c.textFormat !== undefined)'
                                ' out.push([c.textFormat, c.implicitWidth, badgeMetrics.advanceWidth(c.text)]);'
                                ' out = out.concat(find(c)) } return out })(table.contentItem))'))
         assert found and all(text_format == 0 and abs(width - advance) < 1 for text_format, width, advance in found), found
-        assert not warnings, warnings
 
 
 def counted(model, name):
@@ -705,9 +687,8 @@ def test_a_click_reads_the_rows_fewer_times(app):
         assert len(passes) <= 5, passes
 
 
-def test_cells_follow_folder_and_playlist_views_without_reading_the_view_each(app, tmp_path, monkeypatch):
+def test_cells_follow_folder_and_playlist_views_without_reading_the_view_each(app, tmp_path):
     from PySide6.QtCore import Property
-    from PySide6.QtTest import QTest
 
     reads = []
 
@@ -718,14 +699,15 @@ def test_cells_follow_folder_and_playlist_views_without_reading_the_view_each(ap
     folder = dict(source='folder:/music', title='Music', local=True, generation=1, rows=rows)
     mixed = dict(source='local-playlist:1', title='Mix', local=False, localPlaylist=True, mixedPlaylist=True, generation=2, rows=rows)
     marks = ['skip', 'got']
-    with table_window(tmp_path, bridge_class=CountingBridge) as (bridge, qml, warnings):
+    with qt.desk(tmp_path, bridge_class=CountingBridge) as ui:
+        bridge, qml = ui.bridge, ui.qml
         def cells():
             return json.loads(qml('JSON.stringify(Array.from(table.contentItem.children).filter(c => c.visible && c.column !== undefined'
                                   ' && [1, 2, 6].indexOf(c.column) >= 0).map(c => [c.row, c.column, c.local, c.found, c.editable]))'))
         # The same pooled cells switch between a folder, a mixed playlist and the folder again.
         for view in (folder, mixed, folder):
             bridge.receive('view', view)
-            QTest.qWait(80)
+            ui.settle()
             shown = cells()
             assert len(shown) > 30
             for _, column, local, found, editable in shown:
@@ -735,20 +717,19 @@ def test_cells_follow_folder_and_playlist_views_without_reading_the_view_each(ap
         counted_reads = []
         for height in (500, 1000):
             qml(f'height = {height}')
-            QTest.qWait(80)
+            ui.settle()
             reads.clear()
             bridge.receive('rowPatch', dict(generation=1, patches={'0': {'status': marks.pop()}}))
             bridge.receive('message', dict(text='Marked as Skipped'))
-            QTest.qWait(50)
+            ui.settle()
             counted_reads.append((len(cells()), len(reads)))
         (few, first), (many, second) = counted_reads
         assert many > few and first == second, counted_reads
-        assert not warnings, warnings
 
 
-def test_only_shown_columns_are_measured_and_a_shown_column_fits_the_current_rows(app, tmp_path, monkeypatch):
-    from PySide6.QtTest import QTest
-    with table_window(tmp_path, width=1800) as (bridge, qml, warnings):
+def test_only_shown_columns_are_measured_and_a_shown_column_fits_the_current_rows(app, tmp_path):
+    with qt.desk(tmp_path, width=1800) as ui:
+        bridge, qml = ui.bridge, ui.qml
         def widest(column, texts):
             """The column's width straight from the font metrics, as the header and cells draw them."""
             return qml(f'Math.ceil(Math.max(40, fitMetrics.advanceWidth(desktop.model.headerName({column}) + " ▲") + 14,'
@@ -759,7 +740,7 @@ def test_only_shown_columns_are_measured_and_a_shown_column_fits_the_current_row
 
         short = [named(str(i), f'Title {i}', 'Ann') for i in range(20)]
         bridge.receive('view', dict(source='playlist', title='Set', local=False, generation=1, rows=short))
-        QTest.qWait(80)
+        ui.settle()
         # Unavailable outside folders (BPM, key, format, comment): not measured.
         assert [qml(f'measuredWidths[{c}]') for c in (4, 5, 10, 11)] == [0, 0, 0, 0]
         assert qml('measuredWidths[1]') == widest(1, ['Ann']) == shown_width(1)
@@ -768,20 +749,19 @@ def test_only_shown_columns_are_measured_and_a_shown_column_fits_the_current_row
         # Hidden while another list with a much longer artist opens, then shown again in the same step.
         wide = [named(str(i), f'Title {i}', 'W' * 30 if i == 17 else 'Bo') for i in range(20)]
         bridge.receive('view', dict(source='other', title='Other', local=False, generation=2, rows=wide))
-        QTest.qWait(80)
+        ui.settle()
         qml('toggleColumn(1)')
         assert qml('measuredWidths[1]') == widest(1, ['W' * 30, 'Bo']) == shown_width(1) > widest(1, ['Ann'])
         # The same after a filter that leaves only the short artists, with the column hidden meanwhile.
         qml('toggleColumn(1)')
         bridge.table.filter('Title 1', {})
-        QTest.qWait(80)
+        ui.settle()
         qml('toggleColumn(1)')
         texts = sorted({r['artist'] for r in bridge.table.visible})
         assert 'W' * 30 in texts and qml('measuredWidths[1]') == widest(1, texts) == shown_width(1)
         bridge.table.filter('Title 2', {})
-        QTest.qWait(80)
+        ui.settle()
         assert qml('measuredWidths[1]') == widest(1, ['Bo']) == shown_width(1)
-        assert not warnings, warnings
 
 
 # The pre-audit column width, straight from the font metrics, for checking the remembered text widths.
@@ -795,11 +775,11 @@ MEASURED = ('(function(column) { let inset = column === 0 || column === titleCol
             ' width = Math.max(width, needed) } return Math.ceil(width) })')
 
 
-def test_remembered_text_widths_stay_exact_through_fonts_languages_views_and_odd_titles(app, tmp_path, monkeypatch):
-    from PySide6.QtTest import QTest
-    with table_window(tmp_path, width=1800) as (bridge, qml, warnings):
+def test_remembered_text_widths_stay_exact_through_fonts_languages_views_and_odd_titles(app, tmp_path):
+    with qt.desk(tmp_path, width=1800) as ui:
+        bridge, qml = ui.bridge, ui.qml
         def exact(step):
-            QTest.qWait(80)
+            ui.settle()
             assert json.loads(qml(f'JSON.stringify(allColumns.map(c => columnVisible(c) ? {MEASURED}(c) : 0))')) \
                 == json.loads(qml('JSON.stringify(measuredWidths)')), step
 
@@ -835,4 +815,3 @@ def test_remembered_text_widths_stay_exact_through_fonts_languages_views_and_odd
         exact('another view')
         assert not [text for text in odd if text and qml(f'{json.dumps(text)} in textWidths.cell')]
         bridge.language('en')
-        assert not warnings, warnings

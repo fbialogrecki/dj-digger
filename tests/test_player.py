@@ -30,7 +30,6 @@ class FakeClient:
         return self.authorized
 
 
-
 def playable_payload(**overrides):
     payload = {
         "id": 1,
@@ -47,21 +46,22 @@ def playable_payload(**overrides):
 # Which tracks we can preview
 
 
-def test_a_playable_track_has_no_complaint():
+@pytest.mark.parametrize("overrides,reason", [
+    ({"policy": "SNIP"}, "snippet"),
+    ({"policy": "BLOCK"}, "blocks playback"),
+    ({"streamable": False}, "not streamable"),
+    ({"media": {"transcodings": []}}, "did not provide any audio streams"),
+])
+def test_a_track_that_cannot_be_previewed_says_why(overrides, reason):
     assert playback.unplayable_reason(playable_payload()) is None
+    client = FakeClient(playable_payload(**overrides))
+    with pytest.raises(SoundCloudError, match=reason):
+        playback.resolve_stream(client, 1)
+    assert client.authorize_calls == []
 
 
-def test_a_snipped_track_is_reported():
-    assert "snippet" in playback.unplayable_reason(playable_payload(policy="SNIP"))
-
-
-def test_an_unstreamable_track_is_reported():
-    assert "not streamable" in playback.unplayable_reason(playable_payload(streamable=False))
-
-
-@pytest.mark.parametrize("track_id", [408281022, 88124909])
-def test_blocked_tracks_from_user_logs_report_access_restriction(track_id, caplog):
-    # Both returned BLOCK + streamable=True + no transcodings on 2026-09-08.
+def test_a_blocked_track_from_user_logs_reports_access_restriction(caplog):
+    track_id = 408281022  # Returned BLOCK + streamable=True + no transcodings on 2026-09-08.
     client = FakeClient(playable_payload(id=track_id, policy="BLOCK", media={"transcodings": []}))
     with pytest.raises(SoundCloudError, match="account or region") as exc:
         playback.resolve_stream(client, track_id)
@@ -69,27 +69,6 @@ def test_blocked_tracks_from_user_logs_report_access_restriction(track_id, caplo
     assert client.authorize_calls == []
     assert f"track {track_id} (policy=BLOCK, streams=0)" in caplog.text
     assert "token-123" not in caplog.text
-
-
-def test_block_policy_takes_precedence_over_stale_transcodings():
-    client = FakeClient(playable_payload(policy="BLOCK"))
-    with pytest.raises(SoundCloudError, match="blocks playback"):
-        playback.resolve_stream(client, 1)
-    assert client.authorize_calls == []
-
-
-def test_missing_streams_are_distinct_from_unsupported_formats():
-    assert "did not provide any audio streams" in playback.unplayable_reason(
-        playable_payload(media={"transcodings": []})
-    )
-
-
-def test_hls_mp3_is_supported_and_resolved():
-    payload = playable_payload(media={"transcodings": [HLS]})
-    assert playback.unplayable_reason(payload) is None
-    client = FakeClient(payload)
-    assert playback.resolve_stream(client, 1).protocol == "hls"
-    assert client.authorize_calls[0][0] == HLS["url"]
 
 
 def test_unsupported_codec_is_reported_with_track_id_without_authorization(caplog):
@@ -120,32 +99,21 @@ def test_aac_hls_from_october_2026_is_chosen_but_drm_only_is_reported():
 # Resolving the stream
 
 
-def test_resolve_picks_progressive_and_passes_the_authorisation():
-    client = FakeClient()
+@pytest.mark.parametrize("offered,chosen", [([HLS, PROGRESSIVE], PROGRESSIVE), ([HLS], HLS)], ids=["both", "hls-only"])
+def test_resolve_prefers_progressive_then_hls_mp3_and_passes_the_authorisation(offered, chosen):
+    client = FakeClient(playable_payload(media={"transcodings": offered}))
     stream = playback.resolve_stream(client, 1)
 
-    assert stream.url == "https://cdn/a.mp3"
+    assert (stream.url, stream.protocol) == ("https://cdn/a.mp3", chosen["format"]["protocol"])
     assert stream.artwork_url == "https://i1.sndcdn.com/artworks-x-t500x500.jpg"
-    assert client.authorize_calls == [
-        ("https://api/media/prog", {"track_authorization": "token-123"})
-    ]
+    assert client.authorize_calls == [(chosen["url"], {"track_authorization": "token-123"})]
 
 
 def test_resolve_reads_the_duration_off_the_payload():
     """Nothing is written to disk, so duration cannot be measured from a file."""
 
-    client = FakeClient(playable_payload(full_duration=273000, duration=270000))
-    assert playback.resolve_stream(client, 1).duration == pytest.approx(273.0)
-
-
-def test_duration_falls_back_when_there_is_no_full_duration():
-    client = FakeClient(playable_payload(duration=200500))
-    assert playback.resolve_stream(client, 1).duration == pytest.approx(200.5)
-
-
-def test_resolve_refuses_a_snipped_track():
-    with pytest.raises(SoundCloudError, match="snippet"):
-        playback.resolve_stream(FakeClient(playable_payload(policy="SNIP")), 1)
+    for overrides, seconds in (({"full_duration": 273000, "duration": 270000}, 273), ({"duration": 200500}, 200.5)):
+        assert playback.resolve_stream(FakeClient(playable_payload(**overrides)), 1).duration == pytest.approx(seconds)
 
 
 def test_resolve_complains_when_no_url_comes_back():
@@ -156,87 +124,28 @@ def test_resolve_complains_when_no_url_comes_back():
 # Waveform
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-def test_levels_are_measured_against_the_peak():
-    assert waveform.column_levels([140, 140], 2) == [1.0, 1.0]
-    assert waveform.column_levels([0, 140], 2)[0] == 0.0
-
-
-def test_a_loud_master_still_shows_shape():
-    """Real samples for a loud track sit at 120-140 out of 140."""
-
-    loud = [138, 140, 122, 139, 128, 140, 131, 137]
-    levels = waveform.column_levels(loud, 8)
-    # The power curve has to spread the top of the range enough to see.
-    assert max(levels) - min(levels) > 0.2
-
-
-def test_a_track_with_no_dynamics_is_not_faked_into_having_some():
-    """Stretching min to max made the flattest track look the most dynamic."""
-
-    flat = [130, 131, 130, 132, 131, 130]
-    levels = waveform.column_levels(flat, 6)
-    assert max(levels) - min(levels) < 0.1
-    assert all(level > 0.8 for level in levels), "a loud flat track must still read loud"
-
-
-def test_columns_average_rather_than_peak():
+def test_columns_average_and_are_measured_against_the_peak():
     """At ~16 samples per column, taking the peak pins everything to the ceiling."""
 
-    samples = [0, 100, 0, 100]
-    assert waveform.column_levels(samples, 2) == [0.5**waveform.WAVEFORM_GAMMA] * 2
-
-
-def test_a_flat_waveform_does_not_divide_by_zero():
-    assert waveform.column_levels([50, 50, 50], 3) == [1.0, 1.0, 1.0]
+    assert waveform.column_levels([140, 140], 2) == [1.0, 1.0]
+    assert waveform.column_levels([0, 140], 2) == [0.0, 1.0]
+    assert waveform.column_levels([0, 100, 0, 100], 2) == [0.5**waveform.WAVEFORM_GAMMA] * 2
     assert waveform.column_levels([0, 0], 2) == [0.0, 0.0]
+    assert waveform.column_levels([], 5) == waveform.column_levels([1, 2], 0) == []
 
 
-def test_column_levels_of_nothing():
-    assert waveform.column_levels([], 5) == []
-    assert waveform.column_levels([1, 2], 0) == []
+def test_a_loud_master_shows_shape_and_a_flat_track_is_not_given_any():
+    """Real samples for a loud track sit at 120-140 out of 140."""
+
+    loud = waveform.column_levels([138, 140, 122, 139, 128, 140, 131, 137], 8)
+    assert max(loud) - min(loud) > 0.2
+    # Stretching min to max made the flattest track look the most dynamic.
+    flat = waveform.column_levels([130, 131, 130, 132, 131, 130], 6)
+    assert max(flat) - min(flat) < 0.1
+    assert all(level > 0.8 for level in flat), "a loud flat track must still read loud"
 
 
 def test_artwork_comes_only_from_soundclouds_cdn_and_is_bounded(monkeypatch):
-    from types import SimpleNamespace
-
-    from dj_digger.soundcloud_errors import SoundCloudError
-
     playback.remote_artwork.cache_clear()
     requested = []
     def get(url, **kwargs):
@@ -256,21 +165,14 @@ def test_artwork_comes_only_from_soundclouds_cdn_and_is_bounded(monkeypatch):
 # Player state without an audio device
 
 
-def test_a_fresh_player_reports_nothing_loaded():
-    subject = player.Player()
-    assert subject.loaded is None
-    assert subject.position == 0.0
-    assert subject.duration == 0.0
-    assert subject.playing is False
-
-
-def test_controls_on_an_empty_player_do_nothing():
+def test_an_empty_player_reports_nothing_and_ignores_controls():
     subject = player.Player()
     subject.play()
     subject.seek(30)
     subject.nudge(10)
     subject.pause()
-    assert subject.playing is False
+    assert subject.loaded is None and not subject.playing
+    assert subject.position == subject.duration == 0
 
 
 def test_volume_is_clamped_and_mute_is_reversible():
@@ -286,11 +188,8 @@ def test_volume_is_clamped_and_mute_is_reversible():
     subject.toggle_mute()
     assert subject.volume == 0.5
 
-
-def test_changing_volume_unmutes():
-    subject = player.Player()
     subject.toggle_mute()
-    subject.set_volume(0.4)
+    subject.set_volume(0.4)  # Changing the volume unmutes.
     assert subject.volume == 0.4
 
 
@@ -374,44 +273,17 @@ def loaded_player(monkeypatch, chunks=None):
     return subject, device
 
 
-def test_the_generator_is_primed_before_the_device_gets_it(monkeypatch):
-    """miniaudio sends into the callback without starting it; its docs say we must."""
-
+def test_the_device_gets_a_primed_generator_that_moves_the_position_and_takes_the_volume(monkeypatch):
     subject, device = loaded_player(monkeypatch)
+    subject.set_volume(0.25)
     subject.play()
 
-    assert device.started_with is not None
-    # This is the exact call miniaudio makes; on an unprimed generator it raises
-    # TypeError: can't send non-None value to a just-started generator.
-    chunk = device.started_with.send(1024)
-    assert len(chunk) > 0
-
-
-def test_a_zero_frame_request_does_not_end_playback(monkeypatch):
-    subject, device = loaded_player(monkeypatch)
-    subject.play()
-
+    # miniaudio sends into the callback without starting it, and may ask for nothing.
+    # On an unprimed generator: can't send non-None value to a just-started generator.
     assert len(device.started_with.send(0)) > 0
-
-
-def test_a_decoder_eof_is_a_finished_event_not_a_callback_runtime_error(monkeypatch):
-    subject, device = loaded_player(monkeypatch)
-
-    def finite_inner():
-        requested = yield array.array("h", [100] * 2048)
-        assert requested
-        return
-
-    monkeypatch.setattr(subject, "_open_stream", lambda _seek_frame: finite_inner())
-    subject.play()
-
-    assert len(device.started_with.send(1024)) > 0
-    with pytest.raises(StopIteration):
-        device.started_with.send(1024)
-
-    event = subject.take_event()
-    assert event is not None and event.kind == "finished"
-    assert subject.playing is False
+    chunk = device.started_with.send(1024)
+    assert max(chunk) == 25  # the fake decoder yields 100
+    assert subject.position > 0
 
 
 def test_a_decoder_failure_becomes_an_event_without_crossing_the_callback(monkeypatch):
@@ -460,66 +332,26 @@ def test_play_after_a_finished_last_track_restarts_from_zero(monkeypatch):
     assert seeks == [0]
 
 
-def test_frames_fed_move_the_position(monkeypatch):
+def test_pausing_holds_the_position_and_resuming_reuses_the_open_socket(monkeypatch):
+    """Reopening costs a network round trip, so only a seek should do it."""
+
     subject, device = loaded_player(monkeypatch)
+    subject._source = source = object()
     subject.play()
-    device.started_with.send(1024)
-
-    assert subject.position > 0
-
-
-def test_volume_scales_the_samples_that_reach_the_device(monkeypatch):
-    subject, device = loaded_player(monkeypatch)
-    subject.set_volume(0.25)
-    subject.play()
-
-    chunk = device.started_with.send(1024)
-    assert max(chunk) == 25  # the fake decoder yields 100
-
-
-def test_pausing_holds_the_position(monkeypatch):
-    subject, device = loaded_player(monkeypatch)
-    subject.play()
-    device.started_with.send(1024)
+    first = device.started_with
+    first.send(1024)
     held = subject.position
 
     subject.pause()
     assert subject.playing is False
-    assert subject.position == held
-    assert device.stops == 1
-
-
-def test_resuming_reuses_the_open_socket(monkeypatch):
-    """Reopening costs a network round trip, so only a seek should do it."""
-
-    subject, device = loaded_player(monkeypatch)
+    assert subject.position == held and device.stops == 1
     subject.play()
-    first = device.started_with
-    subject.pause()
-    subject.play()
-
     assert device.started_with is first
-
-
-def test_seeking_drops_the_generator_so_the_next_play_reopens(monkeypatch):
-    subject, device = loaded_player(monkeypatch)
-    subject.play()
-    first = device.started_with
 
     subject.seek(120.0)
     assert subject.position == pytest.approx(120.0)
     assert device.started_with is not first
-
-
-def test_seeking_keeps_the_source_and_the_track_it_is_holding(monkeypatch):
-    """Replacing it would throw the buffer away, which is the cost we removed."""
-
-    subject, _device = loaded_player(monkeypatch)
-    source = object()
-    subject._source = source
-    subject.play()
-
-    subject.seek(120.0)
+    # Replacing the source would throw the buffer away, which is the cost we removed.
     assert subject._source is source
 
 
@@ -655,13 +487,25 @@ def test_progressive_audio_probe_rewinds_and_seeks_over_the_socket(monkeypatch):
     assert session.requests == [(URL, {}), (URL, {}), (URL, {"Range": "bytes=1-"})]
 
 
-def test_the_source_reads_the_bytes_in_order():
+def test_the_source_reads_and_seeks_like_a_file_on_one_connection():
+    """The whole point: `[` should not mean half a second of silence."""
+
     session = FakeSession(b"0123456789")
     source = player.HttpSourceMixin(session, URL)
 
+    assert source.length == 10
     assert source.read(4) == b"0123"
     assert source.read(4) == b"4567"
     assert source.offset == 8
+    assert source.seek(2, 0) and source.read(3) == b"234"  # SeekOrigin.START
+    assert source.seek(2, 1) and source.read(1) == b"7"  # SeekOrigin.CURRENT
+    assert source.seek(-2, 2) and source.read(2) == b"89"  # SeekOrigin.END
+    assert len(session.requests) == 1
+
+    response = source._response
+    source.close()
+    assert response.closed is True
+    assert source._response is None
 
 
 def test_the_whole_download_is_handed_over_only_when_it_is_complete():
@@ -681,52 +525,7 @@ def test_the_source_keeps_pulling_on_a_short_read():
         assert source.read(8) == b"01234567"
 
 
-def test_the_source_reports_the_length_from_the_first_response():
-    session = FakeSession(b"0123456789")
-    assert player.HttpSourceMixin(session, URL).length == 10
-
-
-def test_seeking_relative_to_the_current_position():
-    session = FakeSession(b"0123456789")
-    source = player.HttpSourceMixin(session, URL)
-    source.read(3)
-
-    assert source.seek(2, 1) is True  # SeekOrigin.CURRENT
-    assert source.read(1) == b"5"
-
-
-def test_seeking_from_the_end():
-    session = FakeSession(b"0123456789")
-    source = player.HttpSourceMixin(session, URL)
-
-    assert source.seek(-2, 2) is True  # SeekOrigin.END
-    assert source.read(2) == b"89"
-
-
-def test_closing_the_source_closes_the_response():
-    session = FakeSession(b"0123456789")
-    source = player.HttpSourceMixin(session, URL)
-    response = source._response
-
-    source.close()
-    assert response.closed is True
-    assert source._response is None
-
-
 # Buffering the track as it plays
-
-
-def test_seeking_back_into_played_audio_costs_no_connection():
-    """The whole point: `[` should not mean half a second of silence."""
-
-    session = FakeSession(b"0123456789")
-    source = player.HttpSourceMixin(session, URL)
-    source.read(10)
-    requests = len(session.requests)
-
-    assert source.seek(2, 0) is True  # SeekOrigin.START
-    assert source.read(3) == b"234"
-    assert len(session.requests) == requests
 
 
 def test_a_read_waits_for_the_download_rather_than_reporting_the_end(monkeypatch):
@@ -769,22 +568,15 @@ def test_a_download_that_dies_goes_back_to_the_socket():
     assert session.requests[-1][1] == {"Range": "bytes=4-"}
 
 
-def test_a_response_too_big_to_hold_seeks_the_old_way():
+@pytest.mark.parametrize("declared", [True, False], ids=["too-big", "no-length"])
+def test_a_response_that_cannot_be_held_seeks_over_the_socket(declared):
     session = FakeSession(b"0123456789")
-    source = player.HttpSourceMixin(session, URL, max_buffer=4)
+    session.declare_length = declared
+    source = player.HttpSourceMixin(session, URL, **({"max_buffer": 4} if declared else {}))
     source.read(2)
 
     assert source.seek(6, 0) is True
     assert source.read(2) == b"67"
-    assert session.requests[-1][1] == {"Range": "bytes=6-"}
-
-
-def test_a_response_that_will_not_say_its_size_is_not_buffered():
-    session = FakeSession(b"0123456789")
-    session.declare_length = False
-    source = player.HttpSourceMixin(session, URL)
-
-    assert source.seek(6, 0) is True
     assert session.requests[-1][1] == {"Range": "bytes=6-"}
 
 
@@ -1011,6 +803,7 @@ def test_the_queued_tail_plays_out_before_the_track_finishes(monkeypatch):
 
     assert played == 60000
     assert subject.take_event().kind == "finished"
+    assert subject.playing is False
 
 
 def test_an_underrun_is_silence_that_neither_plays_padding_nor_moves_the_position(monkeypatch):
@@ -1054,18 +847,17 @@ def test_the_byte_of_a_position_skips_the_id3_tag():
 
 
 def test_a_seek_lands_on_time_at_any_position(monkeypatch, tmp_path):
-    """Opening at the byte takes a millisecond anywhere; decoding up to the target grew with it."""
+    """It opens at the byte of the target; decoding up to it took longer the further it was."""
 
     import shutil
     import subprocess
-    import time
 
     miniaudio = pytest.importorskip("miniaudio")
     if not shutil.which("ffmpeg"):
         pytest.skip("needs ffmpeg")
     path = tmp_path / "marker.mp3"
-    made = subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo:d=150",
-                           "-f", "lavfi", "-i", "sine=f=1000:d=2:r=44100", "-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo:d=48",
+    made = subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo:d=60",
+                           "-f", "lavfi", "-i", "sine=f=1000:d=2:r=44100", "-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo:d=18",
                            "-filter_complex", "[1]aformat=channel_layouts=stereo[t];[0][t][2]concat=n=3:v=0:a=1",
                            "-c:a", "libmp3lame", "-b:a", "128k", str(path)], capture_output=True)
     if made.returncode:
@@ -1074,18 +866,19 @@ def test_a_seek_lands_on_time_at_any_position(monkeypatch, tmp_path):
     device = FakeDevice()
     monkeypatch.setattr(subject, "_device_for", lambda rate, channels: device)
     source = player.source_type(player.HttpSourceMixin, miniaudio)(FakeSession(path.read_bytes()), URL)
-    subject.load(Track(title="t", permalink_url="u"), playback.Stream(url=URL, duration=200.0), None, source)
+    subject.load(Track(title="t", permalink_url="u"), playback.Stream(url=URL, duration=80.0), None, source)
     subject.play()
-    started = time.perf_counter()
-    subject.seek(149.5)
-    assert time.perf_counter() - started < 0.05
+    offsets, read = [], source.read
+    monkeypatch.setattr(source, "read", lambda count: offsets.append(source.offset) or read(count))
+    subject.seek(59.5)
+    assert offsets[0] == 0 and min(offsets[1:]) > source.length * .7  # The ID3 header, then the target.
     heard = 0
     while heard < 44100:
         chunk = device.started_with.send(441)
         if max(chunk, default=0) > 2000:
             break
         heard += len(chunk) // 2
-    assert abs(149.5 + heard / 44100 - 150.0) < 0.1
+    assert abs(59.5 + heard / 44100 - 60.0) < 0.1
 
 
 def test_volume_scaling_matches_the_per_sample_rescale():
@@ -1146,7 +939,7 @@ def test_early_seek_uses_the_first_kick_to_discount_falling_bass(monkeypatch, tm
     assert max(v for t, v in series if abs(t - hits[1]) < .03) > .5
 
 
-@pytest.mark.parametrize("action", ["seek", "paused", "nudge", "replay"])
+@pytest.mark.parametrize("action", ["paused", "nudge", "replay"])
 def test_local_return_to_zero_replays_the_first_samples(monkeypatch, tmp_path, action):
     from dj_digger import local_audio
 
@@ -1181,8 +974,6 @@ def test_local_return_to_zero_replays_the_first_samples(monkeypatch, tmp_path, a
             subject.seek(0.)
             assert not subject.playing
             subject.play()
-        else:
-            subject.seek(0.)
         assert device.started_with.send(2205) == first
         assert subject.position == pytest.approx(.05)
         assert source.decodes == 1

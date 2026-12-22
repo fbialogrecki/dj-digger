@@ -155,6 +155,13 @@ POLICY = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inli
 
 
 class Chromium(Browser):
+    """One browser with the extension for a whole module. Every case opens pages of its own, closed after it."""
+
+    def __init__(self, process):
+        super().__init__(process)
+        self.pages, self.worlds, self.expired = [], {}, set()
+        self.install()
+
     def paused(self, request, url):
         if not url.startswith("chrome-extension://"):
             self.requests.append(url)
@@ -163,11 +170,47 @@ class Chromium(Browser):
         else:
             self.refuse(request)
 
+    def event(self, message):
+        super().event(message)
+        match message.get("method"):
+            case "Emulation.virtualTimeBudgetExpired":
+                self.expired.add(message["sessionId"])
+            case "Runtime.executionContextCreated":
+                context = message["params"]["context"]
+                if context["origin"].startswith("chrome-extension://"):
+                    self.worlds[message["sessionId"]] = context["id"]
+
+    def targets(self):
+        return [t["targetId"] for t in self.command("Target.getTargets")["targetInfos"]
+                if t["type"] == "page" and (t["targetId"] in self.pages or t["url"].endswith("/welcome.html"))]
+
+    def install(self):
+        self.command("Fetch.disable")  # the extension's own files are no page of a fixture
+        self.extension_id = self.load_extension()
+        # The install opens welcome.html in front, which would leave the fixture tab hidden.
+        for _ in range(100):
+            if self.targets():
+                break
+            time.sleep(.05)
+        self.close_pages()
+        self.command("Fetch.enable", patterns=[{"urlPattern": "*"}])
+
+    def close_pages(self):
+        for target in self.targets():
+            self.command("Target.closeTarget", targetId=target)
+        for _ in range(200):
+            if not self.targets():
+                break
+            time.sleep(.01)
+        self.pages.clear()
+        self.requests.clear()
+
 
 class Page:
     def __init__(self, browser, url):
         self.browser = browser
-        self.session = browser.attach(browser.command("Target.createTarget", url="about:blank")["targetId"])
+        browser.pages.append(browser.command("Target.createTarget", url="about:blank")["targetId"])
+        self.session = browser.attach(browser.pages[-1])
         browser.command("Page.navigate", self.session, url=url)
         self.wait("document.readyState === 'complete'")
 
@@ -190,6 +233,10 @@ class Page:
             assert time.monotonic() < deadline, f"footer art: expected {expected!r}, saw {actual!r}"
             time.sleep(.05)
         return True
+
+    def stays_plain(self):
+        time.sleep(.3)  # longer than the script's 100 ms recheck
+        return self.art() is None
 
     def mouse(self, kind, x, y, buttons=1):
         self.browser.command("Input.dispatchMouseEvent", self.session, type=kind, x=x, y=y, button="left",
@@ -219,29 +266,18 @@ class Page:
         assert abs(self.js(now) / maximum - 0.75) <= 0.01
 
 
-# Only the control scenarios also run against a browser without the extension.
-with_and_without_extension = pytest.mark.parametrize(
-    "chromium", [True, False], indirect=True, ids=["extension", "no-extension"],
-)
+@pytest.fixture(scope="module")
+def shared():
+    with launch_for_extension("djd-wave-", "--window-size=1280,900") as process:
+        yield Chromium(process)
 
 
 @pytest.fixture
-def chromium(request):
-    extension = getattr(request, "param", True)
-    with launch_for_extension("djd-wave-", "--window-size=1280,900") as process:
-        browser = Chromium(process)
-        if extension:
-            browser.extension_id = browser.load_extension()
-            # The install opens welcome.html in front, which would leave the fixture tab hidden.
-            for _ in range(100):
-                welcome = [t for t in browser.command("Target.getTargets")["targetInfos"]
-                           if t["type"] == "page" and t["url"].endswith("/welcome.html")]
-                if welcome:
-                    browser.command("Target.closeTarget", targetId=welcome[0]["targetId"])
-                    break
-                time.sleep(.05)
-        browser.command("Fetch.enable", patterns=[{"urlPattern": "*"}])
-        yield browser, extension
+def chromium(shared):
+    if not shared.extension_id:
+        shared.install()
+    yield shared
+    shared.close_pages()
 
 
 def scroll_station(page, y):
@@ -253,64 +289,68 @@ def scroll_track(page, y):
             f".getElementById('navigation-shell-right-side-container').scrollTop = {y}; true")
 
 
-@with_and_without_extension
 def test_station_hero_waveform_follows_only_its_own_playing_sound(chromium):
-    browser, extension = chromium
-    page = Page(browser, STATION)
-    on = (lambda art: art) if extension else (lambda art: None)
+    page = Page(chromium, STATION)
     scroll_station(page, 0)
     assert page.expect(None)  # hero in view
     scroll_station(page, page.js("document.querySelector('.waveform').getBoundingClientRect().top") - 20)
     assert page.expect(None)  # half under the header is still in view
     scroll_station(page, 400)
-    assert page.expect(on("A"))
+    assert page.expect("A")
     page.js("history.replaceState(null, '', location.pathname + '?si=share'); true")  # same page, new query
-    assert page.expect(on("A"))
+    assert page.expect("A")
     page.native_seek()
-    assert page.expect(on("A"))
+    assert page.expect("A")
     scroll_station(page, 0)
     assert page.expect(None)
     scroll_station(page, 400)
-    assert page.expect(on("A"))
+    assert page.expect("A")
     page.js("hostPlayer.pause(true)")  # the hero is no longer the playing sound
     assert page.expect(None)
     page.js("hostPlayer.pause(false)")
-    assert page.expect(on("A"))
+    assert page.expect("A")
     page.js("hostPlayer.next()")  # footer C, hero still the seed A
     assert page.expect(None)
+    page.js("hostPlayer.pause(false)")  # even a hero that says it plays
+    assert page.stays_plain()
     page.native_seek()
-    assert browser.requests == [STATION]  # no request beyond the document, with or without the extension
+    assert chromium.requests == [STATION]  # no request beyond the document
 
 
-@with_and_without_extension
-def test_new_layout_waveform_never_outlives_an_spa_change(chromium):
-    browser, extension = chromium
-    page = Page(browser, TRACK)
+def new_layout(chromium):
+    page = Page(chromium, TRACK)
     page.wait("!!document.getElementById('__WEBI_IFRAME_PRELOADED__').contentDocument?.querySelector('[role=slider]')")
-    on = (lambda art: art) if extension else (lambda art: None)
+    return page
+
+
+def test_new_layout_waveform_never_outlives_an_spa_change(chromium):
+    page = new_layout(chromium)
     scroll_track(page, 0)
     assert page.expect(None)
     scroll_track(page, 93 + 60)  # the slider's top 60 px scrolled out, the rest still visible
     assert page.expect(None)
     scroll_track(page, 400)
-    assert page.expect(on("A"))
+    assert page.expect("A")
     page.native_seek()
     scroll_track(page, 0)
     assert page.expect(None)
     scroll_track(page, 400)
-    assert page.expect(on("A"))
+    assert page.expect("A")
+    page.js("hostPlayer.play('c', 200)")  # another sound of the same length
+    assert page.expect(None)
+    page.js("hostPlayer.play('a', 200)")
+    assert page.expect("A")
     page.js("hostPlayer.navigate('b')")  # footer still plays A
     assert page.expect(None)
     page.js("hostPlayer.play('b', 200)")  # B plays, same duration, A's slider still mounted
     assert page.expect(None)
-    time.sleep(.3)
-    assert page.art() is None
+    assert page.stays_plain()
     page.js("hostPlayer.swap('b', 200000)")
-    assert page.expect(on("B"))
+    assert page.expect("B")
     page.js("hostPlayer.drop()")  # no data: plain native bar
     assert page.expect(None)
     page.native_seek()
-    assert browser.requests == [TRACK, FRAME]
+    assert chromium.requests == [TRACK, FRAME]
 
 
 def calls(page, seconds, action="0"):
@@ -327,9 +367,7 @@ def calls(page, seconds, action="0"):
 
 
 def shown_track(chromium):
-    browser, _ = chromium
-    page = Page(browser, TRACK)
-    page.wait("!!document.getElementById('__WEBI_IFRAME_PRELOADED__').contentDocument?.querySelector('[role=slider]')")
+    page = new_layout(chromium)
     scroll_track(page, 400)
     assert page.expect("A")
     return page
@@ -344,24 +382,22 @@ def test_freshness_recheck_does_not_rescan_the_import_buttons(chromium):
     assert page.expect(None)  # and A's copy is gone
 
 
-@pytest.mark.parametrize("ms, s", [(None, None), ("0", "0"), ("-200000", "-200"), ("x", "x"), (None, "200"),
-                                   ("200000", None)])
-def test_new_layout_needs_a_known_positive_duration(chromium, ms, s):
+def test_new_layout_needs_a_known_positive_duration(chromium):
     page = shown_track(chromium)
     set_max = """(([ms, s]) => {
       const slider = document.getElementById('__WEBI_IFRAME_PRELOADED__').contentDocument.querySelector('[role=slider]');
       const bar = document.querySelector('.playbackTimeline__progressWrapper');
       for (const [e, v] of [[slider, ms], [bar, s]]) v === null ? e.removeAttribute('aria-valuemax') : e.setAttribute('aria-valuemax', v);
       return true; })"""
-    page.js(f"{set_max}({json.dumps([ms, s])})")
-    assert page.expect(None)
-    page.js(f"{set_max}(['200000', '200'])")  # the same elements with a valid duration decorate again
-    assert page.expect("A")
+    for unknown in [(None, None), ("-200000", "-200"), ("x", "x"), (None, "200"), ("200000", None), ("210000", "200")]:
+        page.js(f"{set_max}({json.dumps(unknown)})")
+        assert page.expect(None), unknown
+        page.js(f"{set_max}(['200000', '200'])")  # the same elements with a valid duration decorate again
+        assert page.expect("A"), unknown
 
 
 def test_isolated_footer_transport_and_generation_checks(chromium, monkeypatch):
-    browser, _ = chromium
-    url = "https://soundcloud.com/fixture/player"
+    browser, url = chromium, "https://soundcloud.com/fixture/player"
     html = FOOTER.replace('<button class="playControl playing">Play</button>', """
         <button class="skipControl skipControl__previous" onclick="footer('a', 200)"></button>
         <button class="playControl playing" onclick="this.classList.toggle('playing')">Play</button>
@@ -384,7 +420,6 @@ def test_isolated_footer_transport_and_generation_checks(chromium, monkeypatch):
         assert "exceptionDetails" not in reply, reply
         return reply["result"]["value"]
 
-    page.wait("document.readyState === 'complete' && !!document.querySelector('.playControls')")
     assert page.js("typeof djdPlayback") == "undefined"
     state = player()
     assert state["title"] == "A" and state["artist"] == "DJ"

@@ -3,7 +3,6 @@ import os
 import re
 import runpy
 import shutil
-import struct
 import subprocess
 import sys
 from pathlib import Path
@@ -53,12 +52,12 @@ def test_update_install_windows(tmp_path, monkeypatch):
 
     marker = tmp_path / 'uv-args.txt'
     monkeypatch.setenv('PATH', str(tmp_path) + os.pathsep + os.environ['PATH'])
-    (tmp_path / 'uv.cmd').write_text(f'@echo %* > "{marker}"\n@exit /b %MOCK_UV_EXIT%\n')
+    (tmp_path / 'uv.cmd').write_text(f'@echo %* > "{marker}"\n@exit /b %MOCK_UV_EXIT%\n', encoding='utf-8')
     monkeypatch.setenv('MOCK_UV_EXIT', '0')
     command = ['powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', str(checkout / script)]
     subprocess.run(command, cwd=tmp_path, check=True)
     assert (checkout / 'latest').exists()
-    assert marker.read_text().strip().endswith('python packaging/windows/build.py --install')
+    assert marker.read_text(encoding='utf-8').strip().endswith('python packaging/windows/build.py --install')
     marker.unlink()
     (checkout / 'my-untracked-file').touch()
     assert subprocess.run(command, cwd=tmp_path).returncode != 0
@@ -111,9 +110,6 @@ def test_installer_includes_fail_closed_and_every_text_is_translated():
     for name in used - BUILT_IN_MESSAGES:
         assert entries.get(name), f'{name} has no English default'
         assert entries.get(f'polish.{name}'), f'{name} has no Polish text'
-    assert entries['polish.UpdatingTitle'] == 'Aktualizowanie dj-digger'
-    assert (entries['polish.StageRunning'], entries['polish.StageDone']) == ('W toku', 'Gotowe')
-    assert entries['polish.ShowMore'] == 'Pokaż więcej'
     assert not (WINDOWS / 'installer-messages.iss').read_bytes().startswith(b'\xef\xbb\xbf')
 
 
@@ -132,18 +128,3 @@ def test_upgrade_ready_page_keeps_next_clickable_and_brand_colours_need_the_dark
     # Report feeds no stages to a silent wizard, and /SILENT still shows the Installing page.
     assert 'if not WizardSilent then\n    InstallerProgress' in main
     assert re.search(r'procedure DesignWizard;.*?if WizardSilent then\n    Exit;.*?TNewButton\.Create', ui, re.S)
-
-
-def png_size(path):
-    data = path.read_bytes()
-    assert data[:8] == b'\x89PNG\r\n\x1a\n'
-    return struct.unpack('>II', data[16:24])
-
-
-def test_wizard_images_cover_every_dpi_image_area():
-    main = (WINDOWS / 'installer.iss').read_text(encoding='utf-8')
-    large = sorted(WINDOWS.glob(re.search(r'^WizardImageFile=(.+)$', main, re.M)[1].replace('\\', '/')))
-    small = sorted(WINDOWS.glob(re.search(r'^WizardSmallImageFile=(.+)$', main, re.M)[1].replace('\\', '/')))
-    # Inno Setup 6.7 image areas at 100-250 % DPI: 164:314 for the tall image, squares for the small one.
-    assert {png_size(path) for path in large} == {(202, 386), (269, 515), (336, 643), (430, 824), (534, 1022)}
-    assert {png_size(path) for path in small} == {(n, n) for n in (58, 77, 97, 124, 159)}

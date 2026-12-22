@@ -24,8 +24,8 @@ class ChromiumPage(Tab):
     def __init__(self, process, html, url, rewritten_value=None):
         super().__init__(process)
         self.html, self.url, self.rewritten_value = html, url, rewritten_value
-        self.dom = (EXTENSION / "dom.js").read_text()
-        self.deny = json.loads((EXTENSION / "allowlist.json").read_text())["clickDenylist"]
+        self.dom = (EXTENSION / "dom.js").read_text(encoding="utf-8")
+        self.deny = json.loads((EXTENSION / "allowlist.json").read_text(encoding="utf-8"))["clickDenylist"]
         self.command("Network.enable")
         self.command("Network.setBlockedURLs", urls=["*"])
         self.frame = self.command("Page.getFrameTree")["frameTree"]["frame"]["id"]
@@ -72,19 +72,26 @@ class ChromiumPage(Tab):
         return cmd.post(result) if cmd.post else result
 
 
+@pytest.fixture(scope="module")
+def browser_process(tmp_path_factory):
+    """One browser for the file; every test opens a tab of its own."""
+
+    with launch(tmp_path_factory.mktemp("chromium")) as process:
+        yield process
+
+
 @pytest.fixture
-def chromium(tmp_path, monkeypatch):
+def chromium(browser_process, monkeypatch):
     async def no_banner(_page):
         pass
 
     monkeypatch.setattr(bandcamp, "_dismiss_bandcamp_cookie_banner", no_banner)
-    with launch(tmp_path / "chromium") as process:
-        yield process
+    return browser_process
 
 
 def test_archived_bandcamp_track_adds_its_track_id(chromium):
-    html = (FIXTURES / "track_page_buy_open.html").read_text()
-    url = (FIXTURES / "product_url.txt").read_text().strip()
+    html = (FIXTURES / "track_page_buy_open.html").read_text(encoding="utf-8")
+    url = (FIXTURES / "product_url.txt").read_text(encoding="utf-8").strip()
     context = ChromiumPage(chromium, html, url)
     page = AsyncExtensionPage(context, 1)
 
@@ -100,8 +107,8 @@ def test_archived_bandcamp_track_adds_its_track_id(chromium):
 
 
 def test_bandcamp_still_rejects_a_second_track_id_at_the_same_url(chromium):
-    html = (FIXTURES / "track_page_buy_open.html").read_text()
-    url = (FIXTURES / "product_url.txt").read_text().strip()
+    html = (FIXTURES / "track_page_buy_open.html").read_text(encoding="utf-8")
+    url = (FIXTURES / "product_url.txt").read_text(encoding="utf-8").strip()
     other = {
         "@type": "MusicRecording", "url": url, "name": "Another track",
         "additionalProperty": [

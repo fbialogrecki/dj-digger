@@ -28,11 +28,12 @@ def messages(code):
 
 
 @pytest.mark.parametrize('code', LANGUAGES)
-def test_catalog_mirrors_polish_and_is_complete(code):
-    entries = messages(code)
+def test_catalog_is_complete_and_the_compiled_one_is_current(code):
+    entries, compiled = messages(code), QTranslator()
+    assert compiled.load(str(FOLDER / f'{code}.qm'))
     assert [(context, source, numerus) for context, source, _, numerus in entries] == \
         [(context, source, numerus) for context, source, _, numerus in messages('pl')]
-    for _, source, translation, numerus in entries:
+    for context, source, translation, numerus in entries:
         assert translation.get('type') is None, source
         texts = [form.text for form in translation.findall('numerusform')] if numerus else [translation.text]
         if numerus:
@@ -40,6 +41,8 @@ def test_catalog_mirrors_polish_and_is_complete(code):
         for text in texts:
             assert text, source
             assert sorted(PLACEHOLDERS.findall(text)) == sorted(PLACEHOLDERS.findall(source)), source
+        # One track takes the first form in every language here.
+        assert compiled.translate(context, source, '', 1 if numerus else -1) == texts[0], 'run lrelease'
 
 
 def test_every_qml_string_is_in_the_catalog():
@@ -70,16 +73,3 @@ def test_every_media_error_is_in_the_catalog():
             for single, double in MEDIA_ERROR.findall(path.read_text(encoding='utf-8'))}
     assert 'Media identity changed before replacement commit' in used
     assert used - {source for context, source, _, _ in messages('pl') if context == 'Bridge'} == set()
-
-
-@pytest.mark.parametrize('code', LANGUAGES)
-def test_compiled_catalog_loads(code):
-    translator = QTranslator()
-    assert translator.load(str(FOLDER / f'{code}.qm'))
-    assert translator.translate('Main', 'Cancel') not in ('', 'Cancel')
-    assert translator.translate('Main', '%n tracks', '', 5) not in ('', '%n tracks')
-    # A .qm built before a TrackModel word changed would leave it blank.
-    assert translator.translate('TrackModel', 'Hub')
-    # Built after the owned-file prompts were added.
-    assert translator.translate('Bridge', 'Mark without file') not in ('', 'Mark without file')
-    assert translator.translate('Main', 'Undo status or file change') not in ('', 'Undo status or file change')

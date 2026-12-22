@@ -1,15 +1,17 @@
-// Runs the real background.js against a fake browser API and checks the work-window registry:
-// several windows at once, per-window close, windows closed by hand, app-offline, leftovers.
+// Runs the real background.js against a fake browser API: the work-window registry, navigation, offscreen frames,
+// downloads, playlist writes, consent, hand-off, the panel's messages and imports; and soundcloud.js's tile buttons.
 // Usage: node background_harness.js <extension dir>; exits non-zero with the failed assertion.
 "use strict";
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
+const { Date, setTimeout, clearTimeout, wait, run } = require("./clock.js");
 
 const dir = process.argv[2];
 const read = (name) => fs.readFileSync(path.join(dir, name), "utf8");
-const tick = () => new Promise((r) => setTimeout(r, 20));
+const tick = () => wait(20);
+const until = async (done) => { for (let i = 0; !done() && i < 100; i++) await tick(); assert.ok(done()); };
 
 function event() {
   const fns = [];
@@ -51,10 +53,6 @@ function element(tag, className = "", href) {
       child.remove();
       this.children.splice(before ? this.children.indexOf(before) : this.children.length, 0, child);
       child.parentElement = this;
-    },
-    after(child) {
-      const siblings = this.parentElement.children;
-      this.parentElement.insertBefore(child, siblings[siblings.indexOf(this) + 1]);
     },
     remove() {
       if (this.parentElement) this.parentElement.children.splice(this.parentElement.children.indexOf(this), 1);
@@ -264,7 +262,7 @@ function fakeBrowser({ offscreen = true, failOffscreen = false } = {}) {
     },
     tabs: {
       get: async (id) => tabs.get(id) ?? Promise.reject(new Error("no tab")),
-      query: async ({ windowId }) => [...tabs.values()].filter((t) => t.windowId === windowId),
+      query: async () => assert.fail("only the panel's tests look for tabs"),
       create: async ({ windowId, url, active }) => {
         windowId ??= user.window;
         if (!wins.has(windowId)) throw new Error("no window");
@@ -295,17 +293,9 @@ function fakeBrowser({ offscreen = true, failOffscreen = false } = {}) {
   return { api, e, port, sent, calls, tabs, wins, newTab, session, off, user, ui };
 }
 
-// Discard timers owned by the fake browser workers once the last scenario finishes.
-const workerTimers = new Set();
-
-async function start(fake = fakeBrowser(), desktopTimeout = 20000) {
+async function start(fake = fakeBrowser()) {
   const sandbox = {
-    browser: fake.api, console, URL, Promise, Date: fake.clock ?? Date, clearTimeout, AbortController, JSON,
-    setTimeout(fn, ms) {
-      const timer = setTimeout(fn, ms === 20000 ? desktopTimeout : ms);
-      workerTimers.add(timer);
-      return timer;
-    },
+    browser: fake.api, console, URL, Promise, Date, setTimeout, clearTimeout, AbortController, JSON,
     crypto: { randomUUID: ((n) => () => (n++ ? `nonce-${n}` : "instance"))(0) }, navigator: { userAgent: "Chrome/121.0" },
     fetch: async (url) => ({ json: async () => JSON.parse(read(url)) }),
   };
@@ -358,7 +348,7 @@ async function testPlaylistWrite() {
   })[s] };
   const add = element("add", () => { calls.selected = true; }, {
     classList: { contains: (c) => c === "sc-button-selected" && calls.selected },
-    getAttribute: (n) => n === "title" ? (calls.title ?? "") : n === "aria-pressed" ? (calls.pressed ?? null) : null,
+    getAttribute: () => calls.pressed ?? null,
   });
   const row = { querySelector: (s) => ({
     "a.addToPlaylistItem__titleLink": { href: calls.link }, "button.addToPlaylistButton": add,
@@ -422,7 +412,6 @@ async function testPlaylistWrite() {
   calls.link = account + "/sets/other";
   assert.equal(step(isolated.soundcloudPlaylistStep, request, "add"), null);
   calls.link = destination;
-  calls.title = "Remove"; // any language's labels: the state alone decides
   calls.pressed = "true"; // unselected but pressed contradicts itself
   assert.equal(step(isolated.soundcloudPlaylistStep, request, "add"), null);
   calls.selected = true;
@@ -430,7 +419,6 @@ async function testPlaylistWrite() {
   assert.equal(step(isolated.soundcloudPlaylistStep, request, "add"), null);
   calls.selected = false;
   calls.pressed = null;
-  calls.title = "";
   assert.deepEqual(clicked.splice(0), []);
 
   assert.deepEqual((await write(fresh)).result, { destination });
@@ -474,16 +462,13 @@ async function testPlaylistWrite() {
     return getTab(id);
   };
   x.port.onMessage.fire({ id: 200, cmd: "playlist.writeTrack", args: request });
-  for (let i = 0; !releaseTab && i < 50; i++) await tick();
-  assert.ok(releaseTab);
+  await until(() => releaseTab);
   const reconnected = fakePort("native");
   x.api.runtime.connectNative = () => reconnected;
   x.port.onDisconnect.fire();
-  for (let i = 0; !reconnected.posted.some(message => message.event === "hello") && i < 100; i++) await tick();
-  assert.ok(reconnected.posted.some(message => message.event === "hello"));
+  await until(() => reconnected.posted.some(message => message.event === "hello"));
   releaseTab();
-  for (let i = 0; x.tabs.size > 1 && i < 50; i++) await tick();
-  assert.equal(x.tabs.size, 1);
+  await until(() => x.tabs.size === 1);
   assert.deepEqual(phases, []); // native loss while awaiting tabs.get prevents injection
   assert.ok(!x.sent.some(reply => reply.id === 200));
   assert.ok(!reconnected.posted.some(reply => reply.id === 200));
@@ -491,8 +476,7 @@ async function testPlaylistWrite() {
 
 // The production worker drives the removal phases; real DOM behaviour is in test_webext_soundcloud_chromium.py.
 async function testPlaylistRemove() {
-  const clock = class extends Date {};
-  const x = await start({ ...fakeBrowser(), clock });
+  const x = await start();
   x.user.window = 80;
   x.wins.add(80);
   x.newTab(80);
@@ -549,18 +533,8 @@ async function testPlaylistRemove() {
   assert.deepEqual(log, ["inject", "more", "menu", "row", "confirm"]);
 
   // An unconfirmed toggle times out in the read-only phase; the row is never clicked twice.
-  let skew = 0;
-  x.api.scripting.executeScript = ((run) => async (call) => {
-    if (call.args?.[1] === "confirm") skew += 5000;
-    return run(call);
-  })(x.api.scripting.executeScript);
-  clock.now = () => Date.now() + skew;
   reset({ more: [{ next: "menu" }], menu: [{ next: "row" }], row: [{ next: "confirm" }] });
-  try {
-    assert.equal((await remove(request, 6000)).error.code, "unconfirmed");
-  } finally {
-    delete clock.now;
-  }
+  assert.equal((await remove(request, 21000)).error.code, "unconfirmed");
   assert.equal(log.filter(phase => phase === "row").length, 1);
   assert.ok(log.slice(log.indexOf("row") + 1).every(phase => phase === "confirm"));
   assert.equal(x.tabs.size, 1);
@@ -586,14 +560,13 @@ async function testPlaylistRemove() {
   };
   reset({});
   x.port.onMessage.fire({ id: 900, cmd: "playlist.removeTrack", args: request });
-  for (let i = 0; !release && i < 50; i++) await tick();
+  await until(() => release);
   assert.equal((await x.call("playlist.writeTrack", request)).error.code, "busy");
   assert.equal((await remove(request)).error.code, "busy");
   x.api.tabs.get = getTab;
   x.port.onMessage.fire({ event: "app-offline" });
   release();
-  for (let i = 0; x.tabs.size > 1 && i < 50; i++) await tick();
-  assert.equal(x.tabs.size, 1);
+  await until(() => x.tabs.size === 1);
 }
 
 async function testHandoff() {
@@ -1026,7 +999,7 @@ async function testNavigation() {
   x.e["webNavigation.onDOMContentLoaded"].fire({ tabId: nt, frameId: 0 });
   assert.equal((await going).ok, true);
   // Firefox reports the same abort/redirect family as nsresult codes; the next load still wins (Hypeddit)
-  const later = () => new Promise((r) => setTimeout(r, 150)); // past a poll, inside the grace
+  const later = () => wait(150); // past a poll, inside the grace
   for (const error of ["net::ERR_ABORTED", "Error code 2152398850", "Error code 2152398859", "Error code 2147500036"]) {
     const loading = x.call("tab.goto", { tabId: nt, url: "https://hypeddit.com/1rjvpc" });
     await tick();
@@ -1044,7 +1017,7 @@ async function testNavigation() {
   // Firefox, first navigation of a new window: aborted with no further event while the page still loads;
   // once the grace is over the tab is asked, and the page that completes later is a success
   const HYP = "https://hypeddit.com/1rjvpc";
-  const grace = () => new Promise((r) => setTimeout(r, 3300));
+  const grace = () => wait(3300);
   const fw = (await x.call("window.open", {})).result.windowId;
   const ft = (await x.call("tab.new", { windowId: fw })).result.tabId;
   x.tabs.get(ft).status = "loading";
@@ -1090,6 +1063,12 @@ async function testNavigation() {
   assert.equal((await x.call("window.close", { windowId: pw })).ok, true);
   assert.ok(!x.wins.has(90) && !x.wins.has(91) && !x.tabs.has(fx.id) && !x.tabs.has(cr.id));
   assert.ok(x.wins.has(92) && x.tabs.has(other.id));
+  // only the allowlist's hosts, over plain https
+  for (const url of ["https://example.com/", "http://bandcamp.com/", "https://a:b@bandcamp.com/", "https://bandcamp.com:8443/",
+    "https://bandcamp.com.evil.net/", "https://evil-bandcamp.com/", "https://sub.hypeddit.com/", "https://www.www.hypeddit.com/",
+    "https://secure.soundcloud.com/authorize", "https://soundcloud.com/artist"]) {
+    assert.equal((await x.call("tab.goto", { tabId: nt, url })).error?.code, "refused", url);
+  }
   // checkout stays closed under a locale prefix and at Bandcamp's real checkout entry
   for (const url of ["https://www.beatport.com/de/checkout/main/1", "https://www.beatport.com/en-us/checkout/a/1",
     "https://bandcamp.com/cart/checkout_start?x=1"]) {
@@ -1117,7 +1096,7 @@ async function testDomDispatch() {
   }
 }
 
-async function testDownloadsAndPanel() {
+async function testDownloads() {
   // a download from a CDN webRequest never saw is the own tab's whose origin is its referrer
   let x = await start();
   const w = (await x.call("window.open", {})).result.windowId;
@@ -1143,44 +1122,49 @@ async function testDownloadsAndPanel() {
   x.e["downloads.onCreated"].fire({ id: 11, url: "https://pub-0123.r2.dev/other.wav", referrer: "", danger: "safe" });
   await tick();
   assert.deepEqual(x.events("download.created").map((m) => [m.downloadId, m.tabId]), [[7, gate], [10, gate]]);
-  // ---- offscreen sessions (plan F4b): virtual window and tabs backed by frames of the offscreen document
-  const GATE = "https://hypeddit.com/1rjvpc";
-  const connectFrame = (x, tabId, url, extra = {}) => {
-    const nonce = x.off.port.posted.find((m) => m.op === "load" && m.nonce === x.nonces[tabId]).nonce;
-    const p = fakePort(nonce, { url, ...extra });
-    x.e["runtime.onConnect"].fire(p);
-    return p;
-  };
-  const opened = async (x, args = { visible: false, offscreen: true }) => (await x.call("window.open", args)).result;
-  const newVirtual = async (x, windowId, url) => {
-    const tabId = (await x.call("tab.new", { windowId, url })).result.tabId;
-    x.nonces ??= {};
-    x.nonces[tabId] = x.off.port.posted.filter((m) => m.op === "load").at(-1).nonce;
-    return tabId;
-  };
-  const answer = async (p, res, seen = p.posted.length) => {
-    for (let i = 0; i < 20 && p.posted.length === seen; i++) await tick();
-    const m = p.posted.at(-1);
-    p.onMessage.fire({ id: m.id, res });
-    return m;
-  };
+}
 
-  const isolated = await start();
+// ---- offscreen sessions (plan F4b): virtual window and tabs backed by frames of the offscreen document
+const GATE = "https://hypeddit.com/1rjvpc";
+const connectFrame = (x, tabId, url, extra = {}) => {
+  const nonce = x.off.port.posted.find((m) => m.op === "load" && m.nonce === x.nonces[tabId]).nonce;
+  const p = fakePort(nonce, { url, ...extra });
+  x.e["runtime.onConnect"].fire(p);
+  return p;
+};
+const opened = async (x, args = { visible: false, offscreen: true }) => (await x.call("window.open", args)).result;
+const newVirtual = async (x, windowId, url) => {
+  const tabId = (await x.call("tab.new", { windowId, url })).result.tabId;
+  x.nonces ??= {};
+  x.nonces[tabId] = x.off.port.posted.filter((m) => m.op === "load").at(-1).nonce;
+  return tabId;
+};
+const answer = async (p, res, seen = p.posted.length) => {
+  for (let i = 0; i < 20 && p.posted.length === seen; i++) await tick();
+  const m = p.posted.at(-1);
+  p.onMessage.fire({ id: m.id, res });
+  return m;
+};
+
+async function testOffscreenFrameLost() {
+  const x = await start();
   // An unanswered write must not run again in the replacement document.
-  const mutationTab = await newVirtual(isolated, (await opened(isolated)).windowId, GATE);
-  const old = connectFrame(isolated, mutationTab, GATE);
+  const mutationTab = await newVirtual(x, (await opened(x)).windowId, GATE);
+  const old = connectFrame(x, mutationTab, GATE);
   await tick();
-  const lost = isolated.call("dom.click", { tabId: mutationTab, locator: [{ css: "button" }], timeoutMs: 300 });
+  const lost = x.call("dom.click", { tabId: mutationTab, locator: [{ css: "button" }], timeoutMs: 300 });
   await tick();
   assert.equal(old.posted.length, 1);
   old.onDisconnect.fire();
   await tick();
-  const replacement = connectFrame(isolated, mutationTab, GATE);
+  const replacement = connectFrame(x, mutationTab, GATE);
   assert.equal((await lost).error.code, "unconfirmed");
   assert.equal(replacement.posted.length, 0);
-  await isolated.call("tab.close", { tabId: mutationTab });
+  await x.call("tab.close", { tabId: mutationTab });
+}
 
-  x = await start();
+async function testOffscreenSession() {
+  const x = await start();
   const ow = await opened(x);
   assert.equal(ow.offscreen, true);
   assert.ok(ow.windowId < -1);
@@ -1260,6 +1244,27 @@ async function testDownloadsAndPanel() {
   assert.equal((await reloading).ok, true);
   assert.equal(fp2.disconnected, true); // replaced by the new document's port
 
+  // window.close ends the session: frames, events, and - with the last offscreen window - script and document
+  const ow2 = (await x.call("window.close", { windowId: ow.windowId })).result;
+  assert.equal(ow2, null);
+  assert.deepEqual(x.events("tab.removed").map((m) => m.tabId), [vt]);
+  assert.deepEqual(x.events("window.removed").map((m) => m.windowId), [ow.windowId]);
+  assert.equal(fp3.disconnected, true);
+  assert.deepEqual([x.off.closed, x.off.scripts.length], [0, 2]); // the second session still needs them
+  const ownId = x.session.djdRegistry.windows.map(([id]) => id);
+  assert.equal(ownId.length, 1);
+  assert.equal((await x.call("window.close", { windowId: ownId[0] })).ok, true);
+  assert.deepEqual([x.off.closed, x.off.scripts.length], [1, 0]);
+  assert.deepEqual([x.session.djdRegistry.windows, x.session.djdRegistry.owned], [[], []]);
+  assert.equal((await x.call("tab.new", { windowId: ow.windowId })).error.code, "no_window");
+}
+
+async function testOffscreenPortsAndDownloads() {
+  const x = await start();
+  const ow = await opened(x);
+  const vt = await newVirtual(x, ow.windowId, GATE);
+  const fp3 = connectFrame(x, vt, GATE);
+  await tick();
   // ports that are not a frame of a live virtual tab are cut at once
   const vt2 = await newVirtual(x, ow.windowId);
   assert.equal(x.off.port.posted.at(-1).url, null); // a blank frame
@@ -1321,23 +1326,11 @@ async function testDownloadsAndPanel() {
   assert.equal(x.events("download.created").length, 1);
   // requests of the offscreen document itself are tab -1: never an own tab
   x.e["webRequest.onResponseStarted"].fire({ tabId: -1, url: "https://cdn.example/f.mp3" });
+}
 
-  // window.close ends the session: frames, events, and - with the last offscreen window - script and document
-  const ow2 = (await x.call("window.close", { windowId: ow.windowId })).result;
-  assert.equal(ow2, null);
-  assert.deepEqual(x.events("tab.removed").map((m) => m.tabId), [vt2, vt]);
-  assert.deepEqual(x.events("window.removed").map((m) => m.windowId), [ow.windowId]);
-  assert.equal(fp3.disconnected, true);
-  assert.deepEqual([x.off.closed, x.off.scripts.length], [0, 2]); // the second session still needs them
-  const ownId = x.session.djdRegistry.windows.map(([id]) => id);
-  assert.equal(ownId.length, 1);
-  assert.equal((await x.call("window.close", { windowId: ownId[0] })).ok, true);
-  assert.deepEqual([x.off.closed, x.off.scripts.length], [1, 0]);
-  assert.deepEqual([x.session.djdRegistry.windows, x.session.djdRegistry.owned], [[], []]);
-  assert.equal((await x.call("tab.new", { windowId: ow.windowId })).error.code, "no_window");
-
+async function testOffscreenEndings() {
   // app-offline ends offscreen sessions like windows; a visible/real session next to it stays its own
-  x = await start();
+  let x = await start();
   const oa = await opened(x);
   const real = (await x.call("window.open", { visible: true })).result;
   assert.deepEqual([real.offscreen, x.wins.has(real.windowId)], [false, true]);
@@ -1378,10 +1371,12 @@ async function testDownloadsAndPanel() {
   // a visible window is never offscreen
   x = await start();
   assert.deepEqual([(await opened(x, { visible: true, offscreen: true })).offscreen, x.off.docs], [false, 0]);
+}
 
+async function testFramedGateSignIn() {
   // a framed gate's Connect opens Spotify's sign-in as an inactive tab of the person's window, and
   // nothing else it asks to open (plan F10); the tab goes with the offscreen session
-  x = await start();
+  const x = await start();
   const userWin = (await x.api.windows.create()).id;
   x.user.window = userWin;
   const sp = await opened(x);
@@ -1412,9 +1407,11 @@ async function testDownloadsAndPanel() {
   assert.deepEqual(x.events("download.created").map((m) => [m.downloadId, m.tabId]), [[31, signIn.tabId]]);
   await x.call("window.close", { windowId: sp.windowId });
   assert.equal(x.tabs.has(signIn.tabId), false);
+}
 
+async function testBackgroundSession() {
   // a background session (carts) works in inactive tabs of the person's window and never makes one
-  x = await start();
+  let x = await start();
   const mine2 = (await x.api.windows.create()).id;
   const theirs = x.newTab(mine2, { url: "https://example.com/", active: true });
   x.user.window = mine2;
@@ -1435,8 +1432,46 @@ async function testDownloadsAndPanel() {
   assert.equal((await x.call("tab.goto", { tabId: bt, url: "https://bandcamp.com/cart" })).error.code, "not_owned");
   await x.call("window.close", { windowId: bg.windowId });
   assert.deepEqual([x.tabs.has(bt), x.tabs.has(bt2), x.tabs.has(theirs.id), x.wins.has(mine2)], [true, false, true, true]);
-  // the toolbar panel: the app's player.state is kept checked, only popup.html may send prev/toggle/next
+
+  // a browser with no window of its own gets one, and the session closes it again
   x = await start();
+  const lone = (await x.call("window.open", { visible: false, background: true })).result.windowId;
+  const [made] = x.user.created;
+  await x.call("tab.new", { windowId: lone });
+  await x.call("window.close", { windowId: lone });
+  assert.equal(x.wins.has(made), false);
+  // ... unless a cart was handed over in it: then that window holds the person's tab and stays
+  x.user.created.length = 0;
+  const lone2 = (await x.call("window.open", { visible: false, background: true })).result.windowId;
+  const work = (await x.call("tab.new", { windowId: lone2, url: "https://bandcamp.com/" })).result.tabId;
+  const cartTab = (await x.call("tab.new", { windowId: lone2, url: "https://bandcamp.com/cart" })).result.tabId;
+  await x.call("tab.release", { tabId: cartTab });
+  await x.call("window.close", { windowId: lone2 });
+  assert.deepEqual([x.wins.has(x.user.created[0]), x.tabs.has(cartTab), x.tabs.has(work)], [true, true, false]);
+}
+
+// ---- the toolbar panel and soundcloud.js
+const popup = { id: "djd", url: "popup.html" };
+const SET = "https://soundcloud.com/some-dj/sets/deep_cuts-2";
+const SYSTEM = "https://soundcloud.com/discover/sets/new-for-you::listener";
+const ENCODED_SYSTEM = "https://soundcloud.com/discover/sets/new-for-you%3A%3alistener?si=drop";
+const ready = { cmd: "player.state", args: {}, importInstance: "a".repeat(32) };
+const asker = (x) => (m, sender = popup, ms = 100) => new Promise((resolve) => {
+  x.e["runtime.onMessage"].fire(m, sender, (r) => resolve(JSON.parse(JSON.stringify(r))));
+  setTimeout(() => resolve("unanswered"), ms);
+});
+// soundcloud.js asking from a page's top frame
+const contentOf = (x) => (m, sender) => asker(x)(m, { id: "djd", tab: { id: 9 }, frameId: 0, url: SET, ...sender });
+const operation = { id: "a".repeat(32), name: "Download", stage: "Copy", label: "Copy", state: "running",
+  unit: "bytes", busy: true, cancelled: false, cancellable: true, done: 2 ** 36 + 1, total: Number.MAX_SAFE_INTEGER };
+const progressOf = (x) => (jobs) => {
+  x.port.onMessage.fire({cmd: "player.state", args: {jobs}});
+  return x.session.djdPlayer.jobs;
+};
+
+async function testPlayerState() {
+  // the toolbar panel: the app's player.state is kept checked, only popup.html may send prev/toggle/next
+  const x = await start();
   const art = "data:image/jpeg;base64,/9j/4AAQ==";
   x.e["runtime.onInstalled"].fire({ reason: "update" });
   x.e["runtime.onStartup"].fire(); // again: the entries already there are kept, nothing throws
@@ -1469,12 +1504,7 @@ async function testDownloadsAndPanel() {
   x.port.onMessage.fire({ cmd: "player.state", args: { artwork: "data:image/png;base64," + "A".repeat(48 * 1024), jobs: "busy", needs: 1 } });
   await tick();
   assert.deepEqual([x.session.djdPlayer.artwork, x.session.djdPlayer.jobs, x.ui.badge, x.ui.badgeColor], ["", empty, "1", "#ff0094"]);
-  const progress = (jobs) => {
-    x.port.onMessage.fire({cmd: "player.state", args: {jobs}});
-    return x.session.djdPlayer.jobs;
-  };
-  const operation = { id: "a".repeat(32), name: "Download", stage: "Copy", label: "Copy", state: "running",
-    unit: "bytes", busy: true, cancelled: false, cancellable: true, done: 2 ** 36 + 1, total: Number.MAX_SAFE_INTEGER };
+  const progress = progressOf(x);
   assert.deepEqual(progress({...operation, extra: "discarded"}), operation);
   assert.deepEqual(progress({...operation, state: "cancelling", total: 0, stage: "", busy: false}),
     {...operation, state: "cancelling", total: 0, stage: "", label: "Download"});
@@ -1484,10 +1514,19 @@ async function testDownloadsAndPanel() {
     cancellable:"true", total:2 ** 53, done: -1}), {...empty, id:"", name:"", stage:"", unit:"",
     state:"idle", cancelled:false, cancellable:false});
   assert.deepEqual(progress({state: {}, name:"bad", total:NaN, done:1.5}), empty);
-  const popup = { id: "djd", url: "popup.html" };
-  const SET = "https://soundcloud.com/some-dj/sets/deep_cuts-2";
-  const SYSTEM = "https://soundcloud.com/discover/sets/new-for-you::listener";
-  const ENCODED_SYSTEM = "https://soundcloud.com/discover/sets/new-for-you%3A%3alistener?si=drop";
+  x.port.onMessage.fire({ cmd: "player.state", args: { needs: 1 } });
+  await tick();
+  assert.equal(x.ui.badge, "1");
+  x.port.onMessage.fire({ event: "app-offline" });
+  await tick();
+  assert.equal(x.session.djdPlayer, null);
+  assert.equal(x.ui.badge, ""); // the app is gone: no count, no menu
+  assert.equal(x.ui.menus["djd-dig-link"].visible || x.ui.menus["djd-dig-page"].visible, false);
+}
+
+async function testPanelCommands() {
+  const x = await start(), progress = progressOf(x);
+  x.port.onMessage.fire(ready);
   for (const [m, sender] of [[{ op: "next" }, popup], [{ op: "toggle" }, popup], [{ op: "prev" }, popup],
     [{ op: "cancel", operationId: 3 }, popup], [{ op: "seek", fraction: 0.25, extra: 1 }, popup], [{ op: "seek", fraction: 1 }, popup],
     [{ op: "gates", choice: "skip" }, popup],
@@ -1557,13 +1596,14 @@ async function testDownloadsAndPanel() {
   }
   assert.deepEqual(x.events("player.command").slice(sentBefore).map((m) => m.url), ["https://soundcloud.com/some-dj/sets/x",
     "https://soundcloud.com/other_dj", "https://soundcloud.com/some-dj/a-track", "https://soundcloud.com/some-dj/a-track"]);
-  const ask = (m, sender = popup) => new Promise((resolve) => {
-    x.e["runtime.onMessage"].fire(m, sender, (r) => resolve(JSON.parse(JSON.stringify(r))));
-    setTimeout(() => resolve("unanswered"), 100);
-  });
-  const content = (m, sender) => ask(m, { id: "djd", tab: { id: 9 }, frameId: 0, url: SET, ...sender });
+}
+
+async function testPageMessages() {
+  const x = await start();
+  const ask = asker(x), content = contentOf(x);
+  x.port.onMessage.fire({ cmd: "player.state", args: {} });
   assert.equal((await ask({ op: "import", url: "https://m.soundcloud.com/some-dj/sets/deep_cuts-2?in=x#t=1" })).code, "sent");
-  assert.equal(x.events("player.command").at(-1).url, SET); // old running app can still import an ordinary set
+  assert.equal(x.events("player.command").at(-1).url, SET); // an older app, which names no instance, still takes an ordinary set
   for (const [m, sender] of [[{ op: "import", url: SET }, { frameId: 3 }], [{ op: "import", url: SET }, { tab: undefined }],
     [{ op: "import", url: SET }, { url: "https://evil.example/" }], [{ op: "import", url: SET }, { url: "https://m.soundcloud.com/x" }],
     [{ op: "import", url: SET }, { url: "https://soundcloud.com/you/library" }],
@@ -1586,9 +1626,13 @@ async function testDownloadsAndPanel() {
   await tick();
   await content({ op: "playlist-changed", url: SET }, {});
   assert.equal(hints().length, 1); // no app: dropped, and nothing is launched for it
-  assert.equal(x.session.djdPlayer, null);
-  assert.equal(x.ui.badge, ""); // the app is gone: no count, no menu
-  assert.equal(x.ui.menus["djd-dig-link"].visible || x.ui.menus["djd-dig-page"].visible, false);
+}
+
+async function testLaunchAndImport() {
+  let x = await start();
+  let ask = asker(x);
+  const content = contentOf(x);
+  x.port.onMessage.fire({ event: "app-offline" });
   assert.equal((await ask({ op: "launch" })).code, "update"); // old relay can't start the GUI
   x.port.onMessage.fire({ event: "app-offline", canLaunch: true });
   assert.equal(x.events("desktop.launch").length, 0); // offline alone never opens anything
@@ -1603,7 +1647,6 @@ async function testDownloadsAndPanel() {
   assert.equal((await ask({ op: "import", url: SET })).code, "busy");
   assert.equal(x.events("desktop.launch").length, 2);
   assert.equal(x.events("import.request").length, 0);
-  const ready = { cmd: "player.state", args: {}, importInstance: "a".repeat(32) };
   x.port.onMessage.fire(ready);
   const [request] = x.events("import.request");
   assert.equal(request.url, SYSTEM);
@@ -1635,137 +1678,145 @@ async function testDownloadsAndPanel() {
   assert.notEqual(coldActivation.request, activation.request);
   x.port.onMessage.fire({ event: "activate.result", request: coldActivation.request, code: "attention" });
   assert.deepEqual(await cold, { ok: false, code: "attention" });
-  {
-    const gateWindow = (await x.call("window.open", {})).result.windowId;
-    const gate = (await x.call("tab.new", { windowId: gateWindow })).result.tabId;
-    const queryTabs = x.api.tabs.query;
-    const states = new Map([
-      [801, {title: "Track 1", playing: true, startedAt: 11, target: "t1"}],
-      [802, {title: "Track 2", playing: true, startedAt: 12, target: "t2"}],
-    ]);
-    x.api.tabs.query = async (q) => {
-      assert.equal(q.url, "https://soundcloud.com/*");
-      return [gate, 800, 801, 802].map(id => ({ id, active: id === 801, audible: true }));
-    };
-    const actions = [];
-    x.api.scripting.executeScript = async ({target, func, args: [request]}) => {
-      assert.notEqual(target.tabId, gate);
-      assert.deepEqual(Array.from(target.frameIds), [0]);
-      const state = states.get(target.tabId);
-      if (!state) throw new Error("tab closed");
-      const scope = { window: {}, location: {origin: "https://soundcloud.com"}, request,
-        djdPlayback: (req) => {
-          if (!req || req.action === "status") return { ...state };
-          if (req.target !== state.target) return false;
-          actions.push([target.tabId, req.action]);
-          if (req.action === "pause") state.playing = false;
-          return true;
-        } };
-      scope.window.top = scope.window;
-      return [{result: vm.runInNewContext("(" + func.toString() + ")(request)", scope)}];
-    };
-    const browserCommand = {op: "browser-command", action: "seek", target: "t2", fraction: 0.4};
-    assert.deepEqual(await ask({op: "browser-playing"}), states.get(802));
-    assert.equal(await ask(browserCommand), true);
-    assert.equal(await ask({...browserCommand, fraction: -1}), false);
-    assert.equal(await ask({...browserCommand, action: "cancel"}), false);
-    states.get(802).playing = false;
-    assert.equal(await ask(browserCommand), false); // another tab is now playing
-    states.get(801).playing = false;
-    assert.equal((await ask({op: "browser-playing"})).target, "t2");
-    const fresh = fakeBrowser();
-    fresh.api.tabs.query = x.api.tabs.query;
-    fresh.api.scripting.executeScript = x.api.scripting.executeScript;
-    fresh.session.djdLastTab = x.session.djdLastTab;
-    const restarted = await start(fresh);
-    const afterRestart = await new Promise(resolve =>
-      restarted.e["runtime.onMessage"].fire({op:"browser-playing"}, popup, resolve));
-    assert.equal(afterRestart.target, "t2");
-    assert.equal(await content({op: "browser-playing"}, {}), "unanswered");
-    assert.equal(await content(browserCommand, {}), "unanswered");
-    const frame = (args) => x.port.onMessage.fire({cmd: "player.state", args});
-    const playbackId = "c".repeat(32);
-    const seek = {op: "seek", fraction: 0.3, playbackId};
-    const sendSeek = (m, sender = popup) => x.e["runtime.onMessage"].fire(m, sender, () => {});
-    const beforeSeek = x.events("player.command").length;
-    for (const invalid of [null, "A".repeat(32), [playbackId], playbackId + "0"]) {
-      frame({playbackId: invalid});
-      assert.equal("playbackId" in x.session.djdPlayer, false);
-      sendSeek({...seek, playbackId: invalid});
-      sendSeek(seek);
-    }
-    frame({playbackId});
-    assert.equal(x.session.djdPlayer.playbackId, playbackId);
-    await content(seek, {});
-    sendSeek(seek, {...popup, frameId: 1});
-    sendSeek({...seek, op: "next"});
-    sendSeek({...seek, playbackId: "a".repeat(32)});
-    sendSeek({...seek, fraction: -1});
-    sendSeek(seek);
-    frame({playbackId: "a".repeat(32)});
-    sendSeek(seek);
-    assert.deepEqual(x.events("player.command").slice(beforeSeek), [{event: "player.command", ...seek}]);
-    const skipToken = "f".repeat(32);
-    const skip = { op: "skip-track", token: skipToken };
-    assert.equal(await ask(skip), false); // old app
-    frame({skipToken});
-    assert.equal(x.session.djdPlayer.skipToken, skipToken);
-    assert.equal(await content(skip, {}), "unanswered");
-    assert.equal(await ask(skip, {...popup, frameId: 1}), "unanswered");
-    assert.equal(await ask({...skip, token: "e".repeat(32)}), false);
-    assert.equal(await ask(skip), true);
-    frame({skipToken});
-    assert.equal(await ask(skip), false);
-    assert.deepEqual(x.events("player.command").at(-1), {event:"player.command", ...skip});
-    for (const skippedToken of [undefined, "A".repeat(32), [skipToken], skipToken + "0"]) {
-      frame({skippedToken});
-      assert.equal("skippedToken" in x.session.djdPlayer, false);
-    }
-    frame({skippedToken: skipToken});
-    assert.equal(x.session.djdPlayer.skippedToken, skipToken);
-    assert.equal(x.session.djdPlayer.skipToken, undefined);
-    assert.equal(await ask(skip), false);
-    states.get(801).playing = states.get(802).playing = true;
-    const prior = x.events("player.command").length;
-    const playing = {playing: true, startedAt: 10, mutualPause: true};
-    frame({...playing, mutualPause: false});
-    await tick();
-    assert.equal(await ask({op:"browser-playing"}), null);
-    assert.equal(await ask(browserCommand), false);
-    assert.equal(x.events("player.command").length, prior);
-    frame(playing);
-    await tick();
-    frame(playing);
-    const hint = {op: "playback-started", token: skipToken, title:"untrusted"};
-    await content(hint, {tab:{id:802}});
-    assert.deepEqual(x.events("player.command").slice(prior), [{event:"player.command", op:"pause", startedAt:10}]);
-    frame({...playing, startedAt: 20});
-    await tick();
-    assert.deepEqual(actions, [[802,"seek"],[801,"pause"],[802,"pause"]]);
-    Object.assign(states.get(801), {playing:true, startedAt:21});
-    await content(hint, {tab:{id:gate}});
-    await content(hint, {tab:{id:801}, frameId:1});
-    assert.equal(x.events("player.command").length, prior + 1);
-    await content(hint, {tab:{id:801}});
-    assert.deepEqual(x.events("player.command").slice(prior + 1), [{event:"player.command",op:"pause",startedAt:20}]);
-    x.api.tabs.query = queryTabs;
-    x.port.onMessage.fire(ready);
-  }
   const tileImport = content({ op: "import", url: SYSTEM, tilePage: "/discover" }, { url: "https://soundcloud.com/discover" });
   const tileRequest = x.events("import.request").at(-1);
   assert.equal(tileRequest.url, SYSTEM);
   x.port.onMessage.fire({ event: "import.result", request: tileRequest.request, code: "accepted" });
   assert.equal((await tileImport).code, "accepted");
-  assert.equal(await content({ op: "import", url: SYSTEM, tilePage: "/discover" }, { url: "https://soundcloud.com/you/sets" }), "unanswered");
-  assert.equal(await content({ op: "import", url: "https://soundcloud.com/artist/track", tilePage: "/discover" },
-    { url: "https://soundcloud.com/discover" }), "unanswered");
-  x = await start(fakeBrowser(), 35); // a CLI can hold the native socket without publishing desktop state
-  assert.deepEqual(await ask({ op: "launch" }), { ok: false, code: "timeout" });
+  // a tile's import counts only from the page it says it is on, and only for a playlist
+  const imports = x.events("import.request").length;
+  await content({ op: "import", url: SYSTEM, tilePage: "/discover" }, { url: "https://soundcloud.com/you/sets" });
+  await content({ op: "import", url: "https://soundcloud.com/artist/track", tilePage: "/discover" }, { url: "https://soundcloud.com/discover" });
+  assert.equal(x.events("import.request").length, imports);
+
+  x = await start(); // a CLI can hold the native socket without publishing desktop state
+  ask = asker(x);
+  assert.deepEqual(await ask({ op: "launch" }, popup, 21000), { ok: false, code: "timeout" });
   assert.equal(x.events("desktop.launch").length, 0);
   x.port.onMessage.fire(ready); // a GUI state could still be buffered when a CLI replaces it
-  assert.deepEqual(await ask({ op: "launch" }), { ok: false, code: "timeout" });
+  assert.deepEqual(await ask({ op: "launch" }, popup, 21000), { ok: false, code: "timeout" });
   assert.equal(x.events("activate.request").length, 1);
+}
 
+async function testPlayback() {
+  const x = await start();
+  const ask = asker(x), content = contentOf(x);
+  x.port.onMessage.fire(ready);
+  const gateWindow = (await x.call("window.open", {})).result.windowId;
+  const gate = (await x.call("tab.new", { windowId: gateWindow })).result.tabId;
+  const states = new Map([
+    [801, {title: "Track 1", playing: true, startedAt: 11, target: "t1"}],
+    [802, {title: "Track 2", playing: true, startedAt: 12, target: "t2"}],
+  ]);
+  x.api.tabs.query = async (q) => {
+    assert.equal(q.url, "https://soundcloud.com/*");
+    return [gate, 800, 801, 802].map(id => ({ id, active: id === 801, audible: true }));
+  };
+  const actions = [];
+  x.api.scripting.executeScript = async ({target, func, args: [request]}) => {
+    assert.notEqual(target.tabId, gate);
+    assert.deepEqual(Array.from(target.frameIds), [0]);
+    const state = states.get(target.tabId);
+    if (!state) throw new Error("tab closed");
+    const scope = { window: {}, location: {origin: "https://soundcloud.com"}, request,
+      djdPlayback: (req) => {
+        if (!req || req.action === "status") return { ...state };
+        if (req.target !== state.target) return false;
+        actions.push([target.tabId, req.action]);
+        if (req.action === "pause") state.playing = false;
+        return true;
+      } };
+    scope.window.top = scope.window;
+    return [{result: vm.runInNewContext("(" + func.toString() + ")(request)", scope)}];
+  };
+  const browserCommand = {op: "browser-command", action: "seek", target: "t2", fraction: 0.4};
+  assert.deepEqual(await ask({op: "browser-playing"}), states.get(802));
+  assert.equal(await ask(browserCommand), true);
+  assert.equal(await ask({...browserCommand, fraction: -1}), false);
+  assert.equal(await ask({...browserCommand, action: "cancel"}), false);
+  states.get(802).playing = false;
+  assert.equal(await ask(browserCommand), false); // another tab is now playing
+  states.get(801).playing = false;
+  assert.equal((await ask({op: "browser-playing"})).target, "t2");
+  const fresh = fakeBrowser();
+  fresh.api.tabs.query = x.api.tabs.query;
+  fresh.api.scripting.executeScript = x.api.scripting.executeScript;
+  fresh.session.djdLastTab = x.session.djdLastTab;
+  const restarted = await start(fresh);
+  const afterRestart = await new Promise(resolve =>
+    restarted.e["runtime.onMessage"].fire({op:"browser-playing"}, popup, resolve));
+  assert.equal(afterRestart.target, "t2");
+  assert.equal(await content({op: "browser-playing"}, {}), "unanswered");
+  assert.equal(await content(browserCommand, {}), "unanswered");
+  const frame = (args) => x.port.onMessage.fire({cmd: "player.state", args});
+  const playbackId = "c".repeat(32);
+  const seek = {op: "seek", fraction: 0.3, playbackId};
+  const sendSeek = (m, sender = popup) => x.e["runtime.onMessage"].fire(m, sender, () => {});
+  const beforeSeek = x.events("player.command").length;
+  for (const invalid of [null, "A".repeat(32), [playbackId], playbackId + "0"]) {
+    frame({playbackId: invalid});
+    assert.equal("playbackId" in x.session.djdPlayer, false);
+    sendSeek({...seek, playbackId: invalid});
+    sendSeek(seek);
+  }
+  frame({playbackId});
+  assert.equal(x.session.djdPlayer.playbackId, playbackId);
+  await content(seek, {});
+  sendSeek(seek, {...popup, frameId: 1});
+  sendSeek({...seek, op: "next"});
+  sendSeek({...seek, playbackId: "a".repeat(32)});
+  sendSeek({...seek, fraction: -1});
+  sendSeek(seek);
+  frame({playbackId: "a".repeat(32)});
+  sendSeek(seek);
+  assert.deepEqual(x.events("player.command").slice(beforeSeek), [{event: "player.command", ...seek}]);
+  const skipToken = "f".repeat(32);
+  const skip = { op: "skip-track", token: skipToken };
+  assert.equal(await ask(skip), false); // old app
+  frame({skipToken});
+  assert.equal(x.session.djdPlayer.skipToken, skipToken);
+  assert.equal(await content(skip, {}), "unanswered");
+  assert.equal(await ask(skip, {...popup, frameId: 1}), "unanswered");
+  assert.equal(await ask({...skip, token: "e".repeat(32)}), false);
+  assert.equal(await ask(skip), true);
+  frame({skipToken});
+  await wait(1000); // past the double-click guard
+  assert.equal(await ask(skip), false);
+  assert.deepEqual(x.events("player.command").at(-1), {event:"player.command", ...skip});
+  for (const skippedToken of [undefined, "A".repeat(32), [skipToken], skipToken + "0"]) {
+    frame({skippedToken});
+    assert.equal("skippedToken" in x.session.djdPlayer, false);
+  }
+  frame({skippedToken: skipToken});
+  assert.equal(x.session.djdPlayer.skippedToken, skipToken);
+  assert.equal(x.session.djdPlayer.skipToken, undefined);
+  assert.equal(await ask(skip), false);
+  states.get(801).playing = states.get(802).playing = true;
+  const prior = x.events("player.command").length;
+  const playing = {playing: true, startedAt: 10, mutualPause: true};
+  frame({...playing, mutualPause: false});
+  await tick();
+  assert.equal(await ask({op:"browser-playing"}), null);
+  assert.equal(await ask(browserCommand), false);
+  assert.equal(x.events("player.command").length, prior);
+  frame(playing);
+  await tick();
+  frame(playing);
+  const hint = {op: "playback-started", token: skipToken, title:"untrusted"};
+  await content(hint, {tab:{id:802}});
+  assert.deepEqual(x.events("player.command").slice(prior), [{event:"player.command", op:"pause", startedAt:10}]);
+  frame({...playing, startedAt: 20});
+  await tick();
+  assert.deepEqual(actions, [[802,"seek"],[801,"pause"],[802,"pause"]]);
+  Object.assign(states.get(801), {playing:true, startedAt:21});
+  await content(hint, {tab:{id:gate}});
+  await content(hint, {tab:{id:801}, frameId:1});
+  assert.equal(x.events("player.command").length, prior + 1);
+  await content(hint, {tab:{id:801}});
+  assert.deepEqual(x.events("player.command").slice(prior + 1), [{event:"player.command",op:"pause",startedAt:20}]);
+}
+
+function testSoundCloudLinks() {
   // soundcloud.js's own link check, outside a page (no document: only its functions are defined)
   const sc = { URL, Set };
   vm.createContext(sc);
@@ -1784,28 +1835,13 @@ async function testDownloadsAndPanel() {
     ["//evil.example/some-dj/a-track", null], ["#", null], ["", null], [null, null], [undefined, null]]) {
     assert.equal(sc.djdTarget(href), expected, String(href));
   }
-  testSoundCloudTiles();
+}
 
-  // a browser with no window of its own gets one, and the session closes it again
-  x = await start();
-  const lone = (await x.call("window.open", { visible: false, background: true })).result.windowId;
-  const [made] = x.user.created;
-  await x.call("tab.new", { windowId: lone });
-  await x.call("window.close", { windowId: lone });
-  assert.equal(x.wins.has(made), false);
-  // ... unless a cart was handed over in it: then that window holds the person's tab and stays
-  x.user.created.length = 0;
-  const lone2 = (await x.call("window.open", { visible: false, background: true })).result.windowId;
-  const work = (await x.call("tab.new", { windowId: lone2, url: "https://bandcamp.com/" })).result.tabId;
-  const cartTab = (await x.call("tab.new", { windowId: lone2, url: "https://bandcamp.com/cart" })).result.tabId;
-  await x.call("tab.release", { tabId: cartTab });
-  await x.call("window.close", { windowId: lone2 });
-  assert.deepEqual([x.wins.has(x.user.created[0]), x.tabs.has(cartTab), x.tabs.has(work)], [true, true, false]);
-
+async function testMissingHost() {
   // no usable native host (the app is not installed, or too old for this ID): the status says "missing" and
   // keeps saying it until a host answers; a host that is there but fails is not "missing". Last: each
   // disconnect leaves a 1 s reconnect behind.
-  x = await start();
+  const x = await start();
   assert.equal(x.session.djdStatus.connected, true);
   const gone = async (message, viaPort) => {
     if (viaPort) x.port.error = { message }; // Firefox
@@ -1826,17 +1862,7 @@ async function testDownloadsAndPanel() {
   assert.equal(await gone("Native host has exited."), false);
 }
 
-// Each group owns its browser state and clocks, so their real waiting periods can overlap.
-Promise.allSettled([
-  testSoundCloudConsent(), testPlaylistWrite(), testPlaylistRemove(), testHandoff(),
-  testBrowserSessions(), testNavigation(), testDomDispatch(), testDownloadsAndPanel(),
-]).then(results => {
-  for (const timer of workerTimers) clearTimeout(timer);
-  for (const result of results) {
-    if (result.status === "rejected") {
-      console.error(result.reason);
-      process.exitCode = 1;
-    }
-  }
-  if (!process.exitCode) console.log("ok");
-});
+run(testSoundCloudConsent, testPlaylistWrite, testPlaylistRemove, testHandoff, testBrowserSessions, testNavigation,
+  testDomDispatch, testDownloads, testOffscreenFrameLost, testOffscreenSession, testOffscreenPortsAndDownloads,
+  testOffscreenEndings, testFramedGateSignIn, testBackgroundSession, testPlayerState, testPanelCommands, testPageMessages,
+  testLaunchAndImport, testPlayback, testSoundCloudLinks, testSoundCloudTiles, testMissingHost);

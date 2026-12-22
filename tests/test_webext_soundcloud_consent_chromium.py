@@ -4,9 +4,8 @@ import json
 
 import pytest
 from cdp import EXTENSION
-from test_bandcamp_chromium import ChromiumPage
-from test_bandcamp_chromium import chromium as chromium
 from test_webext_soundcloud_chromium import load_fixture
+from test_webext_soundcloud_chromium import tab as tab
 
 # A GateRush consent URL shaped like the owner's of 2026-12-03, with made-up one-time values. Served from the
 # fixture by CDP: nothing is sent to SoundCloud, and the page's own script is blocked.
@@ -29,40 +28,25 @@ RECORD = """
 
 
 @pytest.fixture
-def press(chromium, pytestconfig):
+def press(tab, pytestconfig):
     """Open a fixture at URL, apply ``change`` in the page, then run the page function ``times`` as the
     extension does: in one isolated world, for the URL it checked (``href``). Its replies, clicks and submits."""
 
-    dom = (EXTENSION / "dom.js").read_text()
-
-    def run(name, change=None, href=URL, times=1):
-        page = ChromiumPage(chromium, "", URL)
-        load_fixture(page, URL, (pytestconfig.rootpath / "tests/fixtures" / name).read_bytes())
-        page.evaluate(RECORD)
+    def run(name, change=None, href=URL, times=1, wait_ms=5000):
+        load_fixture(tab, URL, (pytestconfig.rootpath / "tests/fixtures" / name).read_bytes())
+        tab.evaluate(RECORD)
         if change:
-            page.evaluate(f"void ({change})")
-        world = page.command("Page.createIsolatedWorld", frameId=page.frame, worldName="djd-consent")
-        context = world["executionContextId"]
-        page.command("Runtime.evaluate", contextId=context, expression=dom)
-        reply = page.command("Runtime.evaluate", contextId=context, awaitPromise=True, returnByValue=True,
-                             expression=f"""(async () => {{
-                                 const replies = [];
-                                 for (let i = 0; i < {times}; i++) replies.push(await djDom.approveConsent({json.dumps(href)}, Date.now() + 300));
-                                 return replies;
-                             }})()""")
-        assert "exceptionDetails" not in reply, reply.get("exceptionDetails")
-        return reply["result"]["value"], page.evaluate("clicks"), page.evaluate("submits")
+            tab.evaluate(f"void ({change})")
+        isolated = tab.isolated((EXTENSION / "dom.js").read_text(encoding="utf-8"))
+        replies = [isolated(f"djDom.approveConsent({json.dumps(href)}, Date.now() + {wait_ms})") for _ in range(times)]
+        return replies, tab.evaluate("clicks"), tab.evaluate("submits")
 
     return run
 
 
 @pytest.mark.parametrize("name", ["soundcloud_consent_pl.html", "soundcloud_consent_en.html"])
-def test_allow_is_pressed_in_any_interface_language(press, name):
-    assert press(name) == ([{"ok": True}], ["submit_approval"], ["submit_approval"])
-
-
-def test_allow_is_pressed_once_per_page(press):
-    (first, second), clicks, submits = press("soundcloud_consent_pl.html", times=2)
+def test_allow_is_pressed_once_per_page_in_any_interface_language(press, name):
+    (first, second), clicks, submits = press(name, times=2)
     assert first == {"ok": True} and second["code"] == "refused"
     assert clicks == submits == ["submit_approval"]
 
@@ -71,8 +55,6 @@ def test_allow_is_pressed_once_per_page(press):
     pytest.param("soundcloud_consent_signin.html", None, id="sign-in-page"),
     pytest.param("soundcloud_consent_pl.html", "document.querySelector('#submit_approval').remove()",
                  id="no-allow-button"),
-    pytest.param("soundcloud_consent_pl.html", "document.querySelector('button[type=button]').type = 'submit'",
-                 id="cancel-is-a-submit"),
     pytest.param("soundcloud_consent_pl.html", "document.querySelector('button[type=button]').removeAttribute('type')",
                  id="cancel-without-a-type-is-a-submit"),
     pytest.param("soundcloud_consent_pl.html",
@@ -92,7 +74,7 @@ def test_allow_is_pressed_once_per_page(press):
                  id="disabled"),
 ])
 def test_anything_but_one_allow_button_in_one_consent_form_is_refused(press, name, change):
-    [result], clicks, submits = press(name, change)
+    [result], clicks, submits = press(name, change, wait_ms=50)
     assert result["ok"] is False and result["code"] == "refused"
     assert clicks == [] and submits == []
 

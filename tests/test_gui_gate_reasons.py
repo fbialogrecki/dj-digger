@@ -1,9 +1,9 @@
 """The "Gates need you" reasons in the window's language, with track labels and unknown text kept as they came (offline)."""
 
 import ast
+import itertools
 from pathlib import Path
 
-import pytest
 import qt
 from PySide6.QtCore import QTranslator
 from qt import online_rows, wait_event
@@ -54,17 +54,17 @@ def test_every_reason_the_driver_defers_is_a_catalog_word():
     assert GATE_REASONS == {reason for reason in [*rendered, *DEFERRED] if gate_reason(reason) == [reason]}
 
 
-@pytest.mark.parametrize('code', LANGUAGES)
-def test_gate_reasons_read_in_every_language(code):
-    tr = translator_for(code)
+def test_gate_reasons_read_in_every_language():
     words = [*GATE_REASONS, *(template for _, template in GATE_TEMPLATES), 'the provider']
-    for word in words:
-        assert tr(word) != word and ';' not in word + tr(word), word
-    sign_in = gate_reason('accounts.spotify.com wants you to sign in or to allow Hypeddit')
-    assert line_text(['{0}: {1}', LABEL, sign_in], tr) == tr('{0}: {1}').format(
-        LABEL, tr('{0} wants you to sign in or to allow {1}').format('accounts.spotify.com', 'Hypeddit'))
-    nameless = line_text(gate_reason('the provider wants you to sign in or to allow GateRush'), tr)
-    assert nameless.startswith(tr('the provider')) and 'GateRush' in nameless
+    for code in LANGUAGES:
+        tr = translator_for(code)
+        for word in words:
+            assert tr(word) != word and ';' not in word + tr(word), (code, word)
+        sign_in = gate_reason('accounts.spotify.com wants you to sign in or to allow Hypeddit')
+        assert line_text(['{0}: {1}', LABEL, sign_in], tr) == tr('{0}: {1}').format(
+            LABEL, tr('{0} wants you to sign in or to allow {1}').format('accounts.spotify.com', 'Hypeddit'))
+        nameless = line_text(gate_reason('the provider wants you to sign in or to allow GateRush'), tr)
+        assert nameless.startswith(tr('the provider')) and 'GateRush' in nameless
 
 
 def test_unknown_reasons_stay_as_they_came():
@@ -84,22 +84,22 @@ def test_unknown_reasons_stay_as_they_came():
 SENTINEL = 'placeholderForOfflineCheck'
 
 
-@pytest.mark.parametrize('value', ['demo-' + SENTINEL + '@example.invalid',
-                                   'https://example.invalid/path?access_token=' + SENTINEL,
-                                   'Authorization: Bearer ' + SENTINEL])
-@pytest.mark.parametrize('pattern', ["the gate's {} step did not clear", 'the {} step did not clear', '{}'])
-def test_a_page_value_crosses_the_bridge_without_a_credential(value, pattern):
+def test_a_page_value_crosses_the_bridge_without_a_credential():
     import json
 
     from dj_digger.gui.backend import lines_field
-    reason = gate_reason(pattern.format(value))
-    field = lines_field('gates', '', [['{0}: {1}', 'Example {0}', reason]])
-    assert SENTINEL not in json.dumps(field), field
-    if pattern != '{}':  # still the catalog template, in the window's language, around the redacted value
-        tr = translator_for('pl')
-        template = pattern.replace('{}', '{0}')
-        assert reason[0] == template
-        assert line_text(field['lines'][0], tr) == tr('{0}: {1}').format('Example {0}', tr(template).format(reason[1]))
+    tr = translator_for('pl')
+    for value, pattern in itertools.product(
+            ('demo-' + SENTINEL + '@example.invalid', 'https://example.invalid/path?access_token=' + SENTINEL,
+             'Authorization: Bearer ' + SENTINEL),
+            ("the gate's {} step did not clear", 'the {} step did not clear', '{}')):
+        reason = gate_reason(pattern.format(value))
+        field = lines_field('gates', '', [['{0}: {1}', 'Example {0}', reason]])
+        assert SENTINEL not in json.dumps(field), field
+        if pattern != '{}':  # still the catalog template, in the window's language, around the redacted value
+            template = pattern.replace('{}', '{0}')
+            assert reason[0] == template
+            assert line_text(field['lines'][0], tr) == tr('{0}: {1}').format('Example {0}', tr(template).format(reason[1]))
 
 
 def test_page_values_keep_their_braces_and_program_words_stay_whole():

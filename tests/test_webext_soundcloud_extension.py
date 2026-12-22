@@ -41,9 +41,9 @@ addEventListener('DOMContentLoaded', () => {
 
 
 class RemovalBrowser(Browser):
-    def __init__(self, process, page_html):
+    def __init__(self, process):
         super().__init__(process)
-        self.page_html, self.documents, self.held, self.clicks = page_html, [], [], []
+        self.held, self.clicks = [], []
 
     def paused(self, request, url):
         if url == TRACK and request["resourceType"] == "Document":
@@ -57,13 +57,10 @@ class RemovalBrowser(Browser):
             self.clicks.append(message["params"]["payload"])
 
 
-@pytest.fixture
-def extension(request):
-    fixture = (ROOT / "tests/fixtures/soundcloud_playlist_removal_modal.html").read_bytes()
-    state = getattr(request, "param", "selected")
-    html = fixture.replace(b"<!doctype html>", f'<!doctype html><html data-state="{state}">'.encode(), 1) + HOST.encode()
+@pytest.fixture(scope="module")
+def extension():
     with launch_for_extension("djd-ext-") as process:
-        browser = RemovalBrowser(process, html)
+        browser = RemovalBrowser(process)
         # Intercept external documents before startup. The worker's packaged JSON,
         # scripts and welcome page must still load from its own extension origin.
         browser.command("Fetch.enable", patterns=[{"urlPattern": "http://*"}, {"urlPattern": "https://*"}])
@@ -79,8 +76,13 @@ def extension(request):
         yield browser, session
 
 
-def run_removal(browser, worker, args):
-    """Start the real command; attach a click reporter to its tab before its document loads."""
+def run_removal(browser, worker, state, destination=DESTINATION):
+    """Start the real command; attach a click reporter to its tab before its document, a row in `state`, loads."""
+    fixture = (ROOT / "tests/fixtures/soundcloud_playlist_removal_modal.html").read_bytes()
+    html = fixture.replace(b"<!doctype html>", f'<!doctype html><html data-state="{state}">'.encode(), 1) + HOST.encode()
+    args = dict(track=TRACK, account=ACCOUNT, destination=destination)
+    browser.clicks.clear()
+    documents = 0
     tabs = {t["targetId"] for t in browser.command("Target.getTargets")["targetInfos"] if t["type"] == "page"}
     browser.evaluate(worker, f"""(() => {{
         globalThis.removalDone = false;
@@ -91,6 +93,9 @@ def run_removal(browser, worker, args):
     deadline = time.monotonic() + 30
     while not browser.evaluate(worker, "removalDone"):
         assert time.monotonic() < deadline, "removal did not finish"
+        if state == "unselected" and len(browser.clicks) == 2:  # both openers went out: only the row is left to wait for
+            time.sleep(.5)  # a few more looks at it
+            browser.evaluate(worker, "globalThis.realNow ??= Date.now, Date.now = () => realNow() + 20000, true")
         if browser.held:
             new = [t for t in browser.command("Target.getTargets")["targetInfos"]
                    if t["type"] == "page" and t["targetId"] not in tabs
@@ -102,36 +107,44 @@ def run_removal(browser, worker, args):
                 page = browser.attach(new[0]["targetId"])
                 browser.command("Runtime.enable", page)
                 browser.command("Runtime.addBinding", page, name="report")
-                browser.documents.append(TRACK)
-                browser.fulfill(browser.held.pop(), browser.page_html, "default-src 'none'; script-src 'unsafe-inline'")
+                documents += 1
+                browser.fulfill(browser.held.pop(), html, "default-src 'none'; script-src 'unsafe-inline'")
         time.sleep(.05)
-    assert not browser.held, "the worker finished before its fixture tab became visible"
+    assert not browser.held and documents == (destination == DESTINATION)
+    assert not [t for t in browser.command("Target.getTargets")["targetInfos"] if t["url"] == TRACK]  # it closed its tab
     return browser.evaluate(worker, "removal"), browser.clicks
 
 
-@pytest.mark.parametrize("extension", ["selected"], indirect=True)
 def test_worker_removes_with_one_row_click_in_its_own_tab(extension):
-    browser, worker = extension
-    outcome, clicks = run_removal(browser, worker, dict(track=TRACK, account=ACCOUNT, destination=DESTINATION))
+    outcome, clicks = run_removal(*extension, "selected")
     assert outcome == {"result": {"destination": DESTINATION}}
     assert len(clicks) == 3 and sum("addToPlaylistButton" in c for c in clicks) == 1
-    assert browser.documents == [TRACK]
-    tabs = [t for t in browser.command("Target.getTargets")["targetInfos"] if t["url"] == TRACK]
-    assert tabs == []  # the command closed its tab
 
 
-@pytest.mark.parametrize("extension", ["unselected"], indirect=True)
 def test_worker_never_clicks_a_row_that_is_not_a_member(extension):
-    browser, worker = extension
-    outcome, clicks = run_removal(browser, worker, dict(track=TRACK, account=ACCOUNT, destination=DESTINATION))
+    outcome, clicks = run_removal(*extension, "unselected")
     assert outcome == {"error": "unconfirmed"}
-    assert browser.documents == [TRACK]
     assert clicks == ["sc-button-more", "sc-button-addtoset moreActions__button"]
 
 
-@pytest.mark.parametrize("extension", ["selected"], indirect=True)
 def test_worker_refuses_a_foreign_playlist_without_opening_a_tab(extension):
+    assert run_removal(*extension, "selected", "https://soundcloud.com/someone/sets/x") == ({"error": "refused"}, [])
+
+
+def test_playing_desktop_keeps_priority_while_reconnecting(extension):
+    """An MV3 worker wakes before the native relay has replayed the app's snapshot."""
     browser, worker = extension
-    outcome, clicks = run_removal(browser, worker, dict(track=TRACK, account=ACCOUNT,
-                                                        destination="https://soundcloud.com/someone/sets/x"))
-    assert outcome == {"error": "refused"} and clicks == [] and browser.documents == []
+    outcome = browser.evaluate(worker, """(async () => {
+        await api.storage.session.set({djdPlayer: {playing:true}});
+        const state = {playing:true, target:"fixture"};
+        players = async () => [{tab:{id:42}, state}];
+        let calls = 0;
+        inspectPlayer = async () => { calls++; return true; };
+        const toggle = {action:"toggle", target:state.target};
+        const read = await browserPlaying();
+        const command = await browserPlaying(toggle);
+        onMessage({event:"app-offline"});
+        const offline = await browserPlaying(toggle);
+        return {read, command, offline, calls};
+    })()""")
+    assert outcome == {"read": None, "command": None, "offline": True, "calls": 1}

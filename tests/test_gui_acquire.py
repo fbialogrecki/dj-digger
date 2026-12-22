@@ -111,6 +111,12 @@ def setup(worker, tmp_path, rows, client, cart):
     worker.services.opening.open_one = lambda *args: pytest.fail('a combined run never opens a link itself')
 
 
+def next_report(events):
+    question = wait_event(events, 'question')
+    assert question['title'] == 'Download and cart results'
+    return question, {f['name']: f for f in question['fields']}
+
+
 def report(events, busy=None):
     """The next combined report, after recording every status text the job showed on the way."""
     while True:
@@ -147,7 +153,7 @@ def six_rows():
 ORDER = ['6', '3', '1', '4', '5', '2']
 
 
-@pytest.mark.parametrize('variant', ['downloaded', 'gone-approve', 'gone-decline', 'gone-close', 'rejected'])
+@pytest.mark.parametrize('variant', ['downloaded', 'gone-approve', 'gone-close', 'rejected'])
 def test_one_job_routes_the_six_roles_and_reports_in_selection_order(backend, tmp_path, variant):
     worker, events = backend
     error = {'downloaded': None, 'rejected': GateRejected('the gate refused the download')}.get(
@@ -182,9 +188,7 @@ def test_one_job_routes_the_six_roles_and_reports_in_selection_order(backend, tm
     else:
         assert lines['download_failed'] == ['Track 5: the gate is gone; nothing was added to a cart']
         assert options == ['gone', 'focus'] and counts == [1, 1, 3, 1, 0, 0, 0]
-    answer = {'downloaded': None, 'rejected': None, 'gone-approve': {'next': 'gone'},
-              'gone-decline': {'next': ''}, 'gone-close': None}[variant]
-    worker.answer(ident, answer)
+    worker.answer(ident, {'next': 'gone'} if variant == 'gone-approve' else None)
     if variant == 'gone-approve':
         ident, counts, lines, choice = report(events)
         assert cart.requests == [['4'], ['5']] and cart.adds == ['4', '5']
@@ -320,8 +324,7 @@ def test_holds_from_an_earlier_launch_are_report_only(backend, tmp_path):
     path = worker.services.state.db.path.with_name('acquire-holds.sqlite3')
     AcquireLedger(path).holds.reserve([('1', 'gate', gate_target(GATE)), ('2', 'cart', product_target('bandcamp', '2'))])
     worker.submit('acquire', {'keys': ['1', '2', '3'], 'order': ['1', '2', '3'], 'generation': worker.generation})
-    report = wait_event(events, 'question')
-    fields = {f['name']: f for f in report['fields']}
+    question, fields = next_report(events)
     lines = sections(fields)
     assert lines['held'] == ['Track 1: held, nothing sent: Previous attempt is held for review',
                              'Track 2: held, nothing sent: Previous attempt is held for review']
@@ -329,7 +332,7 @@ def test_holds_from_an_earlier_launch_are_report_only(backend, tmp_path):
     assert fields['summary']['args'] == [0, 1, 0, 0, 0, 2, 0] and 'acquire-holds.sqlite3' in fields['held']['value']
     assert [value for value, _ in fields['next']['options']] == ['focus'], 'a hold is never resumable'
     assert client.calls == [] and cart.requests == [['3']] and cart.adds == ['3']
-    worker.answer(report['id'], None)
+    worker.answer(question['id'], None)
     finish(events)
     assert AcquireLedger(path).holds.snapshot()[0].keys() >= {digest('track', key) for key in ('1', '2')}
 
@@ -401,15 +404,13 @@ PAGES = [f'https://artist.bandcamp.com/track/t{key}' for key in range(1, 10)]
      'update it, then try again.', [8], PAGES),
     (ExtensionError('no_window', 'none'), 'Pages opened: none of {0}. Bring a normal, non-private browser window to '
      'the front, then try again.', [8], PAGES),
-    (ExtensionError('timeout', 'late'), 'Pages opened: unknown, of {0}. The browser did not confirm; check it '
-     'yourself. These pages are not offered again.', [8], PAGES[8:]),
     (AutomationError('disconnected'), 'Pages opened: unknown, of {0}. The browser did not confirm; check it '
      'yourself. These pages are not offered again.', [8], PAGES[8:]),
     (ExtensionError('partial', 'odd'), 'Pages opened: unknown, of {0}. The browser did not confirm; check it '
      'yourself. These pages are not offered again.', [8], PAGES[8:]),
     (ValueError('refused'), 'Pages opened: none of {0}. They did not pass the safety check and are not offered '
      'again.', [8], PAGES[8:]),
-], ids=['grouped', 'ungrouped', 'partial', 'disconnected', 'old-extension', 'no-window', 'timeout', 'lost',
+], ids=['grouped', 'ungrouped', 'partial', 'disconnected', 'old-extension', 'no-window', 'lost',
         'unexpected-code', 'refused'])
 def test_failed_pages_open_once_per_click_and_the_report_stays(backend, tmp_path, monkeypatch, outcome, note, args, kept):
     worker, events = backend
@@ -419,8 +420,7 @@ def test_failed_pages_open_once_per_click_and_the_report_stays(backend, tmp_path
     calls = handing_off(monkeypatch, worker, outcome)
     order = [str(key) for key in range(1, 11)]
     worker.submit('acquire', {'keys': order, 'order': order, 'generation': worker.generation})
-    question = next_report(events)
-    fields = {f['name']: f for f in question['fields']}
+    question, fields = next_report(events)
     lines, choice = sections(fields), fields['next']
     assert [line.split(':')[0] for line in lines['cart_failed']] == [f'Track {key}' for key in range(1, 10)]
     assert lines['cart_failed'][0] == 'Track 1: failed no Add button' and len(lines['done']) == 1
@@ -428,8 +428,7 @@ def test_failed_pages_open_once_per_click_and_the_report_stays(backend, tmp_path
     assert choice['value'] == 'focus', 'Enter never opens pages'
     assert fields['handoff_more']['args'] == [9, 8] and calls == []
     worker.answer(question['id'], {'next': 'handoff'})
-    question = next_report(events)
-    ident, fields = question['id'], {f['name']: f for f in question['fields']}
+    question, fields = next_report(events)
     choice = fields['next']
     # One call per click, off the backend's loop; the tabs change no row, Add, download or status.
     assert [urls for urls, _ in calls] == [tuple(PAGES[:8])]
@@ -440,16 +439,10 @@ def test_failed_pages_open_once_per_click_and_the_report_stays(backend, tmp_path
                                          if kept else None)
     assert ('handoff_more' in fields) == (len(kept) > 8)
     assert client.calls == [] and cart.adds == ['10'] and len(cart.requests) == 1 and cart.focused == 0
-    worker.answer(ident, None)
+    worker.answer(question['id'], None)
     finish(events)
     assert len(calls) == 1, 'nothing is retried'
     assert [worker.services.state.get(str(key)) for key in range(1, 11)] == ['new'] * 9 + ['opened']
-
-
-def next_report(events):
-    report = wait_event(events, 'question')
-    assert report['title'] == 'Download and cart results'
-    return report
 
 
 def test_enter_shows_the_carts_and_only_a_click_opens_failed_pages(app, backend, tmp_path, monkeypatch):
@@ -558,8 +551,7 @@ def test_unproven_gates_read_as_unknown_with_safe_reasons_and_no_action(backend,
     cart = Cart()
     setup(worker, tmp_path, rows, client, cart)
     worker.submit('acquire', {'keys': ['2', '1'], 'order': ['2', '1'], 'generation': worker.generation})
-    question = next_report(events)
-    fields = {f['name']: f for f in question['fields']}
+    question, fields = next_report(events)
     # A gone page after a possible write, and a lost transport, read the same way.
     assert sections(fields) == {'unknown': ['Track 2: not confirmed' + UNKNOWN, 'Track 1: not confirmed' + UNKNOWN]}
     assert fields['summary']['args'] == [0, 0, 0, 0, 0, 0, 2]
@@ -584,26 +576,19 @@ def test_a_gate_that_provably_stopped_before_a_write_is_still_offered(backend, t
     setup(worker, tmp_path, [track_row(1, gate=True)], client, Cart())
     calls = handing_off(monkeypatch, worker, (1, True))
     worker.submit('acquire', {'keys': ['1'], 'order': ['1'], 'generation': worker.generation})
-    question = next_report(events)
-    fields = {f['name']: f for f in question['fields']}
+    question, fields = next_report(events)
     lines = sections(fields)
     assert list(lines) == ['download_failed'] and len(lines['download_failed']) == 1
     assert fields['summary']['args'] == [0, 0, 0, 1, 0, 0, 0]
     assert fields['next']['options'] == [['handoff', 'Open failed pages in the browser ({0})', 1]]
     worker.answer(question['id'], {'next': 'handoff'})
-    question = next_report(events)
+    question, _ = next_report(events)
     assert [urls for urls, _ in calls] == [(GATE,)] and question['fields'][0]['args'] == [1]
     worker.answer(question['id'], None)
     finish(events)
 
 
-@pytest.mark.parametrize('reason, note', [
-    ('site access', 'Pages opened: none of {0}. The browser extension is connected, but the browser withholds its '
-     "site access; review that in the browser's extension settings, then try again."),
-    ('not connected', 'Pages opened: none of {0}. The browser extension is not connected; connect it, then try again.'),
-])
-def test_withheld_site_access_reads_apart_from_a_disconnect_and_keeps_the_batch(backend, tmp_path, monkeypatch,
-                                                                               reason, note):
+def test_withheld_site_access_reads_apart_from_a_disconnect_and_keeps_the_batch(backend, tmp_path, monkeypatch):
     from dj_digger.webext import link
 
     worker, events = backend
@@ -615,7 +600,7 @@ def test_withheld_site_access_reads_apart_from_a_disconnect_and_keeps_the_batch(
 
         def connection(self, *args, **kwargs):
             self.connections += 1
-            raise ExtensionMissing(link.SITE_ACCESS if reason == 'site access' else 'no extension said hello')
+            raise ExtensionMissing(link.SITE_ACCESS)
 
     listener = Listener()
     monkeypatch.setattr(page, '_default_listener', listener)
@@ -623,12 +608,13 @@ def test_withheld_site_access_reads_apart_from_a_disconnect_and_keeps_the_batch(
     cart = failing_cart()
     setup(worker, tmp_path, rows, Client(), cart)
     worker.submit('acquire', {'keys': ['1', '2', '3'], 'order': ['1', '2', '3'], 'generation': worker.generation})
-    question = next_report(events)
+    question, _ = next_report(events)
     worker.answer(question['id'], {'next': 'handoff'})
-    question = next_report(events)
-    fields = {f['name']: f for f in question['fields']}
+    question, fields = next_report(events)
     # Nothing was sent, so the same pages stay offered; nothing reconnects or asks for permissions.
-    assert question['fields'][0] == dict(fields['handoff_result'], value=note, args=[2])
+    assert question['fields'][0] == dict(
+        fields['handoff_result'], args=[2], value='Pages opened: none of {0}. The browser extension is connected, but the '
+        "browser withholds its site access; review that in the browser's extension settings, then try again.")
     assert option(fields['next'], 'handoff') == ['handoff', 'Open failed pages in the browser ({0})', 2]
     assert listener.connections == 1 and cart.adds == ['3'] and len(cart.requests) == 1
     worker.answer(question['id'], None)

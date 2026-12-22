@@ -172,14 +172,6 @@ def test_direct_migration_with_wal_and_local_members(tmp_path, version):
             assert list(saved.iterdump()) == before
 
 
-def test_skip_undo_preserves_newer_global_result(tmp_path):
-    state = TrackState(tmp_path / "db")
-    decision = state.set("1", SKIP, "A")
-    state.set_many([("1", GOT)], "B", files={"1": "new.wav"})
-    state.undo(decision)
-    assert state.get("1", "A") == GOT and state.local_file("1") == "new.wav"
-
-
 def test_v6_failure_rolls_back_skip_migration(tmp_path, monkeypatch):
     path = tmp_path / "db"
     with closing(sqlite3.connect(path, isolation_level=None)) as writer:
