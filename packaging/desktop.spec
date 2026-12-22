@@ -11,7 +11,7 @@ macos = sys.platform == "darwin"
 datas = [(str(root / 'dj_digger' / 'gui' / 'qml'), 'dj_digger/gui/qml'),
          (str(root / 'dj_digger' / 'gui' / 'translations'), 'dj_digger/gui/translations'),
          (str(root / 'dj_digger' / 'webext' / 'extension'), 'dj_digger/webext/extension')]
-youtube = root / 'dj_digger' / 'services' / 'youtube-desktop.json'
+youtube = root / 'dj_digger' / 'services' / 'youtube-desktop-id.json'
 if youtube.is_file():
     datas.append((str(youtube), 'dj_digger/services'))
 datas += copy_metadata('dj-sc-digger')

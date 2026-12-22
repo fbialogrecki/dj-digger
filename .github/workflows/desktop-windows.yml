@@ -9,6 +9,7 @@ on:
       - 'packaging/**'
       - '!packaging/macos/**'
       - 'scripts/gui_smoke.py'
+      - 'scripts/prepare_youtube_client.py'
       - 'pyproject.toml'
       - 'uv.lock'
       - 'LICENSE'
@@ -36,6 +37,10 @@ jobs:
       - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d
         with:
           cache-suffix: desktop-build
+      - name: Prepare optional YouTube Desktop ID
+        env:
+          DJD_YOUTUBE_DESKTOP_CLIENT_ID: ${{ vars.DJD_YOUTUBE_DESKTOP_CLIENT_ID }}
+        run: uv run --no-project --python 3.12 python -m scripts.prepare_youtube_client
       - name: Build offline installer
         run: uv run --frozen --extra gui --extra analyze --group desktop-build --python 3.12 python packaging/windows/build.py
       - name: Frozen desktop smoke

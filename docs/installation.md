@@ -312,30 +312,30 @@ system browser. Both YouTube and YouTube Music links use the same permission.
    public use, check the scope classification in Google Auth Platform, set
    the production audience and complete any required [verification](https://developers.google.com/identity/protocols/oauth2/production-readiness/sensitive-scope-verification).
    Check project quota and test consent and revocation with an authorized account.
-2. Keep the unmodified Desktop JSON outside the checkout with owner-only
-   permissions (POSIX `0600`). Never supply web, backend, service-account
-   or user credentials. Google calls one Desktop field `client_secret`.
-   Every recipient can extract it along with the client ID. Neither proves
-   app identity. Use this pair only for this public client, follow
-   [Google's OAuth policies](https://developers.google.com/identity/protocols/oauth2/policies)
-   and never commit the input or generated file.
-3. In a clean disposable checkout, with build dependencies cached for offline
-   use, run the following from the root. Stop on any failure.
+2. Set the GitHub Actions repository variable `DJD_YOUTUBE_DESKTOP_CLIENT_ID`
+   to the public Desktop client ID alone. The Windows, macOS and PyPI release
+   builds use this variable. Do not supply JSON, a client secret or tokens.
+   Recipients and Actions users can see the ID. Follow
+   [Google's OAuth policies](https://developers.google.com/identity/protocols/oauth2/policies).
+   The distributed client uses PKCE S256 and sends no client secret. Confirm
+   that Google accepts this exchange with the registered Desktop ID before
+   releasing a configured build. Offline tests simulate the token endpoint.
+3. For an offline local build, set the same environment variable and use a
+   clean disposable checkout with cached dependencies. Stop on any failure.
 
    ```sh
-   python3 -m scripts.prepare_youtube_client /private/desktop.json &&
+   uv run --offline --no-project --python 3.12 python -m scripts.prepare_youtube_client &&
+     uv build --offline --sdist &&
      uv build --offline --wheel
    ```
 
-   For native packaging use the same preparation step before building
-   `packaging/desktop.spec` in that checkout. The script exclusively creates
-   the ignored `dj_digger/services/youtube-desktop.json` containing only
-   `installed.client_id` and `installed.client_secret`. Verify the resource
-   is present in the wheel or frozen bundle without printing its contents.
-   Discard the staging checkout after packaging. A clean checkout without
-   this step produces an unconfigured build. The source distribution does
-   not supply the generated client. Automated releases need a separate
-   preparation step in each build environment.
+   The script creates the ignored `dj_digger/services/youtube-desktop-id.json`
+   containing only `client_id`. For native packaging run the preparation
+   step before building `packaging/desktop.spec`. Build the wheel directly
+   from the checkout because the source distribution excludes the resource.
+   Verify its presence in the wheel or frozen bundle, then discard the
+   staging checkout. An unset or empty variable leaves clean builds
+   unconfigured. Invalid IDs and existing staged files stop preparation.
 
 **Local maintainer override.** For development, place the private Desktop
 JSON as `youtube-client.json` in

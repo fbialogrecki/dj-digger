@@ -61,7 +61,7 @@ Changelog = "https://github.com/fbialogrecki/dj-digger/blob/main/CHANGELOG.md"
 
 [tool.hatch.build.targets.wheel]
 packages = ["dj_digger"]
-artifacts = ["/dj_digger/services/youtube-desktop.json"]
+artifacts = ["/dj_digger/services/youtube-desktop-id.json"]
 
 # Only the package and its tests: the checkout also holds site/node_modules, agent worktrees and build output.
 [tool.hatch.build.targets.sdist]

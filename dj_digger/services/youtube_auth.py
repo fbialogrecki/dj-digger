@@ -16,7 +16,7 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 from ..models import check_cancelled
 from ..paths import config_dir
 
-_BUNDLED_CLIENT = Path(__file__).with_name("youtube-desktop.json")
+_BUNDLED_CLIENT = Path(__file__).with_name("youtube-desktop-id.json")
 _SCOPE = "https://www.googleapis.com/auth/youtube.readonly"
 _ROUTES = {
     "token": ("oauth2.googleapis.com", "/token"),
@@ -76,24 +76,21 @@ def request(route, params, token=None):
         connection.close()
 
 
+def desktop_id(value):
+    if isinstance(value, str) and re.fullmatch(r"[a-zA-Z0-9_-]{1,256}\.apps\.googleusercontent\.com", value):
+        return value
+    raise YouTubeError("client")
+
+
 def _client():
+    path = config_dir() / "youtube-client.json"
     try:
-        return read_client(config_dir() / "youtube-client.json")
-    except FileNotFoundError:
         try:
-            return read_client(_BUNDLED_CLIENT, bundled=True)
+            info = path.lstat()
         except FileNotFoundError:
-            raise YouTubeError("client") from None
-
-
-def read_client(path, *, bundled=False, packaging=False):
-    try:
-        info = path.lstat()
-    except FileNotFoundError:
-        raise
-    except OSError:
-        raise YouTubeError("client") from None
-    try:
+            path = _BUNDLED_CLIENT
+            info = path.lstat()
+        bundled = path == _BUNDLED_CLIENT
         if not stat.S_ISREG(info.st_mode) or info.st_size > 65536 or (
             not bundled and os.name == "posix" and (info.st_uid != os.getuid() or info.st_mode & 0o077)
         ):
@@ -105,17 +102,14 @@ def read_client(path, *, bundled=False, packaging=False):
         if len(raw) > 65536:
             raise YouTubeError("client")
         data = json.loads(raw)
+        if bundled:
+            if not isinstance(data, dict) or set(data) != {"client_id"}:
+                raise YouTubeError("client")
+            return {"client_id": desktop_id(data["client_id"])}
         installed = data["installed"]
-        if packaging and (set(data) != {"installed"} or set(installed) - {
-            "client_id", "client_secret", "project_id", "auth_uri", "token_uri",
-            "auth_provider_x509_cert_url", "redirect_uris",
-        }):
-            raise YouTubeError("client")
-        client_id = installed["client_id"]
         secret = installed["client_secret"]
-        if (re.fullmatch(r"[a-zA-Z0-9_-]{1,256}\.apps\.googleusercontent\.com", client_id)
-                and re.fullmatch(r"[a-zA-Z0-9_-]{1,256}", secret)):
-            return {"client_id": client_id, "client_secret": secret}
+        if re.fullmatch(r"[a-zA-Z0-9_-]{1,256}", secret):
+            return {"client_id": desktop_id(installed["client_id"]), "client_secret": secret}
     except (ValueError, KeyError, TypeError, RecursionError, OSError):
         pass
     raise YouTubeError("client")

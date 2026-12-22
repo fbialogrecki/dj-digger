@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-19 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->5184<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->5189<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -82,39 +82,39 @@ text is never promoted into the map.
 | 8.1 | ↳ CLI arguments and exit behavior | 2754–2819 |
 | 8.2 | ↳ JSON and CSV summary input | 2820–2905 |
 | 8.3 | ↳ URL-opening contract | 2906–2920 |
-| 9 | Authentication and authorization | 2921–3019 |
+| 9 | Authentication and authorization | 2921–3018 |
 | 9.1 | ↳ SoundCloud authentication | 2923–2966 |
 | 9.2 | ↳ Gate action consent | 2967–2997 |
-| 9.3 | ↳ YouTube desktop authorization | 2998–3019 |
-| 10 | External integrations | 3020–4216 |
-| 10.1 | ↳ SoundCloud API and media | 3022–3145 |
-| 10.2 | ↳ Link hubs and download gates | 3146–3385 |
-| 10.2 · block | ↳ ↳ Hypeddit | 3160–3291 |
-| 10.2 · block | ↳ ↳ ToneDen | 3293–3357 |
-| 10.2 · block | ↳ ↳ Other resolvers | 3359–3368 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 3370–3385 |
-| 10.3 | ↳ Browsers and clipboard | 3386–4063 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 4064–4169 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 4170–4216 |
-| 11 | Security requirements and threat model | 4217–4515 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4219–4237 |
-| 11.2 | ↳ Secret and personal-data handling | 4238–4256 |
-| 11.3 | ↳ File and mutation safety | 4257–4302 |
-| 11.4 | ↳ Browser-extension trust boundary | 4303–4515 |
-| 12 | Privacy, lifecycle, and retention | 4516–4671 |
-| 12.1 | ↳ Data stored locally | 4518–4577 |
-| 12.2 | ↳ Data sent to third parties | 4578–4640 |
-| 12.3 | ↳ User-controlled deletion | 4641–4671 |
-| 13 | Failure behavior and current limitations | 4672–4876 |
-| 13.1 | ↳ Error isolation and reporting | 4674–4711 |
-| 13.2 | ↳ Confirmed limitations | 4712–4876 |
-| 14 | Verification, CI, and release | 4877–5133 |
-| 14.1 | ↳ Offline and live test suites | 4879–4973 |
-| 14.2 | ↳ Continuous integration and publishing | 4974–5116 |
-| 14.3 | ↳ Specification-map verification | 5117–5133 |
-| 15 | References | 5134–5184 |
-| 15.1 | ↳ Primary implementation evidence | 5136–5166 |
-| 15.2 | ↳ User and historical documentation | 5167–5184 |
+| 9.3 | ↳ YouTube desktop authorization | 2998–3018 |
+| 10 | External integrations | 3019–4215 |
+| 10.1 | ↳ SoundCloud API and media | 3021–3144 |
+| 10.2 | ↳ Link hubs and download gates | 3145–3384 |
+| 10.2 · block | ↳ ↳ Hypeddit | 3159–3290 |
+| 10.2 · block | ↳ ↳ ToneDen | 3292–3356 |
+| 10.2 · block | ↳ ↳ Other resolvers | 3358–3367 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 3369–3384 |
+| 10.3 | ↳ Browsers and clipboard | 3385–4062 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 4063–4168 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 4169–4215 |
+| 11 | Security requirements and threat model | 4216–4514 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4218–4236 |
+| 11.2 | ↳ Secret and personal-data handling | 4237–4255 |
+| 11.3 | ↳ File and mutation safety | 4256–4301 |
+| 11.4 | ↳ Browser-extension trust boundary | 4302–4514 |
+| 12 | Privacy, lifecycle, and retention | 4515–4670 |
+| 12.1 | ↳ Data stored locally | 4517–4576 |
+| 12.2 | ↳ Data sent to third parties | 4577–4639 |
+| 12.3 | ↳ User-controlled deletion | 4640–4670 |
+| 13 | Failure behavior and current limitations | 4671–4875 |
+| 13.1 | ↳ Error isolation and reporting | 4673–4710 |
+| 13.2 | ↳ Confirmed limitations | 4711–4875 |
+| 14 | Verification, CI, and release | 4876–5138 |
+| 14.1 | ↳ Offline and live test suites | 4878–4972 |
+| 14.2 | ↳ Continuous integration and publishing | 4973–5121 |
+| 14.3 | ↳ Specification-map verification | 5122–5138 |
+| 15 | References | 5139–5189 |
+| 15.1 | ↳ Primary implementation evidence | 5141–5171 |
+| 15.2 | ↳ User and historical documentation | 5172–5189 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -2999,12 +2999,11 @@ GateRush and Droploud apps (§10.2, §11.4), pressed only while this flag holds.
 
 The worker adapter `services/youtube_auth.py` prefers the owner's private
 `config_dir()/youtube-client.json` (regular file, POSIX owner only). Only when
-absent does it use the optional packaged `services/youtube-desktop.json`.
+absent does it use the optional packaged `services/youtube-desktop-id.json`.
 Both files are limited to 64 KiB. Invalid configuration fails with `client`.
-For wheels and PyInstaller builds, `scripts/prepare_youtube_client.py` stages
-only the public Desktop client's installed ID and Google `client_secret`
-field. Both are readable by recipients. No user configuration is needed in
-such builds. An explicit call launches the injected
+The private override uses the installed client ID and secret. The packaged
+resource accepts only a public Desktop `client_id` and the corresponding
+code exchange omits `client_secret`. An explicit call launches the injected
 system browser with only `youtube.readonly`, random state and PKCE S256.
 The one-use listener accepts the matching loopback Host at the root of
 `127.0.0.1` on an ephemeral port for up to 180 seconds, checks cancellation,
@@ -5016,10 +5015,16 @@ gate.
 
 `.github/workflows/publish.yml` runs all nine OS/Python combinations for a published
 stable release or manual dispatch, checks the specification map before building, builds
-with `uv build`, and publishes to PyPI through a pinned action using trusted
+the sdist and wheel separately from the checkout, and publishes to PyPI through a pinned action using trusted
 publisher OIDC for `dj-sc-digger`. The publish job has `id-token: write`; other workflow permissions
 default to read-only contents. GitHub prereleases skip both jobs, allowing test
 installers to be shared without a PyPI upload.
+
+The Windows, macOS and PyPI release workflows pass the optional public
+repository variable `DJD_YOUTUBE_DESKTOP_CLIENT_ID` to
+`scripts/prepare_youtube_client.py`. Only wheels and frozen builds include
+the staged ID. Without the variable, builds omit the resource. The source
+distribution always excludes it.
 
 The Website PR check builds Astro with Node 24 and validates the generated HTML,
 sitemap and internal links when a pull request changes the website or its build
