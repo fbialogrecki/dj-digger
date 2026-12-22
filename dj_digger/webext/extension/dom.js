@@ -86,11 +86,7 @@
       if ("xpath" in s) {
         const doc = scope.ownerDocument || scope;
         const snap = doc.evaluate(s.xpath, scope, null, XPathResult.ORDERED_NODE_SNAPSHOT_TYPE, null);
-        const found = [];
-        for (let i = 0; i < snap.snapshotLength; i++) {
-          if (snap.snapshotItem(i).nodeType === 1) found.push(snap.snapshotItem(i));
-        }
-        return found;
+        return Array.from({ length: snap.snapshotLength }, (_, i) => snap.snapshotItem(i)).filter((n) => n.nodeType === 1);
       }
       if ("role" in s) {
         const nameOk = "name" in s ? matcher(s.name, s.flags, s.exact) : () => true;
@@ -103,9 +99,9 @@
         const hits = [...scope.querySelectorAll("*")].filter(
           (el) => !SKIP_TEXT.includes(el.localName) && ok(el.textContent)
         );
-        // Like Playwright, report the deepest elements that carry the text.
-        // ponytail: O(n*m) containment scan, fine for page-sized hit lists
-        return hits.filter((el) => !hits.some((o) => o !== el && el.contains(o)));
+        // Like Playwright, report the deepest elements that carry the text. Hits are in document order, so an
+        // element that contains any other hit contains the next one.
+        return hits.filter((el, i) => !el.contains(hits[i + 1]));
       }
       if ("placeholder" in s) {
         const ok = matcher(s.placeholder, s.flags, s.exact);
@@ -183,10 +179,9 @@
         clientX: x, clientY: y, screenX: x, screenY: y, button: 0, detail: 1,
         pointerId: 1, pointerType: "mouse", isPrimary: true,
       };
-      fire(el, "pointerdown", { ...base, buttons: 1 });
-      fire(el, "mousedown", { ...base, buttons: 1 });
-      fire(el, "pointerup", { ...base, buttons: 0 });
-      fire(el, "mouseup", { ...base, buttons: 0 });
+      for (const [type, buttons] of [["pointerdown", 1], ["mousedown", 1], ["pointerup", 0], ["mouseup", 0]]) {
+        fire(el, type, { ...base, buttons });
+      }
       // A link's own default after the page's handlers ran: a new tab (Hypeddit's follow links open
       // the artist on SoundCloud, which autoplays) or a javascript: URL the extension's CSP refuses.
       // The page has done its part by then (the step is ticked), so neither is followed.

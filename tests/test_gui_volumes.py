@@ -5,22 +5,21 @@ import queue
 import threading
 import time
 from contextlib import contextmanager
+from functools import partial
 from pathlib import Path
 
 import pytest
+import qt
+from PySide6.QtTest import QTest
+from qt import run_in, wait_event
 
 from dj_digger import volumes
-
-pytest.importorskip('PySide6')
-from PySide6.QtTest import QTest
-
 from dj_digger.config import AppConfig
 from dj_digger.gui.backend import Backend
 from dj_digger.gui.bridge import Bridge, WindowsVolumeEvents
 from dj_digger.services.accounts import AccountService
 from dj_digger.services.runtime import ApplicationServices
 from dj_digger.state import TrackState
-from tests.test_gui import app, run_in, wait_event  # noqa: F401  (Qt fixture)
 
 
 @contextmanager
@@ -227,7 +226,7 @@ def test_saved_device_path_is_protected_before_the_first_sidebar(tmp_path, monke
 
 
 def test_preferences_unchanged_preserve_spelling_and_concurrent_pin(tmp_path, monkeypatch):
-    monkeypatch.setattr(AccountService, 'browser_choices', lambda _: ([('', 'System default')], ''))
+    monkeypatch.setattr(AccountService, 'browser_choices', lambda _: [('', 'System default')])
     local = str(tmp_path / 'Legacy ')
     added = str(tmp_path / 'Added')
     (tmp_path / 'Added').mkdir()
@@ -259,15 +258,22 @@ def test_preferences_unchanged_preserve_spelling_and_concurrent_pin(tmp_path, mo
         assert not loaded.pinned_volumes
 
 
-def test_bridge_lazy_controls_and_detached_path_collision(app, tmp_path, monkeypatch):  # noqa: F811
-    class Passive:
-        def __init__(self, emit):
-            self.calls = []
+def test_a_removed_folder_forgets_everything_known_below_it(app):
+    from dj_digger.gui.directories import VolumeDirectoryModel
+    model = VolumeDirectoryModel('/m')
+    model.replace_children('/m', ['/m/a', '/m/ab'])
+    model.replace_children('/m/a', ['/m/a/x'])
+    model.appendRow(model.item_for('/m/a/late/deep'))  # opened before its parents were read
+    model.replace_children('/m/ab', ['/m/ab/y'])
+    kept = model.index_for('/m/ab/y')
+    model.replace_children('/m', ['/m/ab', '/m/b'])
+    assert set(model.nodes) == {'/m', '/m/ab', '/m/ab/y', '/m/b'} and model.loaded == {'/m', '/m/ab'}
+    assert model.index_for('/m/ab/y') == kept
 
-        def submit(self, *args):
-            self.calls.append(args)
 
-    bridge = Bridge(None, backend_factory=Passive, home_path=tmp_path)
+def test_bridge_lazy_controls_and_detached_path_collision(app, tmp_path, monkeypatch):
+
+    bridge = Bridge(None, backend_factory=qt.PassiveBackend, home_path=tmp_path)
     try:
         def no_probe(*args):
             pytest.fail('passive device rows must not probe the disk')
@@ -325,12 +331,11 @@ def test_windows_native_event_requests_refresh_for_same_letter_replacements():
     assert changes == [True, True]
 
 
-def test_qml_cold_inventory_keeps_verified_local_actions_available(app, tmp_path, monkeypatch):  # noqa: F811
+def test_qml_cold_inventory_keeps_verified_local_actions_available(app, tmp_path, monkeypatch):
     import shiboken6
-    from PySide6.QtCore import Qt, QUrl
+    from PySide6.QtCore import Qt
     from PySide6.QtQml import QQmlApplicationEngine
 
-    from tests.test_gui_preferences import Window
 
     home = tmp_path / 'home'
     # Win32 strips trailing spaces from real directory names.
@@ -379,18 +384,11 @@ def test_qml_cold_inventory_keeps_verified_local_actions_available(app, tmp_path
     monkeypatch.setattr(bridge, '_show_folder', reveals.append)
 
     def wait(check):
-        deadline = time.monotonic() + 4
-        while not check() and time.monotonic() < deadline:
-            app.processEvents()
-            time.sleep(.005)
-        assert check()
+        assert qt.wait(check, 4000)
 
     try:
         assert started.wait(2)
-        engine.rootContext().setContextProperty('desktop', bridge)
-        engine.rootContext().setContextProperty('systemLanguage', 'en')
-        engine.load(QUrl.fromLocalFile(str(Path('dj_digger/gui/qml/Main.qml').resolve())))
-        ui = Window(engine, bridge)
+        ui = qt.Window(qt.load(engine, bridge), bridge)
         wait(lambda: bridge.ready and bridge._mounts_pending and ui.item('root-' + str(local)) is not None)
         assert not roots
         assert next(row for row in bridge.directoryRoots if row.get('pin') == str(bound))['state'] == 'detached'
@@ -428,13 +426,12 @@ def test_qml_cold_inventory_keeps_verified_local_actions_available(app, tmp_path
         assert not bridge.backend.thread.is_alive()
 
 
-def test_qml_local_folder_click_unfolds_when_child_scan_finishes(app, tmp_path, monkeypatch):  # noqa: F811
+def test_qml_local_folder_click_unfolds_when_child_scan_finishes(app, tmp_path, monkeypatch):
     import shiboken6
-    from PySide6.QtCore import QPointF, Qt, QUrl
+    from PySide6.QtCore import QPointF, Qt
     from PySide6.QtQml import QQmlApplicationEngine
 
     from dj_digger.gui import directories
-    from tests.test_gui_preferences import Window
 
     music = tmp_path / 'Music'
     branch, sibling = music / 'Branch', music / 'Plain'
@@ -452,30 +449,15 @@ def test_qml_local_folder_click_unfolds_when_child_scan_finishes(app, tmp_path, 
         return scan(path, stop, protected)
 
     monkeypatch.setattr(directories, 'has_audio', hold_child)
-    calls = []
-
-    class Passive:
-        def __init__(self, emit):
-            pass
-
-        def submit(self, action, values=None):
-            calls.append((action, values))
 
     engine = QQmlApplicationEngine()
-    bridge = Bridge(engine, backend_factory=Passive, home_path=tmp_path)
+    bridge = Bridge(engine, backend_factory=qt.PassiveBackend, home_path=tmp_path)
 
     def wait(check):
-        deadline = time.monotonic() + 3
-        while not check() and time.monotonic() < deadline:
-            app.processEvents()
-            time.sleep(.005)
-        assert check()
+        assert qt.wait(check, 3000)
 
     try:
-        engine.rootContext().setContextProperty('desktop', bridge)
-        engine.rootContext().setContextProperty('systemLanguage', 'en')
-        engine.load(QUrl.fromLocalFile(str(Path('dj_digger/gui/qml/Main.qml').resolve())))
-        ui = Window(engine, bridge)
+        ui = qt.Window(qt.load(engine, bridge), bridge)
         bridge.receive('ready', {})
         wait(lambda: ui.item('expand-music').isVisible())
         ui.item('root-music').forceActiveFocus()
@@ -491,7 +473,7 @@ def test_qml_local_folder_click_unfolds_when_child_scan_finishes(app, tmp_path, 
         assert not row.property('hasChildren') and not visible(child_name)
         point = row.mapToScene(QPointF(row.width() / 2, row.height() / 2)).toPoint()
         QTest.mouseClick(ui.window, Qt.LeftButton, pos=point)
-        assert [value for action, value in calls if action == 'folder'] == [{'path': branch.as_posix(), 'offset': 0}]
+        assert [call[1] for call in bridge.backend.calls if call[0] == 'folder'] == [{'path': branch.as_posix(), 'offset': 0}]
         release.set()
         wait(lambda: visible(child_name))
     finally:
@@ -500,18 +482,10 @@ def test_qml_local_folder_click_unfolds_when_child_scan_finishes(app, tmp_path, 
         shiboken6.delete(engine)
 
 
-def test_qml_device_rows_detached_pins_menus_and_stale_tokens(app, tmp_path, monkeypatch):  # noqa: F811
+def test_qml_device_rows_detached_pins_menus_and_stale_tokens(app, tmp_path, monkeypatch):
     import shiboken6
-    from PySide6.QtCore import QPointF, Qt, QUrl
-    from PySide6.QtQml import QQmlApplicationEngine, QQmlEngine, QQmlExpression
-    from PySide6.QtTest import QSignalSpy
-
-    class Passive:
-        def __init__(self, emit):
-            self.calls = []
-
-        def submit(self, *args):
-            self.calls.append(args)
+    from PySide6.QtCore import QPointF, Qt
+    from PySide6.QtQml import QQmlApplicationEngine
 
     monkeypatch.setenv('XDG_CONFIG_HOME', str(tmp_path / 'config'))
     monkeypatch.setenv('XDG_CACHE_HOME', str(tmp_path / 'cache'))
@@ -521,19 +495,16 @@ def test_qml_device_rows_detached_pins_menus_and_stale_tokens(app, tmp_path, mon
     # Nothing below the mount exists: a disk read of a device row would fail loudly or find nothing.
     device, legacy, child = str(media / 'USB'), str(media / 'Old' / 'Sets'), str(media / 'USB' / 'Crates')
     engine = QQmlApplicationEngine()
-    bridge = Bridge(engine, backend_factory=Passive, home_path=home)
+    bridge = Bridge(engine, backend_factory=qt.PassiveBackend, home_path=home)
     probes = []
     real_root = bridge._directories.setRootPath
     monkeypatch.setattr(bridge._directories, 'setRootPath', lambda path: probes.append(path) or real_root(path))
     monkeypatch.setattr(bridge._folders, '_scan', lambda *args: probes.append(args[0]))
-    engine.rootContext().setContextProperty('desktop', bridge)
-    engine.rootContext().setContextProperty('systemLanguage', 'en')
-    engine.load(QUrl.fromLocalFile(str(Path('dj_digger/gui/qml/Main.qml').resolve())))
+    window = qt.load(engine, bridge)
     errors = []
     engine.warnings.connect(lambda warnings: errors.extend(str(w) for w in warnings))
     calls = bridge.backend.calls
     try:
-        window = engine.rootObjects()[0]
         window.setProperty('animations', False)
         bridge.receive('ready', {})
         volumes_payload = [dict(path=device, name='USB Stick', token='dev')]
@@ -543,18 +514,12 @@ def test_qml_device_rows_detached_pins_menus_and_stale_tokens(app, tmp_path, mon
         bridge.receive('sidebar', sidebar)
 
         def qml(expression, scope=window):
-            return QQmlExpression(QQmlEngine.contextForObject(scope), scope, expression).evaluate()[0]
+            return qt.qml(scope, expression)
 
         def find(name, item=None):
-            item = item or window.contentItem()
-            if item.objectName() == name:
-                return item
-            return next((found for kid in item.childItems() if (found := find(name, kid))), None)
+            return qt.find(item or window.contentItem(), name)
 
-        def settle():
-            painted = QSignalSpy(window.frameSwapped)
-            window.update()
-            assert painted.wait(3000)
+        settle = partial(qt.settle, window)
 
         def click(item, button=Qt.LeftButton):
             QTest.mouseClick(window, button, pos=item.mapToScene(QPointF(8, item.height() / 2)).toPoint())

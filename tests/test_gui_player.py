@@ -1,27 +1,21 @@
 """The player panel: seeks, cues, previews and mute."""
 import asyncio
-import os
 import threading
 import time
-from pathlib import Path
 
 import pytest
-
-os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
-os.environ.setdefault('QT_QUICK_BACKEND', 'software')
-pytest.importorskip('PySide6')
-
-from test_gui import FakeLink, app, backend, wait_event  # noqa: E402,F401  (fixtures)
+import qt
+from qt import FakeLink, find, qml, run_in, settle, wait_event
 
 
-def test_seeks_are_counted_and_mute_comes_from_the_player(backend, monkeypatch):  # noqa: F811
+def test_seeks_are_counted_and_mute_comes_from_the_player(backend, monkeypatch):
     worker, events = backend
     player = worker.services.player
     monkeypatch.setattr(player, 'seek', lambda seconds: None)
     monkeypatch.setattr(player, 'nudge', lambda seconds: None)
     counted = []
     monkeypatch.setattr(worker, 'publish_audio', lambda: counted.append(worker.seeks))
-    run = lambda coroutine: asyncio.run_coroutine_threadsafe(coroutine, worker.loop).result(timeout=5)  # noqa: E731
+    run = lambda coroutine: run_in(worker, coroutine).result(timeout=5)  # noqa: E731
     run(worker.apply_seek('nudge', 5))
     run(worker.apply_seek('seek', 30))
     assert counted == [1, 2]
@@ -33,48 +27,11 @@ def test_seeks_are_counted_and_mute_comes_from_the_player(backend, monkeypatch):
 
 
 @pytest.fixture
-def window(app, tmp_path, monkeypatch):  # noqa: F811
-    from PySide6.QtCore import QUrl
-    from PySide6.QtQml import QQmlApplicationEngine
-
-    from dj_digger.gui.bridge import Bridge
-
-    class PassiveBackend:
-        def __init__(self, emit):
-            self.calls = []
-
-        def submit(self, *args):
-            self.calls.append(args)
-
-    monkeypatch.setenv('XDG_CONFIG_HOME', str(tmp_path / 'config'))
-    engine = QQmlApplicationEngine()
-    warnings = []
-    engine.warnings.connect(lambda items: warnings.extend(str(w) for w in items))
-    bridge = Bridge(engine, backend_factory=PassiveBackend, home_path=tmp_path)
-    engine.rootContext().setContextProperty('desktop', bridge)
-    engine.rootContext().setContextProperty('systemLanguage', 'en')
-    engine.load(QUrl.fromLocalFile(str(Path('dj_digger/gui/qml/Main.qml').resolve())))
-    root = engine.rootObjects()[0]
-    root.setProperty('animations', False)
-    bridge.receive('ready', {})
-    try:
+def window(app, tmp_path):
+    with qt.main_window(tmp_path) as (root, bridge, warnings):
+        bridge.receive('ready', {})
         yield root, bridge
         assert not warnings, warnings
-    finally:
-        import shiboken6
-        shiboken6.delete(engine)
-
-
-def qml(root, expression):
-    from PySide6.QtQml import QQmlEngine, QQmlExpression
-    return QQmlExpression(QQmlEngine.contextForObject(root), root, expression).evaluate()[0]
-
-
-def settle(root):
-    from PySide6.QtTest import QSignalSpy
-    painted = QSignalSpy(root.frameSwapped)
-    root.update()
-    assert painted.wait(3000)
 
 
 def seeks(bridge):
@@ -293,10 +250,28 @@ def test_keys_and_cues(window):
         assert text in help, text
 
 
-def find(item, name):
-    if item.objectName() == name:
-        return item
-    return next((found for child in item.childItems() if (found := find(child, name))), None)
+def test_every_digit_and_cue_key_reaches_its_own_place(window):
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+    root, bridge = window
+    digits = [getattr(Qt, f'Key_{n}') for n in range(10)]
+    QTest.keyClick(root, digits[3])
+    assert seeks(bridge) == [], 'nothing is loaded'
+    for n in range(1, 5):
+        bridge.receive('audio', audio('a', 11 * n))
+        QTest.keyClick(root, digits[n], Qt.ControlModifier)
+    assert qml(root, 'trackCues.join()') == '11,22,33,44'
+    for n in range(10):
+        QTest.keyClick(root, digits[n])
+    assert seeks(bridge) == pytest.approx([10 * n for n in range(10)])
+    for n in range(1, 5):
+        QTest.keyClick(root, digits[n], Qt.AltModifier)
+    assert seeks(bridge)[10:] == [11, 22, 33, 44]
+    # A dialog keeps the keys to itself.
+    qml(root, 'messageLog.open()')
+    for modifier in (Qt.NoModifier, Qt.ControlModifier, Qt.AltModifier):
+        QTest.keyClick(root, digits[1], modifier)
+    assert len(seeks(bridge)) == 14 and qml(root, 'trackCues.join()') == '11,22,33,44'
 
 
 def test_previews_start_at_30_percent_once(window):
@@ -392,7 +367,7 @@ def attach_panel(worker, events, publish):
     worker.services.browser_link = FakeLink(publish_player=publish)
 
 
-def test_the_browser_panel_mirrors_the_player_and_drives_it(backend, monkeypatch):  # noqa: F811
+def test_the_browser_panel_mirrors_the_player_and_drives_it(backend, monkeypatch):
     """webext player.state on every change (deduplicated) and player.command onto the window's own steps."""
     from dj_digger.gui import backend as module
     from dj_digger.models import Track
@@ -405,7 +380,7 @@ def test_the_browser_panel_mirrors_the_player_and_drives_it(backend, monkeypatch
     monkeypatch.setattr(module, 'BROWSER_DEBOUNCE', 0)
     published = []
     attach_panel(worker, events, published.append)
-    run = lambda coroutine: asyncio.run_coroutine_threadsafe(coroutine, worker.loop).result(timeout=5)  # noqa: E731
+    run = lambda coroutine: run_in(worker, coroutine).result(timeout=5)  # noqa: E731
 
     def latest(count):
         for _ in range(250):
@@ -427,7 +402,7 @@ def test_the_browser_panel_mirrors_the_player_and_drives_it(backend, monkeypatch
                              dark=True, jobs=idle, needs=0)
     track = Track('Song', '', artist='Artist', local_path='synthetic.wav', local_id='abc')
     player = worker.services.player
-    player._loaded = Loaded(track, Stream('synthetic.wav', duration=100))
+    player.loaded = Loaded(track, Stream('synthetic.wav', duration=100))
     try:
         worker.loop.call_soon_threadsafe(worker.publish_now_playing)
         assert latest(2) == dict(title='Song', artist='Artist', playing=False, position=0.0, duration=100.0, seed=1713381292,
@@ -440,7 +415,7 @@ def test_the_browser_panel_mirrors_the_player_and_drives_it(backend, monkeypatch
         run(asyncio.sleep(.1))
         assert len(published) == 3
         # While playing the position alone goes at most every BROWSER_POSITION_EVERY seconds; a seek goes at once.
-        player._playing, player._offset = True, 30.0
+        player.playing, player._offset = True, 30.0
         worker.loop.call_soon_threadsafe(worker.publish_browser)
         assert latest(4)['playing'] and latest(4)['position'] == 30.0
         player._offset = 31.0
@@ -453,16 +428,16 @@ def test_the_browser_panel_mirrors_the_player_and_drives_it(backend, monkeypatch
         player._offset, worker.seeks = 70.0, worker.seeks + 1
         worker.loop.call_soon_threadsafe(worker.publish_browser)
         assert latest(6)['position'] == 70.0
-        player._playing = False
+        player.playing = False
         for op in ('prev', 'toggle', 'next', 'stop'):
             run(worker.action_remote({'op': op}))
         run(worker.action_remote({'op': 'seek', 'fraction': .25}))
         assert steps == [{'direction': -1}, {'operation': 'toggle'}, {'direction': 1}, {'operation': 'seek', 'value': 25.0}]
     finally:
-        player._loaded, player._playing, player._offset = None, False, 0.0
+        player.loaded, player.playing, player._offset = None, False, 0.0
 
 
-def test_the_browser_panel_follows_the_job_and_cancels_it(backend, monkeypatch):  # noqa: F811
+def test_the_browser_panel_follows_the_job_and_cancels_it(backend, monkeypatch):
     """A burst of reports is sampled. A terminal frame survives browser debouncing."""
     from dj_digger.gui import backend as module
 
@@ -496,7 +471,7 @@ def test_the_browser_panel_follows_the_job_and_cancels_it(backend, monkeypatch):
         assert handle.cancel.is_set()
         handle.report('', 5000, 2**34, 'bytes')
 
-    asyncio.run_coroutine_threadsafe(worker.job('Downloading desktop update', job), worker.loop).result(timeout=5)
+    run_in(worker, worker.job('Downloading desktop update', job)).result(timeout=5)
     frames = []
     while not frames or frames[-1]['state'] != 'idle':
         frames.append(wait_event(events, 'operationProgress'))
@@ -506,7 +481,7 @@ def test_the_browser_panel_follows_the_job_and_cancels_it(backend, monkeypatch):
     assert published[-2:] == frames[-2:]
 
 
-def test_the_browser_panel_answers_only_the_gates_question_on_screen(backend, monkeypatch):  # noqa: F811
+def test_the_browser_panel_answers_only_the_gates_question_on_screen(backend, monkeypatch):
     """needs counts the gates of the open "Gates need you" question; gates answers that one and no other."""
     from dj_digger.gui import backend as module
 
@@ -514,7 +489,7 @@ def test_the_browser_panel_answers_only_the_gates_question_on_screen(backend, mo
     monkeypatch.setattr(module, 'BROWSER_DEBOUNCE', 0)
     published = []
     attach_panel(worker, events, published.append)
-    run = lambda coroutine: asyncio.run_coroutine_threadsafe(coroutine, worker.loop).result(timeout=5)  # noqa: E731
+    run = lambda coroutine: run_in(worker, coroutine).result(timeout=5)  # noqa: E731
     asked = []
 
     async def scenario():
@@ -558,9 +533,9 @@ def test_import_target_takes_only_soundcloud_sets_tracks_and_profiles():
         assert import_target(url) is None, url
 
 
-def test_the_browser_import_starts_the_windows_own_import(backend, monkeypatch):  # noqa: F811
+def test_the_browser_import_starts_the_windows_own_import(backend, monkeypatch):
     worker, events = backend
-    run = lambda coroutine: asyncio.run_coroutine_threadsafe(coroutine, worker.loop).result(timeout=5)  # noqa: E731
+    run = lambda coroutine: run_in(worker, coroutine).result(timeout=5)  # noqa: E731
     started = []
     monkeypatch.setattr(worker, 'action_dig', lambda values: asyncio.sleep(0, started.append(('dig', values))))
     monkeypatch.setattr(worker, 'action_profile', lambda values: asyncio.sleep(0, started.append(('profile', values))))
@@ -572,16 +547,14 @@ def test_the_browser_import_starts_the_windows_own_import(backend, monkeypatch):
                        ('dig', {'target': 'https://soundcloud.com/a/t', 'add': True})]  # a track: a one-track playlist
 
 
-def test_browser_import_acknowledges_admission_and_retries_only_once(backend, monkeypatch):  # noqa: F811
-    from dj_digger.services.collection import CollectionResult
-
+def test_browser_import_acknowledges_admission_and_retries_only_once(backend, monkeypatch):
     worker, _ = backend
     seen = []
     url = 'https://soundcloud.com/discover/sets/weekly::listener'
     date = '2026-11-18'
     def collect(target, *_args, snapshot_date):
         seen.append((target, snapshot_date))
-        return CollectionResult(None, None)
+        return None
     monkeypatch.setattr(worker.services.collection, 'collect', collect)
 
     async def scenario():
@@ -597,14 +570,12 @@ def test_browser_import_acknowledges_admission_and_retries_only_once(backend, mo
         await worker.action_remote(command)
         await worker.action_remote(dict(command, url='https://soundcloud.com/a/sets/b'))
 
-    asyncio.run_coroutine_threadsafe(scenario(), worker.loop).result(timeout=5)
+    run_in(worker, scenario()).result(timeout=5)
     assert seen == ['busy', 'accepted', (url, date), 'accepted', 'invalid']
 
 
-def test_pasting_a_system_playlist_in_the_desktop_captures_the_local_date(backend, monkeypatch):  # noqa: F811
+def test_pasting_a_system_playlist_in_the_desktop_captures_the_local_date(backend, monkeypatch):
     from datetime import date
-
-    from dj_digger.services.collection import CollectionResult
 
     worker, _ = backend
     calls = []
@@ -614,17 +585,17 @@ def test_pasting_a_system_playlist_in_the_desktop_captures_the_local_date(backen
 
     def collect(target, *_args, snapshot_date):
         calls.append((target, snapshot_date))
-        return CollectionResult(None, None)
+        return None
 
     monkeypatch.setattr(worker.services.collection, 'collect', collect)
-    asyncio.run_coroutine_threadsafe(worker.action_dig({}), worker.loop).result(timeout=5)
+    run_in(worker, worker.action_dig({})).result(timeout=5)
     assert calls == [('https://soundcloud.com/discover/sets/weekly::listener', date.today().isoformat())]
 
 
-def test_browser_show_command_reaches_the_ui(backend):  # noqa: F811
+def test_browser_show_command_reaches_the_ui(backend):
     worker, events = backend
     replies = []
-    request = asyncio.run_coroutine_threadsafe(worker.action_remote({'op': 'activate', 'reply': replies.append}), worker.loop)
+    request = run_in(worker, worker.action_remote({'op': 'activate', 'reply': replies.append}))
     activation = wait_event(events, 'activate')
     assert not replies
     activation['done']('attention')

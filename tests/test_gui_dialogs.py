@@ -1,28 +1,17 @@
 """Welcome onboarding, profile import results and the generic dialogs' wording (offline)."""
-# ruff: noqa: F811 - the backend fixtures come from test_gui and are taken as arguments by name.
+
 import json
 import threading
 
 import pytest
+import qt
+from qt import FakeLink, next_of, online_rows, run_in, wait_event
 
 from dj_digger.db import Database
+from dj_digger.gui.backend import failure_reason, profile_summary
 from dj_digger.services.profile_import import import_profile, profile_url
 from dj_digger.soundcloud import API_ROOT
 from dj_digger.soundcloud_errors import SoundCloudError
-
-pytest.importorskip('PySide6')
-from test_gui import (  # noqa: E402,F401
-    FakeLink,
-    app,
-    backend,
-    extension,
-    next_of,
-    online_rows,
-    run_in,
-    wait_event,
-)
-
-from dj_digger.gui.backend import failure_reason, profile_summary  # noqa: E402
 
 
 @pytest.mark.parametrize('value', [
@@ -173,8 +162,7 @@ def test_welcome_skipped_everywhere_is_not_shown_again(extension, tmp_path):
     welcome = []
     worker.submit('welcome', {})
     worker.submit('logs', {})  # a later action; Welcome would have asked before it
-    while (event := events.get(timeout=10))[0] != 'question':
-        pass
+    event = next_of(events, 'question')
     welcome.append(event[1]['title'])
     assert welcome == ['Diagnostics']
 
@@ -264,15 +252,8 @@ def test_the_window_asks_for_welcome_or_the_name_once_it_is_up(app, tmp_path, re
 
     from dj_digger.gui.bridge import Bridge
 
-    class PassiveBackend:
-        def __init__(self, emit):
-            self.calls = []
-
-        def submit(self, *args):
-            self.calls.append(args)
-
     engine = QQmlApplicationEngine()
-    bridge = Bridge(engine, backend_factory=PassiveBackend, home_path=tmp_path)
+    bridge = Bridge(engine, backend_factory=qt.PassiveBackend, home_path=tmp_path)
     bridge.receive('ready', ready)
     assert bridge.backend.calls[1:] == ([asked] if asked else [])
 

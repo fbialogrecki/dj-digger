@@ -319,15 +319,15 @@ def open_source(session, url: str, protocol: str = "progressive"):
     miniaudio = _import_miniaudio()
     if protocol == "hls":
         from .hls_audio import HlsSourceMixin
-        return type("HlsSource", (HlsSourceMixin, miniaudio.StreamableSource), {})(session, url)
-    return http_source_type(miniaudio)(session, url)
+        return source_type(HlsSourceMixin, miniaudio)(session, url)
+    return source_type(HttpSourceMixin, miniaudio)(session, url)
 
 
 @lru_cache(maxsize=None)
-def http_source_type(miniaudio):
+def source_type(mixin, miniaudio):
     """The mixin welded onto miniaudio's StreamableSource, built once."""
 
-    return type("HttpSource", (HttpSourceMixin, miniaudio.StreamableSource), {})
+    return type(mixin.__name__.removesuffix("Mixin"), (mixin, miniaudio.StreamableSource), {})
 
 
 class StartsAtMixin:
@@ -349,11 +349,6 @@ class StartsAtMixin:
     def seek(self, offset: int, origin) -> bool:
         origin = getattr(origin, "value", origin)
         return self.source.seek(offset + self.base if origin == 0 else offset, origin)
-
-
-@lru_cache(maxsize=None)
-def starts_at_type(miniaudio):
-    return type("StartsAt", (StartsAtMixin, miniaudio.StreamableSource), {})
 
 
 def mp3_start(source, seconds: float, duration: float, length: int) -> int:
@@ -402,19 +397,19 @@ class Player:
     def __init__(self) -> None:
         self._miniaudio = None
         self._device = None
-        self._loaded: Loaded | None = None
+        self.loaded: Loaded | None = None
         self._session = None
         self._source = None
         self._generator = None
         self._handed = (0.0, 0, 0.0)  # Timestamp, frames since decoder start, last buffer duration.
         self._offset = 0.0
-        self._playing = False
-        self._ended = False
+        self.playing = False
+        self.ended = False
         self._generation = 0
         self._event_lock = threading.RLock()
         self._events: SimpleQueue[PlaybackEvent] = SimpleQueue()
         self._volume = 0.8
-        self._muted = False
+        self.muted = False
         self._kicks = KickEnergy()
         self._queued = deque(maxlen=32)  # Seconds handed but not yet played, per callback.
         self._clock = None  # Time and track position at device start.
@@ -441,18 +436,6 @@ class Player:
 
     # State
 
-    @property
-    def loaded(self) -> Loaded | None:
-        return self._loaded
-
-    @property
-    def playing(self) -> bool:
-        return self._playing
-
-    @property
-    def ended(self) -> bool:
-        return self._ended
-
     def take_event(self) -> PlaybackEvent | None:
         """Return the next terminal event for the current playback generation."""
 
@@ -467,7 +450,7 @@ class Player:
 
     @property
     def duration(self) -> float:
-        return self._loaded.duration if self._loaded else 0.0
+        return self.loaded.duration if self.loaded else 0.0
 
     @property
     def position(self) -> float:
@@ -478,7 +461,7 @@ class Player:
 
     @property
     def volume(self) -> float:
-        return 0.0 if self._muted else self._volume
+        return 0.0 if self.muted else self._volume
 
     # Controls
 
@@ -493,15 +476,13 @@ class Player:
         """Adopt a prepared source. On PendingPlaybackError it stays with the caller."""
 
         self._miniaudio = self._miniaudio or _import_miniaudio()
-        self._stop(reject_pending_error)
+        self.stop(reject_pending_error)
         self._session = session
         self._source = source
-        self._loaded = Loaded(track=track, stream=stream)
+        self.loaded = Loaded(track=track, stream=stream)
         # One kick analysis per track; a new decoder restarts it after a seek.
         self._kicks = KickEnergy()
-        self._handed = (0.0, 0, 0.0)
-        self._offset = 0.0
-        return self._loaded
+        return self.loaded
 
     def _open_stream(self, seek_frame: int):
         miniaudio = self._miniaudio
@@ -509,7 +490,7 @@ class Player:
         # The source outlives a seek. Replacing it is what used to throw away
         # the buffered track and put a connection in front of every seek.
         if self._source is None:
-            self._source = open_source(self._session, self._loaded.stream.url, self._loaded.stream.protocol)
+            self._source = open_source(self._session, self.loaded.stream.url, self.loaded.stream.protocol)
         # An MP3 of known size opens at the byte of the target instead of
         # decoding its way there; local files seek in their own decoder.
         length = getattr(self._source, "length", None)
@@ -518,7 +499,7 @@ class Player:
         if hasattr(self._source, "stream"):
             return self._source.stream(seek_frame, start) if start else self._source.stream(seek_frame)
         return miniaudio.stream_any(
-            starts_at_type(miniaudio)(self._source, start) if start else self._source,
+            source_type(StartsAtMixin, miniaudio)(self._source, start) if start else self._source,
             source_format=miniaudio.FileFormat.MP3,
             sample_rate=SAMPLE_RATE,
             nchannels=CHANNELS,
@@ -578,8 +559,6 @@ class Player:
                     queued.extend(chunk)
                     if generation != self._generation:
                         return
-            except StopIteration as exc:
-                ended = exc
             except Exception as exc:
                 ended = exc
             count = min(frames * CHANNELS, len(queued))
@@ -590,10 +569,10 @@ class Player:
                     if generation != self._generation:
                         return
                     self._generator = None
-                    self._ended = finished
+                    self.ended = finished
                     self._events.put(event)
                     # A restart of a stopped decoder must see its terminal event first.
-                    self._playing = False
+                    self.playing = False
                 return
             out = queued[:count]
             del queued[:count]
@@ -645,21 +624,21 @@ class Player:
             except Exception as exc:
                 LOGGER.debug("Closing a failed audio device complained: %s", exc)
         self._device = None
-        self._playing = False
+        self.playing = False
 
     def play(self) -> bool:
         """Start playback and report whether this restarted an ended track."""
-        if self._loaded is None:
+        if self.loaded is None:
             return False
         device = self._device_for(SAMPLE_RATE, CHANNELS)
-        replay = self._ended
+        replay = self.ended
         if replay:
             # At the end of the list, pressing play means replay this track rather
             # than asking an exhausted decoder to seek to its own end again.
             self._drop_generator()
             self._offset = 0.0
             self._handed = (0.0, 0, 0.0)
-            self._ended = False
+            self.ended = False
             if hasattr(self._source, "restart"):
                 self._source.restart(0)
         if self._generator is None:
@@ -683,8 +662,8 @@ class Player:
         self._handed = (0.0, self._handed[1], 0.0)
         # A very short or broken stream can finish before ``start`` returns, so
         # publish the intended state first and let the callback have the last word.
-        self._playing = True
-        self._ended = False
+        self.playing = True
+        self.ended = False
         try:
             device.start(self._generator)
         except Exception as exc:
@@ -699,20 +678,11 @@ class Player:
         return replay
 
     def pause(self) -> None:
-        if self._playing:
+        if self.playing:
             self._stop_device()
-        self._playing = False
+        self.playing = False
 
-    def toggle(self) -> bool:
-        if self._playing:
-            self.pause()
-            return False
-        return self.play()
-
-    def stop(self) -> None:
-        self._stop()
-
-    def _stop(self, reject_pending_error: bool = False) -> None:
+    def stop(self, reject_pending_error: bool = False) -> None:
         # Invalidate a callback before asking the device to stop. A late EOF from
         # the old generator must not advance whatever is loaded next.
         with self._event_lock:
@@ -724,19 +694,19 @@ class Player:
         # Closing the device can wait for a callback that still needs the lock.
         self._drop_device()
         self._close_source()
-        self._playing = False
-        self._ended = False
+        self.playing = False
+        self.ended = False
         self._handed = (0.0, 0, 0.0)
         self._offset = 0.0
 
     def seek(self, seconds: float) -> None:
-        if self._loaded is None:
+        if self.loaded is None:
             return
         # Half a second short of the end: seeking to the exact end delivers an
         # immediate end-of-stream and the track reads as finished.
         target = max(0.0, min(max(0.0, self.duration - 0.5), seconds))
         with self._event_lock:
-            was_playing = self._playing
+            was_playing = self.playing
             self._generation += 1
         # A fresh device, not a stopped one: stopping only pauses the output, and
         # the audio it had queued from the old position played before the new one.
@@ -746,8 +716,8 @@ class Player:
         self._drop_generator()
         self._offset = target
         self._handed = (0.0, 0, 0.0)
-        self._playing = False
-        self._ended = False
+        self.playing = False
+        self.ended = False
         if was_playing:
             self.play()
 
@@ -756,10 +726,10 @@ class Player:
 
     def set_volume(self, volume: float) -> None:
         self._volume = max(0.0, min(1.0, volume))
-        self._muted = False
+        self.muted = False
 
     def toggle_mute(self) -> None:
-        self._muted = not self._muted
+        self.muted = not self.muted
 
     def kicks(self) -> tuple[float, float, list[float]]:
         """Kick levels around the device position: (time of the first, seconds apart, levels).
@@ -777,7 +747,7 @@ class Player:
         at, frames, handed = self._handed
         position = self._position_at(frames)
         clock = self._clock
-        if not self._playing or not at or clock is None:
+        if not self.playing or not at or clock is None:
             return position
         # The device still holds at least what it was just handed. The measurement
         # reads lower, even negative, when the device waits before its second
@@ -792,10 +762,6 @@ class Player:
         """The set volume regardless of mute, the value worth remembering."""
         return self._volume
 
-    @property
-    def muted(self) -> bool:
-        return self._muted
-
     def unload(self) -> None:
         """Stop and forget the track, so the bar has nothing left to say.
 
@@ -804,16 +770,13 @@ class Player:
         """
 
         self.stop()
-        self._loaded = None
+        self.loaded = None
 
     def close(self) -> None:
         try:
             self.stop()
-            if self._device is not None:
-                self._device.close()
         except Exception as exc:
             LOGGER.debug("Closing the audio device complained: %s", exc)
-        self._device = None
         if self._session is not None:
             try:
                 self._session.close()

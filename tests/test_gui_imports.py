@@ -1,28 +1,21 @@
 """Provider playlist imports in the desktop: CSV forms, drops, prompts, the recovery choice, YouTube
 attribution and link summaries, with the real backend or the real window (offline)."""
 import json
-import os
 import queue
 import time
 from pathlib import Path
 
 import pytest
+import qt
+from PySide6.QtCore import QPointF, Qt, QUrl
+from qt import online_rows
 
-os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
-os.environ.setdefault('QT_QUICK_BACKEND', 'software')
-pytest.importorskip('PySide6')
-from PySide6.QtCore import QCoreApplication, QPointF, Qt, QUrl  # noqa: E402
-
-from dj_digger.services import youtube_auth  # noqa: E402
-from tests import test_gui  # noqa: E402
-from tests.test_backend_imports import dispatch  # noqa: E402
-from tests.test_gui import online_rows  # noqa: E402
-from tests.test_youtube import API  # noqa: E402
-from tests.test_youtube import MUSIC as API_MUSIC  # noqa: E402
-from tests.test_youtube import URL as API_URL  # noqa: E402
-from tests.test_youtube import VIDEO as API_VIDEO  # noqa: E402
-
-app, backend = test_gui.app, test_gui.backend  # shared fixtures
+from dj_digger.services import youtube_auth
+from tests.test_backend_imports import dispatch
+from tests.test_youtube import API
+from tests.test_youtube import MUSIC as API_MUSIC
+from tests.test_youtube import URL as API_URL
+from tests.test_youtube import VIDEO as API_VIDEO
 
 SPOTIFY = '0123456789abcdefghijAB'
 URL = 'https://www.youtube.com/playlist?list=PL0123456789'
@@ -104,10 +97,7 @@ def test_summary_csv_exported_with_a_bare_name_opens_again(backend, tmp_path):
     assert retry['error'] == 'A CSV summary needs a file name ending in .csv'
     assert retry['fields'][0]['value'] == str(tmp_path / 'links.json'), 'the typed path stays as typed'
     worker.answer(retry['id'], {'path': str(tmp_path / 'links'), 'format': 'csv'})
-    deadline = time.monotonic() + 10
-    while not (tmp_path / 'links.csv').exists():
-        assert time.monotonic() < deadline
-        time.sleep(.02)
+    assert qt.wait((tmp_path / 'links.csv').exists, 10000)
     generation = worker.generation
     run(worker, 'import_summary', path=str(tmp_path / 'links.csv'))
     _, view, _ = until(events, 'view')
@@ -382,59 +372,11 @@ def test_summary_errors_never_carry_the_path_or_parser_words():
 
 # --- The real window with a recording backend ---
 
-class Recorder:
-    def __init__(self, emit):
-        self.calls, self.answers = [], []
-
-    def submit(self, *args):
-        self.calls.append(args)
-
-    def answer(self, ident, values):
-        self.answers.append((ident, values))
-
-
-class Window:
-    def __init__(self, engine, bridge):
-        from PySide6.QtQml import QQmlEngine, QQmlExpression
-        self.engine, self.bridge = engine, bridge
-        self.window = engine.rootObjects()[0]
-        self.questions, self.notices = [], []
-        bridge.question.connect(lambda q: self.questions.append(q))
+class Window(qt.Window):
+    def __init__(self, window, bridge):
+        super().__init__(window, bridge)
+        self.notices = []
         bridge.notice.connect(lambda text, level: self.notices.append((text, level)))
-        self._context = QQmlEngine.contextForObject(self.window)
-        self._expression = lambda text: QQmlExpression(self._context, self.window, text)
-
-    def qml(self, expression):
-        compiled = self._expression(expression)
-        value, _undefined = compiled.evaluate()
-        assert not compiled.hasError(), (expression, compiled.error().toString())
-        return value
-
-    def settle(self):
-        from PySide6.QtTest import QSignalSpy
-        painted = QSignalSpy(self.window.frameSwapped)
-        self.window.update()
-        assert painted.wait(3000)
-
-    def wait(self, condition, ms=5000):
-        deadline = time.monotonic() + ms / 1000
-        while not condition():
-            if time.monotonic() >= deadline:
-                return False
-            QCoreApplication.processEvents()
-            time.sleep(.005)
-        return True
-
-    def key(self, code, modifier=Qt.NoModifier):
-        from PySide6.QtTest import QTest
-        QTest.keyClick(self.window, code, modifier)
-        self.settle()
-
-    def item(self, name, root=None):
-        root = root or self.window.contentItem()
-        if root.objectName() == name:
-            return root
-        return next((found for child in root.childItems() if (found := self.item(name, child))), None)
 
     def calls(self, name):
         return [values for action, *rest in self.bridge.backend.calls if action == name for values in rest or [{}]]
@@ -445,36 +387,14 @@ class Window:
 
 
 @pytest.fixture
-def ui(app, tmp_path, monkeypatch):
-    import gc
-
-    import shiboken6
-    from PySide6.QtCore import QTranslator
-    from PySide6.QtQml import QQmlApplicationEngine
-
-    from dj_digger.gui.bridge import Bridge
-
-    for translator in [o for o in gc.get_objects() if issubclass(type(o), QTranslator)]:
-        if shiboken6.isValid(translator):
-            app.removeTranslator(translator)
-    monkeypatch.setenv('XDG_CONFIG_HOME', str(tmp_path / 'config'))
-    engine = QQmlApplicationEngine()
-    warnings = []
-    engine.warnings.connect(lambda found: warnings.extend(str(w) for w in found))
-    bridge = Bridge(engine, backend_factory=Recorder, home_path=tmp_path)
-    engine.rootContext().setContextProperty('desktop', bridge)
-    engine.rootContext().setContextProperty('systemLanguage', 'en')
-    engine.load(QUrl.fromLocalFile(str(Path('dj_digger/gui/qml/Main.qml').resolve())))
-    window = Window(engine, bridge)
-    try:
-        window.window.setProperty('animations', False)
+def ui(app, tmp_path):
+    qt.untranslated(app)
+    with qt.main_window(tmp_path) as (window, bridge, warnings):
         bridge.receive('ready', {})
-        window.settle()
-        yield window
+        ui = Window(window, bridge)
+        ui.settle()
+        yield ui
         assert not [w for w in warnings if any(e in w for e in ('TypeError', 'ReferenceError', 'Binding loop'))], warnings
-    finally:
-        bridge.language('en')
-        shiboken6.delete(engine)
 
 
 def playlists():
@@ -515,9 +435,9 @@ def test_every_playlist_names_its_source_with_a_permitted_mark(ui):
 
 def youtube_view(ui, connected=True):
     ui.bridge.receive('youtubeState', {'connected': connected})
-    rows = [dict(test_gui.row('youtube:api:' + 'a' * 64, MARKER), provider='youtube', youtubeApi=True, openable=True,
+    rows = [dict(qt.row('youtube:api:' + 'a' * 64, MARKER), provider='youtube', youtubeApi=True, openable=True,
                  playable=False, url='https://www.youtube.com/watch?v=0123456789A', artist='Channel One'),
-            dict(test_gui.row('spotify:' + SPOTIFY, 'User track'), provider='spotify', youtubeApi=False, openable=True,
+            dict(qt.row('spotify:' + SPOTIFY, 'User track'), provider='spotify', youtubeApi=False, openable=True,
                  url='https://open.spotify.com/track/' + SPOTIFY)]
     ui.bridge.receive('view', dict(generation=3, title='Playlist', source=URL, provider='youtube', youtubeApi=True,
                                    csv=False, refreshable=True, local=False, rows=rows))
@@ -575,7 +495,7 @@ def test_youtube_rows_carry_their_mark_and_open_only_at_youtube(ui):
     kept = json.dumps([ui.qml('JSON.stringify(root.messages)'), ui.qml('root.errorMessage'), ui.bridge.message,
                        [q for q in ui.questions], list(ui.bridge._prompts), ui.bridge._after_connect])
     assert MARKER not in kept and 'Channel One' not in kept
-    reloaded = [dict(test_gui.row('youtube:api:' + 'a' * 64, ''), provider='youtube', youtubeApi=True, openable=True,
+    reloaded = [dict(qt.row('youtube:api:' + 'a' * 64, ''), provider='youtube', youtubeApi=True, openable=True,
                      playable=False, url='https://www.youtube.com/watch?v=0123456789A', search='')]
     ui.bridge.receive('view', dict(generation=4, title='Playlist', source=URL, provider='youtube', youtubeApi=True,
                                    csv=False, refreshable=True, local=False, rows=reloaded))
@@ -628,7 +548,7 @@ def test_a_track_without_audio_offers_its_service_page_only_on_request(ui):
     assert len(ui.calls('play')) == 1
     ui.bridge.receive('view', dict(generation=4, title='Playlist', source=URL, provider='youtube', youtubeApi=True,
                                    csv=False, refreshable=True, local=False, rows=[dict(
-                                       test_gui.row('youtube:api:' + 'b' * 64, MARKER), provider='youtube', youtubeApi=True,
+                                       qt.row('youtube:api:' + 'b' * 64, MARKER), provider='youtube', youtubeApi=True,
                                        openable=True, playable=True, url='https://www.youtube.com/watch?v=0123456789B')]))
     ui.bridge.model.select(0)
     ui.bridge.action('play')
@@ -1165,7 +1085,7 @@ def test_dropped_files_choose_their_import(ui, tmp_path):
     mime.setUrls([QUrl.fromLocalFile(str(csv))])
     table = ui.item('trackTable')
     point = table.mapToScene(QPointF(table.width() / 2, table.height() / 2)).toPoint()
-    for event in test_gui.file_drop_events(point, mime):
+    for event in qt.file_drop_events(point, mime):
         QGuiApplication.sendEvent(ui.window, event)
     assert ui.calls('import_csv') == [dict(path=str(csv))]
 

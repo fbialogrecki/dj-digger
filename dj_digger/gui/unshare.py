@@ -38,15 +38,19 @@ class RepostReview:
         if not self.current():
             self.interrupted = True
             return
+        try:
+            await self.read(self.service.before)
+        finally:
+            self.handle.report("")
+
+    async def read(self, function, *args):
         self.handle.report("unshare_read")
         try:
-            await self.backend.io(self.service.before, self.handle.cancel)
+            return await self.backend.io(function, *args, self.handle.cancel)
         except UnshareError as exc:
             self.failure = exc.code
         except Exception:
             self.failure = "unavailable"
-        finally:
-            self.handle.report("")
 
     def result(self, reason, removed=(), unknown=(), remaining=()):
         self.backend.send(
@@ -85,16 +89,10 @@ class RepostReview:
                     return self.result("selection")
                 unique.setdefault(track.id, track)
             tracks = tuple(unique.values())
-        handle.report("unshare_read")
-        try:
-            if tracks is None:
-                review = await worker.io(self.service.after, handle.cancel)
-            else:
-                review = await worker.io(self.service.manual, tracks, handle.cancel)
-        except UnshareError as exc:
-            self.failure = exc.code
-        except Exception:
-            self.failure = "unavailable"
+        if tracks is None:
+            review = await self.read(self.service.after)
+        else:
+            review = await self.read(self.service.manual, tracks)
         if not self.current():
             return
         if self.failure:

@@ -166,24 +166,12 @@ def test_every_new_media_sentence_is_translated(code):
     assert '{0}' in tr(WAVEFORM)
 
 
-@pytest.fixture(scope='module')
-def app():
-    pytest.importorskip('PySide6')
-    from PySide6.QtGui import QGuiApplication
-    return QGuiApplication.instance() or QGuiApplication([])
-
-
 def polish_bridge():
+    import qt
+
     from dj_digger.gui.bridge import Bridge
 
-    class PassiveBackend:
-        def __init__(self, emit):
-            pass
-
-        def submit(self, *args):
-            pass
-
-    bridge = Bridge(SimpleNamespace(retranslate=lambda: None), backend_factory=PassiveBackend)
+    bridge = Bridge(SimpleNamespace(retranslate=lambda: None), backend_factory=qt.PassiveBackend)
     notices = []
     bridge.notice.connect(lambda text, level: notices.append((text, level)))
     bridge.language('pl')

@@ -293,8 +293,8 @@ def test_a_cli_dig_respects_earlier_local_deletions(tmp_path, monkeypatch):
     crate = Crate(source="https://soundcloud.com/a/sets/b", title="Crate", tracks=tracks)
 
     record = crate_models.CrateRecord.from_crate(crate)
-    record.remove("2")
     library.save(record)
+    library.remove(record.source, "2")
 
     monkeypatch.setattr("dj_digger.services.collection.dig", lambda target, **kwargs: crate)
     cli.main(["https://soundcloud.com/a/sets/b", "-f", "json", "-o", "out.json"])

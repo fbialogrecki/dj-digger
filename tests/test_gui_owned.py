@@ -2,8 +2,8 @@
 from pathlib import Path
 
 import pytest
+from qt import row
 from test_backend_decisions import audio, last, run, worker  # noqa: F401  (worker is a fixture)
-from test_gui import app, row  # noqa: F401  (skips without PySide6; app is a fixture)
 from test_gui_context_menu import (  # noqa: F401  (window is a fixture)
     entry,
     qml,

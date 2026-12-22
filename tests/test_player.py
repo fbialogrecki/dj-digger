@@ -269,7 +269,7 @@ def test_controls_on_an_empty_player_do_nothing():
     subject.play()
     subject.seek(30)
     subject.nudge(10)
-    subject.toggle()
+    subject.pause()
     assert subject.playing is False
 
 
@@ -366,7 +366,7 @@ def loaded_player(monkeypatch, chunks=None):
             requested = yield array.array("h", [100] * 2048)
 
     monkeypatch.setattr(subject, "_open_stream", lambda seek_frame: fake_inner())
-    subject._loaded = player.Loaded(
+    subject.loaded = player.Loaded(
         track=Track(title="t", permalink_url="u"),
         stream=playback.Stream(url="https://cdn/x.mp3", duration=300.0),
     )
@@ -445,7 +445,7 @@ def test_an_old_eof_after_seek_cannot_finish_the_new_generation(monkeypatch):
 
 def test_play_after_a_finished_last_track_restarts_from_zero(monkeypatch):
     subject, device = loaded_player(monkeypatch)
-    subject._ended = True
+    subject.ended = True
     subject._offset = subject.duration
     seeks = []
     original_open = subject._open_stream
@@ -1073,7 +1073,7 @@ def test_a_seek_lands_on_time_at_any_position(monkeypatch, tmp_path):
     subject = player.Player()
     device = FakeDevice()
     monkeypatch.setattr(subject, "_device_for", lambda rate, channels: device)
-    source = player.http_source_type(miniaudio)(FakeSession(path.read_bytes()), URL)
+    source = player.source_type(player.HttpSourceMixin, miniaudio)(FakeSession(path.read_bytes()), URL)
     subject.load(Track(title="t", permalink_url="u"), playback.Stream(url=URL, duration=200.0), None, source)
     subject.play()
     started = time.perf_counter()

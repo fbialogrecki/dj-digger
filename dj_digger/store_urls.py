@@ -56,12 +56,7 @@ def canonical_store_url(url: str, store: str) -> str | None:
     if origin is None:
         return None
     parsed, host, port = origin
-    scheme = parsed.scheme.lower()
-    if (scheme == "https" and port not in (None, 443)) or (
-        scheme == "http" and port not in (None, 80)
-    ):
-        return None
-    if scheme not in {"http", "https"}:
+    if port not in {"https": (None, 443), "http": (None, 80)}.get(parsed.scheme.lower(), ()):
         return None
     if store == "beatport":
         host = "www.beatport.com"

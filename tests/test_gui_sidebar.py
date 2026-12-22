@@ -1,17 +1,13 @@
 """The desktop sidebar: playlist and folder menus, counts, filter, sections and drag and drop."""
 import os
-import time
+from functools import partial
 from pathlib import Path
 
 import pytest
-
-os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
-os.environ.setdefault('QT_QUICK_BACKEND', 'software')
-pytest.importorskip('PySide6')
+import qt
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QGuiApplication
-
-from tests.test_gui import app, backend, next_of, wait_event  # noqa: F401  (fixtures)
+from qt import next_of, run_in, wait_event
 
 
 def test_headers_count_active_tracks_and_a_renamed_title_survives_refresh(tmp_path):
@@ -28,7 +24,7 @@ def test_headers_count_active_tracks_and_a_renamed_title_survives_refresh(tmp_pa
     assert updated['title'] == 'Mine' and db.list_crate_headers()[0]['title'] == 'Mine'
 
 
-def test_local_playlists_take_dropped_tracks_rename_and_duplicate(backend, tmp_path):  # noqa: F811
+def test_local_playlists_take_dropped_tracks_rename_and_duplicate(backend, tmp_path):
     worker, events = backend
     folder = tmp_path / 'music'
     folder.mkdir()
@@ -65,7 +61,7 @@ def test_local_playlists_take_dropped_tracks_rename_and_duplicate(backend, tmp_p
     assert value['text'] == 'This playlist is no longer in your library'
 
 
-def test_a_local_playlist_exports_exactly_its_files_from_the_sidebar(backend, tmp_path):  # noqa: F811
+def test_a_local_playlist_exports_exactly_its_files_from_the_sidebar(backend, tmp_path):
     worker, events = backend
     folder = tmp_path / 'music'
     folder.mkdir()
@@ -89,12 +85,11 @@ def test_a_local_playlist_exports_exactly_its_files_from_the_sidebar(backend, tm
     worker.answer(review['id'], None)
     assert wait_event(events, 'message')['text'] == 'Cancelled'
     worker.submit('export', {'source': 'https://soundcloud.com/a/sets/b'})
-    while (event := events.get(timeout=10))[0] != 'error':
-        pass
+    event = next_of(events, 'error')
     assert event[1]['text'] == 'Only local playlists can be exported'
 
 
-def test_soundcloud_and_local_tracks_share_an_ordered_playlist(backend, tmp_path):  # noqa: F811
+def test_soundcloud_and_local_tracks_share_an_ordered_playlist(backend, tmp_path):
     from dj_digger.crate_models import CrateRecord
     from dj_digger.models import Track
 
@@ -140,7 +135,7 @@ def test_soundcloud_and_local_tracks_share_an_ordered_playlist(backend, tmp_path
     assert state.get('2') == 'skip' and (folder / 'File.wav').read_bytes() == b'audio'
 
 
-def test_remote_playlist_creation_failure_keeps_the_new_local_playlist(backend):  # noqa: F811
+def test_remote_playlist_creation_failure_keeps_the_new_local_playlist(backend):
     from dj_digger.crate_models import CrateRecord
     from dj_digger.models import Track
 
@@ -149,11 +144,11 @@ def test_remote_playlist_creation_failure_keeps_the_new_local_playlist(backend):
     track = Track('Track', 'https://soundcloud.com/owner/track', id=1)
     worker.services.state.db.save_crate(CrateRecord(source, 'Snapshot', [track]).to_json())
 
-    async def fail(title, sharing, tracks):
+    async def fail(tracks, *, title, sharing):
         assert (title, sharing, [t.key for t in tracks]) == ('Local', 'public', ['1'])
         raise ValueError('Provider refused the request')
 
-    worker.create_soundcloud_playlist = fail
+    worker.write_soundcloud_tracks = fail
     worker.submit('load', {'source': source})
     view = wait_event(events, 'view')
     worker.submit('save_playlist', dict(generation=view['generation'], keys=['1']))
@@ -164,8 +159,7 @@ def test_remote_playlist_creation_failure_keeps_the_new_local_playlist(backend):
     assert next_of(events, 'error')[1]['args'] == ['Local', 'Provider refused the request']
 
 
-def test_soundcloud_write_stays_in_chosen_browser_when_accounts_differ(backend, monkeypatch):  # noqa: F811
-    import asyncio
+def test_soundcloud_write_stays_in_chosen_browser_when_accounts_differ(backend, monkeypatch):
     from concurrent.futures import Future
     from unittest.mock import Mock
 
@@ -187,7 +181,7 @@ def test_soundcloud_write_stays_in_chosen_browser_when_accounts_differ(backend, 
     reply = Future()
     reply.set_exception(ValueError('Different browser account'))
     session.submit.return_value = (1, reply)
-    result = asyncio.run_coroutine_threadsafe(worker.write_soundcloud_tracks([track], title='Set'), worker.loop)
+    result = run_in(worker, worker.write_soundcloud_tracks([track], title='Set'))
     choose = wait_event(events, 'question')
     assert choose['title'] == 'Choose the SoundCloud browser'
     worker.answer(choose['id'], {'browser': '1'})
@@ -206,8 +200,7 @@ def test_soundcloud_write_stays_in_chosen_browser_when_accounts_differ(backend, 
 
 
 @pytest.mark.parametrize('mode', ['auto', 'ask', 'off', None])
-def test_imported_playlist_local_first_sync_choice(backend, mode, monkeypatch, tmp_path):  # noqa: F811
-    import asyncio
+def test_imported_playlist_local_first_sync_choice(backend, mode, monkeypatch, tmp_path):
     from unittest.mock import AsyncMock
 
     from dj_digger.config import AppConfig
@@ -226,8 +219,8 @@ def test_imported_playlist_local_first_sync_choice(backend, mode, monkeypatch, t
     worker.submit('load', {'source': 'sc-snapshot:from'})
     view = wait_event(events, 'view')
     def add():
-        return asyncio.run_coroutine_threadsafe(worker.dispatch('add_to_playlist', dict(
-            source=source, keys=['12'], generation=view['generation'])), worker.loop)
+        return run_in(worker, worker.dispatch('add_to_playlist', dict(
+            source=source, keys=['12'], generation=view['generation'])))
 
     result = add()
     question = wait_event(events, 'question')
@@ -248,7 +241,7 @@ def test_imported_playlist_local_first_sync_choice(backend, mode, monkeypatch, t
     assert [t.key for t in worker.services.library.load(source).active_tracks] == ['12']
 
 
-def test_only_current_account_playlists_are_remote_destinations(backend, monkeypatch):  # noqa: F811
+def test_only_current_account_playlists_are_remote_destinations(backend, monkeypatch):
     from dj_digger import auth
     from dj_digger.crate_models import CrateRecord
     from dj_digger.models import Track
@@ -292,8 +285,7 @@ def test_only_current_account_playlists_are_remote_destinations(backend, monkeyp
     (5, 1, 'mine', True), (None, 1, 'mine', False), (5, 2, 'mine', True),
     (5, 1, 'unrelated', True), (5, 1, 'unrelated', False),
 ])
-def test_legacy_remote_destination_verified_before_confirmation(backend, monkeypatch, caplog, stored_id, actual_owner, slug, confirm):  # noqa: F811
-    import asyncio
+def test_legacy_remote_destination_verified_before_confirmation(backend, monkeypatch, caplog, stored_id, actual_owner, slug, confirm):
     import logging
     import re
     from unittest.mock import Mock
@@ -333,7 +325,7 @@ def test_legacy_remote_destination_verified_before_confirmation(backend, monkeyp
     resolve.assert_not_called()
 
     caplog.set_level(logging.INFO, logger='dj_digger')
-    result = asyncio.run_coroutine_threadsafe(worker.add_to_soundcloud_playlist(source, [track], confirm=confirm), worker.loop)
+    result = run_in(worker, worker.add_to_soundcloud_playlist(source, [track], confirm=confirm))
     if actual_owner != 1 or slug != 'mine':
         with pytest.raises(ValueError, match='confirm the playlist and its owner'):
             result.result(timeout=5)
@@ -357,9 +349,8 @@ def test_legacy_remote_destination_verified_before_confirmation(backend, monkeyp
 
 
 @pytest.mark.parametrize('status', [200, 403])
-def test_adding_to_an_owned_playlist_uses_the_api_and_the_browser_only_when_refused(backend, monkeypatch, status):  # noqa: F811
+def test_adding_to_an_owned_playlist_uses_the_api_and_the_browser_only_when_refused(backend, monkeypatch, status):
     """Send to an owned set writes through SoundCloud's API; only a refusal starts the closed browser."""
-    import asyncio
     from concurrent.futures import Future
     from unittest.mock import Mock
 
@@ -415,8 +406,7 @@ def test_adding_to_an_owned_playlist_uses_the_api_and_the_browser_only_when_refu
     monkeypatch.setattr(worker.services, 'browser_link', link)
     worker.submit('account')
     wait_event(events, 'sidebar')
-    asyncio.run_coroutine_threadsafe(worker.add_to_soundcloud_playlist(source, [known[4]], confirm=False),
-                                     worker.loop).result(timeout=5)
+    run_in(worker, worker.add_to_soundcloud_playlist(source, [known[4]], confirm=False)).result(timeout=5)
     assert puts == [[3, 4]] and members == [3, 4]
     assert [t['id'] for t in db.load_crate(source)['tracks']] == [3, 4]
     if status == 200:
@@ -425,7 +415,7 @@ def test_adding_to_an_owned_playlist_uses_the_api_and_the_browser_only_when_refu
         assert opened == ['https://soundcloud.com'] and session.submit.call_count == 1
 
 
-def test_folder_menu_pins_unpins_and_unhides_the_folder_it_names(backend, tmp_path):  # noqa: F811
+def test_folder_menu_pins_unpins_and_unhides_the_folder_it_names(backend, tmp_path):
     worker, events = backend
     folder = tmp_path / 'Sets'
     folder.mkdir()
@@ -439,8 +429,7 @@ def test_folder_menu_pins_unpins_and_unhides_the_folder_it_names(backend, tmp_pa
     assert wait_event(events, 'sidebar')['hidden'] == []
 
 
-def test_music_folders_rescan_and_match_names_below(app, tmp_path):  # noqa: F811
-    from PySide6.QtTest import QTest
+def test_music_folders_rescan_and_match_names_below(app, tmp_path):
 
     from dj_digger.gui.directories import NESTED, OWN, DirectoryModel, MusicFolders
 
@@ -451,41 +440,24 @@ def test_music_folders_rescan_and_match_names_below(app, tmp_path):  # noqa: F81
     try:
         source.setRootPath(str(tmp_path))
         folders.set_roots([str(tmp_path / 'House')])
-        deadline = time.monotonic() + 5
-        while folders.music(str(tmp_path / 'House')) != NESTED and time.monotonic() < deadline:
-            QTest.qWait(10)
-        assert folders.music(str(tmp_path / 'House')) == NESTED
+        assert qt.wait(lambda: folders.music(str(tmp_path / 'House')) == NESTED)
         (tmp_path / 'House' / 'loose.wav').write_bytes(b'')
         folders.rescan(str(tmp_path / 'House'))
-        deadline = time.monotonic() + 5
-        while folders.music(str(tmp_path / 'House')) != OWN and time.monotonic() < deadline:
-            QTest.qWait(10)
-        assert folders.music(str(tmp_path / 'House')) == OWN
+        assert qt.wait(lambda: folders.music(str(tmp_path / 'House')) == OWN)
         def house():  # Proxy indexes do not outlive a refilter.
             return folders.mapFromSource(source.index(str(tmp_path / 'House')))
         source.fetchMore(source.index(str(tmp_path / 'House')))
-        deadline = time.monotonic() + 5
-        while not folders.rowCount(house()) and time.monotonic() < deadline:
-            QTest.qWait(10)
+        assert qt.wait(lambda: folders.rowCount(house()))
         assert folders.matches(house(), 'DEEP') and folders.matches(house(), 'hou') and folders.matches(house(), '')
         assert not folders.matches(house(), 'techno')
     finally:
         folders.stop()
 
 
-def test_qml_sidebar_sections_filter_keyboard_menus_and_track_drop(app, tmp_path, monkeypatch):  # noqa: F811
-    import shiboken6
+def test_qml_sidebar_sections_filter_keyboard_menus_and_track_drop(app, tmp_path, monkeypatch):
     from PySide6.QtCore import QPoint, QPointF, QUrl
-    from PySide6.QtQml import QQmlApplicationEngine, QQmlEngine, QQmlExpression
-    from PySide6.QtTest import QSignalSpy, QTest
+    from PySide6.QtTest import QTest
 
-    from dj_digger.gui.bridge import Bridge
-
-    class PassiveBackend:
-        def __init__(self, emit):
-            self.calls = []
-        def submit(self, *args):
-            self.calls.append(args)
 
     monkeypatch.setenv('XDG_CONFIG_HOME', str(tmp_path / 'config'))
     monkeypatch.setenv('XDG_CACHE_HOME', str(tmp_path / 'cache'))
@@ -493,16 +465,7 @@ def test_qml_sidebar_sections_filter_keyboard_menus_and_track_drop(app, tmp_path
     (home / 'Downloads').mkdir(parents=True)
     (home / 'Music').mkdir()
     (home / 'Sets').mkdir()
-    engine = QQmlApplicationEngine()
-    bridge = Bridge(engine, backend_factory=PassiveBackend, home_path=home)
-    engine.rootContext().setContextProperty('desktop', bridge)
-    engine.rootContext().setContextProperty('systemLanguage', 'en')
-    engine.load(QUrl.fromLocalFile(str(Path('dj_digger/gui/qml/Main.qml').resolve())))
-    errors = []
-    engine.warnings.connect(lambda warnings: errors.extend(str(w) for w in warnings))
-    try:
-        window = engine.rootObjects()[0]
-        window.setProperty('animations', False)
+    with qt.main_window(home) as (window, bridge, errors):
         bridge.receive('ready', {})
         local, remote = 'local-playlist:1', 'https://soundcloud.com/a/sets/x'
         sidebar = {'items': [dict(title='Mine', source=local, count=3, mediaCount=3),
@@ -510,38 +473,29 @@ def test_qml_sidebar_sections_filter_keyboard_menus_and_track_drop(app, tmp_path
                    'pinned': [str(home / 'Sets')], 'hidden': [str(home / 'Music' / 'Secret')]}
         bridge.receive('sidebar', sidebar)
 
-        def qml(expression):
-            return QQmlExpression(QQmlEngine.contextForObject(window), window, expression).evaluate()[0]
+        qml = partial(qt.qml, window)
 
-        def find_item(item, name):
-            if item.objectName() == name:
-                return item
-            return next((found for child in item.childItems() if (found := find_item(child, name))), None)
-
-        def settle():
-            painted = QSignalSpy(window.frameSwapped)
-            window.update()
-            assert painted.wait(3000)
+        settle = partial(qt.settle, window)
 
         def center(item):
             return item.mapToScene(QPointF(item.width() / 2, item.height() / 2)).toPoint()
 
         scene = window.contentItem()
         settle()
-        mine = find_item(scene, 'playlist-' + local)
-        assert find_item(mine, 'playlistCount').property('text') == '3'
+        mine = qt.find(scene, 'playlist-' + local)
+        assert qt.find(mine, 'playlistCount').property('text') == '3'
         # The filter narrows playlists and folders by name.
         qml('sidebarFilter.text = "SET"')
         assert qml('playlistList.count') == 1
-        assert find_item(scene, 'root-' + str(home / 'Sets')).parentItem().isVisible()
-        assert not find_item(scene, 'root-downloads').parentItem().isVisible()
+        assert qt.find(scene, 'root-' + str(home / 'Sets')).parentItem().isVisible()
+        assert not qt.find(scene, 'root-downloads').parentItem().isVisible()
         qml('sidebarFilter.text = ""')
         # A header folds its section away and back; the state is what gui.json saves.
-        header = find_item(scene, 'playlistsHeader')
+        header = qt.find(scene, 'playlistsHeader')
         QTest.mouseClick(window, Qt.LeftButton, pos=center(header))
-        assert not find_item(scene, 'playlistList').isVisible() and qml('root.sidebarCollapsed.join()') == 'playlists'
+        assert not qt.find(scene, 'playlistList').isVisible() and qml('root.sidebarCollapsed.join()') == 'playlists'
         QTest.mouseClick(window, Qt.LeftButton, pos=center(header))
-        assert find_item(scene, 'playlistList').isVisible() and qml('root.sidebarCollapsed.join()') == ''
+        assert qt.find(scene, 'playlistList').isVisible() and qml('root.sidebarCollapsed.join()') == ''
         settle()
         # Arrows and Enter open a playlist as a click does.
         qml('playlistList.forceActiveFocus()')
@@ -549,8 +503,8 @@ def test_qml_sidebar_sections_filter_keyboard_menus_and_track_drop(app, tmp_path
         QTest.keyClick(window, Qt.Key_Up)
         QTest.keyClick(window, Qt.Key_Return)
         assert bridge.backend.calls[-1] == ('load', {'source': local})
-        mine = find_item(scene, 'playlist-' + local)
-        other = find_item(scene, 'playlist-' + remote)
+        mine = qt.find(scene, 'playlist-' + local)
+        other = qt.find(scene, 'playlist-' + remote)
         QTest.mouseClick(window, Qt.LeftButton, pos=center(mine))
         QTest.mouseClick(window, Qt.LeftButton, Qt.ControlModifier, center(other))
         assert qml('root.selectedPlaylists.join("|")') == f'{local}|{remote}'
@@ -558,7 +512,7 @@ def test_qml_sidebar_sections_filter_keyboard_menus_and_track_drop(app, tmp_path
         assert bridge.backend.calls[-1] == ('delete_playlist', {'sources': [local, remote]})
         # A long press opens the menu without opening the playlist.
         calls = len(bridge.backend.calls)
-        mine = find_item(scene, 'playlist-' + local)
+        mine = qt.find(scene, 'playlist-' + local)
         QTest.mousePress(window, Qt.LeftButton, pos=center(mine))
         QTest.qWait(1200)
         QTest.mouseRelease(window, Qt.LeftButton, pos=center(mine))
@@ -607,17 +561,17 @@ def test_qml_sidebar_sections_filter_keyboard_menus_and_track_drop(app, tmp_path
                 for i in range(3)]
         bridge.receive('view', dict(title=str(home / 'Music'), source='', local=True, generation=5, rows=rows))
         settle()
-        table = find_item(scene, 'trackTable')
+        table = qt.find(scene, 'trackTable')
         start = table.mapToScene(QPointF(300, 50)).toPoint()
-        target = center(find_item(scene, 'playlist-' + local))
+        target = center(qt.find(scene, 'playlist-' + local))
         def drag_to_playlist():
             QTest.mousePress(window, Qt.LeftButton, pos=start)
             for step in range(1, 11):
                 QTest.mouseMove(window, start + (target - start) * step / 10)
                 QTest.qWait(10)
-            assert find_item(scene, 'trackDrag').isVisible()
+            assert qt.find(scene, 'trackDrag').isVisible()
             QTest.mouseRelease(window, Qt.LeftButton, pos=target)
-            assert not find_item(scene, 'trackDrag').isVisible()
+            assert not qt.find(scene, 'trackDrag').isVisible()
 
         # The very first press can copy one track. Dragging an already selected
         # row preserves all selected tracks, including their visible order.
@@ -629,11 +583,10 @@ def test_qml_sidebar_sections_filter_keyboard_menus_and_track_drop(app, tmp_path
         assert bridge.backend.calls[-1] == ('add_to_playlist', dict(source=local, keys=['local:0', 'local:1'], generation=5))
         # A folder dropped on the Folders section from a file manager is added.
         from PySide6.QtCore import QMimeData
-
-        from tests.test_gui import file_drop_events
+        from qt import file_drop_events
         mime = QMimeData()
         mime.setUrls([QUrl.fromLocalFile(str(home / 'Sets'))])
-        point = center(find_item(scene, 'foldersHeader'))
+        point = center(qt.find(scene, 'foldersHeader'))
         for event in file_drop_events(point, mime):
             QGuiApplication.sendEvent(window, event)
         assert bridge.backend.calls[-1][0] == 'add_folder' and Path(bridge.backend.calls[-1][1]['path']) == home / 'Sets'
@@ -650,7 +603,7 @@ def test_qml_sidebar_sections_filter_keyboard_menus_and_track_drop(app, tmp_path
         assert qml('playlistList.contentY') > 0 and qml('foldersScroll.contentItem.contentY') == 0
         qml('foldersScroll.contentItem.contentY += 120')
         assert qml('foldersScroll.contentItem.contentY') > 0 and qml('playlistList.contentY') == 120
-        splitter = find_item(scene, 'sidebarSectionHandle')
+        splitter = qt.find(scene, 'sidebarSectionHandle')
         point = center(splitter)
         target = point + QPoint(0, 45)
         QTest.mousePress(window, Qt.LeftButton, pos=point)
@@ -664,11 +617,9 @@ def test_qml_sidebar_sections_filter_keyboard_menus_and_track_drop(app, tmp_path
         settle()
         assert qml('playlistsPane.height') == pytest.approx(qml('sidebarSections.available') * ratio, abs=1)
         assert not errors
-    finally:
-        shiboken6.delete(engine)
 
 
-def test_batch_delete_confirms_once_and_preserves_source_numbers(backend):  # noqa: F811
+def test_batch_delete_confirms_once_and_preserves_source_numbers(backend):
     from dj_digger.crate_models import CrateRecord
     from dj_digger.models import Track
 

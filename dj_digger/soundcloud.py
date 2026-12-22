@@ -68,9 +68,6 @@ def create_requests_session(max_retries: int = 5, backoff_factor: float = 0.5) -
 
     retry_strategy = Retry(
         total=max_retries,
-        connect=max_retries,
-        read=max_retries,
-        status=max_retries,
         allowed_methods=["HEAD", "GET", "OPTIONS"],
         status_forcelist=[429, 500, 502, 503, 504],
         backoff_factor=backoff_factor,

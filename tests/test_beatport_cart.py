@@ -17,7 +17,7 @@ from bs4 import BeautifulSoup
 from test_cart import track
 
 from dj_digger import cart_models
-from dj_digger.gui.backend import result_status
+from dj_digger.gui.backend import cart_status, line_text
 from dj_digger.services import purchases as cart
 from dj_digger.store_match import match_release_product
 from dj_digger.stores import bandcamp as bandcamp_adapter
@@ -384,7 +384,7 @@ def test_billing_pages_are_forbidden_to_the_extension():
 
 def test_results_log_tells_the_beatport_cart_from_the_playlist():
     def shown(status, store="beatport"):
-        return result_status(cart_models.CartResult("1", "x", store, status))
+        return line_text(cart_status(cart_models.CartResult("1", "x", store, status)))
 
     assert shown("added") == "in Beatport cart"
     assert shown("already_in_cart") == "already in Beatport cart"

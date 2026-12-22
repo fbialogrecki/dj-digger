@@ -44,17 +44,18 @@ def test_headers_are_listed_by_title():
 
 def test_removed_tracks_disappear_from_active_tracks():
     record = crate_models.CrateRecord.from_crate(a_crate(3))
-    record.remove("101")
+    library.save(record)
+    record = library.remove(record.source, "101")
 
     assert [track.id for track in record.active_tracks] == [100, 102]
-    library.save(record)
     assert library.load(record.source).removed_track_keys == ["101"]
 
 
 def test_removing_the_same_track_twice_is_harmless():
     record = crate_models.CrateRecord.from_crate(a_crate(2))
-    record.remove("100")
-    record.remove("100")
+    library.save(record)
+    library.remove(record.source, "100")
+    record = library.remove(record.source, "100")
     assert record.removed_track_keys == ["100"]
 
 

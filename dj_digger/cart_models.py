@@ -6,7 +6,7 @@ runner can both import it without a cycle.
 
 from collections import defaultdict
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from decimal import Decimal
 from typing import Literal
 
@@ -63,10 +63,6 @@ class CartCancelled(AutomationError):
     """The user stopped a cart operation before its next mutation."""
 
 
-class UserActionTimeout(AutomationError):
-    """A manual login or challenge was not completed before its deadline."""
-
-
 class SecurityChallengeBlocked(AutomationError):
     """A store security check that does not clear on its own and needs a person."""
 
@@ -87,18 +83,10 @@ class StoreProduct:
     def merged_over(self, earlier: "StoreProduct") -> "StoreProduct":
         """This product, with *earlier* filling in whatever it does not say itself."""
 
-        return StoreProduct(
-            self.store,
-            self.url or earlier.url,
-            self.product_id or earlier.product_id,
-            self.title or earlier.title,
-            self.artist or earlier.artist,
-            self.price if self.price is not None else earlier.price,
-            self.currency or earlier.currency,
-            self.mix or earlier.mix,
-            self.release_member or earlier.release_member,
-            self.own_track or earlier.own_track,
-        )
+        # Not plain truthiness: a price of zero is said.
+        said = {name: value for name, value in vars(self).items()
+                if value is not None and value is not False and value != ""}
+        return replace(earlier, **said)
 
 
 @dataclass(frozen=True)
@@ -128,8 +116,6 @@ class CartItem:
     currency: str
     already_in_cart: bool = False
     minimum_price: Decimal | None = None
-    price_step: Decimal | None = None
-    price_editable: bool = False
     product_artist: str = ""
     product_mix: str = ""
     require_own_track: bool = False
@@ -155,14 +141,12 @@ CartResultCode = Literal[
     "price_changed",
     "price_conflict",
     "store_structure",
-    "user_action_timeout",
     "browser_failure",
     "cart_unverified",
     "cancelled",
     "unsafe_redirect",
     "cart_view_incomplete",
     "cart_view_failed",
-    "not_selected",
     "not_started",
     "duplicate_product",
     "ledger_full",
@@ -209,14 +193,12 @@ class CartResult:
     code: CartResultCode = ""
     url: str = ""
     add_attempted: bool = False
-    duplicate_of: str = ""
     conflict: Literal["", "identity", "price"] = ""
 
     @property
     def retryable(self) -> bool:
         return not self.add_attempted and self.code in {
             "price_changed",
-            "user_action_timeout",
             "browser_failure",
             "cancelled",
             "not_started",
@@ -228,9 +210,6 @@ class PriceQuote:
     currency: str
     minimum: Decimal
     selected: Decimal
-    suggested: Decimal | None = None
-    step: Decimal | None = None
-    editable: bool = False
 
 
 CartPhase = Literal["starting", "login", "preflight", "approval", "adding", "manual", "ready"]
@@ -261,8 +240,8 @@ class CartBatchOutcome:
     results: tuple[CartResult, ...]
     cart_stores: tuple[str, ...] = ()
     cancelled: bool = False
-    # Items whose click could not be verified and which the manual mode did
-    # not settle; the result screen offers to finish them in the browser.
+    # Items whose click could not be verified; the result screen offers to
+    # finish them in the browser.
     manual_candidates: tuple[CartItem, ...] = ()
     browser_missing: bool = False
 

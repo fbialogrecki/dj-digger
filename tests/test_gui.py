@@ -8,40 +8,20 @@ import subprocess
 import sys
 import threading
 import time
+from functools import partial
 from pathlib import Path
 
 import pytest
-
-os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
-os.environ.setdefault('QT_QUICK_BACKEND', 'software')
-pytest.importorskip('PySide6')
+import qt
 from PySide6.QtCore import QObject, Qt, QThread
 from PySide6.QtGui import QGuiApplication, QKeySequence
+from qt import FakeLink, next_of, online_rows, row, run_in, wait_event
 
 from dj_digger.config import AppConfig
 from dj_digger.gui.backend import Backend
 from dj_digger.gui.model import TrackModel
 from dj_digger.services.runtime import ApplicationServices
 from dj_digger.state import TrackState
-
-
-@pytest.fixture(scope='module')
-def app():
-    from PySide6.QtGui import QFontDatabase
-    from PySide6.QtQuickControls2 import QQuickStyle
-    if QQuickStyle.name() != 'Basic':  # set once, before any module loads QML into the shared application
-        QQuickStyle.setStyle('Basic')
-    application = QGuiApplication.instance() or QGuiApplication([])
-    if sys.platform == 'win32' and application.platformName() == 'offscreen' and not QFontDatabase.families():
-        # Without a font the offscreen plugin measures every glyph as a full-width square.
-        font = Path(os.environ['WINDIR']) / 'Fonts/segoeui.ttf'
-        assert QFontDatabase.addApplicationFont(str(font)) >= 0
-    return application
-
-
-def row(key, title, bpm=120):
-    return dict(key=key, title=title, artist='', genre='', bpm=bpm, keySignature='', year='',
-                label='', duration=60000, status='new', stores='bandcamp', search=title)
 
 
 def test_table_selection_survives_sort_and_status_updates(app):
@@ -91,44 +71,6 @@ def test_table_visible_width_samples_and_header_names(app):
     assert TrackModel().columnTexts(2) == []
 
 
-def file_drop_events(point, mime):
-    """Enter, move and drop of ``mime`` at the scene ``point``, as a file manager sends them."""
-    from PySide6.QtCore import QPointF
-    from PySide6.QtGui import QDragEnterEvent, QDragMoveEvent, QDropEvent
-    actions = (Qt.CopyAction, mime, Qt.LeftButton, Qt.NoModifier)
-    try:  # PySide6 6.12 deprecates the QPoint form, the only one 6.10 and 6.11 have
-        drag = [QDragEnterEvent(QPointF(point), *actions), QDragMoveEvent(QPointF(point), *actions)]
-    except TypeError:
-        drag = [QDragEnterEvent(point, *actions), QDragMoveEvent(point, *actions)]
-    return [*drag, QDropEvent(QPointF(point), *actions)]
-
-
-def wait_event(events, kind):
-    while True:
-        received, value = events.get(timeout=10)
-        if received == 'error':
-            pytest.fail(value['text'])
-        if received == kind:
-            return value
-
-
-@pytest.fixture
-def backend(tmp_path, monkeypatch):
-    for name in ('XDG_DATA_HOME', 'XDG_CONFIG_HOME', 'XDG_CACHE_HOME', 'XDG_STATE_HOME'):
-        monkeypatch.setenv(name, str(tmp_path / name))
-    events = queue.Queue()
-    def factory():
-        return ApplicationServices(state=TrackState(tmp_path / 'test.sqlite'), config=AppConfig(tmp_path / 'config.json'))
-    backend = Backend(lambda kind, value: events.put((kind, value)), factory)
-    backend.submit('start')
-    wait_event(events, 'ready')
-    yield backend, events
-    if backend.thread.is_alive():
-        backend.close()
-        backend.thread.join(timeout=10)
-    assert not backend.thread.is_alive()
-
-
 def test_backend_empty_folder_and_shutdown(backend, tmp_path):
     worker, events = backend
     folder = tmp_path / 'music'
@@ -162,8 +104,7 @@ def test_a_folder_row_is_renamed_on_disk_and_its_artist_set_in_place(backend, tm
     worker.submit('rename', dict(target, field='artist', value=''))
     assert wait_event(events, 'rows')['rows'][0]['artist'] == 'Artist'
     worker.submit('rename', dict(target, field='title', value='../outside'))
-    while (event := events.get(timeout=10))[0] != 'error':
-        pass
+    event = next_of(events, 'error')
     assert 'file name' in event[1]['text']
     assert sorted(p.name for p in folder.iterdir()) == ['Artist - Song.wav']
 
@@ -188,7 +129,6 @@ def test_added_folder_is_opened_and_saved_without_duplicates(backend, tmp_path):
 
 def test_pinned_folders_lead_sidebar_roots_after_add_folder_and_restart(app, tmp_path, monkeypatch):
     from PySide6.QtCore import QUrl
-    from PySide6.QtTest import QTest
 
     from dj_digger.gui.bridge import Bridge
 
@@ -209,10 +149,7 @@ def test_pinned_folders_lead_sidebar_roots_after_add_folder_and_restart(app, tmp
         return bridge
 
     def wait(bridge, done):
-        deadline = time.monotonic() + 10
-        while not done() and time.monotonic() < deadline:
-            QTest.qWait(10)
-        assert done()
+        assert qt.wait(done, 10000)
 
     def stop(bridge):
         bridge.backend.close()
@@ -247,18 +184,11 @@ def test_pinned_folders_lead_sidebar_roots_after_add_folder_and_restart(app, tmp
 def test_pinned_default_folders_keep_their_kind(app, tmp_path):
     from dj_digger.gui.bridge import Bridge
 
-    class PassiveBackend:
-        def __init__(self, emit):
-            pass
-
-        def submit(self, *args):
-            pass
-
     home = tmp_path / 'home'
     downloads, music, sets = home / 'Downloads', home / 'Music', home / 'Sets'
     for folder in (downloads, music, sets, home / '.hidden'):
         folder.mkdir(parents=True)
-    bridge = Bridge(None, backend_factory=PassiveBackend, home_path=home)
+    bridge = Bridge(None, backend_factory=qt.PassiveBackend, home_path=home)
 
     def roots(pinned, hidden=()):
         bridge.receive('sidebar', {'items': [], 'pinned': pinned, 'hidden': list(hidden)})
@@ -427,18 +357,6 @@ def test_cli_does_not_import_optional_qt():
     assert result.returncode == 0, result.stderr
 
 
-def online_rows(count):
-    from dj_digger.models import LinkRecord, Track
-    from dj_digger.rows import Row
-    result = []
-    for i in range(count):
-        track = Track(f'Track {i}', f'https://soundcloud.com/example/track{i}', id=i+1)
-        records = [LinkRecord(store, track, f'https://{store}.com/track/{i}', '')
-                   for store in ('bandcamp', 'beatport')]
-        result.append(Row(i, track, records))
-    return result
-
-
 def test_open_uses_only_selected_store(backend):
     worker, events = backend
     worker.rows = online_rows(1)
@@ -490,13 +408,13 @@ def test_download_uses_playlist_folder(backend, tmp_path, title, base_name, subf
     base = tmp_path / base_name
     worker.services.config.download_directory = str(base)
     worker.services.config.first_run = False
-    for row in worker.rows:
-        row.track.downloadable = True
-        row.track.has_downloads_left = True
+    for item in worker.rows:
+        item.track.downloadable = True
+        item.track.has_downloads_left = True
         if local:
             source = tmp_path / 'existing.wav'
             source.write_bytes(b'audio')
-            row.track.local_path = str(source)
+            item.track.local_path = str(source)
 
     class Client:
         def download_track(self, track, directory, **kwargs):
@@ -819,9 +737,7 @@ def test_a_cancelled_settings_save_still_lands_and_applies(backend, tmp_path, mo
     assert entered.wait(10)
     future.cancel()
     release.set()
-    deadline = time.monotonic() + 10
-    while worker.services.config.log_level != 'DEBUG' and time.monotonic() < deadline:
-        time.sleep(.01)
+    assert qt.wait(lambda: worker.services.config.log_level == 'DEBUG', 10000)
     assert json.loads((tmp_path / 'config.json').read_text())['log_level'] == 'DEBUG'
     assert handler.level == logging.DEBUG
 
@@ -853,9 +769,9 @@ def test_add_playlist_lists_the_import_at_once_and_fills_it_as_tracks_arrive(bac
             progress('Fetching tracks', 1, 2)
             on_tracks(Crate(source=target, tracks=[Track('One', 'https://soundcloud.com/a/one', id=1)], title='Set'))
             progress('Fetching tracks', 2, 2)
-            return type('Result', (), {'record': None})()
+            return None
 
-    worker.services._collection = Collection()
+    worker.services.collection = Collection()
     worker.submit('dig', {})
     question = wait_event(events, 'question')
     assert question['fields'][0]['label'] == 'Paste a playlist link from SoundCloud, YouTube or YouTube Music'
@@ -881,49 +797,6 @@ def test_add_playlist_lists_the_import_at_once_and_fills_it_as_tracks_arrive(bac
     assert views[-1]['title'] == ''
     progress = [value for kind, value in seen if kind == 'importProgress']
     assert progress[0] == dict(stage='Fetching tracks', done=1, total=2) and progress[-1] == {}
-
-
-def next_of(events, *kinds):
-    while (event := events.get(timeout=10))[0] not in kinds:
-        pass
-    return event
-
-
-class FakeLink:
-    """A listener stand-in: the browsers that said hello, and a connection() that records waits."""
-
-    def __init__(self, *hellos, publish_player=lambda state: None):
-        self.publish_player = publish_player
-        self.waited = []
-        self._connections = [type('Connection', (), dict(compatible=h.get('protocol') == 1, last_active=i, hello=h))()
-                             for i, h in enumerate(hellos)]
-
-    def connections(self):
-        return self._connections
-
-    def connection(self, timeout):
-        self.waited.append(timeout)
-
-    def close(self):
-        pass
-
-
-@pytest.fixture
-def extension(backend, tmp_path, monkeypatch):
-    """The Connect-browser dialog without touching the real HOME: a fake registration."""
-    from dj_digger.webext import register
-    folder = tmp_path / 'browser-extension'
-    monkeypatch.setattr(register, 'register', lambda: register.Registration(extension_dir=folder, notes=['No browser']))
-    removed = []
-    monkeypatch.setattr(register, 'unregister', lambda: removed.append(1) or ['manifest.json'])
-    worker, events = backend
-    worker.services.browser_link = FakeLink()
-    return worker, events, folder, removed
-
-
-def run_in(worker, coroutine):
-    import asyncio
-    return asyncio.run_coroutine_threadsafe(coroutine, worker.loop)
 
 
 @pytest.mark.parametrize('choice', ['check', 'cancel'])
@@ -1187,7 +1060,6 @@ def test_replace_export_needs_no_destination_folder(backend, tmp_path, monkeypat
 
 
 def test_playing_sends_the_kick_levels_ahead(backend):
-    import asyncio
     from types import SimpleNamespace
     worker, events = backend
 
@@ -1209,7 +1081,7 @@ def test_playing_sends_the_kick_levels_ahead(backend):
     worker.services._player = Playing()
     worker.playback_id = 'started'  # as a play request would set it
     try:
-        asyncio.run_coroutine_threadsafe(worker.tick(), worker.loop).result(timeout=5)
+        run_in(worker, worker.tick()).result(timeout=5)
         audio = wait_event(events, 'audio')
         assert audio['heard'] == 9.93 and abs(audio['at'] - time.time()) < 5
         assert audio['playbackId'] == 'started' and audio['seeks'] == 0
@@ -1228,8 +1100,7 @@ def test_empty_replace_selection_reports_instead_of_crashing(backend, tmp_path):
     worker.submit('export', {'keys': [], 'generation': generation})
     question = wait_event(events, 'question')
     worker.answer(question['id'], dict({f['name']: f['value'] for f in question['fields']}, folder='', mode='replace'))
-    while (event := events.get(timeout=10))[0] != 'error':
-        pass
+    event = next_of(events, 'error')
     assert 'No audio files selected' in event[1]['text']
 
 
@@ -1256,8 +1127,7 @@ def test_title_only_scan_match_is_a_local_preview_only(backend, tmp_path, monkey
         raise ValueError('stop before audio')
     monkeypatch.setattr('dj_digger.local_audio.prepare_local', prepare_local)
     worker.submit('play', {'keys': ['7'], 'generation': worker.generation})
-    while events.get(timeout=10)[0] != 'error':
-        pass
+    next_of(events, 'error')
     assert prepared == [str(loose)]
     worker.submit('mark', {'keys': ['7'], 'status': 'skip', 'generation': worker.generation})
     assert wait_event(events, 'rowPatch')['patches']['7'] == {'status': 'skip', 'path': ''}
@@ -1270,8 +1140,7 @@ def test_a_track_without_an_id_says_there_is_nothing_to_stream(backend):
     worker, events = backend
     worker.rows = [Row(0, Track('Nameless', 'https://soundcloud.com/a/nameless'), [])]
     worker.submit('play', {'keys': ['https://soundcloud.com/a/nameless'], 'generation': worker.generation})
-    while (event := events.get(timeout=10))[0] != 'error':
-        pass
+    event = next_of(events, 'error')
     assert event[1]['text'] == 'No track id, so there is nothing to stream'
 
 
@@ -1288,8 +1157,7 @@ def test_delete_refuses_a_selected_link_before_asking(backend, tmp_path):
     worker.submit('folder', {'path': str(folder)})
     view = wait_event(events, 'view')
     worker.submit('delete_files', {'keys': [view['rows'][0]['key']], 'generation': view['generation']})
-    while (event := events.get(timeout=10))[0] not in ('error', 'question'):
-        pass
+    event = next_of(events, 'error', 'question')
     assert event[0] == 'error' and 'symbolic link' in event[1]['text']
     assert target.exists()
 
@@ -1333,14 +1201,8 @@ def test_finished_operation_label_is_cleared_but_results_stay(app, tmp_path, mon
 
     from dj_digger.gui.bridge import Bridge
 
-    class PassiveBackend:
-        def __init__(self, emit):
-            pass
-        def submit(self, *args):
-            pass
-
     monkeypatch.setenv('XDG_CONFIG_HOME', str(tmp_path / 'config'))
-    bridge = Bridge(QQmlApplicationEngine(), backend_factory=PassiveBackend, home_path=tmp_path)
+    bridge = Bridge(QQmlApplicationEngine(), backend_factory=qt.PassiveBackend, home_path=tmp_path)
     bridge.receive('busy', {'value': True, 'text': 'Collecting tracks'})
     assert bridge.message == 'Collecting tracks'
     bridge.receive('busy', {'value': False, 'text': ''})
@@ -1460,13 +1322,7 @@ def test_only_real_status_changes_flash_and_bulk_changes_do_not(app):
 def test_presentation_settings_keep_only_known_keys(app, tmp_path):
     from dj_digger.gui.bridge import Bridge
 
-    class PassiveBackend:
-        def __init__(self, emit):
-            pass
-        def submit(self, *args):
-            pass
-
-    bridge = Bridge(None, backend_factory=PassiveBackend, home_path=tmp_path)
+    bridge = Bridge(None, backend_factory=qt.PassiveBackend, home_path=tmp_path)
     settings = {
         'keyNotation': 'classic', 'animations': False, 'theme': 'dark', 'colors': 'green-yellow',
         'previewStart': '30', 'vinyl': False, 'sortColumn': 4, 'sortReverse': True, 'compactRows': True,
@@ -1532,7 +1388,6 @@ def test_closing_settings_is_not_a_cancelled_job_but_cancelling_a_job_is(backend
 
 def test_local_waveform_arrives_after_pause_without_blocking_play(backend, tmp_path, monkeypatch):
     import array
-    import asyncio
     import math
     import shutil
     import wave
@@ -1565,12 +1420,12 @@ def test_local_waveform_arrives_after_pause_without_blocking_play(backend, tmp_p
         return original(source, cancel)
 
     monkeypatch.setattr(local_audio, 'waveform', delayed)
-    play = asyncio.run_coroutine_threadsafe(worker.action_play({'generation': 0, 'keys': [track.key]}), worker.loop)
+    play = run_in(worker, worker.action_play({'generation': 0, 'keys': [track.key]}))
     try:
         assert entered.wait(5)
         # Decoding the envelope must not hold up play/automatic-next orchestration.
         play.result(timeout=2)
-        pause = asyncio.run_coroutine_threadsafe(worker.action_transport({'operation': 'toggle'}), worker.loop)
+        pause = run_in(worker, worker.action_transport({'operation': 'toggle'}))
         pause.result(timeout=2)
     finally:
         release.set()
@@ -1584,7 +1439,6 @@ def test_local_waveform_arrives_after_pause_without_blocking_play(backend, tmp_p
 
 
 def test_play_loading_is_announced_before_preparation_and_cleared_by_the_current_request(backend, monkeypatch):
-    import asyncio
 
     from dj_digger.models import Track
     from dj_digger.rows import Row
@@ -1601,11 +1455,11 @@ def test_play_loading_is_announced_before_preparation_and_cleared_by_the_current
         raise ValueError(track.title)
 
     monkeypatch.setattr(worker, 'prepare_track', prepare)
-    first_play = asyncio.run_coroutine_threadsafe(worker.action_play({'generation': 0, 'keys': [first.key]}), worker.loop)
+    first_play = run_in(worker, worker.action_play({'generation': 0, 'keys': [first.key]}))
     try:
         assert wait_event(events, 'playLoading') == {'key': first.key}
         assert wait_event(events, 'media') == dict(epoch=1, track=0, playing=False, next=False, previous=False)
-        second_play = asyncio.run_coroutine_threadsafe(worker.action_play({'generation': 0, 'keys': [second.key]}), worker.loop)
+        second_play = run_in(worker, worker.action_play({'generation': 0, 'keys': [second.key]}))
         assert wait_event(events, 'playLoading') == {'key': second.key}
         with pytest.raises(ValueError, match='Second'):
             second_play.result(timeout=2)
@@ -1618,7 +1472,6 @@ def test_play_loading_is_announced_before_preparation_and_cleared_by_the_current
 
 
 def test_seeks_collapse_to_the_newest_and_nudges_add_up(backend, monkeypatch):
-    import asyncio
 
     from dj_digger.models import Track
     from dj_digger.player import Loaded
@@ -1626,7 +1479,7 @@ def test_seeks_collapse_to_the_newest_and_nudges_add_up(backend, monkeypatch):
 
     worker, events = backend
     player = worker.services.player
-    player._loaded = Loaded(Track('Seekable', '', local_path='synthetic.wav'), Stream('synthetic.wav', duration=100))
+    player.loaded = Loaded(Track('Seekable', '', local_path='synthetic.wav'), Stream('synthetic.wav', duration=100))
     applied = []
 
     def slow_seek(seconds):
@@ -1640,25 +1493,18 @@ def test_seeks_collapse_to_the_newest_and_nudges_add_up(backend, monkeypatch):
             worker.submit('transport', {'operation': 'seek', 'value': value})
         worker.submit('transport', {'operation': 'nudge', 'value': 10})
         worker.submit('transport', {'operation': 'nudge', 'value': -3})
-        deadline = time.monotonic() + 5
-        while time.monotonic() < deadline and not (applied and applied[-1] == 27):
-            time.sleep(.02)
-        assert applied[-1] == 27 and len(applied) < 10
+        assert qt.wait(lambda: applied[-1:] == [27]) and len(applied) < 10
         assert applied[0] == 1  # the first seek was already running when the rest arrived
         # Every applied seek publishes a snapshot immediately rather than waiting for the ticker.
         assert wait_event(events, 'audio')['position'] in applied
-        assert asyncio.run_coroutine_threadsafe(worker.action_transport({'operation': 'nudge', 'value': 5}), worker.loop).result(2) is None
+        assert run_in(worker, worker.action_transport({'operation': 'nudge', 'value': 5})).result(2) is None
         # The seek to 27 may still be finishing, in which case the nudge queues behind it.
-        deadline = time.monotonic() + 5
-        while time.monotonic() < deadline and applied[-1] != 32:
-            time.sleep(.02)
-        assert applied[-1] == 32
+        assert qt.wait(lambda: applied[-1] == 32)
     finally:
-        player._loaded = None
+        player.loaded = None
 
 
 def test_stopped_local_waveform_is_cancelled_and_cannot_restore_audio(backend, tmp_path, monkeypatch):
-    import asyncio
     from types import SimpleNamespace
 
     from dj_digger import local_audio
@@ -1671,7 +1517,7 @@ def test_stopped_local_waveform_is_cancelled_and_cannot_restore_audio(backend, t
     path = tmp_path / 'synthetic.wav'
     path.write_bytes(b'audio')
     loaded = Loaded(Track('Old local', '', local_path=str(path)), Stream(str(path), duration=10))
-    worker.services.player._loaded = loaded
+    worker.services.player.loaded = loaded
     entered, release = threading.Event(), threading.Event()
     cancel = worker.waveform_cancel
     def delayed(path, stop, *, metadata=None):
@@ -1680,36 +1526,26 @@ def test_stopped_local_waveform_is_cancelled_and_cannot_restore_audio(backend, t
         assert release.wait(5)
         return [123]  # Even a late worker ignoring cancellation must be discarded.
     monkeypatch.setattr(local_audio, 'waveform', delayed)
-    future = asyncio.run_coroutine_threadsafe(worker.load_waveform(loaded, None, cancel), worker.loop)
+    future = run_in(worker, worker.load_waveform(loaded, None, cancel))
     try:
         assert entered.wait(5)
-        asyncio.run_coroutine_threadsafe(worker.action_transport({'operation': 'stop'}), worker.loop).result(timeout=2)
+        run_in(worker, worker.action_transport({'operation': 'stop'})).result(timeout=2)
         assert cancel.is_set()
         assert wait_event(events, 'audio') == {}
-        worker.services.player._loaded = SimpleNamespace(track=loaded.track)
+        worker.services.player.loaded = SimpleNamespace(track=loaded.track)
     finally:
         release.set()
     future.result(timeout=5)
     assert events.empty()
-    worker.services.player._loaded = None
+    worker.services.player.loaded = None
 
 
 def test_qml_folder_roots_leaves_and_one_sided_waveform(app, tmp_path, monkeypatch):
-    import time
 
-    import shiboken6
     from PySide6.QtCore import QPointF, QUrl
-    from PySide6.QtQml import QQmlApplicationEngine
     from PySide6.QtQuick import QQuickItem
     from PySide6.QtTest import QSignalSpy, QTest
 
-    from dj_digger.gui.bridge import Bridge
-
-    class PassiveBackend:
-        def __init__(self, emit):
-            self.calls = []
-        def submit(self, *args):
-            self.calls.append(args)
 
     monkeypatch.setenv('XDG_CONFIG_HOME', str(tmp_path / 'config'))
     monkeypatch.setenv('XDG_CACHE_HOME', str(tmp_path / 'cache'))
@@ -1729,29 +1565,16 @@ def test_qml_folder_roots_leaves_and_one_sided_waveform(app, tmp_path, monkeypat
     (home / 'Music' / 'loose.mp3').write_bytes(b'')
     (home / 'Sets').mkdir()
     (home / 'hidden-from-folder-tree.wav').write_bytes(b'')
-    engine = QQmlApplicationEngine()
-    bridge = Bridge(engine, backend_factory=PassiveBackend, home_path=home)
-    loaded = set()
-    bridge._directories.directoryLoaded.connect(lambda path: loaded.add(Path(path)))
-    engine.rootContext().setContextProperty('desktop', bridge)
-    engine.rootContext().setContextProperty('systemLanguage', 'en')
-    engine.load(QUrl.fromLocalFile(str(Path('dj_digger/gui/qml/Main.qml').resolve())))
-    errors = []
-    engine.warnings.connect(lambda warnings: errors.extend(str(w) for w in warnings))
-    try:
-        assert engine.rootObjects()
-        window = engine.rootObjects()[0]
-        # Geometry and colours are asserted as they settle, without transitions in between.
-        window.setProperty('animations', False)
+    with qt.main_window(home) as (window, bridge, errors):
+        loaded = set()
+        bridge._directories.directoryLoaded.connect(lambda path: loaded.add(Path(path)))
         bridge.receive('ready', {})
         # Before anything plays the record already stands on the pair's colours, with a white
         # label and no code, and the waveform drifts as slow noise with no cursor.
         def named(name):
             return window.findChild(QQuickItem, name)
         window.setWidth(1200)  # The artwork is full size from a 640 px player panel.
-        painted = QSignalSpy(window.frameSwapped)
-        window.update()
-        assert painted.wait(3000)
+        qt.settle(window)
         assert named('cover').isVisible() and named('cover').property('idle') is True
         backdrop = named('loadingBackdrop')
         assert backdrop.property('opacity') == 0 and named('whiteLabel').property('opacity') == 1
@@ -1806,60 +1629,42 @@ def test_qml_folder_roots_leaves_and_one_sided_waveform(app, tmp_path, monkeypat
         assert bridge.artwork == ''
         bridge.receive('artwork', dict(key='w', image=label_image(bytes(encoded))))
         label = window.findChild(QQuickItem, 'labelArtwork')
-        deadline = time.monotonic() + 5
-        while label.property('opacity') < 1 and time.monotonic() < deadline:
-            QTest.qWait(10)
-        assert label.property('source').toString().startswith('data:image/png') and label.property('opacity') == 1
+        assert qt.wait(lambda: label.property('opacity') == 1)
+        assert label.property('source').toString().startswith('data:image/png')
         assert len(bridge.waveform) == 1024
         tree = window.findChild(QQuickItem, 'directoryTree-music')
         canvas = window.findChild(QQuickItem, 'waveform')
-        def find_item(item, name):
-            if item.objectName() == name:
-                return item
-            return next((found for child in item.childItems() if (found := find_item(child, name))), None)
         scene = window.contentItem()
-        tree = find_item(scene, 'directoryTree-music')
+        tree = qt.find(scene, 'directoryTree-music')
         def folder_row(name):
             # Tree rows are named after their full path, so two folders called alike stay apart.
             return 'directory-' + (home / 'Music' / ('House/Deep' if name == 'Deep' else name)).as_posix()
         assert bridge.directoryRoots == [dict(path=str(home / 'Downloads'), kind='downloads'),
                                          dict(path=str(home / 'Music'), kind='music')]
-        assert find_item(scene, 'directory-' + (home / 'Sets').as_posix()) is None
-        assert find_item(scene, 'addFolder').property('text') == 'Add folder…'
-        assert find_item(scene, 'addPlaylist').property('text') == 'Import playlist from link…'
-        painted = QSignalSpy(window.frameSwapped)
-        window.update()
-        assert painted.wait(3000)
-        music = find_item(scene, 'root-music')
+        assert qt.find(scene, 'directory-' + (home / 'Sets').as_posix()) is None
+        assert qt.find(scene, 'addFolder').property('text') == 'Add folder…'
+        assert qt.find(scene, 'addPlaylist').property('text') == 'Import playlist from link…'
+        qt.settle(window)
+        music = qt.find(scene, 'root-music')
         point = music.mapToScene(QPointF(100, 16)).toPoint()
         QTest.mouseClick(window, Qt.LeftButton, pos=point)
         assert any(call[0] == 'folder' and Path(call[1]['path']) == home / 'Music' and call[1]['offset'] == 0
                    for call in bridge.backend.calls)
         only_audio = home / 'Music' / 'Only audio'
-        expand = find_item(scene, 'expand-music')
-        deadline = time.monotonic() + 5
-        while not expand.isEnabled() and time.monotonic() < deadline:
-            QTest.qWait(10)
-        assert expand.isEnabled()
-        assert not find_item(scene, 'expand-downloads').isEnabled()
-        point = expand.mapToScene(QPointF(expand.width()/2, expand.height()/2)).toPoint()
-        QTest.mouseClick(window, Qt.LeftButton, pos=point)
-        deadline = time.monotonic() + 5
-        while (find_item(tree, folder_row('House')) is None
-               or not find_item(tree, folder_row('House')).property('hasChildren')) and time.monotonic() < deadline:
-            QTest.qWait(10)
+        expand = qt.find(scene, 'expand-music')
+        assert qt.wait(expand.isEnabled)
+        assert not qt.find(scene, 'expand-downloads').isEnabled()
+        qt.click(window, expand)
+        assert qt.wait(lambda: (item := qt.find(tree, folder_row('House'))) and item.property('hasChildren'))
         # Only folders with music in them or below them are listed.
         assert tree.property('rows') == 2
         for name in ('.hidden', 'Only hidden', 'No music', 'Only partial'):
-            assert find_item(tree, folder_row(name)) is None
-        leaf = find_item(tree, folder_row('Only audio'))
+            assert qt.find(tree, folder_row(name)) is None
+        leaf = qt.find(tree, folder_row('Only audio'))
         assert leaf is not None and not leaf.property('hasChildren')
         assert not leaf.property('indicator').isVisible()
         # Wait for the native model to enumerate the leaf and start watching it.
-        deadline = time.monotonic() + 10
-        while only_audio not in loaded and time.monotonic() < deadline:
-            QTest.qWait(10)
-        assert only_audio in loaded
+        assert qt.wait(lambda: only_audio in loaded, 10000)
 
         # Move a populated directory in and back out. Each move is one change to the
         # watched parent, and the test waits for automatic detection before the next move.
@@ -1867,48 +1672,26 @@ def test_qml_folder_roots_leaves_and_one_sided_waveform(app, tmp_path, monkeypat
         staged.mkdir()
         (staged / 'new.flac').write_bytes(b'')
         child = staged.rename(only_audio / staged.name)
-        # QTest.qWait holds the GIL. Let Qt deliver events and the Python scanner run.
-        deadline = time.monotonic() + 10
-        while not bridge.directoryHasChildren(str(only_audio)) and time.monotonic() < deadline:
-            app.processEvents()
-            time.sleep(.01)
-        assert bridge.directoryHasChildren(str(only_audio))
+        assert qt.wait(lambda: bridge.directoryHasChildren(str(only_audio)), 10000)
         child.rename(staged)
-        deadline = time.monotonic() + 10
-        while bridge.directoryHasChildren(str(only_audio)) and time.monotonic() < deadline:
-            app.processEvents()
-            time.sleep(.01)
-        assert not bridge.directoryHasChildren(str(only_audio))
+        assert qt.wait(lambda: not bridge.directoryHasChildren(str(only_audio)), 10000)
 
         # The native model must see an empty child while the music filter excludes it.
         from dj_digger.gui.directories import NONE
 
         empty = only_audio / 'Empty'
         empty.mkdir()
-        deadline = time.monotonic() + 10
-        while bridge._folders.music(str(empty)) != NONE and time.monotonic() < deadline:
-            app.processEvents()
-            time.sleep(.01)
-        assert bridge._folders.music(str(empty)) == NONE
+        assert qt.wait(lambda: bridge._folders.music(str(empty)) == NONE, 10000)
         assert not bridge.directoryHasChildren(str(only_audio))
-        painted = QSignalSpy(window.frameSwapped)
-        window.update()
-        assert painted.wait(3000)  # Use the settled delegate geometry for the next click.
-        house = find_item(tree, folder_row('House'))
-        indicator = house.property('indicator')
-        point = indicator.mapToScene(QPointF(indicator.width()/2, indicator.height()/2)).toPoint()
-        QTest.mouseClick(window, Qt.LeftButton, pos=point)
-        deadline = time.monotonic() + 5
-        while find_item(tree, folder_row('Deep')) is None and time.monotonic() < deadline:
-            QTest.qWait(10)
-        assert find_item(tree, folder_row('Deep')) is not None
+        qt.settle(window)  # Use the settled delegate geometry for the next click.
+        house = qt.find(tree, folder_row('House'))
+        qt.click(window, house.property('indicator'))
+        assert qt.wait(lambda: qt.find(tree, folder_row('Deep')) is not None)
         bridge.addFolder(QUrl.fromLocalFile(str(home / 'Sets')).toString())
         action, values = bridge.backend.calls[-1]
         assert action == 'add_folder'
         assert Path(values['path']) == home / 'Sets'
-        painted = QSignalSpy(window.frameSwapped)
-        window.update()
-        assert painted.wait(3000)
+        qt.settle(window)
         frame = window.grabWindow()
         assert not frame.isNull()
         origin = canvas.mapToScene(QPointF(0, 0))
@@ -1944,15 +1727,12 @@ def test_qml_folder_roots_leaves_and_one_sided_waveform(app, tmp_path, monkeypat
         assert abs(canvas.property('fraction') - .8) < .01
         assert len(bridge.waveform) == 1024
         # The light follows the kick levels the player computed ahead of the speaker.
-        from PySide6.QtQml import QQmlEngine, QQmlExpression
-        def qml(expression):
-            result, _ = QQmlExpression(QQmlEngine.contextForObject(window), window, expression).evaluate()
-            return result
-        played, kick = find_item(canvas, 'playedBars'), find_item(canvas, 'kickBars')
+        qml = partial(qt.qml, window)
+        played, kick = qt.find(canvas, 'playedBars'), qt.find(canvas, 'kickBars')
         # Only the played side pulses; the unplayed side has no peak layer.
-        assert find_item(canvas, 'unplayedKickBars') is None
-        assert find_item(canvas, 'unplayedBars').property('opacity') == 1
-        cover = find_item(scene, 'cover')
+        assert qt.find(canvas, 'unplayedKickBars') is None
+        assert qt.find(canvas, 'unplayedBars').property('opacity') == 1
+        cover = qt.find(scene, 'cover')
         window.setProperty('animations', True)
         # The snapshot says what reached the speaker and when; the clock runs from there.
         qml('audioClock = -1; syncClock(1.0, 5000, 1.5, 5010)')
@@ -1973,7 +1753,7 @@ def test_qml_folder_roots_leaves_and_one_sided_waveform(app, tmp_path, monkeypat
         assert window.property('flash') == pytest.approx(1) and window.property('glow') == pytest.approx(1)
         assert played.property('opacity') == 1 and kick.property('opacity') == pytest.approx(1)
         assert cover.property('opacity') == 1
-        assert find_item(cover, 'coverGlow').property('opacity') == pytest.approx(1)
+        assert qt.find(cover, 'coverGlow').property('opacity') == pytest.approx(1)
         # The neon covers the whole played side: full-width bars under the played bars' clip, which
         # ends at the cursor; no shader glow under the software renderer.
         cursor_x = canvas.property('fraction') * canvas.width()
@@ -1982,7 +1762,7 @@ def test_qml_folder_roots_leaves_and_one_sided_waveform(app, tmp_path, monkeypat
         window.setProperty('playhead', 3.5)
         assert played.parentItem().width() == pytest.approx(canvas.width() * 3.5 / 4)
         window.setProperty('playhead', 1.01)
-        assert find_item(canvas, 'kickGlow').property('active') is False
+        assert qt.find(canvas, 'kickGlow').property('active') is False
         # Then it dies away like a lamp, by e every 75 ms, slower than the levels drop,
         # and is under the gate within 150 ms.
         qml('pulseTick(5125)')
@@ -2013,16 +1793,21 @@ def test_qml_folder_roots_leaves_and_one_sided_waveform(app, tmp_path, monkeypat
         qml('pulseTick(1250)')
         assert window.property('playhead') == pytest.approx(2.25)
         assert canvas.property('fraction') == pytest.approx(2.25 / 4)
-        cursor = find_item(canvas, 'cursor')
+        cursor = qt.find(canvas, 'cursor')
         assert cursor.property('x') == pytest.approx(canvas.width() * 2.25 / 4)
         # Pausing hands the playhead back to the snapshot position.
         bridge.receive('audio', dict(key='w', title='Local fixture.wav', playing=False, position=3.2, duration=4, **playback))
         assert window.property('playhead') == -1 and canvas.property('fraction') == pytest.approx(.8)
         # The peak colours stay under the WCAG 2.3.1 general and red flash thresholds
         # at the layers' full crossfade, in both themes and for every artwork tone.
+        def linear(color):
+            return [c / 12.92 if c <= .04045 else ((c + .055) / 1.055) ** 2.4 for c in (color.redF(), color.greenF(), color.blueF())]
+        def luminance(color):
+            r, g, b = linear(color)
+            return .2126 * r + .7152 * g + .0722 * b
         def flash_luminance(color):
-            r, g, b = [c / 12.92 if c <= .04045 else ((c + .055) / 1.055) ** 2.4 for c in (color.redF(), color.greenF(), color.blueF())]
-            return .2126 * r + .7152 * g + .0722 * b, r / (r + g + b) >= .8, (r - g - b) * 320
+            r, g, b = linear(color)
+            return luminance(color), r / (r + g + b) >= .8, (r - g - b) * 320
         pairs = qml('Object.keys(colorPairs).join(",")').split(',')
         assert pairs[0] == 'magenta-blue' and len(pairs) >= 4
         for pair in pairs:
@@ -2045,7 +1830,7 @@ def test_qml_folder_roots_leaves_and_one_sided_waveform(app, tmp_path, monkeypat
             window.setProperty('colorPair', pair)
             window.setProperty('themeChoice', theme)
             # The backdrop is always the pair's two resting colours; only their layout is per track.
-            backdrop = find_item(cover, 'coverBackdrop')
+            backdrop = qt.find(cover, 'coverBackdrop')
             assert (backdrop.property('first'), backdrop.property('second')) == (window.property('waveRestFoot'), window.property('waveRestTop'))
             for side in ('Foot', 'Top'):
                 rest, neon = window.property(f'waveRest{side}'), window.property(f'waveNeon{side}')
@@ -2066,10 +1851,6 @@ def test_qml_folder_roots_leaves_and_one_sided_waveform(app, tmp_path, monkeypat
         # Switch in place as in the user's screenshots; rendered delegates must
         # not retain light host-palette roles when the app selects a dark theme.
         def contrast(a, b):
-            def luminance(color):
-                rgb = [color.redF(), color.greenF(), color.blueF()]
-                linear = [c / 12.92 if c <= .04045 else ((c + .055) / 1.055) ** 2.4 for c in rgb]
-                return sum(c * weight for c, weight in zip(linear, (.2126, .7152, .0722)))
             light, dark = sorted((luminance(a), luminance(b)), reverse=True)
             return (light + .05) / (dark + .05)
 
@@ -2077,18 +1858,14 @@ def test_qml_folder_roots_leaves_and_one_sided_waveform(app, tmp_path, monkeypat
         store = window.findChild(QQuickItem, 'statusFilter')
         for theme in ('dark', 'light', 'dark'):
             window.setProperty('themeChoice', theme)
-            painted = QSignalSpy(window.frameSwapped)
-            window.update()
-            assert painted.wait(3000)
+            qt.settle(window)
             search_background = search.property('background').property('color')
             assert contrast(search.property('placeholderTextColor'), search_background) >= 4.5
             assert contrast(search.property('color'), search_background) >= 4.5
             assert contrast(store.property('indicator').property('color'), store.property('background').property('color')) >= 3
-            deadline = time.monotonic() + 3
-            while any(find_item(tree, folder_row(name)) is None for name in ('House', 'Deep')) and time.monotonic() < deadline:
-                QTest.qWait(10)
+            qt.wait(lambda: all(qt.find(tree, folder_row(name)) for name in ('House', 'Deep')), 3000)
             for name in ('House', 'Deep'):
-                item = find_item(tree, folder_row(name))
+                item = qt.find(tree, folder_row(name))
                 assert item is not None, (theme, name, tree.property('rows'), tree.property('height'))
                 background = item.property('background').property('color')
                 icon, label = item.property('contentItem').childItems()[:2]
@@ -2105,18 +1882,15 @@ def test_qml_folder_roots_leaves_and_one_sided_waveform(app, tmp_path, monkeypat
             search.setProperty('enabled', True)
         # The chevron folds a folder; its name always opens it, and one whose music is all
         # in subfolders also unfolds them, never folds them away.
-        house = find_item(tree, folder_row('House'))
+        house = qt.find(tree, folder_row('House'))
         assert bridge.folderNeedsExpand(str(home / 'Music' / 'House'))
         assert not bridge.folderNeedsExpand(str(home / 'Music' / 'Only audio'))
         calls, rows = len(bridge.backend.calls), tree.property('rows')
         point = house.mapToScene(QPointF(house.width() - 20, house.height() / 2)).toPoint()
         indicator = house.property('indicator')
         chevron = indicator.mapToScene(QPointF(indicator.width()/2, indicator.height()/2)).toPoint()
-        def rows_become(count):
-            deadline = time.monotonic() + 5
-            while tree.property('rows') != count and time.monotonic() < deadline:
-                QTest.qWait(10)  # TreeView applies a collapse on its next polish.
-            return tree.property('rows') == count
+        def rows_become(count):  # TreeView applies a collapse on its next polish.
+            return qt.wait(lambda: tree.property('rows') == count)
         QTest.mouseClick(window, Qt.LeftButton, pos=point)
         assert rows_become(rows) and bridge.backend.calls[-1][0] == 'folder'
         assert Path(bridge.backend.calls[-1][1]['path']) == home / 'Music' / 'House'
@@ -2125,7 +1899,7 @@ def test_qml_folder_roots_leaves_and_one_sided_waveform(app, tmp_path, monkeypat
         QTest.mouseClick(window, Qt.LeftButton, pos=point)
         assert rows_become(rows) and len(bridge.backend.calls) == calls + 2
         # Folder rows highlight the loaded folder only; loading a playlist clears them.
-        own = find_item(tree, folder_row('Only audio'))
+        own = qt.find(tree, folder_row('Only audio'))
         point = own.mapToScene(QPointF(own.width() - 20, own.height() / 2)).toPoint()
         QTest.mouseClick(window, Qt.LeftButton, pos=point)
         folder_call = bridge.backend.calls[-1]
@@ -2143,11 +1917,8 @@ def test_qml_folder_roots_leaves_and_one_sided_waveform(app, tmp_path, monkeypat
         qml('folderMenu.itemAt(9).triggered(); folderMenu.close()')
         assert bridge.backend.calls[-1][0] == 'hide_folder' and Path(bridge.backend.calls[-1][1]['path']) == home / 'Music' / 'House'
         bridge.receive('sidebar', {'items': [], 'pinned': [], 'hidden': [str(home / 'Music' / 'House')]})
-        deadline = time.monotonic() + 5
-        while tree.property('rows') != 1 and time.monotonic() < deadline:
-            QTest.qWait(10)
         # Only "Only audio" is left: House and the Deep folder inside it are gone.
-        assert tree.property('rows') == 1 and find_item(tree, folder_row('Only audio')).isVisible()
+        assert rows_become(1) and qt.find(tree, folder_row('Only audio')).isVisible()
         bridge.receive('sidebar', {'items': [], 'pinned': [], 'hidden': []})
         assert bridge.samePath(str(home / 'Music' / './House'), str(home / 'Music' / 'House'))
         assert not bridge.samePath('', str(home / 'Music'))
@@ -2156,52 +1927,23 @@ def test_qml_folder_roots_leaves_and_one_sided_waveform(app, tmp_path, monkeypat
                                                          str(home / 'Music' / '.hidden')]})
         assert bridge.directoryRoots == [dict(path=str(home / 'Sets'), kind='custom'), dict(path=str(home / 'Music'), kind='music'),
                                          dict(path=str(home / 'Downloads'), kind='downloads')]
-    finally:
-        shiboken6.delete(engine)
 
 
 def test_qml_compact_controls_play_target_and_error_banner(app, tmp_path, monkeypatch):
-    import shiboken6
-    from PySide6.QtCore import QPointF, QUrl
-    from PySide6.QtQml import QQmlApplicationEngine
+    from PySide6.QtCore import QPointF
     from PySide6.QtQuick import QQuickItem
     from PySide6.QtTest import QSignalSpy, QTest
 
-    from dj_digger.gui.bridge import Bridge
-
-    class PassiveBackend:
-        def __init__(self, emit):
-            self.calls = []
-        def submit(self, *args):
-            self.calls.append(args)
 
     monkeypatch.setenv('XDG_CONFIG_HOME', str(tmp_path / 'config'))
-    engine = QQmlApplicationEngine()
-    warnings = []
-    engine.warnings.connect(lambda items: warnings.extend(str(w) for w in items))
-    bridge = Bridge(engine, backend_factory=PassiveBackend, home_path=tmp_path)
-    engine.rootContext().setContextProperty('desktop', bridge)
-    engine.rootContext().setContextProperty('systemLanguage', 'pl')
-    engine.load(QUrl.fromLocalFile(str(Path('dj_digger/gui/qml/Main.qml').resolve())))
-    try:
-        window = engine.rootObjects()[0]
-        # Geometry and colours are asserted as they settle, without transitions in between.
+    with qt.main_window(tmp_path, language='pl') as (window, bridge, warnings):
         # This section checks the expanded toolbar; offscreen Windows can start at 800 px.
         # The explicit compact-width assertions below resize it again.
         window.setWidth(1400)
-        window.setProperty('animations', False)
-        def settle():
-            painted = QSignalSpy(window.frameSwapped)
-            window.update()
-            assert painted.wait(3000)
+        settle = partial(qt.settle, window)
         def click(item):
             settle()
-            point = item.mapToScene(QPointF(item.width()/2, item.height()/2)).toPoint()
-            QTest.mouseClick(window, Qt.LeftButton, pos=point)
-        def find(item, name):
-            if item.objectName() == name:
-                return item
-            return next((found for child in item.childItems() if (found := find(child, name))), None)
+            qt.click(window, item)
         bridge.receive('ready', {})
         bridge.receive('sidebar', {'items': [{'source': 'fixture', 'title': 'Test playlist'}]})
         bridge.receive('view', dict(title='Local', source='fixture', local=True, generation=1,
@@ -2255,8 +1997,7 @@ def test_qml_compact_controls_play_target_and_error_banner(app, tmp_path, monkey
         settle()
         assert skip.isEnabled()
         # The row menu's entries per view are covered in test_gui_context_menu.py.
-        def qml(expression):
-            return QQmlExpression(QQmlEngine.contextForObject(window), window, expression).evaluate()[0]
+        qml = partial(qt.qml, window)
         bridge.receive('view', dict(title='Playlist', source='sc:1', local=False, generation=2, rows=[row('a', 'Alpha'), row('b', 'Beta')]))
         bridge.table.select(1)
         settle()
@@ -2294,17 +2035,17 @@ def test_qml_compact_controls_play_target_and_error_banner(app, tmp_path, monkey
         QTest.mouseClick(window, Qt.LeftButton, pos=name)
         QTest.qWait(pause)
         QTest.mouseClick(window, Qt.LeftButton, pos=name)
-        assert find(window.contentItem(), 'cellEditor') is None
+        assert qt.find(window.contentItem(), 'cellEditor') is None
         QTest.qWait(pause)
         settle()
-        assert find(window.contentItem(), 'cellEditor') is not None
+        assert qt.find(window.contentItem(), 'cellEditor') is not None
         bridge.backend.calls.clear()
         for char in 'Artist - Song':
             QTest.keyClick(window, char)
         QTest.keyClick(window, Qt.Key_Return)
         settle()
         assert bridge.backend.calls == [('rename', dict(keys=['a'], field='title', value='Artist - Song', generation=3))]
-        assert find(window.contentItem(), 'cellEditor') is None
+        assert qt.find(window.contentItem(), 'cellEditor') is None
         artist = table.mapToScene(QPointF(qml('table.columnWidth(0)') + 30, 17)).toPoint()
         QTest.mouseClick(window, Qt.LeftButton, pos=artist)
         QTest.qWait(pause)
@@ -2316,12 +2057,12 @@ def test_qml_compact_controls_play_target_and_error_banner(app, tmp_path, monkey
         # Esc only cancels the edit; it does not go on to clear the selection.
         assert bridge.table.keys() == ['a']
         assert bridge.backend.calls == [('rename', dict(keys=['a'], field='title', value='Artist - Song', generation=3))]
-        assert find(window.contentItem(), 'cellEditor') is None
+        assert qt.find(window.contentItem(), 'cellEditor') is None
         # A double click on the name plays, it never edits.
         QTest.mouseDClick(window, Qt.LeftButton, pos=name)
         QTest.qWait(pause)
         settle()
-        assert find(window.contentItem(), 'cellEditor') is None and bridge.backend.calls[-1][0] == 'play'
+        assert qt.find(window.contentItem(), 'cellEditor') is None and bridge.backend.calls[-1][0] == 'play'
         # Columns: a dragged or fitted width wins over the saved one, the divider fits on
         # double-click without sorting, and the header menu toggles visibility.
         settle()
@@ -2404,7 +2145,7 @@ def test_qml_compact_controls_play_target_and_error_banner(app, tmp_path, monkey
             name='decks', label='Decks', kind='checks', value=['1'],
             options=[['0', 'CDJ-350, CDJ-850 / 850-K'], ['1', 'CDJ-900, CDJ-2000'], ['2', 'XDJ-AERO']])]))
         settle()
-        boxes = [find(window.contentItem(), f'check-decks-{i}') for i in range(3)]
+        boxes = [qt.find(window.contentItem(), f'check-decks-{i}') for i in range(3)]
         assert [box.property('checked') for box in boxes] == [False, True, False]
         assert boxes[0].y() == boxes[1].y() < boxes[2].y() and boxes[0].x() < boxes[1].x()
         QTest.mouseClick(window, Qt.LeftButton, pos=boxes[2].mapToScene(QPointF(8, boxes[2].height() / 2)).toPoint())
@@ -2418,14 +2159,14 @@ def test_qml_compact_controls_play_target_and_error_banner(app, tmp_path, monkey
             dict(name='folder', label='Extension folder', kind='path', value='/data/browser-extension', options=[])]))
         settle()
         assert 'rozszerzenie 0.3.1: po' in qml('dialog.fields[0].value')
-        click(find(window.contentItem(), 'copy-folder'))
+        click(qt.find(window.contentItem(), 'copy-folder'))
         assert QGuiApplication.clipboard().text() == '/data/browser-extension'
         qml('dialog.close()')
         settle()
         for theme in ('light', 'dark'):
             window.setProperty('themeChoice', theme)
             settle()
-            playlist = find(window.contentItem(), 'playlist-fixture')
+            playlist = qt.find(window.contentItem(), 'playlist-fixture')
             assert playlist.property('background').property('color') == window.property('rowSelection') == window.property('accent')
             labels = [item.childItems()[0] if item.objectName() == 'playlistMark' else item
                       for item in playlist.property('contentItem').childItems() if item.isVisible()]
@@ -2477,16 +2218,9 @@ def test_qml_compact_controls_play_target_and_error_banner(app, tmp_path, monkey
         assert waveform.property('moving') and not played.parentItem().isVisible()
         from PySide6.QtCore import SIGNAL
         repainted = QSignalSpy(waveform, SIGNAL('repaint()'))
-        deadline = time.monotonic() + 5
-        while waveform.property('moving') and time.monotonic() < deadline:
-            QTest.qWait(20)
-        assert not waveform.property('moving') and played.parentItem().isVisible() and repainted.count() >= 1
+        assert qt.wait(lambda: not waveform.property('moving')) and played.parentItem().isVisible() and repainted.count() >= 1
         window.setProperty('animations', False)
         assert not warnings
-    finally:
-        app.removeTranslator(bridge._translator)
-        app.removeTranslator(bridge._qt_translator)
-        shiboken6.delete(engine)
 
 
 def test_cart_runs_without_review_and_offers_the_links_it_could_not_add(backend):
@@ -2612,7 +2346,6 @@ def test_diagnostics_dialog_follows_midnight_and_refuses_replaced_log(backend, m
 
 
 def test_job_logs_correlated_return_failure_and_cancellation(backend, caplog):
-    import asyncio
     import logging
 
     from dj_digger.models import Cancelled
@@ -2632,7 +2365,7 @@ def test_job_logs_correlated_return_failure_and_cancellation(backend, caplog):
                 pass
 
     with caplog.at_level(logging.INFO, logger='dj_digger'):
-        asyncio.run_coroutine_threadsafe(run(), worker.loop).result(timeout=5)
+        run_in(worker, run()).result(timeout=5)
     boundaries = [r.getMessage() for r in caplog.records if r.getMessage().startswith('Operation ')]
     assert len(boundaries) == 6
     for index, result in enumerate(('returned', 'raised type=ValueError', 'cancelled type=Cancelled')):
@@ -2643,7 +2376,6 @@ def test_job_logs_correlated_return_failure_and_cancellation(backend, caplog):
 
 
 def test_playback_logs_replacements_replay_failure_and_stop_once(backend, monkeypatch, caplog):
-    import asyncio
     import logging
     import re
     from types import SimpleNamespace
@@ -2707,7 +2439,7 @@ def test_playback_logs_replacements_replay_failure_and_stop_once(backend, monkey
             worker.ticker.set_result(None)
 
     with caplog.at_level(logging.INFO, logger='dj_digger'):
-        asyncio.run_coroutine_threadsafe(run(), worker.loop).result(timeout=5)
+        run_in(worker, run()).result(timeout=5)
     events = [r.getMessage() for r in caplog.records if r.getMessage().startswith('Playback ')]
     assert 'private' not in '\n'.join(events)
     starts = [line for line in events if line.startswith('Playback started:')]

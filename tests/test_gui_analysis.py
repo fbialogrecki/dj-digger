@@ -13,11 +13,11 @@ from pathlib import Path
 import pytest
 
 pytest.importorskip('PySide6')
-from PySide6.QtCore import Qt  # noqa: E402
+from PySide6.QtCore import Qt
 
-from tests import test_gui_preferences as preferences  # noqa: E402
+from tests import test_gui_preferences as preferences
 
-app, ui, minimum = preferences.app, preferences.ui, preferences.minimum  # shared fixtures
+ui, minimum = preferences.ui, preferences.minimum  # ui is a shared fixture
 
 NEW_BRIDGE_TEXT = ('Analyze BPM / key', 'Analyze', 'Cancel', 'Lowest BPM', 'Highest BPM', 'Key notation', 'Classic (Am)',
                    "Don't ask again", 'Preferences can turn this question back on.', 'Enter a BPM above 0',

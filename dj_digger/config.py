@@ -212,17 +212,12 @@ class AppConfig:
                 crop = raw.get("artwork_crop")
                 if type(crop) in (float, int) and 0 <= crop <= 1:
                     self.artwork_crop = crop
-                if raw.get("nyp_price") in NYP_PRICES:
-                    self.nyp_price = raw["nyp_price"]
-                mode = raw.get("store_search")
-                self.store_search = mode if mode in STORE_SEARCH_MODES else "ask"
-                mode = raw.get("unshare")
-                self.unshare = mode if mode in UNSHARE_MODES else "ask"
-                cart_version = raw.get("cart_version")
-                self.cart_version = cart_version if cart_version in CART_VERSIONS else CART_VERSIONS[0]
-                mode = raw.get("playlist_sync")
-                if isinstance(mode, str) and mode in PLAYLIST_SYNC_MODES:
-                    self.playlist_sync = mode
+                # An unknown choice keeps the default set in __init__.
+                for name, choices in (("nyp_price", NYP_PRICES), ("store_search", STORE_SEARCH_MODES),
+                                      ("unshare", UNSHARE_MODES), ("cart_version", CART_VERSIONS),
+                                      ("playlist_sync", list(PLAYLIST_SYNC_MODES)), ("log_level", LOG_LEVELS)):
+                    if raw.get(name) in choices:
+                        setattr(self, name, raw[name])
                 self.check_updates = raw.get("check_updates") is not False
                 if type(raw.get("last_update_check")) is int:
                     self.last_update_check = raw["last_update_check"]
@@ -230,8 +225,6 @@ class AppConfig:
                     self.available_update_version = raw["available_update_version"]
                 self.onboarded = raw.get("onboarded") is True
                 self.name_asked = raw.get("name_asked") is True
-                if raw.get("log_level") in LOG_LEVELS:
-                    self.log_level = raw["log_level"]
         except FileNotFoundError:
             self.first_run = True
             self.save()

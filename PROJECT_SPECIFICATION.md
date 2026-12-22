@@ -430,7 +430,7 @@ above it counts. The level of a hop is then built in five steps:
   share of the kick's weighted energy.
 
 Each level is timestamped at the window centre less 3 ms, where a kick's level
-peaks. It is ready about 0.2 s after its sound (DELAY = 19 hops), well inside
+peaks. It is ready about 0.2 s after its sound (19 hops), well inside
 the player's 0.4 s lookahead: through the player, levels reach about 0.18 s
 beyond the device position.
 
@@ -1192,7 +1192,7 @@ the CDJ-3000X, XDJ-RX3, OPUS-QUAD, XDJ-AZ, OMNIS-DUO and XDJ-AN, NTFS on none) a
 the eight folder levels every manual shows. Drive warnings require a unique
 eligible non-system mount and positive evidence of removable media or USB from
 Linux sysfs, macOS diskutil or the Windows drive type or storage bus. Internal
-and unidentified drives are silent. Planning finds the destination file system (`/proc/self/mounts` on Linux, `stat -f %T` on
+and unidentified drives are silent. Planning finds the destination file system (`/proc/self/mountinfo` on Linux, `stat -f %T` on
 macOS, `GetVolumeInformationW` on Windows); when it is FAT, exFAT, HFS+ or NTFS
 the plan carries warnings, shown in both reviews without blocking, for chosen
 decks that cannot read that file system and for planned files more than eight
@@ -5070,7 +5070,7 @@ On narrow screens the icon-only header menu opens a right-side panel sized to it
 
 The decorative record sits directly on the page background. On narrow screens it
 stays beside the content while it scrolls, clipped at the viewport edge. With
-motion enabled, the needle drops and the record turns one full revolution on load,
+motion enabled, the record turns one full revolution on load,
 including on reload. A record-flip view transition skips that entrance. Grabbing
 the record pauses the entrance and turning it scrolls the page. Releasing it resumes
 the entrance. The record follows scroll progress and leaves with the content above

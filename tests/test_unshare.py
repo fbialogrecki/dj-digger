@@ -99,7 +99,7 @@ def test_new_reposts_include_concurrent_user_activity_but_never_prove_gate(api):
     review = api.service.after(api.cancel)
     assert review.existing_count == 2
     assert [(t.id, t.origin) for t in review.items] == [(3, "unknown"), (4, "unknown")]
-    assert not review.automatic_ids and not api.deletes
+    assert not api.deletes
     result = api.service.remove([4], api.cancel, lambda: True)
     assert result == u.Result((4,), (), ())
     assert api.reposts == [1, 2, 3]

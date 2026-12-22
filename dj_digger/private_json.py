@@ -4,7 +4,7 @@ import json
 import logging
 import os
 import tempfile
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from pathlib import Path
 from stat import S_IMODE
 from typing import Any
@@ -74,10 +74,8 @@ def write_json_atomic(
         os.replace(temporary, path)
     except BaseException:
         # Never leave a temporary holding the payload behind on the way out.
-        try:
+        with suppress(OSError):
             os.unlink(temporary)
-        except OSError:
-            pass
         raise
     if durable:
         from .media import fsync_directory

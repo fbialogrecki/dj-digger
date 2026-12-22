@@ -97,15 +97,10 @@ def route(row: Row, status: str) -> Role:
 
 
 def after_gate(event: DownloadEvent) -> DispositionKind:
-    if event.kind == "downloaded":
-        return "downloaded"
-    if event.kind == "no_download":
-        return "no_download"
-    if event.kind == "not_started":
-        return "gate_not_started"
     if event.kind == "failed" and event.group == "gone":
         return "gone"
-    return "gate_report"
+    return {"downloaded": "downloaded", "no_download": "no_download",
+            "not_started": "gate_not_started"}.get(event.kind, "gate_report")
 
 
 def after_cart(result: CartResult) -> DispositionKind:
@@ -115,8 +110,6 @@ def after_cart(result: CartResult) -> DispositionKind:
         return "cart_uncertain"
     if result.code == "duplicate_product":
         return "duplicate"
-    if result.code == "price_changed" or result.conflict:
-        return "store_report"
     if result.retryable:
         return "store_not_started"
     return "store_report"
@@ -204,8 +197,7 @@ def unique_products(plan: CartPlan, ledger: AcquireLedger) -> CartPlan:
             results.append(_item_result(item, "unsafe_match", "no proven store product identity"))
         elif earlier := seen.get(key):
             label = log_safe_text(earlier.track_label)[:120]
-            duplicate = _item_result(item, "duplicate_product", f"same store product as {label}")
-            results.append(replace(duplicate, duplicate_of=earlier.track_key))
+            results.append(_item_result(item, "duplicate_product", f"same store product as {label}"))
         else:
             seen[key] = item
             items.append(item)
@@ -511,6 +503,10 @@ class AcquireRun:
                 aliases.update(_store_page_aliases(store, url))
             return aliases
 
+        def report(result):
+            self._record_cart(result)
+            reported.add(result.track_key)
+
         async def approve(plan):
             nonlocal approved
             approved = True
@@ -523,8 +519,7 @@ class AcquireRun:
                     self.dispositions[item.track_key] = replace(self.dispositions[item.track_key], kind=role)
                     reported.add(item.track_key)
                 elif previous := self.ledger.unresolved_for(item.track_key):
-                    self._record_cart(previous)
-                    reported.add(item.track_key)
+                    report(previous)
                 else:
                     ready.append(item)
             plan = unique_products(CartPlan(tuple(ready), plan.results), self.ledger)
@@ -551,8 +546,7 @@ class AcquireRun:
                         admitted.append(item)
             plan = CartPlan(tuple(admitted), tuple(results))
             for result in plan.results:
-                self._record_cart(result)
-                reported.add(result.track_key)
+                report(result)
             return plan
 
         def on_click(item, scope):
@@ -589,8 +583,7 @@ class AcquireRun:
                 if released and self.dispositions[item.track_key].kind in {"skip", "owned"}:
                     reported.add(item.track_key)
                     return
-            self._record_cart(result)
-            reported.add(result.track_key)
+            report(result)
 
         try:
             outcome = await session.run_batch(
@@ -600,8 +593,7 @@ class AcquireRun:
             self.browser_missing = outcome.browser_missing
             for result in outcome.results:
                 if not result.track_key or result.track_key not in reported:
-                    self._record_cart(result)
-                    reported.add(result.track_key)
+                    report(result)
         except ExtensionMissing:
             self.browser_missing = True
         except AutomationError:
@@ -615,8 +607,7 @@ class AcquireRun:
                         attempt.item, "cart_unverified", "approved Add has no result",
                         attempted=attempt.dispatched,
                     )
-                    self._record_cart(attempt.result)
-                    reported.add(attempt.item.track_key)
+                    report(attempt.result)
             for request in requests:
                 if request.track.key not in reported:
                     code = "browser_failure" if approved else "not_started"

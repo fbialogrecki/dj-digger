@@ -12,10 +12,8 @@ const INSTANCE = crypto.randomUUID();
 const manifest = api.runtime.getManifest();
 const ACTION_TIMEOUT_MS = 15000;
 const GOTO_TIMEOUT_MS = 30000;
-// Window used for the hidden pass. ponytail: spike R2 decides between "normal" (unfocused)
-// and "minimized", which throttles timers.
-const HIDDEN_STATE = "minimized"; // spike R2 on Wayland: an unfocused window still pops up
-const hiddenProps = () => (HIDDEN_STATE === "normal" ? { focused: false } : { state: HIDDEN_STATE });
+// Window used for the hidden pass. Minimized throttles timers, but on Wayland an unfocused window still pops up (spike R2).
+const HIDDEN = { state: "minimized" };
 
 class Err extends Error {
   constructor(code, message) {
@@ -123,7 +121,7 @@ const downloads = new Map(); // attributed downloadId -> tabId
 // Offscreen sessions (Chromium, plan F4b): a virtual window has a negative id and no browser window, a
 // virtual tab is an iframe of offscreen.html. -1 is the browser's "no tab" (webRequest reports the
 // requests of the offscreen document as tab -1), so virtual ids start at -2.
-const frames = new Map(); // virtual tabId -> {nonce, windowId, url, loads, port, pending, seq}
+const frames = new Map(); // virtual tabId -> {tabId, nonce, windowId, url, loads, port, pending, seq}
 let nextVirtual = -2;
 const isVirtual = (id) => id < 0;
 const closing = new Set(); // tabs the checkout guard is already closing
@@ -289,7 +287,7 @@ async function closeOffscreen() {
 function newFrame(windowId, url) {
   const tabId = nextVirtual--;
   const nonce = crypto.randomUUID();
-  frames.set(tabId, { nonce, windowId, url: "about:blank", loads: 0, port: null, pending: new Map(), seq: 0 });
+  frames.set(tabId, { tabId, nonce, windowId, url: "about:blank", loads: 0, port: null, pending: new Map(), seq: 0 });
   owned.set(tabId, { popup: false, windowId });
   persist();
   tellOffscreen({ op: "load", nonce, url });
@@ -322,7 +320,7 @@ function admit(p) {
       f.port?.disconnect(); // an older document of the same frame
       Object.assign(f, { port: p, url: s.url });
       f.loads++;
-      emit({ event: "tab.updated", tabId: [...frames].find(([, x]) => x === f)[0], url: safeUrl(s.url) });
+      emit({ event: "tab.updated", tabId: f.tabId, url: safeUrl(s.url) });
       return f;
     }
   }
@@ -334,17 +332,14 @@ function admit(p) {
 // gate through Hypeddit's storage, so no opener is needed.
 function popupUrl(g, url) {
   const u = parse(url);
-  if (!u || u.protocol !== "https:" || u.username || u.password || u.port) return null;
-  if (g === allow.groups.hypeddit && u.hostname === "accounts.spotify.com" && u.pathname === "/authorize") {
-    const back = parse(u.searchParams.get("redirect_uri") ?? "");
-    return back && groupOf(back) === allow.groups.hypeddit ? u.href : null;
-  }
-  return null;
+  if (g !== allow.groups.hypeddit || u?.origin !== "https://accounts.spotify.com" || u.pathname !== "/authorize" ||
+      u.username || u.password) return null;
+  return groupOf(parse(u.searchParams.get("redirect_uri") ?? "")) === g ? u.href : null;
 }
 async function openFramePopup(f, url) {
   const href = popupUrl(groupOf(f.url), url);
-  const opener = [...frames].find(([, x]) => x === f)?.[0];
-  if (!href || opener == null) return;
+  const opener = f.tabId;
+  if (!href || !frames.has(opener)) return;
   const host = (await api.windows.getLastFocused({ windowTypes: ["normal"] }).catch(() => null))?.id;
   if (host == null) return; // no window to keep it out of the way in: the row is deferred as before
   const tab = await api.tabs.create({ windowId: host, url: href, active: false }).catch(() => null);
@@ -381,32 +376,17 @@ api.runtime.onConnect.addListener((p) => {
   p.onDisconnect.addListener(() => who.then((w) => w && onPortGone(w, p)));
 });
 
-// inject() for a virtual tab: djDom.run or djDom.html runs in the frame's content script.
-async function viaFrame(tabId, op, makeArgs, { budgetMs, signal, once }) {
-  const end = Date.now() + budgetMs;
-  for (;;) {
-    if (signal.aborted) throw new Err("cancelled", "command cancelled");
-    const f = frames.get(tabId);
-    if (!f) throw new Err("tab_closed", "tab no longer exists");
-    if (f.port) {
-      const arg = makeArgs(Math.max(0, end - Date.now()))[0];
-      const res = await new Promise((done) => {
-        const id = ++f.seq;
-        f.pending.set(id, done);
-        try {
-          f.port.postMessage(op === "html" ? { id, op, maxBytes: arg } : { id, op, spec: arg });
-        } catch {
-          f.pending.delete(id);
-          done(undefined);
-        }
-      });
-      if (res !== undefined) return res;
-      if (once) throw new Err("unconfirmed", "frame did not confirm the action");
-    }
-    if (Date.now() >= end) throw new Err("timeout", "page did not answer");
-    await sleep(100); // the document is being replaced: wait for the next one
+// One request to a virtual tab's content script (djDom.html or djDom.run); undefined when its document went away first.
+const askFrame = (f, func, arg) => new Promise((done) => {
+  const id = ++f.seq;
+  f.pending.set(id, done);
+  try {
+    f.port.postMessage(func === djDom.html ? { id, op: "html", maxBytes: arg } : { id, op: "run", spec: arg });
+  } catch {
+    f.pending.delete(id);
+    done(undefined);
   }
-}
+});
 // goto/reload of a virtual tab: ready when the new document's content script has connected.
 async function navigateFrame(tabId, url, timeoutMs, ctx) {
   const f = frames.get(tabId);
@@ -523,6 +503,7 @@ const PLAYER_OPS = ["prev", "toggle", "next"];
 const MAX_ARTWORK = 48 * 1024;
 const ARTWORK = /^data:image\/(?:jpeg|png);base64,[A-Za-z0-9+/]+={0,2}$/;
 const COLOR = /^#[0-9a-f]{6}$/i;
+const isId = (v) => typeof v === "string" && /^[a-f0-9]{32}$/.test(v);
 const cut = (v, n) => (typeof v === "string" ? v.slice(0, n) : "");
 const count = (v, max) => (Number.isInteger(v) && v >= 0 && v <= max ? v : 0);
 const seconds = (v, max) => (typeof v === "number" && v >= 0 && v <= max ? v : 0); // NaN fails both
@@ -535,7 +516,7 @@ function jobState(j) {
   return {
     ...counts, name, stage, label: stage || name, state: j.state,
     busy: j.state === "running" || j.state === "cancelling",
-    id: typeof j.id === "string" && /^[a-f0-9]{32}$/.test(j.id) ? j.id : "",
+    id: isId(j.id) ? j.id : "",
     unit: ["tracks", "files", "bytes", "playlists", "items", "links", "gates"].includes(j.unit) ? j.unit : "",
     cancelled: j.cancelled === true, cancellable: j.cancellable === true,
   };
@@ -552,9 +533,7 @@ function playerState(a) {
     colors, dark: a.dark === true,
     jobs: jobState(a.jobs),
     needs: count(a.needs, 999),
-    ...(typeof a.playbackId === "string" && /^[a-f0-9]{32}$/.test(a.playbackId) ? { playbackId: a.playbackId } : {}),
-    ...(typeof a.skipToken === "string" && /^[a-f0-9]{32}$/.test(a.skipToken) ? { skipToken: a.skipToken } : {}),
-    ...(typeof a.skippedToken === "string" && /^[a-f0-9]{32}$/.test(a.skippedToken) ? { skippedToken: a.skippedToken } : {}),
+    ...Object.fromEntries(["playbackId", "skipToken", "skippedToken"].filter((k) => isId(a[k])).map((k) => [k, a[k]])),
   };
 }
 const quiet = (p) => Promise.resolve(p).catch(() => {}); // Chrome before 123 answers some of these with no promise
@@ -885,7 +864,7 @@ function onMessage(m) {
     return;
   }
   if (m.cmd === "player.state") {
-    const instance = typeof m.importInstance === "string" && /^[a-f0-9]{32}$/.test(m.importInstance) ? m.importInstance : null;
+    const instance = isId(m.importInstance) ? m.importInstance : null;
     const state = playerState(m.args);
     const startedAt = Number.isSafeInteger(m.args?.startedAt) && m.args.startedAt > 0 ? m.args.startedAt : 0;
     const mutualPause = m.args?.mutualPause === true;
@@ -940,19 +919,25 @@ async function pollUntil(check, timeoutMs, signal, what) {
 // Only reads can be repeated after navigation. A lost reply can follow an actual click or fill.
 const TRANSIENT = /frame.*(removed|not found)|no frame|invalidated|destroyed|receiving end|navigat/i;
 async function inject(tabId, func, makeArgs, { budgetMs, world, signal, once }) {
-  if (isVirtual(tabId)) return viaFrame(tabId, func === djDom.html ? "html" : "run", makeArgs, { budgetMs, signal, once });
   const end = Date.now() + budgetMs;
   for (;;) {
     if (signal.aborted) throw new Err("cancelled", "command cancelled");
-    try {
-      const target = { tabId };
-      const [r] = await api.scripting.executeScript({ target, func, args: makeArgs(Math.max(0, end - Date.now())), ...(world && { world }) });
-      if (r?.result !== undefined) return r.result;
-    } catch (e) {
-      if (/cannot access|permission/i.test(e.message)) throw new Err("no_permission", redactMessage(e.message));
-      if (!once && !TRANSIENT.test(e.message)) throw e;
+    const f = isVirtual(tabId) ? frames.get(tabId) : null;
+    if (f === undefined) throw new Err("tab_closed", "tab no longer exists");
+    if (!f || f.port) { // a frame between two documents is not asked: wait for the next one
+      const args = makeArgs(Math.max(0, end - Date.now()));
+      let result;
+      if (f) result = await askFrame(f, func, args[0]);
+      else try {
+        const [r] = await api.scripting.executeScript({ target: { tabId }, func, args, ...(world && { world }) });
+        result = r?.result;
+      } catch (e) {
+        if (/cannot access|permission/i.test(e.message)) throw new Err("no_permission", redactMessage(e.message));
+        if (!once && !TRANSIENT.test(e.message)) throw e;
+      }
+      if (result !== undefined) return result;
+      if (once) throw new Err("unconfirmed", `${f ? "frame" : "page"} did not confirm the action`);
     }
-    if (once) throw new Err("unconfirmed", "page did not confirm the action");
     if (Date.now() >= end) throw new Err("timeout", "page did not answer");
     await sleep(100);
   }
@@ -1052,53 +1037,47 @@ async function navigate(tabId, start, target, timeoutMs, ctx) {
 const gone = () => {
   throw new Err("no_window", "work window is gone, call window.open again");
 };
-const domCommand = (op) => (a, ctx) => runDom(op, a, ctx);
+const setVisible = (visible, props) => async ({ windowId }) => {
+  const w = workWindow(windowId);
+  if (w.offscreen) throw offscreenRefused();
+  if (w.background) return; // its tabs are already in the person's window: tab.focus shows one
+  await api.windows.update(windowId, props).catch(gone);
+  w.visible = visible;
+  persist();
+};
 // Own tabs never make a sound: SoundCloud popups autoplay (spike R1).
 const mute = (tabId) => api.tabs.update(tabId, { muted: true }).catch(() => {});
-// This command owns its tab. Generic DOM commands retain the /signin-only rule.
+const isCanonical = (url, kind) => {
+  const target = importTarget(url);
+  return target?.kind === kind && target.url === url;
+};
+const isOwnSet = (url, account) => isCanonical(url, "set") && url.startsWith(account + "/sets/");
+// A playlist command owns its tab on the track's page. Generic DOM commands retain the /signin-only rule.
+// `step` runs one phase in the page; an answer with a destination ends the command when `confirmed` accepts it.
 let playlistWriteActive = false;
-async function writePlaylistTrack(a, { signal }) {
-  const track = importTarget(a.track);
-  const owner = importTarget(a.account);
-  const validSet = url => {
-    const set = importTarget(url);
-    return set?.kind === "set" && set.url === url && url.startsWith(a.account + "/sets/");
-  };
-  const newSet = a.destination === "" && typeof a.title === "string" && a.title.trim() &&
-    a.title.length <= 200 && ["private", "public"].includes(a.sharing);
-  if (owner?.kind !== "profile" || owner.url !== a.account || track?.kind !== "track" || track.url !== a.track ||
-      (!newSet && !validSet(a.destination)))
-    throw new Err("refused", "Invalid SoundCloud playlist request");
+async function onTrackTab(track, signal, phase, { unconfirmed, refused, step, confirmed }) {
   if (playlistWriteActive) throw new Err("busy", "SoundCloud playlist operation in progress");
   playlistWriteActive = true;
   let tab;
   const native = port;
-  const unconfirmed = () => new Err("unconfirmed", "Could not confirm the SoundCloud form. Check the playlist on SoundCloud.");
   const deadline = Date.now() + 20000;
   const current = () => !signal.aborted && native && native === port && Date.now() < deadline;
   try {
     if (!current()) throw unconfirmed();
-    tab = await api.tabs.create({ url: a.track, active: false });
+    tab = await api.tabs.create({ url: track, active: false });
     if (!current()) throw unconfirmed();
     await mute(tab.id);
-    let phase = "open";
     while (current()) {
       const page = await api.tabs.get(tab.id);
       if (!current()) break;
-      if (page.status === "complete" && page.url === a.track) {
-        const [frame] = await api.scripting.executeScript({
-          target: { tabId: tab.id }, func: soundcloudPlaylistStep, args: [a, phase],
-        });
+      if (page.status === "complete" && page.url === track) {
+        const state = await step({ tabId: tab.id }, phase, current);
         if (!current()) break;
-        const state = frame?.result;
-        if (state?.error) throw new Err("refused", state.error);
-        if (state?.destination) {
-          if (!validSet(state.destination) || (!newSet && state.destination !== a.destination)) throw unconfirmed();
-          return { destination: state.destination };
-        }
+        if (state?.error) throw refused(state.error);
+        if (state?.destination && confirmed(state.destination, phase)) return { destination: state.destination };
         if (state?.next) phase = state.next;
-      } else if (page.url && page.url !== "about:blank" && page.url !== a.track) {
-        throw new Err("refused", "SoundCloud track navigation changed");
+      } else if (page.url && page.url !== "about:blank" && page.url !== track) {
+        throw refused("SoundCloud track navigation changed");
       }
       await sleep(150);
     }
@@ -1111,62 +1090,50 @@ async function writePlaylistTrack(a, { signal }) {
     playlistWriteActive = false;
   }
 }
+async function writePlaylistTrack(a, { signal }) {
+  const newSet = a.destination === "" && typeof a.title === "string" && a.title.trim() &&
+    a.title.length <= 200 && ["private", "public"].includes(a.sharing);
+  if (!isCanonical(a.account, "profile") || !isCanonical(a.track, "track") || (!newSet && !isOwnSet(a.destination, a.account)))
+    throw new Err("refused", "Invalid SoundCloud playlist request");
+  const unconfirmed = () => new Err("unconfirmed", "Could not confirm the SoundCloud form. Check the playlist on SoundCloud.");
+  return onTrackTab(a.track, signal, "open", {
+    unconfirmed,
+    refused: (message) => new Err("refused", message),
+    step: async (target, phase) =>
+      (await api.scripting.executeScript({ target, func: soundcloudPlaylistStep, args: [a, phase] }))[0]?.result,
+    confirmed(url) {
+      if (!isOwnSet(url, a.account) || (!newSet && url !== a.destination)) throw unconfirmed();
+      return true;
+    },
+  });
+}
 
 // One click on the exact selected row of an owned playlist, then a read-only check of the same row.
 // The desktop verifies membership with the API afterwards; nothing here repeats a click.
 async function removePlaylistTrack(a, { signal }) {
-  const track = importTarget(a?.track);
-  const owner = importTarget(a?.account);
-  const set = importTarget(a?.destination);
-  if (owner?.kind !== "profile" || owner.url !== a.account || track?.kind !== "track" || track.url !== a.track ||
-      set?.kind !== "set" || set.url !== a.destination || !a.destination.startsWith(a.account + "/sets/") ||
+  if (!isCanonical(a?.account, "profile") || !isCanonical(a.track, "track") || !isOwnSet(a.destination, a.account) ||
       Object.keys(a).length !== 3)
     throw new Err("refused", "Invalid SoundCloud playlist request");
-  if (playlistWriteActive) throw new Err("busy", "SoundCloud playlist operation in progress");
-  playlistWriteActive = true;
-  let tab;
+  let injected = false;
   let clicked = false;
-  const native = port;
   const unconfirmed = () => new Err("unconfirmed", "Could not confirm the removal. Check the playlist on SoundCloud.");
-  const deadline = Date.now() + 20000;
-  const current = () => !signal.aborted && native && native === port && Date.now() < deadline;
-  try {
-    if (!current()) throw unconfirmed();
-    tab = await api.tabs.create({ url: a.track, active: false });
-    if (!current()) throw unconfirmed();
-    await mute(tab.id);
-    let phase = "more";
-    let injected = false;
-    while (current()) {
-      const page = await api.tabs.get(tab.id);
-      if (!current()) break;
-      if (page.status === "complete" && page.url === a.track) {
-        if (!injected) {
-          await api.scripting.executeScript({ target: { tabId: tab.id }, files: ["playlist-write.js"] });
-          injected = true;
-          if (!current()) break;
-        }
-        const [frame] = await api.scripting.executeScript({
-          target: { tabId: tab.id }, func: (r, p) => soundcloudPlaylistRemoveStep(r, p), args: [a, phase],
-        });
-        const state = frame?.result;
-        if (phase === "row" && state?.next === "confirm") clicked = true;
-        if (!current()) break;
-        if (state?.error) throw clicked ? unconfirmed() : new Err("refused", state.error);
-        if (phase === "confirm" && state?.destination === a.destination) return { destination: a.destination };
-        if (state?.next) phase = state.next;
-      } else if (page.url && page.url !== "about:blank" && page.url !== a.track) {
-        throw clicked ? unconfirmed() : new Err("refused", "SoundCloud track navigation changed");
+  return onTrackTab(a.track, signal, "more", {
+    unconfirmed,
+    refused: (message) => (clicked ? unconfirmed() : new Err("refused", message)),
+    async step(target, phase, current) {
+      if (!injected) {
+        await api.scripting.executeScript({ target, files: ["playlist-write.js"] });
+        injected = true;
+        if (!current()) return null;
       }
-      await sleep(150);
-    }
-    throw unconfirmed();
-  } catch (error) {
-    throw error instanceof Err ? error : unconfirmed();
-  } finally {
-    if (tab) await api.tabs.remove(tab.id).catch(() => {});
-    playlistWriteActive = false;
-  }
+      const [frame] = await api.scripting.executeScript({
+        target, func: (r, p) => soundcloudPlaylistRemoveStep(r, p), args: [a, phase],
+      });
+      if (phase === "row" && frame?.result?.next === "confirm") clicked = true;
+      return frame?.result;
+    },
+    confirmed: (url, phase) => phase === "confirm" && url === a.destination,
+  });
 }
 
 const commands = {
@@ -1234,9 +1201,9 @@ const commands = {
       return { windowId, offscreen: true };
     }
     // always a NEW window: the windows of other sessions are none of its business
-    const w = await api.windows.create({ url: "about:blank", ...(visible ? { focused: true } : hiddenProps()) });
+    const w = await api.windows.create({ url: "about:blank", ...(visible ? { focused: true } : HIDDEN) });
     // Wayland ignores focused:false and may map a window before minimizing it (spike R2)
-    if (!visible) await api.windows.update(w.id, hiddenProps()).catch(() => {});
+    if (!visible) await api.windows.update(w.id, HIDDEN).catch(() => {});
     const spare = (w.tabs ?? (await api.tabs.query({ windowId: w.id })))[0].id;
     mute(spare);
     windows.set(w.id, { visible: !!visible, spare });
@@ -1244,27 +1211,10 @@ const commands = {
     persist();
     return { windowId: w.id, offscreen: false, ...(offscreen && !visible ? { offscreenError: offscreenWhyNot } : {}) };
   },
-  async "window.show"({ windowId }) {
-    const w = workWindow(windowId);
-    if (w.offscreen) throw offscreenRefused();
-    if (w.background) return null; // its tabs are already in the person's window: tab.focus shows one
-    await api.windows.update(windowId, { state: "normal", focused: true }).catch(gone);
-    w.visible = true;
-    persist();
-    return null;
-  },
-  async "window.hide"({ windowId }) {
-    const w = workWindow(windowId);
-    if (w.offscreen) throw offscreenRefused();
-    if (w.background) return null;
-    await api.windows.update(windowId, { state: HIDDEN_STATE, ...hiddenProps() }).catch(gone);
-    w.visible = false;
-    persist();
-    return null;
-  },
+  "window.show": setVisible(true, { state: "normal", focused: true }),
+  "window.hide": setVisible(false, HIDDEN),
   async "window.close"({ windowId }) {
     await dropWindow(windowId); // not in plan section 3: ends a session; unknown or closed already is fine
-    return null;
   },
   async "tab.new"({ windowId, url }) {
     const target = url ? navigable(url) : "about:blank";
@@ -1305,10 +1255,9 @@ const commands = {
       owned.delete(tabId);
       persist();
       emit({ event: "tab.removed", tabId });
-      return null;
+      return;
     }
     await api.tabs.remove(tabId).catch(() => {}); // already gone is fine; onRemoved cleans up
-    return null;
   },
   async "tab.info"({ tabId }) {
     const tab = await getTab(tabId);
@@ -1328,14 +1277,12 @@ const commands = {
     owned.delete(tabId);
     persist();
     emit({ event: "tab.removed", tabId });
-    return null;
   },
   async "tab.focus"({ tabId }) {
     realTab(tabId);
     const tab = await getTab(tabId);
     await api.tabs.update(tabId, { active: true });
     await api.windows.update(tab.windowId, { focused: true });
-    return null;
   },
   async "tab.html"({ tabId, maxBytes }, ctx) {
     await pageTab(tabId);
@@ -1376,17 +1323,9 @@ const commands = {
     }
     if (!res?.ok) throw new Err(res?.code ?? "unconfirmed", res?.message ?? "the consent page did not answer");
     consented.add(tabId);
-    return null;
   },
-  "dom.count": domCommand("count"),
-  "dom.visible": domCommand("visible"),
-  "dom.attr": domCommand("attr"),
-  "dom.text": domCommand("text"),
-  "dom.value": domCommand("value"),
-  "dom.all": domCommand("all"),
-  "dom.click": domCommand("click"),
-  "dom.fill": domCommand("fill"),
-  "dom.waitVisible": domCommand("waitVisible"),
+  ...Object.fromEntries(["count", "visible", "attr", "text", "value", "all", "click", "fill", "waitVisible"]
+    .map((op) => [`dom.${op}`, (a, ctx) => runDom(op, a, ctx)])),
   async "dom.call"({ tabId, name }, ctx) {
     if (typeof name !== "string" || !Object.hasOwn(djDom.main, name)) throw new Err("bad_args", "unknown function");
     realTab(tabId); // MAIN-world functions cannot run in an offscreen frame
@@ -1407,18 +1346,16 @@ const commands = {
     }
     return { removed };
   },
-  // The app downloads one gate file at a time; it names the tab right before that click, so a
-  // CDN download with only an origin for a referrer is that tab's even when others share the origin.
   // Development: re-read the extension's files from disk (an unpacked install) without a trip to
   // chrome://extensions. The reply goes out first; the work windows close as on any restart.
   async "extension.reload"() {
     setTimeout(() => api.runtime.reload(), 200);
-    return null;
   },
+  // The app downloads one gate file at a time; it names the tab right before that click, so a
+  // CDN download with only an origin for a referrer is that tab's even when others share the origin.
   async "download.expect"({ tabId }) {
     need(tabId);
     expected = { tabId, t: Date.now() };
-    return null;
   },
   async "download.discard"({ downloadId }) {
     if (!downloads.has(downloadId)) throw new Err("not_owned", "download was not attributed to an own tab");
@@ -1426,7 +1363,6 @@ const commands = {
     await api.downloads.erase({ id: downloadId });
     downloads.delete(downloadId);
     persist();
-    return null;
   },
 };
 
@@ -1446,7 +1382,7 @@ function adopt(tab, opener, url) {
   // a popup window of a hidden session is hidden too (never the person's window a background session uses)
   const w = windows.get(windowId);
   if (tab.windowId !== windowId && w?.visible === false && !w.background) {
-    api.windows.update(tab.windowId, hiddenProps()).catch(() => {});
+    api.windows.update(tab.windowId, HIDDEN).catch(() => {});
   }
   emit({ event: "tab.created", tabId: tab.id, openerTabId: opener, url: safeUrl(url) });
 }

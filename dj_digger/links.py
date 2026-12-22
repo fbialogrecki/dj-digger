@@ -25,6 +25,20 @@ from .models import REMOTE_PROVIDERS, LinkRecord, Track
 from .private_json import atomic_csv, write_json_atomic
 from .services.playlist_csv import MAX_BYTES, MAX_TRACKS, provider_identity, read_csv_text
 
+# What the table calls each gate site: one "gate" filter, but a row says whose gate it is.
+GATE_NAMES = {
+    "hypeddit.com": "Hypeddit",
+    "hypd.it": "Hypeddit",
+    "toneden.io": "ToneDen",
+    "gaterush.me": "GateRush",
+    "droploud.com": "Droploud",
+    "wump.io": "Wump",
+    "theartistunion.com": "Artist Union",
+    "pumpyoursound.com": "PumpYourSound",
+    "hitsdistrict.com": "HitsDistrict",
+    "click.dj": "click.dj",
+}
+
 # Domains grouped by where a link actually takes you. The membership here comes
 # from surveying purchase_url across 53 playlists / 3497 tracks rather than from
 # guesswork: smart links (lnk.to, ffm.to, fanlink, orcd.co and labels' own .link
@@ -54,18 +68,7 @@ STORE_DOMAINS = {
     # Follow-or-like gates: the track is free, but you have to earn it. Hypeddit
     # is the big one, but from where you sit they are all the same chore, so they
     # share a category rather than splitting the count across near-synonyms.
-    "gate": {
-        "hypeddit.com",
-        "hypd.it",
-        "gaterush.me",
-        "droploud.com",
-        "wump.io",
-        "theartistunion.com",
-        "pumpyoursound.com",
-        "toneden.io",
-        "hitsdistrict.com",
-        "click.dj",
-    },
+    "gate": set(GATE_NAMES),
     "smartlink": {
         "distrokid.com",
         "lnk.to",
@@ -133,13 +136,7 @@ HUB_CATEGORIES = frozenset({"gate", "smartlink"})
 # Descriptions are promo boilerplate - full of Spotify, YouTube and the label's
 # linktree on every single track. Only destinations you can actually buy or
 # download from are worth harvesting out of them.
-DESCRIPTION_CATEGORIES = frozenset(CATEGORY_NAMES) - {
-    "soundcloud",
-    "no-link",
-    "smartlink",
-    "streaming",
-    "others",
-}
+DESCRIPTION_CATEGORIES = SHOP_CATEGORIES | {"gate"}
 
 CATEGORY_CHOICES = CATEGORY_NAMES + ["all"]
 EXPORT_FORMATS = ["json", "csv", "none"]
@@ -181,21 +178,6 @@ def host_of(url: str) -> str:
 
 def is_hypeddit_url(url: str) -> bool:
     return is_openable(url) and host_of(url) in HYPEDDIT_HOSTS
-
-
-# What the table calls each gate site: one "gate" filter, but a row says whose gate it is.
-GATE_NAMES = {
-    "hypeddit.com": "Hypeddit",
-    "hypd.it": "Hypeddit",
-    "toneden.io": "ToneDen",
-    "gaterush.me": "GateRush",
-    "droploud.com": "Droploud",
-    "wump.io": "Wump",
-    "theartistunion.com": "Artist Union",
-    "pumpyoursound.com": "PumpYourSound",
-    "hitsdistrict.com": "HitsDistrict",
-    "click.dj": "click.dj",
-}
 
 
 def gate_name(url: str) -> str:
@@ -393,9 +375,8 @@ def build_summary(records: Sequence[LinkRecord]) -> dict[str, list[dict[str, obj
 
 
 def count_by_category(records: Sequence[LinkRecord]) -> dict[str, int]:
-    counts = {name: 0 for name in CATEGORY_NAMES}
-    counts.update(Counter(_bucket(record) for record in records))
-    return counts
+    counts = Counter(map(_bucket, records))
+    return {name: counts[name] for name in CATEGORY_NAMES}
 
 
 def present_categories(records: Sequence[LinkRecord]) -> list[str]:
@@ -412,6 +393,11 @@ def present_categories(records: Sequence[LinkRecord]) -> list[str]:
 _MAX_CSV_CELL = 4096
 _CSV_FIELDS = ["category", "artist", "title", "track_url", "shop_link", "bpm", "key", "release_year",
                "label", "track_id", "provider", "provider_track_id", "link_text"]
+_CSV_NUMBERS = {
+    "track_id": (r"[1-9][0-9]{0,18}", int),
+    "bpm": (r"[0-9]+(?:[.][0-9]+)?(?:[eE][+-]?[0-9]+)?", float),
+    "release_year": (r"[0-9]{4}", int),
+}
 
 
 def _csv_cell(value):
@@ -454,24 +440,11 @@ def _load_csv(path: Path) -> list[LinkRecord]:
             if len(records) >= MAX_TRACKS or any(len(cell) > _MAX_CSV_CELL for cell in row):
                 raise ValueError
             item = dict(zip(fields, row, strict=True))
-            if item.get("track_id"):
-                if not re.fullmatch(r"[1-9][0-9]{0,18}", item["track_id"]):
+            for field, (pattern, number) in _CSV_NUMBERS.items():
+                text = item.get(field)
+                if text and not re.fullmatch(pattern, text):
                     raise ValueError
-                item["track_id"] = int(item["track_id"])
-            else:
-                item["track_id"] = None
-            if item.get("bpm"):
-                if not re.fullmatch(r"[0-9]+(?:[.][0-9]+)?(?:e[+-]?[0-9]+)?", item["bpm"], re.I):
-                    raise ValueError
-                item["bpm"] = float(item["bpm"])
-            else:
-                item["bpm"] = None
-            if item.get("release_year"):
-                if not re.fullmatch(r"[0-9]{4}", item["release_year"]):
-                    raise ValueError
-                item["release_year"] = int(item["release_year"])
-            else:
-                item["release_year"] = None
+                item[field] = number(text) if text else None
             records.append(_record_from_item(item.pop("category"), item))
     except (csv.Error, ValueError):
         raise ValueError(f"Invalid summary CSV record ending on line {reader.line_num + 1}") from None

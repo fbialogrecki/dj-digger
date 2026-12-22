@@ -52,8 +52,7 @@ def _offers_a_download(soup: BeautifulSoup) -> bool:
 
     for tag in soup.find_all(ACTION_TAGS):
         # An <input type=submit> carries its label in value=, not in its text.
-        candidates = (tag.get_text(" ", strip=True), tag.get("value") or "", tag.get("title") or "")
-        haystack = " ".join(candidates).lower()
+        haystack = f'{tag.get_text(" ", strip=True)} {tag.get("value") or ""} {tag.get("title") or ""}'.lower()
         if any(word in haystack for word in DOWNLOAD_WORDS):
             return True
     return False
@@ -127,11 +126,7 @@ def _unwrap_hub_links(
         except requests.RequestException:
             continue
         location = urllib.parse.urljoin(href, location)
-        if (
-            location
-            and is_fetchable(location)
-            and store_for_url(location) in SHOP_CATEGORIES
-        ):
+        if is_fetchable(location) and store_for_url(location) in SHOP_CATEGORIES:
             found.append((location, text))
     return found
 
@@ -184,10 +179,8 @@ def inspect_link_page(
     soup = BeautifulSoup(text, "html.parser")
     hypeddit = _inspect_hypeddit(landed, text, soup) if is_hypeddit_url(landed) else None
     found: list[tuple[str, str]] = list(hypeddit.shops) if hypeddit else []
-    seen: set[str] = {
-        *(pair[0] for pair in found),
-        *((hypeddit.nested_gates if hypeddit else ())),
-    }
+    gate_urls = hypeddit.nested_gates if hypeddit else ()
+    seen = {*(href for href, _label in found), *gate_urls}
     found.extend(_unwrap_hub_links(session, landed, soup, timeout, seen))
 
     # A shop linked both directly and through a wrapper is still one shop.
@@ -198,7 +191,6 @@ def inspect_link_page(
     if hypeddit is None and "smartlink" in (store_for_url(url), store_for_url(landed)):
         # A smart link's "Download" is the iTunes or Beatport button, never a free file.
         keep_original, recognized = False, bool(unique)
-    gate_urls = hypeddit.nested_gates if hypeddit else ()
     if hypeddit and hypeddit.kind in {"gate", "hybrid", "challenge"} and store_for_url(url) == "smartlink":
         # A short link straight to a Hypeddit gate: the gate is the route, the smart link never is.
         gate_urls = (*gate_urls, landed)

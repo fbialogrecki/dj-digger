@@ -249,7 +249,6 @@ function fakeBrowser({ offscreen = true, failOffscreen = false } = {}) {
       getLastFocused: async () => (wins.has(user.window)
         ? { id: user.window, type: user.type ?? "normal", incognito: user.incognito ?? false }
         : Promise.reject(new Error("no window"))),
-      get: async (id) => (wins.has(id) ? { id } : Promise.reject(new Error("no window"))),
       update: async (id, props) => {
         calls.push(["windows.update", id, JSON.parse(JSON.stringify(props))]);
         return wins.has(id) ? { id } : Promise.reject(new Error("no window"));
@@ -731,10 +730,10 @@ async function testSoundCloudConsent() {
   // the page function alone, as the browser runs it in the consent page (dom.js, isolated world)
   const isolated = vm.createContext({});
   vm.runInContext(read("dom.js"), isolated);
-  const press = async (page, href = GR, at = GR) => {
+  const press = async (page, href = GR, at = GR, deadline = Date.now() + 150) => {
     const context = { document: page.document, location: { href: at }, Date, setTimeout, Promise, globalThis: {} };
-    const reply = await vm.runInNewContext(`(${isolated.djDom.approveConsent.toString()})(href, Date.now() + 150)`,
-      { ...context, href });
+    const reply = await vm.runInNewContext(`(${isolated.djDom.approveConsent.toString()})(href, deadline)`,
+      { ...context, href, deadline });
     return JSON.parse(JSON.stringify(reply)); // out of the page's realm
   };
   let page = consentPage();
@@ -760,9 +759,7 @@ async function testSoundCloudConsent() {
   assert.deepEqual(page.clicked, []);
   // past its deadline (a late injection) it never presses
   page = consentPage();
-  const late = await vm.runInNewContext(`(${isolated.djDom.approveConsent.toString()})(href, Date.now() - 1)`,
-    { document: page.document, location: { href: GR }, Date, setTimeout, Promise, globalThis: {}, href: GR });
-  assert.equal(late.code, "refused");
+  assert.equal((await press(page, GR, GR, Date.now() - 1)).code, "refused");
   assert.deepEqual(page.clicked, []);
 
   // the command: which tab, which page, which gate

@@ -37,11 +37,8 @@ class Smtc(SessionControls):
 
     def update(self, state):
         controls = self.controls
-        controls.is_play_enabled = media_allows(state, 'play')
-        controls.is_pause_enabled = media_allows(state, 'pause')
-        controls.is_stop_enabled = media_allows(state, 'stop')
-        controls.is_next_enabled = media_allows(state, 'next')
-        controls.is_previous_enabled = media_allows(state, 'previous')
+        for command in BUTTONS.values():
+            setattr(controls, f'is_{command}_enabled', media_allows(state, command))
         # Windows turns the hardware Play/Pause key into PLAY or PAUSE from this status.
         controls.playback_status = (MediaPlaybackStatus.PLAYING if state['playing'] else
                                     MediaPlaybackStatus.PAUSED if state['track'] else MediaPlaybackStatus.CHANGING)

@@ -46,7 +46,7 @@ import threading
 import time
 from collections import deque
 from concurrent.futures import Future, InvalidStateError
-from contextlib import nullcontext
+from contextlib import nullcontext, suppress
 from dataclasses import dataclass
 from datetime import date
 from multiprocessing import AuthenticationError
@@ -80,6 +80,10 @@ MAX_ARTWORK = 48 * 1024  # the panel's cover, a data: URL; a larger one is left 
 IMPORT_REQUEST_ID = re.compile(r"[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}")
 
 
+def _is_token(value: Any) -> bool:
+    return isinstance(value, str) and re.fullmatch(r"[a-f0-9]{32}", value) is not None
+
+
 def player_command(frame: dict) -> dict | None:
     """The extension's command with only the arguments its op takes, checked; None for anything else.
 
@@ -93,24 +97,19 @@ def player_command(frame: dict) -> dict | None:
     if "playbackId" in frame and op != "seek":
         return None
     if op == "cancel" and "operationId" in frame:
-        operation = frame["operationId"]
-        if isinstance(operation, str) and re.fullmatch(r"[a-f0-9]{32}", operation):
-            return {"op": op, "operationId": operation}
-        return None
+        return {"op": op, "operationId": frame["operationId"]} if _is_token(frame["operationId"]) else None
     if op in PLAYER_OPS:
         return {"op": op}
     if op == "pause" and type(frame.get("startedAt")) is int and 0 < frame["startedAt"] < 2**53:
         return {"op": op, "startedAt": frame["startedAt"]}
-    token = frame.get("token")
-    if op == "skip-track" and isinstance(token, str) and re.fullmatch(r"[a-f0-9]{32}", token):
-        return {"op": op, "token": token}
+    if op == "skip-track" and _is_token(frame.get("token")):
+        return {"op": op, "token": frame["token"]}
     if op == "seek" and type(frame.get("fraction")) in (int, float) and 0 <= frame["fraction"] <= 1:
         command = {"op": op, "fraction": float(frame["fraction"])}
         if "playbackId" in frame:
-            playback = frame["playbackId"]
-            if not isinstance(playback, str) or not re.fullmatch(r"[a-f0-9]{32}", playback):
+            if not _is_token(frame["playbackId"]):
                 return None
-            command["playbackId"] = playback
+            command["playbackId"] = frame["playbackId"]
         return command
     if op == "gates" and frame.get("choice") in ("open", "skip"):
         return {"op": op, "choice": frame["choice"]}
@@ -126,11 +125,8 @@ def desktop_request_id(frame: dict) -> str | None:
 
 def import_request(frame: dict) -> dict | None:
     request, url, clicked = desktop_request_id(frame), frame.get("url"), frame.get("date")
-    if request is None:
-        return None
-    if not isinstance(url, str) or not 0 < len(url) <= MAX_IMPORT_URL:
-        return None
-    if not isinstance(clicked, str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", clicked):
+    if (request is None or not isinstance(url, str) or not 0 < len(url) <= MAX_IMPORT_URL
+            or not isinstance(clicked, str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", clicked)):
         return None
     try:
         date.fromisoformat(clicked)
@@ -177,12 +173,10 @@ def load_authkey(create: bool = False) -> bytes | None:
     """
 
     path = config_dir() / "webext.json"
-    try:
+    with suppress(OSError, ValueError, AttributeError):
         key = json.loads(path.read_text(encoding="utf-8")).get("authkey")
         if isinstance(key, str) and len(key) == 64:
             return bytes.fromhex(key)
-    except (OSError, ValueError, AttributeError):
-        pass
     if not create:
         return None
     key = secrets.token_hex(32)
@@ -206,28 +200,35 @@ def _prepare_directory(address: str) -> None:
         return
     # Another app (a second data directory, a test fixture) may be listening: only a socket
     # that refuses connections is a crash leftover. Anything else, a busy listener included, stays.
-    probe = socket.socket(socket.AF_UNIX)
-    try:
-        probe.settimeout(1.0)
-        probe.connect(address)
-    except (ConnectionRefusedError, FileNotFoundError):
-        os.unlink(address)
-        return
-    except OSError:
-        pass
-    finally:
-        probe.close()
+    with socket.socket(socket.AF_UNIX) as probe:
+        try:
+            probe.settimeout(1.0)
+            probe.connect(address)
+        except (ConnectionRefusedError, FileNotFoundError):
+            os.unlink(address)
+            return
+        except OSError:
+            pass
     raise AutomationError(ANOTHER_APP)
 
 
 def _settle(future: Future, *, result: Any = None, error: BaseException | None = None) -> None:
-    try:
+    with suppress(InvalidStateError):  # cancelled while the answer was in flight
         if error is not None:
             future.set_exception(error)
         else:
             future.set_result(result)
-    except InvalidStateError:  # cancelled while the answer was in flight
-        pass
+
+
+def _guarded(message: str, callback: Callable, *args: Any) -> bool:
+    """Run somebody's callback; a bug in it is logged and never kills the calling thread."""
+
+    try:
+        callback(*args)
+    except Exception:
+        LOGGER.exception(message)
+        return False
+    return True
 
 
 class Session:
@@ -258,23 +259,15 @@ class Session:
             self._deliver(error)
 
     def submit(self, cmd: str, args: dict | None = None,
-               on_reply: Callable[[dict], None] | None = None, *,
-               required_hello: dict[str, object] | None = None,
-               cancel_before_send: threading.Event | None = None,
-               hello_epoch: int | None = None, dispatch_guard=None, check_view=None) -> tuple[int, Future]:
+               on_reply: Callable[[dict], None] | None = None, **guards: Any) -> tuple[int, Future]:
         if self.error is not None:
             raise self.error
-        return self.connection.submit(cmd, args, on_reply, required_hello=required_hello,
-                                      cancel_before_send=cancel_before_send, hello_epoch=hello_epoch,
-                                      dispatch_guard=dispatch_guard, check_view=check_view, _session=self)
+        return self.connection.submit(cmd, args, on_reply, _session=self, **guards)
 
     def request(self, cmd: str, args: dict | None = None, timeout: float = DEFAULT_TIMEOUT) -> Any:
         if self.error is not None:
             raise self.error
         return self.connection.request(cmd, args, timeout, _session=self)
-
-    def cancel(self, request_id: int) -> None:
-        self.connection.cancel(request_id)
 
     def next_event(self, timeout: float | None = None) -> dict | None:
         """Next event, ``None`` on timeout (``0`` polls); raises once the session ended."""
@@ -406,10 +399,7 @@ class Connection:
                 raise AutomationError(RESTARTED)
             self._pending[request_id] = (future, on_reply)
         try:
-            if required_hello is None and cancel_before_send is None:
-                self._send(frame)
-            else:
-                self._send_frame(frame, required_hello=required_hello, cancel_before_send=cancel_before_send)
+            self._send_frame(frame, required_hello=required_hello, cancel_before_send=cancel_before_send)
         except BaseException:
             with self._lock:
                 self._pending.pop(request_id, None)
@@ -429,7 +419,7 @@ class Connection:
             raise AutomationError(f"browser extension did not answer {cmd} in time") from None
 
     def cancel(self, request_id: int) -> None:
-        try:
+        with suppress(AutomationError):  # connection already gone; nothing left to cancel
             frame = {"cmd": "cancel", "args": {"id": request_id}}
             if self.bounded_transport:
                 with self._state_lock, self._lock:
@@ -438,24 +428,17 @@ class Connection:
                     epoch = self._instance_epoch
                 self._send_frame(frame, wait=False, instance_epoch=epoch)
             else:
-                self._send(frame)
-        except AutomationError:
-            pass  # connection already gone; nothing left to cancel
+                self._send_frame(frame)
 
     def close(self) -> None:
         if self.bounded_transport:
             self._close_linux()
             return
-        try:
+        with suppress(OSError):
             self._raw.close()
-        except OSError:
-            pass
         self._shutdown()  # do not wait for the reader: close() may not wake its recv
 
     # -- internals ------------------------------------------------------
-
-    def _send(self, frame: dict) -> None:
-        self._send_frame(frame)
 
     def _send_frame(self, frame: dict, *, required_hello: dict[str, object] | None = None,
                     cancel_before_send: threading.Event | None = None, wait: bool = True,
@@ -615,10 +598,7 @@ class Connection:
     @staticmethod
     def _settle_sessions(sessions, pending) -> None:
         for session in sessions:
-            try:
-                session._end(AutomationError(RESTARTED))
-            except Exception:
-                LOGGER.exception("webext session callback failed during close")
+            _guarded("webext session callback failed during close", session._end, AutomationError(RESTARTED))
         for future, _ in pending.values():
             _settle(future, error=AutomationError(RESTARTED))
 
@@ -712,36 +692,35 @@ class Connection:
         if not isinstance(frame, dict):
             return
         self.last_active = time.perf_counter()
+        event = frame.get("event")
         if "id" in frame:
             with self._lock:
                 entry = self._pending.pop(frame["id"], None) if type(frame["id"]) is int else None
             if entry is not None:
                 self._reply(frame, *entry)
-        elif frame.get("event") == "hello":
+        elif event == "hello":
             self._hello(frame)
-        elif frame.get("event") == "permissions":
+        elif event == "permissions":
             with self._state_lock, self._listener._cond:
-                if not self.closed and self.hello is not None and isinstance(frame.get("soundcloudConsent"), bool):
+                if self.closed or self.hello is None:
+                    return
+                if isinstance(frame.get("soundcloudConsent"), bool):
                     # what tab.approveSoundCloud may do, read before each use; no session depends on it
                     self.hello = {**self.hello, "soundcloudConsent": frame["soundcloudConsent"]}
-                if (not self.closed and self.hello is not None and isinstance(frame.get("granted"), bool)
-                        and self.hello.get("permissions") is not frame["granted"]):
+                if isinstance(frame.get("granted"), bool) and self.hello.get("permissions") is not frame["granted"]:
                     self._hello_epoch += 1
                     self.hello = {**self.hello, "permissions": frame["granted"]}
                     self._listener._cond.notify_all()
-        elif frame.get("event") == "player.command":
+        elif event == "player.command":
             if self.compatible:
                 self._listener._player_command(frame)
-        elif frame.get("event") == "playlist.changed":
+        elif event == "playlist.changed":
             url, callback = frame.get("url"), self._listener.on_playlist_changed
             if (self.compatible and callback is not None and isinstance(url, str)
                     and re.fullmatch(r"https://soundcloud\.com/[\w-]+/sets/[\w-]+", url, re.ASCII)):
-                try:
-                    callback(url)
-                except Exception:
-                    LOGGER.exception("webext playlist hint failed")
-        elif frame.get("event") in ("import.request", "activate.request"):
-            op = frame["event"].removesuffix(".request")
+                _guarded("webext playlist hint failed", callback, url)
+        elif event in ("import.request", "activate.request"):
+            op = event.removesuffix(".request")
             request = import_request(frame) if op == "import" else {"request": desktop_request_id(frame)}
             callback = self._listener.on_desktop_request
             epoch = self._instance_epoch
@@ -749,10 +728,7 @@ class Connection:
                 def reply(code):
                     self._send_quietly({"event": op + ".result", "request": request["request"], "code": code},
                                        instance_epoch=epoch)
-                try:
-                    callback(dict(request, op=op), reply)
-                except Exception:
-                    LOGGER.exception("webext desktop callback failed")
+                if not _guarded("webext desktop callback failed", callback, dict(request, op=op), reply):
                     reply("unavailable")
         elif "event" in frame:
             with self._lock:
@@ -773,10 +749,7 @@ class Connection:
         else:
             _settle(future, error=AutomationError("invalid browser extension response"))
         if on_reply is not None:
-            try:
-                on_reply(frame)
-            except Exception:  # an adapter bug must not kill the reader thread
-                LOGGER.exception("webext on_reply callback failed")
+            _guarded("webext on_reply callback failed", on_reply, frame)
 
     def _hello(self, frame: dict) -> None:
         instance = frame.get("instance")
@@ -798,10 +771,8 @@ class Connection:
             self._send_quietly(player)
 
     def _send_quietly(self, frame: dict, *, instance_epoch: int | None = None) -> None:
-        try:
+        with suppress(AutomationError):  # the reader thread sees the dead connection
             self._send_frame(frame, wait=False, instance_epoch=instance_epoch)
-        except AutomationError:
-            pass  # the reader thread sees the dead connection
 
 
 class Listener:
@@ -845,10 +816,8 @@ class Listener:
             # so a second server of that name is denied; not testable on Linux beyond this mapping
             raise AutomationError(ANOTHER_APP) from exc
         if family == "AF_UNIX":
-            try:
+            with suppress(OSError):
                 os.chmod(self.address, 0o600)
-            except OSError:
-                pass
         self._thread = threading.Thread(target=self._accept_loop, args=(family,), name="webext-accept", daemon=True)
         self._thread.start()
 
@@ -857,15 +826,13 @@ class Listener:
         if listener is None:
             return
         self._closing = True
-        try:  # closing a listening socket does not wake accept() on Linux
+        with suppress(OSError):  # closing a listening socket does not wake accept() on Linux
             if sys.platform == "linux" and not self.address.startswith(PIPE_PREFIX):
                 with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as wake:
                     wake.setblocking(False)
                     wake.connect(self.address)  # a full backlog already wakes accept
             else:
                 mpc.Client(self.address).close()
-        except OSError:
-            pass
         if self._thread is not None:
             self._thread.join(2)
         listener.close()
@@ -973,10 +940,7 @@ class Listener:
         if callback is None or command is None:
             LOGGER.debug("webext player command ignored")  # never its content: it is untrusted
             return
-        try:
-            callback(command)
-        except Exception:  # a GUI bug must not kill the reader thread
-            LOGGER.exception("webext player command failed")
+        _guarded("webext player command failed", callback, command)
 
     def _adopt(self, conn: Connection) -> None:
         with self._cond:

@@ -10,14 +10,12 @@ import logging
 import os
 import shutil
 import subprocess
-import threading
 import time
 import webbrowser
-from collections.abc import Callable, Iterable
+from collections.abc import Iterable
 from pathlib import Path
 
 from .http import is_openable
-from .models import is_cancelled
 
 # The stored preference meaning "whatever the OS opens links with".
 SYSTEM_DEFAULT = ""
@@ -74,10 +72,7 @@ def is_wsl() -> bool:
 def _windows_opener() -> list[str] | None:
     """The command that hands a URL to Windows, if one of them is installed."""
 
-    for command in WINDOWS_OPENERS:
-        if shutil.which(command[0]):
-            return command
-    return None
+    return next((command for command in WINDOWS_OPENERS if shutil.which(command[0])), None)
 
 
 def available_browsers() -> list[tuple[str, str]]:
@@ -168,53 +163,28 @@ def open_url(url: str, browser: str = SYSTEM_DEFAULT) -> bool:
         return False
 
 
-def open_urls(
-    urls: Iterable[str],
-    browser: str = SYSTEM_DEFAULT,
-    *,
-    # Browsers quietly drop tabs opened back-to-back; a short gap between
-    # open_url calls lets each one register.
-    pause: float = 0.1,
-    controller: webbrowser.BaseBrowser | None = None,
-    on_success: Callable[[int, str], None] | None = None,
-    on_error: Callable[[str], None] | None = None,
-    cancel: threading.Event | None = None,
-) -> int:
+def open_urls(urls: Iterable[str], browser: str = SYSTEM_DEFAULT, *, pause: float = 0.1) -> int:
     """Open several links in tabs. Returns how many actually opened.
 
-    ``cancel`` is checked before each tab; what is already open stays open.
+    Browsers quietly drop tabs opened back-to-back; ``pause`` lets each one register.
     """
 
-    to_windows = controller is None and resolve_choice(browser) == WINDOWS
-    if not to_windows:
-        controller = controller or resolve_controller(browser)
+    if resolve_choice(browser) == WINDOWS:
+        open_tab = _open_on_windows
+    else:
+        open_tab = resolve_controller(browser).open_new_tab
     opened = 0
-    for index, url in enumerate(urls):
-        if is_cancelled(cancel):
-            break
+    for index, url in enumerate(urls, 1):
         if not is_openable(url):
-            err_msg = f"Refused tab #{index + 1}: {url!r} is not an http or https link"
-            LOGGER.error("%s", err_msg)
-            if on_error:
-                on_error(err_msg)
+            LOGGER.error("Refused tab #%d: %r is not an http or https link", index, url)
             continue
         try:
-            res = _open_on_windows(url) if to_windows else controller.open_new_tab(url)
-            if res is False:
-                err_msg = f"Browser rejected opening tab #{index + 1}: {url}"
-                LOGGER.error("%s", err_msg)
-                if on_error:
-                    on_error(err_msg)
+            if open_tab(url) is False:
+                LOGGER.error("Browser rejected opening tab #%d: %s", index, url)
             else:
                 opened += 1
-                if on_success:
-                    on_success(index, url)
         except Exception as exc:
-            err_msg = f"Failed to open tab #{index + 1} ({url}): {exc}"
-            LOGGER.error("%s", err_msg)
-            if on_error:
-                on_error(err_msg)
+            LOGGER.error("Failed to open tab #%d (%s): %s", index, url, exc)
             continue
-        if pause > 0:
-            time.sleep(pause)
+        time.sleep(pause)
     return opened

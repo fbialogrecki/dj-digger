@@ -180,14 +180,12 @@ def test_linux_export_requires_removable_or_usb_evidence(tmp_path, monkeypatch, 
     (partition / 'partition').touch()
     if flag is not None:
         (device / 'removable').write_text(flag)
-    mount = volumes.Mount(str(drive), '1', device='8:1')
+    mount = volumes.Mount(str(drive), '1', device='8:1', kind='ntfs3')
     monkeypatch.setattr(volumes.sys, 'platform', 'linux')
     monkeypatch.setattr(volumes, 'discover_mounts', lambda anchors: [mount])
-    resolve, read_text = Path.resolve, Path.read_text
+    resolve = Path.resolve
     monkeypatch.setattr(Path, 'resolve', lambda self, **kw: partition if str(self) == '/sys/dev/block/8:1'
                         else resolve(self, **kw))
-    monkeypatch.setattr(Path, 'read_text', lambda self, **kw: f'/dev/sda1 {drive} ntfs3 rw'
-                        if str(self) == '/proc/self/mounts' else read_text(self, **kw))
     notes = export.drive_notes(drive, [drive / ('a/' * 9 + 'song.wav')], ['CDJ-3000'])
     assert len(notes) == (2 if expected else 0)
 

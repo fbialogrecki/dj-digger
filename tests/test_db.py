@@ -399,7 +399,7 @@ def test_imported_playlist_retains_ordered_local_additions_across_refresh(tmp_pa
     assert [t.local_path for t in tracks[-2:]] == [str(renamed)] * 2
     # A confirmed write or profile reimport supplies the server's exact order and duplicates.
     incoming = CrateRecord.from_crate(Crate(source, [songs[1], songs[1], songs[0]], 'Current')).to_json()
-    db.remember_provider_playlist(123, dict(incoming, preserve_order=True), db.snapshot_generations())
+    db.remember_collection(dict(incoming, provider_id=123, preserve_order=True), db.snapshot_generations())
     merged = library.load(source).active_tracks
     assert [t.key for t in merged] == ['2', '2', '1', local.key]
     assert [t.local_path for t in merged[:2]] == [str(renamed)] * 2

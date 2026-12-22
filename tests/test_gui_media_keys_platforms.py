@@ -5,17 +5,12 @@ use, so routing by the real OS stays unverified here.
 """
 import enum
 import logging
-import os
 import sys
 import threading
 import types
 
 import pytest
-
-os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
-pytest.importorskip('PySide6')
-
-from test_gui import app  # noqa: E402,F401 (fixture)
+import qt
 
 ADAPTERS = ('dj_digger.gui.smtc', 'dj_digger.gui.now_playing_macos')
 
@@ -24,23 +19,15 @@ def media(epoch, track=3, playing=True, next=True, previous=True):
     return dict(epoch=epoch, track=track, playing=playing, next=next, previous=previous)
 
 
-class PassiveBackend:
-    def __init__(self, emit):
-        self.calls = []
-
-    def submit(self, *args):
-        self.calls.append(args)
-
-
 @pytest.fixture
-def bridge(app, tmp_path, monkeypatch):  # noqa: F811
+def bridge(app, tmp_path, monkeypatch):
     from dj_digger.gui.bridge import Bridge
 
     for name in ('XDG_DATA_HOME', 'XDG_CONFIG_HOME', 'XDG_CACHE_HOME', 'XDG_STATE_HOME'):
         monkeypatch.setenv(name, str(tmp_path / name))
     for name in ADAPTERS:
         monkeypatch.delitem(sys.modules, name, raising=False)
-    bridge = Bridge(None, backend_factory=PassiveBackend, home_path=tmp_path)
+    bridge = Bridge(None, backend_factory=qt.PassiveBackend, home_path=tmp_path)
     bridge.backend.calls.clear()  # its start request
     yield bridge
     bridge.stop_media()
@@ -52,7 +39,7 @@ def bridge(app, tmp_path, monkeypatch):  # noqa: F811
 
 
 @pytest.fixture
-def qt_window(app):  # noqa: F811
+def qt_window(app):
     from PySide6.QtGui import QWindow
     from PySide6.QtTest import QTest
 

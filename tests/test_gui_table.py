@@ -1,27 +1,14 @@
 """Track table: selection, keyboard row, sorting, columns and the QML interactions on top of them."""
 import json
-import os
 from contextlib import contextmanager
-from pathlib import Path
+from functools import partial
 
-import pytest
-
-os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
-os.environ.setdefault('QT_QUICK_BACKEND', 'software')
-pytest.importorskip('PySide6')
+import qt
 from PySide6.QtCore import QPointF, Qt
+from qt import row
 
+from dj_digger.gui.bridge import Bridge
 from dj_digger.gui.model import COLUMNS, TrackModel
-from tests.test_gui import row
-
-
-@pytest.fixture(scope='module')
-def app():
-    from PySide6.QtGui import QGuiApplication
-    from PySide6.QtQuickControls2 import QQuickStyle
-    if QQuickStyle.name() != 'Basic':  # set once, before any module loads QML into the shared application
-        QQuickStyle.setStyle('Basic')
-    return QGuiApplication.instance() or QGuiApplication([])
 
 
 def named(key, title, artist=''):
@@ -164,19 +151,9 @@ def test_played_status_and_local_format_and_comment(app):
 
 
 def test_qml_table_keyboard_drag_density_and_now_playing(app, tmp_path, monkeypatch):
-    import shiboken6
-    from PySide6.QtCore import QUrl
-    from PySide6.QtQml import QQmlApplicationEngine, QQmlEngine, QQmlExpression
     from PySide6.QtQuick import QQuickItem
-    from PySide6.QtTest import QSignalSpy, QTest
+    from PySide6.QtTest import QTest
 
-    from dj_digger.gui.bridge import Bridge
-
-    class PassiveBackend:
-        def __init__(self, emit):
-            self.calls = []
-        def submit(self, *args):
-            self.calls.append(args)
 
     # Settings from a version with ten columns: Format and Comment arrive hidden, the sort comes back.
     monkeypatch.setenv('XDG_CONFIG_HOME', str(tmp_path / 'config'))
@@ -184,25 +161,11 @@ def test_qml_table_keyboard_drag_density_and_now_playing(app, tmp_path, monkeypa
     (tmp_path / 'config' / 'dj-digger' / 'gui.json').write_text(json.dumps({
         'columnWidths': [110, 150, 280, 85, 64, 64, 58, 95, 70, 140], 'hiddenColumns': [3],
         'columnOrder': list(range(10)), 'sortColumn': 2, 'sortReverse': True}), encoding='utf-8')
-    engine = QQmlApplicationEngine()
-    warnings = []
-    engine.warnings.connect(lambda items: warnings.extend(str(w) for w in items))
-    bridge = Bridge(engine, backend_factory=PassiveBackend, home_path=tmp_path)
-    bridge._stored_settings.result(5)  # read off the Qt thread and applied as the window is created
-    engine.rootContext().setContextProperty('desktop', bridge)
-    engine.rootContext().setContextProperty('systemLanguage', 'en')
-    engine.load(QUrl.fromLocalFile(str(Path('dj_digger/gui/qml/Main.qml').resolve())))
-    try:
-        window = engine.rootObjects()[0]
-        window.setProperty('animations', False)
+    with qt.main_window(tmp_path) as (window, bridge, warnings):
 
-        def settle():
-            painted = QSignalSpy(window.frameSwapped)
-            window.update()
-            assert painted.wait(3000)
+        settle = partial(qt.settle, window)
 
-        def qml(expression):
-            return QQmlExpression(QQmlEngine.contextForObject(window), window, expression).evaluate()[0]
+        qml = partial(qt.qml, window)
         assert window.property('hiddenColumns').toVariant() == [3, 10, 11]
         assert window.property('columnOrder').toVariant() == list(range(13))
         assert bridge.table.sort_column == 2 and bridge.table.reverse
@@ -356,17 +319,11 @@ def test_qml_table_keyboard_drag_density_and_now_playing(app, tmp_path, monkeypa
         settle()
         assert qml('table.topRow') == 0
         assert not warnings, warnings
-    finally:
-        shiboken6.delete(engine)
 
 
 def test_autosize_follows_the_field_across_moves_and_restarts(app, tmp_path, monkeypatch):
-    import shiboken6
-    from PySide6.QtCore import QUrl, Slot
-    from PySide6.QtQml import QQmlApplicationEngine, QQmlEngine, QQmlExpression
+    from PySide6.QtCore import Slot
     from PySide6.QtTest import QTest
-
-    from dj_digger.gui.bridge import Bridge
 
     monkeypatch.setenv('XDG_CONFIG_HOME', str(tmp_path))
     settings = tmp_path / 'dj-digger' / 'gui.json'
@@ -382,27 +339,9 @@ def test_autosize_follows_the_field_across_moves_and_restarts(app, tmp_path, mon
         def close(self):
             settings.write_text(json.dumps(self._settings))
 
-    class PassiveBackend:
-        def __init__(self, emit):
-            pass
-
-        def submit(self, *args):
-            pass
-
     for restart in (False, True):
-        engine = QQmlApplicationEngine()
-        bridge = TestBridge(engine, backend_factory=PassiveBackend, home_path=tmp_path)
-        bridge._stored_settings.result(5)  # read off the Qt thread and applied as the window is created
-        engine.rootContext().setContextProperty('desktop', bridge)
-        engine.rootContext().setContextProperty('systemLanguage', 'en')
-        engine.load(QUrl.fromLocalFile(str(Path('dj_digger/gui/qml/Main.qml').resolve())))
-        try:
-            window = engine.rootObjects()[0]
-            def qml(expression):
-                result = QQmlExpression(QQmlEngine.contextForObject(window), window, expression)
-                value, _ = result.evaluate()
-                assert not result.hasError(), result.error().toString()
-                return value
+        with qt.main_window(tmp_path, bridge_class=TestBridge) as (window, bridge, warnings):
+            qml = partial(qt.qml, window)
 
             bridge.receive('view', dict(source='playlist', title='Set', local=False, rows=rows, generation=1))
             QTest.qWait(80)
@@ -425,39 +364,14 @@ def test_autosize_follows_the_field_across_moves_and_restarts(app, tmp_path, mon
             saved = json.loads(settings.read_text())
             assert saved['columnWidthOverrides'] == ({} if restart else {'1': 211})
             assert saved['columnOrder'][:4] == [12, 1, 0, 2]
-        finally:
-            shiboken6.delete(engine)
 
 
 def test_fit_leaves_room_for_status_icons_and_header_insets_in_long_languages(app, tmp_path, monkeypatch):
-    import shiboken6
-    from PySide6.QtCore import QUrl
-    from PySide6.QtQml import QQmlApplicationEngine, QQmlEngine, QQmlExpression
     from PySide6.QtTest import QTest
 
-    from dj_digger.gui.bridge import Bridge
 
-    class PassiveBackend:
-        def __init__(self, emit):
-            pass
-
-        def submit(self, *args):
-            pass
-
-    monkeypatch.setenv('XDG_CONFIG_HOME', str(tmp_path))
-    engine = QQmlApplicationEngine()
-    bridge = Bridge(engine, backend_factory=PassiveBackend, home_path=tmp_path)
-    engine.rootContext().setContextProperty('desktop', bridge)
-    engine.rootContext().setContextProperty('systemLanguage', 'en')
-    engine.load(QUrl.fromLocalFile(str(Path('dj_digger/gui/qml/Main.qml').resolve())))
-    try:
-        window = engine.rootObjects()[0]
-
-        def qml(expression):
-            result = QQmlExpression(QQmlEngine.contextForObject(window), window, expression)
-            value, _ = result.evaluate()
-            assert not result.hasError(), result.error().toString()
-            return value
+    with qt.main_window(tmp_path) as (window, bridge, warnings):
+        qml = partial(qt.qml, window)
 
         window.setWidth(1800)
         # Short titles and no genre: the title and Genre headers (sorted, with the arrow) are their columns' widest text.
@@ -478,9 +392,6 @@ def test_fit_leaves_room_for_status_icons_and_header_insets_in_long_languages(ap
             headers = json.loads(qml('JSON.stringify([0, 2, 3].map(c => header.itemAtCell(Qt.point(c, 0)).children[0])'
                                      '.map(l => [l.text, l.implicitWidth, l.width]))'))
             assert all(needed <= width for _, needed, width in headers), (language, headers)
-    finally:
-        bridge.language('en')
-        shiboken6.delete(engine)
 
 
 def queue_view(count=200, repeat=None):
@@ -496,15 +407,7 @@ def advanced(previous, before, key, position, generation=4, source='set'):
 
 
 def test_a_queue_step_moves_only_a_lone_selection_of_the_finished_copy(app):
-    from dj_digger.gui.bridge import Bridge
-
-    class PassiveBackend:
-        def __init__(self, emit):
-            self.calls = []
-        def submit(self, *args):
-            self.calls.append(args)
-
-    bridge = Bridge(None, backend_factory=PassiveBackend)
+    bridge = Bridge(None, backend_factory=qt.PassiveBackend)
     table = bridge.table
     bridge.receive('view', queue_view(repeat=3))
     followed = []
@@ -568,15 +471,7 @@ def test_a_queue_step_moves_only_a_lone_selection_of_the_finished_copy(app):
 def test_an_unplayable_queue_entry_is_named_in_a_translated_notice(app):
     from PySide6.QtCore import QTranslator
 
-    from dj_digger.gui.bridge import Bridge
-
-    class PassiveBackend:
-        def __init__(self, emit):
-            pass
-        def submit(self, *args):
-            pass
-
-    bridge = Bridge(None, backend_factory=PassiveBackend)
+    bridge = Bridge(None, backend_factory=qt.PassiveBackend)
     bridge.receive('view', queue_view(5))
     notices = []
     bridge.notice.connect(lambda text, level: notices.append((text, level)))
@@ -599,15 +494,7 @@ def test_a_grouped_run_of_unplayable_entries_shows_one_counted_notice_in_any_vie
     import re
     from types import SimpleNamespace
 
-    from dj_digger.gui.bridge import Bridge
-
-    class PassiveBackend:
-        def __init__(self, emit):
-            pass
-        def submit(self, *args):
-            pass
-
-    bridge = Bridge(SimpleNamespace(retranslate=lambda: None), backend_factory=PassiveBackend)
+    bridge = Bridge(SimpleNamespace(retranslate=lambda: None), backend_factory=qt.PassiveBackend)
     table = bridge.table
     bridge.receive('view', queue_view(2000))
     bridge.language('en')
@@ -658,40 +545,16 @@ def test_a_grouped_run_of_unplayable_entries_shows_one_counted_notice_in_any_vie
 
 
 def test_the_table_scrolls_with_a_queue_step_only_while_the_finished_row_is_in_sight(app, tmp_path, monkeypatch):
-    import shiboken6
-    from PySide6.QtCore import QUrl
-    from PySide6.QtQml import QQmlApplicationEngine, QQmlEngine, QQmlExpression
-    from PySide6.QtTest import QSignalSpy
 
-    from dj_digger.gui.bridge import Bridge
-
-    class PassiveBackend:
-        def __init__(self, emit):
-            pass
-        def submit(self, *args):
-            pass
 
     monkeypatch.setenv('XDG_CONFIG_HOME', str(tmp_path / 'config'))
-    engine = QQmlApplicationEngine()
-    warnings = []
-    engine.warnings.connect(lambda items: warnings.extend(str(w) for w in items))
-    bridge = Bridge(engine, backend_factory=PassiveBackend, home_path=tmp_path)
-    engine.rootContext().setContextProperty('desktop', bridge)
-    engine.rootContext().setContextProperty('systemLanguage', 'en')
-    engine.load(QUrl.fromLocalFile(str(Path('dj_digger/gui/qml/Main.qml').resolve())))
-    try:
-        window = engine.rootObjects()[0]
-        window.setProperty('animations', False)
+    with qt.main_window(tmp_path) as (window, bridge, warnings):
         bridge.receive('ready', {})
         bridge.receive('view', queue_view())
 
-        def qml(expression):
-            return QQmlExpression(QQmlEngine.contextForObject(window), window, expression).evaluate()[0]
+        qml = partial(qt.qml, window)
 
-        def settle():
-            painted = QSignalSpy(window.frameSwapped)
-            window.update()
-            assert painted.wait(3000)
+        settle = partial(qt.settle, window)
 
         def step(previous, key):
             bridge.receive('playLoading', {'key': key})
@@ -713,54 +576,21 @@ def test_the_table_scrolls_with_a_queue_step_only_while_the_finished_row_is_in_s
         step(str(bottom + 1), str(bottom + 2))
         assert bridge.table.keys() == [str(bottom + 2)] and qml('table.topRow') == top
         assert not warnings, warnings
-    finally:
-        shiboken6.delete(engine)
 
 
 @contextmanager
-def table_window(tmp_path, monkeypatch, width=1400, bridge_class=None):
+def table_window(tmp_path, width=1400, bridge_class=Bridge):
     """Main.qml over a passive backend: the bridge, a QML evaluator and every QML warning while the window lives."""
-    import shiboken6
-    from PySide6.QtCore import QUrl
-    from PySide6.QtQml import QQmlApplicationEngine, QQmlEngine, QQmlExpression
-
-    from dj_digger.gui.bridge import Bridge
-
-    class PassiveBackend:
-        def __init__(self, emit):
-            pass
-
-        def submit(self, *args):
-            pass
-
-    monkeypatch.setenv('XDG_CONFIG_HOME', str(tmp_path / 'config'))
-    engine = QQmlApplicationEngine()
-    warnings = []
-    engine.warnings.connect(lambda items: warnings.extend(str(w) for w in items))
-    bridge = (bridge_class or Bridge)(engine, backend_factory=PassiveBackend, home_path=tmp_path)
-    engine.rootContext().setContextProperty('desktop', bridge)
-    engine.rootContext().setContextProperty('systemLanguage', 'en')
-    engine.load(QUrl.fromLocalFile(str(Path('dj_digger/gui/qml/Main.qml').resolve())))
-    try:
-        window = engine.rootObjects()[0]
-        window.setProperty('animations', False)
+    with qt.main_window(tmp_path, bridge_class=bridge_class) as (window, bridge, warnings):
         window.setWidth(width)
         bridge.receive('ready', {})
-
-        def qml(expression):
-            result = QQmlExpression(QQmlEngine.contextForObject(window), window, expression)
-            value, _ = result.evaluate()
-            assert not result.hasError(), result.error().toString()
-            return value
-        yield bridge, qml, warnings
-    finally:
-        shiboken6.delete(engine)
+        yield bridge, partial(qt.qml, window), warnings
 
 
 def test_store_badges_show_their_names_as_plain_text(app, tmp_path, monkeypatch):
     from PySide6.QtTest import QTest
     name = '<b>Gate</b> & Co'
-    with table_window(tmp_path, monkeypatch) as (bridge, qml, warnings):
+    with table_window(tmp_path) as (bridge, qml, warnings):
         bridge.receive('view', dict(source='playlist', title='Set', local=False, generation=1,
                                     rows=[dict(row('a', 'T'), stores='gate', storeNames=name)]))
         QTest.qWait(80)
@@ -879,7 +709,6 @@ def test_cells_follow_folder_and_playlist_views_without_reading_the_view_each(ap
     from PySide6.QtCore import Property
     from PySide6.QtTest import QTest
 
-    from dj_digger.gui.bridge import Bridge
     reads = []
 
     class CountingBridge(Bridge):
@@ -889,7 +718,7 @@ def test_cells_follow_folder_and_playlist_views_without_reading_the_view_each(ap
     folder = dict(source='folder:/music', title='Music', local=True, generation=1, rows=rows)
     mixed = dict(source='local-playlist:1', title='Mix', local=False, localPlaylist=True, mixedPlaylist=True, generation=2, rows=rows)
     marks = ['skip', 'got']
-    with table_window(tmp_path, monkeypatch, bridge_class=CountingBridge) as (bridge, qml, warnings):
+    with table_window(tmp_path, bridge_class=CountingBridge) as (bridge, qml, warnings):
         def cells():
             return json.loads(qml('JSON.stringify(Array.from(table.contentItem.children).filter(c => c.visible && c.column !== undefined'
                                   ' && [1, 2, 6].indexOf(c.column) >= 0).map(c => [c.row, c.column, c.local, c.found, c.editable]))'))
@@ -919,7 +748,7 @@ def test_cells_follow_folder_and_playlist_views_without_reading_the_view_each(ap
 
 def test_only_shown_columns_are_measured_and_a_shown_column_fits_the_current_rows(app, tmp_path, monkeypatch):
     from PySide6.QtTest import QTest
-    with table_window(tmp_path, monkeypatch, width=1800) as (bridge, qml, warnings):
+    with table_window(tmp_path, width=1800) as (bridge, qml, warnings):
         def widest(column, texts):
             """The column's width straight from the font metrics, as the header and cells draw them."""
             return qml(f'Math.ceil(Math.max(40, fitMetrics.advanceWidth(desktop.model.headerName({column}) + " ▲") + 14,'
@@ -968,7 +797,7 @@ MEASURED = ('(function(column) { let inset = column === 0 || column === titleCol
 
 def test_remembered_text_widths_stay_exact_through_fonts_languages_views_and_odd_titles(app, tmp_path, monkeypatch):
     from PySide6.QtTest import QTest
-    with table_window(tmp_path, monkeypatch, width=1800) as (bridge, qml, warnings):
+    with table_window(tmp_path, width=1800) as (bridge, qml, warnings):
         def exact(step):
             QTest.qWait(80)
             assert json.loads(qml(f'JSON.stringify(allColumns.map(c => columnVisible(c) ? {MEASURED}(c) : 0))')) \

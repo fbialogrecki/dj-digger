@@ -35,12 +35,10 @@ def resolved_bpm(track: Track, config: AppConfig | None) -> float | None:
     if not valid_bpm_range(low, high):
         return float(raw)
     bpm = float(raw)
-    if bpm < low:
-        while bpm < low:
-            bpm *= 2
-    else:
-        while bpm > high:
-            bpm /= 2
+    while bpm < low:
+        bpm *= 2
+    while bpm > high:
+        bpm /= 2
     return bpm if low <= bpm <= high else float(raw)
 
 
@@ -181,9 +179,6 @@ class LocalLibrary:
             commit()
         else:
             self.state.commit_file_move(record['path'], str(new_path), commit)
-
-    def delete(self, media_id, path: Path, expected: str):
-        self.delete_many([(media_id, path, expected)])
 
     def delete_targets(self, tracks):
         """One confirmation entry per file; a symbolic link is refused before anyone confirms."""
@@ -359,8 +354,7 @@ class LocalLibrary:
                     if recursive and entry.is_dir(follow_symlinks=False) and not entry.name.startswith('.dj-digger-'):
                         pending.append(Path(entry.path))
                     elif _is_audio_entry(entry):
-                        path = Path(entry.path).resolve(strict=True)
-                        stat = path.stat()
+                        stat = os.stat(entry.path)  # entry.stat() has no file ID on Windows.
                         identity = (stat.st_dev, stat.st_ino)
                         if identity not in seen:
                             seen.add(identity)

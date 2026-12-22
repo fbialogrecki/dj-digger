@@ -2,13 +2,10 @@
 
 import asyncio
 import json
-import os
-import select
-import shutil
-import subprocess
 from pathlib import Path
 
 import pytest
+from cdp import EXTENSION, Tab, launch
 from test_cart import track
 from test_cart_versions import ReleaseShop
 
@@ -17,54 +14,21 @@ from dj_digger.stores import bandcamp
 from dj_digger.webext.page import AsyncExtensionPage, PageError
 
 FIXTURES = Path(__file__).parent / "fixtures" / "bandcamp"
-EXTENSION = Path(__file__).resolve().parents[1] / "dj_digger" / "webext" / "extension"
-CHROMIUM = shutil.which("chromium") or shutil.which("chromium-browser")
 
 
-class ChromiumPage:
+class ChromiumPage(Tab):
     """Translate the production page adapter's commands to a blocked-network browser tab."""
 
-    def __init__(self, browser, html, url, rewritten_value=None):
-        self.browser, self.html, self.url = browser, html, url
-        self.pending = b""
-        self.command_id = 0
-        self.session = None
-        self.rewritten_value = rewritten_value
+    step = 120  # a fresh runner's first Chromium start can spend a minute building caches
+
+    def __init__(self, process, html, url, rewritten_value=None):
+        super().__init__(process)
+        self.html, self.url, self.rewritten_value = html, url, rewritten_value
         self.dom = (EXTENSION / "dom.js").read_text()
         self.deny = json.loads((EXTENSION / "allowlist.json").read_text())["clickDenylist"]
-        target = self.command("Target.createTarget", url="about:blank")["targetId"]
-        self.session = self.command(
-            "Target.attachToTarget", targetId=target, flatten=True,
-        )["sessionId"]
         self.command("Network.enable")
         self.command("Network.setBlockedURLs", urls=["*"])
         self.frame = self.command("Page.getFrameTree")["frameTree"]["frame"]["id"]
-
-    def command(self, method, **params):
-        self.command_id += 1
-        request = {"id": self.command_id, "method": method, "params": params}
-        if self.session:
-            request["sessionId"] = self.session
-        self.browser.stdin.write(json.dumps(request).encode() + b"\0")
-        self.browser.stdin.flush()
-        while True:
-            if b"\0" not in self.pending:
-                # A fresh runner's first Chromium start can spend a minute building caches.
-                assert select.select([self.browser.stdout], [], [], 120)[0], f"Chromium did not answer {method}"
-                chunk = os.read(self.browser.stdout.fileno(), 65536)
-                assert chunk, f"Chromium exited during {method}"
-                self.pending += chunk
-                continue
-            frame, self.pending = self.pending.split(b"\0", 1)
-            message = json.loads(frame)
-            if message.get("id") == self.command_id:
-                assert "error" not in message, message.get("error")
-                return message["result"]
-
-    def evaluate(self, expression):
-        reply = self.command("Runtime.evaluate", expression=expression, awaitPromise=True, returnByValue=True)
-        assert "exceptionDetails" not in reply, reply.get("exceptionDetails")
-        return reply["result"].get("value")
 
     async def _run(self, cmd):
         match cmd.cmd:
@@ -110,30 +74,12 @@ class ChromiumPage:
 
 @pytest.fixture
 def chromium(tmp_path, monkeypatch):
-    if not CHROMIUM or os.name != "posix":
-        pytest.skip("requires Chromium with a POSIX debugging pipe")
-
     async def no_banner(_page):
         pass
 
     monkeypatch.setattr(bandcamp, "_dismiss_bandcamp_cookie_banner", no_banner)
-    with subprocess.Popen(
-        ["sh", "-c", 'exec "$@" 3<&0 4>&1 </dev/null >/dev/null', "cdp",
-         CHROMIUM, "--headless", "--remote-debugging-pipe", "--no-first-run",
-         "--disable-background-networking", "--host-resolver-rules=MAP * ~NOTFOUND",
-         "--proxy-server=http://127.0.0.1:9",
-         f"--user-data-dir={tmp_path / 'chromium'}", "about:blank"],
-        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=0,
-    ) as browser:
-        try:
-            yield browser
-        finally:
-            if browser.poll() is None:
-                browser.stdin.write(b'{"id":0,"method":"Browser.close"}\0')
-                try:
-                    browser.wait(timeout=5)
-                except subprocess.TimeoutExpired:
-                    browser.kill()
+    with launch(tmp_path / "chromium") as process:
+        yield process
 
 
 def test_archived_bandcamp_track_adds_its_track_id(chromium):

@@ -1,4 +1,5 @@
 """Qt-owned table state; external values are always displayed as plain text."""
+from collections import Counter
 from itertools import groupby
 
 from PySide6.QtCore import (
@@ -54,6 +55,21 @@ def camelot_order(row):
     return (0, int(code[:-1]), code[-1], '') if code else (1, 0, '', str(row.get('keySignature', '')).casefold())
 
 
+# What each role after Qt.DisplayRole reads from a row, numbered from Qt.UserRole in this order.
+ROLES = {
+    b'trackKey': lambda model, row: row['key'],
+    b'chosen': lambda model, row: row['key'] in model.selected,
+    b'status': lambda model, row: row['status'],
+    b'progress': lambda model, row: model.progress.get(row['key'], -1.0),
+    b'local': lambda model, row: bool(row.get('local')),
+    b'camelot': lambda model, row: row.get('camelot', ''),
+    b'stores': lambda model, row: ', '.join(category for _, category in store_pairs(row)),
+    b'manual': lambda model, row: bool(row.get('manual')),
+    b'youtubeApi': lambda model, row: bool(row.get('youtubeApi')),
+}
+ROLE_READERS = dict(enumerate(ROLES.values(), Qt.UserRole))
+
+
 class TrackModel(QAbstractTableModel):
     changed = Signal()
     storesChanged = Signal()
@@ -105,10 +121,7 @@ class TrackModel(QAbstractTableModel):
         return self._cache[name]
 
     def roleNames(self):
-        return {Qt.DisplayRole: b'display', Qt.UserRole: b'trackKey', Qt.UserRole + 1: b'chosen',
-                Qt.UserRole + 2: b'status', Qt.UserRole + 3: b'progress', Qt.UserRole + 4: b'local',
-                Qt.UserRole + 5: b'camelot', Qt.UserRole + 6: b'stores', Qt.UserRole + 7: b'manual',
-                Qt.UserRole + 8: b'youtubeApi'}
+        return {Qt.DisplayRole: b'display', **dict(enumerate(ROLES, Qt.UserRole))}
 
     def rowCount(self, parent=QModelIndex()):
         return 0 if parent.isValid() else len(self.visible)
@@ -120,27 +133,10 @@ class TrackModel(QAbstractTableModel):
         if not index.isValid() or index.row() >= len(self.visible):
             return None
         row = self.visible[index.row()]
-        if role == Qt.UserRole:
-            return row['key']
-        if role == Qt.UserRole + 1:
-            return row['key'] in self.selected
-        if role == Qt.UserRole + 2:
-            return row['status']
-        if role == Qt.UserRole + 3:
-            return self.progress.get(row['key'], -1.0)
-        if role == Qt.UserRole + 4:
-            return bool(row.get('local'))
-        if role == Qt.UserRole + 5:
-            return row.get('camelot', '')
-        if role == Qt.UserRole + 6:
-            return ', '.join(category for _, category in store_pairs(row))
-        if role == Qt.UserRole + 7:
-            return bool(row.get('manual'))
-        if role == Qt.UserRole + 8:
-            return bool(row.get('youtubeApi'))
         if role == Qt.DisplayRole:
             return self.text(row, COLUMNS[index.column()])
-        return None
+        read = ROLE_READERS.get(role)
+        return read(self, row) if read else None
 
     def text(self, row, name):
         value = row.get(name, '')
@@ -197,9 +193,7 @@ class TrackModel(QAbstractTableModel):
 
     def update_progress(self, updates):
         self.progress.update(updates)
-        for i, row in enumerate(self.visible):
-            if row['key'] in updates:
-                self.dataChanged.emit(self.index(i, 0), self.index(i, len(COLUMNS)-1))
+        self.repaint(updates)
 
     def patch_rows(self, patches):
         """Patch all occurrences of a key. The visible list refers to the same row dictionaries."""
@@ -219,9 +213,7 @@ class TrackModel(QAbstractTableModel):
                 or self.sort_column >= 0 and fields.intersection((COLUMNS[self.sort_column], 'artist', 'title'))):
             self.refilter(stores)
         else:
-            for index, row in enumerate(self.visible):
-                if row['key'] in patches:
-                    self.dataChanged.emit(self.index(index, 0), self.index(index, len(COLUMNS) - 1))
+            self.repaint(patches)
             self._changed(stores)
         self.rowsChanged.emit()
         if 0 < len(flashed) <= FLASH_LIMIT:
@@ -241,9 +233,7 @@ class TrackModel(QAbstractTableModel):
             self.refilter(stores=True)
         else:
             self.visible = list(rows)
-            for i, row in enumerate(self.visible):
-                if row['key'] in changed:
-                    self.dataChanged.emit(self.index(i, 0), self.index(i, len(COLUMNS)-1))
+            self.repaint(changed)
             self._changed(stores=True)
         if changed:
             self.rowsChanged.emit()
@@ -281,13 +271,10 @@ class TrackModel(QAbstractTableModel):
         self._changed(stores)
 
     def store_counts(self):
-        counts, categories = {}, {}
-        for row in self.rows:
-            for store, category in store_pairs(row):
-                counts[store] = counts.get(store, 0) + 1
-                categories[store] = category
+        pairs = [pair for row in self.rows for pair in store_pairs(row)]
+        categories = dict(pairs)
         return [dict(name=name, label=self.store_label(name), count=count, category=categories[name])
-                for name, count in sorted(counts.items(), key=lambda item: -item[1])]
+                for name, count in Counter(name for name, _ in pairs).most_common()]
 
     def content_counts(self):
         """Totals over all rows and the filtered ones, which a click leaves as they are."""
@@ -338,9 +325,8 @@ class TrackModel(QAbstractTableModel):
             return -1
         row = self.occurrence_row(key, position)
         if row >= 0:
-            before = set(self.selected)
-            self.selected, self.anchor, self.cursor, self.cursor_position = {key}, key, key, position
-            self.selection_changed(before)
+            self.anchor, self.cursor, self.cursor_position = key, key, position
+            self.set_selection({key})
         return row
 
     @Slot(str, 'QVariantMap')
@@ -387,58 +373,55 @@ class TrackModel(QAbstractTableModel):
         """Click, Ctrl (toggle), Shift (anchor..row replaces the selection) or Ctrl+Shift (adds anchor..row)."""
         if not 0 <= row < len(self.visible):
             return
-        before = set(self.selected)
         key = self.visible[row]['key']
+        previous, self.cursor, self.cursor_position = self.cursor, key, self.visible[row].get('position', 0)
         if extend:
             # Without a visible anchor (after Select all, a filter or in a new view) the range starts at the cursor.
             anchor = self.row_of(self.anchor)
             if anchor < 0:
-                anchor = self.row_of(self.cursor)
+                anchor = self.row_of(previous)
                 anchor = row if anchor < 0 else anchor
                 self.anchor = self.visible[anchor]['key']
             span = {r['key'] for r in self.visible[min(row, anchor):max(row, anchor)+1]}
-            self.selected = self.selected | span if toggle else span
-        elif toggle:
-            self.selected = self.selected ^ {key}
-            self.anchor = key
+            self.set_selection(self.selected | span if toggle else span)
         else:
-            self.selected = {key}
             self.anchor = key
-        self.cursor, self.cursor_position = key, self.visible[row].get('position', 0)
-        self.selection_changed(before)
+            self.set_selection(self.selected ^ {key} if toggle else {key})
 
     @Slot()
     def selectAll(self):
-        before = set(self.selected)
-        self.selected = {r['key'] for r in self.visible}
         if self.row_of(self.cursor) < 0 and self.visible:
             self.cursor, self.cursor_position = self.visible[0]['key'], self.visible[0].get('position', 0)
         self.anchor = self.cursor
-        self.selection_changed(before)
+        self.set_selection({r['key'] for r in self.visible})
 
     @Slot()
     def invertSelection(self):
         """Select the visible rows that are not selected; hidden rows drop out of the selection."""
-        before = set(self.selected)
-        self.selected = {r['key'] for r in self.visible} - self.selected
-        self.selection_changed(before)
+        self.set_selection({r['key'] for r in self.visible} - self.selected)
 
     @Slot()
     def clearSelection(self):
-        before = set(self.selected)
-        self.selected = set()
-        self.selection_changed(before)
+        self.set_selection(set())
 
-    def selection_changed(self, before):
-        # Only rows whose selection flipped repaint, with one signal per contiguous run of them.
-        flipped = before ^ self.selected
+    def set_selection(self, keys):
+        """Select exactly ``keys``. Set the cursor first: the change signal makes the window read it."""
+        flipped, self.selected = self.selected ^ keys, keys
         self.selection_serial += 1
-        if flipped:
-            for hit, run in groupby(enumerate(self.visible), key=lambda item: item[1]['key'] in flipped):
+        self.repaint(flipped, [Qt.UserRole + 1])
+        self._changed(selection=True)
+
+    def repaint(self, keys, roles=()):
+        """Announce the visible rows of ``keys``, one signal per contiguous run; no roles means all of them."""
+        if keys:
+            for hit, run in groupby(enumerate(self.visible), key=lambda item: item[1]['key'] in keys):
                 if hit:
                     run = list(run)
-                    self.dataChanged.emit(self.index(run[0][0], 0), self.index(run[-1][0], len(COLUMNS)-1), [Qt.UserRole + 1])
-        self._changed(selection=True)
+                    self.dataChanged.emit(self.index(run[0][0], 0), self.index(run[-1][0], len(COLUMNS)-1), roles)
+
+    def picked(self):
+        """The visible selected rows, a repeated track once per copy."""
+        return [r for r in self.visible if r['key'] in self.selected]
 
     firstSelectedKey = Property(str, lambda self: self._cached(
         'first', lambda: next((r['key'] for r in self.visible if r['key'] in self.selected), '')), notify=changed)
@@ -447,7 +430,7 @@ class TrackModel(QAbstractTableModel):
         from ..services.opening import soundcloud_track_url
 
         content = self._cached('content', self.content_counts)
-        picked = [r for r in self.visible if r['key'] in self.selected]
+        picked = self.picked()
         # Each track once: a repeated track is one decision and one file.
         tracks = list({r['key']: r for r in picked}.values())
         return dict(files=sum(bool(r.get('media')) for r in picked), visibleFiles=content['visibleFiles'],
@@ -473,11 +456,11 @@ class TrackModel(QAbstractTableModel):
     selectionKinds = Property('QVariantMap', lambda self: self._cached('selectionKinds', self.selection_kinds), notify=changed)
 
     def keys(self):
-        return [r['key'] for r in self.visible if r['key'] in self.selected]
+        return [r['key'] for r in self.picked()]
 
     def selected_rows(self):
         """The selected tracks, each once, in visible order."""
-        return list({r['key']: r for r in self.visible if r['key'] in self.selected}.values())
+        return list({r['key']: r for r in self.picked()}.values())
 
 
 class StoreResults(QAbstractListModel):

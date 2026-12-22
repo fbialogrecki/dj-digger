@@ -57,9 +57,26 @@ class DownloadSession:
         pass
 
 
-def make_client(session=None):
+def make_client(session=None, **kwargs):
     session = session or FakeSession([])
-    return SoundCloudClient(session=session, public_session=session, client_id=DUMMY_CLIENT_ID)
+    return SoundCloudClient(session=session, public_session=session, client_id=DUMMY_CLIENT_ID, **kwargs)
+
+
+def account_client(monkeypatch, token, responses):
+    """A client signed in with ``token``, its session, and what it reported about the token."""
+    session, rejected = FakeSession(responses), []
+    client = SoundCloudClient(session=session, client_id=DUMMY_CLIENT_ID, oauth_token=token,
+                              on_token_rejected=lambda: rejected.append(1))
+    monkeypatch.setattr(client, "_discover_client_id", lambda force=False: "1" * 32)
+    return client, session, rejected
+
+
+SOMEONE = {"kind": "user", "id": 7, "username": "Someone"}
+
+
+def direct_track(url, title="T"):
+    return Track(title=title, artist="Artist", permalink_url="https://soundcloud.com/a/t",
+                 downloadable=True, has_downloads_left=True, download_url=url)
 
 
 def medusa_track():
@@ -87,20 +104,12 @@ def test_a_gate_nobody_resolves_is_reported_gone_only_when_its_page_is(tmp_path,
 
 
 def test_a_free_download_without_a_url_explains_that_login_is_required(tmp_path):
-    client = SoundCloudClient(
-        session=FakeSession([]), client_id=DUMMY_CLIENT_ID, oauth_token=""
-    )
-
     with pytest.raises(SoundCloudLoginRequired, match="SoundCloud login is required"):
-        client.download_track(medusa_track(), tmp_path)
+        make_client(oauth_token="").download_track(medusa_track(), tmp_path)
 
 
 def test_a_rejected_download_endpoint_explains_that_login_expired(tmp_path):
-    client = SoundCloudClient(
-        session=FakeSession([FakeResponse(status_code=401)]),
-        client_id=DUMMY_CLIENT_ID,
-        oauth_token="expired",
-    )
+    client = make_client(FakeSession([FakeResponse(status_code=401)]), oauth_token="expired")
 
     with pytest.raises(SoundCloudTokenRejected, match="expired or was rejected"):
         client.download_track(medusa_track(), tmp_path)
@@ -110,11 +119,8 @@ def test_a_free_download_without_a_url_uses_the_authenticated_endpoint(tmp_path)
     endpoint = FakeResponse(payload={"redirectUri": "https://cdn.example/medusa.wav"})
     audio = DownloadResponse([b"RIFF"], headers={"Content-Type": "audio/wav"})
     session = FakeSession([endpoint, audio])
-    client = SoundCloudClient(
-        session=session, public_session=session, client_id=DUMMY_CLIENT_ID, oauth_token="valid"
-    )
 
-    path = client.download_track(medusa_track(), tmp_path)
+    path = make_client(session, oauth_token="valid").download_track(medusa_track(), tmp_path)
 
     assert path.suffix == ".wav"
     assert path.read_bytes() == b"RIFF"
@@ -124,14 +130,7 @@ def test_a_free_download_without_a_url_uses_the_authenticated_endpoint(tmp_path)
 def test_download_uses_only_the_artist_provided_download_url(tmp_path):
     session = DownloadSession(DownloadResponse([b"first", b"", b"second"]))
     client = make_client(session)
-    track = Track(
-        title="A track / live",
-        artist="Artist",
-        permalink_url="https://soundcloud.com/artist/track",
-        downloadable=True,
-        has_downloads_left=True,
-        download_url="https://api-v2.soundcloud.com/tracks/1/download",
-    )
+    track = direct_track("https://api-v2.soundcloud.com/tracks/1/download", title="A track / live")
 
     path = client.download_track(track, tmp_path)
 
@@ -152,14 +151,7 @@ def test_a_lookalike_host_is_not_handed_our_client_id(tmp_path):
 
     session = DownloadSession(DownloadResponse([b"x"]))
     client = make_client(session)
-    track = Track(
-        title="A track",
-        artist="Artist",
-        permalink_url="https://soundcloud.com/artist/track",
-        downloadable=True,
-        has_downloads_left=True,
-        download_url="https://evil-soundcloud.com.attacker.example/file.mp3",
-    )
+    track = direct_track("https://evil-soundcloud.com.attacker.example/file.mp3")
 
     client.download_track(track, tmp_path)
 
@@ -186,14 +178,7 @@ def test_a_gate_answering_with_a_web_page_is_not_saved_as_a_track(tmp_path):
         DownloadResponse([b"<html>complete the steps</html>"], headers={"Content-Type": "text/html"})
     )
     client = make_client(session)
-    track = Track(
-        title="T",
-        artist="A",
-        permalink_url="https://soundcloud.com/a/t",
-        downloadable=True,
-        has_downloads_left=True,
-        download_url="https://gate.example/file",
-    )
+    track = direct_track("https://gate.example/file")
     destination = tmp_path / "downloads"
 
     with pytest.raises(soundcloud.SoundCloudError, match="web page"):
@@ -210,14 +195,7 @@ def test_html_is_rejected_even_when_the_gate_lies_about_its_content_type(tmp_pat
         )
     )
     client = make_client(session)
-    track = Track(
-        title="T",
-        artist="A",
-        permalink_url="https://soundcloud.com/a/t",
-        downloadable=True,
-        has_downloads_left=True,
-        download_url="https://gate.example/file",
-    )
+    track = direct_track("https://gate.example/file")
 
     with pytest.raises(soundcloud.SoundCloudError, match="web page"):
         client.download_track(track, tmp_path / "downloads")
@@ -252,14 +230,7 @@ def test_a_public_download_cannot_redirect_to_localhost(tmp_path):
     redirect.status_code = 302
     session = DownloadSession(redirect)
     client = make_client(session)
-    track = Track(
-        title="T",
-        artist="A",
-        permalink_url="https://soundcloud.com/a/t",
-        downloadable=True,
-        has_downloads_left=True,
-        download_url="https://cdn.example/file.mp3",
-    )
+    track = direct_track("https://cdn.example/file.mp3")
 
     with pytest.raises(soundcloud.SoundCloudError, match="unsafe address"):
         client.download_track(track, tmp_path / "downloads")
@@ -303,14 +274,7 @@ def test_a_download_that_never_ends_is_stopped(tmp_path, monkeypatch):
     endless = DownloadResponse([b"a" * 512] * 10)
     session = DownloadSession(endless)
     client = make_client(session)
-    track = Track(
-        title="Huge",
-        artist="Artist",
-        permalink_url="https://soundcloud.com/artist/track",
-        downloadable=True,
-        has_downloads_left=True,
-        download_url="https://cdn.example/file.mp3",
-    )
+    track = direct_track("https://cdn.example/file.mp3")
 
     # Its own directory: tmp_path also holds the isolated config from conftest.
     destination = tmp_path / "downloads"
@@ -328,14 +292,7 @@ def test_a_download_declaring_more_than_the_limit_is_refused_before_writing(tmp_
         DownloadResponse([b"a"], headers={"Content-Length": str(50 * 1024 * 1024)})
     )
     client = make_client(session)
-    track = Track(
-        title="Huge",
-        artist="Artist",
-        permalink_url="https://soundcloud.com/artist/track",
-        downloadable=True,
-        has_downloads_left=True,
-        download_url="https://cdn.example/file.mp3",
-    )
+    track = direct_track("https://cdn.example/file.mp3")
 
     destination = tmp_path / "downloads"
 
@@ -512,9 +469,7 @@ def test_collect_single_track(monkeypatch):
 
 def test_collect_user_likes_unwraps_and_paginates(monkeypatch):
     client = make_client()
-    monkeypatch.setattr(
-        client, "resolve", lambda url: {"kind": "user", "id": 7, "username": "Someone"}
-    )
+    monkeypatch.setattr(client, "resolve", lambda url: SOMEONE)
 
     pages = {
         "/users/7/likes": {
@@ -537,9 +492,7 @@ def test_collect_user_likes_unwraps_and_paginates(monkeypatch):
 
 def test_pagination_stops_when_cancelled(monkeypatch):
     client = make_client()
-    monkeypatch.setattr(
-        client, "resolve", lambda url: {"kind": "user", "id": 7, "username": "Someone"}
-    )
+    monkeypatch.setattr(client, "resolve", lambda url: SOMEONE)
     cancel = threading.Event()
     requested = []
 
@@ -566,14 +519,7 @@ def test_a_cancelled_download_leaves_no_part_file(tmp_path):
         DownloadResponse([b"\xff\xfb" + b"a" * 100, b"b" * 100], headers={"Content-Type": "audio/mpeg"})
     )
     client = make_client(session)
-    track = Track(
-        title="T",
-        artist="A",
-        permalink_url="https://soundcloud.com/a/t",
-        downloadable=True,
-        has_downloads_left=True,
-        download_url="https://gate.example/file",
-    )
+    track = direct_track("https://gate.example/file")
     destination = tmp_path / "downloads"
 
     def stop_after_first_chunk(downloaded, total):
@@ -587,9 +533,7 @@ def test_a_cancelled_download_leaves_no_part_file(tmp_path):
 
 def test_collect_user_profile_defaults_to_their_tracks(monkeypatch):
     client = make_client()
-    monkeypatch.setattr(
-        client, "resolve", lambda url: {"kind": "user", "id": 7, "username": "Someone"}
-    )
+    monkeypatch.setattr(client, "resolve", lambda url: SOMEONE)
     requested = []
 
     def fake_get(path, **params):
@@ -624,12 +568,8 @@ def test_request_refreshes_a_rejected_client_id(monkeypatch):
 
 
 def test_public_playback_fallback_preserves_the_working_account(monkeypatch):
-    session = FakeSession([FakeResponse(401), FakeResponse(401), FakeResponse(200, payload=[{"id": 1}]),
-                           FakeResponse(200, payload={"id": 7})])
-    rejected = []
-    client = SoundCloudClient(session=session, client_id=DUMMY_CLIENT_ID, oauth_token="good",
-                              on_token_rejected=lambda: rejected.append(1))
-    monkeypatch.setattr(client, "_discover_client_id", lambda force=False: "1" * 32)
+    client, session, rejected = account_client(monkeypatch, "good", [
+        FakeResponse(401), FakeResponse(401), FakeResponse(200, payload=[{"id": 1}]), FakeResponse(200, payload={"id": 7})])
 
     assert client.fetch_track(1) == {"id": 1}
     assert client._get("/me") == {"id": 7}
@@ -640,11 +580,8 @@ def test_public_playback_fallback_preserves_the_working_account(monkeypatch):
 
 @pytest.mark.parametrize("status", [401, 403, 503])
 def test_only_an_unauthorized_account_check_reports_session_expiry(monkeypatch, status):
-    session = FakeSession([FakeResponse(401), FakeResponse(status), FakeResponse(200, payload=[{"id": 2}])])
-    rejected = []
-    client = SoundCloudClient(session=session, client_id=DUMMY_CLIENT_ID, oauth_token="saved",
-                              on_token_rejected=lambda: rejected.append(1))
-    monkeypatch.setattr(client, "_discover_client_id", lambda force=False: "1" * 32)
+    client, _session, rejected = account_client(monkeypatch, "saved", [
+        FakeResponse(401), FakeResponse(status), FakeResponse(200, payload=[{"id": 2}])])
 
     with pytest.raises(SoundCloudError, match=str(status)):
         client._get("/me")
@@ -654,10 +591,7 @@ def test_only_an_unauthorized_account_check_reports_session_expiry(monkeypatch, 
 
 
 def test_a_login_is_kept_when_soundcloud_refuses_the_request_without_it_too(monkeypatch):
-    rejected = []
-    client = SoundCloudClient(session=FakeSession([FakeResponse(401)] * 3), client_id=DUMMY_CLIENT_ID,
-                              oauth_token="good", on_token_rejected=lambda: rejected.append(1))
-    monkeypatch.setattr(client, "_discover_client_id", lambda force=False: "1" * 32)
+    client, _session, rejected = account_client(monkeypatch, "good", [FakeResponse(401)] * 3)
 
     with pytest.raises(SoundCloudError, match="401"):
         client.fetch_track(1)

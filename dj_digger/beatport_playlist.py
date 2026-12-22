@@ -11,30 +11,10 @@ from urllib.parse import urlparse
 
 import requests
 
-from .cart_models import CartBatchOutcome, CartRequest, CartResult
+from .cart_models import CartBatchOutcome, CartRequest
 from .http import REQUEST_HEADERS
 from .links import redact_url
 from .store_urls import canonical_store_url
-
-
-def _beatport_playlist_result(
-    request: CartRequest,
-    label: str,
-    reason: str,
-    url: str = "",
-) -> CartResult:
-    """Keep a Beatport request useful when read-only product lookup is blocked."""
-
-    return CartResult(
-        request.track.key,
-        label,
-        "beatport",
-        "playlist_ready",
-        reason,
-        "playlist_ready",
-        canonical_store_url(url, "beatport") or "",
-    )
-
 
 SOUNDIIZ_IMPORT_URL = "https://soundiiz.com/go/import-playlist"
 PROMO_PREFIX = re.compile(
@@ -51,25 +31,12 @@ TRAILING_PROMO = re.compile(
 def _beatport_playlist_requests(
     requests: Sequence[CartRequest], outcome: CartBatchOutcome
 ) -> tuple[CartRequest, ...]:
-    requests_by_target = {
-        (request.track.key, store): request
-        for request in requests
-        for store, _url in request.links
-    }
-    selected: list[CartRequest] = []
-    seen_keys: set[str] = set()
-    for result in outcome.results:
-        if (
-            result.store != "beatport"
-            or result.code != "playlist_ready"
-            or result.track_key in seen_keys
-        ):
-            continue
-        request = requests_by_target.get((result.track_key, "beatport"))
-        if request is not None:
-            seen_keys.add(result.track_key)
-            selected.append(request)
-    return tuple(selected)
+    by_key = {request.track.key: request for request in requests if "beatport" in dict(request.links)}
+    ready = dict.fromkeys(
+        result.track_key for result in outcome.results
+        if result.store == "beatport" and result.code == "playlist_ready"
+    )
+    return tuple(by_key[key] for key in ready if key in by_key)
 
 
 def _beatport_playlist_lines(

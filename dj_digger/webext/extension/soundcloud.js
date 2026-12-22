@@ -15,16 +15,20 @@ const DJD_HEADER = ".listenEngagement__actions .sc-button-group";
 const DJD_TILE = ".playableTile";
 const DJD_ROW = ".trackItem, .trackItem__actions, .sound__soundActions";
 
-// Canonical playlist link from a page header or a tile's own artwork anchor.
-function djdTarget(href) {
+// `href` as a plain https://soundcloud.com URL without credentials, or null.
+function djdUrl(href) {
   if (typeof href !== "string" || href.length > 512) return null;
-  let u;
   try {
-    u = new URL(href, "https://soundcloud.com/");
+    const u = new URL(href, "https://soundcloud.com/");
+    return u.origin === "https://soundcloud.com" && !u.username && !u.password ? u : null;
   } catch {
     return null;
   }
-  if (u.protocol !== "https:" || u.hostname !== "soundcloud.com" || u.port || u.username || u.password) return null;
+}
+// Canonical playlist link from a page header or a tile's own artwork anchor.
+function djdTarget(href) {
+  const u = djdUrl(href);
+  if (!u) return null;
   const system = DJD_SYSTEM_SET.exec(u.pathname);
   if (system) return `https://soundcloud.com/discover/sets/${system[1]}::${system[2]}`;
   const set = DJD_SET.exec(u.pathname);
@@ -55,6 +59,11 @@ function djdOne(root, selector) {
   const all = root.querySelectorAll(selector);
   return all.length === 1 ? all[0] : null;
 }
+// The new layout's one visible page frame, or null. contentDocument is null, never an exception, for another origin.
+function djdPageFrame() {
+  const frames = [...document.querySelectorAll("iframe.webiIframe")].filter((f) => f.getClientRects().length);
+  return frames.length === 1 ? frames[0] : null;
+}
 // An SPA change leaves the previous hero mounted for a while: a source first seen under another path never counts.
 function djdFresh(element) {
   if (!djdFirstSeen.has(element)) djdFirstSeen.set(element, location.pathname);
@@ -78,13 +87,7 @@ function djdWaveSource(watch) {
       draw: (g, w, h) => g.drawImage(canvas, 0, 0, w, h) };
   }
   // New track-page layout: the page itself is one visible same-origin iframe at /n/<user>/<track>.
-  const frames = [...document.querySelectorAll("iframe.webiIframe")].filter((f) => f.getClientRects().length);
-  let doc = null;
-  try {
-    doc = frames.length === 1 ? frames[0].contentDocument : null;
-  } catch {
-    return null;
-  }
+  const frame = djdPageFrame(), doc = frame?.contentDocument;
   if (!doc) return null;
   watch(doc);
   // After an SPA change the previous page stays mounted under display: none, so only a rendered slider counts.
@@ -100,7 +103,7 @@ function djdWaveSource(watch) {
   const rects = [...(svg.querySelector("g > g > rect")?.parentElement.children ?? [])].filter((e) => e.localName === "rect");
   if (!box?.width || !box.height || rects.length < 2) return null;
   const r = slider.getBoundingClientRect();
-  return { bar, away: r.bottom <= 0 || r.top >= frames[0].clientHeight, draw: (g, w, h) => {
+  return { bar, away: r.bottom <= 0 || r.top >= frame.clientHeight, draw: (g, w, h) => {
     for (const rect of rects) {
       const v = (a) => rect[a].baseVal.value;
       g.fillRect(v("x") * w / box.width, v("y") * h / box.height, Math.max(1, v("width") * w / box.width), v("height") * h / box.height);
@@ -155,38 +158,30 @@ function djdOwnSet(href, account) {
   const set = djdTarget(href);
   return set && account && set.startsWith(account + "/sets/") && set === href ? set : null;
 }
+// The one dropdown that `more` alone owns, else null.
+function djdDropdown(more) {
+  const ids = more.getAttribute("aria-owns")?.match(/\S+/g);
+  if (ids?.length !== 1 || document.querySelectorAll(`[aria-owns~="${CSS.escape(ids[0])}"]`).length !== 1) return null;
+  return djdOne(document, `#${CSS.escape(ids[0])}`);
+}
 // In the stream the opener sits in a dropdown that closes with the click. The one More whose aria-owns names that
 // dropdown (the surface playlist-write.js uses) stays and opens the panel again.
-function djdOwners(id) {
-  return document.querySelectorAll(`[aria-owns~="${CSS.escape(id)}"]`);
-}
 function djdMoreOf(opener) {
   if (!opener.matches(".moreActions button.moreActions__button")) return null;
-  const owners = [...document.querySelectorAll("button.sc-button-more[aria-owns]")].filter((more) => {
-    const ids = more.getAttribute("aria-owns").match(/\S+/g) ?? [];
-    return ids.length === 1 && djdOwners(ids[0]).length === 1 && djdOne(document, `#${CSS.escape(ids[0])}`)?.contains(opener);
-  });
+  const owners = [...document.querySelectorAll("button.sc-button-more[aria-owns]")].filter((more) => djdDropdown(more)?.contains(opener));
   return owners.length === 1 ? owners[0] : null;
 }
 // The one "Dodaj do playlisty" in the open dropdown that `more` alone owns, else null.
 function djdMenuItem(more) {
-  const ids = more.getAttribute("aria-owns")?.match(/\S+/g);
-  if (ids?.length !== 1 || djdOwners(ids[0]).length !== 1) return null;
-  const dropdown = djdOne(document, `#${CSS.escape(ids[0])}`);
+  const dropdown = djdDropdown(more);
   return dropdown && !dropdown.contains(more) ? djdOne(dropdown, ".moreActions button.sc-button-addtoset.moreActions__button") : null;
 }
 // Profile pages one segment below an account, as playlist-write.js's trackPath excludes them.
 const DJD_PROFILE_PAGES = /^(sets|tracks|albums|popular-tracks|reposts|likes|followers|following|comments|spotlight)$/i;
 // The canonical URL of the one SoundCloud track `href` links to, or null. Its query (a playlist's ?in=) is no part of it.
 function djdTrack(href) {
-  if (typeof href !== "string" || href.length > 512) return null;
-  let u;
-  try {
-    u = new URL(href, "https://soundcloud.com/");
-  } catch {
-    return null;
-  }
-  if (u.protocol !== "https:" || u.hostname !== "soundcloud.com" || u.port || u.username || u.password) return null;
+  const u = djdUrl(href);
+  if (!u) return null;
   const track = /^\/([A-Za-z0-9_-]+)\/([A-Za-z0-9_-]+)\/?$/.exec(u.pathname);
   return track && !DJD_PAGES.has(track[1].toLowerCase()) && !DJD_PROFILE_PAGES.test(track[2])
     ? `https://soundcloud.com/${track[1]}/${track[2]}` : null;
@@ -516,12 +511,8 @@ if (globalThis.document && window.top === window) {
   function reopener(from) {
     if (djdAccount() !== from.account || location.href !== from.page) return null;
     if (from.frame) {
-      const frames = [...document.querySelectorAll("iframe.webiIframe")].filter((f) => f.getClientRects().length);
-      try {
-        return frames.length === 1 && frames[0].contentDocument ? djdPlus(frames[0].contentDocument) : null;
-      } catch {
-        return null;
-      }
+      const doc = djdPageFrame()?.contentDocument;
+      return doc ? djdPlus(doc) : null;
     }
     const control = from.more ?? from.opener, row = control.isConnected && from.row && djdRow(control);
     return row && row.el === from.row.el && row.track === from.row.track ? control : null;

@@ -158,24 +158,20 @@ def _is_hidden(tag: Any) -> bool:
 def _has_active_captcha(soup: BeautifulSoup) -> bool:
     """Find a rendered challenge, not a library used by a dormant modal."""
 
-    for tag in soup.select(
-        ".g-recaptcha, .h-captcha, .cf-turnstile, form [data-sitekey]"
-    ):
-        if tag.name != "script" and not _is_hidden(tag):
-            return True
-    return False
+    return any(
+        tag.name != "script" and not _is_hidden(tag)
+        for tag in soup.select(".g-recaptcha, .h-captcha, .cf-turnstile, form [data-sitekey]")
+    )
 
 
 def _reply_requests_captcha(reply: dict[str, Any]) -> bool:
     """Recognise explicit challenge flags from the download flow reply."""
 
-    for name in ("captcha_required", "requires_captcha", "show_captcha"):
-        value = reply.get(name)
-        if value is True or value == 1:
-            return True
-        if isinstance(value, str) and value.strip().lower() in {"1", "true", "yes"}:
-            return True
-    return False
+    flags = [reply.get(name) for name in ("captcha_required", "requires_captcha", "show_captcha")]
+    return any(
+        flag == 1 or (isinstance(flag, str) and flag.strip().lower() in {"1", "true", "yes"})
+        for flag in flags
+    )
 
 
 def _page_anchors(landed: str, soup: BeautifulSoup, seen: set[str]):
@@ -216,36 +212,22 @@ _ADDITIONAL_FIELD_RE = re.compile(
 _ADDITIONAL_USER_ID_RE = re.compile(r"additional_([a-z0-9_]+)_user_id\[\]", re.IGNORECASE)
 
 
-def _parse_steps(
-    fields: dict[str, tuple[str, ...]], raw_steps: str
-) -> tuple[tuple[str, ...], tuple[tuple[str, ...], ...]]:
-    """The required steps, and the groups of alternatives the page lets us pick from."""
-
-    steps = tuple(step.strip().lower() for step in raw_steps.split(",") if step.strip())
-    step_groups = tuple(
-        group
-        for group in (
-            tuple(step.strip().lower() for step in raw.split("|") if step.strip())
-            for raw in _first(fields, "steps_select").split(",")
-        )
-        if group
-    )
-    return steps, step_groups
+def _step_names(raw: str, separator: str) -> tuple[str, ...]:
+    return tuple(step.strip().lower() for step in raw.split(separator) if step.strip())
 
 
-def _csrf_and_external_id(text: str, soup: BeautifulSoup) -> tuple[str, str]:
-    csrf_tag = soup.find("meta", attrs={"name": "csrf-token"})
-    csrf = str(csrf_tag.get("content") or "") if csrf_tag else ""
-    external_id = ""
+def _csrf_token(soup: BeautifulSoup) -> str:
+    tag = soup.find("meta", attrs={"name": "csrf-token"})
+    return str(tag.get("content") or "") if tag else ""
+
+
+def _external_id(text: str) -> str:
     gate_data = _GATE_DATA_RE.search(text)
-    if gate_data:
-        try:
-            parsed = json.loads(gate_data.group(1))
-            if isinstance(parsed, dict):
-                external_id = str(parsed.get("externID") or "")
-        except ValueError:
-            pass
-    return csrf, external_id
+    try:
+        parsed = json.loads(gate_data.group(1)) if gate_data else None
+    except ValueError:
+        return ""
+    return str(parsed.get("externID") or "") if isinstance(parsed, dict) else ""
 
 
 def _additional_fields(
@@ -281,14 +263,14 @@ def _parse_manifest(text: str, soup: BeautifulSoup) -> HypedditManifest | None:
     if not raw_steps and not download_file_id:
         return None
 
-    steps, step_groups = _parse_steps(fields, raw_steps)
-    csrf, external_id = _csrf_and_external_id(text, soup)
+    # The groups of alternatives the page lets the fan pick from.
+    choices = (_step_names(raw, "|") for raw in _first(fields, "steps_select").split(","))
     script = soup.find("script", id="gate_ul_preview_js")
     hypesource = str(script.get("data-hypesource") or "") if script else ""
     adcode = str(script.get("data-adcode") or "") if script else ""
     captchalog = soup.find("script", id="captchalog")
     return HypedditManifest(
-        csrf=csrf,
+        csrf=_csrf_token(soup),
         file_id=(
             download_file_id
             or _first(fields, "fangate_id")
@@ -297,10 +279,10 @@ def _parse_manifest(text: str, soup: BeautifulSoup) -> HypedditManifest | None:
         gvt=_first(fields, "gvt"),
         gvf=_first(fields, "gvf", "0"),
         wrndk=_first(fields, "wrndk"),
-        external_id=external_id,
-        steps=steps,
+        external_id=_external_id(text),
+        steps=_step_names(raw_steps, ","),
         fields=_additional_fields(fields, soup),
-        step_groups=step_groups,
+        step_groups=tuple(filter(None, choices)),
         sc_comment_required=_first(fields, "comment_sc") == "1",
         yt_comment_required=_first(fields, "comment_yt") == "1",
         is_skippable=_first(fields, "is_skippable", "0"),
@@ -321,14 +303,11 @@ def _classify(
 ) -> str:
     """What kind of Hypeddit document this is: challenge, gate, hybrid, hub or unknown."""
 
-    smartlink = bool(
-        re.search(r"\bisSmartLink\s*=\s*['\"]1['\"]", text, re.IGNORECASE)
-    )
     if _has_active_captcha(soup):
         return "challenge"
     if manifest:
         return "hybrid" if links else "gate"
-    if smartlink or links:
+    if links or re.search(r"\bisSmartLink\s*=\s*['\"]1['\"]", text, re.IGNORECASE):
         return "hub"
     return "unknown"
 
@@ -389,7 +368,7 @@ def resolve_hypeddit_download_url(
                 session,
                 timeout=timeout,
                 config=config,
-                _visited=frozenset(visited),
+                _visited=visited,
                 cancel=cancel,
             )
         except GateGone as exc:
@@ -402,33 +381,18 @@ def resolve_hypeddit_download_url(
 
 
 def _host_flow_limit(url: str) -> threading.BoundedSemaphore:
-    host = host_of(url)
     with _HOST_FLOW_LIMITS_LOCK:
-        limit = _HOST_FLOW_LIMITS.get(host)
-        if limit is None:
-            limit = _HOST_FLOW_LIMITS[host] = threading.BoundedSemaphore(HYPEDDIT_FLOWS_PER_HOST)
-    return limit
+        return _HOST_FLOW_LIMITS.setdefault(
+            host_of(url), threading.BoundedSemaphore(HYPEDDIT_FLOWS_PER_HOST)
+        )
 
 
 def _fetch_hypeddit_inspection(
     url: str, session: requests.Session, timeout: float
 ) -> HypedditInspection:
-    headers = {**REQUEST_HEADERS, "Referer": url}
-    try:
-        response, landed = follow_redirects(session, url, headers=headers, timeout=timeout)
-    except UnsafeRedirect as exc:
-        raise GateProtocolChanged(str(exc)) from exc
-    except requests.RequestException as exc:
-        raise GateUnavailable("Hypeddit page could not be reached") from exc
-    if not is_hypeddit_url(landed):
-        raise GateProtocolChanged("Hypeddit redirected outside its canonical hosts")
-    if response.status_code in GONE_STATUSES:
-        raise GateGone(GATE_GONE)
-    if response.status_code != 200:
-        raise GateUnavailable(f"Hypeddit page returned HTTP {response.status_code}")
-    if observe := gate_page_observer.get():
-        observe(landed)
-    inspection = inspect_hypeddit_html(landed, response.text)
+    inspection = inspect_hypeddit_html(
+        *_fetch_gate_page(url, session, timeout, "Hypeddit", is_hypeddit_url)
+    )
     if inspection.kind == "challenge" and inspection.manifest is not None:
         raise GateCaptchaRequired("Hypeddit CAPTCHA requires browser completion")
     return inspection
@@ -463,9 +427,9 @@ def _unlock_hypeddit(
             "This Hypeddit gate requires social steps, but they are disabled"
         )
 
-    skipped = _complete_social_steps(manifest, social_steps)
+    _refuse_browser_steps(social_steps)
     return _post_download(
-        session, manifest, config, steps, skipped, social, headers, url, timeout, cancel
+        session, manifest, config, steps, social_steps, social, headers, url, timeout, cancel
     )
 
 
@@ -485,6 +449,20 @@ def _gate_post(session: requests.Session, url: str, **kwargs: Any) -> requests.R
     if status == 200 or (400 <= status < 500 and status != 408):
         return reply  # A client refusal is handled by the provider.
     raise GateEffectUnknown(f"Gate submission was not confirmed (HTTP {status})")
+
+
+def _hypeddit_reply(reply: requests.Response, what: str) -> Any:
+    """The JSON body of a Hypeddit answer to a submission, a CAPTCHA demand raised."""
+
+    if reply.status_code != 200:
+        raise GateRejected(f"Hypeddit {what} returned HTTP {reply.status_code}")
+    try:
+        result = reply.json()
+    except ValueError as exc:
+        raise GateEffectUnknown(f"Hypeddit returned an unreadable {what} reply") from exc
+    if isinstance(result, dict) and _reply_requests_captcha(result):
+        raise GateCaptchaRequired("Hypeddit CAPTCHA requires browser completion")
+    return result
 
 
 def _verify_email(
@@ -520,14 +498,7 @@ def _verify_email(
         headers=headers,
         timeout=timeout,
     )
-    if reply.status_code != 200:
-        raise GateRejected(f"Hypeddit email check returned HTTP {reply.status_code}")
-    try:
-        result = reply.json()
-    except ValueError as exc:
-        raise GateEffectUnknown("Hypeddit returned an unreadable email check reply") from exc
-    if isinstance(result, dict) and _reply_requests_captcha(result):
-        raise GateCaptchaRequired("Hypeddit CAPTCHA requires browser completion")
+    result = _hypeddit_reply(reply, "email check")
     status = result.get("status") if isinstance(result, dict) else None
     if status == "F":
         raise GateRejected("Hypeddit did not accept the email")
@@ -563,22 +534,17 @@ def _select_steps(manifest: HypedditManifest, config: Any) -> list[str]:
     return chosen
 
 
-def _complete_social_steps(manifest: HypedditManifest, social_steps: list[str]) -> list[str]:
-    """Which declared steps can be reported as skipped without faking provider writes."""
+def _refuse_browser_steps(social_steps: list[str]) -> None:
+    """Every social step must be one that can be reported as skipped without faking provider writes."""
 
-    skipped: list[str] = []
     for step in social_steps:
         if step in CLICK_THROUGH_STEPS:
-            skipped.append(step)
-        elif step in PROVIDER_OAUTH_STEPS:
+            continue
+        if step in PROVIDER_OAUTH_STEPS:
             raise GateAuthenticationRequired(
                 f"Hypeddit requires {PROVIDER_OAUTH_STEPS[step]} authentication in a browser"
             )
-        else:
-            raise GateManualActionRequired(
-                f"Hypeddit step {step!r} requires browser completion"
-            )
-    return skipped
+        raise GateManualActionRequired(f"Hypeddit step {step!r} requires browser completion")
 
 
 def _unlock_payload(
@@ -717,21 +683,14 @@ def _post_unlock(
         headers=headers,
         timeout=timeout,
     )
-    if download.status_code != 200:
-        raise GateRejected(f"Hypeddit download returned HTTP {download.status_code}")
-    try:
-        result = download.json()
-    except ValueError as exc:
-        raise GateEffectUnknown("Hypeddit returned an unreadable download reply") from exc
-    if isinstance(result, dict) and _reply_requests_captcha(result):
-        raise GateCaptchaRequired("Hypeddit CAPTCHA requires browser completion")
+    result = _hypeddit_reply(download, "download")
     if not isinstance(result, dict) or type(result.get("download_status")) is not bool:
         raise GateEffectUnknown("Hypeddit did not confirm the unlock result")
     return result
 
 
 def resolve_toneden_download_url(
-    url: str, session: requests.Session, timeout: float = 10.0, config: Any | None = None
+    url: str, session: requests.Session, timeout: float = 10.0, config: Any | None = None, cancel=None
 ) -> str | None:
     """Fail every ToneDen gate at once: the service is gone, so nothing is fetched
     and nothing goes on to the browser."""
@@ -767,8 +726,12 @@ _NEXT_FLIGHT_RE = re.compile(r'self\.__next_f\.push\(\[1,("(?:[^"\\]|\\.)*")\]\)
 _UUID_RE = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 
 
-def _fetch_gate_page(url: str, session: requests.Session, timeout: float, site: str) -> str:
-    """The gate's own page, every redirect checked and the landing kept on the gate's site."""
+def _fetch_gate_page(
+    url: str, session: requests.Session, timeout: float, site: str,
+    canonical: Callable[[str], bool] | None = None,
+) -> tuple[str, str]:
+    """The gate's landed URL and page, every redirect checked and the landing kept on the
+    gate's site: a ``canonical`` address when that is given, else the host asked for."""
 
     try:
         response, landed = follow_redirects(
@@ -778,15 +741,17 @@ def _fetch_gate_page(url: str, session: requests.Session, timeout: float, site: 
         raise GateProtocolChanged(str(exc)) from exc
     except requests.RequestException as exc:
         raise GateUnavailable(f"{site} page could not be reached") from exc
-    if host_of(landed) != host_of(url):
-        raise GateProtocolChanged(f"{site} redirected outside its own site")
+    if not (canonical(landed) if canonical else host_of(landed) == host_of(url)):
+        raise GateProtocolChanged(
+            f"{site} redirected outside its {'canonical hosts' if canonical else 'own site'}"
+        )
     if response.status_code in GONE_STATUSES:
         raise GateGone(GATE_GONE)
     if response.status_code != 200:
         raise GateUnavailable(f"{site} page returned HTTP {response.status_code}")
     if observe := gate_page_observer.get():
         observe(landed)
-    return response.text
+    return landed, response.text
 
 
 def _droploud_gate(text: str) -> tuple[str, list[dict]]:
@@ -815,7 +780,8 @@ def resolve_droploud_download_url(
     """
     if not DROPLOUD_RE.search(url):
         return None
-    track_id, steps = _droploud_gate(_fetch_gate_page(url, session, timeout, "Droploud"))
+    _landed, text = _fetch_gate_page(url, session, timeout, "Droploud")
+    track_id, steps = _droploud_gate(text)
     kinds = [str(step.get("type") or "") for step in steps]
     if any(kind.startswith(("soundcloud_", "spotify_")) for kind in kinds):
         raise GateAuthenticationRequired(
@@ -894,7 +860,7 @@ def resolve_gaterush_download_url(
     if not match:
         return None
     slug = match.group(1)
-    text = _fetch_gate_page(url, session, timeout, "GateRush")
+    _landed, text = _fetch_gate_page(url, session, timeout, "GateRush")
     required = [step for step in _gaterush_steps(text) if not step.get("allowSkip")]
     ids = [str(step.get("id") or "") for step in required]
     if "soundcloud" in ids:
@@ -914,8 +880,7 @@ def resolve_gaterush_download_url(
     if social and not getattr(config, "gate_social_actions", True):
         raise GateSocialActionsDisabled("This GateRush gate requires social steps, but they are disabled")
 
-    csrf_tag = BeautifulSoup(text, "html.parser").find("meta", attrs={"name": "csrf-token"})
-    csrf = str(csrf_tag.get("content") or "") if csrf_tag else ""
+    csrf = _csrf_token(BeautifulSoup(text, "html.parser"))
     headers = {**REQUEST_HEADERS, "Referer": url}
     form_headers = {**headers, "X-CSRF-Token": csrf, "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8"}
     email, name = config.user_email, real_name(getattr(config, "user_name", ""))
@@ -957,43 +922,39 @@ def resolve_gaterush_download_url(
 
 
 def resolve_mediafire_download_url(
-    url: str, session: requests.Session, timeout: float = 10.0, config: Any | None = None
+    url: str, session: requests.Session, timeout: float = 10.0, config: Any | None = None, cancel=None
 ) -> str | None:
     """Extract direct download link from MediaFire page."""
     try:
         resp = session.get(url, headers=REQUEST_HEADERS, timeout=timeout)
-        if resp.status_code == 200:
-            match = re.search(r'href=["\'](https?://download\d+\.mediafire\.com/[^"\']+)["\']', resp.text)
-            if match:
-                return match.group(1)
-            btn = re.search(r'id=["\']downloadButton["\'][^>]*href=["\']([^"\']+)["\']', resp.text)
-            if btn:
-                return btn.group(1)
+        if resp.status_code == 200 and (
+            match := re.search(r'href=["\'](https?://download\d+\.mediafire\.com/[^"\']+)["\']', resp.text)
+            or re.search(r'id=["\']downloadButton["\'][^>]*href=["\']([^"\']+)["\']', resp.text)
+        ):
+            return match.group(1)
     except requests.RequestException:
         pass
     return url
 
 
 def resolve_dropbox_download_url(
-    url: str, session: Any = None, timeout: float = 10.0, config: Any | None = None
+    url: str, session: Any = None, timeout: float = 10.0, config: Any | None = None, cancel=None
 ) -> str:
     """Convert Dropbox link to direct download link."""
     return url.replace("www.dropbox.com", "dl.dropboxusercontent.com").replace("dl=0", "dl=1")
 
 
 def resolve_google_drive_download_url(
-    url: str, session: Any = None, timeout: float = 10.0, config: Any | None = None
+    url: str, session: Any = None, timeout: float = 10.0, config: Any | None = None, cancel=None
 ) -> str:
     """Convert Google Drive view link to direct download link."""
-    m = re.search(r'/d/([a-zA-Z0-9_-]+)', url) or re.search(r'id=([a-zA-Z0-9_-]+)', url)
-    if m:
-        file_id = m.group(1)
-        return f"https://drive.google.com/uc?export=download&id={file_id}"
+    if m := re.search(r'/d/([a-zA-Z0-9_-]+)', url) or re.search(r'id=([a-zA-Z0-9_-]+)', url):
+        return f"https://drive.google.com/uc?export=download&id={m.group(1)}"
     return url
 
 
 # One table drives host routing. Every resolver takes the same
-# (url, session, timeout, config) and ignores what it has no use for - the
+# (url, session, timeout, config, cancel) and ignores what it has no use for - the
 # dropbox/gdrive ones are pure URL rewrites. The exact host spellings matter:
 # www. variants are listed deliberately, and hosts without one
 # (drive.google.com) must NOT gain one via normalisation.
@@ -1043,11 +1004,8 @@ def resolve_gate_download_url(
         return None
 
     host = (urllib.parse.urlparse(url).hostname or "").lower()
-    resolver = _RESOLVERS.get(host)
-    if resolver in (resolve_hypeddit_download_url, resolve_droploud_download_url, resolve_gaterush_download_url):
+    if resolver := _RESOLVERS.get(host):
         return resolver(url, session, timeout, config, cancel=cancel)
-    if resolver is not None:
-        return resolver(url, session, timeout, config)
 
     # Direct audio file links (S3, R2, CDN, raw audio files). urlparse strips
     # the query and fragment, so "...mp3?sig=..." still matches. Deliberately

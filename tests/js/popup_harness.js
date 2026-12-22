@@ -272,6 +272,7 @@ async function open({ player, missing = false, status, replies = {}, approval = 
   // the latest within 250 ms, never past a second before the end and only for the track the keys were for.
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const paused = { ...TRACK, seed: 11, position: 60, at: Date.now() / 1000 };
+  const move = (p, ...values) => { for (const value of values) { p.$("seek").value = value; p.$("seek").fire("input"); } };
   const arrow = (p, key, times = 1) => { for (let i = 0; i < times; i++) assert.equal(p.$("seek").fire("keydown", { key }).defaultPrevented, true); };
   p = await open({ player: paused });
   arrow(p, "ArrowRight", 8);
@@ -302,8 +303,7 @@ async function open({ player, missing = false, status, replies = {}, approval = 
   assert.deepEqual(p.ops("seek").slice(sends).map((m) => m.fraction * 300), [35], "only the first, sent at once");
   // A drag in progress takes no keys, and the drag's release says where.
   p = await open({ player: paused });
-  p.$("seek").value = 200;
-  p.$("seek").fire("input");
+  move(p, 200);
   arrow(p, "ArrowRight", 3);
   p.$("seek").fire("change");
   await wait(300);
@@ -373,32 +373,27 @@ async function open({ player, missing = false, status, replies = {}, approval = 
   assert.equal(p.ops("seek").length, 1, "nothing for a disabled slider");
   // A drag held while the occurrence changes is cancelled: its release sends nothing, and the bar shows the new one.
   p = await open({ player: once });
-  p.$("seek").value = 200;
-  p.$("seek").fire("input");
+  move(p, 200);
   await p.connect(again);
-  p.$("seek").value = 400;
-  p.$("seek").fire("input");
+  move(p, 400);
   p.$("seek").fire("change");
   await wait(300);
   assert.deepEqual(seeks(p), [], "a drag across occurrences sends nothing");
   assert.equal(p.$("seek").value, 0, "the bar shows the new occurrence");
   // The next drag is a gesture of its own, on the new occurrence.
-  p.$("seek").value = 100;
-  p.$("seek").fire("input");
+  move(p, 100);
   p.$("seek").fire("change");
   assert.deepEqual(seeks(p), [{ op: "seek", fraction: 30, playbackId: P2 }]);
   // A drag held while the source changes (the app gone, the tab shown, and back) reaches neither source.
   const tab = { ...WEB, seekable: true, playing: false };
   p = await open({ player: once, web: tab, replies: { "browser-command": true } });
-  p.$("seek").value = 200;
-  p.$("seek").fire("input");
+  move(p, 200);
   await p.connect(null);
   assert.equal(p.$("source").dataset.source, "soundcloud");
   p.$("seek").fire("change");
   p = await open({ player: null, web: tab, replies: { "browser-command": true } });
   assert.equal(p.$("source").dataset.source, "soundcloud");
-  p.$("seek").value = 200;
-  p.$("seek").fire("input");
+  move(p, 200);
   await p.connect({ ...once, playing: true });
   assert.equal(p.$("source").dataset.source, "desktop");
   p.$("seek").fire("change");
@@ -406,21 +401,18 @@ async function open({ player, missing = false, status, replies = {}, approval = 
   assert.deepEqual([...p.ops("seek"), ...p.ops("browser-command")], [], "a drag across sources sends nothing");
   // A drag across a renewed skipToken in the same occurrence lands as usual.
   p = await open({ player: once });
-  p.$("seek").value = 200;
-  p.$("seek").fire("input");
+  move(p, 200);
   await p.connect({ ...once, skipToken: TOKEN2, at: Date.now() / 1000 });
   p.$("seek").fire("change");
   assert.deepEqual(seeks(p), [{ op: "seek", fraction: 60, playbackId: P1 }]);
   // An older app sends no playbackId: the seek carries none, and its track key (seed, title, length) still holds.
   p = await open({ player: paused });
   arrow(p, "ArrowRight");
-  p.$("seek").value = 500;
-  p.$("seek").fire("input");
+  move(p, 500);
   p.$("seek").fire("change");
   assert.deepEqual(seeks(p), [{ op: "seek", fraction: 65 }, { op: "seek", fraction: 150 }]);
   // A press on the thumb itself moves nothing, so no input comes until the pointer moves. The press already
   // belongs to the occurrence it began on, and its release on the next one sends nothing.
-  const move = (p, ...values) => { for (const value of values) { p.$("seek").value = value; p.$("seek").fire("input"); } };
   const drag = (p, ...values) => { p.$("seek").fire("pointerdown"); move(p, ...values); };
   p = await open({ player: once });
   drag(p);
@@ -580,6 +572,13 @@ async function open({ player, missing = false, status, replies = {}, approval = 
   const run = (id, more = {}) => ({ busy: true, state: "running", id, name: "Scanning", stage: "", label: "Scanning",
     done: 3, total: 9, unit: "files", cancelled: false, cancellable: true, ...more });
   const shot = (jobs) => ({ ...PLAYER, jobs });
+  const pressAcross = async (p, next) => { // the job becomes `next` between the pointer's press and its release
+    p.$("cancel").fire("pointerdown");
+    await p.connect(shot(next));
+    p.release("pointerup");
+    p.$("cancel").click({ detail: 1 });
+    await tick();
+  };
   const pointer = (p) => { p.$("cancel").fire("pointerdown"); p.release("pointerup"); p.$("cancel").click({ detail: 1 }); };
   p = await job(run(OP));
   pointer(p);
@@ -605,11 +604,7 @@ async function open({ player, missing = false, status, replies = {}, approval = 
   // Stale: the job changes between press and release, by pointer or by Space (clicked on keyup): nothing is
   // sent, not the new job's id either, and no id-less retry; a fresh press then cancels the new job.
   p = await job(run(OP));
-  p.$("cancel").fire("pointerdown");
-  await p.connect(shot(run(OP2)));
-  p.release("pointerup");
-  p.$("cancel").click({ detail: 1 });
-  await tick();
+  await pressAcross(p, run(OP2));
   assert.equal(p.ops("cancel").length, 0, "a pointer press on one job never cancels the next");
   p.$("cancel").fire("keydown", { key: " " });
   await p.connect(shot(run(OP)));
@@ -624,11 +619,7 @@ async function open({ player, missing = false, status, replies = {}, approval = 
   assert.deepEqual(p.ops("cancel"), [{ op: "cancel", operationId: OP }]);
   // A press that began with nothing to cancel (while cancelling) cancels nothing it released over.
   p = await job(run(OP, { state: "cancelling", cancelled: true }));
-  p.$("cancel").fire("pointerdown");
-  await p.connect(shot(run(OP2)));
-  p.release("pointerup");
-  p.$("cancel").click({ detail: 1 });
-  await tick();
+  await pressAcross(p, run(OP2));
   assert.equal(p.ops("cancel").length, 0);
   // An assistive click has no press: it names the job shown at that moment.
   p.$("cancel").click();
@@ -661,11 +652,7 @@ async function open({ player, missing = false, status, replies = {}, approval = 
   await tick();
   assert.deepEqual(p.ops("cancel"), [{ op: "cancel" }, { op: "cancel" }]);
   assert.equal("operationId" in p.ops("cancel")[0], false);
-  p.$("cancel").fire("pointerdown");
-  await p.connect(shot(run(OP)));
-  p.release("pointerup");
-  p.$("cancel").click({ detail: 1 });
-  await tick();
+  await pressAcross(p, run(OP));
   assert.equal(p.ops("cancel").length, 2);
 
   // A held key is one press even when its keydowns carry no `repeat` (Firefox on X11): a held Enter clicks once and

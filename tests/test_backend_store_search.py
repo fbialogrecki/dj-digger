@@ -1,20 +1,19 @@
 """Desktop discovery through the production worker, repository and a fake extension."""
 
-import asyncio
 import threading
 from dataclasses import replace
-from types import SimpleNamespace
 
 import pytest
 
 pytest.importorskip("PySide6")
+
+from qt import run_in, wait_event
 
 from dj_digger.config import AppConfig
 from dj_digger.crate_models import CrateRecord
 from dj_digger.models import Track
 from dj_digger.services import store_search as service
 from tests.test_backend_imports import ID, dispatch
-from tests.test_gui import backend, wait_event  # noqa: F401
 from tests.test_store_search import BANDCAMP, BC, BEATPORT, BP, browser  # noqa: F401
 
 
@@ -123,7 +122,7 @@ def test_inflight_guard_and_resume(backend, browser, tmp_path, monkeypatch, inte
 
     monkeypatch.setattr(service, "read_page", pause)
     browser.pages = [(200, BEATPORT), (200, BANDCAMP)]
-    task = asyncio.run_coroutine_threadsafe(worker.dispatch("store_search", offer), worker.loop)
+    task = run_in(worker, worker.dispatch("store_search", offer))
     assert started.wait(5)
     db = worker.services.state.db
     try:
@@ -169,7 +168,7 @@ def test_soundcloud_partial_and_refresh_never_offer(backend, browser, monkeypatc
     worker, events = backend
     source = "https://soundcloud.com/user/sets/test"
     record = CrateRecord(source, "Set", [Track("Orbit", "", id=10)], partial=True)
-    monkeypatch.setattr(worker.services.collection, "collect", lambda *a: SimpleNamespace(record=record))
+    monkeypatch.setattr(worker.services.collection, "collect", lambda *a: record)
     dispatch(worker, "dig", target=source, add=True)
     assert worker.store_pending is None
     record.partial = False
@@ -245,7 +244,7 @@ def test_refreshed_metadata_invalidates_old_automatic_match(backend, browser, tm
     assert worker.rows[0].categories == ["no-link"] and not worker.store_pending
 
 
-def test_load_checks_owner_without_aggregating_track_capabilities(backend, monkeypatch):  # noqa: F811
+def test_load_checks_owner_without_aggregating_track_capabilities(backend, monkeypatch):
     worker, events = backend
     record = CrateRecord("sc", "Saved", [Track("Song", "", id=1)], provider_id=3, owner_id=7)
     worker.services.state.db.save_crate(record.to_json())

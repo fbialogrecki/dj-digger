@@ -2,22 +2,19 @@
 import asyncio
 import re
 import xml.etree.ElementTree as ET
+from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+import qt
+from qt import run_in, wait_event
 
-pytest.importorskip('PySide6')
-
-import test_gui  # noqa: E402
-from test_gui import backend, wait_event  # noqa: E402,F401
-
-app = test_gui.app
 SAFE = 2**53 - 1
 ID = 'a' * 32
 
 
-def test_foreground_restores_latest_scan_and_hidden_scan_cannot_displace_it(backend):  # noqa: F811
+def test_foreground_restores_latest_scan_and_hidden_scan_cannot_displace_it(backend):
     worker, events = backend
 
     async def scan(handle):
@@ -34,12 +31,12 @@ def test_foreground_restores_latest_scan_and_hidden_scan_cannot_displace_it(back
         await worker.job('Scanning', lambda h: asyncio.sleep(0), lane='scan')
         assert worker.operation_progress['id'] == handle.id
 
-    asyncio.run_coroutine_threadsafe(worker.job('Scanning', scan, lane='scan'), worker.loop).result(timeout=5)
-    asyncio.run_coroutine_threadsafe(worker.job('Collecting tracks', foreground), worker.loop).result(timeout=5)
+    run_in(worker, worker.job('Scanning', scan, lane='scan')).result(timeout=5)
+    run_in(worker, worker.job('Collecting tracks', foreground)).result(timeout=5)
     assert worker.progress_timer is None
 
 
-def test_fast_scan_flushes_actual_files_without_a_total(backend, tmp_path):  # noqa: F811
+def test_fast_scan_flushes_actual_files_without_a_total(backend, tmp_path):
     worker, events = backend
     folder = tmp_path / 'library'
     folder.mkdir()
@@ -103,39 +100,16 @@ def test_every_job_name_and_stage_has_words_in_every_language():
 
 
 def test_status_bar_follows_the_operation(app, tmp_path, monkeypatch):
-    import shiboken6
-    from PySide6.QtCore import QPointF, Qt, QUrl
-    from PySide6.QtQml import QQmlApplicationEngine, QQmlEngine, QQmlExpression
+    from PySide6.QtCore import QPointF, Qt
     from PySide6.QtQuick import QQuickItem
-    from PySide6.QtTest import QSignalSpy, QTest
+    from PySide6.QtTest import QTest
 
-    from dj_digger.gui.bridge import Bridge
 
-    class PassiveBackend:
-        def __init__(self, emit):
-            self.calls = []
-        def submit(self, *args):
-            self.calls.append(args)
-
-    monkeypatch.setenv('XDG_CONFIG_HOME', str(tmp_path / 'config'))
-    engine = QQmlApplicationEngine()
-    warnings = []
-    engine.warnings.connect(lambda items: warnings.extend(str(w) for w in items))
-    bridge = Bridge(engine, backend_factory=PassiveBackend, home_path=tmp_path)
-    engine.rootContext().setContextProperty('desktop', bridge)
-    engine.rootContext().setContextProperty('systemLanguage', 'en')
-    engine.load(QUrl.fromLocalFile(str(Path('dj_digger/gui/qml/Main.qml').resolve())))
-    try:
-        window = engine.rootObjects()[0]
-        window.setProperty('animations', False)
-        def qml(expression):
-            return QQmlExpression(QQmlEngine.contextForObject(window), window, expression).evaluate()[0]
+    with qt.main_window(tmp_path) as (window, bridge, warnings):
+        qml = partial(qt.qml, window)
         def item(name):
             return window.findChild(QQuickItem, name)
-        def settle():
-            painted = QSignalSpy(window.frameSwapped)
-            window.update()
-            assert painted.wait(3000)
+        settle = partial(qt.settle, window)
         def show(language='en', **values):
             window.setProperty('languageCode', language)
             bridge.language(language)
@@ -144,7 +118,7 @@ def test_status_bar_follows_the_operation(app, tmp_path, monkeypatch):
         bar, cancel = item('operationProgress'), item('operationCancel')
         bridge.receive('ready', {})
         bridge.receive('view', dict(title='Playlist', source='sc:1', local=False, generation=1,
-                                    rows=[test_gui.row('a', 'Alpha')]))
+                                    rows=[qt.row('a', 'Alpha')]))
         settle()
         assert not bar.isVisible() and not cancel.isVisible()
         # A known total: grouped done / total, the word agreeing with the total, a whole percent.
@@ -251,12 +225,9 @@ def test_status_bar_follows_the_operation(app, tmp_path, monkeypatch):
             last = item('statusVersion')
             assert last.mapToScene(QPointF(last.width(), 0)).x() <= footer.width()
         assert not [w for w in warnings if 'Main.qml' in w], warnings
-    finally:
-        bridge.language('en')
-        shiboken6.delete(engine)
 
 
-def test_remote_cancel_stays_with_its_job_and_repeated_cancel_does_not_flush_counts(backend):  # noqa: F811
+def test_remote_cancel_stays_with_its_job_and_repeated_cancel_does_not_flush_counts(backend):
     worker, events = backend
 
     async def scan(bg):
@@ -273,13 +244,13 @@ def test_remote_cancel_stays_with_its_job_and_repeated_cancel_does_not_flush_cou
             await worker.dispatch('remote', {'op': 'cancel', 'operationId': bg.id})
         assert bg.cancel.is_set()
 
-    test_gui.run_in(worker, worker.job('Scanning', scan, lane='scan')).result(5)
+    qt.run_in(worker, worker.job('Scanning', scan, lane='scan')).result(5)
     frames = [v for k, v in events.queue if k == 'operationProgress']
     assert sum(f['state'] == 'cancelling' for f in frames) == 1
     assert frames[-2]['cancelled'] and frames[-2]['done'] == 29
 
 
-def test_download_flushes_last_row_value_before_return(backend):  # noqa: F811
+def test_download_flushes_last_row_value_before_return(backend):
     worker, events = backend
 
     async def batch():
@@ -290,57 +261,29 @@ def test_download_flushes_last_row_value_before_return(backend):  # noqa: F811
             put('1', 1.)
             put('2', -1)
 
-    test_gui.run_in(worker, batch()).result(5)
+    qt.run_in(worker, batch()).result(5)
     assert [v['updates'] for k, v in events.queue if k == 'progress'] == [{'1': .25}, {'1': 1., '2': -1}]
 
 
 @pytest.fixture
 def footer(app, tmp_path, monkeypatch):
     """Main.qml on a passive backend that records what it is sent."""
-    import shiboken6
-    from PySide6.QtCore import QUrl
-    from PySide6.QtQml import QQmlApplicationEngine, QQmlEngine, QQmlExpression
     from PySide6.QtQuick import QQuickItem
-    from PySide6.QtTest import QSignalSpy
 
-    from dj_digger.gui.bridge import Bridge
 
-    class PassiveBackend:
-        def __init__(self, emit):
-            self.calls = []
-        def submit(self, *args):
-            self.calls.append(args)
-
-    monkeypatch.setenv('XDG_CONFIG_HOME', str(tmp_path / 'config'))
-    engine = QQmlApplicationEngine()
-    warnings = []
-    engine.warnings.connect(lambda items: warnings.extend(str(w) for w in items))
-    bridge = Bridge(engine, backend_factory=PassiveBackend, home_path=tmp_path)
-    engine.rootContext().setContextProperty('desktop', bridge)
-    engine.rootContext().setContextProperty('systemLanguage', 'en')
-    engine.load(QUrl.fromLocalFile(str(Path('dj_digger/gui/qml/Main.qml').resolve())))
-    window = engine.rootObjects()[0]
-    window.setProperty('animations', False)
-    window.setWidth(1280)
-
-    def settle():
-        painted = QSignalSpy(window.frameSwapped)
-        window.update()
-        assert painted.wait(3000)
-
-    ui = SimpleNamespace(
-        bridge=bridge, window=window, warnings=warnings, settle=settle,
-        qml=lambda expression: QQmlExpression(QQmlEngine.contextForObject(window), window, expression).evaluate()[0],
-        item=lambda name: window.findChild(QQuickItem, name),
-        cancels=lambda: [call[1] for call in bridge.backend.calls if call[0] == 'cancel'],
-        status=lambda: (ui.item('statusMessage').property('text'), ui.item('operationCounts').property('text')))
-    bridge.receive('ready', {})
-    bridge.receive('view', dict(title='Playlist', source='sc:1', local=False, generation=1, rows=[test_gui.row('a', 'Alpha')]))
-    bridge.model.select(0, False, False)
-    settle()
-    yield ui
-    assert not [w for w in warnings if 'Main.qml' in w], warnings
-    shiboken6.delete(engine)
+    with qt.main_window(tmp_path) as (window, bridge, warnings):
+        window.setWidth(1280)
+        ui = SimpleNamespace(
+            bridge=bridge, window=window, warnings=warnings, settle=partial(qt.settle, window), qml=partial(qt.qml, window),
+            item=lambda name: window.findChild(QQuickItem, name),
+            cancels=lambda: [call[1] for call in bridge.backend.calls if call[0] == 'cancel'],
+            status=lambda: (ui.item('statusMessage').property('text'), ui.item('operationCounts').property('text')))
+        bridge.receive('ready', {})
+        bridge.receive('view', dict(title='Playlist', source='sc:1', local=False, generation=1, rows=[qt.row('a', 'Alpha')]))
+        bridge.model.select(0, False, False)
+        ui.settle()
+        yield ui
+        assert not [w for w in warnings if 'Main.qml' in w], warnings
 
 
 IDLE = dict(id='', name='', stage='', label='', done=0, total=0, unit='', state='idle', busy=False,

@@ -25,6 +25,9 @@ const same = (got, want) => {
   }
 };
 
+const report = (className, textContent) =>
+  results.append(Object.assign(document.createElement("div"), { className, textContent }));
+
 const cases = {
   async "css and :visible suffix"() {
     set('<a class="x" style="display:none">hidden</a><a class="x">shown</a>');
@@ -52,6 +55,8 @@ const cases = {
     same(await value("attr", [{ text: "hello world" }], { name: "id" }), null);
     same(await value("count", [{ text: "Hello world", exact: true }]), 1);
     same(await value("count", [{ text: "^other$", flags: "" }]), 1);
+    set("<div><p>dup<i>dup</i></p><p>dup</p></div>");
+    same(await value("count", [{ text: "dup" }]), 2);
   },
   async "placeholder"() {
     set('<input placeholder="Search for artist"><input placeholder="Other">');
@@ -217,24 +222,16 @@ async function main() {
   deny = (await (await fetch("allowlist.json")).json()).clickDenylist;
   let failed = 0;
   for (const [name, fn] of Object.entries(cases)) {
-    let line;
     try {
       await fn();
-      line = ["pass", `PASS ${name}`];
+      report("pass", `PASS ${name}`);
     } catch (e) {
       failed++;
-      line = ["fail", `FAIL ${name}: ${e.message}`];
+      report("fail", `FAIL ${name}: ${e.message}`);
     }
-    const div = document.createElement("div");
-    div.className = line[0];
-    div.textContent = line[1];
-    results.append(div);
     await wait(0);
   }
   set("");
-  const summary = document.createElement("div");
-  summary.className = failed ? "fail" : "pass";
-  summary.textContent = failed ? `${failed} FAILED` : "ALL PASS";
-  results.append(summary);
+  report(failed ? "fail" : "pass", failed ? `${failed} FAILED` : "ALL PASS");
 }
 main();

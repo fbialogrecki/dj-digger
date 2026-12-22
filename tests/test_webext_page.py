@@ -8,18 +8,15 @@ import ast
 import asyncio
 import itertools
 import json
-import os
 import re
 import shutil
 import subprocess
-import tempfile
 import threading
 import time
-import uuid
 from multiprocessing import connection as mpc
-from pathlib import Path
 
 import pytest
+from test_webext import HELLO, KEY, POSIX, ROOT, private_home  # noqa: F401
 
 from dj_digger import files
 from dj_digger.automation_errors import AutomationError
@@ -28,26 +25,8 @@ from dj_digger.stores import bandcamp as bandcamp_adapter
 from dj_digger.webext import link
 from dj_digger.webext import page as webpage
 
-POSIX = os.name != "nt"
-ROOT = Path(__file__).resolve().parents[1]
-KEY = b"k" * 32
-HELLO = {"event": "hello", "browser": "chrome", "version": "1", "protocol": 1, "instance": "a"}
 HOLD = object()  # a handler result meaning "do not answer yet"
 
-
-@pytest.fixture(autouse=True)
-def private_home(tmp_path, monkeypatch):
-    for name in ("HOME", "USERPROFILE", "XDG_RUNTIME_DIR"):
-        monkeypatch.setenv(name, str(tmp_path / "home"))
-
-
-@pytest.fixture
-def address():
-    if not POSIX:
-        yield rf"\\.\pipe\dj-digger-test-{uuid.uuid4().hex}"
-        return
-    with tempfile.TemporaryDirectory(prefix="djp", dir="/tmp") as directory:  # short: sun_path
-        yield os.path.join(directory, "webext.sock")
 
 
 class FakeError(Exception):
@@ -132,6 +111,14 @@ def world(address):
             ext.client.close()
 
 
+@pytest.fixture
+def tab(world):
+    """One tab of a hidden session; the session closes after the test."""
+    listener, ext = world
+    with webpage.session(False, listener) as context:
+        yield ext, context, context.new_page()
+
+
 def raising(code, message=""):
     def handler(_args):
         raise FakeError(code, message)
@@ -164,64 +151,62 @@ def test_goto_returns_the_status_and_keeps_the_url_fresh(world):
     ext.wait_for("window.close")
 
 
-def test_a_refused_navigation_is_a_page_error_not_an_automation_error(world):
-    listener, ext = world
+def test_a_refused_navigation_is_a_page_error_not_an_automation_error(tab):
+    ext, _context, page = tab
     ext.handlers["tab.goto"] = raising("refused", "host is not allowlisted: https://evil.test/")
-    with webpage.session(False, listener) as context:
-        page = context.new_page()
-        with pytest.raises(webpage.PageError) as info:
-            page.goto("https://evil.test/")
-        assert info.value.code == "refused" and not isinstance(info.value, AutomationError)
+    with pytest.raises(webpage.PageError) as info:
+        page.goto("https://evil.test/")
+    assert info.value.code == "refused" and not isinstance(info.value, AutomationError)
 
 
-def test_a_missing_tab_marks_the_page_closed_and_close_is_quiet(world):
-    listener, ext = world
+def test_a_missing_tab_marks_the_page_closed_and_close_is_quiet(tab):
+    ext, context, page = tab
     ext.handlers["dom.count"] = raising("tab_closed", "tab no longer exists")
     ext.handlers["tab.close"] = raising("not_owned", "tab is not owned by dj-digger")
-    with webpage.session(False, listener) as context:
-        page = context.new_page()
-        closed = []
-        page.on("close", closed.append)
-        with pytest.raises(webpage.PageError):
-            page.locator("a").count()
-        assert page.is_closed() and closed == [page] and context.pages == []
-        page.close()  # already closed: nothing to send
-        assert not ext.commands("tab.close")
-        other = context.new_page()
-        other.close()
-        assert other.is_closed()
+    closed = []
+    page.on("close", closed.append)
+    with pytest.raises(webpage.PageError):
+        page.locator("a").count()
+    assert page.is_closed() and closed == [page] and context.pages == []
+    page.close()  # already closed: nothing to send
+    assert not ext.commands("tab.close")
+    other = context.new_page()
+    other.close()
+    assert other.is_closed()
 
 
 # -- waiting, timeouts -----------------------------------------------------------------
 
 
-def test_a_waiting_timeout_is_a_page_timeout(world):
-    listener, ext = world
+def test_a_waiting_timeout_is_a_page_timeout(tab):
+    ext, _context, page = tab
     ext.handlers["dom.text"] = raising("timeout", "timeout 1500ms waiting for element")
     ext.handlers["dom.count"] = lambda a: 0
-    with webpage.session(False, listener) as context:
-        page = context.new_page()
-        with pytest.raises(webpage.PageTimeout) as info:
-            page.locator("#a").inner_text(timeout=1500)
-        assert info.value.code == "timeout" and not isinstance(info.value, AutomationError)
-        args = ext.commands("dom.text")[0]["args"]
-        assert args["timeoutMs"] == 1500 and args["locator"] == [{"css": "#a"}]
-        with pytest.raises(webpage.PageTimeout):
-            page.locator("#a").inner_text()
-        assert ext.commands("dom.text")[1]["args"]["timeoutMs"] == webpage.ACTION_TIMEOUT_MS
-        page.locator("#a").count()  # immediate: no wait
-        assert "timeoutMs" not in ext.commands("dom.count")[0]["args"]
-        with pytest.raises(ValueError):
-            page.locator("#a").click(timeout=0)
+    with pytest.raises(webpage.PageTimeout) as info:
+        page.locator("#a").inner_text(timeout=1500)
+    assert info.value.code == "timeout" and not isinstance(info.value, AutomationError)
+    args = ext.commands("dom.text")[0]["args"]
+    assert args["timeoutMs"] == 1500 and args["locator"] == [{"css": "#a"}]
+    with pytest.raises(webpage.PageTimeout):
+        page.locator("#a").inner_text()
+    assert ext.commands("dom.text")[1]["args"]["timeoutMs"] == webpage.ACTION_TIMEOUT_MS
+    page.locator("#a").count()  # immediate: no wait
+    assert "timeoutMs" not in ext.commands("dom.count")[0]["args"]
+    with pytest.raises(ValueError):
+        page.locator("#a").click(timeout=0)
 
 
-def test_python_waits_two_seconds_longer_than_the_extension(world):
-    listener, _ext = world
-    with webpage.session(False, listener) as context:
-        page = context.new_page()
-        assert page.locator("a")._click(timeout=1000).reply_timeout() == pytest.approx(3.0)
-        assert page.locator("a")._count().reply_timeout() == link.DEFAULT_TIMEOUT
-        assert page._goto("https://hypeddit.com/")._asdict()["wait_ms"] == webpage.GOTO_TIMEOUT_MS
+def test_python_waits_two_seconds_longer_than_the_extension(tab):
+    _ext, context, page = tab
+    built = []
+    context._run = built.append  # the commands as they reach the link, not sent
+    page.locator("a").click(timeout=1000)
+    page.locator("a").count()
+    page.goto("https://hypeddit.com/")
+    click, count, goto = built
+    assert click.reply_timeout() == pytest.approx(3.0)
+    assert count.reply_timeout() == link.DEFAULT_TIMEOUT
+    assert goto.wait_ms == webpage.GOTO_TIMEOUT_MS
 
 
 def test_every_waiting_and_immediate_operation_maps_to_its_command(world):
@@ -332,8 +317,8 @@ def test_the_browser_going_away_ends_the_async_context(world):
 # -- events: order, thread, popups -------------------------------------------------------
 
 
-def test_sync_events_are_dispatched_in_order_on_the_calling_thread(world):
-    listener, ext = world
+def test_sync_events_are_dispatched_in_order_on_the_calling_thread(tab):
+    ext, context, page = tab
     seen = []
     here = threading.get_ident()
 
@@ -341,61 +326,55 @@ def test_sync_events_are_dispatched_in_order_on_the_calling_thread(world):
         return lambda *payload: seen.append((kind, threading.get_ident()))
 
     ext.handlers["dom.count"] = lambda a: 0
-    with webpage.session(False, listener) as context:
-        page = context.new_page()
-        context.on("page", lambda popup: (note("page")(), popup.on("close", note("close"))))
-        page.on("popup", note("popup"))
-        ext.emit("tab.updated", tabId=page._tab_id, url="https://hypeddit.com/a")
-        ext.emit("tab.created", tabId=500, openerTabId=page._tab_id, url="https://accounts.spotify.com/")
-        ext.emit("tab.removed", tabId=500)
-        time.sleep(0.2)
-        assert seen == [] and page.url == "about:blank"  # nothing runs behind the caller's back
-        page.locator("a").count()  # a command dispatches what is queued
-        assert [kind for kind, _ in seen] == ["page", "popup", "close"]
-        assert {thread for _, thread in seen} == {here}
-        assert page.url == "https://hypeddit.com/a"
-        ext.emit("tab.updated", tabId=page._tab_id, url="https://hypeddit.com/b")
-        page.wait_for_timeout(150)
-        assert page.url == "https://hypeddit.com/b"
+    context.on("page", lambda popup: (note("page")(), popup.on("close", note("close"))))
+    page.on("popup", note("popup"))
+    ext.emit("tab.updated", tabId=page._tab_id, url="https://hypeddit.com/a")
+    ext.emit("tab.created", tabId=500, openerTabId=page._tab_id, url="https://accounts.spotify.com/")
+    ext.emit("tab.removed", tabId=500)
+    time.sleep(0.2)
+    assert seen == [] and page.url == "about:blank"  # nothing runs behind the caller's back
+    page.locator("a").count()  # a command dispatches what is queued
+    assert [kind for kind, _ in seen] == ["page", "popup", "close"]
+    assert {thread for _, thread in seen} == {here}
+    assert page.url == "https://hypeddit.com/a"
+    ext.emit("tab.updated", tabId=page._tab_id, url="https://hypeddit.com/b")
+    page.wait_for_timeout(150)
+    assert page.url == "https://hypeddit.com/b"
 
 
-def test_wait_for_timeout_waits_the_whole_time_and_fails_on_a_closed_page(world):
-    listener, ext = world
-    with webpage.session(False, listener) as context:
-        page = context.new_page()
-        started = time.monotonic()
-        ext.emit("tab.updated", tabId=page._tab_id, url="https://hypeddit.com/a")  # an event ends no wait
-        page.wait_for_timeout(300)
-        assert time.monotonic() - started >= 0.29
-        ext.emit("tab.removed", tabId=page._tab_id)
-        with pytest.raises(AutomationError, match="closed"):
-            page.wait_for_timeout(2000)
-        with pytest.raises(AutomationError, match="closed"):
-            page.wait_for_timeout(10)
+def test_wait_for_timeout_waits_the_whole_time_and_fails_on_a_closed_page(tab):
+    ext, _context, page = tab
+    started = time.monotonic()
+    ext.emit("tab.updated", tabId=page._tab_id, url="https://hypeddit.com/a")  # an event ends no wait
+    page.wait_for_timeout(300)
+    assert time.monotonic() - started >= 0.29
+    ext.emit("tab.removed", tabId=page._tab_id)
+    with pytest.raises(AutomationError, match="closed"):
+        page.wait_for_timeout(2000)
+    with pytest.raises(AutomationError, match="closed"):
+        page.wait_for_timeout(10)
 
 
-def test_popup_of_an_owned_tab_becomes_a_page_with_both_callbacks(world):
-    listener, ext = world
-    with webpage.session(False, listener) as context:
-        page = context.new_page()
-        pages, popups = [], []
-        context.on("page", pages.append)
-        page.on("popup", popups.append)
-        ext.emit("tab.created", tabId=700, openerTabId=12345, url="https://x.test/")  # not ours
-        ext.emit("tab.created", tabId=501, openerTabId=page._tab_id, url="https://accounts.spotify.com/")
-        page.wait_for_timeout(100)
-        assert len(pages) == len(popups) == 1 and pages[0] is popups[0]
-        popup = popups[0]
-        assert popup.url == "https://accounts.spotify.com/" and popup.opener() is page
-        assert page.opener() is None and context.pages == [page, popup]
-        ext.emit("tab.removed", tabId=page._tab_id)
-        time.sleep(0.1)
-        context._pump()
-        assert popup.opener() is None  # Playwright: no opener once it is closed
-        ext.emit("tab.removed", tabId=501)
-        time.sleep(0.1)
-        context._pump()
-        assert popup.is_closed() and context.pages == []
+def test_popup_of_an_owned_tab_becomes_a_page_with_both_callbacks(tab):
+    ext, context, page = tab
+    pages, popups = [], []
+    context.on("page", pages.append)
+    page.on("popup", popups.append)
+    ext.emit("tab.created", tabId=700, openerTabId=12345, url="https://x.test/")  # not ours
+    ext.emit("tab.created", tabId=501, openerTabId=page._tab_id, url="https://accounts.spotify.com/")
+    page.wait_for_timeout(100)
+    assert len(pages) == len(popups) == 1 and pages[0] is popups[0]
+    popup = popups[0]
+    assert popup.url == "https://accounts.spotify.com/" and popup.opener() is page
+    assert page.opener() is None and context.pages == [page, popup]
+    ext.emit("tab.removed", tabId=page._tab_id)
+    time.sleep(0.1)
+    context._pump()
+    assert popup.opener() is None  # Playwright: no opener once it is closed
+    ext.emit("tab.removed", tabId=501)
+    time.sleep(0.1)
+    context._pump()
+    assert popup.is_closed() and context.pages == []
 
 
 def test_new_page_fires_the_context_page_event(world):
@@ -439,109 +418,101 @@ def _announce(ext, page, download_id, path, **fields):
              bytes=3, mime="audio/mpeg", **fields)
 
 
-def test_only_an_announced_download_reaches_the_page_and_can_be_saved(world, tmp_path):
-    listener, ext = world
+def test_only_an_announced_download_reaches_the_page_and_can_be_saved(tab, tmp_path):
+    ext, _context, page = tab
     source = tmp_path / "Downloads" / "track.mp3"
     source.parent.mkdir()
     source.write_bytes(b"ID3" + bytes(64))
-    with webpage.session(False, listener) as context:
-        page = context.new_page()
-        got = []
-        page.on("download", got.append)
-        ext.emit("download.done", downloadId=99, path=str(source))  # never announced
-        ext.emit("download.created", downloadId=98, tabId=424242, danger="safe")  # not our tab
-        ext.emit("download.done", downloadId=98, path=str(source))
-        ext.emit("download.created", downloadId=97, tabId=page._tab_id, danger="safe")
-        ext.emit("download.done", downloadId=97, path="relative/track.mp3")  # not absolute
-        _announce(ext, page, 7, source)
-        ext.emit("download.done", downloadId=7, path=str(source))  # a second done: already consumed
-        page.wait_for_timeout(200)
-        assert len(got) == 1 and got[0].suggested_filename == "track.mp3" and got[0].page is page
+    got = []
+    page.on("download", got.append)
+    ext.emit("download.done", downloadId=99, path=str(source))  # never announced
+    ext.emit("download.created", downloadId=98, tabId=424242, danger="safe")  # not our tab
+    ext.emit("download.done", downloadId=98, path=str(source))
+    ext.emit("download.created", downloadId=97, tabId=page._tab_id, danger="safe")
+    ext.emit("download.done", downloadId=97, path="relative/track.mp3")  # not absolute
+    _announce(ext, page, 7, source)
+    ext.emit("download.done", downloadId=7, path=str(source))  # a second done: already consumed
+    page.wait_for_timeout(200)
+    assert len(got) == 1 and got[0].suggested_filename == "track.mp3" and got[0].page is page
 
-        target = tmp_path / "out.part"
-        got[0].save_as(target)
-        assert not ext.commands("download.discard")
-        got[0].discard()
-        assert target.read_bytes() == source.read_bytes()
-        assert ext.commands("download.discard")[0]["args"] == {"downloadId": 7}
+    target = tmp_path / "out.part"
+    got[0].save_as(target)
+    assert not ext.commands("download.discard")
+    got[0].discard()
+    assert target.read_bytes() == source.read_bytes()
+    assert ext.commands("download.discard")[0]["args"] == {"downloadId": 7}
 
 
-def test_a_download_of_a_popup_belongs_to_the_popup_and_blocked_ones_are_never_accepted(world, tmp_path):
-    listener, ext = world
+def test_a_download_of_a_popup_belongs_to_the_popup_and_blocked_ones_are_never_accepted(tab, tmp_path):
+    ext, _context, page = tab
     source = tmp_path / "a.zip"
     source.write_bytes(b"PK")
-    with webpage.session(False, listener) as context:
-        page = context.new_page()
-        popups = []
-        page.on("popup", popups.append)
-        ext.emit("tab.created", tabId=503, openerTabId=page._tab_id, url="https://hypeddit.com/")
-        page.wait_for_timeout(100)
-        popup = popups[0]
-        parent, child, blocked, failed = [], [], [], []
-        page.on("download", parent.append)
-        popup.on("download", child.append)
-        popup.on("download_blocked", blocked.append)
-        popup.on("download_failed", failed.append)
-        _announce(ext, popup, 11, source)
-        ext.emit("download.created", downloadId=12, tabId=popup._tab_id, danger="unsafe")
-        ext.emit("download.blocked", downloadId=12, tabId=popup._tab_id, reason="danger: unsafe")
-        ext.emit("download.done", downloadId=12, path=str(source))
-        ext.emit("download.created", downloadId=13, tabId=popup._tab_id, danger="safe")
-        ext.emit("download.failed", downloadId=13, error="NETWORK_FAILED")
-        ext.emit("download.done", downloadId=13, path=str(source))
-        page.wait_for_timeout(200)
-        assert [d.id for d in child] == [11] and parent == []
-        assert [b["reason"] for b in blocked] == ["danger: unsafe"]
-        assert [f["error"] for f in failed] == ["NETWORK_FAILED"]
+    popups = []
+    page.on("popup", popups.append)
+    ext.emit("tab.created", tabId=503, openerTabId=page._tab_id, url="https://hypeddit.com/")
+    page.wait_for_timeout(100)
+    popup = popups[0]
+    parent, child, blocked, failed = [], [], [], []
+    page.on("download", parent.append)
+    popup.on("download", child.append)
+    popup.on("download_blocked", blocked.append)
+    popup.on("download_failed", failed.append)
+    _announce(ext, popup, 11, source)
+    ext.emit("download.created", downloadId=12, tabId=popup._tab_id, danger="unsafe")
+    ext.emit("download.blocked", downloadId=12, tabId=popup._tab_id, reason="danger: unsafe")
+    ext.emit("download.done", downloadId=12, path=str(source))
+    ext.emit("download.created", downloadId=13, tabId=popup._tab_id, danger="safe")
+    ext.emit("download.failed", downloadId=13, error="NETWORK_FAILED")
+    ext.emit("download.done", downloadId=13, path=str(source))
+    page.wait_for_timeout(200)
+    assert [d.id for d in child] == [11] and parent == []
+    assert [b["reason"] for b in blocked] == ["danger: unsafe"]
+    assert [f["error"] for f in failed] == ["NETWORK_FAILED"]
 
 
-def test_save_as_refuses_symlinks_oversized_and_missing_files(world, tmp_path, monkeypatch):
-    listener, ext = world
+def test_save_as_refuses_symlinks_oversized_and_missing_files(tab, tmp_path, monkeypatch):
+    ext, _context, page = tab
     real = tmp_path / "real.mp3"
     real.write_bytes(b"ID3abcdef")
-    with webpage.session(False, listener) as context:
-        page = context.new_page()
-        got = []
-        page.on("download", got.append)
-        link_path = tmp_path / "link.mp3"
-        if POSIX:
-            link_path.symlink_to(real)
-            _announce(ext, page, 1, link_path)
-        _announce(ext, page, 2, real)
-        _announce(ext, page, 3, tmp_path / "gone.mp3")
-        _announce(ext, page, 4, tmp_path)  # a directory
-        page.wait_for_timeout(200)
-        by_id = {d.id: d for d in got}
-        if POSIX:
-            with pytest.raises(AutomationError, match="symlink"):
-                by_id[1].save_as(tmp_path / "x1")
-        with pytest.raises(AutomationError, match="cannot be read"):
-            by_id[3].save_as(tmp_path / "x3")
-        # Windows refuses to open a directory at all; POSIX opens it and fstat says what it is.
-        with pytest.raises(AutomationError, match="not a regular file" if POSIX else "cannot be read"):
-            by_id[4].save_as(tmp_path / "x4")
-        monkeypatch.setattr(files, "MAX_DOWNLOAD_BYTES", 3)
-        with pytest.raises(AutomationError, match="exceeded"):
-            by_id[2].save_as(tmp_path / "x2")
-        assert not ext.commands("download.discard")  # nothing was copied, nothing is discarded
-        assert not (tmp_path / "x2").exists()
+    got = []
+    page.on("download", got.append)
+    link_path = tmp_path / "link.mp3"
+    if POSIX:
+        link_path.symlink_to(real)
+        _announce(ext, page, 1, link_path)
+    _announce(ext, page, 2, real)
+    _announce(ext, page, 3, tmp_path / "gone.mp3")
+    _announce(ext, page, 4, tmp_path)  # a directory
+    page.wait_for_timeout(200)
+    by_id = {d.id: d for d in got}
+    if POSIX:
+        with pytest.raises(AutomationError, match="symlink"):
+            by_id[1].save_as(tmp_path / "x1")
+    with pytest.raises(AutomationError, match="cannot be read"):
+        by_id[3].save_as(tmp_path / "x3")
+    # Windows refuses to open a directory at all; POSIX opens it and fstat says what it is.
+    with pytest.raises(AutomationError, match="not a regular file" if POSIX else "cannot be read"):
+        by_id[4].save_as(tmp_path / "x4")
+    monkeypatch.setattr(files, "MAX_DOWNLOAD_BYTES", 3)
+    with pytest.raises(AutomationError, match="exceeded"):
+        by_id[2].save_as(tmp_path / "x2")
+    assert not ext.commands("download.discard")  # nothing was copied, nothing is discarded
+    assert not (tmp_path / "x2").exists()
 
 
-def test_files_save_browser_download_accepts_the_adapter_download(world, tmp_path):
-    listener, ext = world
+def test_files_save_browser_download_accepts_the_adapter_download(tab, tmp_path):
+    ext, _context, page = tab
     source = tmp_path / "Downloads" / "Some Track.WAV"
     source.parent.mkdir()
     source.write_bytes(b"RIFF" + bytes(200))
-    with webpage.session(False, listener) as context:
-        page = context.new_page()
-        got = []
-        page.on("download", got.append)
-        _announce(ext, page, 5, source)
-        page.wait_for_timeout(200)
-        track = Track(title="Some Track", artist="A", permalink_url="https://soundcloud.com/a/b", id=1)
-        kept = files.save_browser_download(got[0], track, tmp_path / "crate", None)
-        assert kept.suffix == ".wav" and kept.read_bytes().startswith(b"RIFF")
-        assert ext.commands("download.discard")
+    got = []
+    page.on("download", got.append)
+    _announce(ext, page, 5, source)
+    page.wait_for_timeout(200)
+    track = Track(title="Some Track", artist="A", permalink_url="https://soundcloud.com/a/b", id=1)
+    kept = files.save_browser_download(got[0], track, tmp_path / "crate", None)
+    assert kept.suffix == ".wav" and kept.read_bytes().startswith(b"RIFF")
+    assert ext.commands("download.discard")
 
 
 def test_async_download_save_as(world, tmp_path):
@@ -571,18 +542,16 @@ def test_async_download_save_as(world, tmp_path):
 # -- content, evaluate, screenshot, cookies ------------------------------------------
 
 
-def test_truncated_content_is_the_store_parse_error(world, tmp_path):
-    listener, ext = world
+def test_truncated_content_is_the_store_parse_error(tab, tmp_path):
+    ext, _context, page = tab
     ext.handlers["tab.html"] = lambda a: {"html": "<p>hi</p>", "truncated": False}
     ext.handlers["tab.capture"] = lambda a: {"png": "iVBORw0K"}
-    with webpage.session(False, listener) as context:
-        page = context.new_page()
-        assert page.content() == "<p>hi</p>"
-        ext.handlers["tab.html"] = lambda a: {"html": "", "truncated": True}
-        with pytest.raises(AutomationError, match="store page is too large to inspect safely"):
-            page.content()
-        shot = tmp_path / "shot.png"
-        assert page.screenshot(path=str(shot), full_page=False) == shot.read_bytes()
+    assert page.content() == "<p>hi</p>"
+    ext.handlers["tab.html"] = lambda a: {"html": "", "truncated": True}
+    with pytest.raises(AutomationError, match="store page is too large to inspect safely"):
+        page.content()
+    shot = tmp_path / "shot.png"
+    assert page.screenshot(path=str(shot), full_page=False) == shot.read_bytes()
 
 
 def _bandcamp_scripts():
@@ -627,14 +596,12 @@ def test_clear_cookies_refuses_every_other_name(world):
         assert len(ext.commands("cookie.clearGateDownload")) == 1
 
 
-def test_announce_download_names_this_tab(world):
-    listener, ext = world
+def test_announce_download_names_this_tab(tab):
+    ext, _context, page = tab
     ext.handlers["download.expect"] = lambda a: None
-    with webpage.session(False, listener) as context:
-        page = context.new_page()
-        assert page.announce_download() is None
-        (sent,) = ext.commands("download.expect")
-        assert sent["args"] == {"tabId": page._tab_id}
+    assert page.announce_download() is None
+    (sent,) = ext.commands("download.expect")
+    assert sent["args"] == {"tabId": page._tab_id}
 
 
 def test_approve_soundcloud_names_the_gate_and_reports_a_refusal(world):
@@ -667,24 +634,22 @@ def test_cookies_only_offer_the_soundcloud_token(world):
 # -- locator steps and regular expressions ----------------------------------------------
 
 
-def test_locator_chaining_and_xpath(world):
-    listener, ext = world
+def test_locator_chaining_and_xpath(tab):
+    ext, _context, page = tab
     ext.handlers["dom.count"] = lambda a: 0
-    with webpage.session(False, listener) as context:
-        page = context.new_page()
-        page.locator("li.item").nth(2).locator("xpath=ancestor::h4[1]").first.count()
-        assert step_list(ext, "dom.count") == [
-            {"css": "li.item"}, {"nth": 2}, {"xpath": "ancestor::h4[1]"}, {"first": True}]
-        page.get_by_placeholder("Search for artist, album, or track").count()
-        assert step_list(ext, "dom.count") == [
-            {"placeholder": "Search for artist, album, or track", "exact": False}]
-        page.get_by_role("link", name="Buy", exact=True).locator("span").count()
-        assert step_list(ext, "dom.count") == [
-            {"role": "link", "name": "Buy", "exact": True}, {"css": "span"}]
-        page.get_by_role("button").count()
-        assert step_list(ext, "dom.count") == [{"role": "button"}]
-        page.get_by_text("Add to cart", exact=True).count()
-        assert step_list(ext, "dom.count") == [{"text": "Add to cart", "exact": True}]
+    page.locator("li.item").nth(2).locator("xpath=ancestor::h4[1]").first.count()
+    assert step_list(ext, "dom.count") == [
+        {"css": "li.item"}, {"nth": 2}, {"xpath": "ancestor::h4[1]"}, {"first": True}]
+    page.get_by_placeholder("Search for artist, album, or track").count()
+    assert step_list(ext, "dom.count") == [
+        {"placeholder": "Search for artist, album, or track", "exact": False}]
+    page.get_by_role("link", name="Buy", exact=True).locator("span").count()
+    assert step_list(ext, "dom.count") == [
+        {"role": "link", "name": "Buy", "exact": True}, {"css": "span"}]
+    page.get_by_role("button").count()
+    assert step_list(ext, "dom.count") == [{"role": "button"}]
+    page.get_by_text("Add to cart", exact=True).count()
+    assert step_list(ext, "dom.count") == [{"text": "Add to cart", "exact": True}]
 
 
 def _regex_calls(path):
@@ -737,17 +702,15 @@ def test_the_walker_finds_the_bandcamp_patterns():
 
 
 @pytest.mark.parametrize("pattern", ALL_PATTERNS, ids=[p.pattern for p in ALL_PATTERNS])
-def test_every_store_and_gate_regex_becomes_a_javascript_step(world, pattern):
-    listener, ext = world
+def test_every_store_and_gate_regex_becomes_a_javascript_step(tab, pattern):
+    ext, _context, page = tab
     ext.handlers["dom.count"] = lambda a: 1
-    with webpage.session(False, listener) as context:
-        page = context.new_page()
-        page.get_by_role("button", name=pattern).count()
-        assert step_list(ext, "dom.count") == [
-            {"role": "button", "name": pattern.pattern, "flags": "i" if pattern.flags & re.I else ""}]
-        page.get_by_text(pattern, exact=True).count()
-        assert step_list(ext, "dom.count") == [
-            {"text": pattern.pattern, "flags": "i" if pattern.flags & re.I else ""}]
+    page.get_by_role("button", name=pattern).count()
+    assert step_list(ext, "dom.count") == [
+        {"role": "button", "name": pattern.pattern, "flags": "i" if pattern.flags & re.I else ""}]
+    page.get_by_text(pattern, exact=True).count()
+    assert step_list(ext, "dom.count") == [
+        {"text": pattern.pattern, "flags": "i" if pattern.flags & re.I else ""}]
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")

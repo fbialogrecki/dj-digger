@@ -1,16 +1,15 @@
 """The "Gates need you" reasons in the window's language, with track labels and unknown text kept as they came (offline)."""
-# ruff: noqa: F811 - the backend fixtures come from test_gui and are taken as arguments by name.
+
 import ast
 from pathlib import Path
 
 import pytest
+import qt
+from PySide6.QtCore import QTranslator
+from qt import online_rows, wait_event
 
-pytest.importorskip('PySide6')
-from PySide6.QtCore import QTranslator  # noqa: E402
-from test_gui import app, backend, online_rows, wait_event  # noqa: E402,F401
-
-from dj_digger.gui.backend import GATE_REASONS, GATE_TEMPLATES, gate_reason, line_text  # noqa: E402
-from dj_digger.gui.bridge import LANGUAGES  # noqa: E402
+from dj_digger.gui.backend import GATE_REASONS, GATE_TEMPLATES, gate_reason, line_text
+from dj_digger.gui.bridge import LANGUAGES
 
 DRIVER = Path('dj_digger/gates/browser.py')
 # Reasons the batch defers that are not raised as a _NeedsPerson message.
@@ -159,14 +158,7 @@ def test_gates_need_you_sends_reasons_the_bridge_translates(app, backend, tmp_pa
                                            'Track 2: {0} <b>Provider</b> says no'])
     shown = []
 
-    class PassiveBackend:
-        def __init__(self, emit):
-            pass
-
-        def submit(self, *args):
-            pass
-
-    bridge = Bridge(QQmlApplicationEngine(), backend_factory=PassiveBackend, home_path=tmp_path / 'home')
+    bridge = Bridge(QQmlApplicationEngine(), backend_factory=qt.PassiveBackend, home_path=tmp_path / 'home')
     bridge.question.connect(shown.append)
     tr = translator_for('pl')
     try:

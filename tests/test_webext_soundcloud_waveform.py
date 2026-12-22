@@ -5,21 +5,12 @@ a classic station hero in the top document, and the new track layout whose page 
 Their players are fixtures; this proves the script's behaviour on that structure, not on live SoundCloud.
 """
 
-import base64
 import json
-import os
-import select
-import shutil
-import subprocess
-import tempfile
 import time
-from pathlib import Path
 
 import pytest
+from cdp import Browser, launch_for_extension
 
-ROOT = Path(__file__).resolve().parents[1]
-EXTENSION = ROOT / "dj_digger" / "webext" / "extension"
-CHROMIUM = shutil.which("chromium") or shutil.which("chromium-browser")
 STATION = "https://soundcloud.com/discover/sets/track-stations:1"
 TRACK = "https://soundcloud.com/fixture/a"
 FRAME = "https://soundcloud.com/n/fixture/a?embedded=true&v2_layout=true"
@@ -160,59 +151,28 @@ ART = """(() => {
 })()"""
 
 
-class Chromium:
-    def __init__(self, process):
-        self.process, self.pending, self.serial, self.requests = process, b"", 0, []
+POLICY = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; frame-src https://soundcloud.com"
 
-    def send(self, method, session=None, **params):
-        self.serial += 1
-        message = {"id": self.serial, "method": method, "params": params}
-        if session:
-            message["sessionId"] = session
-        self.process.stdin.write(json.dumps(message).encode() + b"\0")
-        return self.serial
 
-    def command(self, method, session=None, **params):
-        wanted = self.send(method, session, **params)
-        deadline = time.monotonic() + 30
-        while True:
-            while b"\0" not in self.pending:
-                assert select.select([self.process.stdout], [], [], 5)[0] and time.monotonic() < deadline, method
-                chunk = os.read(self.process.stdout.fileno(), 65536)
-                assert chunk, f"Chromium exited during {method}"
-                self.pending += chunk
-            frame, self.pending = self.pending.split(b"\0", 1)
-            message = json.loads(frame)
-            if message.get("method") == "Fetch.requestPaused":
-                request = message["params"]
-                url = request["request"]["url"]
-                if not url.startswith("chrome-extension://"):
-                    self.requests.append(url)
-                if url in PAGES and request["resourceType"] in ("Document", "SubFrame"):
-                    self.send("Fetch.fulfillRequest", requestId=request["requestId"], responseCode=200, responseHeaders=[
-                        {"name": "Content-Type", "value": "text/html; charset=utf-8"},
-                        {"name": "Content-Security-Policy", "value": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; frame-src https://soundcloud.com"}],
-                        body=base64.b64encode(PAGES[url].encode()).decode())
-                else:
-                    self.send("Fetch.failRequest", requestId=request["requestId"], errorReason="BlockedByClient")
-            elif message.get("id") == wanted:
-                assert "error" not in message, (method, message["error"])
-                return message["result"]
+class Chromium(Browser):
+    def paused(self, request, url):
+        if not url.startswith("chrome-extension://"):
+            self.requests.append(url)
+        if url in PAGES and request["resourceType"] in ("Document", "SubFrame"):
+            self.fulfill(request, PAGES[url].encode(), POLICY)
+        else:
+            self.refuse(request)
 
 
 class Page:
     def __init__(self, browser, url):
         self.browser = browser
-        target = browser.command("Target.createTarget", url="about:blank")["targetId"]
-        self.session = browser.command("Target.attachToTarget", targetId=target, flatten=True)["sessionId"]
+        self.session = browser.attach(browser.command("Target.createTarget", url="about:blank")["targetId"])
         browser.command("Page.navigate", self.session, url=url)
         self.wait("document.readyState === 'complete'")
 
     def js(self, expression):
-        reply = self.browser.command("Runtime.evaluate", self.session, expression=expression, awaitPromise=True,
-                                     returnByValue=True)
-        assert "exceptionDetails" not in reply, reply["exceptionDetails"]
-        return reply["result"].get("value")
+        return self.browser.evaluate(self.session, expression)
 
     def wait(self, expression, timeout=10):
         deadline = time.monotonic() + timeout
@@ -267,41 +227,21 @@ with_and_without_extension = pytest.mark.parametrize(
 
 @pytest.fixture
 def chromium(request):
-    if not CHROMIUM or os.name != "posix":
-        pytest.skip("requires Chromium with a POSIX debugging pipe")
     extension = getattr(request, "param", True)
-    profile = tempfile.mkdtemp(prefix="djd-wave-")  # short: Chromium's singleton socket path is length limited
-    env = {k: v for k, v in os.environ.items() if k not in ("TMPDIR", "DBUS_SESSION_BUS_ADDRESS")}
-    env.update(HOME=profile, XDG_CONFIG_HOME=f"{profile}/config", XDG_CACHE_HOME=f"{profile}/cache",
-               XDG_DATA_HOME=f"{profile}/data")
-    with subprocess.Popen(
-        ["sh", "-c", 'exec "$@" 3<&0 4>&1 </dev/null >/dev/null', "cdp", CHROMIUM,
-         "--headless", "--remote-debugging-pipe", "--enable-unsafe-extension-debugging", "--no-first-run",
-         "--disable-background-networking", "--host-resolver-rules=MAP * ~NOTFOUND",
-         "--proxy-server=http://127.0.0.1:9", "--window-size=1280,900", f"--user-data-dir={profile}", "about:blank"],
-        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=0, env=env,
-    ) as process:
+    with launch_for_extension("djd-wave-", "--window-size=1280,900") as process:
         browser = Chromium(process)
-        try:
-            if extension:
-                try:
-                    browser.extension_id = browser.command("Extensions.loadUnpacked", path=str(EXTENSION))["id"]
-                except AssertionError as error:
-                    pytest.skip(f"this Chromium cannot load an unpacked extension over CDP: {error}")
-                # The install opens welcome.html in front, which would leave the fixture tab hidden.
-                for _ in range(100):
-                    welcome = [t for t in browser.command("Target.getTargets")["targetInfos"]
-                               if t["type"] == "page" and t["url"].endswith("/welcome.html")]
-                    if welcome:
-                        browser.command("Target.closeTarget", targetId=welcome[0]["targetId"])
-                        break
-                    time.sleep(.05)
-            browser.command("Fetch.enable", patterns=[{"urlPattern": "*"}])
-            yield browser, extension
-        finally:
-            if process.poll() is None:
-                process.kill()
-            shutil.rmtree(profile, ignore_errors=True)
+        if extension:
+            browser.extension_id = browser.load_extension()
+            # The install opens welcome.html in front, which would leave the fixture tab hidden.
+            for _ in range(100):
+                welcome = [t for t in browser.command("Target.getTargets")["targetInfos"]
+                           if t["type"] == "page" and t["url"].endswith("/welcome.html")]
+                if welcome:
+                    browser.command("Target.closeTarget", targetId=welcome[0]["targetId"])
+                    break
+                time.sleep(.05)
+        browser.command("Fetch.enable", patterns=[{"urlPattern": "*"}])
+        yield browser, extension
 
 
 def scroll_station(page, y):
@@ -436,7 +376,7 @@ def test_isolated_footer_transport_and_generation_checks(chromium, monkeypatch):
     page = Page(browser, url)
     target = next(t for t in browser.command("Target.getTargets")["targetInfos"]
                   if t["type"] == "service_worker" and browser.extension_id in t["url"])
-    worker = browser.command("Target.attachToTarget", targetId=target["targetId"], flatten=True)["sessionId"]
+    worker = browser.attach(target["targetId"])
 
     def player(request=None):
         reply = browser.command("Runtime.evaluate", worker, expression=f"browserPlaying({json.dumps(request)})",

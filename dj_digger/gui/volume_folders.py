@@ -157,9 +157,8 @@ class VolumeFolders:
         path = volumes.absolute(values['path'])
         if token:
             route = self.routes.get(token)
-            if route is None or not route.browsable or route.mount is None or not volumes.within(path, route.path):
-                raise volumes.VolumeUnavailable()
-            if volumes.containing(path, self.mounts or ()) != route.mount:
+            if (route is None or not route.browsable or route.mount is None or not volumes.within(path, route.path)
+                    or volumes.containing(path, self.mounts or ()) != route.mount):
                 raise volumes.VolumeUnavailable()
             return route
         # Recent-folder actions can arrive before the first sidebar is published.

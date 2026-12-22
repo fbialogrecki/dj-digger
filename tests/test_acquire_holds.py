@@ -107,7 +107,7 @@ def test_cancel_or_lost_http_reply_holds_track_and_gate_alias_after_restart(tmp_
                 if error is Cancelled:
                     self.cancel.set()
                 # Check persistence through a fresh connection before simulating the lost reply.
-                assert len(AcquireHolds(holds).tracks()) == 1
+                assert len(AcquireHolds(holds).snapshot()[0]) == 1
                 raise error()
             _post_unlock(SimpleNamespace(post=post), {}, {}, 1)
 
@@ -217,7 +217,7 @@ def test_proven_pre_dispatch_denial_releases_only_its_own_hold(tmp_path):
         with services_at(tmp_path) as app:
             run = new_run(selection, tmp_path, ledger=AcquireLedger(path))
             assert run_gates(app, run, Denied)
-            assert AcquireHolds(path).tracks() == {}
+            assert AcquireHolds(path).snapshot()[0] == {}
             disposition = run.dispositions["1"]
             assert disposition.kind == "gate_report" and not disposition.unproven
             assert disposition.download.operation_id and disposition.download.group == "consent"
@@ -239,7 +239,7 @@ def test_pre_write_gone_cannot_fall_back_to_cart_when_hold_release_fails(tmp_pat
         assert run_gates(app, run, Gone)
         disposition = run.dispositions["1"]
         assert disposition.kind == "gate_report" and disposition.unproven
-        assert disposition.download.group == "gone" and run.ledger.holds.tracks()
+        assert disposition.download.group == "gone" and run.ledger.holds.snapshot()[0]
         assert run.handoff_urls() == ((), 0) and replayable(run) == ()
         store = Store()
         asyncio.run(run.run_cart(store, [selected], asyncio.Event(), status=lambda _: NEW, allow_gone=True))
@@ -260,7 +260,7 @@ def test_lost_add_is_persisted_before_dispatch_and_aliases_stay_held_after_resta
         return [ReleasePage(shop), ReleasePage(shop)]
 
     async def lost(*_args):
-        assert len(AcquireHolds(path).tracks()) == 1
+        assert len(AcquireHolds(path).snapshot()[0]) == 1
         raise ExtensionMissing("reply lost after Add")
 
     monkeypatch.setattr(beatport, "verify_click_async", lost)
@@ -297,7 +297,7 @@ def test_lost_add_is_persisted_before_dispatch_and_aliases_stay_held_after_resta
         monkeypatch.setattr(restarted.cart, "_work_pages", pages)
         asyncio.run(same.run_cart(restarted.cart, selection, asyncio.Event(), status=lambda _: NEW))
     assert shop.added_ids == ["100001"]
-    assert len(AcquireHolds(path).tracks()) == 1
+    assert len(AcquireHolds(path).snapshot()[0]) == 1
 
 
 def test_mixed_conflicts_are_distinct_and_terminal_in_combined_report(shop, monkeypatch, tmp_path):
@@ -329,14 +329,14 @@ def test_mixed_conflicts_are_distinct_and_terminal_in_combined_report(shop, monk
     assert "price or currency" in run.dispositions["3"].cart.reason
     assert not any(run.dispositions[key].cart.add_attempted for key in ("2", "3"))
     assert not any(run.dispositions[key].cart.retryable for key in ("2", "3"))
-    assert AcquireHolds(tmp_path / "holds.sqlite3").tracks() == {}
+    assert AcquireHolds(tmp_path / "holds.sqlite3").snapshot()[0] == {}
 
 
 def test_cross_connection_collision_capacity_and_owner_only_release(tmp_path, monkeypatch):
     path = tmp_path / "holds.sqlite3"
     store = AcquireHolds(path)
     target = product_target("beatport", "100001")
-    assert store.tracks() == {}
+    assert store.snapshot()[0] == {}
     ready = Barrier(2)
 
     def reserve(key):
@@ -347,13 +347,13 @@ def test_cross_connection_collision_capacity_and_owner_only_release(tmp_path, mo
         results = list(pool.map(reserve, ["first", "second"]))
     [winner] = [hold for hold in results if hold]
     store.release(replace(winner, token="0" * 32))
-    assert len(store.tracks()) == 1
+    assert len(store.snapshot()[0]) == 1
     monkeypatch.setattr(acquire_holds, "LEDGER_LIMIT", 2)
     with pytest.raises(HoldUnavailable, match="full"):
         store.reserve([("a", "gate", gate_target(GATE)), ("b", "cart", product_target("bandcamp", "2"))])
-    assert len(store.tracks()) == 1  # the attempted batch rolled back in full
+    assert len(store.snapshot()[0]) == 1  # the attempted batch rolled back in full
     store.release(winner)
-    assert store.tracks() == {}
+    assert store.snapshot()[0] == {}
 
 
 @pytest.mark.parametrize("block", ["corrupt", "unavailable", "full"])

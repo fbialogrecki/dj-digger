@@ -21,12 +21,7 @@ MINOR_CAMELOT = (5, 12, 7, 2, 9, 4, 11, 6, 1, 8, 3, 10)
 
 
 def camelot(key: str) -> str:
-    for index, note in enumerate(NOTES):
-        if key == note:
-            return f'{MAJOR_CAMELOT[index]}B'
-        if key == note + 'm':
-            return f'{MINOR_CAMELOT[index]}A'
-    return key
+    return key_names(key)[1]
 
 
 SEMITONES = {'C': 0, 'D': 2, 'E': 4, 'F': 5, 'G': 7, 'A': 9, 'B': 11}
@@ -49,8 +44,7 @@ def key_names(value) -> tuple[str, str] | None:
         return None
     index = (SEMITONES[match[1].upper()] + {'#': 1, '\u266f': 1, 'b': -1, '\u266d': -1}.get(match[2], 0)) % 12
     minor = bool(match[3]) and not match[3].lower().startswith('maj')
-    classic = NOTES[index] + ('m' if minor else '')
-    return classic, camelot(classic)
+    return (NOTES[index] + 'm', f'{MINOR_CAMELOT[index]}A') if minor else (NOTES[index], f'{MAJOR_CAMELOT[index]}B')
 
 
 MAJOR_PROFILE = (6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88)
@@ -153,17 +147,14 @@ def _pick_tempo(low, high):
 def _estimate_bpm(envelope_path: Path, frame_count: int):
     import numpy as np
 
-    bpm = None
-    bpm_reason = 'insufficient_audio'
-    if frame_count > 8:
-        bpm_reason = 'no_reliable_pulse'
-        envelope = np.fromfile(envelope_path, dtype='<f4').astype(np.float64).reshape(-1, 2)
-        if np.max(envelope) > 1e-5 and np.std(envelope) > 1e-5:
-            tempo = _pick_tempo(envelope[:, 0], envelope[:, 1])
-            if tempo is not None:
-                bpm = round(tempo, 2)
-                bpm_reason = None
-    return bpm, bpm_reason
+    if frame_count <= 8:
+        return None, 'insufficient_audio'
+    envelope = np.fromfile(envelope_path, dtype='<f4').astype(np.float64).reshape(-1, 2)
+    if np.max(envelope) > 1e-5 and np.std(envelope) > 1e-5:
+        tempo = _pick_tempo(envelope[:, 0], envelope[:, 1])
+        if tempo is not None:
+            return round(tempo, 2), None
+    return None, 'no_reliable_pulse'
 
 
 def _match_key(chroma):

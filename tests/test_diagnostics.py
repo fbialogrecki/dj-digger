@@ -142,7 +142,6 @@ def test_failed_report_publication_keeps_previous_report(monkeypatch):
     with pytest.raises(OSError):
         with AnalysisReport() as report:
             report.record('new.wav', {'key': 'C'})
-    assert not report.published
     assert report_path().read_bytes() == before
     assert not list(report_path().parent.glob('.analysis-*'))
 

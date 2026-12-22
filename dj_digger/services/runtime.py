@@ -3,6 +3,7 @@
 import asyncio
 import logging
 from contextlib import contextmanager
+from functools import cached_property
 from threading import Condition, Thread
 
 from .. import auth
@@ -21,11 +22,6 @@ class ApplicationServices:
         self._state = state
         self._config = config
         self.operations = OperationCoordinator()
-        self._collection = None
-        self._downloads = None
-        self._library = None
-        self._accounts = None
-        self._opening = None
         self._client = None
         self._player = None
         self._cart = None
@@ -44,13 +40,11 @@ class ApplicationServices:
     def __exit__(self, *_exc):
         self.stop()
 
-    @property
+    @cached_property
     def collection(self):
-        if self._collection is None:
-            from .collection import CollectionService
+        from .collection import CollectionService
 
-            self._collection = CollectionService(lambda: self.state.db, playback_session=self._playback_session)
-        return self._collection
+        return CollectionService(lambda: self.state.db, playback_session=self._playback_session)
 
     @property
     def state(self):
@@ -64,35 +58,27 @@ class ApplicationServices:
             self._config = AppConfig()
         return self._config
 
-    @property
+    @cached_property
     def opening(self):
-        if self._opening is None:
-            from .opening import OpeningService
+        from .opening import OpeningService
 
-            self._opening = OpeningService(self.state)
-        return self._opening
+        return OpeningService(self.state)
 
-    @property
+    @cached_property
     def accounts(self):
-        if self._accounts is None:
-            from .accounts import AccountService
+        from .accounts import AccountService
 
-            self._accounts = AccountService(self.config, lambda: self.client.client_id, self.worker)
-        return self._accounts
+        return AccountService(self.config, lambda: self.client.client_id, self.worker)
 
-    @property
+    @cached_property
     def library(self):
-        if self._library is None:
-            from .library import LibraryService
+        from .library import LibraryService
 
-            self._library = LibraryService(self.state)
-        return self._library
+        return LibraryService(self.state)
 
-    @property
+    @cached_property
     def downloads(self):
-        if self._downloads is None:
-            self._downloads = DownloadService(self.state, self.state.db)
-        return self._downloads
+        return DownloadService(self.state, self.state.db)
 
     @property
     def client(self):

@@ -1,7 +1,7 @@
 """Native asynchronous directory listing with accurate leaf indicators."""
 import os
 import threading
-from collections import deque
+from collections import defaultdict, deque
 from concurrent.futures import ThreadPoolExecutor
 
 from PySide6.QtCore import Property, QDir, QModelIndex, QSortFilterProxyModel, Qt, QTimer, Signal
@@ -13,6 +13,12 @@ from ..volumes import within
 
 # A folder with no audio among this many entries below it is treated as having none.
 SCAN_LIMIT = 20000
+
+
+def name_below(model, index, text, name):
+    """Whether ``name`` of this index, or of one below it the model already holds, contains the casefolded ``text``."""
+    return text in name(index).casefold() or any(
+        name_below(model, model.index(row, 0, index), text, name) for row in range(model.rowCount(index)))
 
 
 class DirectoryModel(QFileSystemModel):
@@ -82,14 +88,19 @@ class VolumeDirectoryModel(QStandardItemModel):
             return False
         wanted = set(children)
         # Keep indexes and expansion state for surviving children.
-        for row in range(parent.rowCount() - 1, -1, -1):
-            old = parent.child(row).data(self.PATH)
-            if old not in wanted:
-                for key in list(self.nodes):
-                    if within(key, old):
-                        self.nodes.pop(key)
-                        self.loaded.discard(key)
-                parent.removeRow(row)
+        gone = [row for row in reversed(range(parent.rowCount())) if parent.child(row).data(self.PATH) not in wanted]
+        below = defaultdict(list)  # known paths by the direct child of ``path`` they are in, read once for all rows
+        if gone:
+            base = os.path.join(os.path.normcase(path), '')
+            for key in self.nodes:
+                inner = os.path.normcase(key)
+                if inner.startswith(base):
+                    below[inner[len(base):].partition(os.sep)[0]].append(key)
+        for row in gone:
+            for key in below[os.path.basename(os.path.normcase(parent.child(row).data(self.PATH)))]:
+                self.nodes.pop(key, None)
+                self.loaded.discard(key)
+            parent.removeRow(row)
         for row, child in enumerate(children):
             if child not in self.nodes:
                 parent.insertRow(row, self.item_for(child))
@@ -97,14 +108,7 @@ class VolumeDirectoryModel(QStandardItemModel):
         return True
 
     def matches(self, index, text):
-        pending = [index]
-        text = text.casefold()
-        while pending:
-            current = pending.pop()
-            if text in (self.data(current) or '').casefold():
-                return True
-            pending.extend(self.index(row, 0, current) for row in range(self.rowCount(current)))
-        return False
+        return name_below(self, index, text.casefold(), lambda current: self.data(current) or '')
 
 
 NONE, NESTED, OWN = 'none', 'nested', 'own'
@@ -265,15 +269,8 @@ class MusicFolders(QSortFilterProxyModel):
         """Whether the folder's name holds ``text`` (any case), or that of a folder below it already read."""
         if not text or not index.isValid():
             return True
-        text = text.casefold()
-        pending = [index]
-        while pending:
-            current = pending.pop()
-            if text in os.path.basename(self.path(current).rstrip('/\\')).casefold():
-                return True
-            # Only folders already read: filtering never makes the tree read more of the disk.
-            pending.extend(self.index(row, 0, current) for row in range(self.rowCount(current)))
-        return False
+        # Only folders already read: filtering never makes the tree read more of the disk.
+        return name_below(self, index, text.casefold(), lambda current: os.path.basename(self.path(current).rstrip('/\\')))
 
     def stop(self):
         self._stop.set()

@@ -1,12 +1,11 @@
 """Exercise the SoundCloud removal classifier and step with real offline Chromium DOM."""
 
-import base64
 import json
-import os
-import select
+import math
 
 import pytest
-from test_bandcamp_chromium import EXTENSION, ChromiumPage
+from cdp import EXTENSION
+from test_bandcamp_chromium import ChromiumPage
 from test_bandcamp_chromium import chromium as chromium
 
 TRACK = "https://soundcloud.com/test-artist/test-track"
@@ -41,23 +40,10 @@ def load_fixture(page, url, html, frames=None):
     page.command("Network.setBlockedURLs", urls=[])
     page.command("Fetch.enable", patterns=[{"urlPattern": "*"}])
 
-    def send(method, **params):
-        page.command_id += 1
-        page.browser.stdin.write(json.dumps({
-            "id": page.command_id, "sessionId": page.session, "method": method, "params": params,
-        }).encode() + b"\0")
-
-    send("Page.navigate", url=url)
+    page.send("Page.navigate", url=url)
     fulfilled, pending = False, set(frames)
     while True:
-        if b"\0" not in page.pending:
-            assert select.select([page.browser.stdout], [], [], 10)[0], "Chromium did not load the offline fixture"
-            chunk = os.read(page.browser.stdout.fileno(), 65536)
-            assert chunk, "Chromium exited during offline fixture navigation"
-            page.pending += chunk
-            continue
-        frame, page.pending = page.pending.split(b"\0", 1)
-        event = json.loads(frame)
+        event = page.receive(10, math.inf, "offline fixture navigation")
         assert "error" not in event, event
         if event.get("method") == "Fetch.requestPaused":
             params = event["params"]
@@ -65,16 +51,13 @@ def load_fixture(page, url, html, frames=None):
             body = html if document and not fulfilled and asked == url else (
                 frames[asked] if document and asked in pending else None)
             if body is not None:
-                send("Fetch.fulfillRequest", requestId=params["requestId"], responseCode=200, responseHeaders=[
-                    {"name": "Content-Type", "value": "text/html; charset=utf-8"},
-                    {"name": "Content-Security-Policy", "value": policy},
-                ], body=base64.b64encode(body).decode())
+                page.fulfill(params, body, policy)
                 if asked == url:
                     fulfilled = True
                 else:
                     pending.discard(asked)
             else:
-                send("Fetch.failRequest", requestId=params["requestId"], errorReason="BlockedByClient")
+                page.refuse(params)
         elif fulfilled and not pending and event.get("method") == "Page.loadEventFired":
             break
     page.command("Network.setBlockedURLs", urls=["*"])

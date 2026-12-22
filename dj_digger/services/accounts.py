@@ -82,4 +82,4 @@ class AccountService:
         return True
 
     def browser_choices(self):
-        return browser.available_browsers(), browser.resolve_choice(self.config.browser)
+        return browser.available_browsers()

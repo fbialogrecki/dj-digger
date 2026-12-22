@@ -56,15 +56,19 @@ def input_args(path: Path) -> list[str]:
     return ['-protocol_whitelist', 'file,pipe', '-f', fmt, '-i', str(path.absolute())]
 
 
+def _spawn(args, *, stdin=subprocess.DEVNULL, own_group=False):
+    process = subprocess.Popen(args, stdin=stdin, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                               creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
+                               start_new_session=os.name != "nt" and (own_group or os.environ.get("DJ_DIGGER_ANALYSIS_CHILD") != "1"))
+    register(process)
+    return process
+
+
 def run(args: list[str], *, cancel=None, timeout=300, output_limit=2 * 1024 * 1024, process_tree=False) -> bytes:
     """Bounded output, cooperative cancellation and unconditional process reaping.
 
     Failures never quote stderr, which may hold private paths or file contents."""
-    process = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                               stderr=subprocess.DEVNULL,
-                               creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
-                               start_new_session=os.name != "nt" and (process_tree or os.environ.get("DJ_DIGGER_ANALYSIS_CHILD") != "1"))
-    register(process)
+    process = _spawn(args, own_group=process_tree)
     output = bytearray()
     overflow = threading.Event()
 
@@ -132,7 +136,7 @@ def fsync_directory(path: Path) -> None:
         os.close(descriptor)
 
 
-def pcm_blocks(path: Path | None, *, rate=None, sample_format='f64le', filters=None, channels=None, seek=0, cancel=None, feed=None):
+def pcm_blocks(path: Path | None, *, rate=None, sample_format='f64le', channels=None, seek=0, cancel=None, feed=None):
     """Decode continuously, with a bounded queue and interruptible pipe reads.
 
     ``feed`` yields an MP4 held in memory, decoded from a pipe instead of ``path``."""
@@ -144,14 +148,8 @@ def pcm_blocks(path: Path | None, *, rate=None, sample_format='f64le', filters=N
         args += ['-ac', str(channels)]
     if rate:
         args += ['-ar', str(rate)]
-    if filters:
-        args += ['-af', filters]
     args += ['-f', sample_format, '-']
-    process = subprocess.Popen(args, stdin=subprocess.DEVNULL if feed is None else subprocess.PIPE,
-                               stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                               creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
-                               start_new_session=os.name != "nt" and os.environ.get("DJ_DIGGER_ANALYSIS_CHILD") != "1")
-    register(process)
+    process = _spawn(args, stdin=subprocess.DEVNULL if feed is None else subprocess.PIPE)
     chunks = queue.Queue(maxsize=8)
     stopped = threading.Event()
 

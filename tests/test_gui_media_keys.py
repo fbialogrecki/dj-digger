@@ -10,12 +10,9 @@ import time
 from pathlib import Path
 
 import pytest
-
-os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
-pytest.importorskip('PySide6')
-
-from test_gui import app, backend  # noqa: E402,F401 (fixtures)
-from test_gui_player import window  # noqa: E402,F401 (fixture)
+import qt
+from qt import run_in
+from test_gui_player import window  # noqa: F401 (fixture)
 
 
 def media(epoch, track=3, playing=True, next=True, previous=True):
@@ -90,7 +87,7 @@ def test_foreground_pass_through_and_single_owner(window):  # noqa: F811
     root.removeEventFilter(controls)
 
 
-def test_backend_session_lifecycle(backend, monkeypatch):  # noqa: F811
+def test_backend_session_lifecycle(backend, monkeypatch):
     from dj_digger.models import Track
     from dj_digger.player import Loaded, PlaybackEvent
     from dj_digger.rows import Row
@@ -113,16 +110,16 @@ def test_backend_session_lifecycle(backend, monkeypatch):  # noqa: F811
 
     def playing(value):
         device.append(value)
-        player._playing = value
-        player._ended = False
+        player.playing = value
+        player.ended = False
 
     def load(track, *args):
-        player._loaded = Loaded(track, stream)
-        return player._loaded
+        player.loaded = Loaded(track, stream)
+        return player.loaded
 
     def unload():
         playing(False)
-        player._loaded = None
+        player.loaded = None
 
     monkeypatch.setattr(worker, 'emit', capture)
     monkeypatch.setattr(player, 'load', load)
@@ -155,8 +152,8 @@ def test_backend_session_lifecycle(backend, monkeypatch):  # noqa: F811
             return worker.action_media(dict(epoch=epoch, command=op))
 
         def ended(kind='finished'):
-            player._playing = False
-            player._ended = kind == 'finished'
+            player.playing = False
+            player.ended = kind == 'finished'
             player._events.put(PlaybackEvent(kind, player._generation, 'synthetic decoder error'))
 
         async def wait_for(predicate):
@@ -235,10 +232,10 @@ def test_backend_session_lifecycle(backend, monkeypatch):  # noqa: F811
         worker.close()
         await wait_for(lambda: updates[-1] == {})
 
-    asyncio.run_coroutine_threadsafe(exercise(), worker.loop).result(timeout=13)
+    run_in(worker, exercise()).result(timeout=13)
 
 
-def test_queue_occurrences_replacement_and_stale_preparation(backend, monkeypatch):  # noqa: F811
+def test_queue_occurrences_replacement_and_stale_preparation(backend, monkeypatch):
     from types import SimpleNamespace
 
     from dj_digger.models import Track
@@ -320,12 +317,12 @@ def test_queue_occurrences_replacement_and_stale_preparation(backend, monkeypatc
         await worker.action_transport({'operation': 'stop'})
         assert worker.play_queue is None and not seen
 
-    asyncio.run_coroutine_threadsafe(exercise(), worker.loop).result(timeout=6)
+    run_in(worker, exercise()).result(timeout=6)
 
 
 @pytest.mark.parametrize('command,old_id,new_id', [('next', 11, 12), ('previous', 12, 11)])
 @pytest.mark.parametrize('consumer', ['ticker', 'ticker-successor-first', 'preparation', 'load', 'stale'])
-def test_decoder_error_during_media_step(backend, monkeypatch, command, old_id, new_id, consumer):  # noqa: F811
+def test_decoder_error_during_media_step(backend, monkeypatch, command, old_id, new_id, consumer):
     from types import SimpleNamespace
 
     from dj_digger.models import Track
@@ -475,7 +472,7 @@ def test_decoder_error_during_media_step(backend, monkeypatch, command, old_id, 
             assert closes == ['idle', old_id, new_id]
         assert errors == ['synthetic decoder error']
 
-    asyncio.run_coroutine_threadsafe(asyncio.wait_for(exercise(), 4), worker.loop).result(timeout=5)
+    run_in(worker, asyncio.wait_for(exercise(), 4)).result(timeout=5)
 
 
 def test_mpris_wire(tmp_path):
@@ -515,14 +512,7 @@ def check_wire():
 
     application = QGuiApplication([])
 
-    class PassiveBackend:
-        def __init__(self, emit):
-            self.calls = []
-
-        def submit(self, *args):
-            self.calls.append(args)
-
-    bridge = Bridge(None, backend_factory=PassiveBackend, home_path=os.environ['XDG_RUNTIME_DIR'])
+    bridge = Bridge(None, backend_factory=qt.PassiveBackend, home_path=os.environ['XDG_RUNTIME_DIR'])
     native = Mpris(bridge)
     properties = DBUS + '.Properties'
 
@@ -698,7 +688,7 @@ if __name__ == '__main__' and sys.argv[1:] == ['--wire']:
     print('Private MPRIS wire checks passed')
 
 
-def test_the_window_play_request_starts_the_picked_copy_in_a_sorted_view(backend, app):  # noqa: F811
+def test_the_window_play_request_starts_the_picked_copy_in_a_sorted_view(backend, app):
     """What the table submits on Play, read by the real backend: a repeated track starts where it was picked."""
     from dj_digger.crate_models import CrateRecord
     from dj_digger.gui.model import COLUMNS, TrackModel
@@ -709,7 +699,7 @@ def test_the_window_play_request_starts_the_picked_copy_in_a_sorted_view(backend
     a, b, c = [Track(title, f'https://soundcloud.com/x/{title}', id=i) for i, title in enumerate('acb', 1)]
     worker.rows = [Row(i, track, []) for i, track in enumerate([a, b, a, c, a])]
     worker.record = CrateRecord('one', 'Set', [a, b, a, c, a], provider_id=1)
-    run = lambda call: asyncio.run_coroutine_threadsafe(asyncio.to_thread(call), worker.loop).result(timeout=5)  # noqa: E731
+    run = lambda call: run_in(worker, asyncio.to_thread(call)).result(timeout=5)  # noqa: E731
     model = TrackModel()
     model.replace(run(lambda: [worker.row_value(r) for r in worker.rows]))
     # Title descending: c, b, then the three copies of a in source order (rows 1, 3, 5).

@@ -144,11 +144,11 @@ def _import_playlist(client, db, identifier, owner_id, cache, generations, check
                                            provider_id=identifier, owner_id=owner_id)).to_json()
     incoming['preserve_order'] = True
     check()
-    saved = db.remember_provider_playlist(identifier, incoming, generations)
+    saved = db.remember_collection(incoming, generations)
     return {'id': identifier, 'status': 'imported' if saved else 'locally_changed', 'tracks': len(tracks)}
 
 
-def _import_profile(client, db, url, *, private=False, cancel=None, current=lambda: True, progress=lambda done, total: None, _report=None):
+def _import_profile(client, db, url, private, cancel, current, progress, report):
     try:
         url = profile_url(url)
     except ValueError as exc:
@@ -164,7 +164,6 @@ def _import_profile(client, db, url, *, private=False, cancel=None, current=lamb
     owner_id = _resolve_owner(client, url, private, check)
     _link_legacy_playlists(client, db, url, owner_id, generations, check)
     cache = OrderedDict()
-    report = _report if _report is not None else []
     # Every page first, so the count is known before the first playlist is saved.
     headers = list(_playlist_headers(client, owner_id, check))
     for done, header in enumerate(headers, 1):
@@ -204,7 +203,7 @@ def import_profile(client, db, url, *, private=False, cancel=None, current=lambd
 
     def perform(adapter, stop, valid):
         try:
-            return _import_profile(adapter, db, url, private=private, cancel=stop, current=valid, progress=progress, _report=report)
+            return _import_profile(adapter, db, url, private, stop, valid, progress, report)
         except SoundCloudError as exc:
             exc.report = report
             raise

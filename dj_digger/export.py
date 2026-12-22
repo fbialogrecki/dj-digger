@@ -1,10 +1,8 @@
 """Reviewable club export plans and recoverable per-file replacement commits."""
 
-import array
 import errno
 import hashlib
 import json
-import math
 import os
 import re
 import stat
@@ -15,6 +13,8 @@ import unicodedata
 import uuid
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
+
+import numpy as np
 
 from . import volumes, wav
 from .decks import (
@@ -162,14 +162,9 @@ def _output_folder(base, name, items):
 def target_rate(rate: int, cap: int) -> int:
     if rate not in (44100, 48000, 88200, 96000):
         raise MediaError('Non-standard rate requires an explicit resampling decision')
-    if rate <= cap:
-        return rate
     family = (48000, 96000) if rate % 48000 == 0 else (44100, 88200)
-    choices = [value for value in family if value <= cap]
-    if not choices:
-        # A 44.1 kHz cap explicitly requests a cross-family reduction.
-        return 44100
-    return max(choices)
+    # A 44.1 kHz cap explicitly requests a cross-family reduction.
+    return max((value for value in family if value <= min(rate, cap)), default=44100)
 
 
 def common_root(paths):
@@ -270,18 +265,6 @@ FILESYSTEMS = {'vfat': 'fat', 'msdos': 'fat', 'fat': 'fat', 'fat16': 'fat', 'fat
 FILESYSTEM_LABELS = {'fat': 'FAT', 'exfat': 'exFAT', 'hfs+': 'HFS+', 'ntfs': 'NTFS'}
 
 
-def mount_type(mounts: str, root: Path):
-    """The type /proc/self/mounts gives ``root``; the last entry wins, as with stacked mounts."""
-    kind = None
-    for line in mounts.splitlines():
-        fields = line.split()
-        if len(fields) >= 3:
-            point = re.sub(r'\\([0-7]{3})', lambda match: chr(int(match[1], 8)), fields[1])
-            if Path(point) == root:
-                kind = fields[2]
-    return kind
-
-
 def destination_drive(folder: Path):
     """The mount point holding ``folder`` and its file system in the manuals' terms,
     or None for anything else (an internal disk, a FUSE mount) or when it cannot be told."""
@@ -291,7 +274,7 @@ def destination_drive(folder: Path):
     root = Path(mount.path)
     try:
         if sys.platform.startswith('linux'):
-            kind = mount_type(Path('/proc/self/mounts').read_text(encoding='utf-8', errors='replace'), root)
+            kind = mount.kind
         elif sys.platform == 'darwin':
             kind = subprocess.run(['stat', '-f', '%T', str(root)], capture_output=True, text=True, timeout=5).stdout.strip()
         elif os.name == 'nt':
@@ -317,12 +300,8 @@ def drive_notes(folder: Path, targets, decks):
     if unreadable:
         notes.append(f'The destination drive uses {FILESYSTEM_LABELS[kind]}, which {", ".join(unreadable)} '
                      'cannot read; FAT32 works on every deck.')
-    deep = 0
-    for target in targets:
-        try:
-            deep += len(Path(target).relative_to(root).parts) - 1 > MAX_FOLDER_LEVELS
-        except ValueError:
-            pass
+    deep = sum(len(target.relative_to(root).parts) - 1 > MAX_FOLDER_LEVELS
+               for target in map(Path, targets) if target.is_relative_to(root))
     if deep:
         notes.append(f'{deep} {"file sits" if deep == 1 else "files sit"} more than {MAX_FOLDER_LEVELS} folders '
                      'below the drive root, where decks do not show them.')
@@ -330,7 +309,7 @@ def drive_notes(folder: Path, targets, decks):
 
 
 def plan_export(paths, folder: Path, profile=None, *, decks=None, requested_format='auto', mode='copy',
-                source_name='', skipped=0, cancel=None, progress=None, report_progress=None) -> ExportPlan:
+                source_name='', skipped=0, cancel=None, report_progress=lambda *_: None) -> ExportPlan:
     """Freeze the output format, per-file actions and deck compatibility for review."""
     if mode not in ('copy', 'replace'):
         raise ValueError('Unknown export mode')
@@ -359,10 +338,7 @@ def plan_export(paths, folder: Path, profile=None, *, decks=None, requested_form
     if mode == 'copy':
         owners[_name_key(str(destination_root / 'dj-digger-report.json'))] = None
     for path in source_paths:
-        if report_progress:
-            report_progress('checking', len(items), len(source_paths), 'files')
-        if progress:
-            progress(len(items), len(source_paths))
+        report_progress('checking', len(items), len(source_paths), 'files')
         check_cancelled(cancel)
         parent_identity = _directory(path.parent) if mode == 'replace' else ()
         before = sha = ''
@@ -396,10 +372,7 @@ def plan_export(paths, folder: Path, profile=None, *, decks=None, requested_form
         destination_root, identity = _output_folder(base, source_name or (root and root.name) or 'dj-digger', items)
         items = [replace(i, destination=str(destination_root / Path(i.destination).relative_to(base)))
                  for i in items]
-    if report_progress:
-        report_progress('checking', len(items), len(source_paths), 'files')
-    if progress:
-        progress(len(items), len(source_paths))
+    report_progress('checking', len(items), len(source_paths), 'files')
     notes = drive_notes(destination_root, [item.destination for item in items if item.action != 'exception'], decks)
     return ExportPlan(operation, tuple(items), profile, mode, str(destination_root), decks=decks, notes=notes,
                       requested_format=requested_format, skipped=skipped, destination_identity=identity)
@@ -408,14 +381,10 @@ def plan_export(paths, folder: Path, profile=None, *, decks=None, requested_form
 def pcm_summary(path: Path, *, rate=None, cancel=None):
     hashed, samples, peak = hashlib.sha256(), 0, 0.0
     for block in pcm_blocks(path, rate=rate, cancel=cancel):
-        values = array.array('d')
-        values.frombytes(block)
-        if sys.byteorder != 'little':
-            values.byteswap()
-        if any(not math.isfinite(value) for value in values):
+        values = np.frombuffer(block, dtype='<f8')
+        if not np.isfinite(values).all():
             raise MediaError('Non-finite audio samples')
-        if values:
-            peak = max(peak, max(values), -min(values))
+        peak = float(np.abs(values).max(initial=peak))
         samples += len(values)
         hashed.update(block)
     if not samples:
@@ -477,18 +446,10 @@ def prepare(item: Item, profile: Profile, target: Path, *, cancel=None) -> dict:
         return _prepare_copy(item, source, target, cancel)
     profile = Profile(item.output_format or profile.format, profile.bits, profile.rate)
     mp3 = profile.format == 'mp3'
-    old_hash, old_samples, old_peak = metadata.get('source_pcm') or pcm_summary(source, cancel=cancel)
-    if old_peak > 1:
-        raise MediaError('Source clips; choose an explicit level adjustment before export')
+    old_hash, old_samples, _ = metadata['source_pcm']  # Planning refused a source or resampling that clips.
     quantize = (item.rate != metadata['rate'] or item.bits < metadata['bits']
                 or metadata['sample_format'].startswith(('flt', 'dbl')))
     resampler = f'aresample={item.rate}:resampler=swr:dither_method={"triangular" if quantize else "none"}:output_sample_bits={item.bits}'
-    if item.rate != metadata['rate']:
-        resampled_peak = metadata.get('resampled_peak')
-        if resampled_peak is None:
-            _, _, resampled_peak = pcm_summary(source, rate=item.rate, cancel=cancel)
-        if resampled_peak > 1:
-            raise MediaError('Resampling would clip; automatic normalization is disabled')
     codec = profile.codec(item.bits)
     if mp3:
         resampler = f'aresample={item.rate}'
@@ -543,11 +504,6 @@ def prepare(item: Item, profile: Profile, target: Path, *, cancel=None) -> dict:
             _check_folder(target.parent, working)
             if _single_file(encoded) == encoded_state:
                 encoded.unlink()
-
-
-def _save_report(path: Path, report):
-    # Not private: the report sits in the user's export folder, beside the music.
-    write_json_atomic(path, report, private=False, ensure_ascii=False, durable=True)
 
 
 def _single_file(path):
@@ -634,11 +590,10 @@ def _complete_replacement(db, operation, record, restored=None):
     db.record_media_operation(operation, record)
 
 
-def _replace_one(db, media_id: str, item: Item, result: Path, *, protected=lambda: (), failpoint=lambda phase: None,
-                 operation_id=None, working_identity=None):
+def _replace_one(db, media_id: str, item: Item, result: Path, leased, failpoint, operation_id, working_identity):
     """Cancellation is intentionally excluded from this short commit section."""
     source, target = Path(item.source), Path(item.destination)
-    if source.resolve() in {Path(path).resolve() for path in protected()}:
+    if source.resolve() in {path.resolve() for path in leased}:
         raise MediaError('Stop playback and release its prepared next track before replacement')
     identity = _directory(source.parent)
     if item.parent_identity and identity != item.parent_identity:
@@ -661,35 +616,33 @@ def _replace_one(db, media_id: str, item: Item, result: Path, *, protected=lambd
         record.update(working_identity=working_identity, result_signature=prepared)
     db.record_media_operation(operation, record)
     failpoint('prepared')
+
+    def install(moved, to, stage):
+        install_new(moved, to)
+        fsync_directory(to.parent)
+        record['stage'] = stage
+        db.record_media_operation(operation, record)
+        failpoint(stage)
+
     current, _, saved = _replacement_state(record)
     _check_folder(result.parent, staging)
     if current != reviewed or saved or _single_file(result) != prepared:
         raise MediaError('Source changed or has links; replacement refused')
-    install_new(source, original)
-    fsync_directory(source.parent)
-    record['stage'] = 'original_saved'
-    db.record_media_operation(operation, record)
-    failpoint('original_saved')
+    install(source, original, 'original_saved')
     current, destination, saved = _replacement_state(record)
     _check_folder(result.parent, staging)
     if current or destination or not saved or _single_file(result) != prepared:
         raise MediaError('Destination appeared during commit; recovery is required')
-    install_new(result, target)
-    fsync_directory(target.parent)
-    record['stage'] = 'installed'
-    db.record_media_operation(operation, record)
-    failpoint('installed')
+    install(result, target, 'installed')
     _finish_replacement(db, operation, record, failpoint)
     _complete_replacement(db, operation, record)
     failpoint('done')
 
 
-def replace_one(db, media_id, item, result, *, protected=lambda: (), failpoint=lambda phase: None,
-                operation_id=None, working_identity=None):
+def replace_one(db, media_id, item, result, *, failpoint=lambda phase: None, operation_id=None, working_identity=None):
     from .local_audio import LEASE_LOCK, LEASES
     with LEASE_LOCK:
-        return _replace_one(db, media_id, item, result, protected=lambda: (*protected(), *LEASES), failpoint=failpoint,
-                            operation_id=operation_id, working_identity=working_identity)
+        return _replace_one(db, media_id, item, result, LEASES, failpoint, operation_id, working_identity)
 
 
 def _restored_source(db, record, source):
@@ -826,7 +779,7 @@ def _published_copy(plan, db, item, previous, cancel, identity):
     return dict(result, status='complete')
 
 
-def _export_item(plan: ExportPlan, db, index, item: Item, report, completed, cancel, protected, progress, identity) -> bool:
+def _export_item(plan: ExportPlan, db, index, item: Item, report, completed, cancel, report_progress, identity) -> bool:
     """Export one item into the report; False once cancelled."""
     temporary = None
     working_directory = None
@@ -887,8 +840,7 @@ def _export_item(plan: ExportPlan, db, index, item: Item, report, completed, can
         if plan.mode == 'replace':
             _check_folder(working_directory, working_identity)
             commit_started = True
-            replace_one(db, record['id'], item, temporary, protected=protected,
-                        operation_id=operation_id, working_identity=working_identity)
+            replace_one(db, record['id'], item, temporary, operation_id=operation_id, working_identity=working_identity)
         else:
             _check_folder(folder, identity)
             _check_folder(working_directory, working_identity)
@@ -934,26 +886,18 @@ def _export_item(plan: ExportPlan, db, index, item: Item, report, completed, can
             if not any(working_directory.iterdir()):
                 working_directory.rmdir()
         if report['status'] != 'cancelled':
-            progress(index + 1, len(plan.items))
+            report_progress('writing', index + 1, len(plan.items), 'files')
     return True
 
 
-def execute(plan: ExportPlan, db, *, resume=False, cancel=None, protected=lambda: (), progress=None, report_progress=None):
+def execute(plan: ExportPlan, db, *, resume=False, cancel=None, report_progress=lambda *_: None):
     if plan.rules != RULE_VERSION:
         raise MediaError('Export rules changed; prepare a new plan')
     report = {'plan': asdict(plan), 'status': 'running', 'results': [], 'compatibility': plan.compatibility()}
-    if report_progress:
-        report_progress('writing', 0, len(plan.items), 'files')
-
-    def advance(done, total):
-        if report_progress:
-            report_progress('writing', done, total, 'files')
-        if progress:
-            progress(done, total)
-
+    report_progress('writing', 0, len(plan.items), 'files')
     completed, identity = _open_copy_journal(plan, db, resume) if plan.mode == 'copy' else ({}, None)
     for index, item in enumerate(plan.items):
-        if not _export_item(plan, db, index, item, report, completed, cancel, protected, advance, identity):
+        if not _export_item(plan, db, index, item, report, completed, cancel, report_progress, identity):
             break
     if report['status'] != 'cancelled':
         report['status'] = 'partial' if any(item['status'] == 'failed' for item in report['results']) else 'complete'
@@ -971,7 +915,8 @@ def execute(plan: ExportPlan, db, *, resume=False, cancel=None, protected=lambda
         report_path = Path(plan.folder) / 'dj-digger-report.json'
         if report_path.is_symlink() or report_path.is_junction():
             raise MediaError('Destination already exists')
-        _save_report(report_path, report)
+        # Not private: the report sits in the user's export folder, beside the music.
+        write_json_atomic(report_path, report, private=False, ensure_ascii=False, durable=True)
         if report['status'] == 'complete':
             db.finish_copy_report(plan.id)
     return report

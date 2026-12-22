@@ -5,8 +5,8 @@ import re
 import shutil
 import tempfile
 import threading
-from collections.abc import Callable
-from contextlib import suppress
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager, suppress
 from pathlib import Path
 from typing import Any
 
@@ -59,16 +59,9 @@ def _extension_for(content_disp: str, content_type: str) -> str:
 
     cd_lower = content_disp.lower()
     ct_lower = content_type.lower()
-    for candidate, disp_needles, type_needles in (
-        (".wav", (".wav",), ("wav",)),
-        (".flac", (".flac",), ("flac",)),
-        (".aiff", (".aiff", ".aif"), ("aiff", "aif")),
-        (".zip", (".zip",), ("zip",)),
-    ):
-        if any(n in cd_lower for n in disp_needles) or any(
-            n in ct_lower for n in type_needles
-        ):
-            return candidate
+    for suffix, needle in ((".wav", "wav"), (".flac", "flac"), (".aiff", "aif"), (".zip", "zip")):
+        if f".{needle}" in cd_lower or needle in ct_lower:
+            return suffix
     return ".mp3"
 
 
@@ -107,16 +100,22 @@ def _stream_to_file(
             raise SoundCloudError(f"Download stream read failed: {stream_exc}") from stream_exc
 
 
-def _part_file(directory: Path, prefix: str) -> Path:
-    """An empty, owner-only temp file in the download directory itself.
+@contextmanager
+def _part_file(directory: Path, prefix: str) -> Iterator[Path]:
+    """An empty, owner-only temp file in the download directory itself, gone afterwards unless published.
 
     Same filesystem as the final name, so the rename at the end is atomic.
     """
 
     directory.mkdir(parents=True, exist_ok=True)
-    descriptor, temporary = tempfile.mkstemp(prefix=prefix, suffix=".part", dir=directory)
+    descriptor, name = tempfile.mkstemp(prefix=prefix, suffix=".part", dir=directory)
     os.close(descriptor)
-    return Path(temporary)
+    temporary = Path(name)
+    try:
+        yield temporary
+    finally:
+        with suppress(OSError):
+            temporary.unlink(missing_ok=True)
 
 
 def _claim_target(directory: Path, track: Track, suffix: str, temporary: Path, cancel=None) -> Path:
@@ -148,36 +147,27 @@ def _save_stream(
 ) -> Path:
     """Stream a response into the directory and keep it under the track's name."""
 
-    temporary = _part_file(directory, ".dj-digger-")
-    try:
+    with _part_file(directory, ".dj-digger-") as temporary:
         _stream_to_file(response, temporary, on_progress, total_size, cancel)
         check_cancelled(cancel)
-    except BaseException:
-        with suppress(OSError):
-            temporary.unlink(missing_ok=True)
-        raise
-    return _keep_download(temporary, track, directory, suffix, cancel)
+        return _keep_download(temporary, track, directory, suffix, cancel)
 
 
 def _keep_download(temporary: Path, track: Track, directory: Path, suffix: str, cancel=None) -> Path:
-    """Check a finished temp file and move it to its final name; remove it otherwise."""
+    """Check a finished temp file and move it to its final name."""
 
-    try:
-        size = temporary.stat().st_size
-        if not size:
-            raise SoundCloudError("The downloaded file is empty")
-        if size > MAX_DOWNLOAD_BYTES:
-            raise SoundCloudError(
-                f"Download exceeded {MAX_DOWNLOAD_BYTES // (1024 * 1024)} MB"
-            )
-        with temporary.open("rb") as stream:
-            prefix = stream.read(512)
-        if _looks_like_html(prefix):
-            raise _WebPageNotFile()
-        return _claim_target(directory, track, suffix, temporary, cancel)
-    finally:
-        with suppress(OSError):
-            temporary.unlink(missing_ok=True)
+    size = temporary.stat().st_size
+    if not size:
+        raise SoundCloudError("The downloaded file is empty")
+    if size > MAX_DOWNLOAD_BYTES:
+        raise SoundCloudError(
+            f"Download exceeded {MAX_DOWNLOAD_BYTES // (1024 * 1024)} MB"
+        )
+    with temporary.open("rb") as stream:
+        prefix = stream.read(512)
+    if _looks_like_html(prefix):
+        raise _WebPageNotFile()
+    return _claim_target(directory, track, suffix, temporary, cancel)
 
 
 def save_browser_download(download: Any, track: Track, directory: Path, cancel=None) -> Path:
@@ -188,14 +178,9 @@ def save_browser_download(download: Any, track: Track, directory: Path, cancel=N
     suffix = suggested.suffix.lower()
     if suffix not in gates.DOWNLOAD_SUFFIXES:
         suffix = ".mp3"
-    temporary = _part_file(directory, ".dj-digger-browser-")
-    try:
+    with _part_file(directory, ".dj-digger-browser-") as temporary:
         download.save_as(str(temporary))
-    except BaseException:
-        with suppress(OSError):
-            temporary.unlink(missing_ok=True)
-        raise
-    path = _keep_download(temporary, track, directory, suffix, cancel)
+        path = _keep_download(temporary, track, directory, suffix, cancel)
     download.discard()
     return path
 
@@ -208,8 +193,7 @@ def copy_local_file(source: Path, directory: Path, cancel=None) -> Path:
         raise SoundCloudError("The local file is empty")
     if source.is_relative_to(directory):
         return source
-    temporary = _part_file(directory, ".dj-digger-copy-")
-    try:
+    with _part_file(directory, ".dj-digger-copy-") as temporary:
         with source.open("rb") as incoming, temporary.open("wb") as outgoing:
             total = 0
             while chunk := incoming.read(128 * 1024):
@@ -224,5 +208,3 @@ def copy_local_file(source: Path, directory: Path, cancel=None) -> Path:
             raise SoundCloudError("The local file is empty")
         shutil.copystat(source, temporary)
         return publish(temporary, directory, source.stem, source.suffix, cancel)
-    finally:
-        temporary.unlink(missing_ok=True)

@@ -7,7 +7,8 @@ import zlib
 from pathlib import Path
 
 import pytest
-from test_gui import app, backend, row, wait_event  # noqa: F401  (skips without PySide6; fixtures)
+import qt
+from qt import qml, row, settle, wait_event
 from test_store_search import browser  # noqa: F401  (a fake extension session)
 
 from dj_digger.cart_models import CartResult
@@ -38,7 +39,7 @@ def png_header(width, height):
     return b'\x89PNG\r\n\x1a\n' + struct.pack('>I', len(body)) + chunk + struct.pack('>I', zlib.crc32(chunk))
 
 
-def test_store_cover_reads_the_header_before_decoding(app):  # noqa: F811
+def test_store_cover_reads_the_header_before_decoding(app):
     from PySide6.QtGui import QImage
 
     from dj_digger.gui.artwork import store_cover
@@ -78,7 +79,7 @@ def cover_pixels(url):
 
 
 @pytest.mark.parametrize('width, height', [(400, 3), (3, 400)])
-def test_store_cover_never_makes_a_picture_bigger_than_the_one_it_read(app, monkeypatch, width, height):  # noqa: F811
+def test_store_cover_never_makes_a_picture_bigger_than_the_one_it_read(app, monkeypatch, width, height):
     """Cropping a long thin cover: no step may hold more pixels than the decoded picture or the result."""
     from PySide6.QtGui import QImage, QImageReader
 
@@ -106,7 +107,7 @@ def test_store_cover_never_makes_a_picture_bigger_than_the_one_it_read(app, monk
 
 @pytest.mark.parametrize('kind', ['PNG', 'JPEG', 'WEBP'])
 @pytest.mark.parametrize('width, height', [(4096, 1), (1, 4096), (300, 120), (120, 300), (200, 200)])
-def test_store_cover_keeps_the_centre_of_any_shape(app, kind, width, height):  # noqa: F811
+def test_store_cover_keeps_the_centre_of_any_shape(app, kind, width, height):
     from PySide6.QtGui import QColor
 
     from dj_digger.gui.artwork import store_cover
@@ -120,48 +121,12 @@ def test_store_cover_keeps_the_centre_of_any_shape(app, kind, width, height):  #
 
 
 @pytest.fixture
-def window(app, tmp_path, monkeypatch):  # noqa: F811
-    from PySide6.QtCore import QUrl
-    from PySide6.QtQml import QQmlApplicationEngine
-
-    from dj_digger.gui.bridge import Bridge
-
-    class PassiveBackend:
-        def __init__(self, emit):
-            self.calls = []
-        def submit(self, *args):
-            self.calls.append(args)
-
-    monkeypatch.setenv('XDG_CONFIG_HOME', str(tmp_path / 'config'))
-    engine = QQmlApplicationEngine()
-    warnings = []
-    engine.warnings.connect(lambda items: warnings.extend(str(w) for w in items))
-    bridge = Bridge(engine, backend_factory=PassiveBackend, home_path=tmp_path)
-    engine.rootContext().setContextProperty('desktop', bridge)
-    engine.rootContext().setContextProperty('systemLanguage', 'en')
-    engine.load(QUrl.fromLocalFile(str(Path('dj_digger/gui/qml/Main.qml').resolve())))
-    win = engine.rootObjects()[0]
-    win.setProperty('animations', False)
-    win.setWidth(1200)
-    bridge.receive('ready', {})
-    try:
+def window(app, tmp_path):
+    with qt.main_window(tmp_path) as (win, bridge, warnings):
+        win.setWidth(1200)
+        bridge.receive('ready', {})
         yield win, bridge
         assert not warnings
-    finally:
-        import shiboken6
-        shiboken6.delete(engine)
-
-
-def qml(win, expression):
-    from PySide6.QtQml import QQmlEngine, QQmlExpression
-    return QQmlExpression(QQmlEngine.contextForObject(win), win, expression).evaluate()[0]
-
-
-def settle(win):
-    from PySide6.QtTest import QSignalSpy
-    painted = QSignalSpy(win.frameSwapped)
-    win.update()
-    assert painted.wait(3000)
 
 
 def child(win, name):
@@ -376,7 +341,7 @@ def test_menu_offers_search_and_review_only_where_they_apply(window):
     assert bridge.message == 'No saved store results for the selection.'
 
 
-def test_cover_is_fetched_by_token_only_and_always_answered(backend, monkeypatch):  # noqa: F811
+def test_cover_is_fetched_by_token_only_and_always_answered(backend, monkeypatch):
     import dj_digger.stores.search as transport
     worker, events = backend
     fetched = []
@@ -402,7 +367,7 @@ def test_cover_is_fetched_by_token_only_and_always_answered(backend, monkeypatch
     assert COVER not in json.dumps(answers)
 
 
-def test_preferences_ask_when_to_search_the_stores(backend, tmp_path):  # noqa: F811
+def test_preferences_ask_when_to_search_the_stores(backend, tmp_path):
     worker, events = backend
     worker.submit('settings', {})
     question = wait_event(events, 'question')
@@ -421,7 +386,7 @@ def test_preferences_ask_when_to_search_the_stores(backend, tmp_path):  # noqa: 
 
 
 @pytest.mark.parametrize('code', LANGUAGES)
-def test_cart_safety_stops_read_in_every_language(app, code):  # noqa: F811
+def test_cart_safety_stops_read_in_every_language(app, code):
     from PySide6.QtCore import QTranslator
 
     from dj_digger.gui.backend import (
@@ -473,7 +438,7 @@ def test_cart_safety_words_match_the_engine_text_exactly():
         assert f'"{reason}"' in engine, f'{reason!r} is no longer raised word for word'
 
 
-def test_closing_waits_out_a_cover_in_flight_and_sends_nothing_after(backend, monkeypatch):  # noqa: F811
+def test_closing_waits_out_a_cover_in_flight_and_sends_nothing_after(backend, monkeypatch):
     import threading
 
     import dj_digger.stores.search as transport
@@ -500,7 +465,7 @@ def test_closing_waits_out_a_cover_in_flight_and_sends_nothing_after(backend, mo
     assert 'storeCover' not in kinds and 'closed' in kinds
 
 
-def test_a_cover_finishing_after_its_list_was_replaced_keeps_its_own_token(backend, monkeypatch):  # noqa: F811
+def test_a_cover_finishing_after_its_list_was_replaced_keeps_its_own_token(backend, monkeypatch):
     """The answer names the list it was asked for, which the window no longer shows, and uses up no choice."""
     import threading
 

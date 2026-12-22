@@ -38,16 +38,6 @@ def private_home(tmp_path, monkeypatch):
         monkeypatch.setenv(name, str(tmp_path / "home"))
 
 
-@pytest.fixture
-def address():
-    if not POSIX:
-        yield rf"\\.\pipe\dj-digger-test-{uuid.uuid4().hex}"
-        return
-    # short path: sun_path is only 104 bytes on macOS, pytest's tmp_path can exceed it
-    with tempfile.TemporaryDirectory(prefix="djw", dir="/tmp") as directory:
-        yield os.path.join(directory, "webext.sock")
-
-
 OFFLINE_BODY = b'{"event":"app-offline","canLaunch":true}'
 OFFLINE = struct.pack("=I", len(OFFLINE_BODY)) + OFFLINE_BODY
 KEY = b"k" * 32
@@ -70,6 +60,13 @@ def connect(address, hello=HELLO, key=KEY):
 def recv(client, timeout=3):
     assert client.poll(timeout), "nothing received"
     return json.loads(client.recv_bytes())
+
+
+def until(check):
+    deadline = time.monotonic() + 3
+    while not check():
+        assert time.monotonic() < deadline, "it never happened"
+        time.sleep(0.01)
 
 
 # -- Native Messaging framing and relay --------------------------------------
@@ -382,17 +379,13 @@ def test_cancelled_future_sends_cancel_and_late_reply_reaches_on_reply(listener,
 
 def test_events_are_routed_to_the_session_of_the_connection(listener, address):
     first, second = connect(address), connect(address, {**HELLO, "instance": "b"})
-    deadline = time.monotonic() + 3
-    while len(listener.connections()) < 2 and time.monotonic() < deadline:
-        time.sleep(0.01)
+    until(lambda: len(listener.connections()) >= 2)
     assert len(listener.connections()) == 2
     relay = next(c for c in listener.connections() if c.instance == "b")
     before = relay.last_active
     second.send_bytes(b'{"event":"noop"}')  # make `second` the most recently active
     # Wait until the relay has read it: a slow runner can take longer than any fixed sleep.
-    deadline = time.monotonic() + 3
-    while relay.last_active == before and time.monotonic() < deadline:
-        time.sleep(0.01)
+    until(lambda: relay.last_active != before)
     session = listener.session(1)
     other = [c for c in listener.connections() if c is not session.connection][0].session()
     second.send_bytes(json.dumps({"event": "tab.created", "tabId": 5}).encode())
@@ -410,9 +403,7 @@ def test_on_event_callback_replaces_the_queue(listener, address):
     seen = []
     session.on_event = seen.append
     client.send_bytes(b'{"event":"download.created","downloadId":1}')
-    deadline = time.monotonic() + 3
-    while not seen and time.monotonic() < deadline:
-        time.sleep(0.01)
+    until(lambda: seen)
     assert seen == [{"event": "download.created", "downloadId": 1}]
     assert session.next_event(0) is None
 
@@ -503,18 +494,14 @@ def test_playlist_change_hint_passes_only_a_plain_set_url(listener, address):
                 ["x"], "https://soundcloud.com/a/sets/b?x=1", "https://soundcloud.com/a/sets/b"):
         client.send_bytes(json.dumps({"event": "playlist.changed", "url": url}).encode())
     client.send_bytes(json.dumps({"event": "playlist.changed", "url": "https://soundcloud.com/c/sets/d"}).encode())
-    deadline = time.monotonic() + 3
-    while len(seen) < 2 and time.monotonic() < deadline:
-        time.sleep(0.01)
+    until(lambda: len(seen) >= 2)
     assert seen == ["https://soundcloud.com/a/sets/b", "https://soundcloud.com/c/sets/d"]
     client.close()
 
 
 def test_player_state_goes_to_every_compatible_browser_and_to_later_hellos(listener, address):
     first, old = connect(address), connect(address, {**HELLO, "instance": "o", "protocol": 99})
-    deadline = time.monotonic() + 3
-    while len(listener.connections()) < 2 and time.monotonic() < deadline:
-        time.sleep(0.01)
+    until(lambda: len(listener.connections()) >= 2)
     state = {"title": "T", "artist": "A", "playing": True, "seed": 7, "artwork": "data:image/jpeg;base64,AA=="}
     listener.publish_player(state)
     assert recv(first) == {"cmd": "player.state", "args": state}  # no id: nothing waits for a reply
@@ -565,17 +552,11 @@ def test_site_access_follows_the_permissions_event_and_gates_new_sessions(listen
         listener.session(1)  # refused up front, nothing is sent to the browser
     assert not client.poll(0.1)
     client.send_bytes(json.dumps({"event": "permissions", "granted": True}).encode())
-    deadline = time.monotonic() + 3
-    while listener.connections()[0].hello.get("permissions") is not True:
-        assert time.monotonic() < deadline
-        time.sleep(0.01)
+    until(lambda: listener.connections()[0].hello.get("permissions") is True)
     session = listener.session(1)
     client.send_bytes(json.dumps({"event": "permissions", "granted": False}).encode())
     assert session.next_event(0.2) is None  # the event only updates the hello, sessions never see it
-    deadline = time.monotonic() + 3
-    while listener.connections()[0].hello.get("permissions") is not False:
-        assert time.monotonic() < deadline
-        time.sleep(0.01)
+    until(lambda: listener.connections()[0].hello.get("permissions") is False)
     client.close()
 
 
@@ -585,10 +566,7 @@ def test_soundcloud_approval_follows_the_permissions_event_without_touching_sess
     connection = listener.connections()[0]
     epoch = connection._hello_epoch
     client.send_bytes(json.dumps({"event": "permissions", "granted": True, "soundcloudConsent": True}).encode())
-    deadline = time.monotonic() + 3
-    while connection.hello.get("soundcloudConsent") is not True:
-        assert time.monotonic() < deadline
-        time.sleep(0.01)
+    until(lambda: connection.hello.get("soundcloudConsent") is True)
     assert connection._hello_epoch == epoch and session.next_event(0.2) is None  # guarded pins stay valid
     client.close()
 

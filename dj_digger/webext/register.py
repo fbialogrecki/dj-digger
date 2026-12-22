@@ -21,6 +21,7 @@ import os
 import shutil
 import sys
 import tempfile
+from contextlib import suppress
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import NamedTuple
@@ -140,44 +141,33 @@ def sync_extension() -> Path:
 
 def _targets() -> list[Target]:
     home = Path.home()
-    if sys.platform == "win32":
-        local = Path(os.environ.get("LOCALAPPDATA") or home / "AppData" / "Local")
+    windows = sys.platform == "win32"
+    if windows:
+        data = Path(os.environ.get("LOCALAPPDATA") or home / "AppData" / "Local")
         roaming = Path(os.environ.get("APPDATA") or home / "AppData" / "Roaming")
-        return [
-            Target("Chrome", "chrome", (local / "Google/Chrome/User Data").is_dir(),
-                   r"Software\Google\Chrome\NativeMessagingHosts"),
-            Target("Chromium", "chrome", (local / "Chromium/User Data").is_dir(),
-                   r"Software\Chromium\NativeMessagingHosts"),
-            Target("Brave", "chrome", (local / "BraveSoftware/Brave-Browser/User Data").is_dir(),
-                   r"Software\BraveSoftware\Brave-Browser\NativeMessagingHosts"),
-            Target("Edge", "chrome", (local / "Microsoft/Edge/User Data").is_dir(),
-                   r"Software\Microsoft\Edge\NativeMessagingHosts"),
-            Target("Firefox", "firefox", (roaming / "Mozilla/Firefox").is_dir(),
-                   r"Software\Mozilla\NativeMessagingHosts"),
-        ]
-    if sys.platform == "darwin":
-        support = home / "Library" / "Application Support"
-        return [
-            Target(name, "chrome", (support / profile).is_dir(), support / profile / "NativeMessagingHosts")
-            for name, profile in (
-                ("Chrome", "Google/Chrome"), ("Chromium", "Chromium"),
-                ("Brave", "BraveSoftware/Brave-Browser"), ("Edge", "Microsoft Edge"),
-            )
-        ] + [Target("Firefox", "firefox", (support / "Firefox").is_dir(),
-                    support / "Mozilla" / "NativeMessagingHosts")]
-    config = home / ".config"
-    firefox_present = (home / ".mozilla/firefox").is_dir() or (config / "mozilla/firefox").is_dir()
-    return [
-        Target(name, "chrome", (config / profile).is_dir(), config / profile / "NativeMessagingHosts")
-        for name, profile in (
-            ("Chrome", "google-chrome"), ("Chromium", "chromium"),
-            ("Brave", "BraveSoftware/Brave-Browser"), ("Edge", "microsoft-edge"),
-        )
-    ] + [
+        profiles = ("Google/Chrome", "Chromium", "BraveSoftware/Brave-Browser", "Microsoft/Edge")
+        present = (roaming / "Mozilla/Firefox").is_dir()
+        firefox: list[Path | str] = [r"Software\Mozilla\NativeMessagingHosts"]
+    elif sys.platform == "darwin":
+        data = home / "Library" / "Application Support"
+        profiles = ("Google/Chrome", "Chromium", "BraveSoftware/Brave-Browser", "Microsoft Edge")
+        present = (data / "Firefox").is_dir()
+        firefox = [data / "Mozilla" / "NativeMessagingHosts"]
+    else:
+        data = home / ".config"
+        profiles = ("google-chrome", "chromium", "BraveSoftware/Brave-Browser", "microsoft-edge")
+        present = (home / ".mozilla/firefox").is_dir() or (data / "mozilla/firefox").is_dir()
         # Firefox 147+ reads the XDG location, older ones the dotdir: write both.
-        Target("Firefox", "firefox", firefox_present, home / ".mozilla" / "native-messaging-hosts"),
-        Target("Firefox", "firefox", firefox_present, config / "mozilla" / "native-messaging-hosts"),
+        firefox = [home / ".mozilla" / "native-messaging-hosts", data / "mozilla" / "native-messaging-hosts"]
+    chromium = [
+        # The registry names each vendor's key after its profile directory.
+        Target(name, "chrome", (data / profile / "User Data").is_dir(),
+               "Software\\" + profile.replace("/", "\\") + r"\NativeMessagingHosts")
+        if windows else
+        Target(name, "chrome", (data / profile).is_dir(), data / profile / "NativeMessagingHosts")
+        for name, profile in zip(("Chrome", "Chromium", "Brave", "Edge"), profiles)
     ]
+    return chromium + [Target("Firefox", "firefox", present, where) for where in firefox]
 
 
 def _unsupported_notes() -> list[str]:
@@ -207,8 +197,10 @@ def _manifest(kind: str, host: Path, manifest: dict) -> dict:
     return {**body, "allowed_origins": [f"chrome-extension://{i}/" for i in ids]}
 
 
-def _windows_manifest_path(kind: str) -> Path:
-    return data_dir() / "native-messaging" / f"{HOST_NAME}.{kind}.json"
+def _manifest_path(target: Target) -> Path:
+    if sys.platform == "win32":
+        return data_dir() / "native-messaging" / f"{HOST_NAME}.{target.kind}.json"
+    return Path(target.where) / f"{HOST_NAME}.json"
 
 
 def register() -> Registration:
@@ -221,20 +213,16 @@ def register() -> Registration:
     for target in _targets():
         if not target.present:
             continue
-        body = _manifest(target.kind, host, manifest)
+        path = _manifest_path(target)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        write_json_atomic(path, _manifest(target.kind, host, manifest), private=False)
         if sys.platform == "win32":
             import winreg
 
-            path = _windows_manifest_path(target.kind)
-            path.parent.mkdir(parents=True, exist_ok=True)
-            write_json_atomic(path, body, private=False)
             with winreg.CreateKey(winreg.HKEY_CURRENT_USER, f"{target.where}\\{HOST_NAME}") as key:
                 winreg.SetValueEx(key, "", 0, winreg.REG_SZ, str(path))
             result.written.append(f"{target.name}: HKCU\\{target.where}\\{HOST_NAME}")
         else:
-            path = Path(target.where) / f"{HOST_NAME}.json"
-            path.parent.mkdir(parents=True, exist_ok=True)
-            write_json_atomic(path, body, private=False)
             result.written.append(f"{target.name}: {path}")
     if not result.written:
         result.notes.append("No supported browser profile was found; start your browser once and retry")
@@ -245,24 +233,16 @@ def unregister() -> list[str]:
     """Remove every host manifest and registry key this module may have written."""
 
     removed: list[str] = []
-    for target in _targets():
-        if sys.platform == "win32":
-            import winreg
+    targets = _targets()
+    if sys.platform == "win32":
+        import winreg
 
-            try:
+        for target in targets:
+            with suppress(OSError):
                 winreg.DeleteKey(winreg.HKEY_CURRENT_USER, f"{target.where}\\{HOST_NAME}")
                 removed.append(f"HKCU\\{target.where}\\{HOST_NAME}")
-            except OSError:
-                pass
-        else:
-            path = Path(target.where) / f"{HOST_NAME}.json"
-            if path.is_file():
-                path.unlink()
-                removed.append(str(path))
-    if sys.platform == "win32":
-        for kind in ("chrome", "firefox"):
-            path = _windows_manifest_path(kind)
-            if path.is_file():
-                path.unlink()
-                removed.append(str(path))
+    for path in dict.fromkeys(map(_manifest_path, targets)):  # one per browser kind on Windows
+        if path.is_file():
+            path.unlink()
+            removed.append(str(path))
     return removed

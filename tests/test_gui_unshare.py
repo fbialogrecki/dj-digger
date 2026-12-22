@@ -5,16 +5,17 @@ import threading
 from types import SimpleNamespace
 
 import pytest
+import qt
 
 pytest.importorskip("PySide6")
-from test_gui import app, backend, wait_event  # noqa: E402,F401
-from test_gui_acquire import Cart, Client, setup, track_row  # noqa: E402
+from qt import qml, row, settle, wait_event
+from test_gui_acquire import Cart, Client, setup, track_row
 
-from dj_digger import browser  # noqa: E402
-from dj_digger.config import AppConfig  # noqa: E402
-from dj_digger.models import Cancelled  # noqa: E402
-from dj_digger.services import unshare  # noqa: E402
-from dj_digger.soundcloud import SoundCloudError  # noqa: E402
+from dj_digger import browser
+from dj_digger.config import AppConfig
+from dj_digger.models import Cancelled
+from dj_digger.services import unshare
+from dj_digger.soundcloud import SoundCloudError
 
 
 @pytest.fixture
@@ -274,43 +275,14 @@ def test_download_no_credentials_no_prompt_or_network(desktop):
 
 
 # The window: real Bridge and Main.qml, review events fed in, answers recorded. No backend or network.
-from test_gui import row  # noqa: E402
-from test_gui_store_review import calls, qml, settle, view, window  # noqa: E402,F401
+from test_gui_store_review import calls, view, window  # noqa: E402,F401
 
 BIG = str(2**53 + 1)  # one past JavaScript's exact integers: it must come back as the same string
 
 
-def wait(condition, ms=5000):
-    import time
-
-    from PySide6.QtCore import QCoreApplication
-    deadline = time.monotonic() + ms / 1000
-    while not condition():
-        if time.monotonic() >= deadline:
-            return False
-        QCoreApplication.processEvents()
-        time.sleep(0.005)
-    return True
-
-
-def click(win, item):
-    from PySide6.QtCore import QPointF, Qt
-    from PySide6.QtTest import QTest
-    point = item.mapToScene(QPointF(item.width() / 2, item.height() / 2)).toPoint()
-    QTest.mouseClick(win, Qt.LeftButton, Qt.NoModifier, point)
-
-
 def child(win, name, root=None):
-    """A dialog row by objectName, searched through the scene's items (the dialog lives in the overlay)."""
-    root = root or win.contentItem()
-    if root.objectName() == name:
-        return root
-    return next((found for item in root.childItems() if (found := child(win, name, item))), None)
-
-
-def on(item, expression):
-    from PySide6.QtQml import QQmlEngine, QQmlExpression
-    return QQmlExpression(QQmlEngine.contextForObject(item), item, expression).evaluate()[0]
+    """A dialog row by objectName: the dialog lives in the overlay."""
+    return qt.find(root or win.contentItem(), name)
 
 
 def ok_button(win):
@@ -319,9 +291,7 @@ def ok_button(win):
 
 def recorded(window):
     win, bridge = window
-    answers = []
-    bridge.backend.answer = lambda ident, values: answers.append((ident, values))
-    return win, bridge, answers
+    return win, bridge, bridge.backend.answers
 
 
 def review(bridge, ident="r1", mode="ask", reason="", account="7", origin="unknown", **extra):
@@ -334,14 +304,14 @@ def review(bridge, ident="r1", mode="ask", reason="", account="7", origin="unkno
 
 
 def shown(win, ident="r1"):
-    assert wait(lambda: qml(win, "dialog.opened") and qml(win, "dialog.ident") == ident)
+    assert qt.wait(lambda: qml(win, "dialog.opened") and qml(win, "dialog.ident") == ident)
     settle(win)
 
 
 def confirm_step(win, count):
     """The second step lists exactly the ticked reposts; OK there is accepted once the step has settled."""
     title = "Undo 1 repost on SoundCloud?" if count == 1 else f"Undo {count} reposts on SoundCloud?"
-    assert wait(lambda: qml(win, "dialog.opened") and qml(win, "dialog.title") == title)
+    assert qt.wait(lambda: qml(win, "dialog.opened") and qml(win, "dialog.title") == title)
     settle(win)
     ok = ok_button(win)
     assert ok.property("danger") and ok.property("enabled") and qml(win, "dialog.cancelText") == "Back"
@@ -358,25 +328,25 @@ def test_new_reposts_start_unticked_and_only_the_confirmed_ticks_are_sent(window
     assert "Signed in to SoundCloud as DJ <b>{0}</b> (account ID 7)." in body
     assert "3 reposts from before the downloads are not listed" in body and "None is confirmed, so each waits for you." in body
     big = child(win, f"check-ids-{BIG}")
-    assert big.property("text") == "Supra – <i>Halo</i> {0}" and on(big, "contentItem.children[0].textFormat === Text.PlainText")
+    assert big.property("text") == "Supra – <i>Halo</i> {0}" and qml(big, "contentItem.children[0].textFormat === Text.PlainText")
     assert not big.property("checked") and not child(win, "check-ids-5").property("checked")
     ok = ok_button(win)
     assert ok.property("text") == "Continue with 0 reposts" and not ok.property("enabled") and not ok.property("danger")
-    click(win, ok)  # disabled: nothing is sent
+    qt.click(win, ok)  # disabled: nothing is sent
     assert not answers and qml(win, "dialog.visible")
-    click(win, big)
-    assert wait(lambda: ok.property("enabled")) and ok.property("text") == "Continue with 1 repost"
-    click(win, ok)
+    qt.click(win, big)
+    assert qt.wait(lambda: ok.property("enabled")) and ok.property("text") == "Continue with 1 repost"
+    qt.click(win, ok)
     ok = confirm_step(win, 1)
     assert qml(win, "dialog.ident") == "r1" and "(account ID 7)" in qml(win, "dialog.body")
     assert [o[0] for o in qml(win, "dialog.fields")[0]["options"]] == [BIG]
-    click(win, ok)  # at once: the stray second click of the first step only shows the confirmation again
+    qt.click(win, ok)  # at once: the stray second click of the first step only shows the confirmation again
     ok = confirm_step(win, 1)
     assert not answers
     time.sleep(0.6)
-    click(win, ok)
-    assert wait(lambda: answers) and answers == [("r1", dict(accountId="7", ids=[BIG], action="remove"))]
-    assert wait(lambda: not qml(win, "dialog.visible"))
+    qt.click(win, ok)
+    assert qt.wait(lambda: answers) and answers == [("r1", dict(accountId="7", ids=[BIG], action="remove"))]
+    assert qt.wait(lambda: not qml(win, "dialog.visible"))
     bridge.answer("r1", {"ids": {BIG: True, "5": True}}, True)  # a late click finds no review to widen
     assert all(values is None or values.get("action") is None for _, values in answers[1:])
 
@@ -388,16 +358,16 @@ def test_manual_review_ticks_the_selection_back_keeps_ticks_and_closing_sends_no
     ok = ok_button(win)
     assert ok.property("text") == "Continue with 2 reposts" and ok.property("enabled")
     assert "from before the downloads" not in qml(win, "dialog.body")
-    click(win, child(win, "check-ids-5"))
-    assert wait(lambda: ok.property("text") == "Continue with 1 repost")
-    click(win, ok)
+    qt.click(win, child(win, "check-ids-5"))
+    assert qt.wait(lambda: ok.property("text") == "Continue with 1 repost")
+    qt.click(win, ok)
     confirm_step(win, 1)
     qml(win, "dialog.reject()")  # Back
     shown(win)
     assert ok_button(win).property("text") == "Continue with 1 repost" and child(win, f"check-ids-{BIG}").property("checked")
     assert not child(win, "check-ids-5").property("checked") and not answers
     qml(win, "dialog.reject()")  # Keep reposts
-    assert wait(lambda: answers) and answers == [("r1", None)]
+    assert qt.wait(lambda: answers) and answers == [("r1", None)]
 
 
 def test_same_names_are_told_apart_by_their_own_link_everywhere(window):
@@ -434,10 +404,10 @@ def test_same_names_are_told_apart_by_their_own_link_everywhere(window):
             assert not link.property("truncated") and link.property("lineCount") >= 2
             assert link.mapToItem(row, 0, 0).x() + link.property("contentWidth") <= row.width() + 1
             assert row.width() <= child(win, "list-ids").width() + 1
-        assert on(second, "Accessible.name") == f"Supra – {title}, {items[1]['url']}"
-        click(win, links[1])  # the link is text: a click ticks its row and opens nothing
-        assert wait(lambda: second.property("checked")) and not first.property("checked") and not catcher.opened
-        click(win, ok_button(win))
+        assert qml(second, "Accessible.name") == f"Supra – {title}, {items[1]['url']}"
+        qt.click(win, links[1])  # the link is text: a click ticks its row and opens nothing
+        assert qt.wait(lambda: second.property("checked")) and not first.property("checked") and not catcher.opened
+        qt.click(win, ok_button(win))
         confirm_step(win, 1)
         confirmed = qml(win, "dialog.fields")[0]["options"]
         assert confirmed == [["12", f"Supra – {title}", items[1]["url"]]]
@@ -445,8 +415,8 @@ def test_same_names_are_told_apart_by_their_own_link_everywhere(window):
         assert child(win, "check-confirm-11") is None
         import time
         time.sleep(0.6)
-        click(win, ok_button(win))
-        assert wait(lambda: answers) and answers == [("r1", dict(accountId="7", ids=["12"], action="remove"))]
+        qt.click(win, ok_button(win))
+        assert qt.wait(lambda: answers) and answers == [("r1", dict(accountId="7", ids=["12"], action="remove"))]
         assert not catcher.opened and not calls(bridge, "open")
     finally:
         for scheme in ("https", "http"):
@@ -477,7 +447,7 @@ def test_a_review_the_worker_withdraws_or_a_sign_out_closes_without_removal(wind
     else:
         bridge.receive("account", dict(signedIn=False, name="", browser=""))
         assert answers == [("r1", None)]
-    assert wait(lambda: not qml(win, "dialog.visible"))
+    assert qt.wait(lambda: not qml(win, "dialog.visible"))
     bridge.answer("r1", {"ids": [BIG]}, True)  # a stale accept
     assert not [values for _, values in answers if values and values.get("action")]
 
@@ -493,8 +463,8 @@ def test_browser_fallback_opens_only_on_request_and_never_reads_as_removal(windo
     assert child(win, "link", child(win, f"check-ids-{BIG}")).property("text") == "https://soundcloud.com/supra/halo"
     bridge.receive("account", dict(signedIn=False, name="", browser=""))  # the fallback is for signed-out use
     assert not answers and qml(win, "dialog.visible")
-    click(win, ok)
-    assert wait(lambda: answers) and answers == [("r1", dict(accountId="", ids=[BIG, "5"], action="open"))]
+    qt.click(win, ok)
+    assert qt.wait(lambda: answers) and answers == [("r1", dict(accountId="", ids=[BIG, "5"], action="open"))]
     bridge.receive("unshareResult", dict(operation="op", mode="manual", reason="opened", items=[], removed=[], unknown=[], remaining=[]))
     assert "did not change or check them" in bridge.message and "confirms" not in bridge.message
 
@@ -560,7 +530,7 @@ def test_polish_review_reads_in_polish(window):
     win, bridge, answers = recorded(window)
     bridge.language("pl")
     settle(win)  # the window's own LanguageChange renames standard buttons; it lands on the next turns of the loop
-    wait(lambda: False, 200)
+    qt.wait(lambda: False, 200)
     try:
         review(bridge, origin="selected")
         shown(win)
@@ -615,7 +585,7 @@ def test_a_long_review_builds_only_the_rows_in_view_and_keeps_one_tab_stop(windo
     QTest.keyClick(win, Qt.Key_End)
     QTest.keyClick(win, Qt.Key_Space)
     last = str(10**12 + count - 1)
-    assert wait(lambda: ok_button(win).property("text") == f"Continue with {count - 1} reposts")
+    assert qt.wait(lambda: ok_button(win).property("text") == f"Continue with {count - 1} reposts")
     assert qml(win, f'dialog.values.ids["{last}"]') is None and child(win, f"check-ids-{last}").property("checked") is False
     # End places the list from estimated row heights and its next layout pass, run before a frame, puts it at the real
     # end. So the scroll is read once a frame is drawn, and it shows the last row whole.
@@ -640,13 +610,13 @@ def test_a_long_review_builds_only_the_rows_in_view_and_keeps_one_tab_stop(windo
         assert kept() == (y, count - 1, count - 1, True, True), kind
     QTest.keyClick(win, Qt.Key_Tab)
     assert not in_list(win) and win.activeFocusItem().inherits("QQuickAbstractButton")
-    click(win, ok_button(win))
+    qt.click(win, ok_button(win))
     ok = confirm_step(win, count - 1)
     assert len(qml(win, "dialog.fields")[0]["options"]) == count - 1 and len(rows_in_view(win)) < 60
     import time
     time.sleep(0.6)
-    click(win, ok)
-    assert wait(lambda: answers)
+    qt.click(win, ok)
+    assert qt.wait(lambda: answers)
     ident, values = answers[0]
     assert ident == "r1" and values["action"] == "remove" and len(values["ids"]) == count - 1 and last not in values["ids"]
 
@@ -674,7 +644,7 @@ def hold(win, k, seconds=1.2, interval=0.04, misread=True):
     pair from the queue to tell, so a busy window can take one for a real release and a real press."""
     import time
     key(win, k)
-    wait(lambda: False, 650)
+    qt.wait(lambda: False, 650)
     if misread:
         key(win, k, release=True)
         key(win, k)
@@ -682,16 +652,16 @@ def hold(win, k, seconds=1.2, interval=0.04, misread=True):
     while time.monotonic() < end:
         key(win, k, release=True, repeat=True)
         key(win, k, repeat=True)
-        wait(lambda: False, interval * 1000)
+        qt.wait(lambda: False, interval * 1000)
     key(win, k, release=True)
-    wait(lambda: False, 300)
+    qt.wait(lambda: False, 300)
 
 
 def activate(win, how):
     from PySide6.QtCore import Qt
     from PySide6.QtTest import QTest
     if how == "click":
-        click(win, ok_button(win))
+        qt.click(win, ok_button(win))
     else:
         QTest.keyClick(win, Qt.Key_Return if how == "Return" else Qt.Key_Space)
 
@@ -718,9 +688,9 @@ def test_one_held_key_never_also_confirms_the_removal(window, where, held, inter
         assert qml(win, "dialog.title") == "Undo reposts on SoundCloud?" and qml(win, "dialog.pickedCount") == 1
         return
     confirm_step(win, 2)
-    wait(lambda: False, 600)
+    qt.wait(lambda: False, 600)
     activate(win, held)  # a new press, released and pressed again on purpose, confirms once
-    assert wait(lambda: answers) and answers == [("r1", dict(accountId="7", ids=[BIG, "5"], action="remove"))]
+    assert qt.wait(lambda: answers) and answers == [("r1", dict(accountId="7", ids=[BIG, "5"], action="remove"))]
 
 
 @pytest.mark.parametrize("how", ["click", "Return"])
@@ -738,15 +708,15 @@ def test_a_second_click_or_key_queued_while_a_slow_confirmation_is_built_is_refu
     bridge.question.connect(slow)
     try:
         activate(win, how)
-        assert wait(lambda: qml(win, "dialog.opened") and qml(win, "dialog.danger"))
+        assert qt.wait(lambda: qml(win, "dialog.opened") and qml(win, "dialog.danger"))
     finally:
         bridge.question.disconnect(slow)
     activate(win, how)  # the double click's or double press's second half, delivered as the step shows
     confirm_step(win, 2)
     assert not answers
-    wait(lambda: False, 600)
+    qt.wait(lambda: False, 600)
     activate(win, how)
-    assert wait(lambda: answers) and answers == [("r1", dict(accountId="7", ids=[BIG, "5"], action="remove"))]
+    assert qt.wait(lambda: answers) and answers == [("r1", dict(accountId="7", ids=[BIG, "5"], action="remove"))]
 
 
 @pytest.mark.parametrize("how", ["click", "Return", "Space"])
@@ -757,10 +727,10 @@ def test_two_deliberate_activations_remove_once(window, how):
     keyboard_on(win, "list" if how == "Return" else "Continue")
     activate(win, how)
     confirm_step(win, 2)
-    wait(lambda: False, 600)
+    qt.wait(lambda: False, 600)
     activate(win, how)
-    assert wait(lambda: answers)
-    wait(lambda: False, 300)
+    assert qt.wait(lambda: answers)
+    qt.wait(lambda: False, 300)
     assert answers == [("r1", dict(accountId="7", ids=[BIG, "5"], action="remove"))] and not qml(win, "dialog.visible")
 
 
@@ -772,7 +742,7 @@ def test_return_with_nothing_ticked_keeps_the_review_open(window):
     shown(win)
     keyboard_on(win, "list")
     QTest.keyClick(win, Qt.Key_Return)
-    wait(lambda: False, 300)
+    qt.wait(lambda: False, 300)
     assert not answers and qml(win, "dialog.opened") and qml(win, "dialog.ident") == "r1"
     assert not ok_button(win).property("enabled") and qml(win, "dialog.title") == "Undo reposts on SoundCloud?"
 
@@ -793,8 +763,8 @@ def test_return_in_a_text_field_answers_once(window):
             QTest.keyClick(win, k)
         assert win.activeFocusItem().inherits("QQuickTextInput")
         QTest.keyClick(win, Qt.Key_Return)
-        assert wait(lambda: not qml(win, "dialog.opened"))
-        wait(lambda: False, 200)
+        assert qt.wait(lambda: not qml(win, "dialog.opened"))
+        qt.wait(lambda: False, 200)
         assert answers == [("form", {"first": "alpha", "second": "beta"})]
 
 
@@ -829,14 +799,14 @@ def test_window_double_click_removes_one_exact_big_id_once(ui, monkeypatch, tmp_
     assert not [c for c in calls if c[0] == "delete"], "nothing is removed before OK"
     ok = ui.qml("dialog.standardButton(Dialog.Ok)")
     assert ok.property("text") == "Continue with 1 repost"
-    click(ui.window, ok)
-    click(ui.window, ok)  # the second click of a double click lands on the confirmation, which only shows again
+    qt.click(ui.window, ok)
+    qt.click(ui.window, ok)  # the second click of a double click lands on the confirmation, which only shows again
     ok = confirm_step(ui.window, 1)
     assert ui.qml("dialog.fields[0].options[0][2]") == f"https://soundcloud.com/example/t{key}"
     ui.wait(lambda: False, 300)
     assert not [c for c in calls if c[0] == "delete"], "nothing is removed before the confirmation"
     ui.wait(lambda: False, 400)
-    click(ui.window, ok)
-    click(ui.window, ok)
+    qt.click(ui.window, ok)
+    qt.click(ui.window, ok)
     assert ui.wait(lambda: ui.bridge.message == "SoundCloud confirms 1 repost undone.")
     assert [c for c in calls if c[0] == "delete"] == [("delete", str(key))] and ids == [2]

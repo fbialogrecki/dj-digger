@@ -1,62 +1,28 @@
 """Cross-cutting desktop polish: focus ring, toasts, error banner, start state and themes."""
 import json
-from pathlib import Path
+from functools import partial
 
-import pytest
-
-pytest.importorskip('PySide6')
-import test_gui
-from test_gui import row
+import qt
+from qt import row
 
 # The desktop's Qt application fixture, shared with the main GUI tests.
-app = test_gui.app
 
 
 def test_focus_ring_toasts_banner_start_state_and_high_contrast(app, tmp_path, monkeypatch):
-    from PySide6.QtCore import SIGNAL, Qt, QUrl
+    from PySide6.QtCore import SIGNAL, Qt, QTranslator
     from PySide6.QtGui import QGuiApplication
-    from PySide6.QtQml import QQmlApplicationEngine, QQmlEngine, QQmlExpression
     from PySide6.QtQuick import QQuickItem
     from PySide6.QtTest import QSignalSpy, QTest
 
-    from dj_digger.gui.bridge import Bridge
 
-    class PassiveBackend:
-        def __init__(self, emit):
-            self.calls = []
-        def submit(self, *args):
-            self.calls.append(args)
-
-    import gc
-
-    import shiboken6
-    from PySide6.QtCore import QTranslator
-
-    # Earlier desktop tests leave their Polish catalog installed; these assertions read English.
-    for translator in [o for o in gc.get_objects() if issubclass(type(o), QTranslator)]:
-        if shiboken6.isValid(translator):
-            app.removeTranslator(translator)
+    qt.untranslated(app)
     monkeypatch.setenv('XDG_CONFIG_HOME', str(tmp_path / 'config'))
     # A saved high-contrast theme survives a restart.
     (tmp_path / 'config' / 'dj-digger').mkdir(parents=True)
     (tmp_path / 'config' / 'dj-digger' / 'gui.json').write_text(json.dumps({'theme': 'contrast'}), encoding='utf-8')
-    engine = QQmlApplicationEngine()
-    warnings = []
-    engine.warnings.connect(lambda items: warnings.extend(str(w) for w in items))
-    bridge = Bridge(engine, backend_factory=PassiveBackend, home_path=tmp_path)
-    bridge._stored_settings.result(5)  # read off the Qt thread and applied as the window is created
-    engine.rootContext().setContextProperty('desktop', bridge)
-    engine.rootContext().setContextProperty('systemLanguage', 'en')
-    engine.load(QUrl.fromLocalFile(str(Path('dj_digger/gui/qml/Main.qml').resolve())))
-    try:
-        window = engine.rootObjects()[0]
-        window.setProperty('animations', False)
-        def qml(expression):
-            return QQmlExpression(QQmlEngine.contextForObject(window), window, expression).evaluate()[0]
-        def settle():
-            painted = QSignalSpy(window.frameSwapped)
-            window.update()
-            assert painted.wait(3000)
+    with qt.main_window(tmp_path) as (window, bridge, warnings):
+        qml = partial(qt.qml, window)
+        settle = partial(qt.settle, window)
         def item(name):
             return window.findChild(QQuickItem, name)
         assert qml('themeChoice') == 'contrast' and qml('dark') and qml('String(bg)') == '#000000'
@@ -79,7 +45,7 @@ def test_focus_ring_toasts_banner_start_state_and_high_contrast(app, tmp_path, m
         german = QTranslator()
         assert german.load('dj_digger/gui/translations/de.qm')
         app.installTranslator(german)
-        engine.retranslate()
+        bridge.engine.retranslate()
         settle()
         assert item('emptyImportProfile').property('text') == 'Profil-Playlists importieren…'
         assert len({item(name).y() for name in starts}) == 1, 'a wide window keeps one row'
@@ -87,7 +53,7 @@ def test_focus_ring_toasts_banner_start_state_and_high_contrast(app, tmp_path, m
         settle()
         assert all(inside(name) for name in starts)
         app.removeTranslator(german)
-        engine.retranslate()
+        bridge.engine.retranslate()
         window.setWidth(width)
         bridge.receive('view', dict(title='Playlist', source='sc:1', local=False, generation=1,
                                     rows=[row('a', 'Alpha'), row('b', 'Beta')]))
@@ -149,37 +115,16 @@ def test_focus_ring_toasts_banner_start_state_and_high_contrast(app, tmp_path, m
             window.setProperty('themeChoice', theme)
             assert qml('Math.abs(disabledFg.hslLightness - muted.hslLightness)') > .15, theme
         assert not [w for w in warnings if 'Main.qml' in w], warnings
-    finally:
-        shiboken6.delete(engine)
 
 
 def test_a_late_toast_timer_or_click_never_removes_another_toast(app, tmp_path, monkeypatch):
     """An evicted toast's delegate outlives its row briefly; its timer or a click must not hit a newer one."""
-    import shiboken6
-    from PySide6.QtCore import QUrl
-    from PySide6.QtQml import QQmlApplicationEngine, QQmlEngine, QQmlExpression
     from PySide6.QtTest import QTest
 
-    from dj_digger.gui.bridge import Bridge
-
-    class PassiveBackend:
-        def __init__(self, emit):
-            pass
-        def submit(self, *args):
-            pass
 
     monkeypatch.setenv('XDG_CONFIG_HOME', str(tmp_path / 'config'))
-    engine = QQmlApplicationEngine()
-    warnings = []
-    engine.warnings.connect(lambda items: warnings.extend(str(w) for w in items))
-    bridge = Bridge(engine, backend_factory=PassiveBackend, home_path=tmp_path)
-    engine.rootContext().setContextProperty('desktop', bridge)
-    engine.rootContext().setContextProperty('systemLanguage', 'en')
-    engine.load(QUrl.fromLocalFile(str(Path('dj_digger/gui/qml/Main.qml').resolve())))
-    try:
-        window = engine.rootObjects()[0]
-        def qml(expression):
-            return QQmlExpression(QQmlEngine.contextForObject(window), window, expression).evaluate()[0]
+    with qt.main_window(tmp_path) as (window, bridge, warnings):
+        qml = partial(qt.qml, window)
         def texts():
             return [qml(f'toastModel.get({i}).text') for i in range(int(qml('toastModel.count')))]
         bridge.receive('ready', {})
@@ -212,5 +157,3 @@ def test_a_late_toast_timer_or_click_never_removes_another_toast(app, tmp_path, 
             timer.triggered.emit()  # a second, late shot finds nothing to remove
             assert texts() == ['two', 'three'], motion
         assert not [w for w in warnings if 'Main.qml' in w], warnings
-    finally:
-        shiboken6.delete(engine)

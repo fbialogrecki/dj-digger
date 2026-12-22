@@ -11,11 +11,11 @@ from pathlib import Path
 import pytest
 
 pytest.importorskip('PySide6')
-from PySide6.QtCore import QEvent, Qt  # noqa: E402
+from PySide6.QtCore import QEvent, Qt
 
-from tests import test_gui_preferences as preferences  # noqa: E402
+from tests import test_gui_preferences as preferences
 
-app, ui, minimum = preferences.app, preferences.ui, preferences.minimum  # shared fixtures
+ui, minimum = preferences.ui, preferences.minimum  # ui is a shared fixture
 # Set to a folder to keep a screenshot of each dialog as evidence.
 SHOTS = os.environ.get('DJ_DIGGER_EXPORT_SHOTS')
 

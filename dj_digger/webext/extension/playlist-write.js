@@ -15,12 +15,7 @@ function soundcloudPlaylistStep(request, phase) {
       // its "+" opens the same top-document modal. The observed Polish label first; in any other language, the one
       // visible labelled button drawn only as the observed plus icon. Zero or several candidates refuse.
       const frames = [...document.querySelectorAll("iframe.webiIframe")].filter((f) => f.getClientRects().length);
-      let doc = null;
-      try {
-        doc = frames.length === 1 ? frames[0].contentDocument : null;
-      } catch {
-        doc = null;
-      }
+      const doc = frames.length === 1 ? frames[0].contentDocument : null; // null for another origin
       const shown = (e) => e.getClientRects().length > 0;
       const icon = "M12 3.75V12M12 12V20.25M12 12H3.75M12 12H20.25";
       const labelled = doc?.location.pathname === "/n" + location.pathname ?

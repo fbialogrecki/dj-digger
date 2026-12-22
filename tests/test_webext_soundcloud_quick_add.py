@@ -9,7 +9,8 @@ import json
 import time
 
 import pytest
-from test_webext_soundcloud_waveform import EXTENSION, PAGES, Page, with_and_without_extension
+from cdp import EXTENSION
+from test_webext_soundcloud_waveform import PAGES, Page, with_and_without_extension
 from test_webext_soundcloud_waveform import chromium as chromium
 
 

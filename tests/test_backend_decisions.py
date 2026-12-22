@@ -150,7 +150,7 @@ def test_provider_assignment_replacement_detach_and_reopen(worker, tmp_path):
     run(worker, worker.refresh_rows())
     shown = last(worker, 'rows')['rows'][0]
     assert shown['key'] == track.key and shown['bpm'] == 128 and shown['keySignature'] == 'Cm'
-    restored = LibraryService(TrackState(state.path)).load(record.source).tracks[0]
+    restored = LibraryService(TrackState(state.db.path)).load(record.source).tracks[0]
     assert (restored.key, restored.bpm, restored.key_signature, restored.local_path) == (track.key, 128, 'Cm', first)
     run(worker, worker.action_assign_file(dict(selection, path=second)))
     assert worker.playable(track).local_path == second
@@ -189,7 +189,7 @@ def test_undo_follows_renamed_assignment(worker, tmp_path, replacement, old_name
     assert state.local_file('1') == str(moved)
     assert worker.rows[0].track.local_path == str(moved)
     state.db.close()
-    reopened = TrackState(state.path)
+    reopened = TrackState(state.db.path)
     try:
         assert reopened.get('1') == GOT and reopened.is_manual('1')
         assert reopened.local_file('1') == reopened.db.media(original.local_id)['path'] == str(moved)
@@ -271,7 +271,7 @@ def test_reimport_between_token_check_and_skip_commit_is_rejected(worker, monkey
     assert state.observe_file('1') == before and not worker.undo
     assert state.get('1', worker.record.scope) == NEW
     db.close()
-    assert TrackState(state.path).get('1', worker.record.scope) == NEW
+    assert TrackState(state.db.path).get('1', worker.record.scope) == NEW
 
 
 def test_mixed_folder_confirmation_includes_native_media_once_and_undo_restores_skips(worker, tmp_path):

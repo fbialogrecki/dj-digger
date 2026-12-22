@@ -1,6 +1,7 @@
 import shutil
 import sqlite3
 import subprocess
+from contextlib import contextmanager
 from functools import cache
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -10,9 +11,10 @@ from conftest import make_symlink
 
 from dj_digger.db import Database
 from dj_digger.decks import Profile, compatibility
-from dj_digger.export import execute, plan_export, prepare, recover, replace_one
+from dj_digger.export import execute, plan_export, prepare, recover, replace_one, resume_plan
 from dj_digger.instance import InstanceLock
-from dj_digger.media import probe, signature
+from dj_digger.local_audio import LEASE_LOCK, LEASES
+from dj_digger.media import MediaError, probe, signature
 from dj_digger.models import Track, track_key
 from dj_digger.schema import DDL
 from dj_digger.services.local_library import LocalLibrary, media_track
@@ -24,6 +26,11 @@ def db(tmp_path):
     database = Database(tmp_path / 'library.db')
     yield database
     database.close()
+
+
+@pytest.fixture
+def library(db):
+    return LocalLibrary(db)
 
 
 @cache
@@ -43,10 +50,21 @@ def audio(tmp_path, name='source.wav', codec='pcm_s24le', rate=96000):
     return path
 
 
-def test_identity_and_central_manual_values(tmp_path, db):
+@contextmanager
+def leased(path):
+    """The player holds ``path`` open."""
+    with LEASE_LOCK:
+        LEASES[path] = 1
+    try:
+        yield
+    finally:
+        with LEASE_LOCK:
+            LEASES.pop(path)
+
+
+def test_identity_and_central_manual_values(tmp_path, db, library):
     path = audio(tmp_path)
     other = audio(tmp_path, 'other.wav')
-    library = LocalLibrary(db)
     a, b = library.register(path), library.register(other)
     assert a.key != b.key
     assert a.key == track_key({'local_id': a.local_id})
@@ -61,14 +79,13 @@ def test_identity_and_central_manual_values(tmp_path, db):
     assert not db.save_analysis(a.local_id, 'stale', 'test', {'bpm': 180})
 
 
-def test_delete_preserves_playlist_identity_and_manual_values(tmp_path, db):
+def test_delete_preserves_playlist_identity_and_manual_values(tmp_path, db, library):
     path = tmp_path / 'delete.wav'
     path.write_bytes(b'fixture')
-    library = LocalLibrary(db)
     track = library.register(path)
     db.save_local_playlist('local-playlist:test', 'Test', [track])
     db.set_media_manual(track.local_id, {'bpm': 128})
-    library.delete(track.local_id, path, signature(path))
+    library.delete_many([(track.local_id, path, signature(path))])
     assert not path.exists()
     assert not db.media(track.local_id)['available']
     assert '128' in db.media_values(track.local_id)['manual_json']
@@ -129,25 +146,16 @@ def test_mixed_playlist_migration_order_deduplication_and_restart(tmp_path):
     state.db.close()
 
 
-def test_delete_rejects_changed_and_leased_files(tmp_path, db):
-    from dj_digger.local_audio import LEASE_LOCK, LEASES
-    from dj_digger.media import MediaError
+def test_delete_rejects_changed_and_leased_files(tmp_path, library):
     path = tmp_path / 'protected.wav'
     path.write_bytes(b'fixture')
-    library = LocalLibrary(db)
     track = library.register(path)
     expected = signature(path)
     path.write_bytes(b'new content')
     with pytest.raises(MediaError, match='changed'):
-        library.delete(track.local_id, path, expected)
-    with LEASE_LOCK:
-        LEASES[path] = 1
-    try:
-        with pytest.raises(MediaError, match='Close the player'):
-            library.delete(track.local_id, path, signature(path))
-    finally:
-        with LEASE_LOCK:
-            LEASES.pop(path)
+        library.delete_many([(track.local_id, path, expected)])
+    with leased(path), pytest.raises(MediaError, match='Close the player'):
+        library.delete_many([(track.local_id, path, signature(path))])
     assert path.read_bytes() == b'new content'
 
 
@@ -184,13 +192,10 @@ def test_a_folder_counts_as_music_only_for_audio_never_video(tmp_path):
     assert has_audio(str(tmp_path / 'set' / 'cd1'), stop) == OWN
 
 
-def test_a_rename_keeps_identity_and_values_and_never_replaces_a_file(tmp_path, db):
-    from dj_digger.local_audio import LEASE_LOCK, LEASES
-    from dj_digger.media import MediaError
+def test_a_rename_keeps_identity_and_values_and_never_replaces_a_file(tmp_path, db, library):
     path = tmp_path / 'Song - Artist.wav'
     path.write_bytes(b'fixture')
     (tmp_path / 'Taken.wav').write_bytes(b'other')
-    library = LocalLibrary(db)
     track = library.register(path)
     db.set_media_manual(track.local_id, {'bpm': 128})
     db.save_analysis(track.local_id, signature(path), 'test', {'key': 'Am'})
@@ -200,14 +205,8 @@ def test_a_rename_keeps_identity_and_values_and_never_replaces_a_file(tmp_path, 
         with pytest.raises(MediaError):
             library.rename(track, name)
     assert path.read_bytes() == b'fixture' and (tmp_path / 'Taken.wav').read_bytes() == b'other'
-    with LEASE_LOCK:
-        LEASES[path] = 1
-    try:
-        with pytest.raises(MediaError, match='Stop playback'):
-            library.rename(track, 'Artist - Song')
-    finally:
-        with LEASE_LOCK:
-            LEASES.pop(path)
+    with leased(path), pytest.raises(MediaError, match='Stop playback'):
+        library.rename(track, 'Artist - Song')
     renamed = library.rename(track, ' Artist - Song ')
     assert renamed == (tmp_path / 'Artist - Song.wav').resolve() and not path.exists()
     assert renamed.read_bytes() == b'fixture'
@@ -228,8 +227,7 @@ def test_a_link_beside_its_file_is_one_row(tmp_path, db):
     assert [Path(t.local_path).name for t in tracks] == ['b.wav']
 
 
-def test_reopening_a_folder_loads_cached_values_and_rechecks_changed_files(tmp_path, db, monkeypatch):
-    library = LocalLibrary(db)
+def test_reopening_a_folder_loads_cached_values_and_rechecks_changed_files(tmp_path, db, library, monkeypatch):
     stable, changed = tmp_path / 'a.wav', tmp_path / 'b.wav'
     stable.touch()
     changed.touch()
@@ -251,22 +249,18 @@ def test_reopening_a_folder_loads_cached_values_and_rechecks_changed_files(tmp_p
     assert refreshed.local_id == second.local_id and refreshed.bpm is None
 
 
-def test_a_selected_link_is_refused_before_anything_is_deleted(tmp_path, db):
-    from dj_digger.media import MediaError
+def test_a_selected_link_is_refused_before_anything_is_deleted(tmp_path, library):
     folder = tmp_path / 'links'
     folder.mkdir()
     target = tmp_path / 'target.wav'
     target.write_bytes(b'fixture')
-    library = LocalLibrary(db)
     link = library.register(make_symlink(folder / 'link.wav', target))
     with pytest.raises(MediaError, match='symbolic link'):
         library.delete_targets([link])
     assert target.exists()
 
 
-def test_delete_many_deletes_nothing_unless_every_file_is_safe(tmp_path, db):
-    from dj_digger.media import MediaError
-    library = LocalLibrary(db)
+def test_delete_many_deletes_nothing_unless_every_file_is_safe(tmp_path, library):
     paths = [tmp_path / name for name in ('one.wav', 'two.wav')]
     for path in paths:
         path.write_bytes(b'fixture')
@@ -362,9 +356,8 @@ def test_unavailable_folder_retains_records(tmp_path, db):
     assert db.media(track.local_id)['available'] == 1
 
 
-def test_same_file_rename_preserves_uuid_and_manual_values(tmp_path, db):
+def test_same_file_rename_preserves_uuid_and_manual_values(tmp_path, db, library):
     path = audio(tmp_path)
-    library = LocalLibrary(db)
     first = library.register(path)
     db.set_media_manual(first.local_id, {'bpm': 125})
     renamed = tmp_path / 'renamed.wav'
@@ -381,10 +374,11 @@ def test_copy_resume_verifies_finished_files(tmp_path, db):
     plan = plan_export([first, second], tmp_path / 'out')
     stopped = Event()
     counts = []
-    def progress(done, total):
-        counts.append((done, total))
-        stopped.set()
-    report = execute(plan, db, cancel=stopped, progress=progress)
+    def progress(stage, done, total, unit):
+        if done:
+            counts.append((done, total))
+            stopped.set()
+    report = execute(plan, db, cancel=stopped, report_progress=progress)
     assert counts == [(1, 2)]
     assert report['status'] == 'cancelled'
     assert len(report['missing']) == 1
@@ -404,6 +398,17 @@ def test_exclusive_install_never_overwrites_foreign_file(tmp_path):
         install_new(source, target)
     assert target.read_bytes() == b'owned by someone else'
     assert source.read_bytes() == b'new'
+
+
+def test_a_file_the_player_holds_is_never_replaced(tmp_path, db):
+    path = audio(tmp_path)
+    item = plan_export([path], tmp_path, mode='replace').items[0]
+    output = tmp_path / 'verified.wav'
+    prepare(item, Profile(), output)
+    record, before = db.register_media(str(path), signature(path)), path.read_bytes()
+    with leased(path), pytest.raises(MediaError, match='Stop playback'):
+        replace_one(db, record['id'], item, output)
+    assert path.read_bytes() == before and output.exists() and not db.media_operations(unfinished=True)
 
 
 def test_missing_media_identity_preserves_recovery_original(tmp_path, db):
@@ -450,9 +455,8 @@ def test_analysis_abstention_keeps_tag_fallback(tmp_path, db):
     assert (loaded.bpm, loaded.key_signature) == (130, 'C')
 
 
-def test_rename_does_not_reuse_identity_from_changed_mount(tmp_path, db):
+def test_rename_does_not_reuse_identity_from_changed_mount(tmp_path, db, library):
     path = audio(tmp_path)
-    library = LocalLibrary(db)
     before = library.register(path)
     root_stat = tmp_path.stat()
     db.observe_root(str(tmp_path), root_stat.st_dev, root_stat.st_ino + 1)
@@ -483,7 +487,6 @@ def test_analysis_sources_are_per_field_and_do_not_extend_track_serialization(tm
 
 def test_the_chosen_decks_pick_the_format(tmp_path):
     from dj_digger.decks import best_profile
-    from dj_digger.export import resume_plan
 
     assert best_profile(['CDJ-3000', 'CDJ-2000NXS2']) == Profile('flac', 24, 96000)
     assert best_profile(['CDJ-3000', 'CDJ-350']) == Profile('wav', 24, 48000)
@@ -505,9 +508,10 @@ def test_the_chosen_decks_pick_the_format(tmp_path):
 
 def test_the_review_warns_about_a_drive_the_decks_cannot_read(tmp_path, monkeypatch):
     from dj_digger import export
-    from dj_digger.export import mount_type
+    from dj_digger.volumes import linux_mounts
 
-    assert mount_type('/dev/sdb1 /run/media/me/MY\\040USB vfat rw 0 0\n', Path('/run/media/me/MY USB')) == 'vfat'
+    mount, = linux_mounts('36 1 8:17 / /run/media/me/MY\\040USB rw - vfat /dev/sdb1 rw\n', lambda *_: ('', ''), ('/home/me',))
+    assert (mount.path, mount.kind) == ('/run/media/me/MY USB', 'vfat')
     source = audio(tmp_path, 'deep.wav', 'pcm_s16le', 48000)
     nested = tmp_path.joinpath(*'abcdefghij')
     nested.mkdir(parents=True)
@@ -648,8 +652,6 @@ def test_the_label_is_the_picture_cut_to_a_circle_with_its_colours_untouched():
 def test_explicit_format_keeps_playable_lossy_and_converts_lossless(tmp_path, db, fmt, codec):
     from dataclasses import asdict
 
-    from dj_digger.export import resume_plan
-
     source = audio(tmp_path, 'source.aiff', 'pcm_s16be', 44100)
     mp3 = audio(tmp_path, 'original.mp3', 'libmp3lame', 44100)
     aac = audio(tmp_path, 'original.m4a', 'aac', 44100)
@@ -673,12 +675,10 @@ def test_explicit_format_keeps_playable_lossy_and_converts_lossless(tmp_path, db
 def test_resuming_old_copy_journal_survives_repeat_cancellation(tmp_path, db):
     from threading import Event
 
-    from dj_digger.export import resume_plan
-
     paths = [audio(tmp_path, name, 'pcm_s16le', 44100) for name in ('one.wav', 'two.wav')]
     plan = plan_export(paths, tmp_path)
     cancel = Event()
-    execute(plan, db, cancel=cancel, progress=lambda done, total: cancel.set())
+    execute(plan, db, cancel=cancel, report_progress=lambda stage, done, *_: done and cancel.set())
     record = db.media_operations()[plan.id]
     del record['plan']['requested_format']
     for item in record['plan']['items']:
@@ -708,11 +708,30 @@ def test_incompatible_mpeg2_copy_keeps_sample_count_after_upsampling(tmp_path, d
     assert source.read_bytes() == original
 
 
+def test_pcm_summary_measures_every_block_and_refuses_bad_samples(monkeypatch):
+    import hashlib
+    from array import array
+
+    from dj_digger import export
+
+    def summary(*blocks):
+        data = [array('d', block).tobytes() for block in blocks]
+        monkeypatch.setattr(export, 'pcm_blocks', lambda *args, **kwargs: iter(data))
+        return export.pcm_summary('x'), hashlib.sha256(b''.join(data)).hexdigest()
+
+    for blocks, samples, peak in [(([.25, -.5, .1], [.3]), 4, .5), (([-1.25], [1.5, 0]), 3, 1.5), (([0, 0],), 2, 0.0)]:
+        result, digest = summary(*blocks)
+        assert result == (digest, samples, peak) and type(result[2]) is float  # it is stored as JSON
+    for bad, message in [(([0, float('nan')],), 'Non-finite'), (([.1], [float('-inf')]), 'Non-finite'), ((), 'Empty')]:
+        with pytest.raises(MediaError, match=message):
+            summary(*bad)
+
+
 def test_cancelled_resume_keeps_the_exported_file(tmp_path, db):
     from threading import Event
     plan = plan_export([audio(tmp_path, name) for name in ('a.wav', 'b.wav')], tmp_path)
     stop = Event()
-    execute(plan, db, cancel=stop, progress=lambda done, total: stop.set())
+    execute(plan, db, cancel=stop, report_progress=lambda stage, done, *_: done and stop.set())
     assert execute(plan, db, resume=True, cancel=stop)['status'] == 'cancelled'
     assert execute(plan, db, resume=True)['status'] == 'complete'
 
@@ -727,7 +746,7 @@ def test_copy_resumes_across_publication_boundaries(tmp_path, db, monkeypatch, f
         raise OSError('interrupted')
     with monkeypatch.context() as patch:
         if failure == 'report':
-            patch.setattr(export, '_save_report', fail)
+            patch.setattr(export, 'write_json_atomic', fail)
             with pytest.raises(OSError, match='interrupted'):
                 execute(plan, db)
         else:
@@ -756,7 +775,7 @@ def test_v4_journal_survives_backup_disconnect_and_repeated_resume(tmp_path):
     from dataclasses import asdict
 
     from dj_digger import schema
-    from dj_digger.media import MediaError, digest
+    from dj_digger.media import digest
 
     source = audio(tmp_path)
     plan = plan_export([source], tmp_path / 'drive')
@@ -964,8 +983,6 @@ def test_export_portable_folder_names(tmp_path, name):
 
 
 def test_export_never_follows_ancestor_or_occupied_destination(tmp_path, db):
-    from dj_digger.media import MediaError
-
     source = audio(tmp_path)
     outside = tmp_path / 'outside'
     outside.mkdir()
@@ -983,9 +1000,6 @@ def test_export_never_follows_ancestor_or_occupied_destination(tmp_path, db):
 
 def test_export_resume_requires_original_folder_even_when_empty(tmp_path, db):
     from threading import Event
-
-    from dj_digger.export import resume_plan
-    from dj_digger.media import MediaError
 
     source = audio(tmp_path)
     base = tmp_path / 'converted'
@@ -1013,8 +1027,6 @@ def test_export_resume_requires_original_folder_even_when_empty(tmp_path, db):
 
 
 def test_export_detects_destination_detached_after_review(tmp_path, db):
-    from dj_digger.media import MediaError
-
     mount = tmp_path / 'usb'
     mount.mkdir()
     plan = plan_export([audio(tmp_path)], mount / 'converted')
@@ -1026,8 +1038,6 @@ def test_export_detects_destination_detached_after_review(tmp_path, db):
 
 def test_export_legacy_uuid_folder_resumes_without_new_name_or_identity(tmp_path, db):
     from dataclasses import asdict, replace
-
-    from dj_digger.export import resume_plan
 
     source = audio(tmp_path)
     folder = tmp_path / 'dj-digger-abcd1234abcd'
@@ -1044,8 +1054,6 @@ def test_export_legacy_uuid_folder_resumes_without_new_name_or_identity(tmp_path
 
 def test_export_resume_refuses_nested_link_and_report_link(tmp_path, db):
     from threading import Event
-
-    from dj_digger.media import MediaError
 
     nested = tmp_path / 'nested'
     nested.mkdir()
@@ -1096,8 +1104,6 @@ def test_export_reserves_portable_names(tmp_path, db, kind):
 @pytest.mark.parametrize('mutation', ['target-link', 'original-link', 'hard-link', 'directory', 'third-file', 'content'])
 @pytest.mark.parametrize('when', ['commit', 'recovery'])
 def test_replacement_preserves_ambiguous_files(tmp_path, db, mutation, when):
-    from dj_digger.media import MediaError
-
     folder = tmp_path / 'album'
     folder.mkdir()
     source = audio(folder, 'source.flac', 'flac')
@@ -1174,8 +1180,6 @@ def test_replacement_restart_after_sqlite_commit(tmp_path, db, monkeypatch, lega
 
 
 def test_replacement_refuses_linked_parent_and_swapped_review_folder(tmp_path, db):
-    from dj_digger.media import MediaError
-
     folder = tmp_path / 'album'
     folder.mkdir()
     source = audio(folder)
@@ -1491,18 +1495,15 @@ def test_rename_keeps_live_file_decisions_and_rejects_stale_matches(tmp_path, ex
 
 
 @pytest.mark.parametrize('conflict', ['missing-indexed', 'hardlink', 'symlink'])
-def test_rename_refuses_another_identity_or_directory_entry(tmp_path, db, conflict):
-    from dj_digger.media import MediaError
-
+def test_rename_refuses_another_identity_or_directory_entry(tmp_path, db, library, conflict):
     old, new = tmp_path / 'old.wav', tmp_path / 'new.wav'
     old.write_bytes(b'old')
-    library = LocalLibrary(db)
     track = library.register(old)
     if conflict == 'missing-indexed':
         new.write_bytes(b'other')
         other = library.register(new)
         db.set_media_manual(other.local_id, {'bpm': 128})
-        library.delete(other.local_id, new, signature(new))
+        library.delete_many([(other.local_id, new, signature(new))])
     elif conflict == 'symlink':
         make_symlink(new, old)
     else:
@@ -1518,14 +1519,11 @@ def test_rename_refuses_another_identity_or_directory_entry(tmp_path, db, confli
         assert new.samefile(old) and new.is_symlink() == (conflict == 'symlink')
 
 
-def test_rename_never_overwrites_a_concurrent_destination(tmp_path, db, monkeypatch):
+def test_rename_never_overwrites_a_concurrent_destination(tmp_path, db, library, monkeypatch):
     import os
-
-    from dj_digger.media import MediaError
 
     old, new = tmp_path / 'old.wav', tmp_path / 'new.wav'
     old.write_bytes(b'old')
-    library = LocalLibrary(db)
     track = library.register(old)
 
     def unsupported(*args):
@@ -1539,10 +1537,9 @@ def test_rename_never_overwrites_a_concurrent_destination(tmp_path, db, monkeypa
     assert db.media(track.local_id)['path'] == str(old)
 
 
-def test_rename_can_change_only_letter_case(tmp_path, db):
+def test_rename_can_change_only_letter_case(tmp_path, db, library):
     old = tmp_path / 'song.wav'
     old.write_bytes(b'old')
-    library = LocalLibrary(db)
     track = library.register(old)
     new = library.rename(track, 'Song')
     assert new.name == 'Song.wav' and new.read_bytes() == b'old'
@@ -1698,7 +1695,6 @@ def test_rename_database_failure_preserves_the_file_and_manual_assignment(tmp_pa
             assert state.local_file('42') == str(new)
             assert state.observe_file('42').revision > before.revision
         elif fault == 'links':
-            from dj_digger.media import MediaError
             alias = tmp_path / 'alias.wav'
             alias.hardlink_to(new)
             for path in (new, alias):
@@ -1750,14 +1746,11 @@ def test_rename_database_failure_preserves_the_file_and_manual_assignment(tmp_pa
         assert library.rename(track, 'retry').read_bytes() == b'original'
 
 
-def test_rename_does_not_unlink_a_substitute_after_link_creation(tmp_path, db, monkeypatch):
+def test_rename_does_not_unlink_a_substitute_after_link_creation(tmp_path, db, library, monkeypatch):
     import os
-
-    from dj_digger.media import MediaError
 
     old, new = tmp_path / 'old.wav', tmp_path / 'new.wav'
     old.write_bytes(b'original')
-    library = LocalLibrary(db)
     track = library.register(old)
     db.set_track_local_file('42', str(old))
     link = os.link
@@ -1777,12 +1770,9 @@ def test_rename_does_not_unlink_a_substitute_after_link_creation(tmp_path, db, m
     assert db.all_track_local_files(include_pending=True) == {'42': str(old)}
 
 
-def test_rename_rechecks_its_journal_after_another_database_opens(tmp_path, db, monkeypatch):
-    from dj_digger.media import MediaError
-
+def test_rename_rechecks_its_journal_after_another_database_opens(tmp_path, db, library, monkeypatch):
     old = tmp_path / 'old.wav'
     old.write_bytes(b'original')
-    library = LocalLibrary(db)
     track = library.register(old)
     finish = db._finish_rename
 
@@ -1799,8 +1789,6 @@ def test_rename_rechecks_its_journal_after_another_database_opens(tmp_path, db, 
 
 @pytest.mark.parametrize('bad', [{'target': None}, {'target': 'old', 'source': 'stale'}])
 def test_broken_rename_journal_fails_closed_for_that_file_only(tmp_path, db, bad):
-    from dj_digger.media import MediaError
-
     old = tmp_path / 'old.wav'
     old.write_bytes(b'original')
     track = LocalLibrary(db).register(old)

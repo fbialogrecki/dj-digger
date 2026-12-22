@@ -3,7 +3,8 @@
 import json
 
 import pytest
-from test_bandcamp_chromium import EXTENSION, ChromiumPage
+from cdp import EXTENSION
+from test_bandcamp_chromium import ChromiumPage
 from test_bandcamp_chromium import chromium as chromium
 from test_webext_soundcloud_chromium import load_fixture
 

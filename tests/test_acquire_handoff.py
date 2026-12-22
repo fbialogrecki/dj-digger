@@ -157,7 +157,7 @@ def test_sealed_gate_preserves_uncertainty_after_binding_or_failed_release(tmp_p
         monkeypatch.setattr(run.ledger.holds, "release", lambda _: False)
     run.seal_gates()
     assert run.dispositions["1"].kind == "gate_report" and run.dispositions["1"].unproven
-    assert run.ledger.holds.tracks() and run.handoff_urls() == ((), 0)
+    assert run.ledger.holds.snapshot()[0] and run.handoff_urls() == ((), 0)
     assert not run.download_items(resume=True)
 
 
@@ -243,4 +243,4 @@ def test_cart_release_must_be_confirmed_even_after_a_pre_add_failure(tmp_path, m
     monkeypatch.setattr(run.ledger.holds, "release", lambda *_: False)
     run_cart(run, SettledCart({"1": ("beatport", url, url, "1")}, {"1": FAILED}), rows)
     assert run.handoff_urls() == ((), 0)
-    assert run.ledger.holds.tracks()
+    assert run.ledger.holds.snapshot()[0]

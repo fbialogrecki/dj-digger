@@ -9,7 +9,7 @@ from decimal import Decimal
 from typing import get_args
 
 import pytest
-from test_webext_page import HOLD, address, private_home  # noqa: F401
+from test_webext_page import HOLD, private_home  # noqa: F401
 from test_webext_page import world as webext_world  # noqa: F401  (fixture, requested by name)
 
 from dj_digger import automation_errors, cart_models, store_match, store_parse, store_urls
@@ -278,6 +278,10 @@ def test_bandcamp_conflicting_visible_and_structured_prices_are_refused():
         )
 
 
+def beatport_products(page):
+    return store_parse.products_from_html(page, "https://www.beatport.com/release/release/123", "beatport")
+
+
 def test_beatport_json_ld_keeps_the_numeric_track_id_and_decimal_price():
     structured = {
         "@type": "MusicRecording",
@@ -287,11 +291,7 @@ def test_beatport_json_ld_keeps_the_numeric_track_id_and_decimal_price():
         "offers": {"price": "2.49", "priceCurrency": "EUR"},
     }
 
-    products = store_parse.products_from_html(
-        f'<script type="application/ld+json">{json.dumps(structured)}</script>',
-        "https://www.beatport.com/release/release/123",
-        "beatport",
-    )
+    products = beatport_products(f'<script type="application/ld+json">{json.dumps(structured)}</script>')
 
     assert products == [
         cart_models.StoreProduct(
@@ -317,22 +317,14 @@ def test_conflicting_structured_offers_are_not_reduced_to_the_first_price():
         ],
     }
 
-    products = store_parse.products_from_html(
-        f'<script type="application/ld+json">{json.dumps(structured)}</script>',
-        "https://www.beatport.com/release/release/123",
-        "beatport",
-    )
+    products = beatport_products(f'<script type="application/ld+json">{json.dumps(structured)}</script>')
 
     assert products[0].price is None
     assert products[0].currency == ""
 
 
 def test_beatport_release_can_resolve_semantic_track_links_before_visiting_the_track():
-    products = store_parse.products_from_html(
-        '<a href="/track/signal/987" aria-label="Signal">Signal</a>',
-        "https://www.beatport.com/release/release/123",
-        "beatport",
-    )
+    products = beatport_products('<a href="/track/signal/987" aria-label="Signal">Signal</a>')
 
     assert products == [
         cart_models.StoreProduct(
@@ -345,14 +337,10 @@ def test_beatport_release_can_resolve_semantic_track_links_before_visiting_the_t
 
 
 def test_beatport_release_slug_does_not_identify_an_exact_remix():
-    products = store_parse.products_from_html(
-        """
+    products = beatport_products("""
         <a href="/track/signal-original-mix/986" aria-label="Signal">Signal</a>
         <a href="/track/signal-rido-remix/987" aria-label="Signal">Signal</a>
-        """,
-        "https://www.beatport.com/release/release/123",
-        "beatport",
-    )
+        """)
 
     with pytest.raises(cart_models.UnsafeMatch, match="version"):
         store_match.match_release_product(track("Signal (Rido Remix)"), products)
@@ -365,11 +353,7 @@ def test_store_security_challenge_is_a_technical_failure_not_missing_product():
     """
 
     with pytest.raises(cart_models.SecurityChallengeBlocked, match="did not clear on its own"):
-        store_parse.products_from_html(
-            html,
-            "https://www.beatport.com/release/release/123",
-            "beatport",
-        )
+        beatport_products(html)
 
 
 def test_name_your_price_uses_a_positive_default_then_an_explicit_step():
@@ -456,47 +440,6 @@ def test_redacted_urls_drop_credentials_queries_and_fragments():
     )
 
 
-class RedirectPage:
-    def __init__(self, target):
-        self.url = "about:blank"
-        self.target = target
-        self.calls = []
-
-    def goto(self, url, **_kwargs):
-        self.calls.append(url)
-        self.url = self.target
-
-
-class EmptyLocator:
-    def count(self):
-        return 0
-
-
-class NoControlsPage:
-    def get_by_role(self, *_args, **_kwargs):
-        return EmptyLocator()
-
-    def get_by_text(self, *_args, **_kwargs):
-        return EmptyLocator()
-
-
-class BodyTextLocator:
-    def __init__(self, text):
-        self.text = text
-
-    def inner_text(self, **_kwargs):
-        return self.text
-
-
-class BodyTextPage:
-    def __init__(self, text):
-        self.text = text
-
-    def locator(self, selector):
-        assert selector == "body"
-        return BodyTextLocator(self.text)
-
-
 class VisibilityNode:
     def __init__(self, index, visible):
         self.index = index
@@ -517,178 +460,10 @@ class MultiLocator:
         return VisibilityNode(index, self.visibility[index])
 
 
-class RolePage:
-    def __init__(self, url, visible_names):
-        self.url = url
-        self.visible_names = visible_names
-
-    def get_by_role(self, _role, *, name):
-        matches = [label for label in self.visible_names if name.fullmatch(label)]
-        return MultiLocator([True] * len(matches))
-
-
-class PriceButtonsPage(RolePage):
-    def get_by_text(self, *_args, **_kwargs):
-        return EmptyLocator()
-
-
-class ProductRegion:
-    def get_by_role(self, _role, *, name):
-        assert name.fullmatch("$1.69")
-        return MultiLocator([True])
-
-
-class ProductHeading(VisibilityNode):
-    def locator(self, selector):
-        assert selector == "xpath=ancestor::*[.//button][1]"
-        return ProductRegion()
-
-
-class HeadingLocator:
-    def count(self):
-        return 1
-
-    def nth(self, index):
-        assert index == 0
-        return ProductHeading(index, True)
-
-
-class ScopedPriceButtonsPage:
-    def get_by_role(self, role, **_kwargs):
-        return HeadingLocator() if role == "heading" else MultiLocator([True, True])
-
-    def get_by_text(self, *_args, **_kwargs):
-        return EmptyLocator()
-
-
-class RemoveRegion:
-    def __init__(self, has_remove):
-        self.has_remove = has_remove
-
-    def get_by_role(self, _role, *, name):
-        assert name.search("Remove")
-        return MultiLocator([self.has_remove])
-
-
-class CartAnchor(VisibilityNode):
-    def __init__(self, index, has_remove):
-        super().__init__(index, True)
-        self.has_remove = has_remove
-
-    def locator(self, selector):
-        assert selector == "xpath=ancestor::*[.//button][1]"
-        return RemoveRegion(self.has_remove)
-
-
-class CartAnchors:
-    def count(self):
-        return 2
-
-    def nth(self, index):
-        return CartAnchor(index, has_remove=index == 1)
-
-
-class BeatportCartPage:
-    def locator(self, selector):
-        assert '/1"' in selector
-        return CartAnchors()
-
-
-class BandcampLoginRedirectPage(RolePage):
-    def __init__(self):
-        super().__init__("about:blank", set())
-        self.calls = []
-
-    def goto(self, url, **_kwargs):
-        self.calls.append(url)
-        self.url = "https://bandcamp.com/" if url.endswith("/login") else url
-
-
-class DuplicateLoginPage(RolePage):
-    def __init__(self):
-        super().__init__("https://bandcamp.com/", set())
-
-    def get_by_role(self, role, *, name):
-        if role == "link" and name.fullmatch("Log in"):
-            return MultiLocator([True, True])
-        return EmptyLocator()
-
-
 def test_locator_accepts_one_visible_control_among_responsive_duplicates():
     chosen = asyncio.run(bandcamp_adapter._first_visible_async(MultiLocator([False, True])))
 
     assert chosen.index == 1
-
-
-class CartPage(RedirectPage):
-    def __init__(self):
-        super().__init__("")
-        self.selectors = []
-
-    def goto(self, url, **_kwargs):
-        self.calls.append(url)
-        self.url = url
-
-    def locator(self, selector):
-        self.selectors.append(selector)
-        return EmptyLocator()
-
-
-class BandcampCartAnchor(CartAnchor):
-    def get_attribute(self, name):
-        assert name == "href"
-        return "/track/signal/1"
-
-    def locator(self, selector):
-        assert selector == "xpath=ancestor::*[.//a][1]"
-        return RemoveRegion(self.has_remove)
-
-
-class BandcampCartAnchors:
-    def count(self):
-        return 1
-
-    def nth(self, index):
-        assert index == 0
-        return BandcampCartAnchor(index, has_remove=True)
-
-
-class BandcampCartPage:
-    def locator(self, selector):
-        if selector.endswith("a[href]"):
-            return BandcampCartAnchors()
-        return EmptyLocator()
-
-
-class BatchTab:
-    def __init__(self, name):
-        self.name = name
-        self.url = "about:blank"
-
-
-class BatchContext:
-    def __init__(self):
-        self.pages = [BatchTab("first")]
-        self.closed = False
-
-    def new_page(self):
-        page = BatchTab(f"tab-{len(self.pages) + 1}")
-        self.pages.append(page)
-        return page
-
-
-def two_store_plan():
-    first = resolved_item("bandcamp")
-    second = replace(
-        resolved_item("beatport", price="2.49", currency="EUR"),
-        track_key="20",
-        track_label="Artist - Second",
-        product_id="2",
-        source_url="https://www.beatport.com/track/second/2",
-        product_url="https://www.beatport.com/track/second/2",
-        product_title="Second",
-    )
-    return cart_models.CartPlan(items=(first, second))
 
 
 def async_requests(count=6):
@@ -699,6 +474,40 @@ def async_requests(count=6):
         )
         for index in range(1, count + 1)
     )
+
+
+def preflight(session, requests):
+    return asyncio.run(session._preflight(requests, [object(), object()], asyncio.Event(), None))
+
+
+def resolved_for(candidate, store, url, **kwargs):
+    return replace(resolved_item(store, **kwargs), track_key=candidate.key, track_label=candidate.label,
+                   source_url=url, product_url=url)
+
+
+async def two_pages(_count=2):
+    return [object(), object()]
+
+
+async def approve_plan(plan):
+    return plan
+
+
+async def navigate(page, url, _store):
+    page.url = url
+    return 200
+
+
+def run_planned(monkeypatch, session, plan, execute, *stores):
+    """Run a batch whose preflight already produced ``plan``, approved unchanged."""
+
+    async def planned(_requests, _pages, _cancel, _progress):
+        return plan
+
+    monkeypatch.setattr(session, "_work_pages", two_pages)
+    monkeypatch.setattr(session, "_preflight", planned)
+    monkeypatch.setattr(session, "_execute_store", execute)
+    return asyncio.run(session.run_batch((request(*stores),), asyncio.Event(), approve=approve_plan))
 
 
 def test_async_preflight_has_two_real_workers_not_one_task_per_track(monkeypatch):
@@ -718,20 +527,12 @@ def test_async_preflight_has_two_real_workers_not_one_task_per_track(monkeypatch
         await asyncio.sleep(0)
         finished.append(candidate.id)
         active -= 1
-        return replace(
-            resolved_item(store),
-            track_key=candidate.key,
-            track_label=candidate.label,
-            source_url=url,
-            product_url=url,
-        )
+        return resolved_for(candidate, store, url)
 
     monkeypatch.setattr(bandcamp_adapter, "_resolve_cart_item_async", resolve)
     session = cart.CartBrowserSession()
 
-    plan = asyncio.run(
-        session._preflight(async_requests(8), [object(), object()], asyncio.Event(), None)
-    )
+    plan = preflight(session, async_requests(8))
 
     assert finished[0] == 2
     assert [item.track_key for item in plan.items] == [str(i) for i in range(1, 9)]
@@ -762,9 +563,7 @@ def test_two_distinct_structural_failures_stop_pending_navigation(monkeypatch):
     session = cart.CartBrowserSession()
     monkeypatch.setattr(session, "_replace_page", replace_page)
 
-    plan = asyncio.run(
-        session._preflight(async_requests(10), [object(), object()], asyncio.Event(), None)
-    )
+    plan = preflight(session, async_requests(10))
 
     assert not plan.items
     assert len(plan.results) == 10
@@ -786,9 +585,7 @@ def test_preflight_failure_is_logged_without_url_query_credentials(monkeypatch, 
     session = cart.CartBrowserSession()
 
     with caplog.at_level(logging.INFO, logger="dj_digger"):
-        plan = asyncio.run(
-            session._preflight((candidate,), [object(), object()], asyncio.Event(), None)
-        )
+        plan = preflight(session, (candidate,))
 
     assert plan.results[0].code == "playlist_ready"
     assert plan.results[0].status == "playlist_ready"
@@ -799,20 +596,12 @@ def test_preflight_failure_is_logged_without_url_query_credentials(monkeypatch, 
 
 def test_bandcamp_preflight_does_not_require_an_account_login(monkeypatch):
     async def resolve(_page, candidate, store, url, _cancel):
-        return replace(
-            resolved_item(store),
-            track_key=candidate.key,
-            track_label=candidate.label,
-            source_url=url,
-            product_url=url,
-        )
+        return resolved_for(candidate, store, url)
 
     monkeypatch.setattr(bandcamp_adapter, "_resolve_cart_item_async", resolve)
     session = cart.CartBrowserSession()
 
-    plan = asyncio.run(
-        session._preflight(async_requests(1), [object(), object()], asyncio.Event(), None)
-    )
+    plan = preflight(session, async_requests(1))
 
     assert len(plan.items) == 1
 
@@ -928,7 +717,7 @@ def test_every_batch_closes_its_work_tabs_however_it_ends(opened_contexts, monke
         monkeypatch.setattr(session, "_preflight", broken)
         with pytest.raises(RuntimeError):
             await session.run_batch(async_requests(1), asyncio.Event(), approve=None)
-        async def view_fails(_store, _items, _verified):
+        async def view_fails(_store, _verified):
             await (await session._shown_context()).new_page()  # the cart tab, never handed over
             raise RuntimeError("the cart did not load")
 
@@ -960,13 +749,7 @@ def test_a_lost_window_is_replaced_and_its_pages_forgotten(opened_contexts):
 
 def test_beatport_preflight_reads_public_metadata_before_requesting_login(monkeypatch):
     async def resolve(_page, candidate, store, url, _cancel):
-        return replace(
-            resolved_item(store, price="2.49", currency="EUR"),
-            track_key=candidate.key,
-            track_label=candidate.label,
-            source_url=url,
-            product_url=url,
-        )
+        return resolved_for(candidate, store, url, price="2.49", currency="EUR")
 
     candidate = cart_models.CartRequest(
         track("Signal"),
@@ -975,9 +758,7 @@ def test_beatport_preflight_reads_public_metadata_before_requesting_login(monkey
     monkeypatch.setattr(bandcamp_adapter, "_resolve_cart_item_async", resolve)
     session = cart.CartBrowserSession()
 
-    plan = asyncio.run(
-        session._preflight((candidate,), [object(), object()], asyncio.Event(), None)
-    )
+    plan = preflight(session, (candidate,))
 
     assert plan.items[0].store == "beatport"
 
@@ -993,9 +774,7 @@ def test_beatport_lookup_failure_still_prepares_a_metadata_playlist(monkeypatch)
     monkeypatch.setattr(bandcamp_adapter, "_resolve_cart_item_async", unavailable)
     session = cart.CartBrowserSession()
 
-    plan = asyncio.run(
-        session._preflight((candidate,), [object(), object()], asyncio.Event(), None)
-    )
+    plan = preflight(session, (candidate,))
 
     assert not plan.items
     assert plan.results == (
@@ -1018,16 +797,13 @@ def test_direct_beatport_track_without_a_login_stays_an_exact_playlist_entry(mon
     )
     session = cart.CartBrowserSession()
 
-    async def pages(_count=2):
-        return [object(), object()]
-
     async def logged_out(*_args, **_kwargs):
         raise cart_models.NotLoggedIn("not logged in to Beatport")
 
     async def no_approval(_plan):
         pytest.fail("a playlist entry needs no cart approval")
 
-    monkeypatch.setattr(session, "_work_pages", pages)
+    monkeypatch.setattr(session, "_work_pages", two_pages)
     monkeypatch.setattr(bandcamp_adapter, "_resolve_cart_item_async", logged_out)
 
     outcome = asyncio.run(
@@ -1047,18 +823,19 @@ def test_direct_beatport_track_without_a_login_stays_an_exact_playlist_entry(mon
     )
 
 
+class ChallengePage:
+    url = "https://www.beatport.com/track/signal/1"
+    focused = False
+
+    async def content(self):
+        return "<title>Just a moment...</title>Performing security verification"
+
+    async def bring_to_front(self):
+        self.focused = True
+
+
 def test_a_known_security_challenge_stops_without_looping_or_structure_retry(monkeypatch):
     monkeypatch.setattr(bandcamp_adapter, "CHALLENGE_GRACE_SECONDS", 0)
-    class ChallengePage:
-        url = "https://www.beatport.com/track/signal/1"
-        focused = False
-
-        async def content(self):
-            return "<title>Just a moment...</title>Performing security verification"
-
-        async def bring_to_front(self):
-            self.focused = True
-
     page = ChallengePage()
     with pytest.raises(cart_models.SecurityChallengeBlocked, match="did not clear on its own"):
         asyncio.run(bandcamp_adapter._page_products_async(page, "beatport", asyncio.Event()))
@@ -1078,22 +855,12 @@ def test_a_security_check_that_clears_itself_is_waited_out(monkeypatch):
 
     monkeypatch.setattr(bandcamp_adapter, "products_from_html", products)
 
-    class ClearingPage:
-        url = "https://www.beatport.com/track/signal/1"
-        focused = False
-
-        async def content(self):
-            return "<title>Just a moment...</title>Performing security verification"
-
-        async def bring_to_front(self):
-            self.focused = True
-
     async def labels(page, found):
         return found
 
     from dj_digger.stores import beatport
     monkeypatch.setattr(beatport, "with_labels_async", labels)
-    page = ClearingPage()
+    page = ChallengePage()
     assert asyncio.run(bandcamp_adapter._page_products_async(page, "beatport", asyncio.Event())) == ["product"]
     assert len(calls) == 3 and not page.focused
 
@@ -1303,10 +1070,6 @@ def test_beatport_release_resolution_keeps_the_exact_track_and_checks_the_cart(
 
     page = Page()
 
-    async def navigate(_page, url, _store):
-        _page.url = url
-        return 200
-
     async def products(_page, *_args):
         return [replace(product, own_track=True)] if "/track/" in _page.url else [product]
 
@@ -1358,10 +1121,6 @@ def test_beatport_release_rejects_a_different_mix_on_the_target_page(monkeypatch
 
     page = Page()
     snapshots = iter(([release_product], [changed_product]))
-
-    async def navigate(_page, url, _store):
-        _page.url = url
-        return 200
 
     async def products(*_args):
         return next(snapshots)
@@ -1478,15 +1237,6 @@ def test_beatport_and_bandcamp_are_added_serially_per_store_without_a_playlist(m
     session = cart.CartBrowserSession()
     executed = []
 
-    async def pages(_count=2):
-        return [object(), object()]
-
-    async def preflight(_requests, _pages, _cancel, _progress):
-        return plan
-
-    async def approve(candidate):
-        return candidate
-
     async def execute(store, items, *_args, **_kwargs):
         executed.append((store, items))
         return [cart_models.CartResult("10", items[0].track_label, store, "added")]
@@ -1495,18 +1245,9 @@ def test_beatport_and_bandcamp_are_added_serially_per_store_without_a_playlist(m
         assert successful == {"bandcamp": [bandcamp], "beatport": [beatport]}
         return ("bandcamp", "beatport"), ()
 
-    monkeypatch.setattr(session, "_work_pages", pages)
-    monkeypatch.setattr(session, "_preflight", preflight)
-    monkeypatch.setattr(session, "_execute_store", execute)
     monkeypatch.setattr(session, "_open_final_carts", final)
 
-    outcome = asyncio.run(
-        session.run_batch(
-            (request("bandcamp", "beatport"),),
-            asyncio.Event(),
-            approve=approve,
-        )
-    )
+    outcome = run_planned(monkeypatch, session, plan, execute, "bandcamp", "beatport")
 
     assert executed == [("bandcamp", [bandcamp]), ("beatport", [beatport])]
     assert {result.store for result in outcome.results if result.status == "added"} == {
@@ -1514,6 +1255,28 @@ def test_beatport_and_bandcamp_are_added_serially_per_store_without_a_playlist(m
         "beatport",
     }
     assert not outcome.beatport_playlist_ready
+
+
+def test_merged_product_keeps_its_own_zero_price_and_either_flag():
+    ours = cart_models.StoreProduct("bandcamp", "", "1", "Signal", price=Decimal("0"))
+    earlier = cart_models.StoreProduct(
+        "bandcamp", "https://a.bandcamp.com/track/s", "1", "Old", "Artist", Decimal("2"), own_track=True
+    )
+    assert ours.merged_over(earlier) == cart_models.StoreProduct(
+        "bandcamp", earlier.url, "1", "Signal", "Artist", Decimal("0"), own_track=True
+    )
+
+
+def test_a_cart_that_shows_nothing_and_then_fails_is_warned_about_twice(monkeypatch):
+    session = cart.CartBrowserSession()
+
+    async def show(_store, verified):
+        return object(), verified  # nothing shown, and no tab to bring forward
+
+    monkeypatch.setattr(session, "_show_store_cart", show)
+    opened, warnings = asyncio.run(session._open_final_carts({"bandcamp": [resolved_item("bandcamp")]}))
+    assert opened == ()
+    assert [w.code for w in warnings] == ["cart_view_incomplete", "cart_view_failed"]
 
 
 def test_retry_targets_do_not_repeat_a_successful_store_for_the_same_track():
@@ -1540,15 +1303,6 @@ def test_unverified_bandcamp_click_is_kept_open_for_manual_inspection(monkeypatc
     session = cart.CartBrowserSession()
     kept = []
 
-    async def pages(_count=2):
-        return [object(), object()]
-
-    async def preflight(_requests, _pages, _cancel, _progress):
-        return plan
-
-    async def approve(candidate):
-        return candidate
-
     async def execute(*_args, **_kwargs):
         return [
             cart_models.CartResult(
@@ -1565,16 +1319,9 @@ def test_unverified_bandcamp_click_is_kept_open_for_manual_inspection(monkeypatc
         kept.append((successful, uncertain))
         return ("bandcamp",), ()
 
-    monkeypatch.setattr(session, "_work_pages", pages)
-    monkeypatch.setattr(session, "_preflight", preflight)
-    monkeypatch.setattr(session, "_execute_store", execute)
     monkeypatch.setattr(session, "_open_final_carts", final)
 
-    outcome = asyncio.run(
-        session.run_batch(
-            (request("bandcamp"),), asyncio.Event(), approve=approve
-        )
-    )
+    outcome = run_planned(monkeypatch, session, plan, execute, "bandcamp")
 
     assert kept == [({}, {"bandcamp": [item]})]
     assert outcome.cart_stores == ("bandcamp",)
@@ -1583,10 +1330,6 @@ def test_unverified_bandcamp_click_is_kept_open_for_manual_inspection(monkeypatc
 def test_final_bandcamp_cart_is_one_tab_handed_over_to_the_person(monkeypatch, opened_contexts):
     item = resolved_item("bandcamp")
     session = cart.CartBrowserSession()
-
-    async def navigate(_page, url, _store):
-        _page.url = url
-        return 200
 
     async def opened(_page):
         return True
@@ -1622,9 +1365,6 @@ def test_existing_bandcamp_item_is_checked_in_the_global_cart(monkeypatch):
 
     page = Page()
 
-    async def navigate(_page, url, _store):
-        _page.url = url
-
     async def contains(_page, _item):
         return _page.url == bandcamp_adapter.BANDCAMP_CART_URL
 
@@ -1638,10 +1378,6 @@ def test_existing_bandcamp_item_is_checked_in_the_global_cart(monkeypatch):
 def test_showing_the_carts_again_opens_a_fresh_cart_tab(monkeypatch, opened_contexts):
     session = cart.CartBrowserSession()
     session._cart_stores = ("bandcamp",)
-
-    async def navigate(_page, url, _store):
-        _page.url = url
-        return 200
 
     monkeypatch.setattr(bandcamp_adapter, "_navigate_async", navigate)
     asyncio.run(session.focus_carts())
@@ -1672,29 +1408,15 @@ def test_final_cart_view_failure_keeps_verified_results(monkeypatch):
     plan = cart_models.CartPlan((item,))
     session = cart.CartBrowserSession()
 
-    async def pages(_count=2):
-        return [object(), object()]
-
-    async def preflight(_requests, _pages, _cancel, _progress):
-        return plan
-
-    async def approve(candidate):
-        return candidate
-
     async def execute(store, items, *_args, **_kwargs):
         return [cart_models.CartResult(item.track_key, item.track_label, store, "added")]
 
     async def no_window():
         raise automation_errors.AutomationError("the window could not be shown")
 
-    monkeypatch.setattr(session, "_work_pages", pages)
-    monkeypatch.setattr(session, "_preflight", preflight)
-    monkeypatch.setattr(session, "_execute_store", execute)
     monkeypatch.setattr(session, "_shown_context", no_window)
 
-    outcome = asyncio.run(
-        session.run_batch((request("bandcamp"),), asyncio.Event(), approve=approve)
-    )
+    outcome = run_planned(monkeypatch, session, plan, execute, "bandcamp")
 
     statuses = {(r.track_key, r.code): r.status for r in outcome.results}
     assert statuses[(item.track_key, "")] == "added"
@@ -1976,7 +1698,7 @@ def test_cancel_after_first_cart_item_does_not_count_the_rest(monkeypatch):
     monkeypatch.setattr(session, "_execute_item", execute)
     observed = []
     outcome = asyncio.run(session._execute_approved(
-        plan, [None], asyncio.Event(), updates.append, None,
+        plan, [None], asyncio.Event(), updates.append,
         on_click=None, on_result=observed.append, show_carts=False,
     ))
     assert tuple(observed) == outcome.results and observed[-1].code == "cancelled"

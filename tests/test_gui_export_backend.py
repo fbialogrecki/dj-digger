@@ -5,19 +5,17 @@ from pathlib import Path
 from threading import Event
 
 import pytest
-
-pytest.importorskip('PySide6')
+from qt import next_of, run_in, wait_event
 
 from dj_digger import export
 from dj_digger.crate_models import CrateRecord
 from dj_digger.decks import DEFAULT_DECKS, Profile
 from dj_digger.models import GOT, SKIP, Cancelled, Track
 from dj_digger.services.operations import OperationHandle
-from tests.test_gui import backend, run_in, wait_event  # noqa: F401
 
 
 @pytest.fixture
-def desktop(backend, tmp_path, monkeypatch):  # noqa: F811
+def desktop(backend, tmp_path, monkeypatch):
     worker, events = backend
     music = tmp_path / 'music'
     music.mkdir()
@@ -69,8 +67,7 @@ def test_playlist_assignments_skip_duplicates_offline_and_progress(desktop, monk
     assert state.is_manual(tracks[2].key)
     assert ('checking', 2, 2, 'files') in stages and ('writing', 2, 2, 'files') in stages
     # Consume the expected partial-result notification before checking the folder action.
-    while (event := events.get(timeout=10))[0] != 'error':
-        pass
+    event = next_of(events, 'error')
     assert event[1]['args'][:2] == [['partial'], 1]
     ident = result['plan']['id']
     run_in(worker, worker.action_open_export(dict(id=ident, path='ignored'))).result(10)

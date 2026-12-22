@@ -6,7 +6,7 @@ import json
 import logging
 import re
 import time
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import AsyncIterator, Callable, Iterable
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -15,7 +15,6 @@ from urllib.parse import urljoin, urlparse
 
 from dj_digger.automation_errors import AutomationError
 
-from ..beatport_playlist import _beatport_playlist_result
 from ..cart_models import (
     MANUAL_AFTER_UNVERIFIED,
     MANUAL_TABS_MAX,
@@ -42,7 +41,6 @@ from ..cart_models import (
     StoreStructureError,
     UnsafeMatch,
     UnsafeRedirect,
-    UserActionTimeout,
     _display_text,
 )
 from ..config import CART_VERSIONS, AppConfig
@@ -82,8 +80,10 @@ def _beatport_fallback(request: CartRequest, label: str, url: str, reason: str =
     """
 
     exact = _direct_beatport_track_url(url)
-    return _beatport_playlist_result(
-        request, label, reason or (BEATPORT_EXACT if exact else BEATPORT_BY_TITLE), exact or url
+    return CartResult(
+        request.track.key, label, "beatport", "playlist_ready",
+        reason or (BEATPORT_EXACT if exact else BEATPORT_BY_TITLE), "playlist_ready",
+        canonical_store_url(exact or url, "beatport") or "",
     )
 
 
@@ -92,8 +92,6 @@ def _beatport_fallback(request: CartRequest, label: str, url: str, reason: str =
 _PREFLIGHT_FAILURES: dict[type[Exception], tuple[CartStatus, CartResultCode]] = {
     UnsafeMatch: ("skipped", "unsafe_match"),
     UnsafeRedirect: ("failed", "unsafe_redirect"),
-    SecurityChallengeBlocked: ("failed", "browser_failure"),
-    UserActionTimeout: ("failed", "user_action_timeout"),
     StoreStructureError: ("failed", "store_structure"),
     CartCancelled: ("failed", "cancelled"),
     AutomationError: ("failed", "browser_failure"),
@@ -107,13 +105,13 @@ def _preflight_failure(
 
     Beatport lookup is best effort and the playlist
     matches by artist and title instead - unless the person stopped the batch
-    or a manual step timed out, or the browser extension is missing, which end
-    every store the same way. A contradicted discovery must not become an exact playlist link.
+    or the browser extension is missing, which end every store the same way.
+    A contradicted discovery must not become an exact playlist link.
     """
 
     conflict = isinstance(exc, UnsafeMatch) and automatic_store_link(request.track, url)
     if store == "beatport" and not conflict and not isinstance(
-        exc, (UserActionTimeout, CartCancelled, ExtensionMissing)
+        exc, (CartCancelled, ExtensionMissing)
     ):
         reason = str(exc) if isinstance(exc, SecurityChallengeBlocked) else ""
         # A link that redirected off Beatport is not one worth keeping.
@@ -246,34 +244,8 @@ def _partition_outcomes(
     return successful, uncertain
 
 
-def _merge_manual(
-    results: list[CartResult],
-    settled: list[CartResult],
-    successful: dict[str, list[CartItem]],
-    uncertain: dict[str, list[CartItem]],
-) -> list[CartResult]:
-    """Fold the manual results in: settled items leave uncertain, verified ones join successful."""
-
-    settled_keys = {(result.track_key, result.store) for result in settled}
-    for store, items in list(uncertain.items()):
-        uncertain[store] = [
-            item for item in items if (item.track_key, item.store) not in settled_keys
-        ]
-        for item in items:
-            if (item.track_key, item.store) in settled_keys and any(
-                result.track_key == item.track_key and result.code == "manual_verified"
-                for result in settled
-            ):
-                successful[item.store].append(item)
-    return [
-        result for result in results if (result.track_key, result.store) not in settled_keys
-    ] + settled
-
-
 def _log_batch_summary(outcome: CartBatchOutcome, op: str, phase: str, elapsed: float) -> None:
-    counts: dict[str, int] = defaultdict(int)
-    for result in outcome.results:
-        counts[result.status] += 1
+    counts = Counter(result.status for result in outcome.results)
     LOGGER.info(
         "Cart batch ended: op=%s outcome=%s elapsed=%.3fs added=%d already=%d playlist=%d skipped=%d "
         "failed=%d carts=%s",
@@ -624,7 +596,7 @@ class CartBrowserSession:
         return results
 
     async def _show_store_cart(
-        self, store: str, items: list[CartItem], verified: list[CartItem]
+        self, store: str, verified: list[CartItem]
     ) -> tuple[Any, list[CartItem]]:
         """A visible page on the store's cart, and the verified items it fails to show."""
 
@@ -659,34 +631,22 @@ class CartBrowserSession:
     async def _open_final_carts(
         self,
         successful: dict[str, list[CartItem]],
-        keep_open: dict[str, list[CartItem]] | None = None,
+        keep_open: Iterable[str] = (),
     ) -> tuple[tuple[str, ...], tuple[CartResult, ...]]:
+        """One cart tab for each store with verified items or, in *keep_open*, uncertain ones."""
+
         opened: list[str] = []
         warnings: list[CartResult] = []
-        targets: dict[str, list[CartItem]] = defaultdict(list)
-        for source in (successful, keep_open or {}):
-            for store, items in source.items():
-                for item in items:
-                    if item not in targets[store]:
-                        targets[store].append(item)
-        for store, items in targets.items():
-            if not items:
-                continue
+
+        def warn(store: str, reason: str, code: CartResultCode) -> None:
+            warnings.append(CartResult("", f"{store.capitalize()} cart view", store, "failed", reason, code))
+
+        for store in dict.fromkeys((*successful, *keep_open)):
             try:
-                page, missing = await self._show_store_cart(
-                    store, items, successful.get(store, [])
-                )
+                page, missing = await self._show_store_cart(store, successful.get(store, []))
                 if missing:
-                    warnings.append(
-                        CartResult(
-                            "",
-                            f"{store.capitalize()} cart view",
-                            store,
-                            "failed",
-                            f"final cart view did not expose {len(missing)} verified item(s)",
-                            "cart_view_incomplete",
-                        )
-                    )
+                    warn(store, f"final cart view did not expose {len(missing)} verified item(s)",
+                         "cart_view_incomplete")
                 await page.bring_to_front()
                 await page.release()  # the person's tab now: it stays, and checkout from it is theirs
             except Exception as exc:
@@ -695,16 +655,8 @@ class CartBrowserSession:
                     store,
                     type(exc).__name__,
                 )
-                warnings.append(
-                    CartResult(
-                        "",
-                        f"{store.capitalize()} cart view",
-                        store,
-                        "failed",
-                        "the cart window could not be shown; the additions above still stand",
-                        "cart_view_failed",
-                    )
-                )
+                warn(store, "the cart window could not be shown; the additions above still stand",
+                     "cart_view_failed")
                 continue
             opened.append(store)
         self._cart_stores = tuple(opened)
@@ -719,19 +671,7 @@ class CartBrowserSession:
     ) -> CartPlan | CartBatchOutcome:
         """The plan to approve, or the outcome when the batch ends at preflight."""
 
-        try:
-            plan = await self._preflight(
-                tuple(requests), pages, cancel, progress
-            )
-        except UserActionTimeout as exc:
-            return CartBatchOutcome(
-                tuple(
-                    _request_failed(
-                        request, request.links[0][0] if request.links else "", str(exc), "user_action_timeout"
-                    )
-                    for request in requests
-                )
-            )
+        plan = await self._preflight(tuple(requests), pages, cancel, progress)
         if cancel.is_set():
             cancelled = tuple(_cancelled_result(item) for item in plan.items)
             return CartBatchOutcome(plan.results + cancelled, cancelled=True)
@@ -754,21 +694,16 @@ class CartBrowserSession:
         pages: list[Any],
         cancel: asyncio.Event,
         progress: ProgressCallback | None,
-        manual: ManualCallback | None,
         *,
         on_click: ClickObserver | None,
         on_result: ResultObserver | None,
         show_carts: bool,
     ) -> CartBatchOutcome:
-        """Add the approved items, hand the uncertain ones over, then show the carts."""
+        """Add the approved items, then show the carts."""
 
         by_store: dict[str, list[CartItem]] = defaultdict(list)
         for item in approved.items:
             by_store[item.store].append(item)
-        store_pages = {
-            store: pages[index]
-            for index, store in enumerate(by_store)
-        }
         progress_state = [0]
         bandcamp._emit_progress(progress, CartProgress("adding", 0, len(approved.items)))
         all_results = list(approved.results)
@@ -776,7 +711,7 @@ class CartBrowserSession:
             asyncio.create_task(self._execute_store(
                 store,
                 items,
-                store_pages[store],
+                pages[index],
                 cancel,
                 progress,
                 progress_state,
@@ -784,7 +719,7 @@ class CartBrowserSession:
                 on_click=on_click,
                 on_result=on_result,
             ))
-            for store, items in by_store.items()
+            for index, (store, items) in enumerate(by_store.items())
         ]
         try:
             for store_results in await asyncio.gather(*tasks):
@@ -798,9 +733,6 @@ class CartBrowserSession:
             if pending:
                 await asyncio.gather(*pending, return_exceptions=True)
         successful, uncertain = _partition_outcomes(approved, all_results)
-        if uncertain and manual is not None and not cancel.is_set():
-            settled = await self._finish_manually(uncertain, manual, cancel, progress)
-            all_results = _merge_manual(all_results, settled, successful, uncertain)
         if show_carts:
             opened, warnings = await self._open_final_carts(successful, uncertain)
             all_results.extend(warnings)
@@ -818,9 +750,7 @@ class CartBrowserSession:
         *,
         approve: ApprovalCallback,
         progress: ProgressCallback | None = None,
-        manual: ManualCallback | None = None,
         nyp_price: str = "minimum",
-        cart_version: str | None = None,
         op: str = "",
         on_click: ClickObserver | None = None,
         on_result: ResultObserver | None = None,
@@ -829,8 +759,7 @@ class CartBrowserSession:
         request_list = tuple(requests)
         started = time.monotonic()
         LOGGER.info("Cart batch started: tracks=%d op=%s", len(request_list), op)
-        if cart_version is None and self._config is not None:
-            cart_version = self._config.cart_version
+        cart_version = self._config.cart_version if self._config is not None else None
         nyp_token = bandcamp.NYP_PRICE.set(nyp_price)
         version_token = bandcamp.CART_VERSION.set(
             cart_version if cart_version in CART_VERSIONS else CART_VERSIONS[0]
@@ -853,7 +782,7 @@ class CartBrowserSession:
                         LOGGER.info("Cart plan approved: items=%d", len(approved.items))
                         phase = "finished"
                         outcome = await self._execute_approved(
-                            approved, pages, cancel, progress, manual,
+                            approved, pages, cancel, progress,
                             on_click=on_click, on_result=on_result, show_carts=show_carts,
                         )
                 if getattr(context, "lost", None) is not None:
@@ -931,69 +860,55 @@ class CartBrowserSession:
             )
         return page
 
-    async def _finish_manually(
-        self,
-        uncertain: dict[str, list[CartItem]],
-        manual: ManualCallback,
-        cancel: asyncio.Event,
-        progress: ProgressCallback | None,
+    async def finish_manually(
+        self, items: list[CartItem], manual: ManualCallback, cancel: asyncio.Event, *, progress: ProgressCallback | None = None
     ) -> list[CartResult]:
-        """Open the unverified products for the person at the window, then check.
+        """The result screen's 'Finish in browser' for items a batch left uncertain.
 
+        Opens the unverified products for the person at the window, then checks.
         Each page gets its Buy control expanded and the price filled, exactly
         as preflight does; the Add-to-cart click is theirs. Once they say they
         are done, one read-only cart check per item decides the result.
         """
 
-        items = [item for store_items in uncertain.values() for item in store_items]
         items = items[:MANUAL_TABS_MAX]
-        if not items:
-            return []
-        bandcamp._emit_progress(progress, CartProgress("manual", 0, len(items)))
-        try:
-            context = await self._shown_context()
-        except AutomationError as exc:
-            return [_failed(item, f"could not open a browser window: {exc}", "cart_unverified") for item in items]
-        staged: list[tuple[CartItem, Any]] = []
-        for item in items:
-            if cancel.is_set():
-                break
-            staged.append((item, await self._stage_manual_page(context, item)))
-        if staged:
-            with contextlib.suppress(Exception):
-                await staged[0][1].bring_to_front()
-        done = await manual([item for item, _page in staged])
-        results: list[CartResult] = []
-        completed = 0
-        for item, page in staged:
-            results.append(await _manual_result(item, page, done, cancel))
-            if results[-1].code in {"manual_verified", "manual_unverified"}:
-                completed += 1
-                bandcamp._emit_progress(progress, CartProgress("manual", completed, len(items)))
-            with contextlib.suppress(Exception):
-                if not page.is_closed():
-                    await page.close()
-        for result in results:
-            bandcamp._log_cart_result("manual", result)
-        return results
-
-    async def finish_manually(
-        self, items: list[CartItem], manual: ManualCallback, cancel: asyncio.Event, *, progress: ProgressCallback | None = None
-    ) -> list[CartResult]:
-        """The result screen's 'Finish in browser' for items a batch left uncertain."""
-
-        by_store: dict[str, list[CartItem]] = defaultdict(list)
-        for item in items:
-            by_store[item.store].append(item)
         async with self._batch():
-            return await self._finish_manually(by_store, manual, cancel, progress)
+            if not items:
+                return []
+            bandcamp._emit_progress(progress, CartProgress("manual", 0, len(items)))
+            try:
+                context = await self._shown_context()
+            except AutomationError as exc:
+                return [_failed(item, f"could not open a browser window: {exc}", "cart_unverified") for item in items]
+            staged: list[tuple[CartItem, Any]] = []
+            for item in items:
+                if cancel.is_set():
+                    break
+                staged.append((item, await self._stage_manual_page(context, item)))
+            if staged:
+                with contextlib.suppress(Exception):
+                    await staged[0][1].bring_to_front()
+            done = await manual([item for item, _page in staged])
+            results: list[CartResult] = []
+            completed = 0
+            for item, page in staged:
+                results.append(await _manual_result(item, page, done, cancel))
+                if results[-1].code in {"manual_verified", "manual_unverified"}:
+                    completed += 1
+                    bandcamp._emit_progress(progress, CartProgress("manual", completed, len(items)))
+                with contextlib.suppress(Exception):
+                    if not page.is_closed():
+                        await page.close()
+            for result in results:
+                bandcamp._log_cart_result("manual", result)
+            return results
 
     async def focus_carts(self) -> None:
         """The result screen's 'Show carts': the cart tabs were handed over, so each opens afresh."""
 
         async with self._batch():
             for store in self._cart_stores:
-                page, _missing = await self._show_store_cart(store, [], [])
+                page, _missing = await self._show_store_cart(store, [])
                 await page.bring_to_front()
                 await page.release()
 

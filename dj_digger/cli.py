@@ -258,39 +258,35 @@ def _dig_options(args: argparse.Namespace) -> dig_module.DigOptions:
 
 def handle_dig(args: argparse.Namespace) -> int:
     with ApplicationServices() as services:
-        return _handle_dig(args, services)
+        console = Console(stderr=True)
+        options = _dig_options(args)
 
+        if args.target is None:
+            raise SystemExit(
+                "Nothing to dig. Pass a SoundCloud link, or run dj-digger-gui to browse."
+            )
 
-def _handle_dig(args, services) -> int:
-    console = Console(stderr=True)
-    options = _dig_options(args)
+        crate = _dig_with_progress(str(args.target), options, console, services.collection)
 
-    if args.target is None:
-        raise SystemExit(
-            "Nothing to dig. Pass a SoundCloud link, or run dj-digger-gui to browse."
-        )
+        if not crate.tracks:
+            LOGGER.warning("No tracks found behind '%s'.", args.target)
+            return 1
 
-    crate = _dig_with_progress(str(args.target), options, console, services.collection)
+        if args.limit is not None:
+            LOGGER.info("Collected %s tracks (limited to %s).", len(crate.tracks), args.limit)
+        elif crate.declared_count and len(crate.tracks) != crate.declared_count:
+            LOGGER.warning(
+                "Collected %s tracks but the source declares %s.",
+                len(crate.tracks),
+                crate.declared_count,
+            )
+        else:
+            LOGGER.info("Collected %s tracks.", len(crate.tracks))
 
-    if not crate.tracks:
-        LOGGER.warning("No tracks found behind '%s'.", args.target)
-        return 1
-
-    if args.limit is not None:
-        LOGGER.info("Collected %s tracks (limited to %s).", len(crate.tracks), args.limit)
-    elif crate.declared_count and len(crate.tracks) != crate.declared_count:
-        LOGGER.warning(
-            "Collected %s tracks but the source declares %s.",
-            len(crate.tracks),
-            crate.declared_count,
-        )
-    else:
-        LOGGER.info("Collected %s tracks.", len(crate.tracks))
-
-    # The library is the source of truth, so a CLI dig joins it too.
-    record = services.collection.persist(crate, None, args.export_format, args.output).record
-    _print_summary(console, links.categorise_all(record.active_tracks), crate)
-    return 0
+        # The library is the source of truth, so a CLI dig joins it too.
+        record = services.collection.persist(crate, None, args.export_format, args.output)
+        _print_summary(console, links.categorise_all(record.active_tracks), crate)
+        return 0
 
 
 def prompt_category_selection() -> str:
@@ -367,7 +363,8 @@ def handle_auth(args: argparse.Namespace) -> int:
     # No action given means status; argparse leaves auth_action as None then.
     action = args.auth_action or "status"
     if action == "login":
-        return _auth_login(args, console)
+        token = (args.token or "").strip()
+        return _login_with_token(token, console) if token else _login_interactively(console)
     if action == "logout":
         auth_module.clear_token()
         if os.environ.get("SOUNDCLOUD_OAUTH_TOKEN", "").strip():
@@ -376,13 +373,6 @@ def handle_auth(args: argparse.Namespace) -> int:
         console.print("[green]Logged out. Saved SoundCloud credentials removed.[/green]")
         return 0
     return _auth_status(console)
-
-
-def _auth_login(args: argparse.Namespace, console: Console) -> int:
-    token = (args.token or "").strip()
-    if token:
-        return _login_with_token(token, console)
-    return _login_interactively(console)
 
 
 def _report_login(console: Console, username: str, user_id: int | None) -> int:

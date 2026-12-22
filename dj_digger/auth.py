@@ -12,7 +12,7 @@ import shutil
 import sqlite3
 import tempfile
 import time
-from contextlib import closing
+from contextlib import closing, suppress
 from pathlib import Path
 from threading import Event, RLock
 from typing import Any
@@ -253,31 +253,18 @@ def _extract_sqlite_cookies(db_path: str) -> list[str]:
 
 def find_browser_cookie_paths() -> list[str]:
     """Locate browser cookie database files on Linux, macOS, and WSL/Windows paths."""
-    candidate_paths: list[str] = []
-
-    # Linux / macOS standard paths
-    home = Path.home()
     # Only Firefox stores: _extract_sqlite_cookies queries moz_cookies, and
     # Chromium-family value columns are encrypted/empty anyway, so probing those
     # stores only copied the user's cookie database to a temp file for nothing.
-    candidate_paths.extend(glob.glob(str(home / ".mozilla/firefox/*/cookies.sqlite")))
-
-    # WSL Windows paths (/mnt/c/Users/<user>/...): Firefox on Windows keeps an
-    # unencrypted SQLite store too.
-    for win_user_dir in glob.glob("/mnt/c/Users/*"):
-        candidate_paths.extend(glob.glob(f"{win_user_dir}/AppData/Roaming/Mozilla/Firefox/Profiles/*/cookies.sqlite"))
-
-    return candidate_paths
+    # On WSL, Firefox on Windows keeps an unencrypted SQLite store too.
+    return [*glob.glob(str(Path.home() / ".mozilla/firefox/*/cookies.sqlite")),
+            *glob.glob("/mnt/c/Users/*/AppData/Roaming/Mozilla/Firefox/Profiles/*/cookies.sqlite")]
 
 
 def scan_browser_cookies() -> list[str]:
     """Find any plaintext oauth_token values stored in browser cookie stores."""
-    found_tokens: list[str] = []
-    for path in find_browser_cookie_paths():
-        found_tokens.extend(_extract_sqlite_cookies(path))
-
     # Deduplicate while preserving order
-    return list(dict.fromkeys(found_tokens))
+    return list(dict.fromkeys(token for path in find_browser_cookie_paths() for token in _extract_sqlite_cookies(path)))
 
 
 def auto_detect_and_verify(client_id: str) -> tuple[str, str, int] | None:
@@ -286,10 +273,8 @@ def auto_detect_and_verify(client_id: str) -> tuple[str, str, int] | None:
     Returns (token, username, user_id) if a working session is found, else None.
     """
     for token in scan_browser_cookies():
-        try:
+        with suppress(SoundCloudAuthError):
             return verify_and_save(token, client_id)
-        except SoundCloudAuthError:
-            continue
     return None
 
 

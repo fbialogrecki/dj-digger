@@ -76,7 +76,7 @@ def test_undo_never_falls_back_to_a_path_with_a_different_id(tmp_path):
     state.db.register_media(path, "[1,2,3,4,5]")
     state.set_many([("1", GOT)], "A", files={"1": path})
     detached = state.detach(["1"], "A")
-    with closing(sqlite3.connect(state.path)) as conn, conn:
+    with closing(sqlite3.connect(state.db.path)) as conn, conn:
         conn.execute("UPDATE media_files SET id='other' WHERE path=?", (path,))
     assert not state.undo(detached)
     assert state.local_file("1") is None and not state.is_manual("1")

@@ -1,14 +1,8 @@
 """Presentation preferences in gui.json are read off the Qt thread, checked at the boundary and kept across restarts."""
 import json
 import threading
-from pathlib import Path
 
-import pytest
-
-pytest.importorskip('PySide6')
-import test_gui
-
-app = test_gui.app
+import qt
 
 GOOD = dict(language='pl', theme='contrast', sidebarWidth=265, sidebarSplit=.37, sidebarVisible=True,
             sidebarCollapsed=['playlists', 'folders'], keyNotation='classic', animations=False, compactRows=True,
@@ -41,17 +35,10 @@ class Window:
     """One desktop window over a passive backend. Its close() persists what the window saved, as shutdown does."""
 
     def __init__(self, path):
-        from PySide6.QtCore import QUrl, Slot
+        from PySide6.QtCore import Slot
         from PySide6.QtQml import QQmlApplicationEngine
 
         from dj_digger.gui.bridge import Bridge
-
-        class PassiveBackend:
-            def __init__(self, emit):
-                pass
-
-            def submit(self, *args):
-                pass
 
         class SavingBridge(Bridge):
             @Slot()
@@ -60,28 +47,14 @@ class Window:
                     path.write_text(json.dumps(self._settings), encoding='utf-8')
 
         self.engine = QQmlApplicationEngine()
-        self.bridge = SavingBridge(self.engine, backend_factory=PassiveBackend, home_path=path.parent)
-        self.engine.rootContext().setContextProperty('desktop', self.bridge)
-        self.engine.rootContext().setContextProperty('systemLanguage', 'en')
-        self.engine.load(QUrl.fromLocalFile(str(Path('dj_digger/gui/qml/Main.qml').resolve())))
-        self.window = self.engine.rootObjects()[0]
+        self.bridge = SavingBridge(self.engine, backend_factory=qt.PassiveBackend, home_path=path.parent)
+        self.window = qt.load(self.engine, self.bridge)
 
     def qml(self, expression):
-        from PySide6.QtQml import QQmlEngine, QQmlExpression
-
-        result = QQmlExpression(QQmlEngine.contextForObject(self.window), self.window, expression)
-        value, _ = result.evaluate()
-        assert not result.hasError(), result.error().toString()
+        value = qt.qml(self.window, expression)
         return value.toVariant() if hasattr(value, 'toVariant') else value
 
-    def wait(self, condition):
-        from PySide6.QtTest import QTest
-
-        for _ in range(300):
-            if condition():
-                return True
-            QTest.qWait(10)
-        return condition()
+    wait = staticmethod(qt.wait)
 
     def close(self):
         import shiboken6
@@ -207,16 +180,9 @@ def test_desktop_startup_reads_settings_before_qt_on_a_worker(monkeypatch):
 def test_an_unreadable_settings_file_shows_defaults_and_is_never_replaced(app, tmp_path, monkeypatch):
     from dj_digger.gui.bridge import Bridge
 
-    class PassiveBackend:
-        def __init__(self, emit):
-            pass
-
-        def submit(self, *args):
-            pass
-
     monkeypatch.setenv('XDG_CONFIG_HOME', str(tmp_path))
     (tmp_path / 'dj-digger' / 'gui.json').mkdir(parents=True)  # reading it fails with an OSError
-    bridge = Bridge(None, backend_factory=PassiveBackend, home_path=tmp_path)
+    bridge = Bridge(None, backend_factory=qt.PassiveBackend, home_path=tmp_path)
     assert bridge._stored_settings.result(5) is None and bridge.settings() == {}
     bridge.saveSettings(dict(theme='dark'))
     assert bridge._settings is None

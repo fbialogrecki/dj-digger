@@ -189,11 +189,6 @@ class Profile:
         if self.format not in ('wav', 'aiff', 'flac', 'mp3') or self.bits not in (16, 24) or self.rate not in (44100, 48000, 88200, 96000):
             raise ValueError('Unsupported export profile')
 
-    def label(self) -> str:
-        if self.format == 'mp3':
-            return f'MP3, 320 kb/s CBR, up to {self.rate / 1000:g} kHz'
-        return f'{self.format.upper()}, up to {self.bits}-bit / {self.rate / 1000:g} kHz'
-
     def codec(self, bits=None):
         bits = self.bits if bits is None else bits
         if self.format == 'mp3':

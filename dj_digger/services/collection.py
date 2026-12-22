@@ -15,7 +15,6 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import nullcontext
 from dataclasses import dataclass
 from datetime import date
-from pathlib import Path
 
 from dj_digger.gates import hubs as gate_hubs
 
@@ -167,12 +166,7 @@ def _expand_one(
                 continue
             if not inspection.recognized and not inspection.shops and not inspection.gate_urls:
                 continue
-            for pair in inspection.shops:
-                if pair not in track.extra_links:
-                    track.extra_links.append(pair)
-                    changed = True
-            for gate_url in inspection.gate_urls:
-                pair = (gate_url, "Free download")
+            for pair in (*inspection.shops, *((gate_url, "Free download") for gate_url in inspection.gate_urls)):
                 if pair not in track.extra_links:
                     track.extra_links.append(pair)
                     changed = True
@@ -266,12 +260,6 @@ def dig(
     return crate
 
 
-@dataclass(frozen=True)
-class CollectionResult:
-    record: CrateRecord | None
-    exported: Path | None
-
-
 _PLAYBACK = re.compile(r"https://soundcloud\.com/discover/sets/your-playback::[A-Za-z0-9_-]+:[0-9]{4}-liked-by/?(?:[?#].*)?")
 
 
@@ -302,14 +290,10 @@ class CollectionService:
     def persist(self, crate, generation, export_format, export_path):
         record = self.remember(crate, generation=generation, partial=crate.partial)
         if record is None:
-            return CollectionResult(None, None)
-        records = links.categorise_all(record.active_tracks)
-        exported = (
-            links.export_records(records, export_format, export_path)
-            if export_format != "none"
-            else None
-        )
-        return CollectionResult(record, exported)
+            return None
+        if export_format != "none":
+            links.export_records(links.categorise_all(record.active_tracks), export_format, export_path)
+        return record
 
     def collect(self, target, options, generation, export_format, export_path, cancel, progress, on_tracks=None, *, snapshot_date=None):
         if snapshot_date is not None:
@@ -319,14 +303,14 @@ class CollectionService:
             source = f'sc-snapshot:{target.rsplit("/", 1)[1]}:{snapshot_date}'
             existing = self.db.load_crate(source)
             if existing:
-                return CollectionResult(CrateRecord.from_json(existing), None)
+                return CrateRecord.from_json(existing)
             series = 'Weekly Wave' if match[1] == 'weekly' else 'Daily Drops'
             tracks = _snapshot_tracks(target, options.timeout, cancel, progress)
             check_cancelled(cancel)
             record = CrateRecord.from_crate(Crate(source, tracks, f'{series} — {snapshot_date}'))
             record.preserve_order = True
             saved = self.db.remember_snapshot(record.to_json(), generation)
-            return CollectionResult(CrateRecord.from_json(saved) if saved else None, None)
+            return CrateRecord.from_json(saved) if saved else None
         session = nullcontext()
         if options.manual_import and self.playback_session and _PLAYBACK.fullmatch(target.strip()):
             session = self.playback_session(cancel)

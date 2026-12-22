@@ -54,9 +54,7 @@ ApplicationWindow {
     readonly property int fontBody: Qt.application.font.pixelSize > 0 ? Qt.application.font.pixelSize : Math.round(Qt.application.font.pointSize * 4 / 3)
     readonly property int fontSmall: Math.round(fontBody * .8)
     readonly property int fontCaption: Math.round(fontBody * .86)
-    readonly property int fontLarge: Math.round(fontBody * 1.07)
     readonly property int fontTitle: Math.round(fontBody * 1.2)
-    readonly property int fontDisplay: Math.round(fontBody * 1.43)
     // Icon buttons come in two sizes: 16 px in toolbars, lists and banners, 20 px in the transport.
     readonly property int iconSmall: 16
     readonly property int iconLarge: 20
@@ -210,8 +208,11 @@ ApplicationWindow {
     // Sidebar sections folded away from their headers ("playlists", "folders"); saved in gui.json.
     property var sidebarCollapsed: []
     function sectionOpen(section) { return sidebarCollapsed.indexOf(section) < 0 }
-    function toggleSection(section) {
-        sidebarCollapsed = sectionOpen(section) ? sidebarCollapsed.concat([section]) : sidebarCollapsed.filter(s => s !== section)
+    function toggleSection(section) { sidebarCollapsed = toggled(sidebarCollapsed, section) }
+    // A copy of a list without the item, or with it added at the end; lists may be Qt sequences, so filter comes first.
+    function toggled(list, item) {
+        let rest = list.filter(x => x !== item)
+        return rest.length < list.length ? rest : rest.concat([item])
     }
     // The sidebar filter, lower case; playlists and folders whose names hold it stay listed.
     readonly property string sidebarQuery: sidebarFilter.text.trim().toLowerCase()
@@ -232,7 +233,6 @@ ApplicationWindow {
     // What selected tracks dragged from the table carry; only local playlists accept it.
     readonly property string trackDragKey: "application/x-dj-digger-tracks"
     property bool shuttingDown: false
-    readonly property bool isMuted: desktop.muted
     property real volume: desktop.volume
     // Where a newly started track begins: "" at its start, "30" at 30 %.
     property string previewStart: ""
@@ -272,10 +272,6 @@ ApplicationWindow {
         resetColumnWidths(); resetColumnOrder()
         sidebarWidth = 220; sidebar.SplitView.preferredWidth = sidebarWidth
         sidebarSplit = .5
-    }
-    function localizeButtons(target) {
-        let cancel = target.standardButton(Dialog.Cancel); if (cancel) cancel.text = qsTr("Cancel")
-        let close = target.standardButton(Dialog.Close); if (close) close.text = qsTr("Close")
     }
     // BPM, key, format and comment come from local files; genre, year and label from SoundCloud or a file's tags.
     function columnAvailable(column) { return column === 12 || (column !== 4 && column !== 5 && column < 10) || !!desktop.view.local }
@@ -338,10 +334,7 @@ ApplicationWindow {
     }
     function toggleColumn(column) {
         if (column === titleColumn) return
-        let hidden = hiddenColumns.slice()
-        let at = hidden.indexOf(column)
-        if (at >= 0) hidden.splice(at, 1); else hidden.push(column)
-        hiddenColumns = hidden
+        hiddenColumns = toggled(hiddenColumns, column)
         table.forceLayout()
     }
     function canSendToPlaylist(p) {
@@ -522,10 +515,9 @@ ApplicationWindow {
     function jumpTo(fraction) { seekTo(fraction * (desktop.audio.duration || 0)) }
     function setCue(index) {
         if (!loaded) return
-        let all = Object.assign({}, cues), list = trackCues.slice()
+        let list = trackCues.slice()
         list[index] = waveform.heard
-        all[desktop.audioKey] = list
-        cues = all
+        cues = Object.assign({}, cues, {[desktop.audioKey]: list})
     }
     function jumpCue(index) { if (typeof trackCues[index] === "number") seekTo(trackCues[index]) }
     // A newly started track begins where View → Start previews says, once, unless the listener seeks first.
@@ -577,9 +569,7 @@ ApplicationWindow {
     }
     function setStatusFilter(value) { statusFilter = value; filterTimer.restart() }
     function toggleStore(name) {
-        let chosen = storeFilter.slice(), at = chosen.indexOf(name)
-        if (at >= 0) chosen.splice(at, 1); else chosen.push(name)
-        storeFilter = chosen
+        storeFilter = toggled(storeFilter, name)
         filterTimer.restart()
     }
     // Esc and "Clear filters" clear everything; another view keeps only the status filter, a way of working.
@@ -859,24 +849,18 @@ ApplicationWindow {
     Action { id: seekForwardLongAction; text: qsTr("Seek forward 30 s"); shortcut: "}"; enabled: root.loaded; onTriggered: root.nudge(30) }
     // 1-9 jump to 10-90 % of the track and 0 to its start; Ctrl+1-4 set hot cues, Alt+1-4 jump to them.
     readonly property bool seekKeys: loaded && !dialogOpen
-    Shortcut { sequence: "1"; enabled: root.seekKeys; onActivated: root.jumpTo(.1) }
-    Shortcut { sequence: "2"; enabled: root.seekKeys; onActivated: root.jumpTo(.2) }
-    Shortcut { sequence: "3"; enabled: root.seekKeys; onActivated: root.jumpTo(.3) }
-    Shortcut { sequence: "4"; enabled: root.seekKeys; onActivated: root.jumpTo(.4) }
-    Shortcut { sequence: "5"; enabled: root.seekKeys; onActivated: root.jumpTo(.5) }
-    Shortcut { sequence: "6"; enabled: root.seekKeys; onActivated: root.jumpTo(.6) }
-    Shortcut { sequence: "7"; enabled: root.seekKeys; onActivated: root.jumpTo(.7) }
-    Shortcut { sequence: "8"; enabled: root.seekKeys; onActivated: root.jumpTo(.8) }
-    Shortcut { sequence: "9"; enabled: root.seekKeys; onActivated: root.jumpTo(.9) }
-    Shortcut { sequence: "0"; enabled: root.seekKeys; onActivated: root.jumpTo(0) }
-    Shortcut { sequence: "Ctrl+1"; enabled: root.seekKeys; onActivated: root.setCue(0) }
-    Shortcut { sequence: "Ctrl+2"; enabled: root.seekKeys; onActivated: root.setCue(1) }
-    Shortcut { sequence: "Ctrl+3"; enabled: root.seekKeys; onActivated: root.setCue(2) }
-    Shortcut { sequence: "Ctrl+4"; enabled: root.seekKeys; onActivated: root.setCue(3) }
-    Shortcut { sequence: "Alt+1"; enabled: root.seekKeys; onActivated: root.jumpCue(0) }
-    Shortcut { sequence: "Alt+2"; enabled: root.seekKeys; onActivated: root.jumpCue(1) }
-    Shortcut { sequence: "Alt+3"; enabled: root.seekKeys; onActivated: root.jumpCue(2) }
-    Shortcut { sequence: "Alt+4"; enabled: root.seekKeys; onActivated: root.jumpCue(3) }
+    Instantiator {
+        model: 10
+        Shortcut { required property int index; sequence: String(index); enabled: root.seekKeys; onActivated: root.jumpTo(index / 10) }
+    }
+    Instantiator {
+        model: 4
+        Shortcut { required property int index; sequence: "Ctrl+" + (index + 1); enabled: root.seekKeys; onActivated: root.setCue(index) }
+    }
+    Instantiator {
+        model: 4
+        Shortcut { required property int index; sequence: "Alt+" + (index + 1); enabled: root.seekKeys; onActivated: root.jumpCue(index) }
+    }
     Action { id: addPlaylistAction; text: qsTr("Import playlist from link…"); shortcut: "A"; onTriggered: desktop.action("dig") }
     Action { id: addFolderAction; text: qsTr("Add folder…"); shortcut: "Ctrl+O"; onTriggered: folderDialog.open() }
     Action { id: deletePlaylistAction; text: root.deleteSources.length > 1 ? qsTr("Delete playlists…") : qsTr("Delete playlist…"); shortcut: "Shift+X"; enabled: root.deleteSources.length > 0; onTriggered: desktop.deletePlaylists(root.deleteSources) }
@@ -917,15 +901,13 @@ ApplicationWindow {
                 id: recentMenu
                 title: qsTr("Open recent")
                 AppMenuItem { text: qsTr("No recent items"); enabled: false; visible: root.recentEntries.length === 0 }
-                Instantiator {
-                    model: root.recentEntries
+                MenuEntries {
+                    menu: recentMenu; model: root.recentEntries
                     delegate: AppMenuItem {
                         required property var modelData
                         text: modelData.title; tip: modelData.kind === "folder" ? modelData.target : ""
                         onTriggered: modelData.kind === "folder" ? desktop.openFolder(modelData.target, 0) : desktop.load(modelData.target)
                     }
-                    onObjectAdded: (index, object) => recentMenu.insertItem(index, object)
-                    onObjectRemoved: (index, object) => recentMenu.removeItem(object)
                 }
             }
             Action { text: qsTr("Refresh"); shortcut: "R"; enabled: !desktop.busy && (root.remoteView || root.folderView); onTriggered: desktop.action("refresh") }
@@ -983,19 +965,7 @@ ApplicationWindow {
             AppMenu {
                 id: viewColumnMenu
                 title: qsTr("Columns")
-                Instantiator {
-                    model: root.allColumns.length
-                    delegate: AppMenuItem {
-                        required property int index
-                        objectName: "viewColumn-" + index
-                        text: (desktop.ready, desktop.model.headerName(index))
-                        checkable: true; checked: root.hiddenColumns.indexOf(index) < 0
-                        enabled: index !== root.titleColumn && root.columnAvailable(index)
-                        onTriggered: root.toggleColumn(index)
-                    }
-                    onObjectAdded: (index, object) => viewColumnMenu.insertItem(index, object)
-                    onObjectRemoved: (index, object) => viewColumnMenu.removeItem(object)
-                }
+                ColumnEntries { menu: viewColumnMenu; prefix: "viewColumn-" }
             }
             Action { text: qsTr("Compact rows"); checkable: true; checked: root.compactRows; onTriggered: root.compactRows = checked }
             Action { text: qsTr("Reset layout"); onTriggered: root.resetLayout() }
@@ -1090,7 +1060,6 @@ ApplicationWindow {
         }
     }
     component AppMenu: Menu {
-        id: appMenu
         // Long entries (playlist names) elide at this width instead of stretching the menu.
         property real maximumWidth: Infinity
         delegate: AppMenuItem {}
@@ -1101,6 +1070,28 @@ ApplicationWindow {
             let widest = 200
             for (let i = 0; i < count; i++) { let item = itemAt(i); if (item) widest = Math.max(widest, item.implicitWidth) }
             width = Math.min(maximumWidth, widest + leftPadding + rightPadding)
+        }
+    }
+    // Entries made from a model, kept in order from position `at` of their menu.
+    component MenuEntries: Instantiator {
+        property Menu menu
+        property int at: 0
+        onObjectAdded: (index, object) => menu.insertItem(at + index, object)
+        onObjectRemoved: (index, object) => menu.removeItem(object)
+    }
+    // A ticked entry per table column, for View → Columns and the header's menu.
+    component ColumnEntries: MenuEntries {
+        id: columnEntries
+        property string prefix
+        model: root.allColumns.length
+        delegate: AppMenuItem {
+            required property int index
+            objectName: columnEntries.prefix + index
+            // desktop.ready is notified again after every retranslation.
+            text: (desktop.ready, desktop.model.headerName(index))
+            checkable: true; checked: root.hiddenColumns.indexOf(index) < 0
+            enabled: index !== root.titleColumn && root.columnAvailable(index)
+            onTriggered: root.toggleColumn(index)
         }
     }
     // The surface of menus, popups and dialogs: lighter than the window, outlined, with a soft shadow.
@@ -1162,6 +1153,23 @@ ApplicationWindow {
             border.width: appCombo.visualFocus ? 2 : 1
         }
         popup.background: Elevation { radius: 6 }
+        // Colours shown after an option's name.
+        property var swatches: index => []
+        delegate: ItemDelegate {
+            id: comboOption
+            required property int index
+            required property string modelData
+            width: ListView.view.width
+            text: modelData; highlighted: appCombo.highlightedIndex === index
+            contentItem: RowLayout {
+                Label { Layout.fillWidth: true; text: comboOption.text; textFormat: Text.PlainText; elide: Text.ElideRight; color: comboOption.highlighted ? root.selectionText : root.fg }
+                Repeater {
+                    model: appCombo.swatches(comboOption.index)
+                    Rectangle { required property color modelData; width: 12; height: 12; radius: 2; color: modelData }
+                }
+            }
+            background: Rectangle { radius: 4; color: comboOption.highlighted ? root.selection : "transparent" }
+        }
     }
     // A tick box: an 18 px square flush with the labels above it, the accent with a dark tick when on.
     component AppCheck: CheckBox {
@@ -1187,7 +1195,6 @@ ApplicationWindow {
     // A text field outlined in the control border colour; the accent while typing.
     component AppField: TextField {
         id: appField
-        selectByMouse: true
         background: Rectangle {
             implicitHeight: 32; implicitWidth: 120; radius: 6; color: root.bg
             border.color: appField.activeFocus ? root.accent : appField.enabled ? root.border : root.alternate
@@ -1245,7 +1252,6 @@ ApplicationWindow {
     // Tracks in the open folder: known only for the folder whose page is loaded.
     component FolderCount: Label {
         text: desktop.folder.total || ""
-        visible: !!desktop.folder.total
         font.pixelSize: root.fontCaption; font.features: root.tabular; color: root.rowSelectionText
     }
     // Marks a folder the user pinned (Add folder…, Pin folder).
@@ -1276,6 +1282,14 @@ ApplicationWindow {
             onClicked: addButton.add()
         }
     }
+    component FooterButton: AppButton { implicitWidth: Math.max(88, implicitContentWidth + 28) }
+    component DialogFooter: DialogButtonBox {
+        visible: count > 0
+        alignment: Qt.AlignRight; spacing: 8
+        padding: 16; topPadding: 8
+        background: null
+        delegate: FooterButton {}
+    }
     // Dialogs share the panel surface, a compact title and right-aligned, normal-sized buttons.
     component AppDialog: Dialog {
         id: appDialog
@@ -1288,14 +1302,16 @@ ApplicationWindow {
             font.bold: true; font.pixelSize: root.fontTitle; color: root.fg
             padding: 16; topPadding: 16; bottomPadding: 8
         }
-        footer: DialogButtonBox {
-            visible: count > 0
-            alignment: Qt.AlignRight; spacing: 8
-            padding: 16; topPadding: 8
-            background: null
-            delegate: AppButton { implicitWidth: Math.max(88, implicitContentWidth + 28) }
+        footer: DialogFooter {}
+        onAboutToShow: {
+            let cancel = standardButton(Dialog.Cancel); if (cancel) cancel.text = qsTr("Cancel")
+            let close = standardButton(Dialog.Close); if (close) close.text = qsTr("Close")
         }
-        onAboutToShow: root.localizeButtons(appDialog)
+    }
+    // The resting bars' gradient, foot to top, behind the moving ones.
+    component RestGradient: Gradient {
+        GradientStop { position: 0; color: root.waveRestTop }
+        GradientStop { position: 1; color: root.waveRestFoot }
     }
     // One layer of waveform bars; the played layer is the same painting clipped to the progress.
     component WaveformBars: Canvas {
@@ -1339,12 +1355,8 @@ ApplicationWindow {
         property real phase: 0
         property color first
         property color second
-        onCodeChanged: requestPaint()
-        onPhaseChanged: requestPaint()
-        onFirstChanged: requestPaint()
-        onSecondChanged: requestPaint()
-        onWidthChanged: requestPaint()
-        onHeightChanged: requestPaint()
+        readonly property var look: [code, phase, first, second, width, height]
+        onLookChanged: requestPaint()
         onPaint: {
             let ctx = getContext("2d"), random = root.seeded(code)
             ctx.reset()
@@ -1391,21 +1403,19 @@ ApplicationWindow {
             for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) | 0
             return Math.abs(h)
         }
-        // Always the two colours of the chosen pair; only their layout comes from the track.
-        readonly property color first: root.waveRestFoot
-        readonly property color second: root.waveRestTop
         radius: 6; clip: true; color: "transparent"
-        Backdrop { objectName: "coverBackdrop"; anchors.fill: parent; code: cover.hash; first: cover.first; second: cover.second }
+        // Always the two colours of the chosen pair; only their layout comes from the track.
+        Backdrop { objectName: "coverBackdrop"; anchors.fill: parent; code: cover.hash; first: root.waveRestFoot; second: root.waveRestTop }
         // The backdrop glows on each kick.
         Backdrop {
             objectName: "coverGlow"
             anchors.fill: parent; opacity: root.glow
-            code: cover.hash; first: root.peakColor(cover.first); second: root.peakColor(cover.second)
+            code: cover.hash; first: root.peakColor(root.waveRestFoot); second: root.peakColor(root.waveRestTop)
         }
         Backdrop {
             id: loadingBackdrop; objectName: "loadingBackdrop"
             anchors.fill: parent; opacity: cover.idle ? 0 : 1 - cover.reveal
-            code: cover.hash; first: cover.first; second: cover.second
+            code: cover.hash; first: root.waveRestFoot; second: root.waveRestTop
             NumberAnimation on phase {
                 from: 0; to: Math.PI * 2; duration: 5000; loops: Animation.Infinite
                 running: loadingBackdrop.opacity > 0 && loadingBackdrop.visible && root.motion && root.visibility !== Window.Minimized
@@ -1416,12 +1426,12 @@ ApplicationWindow {
             width: parent.width * .84; height: width; anchors.centerIn: parent
             // Near-black vinyl; the label is darkened so it does not outshine the record.
             Rectangle { anchors.fill: parent; radius: width / 2; color: "#0c0c0e" }
-            Rectangle { anchors.centerIn: parent; width: disc.width * cover.labelSize; height: width; radius: width / 2; color: Qt.darker((cover.hash >> 5) % 2 ? cover.first : cover.second, 1.25) }
+            Rectangle { anchors.centerIn: parent; width: disc.width * cover.labelSize; height: width; radius: width / 2; color: Qt.darker((cover.hash >> 5) % 2 ? root.waveRestFoot : root.waveRestTop, 1.25) }
             // Already cut to a circle by the backend, shown as it is: no tint, no overlay.
             Image {
                 objectName: "labelArtwork"
                 anchors.centerIn: parent; width: disc.width * cover.labelSize; height: width
-                source: cover.artwork; asynchronous: true; smooth: true; mipmap: true
+                source: cover.artwork; asynchronous: true; mipmap: true
                 opacity: status === Image.Ready ? 1 : 0
                 Behavior on opacity { enabled: root.motion; NumberAnimation { duration: 300 } }
             }
@@ -1473,7 +1483,7 @@ ApplicationWindow {
             objectName: "squareArtwork"
             anchors.fill: parent; fillMode: Image.PreserveAspectCrop
             visible: !cover.vinyl && !cover.idle
-            source: visible ? cover.square : ""; asynchronous: true; smooth: true; mipmap: true
+            source: visible ? cover.square : ""; asynchronous: true; mipmap: true
             opacity: status === Image.Ready ? 1 : 0
             Behavior on opacity { enabled: root.motion; NumberAnimation { duration: 300 } }
         }
@@ -1516,8 +1526,8 @@ ApplicationWindow {
     readonly property color waveRestTop: pairColors[1]
     readonly property color waveNeonFoot: pairColors[2]
     readonly property color waveNeonTop: pairColors[3]
+    function linear(c) { return c <= .04045 ? c / 12.92 : Math.pow((c + .055) / 1.055, 2.4) }
     function luminance(color) {
-        let linear = c => c <= .04045 ? c / 12.92 : Math.pow((c + .055) / 1.055, 2.4)
         return .2126 * linear(color.r) + .7152 * linear(color.g) + .0722 * linear(color.b)
     }
     // The same hue, more saturated and lighter: a kick makes a colour glow without
@@ -1527,7 +1537,6 @@ ApplicationWindow {
     // the change under the 0.1 general-flash threshold.
     function peakColor(value) {
         let color = Qt.color(value)  // Artwork tones may be colour names as text.
-        let linear = c => c <= .04045 ? c / 12.92 : Math.pow((c + .055) / 1.055, 2.4)
         let r = linear(color.r), g = linear(color.g), b = linear(color.b)
         if (r / Math.max(1e-6, r + g + b) >= .7)
             return Qt.hsla(color.hslHue, color.hslSaturation, Math.min(1, color.hslLightness + (dark ? .02 : .03)), 1)
@@ -1554,7 +1563,7 @@ ApplicationWindow {
     }
 
     ColumnLayout {
-        anchors.fill: parent; anchors.margins: 0; spacing: 0
+        anchors.fill: parent; spacing: 0
         enabled: desktop.ready && !root.shuttingDown
         SplitView {
             Layout.fillWidth: true; Layout.fillHeight: true
@@ -1580,7 +1589,6 @@ ApplicationWindow {
                     id: sidebarFilter; objectName: "sidebarFilter"
                     Layout.fillWidth: true; Layout.margins: 6; Layout.bottomMargin: 2
                     placeholderText: qsTr("Filter playlists and folders")
-                    selectByMouse: true
                     background: Rectangle {
                         implicitHeight: 30; radius: 6; color: root.bg
                         border.color: sidebarFilter.activeFocus ? root.accent : root.alternate
@@ -1772,6 +1780,8 @@ ApplicationWindow {
                                             readonly property bool managed: token !== "" && !inactive
                                             // Every sidebar update rebuilds these rows; the key carries a row's unfolding and focus over.
                                             readonly property string key: modelData.key || modelData.kind + ":" + modelData.path
+                                            readonly property string rowName: modelData.kind === "custom" ? modelData.path
+                                                : modelData.kind === "device" ? "device-" + modelData.path : modelData.kind
                                             property int branches: 0
                                             property bool awaiting: false
                                             property bool expanded: false
@@ -1827,8 +1837,7 @@ ApplicationWindow {
                                             }
                                             ItemDelegate {
                                                 id: rootItem
-                                                objectName: "root-" + (folderRoot.modelData.kind === "custom" ? folderRoot.modelData.path
-                                                    : folderRoot.modelData.kind === "device" ? "device-" + folderRoot.modelData.path : folderRoot.modelData.kind)
+                                                objectName: "root-" + folderRoot.rowName
                                                 property bool held: false
                                                 width: parent.width; height: 28
                                                 padding: 0; leftPadding: 6; rightPadding: 8
@@ -1905,8 +1914,7 @@ ApplicationWindow {
                                             }
                                             TreeView {
                                                 id: directoryTree
-                                                objectName: "directoryTree-" + (folderRoot.modelData.kind === "custom" ? folderRoot.modelData.path
-                                                    : folderRoot.modelData.kind === "device" ? "device-" + folderRoot.modelData.path : folderRoot.modelData.kind)
+                                                objectName: "directoryTree-" + folderRoot.rowName
                                                 width: parent.width
                                                 // Like the playlist list: the outline shows while the keyboard moves, not after a click.
                                                 property bool keyboardFocus: false
@@ -2092,18 +2100,16 @@ ApplicationWindow {
                         }
                         // BPM and key sit right after the artist, where the eye already is.
                         RowLayout {
-                            id: nowPlayingDetails
                             objectName: "nowPlayingDetails"
                             Layout.fillWidth: true; Layout.minimumWidth: 0; spacing: 6
                             visible: !!desktop.nowPlaying.artist || (desktop.nowPlaying.bpm || 0) > 0 || !!desktop.nowPlaying.camelot
                             Label {
-                                id: artistLabel
                                 // Up to its own width, giving way (elided) before the chips do.
                                 Layout.fillWidth: true; Layout.minimumWidth: 0; Layout.maximumWidth: implicitWidth
                                 visible: text.length > 0; text: desktop.nowPlaying.artist || ""
                                 textFormat: Text.PlainText; elide: Text.ElideRight; color: root.silver
                             }
-                            Chip { id: bpmChip; objectName: "nowPlayingBpm"; visible: (desktop.nowPlaying.bpm || 0) > 0; text: root.bpmText(desktop.nowPlaying.bpm || 0) + " BPM" }
+                            Chip { objectName: "nowPlayingBpm"; visible: (desktop.nowPlaying.bpm || 0) > 0; text: root.bpmText(desktop.nowPlaying.bpm || 0) + " BPM" }
                             Chip {
                                 id: keyChip
                                 visible: !!desktop.nowPlaying.camelot
@@ -2229,17 +2235,13 @@ ApplicationWindow {
                         readonly property string track: desktop.audioKey
                         onTrackChanged: pending = -1
                         Timer { id: pendingTimer; interval: 1500; onTriggered: waveform.pending = -1 }
-                        function gradient(ctx, height, foot, top) {
-                            let gradient = ctx.createLinearGradient(0, height, 0, 0)
-                            gradient.addColorStop(0, foot)
-                            gradient.addColorStop(1, top)
-                            return gradient
-                        }
                         function paintBars(ctx, width, height, played, neon) {
                             ctx.reset()
                             // Raspberry at the foot of every bar rising into blue at the top of the panel.
-                            ctx.fillStyle = neon ? gradient(ctx, height, root.waveNeonFoot, root.waveNeonTop)
-                                                 : gradient(ctx, height, root.waveRestFoot, root.waveRestTop)
+                            let rise = ctx.createLinearGradient(0, height, 0, 0)
+                            rise.addColorStop(0, neon ? root.waveNeonFoot : root.waveRestFoot)
+                            rise.addColorStop(1, neon ? root.waveNeonTop : root.waveRestTop)
+                            ctx.fillStyle = rise
                             ctx.globalAlpha = played ? 1 : root.dark ? .38 : .45
                             let count = ready && levels.length ? levels.length : columns, step = width / count
                             let pixel = Screen.devicePixelRatio || 1
@@ -2269,10 +2271,7 @@ ApplicationWindow {
                             }
                             Rectangle {
                                 anchors.fill: parent; opacity: root.dark ? .38 : .45
-                                gradient: Gradient {
-                                    GradientStop { position: 0; color: root.waveRestTop }
-                                    GradientStop { position: 1; color: root.waveRestFoot }
-                                }
+                                gradient: RestGradient {}
                             }
                             // Left of the playhead the moving bars are lit like the settled played side; the
                             // covers below mask both layers, so the edge moves with no extra work per bar.
@@ -2282,10 +2281,7 @@ ApplicationWindow {
                                 visible: root.loaded && width > 0
                                 Rectangle {
                                     width: noiseBars.width; height: parent.height
-                                    gradient: Gradient {
-                                        GradientStop { position: 0; color: root.waveRestTop }
-                                        GradientStop { position: 1; color: root.waveRestFoot }
-                                    }
+                                    gradient: RestGradient {}
                                 }
                             }
                             // The covers outlive the settled waveform, so a track change reuses them. Building a few
@@ -2379,7 +2375,6 @@ ApplicationWindow {
                             color: Qt.tint(root.fg, Qt.rgba(root.waveNeonTop.r, root.waveNeonTop.g, root.waveNeonTop.b, root.glow))
                         }
                         MouseArea {
-                            id: waveformMouse
                             // Nothing to seek in until a track is loaded.
                             enabled: root.loaded
                             anchors.fill: parent
@@ -2407,37 +2402,38 @@ ApplicationWindow {
                         Accessible.name: qsTr("Waveform")
                     }
                     RowLayout {
-                        Button { text: qsTr("Previous track"); enabled: root.loaded; display: AbstractButton.IconOnly; implicitWidth: 40; icon.source: "icons/previous.svg"; icon.color: palette.buttonText; icon.width: root.iconLarge; icon.height: root.iconLarge; Accessible.name: text; ToolTip.visible: hovered; ToolTip.delay: root.tipDelay; ToolTip.text: text + " (P)"; onClicked: desktop.step(-1) }
-                        Button {
+                        component TransportButton: Button {
+                            property string keys
+                            display: AbstractButton.IconOnly; implicitWidth: 40
+                            icon.color: palette.buttonText; icon.width: root.iconLarge; icon.height: root.iconLarge
+                            Accessible.name: text; ToolTip.visible: hovered; ToolTip.delay: root.tipDelay; ToolTip.text: text + " (" + keys + ")"
+                        }
+                        TransportButton { text: qsTr("Previous track"); enabled: root.loaded; icon.source: "icons/previous.svg"; keys: "P"; onClicked: desktop.step(-1) }
+                        TransportButton {
                             id: playButton
                             objectName: "playPause"
-                            implicitWidth: 40
                             enabled: root.loaded || root.hasSelection
-                            text: root.pauseTarget ? qsTr("Pause") : qsTr("Play")
-                            display: AbstractButton.IconOnly
+                            text: root.pauseTarget ? qsTr("Pause") : qsTr("Play"); keys: "Space"
                             icon.source: root.pauseTarget ? "icons/pause.svg" : "icons/play.svg"
-                            icon.color: palette.buttonText; icon.width: root.iconLarge; icon.height: root.iconLarge
                             onIconChanged: if (root.motion) playPop.restart()
                             SequentialAnimation {
                                 id: playPop
                                 NumberAnimation { target: playButton; property: "scale"; to: .82; duration: 70 }
                                 NumberAnimation { target: playButton; property: "scale"; to: 1; duration: 180; easing.type: Easing.OutBack }
                             }
-                            Accessible.name: text
-                            ToolTip.visible: hovered; ToolTip.delay: root.tipDelay; ToolTip.text: text + " (Space)"
                             onClicked: root.playPause()
                         }
-                        Button { text: qsTr("Next track"); enabled: root.loaded; display: AbstractButton.IconOnly; implicitWidth: 40; icon.source: "icons/next.svg"; icon.color: palette.buttonText; icon.width: root.iconLarge; icon.height: root.iconLarge; Accessible.name: text; ToolTip.visible: hovered; ToolTip.delay: root.tipDelay; ToolTip.text: text + " (N)"; onClicked: desktop.step(1) }
-                        Button { text: qsTr("Stop"); enabled: stopAction.enabled; display: AbstractButton.IconOnly; implicitWidth: 40; icon.source: "icons/stop.svg"; icon.color: palette.buttonText; icon.width: root.iconLarge; icon.height: root.iconLarge; Accessible.name: text; ToolTip.visible: hovered; ToolTip.delay: root.tipDelay; ToolTip.text: text + " (" + stopAction.shortcut + ")"; onClicked: stopAction.trigger() }
+                        TransportButton { text: qsTr("Next track"); enabled: root.loaded; icon.source: "icons/next.svg"; keys: "N"; onClicked: desktop.step(1) }
+                        TransportButton { text: qsTr("Stop"); enabled: stopAction.enabled; icon.source: "icons/stop.svg"; keys: stopAction.shortcut; onClicked: stopAction.trigger() }
                         Label { visible: root.loaded; text: root.clock(desktop.audio.position) + " / " + root.clock(desktop.audio.duration); color: root.muted; font.features: root.tabular }
                         Item { visible: root.loaded; Layout.fillWidth: true; Layout.minimumWidth: 0 }
                         Label { visible: !root.loaded; text: root.hasSelection ? qsTr("Press Space to play the selected track") : qsTr("Select a track to play"); color: root.muted; elide: Text.ElideRight; Layout.fillWidth: true; Layout.minimumWidth: 0 }
                         // A speaker, struck through while muted; the words stay for tooltips and screen readers.
                         ToolButton {
                             objectName: "muteButton"
-                            text: root.isMuted ? qsTr("Unmute") : qsTr("Mute")
+                            text: desktop.muted ? qsTr("Unmute") : qsTr("Mute")
                             display: AbstractButton.IconOnly
-                            icon.source: root.isMuted ? "icons/volume-muted.svg" : "icons/volume.svg"
+                            icon.source: desktop.muted ? "icons/volume-muted.svg" : "icons/volume.svg"
                             icon.color: palette.buttonText; icon.width: root.iconLarge; icon.height: root.iconLarge
                             implicitWidth: 40
                             Accessible.name: text; ToolTip.visible: hovered; ToolTip.delay: root.tipDelay; ToolTip.text: text + " (M)"
@@ -2556,7 +2552,6 @@ ApplicationWindow {
                                 id: actionButton
                                 property bool labelled: false
                                 display: labelled && toolbar.labelledActions ? AbstractButton.TextBesideIcon : AbstractButton.IconOnly
-                                icon.width: root.iconSmall; icon.height: root.iconSmall
                                 implicitHeight: 32; padding: 6; leftPadding: 10; rightPadding: 10; spacing: 6
                                 // Only a faint outline at rest; the surface appears on hover.
                                 background: Rectangle {
@@ -2695,24 +2690,11 @@ ApplicationWindow {
                         AppCombo {
                             id: statusBox; objectName: "statusFilter"
                             // As wide as its longest option in the current language.
-                            implicitHeight: 32; implicitContentWidthPolicy: ComboBox.WidestText
+                            implicitContentWidthPolicy: ComboBox.WidestText
                             readonly property var values: ["", "unhandled", "new", "opened", "got", "skip"]
                             model: [qsTr("All statuses"), qsTr("Unhandled"), qsTr("New"), qsTr("Opened"), qsTr("Owned"), qsTr("Skipped")]
                             Binding on currentIndex { value: Math.max(0, statusBox.values.indexOf(root.statusFilter)) }
                             onActivated: index => root.setStatusFilter(values[index])
-                            delegate: ItemDelegate {
-                                id: statusOption
-                                required property int index
-                                required property string modelData
-                                width: ListView.view.width
-                                text: modelData
-                                highlighted: statusBox.highlightedIndex === index
-                                contentItem: Label {
-                                    text: statusOption.text; textFormat: Text.PlainText
-                                    color: statusOption.highlighted ? root.selectionText : root.fg
-                                }
-                                background: Rectangle { radius: 4; color: statusOption.highlighted ? root.selection : "transparent" }
-                            }
                             ToolTip.visible: hovered; ToolTip.delay: root.tipDelay; ToolTip.text: qsTr("Show tracks by status; H switches between all and unhandled")
                             Accessible.name: qsTr("Status filter")
                         }
@@ -2773,87 +2755,81 @@ ApplicationWindow {
                     }
                 }
                 Timer { id: filterTimer; interval: 120; onTriggered: root.applyFilters() }
+                // The frame of the YouTube and store banners: one row on the panel surface.
+                component Banner: Rectangle {
+                    default property alias content: bannerRow.data
+                    Layout.fillWidth: true; Layout.minimumWidth: 0; Layout.rightMargin: root.edge
+                    implicitHeight: bannerRow.implicitHeight + 12
+                    color: root.panel; border.color: root.elevatedBorder; radius: 6
+                    RowLayout { id: bannerRow; anchors.fill: parent; anchors.margins: 6; anchors.leftMargin: 10; spacing: 10 }
+                }
                 // YouTube API data shows where it comes from (§10.5): the mark, what is YouTube's and what is the
                 // person's own, and the way to connect or disconnect.
-                Rectangle {
-                    id: youtubeBanner; objectName: "youtubeBanner"
+                Banner {
+                    objectName: "youtubeBanner"
                     visible: !!desktop.view.youtubeApi || desktop.model.selectionKinds.visibleApi > 0
-                    Layout.fillWidth: true; Layout.minimumWidth: 0; Layout.rightMargin: root.edge
-                    implicitHeight: youtubeRow.implicitHeight + 12
-                    color: root.panel; border.color: root.elevatedBorder; radius: 6
-                    RowLayout {
-                        id: youtubeRow
-                        anchors.fill: parent; anchors.margins: 6; anchors.leftMargin: 10; spacing: 10
-                        ColorImage {
-                            objectName: "youtubeBannerMark"
-                            Layout.preferredWidth: 21; Layout.preferredHeight: 21; sourceSize: Qt.size(21, 21)
-                            source: "icons/provider-youtube.svg"; color: root.brandMono(false, "youtube")
-                            Accessible.role: Accessible.Graphic; Accessible.name: "YouTube"
-                        }
-                        Label {
-                            objectName: "youtubeAttribution"
-                            Layout.fillWidth: true; Layout.minimumWidth: 0; wrapMode: Text.Wrap; textFormat: Text.PlainText; color: root.fg
-                            text: desktop.youtubeConnected
-                                ? qsTr("Video titles, channels and links come from YouTube and stay only while you are connected. Statuses, linked files and names are your own in DJ Digger.")
-                                : qsTr("Not connected to YouTube, so video titles and channels are not shown. Connect and refresh to see them. Statuses, linked files and names are your own in DJ Digger.")
-                        }
-                        AppButton {
-                            objectName: "youtubeBannerAction"; enabled: !desktop.busy
-                            text: desktop.youtubeConnected ? qsTr("Disconnect YouTube") : qsTr("Connect YouTube…")
-                            onClicked: desktop.youtubeConnected ? desktop.disconnectYouTube() : desktop.connectYouTube()
-                        }
-                        AppButton {
-                            objectName: "youtubeBannerPrivacy"; quiet: true
-                            text: qsTr("Privacy notice"); Accessible.name: qsTr("YouTube privacy notice")
-                            onClicked: desktop.youtubePrivacy()
-                        }
+                    ColorImage {
+                        objectName: "youtubeBannerMark"
+                        Layout.preferredWidth: 21; Layout.preferredHeight: 21; sourceSize: Qt.size(21, 21)
+                        source: "icons/provider-youtube.svg"; color: root.brandMono(false, "youtube")
+                        Accessible.role: Accessible.Graphic; Accessible.name: "YouTube"
+                    }
+                    Label {
+                        objectName: "youtubeAttribution"
+                        Layout.fillWidth: true; Layout.minimumWidth: 0; wrapMode: Text.Wrap; textFormat: Text.PlainText; color: root.fg
+                        text: desktop.youtubeConnected
+                            ? qsTr("Video titles, channels and links come from YouTube and stay only while you are connected. Statuses, linked files and names are your own in DJ Digger.")
+                            : qsTr("Not connected to YouTube, so video titles and channels are not shown. Connect and refresh to see them. Statuses, linked files and names are your own in DJ Digger.")
+                    }
+                    AppButton {
+                        objectName: "youtubeBannerAction"; enabled: !desktop.busy
+                        text: desktop.youtubeConnected ? qsTr("Disconnect YouTube") : qsTr("Connect YouTube…")
+                        onClicked: desktop.youtubeConnected ? desktop.disconnectYouTube() : desktop.connectYouTube()
+                    }
+                    AppButton {
+                        objectName: "youtubeBannerPrivacy"; quiet: true
+                        text: qsTr("Privacy notice"); Accessible.name: qsTr("YouTube privacy notice")
+                        onClicked: desktop.youtubePrivacy()
                     }
                 }
                 // Store search (§3.8): the offer after a complete import, then how the search went. Never a dialog,
                 // so it cannot cover an import's own questions; Not now sends nothing and the offer is not asked again.
-                Rectangle {
+                Banner {
                     id: storeBanner; objectName: "storeBanner"
                     readonly property var offer: desktop.storeOffer
                     readonly property var report: desktop.storeReport
                     readonly property bool offering: !!offer.count
                     visible: offering || !!report.code && !report.review
-                    Layout.fillWidth: true; Layout.minimumWidth: 0; Layout.rightMargin: root.edge
-                    implicitHeight: storeRow.implicitHeight + 12
-                    color: root.panel; border.color: root.elevatedBorder; radius: 6
                     Accessible.role: Accessible.Pane; Accessible.name: storeBannerText.text
-                    RowLayout {
-                        id: storeRow
-                        anchors.fill: parent; anchors.margins: 6; anchors.leftMargin: 10; spacing: 10
-                        Row {
-                            spacing: 4; Accessible.ignored: true
-                            StoreMark { category: "beatport" }
-                            StoreMark { category: "bandcamp" }
-                        }
-                        Label {
-                            id: storeBannerText; objectName: "storeBannerText"
-                            Layout.fillWidth: true; Layout.minimumWidth: 0; wrapMode: Text.Wrap; textFormat: Text.PlainText; color: root.fg
-                            text: storeBanner.offering ? root.storeOfferText(storeBanner.offer.count) : root.storeReportText(storeBanner.report)
-                        }
-                        AppButton {
-                            objectName: "storeBannerSearch"; visible: storeBanner.offering; primary: true; enabled: !desktop.busy
-                            text: qsTr("Search stores"); onClicked: desktop.acceptStoreOffer()
-                        }
-                        AppButton {
-                            objectName: "storeBannerConnect"; visible: !storeBanner.offering && storeBanner.report.code === "missing"
-                            text: qsTr("Connect browser…"); onClicked: desktop.connectStoreBrowser()
-                        }
-                        AppButton {
-                            objectName: "storeBannerResume"; visible: !storeBanner.offering && !!storeBanner.report.resume; enabled: !desktop.busy
-                            text: qsTr("Resume"); onClicked: desktop.resumeStoreSearch()
-                        }
-                        AppButton {
-                            objectName: "storeBannerReview"; visible: !storeBanner.offering && storeBanner.report.total > 0
-                            primary: storeBanner.report.choose > 0; text: qsTr("Review…"); onClicked: storeDialog.open()
-                        }
-                        AppButton {
-                            objectName: "storeBannerDismiss"; quiet: true
-                            text: storeBanner.offering ? qsTr("Not now") : qsTr("Dismiss"); onClicked: desktop.dismissStore()
-                        }
+                    Row {
+                        spacing: 4; Accessible.ignored: true
+                        StoreMark { category: "beatport" }
+                        StoreMark { category: "bandcamp" }
+                    }
+                    Label {
+                        id: storeBannerText; objectName: "storeBannerText"
+                        Layout.fillWidth: true; Layout.minimumWidth: 0; wrapMode: Text.Wrap; textFormat: Text.PlainText; color: root.fg
+                        text: storeBanner.offering ? root.storeOfferText(storeBanner.offer.count) : root.storeReportText(storeBanner.report)
+                    }
+                    AppButton {
+                        objectName: "storeBannerSearch"; visible: storeBanner.offering; primary: true; enabled: !desktop.busy
+                        text: qsTr("Search stores"); onClicked: desktop.acceptStoreOffer()
+                    }
+                    AppButton {
+                        objectName: "storeBannerConnect"; visible: !storeBanner.offering && storeBanner.report.code === "missing"
+                        text: qsTr("Connect browser…"); onClicked: desktop.connectStoreBrowser()
+                    }
+                    AppButton {
+                        objectName: "storeBannerResume"; visible: !storeBanner.offering && !!storeBanner.report.resume; enabled: !desktop.busy
+                        text: qsTr("Resume"); onClicked: desktop.resumeStoreSearch()
+                    }
+                    AppButton {
+                        objectName: "storeBannerReview"; visible: !storeBanner.offering && storeBanner.report.total > 0
+                        primary: storeBanner.report.choose > 0; text: qsTr("Review…"); onClicked: storeDialog.open()
+                    }
+                    AppButton {
+                        objectName: "storeBannerDismiss"; quiet: true
+                        text: storeBanner.offering ? qsTr("Not now") : qsTr("Dismiss"); onClicked: desktop.dismissStore()
                     }
                 }
                 HorizontalHeaderView {
@@ -3268,7 +3244,7 @@ ApplicationWindow {
                             anchors.fill: parent; anchors.margins: 2; z: 2
                             sourceComponent: TextField {
                                 objectName: "cellEditor"
-                                text: cell.display; selectByMouse: true
+                                text: cell.display
                                 leftPadding: 5; rightPadding: 5; topPadding: 0; bottomPadding: 0
                                 background: Rectangle { color: root.panel; border.color: root.accent; border.width: 2; radius: 3 }
                                 property bool done: false
@@ -3324,21 +3300,22 @@ ApplicationWindow {
                     Keys.onUpPressed: event => moveCursor(-1, event)
                     Keys.onDownPressed: event => moveCursor(1, event)
                     Keys.onPressed: function(event) {
-                        if (event.matches(StandardKey.Copy)) { root.copied(desktop.copy()); event.accepted = true }
-                        else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) { if (root.hasSelection) desktop.action("play"); event.accepted = true }
+                        event.accepted = true
+                        if (event.matches(StandardKey.Copy)) root.copied(desktop.copy())
+                        else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) { if (root.hasSelection) desktop.action("play") }
                         else if (event.key === Qt.Key_F2) {
                             if (desktop.view.local && desktop.model.counts.selected === 1) {
                                 if (keyboardRow >= 0) positionViewAtRow(keyboardRow, TableView.Contain)
                                 startEditing(desktop.model.firstSelectedKey, root.titleColumn)
                             }
-                            event.accepted = true
                         }
-                        else if (event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier))) { popupMenu(); event.accepted = true }
-                        else if (event.key === Qt.Key_Delete) { if (root.hasSelection && root.removableView) desktop.action("remove"); event.accepted = true }
-                        else if (event.key === Qt.Key_Home) { moveCursor(-rows, event); event.accepted = true }
-                        else if (event.key === Qt.Key_End) { moveCursor(rows, event); event.accepted = true }
-                        else if (event.key === Qt.Key_PageUp) { moveCursor(-pageRows, event); event.accepted = true }
-                        else if (event.key === Qt.Key_PageDown) { moveCursor(pageRows, event); event.accepted = true }
+                        else if (event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier))) popupMenu()
+                        else if (event.key === Qt.Key_Delete) { if (root.hasSelection && root.removableView) desktop.action("remove") }
+                        else if (event.key === Qt.Key_Home) moveCursor(-rows, event)
+                        else if (event.key === Qt.Key_End) moveCursor(rows, event)
+                        else if (event.key === Qt.Key_PageUp) moveCursor(-pageRows, event)
+                        else if (event.key === Qt.Key_PageDown) moveCursor(pageRows, event)
+                        else event.accepted = false
                     }
                     ScrollBar.vertical: ScrollBar {}
                     ScrollBar.horizontal: ScrollBar {}
@@ -3747,8 +3724,7 @@ ApplicationWindow {
             selectedPlaylists = sources.slice(Math.min(a, b), Math.max(a, b) + 1)
         } else {
             playlistAnchor = source
-            selectedPlaylists = toggle ? (selectedPlaylists.includes(source)
-                ? selectedPlaylists.filter(s => s !== source) : selectedPlaylists.concat(source)) : [source]
+            selectedPlaylists = toggle ? toggled(selectedPlaylists, source) : [source]
             if (!toggle) desktop.load(source)
         }
     }
@@ -3810,15 +3786,13 @@ ApplicationWindow {
             objectName: "hiddenFoldersMenu"
             title: qsTr("Hidden folders")
             AppMenuItem { text: qsTr("None"); enabled: false; visible: desktop.hiddenFolders.length === 0 }
-            Instantiator {
-                model: desktop.hiddenFolders
+            MenuEntries {
+                menu: hiddenFoldersMenu; at: 1; model: desktop.hiddenFolders
                 delegate: AppMenuItem {
                     required property string modelData
                     text: modelData
                     onTriggered: desktop.folderAction("unhide_folder", modelData)
                 }
-                onObjectAdded: (index, object) => hiddenFoldersMenu.insertItem(index + 1, object)
-                onObjectRemoved: (index, object) => hiddenFoldersMenu.removeItem(object)
             }
         }
     }
@@ -3836,20 +3810,7 @@ ApplicationWindow {
         AppMenuItem { text: qsTr("Reset column widths"); onTriggered: root.resetColumnWidths() }
         AppMenuItem { text: qsTr("Reset column order"); onTriggered: root.resetColumnOrder() }
         AppSeparator {}
-        Instantiator {
-            model: root.allColumns.length
-            delegate: AppMenuItem {
-                required property int index
-                objectName: "column-" + index
-                // desktop.ready is notified again after every retranslation.
-                text: (desktop.ready, desktop.model.headerName(index))
-                checkable: true; checked: root.hiddenColumns.indexOf(index) < 0
-                enabled: index !== root.titleColumn && root.columnAvailable(index)
-                onTriggered: root.toggleColumn(index)
-            }
-            onObjectAdded: (index, object) => columnMenu.insertItem(columnMenu.count, object)
-            onObjectRemoved: (index, object) => columnMenu.removeItem(object)
-        }
+        ColumnEntries { menu: columnMenu; at: 5; prefix: "column-" }
     }
     AppMenu {
         id: contextMenu
@@ -3876,11 +3837,10 @@ ApplicationWindow {
             readonly property var targets: desktop.playlists.filter(p => !p.pending)
             readonly property var onSoundCloud: targets.filter(p => p.owned || p.verifyOwner)
             readonly property var onlyHere: targets.filter(p => !(p.owned || p.verifyOwner))
-            function position(item) { for (let i = 0; i < count; i++) if (itemAt(i) === item) return i; return count }
             AppMenuItem { text: qsTr("Create playlist from selection…"); onTriggered: desktop.action("save_playlist") }
             // Playlists grouped by where they live, under a heading each, instead of a suffix on every row.
             AppMenuSection { objectName: "sendToSoundCloud"; title: "SoundCloud"; visible: sendToMenu.onSoundCloud.length > 0 }
-            AppMenuSection { id: sendToLocal; objectName: "sendToLocal"; title: "DJ Digger"; visible: sendToMenu.onlyHere.length > 0 }
+            AppMenuSection { objectName: "sendToLocal"; title: "DJ Digger"; visible: sendToMenu.onlyHere.length > 0 }
             component SendTarget: AppMenuItem {
                 required property var modelData
                 text: modelData.title
@@ -3888,17 +3848,13 @@ ApplicationWindow {
                 reason: modelData.source.startsWith("sc-snapshot:") ? qsTranslate("Bridge", "Recommendation snapshots are read-only") : ""
                 onTriggered: desktop.addToPlaylist(modelData.source)
             }
-            Instantiator {
-                model: sendToMenu.onSoundCloud
-                delegate: SendTarget {}
-                // Right after the SoundCloud heading (the first entry and the heading come before).
-                onObjectAdded: (index, object) => sendToMenu.insertItem(index + 2, object)
-                onObjectRemoved: (index, object) => sendToMenu.removeItem(object)
-            }
+            // Right after the SoundCloud heading (the first entry and the heading come before).
+            MenuEntries { menu: sendToMenu; at: 2; model: sendToMenu.onSoundCloud; delegate: SendTarget {} }
             Instantiator {
                 model: sendToMenu.onlyHere
                 delegate: SendTarget {}
-                onObjectAdded: (index, object) => sendToMenu.insertItem(sendToMenu.position(sendToLocal) + 1 + index, object)
+                // Under their own heading, the last in the menu.
+                onObjectAdded: (index, object) => sendToMenu.insertItem(sendToMenu.count, object)
                 onObjectRemoved: (index, object) => sendToMenu.removeItem(object)
             }
         }
@@ -3916,15 +3872,13 @@ ApplicationWindow {
             id: searchProviderMenu
             title: qsTr("Find in")
             enabled: contextMenu.selected === 1 && !root.selectionApi
-            Instantiator {
-                model: ["Beatport", "Bandcamp", "YouTube", "YouTube Music", "Spotify"]
+            MenuEntries {
+                menu: searchProviderMenu; model: ["Beatport", "Bandcamp", "YouTube", "YouTube Music", "Spotify"]
                 delegate: AppMenuItem {
                     required property string modelData
                     text: modelData
                     onTriggered: desktop.trackLink(modelData)
                 }
-                onObjectAdded: (index, object) => searchProviderMenu.insertItem(index, object)
-                onObjectRemoved: (index, object) => searchProviderMenu.removeItem(object)
             }
         }
         // The extension looks the selection up on Beatport and Bandcamp; results come back in a banner, never a cart.
@@ -4025,10 +3979,9 @@ ApplicationWindow {
         property string targetName
         nameFilters: ["JSON (*.json)", "All files (*)"]
         onAccepted: {
-            let updated = Object.assign({}, dialog.values)
-            updated[targetName] = desktop.localPath(selectedFile.toString())
-            if (targetName === "default_artwork" && updated[targetName] !== dialog.values[targetName]) updated.artwork_crop = 0.5
-            dialog.values = updated
+            let path = desktop.localPath(selectedFile.toString())
+            let recentred = targetName === "default_artwork" && path !== dialog.values[targetName] ? {artwork_crop: 0.5} : {}
+            dialog.values = Object.assign({}, dialog.values, {[targetName]: path}, recentred)
         }
     }
     AppDialog {
@@ -4048,7 +4001,7 @@ ApplicationWindow {
         standardButtons: Dialog.Close
         contentItem: ScrollView {
             clip: true; implicitHeight: Math.max(120, logText.implicitHeight + 8)
-            TextArea { id: logText; readOnly: true; textFormat: Text.PlainText; selectByMouse: true; wrapMode: Text.Wrap; background: null
+            TextArea { id: logText; readOnly: true; textFormat: Text.PlainText; wrapMode: Text.Wrap; background: null
                        text: root.messages.length ? root.messages.join("\n") : qsTr("No messages yet.") }
         }
     }
@@ -4133,6 +4086,10 @@ ApplicationWindow {
                     // A click makes the row current the way Up and Down do, so the keyboard leaves the old row's buttons first.
                     TapHandler { onTapped: storeList.step(storeRow.index - storeList.currentIndex) }
                     // A row's buttons are in the Tab order only while it is the current row.
+                    component RowButton: AppButton {
+                        activeFocusOnTab: storeRow.current
+                        onActiveFocusChanged: if (activeFocus) storeList.currentIndex = storeRow.index
+                    }
                     ColumnLayout {
                         id: rowColumn
                         anchors.fill: parent; anchors.margins: 10; spacing: 6
@@ -4194,7 +4151,7 @@ ApplicationWindow {
                                         anchors.fill: parent; visible: candidate.cover !== ""
                                         // Only a data URL the worker made: never an address QML could load itself.
                                         source: candidate.cover.startsWith("data:image/png;base64,") ? candidate.cover : ""
-                                        fillMode: Image.PreserveAspectCrop; sourceSize: Qt.size(96, 96); smooth: true
+                                        fillMode: Image.PreserveAspectCrop; sourceSize: Qt.size(96, 96)
                                     }
                                     ColorImage {
                                         anchors.centerIn: parent; width: 20; height: 20; sourceSize: Qt.size(20, 20)
@@ -4205,7 +4162,7 @@ ApplicationWindow {
                                     Layout.fillWidth: true; Layout.minimumWidth: 0; spacing: 2
                                     Label {
                                         Layout.fillWidth: true; elide: Text.ElideRight; textFormat: Text.PlainText; color: root.fg
-                                        text: candidate.modelData.title + (candidate.modelData.version ? " (" + candidate.modelData.version + ")" : "")
+                                        text: candidate.labelTitle()
                                     }
                                     Label {
                                         Layout.fillWidth: true; elide: Text.ElideRight; textFormat: Text.PlainText
@@ -4218,9 +4175,8 @@ ApplicationWindow {
                                     font.features: root.tabular; color: root.muted; textFormat: Text.PlainText
                                     Accessible.ignored: true
                                 }
-                                AppButton {
+                                RowButton {
                                     id: chooseButton; objectName: "storeChoose"
-                                    activeFocusOnTab: storeRow.current; onActiveFocusChanged: if (activeFocus) storeList.currentIndex = storeRow.index
                                     visible: storeRow.entry.status === "choose" && !storeRow.entry.decided; enabled: storeRow.live
                                     text: qsTr("This one")
                                     Accessible.name: qsTr("This one: %1, %2, %3").arg(root.storeLine(candidate.modelData.artist, candidate.labelTitle())).arg(
@@ -4232,33 +4188,28 @@ ApplicationWindow {
                         }
                         Flow {
                             Layout.fillWidth: true; spacing: 8
-                            AppButton {
+                            RowButton {
                                 id: rejectButton; objectName: "storeReject"
-                                activeFocusOnTab: storeRow.current; onActiveFocusChanged: if (activeFocus) storeList.currentIndex = storeRow.index
                                 visible: storeRow.entry.status === "choose" && !storeRow.entry.decided; enabled: storeRow.live
                                 text: qsTr("None of these"); onClicked: desktop.decideStore(storeRow.index, "reject")
                             }
-                            AppButton {
+                            RowButton {
                                 id: notThisButton; objectName: "storeNotThis"
-                                activeFocusOnTab: storeRow.current; onActiveFocusChanged: if (activeFocus) storeList.currentIndex = storeRow.index
                                 visible: storeRow.found && storeRow.entry.candidates.length > 0 && !storeRow.entry.decided; enabled: storeRow.live
                                 text: qsTr("Not this track"); onClicked: desktop.decideStore(storeRow.index, "reject")
                             }
-                            AppButton {
+                            RowButton {
                                 id: forgetButton; objectName: "storeForget"
-                                activeFocusOnTab: storeRow.current; onActiveFocusChanged: if (activeFocus) storeList.currentIndex = storeRow.index
                                 visible: !!storeRow.entry.saved && !storeRow.entry.decided; enabled: storeRow.live
                                 text: qsTr("Forget result"); onClicked: desktop.decideStore(storeRow.index, "forget")
                             }
-                            AppButton {
+                            RowButton {
                                 id: findButton; objectName: "storeFind"
-                                activeFocusOnTab: storeRow.current; onActiveFocusChanged: if (activeFocus) storeList.currentIndex = storeRow.index
                                 visible: storeRow.unchecked || storeRow.entry.status === "none" || storeRow.entry.status === "rejected"
                                 text: qsTr("Find in %1").arg(storeRow.entry.storeName); onClicked: desktop.findStoreByHand(storeRow.index)
                             }
-                            AppButton {
+                            RowButton {
                                 id: againButton; objectName: "storeAgain"
-                                activeFocusOnTab: storeRow.current; onActiveFocusChanged: if (activeFocus) storeList.currentIndex = storeRow.index
                                 visible: storeRow.entry.status !== "choose" || !!storeRow.entry.decided; enabled: !desktop.busy
                                 text: qsTr("Search again"); onClicked: desktop.searchStoreAgain(storeRow.index)
                             }
@@ -4323,11 +4274,7 @@ ApplicationWindow {
             else if (top + item.height > flick.contentY + view) flick.contentY = top + item.height - view
         }
         Connections { target: root; function onActiveFocusItemChanged() { if (dialog.opened) dialog.reveal(root.activeFocusItem) } }
-        function setValue(name, value) {
-            let edited = Object.assign({}, values)
-            edited[name] = value
-            values = edited
-        }
+        function setValue(name, value) { values = Object.assign({}, values, {[name]: value}) }
         function connectionAction(action) {
             setValue("_connectionAction", action)
             accept()
@@ -4354,7 +4301,8 @@ ApplicationWindow {
         anchors.centerIn: parent; width: Math.min(Math.max(categories ? 860 : 650, footer.implicitWidth), root.width - 50)
         height: Math.min(root.height - 50, implicitHeight)
         standardButtons: info ? Dialog.Ok : choiceField ? Dialog.Cancel : Dialog.Ok | Dialog.Cancel
-        onCancelTextChanged: { let cancel = standardButton(Dialog.Cancel); if (cancel) cancel.text = cancelText || qsTr("Cancel") }
+        function dressCancel() { let cancel = standardButton(Dialog.Cancel); if (cancel) cancel.text = cancelText || qsTr("Cancel") }
+        onCancelTextChanged: dressCancel()
         onAccepted: desktop.answer(ident, values, true)
         onRejected: desktop.answer(ident, {}, false)
         onClosed: { presenting = false; Qt.callLater(root.nextQuestion) }
@@ -4362,8 +4310,7 @@ ApplicationWindow {
             let ok = standardButton(Dialog.Ok)
             dressOk()
             if (ok) { ok.primary = true; ok.danger = dangerous; if (fields.length === 0) ok.forceActiveFocus() }
-            let cancel = standardButton(Dialog.Cancel)
-            if (cancel) cancel.text = cancelText || qsTr("Cancel")
+            dressCancel()
         }
         // Again once settled: a change of standardButtons recreates the buttons after this point.
         // A dialog that starts with a typed value opens with the cursor in it.
@@ -4385,31 +4332,29 @@ ApplicationWindow {
             let ok = standardButton(Dialog.Ok)
             if (!event.isAutoRepeat && (!ok || ok.enabled)) accept()
         }
-        footer: DialogButtonBox {
-            visible: count > 0
-            alignment: Qt.AlignRight; spacing: 8
-            padding: 16; topPadding: 8
-            background: null
+        footer: DialogFooter {
             // A held key repeats as press and release pairs, and only the real press and release may click.
-            delegate: AppButton {
-                implicitWidth: Math.max(88, implicitContentWidth + 28)
+            delegate: FooterButton {
                 function repeated(event) { return event.isAutoRepeat && [Qt.Key_Space, Qt.Key_Return, Qt.Key_Enter, Qt.Key_Select].includes(event.key) }
                 Keys.onPressed: event => { event.accepted = repeated(event) }
                 Keys.onReleased: event => { event.accepted = repeated(event) }
             }
             Repeater {
                 model: dialog.choiceField ? dialog.choiceField.options : []
-                AppButton {
+                FooterButton {
                     required property var modelData
                     objectName: "choice-" + modelData[0]
                     readonly property bool preferred: modelData[0] === dialog.choiceField?.value
                     text: modelData[1]; primary: preferred
-                    implicitWidth: Math.max(88, implicitContentWidth + 28)
                     DialogButtonBox.buttonRole: DialogButtonBox.ActionRole
-                    Accessible.name: text
                     onClicked: { dialog.values[dialog.choiceField.name] = modelData[0]; dialog.accept() }
                 }
             }
+        }
+        component ErrorLabel: Label {
+            Layout.fillWidth: true
+            text: dialog.error; textFormat: Text.PlainText; wrapMode: Text.WordWrap; color: root.danger; font.bold: true
+            Accessible.name: text; Accessible.role: Accessible.AlertMessage
         }
         contentItem: RowLayout {
           spacing: 12
@@ -4454,12 +4399,7 @@ ApplicationWindow {
           ColumnLayout {
             Layout.fillWidth: true; Layout.fillHeight: true; spacing: 8
             // With categories the message stays above the panel, in view while the panel scrolls to the field.
-            Label {
-                objectName: "panelError"
-                Layout.fillWidth: true; visible: dialog.categories && dialog.error.length > 0
-                text: dialog.error; textFormat: Text.PlainText; wrapMode: Text.WordWrap; color: root.danger; font.bold: true
-                Accessible.name: text; Accessible.role: Accessible.AlertMessage
-            }
+            ErrorLabel { objectName: "panelError"; visible: dialog.categories && text.length > 0 }
           ScrollView {
             id: dialogScroll
             Layout.fillWidth: true; Layout.fillHeight: true
@@ -4477,12 +4417,7 @@ ApplicationWindow {
                 id: dialogColumn
                 width: dialogScroll.width - 16
                 spacing: 16
-                Label {
-                    objectName: "dialogError"
-                    Layout.fillWidth: true; visible: !dialog.categories && dialog.error.length > 0
-                    text: dialog.error; textFormat: Text.PlainText; wrapMode: Text.WordWrap; color: root.danger; font.bold: true
-                    Accessible.name: text; Accessible.role: Accessible.AlertMessage
-                }
+                ErrorLabel { objectName: "dialogError"; visible: !dialog.categories && text.length > 0 }
                 Label { Layout.fillWidth: true; text: dialog.body; textFormat: Text.PlainText; wrapMode: Text.Wrap; visible: text.length > 0 }
                 Repeater {
                     id: fieldRepeater
@@ -4492,65 +4427,62 @@ ApplicationWindow {
                         required property var modelData
                         required property int index
                         Layout.fillWidth: true; spacing: 4
-                        objectName: "field-" + modelData.name
+                        readonly property string kind: modelData.kind
+                        readonly property string name: modelData.name
+                        objectName: "field-" + name
                         // Rows are placed at the next polish, after a scroll to the focus: follow them.
                         onYChanged: if (dialog.opened) dialog.reveal(root.activeFocusItem)
                         onHeightChanged: if (dialog.opened) dialog.reveal(root.activeFocusItem)
                         visible: (!dialog.categories || dialog.fieldSection(index) === dialog.category)
-                            && (modelData.kind === "section" || (modelData.kind !== "buttons" && (dialog.categories || !dialog.collapsed[dialog.fieldSection(index)])
-                            && dialog.shown(modelData) && !dialog.fields.some(f => f.kind === "connections" && f.value === modelData.name)))
+                            && (kind === "section" || (kind !== "buttons" && (dialog.categories || !dialog.collapsed[dialog.fieldSection(index)])
+                            && dialog.shown(modelData) && !dialog.fields.some(f => f.kind === "connections" && f.value === name)))
                         // A section header; one that starts folded can be opened and folded again.
                         Label {
-                            visible: fieldItem.modelData.kind === "section" && (fieldItem.modelData.collapsed !== true || dialog.categories) && text.length > 0
+                            visible: fieldItem.kind === "section" && (fieldItem.modelData.collapsed !== true || dialog.categories) && text.length > 0
                             Layout.fillWidth: true; Layout.topMargin: fieldItem.index > 0 && !dialog.categories ? 8 : 0
                             text: fieldItem.modelData.label; textFormat: Text.PlainText; font.weight: Font.DemiBold; font.pixelSize: root.fontTitle; color: root.fg
                             Accessible.role: Accessible.Heading
                         }
                         AppButton {
                             quiet: true
-                            objectName: "section-" + fieldItem.modelData.name
-                            visible: fieldItem.modelData.kind === "section" && fieldItem.modelData.collapsed === true && !dialog.categories
+                            objectName: "section-" + fieldItem.name
+                            visible: fieldItem.kind === "section" && fieldItem.modelData.collapsed === true && !dialog.categories
                             Layout.topMargin: fieldItem.index > 0 ? 8 : 0
-                            flat: true; font.bold: true; leftPadding: 0
-                            text: (dialog.collapsed[fieldItem.modelData.name] ? "▸ " : "▾ ") + fieldItem.modelData.label
+                            font.bold: true; leftPadding: 0
+                            text: (dialog.collapsed[fieldItem.name] ? "▸ " : "▾ ") + fieldItem.modelData.label
                             Accessible.name: fieldItem.modelData.label
-                            onClicked: {
-                                let folded = Object.assign({}, dialog.collapsed)
-                                folded[fieldItem.modelData.name] = !folded[fieldItem.modelData.name]
-                                dialog.collapsed = folded
-                            }
+                            onClicked: dialog.collapsed = Object.assign({}, dialog.collapsed, {[fieldItem.name]: !dialog.collapsed[fieldItem.name]})
                         }
                         // The field's name in the text colour, a step above its hint.
-                        Label { Layout.fillWidth: true; wrapMode: Text.Wrap; text: modelData.label; textFormat: Text.PlainText; color: root.fg; font.weight: Font.Medium; visible: text.length > 0 && (modelData.kind !== "crop" || !!dialog.values.default_artwork) && ["bool", "section", "buttons"].indexOf(modelData.kind) < 0 }
+                        Label { Layout.fillWidth: true; wrapMode: Text.Wrap; text: modelData.label; textFormat: Text.PlainText; color: root.fg; font.weight: Font.Medium; visible: text.length > 0 && (fieldItem.kind !== "crop" || !!dialog.values.default_artwork) && ["bool", "section", "buttons"].indexOf(fieldItem.kind) < 0 }
                         RowLayout {
                             Layout.fillWidth: true
-                            visible: ["text", "folder", "file", "savefile", "image", "number"].indexOf(fieldItem.modelData.kind) >= 0
+                            visible: ["text", "folder", "file", "savefile", "image", "number"].indexOf(fieldItem.kind) >= 0
                             AppField {
-                                id: fieldInput
                                 Layout.fillWidth: true
-                                text: String(dialog.values[fieldItem.modelData.name] ?? fieldItem.modelData.value)
+                                text: String(dialog.values[fieldItem.name] ?? fieldItem.modelData.value)
                                 onTextEdited: {
-                                    if (fieldItem.modelData.kind === "image") dialog.values = Object.assign({}, dialog.values, {default_artwork: text, artwork_crop: 0.5})
-                                    else dialog.values[fieldItem.modelData.name] = text
+                                    if (fieldItem.kind === "image") dialog.values = Object.assign({}, dialog.values, {default_artwork: text, artwork_crop: 0.5})
+                                    else dialog.values[fieldItem.name] = text
                                 }
-                                validator: fieldItem.modelData.kind === "number" ? numberValidator : null
-                                inputMethodHints: fieldItem.modelData.kind === "number" ? Qt.ImhFormattedNumbersOnly : Qt.ImhNone
+                                validator: fieldItem.kind === "number" ? numberValidator : null
+                                inputMethodHints: fieldItem.kind === "number" ? Qt.ImhFormattedNumbersOnly : Qt.ImhNone
                                 Accessible.name: fieldItem.modelData.label
                                 // Its Return reaches the dialog's submitKey, which answers once (the backend checks the value).
                                 Component.onCompleted: if (fieldItem.index === 0 && parent.visible) forceActiveFocus()
                             }
                             AppButton {
                                 text: qsTr("Browse…")
-                                visible: ["folder", "file", "savefile", "image"].indexOf(fieldItem.modelData.kind) >= 0
+                                visible: ["folder", "file", "savefile", "image"].indexOf(fieldItem.kind) >= 0
                                 onClicked: {
-                                    if (fieldItem.modelData.kind === "folder") {
-                                        fieldFolder.targetName = fieldItem.modelData.name; fieldFolder.append = false
+                                    if (fieldItem.kind === "folder") {
+                                        fieldFolder.targetName = fieldItem.name; fieldFolder.append = false
                                         fieldFolder.open()
                                     } else {
-                                        fieldFile.targetName = fieldItem.modelData.name
-                                        fieldFile.fileMode = fieldItem.modelData.kind === "savefile" ? FileDialog.SaveFile : FileDialog.OpenFile
+                                        fieldFile.targetName = fieldItem.name
+                                        fieldFile.fileMode = fieldItem.kind === "savefile" ? FileDialog.SaveFile : FileDialog.OpenFile
                                         // A field may name its own choices ([label, patterns]); a typed name outside them still counts.
-                                        fieldFile.nameFilters = fieldItem.modelData.kind === "image" ? [qsTr("Images") + " (*.png *.jpg *.jpeg *.webp)", qsTr("All files") + " (*)"]
+                                        fieldFile.nameFilters = fieldItem.kind === "image" ? [qsTr("Images") + " (*.png *.jpg *.jpeg *.webp)", qsTr("All files") + " (*)"]
                                             : (fieldItem.modelData.filters || [["JSON", "*.json"]]).map(f => f[0] + " (" + f[1] + ")").concat([qsTr("All files") + " (*)"])
                                         fieldFile.open()
                                     }
@@ -4559,16 +4491,14 @@ ApplicationWindow {
                         }
                         Rectangle {
                             id: cropPreview
-                            objectName: fieldItem.modelData.kind === "crop" ? "coverCropPreview" : ""
-                            visible: fieldItem.modelData.kind === "crop" && !!dialog.values.default_artwork
+                            objectName: fieldItem.kind === "crop" ? "coverCropPreview" : ""
+                            visible: fieldItem.kind === "crop" && !!dialog.values.default_artwork
                             Layout.preferredWidth: 128; Layout.preferredHeight: 128
                             clip: true; color: root.bg
                             activeFocusOnTab: visible
                             Accessible.name: fieldItem.modelData.label
                             readonly property real offset: Number(dialog.values.artwork_crop ?? 0.5)
-                            function moveTo(value) {
-                                dialog.values = Object.assign({}, dialog.values, {artwork_crop: Math.max(0, Math.min(1, value))})
-                            }
+                            function moveTo(value) { dialog.setValue("artwork_crop", Math.max(0, Math.min(1, value))) }
                             Keys.onLeftPressed: moveTo(offset - 0.05)
                             Keys.onRightPressed: moveTo(offset + 0.05)
                             Keys.onUpPressed: moveTo(offset - 0.05)
@@ -4606,74 +4536,59 @@ ApplicationWindow {
                         // Read-only text the person can select; a path or an address also gets a button that copies it,
                         // a policy page one that opens it (only the fixed pages desktop.openPolicy knows).
                         RowLayout {
-                            visible: ["note", "path", "copy", "link"].indexOf(fieldItem.modelData.kind) >= 0
+                            visible: ["note", "path", "copy", "link"].indexOf(fieldItem.kind) >= 0
                             Layout.fillWidth: true
                             TextEdit {
                                 Layout.fillWidth: true
                                 text: String(fieldItem.modelData.value); textFormat: TextEdit.PlainText
-                                readOnly: true; selectByMouse: true; wrapMode: TextEdit.Wrap
+                                readOnly: true; wrapMode: TextEdit.Wrap
                                 color: root.fg; font: Qt.application.font
                                 Accessible.name: fieldItem.modelData.label; Accessible.role: Accessible.StaticText
                             }
                             AppButton {
-                                objectName: "copy-" + fieldItem.modelData.name
-                                text: fieldItem.modelData.kind === "path" ? qsTr("Copy path") : qsTr("Copy")
-                                visible: fieldItem.modelData.kind === "path" || fieldItem.modelData.kind === "copy"
+                                objectName: "copy-" + fieldItem.name
+                                text: fieldItem.kind === "path" ? qsTr("Copy path") : qsTr("Copy")
+                                visible: fieldItem.kind === "path" || fieldItem.kind === "copy"
                                 onClicked: root.copied(desktop.copyText(String(fieldItem.modelData.value)))
                             }
                             AppButton {
-                                objectName: "open-" + fieldItem.modelData.name
-                                visible: fieldItem.modelData.kind === "link"
+                                objectName: "open-" + fieldItem.name
+                                visible: fieldItem.kind === "link"
                                 text: qsTr("Open"); Accessible.name: qsTr("Open %1").arg(fieldItem.modelData.label)
-                                onClicked: desktop.openPolicy(fieldItem.modelData.name)
+                                onClicked: desktop.openPolicy(fieldItem.name)
                             }
                         }
                         RowLayout {
-                            visible: fieldItem.modelData.name === "bpm"
-                            AppButton { text: "÷2"; onClicked: dialog.values = Object.assign({}, dialog.values, {bpm: String(Number(dialog.values.bpm) / 2)}) }
-                            AppButton { text: "×2"; onClicked: dialog.values = Object.assign({}, dialog.values, {bpm: String(Number(dialog.values.bpm) * 2)}) }
+                            visible: fieldItem.name === "bpm"
+                            AppButton { text: "÷2"; onClicked: dialog.setValue("bpm", String(Number(dialog.values.bpm) / 2)) }
+                            AppButton { text: "×2"; onClicked: dialog.setValue("bpm", String(Number(dialog.values.bpm) * 2)) }
                             AppButton { quiet: true; text: qsTr("Clear manual values"); onClicked: dialog.values = Object.assign({}, dialog.values, {bpm: "", key: ""}) }
                         }
                         AppCombo {
-                            id: fieldChoice
-                            visible: fieldItem.modelData.kind === "choice"; Layout.fillWidth: true; Layout.maximumWidth: 360
+                            visible: fieldItem.kind === "choice"; Layout.fillWidth: true; Layout.maximumWidth: 360
                             model: fieldItem.modelData.options.map(o => o[1])
-                            currentIndex: Math.max(0, fieldItem.modelData.options.findIndex(o => String(o[0]) === String(dialog.values[fieldItem.modelData.name] ?? fieldItem.modelData.value)))
-                            onActivated: dialog.setValue(fieldItem.modelData.name, fieldItem.modelData.options[currentIndex][0])
+                            currentIndex: Math.max(0, fieldItem.modelData.options.findIndex(o => String(o[0]) === String(dialog.values[fieldItem.name] ?? fieldItem.modelData.value)))
+                            onActivated: dialog.setValue(fieldItem.name, fieldItem.modelData.options[currentIndex][0])
                             Accessible.name: fieldItem.modelData.label
-                            delegate: ItemDelegate {
-                                id: choiceItem
-                                required property int index
-                                required property string modelData
-                                width: ListView.view.width
-                                text: modelData; highlighted: fieldChoice.highlightedIndex === index
-                                contentItem: RowLayout {
-                                    Label { Layout.fillWidth: true; text: choiceItem.text; textFormat: Text.PlainText; elide: Text.ElideRight; color: choiceItem.highlighted ? root.selectionText : root.fg }
-                                    Repeater {
-                                        model: fieldItem.modelData.name === "colors"
-                                            ? root.colorPairs[fieldItem.modelData.options[choiceItem.index][0]][root.dark ? "dark" : "light"].slice(2) : []
-                                        Rectangle { required property color modelData; width: 12; height: 12; radius: 2; color: modelData }
-                                    }
-                                }
-                                background: Rectangle { radius: 4; color: choiceItem.highlighted ? root.selection : "transparent" }
-                            }
+                            swatches: index => fieldItem.name === "colors"
+                                ? root.colorPairs[fieldItem.modelData.options[index][0]][root.dark ? "dark" : "light"].slice(2) : []
                         }
                         Frame {
-                            visible: fieldItem.modelData.kind === "multiline" || fieldItem.modelData.kind === "log"; Layout.fillWidth: true
+                            visible: fieldItem.kind === "multiline" || fieldItem.kind === "log"; Layout.fillWidth: true
                             padding: 1
                             background: Rectangle { color: root.bg; border.color: area.activeFocus ? root.accent : root.border; radius: 6 }
                             ScrollView {
                                 anchors.fill: parent
-                                implicitHeight: fieldItem.modelData.kind === "log" ? Math.min(360, Math.max(120, area.contentHeight + 16)) : Math.min(160, Math.max(72, area.contentHeight + 16))
+                                implicitHeight: fieldItem.kind === "log" ? Math.min(360, Math.max(120, area.contentHeight + 16)) : Math.min(160, Math.max(72, area.contentHeight + 16))
                                 TextArea {
                                     id: area
                                     text: String(fieldItem.modelData.value); textFormat: Text.PlainText
-                                    readOnly: fieldItem.modelData.kind === "log"; selectByMouse: true
+                                    readOnly: fieldItem.kind === "log"
                                     wrapMode: Text.Wrap
                                     // Logs too: "monospace" has no fallback for the emoji and scripts in track titles.
                                     font.family: Qt.application.font.family
                                     // Only the person's edits are answers, not the text set when the dialog opens.
-                                    onTextChanged: if (!readOnly && activeFocus) dialog.values[fieldItem.modelData.name] = text
+                                    onTextChanged: if (!readOnly && activeFocus) dialog.values[fieldItem.name] = text
                                     // In Preferences Tab leaves the list editor (one entry per line) instead of typing a tab.
                                     Keys.onTabPressed: event => { if (dialog.categories) nextItemInFocusChain(true).forceActiveFocus(Qt.TabFocusReason); else event.accepted = false }
                                     Keys.onBacktabPressed: event => { if (dialog.categories) nextItemInFocusChain(false).forceActiveFocus(Qt.BacktabFocusReason); else event.accepted = false }
@@ -4684,13 +4599,13 @@ ApplicationWindow {
                         // A list of tracks to tick (picks) or to read (tracks), of any length. Only the rows in view exist, the
                         // list is one tab stop, the arrows, Home, End and the page keys move in it and Space ticks.
                         Loader {
-                            active: fieldItem.modelData.kind === "picks" || fieldItem.modelData.kind === "tracks"
+                            active: fieldItem.kind === "picks" || fieldItem.kind === "tracks"
                             visible: active; Layout.fillWidth: true
                             sourceComponent: ListView {
                                 id: trackList
-                                objectName: "list-" + fieldItem.modelData.name
-                                readonly property bool picks: fieldItem.modelData.kind === "picks"
-                                readonly property string field: fieldItem.modelData.name
+                                objectName: "list-" + fieldItem.name
+                                readonly property bool picks: fieldItem.kind === "picks"
+                                readonly property string field: fieldItem.name
                                 model: fieldItem.modelData.options
                                 implicitHeight: Math.min(contentHeight, Math.max(120, root.height - 380))
                                 clip: true; activeFocusOnTab: true; boundsBehavior: Flickable.StopAtBounds; reuseItems: true
@@ -4753,36 +4668,32 @@ ApplicationWindow {
                         }
                         // Several ticks under one label, in two columns where the dialog is wide enough.
                         GridLayout {
-                            visible: fieldItem.modelData.kind === "checks"; Layout.fillWidth: true
+                            visible: fieldItem.kind === "checks"; Layout.fillWidth: true
                             columns: dialogColumn.width >= 512 ? 2 : 1; columnSpacing: 12; rowSpacing: 0
                             Repeater {
-                                model: fieldItem.modelData.kind === "checks" ? fieldItem.modelData.options : []
+                                model: fieldItem.kind === "checks" ? fieldItem.modelData.options : []
                                 AppCheck {
-                                    id: option
                                     required property var modelData
-                                    objectName: "check-" + fieldItem.modelData.name + "-" + modelData[0]
+                                    objectName: "check-" + fieldItem.name + "-" + modelData[0]
                                     Layout.fillWidth: true; Layout.preferredWidth: 1
                                     text: modelData[1]; Accessible.name: text
-                                    checked: (dialog.values[fieldItem.modelData.name] ?? fieldItem.modelData.value).indexOf(modelData[0]) >= 0
-                                    onToggled: {
-                                        let chosen = (dialog.values[fieldItem.modelData.name] ?? fieldItem.modelData.value).filter(v => v !== modelData[0])
-                                        if (checked) chosen.push(modelData[0])
-                                        dialog.setValue(fieldItem.modelData.name, chosen)  // a new map, so the OK count follows
-                                    }
+                                    checked: (dialog.values[fieldItem.name] ?? fieldItem.modelData.value).indexOf(modelData[0]) >= 0
+                                    // A new map, so the OK count follows.
+                                    onToggled: dialog.setValue(fieldItem.name, root.toggled(dialog.values[fieldItem.name] ?? fieldItem.modelData.value, modelData[0]))
                                 }
                             }
                         }
                         AppCheck {
-                            objectName: "bool-" + fieldItem.modelData.name
+                            objectName: "bool-" + fieldItem.name
                             Layout.fillWidth: true
-                            visible: fieldItem.modelData.kind === "bool"; text: fieldItem.modelData.label
-                            checked: (dialog.values[fieldItem.modelData.name] ?? fieldItem.modelData.value) === true
-                            onToggled: dialog.setValue(fieldItem.modelData.name, checked)
+                            visible: fieldItem.kind === "bool"; text: fieldItem.modelData.label
+                            checked: (dialog.values[fieldItem.name] ?? fieldItem.modelData.value) === true
+                            onToggled: dialog.setValue(fieldItem.name, checked)
                             Accessible.name: fieldItem.modelData.label
                         }
                         // Accounts: one row per connection with its state and the one action that changes it.
                         Loader {
-                            active: fieldItem.modelData.kind === "connections"
+                            active: fieldItem.kind === "connections"
                             visible: active; Layout.fillWidth: true
                             sourceComponent: ColumnLayout {
                                 spacing: 8
@@ -4850,15 +4761,15 @@ ApplicationWindow {
                         }
                         // Two or three choices side by side, one always chosen.
                         RowLayout {
-                            objectName: fieldItem.modelData.kind === "segment" ? "segment-" + fieldItem.modelData.name : ""
-                            visible: fieldItem.modelData.kind === "segment"; spacing: 0
+                            objectName: fieldItem.kind === "segment" ? "segment-" + fieldItem.name : ""
+                            visible: fieldItem.kind === "segment"; spacing: 0
                             Repeater {
-                                model: fieldItem.modelData.kind === "segment" ? fieldItem.modelData.options : []
+                                model: fieldItem.kind === "segment" ? fieldItem.modelData.options : []
                                 AppButton {
                                     required property var modelData
                                     required property int index
-                                    readonly property bool chosen: String(dialog.values[fieldItem.modelData.name] ?? fieldItem.modelData.value) === String(modelData[0])
-                                    objectName: "segment-" + fieldItem.modelData.name + "-" + modelData[0]
+                                    readonly property bool chosen: String(dialog.values[fieldItem.name] ?? fieldItem.modelData.value) === String(modelData[0])
+                                    objectName: "segment-" + fieldItem.name + "-" + modelData[0]
                                     text: modelData[1]; checkable: true; checked: chosen
                                     background: Rectangle {
                                         radius: 6; color: parent.chosen ? root.selection : parent.hovered ? root.hoverSurface : "transparent"
@@ -4867,16 +4778,16 @@ ApplicationWindow {
                                     }
                                     labelColor: chosen ? root.selectionText : root.fg
                                     Accessible.role: Accessible.RadioButton
-                                    onClicked: dialog.setValue(fieldItem.modelData.name, modelData[0])
+                                    onClicked: dialog.setValue(fieldItem.name, modelData[0])
                                 }
                             }
                         }
                         // Library folders: one row per folder with a remove button, and Add folder… under them.
                         ColumnLayout {
-                            visible: fieldItem.modelData.kind === "folders"
+                            visible: fieldItem.kind === "folders"
                             Layout.fillWidth: true; spacing: 0
                             Repeater {
-                                model: fieldItem.modelData.kind === "folders" ? dialog.lines(fieldItem.modelData.name) : []
+                                model: fieldItem.kind === "folders" ? dialog.lines(fieldItem.name) : []
                                 Rectangle {
                                     id: folderRow
                                     required property string modelData
@@ -4889,22 +4800,22 @@ ApplicationWindow {
                                         FolderIcon {}
                                         Label { Layout.fillWidth: true; text: folderRow.modelData; textFormat: Text.PlainText; elide: Text.ElideMiddle; color: root.fg }
                                         FlatButton {
-                                            objectName: "removeFolder-" + fieldItem.modelData.name + "-" + folderRow.index
+                                            objectName: "removeFolder-" + fieldItem.name + "-" + folderRow.index
                                             text: qsTr("Remove %1").arg(folderRow.modelData); icon.source: "icons/close.svg"; icon.color: root.muted
-                                            onClicked: { let list = dialog.lines(fieldItem.modelData.name); list.splice(folderRow.index, 1); dialog.setLines(fieldItem.modelData.name, list) }
+                                            onClicked: { let list = dialog.lines(fieldItem.name); list.splice(folderRow.index, 1); dialog.setLines(fieldItem.name, list) }
                                         }
                                     }
                                 }
                             }
                             Label {
-                                visible: fieldItem.modelData.kind === "folders" && dialog.lines(fieldItem.modelData.name).length === 0
+                                visible: fieldItem.kind === "folders" && dialog.lines(fieldItem.name).length === 0
                                 text: qsTr("No folders yet."); color: root.muted; leftPadding: 8; topPadding: 4; bottomPadding: 4
                             }
                             AppButton {
-                                objectName: "addFolder-" + fieldItem.modelData.name
+                                objectName: "addFolder-" + fieldItem.name
                                 quiet: true; leftPadding: 8; icon.source: "icons/plus.svg"
                                 text: qsTr("Add folder…")
-                                onClicked: { fieldFolder.targetName = fieldItem.modelData.name; fieldFolder.append = true; fieldFolder.open() }
+                                onClicked: { fieldFolder.targetName = fieldItem.name; fieldFolder.append = true; fieldFolder.open() }
                             }
                         }
                         // Plain-language help under a field or a section header.

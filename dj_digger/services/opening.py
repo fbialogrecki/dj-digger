@@ -4,7 +4,6 @@ import re
 from urllib.parse import quote, quote_plus
 
 from .. import browser
-from ..gates.providers import can_resolve
 
 SEARCH_PAGES = {
     'Beatport': 'https://www.beatport.com/search?q=',
@@ -40,9 +39,6 @@ def track_search_url(provider, artist, title):
 class OpeningService:
     def __init__(self, state):
         self.state = state
-
-    def can_resolve(self, url):
-        return can_resolve(url)
 
     def open_one(self, url, key, choice, scope=""):
         opened = browser.open_url(url, choice)

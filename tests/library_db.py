@@ -17,5 +17,9 @@ def load(source: str) -> CrateRecord | None:
     return CrateRecord.from_json(raw) if raw else None
 
 
+def remove(source: str, key: str) -> CrateRecord:
+    return LibraryService(TrackState()).remove_tracks(source, database().crate_generation(source), [key], removed=True)
+
+
 def list_crates() -> list[CrateRecord]:
     return [load(header.source) for header in LibraryService(TrackState()).headers()]

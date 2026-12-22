@@ -20,6 +20,7 @@ import requests
 # Starting the backend draws the default artwork with Qt.
 pytest.importorskip('PySide6')
 from conftest import FakeResponse
+from qt import run_in
 
 from dj_digger import auth, soundcloud
 from dj_digger.config import AppConfig
@@ -101,7 +102,7 @@ def library(tmp_path, monkeypatch):
         def settle():
             async def pending():
                 await asyncio.gather(*backend.tasks)
-            asyncio.run_coroutine_threadsafe(pending(), backend.loop).result(timeout=5)
+            run_in(backend, pending()).result(timeout=5)
 
         backend.submit('start')
         try:
@@ -335,7 +336,7 @@ def test_unsuccessful_manual_refresh_leaves_the_other_set_queued(library, manual
             if manual == 'busy':
                 async def occupy():
                     return backend.services.operations.start('Fixture busy')
-                handle = asyncio.run_coroutine_threadsafe(occupy(), backend.loop).result(5)
+                handle = run_in(backend, occupy()).result(5)
             backend.submit('refresh', {'source': second})
             if manual == 'busy':
                 assert 'Fixture busy' in wait('error')['text']
@@ -868,7 +869,7 @@ def begin_removal(backend, peer, source=REMOVAL_A):
     """The SoundCloud half of Remove once its local half committed (``removal_library.mark``), as Remove runs it.
     The fixture's SoundCloud refuses the API write, so these exercise the browser-extension fallback."""
     backend.services.browser_link = peer.listener if peer else None  # None: the API path needs no browser
-    return asyncio.run_coroutine_threadsafe(backend.push_soundcloud_removals(source, [track(1)]), backend.loop)
+    return run_in(backend, backend.push_soundcloud_removals(source, [track(1)]))
 
 
 def refused(url, request):
@@ -1322,7 +1323,7 @@ def test_dispatched_removal_never_retries_or_commits_without_confirmation(
                     # Process cancellation on the backend loop before releasing the HTTP response.
                     async def cancelled():
                         assert backend.services.operations.visible.cancel.is_set()
-                    asyncio.run_coroutine_threadsafe(cancelled(), backend.loop).result(5)
+                    run_in(backend, cancelled()).result(5)
                 else:
                     backend.submit('load', {'source': REMOVAL_B})
                     assert wait('view')['source'] == REMOVAL_B
@@ -1382,7 +1383,6 @@ def test_local_removal_forgets_only_target_markers_and_rolls_back_together(remov
         updated = db.load_crate(REMOVAL_A)
         assert updated['removed_track_keys'] == ['97'] and updated['new_track_keys'] == ['2', '98']
         assert rows().overlay_a == [row for row in old.overlay_a if row[2] != '1']
-
 
 
 def test_page_hint_pulls_only_that_saved_set_once_and_keeps_local_edits(library, monkeypatch):
@@ -1574,7 +1574,7 @@ def test_a_track_vanishing_around_the_write_is_reported_not_restored(removal_lib
                                          'SoundCloud.', 'args': [1]}
         # A's markers are gone; B is still in the stored list, so it is not owed yet, but its addition is kept.
         assert state() == ([3, 2], ['97'], ['2', '98'], ['97', '98', '2'], [98])
-        asyncio.run_coroutine_threadsafe(backend.pull_saved_set(REMOVAL_A), backend.loop).result(5)
+        run_in(backend, backend.pull_saved_set(REMOVAL_A)).result(5)
         assert pulls == [REMOVAL_A]
         assert state() == ([3], ['97'], ['2', '98'], ['97', '98', '2'], [98, 2])
         assert server.puts == [[3, 2]]
@@ -1621,7 +1621,7 @@ def test_the_fallback_starts_the_closed_browser_first(removal_library, removal_p
     monkeypatch.setattr('dj_digger.browser.open_url', open_url)
     with start(server.get, enabled=False, put=server.put) as (backend, wait, _, emitted):
         backend.services.browser_link = closed
-        future = asyncio.run_coroutine_threadsafe(backend.push_soundcloud_removals(REMOVAL_A, [track(1)]), backend.loop)
+        future = run_in(backend, backend.push_soundcloud_removals(REMOVAL_A, [track(1)]))
         rid = removal_request(removal_peer)
         assert opened == [('https://soundcloud.com', backend.services.config.browser)]
         assert {'text': 'Opening your browser to change the SoundCloud playlist…'} in [
@@ -1717,7 +1717,7 @@ def owned_set(library):
 
 
 def sync(backend, source=SOURCES[0]):
-    return asyncio.run_coroutine_threadsafe(backend.action_sync_soundcloud({'source': source}), backend.loop)
+    return run_in(backend, backend.action_sync_soundcloud({'source': source}))
 
 
 def test_sync_during_the_startup_read_reports_not_checked(owned_set):
@@ -1875,9 +1875,9 @@ def test_a_pull_queued_behind_a_429_waits_out_the_new_pause(library, monkeypatch
         settle()
         backend.refresh_lock = ObservedLock()
         try:
-            first = asyncio.run_coroutine_threadsafe(backend.pull_saved_set(SOURCES[0]), backend.loop)
+            first = run_in(backend, backend.pull_saved_set(SOURCES[0]))
             assert next_lock_event() == 'acquire' and entered.wait(5)
-            second = asyncio.run_coroutine_threadsafe(backend.pull_saved_set(SOURCES[1]), backend.loop)
+            second = run_in(backend, backend.pull_saved_set(SOURCES[1]))
             assert next_lock_event() == 'acquire'  # queued behind the read in flight
         finally:
             release.set()

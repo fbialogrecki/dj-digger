@@ -300,7 +300,7 @@ class _SitePage:
         self.context = context
         self.url = "about:blank"
         self.handlers = {}
-        self.opener = None
+        self.opener = lambda: None
         self.closed = False
         self.signed_in = signed_in
         self.clicked, self.filled, self.posted, self.popups = [], {}, [], []
@@ -409,8 +409,8 @@ class _GateRushPage(_SitePage):
         self.index += 1
 
 
-def _batch(monkeypatch, tmp_path, factory, url, *, profile=_PROFILE, attend=None, offscreen=True):
-    launches = _gate_browser(monkeypatch, factory, offscreen=offscreen)
+def _batch(monkeypatch, tmp_path, factory, url, *, profile=_PROFILE, attend=None, **browser):
+    launches = _gate_browser(monkeypatch, factory, offscreen=True, **browser)
     asked = []
     result = gate_browser.download_hypeddit_batch_in_browser(
         [(_track(), url)], tmp_path, None, config=profile,
@@ -469,7 +469,7 @@ def test_a_gaterush_sign_in_finishes_in_the_same_window_shown_when_the_person_sa
 def test_gaterush_steps_are_not_clicked_once_consent_is_withdrawn(tmp_path, monkeypatch):
     profile = _Profile("dj@example.com")
     profile.gate_social_actions = False
-    launches, _asked, result = _batch(monkeypatch, tmp_path, lambda ctx: _GateRushPage(ctx), _GR_GATE, profile=profile)
+    launches, _asked, result = _batch(monkeypatch, tmp_path, _GateRushPage, _GR_GATE, profile=profile)
 
     [page] = launches[0][1].made
     assert page.clicked == [] and page.posted == []
@@ -548,7 +548,7 @@ class _DroploudPage(_SitePage):
 
 
 def test_a_droploud_gate_finishes_in_a_hidden_window_not_an_offscreen_frame(tmp_path, monkeypatch):
-    launches, asked, result = _batch(monkeypatch, tmp_path, lambda ctx: _DroploudPage(ctx), _DL_GATE)
+    launches, asked, result = _batch(monkeypatch, tmp_path, _DroploudPage, _DL_GATE)
 
     assert asked == [] and [(hidden, ctx.asked_offscreen, ctx.shows) for hidden, ctx in launches] == [(True, False, 0)]
     [page] = launches[0][1].made
@@ -603,7 +603,7 @@ def test_hypeddit_stays_offscreen_while_a_gaterush_gate_of_the_same_batch_gets_t
 
 
 def test_a_plain_http_gaterush_link_is_opened_over_https(tmp_path, monkeypatch):
-    launches, _asked, result = _batch(monkeypatch, tmp_path, lambda ctx: _GateRushPage(ctx), "http://gaterush.me/9w9HQB")
+    launches, _asked, result = _batch(monkeypatch, tmp_path, _GateRushPage, "http://gaterush.me/9w9HQB")
 
     [page] = launches[0][1].made
     assert page.url == _GR_GATE and [key for key, _path in result.completed] == ["7"]
@@ -690,9 +690,8 @@ class _ConsentGateRushPage(_GateRushPage):
 
 def test_soundcloud_consent_is_allowed_by_the_extension_within_the_unattended_wait(tmp_path, monkeypatch):
     """The owner's GateRush rows waited 20 s on SoundCloud's consent page and were deferred, every run."""
-    launches = gate_browser_with(monkeypatch, lambda ctx: _ConsentGateRushPage(ctx), extension="1.5.1", consent=True)
-
-    asked, result = _run(tmp_path, _GR_GATE)
+    launches, asked, result = _batch(
+        monkeypatch, tmp_path, _ConsentGateRushPage, _GR_GATE, extension="1.5.1", consent=True)
 
     [page] = launches[0][1].made
     assert page.approvals == ["gaterush.me"] and page.posted == [("soundcloud", None)]
@@ -709,11 +708,9 @@ def test_soundcloud_consent_is_allowed_by_the_extension_within_the_unattended_wa
 def test_soundcloud_consent_the_extension_does_not_allow_is_left_to_a_person(
     tmp_path, monkeypatch, extension, consent, reply, approvals, reason,
 ):
-    launches = gate_browser_with(
-        monkeypatch, lambda ctx: _ConsentGateRushPage(ctx, reply=reply), extension=extension, consent=consent,
-    )
-
-    asked, result = _run(tmp_path, _GR_GATE)
+    launches, asked, result = _batch(
+        monkeypatch, tmp_path, lambda ctx: _ConsentGateRushPage(ctx, reply=reply), _GR_GATE,
+        extension=extension, consent=consent)
 
     [page] = launches[0][1].made
     assert page.approvals == approvals and page.posted == []
@@ -726,12 +723,9 @@ def test_soundcloud_consent_the_extension_does_not_allow_is_left_to_a_person(
 def test_soundcloud_consent_allowed_without_the_gate_hearing_back_is_not_tried_again(tmp_path, monkeypatch, reply):
     """A second go would open a new consent, approve it again and repeat GateRush's steps. An answer that is
     not a refusal before the press (a timeout, a lost reply) may follow the press, so it counts as one."""
-    launches = gate_browser_with(
-        monkeypatch, lambda ctx: _ConsentGateRushPage(ctx, reply=reply, callback=False), extension="1.5.1",
-        consent=True,
-    )
-
-    asked, result = _run(tmp_path, _GR_GATE)
+    launches, asked, result = _batch(
+        monkeypatch, tmp_path, lambda ctx: _ConsentGateRushPage(ctx, reply=reply, callback=False), _GR_GATE,
+        extension="1.5.1", consent=True)
 
     [page] = launches[0][1].made
     assert page.approvals == ["gaterush.me"] and asked == []
@@ -744,12 +738,10 @@ def test_soundcloud_consent_allowed_without_the_gate_hearing_back_is_not_tried_a
 def test_soundcloud_consent_is_never_allowed_without_social_actions(tmp_path, monkeypatch, withdrawn):
     profile = _Profile("dj@example.com")
     profile.gate_social_actions = withdrawn != "before"
-    launches = gate_browser_with(
-        monkeypatch, lambda ctx: _ConsentGateRushPage(ctx, withdraw=profile if withdrawn != "before" else None),
-        extension="1.5.1", consent=True,
-    )
-
-    _asked, result = _run(tmp_path, _GR_GATE, profile=profile)
+    launches, _asked, result = _batch(
+        monkeypatch, tmp_path,
+        lambda ctx: _ConsentGateRushPage(ctx, withdraw=profile if withdrawn != "before" else None), _GR_GATE,
+        profile=profile, extension="1.5.1", consent=True)
 
     [page] = launches[0][1].made
     assert page.approvals == []
@@ -783,22 +775,9 @@ class _SameTabDroploudPage(_DroploudPage):
 
 
 def test_soundcloud_consent_in_the_droploud_tab_itself_is_allowed_too(tmp_path, monkeypatch):
-    launches = gate_browser_with(monkeypatch, lambda ctx: _SameTabDroploudPage(ctx), extension="1.5.1", consent=True)
-
-    asked, result = _run(tmp_path, _DL_GATE)
+    launches, asked, result = _batch(
+        monkeypatch, tmp_path, _SameTabDroploudPage, _DL_GATE, extension="1.5.1", consent=True)
 
     [page] = launches[0][1].made
     assert page.approvals == ["droploud.com"] and page.posted == [("soundcloud",)] and page.popups == []
     assert asked == [] and [key for key, _path in result.completed] == ["7"] and result.failures == ()
-
-
-def gate_browser_with(monkeypatch, factory, **kwargs):
-    return _gate_browser(monkeypatch, factory, offscreen=True, **kwargs)
-
-
-def _run(tmp_path, url, *, profile=_PROFILE):
-    asked = []
-    result = gate_browser.download_hypeddit_batch_in_browser(
-        [(_track(), url)], tmp_path, None, config=profile, attend=lambda reasons: asked.append(reasons) or False,
-    )
-    return asked, result

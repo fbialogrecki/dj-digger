@@ -2,13 +2,8 @@
 
 from dataclasses import dataclass, field
 from threading import Event, RLock
-from typing import Literal, Protocol
+from typing import Literal
 from uuid import uuid4
-
-
-class Cancellation(Protocol):
-    def set(self) -> None: ...
-    def is_set(self) -> bool: ...
 
 
 class OperationBusy(RuntimeError):
@@ -19,7 +14,7 @@ class OperationBusy(RuntimeError):
 class OperationHandle:
     name: str
     total: int | None = None
-    cancel: Cancellation = field(default_factory=Event)
+    cancel: Event = field(default_factory=Event)
     detail: str = ''
     animate: bool = True
     done: int = 0

@@ -7,8 +7,7 @@ placing ``<!-- spec-map-block: Block name -->`` immediately before the block.
 Only those explicit markers are treated as blocks; ordinary bold text is not.
 
 The script only rewrites the generated-map region and the optional, explicitly
-marked total-line and map-limit values.  Everything else remains byte-for-byte
-unchanged.
+marked total-line value.  Everything else remains byte-for-byte unchanged.
 """
 
 from __future__ import annotations
@@ -27,8 +26,6 @@ MAP_BEGIN = "<!-- BEGIN GENERATED SECTION MAP -->"
 MAP_END = "<!-- END GENERATED SECTION MAP -->"
 TOTAL_BEGIN = "<!-- SPEC TOTAL LINES -->"
 TOTAL_END = "<!-- END SPEC TOTAL LINES -->"
-LIMIT_BEGIN = "<!-- SPEC MAP LIMIT -->"
-LIMIT_END = "<!-- END SPEC MAP LIMIT -->"
 
 HEADING_RE = re.compile(
     r"^(?P<marks>#{2,6})\s+(?P<number>\d+(?:\.\d+)*)(?:\.)?\s+"
@@ -77,28 +74,12 @@ def _replace_value(text: str, begin: str, end: str, value: int) -> str:
 
 
 def _sections(lines: list[str]) -> list[Section]:
-    headings: list[tuple[str, str, int, int]] = []
-    for line_number, line in enumerate(lines, start=1):
-        match = HEADING_RE.match(line)
-        if match:
-            headings.append(
-                (
-                    match.group("number"),
-                    match.group("title").strip(),
-                    len(match.group("marks")),
-                    line_number,
-                )
-            )
-
-    sections: list[Section] = []
-    for index, (number, title, level, start) in enumerate(headings):
-        end = len(lines)
-        for _next_number, _next_title, next_level, next_start in headings[index + 1 :]:
-            if next_level <= level:
-                end = next_start - 1
-                break
-        sections.append(Section(number, title, level, start, end))
-    return sections
+    found = [(n, match) for n, line in enumerate(lines, 1) if (match := HEADING_RE.match(line))]
+    return [
+        Section(match["number"], match["title"].strip(), len(match["marks"]), start,
+                next((n - 1 for n, later in found[i:] if len(later["marks"]) <= len(match["marks"])), len(lines)))
+        for i, (start, match) in enumerate(found, 1)
+    ]
 
 
 def _blocks(lines: list[str], sections: list[Section]) -> list[Block]:
@@ -112,20 +93,12 @@ def _blocks(lines: list[str], sections: list[Section]) -> list[Block]:
             raise SpecMapError(
                 f"named block on line {line_number} is outside a numbered section"
             )
-        owner = max(owners, key=lambda section: section.level)
-        markers.append((line_number, match.group("title").strip(), owner))
+        markers.append((line_number, match["title"].strip(), max(owners, key=lambda section: section.level)))
 
     blocks: list[Block] = []
-    for index, (marker_line, title, owner) in enumerate(markers):
-        end = owner.end
-        for next_line, _next_title, next_owner in markers[index + 1 :]:
-            if next_owner == owner:
-                end = next_line - 1
-                break
-            if next_line > owner.end:
-                break
-        start = min(marker_line + 1, end)
-        blocks.append(Block(title, owner, start, end))
+    for i, (line_number, title, owner) in enumerate(markers, 1):
+        end = next((n - 1 for n, _, other in markers[i:] if other == owner), owner.end)
+        blocks.append(Block(title, owner, min(line_number + 1, end), end))
     return blocks
 
 
@@ -168,7 +141,6 @@ def render(text: str) -> str:
         updated = _replace_region(current, MAP_BEGIN, MAP_END, table)
         total = len(updated.splitlines())
         updated = _replace_value(updated, TOTAL_BEGIN, TOTAL_END, total)
-        updated = _replace_value(updated, LIMIT_BEGIN, LIMIT_END, total)
         if updated == current:
             return updated
         current = updated

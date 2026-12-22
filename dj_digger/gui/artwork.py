@@ -67,15 +67,12 @@ def store_cover(data: bytes, size: int = COVER_PIXELS) -> str:
 
 
 def default_picture(path):
-    if path:
-        try:
-            file = Path(path).expanduser()
-            if not file.is_file():
-                return b''
-            with file.open('rb') as stream:
-                data = stream.read(16 * 1024 * 1024 + 1)
-            if len(data) <= 16 * 1024 * 1024:
-                return data
-        except (OSError, RuntimeError, ValueError):
-            pass
-    return b''
+    try:
+        file = Path(path or '').expanduser()
+        if not file.is_file():
+            return b''
+        with file.open('rb') as stream:
+            data = stream.read(16 * 1024 * 1024 + 1)
+        return data if len(data) <= 16 * 1024 * 1024 else b''
+    except (OSError, RuntimeError, ValueError):
+        return b''

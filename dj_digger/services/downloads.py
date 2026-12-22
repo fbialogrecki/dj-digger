@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from copy import deepcopy
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Literal, Protocol
+from typing import Literal
 
 from .. import gate_models
 from .. import links as links_module
@@ -22,11 +22,10 @@ from .acquire_holds import HoldUnavailable, gate_target
 
 LOGGER = logging.getLogger(__name__)
 
-DIRECT_STORE_CATEGORIES = frozenset(
-    {"beatport", "bandcamp", "traxsource", "junodownload", "apple", "shop", "streaming"}
-)
 # Smart links (lnk.to, bfan.link, distrokid ...) list shops and streaming; none hands over a file.
-NO_DOWNLOAD_CATEGORIES = DIRECT_STORE_CATEGORIES | {"smartlink"}
+NO_DOWNLOAD_CATEGORIES = frozenset(
+    {"beatport", "bandcamp", "traxsource", "junodownload", "apple", "shop", "streaming", "smartlink"}
+)
 
 
 def find_gate_url(records: list[LinkRecord]) -> str | None:
@@ -37,16 +36,12 @@ def find_gate_url(records: list[LinkRecord]) -> str | None:
         and "soundcloud.com" not in record.link_url
         and record.link_text != links_module.NO_STORE_LINK
     ]
-    for record in candidates:
-        if record.category == "gate":
-            return record.link_url
-    for record in candidates:
-        if can_resolve(record.link_url):
-            return record.link_url
-    for record in candidates:
-        if record.category not in NO_DOWNLOAD_CATEGORIES:
-            return record.link_url
-    return None
+    wanted = (
+        lambda record: record.category == "gate",
+        lambda record: can_resolve(record.link_url),
+        lambda record: record.category not in NO_DOWNLOAD_CATEGORIES,
+    )
+    return next((record.link_url for test in wanted for record in candidates if test(record)), None)
 
 
 def acquisition_download_link(track: Track, records: list[LinkRecord]) -> str | None:
@@ -58,14 +53,6 @@ def acquisition_download_link(track: Track, records: list[LinkRecord]) -> str | 
         (url for url in links_module.hub_links(track) if links_module.store_for_url(url) != "smartlink"),
         None,
     )
-
-
-class MetadataStore(Protocol):
-    def merge_track_metadata(self, source: str, generation: str, updates: dict) -> bool: ...
-
-
-class FileState(Protocol):
-    def set_local_file(self, key: str, path: str | Path) -> None: ...
 
 
 @dataclass(frozen=True)
@@ -84,7 +71,7 @@ class PublishedFileUnrecorded(RuntimeError):
 
 
 class DownloadService:
-    def __init__(self, state: FileState, metadata: MetadataStore | None = None):
+    def __init__(self, state, metadata=None):
         self.state = state
         self.metadata = metadata
 
@@ -271,6 +258,10 @@ class _BatchProgress:
                 self.failure_groups[_gate_failure_group(result)] += 1
             return "failed"
         return "waiting"
+
+    def summary(self, pending: int, cancelled: int = 0) -> "DownloadSummary":
+        return DownloadSummary(self.completed, self.failed, self.total, pending,
+                               dict(self.failure_groups), self.cancelled + cancelled)
 
 
 @dataclass(frozen=True)
@@ -490,34 +481,14 @@ class DownloadWorkflow:
         LOGGER.info("Download batch ended: %d downloaded, %d failed, %d cancelled, %d left for another run, "
                     "%d waiting for settings or sign-in, of %d op=%s elapsed=%.3fs", progress.completed, progress.failed,
                     progress.cancelled, progress.deferred, pending, progress.total, op, time.monotonic() - started)
-        self.send(
-            "summary",
-            summary=DownloadSummary(
-                progress.completed,
-                progress.failed,
-                progress.total,
-                pending,
-                dict(progress.failure_groups),
-                progress.cancelled,
-            ),
-        )
+        self.send("summary", summary=progress.summary(pending))
         if pending:
             try:
                 ready = self.prerequisites(progress.profile_items, progress.auth_items)
             except Cancelled:
                 for track, _url in progress.profile_items + progress.auth_items:
                     self.send("cancelled", key=track.key)
-                self.send(
-                    "summary",
-                    summary=DownloadSummary(
-                        progress.completed,
-                        progress.failed,
-                        progress.total,
-                        0,
-                        dict(progress.failure_groups),
-                        progress.cancelled + pending,
-                    ),
-                )
+                self.send("summary", summary=progress.summary(0, cancelled=pending))
                 return
             if ready:
                 self.run_batch(ready, False)

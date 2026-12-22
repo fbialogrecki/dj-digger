@@ -176,10 +176,8 @@ class DiagnosticHandler(RotatingFileHandler):
                     if not os.path.samestat(named, os.fstat(self.stream.fileno())):
                         raise OSError('Explicit log destination changed')
                 super().emit(record)
-        except _LogLockBusy:
-            self.failure('lock', dropped=True)
-        except OSError:
-            self.failure('open', dropped=True)
+        except OSError as exc:
+            self.failure(getattr(exc, 'code', 'open'), dropped=True)
 
     def doRollover(self):
         if self.capture_faults:
@@ -208,11 +206,11 @@ class DiagnosticHandler(RotatingFileHandler):
 
 
 class _LogLockBusy(OSError):
-    pass
+    code = 'lock'
 
 
 class _LogBudgetFull(OSError):
-    pass
+    code = 'budget'
 
 
 def _directory_lock(fd, acquire):
@@ -445,12 +443,8 @@ class DailyDiagnosticHandler(DiagnosticHandler):
             try:
                 with self.locked_directory():
                     self._select(self._day(), 0)
-            except _LogLockBusy:
-                self.failure('lock')
-            except _LogBudgetFull:
-                self.failure('budget')
-            except OSError:
-                self.failure('open')
+            except OSError as exc:
+                self.failure(getattr(exc, 'code', 'open'))
 
     def emit(self, record):
         if self._closed:
@@ -467,12 +461,8 @@ class DailyDiagnosticHandler(DiagnosticHandler):
                 phase = 'write'
                 if self.stream.write(message) != size:
                     raise OSError('Short log write')
-        except _LogLockBusy:
-            self.failure('lock', dropped=True)
-        except _LogBudgetFull:
-            self.failure('budget', dropped=True)
-        except OSError:
-            self.failure(phase, dropped=True)
+        except OSError as exc:
+            self.failure(getattr(exc, 'code', phase), dropped=True)
         except Exception:
             self.handleError(record)
 

@@ -1,21 +1,21 @@
 """The desktop's combined Download-or-cart job over services/acquire.py, fully offline."""
-# ruff: noqa: F811 - the backend fixtures come from test_gui and are taken as arguments by name.
+
 import threading
 from decimal import Decimal
+from functools import partial
 from pathlib import Path
 
 import pytest
+import qt
+from qt import wait_event
 
-pytest.importorskip('PySide6')
-from test_gui import FakeLink, app, backend, extension, wait_event  # noqa: E402,F401
-
-from dj_digger.automation_errors import AutomationError  # noqa: E402
-from dj_digger.cart_models import CartBatchOutcome, CartItem, CartProgress, CartResult  # noqa: E402
-from dj_digger.gate_models import GateGone, GateRejected  # noqa: E402
-from dj_digger.models import Cancelled, LinkRecord, Track  # noqa: E402
-from dj_digger.rows import Row  # noqa: E402
-from dj_digger.webext import page  # noqa: E402
-from dj_digger.webext.link import ExtensionError, ExtensionMissing  # noqa: E402
+from dj_digger.automation_errors import AutomationError
+from dj_digger.cart_models import CartBatchOutcome, CartItem, CartProgress, CartResult
+from dj_digger.gate_models import GateGone, GateRejected
+from dj_digger.models import Cancelled, LinkRecord, Track
+from dj_digger.rows import Row
+from dj_digger.webext import page
+from dj_digger.webext.link import ExtensionError, ExtensionMissing
 
 GATE = 'https://hypeddit.com/track/abc'
 
@@ -320,9 +320,8 @@ def test_holds_from_an_earlier_launch_are_report_only(backend, tmp_path):
     path = worker.services.state.db.path.with_name('acquire-holds.sqlite3')
     AcquireLedger(path).holds.reserve([('1', 'gate', gate_target(GATE)), ('2', 'cart', product_target('bandcamp', '2'))])
     worker.submit('acquire', {'keys': ['1', '2', '3'], 'order': ['1', '2', '3'], 'generation': worker.generation})
-    while (event := events.get(timeout=10))[0] != 'question':
-        assert event[0] != 'error', event
-    fields = {f['name']: f for f in event[1]['fields']}
+    report = wait_event(events, 'question')
+    fields = {f['name']: f for f in report['fields']}
     lines = sections(fields)
     assert lines['held'] == ['Track 1: held, nothing sent: Previous attempt is held for review',
                              'Track 2: held, nothing sent: Previous attempt is held for review']
@@ -330,9 +329,9 @@ def test_holds_from_an_earlier_launch_are_report_only(backend, tmp_path):
     assert fields['summary']['args'] == [0, 1, 0, 0, 0, 2, 0] and 'acquire-holds.sqlite3' in fields['held']['value']
     assert [value for value, _ in fields['next']['options']] == ['focus'], 'a hold is never resumable'
     assert client.calls == [] and cart.requests == [['3']] and cart.adds == ['3']
-    worker.answer(event[1]['id'], None)
+    worker.answer(report['id'], None)
     finish(events)
-    assert AcquireLedger(path).holds.tracks().keys() >= {digest('track', key) for key in ('1', '2')}
+    assert AcquireLedger(path).holds.snapshot()[0].keys() >= {digest('track', key) for key in ('1', '2')}
 
 
 def test_store_conflicts_read_apart_and_are_not_resumable(backend, tmp_path):
@@ -448,21 +447,17 @@ def test_failed_pages_open_once_per_click_and_the_report_stays(backend, tmp_path
 
 
 def next_report(events):
-    while (event := events.get(timeout=10))[0] != 'question':
-        assert event[0] != 'error', event
-    assert event[1]['title'] == 'Download and cart results'
-    return event[1]
+    report = wait_event(events, 'question')
+    assert report['title'] == 'Download and cart results'
+    return report
 
 
-def test_enter_shows_the_carts_and_only_a_click_opens_failed_pages(app, backend, tmp_path, monkeypatch):  # noqa: F811
+def test_enter_shows_the_carts_and_only_a_click_opens_failed_pages(app, backend, tmp_path, monkeypatch):
     import copy
 
-    import shiboken6
-    from PySide6.QtCore import QPointF, Qt, QUrl
-    from PySide6.QtQml import QQmlApplicationEngine, QQmlEngine, QQmlExpression
-    from PySide6.QtTest import QSignalSpy, QTest
+    from PySide6.QtCore import QPointF, Qt
+    from PySide6.QtTest import QTest
 
-    from dj_digger.gui.bridge import Bridge
 
     worker, events = backend
     rows = [track_row(key, store=True) for key in (1, 2, 3)]
@@ -470,47 +465,20 @@ def test_enter_shows_the_carts_and_only_a_click_opens_failed_pages(app, backend,
     setup(worker, tmp_path, rows, Client(), cart)
     calls = handing_off(monkeypatch, worker, (2, True))
 
-    class Answers:
-        def __init__(self, emit):
-            self.answers = []
-        def submit(self, *args):
-            pass
-        def answer(self, ident, values):
-            self.answers.append((ident, values))
-
-    monkeypatch.setenv('XDG_CONFIG_HOME', str(tmp_path / 'qml-config'))
-    engine = QQmlApplicationEngine()
-    warnings = []
-    engine.warnings.connect(lambda items: warnings.extend(str(w) for w in items))
-    bridge = Bridge(engine, backend_factory=Answers, home_path=tmp_path)
-    engine.rootContext().setContextProperty('desktop', bridge)
-    engine.rootContext().setContextProperty('systemLanguage', 'en')
-    engine.load(QUrl.fromLocalFile(str(Path('dj_digger/gui/qml/Main.qml').resolve())))
-    try:
-        window = engine.rootObjects()[0]
-        window.setProperty('animations', False)
+    with qt.main_window(tmp_path) as (window, bridge, warnings):
         bridge.receive('ready', {})
 
-        def qml(expression):
-            return QQmlExpression(QQmlEngine.contextForObject(window), window, expression).evaluate()[0]
+        qml = partial(qt.qml, window)
 
-        def settle():
-            painted = QSignalSpy(window.frameSwapped)
-            window.update()
-            assert painted.wait(3000)
+        settle = partial(qt.settle, window)
 
         def show_next_report():
             """Hand the backend's next report to the real dialog, unchanged, and wait until it is open."""
-            while (event := events.get(timeout=10))[0] != 'question':
-                assert event[0] != 'error', event
-            bridge.receive('question', copy.deepcopy(event[1]))
-            for _ in range(200):
-                if qml('dialog.opened'):
-                    break
-                QTest.qWait(10)
-            assert qml('dialog.opened') and qml('dialog.ident') == event[1]['id']
+            report = wait_event(events, 'question')
+            bridge.receive('question', copy.deepcopy(report))
+            assert qt.wait(lambda: qml('dialog.opened')) and qml('dialog.ident') == report['id']
             settle()
-            return event[1]
+            return report
 
         def find(name, item=None):
             """A footer button by objectName: Repeater delegates are only in the item tree."""
@@ -556,8 +524,6 @@ def test_enter_shows_the_carts_and_only_a_click_opens_failed_pages(app, backend,
         finish(events)
         assert len(calls) == 1 and cart.adds == ['3']
         assert not warnings
-    finally:
-        shiboken6.delete(engine)
 
 
 UNKNOWN = '; the gate may have been used. Check it there; this action does not send it again'

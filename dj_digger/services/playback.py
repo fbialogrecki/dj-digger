@@ -4,7 +4,6 @@ import logging
 from dataclasses import dataclass, replace
 from functools import lru_cache
 from pathlib import Path
-from typing import Any, Protocol
 
 from ..models import Track
 from ..soundcloud_errors import SoundCloudError
@@ -32,11 +31,6 @@ class PlaybackQueue:
         if direction in (-1, 1) and 0 <= index < len(self.entries):
             return replace(self, index=index)
 
-
-class SoundCloudPlayback(Protocol):
-    session: Any
-    def fetch_track(self, track_id: int) -> dict: ...
-    def authorize(self, url: str, **params) -> dict: ...
 
 def unplayable_reason(payload: dict) -> str | None:
     """Why this track cannot be previewed in full, if so."""
@@ -90,7 +84,7 @@ class Stream:
     protocol: str = "progressive"
 
 
-def resolve_stream(client: SoundCloudPlayback, track_id: int) -> Stream:
+def resolve_stream(client, track_id: int) -> Stream:
     """Signed MP3 or AAC URL and protocol, artwork URL and duration, from one refetch.
 
     The payload is fetched fresh every time because ``track_authorization`` and

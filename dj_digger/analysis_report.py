@@ -26,7 +26,6 @@ class AnalysisReport:
     def __init__(self):
         self.counts = Counter(keys=0, no_key=0, errors=0)
         self.path = report_path()
-        self.published = False
 
     def __enter__(self):
         self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -65,7 +64,6 @@ class AnalysisReport:
             os.fsync(self.file.fileno())
             self.file.close()
             os.replace(self.file.name, self.path)
-            self.published = True
         finally:
             self.file.close()
             from pathlib import Path

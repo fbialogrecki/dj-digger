@@ -1,6 +1,5 @@
 """Offline desktop import contracts with real service orchestration and fake Google responses."""
 
-import asyncio
 import threading
 from dataclasses import replace
 
@@ -8,17 +7,18 @@ import pytest
 
 pytest.importorskip("PySide6")
 
+from qt import run_in, wait_event
+
 from dj_digger.gui.provider_imports import csv_path, provider_url, summary_csv
 from dj_digger.services import youtube_auth
 from dj_digger.services.playlist_csv import PlaylistCsvError
-from tests.test_gui import backend, wait_event  # noqa: F401
 from tests.test_youtube import API, MUSIC, URL, VIDEO
 
 ID = "0123456789abcdefghijAB"
 
 
 def dispatch(worker, action, **values):
-    asyncio.run_coroutine_threadsafe(worker.dispatch(action, values), worker.loop).result(timeout=5)
+    run_in(worker, worker.dispatch(action, values)).result(timeout=5)
 
 
 @pytest.mark.parametrize("path", [
@@ -55,7 +55,7 @@ def test_local_csv_filename_decodes_once(tmp_path):
     assert csv_path(path.as_uri().replace("file:///", "file://localhost/")) == path
 
 
-def test_csv_routes_progress_and_explicit_replacement(backend, tmp_path, monkeypatch):  # noqa: F811
+def test_csv_routes_progress_and_explicit_replacement(backend, tmp_path, monkeypatch):
     worker, events = backend
     monkeypatch.setattr(worker.services.collection, "collect", lambda *a: pytest.fail("SoundCloud read"))
     dispatch(worker, "dig", target="https://open.spotify.com/playlist/a", add=True)
@@ -88,7 +88,7 @@ def test_csv_routes_progress_and_explicit_replacement(backend, tmp_path, monkeyp
 
 
 @pytest.fixture
-def auth(backend, monkeypatch):  # noqa: F811
+def auth(backend, monkeypatch):
     worker, events = backend
     api = API()
     monkeypatch.setattr(youtube_auth, "request", api)
@@ -174,7 +174,7 @@ def test_late_sidebar_cannot_restore_logged_out_title(auth, monkeypatch):
         return result
 
     monkeypatch.setattr(worker, "provider_headers", delayed)
-    pending = asyncio.run_coroutine_threadsafe(worker.sidebar(), worker.loop)
+    pending = run_in(worker, worker.sidebar())
     try:
         assert started.wait(5)
         dispatch(worker, "youtube_logout")
@@ -185,7 +185,7 @@ def test_late_sidebar_cannot_restore_logged_out_title(auth, monkeypatch):
     assert worker.saved_playlists[0]["title"] == URL
 
 
-def test_cancel_before_csv_commit(backend, monkeypatch, tmp_path):  # noqa: F811
+def test_cancel_before_csv_commit(backend, monkeypatch, tmp_path):
     from dj_digger.gui import provider_imports
 
     worker, events = backend
@@ -219,7 +219,7 @@ def test_browser_failure_does_not_log_oauth_request(monkeypatch, caplog):
 
 
 @pytest.mark.parametrize("choice", ["restore", "new", "dismiss", "cancel", "view", "changed", "undo", "unknown"])
-def test_csv_recovery_waits_for_current_explicit_choice(backend, tmp_path, choice):  # noqa: F811
+def test_csv_recovery_waits_for_current_explicit_choice(backend, tmp_path, choice):
     from dj_digger.services.playlist_csv import import_playlist_csv
 
     worker, events = backend
@@ -231,8 +231,7 @@ def test_csv_recovery_waits_for_current_explicit_choice(backend, tmp_path, choic
     key = record.tracks[0].key
     decision = state.set(key, "skip", record.scope)
     db.delete_crate(record.source)
-    task = asyncio.run_coroutine_threadsafe(
-        worker.dispatch("import_csv", dict(provider="spotify", path=str(path))), worker.loop)
+    task = run_in(worker, worker.dispatch("import_csv", dict(provider="spotify", path=str(path))))
     question = wait_event(events, "csvRecovery")
     ident = question.pop("id")
     assert question == dict(provider="spotify", options=[

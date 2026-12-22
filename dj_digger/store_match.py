@@ -39,6 +39,8 @@ VERSION_PHRASES = (
     "dub",
     "cut",
 )
+# No phrase contains or overlaps another, so one pass finds them all.
+_VERSION = re.compile(rf"\b(?:{'|'.join(VERSION_PHRASES)})\b")
 
 
 ARTIST_STOP_WORDS = {"and", "feat", "featuring", "ft", "the", "versus", "vs", "with"}
@@ -132,13 +134,8 @@ def _title_variants(title: str, artist: str = "") -> set[str]:
 
 
 def _version_tokens(title: str) -> frozenset[str]:
-    normalised = _normalise(title)
     _, mix = _mix_title(title)
-    return frozenset(
-        phrase
-        for phrase in VERSION_PHRASES
-        if re.search(rf"\b{re.escape(phrase)}\b", normalised)
-    ) | (frozenset({f"{mix} mix"}) if mix else frozenset())
+    return frozenset(_VERSION.findall(_normalise(title)) + ([f"{mix} mix"] if mix else []))
 
 
 def _without_version_context(title: str) -> str:
@@ -150,10 +147,7 @@ def _without_version_context(title: str) -> str:
 
 
 def _base_title(title: str) -> str:
-    normalised = _normalise(title)
-    for phrase in VERSION_PHRASES:
-        normalised = re.sub(rf"\b{re.escape(phrase)}\b", " ", normalised)
-    return " ".join(normalised.split())
+    return " ".join(_VERSION.sub(" ", _normalise(title)).split())
 
 
 def _trailing_title(title: str) -> tuple[str, bool]:
@@ -478,47 +472,29 @@ def _remember_exact_beatport_links(
         and result.code == "playlist_ready"
         and (exact := _direct_beatport_track_url(result.url)) is not None
     }
+
+    def is_beatport(url):
+        return store_for_url(url or "") == "beatport"
+
+    def canonical(url):
+        return is_beatport(url) and canonical_store_url(url, "beatport") or url
+
     changed = False
     for track in record.tracks:
         if track.key in protected:
             continue
-        if store_for_url(track.purchase_url or "") == "beatport":
-            canonical = canonical_store_url(track.purchase_url or "", "beatport")
-            if canonical is not None and canonical != track.purchase_url:
-                track.purchase_url = canonical
-                changed = True
-        normalized_extra = []
-        for url, text in track.extra_links:
-            canonical = (
-                canonical_store_url(url, "beatport")
-                if store_for_url(url) == "beatport"
-                else None
-            )
-            normalized_extra.append((canonical or url, text))
-            changed |= canonical is not None and canonical != url
-        track.extra_links = normalized_extra
-
-        exact = exact_urls.get(track.key)
-        if exact is None:
-            continue
-        if store_for_url(track.purchase_url or "") == "beatport":
-            if track.purchase_url != exact:
-                track.purchase_url = exact
-                changed = True
-            continue
-        updated = []
-        replaced = False
-        for url, text in track.extra_links:
-            if not replaced and store_for_url(url) == "beatport":
-                updated.append((exact, text))
-                replaced = True
-                changed |= url != exact
+        purchase = canonical(track.purchase_url)
+        extra = [(canonical(url), text) for url, text in track.extra_links]
+        if exact := exact_urls.get(track.key):
+            slot = next((i for i, (url, _text) in enumerate(extra) if is_beatport(url)), None)
+            if is_beatport(purchase):
+                purchase = exact
+            elif slot is not None:
+                extra[slot] = exact, extra[slot][1]
             else:
-                updated.append((url, text))
-        if not replaced:
-            updated.append((exact, "Buy on Beatport"))
-            changed = True
-        track.extra_links = updated
+                extra.append((exact, "Buy on Beatport"))
+        changed |= (purchase, extra) != (track.purchase_url, track.extra_links)
+        track.purchase_url, track.extra_links = purchase, extra
     return changed
 
 

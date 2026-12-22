@@ -9,8 +9,8 @@ from time import monotonic, sleep
 from urllib.parse import urlsplit
 
 from .. import soundcloud
-from ..crate_models import CrateRecord
-from ..models import Cancelled, Crate, Track, check_cancelled
+from ..crate_models import CrateRecord, track_from_json
+from ..models import Cancelled, Crate, Track, check_cancelled, track_key
 from ..soundcloud_errors import SoundCloudError
 from ..webext.link import PROTOCOL, DispatchCancelled, ExtensionMissing
 from .opening import soundcloud_track_url
@@ -253,11 +253,6 @@ def api_remove_track(client, plan, db, *, session_guard, check):
     return missing
 
 
-def _write(session, args, cancel):
-    _, future = session.submit('playlist.writeTrack', args)
-    return _wait_for_write(future, lambda: check_cancelled(cancel))
-
-
 def _wait_for_write(future, check):
     deadline = monotonic() + 25
     try:
@@ -291,26 +286,21 @@ def removal_browser(connection):
 def pending_sync(db, source):
     """What this owned set still owes SoundCloud, derived from local intent against the last server list:
     SoundCloud tracks added here that the list lacks, and tracks removed here that it still holds."""
-    from ..crate_models import track_from_json
-    from ..models import track_key
     raw = db.load_crate(source)
     if raw is None or raw.get("provider", "soundcloud") != "soundcloud":
         return [], []
     server = {track_key(t) for t in raw.get('tracks', ())}
     removed = set(raw.get('removed_track_keys', ()))
-    adds, seen = [], set()
+    adds, removes = {}, {}
     for item in db.soundcloud_additions(source):
         key = track_key(item)
-        if key not in server and key not in removed and key not in seen:
-            seen.add(key)
-            adds.append(track_from_json(item))
-    removes = []
+        if key not in server and key not in removed:
+            adds.setdefault(key, item)
     for item in raw.get('tracks', ()):
         key = track_key(item)
-        if key in removed and key.isdecimal() and key not in seen:
-            seen.add(key)
-            removes.append(track_from_json(item))
-    return adds, removes
+        if key in removed and key.isdecimal():
+            removes.setdefault(key, item)
+    return [track_from_json(item) for item in adds.values()], [track_from_json(item) for item in removes.values()]
 
 
 def set_destination(source, permalink):
@@ -515,8 +505,9 @@ def write_tracks(client, session, owner, tracks, db, generations, cancel, *, ide
             if len(members) >= 500:
                 raise ValueError('SoundCloud playlist is full')
             check()
-            result = _write(session, dict(track=url, account=profile, destination=data.get('permalink_url', ''),
-                                          title=title, sharing=sharing), cancel)
+            _, future = session.submit('playlist.writeTrack', dict(
+                track=url, account=profile, destination=data.get('permalink_url', ''), title=title, sharing=sharing))
+            result = _wait_for_write(future, lambda: check_cancelled(cancel))
             check()
             dest = result.get('destination') if isinstance(result, dict) else None
             if not isinstance(dest, str) or not re.fullmatch(re.escape(profile) + r'/sets/[\w-]+', dest, re.ASCII):
@@ -552,5 +543,5 @@ def write_tracks(client, session, owner, tracks, db, generations, cancel, *, ide
     record = CrateRecord.from_crate(Crate(data['permalink_url'], [hydrated[i] for i in members], data['title']))
     incoming = dict(record.to_json(), owner_id=account_id, provider_id=identifier, preserve_order=True)
     check()
-    db.remember_provider_playlist(identifier, incoming, generations)
+    db.remember_collection(incoming, generations)
     return added, skipped

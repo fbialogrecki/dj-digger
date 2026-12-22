@@ -1,5 +1,10 @@
 import json
 import logging
+import os
+import queue
+import sys
+import tempfile
+import uuid
 from pathlib import Path
 from typing import Any
 
@@ -7,6 +12,8 @@ import pytest
 
 from dj_digger import auth, config, db, volumes
 from dj_digger.models import Track
+
+pytest.register_assert_rewrite("cdp", "qt")
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -160,3 +167,68 @@ def offline_requests_only(request, monkeypatch):
     def blocked(*args, **kwargs):
         raise AssertionError("Offline test attempted an unfaked HTTP request")
     monkeypatch.setattr(requests.Session, "send", blocked)
+
+
+@pytest.fixture(scope='module')
+def app():
+    pytest.importorskip("PySide6")
+    import qt  # noqa: F401  (picks the offscreen platform first)
+    from PySide6.QtGui import QFontDatabase, QGuiApplication
+    from PySide6.QtQuickControls2 import QQuickStyle
+    if QQuickStyle.name() != 'Basic':  # set once, before any module loads QML into the shared application
+        QQuickStyle.setStyle('Basic')
+    application = QGuiApplication.instance() or QGuiApplication([])
+    if sys.platform == 'win32' and application.platformName() == 'offscreen' and not QFontDatabase.families():
+        # Without a font the offscreen plugin measures every glyph as a full-width square.
+        font = Path(os.environ['WINDIR']) / 'Fonts/segoeui.ttf'
+        assert QFontDatabase.addApplicationFont(str(font)) >= 0
+    return application
+
+
+@pytest.fixture
+def backend(tmp_path, monkeypatch):
+    from qt import wait_event
+
+    from dj_digger.config import AppConfig
+    from dj_digger.gui.backend import Backend
+    from dj_digger.services.runtime import ApplicationServices
+    from dj_digger.state import TrackState
+    for name in ('XDG_DATA_HOME', 'XDG_CONFIG_HOME', 'XDG_CACHE_HOME', 'XDG_STATE_HOME'):
+        monkeypatch.setenv(name, str(tmp_path / name))
+    events = queue.Queue()
+    def factory():
+        return ApplicationServices(state=TrackState(tmp_path / 'test.sqlite'), config=AppConfig(tmp_path / 'config.json'))
+    backend = Backend(lambda kind, value: events.put((kind, value)), factory)
+    backend.submit('start')
+    wait_event(events, 'ready')
+    yield backend, events
+    if backend.thread.is_alive():
+        backend.close()
+        backend.thread.join(timeout=10)
+    assert not backend.thread.is_alive()
+
+
+@pytest.fixture
+def extension(backend, tmp_path, monkeypatch):
+    """The Connect-browser dialog without touching the real HOME: a fake registration."""
+    from qt import FakeLink
+
+    from dj_digger.webext import register
+    folder = tmp_path / 'browser-extension'
+    monkeypatch.setattr(register, 'register', lambda: register.Registration(extension_dir=folder, notes=['No browser']))
+    removed = []
+    monkeypatch.setattr(register, 'unregister', lambda: removed.append(1) or ['manifest.json'])
+    worker, events = backend
+    worker.services.browser_link = FakeLink()
+    return worker, events, folder, removed
+
+
+@pytest.fixture
+def address():
+    """The browser link's own socket or pipe."""
+    if os.name == "nt":
+        yield rf"\\.\pipe\dj-digger-test-{uuid.uuid4().hex}"
+        return
+    # short path: sun_path is only 104 bytes on macOS, pytest's tmp_path can exceed it
+    with tempfile.TemporaryDirectory(prefix="djw", dir="/tmp") as directory:
+        yield os.path.join(directory, "webext.sock")

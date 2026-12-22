@@ -69,10 +69,6 @@ class TrackState:
         self._revisions: dict[str, int] = {}
         self._manual: set[str] = set()
 
-    @property
-    def path(self) -> Path:
-        return self.db.path
-
     def _load(self) -> None:
         """Fill the mirrors; callers hold ``_lock``."""
 
@@ -160,23 +156,18 @@ class TrackState:
             return self._commit(decisions, expected_crate=expected_crate)
 
     def reset_global(self, keys, scope="", *, detach=False, expected_crate=None):
-        with self._lock:
-            self._load()
-            decisions = []
-            for key in dict.fromkeys(keys):
-                current = self._decision(key, scope)
-                decisions.append(replace(current, status=NEW, path=None if detach else current.path,
-                                         manual=current.manual and not detach, previous=current))
-            return self._commit(decisions, expected_crate=expected_crate)
+        forget = dict(path=None, manual=False) if detach else {}
+        return self._change(keys, scope, expected_crate, status=NEW, **forget)
 
     def detach(self, keys, scope="", *, expected_crate=None):
+        return self._change(keys, scope, expected_crate, path=None, manual=False)
+
+    def _change(self, keys, scope, expected_crate, **values):
         with self._lock:
             self._load()
-            decisions = []
-            for key in dict.fromkeys(keys):
-                current = self._decision(key, scope)
-                decisions.append(replace(current, path=None, manual=False, previous=current))
-            return self._commit(decisions, expected_crate=expected_crate)
+            current = [self._decision(key, scope) for key in dict.fromkeys(keys)]
+            return self._commit([replace(item, previous=item, **values) for item in current],
+                                expected_crate=expected_crate)
 
     def undo(self, decisions):
         """Compare the committed values, allowing stacked undo without rewinding scan revisions."""

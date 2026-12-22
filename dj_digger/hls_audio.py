@@ -221,9 +221,9 @@ class HlsSourceMixin:
         else:
             import miniaudio
 
-            from .player import starts_at_type
+            from .player import StartsAtMixin, source_type
 
-            source = starts_at_type(miniaudio)(self, start) if start else self
+            source = source_type(StartsAtMixin, miniaudio)(self, start) if start else self
             frames = miniaudio.stream_any(
                 source, source_format=miniaudio.FileFormat.MP3,
                 sample_rate=44100, nchannels=2, seek_frame=0 if start else seek_frame,

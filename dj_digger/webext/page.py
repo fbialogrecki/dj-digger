@@ -7,9 +7,9 @@ used: waiting actions, immediate ``count``/``is_visible``, role queries that
 skip hidden elements, and ``page.on`` events.
 
 Both flavours share one implementation. Every operation is a ``_Cmd`` (one
-protocol command plus how to turn its result into the return value) built by a
-``_name`` method; ``_sync``/``_asynchronous`` expose it as ``name`` and only
-differ in how the command is run and how events are dispatched:
+protocol command plus how to turn its result into the return value) that the
+context's ``_run`` executes: the value itself on the blocking flavour, a
+coroutine of it on the asyncio one. Only that and the event dispatch differ:
 
 * sync: events of the session are queued and dispatched on the calling thread
   inside every command and in ``wait_for_timeout`` (like Playwright's sync API);
@@ -73,7 +73,7 @@ class PageTimeout(PageError):
 
 @dataclass(frozen=True)
 class Response:
-    """What ``goto``/``reload`` return: the final main-frame status, if the browser reported one."""
+    """What ``goto`` returns: the final main-frame status, if the browser reported one."""
 
     status: int | None
     url: str
@@ -139,34 +139,6 @@ class _Cmd(NamedTuple):
         return DEFAULT_TIMEOUT if self.wait_ms is None else self.wait_ms / 1000 + REPLY_SLACK_S
 
 
-def _sync(*names: str):
-    def decorate(cls):
-        for name in names:
-            def method(self, *args, _op="_" + name, **kwargs):
-                owner = getattr(self, "_ctx", self)
-                return owner._run(getattr(self, _op)(*args, **kwargs))
-
-            method.__name__ = name
-            setattr(cls, name, method)
-        return cls
-
-    return decorate
-
-
-def _asynchronous(*names: str):
-    def decorate(cls):
-        for name in names:
-            async def method(self, *args, _op="_" + name, **kwargs):
-                owner = getattr(self, "_ctx", self)
-                return await owner._run(getattr(self, _op)(*args, **kwargs))
-
-            method.__name__ = name
-            setattr(cls, name, method)
-        return cls
-
-    return decorate
-
-
 def _listen(listeners: dict, allowed: frozenset, event: str, callback: Callable) -> None:
     if event not in allowed:
         raise ValueError(f"unsupported event {event!r}")
@@ -223,8 +195,6 @@ class _Download:
         self.page = page
         self.id: int = frame["downloadId"]
         self.path: str = frame["path"]
-        self.mime = frame.get("mime")
-        self.bytes = frame.get("bytes")
 
     @property
     def suggested_filename(self) -> str:
@@ -259,7 +229,7 @@ class AsyncDownload(_Download):
 # -- locator --------------------------------------------------------------------------
 
 
-class _Locator:
+class Locator:
     _ctx: _Context
 
     def __init__(self, page: _Page, steps: tuple = ()):
@@ -267,95 +237,79 @@ class _Locator:
         self._ctx = page._ctx
         self._steps = tuple(steps)
 
-    def _with(self, step: dict) -> _Locator:
-        return type(self)(self._page, (*self._steps, step))
+    def _with(self, step: dict) -> Locator:
+        return Locator(self._page, (*self._steps, step))
 
     @property
-    def first(self) -> _Locator:
+    def first(self) -> Locator:
         return self._with({"first": True})
 
-    def nth(self, index: int) -> _Locator:
+    def nth(self, index: int) -> Locator:
         return self._with({"nth": int(index)})
 
-    def locator(self, selector: str) -> _Locator:
+    def locator(self, selector: str) -> Locator:
         return self._with(_selector(selector))
 
-    def get_by_role(self, role: str, *, name: Any = None, exact: bool = False) -> _Locator:
+    def get_by_role(self, role: str, *, name: Any = None, exact: bool = False) -> Locator:
         step = {"role": role} if name is None else {"role": role, **_matcher("name", name, exact)}
         return self._with(step)
 
-    def get_by_text(self, text: Any, *, exact: bool = False) -> _Locator:
+    def get_by_text(self, text: Any, *, exact: bool = False) -> Locator:
         return self._with(_matcher("text", text, exact))
 
-    def get_by_placeholder(self, text: Any, *, exact: bool = False) -> _Locator:
+    def get_by_placeholder(self, text: Any, *, exact: bool = False) -> Locator:
         return self._with(_matcher("placeholder", text, exact))
 
     def _dom(self, op: str, *, timeout: float | None = None, waits: bool = False,
-             post: Callable[[Any], Any] | None = None, **extra: Any) -> _Cmd:
+             post: Callable[[Any], Any] | None = None, **extra: Any):
         args = {"tabId": self._page._tab_id, "locator": list(self._steps), **extra}
         wait_ms = None
         if waits:
             wait_ms = args["timeoutMs"] = _positive(timeout)
-        return _Cmd(f"dom.{op}", args, wait_ms, self._page._tab_id, post)
+        return self._ctx._run(_Cmd(f"dom.{op}", args, wait_ms, self._page._tab_id, post))
 
-    def _count(self) -> _Cmd:
+    def count(self):
         return self._dom("count", post=int)
 
-    def _is_visible(self) -> _Cmd:
+    def is_visible(self):
         return self._dom("visible", post=bool)
 
-    def _click(self, *, timeout: float | None = None, force: bool = False) -> _Cmd:
+    def click(self, *, timeout: float | None = None, force: bool = False):
         # ponytail: force is accepted and moot - dom.js never checks occlusion, it only
         # waits for a visible, enabled element and dispatches the full mouse sequence
         return self._dom("click", waits=True, timeout=timeout, post=lambda _: None)
 
-    def _fill(self, value: str, *, timeout: float | None = None) -> _Cmd:
+    def fill(self, value: str, *, timeout: float | None = None):
         return self._dom("fill", waits=True, timeout=timeout, value=str(value), post=lambda _: None)
 
-    def _inner_text(self, *, timeout: float | None = None) -> _Cmd:
+    def inner_text(self, *, timeout: float | None = None):
         return self._dom("text", waits=True, timeout=timeout)
 
     # ponytail: innerText falls back to textContent in dom.js, close enough for the SVG badge
-    _text_content = _inner_text
+    text_content = inner_text
 
-    def _get_attribute(self, name: str, *, timeout: float | None = None) -> _Cmd:
+    def get_attribute(self, name: str, *, timeout: float | None = None):
         return self._dom("attr", waits=True, timeout=timeout, name=name)
 
-    def _input_value(self, *, timeout: float | None = None) -> _Cmd:
+    def input_value(self, *, timeout: float | None = None):
         return self._dom("value", waits=True, timeout=timeout)
 
-    def _wait_for(self, *, state: str = "visible", timeout: float | None = None) -> _Cmd:
+    def wait_for(self, *, state: str = "visible", timeout: float | None = None):
         if state != "visible":
             raise ValueError("only wait_for(state='visible') is supported")
         return self._dom("waitVisible", waits=True, timeout=timeout, post=lambda _: None)
 
-    def _all_texts_and_attrs(self, attrs: list[str], text: bool = True, limit: int = 500) -> _Cmd:
+    def all_texts_and_attrs(self, attrs: list[str], text: bool = True, limit: int = 500):
         """Every match in one command: ``[{"attrs": {name: value | None}, "text": str}]``."""
 
         names = [str(name) for name in attrs]
         return self._dom("all", attrs=names, text=bool(text), limit=min(int(limit), 500))
 
 
-_LOCATOR_OPS = ("count is_visible click fill inner_text text_content get_attribute input_value "
-                "wait_for all_texts_and_attrs").split()
-
-
-@_sync(*_LOCATOR_OPS)
-class Locator(_Locator):
-    pass
-
-
-@_asynchronous(*_LOCATOR_OPS)
-class AsyncLocator(_Locator):
-    pass
-
-
 # -- page -----------------------------------------------------------------------------
 
 
 class _Page:
-    _locator_cls: type[_Locator]
-
     def __init__(self, ctx: _Context, tab_id: int, url: str = "about:blank", opener: _Page | None = None):
         self._ctx = ctx
         self._tab_id = tab_id
@@ -386,37 +340,32 @@ class _Page:
     def _opener_page(self) -> _Page | None:
         return self._opener if self._opener is not None and not self._opener.is_closed() else None
 
-    def locator(self, selector: str) -> _Locator:
-        return self._locator_cls(self, (_selector(selector),))
+    def locator(self, selector: str) -> Locator:
+        return Locator(self, (_selector(selector),))
 
-    def get_by_role(self, role: str, *, name: Any = None, exact: bool = False) -> _Locator:
-        return self._locator_cls(self).get_by_role(role, name=name, exact=exact)
+    def get_by_role(self, role: str, *, name: Any = None, exact: bool = False) -> Locator:
+        return Locator(self).get_by_role(role, name=name, exact=exact)
 
-    def get_by_text(self, text: Any, *, exact: bool = False) -> _Locator:
-        return self._locator_cls(self).get_by_text(text, exact=exact)
+    def get_by_text(self, text: Any, *, exact: bool = False) -> Locator:
+        return Locator(self).get_by_text(text, exact=exact)
 
-    def get_by_placeholder(self, text: Any, *, exact: bool = False) -> _Locator:
-        return self._locator_cls(self).get_by_placeholder(text, exact=exact)
+    def get_by_placeholder(self, text: Any, *, exact: bool = False) -> Locator:
+        return Locator(self).get_by_placeholder(text, exact=exact)
 
     def _navigated(self, result: dict) -> Response:
         self._url = str(result.get("url") or self._url)
         return Response(result.get("status"), self._url)
 
-    def _tab(self, cmd: str, wait_ms: int | None = None, post: Callable | None = None, **extra: Any) -> _Cmd:
-        return _Cmd(cmd, {"tabId": self._tab_id, **extra}, wait_ms, self._tab_id, post)
+    def _tab(self, cmd: str, wait_ms: int | None = None, post: Callable | None = None,
+             ignore: tuple[str, ...] = (), **extra: Any):
+        return self._ctx._run(_Cmd(cmd, {"tabId": self._tab_id, **extra}, wait_ms, self._tab_id, post, ignore))
 
-    def _goto(self, url: str, *, wait_until: str | None = "domcontentloaded",
-              timeout: float | None = None) -> _Cmd:
+    def goto(self, url: str, *, wait_until: str | None = "domcontentloaded",
+             timeout: float | None = None):
         if wait_until not in (None, "domcontentloaded"):
             raise ValueError("only wait_until='domcontentloaded' is supported")
         ms = GOTO_TIMEOUT_MS if timeout is None else _positive(timeout)
         return self._tab("tab.goto", ms, self._navigated, url=url, timeoutMs=ms)
-
-    def _reload(self, *, wait_until: str | None = "domcontentloaded", timeout: float | None = None) -> _Cmd:
-        if wait_until not in (None, "domcontentloaded"):
-            raise ValueError("only wait_until='domcontentloaded' is supported")
-        ms = GOTO_TIMEOUT_MS if timeout is None else _positive(timeout)
-        return self._tab("tab.reload", ms, self._navigated, timeoutMs=ms)
 
     @staticmethod
     def _html(result: dict) -> str:
@@ -424,35 +373,35 @@ class _Page:
             raise AutomationError("store page is too large to inspect safely")
         return str(result.get("html") or "")
 
-    def _content(self) -> _Cmd:
+    def content(self):
         return self._tab("tab.html", post=self._html)
 
-    def _evaluate(self, expression: str, arg: Any = None) -> _Cmd:
+    def evaluate(self, expression: str, arg: Any = None):
         name = _EVALUATE.get(" ".join(str(expression).split()))
         if name is None or arg is not None:
             raise ValueError("only the page scripts of stores/bandcamp.py can be evaluated")
         return self._tab("dom.call", name=name)
 
-    def _announce_download(self) -> _Cmd:
+    def announce_download(self):
         """Tell the extension this page's next download is the one (not Playwright API): a gate
         file from a CDN carries only the gate's origin, which other gate tabs share."""
         return self._tab("download.expect", post=lambda _: None)
 
-    def _approve_soundcloud(self, gate_host: str) -> _Cmd:
+    def approve_soundcloud(self, gate_host: str):
         """Have the extension press Allow on this tab's SoundCloud consent page of the gate at ``gate_host``
         (not Playwright API). The extension decides whether the page is that gate's own (``refused``) and
         whether the person turned SoundCloud approval on (``no_permission``)."""
         return self._tab("tab.approveSoundCloud", CONSENT_WAIT_MS, lambda _: None, gateHost=gate_host)
 
-    def _bring_to_front(self) -> _Cmd:
+    def bring_to_front(self):
         return self._tab("tab.focus", post=lambda _: None)
 
-    def _release(self) -> _Cmd:
+    def release(self):
         """Hand the tab over to the person (not Playwright API): the extension stops owning it, so
         it stays open after the session and checkout from it is theirs."""
         return self._tab("tab.release", post=lambda _: self._mark_closed())
 
-    def _screenshot(self, *, path: str | os.PathLike | None = None, full_page: bool = False) -> _Cmd:
+    def screenshot(self, *, path: str | os.PathLike | None = None, full_page: bool = False):
         # ponytail: best effort, diagnostics only - the visible part of the active tab
         def save(result: dict) -> bytes:
             png = base64.b64decode(result["png"])
@@ -462,43 +411,27 @@ class _Page:
 
         return self._tab("tab.capture", post=save)
 
-    def _close(self) -> _Cmd:
-        def closed(_result: Any) -> None:
-            self._mark_closed()
-
+    def _close(self):
         # a tab that is already gone is a closed page, not an error
-        cmd = self._tab("tab.close", post=closed)
-        return cmd._replace(ignore=("tab_closed", "not_owned"))
+        return self._tab("tab.close", post=lambda _: self._mark_closed(), ignore=("tab_closed", "not_owned"))
 
 
-_PAGE_OPS = "goto reload content evaluate announce_download approve_soundcloud bring_to_front release screenshot".split()
-
-
-@_sync(*_PAGE_OPS)
 class ExtensionPage(_Page):
-    _locator_cls = Locator
-
     def opener(self) -> ExtensionPage | None:
         return self._opener_page()
 
     def close(self) -> None:
         if not self._closed:
-            self._ctx._run(self._close())
+            self._close()
 
     def wait_for_timeout(self, timeout: float) -> None:
         self._ctx._wait(timeout / 1000, self)
 
 
-@_asynchronous(*_PAGE_OPS)
 class AsyncExtensionPage(_Page):
-    _locator_cls = AsyncLocator
-
-    async def opener(self) -> AsyncExtensionPage | None:
-        return self._opener_page()
-
     async def close(self) -> None:
         if not self._closed:
-            await self._ctx._run(self._close())
+            await self._close()
 
     async def wait_for_timeout(self, timeout: float) -> None:
         if self._closed:
@@ -618,9 +551,6 @@ class _Context:
 
     # -- operations --------------------------------------------------------------
 
-    def _complete(self, cmd: _Cmd, result: Any) -> Any:
-        return cmd.post(result) if cmd.post else result
-
     def _failed(self, cmd: _Cmd, exc: ExtensionError) -> None:
         """Playwright-style error for a refused command (returns only for ignored codes)."""
 
@@ -645,20 +575,20 @@ class _Context:
         _fire(self._listeners, "page", page)
         return page
 
-    def _new_page(self) -> _Cmd:
-        return _Cmd("tab.new", {"windowId": self._window_id}, post=self._registered)
+    def new_page(self):
+        return self._run(_Cmd("tab.new", {"windowId": self._window_id}, post=self._registered))
 
-    def _set_visible(self, visible: bool) -> _Cmd:
-        return _Cmd("window.show" if visible else "window.hide", {"windowId": self._window_id},
-                    post=self._opened(visible))
+    def _set_visible(self, visible: bool):
+        return self._run(_Cmd("window.show" if visible else "window.hide", {"windowId": self._window_id},
+                              post=self._opened(visible)))
 
-    def _show(self) -> _Cmd:
+    def show(self):
         return self._set_visible(True)
 
-    def _hide(self) -> _Cmd:
+    def hide(self):
         return self._set_visible(False)
 
-    def _cookies(self, urls: list[str] | None = None) -> _Cmd:
+    def cookies(self, urls: list[str] | None = None):
         # Only the one cookie the program ever reads (auth.py), not a cookie jar.
         if not urls or any(urlparse(url).hostname != "soundcloud.com" for url in urls):
             raise ValueError("only the SoundCloud oauth_token cookie is available")
@@ -666,12 +596,12 @@ class _Context:
         def shaped(token: str | None) -> list[dict]:
             return [{"name": "oauth_token", "value": token, "domain": ".soundcloud.com", "path": "/"}] if token else []
 
-        return _Cmd("cookie.soundcloudToken", {}, post=shaped)
+        return self._run(_Cmd("cookie.soundcloudToken", {}, post=shaped))
 
-    def _clear_cookies(self, name: str | None = None, **filters: Any) -> _Cmd:
+    def clear_cookies(self, name: str | None = None, **filters: Any):
         if name != CLEARABLE_COOKIE or filters:
             raise ValueError(f"only the {CLEARABLE_COOKIE!r} cookie can be cleared")
-        return _Cmd("cookie.clearGateDownload", {}, post=lambda _: None)
+        return self._run(_Cmd("cookie.clearGateDownload", {}, post=lambda _: None))
 
 
 def _open_args(visible: bool, offscreen: bool, background: bool = False) -> dict:
@@ -681,7 +611,6 @@ def _open_args(visible: bool, offscreen: bool, background: bool = False) -> dict
     return {"visible": bool(visible), **hidden}
 
 
-_CONTEXT_OPS = "new_page show hide cookies clear_cookies".split()
 _session_lock = threading.Lock()
 _default_listener: Listener | None = None
 
@@ -732,7 +661,6 @@ def hand_off(urls: tuple[str, ...], *, listener: Listener | None = None) -> Hand
     raise AutomationError("browser extension did not confirm tab delivery")
 
 
-@_sync(*_CONTEXT_OPS)
 class ExtensionContext(_Context):
     """The work window of one automation batch, driven synchronously."""
 
@@ -778,7 +706,7 @@ class ExtensionContext(_Context):
             result = self._session.request(cmd.cmd, cmd.args, cmd.reply_timeout())
         except ExtensionError as exc:
             result = self._failed(cmd, exc)
-        value = self._complete(cmd, result)
+        value = cmd.post(result) if cmd.post else result
         self._pump()
         return value
 
@@ -813,7 +741,6 @@ class ExtensionContext(_Context):
         self._finish()
 
 
-@_asynchronous(*_CONTEXT_OPS)
 class AsyncExtensionContext(_Context):
     """The work window of one automation batch, native asyncio (no threads per command)."""
 
@@ -884,7 +811,7 @@ class AsyncExtensionContext(_Context):
         finally:
             if tail is not None and future.done() and not future.cancelled():
                 self._resolve(tail)  # answered (or the session ended): the tab is free
-        return self._complete(cmd, result)
+        return cmd.post(result) if cmd.post else result
 
     async def close(self, reason: str | None = None) -> None:
         if self._closed:
@@ -923,11 +850,10 @@ def session(
     (Chromium); check ``context.offscreen``, as other browsers answer with a normal hidden window.
     ``background`` puts the session's tabs, inactive, in the person's own window: no new window."""
 
-    context = ExtensionContext.open(visible, listener, offscreen=offscreen, background=background)
-    try:
+    with contextlib.closing(
+        ExtensionContext.open(visible, listener, offscreen=offscreen, background=background)
+    ) as context:
         yield context
-    finally:
-        context.close()
 
 
 @asynccontextmanager

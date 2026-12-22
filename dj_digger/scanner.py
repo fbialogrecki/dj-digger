@@ -12,7 +12,6 @@ import os
 import re
 import threading
 from collections import defaultdict
-from collections.abc import Callable
 from pathlib import Path
 from typing import NamedTuple
 
@@ -204,11 +203,7 @@ class LocalScanner:
 
     def match_track(self, track: Track) -> LocalMatch | None:
         for stem, decorated, confident in self._patterns(track):
-            if decorated is None:
-                path = self._existing_match(stem)
-            else:
-                path = self._existing_match(stem, self.db.find_unique_local_match, decorated)
-            if path:
+            if path := self._existing_match(stem, decorated):
                 if _conflicting_mix(track, path):
                     return None
                 return LocalMatch(path, confident)
@@ -221,6 +216,7 @@ class LocalScanner:
         for path in paths:
             check_cancelled(cancel)
             index[normalize_string(path.stem)].append(path)
+        every_name = "\n".join(index)  # A miss here spares the walk over all names; most searches miss.
         matches, ambiguous = {}, set()
         # One file decision covers all occurrences, including conflicting CSV credits.
         credits, conflicts = {}, set()
@@ -236,6 +232,8 @@ class LocalScanner:
             for stem, decorated, confident in cls._patterns(track):
                 if decorated is None:
                     candidates = index.get(stem, ())
+                elif stem not in every_name or decorated not in every_name:
+                    continue
                 else:
                     candidates = [p for name, group in index.items() if stem in name and decorated in name
                                   for p in group]
@@ -257,39 +255,28 @@ class LocalScanner:
             matches.pop(key, None)
         return matches, ambiguous
 
-    def _existing_match(
-        self,
-        normalized_stem: str,
-        find: Callable[..., str | None] | None = None,
-        *more: str,
-    ) -> str | None:
-        """What ``find`` (exact by default) returns for the stem, once it is still on disk.
+    def _existing_match(self, stem: str, decorated: str | None) -> str | None:
+        """The cached file with this stem, or the only one containing it and ``decorated``, still on disk.
 
         A cached row whose file has gone is dropped on the spot and the stem
         remembered, so a GOT that rested on that file can be undone.
         """
 
-        if find is None:
+        exact = []
+        if decorated is None:
             if self._exact_paths is None:
                 self._refresh_exact_paths()
-            candidates = self._exact_paths.get(normalized_stem, [])
-            while candidates:
-                path = candidates[0]
-                if Path(path).is_file():
-                    return path
-                if not confirmed_missing(Path(path), self.db):
-                    return None
-                self._stale_stems.add(normalized_stem)
-                self.db.delete_local_files([path])
-                candidates.remove(path)
-            return None
-        while path := find(normalized_stem, *more):
+            exact = self._exact_paths.get(stem, [])
+        while path := (next(iter(exact), None) if decorated is None
+                       else self.db.find_unique_local_match(stem, decorated)):
             if Path(path).is_file():
                 return path
             if not confirmed_missing(Path(path), self.db):
                 return None
-            self._stale_stems.add(normalized_stem)
+            self._stale_stems.add(stem)
             self.db.delete_local_files([path])
+            if exact:
+                exact.remove(path)
         return None
 
     def had_stale_match(self, track: Track) -> bool:

@@ -126,14 +126,6 @@ def _role_pair(page: Any, name: re.Pattern[str]) -> tuple[Any, Any]:
     return page.get_by_role("button", name=name), page.get_by_role("link", name=name)
 
 
-async def _surface_challenge_async(page: Any, store: str, event: str) -> None:
-    """Bring the challenge page to the front and log it; the caller decides what to raise."""
-
-    with contextlib.suppress(Exception):
-        await page.bring_to_front()
-    LOGGER.warning("%s: store=%s url=%s", event, store, redact_url(page.url))
-
-
 async def _visible_async(locator: Any) -> list[Any]:
     matches = []
     for index in range(min(await locator.count(), 500)):
@@ -346,11 +338,7 @@ async def _bandcamp_search_candidates_async(
         if not lines or not is_store_url(url, "bandcamp"):
             continue
         if parsed.path.startswith("/track/"):
-            artist = ""
-            for line in lines[1:]:
-                if line.casefold().startswith("by "):
-                    artist = line[3:].strip()
-                    break
+            artist = next((line[3:].strip() for line in lines[1:] if line.casefold().startswith("by ")), "")
             tracks.setdefault(
                 url,
                 StoreProduct("bandcamp", url, "", lines[0][:500], artist[:500]),
@@ -444,8 +432,10 @@ async def _page_products_async(
                 deadline = time.monotonic() + 5.0
                 await asyncio.sleep(0.5)
                 continue
-            await _surface_challenge_async(
-                page, store, "Cart security challenge blocked automation"
+            with contextlib.suppress(Exception):
+                await page.bring_to_front()
+            LOGGER.warning(
+                "Cart security challenge blocked automation: store=%s url=%s", store, redact_url(page.url)
             )
             raise
         except AutomationError as exc:
@@ -623,10 +613,7 @@ async def _bandcamp_quote_async(page: Any, product: StoreProduct) -> PriceQuote:
     currency = product.currency or _currency_from_text(control_text)
     if not re.fullmatch(r"[A-Z]{3}", currency):
         raise StoreStructureError("Bandcamp did not expose a verifiable currency")
-    editable = price_input is not None or bool(
-        re.search(r"\bor more\b", control_text, re.IGNORECASE)
-    )
-    return PriceQuote(currency, minimum, selected, suggested, step, editable)
+    return PriceQuote(currency, minimum, selected)
 
 
 async def _quote_async(page: Any, store: str, product: StoreProduct) -> PriceQuote:
@@ -634,13 +621,7 @@ async def _quote_async(page: Any, store: str, product: StoreProduct) -> PriceQuo
         return await _bandcamp_quote_async(page, product)
     if product.price is None or not product.currency:
         raise StoreStructureError("beatport did not expose a verifiable price and currency")
-    return PriceQuote(
-        product.currency,
-        product.price,
-        product.price,
-        suggested=product.price,
-        editable=False,
-    )
+    return PriceQuote(product.currency, product.price, product.price)
 
 
 async def _open_bandcamp_cart_async(page: Any) -> bool:
@@ -659,7 +640,6 @@ async def _open_bandcamp_cart_async(page: Any) -> bool:
         await cart_link.click(timeout=ACTION_TIMEOUT_MS)
     except Exception:
         return False
-    sidecart = page.locator("#sidecart")
 
     async def cart_shown() -> bool:
         try:
@@ -898,8 +878,6 @@ async def _resolve_cart_item_async(
         quote.currency,
         False,
         quote.minimum,
-        quote.step,
-        quote.editable,
         product_artist=chosen.artist,
         product_mix=chosen.mix,
         require_own_track=require_own_track,
@@ -928,8 +906,6 @@ async def _refresh_item_async(
         product_title=product.title,
         currency=quote.currency,
         minimum_price=quote.minimum,
-        price_step=quote.step,
-        price_editable=quote.editable,
         quoted_price=quote.selected,
     )
 

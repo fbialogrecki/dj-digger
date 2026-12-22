@@ -43,12 +43,6 @@ class Review:
     items: tuple[Repost, ...]
     existing_count: int = 0
 
-    @property
-    def automatic_ids(self) -> tuple[int, ...]:
-        # No current gate returns authenticated account + track mutation receipts.
-        # Neither an OAuth grant nor a new repost proves which actor created it.
-        return ()
-
 
 @dataclass(frozen=True)
 class Result:
@@ -255,6 +249,8 @@ class Unshare:
         self._baseline = set(self._start(cancel, "unknown"))
 
     def after(self, cancel: Event) -> Review:
+        # New reposts are only listed, never removed here. No current gate returns authenticated account + track
+        # mutation receipts, and neither an OAuth grant nor a new repost proves which actor created it.
         baseline, self._baseline = self._baseline, None
         if baseline is None:
             raise UnshareError("incomplete")

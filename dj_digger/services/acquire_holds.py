@@ -97,10 +97,6 @@ class AcquireHolds:
         except (OSError, sqlite3.Error) as exc:
             raise HoldUnavailable("Acquisition holds are unavailable") from exc
 
-    def tracks(self) -> dict[str, str]:
-        with self._transaction() as conn:
-            return dict(conn.execute("SELECT track, kind FROM holds"))
-
     def snapshot(self) -> tuple[dict[str, str], set[str]]:
         with self._transaction() as conn:
             tracks = dict(conn.execute("SELECT track, kind FROM holds"))

@@ -1,52 +1,16 @@
 """The track context menu: entries per view, counts, reasons, and the ways it opens."""
-from pathlib import Path
 
 import pytest
-from test_gui import app, row  # noqa: F401  (skips without PySide6; app is a fixture)
+import qt
+from qt import qml, row, settle
 
 
 @pytest.fixture
-def window(app, tmp_path, monkeypatch):  # noqa: F811
-    from PySide6.QtCore import QUrl
-    from PySide6.QtQml import QQmlApplicationEngine
-
-    from dj_digger.gui.bridge import Bridge
-
-    class PassiveBackend:
-        def __init__(self, emit):
-            self.calls = []
-        def submit(self, *args):
-            self.calls.append(args)
-
-    monkeypatch.setenv('XDG_CONFIG_HOME', str(tmp_path / 'config'))
-    engine = QQmlApplicationEngine()
-    warnings = []
-    engine.warnings.connect(lambda items: warnings.extend(str(w) for w in items))
-    bridge = Bridge(engine, backend_factory=PassiveBackend, home_path=tmp_path)
-    engine.rootContext().setContextProperty('desktop', bridge)
-    engine.rootContext().setContextProperty('systemLanguage', 'en')
-    engine.load(QUrl.fromLocalFile(str(Path('dj_digger/gui/qml/Main.qml').resolve())))
-    win = engine.rootObjects()[0]
-    win.setProperty('animations', False)
-    bridge.receive('ready', {})
-    try:
+def window(app, tmp_path):
+    with qt.main_window(tmp_path) as (win, bridge, warnings):
+        bridge.receive('ready', {})
         yield win, bridge
         assert not warnings
-    finally:
-        import shiboken6
-        shiboken6.delete(engine)
-
-
-def qml(win, expression):
-    from PySide6.QtQml import QQmlEngine, QQmlExpression
-    return QQmlExpression(QQmlEngine.contextForObject(win), win, expression).evaluate()[0]
-
-
-def settle(win):
-    from PySide6.QtTest import QSignalSpy
-    painted = QSignalSpy(win.frameSwapped)
-    win.update()
-    assert painted.wait(3000)
 
 
 def shown(win):

@@ -10,11 +10,13 @@ from contextlib import contextmanager, nullcontext
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from functools import wraps
+from itertools import batched
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
 from weakref import WeakSet, WeakValueDictionary
 
+from .media import MediaError, signature
 from .models import REMOTE_PROVIDERS, provider_key, track_key
 from .paths import data_dir
 from .schema import open_database
@@ -23,6 +25,15 @@ from .schema import open_database
 def _csv_digest(record):
     keys = [track_key(track) for track in record["tracks"]]
     return hashlib.sha256(json.dumps([record["provider"], keys]).encode()).digest()
+
+
+def _select_in(conn, sql, keys):
+    """Every row of ``sql`` whose last named column is one of ``keys``."""
+    rows = []
+    # SQLite caps bound parameters; 500 per query stays well under every build's limit.
+    for chunk in batched(keys, 500):
+        rows += conn.execute(f"{sql} IN ({','.join('?' * len(chunk))})", chunk).fetchall()
+    return rows
 
 
 @dataclass
@@ -171,13 +182,10 @@ class Database:
     def store_decisions(self, keys):
         rows = {}
         with self.connection() as conn:
-            for start in range(0, len(keys), 500):
-                batch = keys[start:start + 500]
-                placeholders = ",".join("?" for _ in batch)
-                for key, store, status, candidates, updated in conn.execute(
-                    f"SELECT * FROM store_decisions WHERE key IN ({placeholders})", batch
-                ):
-                    rows[key, store] = status, json.loads(candidates), updated
+            for key, store, status, candidates, updated in _select_in(
+                conn, "SELECT * FROM store_decisions WHERE key", keys
+            ):
+                rows[key, store] = status, json.loads(candidates), updated
         return rows
 
     def store_revision(self, source):
@@ -369,14 +377,11 @@ class Database:
                 # restamps the refresh nor settles other tracks' intent against that older list.
                 current["tracks"] = incoming["tracks"]
             else:
-                def key(track):
-                    return track_key(track)
-                known = {key(track) for track in current.get("tracks", [])}
-                known.update(row[0] for row in conn.execute(
-                    'SELECT track_key FROM local_playlist_soundcloud_items WHERE source=?', (source,)
-                ))
-                arrived = [key(track) for track in incoming["tracks"] if key(track) not in known]
-                if arrived:
+                known = {track_key(track) for track in current.get("tracks", [])}
+                added = {row[0] for row in conn.execute(
+                    'SELECT track_key FROM local_playlist_soundcloud_items WHERE source=?', (source,))}
+                server = [track_key(track) for track in incoming["tracks"]]
+                if arrived := [key for key in server if key not in known and key not in added]:
                     current["new_track_keys"] = arrived
                 current["tracks"] = incoming["tracks"]
                 # A title the user gave the playlist survives a refresh.
@@ -391,13 +396,11 @@ class Database:
                 elif provider_id or current.get("provider_id"):
                     # Intent the server list already agrees with: an addition it now holds, or a removal of a track
                     # it no longer holds. Clearing it lets a later SoundCloud-side change show here.
-                    server = {key(track) for track in incoming["tracks"]}
                     conn.executemany('DELETE FROM local_playlist_soundcloud_items WHERE source=? AND track_key=?',
-                                     [(source, k) for k in server])
-                    items = {row[0] for row in conn.execute(
-                        'SELECT track_key FROM local_playlist_soundcloud_items WHERE source=?', (source,))}
-                    current["removed_track_keys"] = [k for k in current.get("removed_track_keys", ())
-                                                     if not (k.isdecimal() and k not in server and k not in items)]
+                                     [(source, key) for key in set(server)])
+                    held = added.union(server)
+                    current["removed_track_keys"] = [key for key in current.get("removed_track_keys", ())
+                                                     if not key.isdecimal() or key in held]
             if provider_id:
                 if incoming.get('owner_id') is not None or current.get('provider_id') != provider_id:
                     current['owner_id'] = incoming.get('owner_id')
@@ -430,21 +433,17 @@ class Database:
             self.save_crate(record)
             return record
 
+    def _current_crate(self, source, generation):
+        return self.load_crate(source) if self.crate_generation(source) == generation else None
+
     @owned
     def set_removed_tracks(self, source: str, generation: str, keys: list[str], removed: bool):
         with self.connection(write=True):
-            if self.crate_generation(source) != generation:
+            if (record := self._current_crate(source, generation)) is None:
                 return None
-            record = self.load_crate(source)
-            if record is None:
-                return None
-            kept = list(record.get("removed_track_keys", []))
-            for key in keys:
-                if removed and key not in kept:
-                    kept.append(key)
-                elif not removed and key in kept:
-                    kept.remove(key)
-            record["removed_track_keys"] = kept
+            kept = record.get("removed_track_keys", [])
+            record["removed_track_keys"] = (list(dict.fromkeys([*kept, *keys])) if removed
+                                            else [key for key in kept if key not in keys])
             self.save_crate(record)
             return record
 
@@ -453,10 +452,7 @@ class Database:
         from .crate_models import CrateRecord
         from .store_match import _remember_exact_beatport_links
         with self.connection(write=True):
-            if self.crate_generation(source) != generation:
-                return None
-            raw = self.load_crate(source)
-            if raw is None:
+            if (raw := self._current_crate(source, generation)) is None:
                 return None
             record = CrateRecord.from_json(raw)
             # A transfer from discovery must never copy the overlay into artist metadata.
@@ -475,10 +471,7 @@ class Database:
         if any(set(fields) - allowed for fields in updates.values()):
             raise ValueError("Not a track metadata patch")
         with self.connection(write=True):
-            if self.crate_generation(source) != generation:
-                return False
-            record = self.load_crate(source)
-            if record is None:
+            if (record := self._current_crate(source, generation)) is None:
                 return False
             removed = set(record.get("removed_track_keys", []))
             for track in record.get("tracks", []):
@@ -571,23 +564,10 @@ class Database:
                                        FROM members GROUP BY key HAVING MAX(kind='removed') = 0
                                    )
                                )
-                          END AS other_count
+                          END AS count
                    FROM crates ORDER BY updated DESC"""
             ).fetchall()
-        return [
-            {
-                "source": row["source"],
-                "title": row["title"],
-                "updated": row["updated"],
-                "partial": bool(row["partial"]),
-                "count": row["media_count"] + row["other_count"],
-                "media_count": row["media_count"],
-                "owner_id": row["owner_id"],
-                "provider_id": row["provider_id"],
-                "provider": row["provider"],
-            }
-            for row in rows
-        ]
+        return [dict(row, partial=bool(row["partial"]), count=row["media_count"] + row["count"]) for row in rows]
 
     @owned
     def rename_crate(self, source: str, title: str) -> bool:
@@ -742,7 +722,6 @@ class Database:
             row = conn.execute('SELECT * FROM media_files WHERE path=?', (path,)).fetchone()
             if row is None:
                 if self.pending_renames and any(r['id'] in self.pending_renames for r in self.media_at_identity(signature)):
-                    from .media import MediaError
                     raise MediaError('File changed since selection; select it again')
                 media_id = uuid4().hex
                 conn.execute('INSERT INTO media_files(id,path,signature,parent_id) VALUES(?,?,?,?)',
@@ -751,7 +730,6 @@ class Database:
                 media_id = row['id']
                 if row['signature'] != signature:
                     if conn.execute("SELECT 1 FROM media_operations WHERE id=?", ('rename:' + media_id,)).fetchone():
-                        from .media import MediaError
                         raise MediaError('File changed since selection; select it again')
                     conn.execute("UPDATE media_files SET signature=?,metadata_json='{}',available=1 WHERE id=?",
                                  (signature, media_id))
@@ -773,13 +751,8 @@ class Database:
             select = """SELECT m.*, a.manual_json, a.result_json, a.signature AS analysis_signature
                         FROM media_files m LEFT JOIN media_analysis a ON a.media_id=m.id"""
         column = 'path' if by_path else 'id'
-        keys = list(dict.fromkeys(keys))
         with self.connection() as conn:
-            rows = []
-            # SQLite caps bound parameters; 500 per query stays well under every build's limit.
-            for start in range(0, len(keys), 500):
-                chunk = keys[start:start + 500]
-                rows += conn.execute(f"{select} WHERE m.{column} IN ({','.join('?' * len(chunk))})", chunk).fetchall()
+            rows = _select_in(conn, f"{select} WHERE m.{column}", dict.fromkeys(keys))
             return {row[column]: dict(row) for row in rows}
 
     @owned
@@ -792,9 +765,7 @@ class Database:
     def media_values(self, media_id) -> dict:
         with self.connection() as conn:
             row = conn.execute('SELECT * FROM media_analysis WHERE media_id=?', (media_id,)).fetchone()
-            if row is None:
-                return {}
-            return dict(row)
+            return dict(row) if row is not None else {}
 
     @owned
     def save_analysis(self, media_id, signature, algorithm, result) -> bool:
@@ -901,11 +872,7 @@ class Database:
             tracks = record.setdefault('tracks', [])
             keys = [track_key(track) for track in tracks]
             # A matched local file of a SoundCloud track, as the desktop shows it.
-            files = {}
-            for start in range(0, len(keys), 500):
-                chunk = keys[start:start + 500]
-                files.update(conn.execute(f'SELECT key, path FROM track_local_files WHERE key IN ({",".join("?" * len(chunk))})',
-                                          chunk).fetchall())
+            files = dict(_select_in(conn, 'SELECT key, path FROM track_local_files WHERE key', keys))
             for key, track in zip(keys, tracks):
                 if key in files:
                     track['local_path'] = files[key]
@@ -1006,20 +973,19 @@ class Database:
                 raise ValueError('Media identity changed before replacement commit')
             conn.execute('UPDATE media_files SET path=?,signature=?,metadata_json=? WHERE id=? AND path IN (?,?)',
                          (new_path, signature, json.dumps(metadata), media_id, old_path, new_path))
-            conn.execute('UPDATE track_local_files SET path=? WHERE path=?', (new_path, old_path))
-            conn.execute('DELETE FROM local_files WHERE path=?', (old_path,))
-            for row in conn.execute("SELECT source,record_json FROM crates WHERE instr(record_json,?) > 0", (json.dumps(old_path, ensure_ascii=False)[1:-1],)).fetchall():
-                raw = json.loads(row['record_json'])
-                for track in raw.get('tracks', []):
-                    if track.get('local_path') == old_path:
-                        track['local_path'] = new_path
-                self.save_crate(raw)
+            self._relink_path(conn, old_path, new_path)
         if old_path != new_path:
             self.moved_media[media_id] = {new_path}
 
-    @owned
-    def remember_provider_playlist(self, provider_id, incoming, generation):
-        return self.remember_collection(dict(incoming, provider_id=provider_id), generation)
+    def _relink_path(self, conn, old_path, new_path):
+        conn.execute('UPDATE track_local_files SET path=? WHERE path=?', (new_path, old_path))
+        conn.execute('DELETE FROM local_files WHERE path=?', (old_path,))
+        for row in conn.execute("SELECT source,record_json FROM crates WHERE instr(record_json,?) > 0", (json.dumps(old_path, ensure_ascii=False)[1:-1],)).fetchall():
+            raw = json.loads(row['record_json'])
+            for track in raw.get('tracks', []):
+                if track.get('local_path') == old_path:
+                    track['local_path'] = new_path
+            self.save_crate(raw)
 
     @owned
     def media_at_identity(self, signature):
@@ -1040,7 +1006,6 @@ class Database:
     @staticmethod
     def _check_move_target(conn, media_id, new_path):
         if conn.execute('SELECT 1 FROM media_files WHERE path=? AND id<>?', (new_path, media_id)).fetchone():
-            from .media import MediaError
             raise MediaError('A file with this name already exists')
 
     @owned
@@ -1049,7 +1014,6 @@ class Database:
             if old_path != new_path:
                 self._check_move_target(conn, media_id, new_path)
                 if media_id in self.pending_renames:
-                    from .media import MediaError, signature
                     # A refused rename target must not fall through to external
                     # relocation. Only an unambiguous third name can supersede it.
                     source, target = self.pending_renames[media_id]
@@ -1074,7 +1038,6 @@ class Database:
 
     @owned
     def rename_media(self, media_id, old_path, new_path, old_signature, *, move_on_disk):
-        from .media import MediaError
         folder = Path(old_path).parent.stat()
         intent = json.dumps(dict(source=old_path, target=new_path, signature=old_signature,
                                  folder=[folder.st_dev, folder.st_ino], token=uuid4().hex))
@@ -1095,7 +1058,6 @@ class Database:
     @owned
     def recover_rename(self, media_id, *, failed_intent=None):
         """Reconcile the index only. Never replay or undo a filesystem operation."""
-        from .media import MediaError, signature
         try:
             with self.connection(write=True) as conn:
                 row = conn.execute("""SELECT path,signature,record_json FROM media_files m
@@ -1146,20 +1108,12 @@ class Database:
             # Another connection may have reconciled or replaced this intent since reservation.
             if not conn.execute('DELETE FROM media_operations WHERE id=? AND record_json=?',
                                 ('rename:' + media_id, intent)).rowcount:
-                from .media import MediaError
                 raise MediaError('File changed since selection; select it again')
             self._check_move_target(conn, media_id, new_path)
             if not conn.execute('UPDATE media_files SET path=? WHERE id=? AND path=? AND signature=?',
                                 (new_path, media_id, old_path, old_signature)).rowcount:
                 raise ValueError('Media identity changed before rename commit')
-            conn.execute('UPDATE track_local_files SET path=? WHERE path=?', (new_path, old_path))
-            conn.execute('DELETE FROM local_files WHERE path=?', (old_path,))
-            for row in conn.execute("SELECT source,record_json FROM crates WHERE instr(record_json,?) > 0", (json.dumps(old_path, ensure_ascii=False)[1:-1],)).fetchall():
-                raw = json.loads(row['record_json'])
-                for track in raw.get('tracks', []):
-                    if track.get('local_path') == old_path:
-                        track['local_path'] = new_path
-                self.save_crate(raw)
+            self._relink_path(conn, old_path, new_path)
             # A rename may change ctime. Refresh the file, its analysis and waveform together.
             observed = move_on_disk()
             if not self.relocate_media(media_id, new_path, new_path, old_signature, observed):
@@ -1205,15 +1159,14 @@ class Database:
     def link_playlist_alias(self, provider_id, source, generations):
         with self.connection(write=True) as conn:
             raw = self.load_crate(source)
-            if (raw and raw.get('provider', 'soundcloud') == 'soundcloud'
+            if not (raw and raw.get('provider', 'soundcloud') == 'soundcloud'
                     and type(provider_id) is int and provider_id > 0
                     and generations.get(source, 'initial') == self.crate_generation(source)):
-                alias = str(provider_id)
-                if not conn.execute('INSERT OR IGNORE INTO playlist_aliases VALUES(?,?)', (alias, source)).rowcount:
-                    return
-                promoted = self._promote_scope(conn, source, alias)
-            else:
                 return
+            alias = str(provider_id)
+            if not conn.execute('INSERT OR IGNORE INTO playlist_aliases VALUES(?,?)', (alias, source)).rowcount:
+                return
+            promoted = self._promote_scope(conn, source, alias)
         self._publish_scope(source, alias, promoted)
 
     @owned

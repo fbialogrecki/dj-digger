@@ -192,7 +192,6 @@ def test_partial_disconnect_preserves_success_and_holds_missing_approved_results
     another = new_run(fresh, tmp_path, ledger=run.ledger)
     asyncio.run(another.run_cart(Duplicates(), fresh, asyncio.Event(), status=status))
     assert [r.kind for r in another.dispositions.values()] == ["duplicate", "duplicate"]
-    assert [r.cart.duplicate_of for r in another.dispositions.values()] == ["2", "3"]
     assert "as 2" in another.dispositions["7"].cart.reason
     assert "as 3" in another.dispositions["8"].cart.reason
     unknown = new_run([row(3, store=True)], tmp_path, ledger=run.ledger)

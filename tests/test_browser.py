@@ -93,9 +93,9 @@ def test_open_url_refuses_without_even_resolving_a_browser(monkeypatch):
     assert browser.open_url("file:///etc/passwd") is False
 
 
-def test_open_urls_skips_the_bad_ones_and_still_opens_the_rest():
+def test_open_urls_skips_the_bad_ones_and_still_opens_the_rest(monkeypatch, caplog):
     controller = RecordingController()
-    errors = []
+    monkeypatch.setattr(browser, "resolve_controller", lambda choice: controller)
     urls = [
         "https://bandcamp.com/a",
         "file:///etc/passwd",
@@ -103,9 +103,8 @@ def test_open_urls_skips_the_bad_ones_and_still_opens_the_rest():
         r"\\attacker\share",
     ]
 
-    opened = browser.open_urls(
-        urls, pause=0, controller=controller, on_error=errors.append
-    )
+    opened = browser.open_urls(urls, pause=0)
+    errors = [record.getMessage() for record in caplog.records if record.name == browser.LOGGER.name]
 
     assert controller.opened == ["https://bandcamp.com/a", "https://beatport.com/b"]
     assert opened == 2
@@ -243,4 +242,4 @@ def test_browser_refusal_is_not_reported_as_success(monkeypatch):
     controller.open_new_tab = lambda url: False
     monkeypatch.setattr(browser, 'resolve_controller', lambda choice: controller)
     assert browser.open_url('https://example.com/') is False
-    assert browser.open_urls(['https://example.com/'], controller=controller, pause=0) == 0
+    assert browser.open_urls(['https://example.com/'], pause=0) == 0

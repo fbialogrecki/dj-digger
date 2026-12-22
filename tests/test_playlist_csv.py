@@ -367,7 +367,7 @@ def test_undo_after_delete_recovers_only_the_last_csv_membership(tmp_path):
     path.write_text(newer)
     import_playlist_csv(db, path, "tidal", target=crate.source)
     db.delete_crate(crate.source)
-    with closing(sqlite3.connect(state.path)) as conn:
+    with closing(sqlite3.connect(state.db.path)) as conn:
         assert not conn.execute("SELECT * FROM csv_skip_recovery").fetchall()
     assert state.undo(change)
     db.close()

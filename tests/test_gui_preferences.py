@@ -4,24 +4,17 @@ The real Backend runs behind the real Bridge and Main.qml; only the keyboard dri
 """
 import json
 import logging
-import os
 import subprocess
 import sys
-import time
 from functools import partial
 from pathlib import Path
 from uuid import uuid4
 
 import pytest
+import qt
+from PySide6.QtCore import QPointF, Qt
 
-os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
-os.environ.setdefault('QT_QUICK_BACKEND', 'software')
-pytest.importorskip('PySide6')
-from PySide6.QtCore import QCoreApplication, QPointF, Qt  # noqa: E402
-
-from tests import test_gui  # noqa: E402
-
-app = test_gui.app  # shared fixture
+from tests import test_gui
 
 # The dialog as it was before the category layout, captured from the real window (browser options are machine-dependent).
 BEFORE = json.loads((Path(__file__).parent / 'fixtures' / 'preferences_before.json').read_text(encoding='utf-8'))
@@ -29,33 +22,11 @@ CONTROLS = ('QQuickTextField', 'QQuickComboBox', 'QQuickCheckBox', 'QQuickTextAr
             'QQuickButton', 'QQuickLoader')
 
 
-class Window:
-    def __init__(self, engine, bridge):
-        from PySide6.QtQml import QQmlEngine, QQmlExpression
-        self.engine, self.bridge = engine, bridge
-        self.window = engine.rootObjects()[0]
-        self.questions, self.presentation = [], []
-        bridge.question.connect(lambda q: self.questions.append(q))
-        bridge.presentationChanged.connect(lambda p: self.presentation.append(p))
-        self._expression = lambda text: QQmlExpression(QQmlEngine.contextForObject(self.window), self.window, text)
-
-    def qml(self, expression):
-        return self._expression(expression).evaluate()[0]
-
-    def wait(self, condition, ms=10000):
-        deadline = time.monotonic() + ms / 1000
-        while not condition():
-            if time.monotonic() >= deadline:
-                return False
-            QCoreApplication.processEvents()
-            time.sleep(.005)  # Let the Python backend thread post its reply.
-        return True
-
-    def key(self, code, modifier=Qt.NoModifier, times=1):
-        from PySide6.QtTest import QTest
-        for _ in range(times):
-            QTest.keyClick(self.window, code, modifier)
-        self.settle()
+class Window(qt.Window):
+    def __init__(self, window, bridge):
+        super().__init__(window, bridge)
+        self.presentation = []
+        bridge.presentationChanged.connect(self.presentation.append)
 
     def type(self, text):
         # QTest.keyClicks takes only widgets in PySide6; these are the same key events, sent to the window.
@@ -64,12 +35,6 @@ class Window:
         for character in text:
             for kind in (QEvent.KeyPress, QEvent.KeyRelease):
                 QGuiApplication.sendEvent(self.window, QKeyEvent(kind, 0, Qt.NoModifier, character))
-
-    def item(self, name, root=None):
-        root = root or self.window.contentItem()
-        if root.objectName() == name:
-            return root
-        return next((found for child in root.childItems() if (found := self.item(name, child))), None)
 
     def focus(self):
         """objectName of the field (or list) holding the keyboard focus."""
@@ -99,12 +64,6 @@ class Window:
         assert self.questions[-1]['categories'] is True
         self.settle()
         return self.questions[-1]
-
-    def settle(self):
-        from PySide6.QtTest import QSignalSpy
-        painted = QSignalSpy(self.window.frameSwapped)
-        self.window.update()
-        assert painted.wait(3000)
 
     def save(self, **expected):
         """Tab to Save and press it; the worker announces the end of the save with the presentation event."""
@@ -163,10 +122,8 @@ class Window:
 
 @pytest.fixture
 def ui(app, tmp_path, monkeypatch):
-    import gc
 
     import shiboken6
-    from PySide6.QtCore import QTranslator, QUrl
     from PySide6.QtQml import QQmlApplicationEngine
 
     from dj_digger.gui.backend import Backend
@@ -174,10 +131,7 @@ def ui(app, tmp_path, monkeypatch):
     from dj_digger.services.runtime import ApplicationServices
     from dj_digger.state import TrackState
 
-    # Earlier desktop tests leave their Polish catalog installed; these assertions read English.
-    for translator in [o for o in gc.get_objects() if issubclass(type(o), QTranslator)]:
-        if shiboken6.isValid(translator):
-            app.removeTranslator(translator)
+    qt.untranslated(app)
     monkeypatch.delenv('SOUNDCLOUD_OAUTH_TOKEN', raising=False)
     monkeypatch.setenv('XDG_STATE_HOME', str(tmp_path / 'xdg-state'))
     # The path a fresh desktop process reads from XDG_CONFIG_HOME, so one config serves both.
@@ -192,10 +146,7 @@ def ui(app, tmp_path, monkeypatch):
     engine.warnings.connect(lambda found: warnings.extend(str(w) for w in found))
     services = partial(ApplicationServices, state=TrackState(tmp_path / 'test.sqlite'))
     bridge = Bridge(engine, backend_factory=partial(Backend, services_factory=services), home_path=tmp_path / 'home')
-    engine.rootContext().setContextProperty('desktop', bridge)
-    engine.rootContext().setContextProperty('systemLanguage', 'en')
-    engine.load(QUrl.fromLocalFile(str(Path('dj_digger/gui/qml/Main.qml').resolve())))
-    window = Window(engine, bridge)
+    window = Window(qt.load(engine, bridge), bridge)
     window.config = config
     try:
         assert window.wait(lambda: bridge.ready)

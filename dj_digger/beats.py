@@ -30,7 +30,6 @@ FLOOR = .003  # Log floor in |FFT|/128 units: silence is not a sound.
 # can be a kick.
 SPAN = 12
 PRINT = 8  # Hops of residual spectrum in an onset's fingerprint.
-DELAY = SPAN + PRINT - 1  # Hops between a sound and its level.
 OFFSET = -.003  # Seconds from a window's centre to the attack whose level peaks there.
 # Kick-likeness of a fingerprint, as similarity ramps to a weight of WEIGHT_FLOOR-1.
 # The floor keeps fills, a filtered kick and bass hits visible in proportion.

@@ -2,6 +2,7 @@
 import logging
 import os
 import re
+import subprocess
 import sys
 import threading
 from pathlib import Path
@@ -21,10 +22,11 @@ from PySide6.QtCore import (
     Qt,
     QTimer,
     QTranslator,
+    QUrl,
     Signal,
     Slot,
 )
-from PySide6.QtGui import QGuiApplication, QKeySequence
+from PySide6.QtGui import QDesktopServices, QGuiApplication, QKeySequence
 
 from .. import __version__
 from ..media import FORMATS
@@ -61,6 +63,10 @@ STORE_NAMES = {'beatport': 'Beatport', 'bandcamp': 'Bandcamp'}
 STORE_COVERS_IN_FLIGHT = 3
 STORE_COVERS_KEPT = 120
 
+# The worker events after which every view-wide binding (notify=changed) is read again.
+REFRESH = {'view', 'sidebar', 'folder', 'queueUnavailable', 'busy', 'error', 'message', 'question', 'dismiss',
+           'providerImport', 'youtubeState', 'ready', 'closed'}
+
 
 def operation_snapshot(values):
     """Keep only the contract's fields, typed: a malformed frame reads as idle, never as a crash or a wrong count."""
@@ -92,11 +98,6 @@ class WindowsVolumeEvents(QAbstractNativeEventFilter):
 
 def reveal_in_file_manager(path):
     """Open the file's folder, with the file selected where the platform offers that in one call."""
-    import subprocess
-    import sys
-
-    from PySide6.QtCore import QUrl
-    from PySide6.QtGui import QDesktopServices
     path = os.path.abspath(path)
     if sys.platform == 'darwin':
         subprocess.Popen(['open', '-R', path])
@@ -118,6 +119,11 @@ UNSHARE_KEYS = (Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space, Qt.Key_Select)
 def repost_name(item):
     """Artist – title of a repost row as plain text, else its public link."""
     return ' – '.join(part for part in (item.get('artist'), item.get('title')) if part) or item.get('url') or item['id']
+
+
+def field(name, kind, label, value='', options=(), hint='', **extra):
+    """One field of a question's dialog."""
+    return dict(extra, name=name, kind=kind, label=label, value=value, options=list(options), hint=hint)
 
 
 def _current_kicks(audio, kicks):
@@ -424,284 +430,272 @@ class Bridge(QObject):
 
     @Slot(str, object)
     def receive(self, kind, values):
-        if kind == 'view':
-            if values['generation'] != self._view['generation']:
-                self._drop_owned()
-                self._store_clear()
-            self._view = {k: v for k, v in values.items() if k != 'rows'}
-            self.table.replace(values['rows'])
-        elif kind == 'rowPatch':
-            if values['generation'] == self._view['generation']:
-                self.table.patch_rows(values['patches'])
-                self._confirm_owned(values)
-            return
-        elif kind == 'ownedMatches':
-            self._owned_matches(values)
-            return
-        elif kind == 'ownedError':
+        """One worker event, handled by _on_<kind>; most tell QML through a signal of their own."""
+        handler = getattr(self, '_on_' + kind, None)
+        if handler:
+            handler(values)
+        if handler is None or kind in REFRESH:
+            self.changed.emit()
+
+    def _on_view(self, values):
+        if values['generation'] != self._view['generation']:
+            self._drop_owned()
+            self._store_clear()
+        self._view = {k: v for k, v in values.items() if k != 'rows'}
+        self.table.replace(values['rows'])
+
+    def _on_rowPatch(self, values):
+        if values['generation'] == self._view['generation']:
+            self.table.patch_rows(values['patches'])
+            self._confirm_owned(values)
+
+    def _on_ownedError(self, values):
+        self._expect = None
+        self._owned_error(values['code'])
+
+    def _on_rows(self, values):
+        if values['generation'] == self._view['generation']:
+            self.table.update_rows(values['rows'])
+
+    def _on_progress(self, values):
+        if values['generation'] == self._view['generation']:
+            self.table.update_progress(values['updates'])
+
+    def _on_sidebar(self, values):
+        self._sidebar = values['items']
+        self._pinned = values.get('pinned', [])
+        self._hidden = values.get('hidden', [])
+        self._update_directory_routes(values)
+        self._folders.set_hidden(self._hidden)
+        self._refresh_roots()
+        self.playlistsChanged.emit()
+
+    def _on_folderChildren(self, values):
+        token, path = values['token'], values['path']
+        if self._route_contains(token, path):
+            if token not in self._volume_models:
+                self._volume_models[token] = VolumeDirectoryModel(self._root_tokens[token], self)
+            model = self._volume_models[token]
+            if not model.index_for(path).isValid():
+                model.appendRow(model.item_for(path))
+            if model.replace_children(path, values['children']):
+                self.directoryBranchLoaded.emit(path, token)
+
+    def _on_folderReveal(self, values):
+        path, token = values['path'], values.get('token')
+        allowed = (self._route_contains(token, path) if token
+                   else not self._directories.is_protected(absolute(path)))
+        if allowed:
+            self._show_folder(path)
+
+    def _on_folder(self, values):
+        self._folder = values
+
+    def _on_exportFinished(self, values):
+        self._export_folder = values['folder']
+
+    def _on_exportFolder(self, values):
+        # The worker verified the journalled folder; anything but the last export's is refused.
+        if values.get('path') and values['path'] == self._export_folder:
+            self._show_folder(values['path'])
+
+    def _on_playLoading(self, values):
+        if values.get('key') and not self._loading_track_key:
+            self._loading_selection = self.table.selection_serial
+        self._set('_loading_track_key', values.get('key', ''), self.playLoadingChanged)
+
+    def _on_queueAdvanced(self, values):
+        if (values['generation'] == self._view['generation'] and values['source'] == self._view.get('source', '')
+                and self._loading_selection == self.table.selection_serial):
+            before = self.table.occurrence_row(values['previousKey'], values['previousPosition'])
+            row = self.table.follow(values['previousKey'], values['previousPosition'], values['key'], values['position'])
+            if row >= 0:
+                self.queueFollowed.emit(before, row)
+
+    def _on_queueUnavailable(self, values):
+        if (count := values.get('count', 1)) > 1:
+            # A run of entries skipped at once: only their number, whatever view is open or direction taken.
+            # tr's count is 32-bit and only picks the plural form: a stand-in with the same last two digits picks it.
+            text = self.tr('Skipped {0} unplayable tracks', '', count if count < 100 else 100 + count % 100)
+            self._message = text.format(self._locale.toString(count))
+        else:
+            # The event names no view: the title shows only while the queue's row is still in the table.
+            row = next((r for r in self.table.rows if r['key'] == values['key'] and r.get('position') == values['position']), None)
+            name = row and ' – '.join(part for part in (row.get('artist'), row.get('title')) if part)
+            self._message = (self.tr('Skipped an unplayable track: {0}').format(name) if name
+                             else self.tr('Skipped an unplayable track'))
+        self._level = 'info'
+        self.notice.emit(self._message, self._level)
+
+    def _on_media(self, values):
+        if not self.media_closing:
+            self.media = values
+            self.media_changed.emit()
+
+    def _on_audio(self, values):
+        before = (self._audio.get('key', ''), bool(self._audio.get('playing')))
+        self._audio = values
+        key = values.get('key', '')
+        if not _current_kicks(values, self._kicks):
+            self._set('_kicks', {}, self.kicksChanged)
+        if key != self._waveform_key:
+            self._set_waveform('', [])
+        if key != self._artwork.get('key'):
+            self._set('_artwork', {}, self.artworkChanged)
+        if key != self._now_playing.get('key'):
+            self._set('_now_playing', {}, self.nowPlayingChanged)
+        if before != (key, bool(values.get('playing'))):
+            self.playingChanged.emit()
+        self.audioChanged.emit()
+
+    def _on_waveform(self, values):
+        self._set_waveform(values['key'], values['samples'])
+
+    def _on_volume(self, values):
+        self._volume = values['volume']
+        self._set('_muted', values['muted'], self.mutedChanged)
+
+    def _on_artwork(self, values):
+        if values.get('key') == self._audio.get('key'):
+            self._artwork = values
+            self.artworkChanged.emit()
+
+    def _on_operationProgress(self, values):
+        self._operation = operation_snapshot(values)
+        self.operationChanged.emit()
+
+    def _on_importProgress(self, values):
+        self._import = dict(values, stage=self.tr(values['stage'])) if values else {}
+        self.importChanged.emit()
+
+    def _on_updateAvailable(self, values):
+        self._set('_update_version', values['version'], self.updateVersionChanged)
+
+    def _on_account(self, values):
+        if not values.get('signedIn'):
+            # Signed out: no removal review of that account stays open; an open-only fallback needs no login.
+            for ident in [i for i, asked in self._unshare.items() if asked['action'] == 'remove']:
+                self._unshare.pop(ident)
+                self.backend.answer(ident, None)
+                self.dismiss.emit(ident)
+        self._set('_account', values, self.accountChanged)
+
+    def _on_kicks(self, values):
+        if _current_kicks(self._audio, values):
+            self._set('_kicks', values, self.kicksChanged)
+
+    def _on_nowPlaying(self, values):
+        self._set('_now_playing', values, self.nowPlayingChanged)
+
+    def _on_busy(self, values):
+        self._busy = values['value']
+        if not self._busy:  # a file job ended; its row patch came first or it changed nothing
             self._expect = None
-            self._owned_error(values['code'])
-            return
-        elif kind == 'rows':
-            if values['generation'] == self._view['generation']:
-                self.table.update_rows(values['rows'])
-            return
-        elif kind == 'progress':
-            if values['generation'] == self._view['generation']:
-                self.table.update_progress(values['updates'])
-            return
-        elif kind == 'sidebar':
-            self._sidebar = values['items']
-            self._pinned = values.get('pinned', [])
-            self._hidden = values.get('hidden', [])
-            self._update_directory_routes(values)
-            self._folders.set_hidden(self._hidden)
-            self._refresh_roots()
-            self.playlistsChanged.emit()
-        elif kind == 'folderChildren':
-            token, path = values['token'], values['path']
-            if self._route_contains(token, path):
-                if token not in self._volume_models:
-                    self._volume_models[token] = VolumeDirectoryModel(self._root_tokens[token], self)
-                model = self._volume_models[token]
-                if not model.index_for(path).isValid():
-                    model.appendRow(model.item_for(path))
-                if model.replace_children(path, values['children']):
-                    self.directoryBranchLoaded.emit(path, token)
-            return
-        elif kind == 'folderReveal':
-            path, token = values['path'], values.get('token')
-            allowed = (self._route_contains(token, path) if token
-                       else not self._directories.is_protected(absolute(path)))
-            if allowed:
-                self._show_folder(path)
-            return
-        elif kind == 'folder':
-            self._folder = values
-        elif kind == 'exportFinished':
-            self._export_folder = values['folder']
-            return
-        elif kind == 'exportFolder':
-            # The worker verified the journalled folder; anything but the last export's is refused.
-            if values.get('path') and values['path'] == self._export_folder:
-                self._show_folder(values['path'])
-            return
-        elif kind == 'playLoading':
-            if values.get('key') and not self._loading_track_key:
-                self._loading_selection = self.table.selection_serial
-            self._set_play_loading(values.get('key', ''))
-            return
-        elif kind == 'queueAdvanced':
-            if (values['generation'] == self._view['generation'] and values['source'] == self._view.get('source', '')
-                    and self._loading_selection == self.table.selection_serial):
-                before = self.table.occurrence_row(values['previousKey'], values['previousPosition'])
-                row = self.table.follow(values['previousKey'], values['previousPosition'], values['key'], values['position'])
-                if row >= 0:
-                    self.queueFollowed.emit(before, row)
-            return
-        elif kind == 'queueUnavailable':
-            if (count := values.get('count', 1)) > 1:
-                # A run of entries skipped at once: only their number, whatever view is open or direction taken.
-                # tr's count is 32-bit and only picks the plural form: a stand-in with the same last two digits picks it.
-                text = self.tr('Skipped {0} unplayable tracks', '', count if count < 100 else 100 + count % 100)
-                self._message = text.format(self._locale.toString(count))
+        if values['text']:
+            self._message, self._level = self.job_text(values['text']), 'info'
+            if 'args' in values:
+                self._message = self._message.format(*values['args'])
+            self._busy_message = self._message
+        elif not self._busy and self._level == 'info' and self._message == self._busy_message:
+            # The operation label goes when it ends; a result it reported stays.
+            self._message = ''
+
+    def _on_error(self, values):
+        self._expect = None
+        self._on_message(values, 'error')
+
+    def _on_message(self, values, level='info'):
+        self._message, self._level = self.tr(values['text']), level
+        # An argument given as [text] is a word of the app's, translated in turn; the others never are.
+        args = [line_text(arg, self.tr) if isinstance(arg, list) else arg for arg in values.get('args', ())]
+        if 'shortcut' in values:  # shown as the menu shows it: Strg+Z in German, ⌘Z on macOS
+            args.append(QKeySequence(values['shortcut']).toString(QKeySequence.SequenceFormat.NativeText))
+        if args:
+            self._message = self._message.format(*args)
+        self.notice.emit(self._message, self._level)
+
+    def _on_question(self, values):
+        values['info'] = values.get('ok') == 'Close'
+        for name in ('title', 'body', 'ok', 'error', 'cancel'):
+            values[name] = self.tr(values.get(name, ''))
+        for item in values['fields']:
+            item['label'] = self.tr(item['label'])
+            item['hint'] = self.tr(item.get('hint', ''))
+            if 'dangerHint' in item:
+                item['dangerHint'] = self.tr(item['dangerHint'])
+            if 'filters' in item:  # file picker choices: [label, patterns]
+                item['filters'] = [[self.tr(label), patterns] for label, patterns in item['filters']]
+            # An option may carry arguments for its label after it: [value, label, *args].
+            item['options'] = [[value, self.tr(label).format(*args) if args else self.tr(label)]
+                               for value, label, *args in item.get('options', [])]
+            if 'lines' in item:  # an export review or result: catalog templates, file names and errors as values
+                item['value'] = '\n'.join(line_text(line, self.tr) for line in item['lines'])
+            elif item['kind'] == 'note':
+                item['value'] = self.tr(item['value']).format(*item['args']) if 'args' in item else self.tr(item['value'])
+        self.question.emit(values)
+
+    def _on_settingsRead(self, values):
+        self.settingsLoaded.emit()
+
+    def _on_presentation(self, values):
+        self.presentationChanged.emit(values)
+
+    def _on_closeForUpdate(self, values):
+        if self.engine and (windows := self.engine.rootObjects()):
+            windows[0].close()
+
+    def _on_activate(self, values):
+        done = values.get('done', lambda code: None)
+        if self._close_timer is None and self.engine is not None and (windows := self.engine.rootObjects()):
+            window = windows[0]
+            state = window.windowStates()
+            # show() would be showNormal(): the person's F11 full screen stays, anything else maximizes.
+            if state & Qt.WindowFullScreen:
+                window.showFullScreen()
             else:
-                # The event names no view: the title shows only while the queue's row is still in the table.
-                row = next((r for r in self.table.rows if r['key'] == values['key'] and r.get('position') == values['position']), None)
-                name = row and ' – '.join(part for part in (row.get('artist'), row.get('title')) if part)
-                self._message = (self.tr('Skipped an unplayable track: {0}').format(name) if name
-                                 else self.tr('Skipped an unplayable track'))
-            self._level = 'info'
-            self.notice.emit(self._message, self._level)
-        elif kind == 'media':
-            if not self.media_closing:
-                self.media = values
-                self.media_changed.emit()
-            return
-        elif kind == 'audio':
-            before = (self._audio.get('key', ''), bool(self._audio.get('playing')))
-            self._audio = values
-            if self._kicks and not _current_kicks(values, self._kicks):
-                self._kicks = {}
-                self.kicksChanged.emit()
-            if values.get('key', '') != self._waveform_key:
-                self._set_waveform('', [])
-            if self._artwork and values.get('key', '') != self._artwork['key']:
-                self._artwork = {}
-                self.artworkChanged.emit()
-            if self._now_playing and values.get('key', '') != self._now_playing['key']:
-                self._now_playing = {}
-                self.nowPlayingChanged.emit()
-            if before != (values.get('key', ''), bool(values.get('playing'))):
-                self.playingChanged.emit()
-            self.audioChanged.emit()
-            return
-        elif kind == 'waveform':
-            self._set_waveform(values['key'], values['samples'])
-            return
-        elif kind == 'volume':
-            self._volume = values['volume']
-            if values['muted'] != self._muted:
-                self._muted = values['muted']
-                self.mutedChanged.emit()
-            return
-        elif kind == 'artwork':
-            if values.get('key') == self._audio.get('key'):
-                self._artwork = values
-                self.artworkChanged.emit()
-            return
-        elif kind == 'operationProgress':
-            self._operation = operation_snapshot(values)
-            self.operationChanged.emit()
-            return
-        elif kind == 'importProgress':
-            self._import = dict(values, stage=self.tr(values['stage'])) if values else {}
-            self.importChanged.emit()
-            return
-        elif kind == 'updateAvailable':
-            if values['version'] != self._update_version:
-                self._update_version = values['version']
-                self.updateVersionChanged.emit()
-            return
-        elif kind == 'account':
-            if not values.get('signedIn'):
-                # Signed out: no removal review of that account stays open; an open-only fallback needs no login.
-                for ident in [i for i, asked in self._unshare.items() if asked['action'] == 'remove']:
-                    self._unshare.pop(ident)
-                    self.backend.answer(ident, None)
-                    self.dismiss.emit(ident)
-            if values != self._account:
-                self._account = values
-                self.accountChanged.emit()
-            return
-        elif kind == 'kicks':
-            if _current_kicks(self._audio, values) and values != self._kicks:
-                self._kicks = values
-                self.kicksChanged.emit()
-            return
-        elif kind == 'nowPlaying':
-            if values != self._now_playing:
-                self._now_playing = values
-                self.nowPlayingChanged.emit()
-            return
-        elif kind == 'busy':
-            self._busy = values['value']
-            if not self._busy:  # a file job ended; its row patch came first or it changed nothing
-                self._expect = None
-            if values['text']:
-                self._message, self._level = self.job_text(values['text']), 'info'
-                if 'args' in values:
-                    self._message = self._message.format(*values['args'])
-                self._busy_message = self._message
-            elif not self._busy and self._level == 'info' and self._message == self._busy_message:
-                # The operation label goes when it ends; a result it reported stays.
-                self._message = ''
-        elif kind in ('error', 'message'):
-            if kind == 'error':
-                self._expect = None
-            self._message, self._level = self.tr(values['text']), kind if kind == 'error' else 'info'
-            # An argument given as [text] is a word of the app's, translated in turn; the others never are.
-            args = [line_text(arg, self.tr) if isinstance(arg, list) else arg for arg in values.get('args', ())]
-            if 'shortcut' in values:  # shown as the menu shows it: Strg+Z in German, ⌘Z on macOS
-                args.append(QKeySequence(values['shortcut']).toString(QKeySequence.SequenceFormat.NativeText))
-            if args:
-                self._message = self._message.format(*args)
-            self.notice.emit(self._message, self._level)
-        elif kind == 'question':
-            values['info'] = values.get('ok') == 'Close'
-            for name in ('title', 'body', 'ok', 'error', 'cancel'):
-                values[name] = self.tr(values.get(name, ''))
-            for item in values['fields']:
-                item['label'] = self.tr(item['label'])
-                item['hint'] = self.tr(item.get('hint', ''))
-                if 'dangerHint' in item:
-                    item['dangerHint'] = self.tr(item['dangerHint'])
-                if 'filters' in item:  # file picker choices: [label, patterns]
-                    item['filters'] = [[self.tr(label), patterns] for label, patterns in item['filters']]
-                # An option may carry arguments for its label after it: [value, label, *args].
-                item['options'] = [[value, self.tr(label).format(*args) if args else self.tr(label)]
-                                   for value, label, *args in item.get('options', [])]
-                if 'lines' in item:  # an export review or result: catalog templates, file names and errors as values
-                    item['value'] = '\n'.join(line_text(line, self.tr) for line in item['lines'])
-                elif item['kind'] == 'note':
-                    item['value'] = self.tr(item['value']).format(*item['args']) if 'args' in item else self.tr(item['value'])
-            self.question.emit(values)
-        elif kind == 'settingsRead':
-            self.settingsLoaded.emit()
-            return
-        elif kind == 'presentation':
-            self.presentationChanged.emit(values)
-            return
-        elif kind == 'closeForUpdate':
-            if self.engine and (windows := self.engine.rootObjects()):
-                windows[0].close()
-            return
-        elif kind == 'activate':
-            done = values.get('done', lambda code: None)
-            if self._close_timer is None and self.engine is not None and (windows := self.engine.rootObjects()):
-                window = windows[0]
-                state = window.windowStates()
-                # show() would be showNormal(): the person's F11 full screen stays, anything else maximizes.
-                if state & Qt.WindowFullScreen:
-                    window.showFullScreen()
+                window.showMaximized()  # also lifts a minimized window
+            window.raise_()
+            window.requestActivate()
+            def report():
+                if self._close_timer or not window.isVisible():
+                    done('unavailable')
+                elif window.isActive():
+                    done('opened')
                 else:
-                    window.showMaximized()  # also lifts a minimized window
-                window.raise_()
-                window.requestActivate()
-                def report():
-                    if self._close_timer or not window.isVisible():
-                        done('unavailable')
-                    elif window.isActive():
-                        done('opened')
-                    else:
-                        window.alert(0)
-                        done('attention')
-                QTimer.singleShot(350, window, report)
-            else:
-                done('unavailable')
-            return
-        elif kind == 'dismiss':
-            self._recovery.pop(values['id'], None)
-            self._unshare.pop(values['id'], None)
-            self.dismiss.emit(values['id'])
-        elif kind == 'providerImport':
-            self._provider_import(values)
-        elif kind == 'youtubeState':
-            self._youtube_state(bool(values.get('connected')))
-        elif kind == 'csvRecovery':
-            self._csv_recovery(values)
-            return
-        elif kind == 'unshareReview':
-            self._unshare_review(values)
-            return
-        elif kind == 'unshareResult':
-            self._unshare_result(values)
-            return
-        elif kind in ('storeOffer', 'storeResults', 'storeDecision', 'storeCover'):
-            getattr(self, '_' + kind)(values)
-            return
-        elif kind == 'ready':
-            self._ready = True
-            self._volume = values.get('volume', self._volume)
-            if values.get('welcome'):
-                self.backend.submit('welcome')
-            elif values.get('askName'):
-                self.backend.submit('gate_name')
-        elif kind == 'closed':
-            if self._close_timer:
-                self._close_timer.cancel()
-            self.closed.emit()
-        self.changed.emit()
+                    window.alert(0)
+                    done('attention')
+            QTimer.singleShot(350, window, report)
+        else:
+            done('unavailable')
+
+    def _on_dismiss(self, values):
+        self._recovery.pop(values['id'], None)
+        self._unshare.pop(values['id'], None)
+        self.dismiss.emit(values['id'])
+
+    def _on_ready(self, values):
+        self._ready = True
+        self._volume = values.get('volume', self._volume)
+        if values.get('welcome'):
+            self.backend.submit('welcome')
+        elif values.get('askName'):
+            self.backend.submit('gate_name')
+
+    def _on_closed(self, values):
+        if self._close_timer:
+            self._close_timer.cancel()
+        self.closed.emit()
 
     def _set_waveform(self, key, samples):
         if (key, samples) != (self._waveform_key, self._waveform):
             self._waveform_key, self._waveform = key, samples
             self.waveformChanged.emit()
 
-    def _set_play_loading(self, key):
-        if key != self._loading_track_key:
-            self._loading_track_key = key
-            self.playLoadingChanged.emit()
+    def _set(self, name, value, signal):
+        """Store a value QML reads and tell it, only when it changed."""
+        if value != getattr(self, name):
+            setattr(self, name, value)
+            signal.emit()
 
     @Slot(str)
     @Slot(str, bool)
@@ -717,7 +711,7 @@ class Bridge(QObject):
             kinds = self.table.selection_kinds()
             if not kinds['playable'] and (service := PROVIDER_NAMES.get(kinds['provider'])):
                 if self._offer not in self._prompts:  # one offer at a time; a repeated play gesture adds none
-                    self._offer_page(service, dict(keys=self.table.keys(), generation=self._view['generation']))
+                    self._offer_page(service, self._selection())
                 return
             values.update(self.table.play_request())
         if name != 'play':
@@ -756,6 +750,11 @@ class Bridge(QObject):
             return words[key]
         return '' if MACHINE_KEY.fullmatch(key or '_') else self.tr(key)
 
+    def _interrupt(self, name, *values):
+        """Send a request that also drops the playlist waiting for the YouTube connection."""
+        self._after_connect = None
+        self.backend.submit(name, *values)
+
     def _offer_page(self, service, request):
         """No file and no stream: the service's page, opened only by this button, chosen after the play gesture."""
         # ponytail: settle counts from the question's emission, not its first frame; the offer follows a play gesture
@@ -780,11 +779,13 @@ class Bridge(QObject):
     @Slot()
     def openProfile(self):
         """The author's Instagram, in the "Open links in" browser (the system one until the library has loaded)."""
+        self._browse(PROFILE_URL)
+
+    def _browse(self, url):
         from ..browser import SYSTEM_DEFAULT, open_url
         services = getattr(self.backend, 'services', None)
-        browser = services.config.browser if services else SYSTEM_DEFAULT
         # Starting a browser can block, so it never runs on the UI thread.
-        threading.Thread(target=open_url, args=(PROFILE_URL, browser), daemon=True).start()
+        threading.Thread(target=open_url, args=(url, services.config.browser if services else SYSTEM_DEFAULT), daemon=True).start()
 
     @Slot()
     def checkForUpdates(self):
@@ -810,12 +811,12 @@ class Bridge(QObject):
         self._store_waiting.clear()
         self.storeChanged.emit()
 
-    def _storeOffer(self, values):
+    def _on_storeOffer(self, values):
         if self._store_current(values) and type(values.get('count')) is int and values['count'] > 0:
             self._store_offer = dict(token=values['token'], count=values['count'])
             self.storeChanged.emit()
 
-    def _storeResults(self, values):
+    def _on_storeResults(self, values):
         if values.get('generation') != self._view['generation']:
             return
         code, asked, sent = values.get('code', ''), self._store_asked, self._store_sent
@@ -829,7 +830,7 @@ class Bridge(QObject):
             elif sent:
                 self._store_report = dict(self._store_report, resume=sent[1])
             self.storeChanged.emit()
-            return self._store_notice(self.tr('Wait for the current task to finish, then try again.'))
+            return self._notify(self.tr('Wait for the current task to finish, then try again.'), 'info')
         if code in ('stale', 'blocked') and asked == 'decide':
             # The choice was used up or changed meanwhile: show what is saved now, once.
             return self._store_reload()
@@ -839,11 +840,11 @@ class Bridge(QObject):
                 self._store_report = {}
                 self._store_results.replace([])
             self.storeChanged.emit()
-            return self._store_notice({
+            return self._notify({
                 'stale': self.tr('The playlist changed since then. Search the stores again.'),
                 'blocked': self.tr('These tracks cannot be looked up in the stores.'),
                 'empty': self.tr('No saved store results for the selection.') if asked in ('store_review', 'reload')
-                else self.tr('Nothing to look up: these tracks already have store links or results.')}[code])
+                else self.tr('Nothing to look up: these tracks already have store links or results.')}[code], 'info')
         rows = {row['key']: row for row in self.table.rows}
         items = []
         for result in values.get('results', []):
@@ -867,25 +868,20 @@ class Bridge(QObject):
         if asked in ('store_review', 'reload') and items:
             self.storeReview.emit()
 
-    def _store_notice(self, text):
-        self._message, self._level = text, 'info'
-        self.notice.emit(text, 'info')
-        self.changed.emit()
-
     def _store_reload(self):
         keys = list(dict.fromkeys(item['key'] for item in self._store_results.items))
         if keys:
             self._store_asked = 'reload'
             self.backend.submit('store_review', dict(self._store_scope(), keys=keys))
 
-    def _storeDecision(self, values):
+    def _on_storeDecision(self, values):
         if self._store_current(values):
             for row, item in enumerate(self._store_results.items):
                 if (item['key'], item['store']) == (values.get('key'), values.get('store')):
                     self._store_results.update(row, decided=values.get('status') or 'forgotten',
                                                saved=values.get('status', ''), pending=False)
 
-    def _storeCover(self, values):
+    def _on_storeCover(self, values):
         pair = values.get('token'), values.get('index')
         self._store_flight.discard(pair)
         image = values.get('image')
@@ -982,13 +978,16 @@ class Bridge(QObject):
     def connectStoreBrowser(self):
         self.backend.submit('connect_browser', {})
 
+    def _selection(self, **extra):
+        return dict(extra, keys=self.table.keys(), generation=self._view['generation'])
+
     @Slot(str)
     def trackLink(self, provider):
-        self.backend.submit('track_link', dict(provider=provider, keys=self.table.keys(), generation=self._view['generation']))
+        self.backend.submit('track_link', self._selection(provider=provider))
 
     @Slot(str)
     def mark(self, status):
-        self.backend.submit('mark', dict(status=status, keys=self.table.keys(), generation=self._view['generation']))
+        self.backend.submit('mark', self._selection(status=status))
 
     # Owned files. Every prompt captures the selection and view when it opens, so a queue step or a view
     # change while it is open never moves a decision onto other tracks. Cancelling at any point sends nothing.
@@ -1082,7 +1081,6 @@ class Bridge(QObject):
             self._open_pick(dict(request, kind='file'), rows[0].get('path') if rows[0].get('local') else '')
 
     def _open_pick(self, pick, current=''):
-        from PySide6.QtCore import QUrl
         self._pick = pick
         self.ownedPick.emit(pick['kind'], QUrl.fromLocalFile(str(Path(current).parent)).toString() if current else '')
 
@@ -1101,7 +1099,7 @@ class Bridge(QObject):
             self._scan = request
             self.backend.submit('scan_owned', dict(request, folder=self.localPath(url)))
 
-    def _owned_matches(self, values):
+    def _on_ownedMatches(self, values):
         token, request, self._scan = values['token'], self._scan, None
         if not request or values['generation'] != self._view['generation'] or request['generation'] != values['generation']:
             self.backend.submit('discard_owned', {'token': token})
@@ -1195,7 +1193,7 @@ class Bridge(QObject):
         }
         return texts.get(code) or self.tr('The import did not finish.')
 
-    def _provider_import(self, values):
+    def _on_providerImport(self, values):
         code, provider, source = values.get('code', ''), values.get('provider', ''), values.get('source', '')
         line, omitted = values.get('line', 0), values.get('omitted', 0)
         youtube = provider in ('youtube', 'youtube_music') and source.startswith(YOUTUBE_PLAYLIST)
@@ -1228,7 +1226,8 @@ class Bridge(QObject):
             text = self.tr('Line {0}: {1}').format(line, text)
         self._notify(text, 'info' if code == 'blocked' else 'error')
 
-    def _youtube_state(self, connected):
+    def _on_youtubeState(self, values):
+        connected = bool(values.get('connected'))
         was, self._youtube = self._youtube, connected
         if was and not connected:
             self._after_connect = None
@@ -1255,7 +1254,7 @@ class Bridge(QObject):
                 url = source.replace('www.youtube.com', 'music.youtube.com', 1) if provider == 'youtube_music' else source
                 self.backend.submit('import_youtube', {'url': url})
 
-    def _csv_recovery(self, values):
+    def _on_csvRecovery(self, values):
         """A new CSV import matching deleted playlists: one explicit choice, a new playlist by default."""
         options = values.get('options') or []
         self._recovery[values['id']] = options
@@ -1272,11 +1271,11 @@ class Bridge(QObject):
             id=values['id'], title=self.tr('Bring back earlier Skip marks?'),
             body=self.tr('This {0} file has the same tracks, in the same order, as playlists you deleted. DJ Digger can bring '
                          'back the Skip marks of one of them. Its name, removed tracks and other changes are not restored.').format(name),
-            fields=[dict(name='details', label='', kind='note', value='\n'.join(lines), hint='', options=[]),
-                    dict(name='choice', label=self.tr('Import'), kind='choice', value='new', hint='', options=choices)],
+            fields=[field('details', 'note', '', '\n'.join(lines)),
+                    field('choice', 'choice', self.tr('Import'), 'new', choices)],
             ok=self.tr('Import'), cancel=self.tr('Cancel import'), error='', info=False))
 
-    def _unshare_review(self, values):
+    def _on_unshareReview(self, values):
         """A repost review: tick reposts to undo, then confirm exactly those, or tick public pages to open when
         the reposts could not be checked. Each row is told apart by its own canonical SoundCloud link."""
         items, ident = values.get('items') or [], values['id']
@@ -1329,8 +1328,7 @@ class Bridge(QObject):
             body = '\n\n'.join(lines)
         # countOk: the window asks reviewOk for OK's words as the ticks change and disables it at none.
         self.question.emit(dict(id=ident, title=title, body=body, countOk=True, danger=False,
-                                fields=[dict(name='ids', label=label, kind='picks', value='', ticked=ticked, hint='',
-                                             options=asked['rows'])],
+                                fields=[field('ids', 'picks', label, options=asked['rows'], ticked=ticked)],
                                 ok='', cancel=cancel, error='', info=False))
 
     def _unshare_confirm(self, ident):
@@ -1343,8 +1341,8 @@ class Bridge(QObject):
         body = '\n\n'.join([self._unshare_account(asked), self.tr(
             'DJ Digger undoes the reposts listed here one at a time and then checks SoundCloud again.')])
         self.question.emit(dict(id=ident, title=title, body=body, danger=True,
-                                fields=[dict(name='confirm', label=self.tr('Reposts to undo'), kind='tracks', value='', hint='',
-                                             options=[row for row in asked['rows'] if row[0] in chosen])],
+                                fields=[field('confirm', 'tracks', self.tr('Reposts to undo'),
+                                              options=[row for row in asked['rows'] if row[0] in chosen])],
                                 ok=self.tr('Undo 1 repost') if count == 1 else self.tr('Undo %n reposts', '', count),
                                 cancel=self.tr('Back'), error='', info=False))
 
@@ -1381,7 +1379,7 @@ class Bridge(QObject):
             return self.tr('Open 1 track') if count == 1 else self.tr('Open %n tracks', '', count)
         return self.tr('Continue with 1 repost') if count == 1 else self.tr('Continue with %n reposts', '', count)
 
-    def _unshare_result(self, values):
+    def _on_unshareResult(self, values):
         """How a repost review ended; tracks with an unconfirmed or no change are named in a dialog."""
         reason, items = values.get('reason', ''), values.get('items') or []
         rows = {item['id']: [item['id'], repost_name(item), item.get('url', '')] for item in items}
@@ -1405,10 +1403,8 @@ class Bridge(QObject):
         }
         text = texts.get(reason, texts['unavailable'])
         if unknown or remaining:
-            def note(name, label, ids):
-                return dict(name=name, label=label.format(len(ids)), kind='tracks', value='', hint='',
-                            options=[rows.get(i, [i, i, '']) for i in ids])
-            fields = [note(name, label, ids) for name, label, ids in (
+            fields = [field(name, 'tracks', label.format(len(ids)), options=[rows.get(i, [i, i, '']) for i in ids])
+                      for name, label, ids in (
                 ('removed', self.tr('Undone and confirmed by SoundCloud ({0})'), removed),
                 ('unknown', self.tr('Not confirmed, so check these on SoundCloud ({0})'), unknown),
                 ('remaining', self.tr('Not changed ({0})'), remaining)) if ids]
@@ -1418,42 +1414,39 @@ class Bridge(QObject):
 
     def _youtube_notice(self):
         """DJ Digger's privacy notice for its YouTube connection, the same in the consent and in the read-only view."""
-        def note(name, label, text):
-            return dict(name=name, label=label, kind='note', value=text, hint='', options=[])
         return [
-            note('about', self.tr('About this notice'), self.tr(
+            field('about', 'note', self.tr('About this notice'), self.tr(
                 'This notice covers the optional YouTube connection of the DJ Digger desktop app. DJ Digger uses YouTube '
                 'API Services and is not made or endorsed by YouTube or Google. Using the connection means you agree to '
                 'the YouTube Terms of Service; the Google Privacy Policy describes how Google handles your data.')),
-            note('signin', self.tr('Google sign-in'), self.tr(
+            field('signin', 'note', self.tr('Google sign-in'), self.tr(
                 'DJ Digger opens Google sign-in in your own browser, where Google handles your password, cookies and '
                 'consent. DJ Digger asks only for read-only access to YouTube. Google sends a one-time code to DJ Digger '
                 'on this computer, which exchanges it for an access token. DJ Digger shows no ads and sets no cookies.')),
-            note('sent', self.tr('What is sent, and to whom'), self.tr(
+            field('sent', 'note', self.tr('What is sent, and to whom'), self.tr(
                 'Only when you import or refresh a YouTube playlist, DJ Digger sends the token, the playlist ID and video '
                 'IDs to the YouTube Data API at Google. Nothing is sent to the developer of DJ Digger or shared with stores '
                 'or other services. Opening a video takes you to YouTube in your browser.')),
-            note('session', self.tr('Kept for this session only'), self.tr(
+            field('session', 'note', self.tr('Kept for this session only'), self.tr(
                 'The token and what YouTube returns (titles, channels, durations, descriptions and the shop links found in '
                 'them) stay in memory only. They are cleared when you disconnect, when you quit and after one hour at most. '
                 'Refresh tokens are not kept. YouTube Music imports skip descriptions.')),
-            note('saved', self.tr('Saved on this computer'), self.tr(
+            field('saved', 'note', self.tr('Saved on this computer'), self.tr(
                 'Your own choices stay in the DJ Digger library after you disconnect: the playlist link you pasted, the '
                 'import mode, times, your names, statuses, tracks you added or removed and linked files. To match them '
                 'when you connect again, DJ Digger keeps SHA-256 hashes of video IDs, not titles. Your agreement is not '
                 'saved; you are asked each time you connect.')),
-            note('never', self.tr('Never done'), self.tr(
+            field('never', 'note', self.tr('Never done'), self.tr(
                 'DJ Digger does not copy YouTube titles or channels to store searches, carts, link summaries or the '
                 'clipboard, does not stream or download YouTube videos, and does not change your YouTube playlists.')),
-            note('control', self.tr('Disconnecting and deleting'), self.tr(
+            field('control', 'note', self.tr('Disconnecting and deleting'), self.tr(
                 'Disconnect YouTube in the Library menu or in Preferences clears the session and asks Google once to revoke the access; if '
                 'that request fails, the session still ends here. Quitting or expiry does not revoke the access; remove '
                 'it any time in the security settings of your Google Account. Deleting a playlist in DJ Digger removes '
                 'its entry; some Skip marks and hashes can stay so the marks can be brought back. DJ Digger has no server '
                 'and keeps no copy elsewhere.')),
-            dict(name='contact', label=self.tr('Privacy questions and deletion requests'), kind='copy',
-                 value=PRIVACY_CONTACT, hint='', options=[]),
-            *(dict(name=name, label=label, kind='link', value=YOUTUBE_POLICIES[name], hint='', options=[])
+            field('contact', 'copy', self.tr('Privacy questions and deletion requests'), PRIVACY_CONTACT),
+            *(field(name, 'link', label, YOUTUBE_POLICIES[name])
               for name, label in (('terms', self.tr('YouTube Terms of Service')), ('privacy', self.tr('Google Privacy Policy')),
                                   ('security', self.tr('Google security settings'))))]
 
@@ -1469,8 +1462,8 @@ class Bridge(QObject):
             return
         self._after_connect = after
         # The message also sits under the box, in view where the focus scrolls to it.
-        agree = dict(name='agree', label=self.tr('I have read this notice and agree to it and to the YouTube Terms of Service'),
-                     kind='bool', value=False, hint=error, options=[])
+        agree = field('agree', 'bool', self.tr('I have read this notice and agree to it and to the YouTube Terms of Service'),
+                      False, hint=error)
 
         def connect(values):
             # The link only while nothing interrupted since it was asked for; a late answer connects without it.
@@ -1489,27 +1482,21 @@ class Bridge(QObject):
 
     @Slot()
     def disconnectYouTube(self):
-        self._after_connect = None
-        self.backend.submit('youtube_logout')
+        self._interrupt('youtube_logout')
 
     @Slot(str)
     def openPolicy(self, name):
         """One of the fixed YouTube and Google policy pages, in the "Open links in" browser."""
-        from ..browser import SYSTEM_DEFAULT, open_url
         if url := YOUTUBE_POLICIES.get(name):
-            services = getattr(self.backend, 'services', None)
-            threading.Thread(target=open_url, args=(url, services.config.browser if services else SYSTEM_DEFAULT), daemon=True).start()
+            self._browse(url)
 
     @Slot()
     def importCsv(self):
-        self._after_connect = None
-        self.backend.submit('import_csv', {})
+        self._interrupt('import_csv', {})
 
     @Slot('QVariantList', result=bool)
     def dropFiles(self, urls):
         """A CSV or JSON file dropped on the window: a summary opens as one, a playlist export asks for its service."""
-        from PySide6.QtCore import QUrl
-
         from .provider_imports import PlaylistCsvError, csv_path
         # Check the URI as dropped: toLocalFile() and QUrl's tolerant parsing drop a host, query or fragment.
         dropped = [url.toEncoded().data().decode('ascii') if isinstance(url, QUrl) else str(url) for url in urls]
@@ -1527,19 +1514,17 @@ class Bridge(QObject):
         if path.suffix.lower() not in ('.csv', '.json'):
             self._notify(self.tr('Drop one CSV or JSON file: a playlist export or a DJ Digger link summary.'), 'error')
             return False
-        self._after_connect = None
-        self.backend.submit('import_summary' if path.suffix.lower() == '.json' else 'import_csv', {'path': str(path)})
+        self._interrupt('import_summary' if path.suffix.lower() == '.json' else 'import_csv', {'path': str(path)})
         return True
 
     @Slot()
     def openInProvider(self):
         """The one selected track's own page at its service (open_provider checks its identity)."""
-        self.backend.submit('open_provider', dict(keys=self.table.keys(), generation=self._view['generation']))
+        self.backend.submit('open_provider', self._selection())
 
     @Slot(str)
     def load(self, source):
-        self._after_connect = None
-        self.backend.submit('load', {'source': source})
+        self._interrupt('load', {'source': source})
 
     @Slot(str, str, str)
     def rename(self, key, field, value):
@@ -1548,8 +1533,7 @@ class Bridge(QObject):
 
     @Slot('QVariantList')
     def deletePlaylists(self, sources):
-        self._after_connect = None
-        self.backend.submit('delete_playlist', {'sources': sources})
+        self._interrupt('delete_playlist', {'sources': sources})
 
     def _route_contains(self, token, path):
         return token in self._root_tokens and within(absolute(path), self._root_tokens[token])
@@ -1558,7 +1542,6 @@ class Bridge(QObject):
     def directoryRouteCurrent(self, token):
         return token in self._all_tokens
 
-    @Slot()
     def refreshVolumes(self):
         self.backend.submit('refresh_volumes')
 
@@ -1633,10 +1616,7 @@ class Bridge(QObject):
     @Slot(str, str, result=bool)
     def directoryHasChildren(self, path, token=''):
         index = self.directoryIndex(path, token)
-        if token:
-            model = self._volume_models.get(token)
-            return model is not None and index.isValid() and model.rowCount(index) > 0
-        return index.isValid() and self._folders.rowCount(index) > 0
+        return index.isValid() and index.model().rowCount(index) > 0
 
     @Slot(str, result=bool)
     @Slot(str, str, result=bool)
@@ -1655,27 +1635,22 @@ class Bridge(QObject):
             values['token'] = token
         if name == 'analyze_folder':
             values['keyNotation'] = self.table.key_notation
-        self._after_connect = None
-        self.backend.submit(name, values)
+        self._interrupt(name, values)
 
     @Slot(str, str)
     def playlistAction(self, name, source):
         """A sidebar playlist menu action (refresh, rename_playlist, duplicate_playlist, export) on that playlist."""
-        self._after_connect = None
-        self.backend.submit(name, {'source': source})
+        self._interrupt(name, {'source': source})
 
     @Slot(str)
     def addToPlaylist(self, source):
         """Send the visible selected tracks in table order to an existing playlist."""
-        self.backend.submit('add_to_playlist', dict(source=source, keys=self.table.keys(), generation=self._view['generation']))
+        self.backend.submit('add_to_playlist', self._selection(source=source))
 
     @Slot(str, result=bool)
     def isPinned(self, path):
-        for pin in self._pinned:
-            effective = self._bound[pin]['path'] if pin in self._bound else pin
-            if effective and self.samePath(absolute(path), absolute(effective)):
-                return True
-        return False
+        pins = (self._bound[pin]['path'] if pin in self._bound else pin for pin in self._pinned)
+        return any(pin and self.samePath(absolute(path), absolute(pin)) for pin in pins)
 
     @Slot(str, result=str)
     def pinnedFolderToken(self, path):
@@ -1708,8 +1683,6 @@ class Bridge(QObject):
 
     @staticmethod
     def _show_folder(path):
-        from PySide6.QtCore import QUrl
-        from PySide6.QtGui import QDesktopServices
         QDesktopServices.openUrl(QUrl.fromLocalFile(path))
 
     @Slot(QModelIndex, str, result=bool)
@@ -1737,7 +1710,6 @@ class Bridge(QObject):
 
     @Slot(str, result=str)
     def coverFileUrl(self, value):
-        from PySide6.QtCore import QUrl
         try:
             path = Path(value).expanduser()
         except RuntimeError:
@@ -1748,7 +1720,6 @@ class Bridge(QObject):
 
     @Slot(str, result=str)
     def localPath(self, value):
-        from PySide6.QtCore import QUrl
         url = QUrl(value)
         return url.toLocalFile() if url.isLocalFile() else value
 
@@ -1764,14 +1735,13 @@ class Bridge(QObject):
         values = {'path': self.localPath(path), 'offset': offset}
         if token:
             values['token'] = token
-        self._after_connect = None
-        self.backend.submit('folder', values)
+        self._interrupt('folder', values)
 
     # The copy slots return how many lines they copied, so the window confirms only a real copy.
     @Slot(result=int)
     def copy(self):
         # YouTube API titles and channels never leave the app (§10.5).
-        rows = [r for r in self.table.visible if r['key'] in self.table.selected and not r.get('youtubeApi')]
+        rows = [r for r in self.table.picked() if not r.get('youtubeApi')]
         QGuiApplication.clipboard().setText('\n'.join(r['artist'] + ' — ' + r['title'] for r in rows))
         return len(rows)
 
@@ -1784,28 +1754,25 @@ class Bridge(QObject):
     def copyLinks(self):
         """Copy the selected tracks' SoundCloud links; only web addresses, like opening them."""
         from ..http import is_openable
-        urls = [u for r in self.table.visible if r['key'] in self.table.selected if is_openable(u := r.get('url', ''))]
+        urls = [u for r in self.table.picked() if is_openable(u := r.get('url', ''))]
         QGuiApplication.clipboard().setText('\n'.join(urls))
         return len(urls)
 
     @Slot()
     def reveal(self):
         """Show the first selected local file in the system file manager."""
-        row = next((r for r in self.table.visible if r['key'] in self.table.selected), None)
+        row = next(iter(self.table.picked()), None)
         if row and row.get('local') and row.get('path'):
             reveal_in_file_manager(row['path'])
 
     @Slot(str)
     def revealFolder(self, which):
         """Show the data folder, or the folder holding the current log, in the file manager."""
-        from PySide6.QtCore import QUrl
-        from PySide6.QtGui import QDesktopServices
-
         from ..logging_setup import current_log_path
         from ..paths import data_dir, log_dir
         log = current_log_path()
         folder = data_dir() if which == 'data' else log.parent if log else log_dir()
-        QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder)))
+        self._show_folder(str(folder))
 
     @Slot(int)
     def step(self, direction):
@@ -1939,17 +1906,13 @@ class Bridge(QObject):
         self._close_timer.daemon = True
         self._close_timer.start()
         # Tiny private settings file is written on the backend executor, not Qt.
-        async def finish():
-            if self._settings is not None:
-                await self.backend.io(write_private_json, config_dir() / 'gui.json', self._settings)
-        def shutdown():
-            async def save_and_close():
-                try:
-                    await finish()
-                finally:
-                    await self.backend._close()
-            self.backend.loop.create_task(save_and_close())
-        self.backend.loop.call_soon_threadsafe(shutdown)
+        async def save_and_close():
+            try:
+                if self._settings is not None:
+                    await self.backend.io(write_private_json, config_dir() / 'gui.json', self._settings)
+            finally:
+                await self.backend._close()
+        self.backend.loop.call_soon_threadsafe(lambda: self.backend.loop.create_task(save_and_close()))
 
     def stop_media(self):
         self.media_closing = True

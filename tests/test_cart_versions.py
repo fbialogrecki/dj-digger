@@ -188,9 +188,13 @@ def shop(request, monkeypatch):
     return ReleaseShop(request.param)
 
 
-def batch(shop, monkeypatch, config, requested, *, approve, url=None):
+async def approve_unchanged(plan):
+    return plan
+
+
+def batch(shop, monkeypatch, requested=None, *, config=None, approve=approve_unchanged, url=None):
     session = ApplicationServices(config=config).cart
-    request = CartRequest(requested, ((shop.store, url or shop.release),))
+    request = CartRequest(requested or track("Signal", artist="Test Artist"), ((shop.store, url or shop.release),))
 
     async def pages(_count):
         return [ReleasePage(shop), ReleasePage(shop)]
@@ -235,7 +239,7 @@ def test_release_choice_and_pins(shop, monkeypatch, tmp_path, preference, title,
         return plan
 
     _, outcome = batch(
-        shop, monkeypatch, config, track(title, artist="  TEST ARTIST "),
+        shop, monkeypatch, track(title, artist="  TEST ARTIST "), config=config,
         approve=approve, url=shop.tracks[0] if direct else None,
     )
     assert [result.status for result in outcome.results] == ["added"]
@@ -247,15 +251,14 @@ def test_release_choice_and_pins(shop, monkeypatch, tmp_path, preference, title,
 @pytest.mark.parametrize(
     "drift", ("host", "path", "id", "artist", "price", "currency", "version", "missing version", "missing proof")
 )
-def test_release_choice_drift_stops_before_any_click(shop, monkeypatch, tmp_path, drift):
+def test_release_choice_drift_stops_before_any_click(shop, monkeypatch, drift):
     async def approve(plan):
         assert plan.items[0].product_url == shop.tracks[1]
         shop.clicked.clear()
         shop.drift = drift
         return plan
 
-    _, outcome = batch(shop, monkeypatch, AppConfig(tmp_path / "config.json"),
-                       track("Signal", artist="Test Artist"), approve=approve)
+    _, outcome = batch(shop, monkeypatch, approve=approve)
     assert [result.code for result in outcome.results] == ["price_changed"]
     assert shop.clicked == []
 
@@ -309,14 +312,13 @@ def test_uncertain_release_family_stops_before_track_navigation(shop, problem):
 
 
 @pytest.mark.parametrize("shop", ["bandcamp"], indirect=True)
-def test_bandcamp_album_only_cannot_use_album_buy(shop, monkeypatch, tmp_path):
+def test_bandcamp_album_only_cannot_use_album_buy(shop, monkeypatch):
     shop.album_only = True
 
     async def approve(_plan):
         pytest.fail("album-only offer reached approval")
 
-    _, outcome = batch(shop, monkeypatch, AppConfig(tmp_path / "config.json"),
-                       track("Signal", artist="Test Artist"), approve=approve)
+    _, outcome = batch(shop, monkeypatch, approve=approve)
     result, = outcome.results
     assert result.code == "unavailable" and "full album" in result.reason
     assert shop.clicked == []
@@ -338,7 +340,7 @@ def test_bandcamp_autocomplete_album_does_not_apply_cart_preference(shop, monkey
 
 
 @pytest.mark.parametrize("shop", ["beatport"], indirect=True)
-def test_beatport_preferred_release_choice_stays_unpinned_in_playlist(shop, monkeypatch, tmp_path):
+def test_beatport_preferred_release_choice_stays_unpinned_in_playlist(shop, monkeypatch):
     shop.logged_in = False
     source = track("Signal", artist="Test Artist")
     source.purchase_url = shop.release
@@ -346,17 +348,13 @@ def test_beatport_preferred_release_choice_stays_unpinned_in_playlist(shop, monk
     async def approve(_plan):
         pytest.fail("signed-out Beatport reached cart approval")
 
-    request, outcome = batch(shop, monkeypatch, AppConfig(tmp_path / "config.json"), source, approve=approve)
+    request, outcome = batch(shop, monkeypatch, source, approve=approve)
     assert shop.tracks[1] in shop.visited
     assert outcome.results[0].url == shop.release
     assert _beatport_playlist_lines([request], outcome) == ("Test Artist - Signal",)
     assert not _remember_exact_beatport_links(SimpleNamespace(tracks=[source]), outcome)
     assert source.purchase_url == shop.release
     assert shop.clicked == []
-
-
-async def approve_unchanged(plan):
-    return plan
 
 
 def keep_release_track(shop, index, *, title=None):
@@ -380,7 +378,7 @@ def keep_release_track(shop, index, *, title=None):
     [("bandcamp", "foreign remix"), ("bandcamp", "absent mix"), ("beatport", "misleading slug")],
     indirect=["shop"],
 )
-def test_explicit_release_request_cannot_add_another_recording(shop, monkeypatch, tmp_path, case):
+def test_explicit_release_request_cannot_add_another_recording(shop, monkeypatch, case):
     title = "Signal [Other Artist Remix]"
     if case == "absent mix":
         title = "Signal [Festival Mix]"
@@ -391,25 +389,22 @@ def test_explicit_release_request_cannot_add_another_recording(shop, monkeypatch
         path = shop.tracks[0].replace("signal-original-mix", "signal-festival-remix")
         shop.release_html = shop.release_html.replace(shop.tracks[0].removeprefix(shop.base), path.removeprefix(shop.base))
         shop.tracks = (path, *shop.tracks[1:])
-    batch(shop, monkeypatch, AppConfig(tmp_path / "config.json"),
-          track(title, artist="Test Artist"), approve=approve_unchanged)
+    batch(shop, monkeypatch, track(title, artist="Test Artist"))
     assert shop.added_ids == []
 
 
 @pytest.mark.parametrize("shop", ["bandcamp"], indirect=True)
-def test_bandcamp_track_buy_cannot_add_the_album_form(shop, monkeypatch, tmp_path):
+def test_bandcamp_track_buy_cannot_add_the_album_form(shop, monkeypatch):
     shop.album_form = True
-    batch(shop, monkeypatch, AppConfig(tmp_path / "config.json"),
-          track("Signal", artist="Test Artist"), approve=approve_unchanged)
+    batch(shop, monkeypatch)
     assert shop.added_ids == []
     assert shop.filled_price == ""
 
 
 @pytest.mark.parametrize("shop", ["bandcamp"], indirect=True)
-def test_ambiguous_bandcamp_track_forms_cannot_be_filled_or_clicked(shop, monkeypatch, tmp_path):
+def test_ambiguous_bandcamp_track_forms_cannot_be_filled_or_clicked(shop, monkeypatch):
     shop.duplicate_form = True
-    batch(shop, monkeypatch, AppConfig(tmp_path / "config.json"),
-          track("Signal", artist="Test Artist"), approve=approve_unchanged)
+    batch(shop, monkeypatch)
     assert shop.filled_price == ""
     assert shop.added_ids == []
 
@@ -419,8 +414,7 @@ def test_exact_explicit_full_qualifier_can_add_the_verified_recording(shop, monk
     shop.release_html = shop.release_html.replace("Extended Mix", "Festival Mix")
     config = AppConfig(tmp_path / "config.json")
     config.cart_version = "original"
-    _, outcome = batch(shop, monkeypatch, config,
-                       track("Signal [Festival Mix]", artist="Test Artist"), approve=approve_unchanged)
+    _, outcome = batch(shop, monkeypatch, track("Signal [Festival Mix]", artist="Test Artist"), config=config)
     assert outcome.results[0].status == "added"
     assert shop.added_ids == ["100002"]
 
@@ -430,7 +424,7 @@ def test_exact_explicit_full_qualifier_can_add_the_verified_recording(shop, monk
     [("bandcamp", "id"), ("beatport", "id"), ("bandcamp", "form price"), ("bandcamp", "form currency")],
     indirect=["shop"],
 )
-def test_drift_after_final_refresh_cannot_reach_add(shop, monkeypatch, tmp_path, drift):
+def test_drift_after_final_refresh_cannot_reach_add(shop, monkeypatch, drift):
     refresh = bandcamp._revalidated
     calls = 0
 
@@ -443,14 +437,13 @@ def test_drift_after_final_refresh_cannot_reach_add(shop, monkeypatch, tmp_path,
         return result
 
     monkeypatch.setattr(bandcamp, "_revalidated", drift_after_refresh)
-    batch(shop, monkeypatch, AppConfig(tmp_path / "config.json"),
-          track("Signal", artist="Test Artist"), approve=approve_unchanged)
+    batch(shop, monkeypatch)
     assert calls == 2
     assert shop.added_ids == []
 
 
 @pytest.mark.parametrize("shop", ["bandcamp"], indirect=True)
-def test_raised_bandcamp_price_is_never_ignored_when_the_field_disappears(shop, monkeypatch, tmp_path):
+def test_raised_bandcamp_price_is_never_ignored_when_the_field_disappears(shop, monkeypatch):
     async def approve(plan):
         return replace(plan, items=(replace(plan.items[0], price=Decimal("3")),))
 
@@ -463,8 +456,7 @@ def test_raised_bandcamp_price_is_never_ignored_when_the_field_disappears(shop, 
         return result
 
     monkeypatch.setattr(bandcamp, "_revalidated", remove_price_after_refresh)
-    _, outcome = batch(shop, monkeypatch, AppConfig(tmp_path / "config.json"),
-                       track("Signal", artist="Test Artist"), approve=approve)
+    _, outcome = batch(shop, monkeypatch, approve=approve)
     assert "editable price field" in outcome.results[0].reason
     assert shop.added_ids == []
 
@@ -474,17 +466,16 @@ def test_preference_keeps_a_proven_lone_variant(shop, monkeypatch, tmp_path, ind
     keep_release_track(shop, index)
     config = AppConfig(tmp_path / "config.json")
     config.cart_version = preference
-    _, outcome = batch(shop, monkeypatch, config, track("Signal", artist="Test Artist"), approve=approve_unchanged)
+    _, outcome = batch(shop, monkeypatch, config=config)
     assert outcome.results[0].status == "added"
     assert shop.added_ids == [str(100001 + index)]
 
 
 @pytest.mark.parametrize("shop", ["beatport"], indirect=True)
-def test_direct_beatport_uses_trusted_same_id_slug_redirect(shop, monkeypatch, tmp_path):
+def test_direct_beatport_uses_trusted_same_id_slug_redirect(shop, monkeypatch):
     shop.slug_redirect = f"{shop.base}/track/retired-title/100001"
     legacy = shop.slug_redirect.replace("www.beatport.com", "pro.beatport.com")
-    _, outcome = batch(shop, monkeypatch, AppConfig(tmp_path / "config.json"),
-                       track("Different title"), approve=approve_unchanged, url=legacy)
+    _, outcome = batch(shop, monkeypatch, track("Different title"), url=legacy)
     assert outcome.results[0].status == "added"
     assert shop.added_ids == ["100001"]
 
@@ -517,7 +508,7 @@ def test_bandcamp_quotes_the_price_from_the_verified_track_form(shop, minimum, s
         return await bandcamp._bandcamp_quote_async(page, product)
 
     offer = asyncio.run(quote())
-    assert (offer.minimum, offer.selected, offer.editable) == (Decimal(minimum), Decimal(selected), editable)
+    assert (offer.minimum, offer.selected) == (Decimal(minimum), Decimal(selected))
     assert shop.clicked == ["Buy Digital Track"]
     assert shop.added_ids == []
 
@@ -527,10 +518,9 @@ def test_bandcamp_quotes_the_price_from_the_verified_track_form(shop, minimum, s
     [("bandcamp", "title"), ("bandcamp", "artist"), ("beatport", "offer")],
     indirect=["shop"],
 )
-def test_conflicting_sources_cannot_reach_add(shop, monkeypatch, tmp_path, conflict):
+def test_conflicting_sources_cannot_reach_add(shop, monkeypatch, conflict):
     shop.conflict = conflict
-    batch(shop, monkeypatch, AppConfig(tmp_path / "config.json"),
-          track("Signal", artist="Test Artist"), approve=approve_unchanged)
+    batch(shop, monkeypatch)
     assert shop.added_ids == []
 
 
@@ -665,7 +655,7 @@ def test_csv_version_autocomplete_confirms_on_track_page_only(shop, monkeypatch)
 
 
 @pytest.mark.parametrize("source", ["certain", "manual", "artist"])
-def test_only_automatic_store_choice_requires_search_evidence_on_first_page(shop, monkeypatch, tmp_path, source):
+def test_only_automatic_store_choice_requires_search_evidence_on_first_page(shop, monkeypatch, source):
     from dj_digger.services.store_search import Result, apply_decisions
     from dj_digger.store_match import Candidate
 
@@ -677,8 +667,7 @@ def test_only_automatic_store_choice_requires_search_evidence_on_first_page(shop
     decision = Result(requested.key, shop.store, "manual" if source == "manual" else "certain", (candidate,))
     apply_decisions([requested], {(requested.key, shop.store): decision})
     shop.mixes[0] = "Rido Remix"
-    _, outcome = batch(shop, monkeypatch, AppConfig(tmp_path / "settings"), requested,
-                       approve=approve_unchanged, url=url)
+    _, outcome = batch(shop, monkeypatch, requested, url=url)
     if source == "certain":
         assert not shop.clicked and not shop.added_ids
         assert outcome.results[0].code == "unsafe_match"
@@ -686,7 +675,7 @@ def test_only_automatic_store_choice_requires_search_evidence_on_first_page(shop
         assert shop.added_ids == ["100001"]
 
 
-def test_stale_automatic_prefix_match_cannot_reach_add(shop, monkeypatch, tmp_path):
+def test_stale_automatic_prefix_match_cannot_reach_add(shop, monkeypatch):
     from dj_digger.services.store_search import Result, apply_decisions
     from dj_digger.store_match import Candidate
 
@@ -696,15 +685,14 @@ def test_stale_automatic_prefix_match_cannot_reach_add(shop, monkeypatch, tmp_pa
     candidate = Candidate(shop.store, url, "Signal", "Test Artist", "Original Mix")
     decision = Result(requested.key, shop.store, "certain", (candidate,))
     apply_decisions([requested], {(requested.key, shop.store): decision})
-    _, outcome = batch(shop, monkeypatch, AppConfig(tmp_path / "settings"), requested,
-                       approve=approve_unchanged, url=url)
+    _, outcome = batch(shop, monkeypatch, requested, url=url)
     assert not shop.clicked and not shop.added_ids
     assert outcome.results[0].code == "unsafe_match"
 
 
 @pytest.mark.parametrize("shop", ["bandcamp"], indirect=True)
 @pytest.mark.parametrize("failure", ["changed", "unreadable"])
-def test_bandcamp_requires_an_exact_price_readback_before_add(shop, monkeypatch, tmp_path, failure):
+def test_bandcamp_requires_an_exact_price_readback_before_add(shop, monkeypatch, failure):
     read = Loc.input_value
     amounts = []
 
@@ -718,8 +706,7 @@ def test_bandcamp_requires_an_exact_price_readback_before_add(shop, monkeypatch,
         return value
 
     monkeypatch.setattr(Loc, "input_value", readback)
-    _, outcome = batch(shop, monkeypatch, AppConfig(tmp_path / "config.json"),
-                       track("Signal", artist="Test Artist"), approve=approve_unchanged)
+    _, outcome = batch(shop, monkeypatch)
     assert len(amounts) == 1 and amounts[0] == shop.filled_price
     assert "approved amount" in outcome.results[0].reason
     assert not outcome.results[0].add_attempted and shop.added_ids == []

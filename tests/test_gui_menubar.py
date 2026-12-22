@@ -1,17 +1,10 @@
 """The desktop menu bar: account state, Help entries, selection commands and the QML menus."""
-import os
+from functools import partial
 from pathlib import Path
 
 import pytest
-
-os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
-os.environ.setdefault('QT_QUICK_BACKEND', 'software')
-pytest.importorskip('PySide6')
-
-from tests import test_gui
-from tests.test_gui import FakeLink, next_of, row, wait_event
-
-app, backend = test_gui.app, test_gui.backend  # shared fixtures
+import qt
+from qt import FakeLink, find, next_of, row, run_in, wait_event
 
 
 class Relay:
@@ -98,17 +91,10 @@ def test_reveal_opens_the_data_and_log_folders(app, monkeypatch, tmp_path):
     from dj_digger.gui.bridge import Bridge
     from dj_digger.paths import data_dir
 
-    class PassiveBackend:
-        def __init__(self, emit):
-            pass
-
-        def submit(self, *args):
-            pass
-
     opened = []
     monkeypatch.setattr(QDesktopServices, 'openUrl', lambda url: opened.append(Path(url.toLocalFile())) or True)
     monkeypatch.setattr(logging_setup, 'current_log_path', lambda: tmp_path / 'logs' / 'dj-digger.log')
-    bridge = Bridge(None, backend_factory=PassiveBackend, home_path=tmp_path)
+    bridge = Bridge(None, backend_factory=qt.PassiveBackend, home_path=tmp_path)
     bridge.revealFolder('data')
     bridge.revealFolder('logs')
     assert opened == [data_dir(), tmp_path / 'logs']
@@ -121,63 +107,22 @@ def test_reveal_opens_the_data_and_log_folders(app, monkeypatch, tmp_path):
 def test_qml_menu_bar(app, tmp_path, monkeypatch):
     from types import SimpleNamespace
 
-    import shiboken6
-    from PySide6.QtCore import QPointF, Qt, QUrl
+    from PySide6.QtCore import QPointF, Qt
     from PySide6.QtGui import QAccessible
-    from PySide6.QtQml import QQmlApplicationEngine, QQmlEngine, QQmlExpression
     from PySide6.QtQuick import QQuickItem
-    from PySide6.QtTest import QSignalSpy, QTest
+    from PySide6.QtTest import QTest
 
     from dj_digger import __version__
-    from dj_digger.gui.bridge import Bridge
-
-    class PassiveBackend:
-        def __init__(self, emit):
-            self.calls = []
-
-        def submit(self, *args):
-            self.calls.append(args)
-
-        def answer(self, *args):
-            self.calls.append(('answer', *args))
-
-    import gc
-
-    from PySide6.QtCore import QTranslator
-
-    # Earlier desktop tests leave their Polish catalog installed; these assertions read English.
-    for translator in [o for o in gc.get_objects() if issubclass(type(o), QTranslator)]:
-        if shiboken6.isValid(translator):
-            app.removeTranslator(translator)
+    qt.untranslated(app)
     monkeypatch.setenv('XDG_CONFIG_HOME', str(tmp_path / 'config'))
     monkeypatch.setenv('XDG_CACHE_HOME', str(tmp_path / 'cache'))
     (tmp_path / 'home').mkdir()
-    engine = QQmlApplicationEngine()
-    warnings = []
-    engine.warnings.connect(lambda found: warnings.extend(str(w) for w in found))
-    bridge = Bridge(engine, backend_factory=PassiveBackend, home_path=tmp_path / 'home')
-    engine.rootContext().setContextProperty('desktop', bridge)
-    engine.rootContext().setContextProperty('systemLanguage', 'en')
-    engine.load(QUrl.fromLocalFile(str(Path('dj_digger/gui/qml/Main.qml').resolve())))
-    window = engine.rootObjects()[0]
+    with qt.main_window(tmp_path / 'home') as (window, bridge, warnings):
+        qml, settle = partial(qt.qml, window), partial(qt.settle, window)
 
-    def qml(expression):
-        return QQmlExpression(QQmlEngine.contextForObject(window), window, expression).evaluate()[0]
+        def texts(menu):
+            return [qml(f'{menu}.itemAt({i}).text') for i in range(int(qml(f'{menu}.count')))]
 
-    def texts(menu):
-        return [qml(f'{menu}.itemAt({i}).text') for i in range(int(qml(f'{menu}.count')))]
-
-    def find(item, name):
-        if item.objectName() == name:
-            return item
-        return next((match for child in item.childItems() if (match := find(child, name))), None)
-
-    def settle():
-        painted = QSignalSpy(window.frameSwapped)
-        window.update()
-        assert painted.wait(3000)
-
-    try:
         bridge.receive('ready', {})
         assert [qml(f'menuBar.menuAt({i}).title') for i in range(int(qml('menuBar.count')))] == \
             ['Library', 'Tracks', 'Playback', 'View', 'Settings', 'Help']
@@ -222,8 +167,8 @@ def test_qml_menu_bar(app, tmp_path, monkeypatch):
         bridge.receive('busy', {'value': False, 'text': ''})
         assert account.isEnabled() and status.property('text') == ''
         qml('dialog.connectionAction("logout")')
-        assert bridge.backend.calls[-1][:2] == ('answer', 'prefs')
-        assert bridge.backend.calls[-1][2]['_connectionAction'] == 'logout'
+        ident, values = bridge.backend.answers[-1]
+        assert ident == 'prefs' and values['_connectionAction'] == 'logout'
         bridge.receive('presentation', dict(previewThirty=True, animations=False, colors='green-yellow'))
         assert qml('previewStart') == '30' and not window.property('animations') and qml('colorPair') == 'green-yellow'
         bridge.receive('question', dict(id='playlist', title='New Playlist', ok='Create', fields=[
@@ -335,8 +280,6 @@ def test_qml_menu_bar(app, tmp_path, monkeypatch):
         bridge.receive('updateAvailable', {'version': ''})
         assert not update.isVisible()
         assert not [w for w in warnings if 'Main.qml' in w], warnings
-    finally:
-        shiboken6.delete(engine)
 
 
 def test_update_needs_confirmation_and_idle_desktop(backend, monkeypatch):
@@ -362,7 +305,6 @@ def test_update_needs_confirmation_and_idle_desktop(backend, monkeypatch):
 
 
 def test_daily_checks_respect_opt_out_and_timestamp(backend, monkeypatch):
-    import asyncio
 
     from dj_digger.gui import updates
 
@@ -372,7 +314,7 @@ def test_daily_checks_respect_opt_out_and_timestamp(backend, monkeypatch):
     calls = []
     monkeypatch.setattr(updates, 'latest', lambda version: calls.append(version))
     def scheduled():
-        asyncio.run_coroutine_threadsafe(worker.action_scheduled_updates({}), worker.loop).result(5)
+        run_in(worker, worker.action_scheduled_updates({})).result(5)
     config.check_updates = False
     scheduled()
     assert not calls

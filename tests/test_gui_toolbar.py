@@ -1,17 +1,14 @@
 """The track toolbar: store pills, status and BPM/key/genre filters, and bulk confirmations."""
-from pathlib import Path
 
-import pytest
+from functools import partial
 
-pytest.importorskip('PySide6')
-import test_gui
+import qt
 from PySide6.QtCore import Qt
-from test_gui import online_rows, row, wait_event
+from qt import online_rows, row, wait_event
 
 from dj_digger.gui.model import TrackModel
 
 # The desktop's Qt application and worker fixtures, shared with the main GUI tests.
-app, backend = test_gui.app, test_gui.backend
 
 
 def track(key, stores, status='new', **values):
@@ -108,49 +105,22 @@ def test_filter_rows_keeps_the_chosen_statuses():
 
 
 def test_toolbar_store_ticks_status_filter_and_view_change(app, tmp_path, monkeypatch):
-    from PySide6.QtCore import QPointF, QUrl
-    from PySide6.QtQml import QQmlApplicationEngine, QQmlEngine, QQmlExpression
+    from PySide6.QtCore import QPointF
     from PySide6.QtQuick import QQuickItem
-    from PySide6.QtTest import QSignalSpy, QTest
+    from PySide6.QtTest import QTest
 
-    from dj_digger.gui.bridge import Bridge
 
-    class PassiveBackend:
-        def __init__(self, emit):
-            self.calls = []
-        def submit(self, *args):
-            self.calls.append(args)
-
-    monkeypatch.setenv('XDG_CONFIG_HOME', str(tmp_path / 'config'))
-    engine = QQmlApplicationEngine()
-    warnings = []
-    engine.warnings.connect(lambda items: warnings.extend(str(w) for w in items))
-    bridge = Bridge(engine, backend_factory=PassiveBackend, home_path=tmp_path)
-    engine.rootContext().setContextProperty('desktop', bridge)
-    engine.rootContext().setContextProperty('systemLanguage', 'en')
-    engine.load(QUrl.fromLocalFile(str(Path('dj_digger/gui/qml/Main.qml').resolve())))
-    try:
-        window = engine.rootObjects()[0]
-        window.setProperty('animations', False)
+    with qt.main_window(tmp_path) as (window, bridge, warnings):
         window.setWidth(1400)
-        def qml(expression):
-            return QQmlExpression(QQmlEngine.contextForObject(window), window, expression).evaluate()[0]
+        qml = partial(qt.qml, window)
         # Exercise the real debounced filter on the next Qt tick.
         qml('filterTimer.interval = 0')
-        def settle():
-            painted = QSignalSpy(window.frameSwapped)
-            window.update()
-            assert painted.wait(3000)
-        def find(item, name):
-            if item.objectName() == name:
-                return item
-            return next((found for child in item.childItems() if (found := find(child, name))), None)
+        settle = partial(qt.settle, window)
         def option(name):
-            found = find(window.contentItem(), 'storeOption-' + name)
+            found = qt.find(window.contentItem(), 'storeOption-' + name)
             return found if found is not None and found.isVisible() else None
         def click(item):
-            point = item.mapToScene(QPointF(item.width() / 2, item.height() / 2)).toPoint()
-            QTest.mouseClick(window, Qt.LeftButton, pos=point)
+            qt.click(window, item)
             settle()
         bridge.receive('ready', {})
         rows = [track('a', 'bandcamp'), track('b', 'beatport'), track('c', 'bandcamp, beatport', 'got')]
@@ -257,7 +227,7 @@ def test_toolbar_store_ticks_status_filter_and_view_change(app, tmp_path, monkey
         for name in ('bandcamp', 'beatport', 'traxsource', 'apple', 'soundcloud'):
             qml(f'toggleStore("{name}")')
         settle()
-        assert len(marks()) == 3 and find(button, 'storeFilterMore').property('text') == '+2'
+        assert len(marks()) == 3 and qt.find(button, 'storeFilterMore').property('text') == '+2'
         qml('resetFilters(true)')
         settle()
         click(button)
@@ -267,6 +237,3 @@ def test_toolbar_store_ticks_status_filter_and_view_change(app, tmp_path, monkey
         assert qml('storePopup.contentItem.contentHeight') > qml('storePopup.contentItem.height')  # scrollable
         qml('storePopup.close()')
         assert not [w for w in warnings if 'Main.qml' in w], warnings
-    finally:
-        import shiboken6
-        shiboken6.delete(engine)

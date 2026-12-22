@@ -55,6 +55,7 @@ class Mount:
     system: bool = False
     device: str = ''
     eligible: bool = True
+    kind: str = field(default='', compare=False)  # File system type; read on Linux only.
 
     def checked(self, path, mounts):
         """Walk plain directories on this mount, stopping before links and nested mounts."""
@@ -202,7 +203,7 @@ def linux_mounts(table, identify, anchors):
         value, label = identify(number, source) if local_root else ('', '')
         hidden = any('x-gvfs-hide' in opts.split(',') for opts in (fields[5], filesystem[2], *fields[6:]))
         mounts.append(Mount(path, instance, volume_id('linux', value),
-                            label or Path(path).name, system, number, eligible=local_root and not hidden))
+                            label or Path(path).name, system, number, eligible=local_root and not hidden, kind=kind))
     return tuple(mounts)
 
 

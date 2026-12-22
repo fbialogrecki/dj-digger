@@ -62,7 +62,7 @@ def test_recommendation_snapshot_requires_every_member_and_keeps_each_day_and_so
 
     def collect(day):
         return service.collect(target, collection.DigOptions(), db.snapshot_generations(), 'none', None, None, None,
-                               snapshot_date=day).record
+                               snapshot_date=day)
     try:
         first = collect('2026-11-17')
         assert first.title == 'Weekly Wave — 2026-11-17'
@@ -195,7 +195,7 @@ def test_pushed_addition_follows_a_later_soundcloud_removal_and_agreed_removals_
     try:
         def server(ids):  # what a pull or a confirmed write stores
             incoming = CrateRecord.from_crate(Crate(DEST, [song(i) for i in ids], 'My set')).to_json()
-            db.remember_provider_playlist(11, dict(incoming, owner_id=7), db.snapshot_generations())
+            db.remember_collection(dict(incoming, provider_id=11, owner_id=7), db.snapshot_generations())
 
         server([1, 3])
         db.save_local_playlist(DEST, None, [song(2)])
@@ -269,13 +269,13 @@ def test_browser_add_waits_for_membership_without_repeating_the_write(becomes_vi
     if becomes_visible:
         assert save() == (1, 0)
         assert waits == [1, 2]
-        db.remember_provider_playlist.assert_called_once()
+        db.remember_collection.assert_called_once()
         progress.assert_called_once_with(1, 0, 1)
     else:
         with pytest.raises(ValueError, match='check the playlist on SoundCloud'):
             save()
         assert waits == [1, 2, 4]
-        db.remember_provider_playlist.assert_not_called()
+        db.remember_collection.assert_not_called()
         progress.assert_not_called()
     session.submit.assert_called_once()
     assert not api.puts
@@ -294,7 +294,7 @@ def test_browser_add_stops_if_account_changes_while_waiting(monkeypatch):
         write_tracks(api, session, OWNER, [song(1)], db, {}, None, identifier=11, progress=Mock())
     assert api.reads == 3  # initial list, pre-write check, first post-write check
     session.submit.assert_called_once()
-    db.remember_provider_playlist.assert_not_called()
+    db.remember_collection.assert_not_called()
 
 
 def api_write(api, track_id, add):

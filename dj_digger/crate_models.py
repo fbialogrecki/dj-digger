@@ -50,10 +50,6 @@ class CrateRecord(Playlist):
         arrived = set(self.new_track_keys)
         return sorted(kept, key=lambda track: track.key not in arrived)
 
-    def remove(self, track_key: str) -> None:
-        if track_key not in self.removed_track_keys:
-            self.removed_track_keys.append(track_key)
-
     @classmethod
     def from_crate(cls, crate: Crate, *, partial: bool = False) -> Self:
         return cls(

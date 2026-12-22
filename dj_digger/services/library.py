@@ -45,9 +45,6 @@ class LibraryService:
                     track.key_signature = file.key_signature or track.key_signature
                     track.audio_format = file.audio_format
 
-    def reset(self, keys, scope=""):
-        return self.state.reset_global(keys, scope)
-
     def delete(self, source):
         self.state.db.delete_crate(source.strip())
 

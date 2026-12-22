@@ -2,6 +2,7 @@
 import asyncio
 import json
 import logging
+import math
 import os
 import re
 import threading
@@ -15,16 +16,18 @@ from pathlib import Path
 from time import monotonic
 from uuid import uuid4
 
-from .. import links, volumes
+from .. import auth, links, private_json, volumes
 from ..analysis import key_names
-from ..cart_models import CartCancelled
-from ..config import PLAYLIST_SYNC_MODES, real_name
+from ..cart_models import CartBatchOutcome, CartCancelled, CartResult
+from ..config import LOG_LEVELS, PLAYLIST_SYNC_MODES, is_real_email, real_name, valid_bpm_range
 from ..diagnostics import log_safe_text
 from ..media import MediaError
 from ..models import GOT, NEW, SKIP, Cancelled, Crate, check_cancelled, is_cancelled
-from ..paths import playlist_download_directory
-from ..services.collection import DigOptions
-from ..services.downloads import acquisition_download_link
+from ..paths import data_dir, playlist_download_directory
+from ..rows import Row
+from ..services import soundcloud_playlists, store_search
+from ..services.collection import STAGE_HUBS, DigOptions
+from ..services.downloads import DownloadRequest, DownloadWorkflow, acquisition_download_link
 from ..services.local_library import (
     LocalLibrary,
     matches_record,
@@ -32,14 +35,15 @@ from ..services.local_library import (
     resolved_bpm,
     verified_sources,
 )
-from ..services.opening import soundcloud_track_url
+from ..services.opening import soundcloud_track_url, track_search_url
 from ..services.operations import OperationBusy
-from ..services.playback import PlaybackQueue
+from ..services.playback import PlaybackQueue, Prepared, remote_artwork, resolve_stream
 from ..services.runtime import ApplicationServices
 from ..services.soundcloud_playlists import SavedSetClient, refresh_saved_group, saved_set_sources
 from ..services.youtube import YouTubeSession
 from ..soundcloud import is_soundcloud_url
 from ..soundcloud_errors import SoundCloudError
+from ..webext.link import ExtensionError, ExtensionMissing
 from . import desktop_startup
 from .provider_imports import ProviderImports, playback_identity, provider_host, provider_url
 from .store_search import StoreSearch
@@ -214,9 +218,14 @@ class Backend(ProviderImports, StoreSearch):
     def _start(self, action, values):
         if self.closing or self.pending_update:
             return
-        task = self.loop.create_task(self.dispatch(action, values))
+        self.spawn(self.dispatch(action, values))
+
+    def spawn(self, work):
+        """Run ``work`` on the loop; ``tasks`` holds it until done, and closing waits for it."""
+        task = self.loop.create_task(work)
         self.tasks.add(task)
         task.add_done_callback(self.tasks.discard)
+        return task
 
     def answer(self, ident, values):
         def deliver():
@@ -414,25 +423,10 @@ class Backend(ProviderImports, StoreSearch):
         self.refresh_started = True
         changed = False
         try:
-            db = self.services.state.db
-            generations = db.snapshot_generations()
-            headers = await self.io(self.services.library.headers)
-            aliases = await self.io(db.playlist_aliases)
-            groups = saved_set_sources(headers, aliases)
+            generations, groups = await self.saved_groups()
             if not groups:
                 return
-            client = self.services.client
-            token = await self.io(lambda: client.oauth_token)
 
-            def check():
-                check_cancelled(self.refresh_cancel)
-                if self.services.client is not client or client.oauth_token != token:
-                    raise Cancelled()
-
-            def session_guard():
-                return self.services.guard_soundcloud_session(client, token, self.refresh_cancel)
-
-            confirmed = set()
             async def refresh(handle):
                 nonlocal changed
                 handle.report('', 0, len(groups), 'playlists')
@@ -443,8 +437,7 @@ class Backend(ProviderImports, StoreSearch):
                             async with self.refresh_lock:
                                 if not self.refresh_claimed.isdisjoint(group):
                                     break
-                                changed |= await self.io(refresh_saved_group, reader, db, group, identity, groups,
-                                                         confirmed, generations, session_guard)
+                                changed |= await read(identity, group)
                         except Cancelled:
                             raise
                         except Exception as exc:
@@ -459,7 +452,7 @@ class Backend(ProviderImports, StoreSearch):
                         break
                     handle.report('', position, len(groups), 'playlists')
 
-            with SavedSetClient(client, token, check) as reader:
+            async with self.saved_set_reader(generations, groups) as (_, read):
                 await self.job('Collecting tracks', refresh, lane='refresh', cancellable=False)
         except Cancelled:
             pass
@@ -472,6 +465,31 @@ class Backend(ProviderImports, StoreSearch):
                     await self.sidebar(quiet=True)
                 except Exception as exc:
                     LOGGER.debug('Saved playlist sidebar refresh failed: type=%s', type(exc).__name__)
+
+    async def saved_groups(self):
+        db = self.services.state.db
+        generations = db.snapshot_generations()
+        headers = await self.io(self.services.library.headers)
+        return generations, saved_set_sources(headers, await self.io(db.playlist_aliases))
+
+    @asynccontextmanager
+    async def saved_set_reader(self, generations, groups, **options):
+        """The set of IDs SoundCloud confirmed so far, and the call that reads one group again, for this session only."""
+        client, confirmed = self.services.client, set()
+        token = await self.io(lambda: client.oauth_token)
+
+        def check():
+            check_cancelled(self.refresh_cancel)
+            if self.services.client is not client or client.oauth_token != token:
+                raise Cancelled()
+
+        def session_guard():
+            return self.services.guard_soundcloud_session(client, token, self.refresh_cancel)
+
+        with SavedSetClient(client, token, check) as reader:
+            yield confirmed, lambda identity, group: self.io(
+                refresh_saved_group, reader, self.services.state.db, group, identity, groups, confirmed, generations,
+                session_guard, **options)
 
     async def action_playlist_changed(self, values):
         """The extension saw the user change one of their playlists on a SoundCloud page. The hint is page-forgeable,
@@ -494,28 +512,13 @@ class Backend(ProviderImports, StoreSearch):
     async def pull_saved_set(self, url, *, accept_empty=False):
         """Read one saved SoundCloud set again through the startup pass's compare-and-swap path (read-only).
         True only when SoundCloud confirmed the stored copy: a failed, skipped or lost read keeps the copy unchecked."""
-        confirmed = set()
         try:
-            db = self.services.state.db
-            generations = db.snapshot_generations()
-            headers = await self.io(self.services.library.headers)
-            groups = saved_set_sources(headers, await self.io(db.playlist_aliases))
+            generations, groups = await self.saved_groups()
             matching = [(identity, group) for identity, group in groups.items() if url in group]
             if not matching:
                 return False
-            client = self.services.client
-            token = await self.io(lambda: client.oauth_token)
-
-            def check():
-                check_cancelled(self.refresh_cancel)
-                if self.services.client is not client or client.oauth_token != token:
-                    raise Cancelled()
-
-            def session_guard():
-                return self.services.guard_soundcloud_session(client, token, self.refresh_cancel)
-
             changed = False
-            with SavedSetClient(client, token, check) as reader:
+            async with self.saved_set_reader(generations, groups, accept_empty=accept_empty) as (confirmed, read):
                 for identity, group in matching:
                     while True:
                         await self.wait_on_loop(lambda: self.refresh_deadline)
@@ -525,9 +528,7 @@ class Backend(ProviderImports, StoreSearch):
                             if self.refresh_deadline <= monotonic():
                                 async def pull(handle):
                                     handle.report('', 0, 1, 'playlists')
-                                    updated = await self.io(refresh_saved_group, reader, db, group, identity, groups,
-                                                            confirmed, generations, session_guard,
-                                                            accept_empty=accept_empty)
+                                    updated = await read(identity, group)
                                     handle.report('', 1, 1, 'playlists')
                                     return updated
                                 changed |= await self.job('Collecting tracks', pull, lane='refresh', cancellable=False)
@@ -592,7 +593,6 @@ class Backend(ProviderImports, StoreSearch):
         return positions
 
     async def publish(self, tracks, title, generation):
-        from ..rows import Row
         if generation != self.generation:
             return
         source = self.store_source()
@@ -694,8 +694,6 @@ class Backend(ProviderImports, StoreSearch):
 
     async def reloaded(self, rows, record):
         """Copies of ``rows`` with the saved metadata of ``record`` and their current local files."""
-        from ..rows import Row
-
         fresh = await self.provider_read(self.load_with_providers, record.source) if record else None
         # Match the nth occurrence of each key against the original playlist,
         # even if the request contains only a subset or the saved order changed.
@@ -833,14 +831,13 @@ class Backend(ProviderImports, StoreSearch):
                         continue  # A newer edit, refresh or replacement owns the row.
                     row.track = track
                     pending[index] = track
-                    if time.monotonic() - last_flush >= .1:
-                        if timer:
-                            timer.cancel()
+                    if timer:
+                        timer.cancel()
+                    elapsed = time.monotonic() - last_flush
+                    if elapsed >= .1:
                         flush()
                     else:
-                        if timer:
-                            timer.cancel()
-                        timer = self.loop.call_at(self.loop.time() + max(0, .1 - (time.monotonic() - last_flush)), flush)
+                        timer = self.loop.call_later(.1 - elapsed, flush)
             finally:
                 if timer:
                     timer.cancel()
@@ -920,7 +917,7 @@ class Backend(ProviderImports, StoreSearch):
             target = target or (await self.form('Import playlist from link', '', [
                 field('target', 'Paste a playlist link from SoundCloud, YouTube or YouTube Music',
                       hint='Spotify and TIDAL playlists come in as a CSV file; paste their link to see how.')],
-                playlist_link('target'), ok='Import'))['target'].strip()
+                playlist_link, ok='Import'))['target'].strip()
         if not is_soundcloud_url(target):
             return await self.provider_link(target)
         snapshot = {}
@@ -938,8 +935,6 @@ class Backend(ProviderImports, StoreSearch):
                 self.importing = dict(title=target, source=target, pending=True)
                 self.show_import(Crate(source=target, tracks=[], title=target), self.generation)
             generation = self.generation
-
-            from ..services.collection import STAGE_HUBS
             report = self.import_progress(handle)
             def progress(stage, done, total):
                 report(stage, done, total, 'links' if stage == STAGE_HUBS else 'tracks')
@@ -956,21 +951,21 @@ class Backend(ProviderImports, StoreSearch):
                 if adding:
                     await self.sidebar()
                 async with self.manual_collection_slot(handle.cancel):
-                    result = await self.io(self.services.collection.collect, target,
+                    record = await self.io(self.services.collection.collect, target,
                                            DigOptions(manual_import=not values.get('target')),
                                            self.services.state.db.snapshot_generations(), 'none', None,
                                            handle.cancel, progress, arrived, **snapshot)
-                    if (self.refresh_claimed is not None and result.record and not result.record.partial
+                    if (self.refresh_claimed is not None and record and not record.partial
                             and not handle.cancel.is_set()):
-                        self.refresh_claimed.update((target, result.record.source))
-                if result.record and (adding or not result.record.partial) and generation == self.generation:
-                    self.record, self.folder = result.record, None
+                        self.refresh_claimed.update((target, record.source))
+                if record and (adding or not record.partial) and generation == self.generation:
+                    self.record, self.folder = record, None
                     self.new_view()
-                    await self.publish(result.record.active_tracks, result.record.title, self.generation)
-                if result.record and not result.record.partial and not handle.cancel.is_set():
-                    self.send("playlistImported", {"provider": result.record.provider, "source": result.record.source})
+                    await self.publish(record.active_tracks, record.title, self.generation)
+                if record and not record.partial and not handle.cancel.is_set():
+                    self.send("playlistImported", {"provider": record.provider, "source": record.source})
                     if adding:
-                        return result.record
+                        return record
             finally:
                 if adding and generation == self.generation:
                     # Nothing was saved (failed, cancelled or empty): withdraw the half-filled view.
@@ -987,7 +982,6 @@ class Backend(ProviderImports, StoreSearch):
 
     def show_import(self, crate, generation):
         """The tracks of an import so far, shown under its provisional sidebar entry; not saved yet."""
-        from ..rows import Row
         if generation != self.generation:
             return
         self.provisional_scope = crate.scope
@@ -1194,7 +1188,7 @@ class Backend(ProviderImports, StoreSearch):
                 urls.append((row.track.key, candidates[0].link_url))
         async def work(handle):
             if len(urls) > CONFIRM_ABOVE:
-                await self.ask('Open in browser', '', [dict(field('count', '', 'Open {0} tabs in the browser?', 'note'), args=[len(urls)]),
+                await self.ask('Open in browser', '', [note('count', 'Open {0} tabs in the browser?', len(urls)),
                                                        field('urls', '', '\n'.join(url for _, url in urls), 'log')], handle.cancel, ok='Open')
             handle.report('', 0, len(urls), 'links')
             for index, (key, url) in enumerate(urls, 1):
@@ -1206,8 +1200,6 @@ class Backend(ProviderImports, StoreSearch):
             await self.job('Open links', work)
 
     async def action_track_link(self, values):
-        from ..services.opening import soundcloud_track_url, track_search_url
-
         rows = self.targets(values)
         if len(rows) != 1:
             raise ValueError('Select one track')
@@ -1219,9 +1211,6 @@ class Backend(ProviderImports, StoreSearch):
                else track_search_url(provider, track.artist, track.title))
         if not url or not await self.io(self.services.opening.open_one, url, None, self.services.config.browser):
             raise ValueError('Could not open the track link')
-
-    async def create_soundcloud_playlist(self, title, sharing, tracks):
-        await self.write_soundcloud_tracks(tracks, title=title, sharing=sharing)
 
     async def add_to_soundcloud_playlist(self, source, tracks, *, confirm=True):
         raw = await self.io(self.services.state.db.load_crate, source)
@@ -1237,14 +1226,6 @@ class Backend(ProviderImports, StoreSearch):
             await self.action_load({'source': source})
 
     async def write_soundcloud_tracks(self, tracks, *, title, sharing='private', identifier=None, source=None, confirm=True):
-        from ..services.soundcloud_playlists import (
-            WriteRefused,
-            account_profile,
-            playlist_detail,
-            set_destination,
-            write_tracks,
-        )
-
         async def work(handle):
             client, db = self.services.client, self.services.state.db
             counts = [0, 0]
@@ -1255,11 +1236,11 @@ class Backend(ProviderImports, StoreSearch):
 
             destination_id, destination_title, owner = identifier, title, None
             if source:
-                owner = await self.io(account_profile, client)
+                owner = await self.io(soundcloud_playlists.account_profile, client)
                 if owner[0] != self.playlist_owner:
                     raise ValueError('SoundCloud account or browser connection changed')
-                data, _ = await self.io(playlist_detail, client, owner, identifier, source)
-                if not set_destination(source, data['permalink_url']):
+                data, _ = await self.io(soundcloud_playlists.playlist_detail, client, owner, identifier, source)
+                if not soundcloud_playlists.set_destination(source, data['permalink_url']):
                     raise ValueError('SoundCloud could not confirm the playlist and its owner')
                 destination_id, destination_title = data['id'], data['title']
                 if confirm:
@@ -1272,10 +1253,10 @@ class Backend(ProviderImports, StoreSearch):
                 try:
                     await self.wait_for_refresh_cooldown(handle.cancel)  # a 429 pause holds writes too
                     async with self.refresh_lock:
-                        added, skipped = await self.io(write_tracks, client, None, owner, tracks, db,
+                        added, skipped = await self.io(soundcloud_playlists.write_tracks, client, None, owner, tracks, db,
                                                        db.snapshot_generations(), handle.cancel,
                                                        identifier=destination_id, progress=progress, lost=lost)
-                except WriteRefused:
+                except soundcloud_playlists.WriteRefused:
                     LOGGER.info('SoundCloud refused the playlist API write; trying the browser extension')
                 except Exception as exc:
                     if isinstance(exc, SoundCloudError) and exc.status_code == 429:
@@ -1311,16 +1292,16 @@ class Backend(ProviderImports, StoreSearch):
             session = connection.session()
             try:
                 if owner is None:
-                    owner = await self.io(account_profile, client)
+                    owner = await self.io(soundcloud_playlists.account_profile, client)
                     await self.ask('Save on SoundCloud', '', [field('account', 'SoundCloud account', owner[1], 'path'),
                                    field('browser', 'Browser', connection.hello.get('browser', ''), 'note'),
                                    field('playlist', 'Playlist', destination_title, 'path'),
                                    field('sharing', 'Visibility', 'Public' if sharing == 'public' else 'Private', 'note')],
                                    handle.cancel, ok='Save on SoundCloud')
-                elif await self.io(account_profile, client) != owner:
+                elif await self.io(soundcloud_playlists.account_profile, client) != owner:
                     raise ValueError('SoundCloud account or browser connection changed')
                 try:
-                    added, skipped = await self.io(write_tracks, client, session, owner, tracks, db,
+                    added, skipped = await self.io(soundcloud_playlists.write_tracks, client, session, owner, tracks, db,
                                                    db.snapshot_generations(), handle.cancel,
                                                    title=destination_title, sharing=sharing, identifier=destination_id, progress=progress)
                 except Cancelled:
@@ -1328,8 +1309,7 @@ class Backend(ProviderImports, StoreSearch):
                                           'args': counts})
                     raise
                 except Exception:
-                    detail = dict(field('confirmed', '', 'Check the playlist on SoundCloud before continuing. Confirmed additions: {0}. Already present: {1}.', 'note'),
-                                  args=counts)
+                    detail = note('confirmed', 'Check the playlist on SoundCloud before continuing. Confirmed additions: {0}. Already present: {1}.', *counts)
                     if session.error:
                         await self.ask('Save on SoundCloud', '', [detail], handle.cancel, ok='Close')
                     elif await self.skippable(self.ask('Save on SoundCloud', '', [detail], handle.cancel,
@@ -1353,8 +1333,7 @@ class Backend(ProviderImports, StoreSearch):
                                 'args': [len(lost)]})
 
     async def action_unshare(self, values):
-        tracks = [r.track for r in self.targets(values) if r.track.provider == "soundcloud"
-                  and not r.track.local_id and type(r.track.id) is int and r.track.id > 0]
+        tracks = [r.track for r in self.targets(values) if _has_soundcloud_id(r.track)]
         if tracks:
             async def work(handle):
                 await RepostReview(self, handle, manual=True).finish(tracks)
@@ -1369,7 +1348,7 @@ class Backend(ProviderImports, StoreSearch):
         request = await self.download_request(record)
         async def work(handle):
             if len(rows) > CONFIRM_ABOVE:
-                await self.ask('Download', '', [dict(field('count', '', 'Download {0} tracks?', 'note'), args=[len(rows)])],
+                await self.ask('Download', '', [note('count', 'Download {0} tracks?', len(rows))],
                                handle.cancel, ok='Download')
             review = RepostReview(self, handle)
             workflow, flushing, failed, waiting, settled, browser = self.download_workflow(
@@ -1396,7 +1375,6 @@ class Backend(ProviderImports, StoreSearch):
     async def download_request(self, record):
         """The folder and crate generation of ``record``, the playlist the selection was taken from (§3.5).
         Taken before first-run Settings may switch the view; the folder Settings chose still applies."""
-        from ..services.downloads import DownloadRequest
         source = record.source if record else ''
         generation = self.services.state.db.crate_generation(source)
         if self.services.config.first_run:
@@ -1412,7 +1390,6 @@ class Backend(ProviderImports, StoreSearch):
     def download_workflow(self, handle, request, rows, values, *, acquire=False, observe=None):
         """The download workflow with its prerequisite and gate prompts and per-row progress.
         ``observe`` also sees every event, on the thread that sent it."""
-        from ..services.downloads import DownloadWorkflow
         labels = {row.track.key: row.track.label for row in rows}
         def prerequisites(profile, auth):
             async def configure():
@@ -1506,13 +1483,10 @@ class Backend(ProviderImports, StoreSearch):
             options.append(['connect', 'Connect browser and retry'])
         # The batch has ended: nothing runs while the results wait for an answer.
         self.send('busy', {'value': False, 'text': ''})
-        try:
-            answer = await self.ask('Download results', '', [field('results', '', '\n'.join(lines), 'log'),
-                                                              field('next', '', options[0][0], 'buttons', options)],
-                                    cancel, dismiss='Close')
-        except Cancelled:
-            if self.closing or is_cancelled(cancel):
-                raise
+        answer = await self.unless_closed(self.ask('Download results', '', [
+            field('results', '', '\n'.join(lines), 'log'), field('next', '', options[0][0], 'buttons', options)],
+            cancel, dismiss='Close'), cancel)
+        if answer is None:
             return []
         chosen = [by_key[key] for key in keys if key in by_key]
         if answer['next'] == 'open':
@@ -1660,7 +1634,6 @@ class Backend(ProviderImports, StoreSearch):
         await self.job('Analyzing audio', work)
 
     async def action_edit(self, values):
-        import math
         rows = self.targets(values)
         if len(rows) != 1 or not rows[0].track.local_id:
             return
@@ -1788,13 +1761,16 @@ class Backend(ProviderImports, StoreSearch):
         await self.io(self.services.accounts.save_preferences, {'export_decks': answer['decks']})
 
         async def work(handle):
+            async def reread(access):
+                if whole_folder:
+                    return await self.folder_io(self.export_paths, folder, values, answer, handle.cancel, access=access)
+                if snapshot != await selection():
+                    raise Cancelled()
+                return paths, skipped
+
             access = await self.volumes.guard(request) if request else None
             current()
-            chosen, excluded = paths, skipped
-            if whole_folder:
-                chosen, excluded = await self.folder_io(self.export_paths, folder, values, answer, handle.cancel, access=access)
-            elif snapshot != await selection():
-                raise Cancelled()
+            chosen, excluded = await reread(access)
             check_cancelled(handle.cancel)
             # A replacement plan only falls back to this folder when the sources share no root.
             destination = (Path(answer['folder']).expanduser() if answer['folder']
@@ -1807,27 +1783,16 @@ class Backend(ProviderImports, StoreSearch):
             current()
             check_cancelled(handle.cancel)
             await self.review_export(plan, handle.cancel)
-            from ..local_audio import LEASE_LOCK, LEASES
-            def protected():
-                with LEASE_LOCK:
-                    return tuple(LEASES)
             if request:
                 access = await self.volumes.guard(request)
-            if whole_folder:
-                latest = await self.folder_io(self.export_paths, folder, values, answer, handle.cancel, access=access)
-                if (chosen, excluded) != latest:
-                    raise Cancelled()
-            elif snapshot != await selection():
+            if (chosen, excluded) != await reread(access):
                 raise Cancelled()
             current()
             check_cancelled(handle.cancel)
-            report = await self.io(execute, plan, state.db, cancel=handle.cancel, protected=protected,
-                                   report_progress=handle.report)
+            report = await self.io(execute, plan, state.db, cancel=handle.cancel, report_progress=handle.report)
             await self.io(state.reload_file_paths)
             if plan.mode == 'replace':
-                from ..paths import data_dir
-                from ..private_json import write_private_json
-                await self.io(write_private_json, data_dir() / ('export-' + plan.id + '.json'), report, durable=True)
+                await self.io(private_json.write_private_json, data_dir() / ('export-' + plan.id + '.json'), report, durable=True)
             self.export_result(report)
             await self.refresh_rows()
         await self.job('Exporting audio', work)
@@ -1865,9 +1830,7 @@ class Backend(ProviderImports, StoreSearch):
         if self.last_export:
             self.send('exportFinished', {'folder': plan['folder']})
         # The result waits for the person without holding the job or its caller (cancel=None).
-        task = self.loop.create_task(self.export_summary(report))
-        self.tasks.add(task)
-        task.add_done_callback(self.tasks.discard)
+        self.spawn(self.export_summary(report))
 
     async def export_summary(self, report):
         """What was exported, what failed and why, then Open folder (a copy) or Resume (one cut short)."""
@@ -1953,8 +1916,6 @@ class Backend(ProviderImports, StoreSearch):
 
     def export_paths(self, folder, values, answer, cancel, *, access=None):
         """Apply folder filters and Skip across every page in one worker call."""
-        from ..rows import Row
-
         paths = self.local.selection(folder, access=access, recursive=answer['recursive'], cancel=cancel)
         state = self.services.state
         search = values.get('search', '').casefold().split()
@@ -1969,7 +1930,6 @@ class Backend(ProviderImports, StoreSearch):
                 check_cancelled(cancel)
                 tracks.append(self.local.register(path, inspect=inspect, cancel=cancel))
             if store_filter:
-                from ..services import store_search
                 store_search.apply_decisions(tracks, store_search.decisions(state.db, tracks))
         else:
             resolved = []
@@ -2016,7 +1976,7 @@ class Backend(ProviderImports, StoreSearch):
         tracks = self.playlist_tracks(values)
         if not tracks:
             return
-        fields = [field('title', 'Playlist name'), dict(field('count', '', 'Selected tracks: {0}', 'note'), args=[len(tracks)])]
+        fields = [field('title', 'Playlist name'), note('count', 'Selected tracks: {0}', len(tracks))]
         can_publish = all(soundcloud_playlist_track(track) for track in tracks)
         if can_publish:
             fields.extend([field('soundcloud', 'Also create on SoundCloud', False, 'bool'),
@@ -2032,7 +1992,7 @@ class Backend(ProviderImports, StoreSearch):
         await self.sidebar()
         if publish:
             try:
-                await self.create_soundcloud_playlist(title, sharing, tracks)
+                await self.write_soundcloud_tracks(tracks, title=title, sharing=sharing)
             except (Dismissed, Cancelled):
                 self.send('message', {'text': 'Created local playlist {0}', 'args': [title]})
             except Exception as exc:
@@ -2148,12 +2108,11 @@ class Backend(ProviderImports, StoreSearch):
         """The most recently active browser that can remove from a SoundCloud playlist, started if none is connected."""
         import sys
 
-        from ..services.soundcloud_playlists import removal_browser
         if sys.platform != 'linux':  # the extension's removal needs the bounded Linux transport (§13.2)
             raise ValueError('SoundCloud refused the change; remove the track on SoundCloud yourself')
         await self.wake_browser('Opening your browser to change the SoundCloud playlist…')
         link = self.services.browser_link
-        choices = [(c, b) for c in (link.connections() if link else ()) if (b := removal_browser(c)) is not None]
+        choices = [(c, b) for c in (link.connections() if link else ()) if (b := soundcloud_playlists.removal_browser(c)) is not None]
         if not choices:
             raise ValueError('No connected browser supports SoundCloud playlist removal')
         connection, browser = max(choices, key=lambda choice: choice[0].last_active)
@@ -2164,13 +2123,6 @@ class Backend(ProviderImports, StoreSearch):
         SoundCloud's API; only a write SoundCloud refused with the playlist unchanged goes through the browser
         extension instead. The user approved it in the dialog that offered it; a failure stops, and Sync with
         SoundCloud offers the rest."""
-        from ..services.soundcloud_playlists import (
-            WriteRefused,
-            api_remove_track,
-            prepare_track_removal,
-            remove_track,
-        )
-
         owner_id = self.playlist_owner
 
         async def work(handle):
@@ -2192,7 +2144,7 @@ class Backend(ProviderImports, StoreSearch):
                 for track in tracks:
                     def prepare(track=track):
                         check()
-                        plan = prepare_track_removal(client, db, source, owner_id, track, handle.cancel)
+                        plan = soundcloud_playlists.prepare_track_removal(client, db, source, owner_id, track, handle.cancel)
                         with session_guard():
                             return plan, self.services.pin_soundcloud_dispatch(client)
 
@@ -2200,20 +2152,20 @@ class Backend(ProviderImports, StoreSearch):
                     try:
                         await self.wait_for_refresh_cooldown(handle.cancel)  # a 429 pause holds writes too
                         async with self.refresh_lock:
-                            lost += await self.io(api_remove_track, client, plan, db, session_guard=session_guard,
+                            lost += await self.io(soundcloud_playlists.api_remove_track, client, plan, db, session_guard=session_guard,
                                                   check=check)
                     except SoundCloudError as exc:
                         if exc.status_code == 429:  # the reads that share the pause wait it out too
                             self.refresh_deadline = max(self.refresh_deadline, monotonic() + 30)
                         raise
-                    except WriteRefused:
+                    except soundcloud_playlists.WriteRefused:
                         link, connection, browser = await self.removal_connection()
 
                         def check_view(link=link):
                             if self.services.browser_link is not link:
                                 raise ValueError('SoundCloud browser connection changed')
 
-                        await self.io(remove_track, client, connection, browser, plan, db, session_guard=session_guard,
+                        await self.io(soundcloud_playlists.remove_track, client, connection, browser, plan, db, session_guard=session_guard,
                                       dispatch_guard=dispatch_guard, check_view=check_view, cancel=handle.cancel)
                     done += 1
                     handle.report('', done, len(tracks))
@@ -2230,8 +2182,6 @@ class Backend(ProviderImports, StoreSearch):
     async def action_sync_soundcloud(self, values):
         """Show what an owned SoundCloud set and this copy still differ in, then push what the user keeps ticked.
         SoundCloud-side changes come in first; local edits never go out without this dialog or the edit's own."""
-        from ..services.soundcloud_playlists import pending_sync
-
         source = values.get('source')
         entry = next((item for item in self.saved_playlists if item['source'] == source), {})
         if not entry.get('owned'):
@@ -2241,7 +2191,7 @@ class Backend(ProviderImports, StoreSearch):
             raise ValueError('SoundCloud playlist operation in progress')  # the startup pass reads it shortly
         if not await self.pull_saved_set(source, accept_empty=True):
             raise ValueError('SoundCloud could not confirm all playlist members')
-        adds, removes = await self.io(pending_sync, self.services.state.db, source)
+        adds, removes = await self.io(soundcloud_playlists.pending_sync, self.services.state.db, source)
         if not adds and not removes:
             self.send('message', {'text': 'This playlist already matches SoundCloud'})
             return
@@ -2252,13 +2202,12 @@ class Backend(ProviderImports, StoreSearch):
 
         fields = []
         if adds:
-            fields += [dict(field('adds_count', '', 'Added here, missing on SoundCloud: {0}', 'note'), args=[len(adds)]),
+            fields += [note('adds_count', 'Added here, missing on SoundCloud: {0}', len(adds)),
                        field('adds_list', '', listing(adds), 'note'),
                        field('adds', 'SoundCloud', 'add', 'choice',
                              [['add', 'Add them on SoundCloud'], ['keep', 'Keep them only in DJ Digger for now']])]
         if removes:
-            fields += [dict(field('removes_count', '', 'Removed here, still on SoundCloud: {0}', 'note'),
-                            args=[len(removes)]),
+            fields += [note('removes_count', 'Removed here, still on SoundCloud: {0}', len(removes)),
                        field('removes_list', '', listing(removes), 'note')]
             fields.append(field('removes', 'SoundCloud', 'keep', 'choice',
                                 [['keep', 'Keep them on SoundCloud for now'], ['remove', 'Remove them on SoundCloud']]))
@@ -2276,7 +2225,7 @@ class Backend(ProviderImports, StoreSearch):
         if not headers:
             return
         sources = [h.source for h in headers]
-        counts = [dict(field('count', '', 'Selected playlists: {0}', 'note'), args=[len(headers)])] if len(headers) > 1 else []
+        counts = [note('count', 'Selected playlists: {0}', len(headers))] if len(headers) > 1 else []
         await self.ask('Delete playlist' if len(headers) == 1 else 'Delete playlists',
                        '\n'.join(h.title for h in headers), counts, ok='Delete')
         if not await self.io(db.delete_crates, sources, generations):
@@ -2296,10 +2245,7 @@ class Backend(ProviderImports, StoreSearch):
 
     async def action_profile(self, values):
         """Import every playlist a profile created; Welcome passes the link it already asked for."""
-        from ..paths import data_dir
-        from ..private_json import write_private_json
         from ..services.profile_import import import_profile
-        from ..soundcloud_errors import SoundCloudError
         if values.get('url'):
             answer = profile_answer(values)
         else:
@@ -2325,7 +2271,7 @@ class Backend(ProviderImports, StoreSearch):
                 self.send('importProgress', {})
                 await self.sidebar()
             output = data_dir() / ('profile-import-' + uuid4().hex + '.json')
-            await self.io(write_private_json, output, {'profile': answer['url'], 'results': report, 'error': error})
+            await self.io(private_json.write_private_json, output, {'profile': answer['url'], 'results': report, 'error': error})
             return report, error, output
         report, error, output = await self.job('Importing playlists', work)
         await self.skippable(self.ask('Profile import', answer['url'], [*profile_summary(report, error),
@@ -2335,20 +2281,13 @@ class Backend(ProviderImports, StoreSearch):
         config = self.services.config
         shown_pins = list(config.pinned_directories)
         pin_text = '\n'.join(shown_pins)
-        from ..config import (
-            CART_VERSIONS,
-            LOG_LEVELS,
-            STORE_SEARCH_MODES,
-            UNSHARE_MODES,
-            is_real_email,
-        )
         connection_actions = ('login', 'logout', 'connect_browser', 'disconnect_browsers')
         presentation_names = {'language', 'theme', 'colors', 'keyNotation', 'vinyl', 'animations', 'previewThirty'}
         appearance = [item for item in values.get('appearance', []) if item['name'] in presentation_names]
         # The notation the table shows sits with the other analysis settings, not under Appearance.
         notation = [item for item in appearance if item['name'] == 'keyNotation']
         appearance = [item for item in appearance if item['name'] != 'keyNotation']
-        choices, _ = await self.io(self.services.accounts.browser_choices)
+        choices = await self.io(self.services.accounts.browser_choices)
         def validate(answer):
             if answer.get('_connectionAction') in connection_actions:
                 return answer
@@ -2357,12 +2296,11 @@ class Backend(ProviderImports, StoreSearch):
             if 'log_level' in answer and answer['log_level'] not in LOG_LEVELS:
                 raise FieldError('Log level', 'log_level')
             answer['analysis_bpm_min'], answer['analysis_bpm_max'] = bpm_bounds(answer)
-            if 'cart_version' in answer and answer['cart_version'] not in CART_VERSIONS:
-                raise FieldError('Track version to add to the cart', 'cart_version')
-            if 'store_search' in answer and answer['store_search'] not in STORE_SEARCH_MODES:
-                raise FieldError('Search Beatport and Bandcamp after an import', 'store_search')
-            if 'unshare' in answer and answer['unshare'] not in UNSHARE_MODES:
-                raise FieldError('Undo reposts after downloads', 'unshare')
+            for item in fields:
+                name = item['name']
+                if (name in ('cart_version', 'store_search', 'unshare') and name in answer
+                        and answer[name] not in [value for value, _ in item['options']]):
+                    raise FieldError(item['label'], name)
             if answer['user_email'] and not is_real_email(answer['user_email']):
                 raise FieldError('Enter a valid email', 'user_email')
             if not answer['download_directory'].strip():
@@ -2504,16 +2442,14 @@ class Backend(ProviderImports, StoreSearch):
 
     async def wake_browser(self, text='Opening your browser for the SoundCloud sign-in…'):
         """A closed browser cannot answer: open it on SoundCloud and give its extension time to say hello."""
-        from ..auth import SOUNDCLOUD_URL
         from ..browser import open_url
-        from ..webext.link import ExtensionMissing
         browser_link = self.services.browser_link
         if browser_link is None or any(c.compatible for c in browser_link.connections()):
             return
         # shortcut: opens the "Open links in" browser; when the extension lives in another one,
         # the wait runs out and with_extension shows Connect browser as before.
         self.send('message', {'text': text})
-        if await self.io(open_url, SOUNDCLOUD_URL, self.services.config.browser):
+        if await self.io(open_url, auth.SOUNDCLOUD_URL, self.services.config.browser):
             with suppress(ExtensionMissing):
                 await self.io(browser_link.connection, BROWSER_START_TIMEOUT)
 
@@ -2558,7 +2494,6 @@ class Backend(ProviderImports, StoreSearch):
 
     def soundcloud_account(self):
         """Only the current account matching the stored login has a known owner ID."""
-        from .. import auth
         token = getattr(self.services.client, 'oauth_token', None)
         info = auth.get_stored_auth_info() if token else {}
         if token and info.get('oauth_token') == token:
@@ -2578,7 +2513,6 @@ class Backend(ProviderImports, StoreSearch):
 
     async def action_about(self, values):
         from .. import __version__
-        from ..paths import data_dir
         await self.ask('About dj-digger', 'Dig purchase and free-download links out of SoundCloud playlists, likes and profiles.',
                        [field('version', 'Version', __version__, 'note'), field('licence', 'Licence', 'Apache License 2.0', 'note'),
                         field('data', 'Data folder', str(data_dir()), 'path')], ok='Close')
@@ -3018,9 +2952,7 @@ class Backend(ProviderImports, StoreSearch):
                     return
                 # Playback starts now; the waveform and artwork follow once read or computed.
                 for work in (self.load_waveform(loaded, source, waveform_cancel), self.load_artwork(loaded, waveform_cancel, getattr(source, "metadata", None))):
-                    task = self.loop.create_task(work)
-                    self.tasks.add(task)
-                    task.add_done_callback(self.tasks.discard)
+                    self.spawn(work)
                 await self.io(player.play)
                 if generation != self.play_generation or self.closing:
                     await self.io(player.unload)
@@ -3064,7 +2996,6 @@ class Backend(ProviderImports, StoreSearch):
     async def load_artwork(self, loaded, cancel, metadata=None):
         """The label picture: the track's own artwork, else the default cover from Settings."""
         from ..local_audio import artwork
-        from ..services.playback import remote_artwork
         from .artwork import BROWSER_PIXELS, SQUARE_PIXELS, default_picture, label_image
         track, url = loaded.track, loaded.stream.artwork_url
         config = self.services.config
@@ -3153,9 +3084,7 @@ class Backend(ProviderImports, StoreSearch):
         async def publish(link, frame):
             async with self.browser_publish_lock:
                 await self.io(link.publish_player, frame)
-        task = self.loop.create_task(publish(self.services.browser_link, self.browser_state))
-        self.tasks.add(task)
-        task.add_done_callback(self.tasks.discard)
+        self.spawn(publish(self.services.browser_link, self.browser_state))
 
     async def action_look(self, values):
         """The window's colour pair (rest foot, rest top, neon foot, neon top) and theme, for the panel."""
@@ -3281,7 +3210,6 @@ class Backend(ProviderImports, StoreSearch):
         return track
 
     async def prepare_track(self, track):
-        from ..services.playback import Prepared, resolve_stream
         if track.local_path:
             from ..local_audio import prepare_local
             if track.local_id:
@@ -3345,9 +3273,7 @@ class Backend(ProviderImports, StoreSearch):
                     and self.prefetch_attempt != target.index):
                 self.prefetch_attempt = target.index
                 track = self.playable(deepcopy(target.current[1]))
-                self.prefetch_task = self.loop.create_task(self.prefetch(track, self.play_generation))
-                self.tasks.add(self.prefetch_task)
-                self.prefetch_task.add_done_callback(self.tasks.discard)
+                self.prefetch_task = self.spawn(self.prefetch(track, self.play_generation))
             if event and event.kind != 'error':
                 if not self.play_loading:
                     await self.dispatch('step', {'direction': 1})
@@ -3487,7 +3413,6 @@ class Backend(ProviderImports, StoreSearch):
             return
         self.new_view()
         generation = self.generation
-        from ..rows import Row
         grouped = {}
         for record in records:
             grouped.setdefault(record.track.key, []).append(record)
@@ -3662,8 +3587,7 @@ class Backend(ProviderImports, StoreSearch):
         done = sum(source in sources and result.get('status') == 'complete' for source, result in results.items())
 
         async def work(handle):
-            await self.ask('Resume export', plan.folder, [dict(field('progress', '', 'Already exported: {0} of {1}', 'note'),
-                                                              args=[done, len(plan.items)])],
+            await self.ask('Resume export', plan.folder, [note('progress', 'Already exported: {0} of {1}', done, len(plan.items))],
                            cancel=handle.cancel, ok='Resume')
             check_cancelled(handle.cancel)
             report = await self.io(execute, plan, self.services.state.db, resume=True, cancel=handle.cancel,
@@ -3672,7 +3596,6 @@ class Backend(ProviderImports, StoreSearch):
         await self.job('Exporting audio', work)
 
     async def action_cart(self, values):
-        from ..cart_models import CartBatchOutcome, CartResult
         from ..services.acquire import cart_requests
         scope = self.view_scope()
         rows = self.unskipped(values)
@@ -3703,7 +3626,7 @@ class Backend(ProviderImports, StoreSearch):
             def progress(update):
                 handle.report(update.stage, update.completed, update.total, 'items')
             def batch(requests):
-                # manual=None: an uncertain click is offered below, never opened in a window unasked (Z1)
+                # An uncertain click is offered below, never opened in a window unasked (Z1)
                 return self.with_extension(lambda: session.run_batch(requests, handle.cancel, approve=approve, progress=progress,
                                                                      nyp_price=self.services.config.nyp_price, op=handle.id[:8]),
                                            handle.cancel)
@@ -3731,27 +3654,23 @@ class Backend(ProviderImports, StoreSearch):
                     options.append(['links', 'Open links not added'])
                 if outcome.cart_stores:
                     options.append(['focus', 'Show carts'])
-                counts = dict(field('summary', '', 'Added to the carts: {0}. Not added: {1}.', 'note'),
-                              args=[len(results) - len(missed), len(missed)])
-                try:
-                    answer = await self.ask('Cart results', '',
-                                            [counts, lines_field('results', '', [['{0}: {1} {2}', r.track_label, cart_status(r), cart_reason(r.reason)]
-                                                                                for r in results]),
-                                             field('next', '', options[0][0] if options else '', 'buttons', options)],
-                                            handle.cancel, dismiss='Close')
-                except Cancelled:
-                    if self.closing or is_cancelled(handle.cancel):
-                        raise
+                counts = note('summary', 'Added to the carts: {0}. Not added: {1}.', len(results) - len(missed), len(missed))
+                answer = await self.unless_closed(self.ask('Cart results', '', [
+                    counts, lines_field('results', '', [['{0}: {1} {2}', r.track_label, cart_status(r), cart_reason(r.reason)]
+                                                        for r in results]),
+                    field('next', '', options[0][0] if options else '', 'buttons', options)],
+                    handle.cancel, dismiss='Close'), handle.cancel)
+                if answer is None:
                     break
-                answer = {answer['next']: True}
-                if answer.get('focus'):
+                choice = answer['next']
+                if choice == 'focus':
                     await session.focus_carts()
-                if answer.get('links'):
+                if choice == 'links':
                     for result in missed:
                         check_cancelled(handle.cancel)
                         if url := link_for(result):
                             await self.io(self.services.opening.open_one, url, result.track_key, self.services.config.browser, scope)
-                if answer.get('playlist'):
+                if choice == 'playlist':
                     from ..services.purchases import prepare_playlist
                     exported = await prepare_playlist(requests, outcome, record.title if record and not record.youtube_api else '',
                                                       Path(self.services.config.download_directory),
@@ -3760,12 +3679,12 @@ class Backend(ProviderImports, StoreSearch):
                         self.send('message', {'text': 'Soundiiz accepts at most 200 tracks; the playlist file was saved to {0}', 'args': [str(exported.path)]})
                     else:
                         self.send('message', {'text': str(exported.path or '') + (' — Soundiiz import failed' if exported.import_failed else '')})
-                if answer.get('manual'):
+                if choice == 'manual':
                     results = await session.finish_manually(list(outcome.manual_candidates), manual, handle.cancel, progress=progress)
                     await self.io(mark_in_cart, results)
                     self.send('message', {'text': '\n'.join(r.track_label + ': ' + r.status for r in results)})
-                if not answer.get('retry'):
-                    if answer.get('links') or not options:
+                if choice != 'retry':
+                    if choice == 'links' or not options:
                         break
                     continue
                 retry = [replace(request, links=tuple((store, url) for store, url in request.links
@@ -3792,8 +3711,7 @@ class Backend(ProviderImports, StoreSearch):
         async def work(handle):
             if len(rows) > CONFIRM_ABOVE:
                 await self.ask('Download or add to carts', '',
-                               [dict(field('count', '', 'Download or add {0} tracks to the store carts?', 'note'),
-                                     args=[len(rows)])], handle.cancel, ok='Continue')
+                               [note('count', 'Download or add {0} tracks to the store carts?', len(rows))], handle.cancel, ok='Continue')
             review = RepostReview(self, handle)
             def observe(event):
                 review.observe(event)
@@ -3891,15 +3809,14 @@ class Backend(ProviderImports, StoreSearch):
         if run.cart_stores:
             options.append(['focus', 'Show carts'])
         downloaded = kinds.count('downloaded')
-        counts = [dict(field('summary', '', 'Downloaded: {0}. In the store carts: {1}. Skipped: {2}. Not downloaded: {3}. '
-                             'Not added to a cart: {4}. Held: {5}. Unknown: {6}.', 'note'),
-                       args=[downloaded, len(sections['done']) - downloaded,
-                             *(len(sections[name]) for name, _ in ACQUIRE_SECTIONS[1:])])]
+        counts = [note('summary', 'Downloaded: {0}. In the store carts: {1}. Skipped: {2}. Not downloaded: {3}. '
+                       'Not added to a cart: {4}. Held: {5}. Unknown: {6}.',
+                       downloaded, len(sections['done']) - downloaded,
+                       *(len(sections[name]) for name, _ in ACQUIRE_SECTIONS[1:]))]
         if notice:
-            counts.insert(0, dict(field('handoff_result', '', notice[0], 'note'), args=notice[1]))
+            counts.insert(0, note('handoff_result', notice[0], *notice[1]))
         if left > len(urls):
-            counts.append(dict(field('handoff_more', '', 'Failed pages left to open: {0}. Each click opens the next {1}.',
-                                     'note'), args=[left, len(urls)]))
+            counts.append(note('handoff_more', 'Failed pages left to open: {0}. Each click opens the next {1}.', left, len(urls)))
         if sections['held']:
             counts.append(field('held', '', 'This action never sends a held track again, even after a restart, because '
                                 'an earlier attempt may have reached the gate or store. Check it there yourself; Download '
@@ -3909,15 +3826,9 @@ class Backend(ProviderImports, StoreSearch):
                 for name, label in ACQUIRE_SECTIONS if sections[name]]
         # Nothing runs while the report waits, and Enter never starts more work: only Show carts is preselected.
         self.send('busy', {'value': False, 'text': ''})
-        try:
-            answer = await self.ask('Download and cart results', '',
-                                    [*counts, *logs,
-                                     field('next', '', 'focus' if run.cart_stores else '', 'buttons', options)],
-                                    cancel, dismiss='Close')
-        except Cancelled:
-            if self.closing or is_cancelled(cancel):
-                raise
-            return None
+        answer = await self.unless_closed(self.ask('Download and cart results', '', [
+            *counts, *logs, field('next', '', 'focus' if run.cart_stores else '', 'buttons', options)],
+            cancel, dismiss='Close'), cancel, {})
         return answer.get('next') if answer.get('next') in {option[0] for option in options} else None
 
     async def acquire_handoff(self, run, handle):
@@ -3925,7 +3836,6 @@ class Backend(ProviderImports, StoreSearch):
         Tabs change no row, hold or status, and nothing here retries, reconnects or falls back (§3.5)."""
         from ..automation_errors import AutomationError
         from ..webext import link, page
-        from ..webext.link import ExtensionError, ExtensionMissing
         urls, _left = run.handoff_urls()
         handle.report('Opening failed pages in the browser', 0, len(urls), 'links')
         self.send('busy', {'value': True, 'text': 'Opening failed pages in the browser'})
@@ -3975,7 +3885,6 @@ class Backend(ProviderImports, StoreSearch):
         except register.RegistrationError as exc:
             notes = [str(exc)]
         if not folder:
-            from ..paths import data_dir
             folder = str(data_dir() / 'browser-extension')
         error = ''
         while True:
@@ -4034,7 +3943,6 @@ class Backend(ProviderImports, StoreSearch):
 
     async def with_extension(self, call, cancel):
         """Browser automation needs the extension; until it says hello, show how to connect and retry."""
-        from ..webext.link import ExtensionMissing
         while True:
             try:
                 return await call()
@@ -4046,13 +3954,16 @@ class Backend(ProviderImports, StoreSearch):
 
     async def skippable(self, step, cancel=None):
         """Await a step the person may skip: True once done, False when they chose Skip (or Cancel)."""
+        return await self.unless_closed(step, cancel, False) is not False
+
+    async def unless_closed(self, step, cancel=None, closed=None):
+        """The step's result, or ``closed`` when the person closed its dialog; a cancelled job or a closing app still raises."""
         try:
-            await step
-            return True
+            return await step
         except Cancelled:
             if self.closing or is_cancelled(cancel):
                 raise
-            return False
+            return closed
 
     async def action_welcome(self, values):
         """First start: import the person's own playlists, then the settings that matter. Every step skips."""
@@ -4087,7 +3998,6 @@ class Backend(ProviderImports, StoreSearch):
 
     async def gate_profile(self):
         """Welcome's step for the download folder and the name and email gates submit; Skip raises Cancelled."""
-        from ..config import is_real_email
         config = self.services.config
         def basics(answer):
             if answer['user_email'] and not is_real_email(answer['user_email']):
@@ -4276,13 +4186,9 @@ def export_notice(report):
     return ('error' if report['status'] == 'partial' else 'message'), {'text': 'Export: {0}; missing files: {1}; {2}: {3}', 'args': args}
 
 
-def result_status(result):
-    """A cart result's status as the results log shows it: in a store's cart apart from to a playlist."""
-    return line_text(cart_status(result))
-
-
 def cart_status(result):
-    """result_status as [template, *values] for the bridge to translate; an unknown status stays as it is."""
+    """A cart result's status as [template, *values] for the bridge to translate: in a store's cart apart from to a
+    playlist; an unknown status stays as it is."""
     if result.status in ('added', 'already_in_cart'):
         return ['in {0} cart' if result.status == 'added' else 'already in {0} cart', (result.store or 'store').capitalize()]
     return [CART_STATUSES[result.status]] if result.status in CART_STATUSES else ['{0}', result.status]
@@ -4449,6 +4355,11 @@ def field(name, label, value='', kind='text', options=(), hint=''):
     return dict(name=name, label=label, value=value, kind=kind, options=[list(o) for o in options], hint=hint)
 
 
+def note(name, text, *args):
+    """A read-only sentence whose ``{0}``, ``{1}`` are filled in once it is translated."""
+    return dict(field(name, '', text, 'note'), args=list(args))
+
+
 def playlist_sync_field(mode):
     options = list(PLAYLIST_SYNC_MODES.items())
     if not mode:
@@ -4537,10 +4448,10 @@ def profile_summary(report, error=''):
     imported = sum(item['status'] == 'imported' for item in report)
     skipped = [item for item in report if item['status'] in ('skipped', 'locally_changed')]
     failed = [item for item in report if item['status'] not in ('imported', 'skipped', 'locally_changed')]
-    rows = [dict(field('summary', '', 'Imported {0} / {1} playlists', 'note'), args=[imported, len(report)]),
-            dict(field('counts', '', 'Skipped: {0}. Failed: {1}.', 'note'), args=[len(skipped), len(failed)])]
+    rows = [note('summary', 'Imported {0} / {1} playlists', imported, len(report)),
+            note('counts', 'Skipped: {0}. Failed: {1}.', len(skipped), len(failed))]
     if error:
-        rows.append(dict(field('stopped', '', 'The import stopped: {0}', 'note'), args=[log_safe_text(error)]))
+        rows.append(note('stopped', 'The import stopped: {0}', log_safe_text(error)))
     lines = [f"{item.get('title', item.get('id'))}: {verdict}, "
              f"{reasons.get(item['status']) or log_safe_text(item.get('message') or item['status'])}"
              for verdict, items in (('skipped', skipped), ('failed', failed)) for item in items]
@@ -4566,40 +4477,22 @@ def import_target(url):
     names = path.split('/')
     if names[0].lower() in SOUNDCLOUD_PAGES or not all(PROFILE_NAME.fullmatch(name) for name in names):
         return None
-    if len(names) == 3 and names[1] == 'sets':
-        link = 'https://soundcloud.com/' + '/'.join(names)
-        soundcloud_link('target')({'target': link})  # what Add playlist accepts
-        return 'set', link
     if len(names) == 1 or (len(names) == 2 and names[1] in PROFILE_TABS):
         return 'profile', profile_url(url)
-    if len(names) == 2 and names[1] not in NOT_TRACKS:
-        link = 'https://soundcloud.com/' + '/'.join(names)
-        soundcloud_link('target')({'target': link})
-        return 'track', link
-    return None
+    link = 'https://soundcloud.com/' + '/'.join(names)
+    if not is_soundcloud_url(link):  # what Add playlist accepts
+        return None
+    if len(names) == 3 and names[1] == 'sets':
+        return 'set', link
+    return ('track', link) if len(names) == 2 and names[1] not in NOT_TRACKS else None
 
 
-def soundcloud_link(name):
-    def validate(answer):
-        value = str(answer.get(name, '')).strip()
-        if not value:
-            raise ValueError('This field is required')
-        if not is_soundcloud_url(value):
-            raise ValueError('Paste a link from soundcloud.com')
-        return answer
-    return validate
-
-
-def playlist_link(name):
-    """A SoundCloud link, or a YouTube, YouTube Music, Spotify or TIDAL one for provider_link to route."""
-    def validate(answer):
-        value = str(answer.get(name, '')).strip()
-        if not value:
-            raise ValueError('This field is required')
-        if not is_soundcloud_url(value) and not provider_host(value):
-            raise ValueError('Paste a playlist link from SoundCloud, YouTube, YouTube Music, Spotify or TIDAL')
-        return answer
-    return validate
+def playlist_link(answer):
+    """Form validation: a SoundCloud link, or a YouTube, YouTube Music, Spotify or TIDAL one for provider_link to route."""
+    value = str(required('target')(answer)['target']).strip()
+    if not is_soundcloud_url(value) and not provider_host(value):
+        raise ValueError('Paste a playlist link from SoundCloud, YouTube, YouTube Music, Spotify or TIDAL')
+    return answer
 
 
 class FieldError(ValueError):
@@ -4621,9 +4514,6 @@ def bpm_range_fields(config):
 
 def bpm_bounds(answer):
     """The typed tempo range as floats, or a FieldError naming the bound to correct."""
-    import math
-
-    from ..config import valid_bpm_range
     bounds = []
     for name in ('analysis_bpm_min', 'analysis_bpm_max'):
         try:
