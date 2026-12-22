@@ -956,7 +956,8 @@ class Backend(ProviderImports, StoreSearch):
                 if adding:
                     await self.sidebar()
                 async with self.manual_collection_slot(handle.cancel):
-                    result = await self.io(self.services.collection.collect, target, DigOptions(),
+                    result = await self.io(self.services.collection.collect, target,
+                                           DigOptions(manual_import=not values.get('target')),
                                            self.services.state.db.snapshot_generations(), 'none', None,
                                            handle.cancel, progress, arrived, **snapshot)
                     if (self.refresh_claimed is not None and result.record and not result.record.partial

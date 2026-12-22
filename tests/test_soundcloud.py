@@ -765,3 +765,74 @@ def test_limit_at_page_boundary(monkeypatch, count, next_href, partial):
     assert [t.id for t in tracks] == [1, 2] and sliced == partial
     del page['next_href']
     assert client._paginate('/users/1/tracks', limit=2)[1]
+
+
+@pytest.mark.parametrize("outcome", [401, 403, 404, 200, "timeout", "switch", "cancel", "refresh", "anonymous"])
+def test_manual_playback_import_checks_only_the_original_session(monkeypatch, outcome):
+    import requests
+
+    from dj_digger import auth
+    from dj_digger.services.collection import DigOptions
+    from dj_digger.services.runtime import ApplicationServices
+
+    token = None if outcome == "anonymous" else "saved"
+    monkeypatch.setattr(auth, "get_stored_token", lambda: token)
+    monkeypatch.setattr(SoundCloudClient, "_discover_client_id", lambda self, force=False: "fresh" if force else "old")
+    resolve = FakeSession([FakeResponse(404)])
+    cancel = threading.Event()
+    rejected = []
+    with ApplicationServices() as services:
+        services.on_token_rejected = lambda: rejected.append(True)
+        account = FakeSession([FakeResponse(401), FakeResponse(outcome if isinstance(outcome, int) else 401)])
+
+        original_get = account.get
+
+        def get(url, **kwargs):
+            response = original_get(url, **kwargs)
+            if outcome == "timeout":
+                raise requests.Timeout()
+            if not account.responses:
+                if outcome == "switch":
+                    services.adopt_login("other")
+                if outcome == "cancel":
+                    cancel.set()
+            return response
+
+        account.get = get
+        monkeypatch.setattr(soundcloud, "create_requests_session", lambda: account)
+        client = services.client
+        monkeypatch.setattr(soundcloud, "create_requests_session", lambda: resolve)
+        url = "https://soundcloud.com/discover/sets/your-playback::sample:2026-liked-by"
+        error = Cancelled if outcome in ("cancel", "switch") else SoundCloudError
+        with pytest.raises(error) as failure:
+            services.collection.collect(url, DigOptions(manual_import=outcome != "refresh"),
+                                        None, "none", None, cancel, None)
+        if error is SoundCloudError:
+            assert "404" in str(failure.value)
+        assert [call[0] for call in resolve.calls] == [soundcloud.API_ROOT + "/resolve"]
+        ids = [] if outcome in ("anonymous", "refresh") else ["old"] if outcome == "timeout" else ["old", "fresh"]
+        assert [(url, params["client_id"], kwargs["headers"]) for url, params, kwargs in account.calls] == [
+            (soundcloud.API_ROOT + "/me", cid, {"Authorization": "OAuth saved"}) for cid in ids
+        ]
+        assert rejected == ([True] if outcome == 401 else [])
+        assert client.oauth_token == (None if outcome == 401 else token)
+
+
+@pytest.mark.parametrize("personal", [True, False])
+def test_track_and_ordinary_playlist_404_skip_account_check(monkeypatch, personal):
+    from dj_digger import auth
+    from dj_digger.services.collection import DigOptions
+    from dj_digger.services.runtime import ApplicationServices
+
+    monkeypatch.setattr(auth, "get_stored_token", lambda: "saved")
+    monkeypatch.setattr(SoundCloudClient, "_discover_client_id", lambda self: DUMMY_CLIENT_ID)
+    session = FakeSession([FakeResponse(404)])
+    path = "artist/sets/missing"
+    if personal:
+        path = "discover/sets/your-playback::sample:2026-liked-by"
+        session.responses.insert(0, FakeResponse(200, payload={"kind": "playlist", "tracks": [{"id": 1}]}))
+    monkeypatch.setattr(soundcloud, "create_requests_session", lambda: session)
+    with ApplicationServices() as services, pytest.raises(SoundCloudError, match="404"):
+        services.collection.collect("https://soundcloud.com/" + path, DigOptions(manual_import=True),
+                                    None, "none", None, threading.Event(), None)
+    assert all(url != soundcloud.API_ROOT + "/me" for url, *_ in session.calls)

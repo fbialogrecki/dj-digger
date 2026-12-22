@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-19 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->5179<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->5187<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -82,39 +82,39 @@ text is never promoted into the map.
 | 8.1 | ↳ CLI arguments and exit behavior | 2754–2819 |
 | 8.2 | ↳ JSON and CSV summary input | 2820–2905 |
 | 8.3 | ↳ URL-opening contract | 2906–2920 |
-| 9 | Authentication and authorization | 2921–3014 |
-| 9.1 | ↳ SoundCloud authentication | 2923–2966 |
-| 9.2 | ↳ Gate action consent | 2967–2997 |
-| 9.3 | ↳ YouTube desktop authorization | 2998–3014 |
-| 10 | External integrations | 3015–4211 |
-| 10.1 | ↳ SoundCloud API and media | 3017–3140 |
-| 10.2 | ↳ Link hubs and download gates | 3141–3380 |
-| 10.2 · block | ↳ ↳ Hypeddit | 3155–3286 |
-| 10.2 · block | ↳ ↳ ToneDen | 3288–3352 |
-| 10.2 · block | ↳ ↳ Other resolvers | 3354–3363 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 3365–3380 |
-| 10.3 | ↳ Browsers and clipboard | 3381–4058 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 4059–4164 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 4165–4211 |
-| 11 | Security requirements and threat model | 4212–4510 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4214–4232 |
-| 11.2 | ↳ Secret and personal-data handling | 4233–4251 |
-| 11.3 | ↳ File and mutation safety | 4252–4297 |
-| 11.4 | ↳ Browser-extension trust boundary | 4298–4510 |
-| 12 | Privacy, lifecycle, and retention | 4511–4666 |
-| 12.1 | ↳ Data stored locally | 4513–4572 |
-| 12.2 | ↳ Data sent to third parties | 4573–4635 |
-| 12.3 | ↳ User-controlled deletion | 4636–4666 |
-| 13 | Failure behavior and current limitations | 4667–4871 |
-| 13.1 | ↳ Error isolation and reporting | 4669–4706 |
-| 13.2 | ↳ Confirmed limitations | 4707–4871 |
-| 14 | Verification, CI, and release | 4872–5128 |
-| 14.1 | ↳ Offline and live test suites | 4874–4968 |
-| 14.2 | ↳ Continuous integration and publishing | 4969–5111 |
-| 14.3 | ↳ Specification-map verification | 5112–5128 |
-| 15 | References | 5129–5179 |
-| 15.1 | ↳ Primary implementation evidence | 5131–5161 |
-| 15.2 | ↳ User and historical documentation | 5162–5179 |
+| 9 | Authentication and authorization | 2921–3022 |
+| 9.1 | ↳ SoundCloud authentication | 2923–2974 |
+| 9.2 | ↳ Gate action consent | 2975–3005 |
+| 9.3 | ↳ YouTube desktop authorization | 3006–3022 |
+| 10 | External integrations | 3023–4219 |
+| 10.1 | ↳ SoundCloud API and media | 3025–3148 |
+| 10.2 | ↳ Link hubs and download gates | 3149–3388 |
+| 10.2 · block | ↳ ↳ Hypeddit | 3163–3294 |
+| 10.2 · block | ↳ ↳ ToneDen | 3296–3360 |
+| 10.2 · block | ↳ ↳ Other resolvers | 3362–3371 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 3373–3388 |
+| 10.3 | ↳ Browsers and clipboard | 3389–4066 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 4067–4172 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 4173–4219 |
+| 11 | Security requirements and threat model | 4220–4518 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4222–4240 |
+| 11.2 | ↳ Secret and personal-data handling | 4241–4259 |
+| 11.3 | ↳ File and mutation safety | 4260–4305 |
+| 11.4 | ↳ Browser-extension trust boundary | 4306–4518 |
+| 12 | Privacy, lifecycle, and retention | 4519–4674 |
+| 12.1 | ↳ Data stored locally | 4521–4580 |
+| 12.2 | ↳ Data sent to third parties | 4581–4643 |
+| 12.3 | ↳ User-controlled deletion | 4644–4674 |
+| 13 | Failure behavior and current limitations | 4675–4879 |
+| 13.1 | ↳ Error isolation and reporting | 4677–4714 |
+| 13.2 | ↳ Confirmed limitations | 4715–4879 |
+| 14 | Verification, CI, and release | 4880–5136 |
+| 14.1 | ↳ Offline and live test suites | 4882–4976 |
+| 14.2 | ↳ Continuous integration and publishing | 4977–5119 |
+| 14.3 | ↳ Specification-map verification | 5120–5136 |
+| 15 | References | 5137–5187 |
+| 15.1 | ↳ Primary implementation evidence | 5139–5169 |
+| 15.2 | ↳ User and historical documentation | 5170–5187 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -2930,6 +2930,14 @@ available for private operations. Only a 401 on the authenticated account endpoi
 (`/me`) with the refreshed ID marks the token rejected for this client and offers
 “SoundCloud login expired” in the desktop. Refresh login starts the sign-in flow.
 The stored credential stays in place.
+
+During a manual desktop link import of a personal
+`/discover/sets/your-playback::<user>:<year>-liked-by` set, a 404 from
+`/resolve` triggers a read-only `/me` check on the runtime client if it has
+a token. Cancellation or an intervening account change prevents stale rejection.
+The check preserves the original import error and never retries the import.
+Refreshes, extension imports and track hydration failures skip this check.
+
 Authenticated artist downloads use an OAuth token in the `Authorization: OAuth`
 header.
 

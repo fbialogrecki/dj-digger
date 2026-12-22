@@ -49,7 +49,7 @@ class ApplicationServices:
         if self._collection is None:
             from .collection import CollectionService
 
-            self._collection = CollectionService(lambda: self.state.db)
+            self._collection = CollectionService(lambda: self.state.db, playback_session=self._playback_session)
         return self._collection
 
     @property
@@ -190,6 +190,36 @@ class ApplicationServices:
 
             check()
             yield check
+
+    @contextmanager
+    def _playback_session(self, cancel):
+        """Diagnose a missing personal set only within the original manual import."""
+        from ..soundcloud import ResolveNotFound, SoundCloudError
+
+        check_cancelled(cancel)
+        with auth.credential_guard():
+            client = self.client
+            token = client.oauth_token
+            revision = auth.credential_revision()
+
+        @contextmanager
+        def guard():
+            with self.guard_soundcloud_session(client, token, cancel):
+                if revision != auth.credential_revision():
+                    raise Cancelled()
+                yield
+
+        try:
+            yield
+        except ResolveNotFound:
+            check_cancelled(cancel)
+            if token:
+                try:
+                    client.check_login(guard)
+                except SoundCloudError:
+                    pass  # The original import failure remains authoritative.
+            check_cancelled(cancel)
+            raise
 
     def pin_soundcloud_dispatch(self, client):
         """Pin a session already validated by guard_soundcloud_session."""
