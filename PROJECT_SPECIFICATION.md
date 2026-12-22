@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-22 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->5212<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->5215<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -53,7 +53,7 @@ text is never promoted into the map.
 | 2 | Product purpose and execution modes | 161–224 |
 | 2.1 | ↳ Problem and product boundary | 163–189 |
 | 2.2 | ↳ Execution modes | 190–224 |
-| 3 | User-visible capabilities | 225–2109 |
+| 3 | User-visible capabilities | 225–2110 |
 | 3.1 | ↳ Track collection | 227–259 |
 | 3.2 | ↳ Link classification and exports | 260–280 |
 | 3.3 | ↳ Track statuses | 281–320 |
@@ -61,60 +61,60 @@ text is never promoted into the map.
 | 3.5 | ↳ Downloads and local-file matching | 565–744 |
 | 3.6 | ↳ Store purchase assistance | 745–924 |
 | 3.7 | ↳ Local library, analysis and audio export | 925–1283 |
-| 3.8 | ↳ Qt Quick desktop | 1284–2109 |
-| 4 | System context and data flow | 2110–2162 |
-| 4.1 | ↳ Context diagram | 2112–2139 |
-| 4.2 | ↳ Collection-to-library flow | 2140–2162 |
-| 5 | Repository layout and component ownership | 2163–2269 |
-| 5.1 | ↳ Entry, orchestration, and models | 2165–2180 |
-| 5.2 | ↳ Network and external-system adapters | 2181–2220 |
-| 5.3 | ↳ Persistence, local media, and UI | 2221–2269 |
-| 6 | Runtime architecture and environments | 2270–2517 |
-| 6.1 | ↳ Runtime and dependencies | 2272–2300 |
-| 6.2 | ↳ Concurrency and lifecycle | 2301–2464 |
-| 6.3 | ↳ Local paths and environment variables | 2465–2517 |
-| 7 | Data model and persistence | 2518–2766 |
-| 7.1 | ↳ Domain objects and identity | 2520–2557 |
-| 7.2 | ↳ SQLite schema and invariants | 2558–2662 |
-| 7.3 | ↳ Crate persistence and deletion | 2663–2695 |
-| 7.4 | ↳ Configuration and credential stores | 2696–2766 |
-| 8 | Public interfaces and contracts | 2767–2935 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2769–2834 |
-| 8.2 | ↳ JSON and CSV summary input | 2835–2920 |
-| 8.3 | ↳ URL-opening contract | 2921–2935 |
-| 9 | Authentication and authorization | 2936–3041 |
-| 9.1 | ↳ SoundCloud authentication | 2938–2989 |
-| 9.2 | ↳ Gate action consent | 2990–3020 |
-| 9.3 | ↳ YouTube desktop authorization | 3021–3041 |
-| 10 | External integrations | 3042–4238 |
-| 10.1 | ↳ SoundCloud API and media | 3044–3167 |
-| 10.2 | ↳ Link hubs and download gates | 3168–3407 |
-| 10.2 · block | ↳ ↳ Hypeddit | 3182–3313 |
-| 10.2 · block | ↳ ↳ ToneDen | 3315–3379 |
-| 10.2 · block | ↳ ↳ Other resolvers | 3381–3390 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 3392–3407 |
-| 10.3 | ↳ Browsers and clipboard | 3408–4085 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 4086–4191 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 4192–4238 |
-| 11 | Security requirements and threat model | 4239–4537 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4241–4259 |
-| 11.2 | ↳ Secret and personal-data handling | 4260–4278 |
-| 11.3 | ↳ File and mutation safety | 4279–4324 |
-| 11.4 | ↳ Browser-extension trust boundary | 4325–4537 |
-| 12 | Privacy, lifecycle, and retention | 4538–4693 |
-| 12.1 | ↳ Data stored locally | 4540–4599 |
-| 12.2 | ↳ Data sent to third parties | 4600–4662 |
-| 12.3 | ↳ User-controlled deletion | 4663–4693 |
-| 13 | Failure behavior and current limitations | 4694–4898 |
-| 13.1 | ↳ Error isolation and reporting | 4696–4733 |
-| 13.2 | ↳ Confirmed limitations | 4734–4898 |
-| 14 | Verification, CI, and release | 4899–5161 |
-| 14.1 | ↳ Offline and live test suites | 4901–4995 |
-| 14.2 | ↳ Continuous integration and publishing | 4996–5144 |
-| 14.3 | ↳ Specification-map verification | 5145–5161 |
-| 15 | References | 5162–5212 |
-| 15.1 | ↳ Primary implementation evidence | 5164–5194 |
-| 15.2 | ↳ User and historical documentation | 5195–5212 |
+| 3.8 | ↳ Qt Quick desktop | 1284–2110 |
+| 4 | System context and data flow | 2111–2163 |
+| 4.1 | ↳ Context diagram | 2113–2140 |
+| 4.2 | ↳ Collection-to-library flow | 2141–2163 |
+| 5 | Repository layout and component ownership | 2164–2270 |
+| 5.1 | ↳ Entry, orchestration, and models | 2166–2181 |
+| 5.2 | ↳ Network and external-system adapters | 2182–2221 |
+| 5.3 | ↳ Persistence, local media, and UI | 2222–2270 |
+| 6 | Runtime architecture and environments | 2271–2518 |
+| 6.1 | ↳ Runtime and dependencies | 2273–2301 |
+| 6.2 | ↳ Concurrency and lifecycle | 2302–2465 |
+| 6.3 | ↳ Local paths and environment variables | 2466–2518 |
+| 7 | Data model and persistence | 2519–2767 |
+| 7.1 | ↳ Domain objects and identity | 2521–2558 |
+| 7.2 | ↳ SQLite schema and invariants | 2559–2663 |
+| 7.3 | ↳ Crate persistence and deletion | 2664–2696 |
+| 7.4 | ↳ Configuration and credential stores | 2697–2767 |
+| 8 | Public interfaces and contracts | 2768–2936 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2770–2835 |
+| 8.2 | ↳ JSON and CSV summary input | 2836–2921 |
+| 8.3 | ↳ URL-opening contract | 2922–2936 |
+| 9 | Authentication and authorization | 2937–3042 |
+| 9.1 | ↳ SoundCloud authentication | 2939–2990 |
+| 9.2 | ↳ Gate action consent | 2991–3021 |
+| 9.3 | ↳ YouTube desktop authorization | 3022–3042 |
+| 10 | External integrations | 3043–4239 |
+| 10.1 | ↳ SoundCloud API and media | 3045–3168 |
+| 10.2 | ↳ Link hubs and download gates | 3169–3408 |
+| 10.2 · block | ↳ ↳ Hypeddit | 3183–3314 |
+| 10.2 · block | ↳ ↳ ToneDen | 3316–3380 |
+| 10.2 · block | ↳ ↳ Other resolvers | 3382–3391 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 3393–3408 |
+| 10.3 | ↳ Browsers and clipboard | 3409–4086 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 4087–4192 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 4193–4239 |
+| 11 | Security requirements and threat model | 4240–4538 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4242–4260 |
+| 11.2 | ↳ Secret and personal-data handling | 4261–4279 |
+| 11.3 | ↳ File and mutation safety | 4280–4325 |
+| 11.4 | ↳ Browser-extension trust boundary | 4326–4538 |
+| 12 | Privacy, lifecycle, and retention | 4539–4694 |
+| 12.1 | ↳ Data stored locally | 4541–4600 |
+| 12.2 | ↳ Data sent to third parties | 4601–4663 |
+| 12.3 | ↳ User-controlled deletion | 4664–4694 |
+| 13 | Failure behavior and current limitations | 4695–4899 |
+| 13.1 | ↳ Error isolation and reporting | 4697–4734 |
+| 13.2 | ↳ Confirmed limitations | 4735–4899 |
+| 14 | Verification, CI, and release | 4900–5164 |
+| 14.1 | ↳ Offline and live test suites | 4902–4994 |
+| 14.2 | ↳ Continuous integration and publishing | 4995–5147 |
+| 14.3 | ↳ Specification-map verification | 5148–5164 |
+| 15 | References | 5165–5215 |
+| 15.1 | ↳ Primary implementation evidence | 5167–5197 |
+| 15.2 | ↳ User and historical documentation | 5198–5215 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -757,7 +757,7 @@ active (a browser without any window gets one new window, closed with the
 session unless a cart tab was handed over in it). Closing the session closes every
 work tab it still owns (lookups, a skipped item's page, a cart view that failed to
 load). The only automatic visible effect is the end of a batch: one cart tab
-per store with verified items is made active and handed over to the user, who
+per store with verified or unconfirmed items is made active and handed over to the user, who
 reviews and checks out there; the extension no longer owns, guards or closes that
 tab. Items to finish by hand open as tabs only when the user picks that on the
 result screen. There is no second browser, cookie copy, application-owned profile
@@ -860,9 +860,9 @@ unverified clicks in one store the batch stops clicking and reports the rest as
 uncertain. "Finish in browser" on the result screen opens those products with Buy
 expanded and the price filled, the desktop asks the user to press Add to cart
 themselves, and one read-only cart check per item records `manual` or a manual
-failure (Beatport pages are opened as they are; there is nothing to expand). A user-raised price is filled into Bandcamp's current price input
-or fails before the add click; it is never silently discarded. A still-uncertain
-page remains open for manual inspection. The flow leaves verified carts open for
+failure (Beatport pages are opened as they are; there is nothing to expand). A price above the minimum is filled into Bandcamp's current price input
+or fails before the add click; it is never silently discarded. A store whose
+Add stays uncertain gets its cart tab too, for manual inspection. The flow leaves these carts open for
 the user while releasing the batch worker for another request; a failure to
 show the final cart window is reported as a warning and never discards the
 verified additions. Mutation is serial within each store,
@@ -1561,7 +1561,8 @@ the percentage in the Status column and text drawn above the fill. The fill
 follows column widths and horizontal scrolling; selection remains visible in
 both themes. The player card, search field, toolbar and table share one 8 px right margin. The toolbar above the table has two rows: the search field across its whole width, then the actions on the selection at the left and, at the right end, the store filter, the status filter and Filters. The status bar counts the tracks the filters leave. Every toolbar control is 32 px high. The search field has rounded corners and the toolbar buttons' faint outline on the window background (accent while focused), shows `/`, its shortcut, as a key at its right end while empty and unfocused, and a clear (×) button while it holds text. Dialog field outlines, checkbox frames and scroll handles use the `border` colour (palette `mid`), at least 3:1 against both surfaces; menu separators stay in the quieter `alternate` colour. Buttons follow one system: primary (filled accent, its label near-black or white, whichever reads better on the fill: luminance above 0.179 takes near-black), secondary (1 px `border` outline) and quiet (text only), 32 px high with a 6 px radius; a destructive confirmation fills with the danger colour. Selects are outlined like fields with one muted chevron, checkboxes are 18 px squares flush with the labels (accent fill and a dark tick when on), and fields take the accent outline while focused. A 2 px accent focus ring shows for keyboard focus only, never after a click. Menus, popups and dialogs are elevated: a lighter surface (`#1b1b21` dark, white light), a quiet outline, an 8 px radius and a soft shadow; menu rows highlight with a 4 px radius. In playlist views the store filter follows the search: one button reading “Stores” with nothing ticked, else the marks of the ticked stores (three at most, the rest as “+N”), with a chevron; its accessible name and tooltip list the ticked stores by name. It opens a drop-down list of ticks, one row per store or gate site present in the view with its mark, named and counted as the Stores column names them (Bandcamp 12, Hypeddit 3), most frequent first, its right edge under the button's; it never reaches past the window's bottom edge and scrolls what does not fit. Opening it focuses the first store (with the focus ring when opened by keyboard: Return or Enter, or Space while no track is loaded, since Space otherwise plays); the arrows move between rows inside the list, Return or Enter (Space likewise) ticks and Esc returns to the button. The list stays open while ticking; several can be ticked at once (a track matching any of them shows) and none ticked shows every store; the filter keeps store names, so changing counts never shift it, and a store that leaves the view leaves the filter. The status filter is as wide as its longest option in the current language and offers All statuses, Unhandled (new, played and opened), New (new and played), Opened, Owned and Skipped; H switches it between All statuses and Unhandled. Filters opens a small popup with a BPM range and “Mixes with the playing track” (Camelot-compatible keys, local views only) and a genre fragment, plus Clear filters; it takes the selection colour and an accent outline while any of these is set, like the store filter while a store is ticked. While any filter or search is set, a Clear filters (×) button left of the store filter clears them all and returns focus to the table. When nothing matches, the empty table says so and offers Clear filters. With no view open the table shows a start state:
 a playlist icon, “Start digging”, a line pointing at the sidebar, Import playlist from link… as the primary button, Add folder… and Import profile
-playlists… as secondary ones, and the shortcuts beneath; the filter row and the table header stay hidden until a view is open. Esc clears the selection, then the search, then every filter. Opening another view (another source or title, not another page or a refresh) clears the search, store, BPM, key and genre filters and keeps the status filter. For a loaded view the quick actions are Download, Mark owned and Skip for remote tracks, and Analyze and Skip for files; where the toolbar is at least 820 px wide Download, Mark owned and Skip show their names beside their icons, narrower only icons. Marking tracks owned or skipped, or resetting them, says so once in a toast (“Marked as Owned: 3 · Ctrl+Z undoes it”, the shortcut written as the menu writes it: Strg+Z in German, ⌘Z on macOS).
+playlists… as secondary ones, and the shortcuts beneath. The buttons share one row while they fit the table area, else take two (without the icon) or one each, and stay
+centred in it also where a language makes them wider than the 520 px text column; the filter row and the table header stay hidden until a view is open. Esc clears the selection, then the search, then every filter. Opening another view (another source or title, not another page or a refresh) clears the search, store, BPM, key and genre filters and keeps the status filter. For a loaded view the quick actions are Download, Mark owned and Skip for remote tracks, and Analyze and Skip for files; where the toolbar is at least 820 px wide Download, Mark owned and Skip show their names beside their icons, narrower only icons. Marking tracks owned or skipped, or resetting them, says so once in a toast (“Marked as Owned: 3 · Ctrl+Z undoes it”, the shortcut written as the menu writes it: Strg+Z in German, ⌘Z on macOS).
 On narrow layouts these commands move into More actions. A right click, Menu, Shift+F10 and More actions open the same selection menu.
 Mixed selections disable commands that require all files or all SoundCloud tracks; Mark owned and the file commands below stay available.
 Mark owned (G, the toolbar and the selection menu) is offered while the selection holds a playlist track. When every
@@ -3548,7 +3549,7 @@ integers capped at 2^53 − 1. Zero total means unknown. The browser publisher
 flushes the visible job's terminal frame before the restored scan or idle.
 Job fields omit track metadata, paths and provider messages. Older desktop
 snapshots retain their four original job fields.
-A busy job shows its label in a card, whole beside Cancel (it wraps, up to three lines, rather than end in an
+A busy job shows its label in a card, whole beside Cancel (it wraps, up to four lines, rather than end in an
 ellipsis): a known `name` or `stage` translated (English
 words and machine keys such as `unshare_read`, `store_search` or each `cart_<phase>`
 alike, each with a readable label in every locale), other text as sent, but never anything shaped like a
@@ -4953,27 +4954,25 @@ real `background.js` on a fake browser API (work windows, the panel, context men
 import sender checks and permission changes) and exercises `soundcloud.js` on an offline DOM fixture
 with playlist, Daily Drops, Weekly Wave, recycled and ambiguous tiles.
 `tests/js/popup_harness.js` covers the panel (Open and Show, the link, translations, both sources and
-which one Play acts on, Skip track tokens, job progress, every cart phase, accepted and stale
-cancellation, legacy jobs, keys held without the `repeat` flag, keyboard seeking and seek gestures bound to
-their `playbackId`, source and link).
+which one Play acts on, job progress, every cart phase, accepted and stale cancellation, legacy jobs,
+keys held without the `repeat` flag or across a new position, session or job, and seek gestures bound to
+their `playbackId`, source and link): arrow keys on the seek bar add up, outlast a late state and never
+seek a track that replaced theirs, and only the desktop's receipt of the pressed token says "Skipped", in
+either order against the worker's reply, while a disconnect, a new token, another session, another item's
+receipt or an older press's reply leaves the skip not confirmed and never failed.
 `tests/test_webext_popup_chromium.py` loads the unpacked extension in offline Chromium and checks,
-in every language and both themes, that the panel with every card fits 320 × 600 px without a
-clipped control and that the welcome page never scrolls sideways (its record centred in one column),
-with no network request, that a
-notice moves no control in any language, that a passing low window height never becomes the panel's
-limit while a lasting one does, that five openings of the real toolbar container look alike, and that
-real arrow keys on the seek bar add up, outlast a late state and never seek a track that replaced theirs, and
-real keys and drags carry the `playbackId` they began with and never reach another occurrence of the same
-recording; and,
-with the real worker woken before the relay's replay, that a stored playing desktop hides a playing
+in every language, that the panel with every card fits 320 × 600 px without a clipped control and with
+every job and stage name whole beside Cancel, that a notice moves no control, and that the welcome page
+never scrolls sideways in either theme (its record centred in one column), with no network request; that the
+panel reads the browser's own catalogue, that its focus ring keeps 3:1 in both themes, that focus stays in
+the panel when its control goes away, that a passing low window height never becomes the panel's limit while
+a lasting one does, and that the real toolbar container on a short screen gives the same layout at every
+opening; with the real worker woken before the relay's replay, that a stored playing desktop hides a playing
 tab and outranks a remembered SoundCloud source, the link states, Tab order and Enter on Skip track;
-and, with real pointer and key events, that Cancel never names a job that replaced the pressed one
-and Skip track never skips a queue position that replaced the pressed one, also when a held Enter or Space
-repeats with or without the browser's `repeat` flag across a new position, session or job, and that such a
-hold opens neither the app nor a second welcome-page tab; and that only the
-desktop's receipt of the pressed token says "Skipped", in either order against the worker's reply,
-while a disconnect, a new token, another session, another item's receipt or an older press's
-reply leaves the skip not confirmed and never failed.
+and, with real pointer and key events, that a drag never seeks another occurrence of the same recording, that
+Cancel never names a job that replaced the pressed one and Skip track never skips a queue position that
+replaced the pressed one, also when a held Enter or Space repeats with or without the browser's `repeat`
+flag, and that a held Enter opens neither the app nor a second welcome-page tab.
 `tests/test_webext_allowlist.py` pins the pages' exact external links, keeps fonts, styles and
 scripts local, and checks that every locale has English's keys and placeholders and that every job
 name and stage the desktop sends (literals in either quote style anywhere in `dj_digger/`, and the
@@ -5104,7 +5103,11 @@ the English guides on organizing downloads and choosing audio formats. `site/src
 each page's languages: hreflang links and the sitemap name only existing versions, the language
 switcher offers a language's home page where a page is missing, direct URLs retain their language
 except when the bare homepage honors an explicit saved preference, and the footer links a guide in
-English where the reader's language has none. The architecture graph and text utilities carry a
+English where the reader's language has none. The home, app, extension, download, about and questions pages are each
+written once, in `site/src/pages/[...lang]/`, and the policies in `site/src/pages/[...policy].astro`; they take their
+text from `site/src/i18n/<code>.json`, while each guide is a separate page per language. The build fails when a
+language's keys differ from the English ones (questions and answers count only where that page exists) or a text is
+unexpectedly empty. The architecture graph and text utilities carry a
 Hosting noindex header. Astro and Firebase Hosting use trailing slashes for
 editorial page URLs. Each page declares its own canonical URL, and
 `/robots.txt` allows crawling and advertises `/sitemap.xml`. The sitemap lists
