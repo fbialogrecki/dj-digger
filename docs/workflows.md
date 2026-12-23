@@ -109,7 +109,7 @@ Under **Preferences → Gates and carts → Undo reposts after downloads**, **As
 
 This combined command can change accounts and carts. It tries available downloads first and can add store-only tracks directly. A gate that returned 404 or 410 needs a separate choice before switching to a cart. Review the totals and each track’s outcome. **Show carts** opens the carts. **Resume** continues eligible work and can check an uncertain addition without repeating it.
 
-For **Outcome unknown** or **Held for review, nothing sent**, check the account, files and cart before taking any further action. A gate may already have run. The combined command keeps holds across restarts, including for other tracks sharing the gate or product. Standalone **Download** and **Add to store carts…** bypass these holds.
+For **Outcome unknown** or **Held for review, nothing sent**, check the account, files and cart before taking any further action. A gate may already have run. The combined command keeps holds across restarts, including for other tracks sharing the gate or product. **Try again** in the report checks the cart first, then frees the tracks held in it and runs them once more. An email, follow or repost may go out a second time. Standalone **Download** and **Add to store carts…** bypass these holds.
 
 ## Store links and carts
 
