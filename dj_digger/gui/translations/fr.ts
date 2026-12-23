@@ -2656,6 +2656,14 @@
       <translation>Ouvrir les pages en échec dans le navigateur ({0})</translation>
     </message>
     <message>
+      <source>Try again ({0})</source>
+      <translation>Réessayer ({0})</translation>
+    </message>
+    <message>
+      <source>An earlier attempt may already have reached the gate or store for {0} of these tracks. Trying again can send your email, a follow or a repost a second time.</source>
+      <translation>Une tentative précédente a peut-être déjà atteint le gate ou la boutique. Morceaux concernés : {0}. Réessayer peut envoyer une deuxième fois votre e-mail, un abonnement ou un repost.</translation>
+    </message>
+    <message>
       <source>Failed pages left to open: {0}. Each click opens the next {1}.</source>
       <translation>Pages en échec restant à ouvrir : {0}. Chaque clic ouvre les {1} suivantes.</translation>
     </message>
@@ -4007,8 +4015,8 @@
       <translation>Attendez la fin de la tâche en cours, puis réessayez.</translation>
     </message>
     <message>
-      <source>Add to cart sent but not confirmed; check the cart, it is never sent again</source>
-      <translation>Ajout au panier envoyé mais non confirmé. Vérifiez le panier. Il n’est jamais renvoyé</translation>
+      <source>Add to cart sent but not confirmed; check the cart</source>
+      <translation>Ajout au panier envoyé mais non confirmé. Vérifiez le panier</translation>
     </message>
     <message>
       <source>Always</source>
@@ -4127,8 +4135,8 @@
       <translation>vers la playlist</translation>
     </message>
     <message>
-      <source>{0}; the gate may have been used. Check it there; this action does not send it again</source>
-      <translation>{0}. Le gate a peut-être été utilisé. Vérifiez-le là-bas. Cette action ne le renvoie pas</translation>
+      <source>{0}; the gate may have been used. Check it there</source>
+      <translation>{0}. Le gate a peut-être été utilisé. Vérifiez-le là-bas</translation>
     </message>
     <message>
       <source>manual</source>

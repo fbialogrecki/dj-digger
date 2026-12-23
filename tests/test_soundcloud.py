@@ -109,6 +109,21 @@ def test_a_free_download_without_a_url_explains_that_login_is_required(tmp_path)
         make_client(oauth_token="").download_track(medusa_track(), tmp_path)
 
 
+@pytest.mark.parametrize("token, replies, gate_used", [
+    ("mine", [FakeResponse(payload={"redirectUri": "https://cdn.example/medusa.wav"})], False),
+    ("mine", [FakeResponse(status_code=404)], True),
+    ("", [], True),
+], ids=["artist file", "artist file gone", "signed out"])
+def test_the_artists_own_file_goes_before_the_gate(monkeypatch, token, replies, gate_used):
+    asked = []
+    monkeypatch.setattr("dj_digger.gates.providers.resolve_gate_download_url",
+                        lambda url, *_args, **_kwargs: asked.append(url) or "https://cdn.example/gate.wav")
+    client = make_client(FakeSession(replies), oauth_token=token)
+    url, from_gate = client._resolve_download_url(medusa_track(), "https://hypeddit.com/track/x", client._session)
+    assert from_gate is gate_used and bool(asked) is gate_used
+    assert url == f"https://cdn.example/{'gate' if gate_used else 'medusa'}.wav"
+
+
 def test_a_rejected_download_endpoint_explains_that_login_expired(tmp_path):
     client = make_client(FakeSession([FakeResponse(status_code=401)]), oauth_token="expired")
 

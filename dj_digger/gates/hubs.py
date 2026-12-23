@@ -12,7 +12,14 @@ from bs4 import BeautifulSoup
 from dj_digger.gate_models import HypedditInspection, LinkPageInspection
 
 from ..http import REQUEST_HEADERS, UnsafeRedirect, follow_redirects, is_fetchable
-from ..links import SHOP_CATEGORIES, host_of, is_hypeddit_url, redact_url, store_for_url
+from ..links import (
+    SHOP_CATEGORIES,
+    browser_gate_site,
+    host_of,
+    is_hypeddit_url,
+    redact_url,
+    store_for_url,
+)
 from .providers import LOGGER, _inspect_hypeddit, _page_anchors
 
 # A hub page listing more than this many wrapped links is a page we have misread.
@@ -194,6 +201,9 @@ def inspect_link_page(
     if hypeddit and hypeddit.kind in {"gate", "hybrid", "challenge"} and store_for_url(url) == "smartlink":
         # A short link straight to a Hypeddit gate: the gate is the route, the smart link never is.
         gate_urls = (*gate_urls, landed)
+    elif hypeddit is None and store_for_url(url) == "smartlink" and (
+            browser_gate_site(landed) and urllib.parse.urlsplit(landed).path.strip("/")):
+        gate_urls = (*gate_urls, landed)  # the same for Droploud and GateRush
     return LinkPageInspection(
         tuple(unique.values()), gate_urls, keep_original, recognized
     )

@@ -2656,6 +2656,14 @@
       <translation>Abrir las páginas fallidas en el navegador ({0})</translation>
     </message>
     <message>
+      <source>Try again ({0})</source>
+      <translation>Reintentar ({0})</translation>
+    </message>
+    <message>
+      <source>An earlier attempt may already have reached the gate or store for {0} of these tracks. Trying again can send your email, a follow or a repost a second time.</source>
+      <translation>Es posible que un intento anterior ya llegara al gate o a la tienda. Pistas afectadas: {0}. Reintentar puede enviar tu correo, un seguimiento o un repost por segunda vez.</translation>
+    </message>
+    <message>
       <source>Failed pages left to open: {0}. Each click opens the next {1}.</source>
       <translation>Páginas fallidas por abrir: {0}. Cada clic abre las {1} siguientes.</translation>
     </message>
@@ -4007,8 +4015,8 @@
       <translation>Espera a que termine la tarea actual y vuelve a intentarlo.</translation>
     </message>
     <message>
-      <source>Add to cart sent but not confirmed; check the cart, it is never sent again</source>
-      <translation>Se envió Añadir al carrito pero sin confirmar. Comprueba el carrito. No se vuelve a enviar nunca</translation>
+      <source>Add to cart sent but not confirmed; check the cart</source>
+      <translation>Se envió Añadir al carrito pero sin confirmar. Comprueba el carrito</translation>
     </message>
     <message>
       <source>Always</source>
@@ -4127,8 +4135,8 @@
       <translation>a la playlist</translation>
     </message>
     <message>
-      <source>{0}; the gate may have been used. Check it there; this action does not send it again</source>
-      <translation>{0}. Puede que el gate se haya usado. Compruébalo allí. Esta acción no lo vuelve a enviar</translation>
+      <source>{0}; the gate may have been used. Check it there</source>
+      <translation>{0}. Puede que el gate se haya usado. Compruébalo allí</translation>
     </message>
     <message>
       <source>manual</source>

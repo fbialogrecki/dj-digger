@@ -412,6 +412,27 @@ class AcquireRun:
                 )
                 self.ledger._handoff_blocked.update(self._gate_aliases.get(key, ()))
 
+    def retry_keys(self) -> tuple[str, ...]:
+        """Tracks this run left alone or unproven because of their own durable hold."""
+        try:
+            held, _aliases = self.ledger.holds.snapshot()
+        except HoldUnavailable:
+            return ()
+        return tuple(key for key in self.keys if digest("track", key) in held
+                     and self.dispositions[key].kind not in {"owned", "skip", "downloaded", "in_cart"})
+
+    def retry_held(self) -> None:
+        """The person accepts a possible second email, repost or Add: free those tracks for a resumed pass."""
+        for key in self.retry_keys():
+            self.ledger.holds.forget(key)
+            self._gate_holds.pop(key, None)
+            self._handoff.pop(key, None)
+            for product, attempt in list(self.ledger._attempts.items()):
+                if attempt.item.track_key == key and attempt.unresolved:
+                    del self.ledger._attempts[product]
+            self.dispositions[key] = Disposition(
+                "gate_not_started" if self.roles[key] in {"gate_only", "both"} else "store_not_started")
+
     def _record_cart(self, result: CartResult) -> None:
         if result.conflict == "identity":
             result = replace(result, code="unsafe_match", reason="Store product ID or identity changed before Add")

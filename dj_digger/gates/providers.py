@@ -31,6 +31,7 @@ from ..gate_models import (
     GateUnavailable,
     HypedditInspection,
     HypedditManifest,
+    clear_gate_write,
     gate_page_observer,
     mark_gate_write,
 )
@@ -410,8 +411,6 @@ def _unlock_hypeddit(
     if not manifest.file_id or not manifest.steps:
         raise GateProtocolChanged("Hypeddit gate manifest is incomplete")
     steps = _select_steps(manifest, config)
-    if "email" in steps and "email" not in manifest.steps:
-        raise GateProtocolChanged("Hypeddit email step is missing from the declared list")
     if "email" in steps and not config.has_real_email():
         raise GateProfileRequired(
             "Hypeddit requires a real email; set it in Settings before downloading"
@@ -451,10 +450,13 @@ def _gate_post(session: requests.Session, url: str, **kwargs: Any) -> requests.R
     raise GateEffectUnknown(f"Gate submission was not confirmed (HTTP {status})")
 
 
-def _hypeddit_reply(reply: requests.Response, what: str) -> Any:
-    """The JSON body of a Hypeddit answer to a submission, a CAPTCHA demand raised."""
+def _hypeddit_reply(reply: requests.Response, what: str, *, email_kept: bool) -> Any:
+    """The JSON body of a Hypeddit answer to a submission, a CAPTCHA demand raised. ``email_kept``:
+    the gate may keep the address even though it refused."""
 
     if reply.status_code != 200:
+        if not email_kept:
+            clear_gate_write()
         raise GateRejected(f"Hypeddit {what} returned HTTP {reply.status_code}")
     try:
         result = reply.json()
@@ -498,9 +500,10 @@ def _verify_email(
         headers=headers,
         timeout=timeout,
     )
-    result = _hypeddit_reply(reply, "email check")
+    result = _hypeddit_reply(reply, "email check", email_kept=False)
     status = result.get("status") if isinstance(result, dict) else None
     if status == "F":
+        clear_gate_write()
         raise GateRejected("Hypeddit did not accept the email")
     if status != "T":
         raise GateEffectUnknown("Gate submission was not confirmed")
@@ -520,14 +523,17 @@ def _select_steps(manifest: HypedditManifest, config: Any) -> list[str]:
     """The steps this attempt will report, picking the cheapest of each alternative.
 
     A page with ``steps_select`` lets the fan choose within each group - a
-    direct download over a follow, a follow over a provider login. Without
-    groups the declared step list stands as it is.
+    direct download over a follow, a follow over a provider login. The groups
+    can name steps the gate no longer has: only declared ones (and the direct
+    download) count. Without groups the declared step list stands as it is.
     """
 
-    if not manifest.step_groups:
+    declared = {*manifest.steps, DIRECT_STEP}
+    groups = [kept for group in manifest.step_groups if (kept := [step for step in group if step in declared])]
+    if not groups:
         return list(manifest.steps)
     chosen: list[str] = []
-    for group in manifest.step_groups:
+    for group in groups:
         best = min(group, key=lambda step: (_step_cost(step, config), group.index(step)))
         if best not in chosen:
             chosen.append(best)
@@ -665,6 +671,8 @@ def _post_download(
         LOGGER.debug("Hypeddit refused %s; retrying as a skipped gate", redact_url(url))
         result = dispatch(retry=True)
     if not result["download_status"]:
+        if not email:
+            clear_gate_write()
         raise GateRejected("Hypeddit did not unlock the download")
     cleaned = _clean_url(result.get("URL") or result.get("url"))
     if not cleaned or not is_fetchable(cleaned):
@@ -683,7 +691,7 @@ def _post_unlock(
         headers=headers,
         timeout=timeout,
     )
-    result = _hypeddit_reply(download, "download")
+    result = _hypeddit_reply(download, "download", email_kept=bool(payload.get("email")))
     if not isinstance(result, dict) or type(result.get("download_status")) is not bool:
         raise GateEffectUnknown("Hypeddit did not confirm the unlock result")
     return result
@@ -811,11 +819,14 @@ def resolve_droploud_download_url(
             headers=headers, timeout=timeout,
         )
         if reply.status_code != 200:
+            clear_gate_write()
             raise GateRejected(f"Droploud refused the email step (HTTP {reply.status_code})")
     guard()
     mark_gate_write(url, guard=guard)
     reply = _gate_post(session, f"{api}/download", json={"session_id": session_id}, headers=headers, timeout=timeout)
     if reply.status_code != 200:
+        if not kinds:
+            clear_gate_write()
         raise GateRejected(f"Droploud did not unlock the download (HTTP {reply.status_code})")
     try:
         body = reply.json()
@@ -895,6 +906,8 @@ def resolve_gaterush_download_url(
         mark_gate_write(url, guard=guard)
         reply = _gate_post(session, f"https://gaterush.me/{path}/{slug}", data=data, headers=form_headers, timeout=timeout)
         if reply.status_code != 200:
+            if step == ids[0]:
+                clear_gate_write()
             raise GateRejected(f"GateRush refused a step (HTTP {reply.status_code})")
 
     try:

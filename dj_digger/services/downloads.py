@@ -18,7 +18,7 @@ from ..gates.providers import can_resolve
 from ..models import Cancelled, LinkRecord, Track, check_cancelled
 from ..webext.handoff import handoff_key
 from . import collection
-from .acquire_holds import HoldUnavailable, gate_target
+from .acquire_holds import gate_target
 
 LOGGER = logging.getLogger(__name__)
 
@@ -513,23 +513,9 @@ class DownloadWorkflow:
             self.send("browser_started", count=total)
             advance(0)
             check_cancelled(self.handle.cancel)
-            if self.acquire:
-                for key, url in urls.items():
-                    # Navigating or giving the page to the user can submit data.
-                    try:
-                        bind(key, url)
-                    except HoldUnavailable as exc:
-                        self.failed(tracks[key], exc, label=tracks[key].label)
-                        progress.failed += 1
-                        progress.failure_groups["other"] += 1
-                        tracks.pop(key)
-                        advance(0)
-                if not tracks:
-                    result = FileBatchResult()
-                    return
             entered = True
             result = self.service.finish_gates(
-                [item for item in progress.browser_items if item[0].key in tracks],
+                progress.browser_items,
                 self.request.directory,
                 self.handle.cancel,
                 config=self.config,

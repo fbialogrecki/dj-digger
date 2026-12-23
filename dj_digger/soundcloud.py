@@ -396,7 +396,14 @@ class SoundCloudClient:
         download_url: str | None = None
         gate_derived = False
 
-        if gate_url:
+        if gate_url and track.free_download and track.id and self.oauth_token:
+            # The artist's own file needs no email, follow or repost, so it goes before the gate.
+            try:
+                download_url = self._artist_download_url(track, session)
+            except SoundCloudError as exc:
+                LOGGER.info("The artist's file is not available, using the gate: %s", log_safe_text(exc))
+
+        if gate_url and not download_url:
             download_url = gates.resolve_gate_download_url(
                 gate_url, session, timeout=self._timeout, config=self.config, cancel=cancel
             )

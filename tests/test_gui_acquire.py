@@ -223,9 +223,9 @@ def test_partial_disconnect_resumes_only_safe_work_after_connecting(extension, t
     worker.submit('acquire', {'keys': ['1', '2', '3'], 'order': ['1', '2', '3'], 'generation': worker.generation})
     ident, counts, lines, choice = report(events)
     assert cart.adds == ['1', '2'] and counts == [0, 1, 0, 0, 1, 0, 1]
-    assert lines['unknown'] == ['Track 2: Add to cart sent but not confirmed; check the cart, it is never sent again']
+    assert lines['unknown'] == ['Track 2: Add to cart sent but not confirmed; check the cart']
     assert lines['cart_failed'] == ['Track 3: cart step not started; Resume runs it']
-    assert [value for value, _ in choice['options']] == ['connect', 'focus']
+    assert [value for value, *_ in choice['options']] == ['connect', 'retry', 'focus']
     worker.answer(ident, {'next': 'connect'})
     connect = wait_event(events, 'question')
     assert connect['title'] == 'Connect browser'
@@ -313,7 +313,7 @@ def test_source_is_captured_before_first_run_settings_yields(backend, tmp_path, 
         assert loads[0] == 'playlist-a' and loads[-1] == 'playlist-b'
 
 
-def test_holds_from_an_earlier_launch_are_report_only(backend, tmp_path):
+def test_holds_from_an_earlier_launch_wait_for_an_explicit_retry(backend, tmp_path):
     from dj_digger.services.acquire import AcquireLedger
     from dj_digger.services.acquire_holds import digest, gate_target, product_target
 
@@ -329,12 +329,17 @@ def test_holds_from_an_earlier_launch_are_report_only(backend, tmp_path):
     assert lines['held'] == ['Track 1: held, nothing sent: Previous attempt is held for review',
                              'Track 2: held, nothing sent: Previous attempt is held for review']
     assert len(lines['done']) == 1 and lines['done'][0].startswith('Track 3: in Bandcamp cart')
-    assert fields['summary']['args'] == [0, 1, 0, 0, 0, 2, 0] and 'acquire-holds.sqlite3' in fields['held']['value']
-    assert [value for value, _ in fields['next']['options']] == ['focus'], 'a hold is never resumable'
+    assert fields['summary']['args'] == [0, 1, 0, 0, 0, 2, 0] and fields['retry']['args'] == [2]
+    assert fields['next']['options'] == [['retry', 'Try again ({0})', 2], ['focus', 'Show carts']]
+    assert fields['next']['value'] == 'focus'
     assert client.calls == [] and cart.requests == [['3']] and cart.adds == ['3']
+    assert AcquireLedger(path).holds.snapshot()[0].keys() >= {digest('track', key) for key in ('1', '2')}
+    worker.answer(question['id'], {'next': 'retry'})
+    question, fields = next_report(events)
+    assert client.calls == ['1'] and cart.adds == ['3', '2'] and list(sections(fields)) == ['done']
+    assert AcquireLedger(path).holds.snapshot()[0] == {}
     worker.answer(question['id'], None)
     finish(events)
-    assert AcquireLedger(path).holds.snapshot()[0].keys() >= {digest('track', key) for key in ('1', '2')}
 
 
 def test_store_conflicts_read_apart_and_are_not_resumable(backend, tmp_path):
@@ -519,7 +524,7 @@ def test_enter_shows_the_carts_and_only_a_click_opens_failed_pages(app, backend,
         assert not warnings
 
 
-UNKNOWN = '; the gate may have been used. Check it there; this action does not send it again'
+UNKNOWN = '; the gate may have been used. Check it there'
 
 
 class Gates(Client):
@@ -555,7 +560,8 @@ def test_unproven_gates_read_as_unknown_with_safe_reasons_and_no_action(backend,
     # A gone page after a possible write, and a lost transport, read the same way.
     assert sections(fields) == {'unknown': ['Track 2: not confirmed' + UNKNOWN, 'Track 1: not confirmed' + UNKNOWN]}
     assert fields['summary']['args'] == [0, 0, 0, 0, 0, 0, 2]
-    assert fields['next']['options'] == [] and fields['next']['value'] == '', 'no handoff, Resume or Show carts'
+    assert [option for option, *_ in fields['next']['options']] == ['retry'], 'no handoff, Resume or Show carts'
+    assert fields['next']['value'] == '', 'Enter never sends anything again'
     text = str(question)
     assert not any(word in text for word in ('gone', 'changed', 'HTTPS', 'secret', 'retries'))
     assert sorted(client.calls) == ['1', '2'] and cart.requests == []

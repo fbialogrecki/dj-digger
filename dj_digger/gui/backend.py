@@ -3759,7 +3759,8 @@ class Backend(ProviderImports, StoreSearch):
                 await carts()
                 notice = None
                 while True:
-                    answer = await self.acquire_report(run, failed, replayable(run), handle.cancel, notice)
+                    answer = await self.acquire_report(run, failed, replayable(run), handle.cancel, notice,
+                                                       retry=len(await self.io(run.retry_keys)))
                     notice = None
                     if answer == 'handoff':
                         notice = await self.acquire_handoff(run, handle)
@@ -3772,12 +3773,14 @@ class Backend(ProviderImports, StoreSearch):
                         continue
                     if answer == 'connect' and not await self.skippable(self.connect_browser(handle.cancel), handle.cancel):
                         continue
-                    if answer not in {'resume', 'connect'}:
+                    if answer not in {'resume', 'connect', 'retry'}:
                         break
                     self.send('busy', {'value': True, 'text': 'Downloading'})
                     handle.report('Downloading')
                     await run.reconcile(session, handle.cancel)
                     check_cancelled(handle.cancel)
+                    if answer == 'retry':  # after the read-only cart check, so a found product is not added twice
+                        await self.io(run.retry_held)
                     await gates(True)
                     await carts(resume=True)
                 await review.finish()
@@ -3787,7 +3790,7 @@ class Backend(ProviderImports, StoreSearch):
             self.services.client
         await self.job('Downloading or adding to carts', work)
 
-    async def acquire_report(self, run, failed, resumable, cancel, notice=None):
+    async def acquire_report(self, run, failed, resumable, cancel, notice=None, retry=0):
         """The combined run's one report, one section per outcome in the selection's order; the chosen
         next step or None for Close. ``notice`` is the last handoff's outcome as (template, args)."""
         store = {key for key, row in run.rows.items() if any(r.category in {'bandcamp', 'beatport'} for r in row.records)}
@@ -3806,6 +3809,8 @@ class Backend(ProviderImports, StoreSearch):
         urls, left = run.handoff_urls()
         if urls:
             options.append(['handoff', 'Open failed pages in the browser ({0})', len(urls)])
+        if retry:
+            options.append(['retry', 'Try again ({0})', retry])
         if run.cart_stores:
             options.append(['focus', 'Show carts'])
         downloaded = kinds.count('downloaded')
@@ -3817,7 +3822,10 @@ class Backend(ProviderImports, StoreSearch):
             counts.insert(0, note('handoff_result', notice[0], *notice[1]))
         if left > len(urls):
             counts.append(note('handoff_more', 'Failed pages left to open: {0}. Each click opens the next {1}.', left, len(urls)))
-        if sections['held']:
+        if retry:
+            counts.append(note('retry', 'An earlier attempt may already have reached the gate or store for {0} of these '
+                               'tracks. Trying again can send your email, a follow or a repost a second time.', retry))
+        elif sections['held']:
             counts.append(field('held', '', 'This action never sends a held track again, even after a restart, because '
                                 'an earlier attempt may have reached the gate or store. Check it there yourself; Download '
                                 'and Add to store carts still work for it. To clear every hold, quit dj-digger and delete '
@@ -4196,7 +4204,7 @@ def cart_status(result):
 
 CART_STATUSES = {'playlist_ready': 'to playlist', 'skipped': 'skipped', 'failed': 'failed', 'manual': 'manual'}
 # The cart's identity, price, continuity and hold stops (services/purchases.py, services/acquire.py,
-# stores/bandcamp.py), in the person's language. Nothing was sent, except after Add, which is never sent again
+# stores/bandcamp.py), in the person's language. Nothing was sent, except after Add
 # by itself. Any other reason is a store's or a page's own text and is shown as it is.
 _LISTED_PRICE = 'Product identity or listed price changed after the product check. Nothing was added'
 CART_REASONS = {
@@ -4272,7 +4280,7 @@ ACQUIRE_REASONS = {
     'downloaded': 'downloaded', 'gate_not_started': 'download not started; Resume runs it',
     'gone': 'the gate is gone; nothing was added to a cart', 'no_download': 'no download offered',
     'store_ready': 'not added to a cart', 'store_not_started': 'cart step not started; Resume runs it',
-    'cart_uncertain': 'Add to cart sent but not confirmed; check the cart, it is never sent again',
+    'cart_uncertain': 'Add to cart sent but not confirmed; check the cart',
 }
 
 
@@ -4334,7 +4342,7 @@ def acquire_reason(disposition, failure=None):
         # The gate's own error may say gone or changed, or carry transport detail; neither is proven here.
         event = disposition.download
         word = ('cancelled' if event.kind == 'cancelled' else 'not confirmed') if event else 'not finished'
-        return ['{0}; the gate may have been used. Check it there; this action does not send it again', [word]]
+        return ['{0}; the gate may have been used. Check it there', [word]]
     if (cart := disposition.cart) and disposition.kind in {'in_cart', 'store_report', 'duplicate'}:
         status = ['not added:'] if cart.status == 'skipped' else cart_status(cart)
         return ['{0} {1}', status, cart_reason(cart.reason)] if cart.reason else ['{0}', status]

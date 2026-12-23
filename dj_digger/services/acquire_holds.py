@@ -146,6 +146,11 @@ class AcquireHolds:
                     raise HoldUnavailable("Too many gate aliases to reserve safely")
                 conn.execute("INSERT INTO aliases VALUES (?, ?)", (target, hold.track))
 
+    def forget(self, key: str) -> None:
+        """Drop one track's hold, whoever took it: only when the person asks to try that track again."""
+        with self._transaction() as conn:
+            conn.execute("DELETE FROM holds WHERE track=?", (digest("track", key),))
+
     def release(self, hold: Hold) -> bool:
         with self._transaction() as conn:
             return conn.execute("DELETE FROM holds WHERE track=? AND token=?",

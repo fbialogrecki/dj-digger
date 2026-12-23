@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-22 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->5215<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->5225<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -53,68 +53,68 @@ text is never promoted into the map.
 | 2 | Product purpose and execution modes | 161–224 |
 | 2.1 | ↳ Problem and product boundary | 163–189 |
 | 2.2 | ↳ Execution modes | 190–224 |
-| 3 | User-visible capabilities | 225–2110 |
+| 3 | User-visible capabilities | 225–2119 |
 | 3.1 | ↳ Track collection | 227–259 |
 | 3.2 | ↳ Link classification and exports | 260–280 |
 | 3.3 | ↳ Track statuses | 281–320 |
 | 3.4 | ↳ Audio preview | 321–564 |
-| 3.5 | ↳ Downloads and local-file matching | 565–744 |
-| 3.6 | ↳ Store purchase assistance | 745–924 |
-| 3.7 | ↳ Local library, analysis and audio export | 925–1283 |
-| 3.8 | ↳ Qt Quick desktop | 1284–2110 |
-| 4 | System context and data flow | 2111–2163 |
-| 4.1 | ↳ Context diagram | 2113–2140 |
-| 4.2 | ↳ Collection-to-library flow | 2141–2163 |
-| 5 | Repository layout and component ownership | 2164–2270 |
-| 5.1 | ↳ Entry, orchestration, and models | 2166–2181 |
-| 5.2 | ↳ Network and external-system adapters | 2182–2221 |
-| 5.3 | ↳ Persistence, local media, and UI | 2222–2270 |
-| 6 | Runtime architecture and environments | 2271–2518 |
-| 6.1 | ↳ Runtime and dependencies | 2273–2301 |
-| 6.2 | ↳ Concurrency and lifecycle | 2302–2465 |
-| 6.3 | ↳ Local paths and environment variables | 2466–2518 |
-| 7 | Data model and persistence | 2519–2767 |
-| 7.1 | ↳ Domain objects and identity | 2521–2558 |
-| 7.2 | ↳ SQLite schema and invariants | 2559–2663 |
-| 7.3 | ↳ Crate persistence and deletion | 2664–2696 |
-| 7.4 | ↳ Configuration and credential stores | 2697–2767 |
-| 8 | Public interfaces and contracts | 2768–2936 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2770–2835 |
-| 8.2 | ↳ JSON and CSV summary input | 2836–2921 |
-| 8.3 | ↳ URL-opening contract | 2922–2936 |
-| 9 | Authentication and authorization | 2937–3042 |
-| 9.1 | ↳ SoundCloud authentication | 2939–2990 |
-| 9.2 | ↳ Gate action consent | 2991–3021 |
-| 9.3 | ↳ YouTube desktop authorization | 3022–3042 |
-| 10 | External integrations | 3043–4239 |
-| 10.1 | ↳ SoundCloud API and media | 3045–3168 |
-| 10.2 | ↳ Link hubs and download gates | 3169–3408 |
-| 10.2 · block | ↳ ↳ Hypeddit | 3183–3314 |
-| 10.2 · block | ↳ ↳ ToneDen | 3316–3380 |
-| 10.2 · block | ↳ ↳ Other resolvers | 3382–3391 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 3393–3408 |
-| 10.3 | ↳ Browsers and clipboard | 3409–4086 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 4087–4192 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 4193–4239 |
-| 11 | Security requirements and threat model | 4240–4538 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4242–4260 |
-| 11.2 | ↳ Secret and personal-data handling | 4261–4279 |
-| 11.3 | ↳ File and mutation safety | 4280–4325 |
-| 11.4 | ↳ Browser-extension trust boundary | 4326–4538 |
-| 12 | Privacy, lifecycle, and retention | 4539–4694 |
-| 12.1 | ↳ Data stored locally | 4541–4600 |
-| 12.2 | ↳ Data sent to third parties | 4601–4663 |
-| 12.3 | ↳ User-controlled deletion | 4664–4694 |
-| 13 | Failure behavior and current limitations | 4695–4899 |
-| 13.1 | ↳ Error isolation and reporting | 4697–4734 |
-| 13.2 | ↳ Confirmed limitations | 4735–4899 |
-| 14 | Verification, CI, and release | 4900–5164 |
-| 14.1 | ↳ Offline and live test suites | 4902–4994 |
-| 14.2 | ↳ Continuous integration and publishing | 4995–5147 |
-| 14.3 | ↳ Specification-map verification | 5148–5164 |
-| 15 | References | 5165–5215 |
-| 15.1 | ↳ Primary implementation evidence | 5167–5197 |
-| 15.2 | ↳ User and historical documentation | 5198–5215 |
+| 3.5 | ↳ Downloads and local-file matching | 565–753 |
+| 3.6 | ↳ Store purchase assistance | 754–933 |
+| 3.7 | ↳ Local library, analysis and audio export | 934–1292 |
+| 3.8 | ↳ Qt Quick desktop | 1293–2119 |
+| 4 | System context and data flow | 2120–2172 |
+| 4.1 | ↳ Context diagram | 2122–2149 |
+| 4.2 | ↳ Collection-to-library flow | 2150–2172 |
+| 5 | Repository layout and component ownership | 2173–2279 |
+| 5.1 | ↳ Entry, orchestration, and models | 2175–2190 |
+| 5.2 | ↳ Network and external-system adapters | 2191–2230 |
+| 5.3 | ↳ Persistence, local media, and UI | 2231–2279 |
+| 6 | Runtime architecture and environments | 2280–2527 |
+| 6.1 | ↳ Runtime and dependencies | 2282–2310 |
+| 6.2 | ↳ Concurrency and lifecycle | 2311–2474 |
+| 6.3 | ↳ Local paths and environment variables | 2475–2527 |
+| 7 | Data model and persistence | 2528–2776 |
+| 7.1 | ↳ Domain objects and identity | 2530–2567 |
+| 7.2 | ↳ SQLite schema and invariants | 2568–2672 |
+| 7.3 | ↳ Crate persistence and deletion | 2673–2705 |
+| 7.4 | ↳ Configuration and credential stores | 2706–2776 |
+| 8 | Public interfaces and contracts | 2777–2945 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2779–2844 |
+| 8.2 | ↳ JSON and CSV summary input | 2845–2930 |
+| 8.3 | ↳ URL-opening contract | 2931–2945 |
+| 9 | Authentication and authorization | 2946–3051 |
+| 9.1 | ↳ SoundCloud authentication | 2948–2999 |
+| 9.2 | ↳ Gate action consent | 3000–3030 |
+| 9.3 | ↳ YouTube desktop authorization | 3031–3051 |
+| 10 | External integrations | 3052–4249 |
+| 10.1 | ↳ SoundCloud API and media | 3054–3177 |
+| 10.2 | ↳ Link hubs and download gates | 3178–3418 |
+| 10.2 · block | ↳ ↳ Hypeddit | 3192–3324 |
+| 10.2 · block | ↳ ↳ ToneDen | 3326–3390 |
+| 10.2 · block | ↳ ↳ Other resolvers | 3392–3401 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 3403–3418 |
+| 10.3 | ↳ Browsers and clipboard | 3419–4096 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 4097–4202 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 4203–4249 |
+| 11 | Security requirements and threat model | 4250–4548 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4252–4270 |
+| 11.2 | ↳ Secret and personal-data handling | 4271–4289 |
+| 11.3 | ↳ File and mutation safety | 4290–4335 |
+| 11.4 | ↳ Browser-extension trust boundary | 4336–4548 |
+| 12 | Privacy, lifecycle, and retention | 4549–4704 |
+| 12.1 | ↳ Data stored locally | 4551–4610 |
+| 12.2 | ↳ Data sent to third parties | 4611–4673 |
+| 12.3 | ↳ User-controlled deletion | 4674–4704 |
+| 13 | Failure behavior and current limitations | 4705–4909 |
+| 13.1 | ↳ Error isolation and reporting | 4707–4744 |
+| 13.2 | ↳ Confirmed limitations | 4745–4909 |
+| 14 | Verification, CI, and release | 4910–5174 |
+| 14.1 | ↳ Offline and live test suites | 4912–5004 |
+| 14.2 | ↳ Continuous integration and publishing | 5005–5157 |
+| 14.3 | ↳ Specification-map verification | 5158–5174 |
+| 15 | References | 5175–5225 |
+| 15.1 | ↳ Primary implementation evidence | 5177–5207 |
+| 15.2 | ↳ User and historical documentation | 5208–5225 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -571,8 +571,10 @@ characters, collapse whitespace, trim dots/spaces, and limit the
 folder name to 120 UTF-8 bytes. Track download stems are limited to 180 UTF-8 bytes. A blank title uses the configured directory;
 an already matching final directory name is reused case-insensitively. The
 destination is captured for the operation, including gate completion and copies
-of existing local files. Resolution priority is a selected gate, an explicit
-artist download URL, then the authenticated SoundCloud download endpoint. The selected
+of existing local files. When SoundCloud offers the artist's own file and the person is
+signed in, that file is asked for first; a refusal falls back to the gate. Otherwise the
+priority is a selected gate, an explicit artist download URL, then the authenticated
+SoundCloud download endpoint. The selected
 gate is a `gate` link, then a link a resolver handles, then any other link outside the
 store, streaming and `smartlink` categories (an unknown host may hand over a file); a
 track whose only links are stores, streaming or hubs has no download route and is left
@@ -664,7 +666,7 @@ the system browser. The report opens no SoundCloud page and has no Finish in bro
 Open links not added or Soundiiz step. Resume first checks read-only whether
 an unconfirmed Add is in the cart of the same browser and store account, then reruns
 only downloads and cart items that provably never started. An unconfirmed Add is
-never sent again; a store product already added or pending in this desktop session
+sent again only by Try again (below); a store product already added or pending in this desktop session
 is reported as a duplicate, not added for another track. A product ID or identity
 change and a price or currency change before Add read apart in the report and are
 never resumed. Cancel ends the job without a report or another call; finished work
@@ -674,13 +676,16 @@ Before a gate request that might send data, and before any approved Add, the job
 writes a hold for the track and for the gate's host and path (query left out) or the
 store and product ID to `acquire-holds.sqlite3` (§6.3, §12.1). A gate whose request
 resolves to another address is held under that address too before it is sent.
-The browser pass also binds the validated same-provider address it landed on,
-including after a reload, before using its controls. A failed bind or invalid
-landing blocks those controls. A possible browser submission with an unresolved
+The browser pass binds the gate link and the validated same-provider address it landed
+on, including after a reload, right before the first control that can send data, and
+before a window is shown to a person, whose own clicks are not seen. A pass that sent
+nothing (a sign-in it could not finish, no extension, a page that did not open) leaves
+no hold. A failed bind or invalid landing blocks those controls. A possible browser submission with an unresolved
 outcome ends that row without a second hidden or attended pass. A
 hold ends only on proof: the file arrived, no download was offered, the gate was not
 started, the gate page answered 404 or 410, the request provably stopped before
-sending anything, the item is verified in the cart (or already was), or no Add was
+sending anything, the gate refused the first submission and kept nothing (a refused
+unlock that carried the email is not such proof), the item is verified in the cart (or already was), or no Add was
 clicked. A cancelled or lost reply after a possible send, an unconfirmed Add, a
 failed release or a crash keeps it. The combined service retains uncertainty
 for an unfinished gate row when a send may have happened or its hold could not
@@ -688,8 +693,12 @@ be released. A browser transport failure after binding remains an unconfirmed
 gate outcome. A gate whose outcome is uncertain is unavailable to Resume, the
 gone-gate cart option and manual page opening. In later runs, including after
 a restart, a held track, and any track sharing its gate address or store product, is reported as
-"held, nothing sent" and counted as held for review. It is never resumed, and the
-report explains what to check and how to clear holds. A same-session unconfirmed Add
+"held, nothing sent" and counted as held for review. Resume never includes it. Try
+again (N) in the report, never preselected and shown with a warning that an email, follow
+or repost may go out twice, first runs the read-only cart check, then drops the holds
+of this run's held and unproven tracks, also those of an earlier launch, and runs them once
+more. A track held only through another track's gate or product stays held, and the
+report then explains how to clear holds. A same-session unconfirmed Add
 can still be resolved by Resume's read-only cart check, which ends its hold when the
 product is found. The job sends nothing that may mutate when the file cannot be
 opened, is not a private regular file (§12.1), fails its schema or integrity
@@ -3174,7 +3183,7 @@ nested gates while retaining hybrid pages that still offer a download. A page on
 redirected to, a smart-link host never counts as offering a download (its "Download"
 buttons are the iTunes and Beatport ones): it is replaced once it yields a shop and is
 otherwise kept as the track's hub, for example a script-rendered page with no readable
-links. A smart link that redirects to a Hypeddit gate is judged as that gate, and the
+links. A smart link that redirects to a Hypeddit, Droploud or GateRush gate is judged as that gate, and the
 gate page is added as the track's gate link. Shops are read from direct links and from wrappers on the hub's own host only;
 feature.fm's `api.ffm.to` click wrappers are not followed. One unreadable hub does not
 fail the whole dig.
@@ -3199,8 +3208,9 @@ group is chosen: a direct download over a click-through step, a click-through
 over an email, an email over a provider login. The HTTP flow keeps the chosen
 steps across telemetry and retries. The form retains the declared step list,
 but only a selected and declared email step sends the address or requests
-name verification. A selected email step missing from the declared list stops
-HTTP resolution before any POST.
+name verification. Alternatives the gate no longer declares (a page can keep an
+email in `steps_select` after it left `nwSteps`) are left out; the direct download
+always counts.
 Only selected SoundCloud and YouTube steps with a required comment receive
 configured comment text. Click-through steps are sent as
 skipped. Only a boolean `download_status: false` without CAPTCHA permits the
@@ -4683,8 +4693,8 @@ removes the host manifests and registry keys; the extension is removed by the us
 in the browser. A `spotify.json` left by a release before 1.0, and the
 `soundcloud-browser/` and `store-browser/` profiles left by releases before 1.4, are
 not read or deleted by the application. Holds of Download or add to carts are
-cleared only by quitting the desktop and deleting `acquire-holds.sqlite3` from the data
-folder; the desktop has no command for it. The repository provides
+cleared for one report's tracks by Try again (§3.5), and all at once only by quitting the
+desktop and deleting `acquire-holds.sqlite3` from the data folder. The repository provides
 no command that deletes all database state, configuration, client-ID cache,
 downloads, generated Beatport playlists, or indexed
 source media in bulk. Explicit selected-file deletion is available in the local
@@ -4780,9 +4790,9 @@ log level or losing a write can leave a boundary without a matching end record.
   activation refreshes other mount locations. Device guards check immediately
   before an action, and a mount can still change during an ongoing operation.
 
-- A Download or add to carts hold from an earlier desktop session cannot be resolved
+- A Download or add to carts hold from an earlier desktop session cannot be checked
   by the app: the original browser and account proof is gone, so the track stays
-  report-only until the hold file is deleted. Holds compare gate addresses without
+  held until the person chooses Try again, which can repeat the gate's actions. Holds compare gate addresses without
   queries and product IDs without leading zeros, so different gates or products can
   collide and be held together. An unconfirmed Add stays unresolved when the
   extension restarted or the cart cannot be read for the same account.

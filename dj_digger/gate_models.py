@@ -77,6 +77,12 @@ def mark_gate_write(
         gate_write_possible.set(True)
 
 
+def clear_gate_write() -> None:
+    """The gate refused what was sent and accepted nothing before it: another try repeats no effect."""
+    if gate_write_possible.get():
+        gate_write_possible.set(False)
+
+
 class GateBrowserLost(GateError):
     """The browser link failed under a gate (browser closed, extension restarted or not
     connected): nothing a person can do at the gate; connect the browser and retry."""

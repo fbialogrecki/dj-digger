@@ -1774,14 +1774,32 @@ def test_unselected_steps_send_no_profile_fields(choices, social):
     assert payload["sc_comment_text"] == ("Fire!" if choices.startswith("sc") else "")
 
 
-def test_conflicting_email_declaration_sends_no_profile():
+@pytest.mark.parametrize("choices, skipped", [("email", ["sc"]), ("email,sc", ["sc"]), ("email|sc", ["sc"])])
+def test_a_step_the_gate_no_longer_declares_is_left_out(choices, skipped):
+    """Live pages (read 2026-12-22) keep an email in steps_select after it left nwSteps."""
     page = gate_html(steps="sc").replace(
-        "</body>", '<input name="steps_select" value="email"><input name="email_name"></body>'
+        "</body>", f'<input name="steps_select" value="{choices}"><input name="email_name"></body>'
     )
     session = _name_gate_session(page=page)
-    with pytest.raises(gate_models.GateProtocolChanged):
-        _resolve(session, config=_named())
-    session.post.assert_not_called()
+    _resolve(session, config=_named())
+    assert not _posted_to(session, "/verifyEmailAddress")
+    payload, = _posted_to(session, "/gate/download/ul")
+    assert payload["email"] == "" and payload["skip_gate_steps[]"] == skipped
+
+
+@pytest.mark.parametrize("steps, verdict, possible", [
+    ("sc", {"download_status": False}, False),  # refused, and nothing of the person's was sent
+    ("email", {"download_status": False}, True),  # refused, but the address may have been kept
+])
+def test_only_a_refusal_that_kept_nothing_proves_there_was_no_effect(steps, verdict, possible):
+    session = session_for_gate(gate_html(steps=steps), download_payload=verdict)
+    token = gate_models.gate_write_possible.set(False)
+    try:
+        with pytest.raises(gate_models.GateRejected):
+            _resolve(session)
+        assert gate_models.gate_write_possible.get() is possible
+    finally:
+        gate_models.gate_write_possible.reset(token)
 
 
 def test_disabled_social_choice_cannot_switch_to_email():
@@ -1895,6 +1913,17 @@ def test_a_smart_link_store_button_labelled_download_is_not_a_free_download():
         "https://label.example/go",
         HubSession(page, redirects={"https://label.example/go": "https://armada.lnk.to/x"}),
     ).keep_original is False
+
+
+@pytest.mark.parametrize("landed, gates_found", [
+    ("https://droploud.com/track/abc", ("https://droploud.com/track/abc",)),
+    ("https://gaterush.me/some-gate", ("https://gaterush.me/some-gate",)),
+    ("https://gaterush.me/", ()),
+    ("https://droploud.com.attacker.example/track/abc", ()),
+])
+def test_a_short_link_to_a_droploud_or_gaterush_gate_yields_that_gate(landed, gates_found):
+    inspection = inspect_link_page("https://ffm.to/abc", HubSession("<html></html>", redirects={"https://ffm.to/abc": landed}))
+    assert inspection.gate_urls == gates_found and inspection.keep_original is False
 
 
 def test_a_smart_link_rendered_by_script_stays_as_the_tracks_hub(monkeypatch):

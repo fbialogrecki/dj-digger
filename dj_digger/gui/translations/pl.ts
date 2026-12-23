@@ -2667,6 +2667,14 @@
       <translation>Otwórz nieudane strony w przeglądarce ({0})</translation>
     </message>
     <message>
+      <source>Try again ({0})</source>
+      <translation>Spróbuj ponownie ({0})</translation>
+    </message>
+    <message>
+      <source>An earlier attempt may already have reached the gate or store for {0} of these tracks. Trying again can send your email, a follow or a repost a second time.</source>
+      <translation>Wcześniejsza próba mogła już dotrzeć do bramki lub sklepu. Liczba takich utworów: {0}. Ponowna próba może drugi raz wysłać Twój e-mail, obserwowanie lub repost.</translation>
+    </message>
+    <message>
       <source>Failed pages left to open: {0}. Each click opens the next {1}.</source>
       <translation>Nieudane strony do otwarcia: {0}. Każde kliknięcie otwiera kolejne {1}.</translation>
     </message>
@@ -4019,8 +4027,8 @@
       <translation>Poczekaj na zakończenie bieżącego zadania i spróbuj ponownie.</translation>
     </message>
     <message>
-      <source>Add to cart sent but not confirmed; check the cart, it is never sent again</source>
-      <translation>Dodanie do koszyka wysłane, ale niepotwierdzone. Sprawdź koszyk. Nie zostanie wysłane ponownie</translation>
+      <source>Add to cart sent but not confirmed; check the cart</source>
+      <translation>Dodanie do koszyka wysłane, ale niepotwierdzone. Sprawdź koszyk</translation>
     </message>
     <message>
       <source>Always</source>
@@ -4139,8 +4147,8 @@
       <translation>do playlisty</translation>
     </message>
     <message>
-      <source>{0}; the gate may have been used. Check it there; this action does not send it again</source>
-      <translation>{0}. Bramka mogła zostać użyta. Sprawdź ją tam. Ta akcja nie wyśle jej ponownie</translation>
+      <source>{0}; the gate may have been used. Check it there</source>
+      <translation>{0}. Bramka mogła zostać użyta. Sprawdź ją tam</translation>
     </message>
     <message>
       <source>manual</source>

@@ -246,6 +246,33 @@ def test_pre_write_gone_cannot_fall_back_to_cart_when_hold_release_fails(tmp_pat
         assert not store.requests
 
 
+def test_a_person_can_try_a_held_gate_again_after_a_restart(tmp_path):
+    path = tmp_path / "holds.sqlite3"
+    AcquireHolds(path).reserve([("1", "gate", gate_target(GATE)), ("9", "gate", gate_target("https://hypd.it/other"))])
+    selection = [row(1, gate=GATE), row(2, gate="https://gaterush.me/free")]
+    sent = []
+
+    class Client:
+        def __init__(self, _cancel):
+            pass
+
+        def download_track(self, track, *_args, **_kwargs):
+            sent.append(track.key)
+            published = tmp_path / f"{track.key}.wav"
+            published.write_bytes(b"audio")
+            return published
+
+    with services_at(tmp_path) as app:
+        run = new_run(selection, tmp_path, ledger=AcquireLedger(path))
+        run_gates(app, run, Client)
+        assert sent == ["2"] and run.retry_keys() == ("1",)
+        run.retry_held()
+        assert run.retry_keys() == () and replayable(run) == ("1",)
+        assert len(AcquireHolds(path).snapshot()[0]) == 1  # another track's hold stays
+        [(again, _url)] = run.download_items(resume=True)
+        assert again.key == "1" and len(AcquireHolds(path).snapshot()[0]) == 2
+
+
 def store_row(shop, key, index):
     local = track(f"Signal ({MIXES[index]})", artist="Other Artist" if index == 2 else "Test Artist")
     local.id = key

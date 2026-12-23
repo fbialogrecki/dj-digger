@@ -210,13 +210,8 @@ class _Gate:
         actual = str(self.page.url)
         if not _valid_gate_landing(actual, self.site):
             raise GateProtocolChanged(f"{self.site} redirected outside its canonical hosts")
-        if self.watch.bind is not None and actual != self.landing:
-            try:
-                self.watch.bind(self.key, actual)
-            except Cancelled:
-                raise
-            except Exception:
-                raise GateUnavailable("The browser gate address is held or could not be reserved") from None
+        if self.watch.attended:
+            self.watch.reserve(self.key, actual)  # what a person presses here is never seen
         self.landing = actual
 
     def check_page(self) -> None:
@@ -238,6 +233,8 @@ class _Gate:
     def on_write(self) -> None:
         """Called right before an action the gate may count: from here the row never runs again."""
 
+        self.check_cancelled()
+        self.watch.reserve(self.key, self.landing)
         self.check_page()
         self.check_cancelled()
         self.watch.dispatched.add(self.key)
@@ -762,6 +759,7 @@ class _TabWatch:
         self.deferred: dict[str, str] = {}
         self.unsure: set[str] = set()  # deferred by an error rather than by a step that wants a person
         self.dispatched: set[str] = set()
+        self.reserved: set[tuple[str, str | None]] = set()
         self.tabs: dict[str, Any] = {}  # each row's own tab; its popups are only owned
         self.turn = _DownloadTurn()
         # Set by each pass: whether it runs offscreen and who is at the window.
@@ -769,6 +767,22 @@ class _TabWatch:
         self.attended = False
         self._watched: set[int] = set()
         self._owners: dict[int, str] = {}
+
+    def reserve(self, key: str, url: str | None) -> None:
+        """With ``bind``, hold this gate address before anything can be sent to it."""
+
+        if self.bind is None:
+            return
+        for address in dict.fromkeys((self.pending[key][1], url)):  # the link itself and where it landed
+            if (key, address) in self.reserved:
+                continue
+            try:
+                self.bind(key, address)
+            except Cancelled:
+                raise
+            except Exception:
+                raise GateUnavailable("The browser gate address is held or could not be reserved") from None
+            self.reserved.add((key, address))
 
     def settled(self, key: str) -> bool:
         return key in self.completed or key in self.failures or key in self.deferred
@@ -1304,6 +1318,14 @@ def _attended(watch: _TabWatch, reasons: dict[str, str], attend: AttendCallback 
         return False
     if is_cancelled(watch.cancel):
         return False
+    for key in list(reasons):
+        try:
+            watch.reserve(key, watch.pending[key][1])
+        except GateUnavailable as exc:
+            watch.failures.setdefault(key, exc)
+            del reasons[key]
+    if not reasons:
+        return False
     if watch.status is not None:
         watch.status(f"Opening the browser window for {count} gate{'s' if count != 1 else ''}: {what}")
     return True
@@ -1326,8 +1348,8 @@ def download_hypeddit_batch_in_browser(
 
     Each gate opens hidden and has its steps walked once. A safe deferral
     may open in a visible window. With ``bind``, the address must be reserved
-    before controls and a potentially submitted row never goes to a second
-    pass. Without a ``time_limit`` (seconds)
+    before the first control that can send data and before a window is shown,
+    and a potentially submitted row never goes to a second pass. Without a ``time_limit`` (seconds)
     that window stays as long as a tab stays open. With ``attend`` nothing is
     shown until it answers True for those rows; when it answers False they fail
     with their reason instead (plan Z2).

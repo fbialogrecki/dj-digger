@@ -176,7 +176,7 @@ def test_landed_gate_is_held_across_runs_after_an_exception_or_cancel(tmp_path, 
 
 
 @pytest.mark.parametrize("block", ["other hold", "alias limit"])
-def test_landed_reservation_failure_blocks_every_control(tmp_path, monkeypatch, block):
+def test_landed_reservation_failure_blocks_every_control_that_sends(tmp_path, monkeypatch, block):
     holds = AcquireHolds(tmp_path / "holds.sqlite3")
     [owner] = holds.reserve([("7", "gate", gate_target(_ORIGINAL))])
     holds.bind(owner, gate_target(_ORIGINAL))
@@ -197,8 +197,26 @@ def test_landed_reservation_failure_blocks_every_control(tmp_path, monkeypatch, 
         [(_track(), _ORIGINAL)], tmp_path, None, config=_DJ,
         bind=lambda _key, url: holds.bind(owner, gate_target(url)),
     )
-    assert len(launches) == 1 and launches[0][1].made[0].clicked == []
+    # Only the button that reveals the steps was pressed: it sends nothing.
+    assert len(launches) == 1
+    assert [control for _, control in launches[0][1].made[0].clicked] == [browser.GATE_START_BUTTON]
     assert isinstance(result.failures[0][1], GateUnavailable)
+
+
+def test_a_gate_nothing_was_sent_to_is_not_reserved_until_a_person_sees_it(tmp_path, monkeypatch):
+    reserved = []
+    _gate_browser(monkeypatch, lambda ctx: _GatePage(ctx, steps=("dz", "dw")), offscreen=True)
+
+    def run(answer):
+        reserved.clear()
+        return browser.download_hypeddit_batch_in_browser(
+            [(_track(), _GATE)], tmp_path, None, config=_DJ, time_limit=0,
+            bind=lambda _key, url: reserved.append(url), attend=lambda _reasons: answer,
+        )
+    run(False)
+    assert reserved == []
+    run(True)
+    assert _GATE in reserved
 
 
 @pytest.mark.parametrize("redirect", [

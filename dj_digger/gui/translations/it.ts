@@ -2656,6 +2656,14 @@
       <translation>Apri nel browser le pagine non riuscite ({0})</translation>
     </message>
     <message>
+      <source>Try again ({0})</source>
+      <translation>Riprova ({0})</translation>
+    </message>
+    <message>
+      <source>An earlier attempt may already have reached the gate or store for {0} of these tracks. Trying again can send your email, a follow or a repost a second time.</source>
+      <translation>Un tentativo precedente potrebbe aver già raggiunto il gate o lo store. Brani interessati: {0}. Riprovare può inviare una seconda volta la tua e-mail, un follow o un repost.</translation>
+    </message>
+    <message>
       <source>Failed pages left to open: {0}. Each click opens the next {1}.</source>
       <translation>Pagine non riuscite ancora da aprire: {0}. Ogni clic apre le {1} successive.</translation>
     </message>
@@ -4007,8 +4015,8 @@
       <translation>Attendi la fine dell’attività in corso, poi riprova.</translation>
     </message>
     <message>
-      <source>Add to cart sent but not confirmed; check the cart, it is never sent again</source>
-      <translation>Aggiunta al carrello inviata ma non confermata. Controlla il carrello. Non viene mai reinviata</translation>
+      <source>Add to cart sent but not confirmed; check the cart</source>
+      <translation>Aggiunta al carrello inviata ma non confermata. Controlla il carrello</translation>
     </message>
     <message>
       <source>Always</source>
@@ -4127,8 +4135,8 @@
       <translation>nella playlist</translation>
     </message>
     <message>
-      <source>{0}; the gate may have been used. Check it there; this action does not send it again</source>
-      <translation>{0}. Il gate potrebbe essere stato usato. Controllalo lì. Questa azione non lo reinvia</translation>
+      <source>{0}; the gate may have been used. Check it there</source>
+      <translation>{0}. Il gate potrebbe essere stato usato. Controllalo lì</translation>
     </message>
     <message>
       <source>manual</source>

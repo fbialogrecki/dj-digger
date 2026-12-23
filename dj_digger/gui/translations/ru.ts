@@ -2667,6 +2667,14 @@
       <translation>Открыть неудавшиеся страницы в браузере ({0})</translation>
     </message>
     <message>
+      <source>Try again ({0})</source>
+      <translation>Повторить ({0})</translation>
+    </message>
+    <message>
+      <source>An earlier attempt may already have reached the gate or store for {0} of these tracks. Trying again can send your email, a follow or a repost a second time.</source>
+      <translation>Предыдущая попытка могла уже дойти до гейта или магазина. Таких треков: {0}. Повтор может второй раз отправить ваш e-mail, подписку или репост.</translation>
+    </message>
+    <message>
       <source>Failed pages left to open: {0}. Each click opens the next {1}.</source>
       <translation>Осталось открыть неудавшихся страниц: {0}. Каждое нажатие открывает следующие {1}.</translation>
     </message>
@@ -4019,8 +4027,8 @@
       <translation>Дождитесь окончания текущей задачи и повторите.</translation>
     </message>
     <message>
-      <source>Add to cart sent but not confirmed; check the cart, it is never sent again</source>
-      <translation>Добавление в корзину отправлено, но не подтверждено. Проверьте корзину. Повторно оно не отправляется</translation>
+      <source>Add to cart sent but not confirmed; check the cart</source>
+      <translation>Добавление в корзину отправлено, но не подтверждено. Проверьте корзину</translation>
     </message>
     <message>
       <source>Always</source>
@@ -4139,8 +4147,8 @@
       <translation>в плейлист</translation>
     </message>
     <message>
-      <source>{0}; the gate may have been used. Check it there; this action does not send it again</source>
-      <translation>{0}. Гейт мог быть использован. Проверьте его там. Это действие не отправит его снова</translation>
+      <source>{0}; the gate may have been used. Check it there</source>
+      <translation>{0}. Гейт мог быть использован. Проверьте его там</translation>
     </message>
     <message>
       <source>manual</source>

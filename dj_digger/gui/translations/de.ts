@@ -2656,6 +2656,14 @@
       <translation>Fehlgeschlagene Seiten im Browser öffnen ({0})</translation>
     </message>
     <message>
+      <source>Try again ({0})</source>
+      <translation>Erneut versuchen ({0})</translation>
+    </message>
+    <message>
+      <source>An earlier attempt may already have reached the gate or store for {0} of these tracks. Trying again can send your email, a follow or a repost a second time.</source>
+      <translation>Ein früherer Versuch hat das Gate oder den Shop womöglich schon erreicht. Betroffene Tracks: {0}. Ein neuer Versuch kann deine E-Mail-Adresse, ein Folgen oder einen Repost ein zweites Mal senden.</translation>
+    </message>
+    <message>
       <source>Failed pages left to open: {0}. Each click opens the next {1}.</source>
       <translation>Noch zu öffnende fehlgeschlagene Seiten: {0}. Jeder Klick öffnet die nächsten {1}.</translation>
     </message>
@@ -4007,8 +4015,8 @@
       <translation>Warte, bis die aktuelle Aufgabe fertig ist, und versuche es dann erneut.</translation>
     </message>
     <message>
-      <source>Add to cart sent but not confirmed; check the cart, it is never sent again</source>
-      <translation>In den Warenkorb gesendet, aber nicht bestätigt. Prüfe den Warenkorb. Es wird nie erneut gesendet</translation>
+      <source>Add to cart sent but not confirmed; check the cart</source>
+      <translation>In den Warenkorb gesendet, aber nicht bestätigt. Prüfe den Warenkorb</translation>
     </message>
     <message>
       <source>Always</source>
@@ -4127,8 +4135,8 @@
       <translation>in die Playlist</translation>
     </message>
     <message>
-      <source>{0}; the gate may have been used. Check it there; this action does not send it again</source>
-      <translation>{0}. Das Gate wurde vielleicht benutzt. Prüfe es dort. Diese Aktion sendet es nicht erneut</translation>
+      <source>{0}; the gate may have been used. Check it there</source>
+      <translation>{0}. Das Gate wurde vielleicht benutzt. Prüfe es dort</translation>
     </message>
     <message>
       <source>manual</source>
