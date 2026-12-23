@@ -39,6 +39,7 @@ class ReleaseShop:
         self.late = 0
         self.logged_in = True
         self.album_only = False
+        self.not_for_sale = False
         self.album_form = False
         self.duplicate_form = False
         self.hide_price = False
@@ -117,7 +118,7 @@ class ReleaseShop:
             "additionalProperty": [{"name": "track_id", "value": product_id}],
             "offers": {"price": price, "priceCurrency": currency},
         }
-        buy = "Buy Digital Album" if self.album_only else "Buy Digital Track"
+        buy = "Buy Digital Album" if self.album_only else "Share" if self.not_for_sale else "Buy Digital Track"
         row = '<div class="item"></div>' if self.count else ""
         rows = f'<div id="sidecart"><div id="item_list">{row}</div></div>'
         own = "" if drift == "missing proof" else f"<script data-tralbum='{json.dumps(tralbum)}'></script>"
@@ -321,6 +322,17 @@ def test_bandcamp_album_only_cannot_use_album_buy(shop, monkeypatch):
     _, outcome = batch(shop, monkeypatch, approve=approve)
     result, = outcome.results
     assert result.code == "unavailable" and "full album" in result.reason
+    assert shop.clicked == []
+
+
+@pytest.mark.parametrize("shop", ["bandcamp"], indirect=True)
+def test_a_bandcamp_track_without_a_buy_button_is_that_tracks_own_problem(shop, monkeypatch):
+    shop.not_for_sale = True
+
+    _, outcome = batch(shop, monkeypatch)
+
+    result, = outcome.results
+    assert (result.code, result.reason) == ("unavailable", "exact Bandcamp track has no Buy button")
     assert shop.clicked == []
 
 

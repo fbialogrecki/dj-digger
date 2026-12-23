@@ -4047,6 +4047,10 @@
       <translation>El carrito de la tienda cambió tras comprobar el producto. No se añadió nada</translation>
     </message>
     <message>
+      <source>not signed in to Beatport in the browser</source>
+      <translation>no has iniciado sesión en Beatport en el navegador</translation>
+    </message>
+    <message>
       <source>Store cart changed before Add. Nothing was added</source>
       <translation>El carrito de la tienda cambió antes de añadir. No se añadió nada</translation>
     </message>

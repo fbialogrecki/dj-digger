@@ -4222,6 +4222,7 @@ CART_REASONS = {
     'beatport product identity or listed price changed after preflight': _LISTED_PRICE,
     'cart state is uncertain after Add': 'Cart state is uncertain after Add. '
                                          'The track may be in the cart. Check the cart in the store. It is not added again automatically',
+    'not signed in to Beatport in the browser': 'not signed in to Beatport in the browser',
     'Previous attempt is held for review': 'Previous attempt is held for review',
     'Previous gate attempt is held for review': 'Previous gate attempt is held for review',
     'Previous cart or gate attempt is held for review': 'Previous cart or gate attempt is held for review',

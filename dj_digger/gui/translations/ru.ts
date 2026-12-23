@@ -4059,6 +4059,10 @@
       <translation>Корзина магазина изменилась после проверки товара. Ничего не добавлено</translation>
     </message>
     <message>
+      <source>not signed in to Beatport in the browser</source>
+      <translation>в браузере не выполнен вход в Beatport</translation>
+    </message>
+    <message>
       <source>Store cart changed before Add. Nothing was added</source>
       <translation>Корзина магазина изменилась до добавления. Ничего не добавлено</translation>
     </message>

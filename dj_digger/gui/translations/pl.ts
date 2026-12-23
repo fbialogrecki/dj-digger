@@ -4059,6 +4059,10 @@
       <translation>Koszyk sklepu zmienił się po sprawdzeniu produktu. Nic nie dodano</translation>
     </message>
     <message>
+      <source>not signed in to Beatport in the browser</source>
+      <translation>brak logowania do Beatport w przeglądarce</translation>
+    </message>
+    <message>
       <source>Store cart changed before Add. Nothing was added</source>
       <translation>Koszyk sklepu zmienił się przed dodaniem. Nic nie dodano</translation>
     </message>

@@ -4,6 +4,7 @@ Only canonical HTTPS store domains without credentials on the default port are
 accepted; a plain HTTP link is upgraded after the boundary checks pass.
 """
 
+import re
 from urllib.parse import ParseResult, urlparse, urlunparse
 
 STORE_HOSTS = {"bandcamp": "bandcamp.com", "beatport": "beatport.com"}
@@ -13,6 +14,10 @@ STORE_HOME = {
     "bandcamp": "https://bandcamp.com/",
     "beatport": "https://www.beatport.com/",
 }
+
+
+# Beatport shares links in the reader's language ("/de/track/..."); the page is the same without it.
+_BEATPORT_LANGUAGE = re.compile(r"^/[a-z]{2}(?=/(?:track|release|artist|label|chart|genre)/)")
 
 
 def _store_origin(url: str, store: str) -> tuple[ParseResult, str, int | None] | None:
@@ -58,9 +63,10 @@ def canonical_store_url(url: str, store: str) -> str | None:
     parsed, host, port = origin
     if port not in {"https": (None, 443), "http": (None, 80)}.get(parsed.scheme.lower(), ()):
         return None
+    path = parsed.path or "/"
     if store == "beatport":
-        host = "www.beatport.com"
-    return urlunparse(("https", host, parsed.path or "/", "", parsed.query, ""))
+        host, path = "www.beatport.com", _BEATPORT_LANGUAGE.sub("", path)
+    return urlunparse(("https", host, path, "", parsed.query, ""))
 
 
 def _beatport_track_id(url: str) -> str:

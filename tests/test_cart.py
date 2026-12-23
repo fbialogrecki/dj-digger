@@ -665,7 +665,7 @@ def test_direct_beatport_track_without_a_login_stays_an_exact_playlist_entry(mon
             candidate.track.label,
             "beatport",
             "playlist_ready",
-            "ready for Beatport playlist transfer",
+            "not signed in to Beatport in the browser",
             "playlist_ready",
             "https://www.beatport.com/track/signal/987",
         ),
@@ -1604,6 +1604,102 @@ def test_cart_batch_logs_one_correlated_result(monkeypatch, caplog, phase):
 def test_release_match_does_not_discard_credits_inside_promo_tags(source, title):
     with pytest.raises((cart_models.UnsafeMatch, cart_models.ProductUnavailable)):
         store_match.match_release_product(track(source), [product(title)])
+
+
+@pytest.mark.parametrize(("title", "uploader", "listed", "artist"), [
+    # A label uploads "Artist - Title" and Bandcamp credits the artist, or the label with the name in the title.
+    ("Steve Shaden - Feel The Beat (ALT8 Remix)", "Rave Alert", "Feel The Beat (ALT8 Remix)", "STEVE SHADEN"),
+    ("Balrog - Electric Banshee (Original Mix)", "Thump Out", "Balrog - Electric Banshee (Original Mix)", "Thump Out Traxx"),
+])
+def test_a_label_upload_is_matched_by_the_artist_in_its_title(title, uploader, listed, artist):
+    listed_track = replace(product(listed, artist=artist), release_member=True)
+    other_mix = replace(product(listed.split(" (")[0] + " (VCL Remix)", artist=artist, product_id="2"), release_member=True)
+
+    assert store_match.match_release_product(track(title, artist=uploader), [other_mix, listed_track]) == listed_track
+    for wrong in (
+        [other_mix],
+        [replace(listed_track, artist="Somebody Else", title=listed.split(" - ")[-1])],
+        [replace(listed_track, release_member=False)],
+    ):
+        with pytest.raises(cart_models.UnsafeMatch):
+            store_match.match_release_product(track(title, artist=uploader), wrong)
+
+
+def test_a_search_result_needs_the_artist_even_for_a_bare_title():
+    asked, foreign = track("Artist - Signal", artist="Label"), product("Signal", artist="Somebody Else")
+
+    assert store_match.match_release_product(asked, [foreign]) == foreign  # the artist linked this release
+    with pytest.raises(cart_models.ProductUnavailable):
+        store_match.match_release_product(asked, [foreign], linked=False)
+    assert store_match.match_release_product(asked, [foreign, product("Signal")], linked=False).artist == "Artist"
+
+
+def bandcamp_page(path, tralbum, *structured):
+    page = f"<script data-tralbum='{json.dumps(tralbum)}'></script>" + "".join(
+        f'<script type="application/ld+json">{json.dumps(item)}</script>' for item in structured)
+    return store_parse.products_from_html(page, f"https://label.bandcamp.com{path}", "bandcamp")
+
+
+def test_bandcamp_artist_line_wins_over_the_label_that_owns_the_page():
+    url = "https://label.bandcamp.com/track/signal"
+    recording = {"@id": url, "name": "Signal", "byArtist": {"name": "The Label"},
+                 "additionalProperty": [{"name": "track_id", "value": 1}]}
+    shirt = {"@id": url, "name": "T-shirt", "additionalProperty": [
+        {"name": "item_type", "value": "p"}, {"name": "item_id", "value": 7}]}
+    row = {"track_id": 1, "title": "Signal", "title_link": "/track/signal"}
+
+    own, = bandcamp_page("/track/signal", {"current": {"id": 1, "title": "Signal"}, "artist": "Artist",
+                                           "trackinfo": [row]}, recording, shirt)
+    assert (own.title, own.artist, own.own_track) == ("Signal", "Artist", True)
+    listed, = bandcamp_page("/album/ep", {"current": {"id": 9}, "artist": "Artist", "trackinfo": [row]}, recording)
+    assert (listed.artist, listed.release_member) == ("Artist", True)
+    # A credit of the track itself still has to agree.
+    with pytest.raises(cart_models.UnsafeMatch):
+        bandcamp_page("/album/ep", {"current": {"id": 9}, "trackinfo": [{**row, "artist": "Artist"}]}, recording)
+
+
+def test_bandcamp_title_with_the_artist_in_it_does_not_disagree_with_itself():
+    title = "Artist - Signal (Original Mix)"
+    listed, = bandcamp_page(
+        "/album/ep",
+        {"current": {"id": 9}, "trackinfo": [
+            {"track_id": 1, "title": title, "artist": "Artist", "title_link": "/track/signal"}]},
+        {"@id": "https://label.bandcamp.com/track/signal", "name": title,
+         "additionalProperty": [{"name": "track_id", "value": 1}]},
+    )
+
+    assert (listed.title, listed.artist) == (title, "Artist")
+
+
+@pytest.mark.parametrize(("landed", "found", "error"), [
+    ("https://label.bandcamp.com/track/signal-2", ("Signal (Rido Remix)", "Artist"), None),
+    ("https://label.bandcamp.com/track/signal-2", ("Signal (Other Remix)", "Artist"), cart_models.UnsafeMatch),
+    ("https://label.bandcamp.com/track/signal-2", ("Signal (Rido Remix)", "Somebody"), cart_models.UnsafeMatch),
+    ("https://label.bandcamp.com/", ("Signal (Rido Remix)", "Artist"), cart_models.ProductUnavailable),
+    ("https://label.bandcamp.com/album/signal", ("Signal (Rido Remix)", "Artist"), cart_models.ProductUnavailable),
+    ("https://other.bandcamp.com/track/signal", ("Signal (Rido Remix)", "Artist"), cart_models.ProductUnavailable),
+])
+def test_a_renamed_bandcamp_track_is_followed_only_when_it_proves_itself(monkeypatch, landed, found, error):
+    moved = cart_models.StoreProduct("bandcamp", landed, "1", *found, own_track=True)
+
+    async def goto(page, _url, _store):
+        page.url = landed
+        return 200
+
+    async def products(*_args):
+        return [moved]
+
+    monkeypatch.setattr(bandcamp_adapter, "_navigate_async", goto)
+    monkeypatch.setattr(bandcamp_adapter, "_page_products_async", products)
+    resolving = bandcamp_adapter._resolve_bandcamp_product_async(
+        SimpleNamespace(url=""), track("Artist - Signal (Rido Remix)", artist="Label"),
+        "https://label.bandcamp.com/track/signal", asyncio.Event())
+
+    if error is None:
+        assert asyncio.run(resolving) == moved
+    else:
+        with pytest.raises(error):
+            asyncio.run(resolving)
 
 
 def test_release_preference_does_not_override_a_mixed_promo_tag():

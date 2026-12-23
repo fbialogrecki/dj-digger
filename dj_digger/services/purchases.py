@@ -35,6 +35,7 @@ from ..cart_models import (
     CartStatus,
     CartUnverified,
     ManualCallback,
+    NotLoggedIn,
     ProductUnavailable,
     ProgressCallback,
     SecurityChallengeBlocked,
@@ -71,6 +72,7 @@ def _request_failed(request: CartRequest, store: str, reason: str, code: CartRes
 
 BEATPORT_BY_TITLE = "Beatport will match this track by artist and title"
 BEATPORT_EXACT = "ready for Beatport playlist transfer"
+BEATPORT_SIGNED_OUT = "not signed in to Beatport in the browser"
 
 
 def _beatport_fallback(request: CartRequest, label: str, url: str, reason: str = "") -> CartResult:
@@ -206,6 +208,7 @@ class _StructureFailures:
     def __init__(self) -> None:
         self._seen: dict[str, tuple[str, set[str]]] = {}
         self.broken: set[str] = set()
+        self.signed_out: set[str] = set()
 
     def record(self, store: str, signature: str, track_key: str) -> None:
         earlier, keys = self._seen.get(store, (signature, set()))
@@ -382,6 +385,11 @@ class CartBrowserSession:
             return _request_failed(request, store, "cart operation was cancelled", "cancelled"), page
         unavailable: list[str] = []
         for store, url in request.links:
+            if store == "beatport":
+                url = await asyncio.to_thread(beatport.expand_short_link, url)
+            # An automatic link is still read: its page has to confirm it before it joins the playlist.
+            if store in failures.signed_out and not automatic_store_link(request.track, url):
+                return _beatport_fallback(request, label, url, BEATPORT_SIGNED_OUT), page
             if store in failures.broken:
                 if store == "beatport":
                     return _beatport_fallback(request, label, url), page
@@ -400,6 +408,9 @@ class CartBrowserSession:
                         page, request.track, store, url, cancel
                     )
                 item = replace(item, scope=await _inspected_scope(page, store, item.already_in_cart))
+            except NotLoggedIn:  # only Beatport asks for a sign-in; one answer holds for the batch
+                failures.signed_out.add(store)
+                return _beatport_fallback(request, label, url, BEATPORT_SIGNED_OUT), page
             except ProductUnavailable as exc:
                 if store == "beatport":
                     return _beatport_fallback(request, label, url), page

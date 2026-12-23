@@ -253,21 +253,85 @@ def test_a_track_already_in_the_cart_is_told_by_its_page_and_keeps_the_data_pric
 def test_not_logged_in_is_a_playlist_fallback_that_keeps_an_exact_link():
     page = FakePage(Shop(logged_in=False))
     direct = cart_models.CartRequest(track("Signal"), (("beatport", TRACK),))
-    release = cart_models.CartRequest(track("Signal"), (("beatport", RELEASE),))
+    release = cart_models.CartRequest(track("Signal", artist="Test Artist"), (("beatport", RELEASE),))
 
     with pytest.raises(cart_models.NotLoggedIn):
         asyncio.run(
             bandcamp_adapter._resolve_cart_item_async(page, direct.track, "beatport", TRACK, asyncio.Event())
         )
     session = cart.CartBrowserSession()
-    for asked, reason, url in (
-        (direct, "ready for Beatport playlist transfer", TRACK),
-        (release, "Beatport will match this track by artist and title", RELEASE),
-    ):
+    for asked, url in ((direct, TRACK), (release, RELEASE)):
         result, _page = asyncio.run(
             session._preflight_one(FakePage(Shop(logged_in=False)), asked, asyncio.Event(), cart._StructureFailures())
         )
-        assert (result.status, result.reason, result.url) == ("playlist_ready", reason, url)
+        assert (result.status, result.reason, result.url) == (
+            "playlist_ready", "not signed in to Beatport in the browser", url
+        )
+
+
+def test_a_signed_out_beatport_is_asked_once_and_bandcamp_carries_on(monkeypatch):
+    looked_up = []
+
+    async def resolve_item(_page, asked, store, _url, _cancel):
+        looked_up.append((asked.title, store))
+        if store == "beatport":
+            raise cart_models.NotLoggedIn("not logged in to Beatport")
+        raise cart_models.ProductUnavailable("no exact track")
+
+    monkeypatch.setattr(bandcamp_adapter, "_resolve_cart_item_async", resolve_item)
+    session, failures = cart.CartBrowserSession(), cart._StructureFailures()
+    album = "https://artist.bandcamp.com/album/signal"
+    automatic = track("Found")
+    automatic.store_links = ((RELEASE, "certain"),)
+    results = [
+        asyncio.run(session._preflight_one(object(), cart_models.CartRequest(asked, links), asyncio.Event(), failures))[0]
+        for asked, links in (
+            (track("One"), (("beatport", RELEASE),)),
+            (track("Two"), (("bandcamp", album), ("beatport", RELEASE))),
+            (automatic, (("beatport", RELEASE),)),
+        )
+    ]
+
+    # Only a link the app found itself is still read: its page has to confirm it.
+    assert looked_up == [("One", "beatport"), ("Two", "bandcamp"), ("Found", "beatport")]
+    assert {(r.code, r.reason) for r in results} == {("playlist_ready", "not signed in to Beatport in the browser")}
+
+
+@pytest.mark.parametrize(("location", "expected"), [
+    ("https://www.beatport.com/de/release/signal/9001?utm=x", "https://www.beatport.com/de/release/signal/9001?utm=x"),
+    ("https://beatport.com/", None),  # a dead code
+    ("https://beatport.com.evil.example/release/signal/9001", None),
+    ("http://127.0.0.1/release/signal/9001", None),
+])
+def test_a_short_beatport_link_counts_only_when_it_leads_to_a_beatport_page(monkeypatch, location, expected):
+    asked = []
+
+    class Session:
+        def get(self, url, **_kwargs):
+            asked.append(url)
+            short = url == "https://btprt.dj/abc"
+            return SimpleNamespace(status_code=302 if short else 200, close=lambda: None,
+                                   headers={"Location": location} if short else {})
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(beatport, "create_requests_session", lambda **_kwargs: Session())
+
+    assert beatport.expand_short_link("https://btprt.dj/abc") == (expected or "https://btprt.dj/abc")
+    assert not any("127.0.0.1" in url for url in asked)
+    asked.clear()
+    assert beatport.expand_short_link(TRACK) == TRACK and not asked
+
+
+def test_a_beatport_link_in_another_language_is_the_same_page():
+    from dj_digger.store_urls import _direct_beatport_track_url, canonical_store_url
+
+    assert canonical_store_url("https://www.beatport.com/fr/release/signal/9001?a=1", "beatport") == (
+        "https://www.beatport.com/release/signal/9001?a=1")
+    assert _direct_beatport_track_url("https://www.beatport.com/de/track/signal/100001") == (
+        "https://www.beatport.com/track/signal/100001")
+    assert canonical_store_url("https://artist.bandcamp.com/de/track/x", "bandcamp").endswith("/de/track/x")
 
 
 def test_no_exact_track_in_the_page_code_is_never_searched_for():

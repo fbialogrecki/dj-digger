@@ -360,9 +360,19 @@ async def _resolve_bandcamp_product_async(
     status = await _navigate_async(page, source_url, "bandcamp")
     source = canonical_store_url(source_url, "bandcamp")
     if source and urlparse(source).path.startswith("/track/"):
-        if status in {404, 410} or not _same_track_url(source, page.url):
+        moved = not _same_track_url(source, page.url)
+        landed = urlparse(page.url)
+        if status in {404, 410} or moved and (
+            landed.hostname != urlparse(source).hostname or not landed.path.startswith("/track/")
+        ):
             raise ProductUnavailable("linked Bandcamp track is no longer available at its exact URL")
-        return _track_product(page, source, await _page_products_async(page, "bandcamp", cancel), "bandcamp")
+        products = await _page_products_async(page, "bandcamp", cancel)
+        if not moved:
+            return _track_product(page, source, products, "bandcamp")
+        # A renamed track redirects from its old address; the new one has to prove it is the same track.
+        return match_release_product(
+            track, [_track_product(page, page.url, products, "bandcamp")], linked=False
+        )
     unavailable: ProductUnavailable | None = None
     if status not in {404, 410}:
         try:
@@ -381,7 +391,7 @@ async def _resolve_bandcamp_product_async(
         page, track, cancel
     )
     try:
-        chosen = match_release_product(track, search_tracks, require_release_member=False) if search_tracks else None
+        chosen = match_release_product(track, search_tracks, linked=False) if search_tracks else None
     except ProductUnavailable:
         chosen = None
     if chosen is not None:
@@ -399,7 +409,7 @@ async def _resolve_bandcamp_product_async(
             continue
         try:
             chosen = match_release_product(
-                track, await _page_products_async(page, "bandcamp", cancel)
+                track, await _page_products_async(page, "bandcamp", cancel), linked=False
             )
         except ProductUnavailable:
             continue
@@ -575,7 +585,8 @@ async def _bandcamp_quote_async(page: Any, product: StoreProduct) -> PriceQuote:
             raise ProductUnavailable(
                 "exact Bandcamp track is sold only as part of a full album"
             )
-        raise StoreStructureError("Bandcamp track purchase control is unavailable")
+        # A track that is not for sale says nothing about the next one, so the store carries on.
+        raise ProductUnavailable("exact Bandcamp track has no Buy button")
     try:
         region = control.locator("xpath=ancestor::h4[1]")
         control_text = await region.inner_text()

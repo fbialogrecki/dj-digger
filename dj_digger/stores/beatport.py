@@ -16,6 +16,8 @@ from decimal import Decimal
 from typing import Any
 from urllib.parse import urljoin, urlparse
 
+import requests
+
 from ..cart_models import (
     VERIFY_STAGES,
     AddIdentityConflict,
@@ -30,6 +32,9 @@ from ..cart_models import (
     UnsafeMatch,
     VerifyOutcome,
 )
+from ..http import REQUEST_HEADERS, UnsafeRedirect, follow_redirects
+from ..links import host_of
+from ..soundcloud import create_requests_session
 from ..store_match import _conflicting_products, _normalise, _same_track_url
 from ..store_parse import _currency_from_text, _decimal, beatport_title
 from ..store_urls import _beatport_track_id, _direct_beatport_track_url, is_store_url
@@ -167,6 +172,23 @@ async def with_labels_async(page: Any, products: list[StoreProduct]) -> list[Sto
                 earlier = None
             by_id[product.product_id] = product.merged_over(earlier) if earlier else product
     return list(by_id.values())
+
+
+def expand_short_link(url: str) -> str:
+    """The Beatport page behind a btprt.dj link; any other link, or one that leads nowhere, as it is."""
+
+    if host_of(url) != "btprt.dj":
+        return url
+    session = create_requests_session(max_retries=1)
+    try:
+        response, landed = follow_redirects(session, url, headers=REQUEST_HEADERS, timeout=10, stream=True)
+        response.close()
+    except (UnsafeRedirect, requests.RequestException):
+        return url
+    finally:
+        session.close()
+    # A dead short link lands on the home page, which says nothing about the track.
+    return landed if is_store_url(landed, "beatport") and urlparse(landed).path.strip("/") else url
 
 
 async def _cart_rows(page: Any, product_id: str) -> tuple[bool, int]:

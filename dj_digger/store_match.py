@@ -6,7 +6,7 @@ remix not match its original and an alias still match its artist.
 
 import re
 import unicodedata
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from difflib import SequenceMatcher
 from urllib.parse import urlparse
 
@@ -195,11 +195,12 @@ def _release_choice(
 
     if _mixed_promo(track.title, track.artist, track.version):
         raise UnsafeMatch("release does not prove the requested version and artist credit")
-    title = PROMO_TAG.sub(" ", track.title).strip()
+    hints = _title_variants(track.title, track.artist) | {_trailing_title(track.title)[0]}
+    track = _credited(track)
+    title = track.title
     if _explicit_version(title):
         return None
     target, artist = _normalise(title), _normalise(track.artist)
-    hints = _title_variants(track.title, track.artist) | {_trailing_title(track.title)[0]}
     linked_release = _same_track_url(source_url, page_url)
     host = urlparse(page_url).hostname
     families: dict[str, list[StoreProduct | None]] = {"original": [], "extended": []}
@@ -284,27 +285,55 @@ def _explicit_title(title: str, artist: str, mix: str = "") -> str:
     return _normalise(title)
 
 
-def match_release_product(
-    track: Track, products: list[StoreProduct], *, require_release_member: bool = True
-) -> StoreProduct:
-    """An explicit version requires the full qualifier and the same artist credit."""
+def _credited(track: Track) -> Track:
+    """The track by the artist its title names; a SoundCloud uploader is often only the label."""
 
-    if not _explicit_version(PROMO_TAG.sub(" ", track.title)):
-        chosen = match_product(track, products)
-        if track.version and require_release_member and not chosen.release_member:
+    artist, title = search_credit(track)
+    return replace(track, artist=artist, title=title)
+
+
+def _credited_product(product: StoreProduct, artist: str) -> StoreProduct:
+    """The product by this artist, whom a label's own list names only inside the title."""
+
+    parts = re.split(r"\s+[-–—|]\s+", product.title, maxsplit=1)
+    if len(parts) == 2 and artist and _normalise(parts[0]) == artist:
+        return replace(product, artist=parts[0], title=parts[1])
+    return product
+
+
+def match_release_product(
+    track: Track, products: list[StoreProduct], *, linked: bool = True
+) -> StoreProduct:
+    """An explicit version requires the full qualifier and the same artist credit.
+
+    A release the artist linked vouches for its own tracks. A store's search result
+    (``linked=False``) vouches for nothing, so there a bare title needs the artist too.
+    """
+
+    requested = _credited(track)
+    artist = _normalise(requested.artist)
+    explicit = _explicit_version(requested.title)
+    if explicit or not linked:
+        by_artist = [
+            (product, credited) for product in products
+            if artist and _normalise((credited := _credited_product(product, artist)).artist) == artist
+        ]
+    if not explicit:
+        chosen = match_product(track, products if linked else [product for product, _credited in by_artist])
+        if track.version and linked and not chosen.release_member:
             raise UnsafeMatch("release does not prove the requested version and artist credit")
         return chosen
-    title = _explicit_title(track.title, track.artist)
-    artist = _normalise(track.artist)
+    title = _explicit_title(requested.title, requested.artist)
     matches = [
-        product for product in products
-        if (product.release_member or not require_release_member)
-        and artist and _normalise(product.artist) == artist
-        and _explicit_title(product.title, product.artist, product.mix) == title
+        (product, credited) for product, credited in by_artist
+        if (product.release_member or not linked)
+        and _explicit_title(credited.title, credited.artist, credited.mix) == title
     ]
     if len(matches) != 1:
         raise UnsafeMatch("release does not prove the requested version and artist credit")
-    return _check_credits(track, matches[0])
+    product, credited = matches[0]
+    _check_credits(requested, credited)
+    return product
 
 
 def _check_credits(track, product):
@@ -327,7 +356,11 @@ def _check_credits(track, product):
 def _conflicting_products(left: StoreProduct, right: StoreProduct) -> bool:
     """Populated product fields must agree before either source can fill a gap."""
 
-    titles = (_track_title(left.title, left.artist), _track_title(right.title, right.artist))
+    # One source can name the artist only inside the title, so both titles lose the same prefix.
+    titles = (
+        _track_title(left.title, left.artist or right.artist),
+        _track_title(right.title, right.artist or left.artist),
+    )
     return (
         any(
             a and b and _normalise(a) != _normalise(b)

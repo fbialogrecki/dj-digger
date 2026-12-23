@@ -4047,6 +4047,10 @@
       <translation>Der Shop-Warenkorb hat sich nach der Produktprüfung geändert. Nichts wurde hinzugefügt</translation>
     </message>
     <message>
+      <source>not signed in to Beatport in the browser</source>
+      <translation>im Browser nicht bei Beatport angemeldet</translation>
+    </message>
+    <message>
       <source>Store cart changed before Add. Nothing was added</source>
       <translation>Der Shop-Warenkorb hat sich vor dem Hinzufügen geändert. Nichts wurde hinzugefügt</translation>
     </message>

@@ -6,6 +6,7 @@ canonical product path; the HTML size is bounded before parsing.
 
 import json
 import re
+from dataclasses import replace
 from decimal import Decimal, InvalidOperation
 from typing import Any
 from urllib.parse import urljoin, urlparse
@@ -117,8 +118,8 @@ def _structured_products(soup: BeautifulSoup, store: str) -> list[StoreProduct]:
                 if not product_id.isdigit():
                     continue
             else:
-                # Bandcamp album and discography offers can reuse the track page URL.
-                if _property_value(item, "item_type") in {"a", "b"} and not _property_value(item, "track_id"):
+                # Bandcamp album, discography and merchandise offers can reuse the track page URL.
+                if _property_value(item, "item_type") in {"a", "b", "p"} and not _property_value(item, "track_id"):
                     continue
                 product_id = _property_value(item, "track_id", "item_id")
             title = str(item.get("name") or "").strip()
@@ -164,11 +165,14 @@ def products_from_html(html: str, page_url: str, store: str) -> list[StoreProduc
         )
     by_id: dict[str, StoreProduct] = {}
     tralbum_minimum: Decimal | None = None
+    page_credited: set[str] = set()
     if store == "bandcamp":
-        tralbum_products, tralbum_minimum = _bandcamp_tralbum_products(soup, page_url)
-        by_id.update(tralbum_products)
+        by_id, tralbum_minimum, page_credited = _bandcamp_tralbum_products(soup, page_url)
 
     for product in _structured_products(soup, store):
+        if product.product_id in page_credited:
+            # The page shows "by <artist>" itself; byArtist is then only the label whose page it is.
+            product = replace(product, artist="")
         earlier = by_id.get(product.product_id)
         if earlier is not None:
             if store == "bandcamp" and (
@@ -201,13 +205,15 @@ def products_from_html(html: str, page_url: str, store: str) -> list[StoreProduc
 
 def _bandcamp_tralbum_products(
     soup: Any, page_url: str
-) -> tuple[dict[str, StoreProduct], Decimal | None]:
-    """Products and the page minimum price out of Bandcamp's data-tralbum blob."""
+) -> tuple[dict[str, StoreProduct], Decimal | None, set[str]]:
+    """Products and the page minimum price out of Bandcamp's data-tralbum blob, and the IDs of
+    the products credited only by the page's own "by" line."""
 
     by_id: dict[str, StoreProduct] = {}
+    page_credited: set[str] = set()
     tralbum_node = soup.find(attrs={"data-tralbum": True})
     if tralbum_node is None:
-        return by_id, None
+        return by_id, None, page_credited
     try:
         tralbum = json.loads(tralbum_node.get("data-tralbum") or "{}")
     except (TypeError, ValueError) as exc:
@@ -223,11 +229,13 @@ def _bandcamp_tralbum_products(
         if product_id.isdigit() and title and is_store_url(url, "bandcamp") and urlparse(url).path.startswith("/track/"):
             own = product_id == current_id and _same_track_url(url, page_url)
             track_artist = _artist_name(item.get("artist"))
+            credit = (artist or track_artist) if own else (track_artist or artist)
+            if not credit and (credit := _artist_name(tralbum.get("artist"))):
+                page_credited.add(product_id)
             product = StoreProduct(
                 "bandcamp", url, product_id, str(current.get("title") or title) if own else title,
-                (artist or track_artist) if own else (track_artist or artist),
-                release_member=is_release and bool(track_artist)
-                and urlparse(url).hostname == urlparse(page_url).hostname,
+                credit,
+                release_member=is_release and urlparse(url).hostname == urlparse(page_url).hostname,
                 own_track=own,
             )
             earlier = by_id.get(product_id)
@@ -238,7 +246,7 @@ def _bandcamp_tralbum_products(
             ):
                 raise UnsafeMatch("Bandcamp release has conflicting tracks for one product ID")
             by_id[product_id] = product
-    return by_id, _decimal(current.get("minimum_price"))
+    return by_id, _decimal(current.get("minimum_price")), page_credited
 
 
 def beatport_title(name: str, mix: str | None) -> str:

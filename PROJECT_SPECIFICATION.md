@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-22 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->5225<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->5239<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -53,68 +53,68 @@ text is never promoted into the map.
 | 2 | Product purpose and execution modes | 161–224 |
 | 2.1 | ↳ Problem and product boundary | 163–189 |
 | 2.2 | ↳ Execution modes | 190–224 |
-| 3 | User-visible capabilities | 225–2119 |
+| 3 | User-visible capabilities | 225–2125 |
 | 3.1 | ↳ Track collection | 227–259 |
 | 3.2 | ↳ Link classification and exports | 260–280 |
 | 3.3 | ↳ Track statuses | 281–320 |
 | 3.4 | ↳ Audio preview | 321–564 |
 | 3.5 | ↳ Downloads and local-file matching | 565–753 |
-| 3.6 | ↳ Store purchase assistance | 754–933 |
-| 3.7 | ↳ Local library, analysis and audio export | 934–1292 |
-| 3.8 | ↳ Qt Quick desktop | 1293–2119 |
-| 4 | System context and data flow | 2120–2172 |
-| 4.1 | ↳ Context diagram | 2122–2149 |
-| 4.2 | ↳ Collection-to-library flow | 2150–2172 |
-| 5 | Repository layout and component ownership | 2173–2279 |
-| 5.1 | ↳ Entry, orchestration, and models | 2175–2190 |
-| 5.2 | ↳ Network and external-system adapters | 2191–2230 |
-| 5.3 | ↳ Persistence, local media, and UI | 2231–2279 |
-| 6 | Runtime architecture and environments | 2280–2527 |
-| 6.1 | ↳ Runtime and dependencies | 2282–2310 |
-| 6.2 | ↳ Concurrency and lifecycle | 2311–2474 |
-| 6.3 | ↳ Local paths and environment variables | 2475–2527 |
-| 7 | Data model and persistence | 2528–2776 |
-| 7.1 | ↳ Domain objects and identity | 2530–2567 |
-| 7.2 | ↳ SQLite schema and invariants | 2568–2672 |
-| 7.3 | ↳ Crate persistence and deletion | 2673–2705 |
-| 7.4 | ↳ Configuration and credential stores | 2706–2776 |
-| 8 | Public interfaces and contracts | 2777–2945 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2779–2844 |
-| 8.2 | ↳ JSON and CSV summary input | 2845–2930 |
-| 8.3 | ↳ URL-opening contract | 2931–2945 |
-| 9 | Authentication and authorization | 2946–3051 |
-| 9.1 | ↳ SoundCloud authentication | 2948–2999 |
-| 9.2 | ↳ Gate action consent | 3000–3030 |
-| 9.3 | ↳ YouTube desktop authorization | 3031–3051 |
-| 10 | External integrations | 3052–4249 |
-| 10.1 | ↳ SoundCloud API and media | 3054–3177 |
-| 10.2 | ↳ Link hubs and download gates | 3178–3418 |
-| 10.2 · block | ↳ ↳ Hypeddit | 3192–3324 |
-| 10.2 · block | ↳ ↳ ToneDen | 3326–3390 |
-| 10.2 · block | ↳ ↳ Other resolvers | 3392–3401 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 3403–3418 |
-| 10.3 | ↳ Browsers and clipboard | 3419–4096 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 4097–4202 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 4203–4249 |
-| 11 | Security requirements and threat model | 4250–4548 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4252–4270 |
-| 11.2 | ↳ Secret and personal-data handling | 4271–4289 |
-| 11.3 | ↳ File and mutation safety | 4290–4335 |
-| 11.4 | ↳ Browser-extension trust boundary | 4336–4548 |
-| 12 | Privacy, lifecycle, and retention | 4549–4704 |
-| 12.1 | ↳ Data stored locally | 4551–4610 |
-| 12.2 | ↳ Data sent to third parties | 4611–4673 |
-| 12.3 | ↳ User-controlled deletion | 4674–4704 |
-| 13 | Failure behavior and current limitations | 4705–4909 |
-| 13.1 | ↳ Error isolation and reporting | 4707–4744 |
-| 13.2 | ↳ Confirmed limitations | 4745–4909 |
-| 14 | Verification, CI, and release | 4910–5174 |
-| 14.1 | ↳ Offline and live test suites | 4912–5004 |
-| 14.2 | ↳ Continuous integration and publishing | 5005–5157 |
-| 14.3 | ↳ Specification-map verification | 5158–5174 |
-| 15 | References | 5175–5225 |
-| 15.1 | ↳ Primary implementation evidence | 5177–5207 |
-| 15.2 | ↳ User and historical documentation | 5208–5225 |
+| 3.6 | ↳ Store purchase assistance | 754–939 |
+| 3.7 | ↳ Local library, analysis and audio export | 940–1298 |
+| 3.8 | ↳ Qt Quick desktop | 1299–2125 |
+| 4 | System context and data flow | 2126–2178 |
+| 4.1 | ↳ Context diagram | 2128–2155 |
+| 4.2 | ↳ Collection-to-library flow | 2156–2178 |
+| 5 | Repository layout and component ownership | 2179–2285 |
+| 5.1 | ↳ Entry, orchestration, and models | 2181–2196 |
+| 5.2 | ↳ Network and external-system adapters | 2197–2236 |
+| 5.3 | ↳ Persistence, local media, and UI | 2237–2285 |
+| 6 | Runtime architecture and environments | 2286–2533 |
+| 6.1 | ↳ Runtime and dependencies | 2288–2316 |
+| 6.2 | ↳ Concurrency and lifecycle | 2317–2480 |
+| 6.3 | ↳ Local paths and environment variables | 2481–2533 |
+| 7 | Data model and persistence | 2534–2782 |
+| 7.1 | ↳ Domain objects and identity | 2536–2573 |
+| 7.2 | ↳ SQLite schema and invariants | 2574–2678 |
+| 7.3 | ↳ Crate persistence and deletion | 2679–2711 |
+| 7.4 | ↳ Configuration and credential stores | 2712–2782 |
+| 8 | Public interfaces and contracts | 2783–2951 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2785–2850 |
+| 8.2 | ↳ JSON and CSV summary input | 2851–2936 |
+| 8.3 | ↳ URL-opening contract | 2937–2951 |
+| 9 | Authentication and authorization | 2952–3057 |
+| 9.1 | ↳ SoundCloud authentication | 2954–3005 |
+| 9.2 | ↳ Gate action consent | 3006–3036 |
+| 9.3 | ↳ YouTube desktop authorization | 3037–3057 |
+| 10 | External integrations | 3058–4263 |
+| 10.1 | ↳ SoundCloud API and media | 3060–3183 |
+| 10.2 | ↳ Link hubs and download gates | 3184–3424 |
+| 10.2 · block | ↳ ↳ Hypeddit | 3198–3330 |
+| 10.2 · block | ↳ ↳ ToneDen | 3332–3396 |
+| 10.2 · block | ↳ ↳ Other resolvers | 3398–3407 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 3409–3424 |
+| 10.3 | ↳ Browsers and clipboard | 3425–4102 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 4103–4216 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 4217–4263 |
+| 11 | Security requirements and threat model | 4264–4562 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4266–4284 |
+| 11.2 | ↳ Secret and personal-data handling | 4285–4303 |
+| 11.3 | ↳ File and mutation safety | 4304–4349 |
+| 11.4 | ↳ Browser-extension trust boundary | 4350–4562 |
+| 12 | Privacy, lifecycle, and retention | 4563–4718 |
+| 12.1 | ↳ Data stored locally | 4565–4624 |
+| 12.2 | ↳ Data sent to third parties | 4625–4687 |
+| 12.3 | ↳ User-controlled deletion | 4688–4718 |
+| 13 | Failure behavior and current limitations | 4719–4923 |
+| 13.1 | ↳ Error isolation and reporting | 4721–4758 |
+| 13.2 | ↳ Confirmed limitations | 4759–4923 |
+| 14 | Verification, CI, and release | 4924–5188 |
+| 14.1 | ↳ Offline and live test suites | 4926–5018 |
+| 14.2 | ↳ Continuous integration and publishing | 5019–5171 |
+| 14.3 | ↳ Specification-map verification | 5172–5188 |
+| 15 | References | 5189–5239 |
+| 15.1 | ↳ Primary implementation evidence | 5191–5221 |
+| 15.2 | ↳ User and historical documentation | 5222–5239 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -797,10 +797,14 @@ Bandcamp or Beatport release preflight applies the local `cart_version`
 preference (Preferences → Gates and carts, §3.8) only to an unversioned source with an exact, nonempty normalized
 artist and title and a unique, explicit Original and Extended track on the
 linked release. A proven lone Original or Extended track is eligible with
-either setting. Other remix versions do not enter that choice. Direct track
+either setting. Other remix versions do not enter that choice. The requested artist
+and title come from the same split as the store search (§10.4): "Artist - Title"
+uploaded by a label is asked for by the artist in the title. A release that credits the
+label and names the artist inside its own track title is read the same way. Direct track
 links pin the track. An explicit request on a release, including square-bracket
 version suffixes, requires the complete qualifier, matching artist credit, and
-release membership. A populated version field also has to agree with the
+release membership. Only a release linked by the artist proves a bare title by itself;
+a track or album found by Bandcamp's autocomplete also needs the exact artist. A populated version field also has to agree with the
 product version and artist. A Bandcamp autocomplete track can lack release
 membership, but still requires verification on the exact product page.
 Direct product links retain their store-specific identity checks. If an
@@ -828,7 +832,9 @@ your cart` marks the item as already in the cart; otherwise the cart page decide
 (`/cart` moves on to `/cart/cart/<id>` client-side, the rows render after the header
 counter), telling a real cart row (one with a "Move to cart" control) from a
 recommendation. Not being signed in
-(`/cart` redirects to the home page), a security challenge that has not cleared
+(`/cart` redirects to the home page; asked once per batch and reported as "not signed in to
+Beatport in the browser", after which only links found by the automatic search are still
+read, and Bandcamp carries on), a security challenge that has not cleared
 itself within 20 seconds (a "Just a moment…" check passes on its own in the user's
 browser and is waited out; only then is the tab brought to the front), or no exact ID in the
 page code makes the item a playlist entry that keeps an exact track URL when there
@@ -4172,25 +4178,33 @@ to the home page when not (treated as not logged in); its rows and the recommend
 are both `tracks-list-item`, and only a row with a "Move to cart" control counts as
 in the cart. Accepted Beatport hosts,
 including the retired `pro.beatport.com`, are canonicalized to
-`https://www.beatport.com` while preserving the path and safe query; this
-canonical host is also persisted when a playlist is prepared. Bandcamp checks
+`https://www.beatport.com` while preserving the path and safe query, without a language
+prefix (`/de/track/...`); this canonical address is also persisted when a playlist is
+prepared. A `btprt.dj` short link is followed through the guarded redirect reader
+(§11) before the lookup and counts only when it lands on a Beatport page other than the
+home page. Bandcamp checks
 the canonical track URL and requires a numeric ID before filling or adding.
 Both actions are scoped to the same track purchase form, which must carry that
 ID and an item type of track. The adapter checks the current offer and refuses
 ambiguous purchase controls. After filling an editable price, it reads the
 current value and adds only if it equals the approved amount. For the Original/Extended
-choice, the linked album's track list supplies per-track artist, title, track
+choice, the linked album's track list supplies per-track artist (the album's "by" line where
+a track names none), title, track
 path and ID, and the selected track page confirms the recording. Public page data, structured
-metadata, and accessible DOM controls are merged by canonical product path.
-Bandcamp excludes explicitly typed album and discography offers before checking
+metadata, and accessible DOM controls are merged by canonical product path. Where only the
+page's "by" line credits the track, structured `byArtist` is the label that owns the page and is
+not compared. A title with the artist in front agrees with the same title from a source that
+names no artist.
+Bandcamp excludes explicitly typed album, discography and merchandise offers before checking
 for conflicting tracks that share a URL. Conflicting populated title, artist,
 or offer fields block automation. Storefront
 side carts are not treated as the complete cross-seller cart: checks for an
 existing item and the final visible result use Bandcamp's global cart page.
 Storefront
-homepages, name-your-price items without a positive declared value, and exact
-track absence are business-level unavailability and do not trip the structural
-circuit breaker. A moved direct track link is skipped. For unpinned sources
+homepages, name-your-price items without a positive declared value, a track page without a
+Buy button, and exact track absence are business-level unavailability and do not trip the structural
+circuit breaker. A direct track link that redirects is followed only to a `/track/` page of the same
+storefront whose artist, title and version match the request; any other move is skipped. For unpinned sources
 without an exact match, the adapter may fill Bandcamp's visible autocomplete
 and inspect exact track results plus at
 most three returned album pages. It never enters the full results page because

@@ -4047,6 +4047,10 @@
       <translation>Le panier de la boutique a changé après la vérification du produit. Rien n’a été ajouté</translation>
     </message>
     <message>
+      <source>not signed in to Beatport in the browser</source>
+      <translation>non connecté à Beatport dans le navigateur</translation>
+    </message>
+    <message>
       <source>Store cart changed before Add. Nothing was added</source>
       <translation>Le panier de la boutique a changé avant l’ajout. Rien n’a été ajouté</translation>
     </message>
