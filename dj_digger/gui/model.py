@@ -74,6 +74,7 @@ class TrackModel(QAbstractTableModel):
     changed = Signal()
     storesChanged = Signal()
     columnContentsChanged = Signal()
+    statusContentsChanged = Signal()
     # Any change to the rows themselves (a new list, an update or a patch), emitted within the call that makes it.
     rowsChanged = Signal()
     # Track key -> new status, for rows whose status just changed.
@@ -93,6 +94,7 @@ class TrackModel(QAbstractTableModel):
         self.key_codes = set()
         self.genre = ''
         self.sort_column = -1
+        self._columns_moved = False
         self.reverse = False
         # Range selection grows from the anchor; the keyboard row is the cursor. Both are track keys,
         # so a sort or a filter never leaves them on another track.
@@ -145,8 +147,7 @@ class TrackModel(QAbstractTableModel):
                 # -1 is the batch's "settled without a file"; the bar hides, the cell says so.
                 done = self.progress[row['key']]
                 return self.tr('✗ Failed') if done < 0 else f"{done * 100:.0f}%"
-            label = STATUS_LABELS.get(value, value)
-            return self.tr(label) if label else ''
+            return self.status_label(value)
         if name == 'stores':
             return ', '.join(self.store_label(store) for store in store_names(row))
         if name == 'duration':
@@ -160,6 +161,9 @@ class TrackModel(QAbstractTableModel):
     def store_label(self, name):
         return self.tr(STORE_LABELS.get(name, name))
 
+    def status_label(self, status):
+        return self.tr(STATUS_LABELS.get(status, status)) if status else ''
+
     def headerData(self, section, orientation, role=Qt.DisplayRole):
         if orientation == Qt.Horizontal and role == Qt.DisplayRole:
             return self.tr(HEADERS[section])
@@ -168,6 +172,10 @@ class TrackModel(QAbstractTableModel):
     @Slot(int, result=str)
     def headerName(self, column):
         return self.headerData(column, Qt.Horizontal) if 0 <= column < len(COLUMNS) else ''
+
+    @Slot(result=str)
+    def longestPosition(self):
+        return str(max((r.get('position', 0) for r in self.visible), default=0) or '')
 
     @Slot(int, result='QStringList')
     def columnTexts(self, column):
@@ -178,7 +186,10 @@ class TrackModel(QAbstractTableModel):
         if name == 'stores':
             return list({', '.join(self.store_label(label) for label, category in store_pairs(row) if category != 'no-link')
                          for row in self.visible})
-        values = {self.text(row, name) for row in self.visible}
+        if name == 'status' and not self.progress:
+            values = {self.status_label(s) for s in {row['status'] for row in self.visible}}
+        else:
+            values = {self.text(row, name) for row in self.visible}
         if name == 'status':
             values.update(('100%', self.tr('✗ Failed')))
         return list(values)
@@ -197,14 +208,18 @@ class TrackModel(QAbstractTableModel):
 
     def patch_rows(self, patches):
         """Patch all occurrences of a key. The visible list refers to the same row dictionaries."""
+        before = self.visible
         fields = set()
         flashed = {}
+        status_changed = False
         for row in self.rows:
             patch = patches.get(row['key'])
             if patch:
                 fields.update(patch)
-                if 'status' in patch and row['status'] != patch['status'] and patch['status'] != 'played':
-                    flashed[row['key']] = patch['status']
+                if 'status' in patch and row['status'] != patch['status']:
+                    status_changed = True
+                    if patch['status'] != 'played':
+                        flashed[row['key']] = patch['status']
                 row.update(patch)
         if not fields:
             return
@@ -216,6 +231,10 @@ class TrackModel(QAbstractTableModel):
             self.repaint(patches)
             self._changed(stores)
         self.rowsChanged.emit()
+        if fields != {'status'} or (self.statuses and before != self.visible):
+            self.columnContentsChanged.emit()
+        elif status_changed:
+            self.statusContentsChanged.emit()
         if 0 < len(flashed) <= FLASH_LIMIT:
             self.statusFlashed.emit(flashed)
 
@@ -245,18 +264,61 @@ class TrackModel(QAbstractTableModel):
         return bool(self.search or self.store_filter or self.statuses or any(self.bpm) or self.key_codes or self.genre)
 
     def keep(self, row, tokens):
-        bpm = float(row.get('bpm') or 0)
+        if tokens:
+            search = row['search'].casefold()
+            for token in tokens:
+                if token not in search:
+                    return False
         low, high = self.bpm
-        return (all(t in row['search'].casefold() for t in tokens)
-                and (not self.store_filter or not self.store_filter.isdisjoint(store_names(row)))
+        bpm = float(row.get('bpm') or 0) if low or high else 0
+        return ((not self.store_filter or not self.store_filter.isdisjoint(store_names(row)))
                 and (not self.statuses or row['status'] in self.statuses)
                 and (not low or bpm >= low) and (not high or 0 < bpm <= high)
                 and (not self.key_codes or row.get('camelot', '') in self.key_codes)
-                and self.genre in str(row.get('genre', '')).casefold())
+                and (not self.genre or self.genre in str(row.get('genre', '')).casefold()))
 
-    def refilter(self, stores=False):
+    @Slot()
+    def noteColumnMove(self):
+        # Qt 6.11 can retain its row mapping even after a column moves back.
+        self._columns_moved = True
+
+    def _filter_ranges(self, visible):
+        """Only insert or remove occurrences if the shorter result is a subsequence."""
+        if len(visible) == len(self.visible):
+            return all(a is b for a, b in zip(self.visible, visible))
+        if self._columns_moved:
+            return False
+        adding = len(visible) > len(self.visible)
+        shorter, longer = (self.visible, visible) if adding else (visible, self.visible)
+        ranges = []
+        matched = start = 0
+        for i, row in enumerate(longer):
+            if matched < len(shorter) and row is shorter[matched]:
+                if i > start:
+                    ranges.append((start, i))
+                start = i + 1
+                matched += 1
+            elif i == start and len(ranges) == 16:  # Bound list shifts and Qt notifications for scattered results.
+                return False
+        if matched != len(shorter):
+            return False
+        if start < len(longer):
+            ranges.append((start, len(longer)))
+        if adding:
+            for start, stop in ranges:
+                self.beginInsertRows(QModelIndex(), start, stop - 1)
+                self.visible[start:start] = visible[start:stop]
+                self.endInsertRows()
+        else:
+            for start, stop in reversed(ranges):
+                self.beginRemoveRows(QModelIndex(), start, stop - 1)
+                del self.visible[start:stop]
+                self.endRemoveRows()
+        return True
+
+    def refilter(self, stores=False, *, filter_change=False):
         tokens = self.search.casefold().split()
-        visible = [r for r in self.rows if self.keep(r, tokens)]
+        visible = [r for r in self.rows if self.keep(r, tokens)] if self.filtering() else list(self.rows)
         if self.sort_column >= 0:
             name = COLUMNS[self.sort_column]
             numeric = name in {'bpm', 'duration', 'year', 'position'}
@@ -265,9 +327,11 @@ class TrackModel(QAbstractTableModel):
             # Ties keep artist, then title order in either direction (Python's sort is stable).
             visible.sort(key=lambda r: (str(r.get('artist', '')).casefold(), str(r.get('title', '')).casefold()))
             visible.sort(key=order, reverse=self.reverse)
-        self.beginResetModel()
-        self.visible = visible
-        self.endResetModel()
+        if not filter_change or not self._filter_ranges(visible):
+            self.beginResetModel()
+            self.visible = visible
+            self.endResetModel()
+            self._columns_moved = False  # TableView cleared its row mapping in onModelReset.
         self._changed(stores)
 
     def store_counts(self):
@@ -332,13 +396,17 @@ class TrackModel(QAbstractTableModel):
     @Slot(str, 'QVariantMap')
     def filter(self, text, options):
         """Search text plus ``options``: stores, statuses and keys (lists), bpmMin, bpmMax and genre."""
-        self.search = text
-        self.store_filter = set(options.get('stores') or ())
-        self.statuses = set(options.get('statuses') or ())
-        self.bpm = (float(options.get('bpmMin') or 0), float(options.get('bpmMax') or 0))
-        self.key_codes = set(options.get('keys') or ())
-        self.genre = str(options.get('genre') or '').casefold().strip()
-        self.refilter()
+        stores = set(options.get('stores') or ())
+        statuses = set(options.get('statuses') or ())
+        bpm = (float(options.get('bpmMin') or 0), float(options.get('bpmMax') or 0))
+        keys = set(options.get('keys') or ())
+        genre = str(options.get('genre') or '').casefold().strip()
+        if (text == self.search and stores == self.store_filter and statuses == self.statuses
+                and bpm == self.bpm and keys == self.key_codes and genre == self.genre):
+            return
+        self.search, self.store_filter, self.statuses = text, stores, statuses
+        self.bpm, self.key_codes, self.genre = bpm, keys, genre
+        self.refilter(filter_change=True)
         self.columnContentsChanged.emit()
 
     @Slot(str)

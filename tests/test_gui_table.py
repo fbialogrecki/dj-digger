@@ -84,6 +84,22 @@ def test_keyboard_row_follows_its_track_through_sort_and_filter(app):
     assert model.cursorRow == 2 and model.anchor == 'c'
 
 
+def test_search_folds_each_occurrence_once_and_skips_inactive_fields(app):
+    class Search(str):
+        calls = 0
+
+        def casefold(self):
+            Search.calls += 1
+            return super().casefold()
+
+    model = TrackModel()
+    model.replace([dict(row('a', 'Mix'), search=Search('Straße Mix')) for _ in range(2)])
+    model.filter('', {'statuses': ['new']})
+    assert Search.calls == 0
+    model.filter('MIX STRASSE', {})
+    assert Search.calls == 2 and len(model.visible) == 2
+
+
 def test_sort_cycles_back_to_source_order_with_stable_ties(app):
     model = TrackModel()
     rows = [named('1', 'Zulu', 'B'), named('2', 'Alpha', 'B'), named('3', 'Mike', 'A'), dict(named('4', 'Echo', 'A'), bpm=90)]
@@ -100,6 +116,97 @@ def test_sort_cycles_back_to_source_order_with_stable_ties(app):
     assert [r['key'] for r in model.visible] == ['1', '3', '4', '2']
     model.setSort(99, True)
     assert model.sortColumn == -1 and not model.sortReverse
+
+
+def test_filter_changes_only_subsequence_ranges_and_preserves_indexes(app, capfd):
+    from PySide6.QtCore import QPersistentModelIndex
+    from PySide6.QtTest import QAbstractItemModelTester, QSignalSpy
+
+    model = TrackModel()
+    QAbstractItemModelTester(model, QAbstractItemModelTester.FailureReportingMode.Warning, model)
+    rows = [dict(row('same', name), position=i + 1) for i, name in enumerate(('A', 'B', 'X', 'A', 'B'))]
+    model.replace(rows)
+    resets = QSignalSpy(model.modelReset)
+    events = []
+    model.rowsRemoved.connect(lambda _, a, b: events.append((a, b, model.rowCount())))
+    model.rowsInserted.connect(lambda _, a, b: events.append((a, b, model.rowCount())))
+    kept = QPersistentModelIndex(model.index(3, 12))
+    model.filter('A', {})
+    assert events == [(4, 4, 4), (1, 2, 2)]
+    assert kept.row() == 1 and kept.data() == '4'
+    model.filter('a', {})
+    assert len(events) == 2 and resets.count() == 0
+    model.filter('', {})
+    assert events[2:] == [(1, 2, 4), (4, 4, 5)] and kept.row() == 3
+    model.filter('A', {})
+    model.filter('B', {})
+    assert resets.count() == 1 and not kept.isValid()
+    model.replace([row(str(i), 'A' if i % 2 else 'B') for i in range(40)])
+    events.clear()
+    model.filter('', {})
+    assert not events and resets.count() == 3
+    assert 'FAIL!' not in capfd.readouterr().err
+
+
+def test_filter_keeps_displayed_occurrences_actions_and_cursor_in_sync(app, tmp_path):
+    from PySide6.QtGui import QAccessible
+
+    with qt.desk(tmp_path, width=1800) as ui:
+        bridge, qml, table = ui.bridge, ui.qml, ui.item('trackTable')
+        model = bridge.table
+        view = queue_view(repeat=3)
+        rows = view['rows']
+        for i, r in enumerate(rows):
+            r['search'] = 'hit' if i in (3, 71, 150) else 'other' if i in (2, 72, 152) else 'none'
+        rows[71]['status'] = 'skip'
+        bridge.receive('view', view)
+        model.select(150)
+        model.update_progress({'2': .5})
+        ui.settle()
+
+        def verify(text, expected):
+            model.filter(text, {})
+            ui.settle()
+            assert model.visible == expected and qml('table.rows') == len(expected)
+            if not expected:
+                return
+            start, end = (int(qml('table.' + name)) for name in ('topRow', 'bottomRow'))
+            assert 0 <= start <= end < len(expected)
+            for i in range(start, end + 1):
+                r = expected[i]
+                for column in (0, 2, 12):
+                    cell = qml(f'table.itemAtIndex(desktop.model.index({i}, {column}))')
+                    assert cell.property('display') == model.text(r, COLUMNS[column])
+                    assert cell.property('trackKey') == r['key']
+                    assert cell.property('chosen') == (r['key'] in model.selected)
+                    assert cell.property('progress') == model.progress.get(r['key'], -1)
+                    if column == 0:
+                        assert ui.item('statusIcon', cell).isVisible() == (r['status'] == 'skip')
+
+        for scrolled in (False, True):
+            if scrolled:
+                qml('table.positionViewAtRow(185, TableView.Contain)')
+                ui.settle()
+                assert qml('table.topRow') > 150
+            verify('hit', [rows[3], rows[71], rows[150]])
+            verify('other', [rows[2], rows[72], rows[152]])
+            verify('absent', [])
+            verify('', rows)
+        verify('hit', [rows[3], rows[71], rows[150]])
+        table.forceActiveFocus()
+        assert QAccessible.queryAccessibleInterface(table).text(QAccessible.Description).endswith('selected, 3 of 3')
+        ui.key(Qt.Key_Return)
+        action, play = bridge.backend.calls[-1]
+        assert action == 'play' and play['position'] == 2 and play['positions'] == [4, 72, 151]
+        assert play['order'] == ['3', '71', '3']
+        bridge.mark('skip')
+        assert bridge.backend.calls[-1] == ('mark', dict(keys=['3', '3'], status='skip', generation=4))
+        bridge.action('open', True)
+        assert bridge.backend.calls[-1][1]['keys'] == play['order']
+        ui.key(Qt.Key_Up, Qt.ShiftModifier)
+        assert model.keys() == ['3', '71', '3']
+        verify('', rows)
+        assert play['positions'] == [4, 72, 151]
 
 
 def test_position_column_sorts_numbers_without_renumbering_filtered_rows(app):
@@ -206,6 +313,28 @@ def test_qml_a_dragged_header_moves_its_column(ui):
         assert columns(ui, 'columnOrder')[:3] == order and places == sorted(places)
 
 
+def test_growing_a_filter_after_moving_a_column_drops_the_qt_row_mapping(app, tmp_path):
+    from PySide6.QtTest import QSignalSpy
+
+    with qt.desk(tmp_path) as ui:
+        model = ui.bridge.table
+        ui.bridge.receive('view', queue_view())
+        ui.settle()
+        for move in ('table.moveColumn(0, 1); table.moveColumn(1, 0)',
+                     'applyColumnOrder([2, 1, 0].concat(allColumns.slice(3)))'):
+            model.filter('Track 199', {})
+            ui.settle()
+            ui.qml(move)
+            ui.settle()
+            resets = QSignalSpy(model.modelReset)
+            for text in ('', 'Track 199', ''):
+                model.filter(text, {})
+                ui.settle()
+                assert resets.count() == 1
+                assert ui.qml('table.rows') == (1 if text else 200)
+                assert ui.qml('table.itemAtIndex(desktop.model.index(0, 2)).display') == model.visible[0]['title']
+
+
 def test_qml_columns_sort_resize_fit_and_hide_from_their_headers(ui):
     window, qml, table = ui.window, ui.qml, ui.bridge.table
     QTest.mouseClick(window, Qt.LeftButton, pos=header(ui, 1))
@@ -276,6 +405,56 @@ def test_qml_rows_are_selected_by_keys_and_by_dragging(app, tmp_path):
         ui.window.setProperty('compactRows', True)
         ui.settle()
         assert qml('table.rowHeight') < height and qml('table.pageRows') > page
+
+
+def test_drag_survives_pooling_and_applies_the_last_filter_after_release(app, tmp_path):
+    with qt.desk(tmp_path) as ui:
+        table, model = ui.item('trackTable'), ui.bridge.table
+        ui.bridge.receive('view', queue_view(120))
+        ui.settle()
+        table.forceActiveFocus()
+        page = int(ui.qml('table.pageRows'))
+        point = table.mapToScene(QPointF(300, 14)).toPoint()
+        QTest.mousePress(ui.window, Qt.LeftButton, pos=point)
+        ui.qml('search.text = "Track 2"; filterTimer.stop(); applyFilters()')
+        for i in range(60):
+            point = table.mapToScene(QPointF(300 + i, table.height() + 5)).toPoint()
+            QTest.mouseMove(ui.window, point)
+            QTest.qWait(35)
+            if len(model.selected) > 2 * page:
+                break
+        selected = model.keys()
+        assert not model.search and len(selected) > 2 * page
+        assert selected == [str(i) for i in range(len(selected))]
+        QTest.mouseRelease(ui.window, Qt.LeftButton, pos=point)
+        assert ui.wait(lambda: model.search == 'Track 2')
+        assert model.keys() == [key for key in selected if '2' in key]
+
+
+def test_filters_wait_for_the_pressed_row_and_the_original_editor(ui):
+    qml, model = ui.qml, ui.bridge.table
+    table = ui.item('trackTable')
+    model.select(0)
+    point = qt.center(qml('table.itemAtIndex(desktop.model.index(0, 2))'))
+    QTest.mousePress(ui.window, Qt.LeftButton, pos=point)
+    for text in ('1', '2'):
+        qml(f'search.text = "{text}"; filterTimer.stop(); applyFilters()')
+        assert model.rowCount() == 3
+    QTest.mouseRelease(ui.window, Qt.LeftButton, pos=point)
+    assert ui.wait(lambda: model.search == '2')
+    ui.settle()
+    assert not qml('slowClick.running') and model.visible[0]['key'] == '2'
+    model.select(0)
+    table.forceActiveFocus()
+    ui.key(Qt.Key_F2)
+    editor = ui.item('cellEditor')
+    editor.setProperty('text', 'Renamed')
+    qml('resetFilters(true)')
+    assert model.search == '2' and model.rowCount() == 1
+    qml('search.forceActiveFocus()')
+    assert ui.wait(lambda: model.rowCount() == 3)
+    assert [call[1] for call in ui.bridge.backend.calls if call[0] == 'rename'] == [
+        dict(keys=['2'], field='title', value='Renamed', generation=1)]
 
 
 def test_qml_playing_selected_and_hovered_rows_are_marked_and_lists_keep_their_place(app, tmp_path):
@@ -775,13 +954,79 @@ MEASURED = ('(function(column) { let inset = column === 0 || column === titleCol
             ' width = Math.max(width, needed) } return Math.ceil(width) })')
 
 
+def test_skip_and_undo_measure_only_columns_affected_by_membership(app, tmp_path):
+    from PySide6.QtTest import QSignalSpy
+
+    with qt.desk(tmp_path, width=1800) as ui:
+        model, qml = ui.bridge.table, ui.qml
+        rows = [dict(named('a', 'Short', 'Bob'), position=1),
+                dict(named('b', 'Wide', 'W' * 24), position=10000),
+                dict(named('b', 'Copy', 'Copy'), position=300)]
+        ui.bridge.receive('view', dict(source='playlist', title='Set', local=False, rows=rows, generation=1))
+        model.filter('', {'statuses': ['new', 'played', 'opened']})
+        ui.settle()
+        widths, status = QSignalSpy(model.columnContentsChanged), QSignalSpy(model.statusContentsChanged)
+        wide = qml('table.columnWidth(1)')
+        for i, decision in enumerate(('skip', 'new'), 1):
+            model.patch_rows({'b': {'status': decision}})
+            assert qml('textWidths') is None
+            ui.settle()
+            assert widths.count() == i and status.count() == 0
+            assert model.visible == (rows[:1] if i == 1 else rows)
+            assert qml('table.columnWidth(1)') == qml(f'{MEASURED}(1)')
+            assert (qml('table.columnWidth(1)') < wide) == (i == 1)
+            assert qml('table.columnWidth(12)') == qml(f'{MEASURED}(12)')
+        model.patch_rows({'a': {'status': 'played'}})
+        ui.settle()
+        assert qml('table.columnWidth(0)') == max(104, qml(f'{MEASURED}(0)'))
+        model.update_progress({'a': .5})
+        assert widths.count() == 2 and status.count() == 1
+        for query, position in [('Wide', '10000'), ('absent', '')]:
+            model.filter(query, {})
+            ui.settle()
+            assert model.longestPosition() == position
+            assert qml('measuredWidths[12]') == qml(f'{MEASURED}(12)')
+
+
+def test_fitting_a_moved_title_uses_the_widest_filtered_row_even_offscreen(app, tmp_path):
+    with qt.desk(tmp_path, width=1800) as ui:
+        bridge, qml = ui.bridge, ui.qml
+        rows = tracks(70) + [row('wide', 'Track ' + 'W' * 40), row('wider', 'W' * 60)]
+        bridge.receive('view', dict(source='playlist', title='Set', local=False, generation=1, rows=rows))
+        ui.settle()
+        assert qml('table.bottomRow') < 70
+        assert qml('measuredWidths[2]') == 240 < qml('table.columnWidth(2)')
+        qml('table.moveColumn(2, 1); fitColumn(2)')
+        ui.settle()
+        widest = qml(f'{MEASURED}(2)')
+        assert qml('table.columnWidth(1)') == widest > 240
+        bridge.table.filter('Track', {})
+        ui.settle()
+        assert qml('measuredWidths[2]') == 0 < qml('measuredWidths[1]')
+        assert qml('table.columnWidth(1)') == widest
+        qml('fitAllColumns()')
+        ui.settle()
+        assert qml(f'allColumns.every(c => !columnVisible(c) || table.explicitColumnWidth(columnOrder.indexOf(c)) === {MEASURED}(c))')
+        assert 240 < qml('table.columnWidth(1)') < widest
+        ui.window.setWidth(1024)
+        ui.settle()
+        assert qml('table.columnWidth(1)') == qml(f'{MEASURED}(2)')
+        qml('resetColumnWidths()')
+        ui.settle()
+        assert qml('table.columnWidth(1)') == 240
+        assert qml('table.columnWidth(2)') == qml(f'{MEASURED}(1)')
+
+
 def test_remembered_text_widths_stay_exact_through_fonts_languages_views_and_odd_titles(app, tmp_path):
     with qt.desk(tmp_path, width=1800) as ui:
         bridge, qml = ui.bridge, ui.qml
         def exact(step):
             ui.settle()
-            assert json.loads(qml(f'JSON.stringify(allColumns.map(c => columnVisible(c) ? {MEASURED}(c) : 0))')) \
-                == json.loads(qml('JSON.stringify(measuredWidths)')), step
+            widths = json.loads(qml(f'JSON.stringify(allColumns.map(c => columnVisible(c) ? {MEASURED}(c) : 0))'))
+            other = sum(max(w, minimum) for i, (w, minimum) in enumerate(zip(widths, columns(ui, 'minimumColumnWidths')))
+                        if w and i != 2)
+            assert qml('table.columnWidth(2)') == max(min(widths[2], 240), qml('table.width') - other), step
+            assert all(i == 2 or w == widths[i] for i, w in enumerate(columns(ui, 'measuredWidths'))), step
 
         odd = ['__proto__', 'constructor', 'toString', 'hasOwnProperty', '#', '', 'W' * 40]
         rows = [dict(named(str(i), title, odd[-1 - i]), genre=odd[i], label=odd[i], storeNames='__proto__, constructor',

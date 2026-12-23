@@ -245,10 +245,14 @@ def test_backend_session_lifecycle(backend, monkeypatch):
     run_in(worker, exercise()).result(timeout=13)
 
 
-def test_queue_occurrences_replacement_and_stale_preparation(backend, monkeypatch):
+@pytest.mark.parametrize('outcome', [
+    'next', 'eof', 'replace', 'stop', 'retry', 'reject', 'ready-login', 'load-reject', 'shutdown',
+])
+def test_queue_occurrences_replacement_and_stale_preparation(backend, monkeypatch, outcome):
     from types import SimpleNamespace
 
-    from dj_digger.models import Track
+    from dj_digger.models import NEW, PLAYED, Track
+    from dj_digger.player import PlaybackEvent
     from dj_digger.rows import Row
     from dj_digger.services.playback import Prepared, Stream
 
@@ -256,6 +260,20 @@ def test_queue_occurrences_replacement_and_stale_preparation(backend, monkeypatc
     player = worker.services.player
     seen, attempts, closed = [], [], []
     a, b, c, missing = [Track(str(i), '', id=i, local_path=f'/fixture/{i}') for i in range(1, 5)]
+    if outcome in ('next', 'reject', 'ready-login', 'load-reject'):
+        c.local_path = None
+        monkeypatch.setenv('SOUNDCLOUD_OAUTH_TOKEN', 'fixture')
+        worker.services.on_token_rejected = None
+    if outcome == 'load-reject':
+        load = player.load
+
+        def reject_during_load(track, *args):
+            loaded = load(track, *args)
+            if track.key == c.key:
+                worker.services.client._reject_token('fixture')
+            return loaded
+
+        monkeypatch.setattr(player, 'load', reject_during_load)
     worker.rows = [Row(i, track, []) for i, track in enumerate([a, b, c, a, missing])]
     worker.record = SimpleNamespace(source='one', scope='scope1')
     device = SimpleNamespace(start=lambda _: None, close=lambda: None)
@@ -276,6 +294,8 @@ def test_queue_occurrences_replacement_and_stale_preparation(backend, monkeypatc
             if track.key == c.key:
                 entered.set()
                 await release.wait()
+                if outcome == 'retry' and attempts.count(c.key) == 1:
+                    raise ValueError('synthetic prefetch failure')
             source = SimpleNamespace(close=lambda: closed.append(track.key))
             return Prepared(track, Stream('fixture', duration=180), source)
 
@@ -301,31 +321,72 @@ def test_queue_occurrences_replacement_and_stale_preparation(backend, monkeypatc
         await worker.action_play(dict(generation=0, order=[a.key, b.key, a.key, c.key],
                                       keys=[a.key], position=2))
         assert worker.play_queue.current[0] == 4
-        worker.new_view()
-        worker.record = SimpleNamespace(source='two', scope='scope2')
-        worker.rows = [Row(0, a, [])]
+        if outcome == 'replace':
+            worker.new_view()
+            worker.record = SimpleNamespace(source='two', scope='scope2')
+            worker.rows = [Row(0, a, [])]
         await worker.action_remote({'op': 'prev'})
-        assert player.loaded.track.key == b.key and not seen
+        assert player.loaded.track.key == b.key
         assert worker.play_queue.scope == 'scope1'
         await worker.action_remote({'op': 'next'})
-        assert player.loaded.track.key == a.key and not seen
+        assert player.loaded.track.key == a.key
+        if outcome == 'replace':
+            assert not seen
+        seen.clear()
         old = worker.play_queue
         player._offset = 175
         async with asyncio.timeout(2):
             await entered.wait()  # ticker is prefetching C, despite a different visible list
-        pending = asyncio.create_task(worker.action_step({'direction': 1}))
-        await asyncio.sleep(0)
-        assert worker.play_loading and attempts[-2:] == [c.key, c.key]
-        await worker.action_play(dict(keys=[a.key], generation=1))
-        assert player.playing and worker.play_queue.scope == 'scope2'
-        assert worker.play_queue is not old and not worker.step_target(1)
+        if outcome == 'ready-login':
+            release.set()
+            await worker.prefetching.task
+            await worker.io(worker.services.adopt_login, None)
+        if outcome == 'eof':
+            player.playing, player.ended = False, True
+            player._events.put(PlaybackEvent('finished', player._generation))
+            async with asyncio.timeout(2):
+                while not worker.play_loading:
+                    await asyncio.sleep(.01)
+        else:
+            pending = worker.spawn(worker.dispatch('step', {'direction': 1}))
+            await asyncio.sleep(0)
+        assert worker.play_loading and attempts.count(c.key) == 1
+        if outcome == 'replace':
+            await worker.action_play(dict(keys=[a.key], generation=1))
+            assert player.playing and worker.play_queue.scope == 'scope2'
+            assert worker.play_queue is not old and not worker.step_target(1)
+        elif outcome == 'stop':
+            await worker.action_transport({'operation': 'stop'})
+        elif outcome == 'reject':
+            await worker.io(worker.services.client._reject_token, 'fixture')
+        elif outcome == 'shutdown':
+            worker.close()
+            while not worker.closing:
+                await asyncio.sleep(0)
         release.set()
-        await asyncio.gather(pending, worker.prefetch_task)
-        assert closed.count(c.key) == 2 and worker.prepared is None
+        if outcome == 'eof':
+            async with asyncio.timeout(2):
+                while worker.services.state.get(c.key) != PLAYED:
+                    await asyncio.sleep(.01)
+        else:
+            await pending
+        assert worker.prefetching is None and not worker.play_loading
+        assert attempts.count(c.key) == (2 if outcome == 'retry' else 1)
+        if outcome in ('next', 'eof', 'retry'):
+            assert player.loaded.track.key == c.key and not closed.count(c.key)
+            assert worker.services.state.get(c.key) == PLAYED
+            assert seen == [('queueAdvanced', dict(generation=0, source='one', previousKey=a.key,
+                                                   previousPosition=4, key=c.key, position=3))]
+        else:
+            assert not seen and closed.count(c.key) == 1
+            assert not player.loaded or player.loaded.track.key != c.key
+            assert worker.services.state.get(c.key) == NEW
+        if outcome == 'shutdown':
+            return
         monkeypatch.setattr(worker.services.state.db, 'crate_generation', lambda _: 'recreated')
         assert worker.queue_position_token() is None
         await worker.action_transport({'operation': 'stop'})
-        assert worker.play_queue is None and not seen
+        assert worker.play_queue is None and closed.count(c.key) == 1
 
     run_in(worker, exercise()).result(timeout=6)
 

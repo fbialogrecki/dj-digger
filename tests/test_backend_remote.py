@@ -1,6 +1,7 @@
 """Remote playback on the real backend loop, with an isolated state and a silent device."""
 
 import asyncio
+import threading
 import time
 from contextlib import nullcontext
 from types import SimpleNamespace
@@ -268,6 +269,39 @@ def test_replacement_while_prepared_track_waits_for_player(remote, change_again)
     run(remote, exercise())
 
 
+@pytest.mark.parametrize('claimed', [False, True])
+def test_stop_during_prefetch_session_check_never_opens_stream(remote, claimed):
+    async def exercise():
+        entered, release = asyncio.Event(), threading.Event()
+
+        def pin(client):
+            remote.loop.call_soon_threadsafe(entered.set)
+            assert release.wait(3)
+            return Mock()
+
+        remote.rows[1].track.local_path = None
+        remote.play_queue = remote.capture_queue(dict(generation=0, keys=['1']))
+        remote.services.client = object()
+        remote.services.pin_soundcloud_playback = pin
+        remote.prepare_track = Mock()
+        remote.services.player.position = 95
+        await asyncio.wait_for(entered.wait(), 2)
+        task = remote.prefetching.task
+        if claimed:
+            step = remote.spawn(command(remote, 'next'))
+            await asyncio.sleep(0)
+            assert remote.play_loading
+        await remote.action_transport({'operation': 'stop'})
+        release.set()
+        await task
+        if claimed:
+            await step
+        remote.prepare_track.assert_not_called()
+        assert not remote.play_queue and not remote.play_loading and not remote.prefetching
+
+    run(remote, exercise())
+
+
 def test_skip_exhausts_tail_detached_during_preparation(remote):
     async def exercise():
         state = remote.services.state
@@ -426,8 +460,16 @@ def test_metadata_scan_rechecks_bindings_and_keeps_source_failures_separate(remo
         state = remote.services.state
         await remote.io(state.set_local_file, assigned.key, 'new.wav')
         stale = Mock()
-        remote.prepared = Prepared(missing, Stream('fixture'), stale)
         prepare = remote.prepare_track
+        await remote.io(state.set_local_file, missing.key, 'old.wav')
+        remote.prepare_track = lambda track: asyncio.sleep(0, Prepared(track, Stream('fixture'), stale))
+        remote.services.player.position = 95
+        async with asyncio.timeout(2):
+            while not remote.prefetching:
+                await asyncio.sleep(.01)
+        await remote.prefetching.task
+        remote.services.player.position = 0
+        await remote.io(state.detach, [missing.key], remote.play_queue.scope)
         attempts = []
 
         async def prepare_source(track):
@@ -439,6 +481,9 @@ def test_metadata_scan_rechecks_bindings_and_keeps_source_failures_separate(remo
         remote.prepare_track = prepare_source
         remote.events.clear()
         await remote.action_step(dict(direction=1))
+        async with asyncio.timeout(2):
+            while not stale.close.called:
+                await asyncio.sleep(.01)
         stale.close.assert_called_once_with()
         assert attempts == [(stream.key, stream.local_path), (assigned.key, 'new.wav')]
         assert remote.play_queue.index == 5

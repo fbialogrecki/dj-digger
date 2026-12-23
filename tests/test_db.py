@@ -279,6 +279,45 @@ def test_media_identity_filters_rounded_collisions_before_limit(tmp_path, device
     assert db.media_at_identity(json.dumps([device + 4, inode + 4, 1, 2, 3])) == []
 
 
+def test_playlist_headers_reuse_only_unchanged_committed_reads(tmp_path):
+    queries = 0
+
+    def trace(sql):
+        nonlocal queries
+        if 'FROM crates ORDER BY updated' in sql:
+            queries += 1
+
+    def rollback_edit():
+        with db.connection(write=True) as conn:
+            assert db.list_crate_headers()[0]['title'] == 'External'
+            conn.execute("UPDATE crates SET title='Transient'")
+            assert db.list_crate_headers()[0]['title'] == 'Transient'
+            raise RuntimeError('rollback')
+
+    with closing(Database(tmp_path / 'library.db')) as db:
+        db.save_crate({'source': 'first', 'title': 'First', 'tracks': []})
+        db._executor.submit(db._conn.set_trace_callback, trace).result()
+        db.list_crate_headers()[0]['title'] = 'Mutated'
+        headers = db.list_crate_headers()
+        assert headers[0]['title'] == 'First' and queries == 1
+        headers[0].clear()
+        assert db.list_crate_headers()[0]['title'] == 'First' and queries == 1
+        db.rename_crate('first', 'Local')
+        assert db.list_crate_headers()[0]['title'] == 'Local' and queries == 2
+        with closing(sqlite3.connect(db.path)) as writer:
+            writer.execute("UPDATE crates SET title='External'")
+            writer.commit()
+        assert db.list_crate_headers()[0]['title'] == 'External' and queries == 3
+        with pytest.raises(RuntimeError, match='rollback'):
+            db._executor.submit(rollback_edit).result()
+        assert queries == 5
+        assert db.list_crate_headers()[0]['title'] == 'External' and queries == 6
+        db.delete_crate('first')
+        assert db._crate_headers is None
+        assert db.list_crate_headers() == []
+    assert db._crate_headers is None
+
+
 def test_wal_read_does_not_wait_for_external_writer(tmp_path):
     db = Database(tmp_path / 'library.db')
     db.set_track_status('one', 'skip')

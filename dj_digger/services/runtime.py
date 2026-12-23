@@ -207,6 +207,20 @@ class ApplicationServices:
             check_cancelled(cancel)
             raise
 
+    def pin_soundcloud_playback(self, client):
+        """Check a prefetched stream on a worker, including changes to stored credentials."""
+        with auth.credential_guard():
+            token = client.oauth_token
+            dispatch = self.pin_soundcloud_dispatch(client)
+
+        def check():
+            with self.guard_soundcloud_session(client, token, None), dispatch() as current:
+                if not current:
+                    raise Cancelled()
+                return client.session
+
+        return check
+
     def pin_soundcloud_dispatch(self, client):
         """Pin a session already validated by guard_soundcloud_session."""
         lock = auth.credential_guard()

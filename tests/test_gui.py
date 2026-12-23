@@ -1404,6 +1404,48 @@ def test_stopped_local_waveform_is_cancelled_and_cannot_restore_audio(backend, t
     worker.services.player.loaded = None
 
 
+@pytest.mark.parametrize('interrupt_pass', [1, 2])
+def test_stop_closes_remote_waveform_decoder_without_saving_or_publishing(backend, monkeypatch, interrupt_pass):
+    from array import array
+    from types import SimpleNamespace
+
+    import miniaudio
+
+    from dj_digger.models import Track
+    from dj_digger.player import Loaded
+    from dj_digger.services.playback import Stream
+
+    worker, events = backend
+    wait_event(events, 'account')
+    loaded = Loaded(Track('Old remote', '', id=77), Stream('', duration=10))
+    worker.services.player.loaded = loaded
+    entered, release = threading.Event(), threading.Event()
+    closed = []
+    def decode(data, **options):
+        try:
+            if len(closed) + 1 == interrupt_pass:
+                entered.set()
+                assert release.wait(5)
+            yield array('h', [1, 2])
+            if entered.is_set():
+                closed.append('unexpected read after stop')
+        finally:
+            closed.append(data)
+    monkeypatch.setattr(miniaudio, 'stream_memory', decode)
+    source = SimpleNamespace(whole=lambda cancel: b'audio')
+    future = run_in(worker, worker.load_waveform(loaded, source, worker.waveform_cancel))
+    try:
+        assert entered.wait(5)
+        run_in(worker, worker.action_transport({'operation': 'stop'})).result(timeout=2)
+        assert wait_event(events, 'audio') == {}
+    finally:
+        release.set()
+    future.result(timeout=5)
+    assert closed == [b'audio'] * interrupt_pass
+    assert worker.services.state.db.waveform(loaded.track.key, '') is None
+    assert events.empty()
+
+
 @pytest.fixture
 def ui(app, tmp_path):
     """The window over a passive backend, without motion."""
@@ -1414,6 +1456,39 @@ def ui(app, tmp_path):
 def play(ui, **values):
     """An audio snapshot of the four second track 'w'; one playback, kept by its pauses."""
     ui.bridge.receive('audio', dict(dict(key='w', title='Fixture.wav', playing=True, position=1, duration=4, playbackId='w-1', seeks=0), **values))
+
+
+@pytest.mark.parametrize('target', ['other', 'same', 'motion'])
+def test_skip_flash_belongs_to_the_displayed_generation(ui, target):
+    bridge = ui.bridge
+    ui.window.setProperty('animations', True)
+
+    def show(generation, source, keys):
+        bridge.receive('view', dict(title='Set', source=source, generation=generation, local=False,
+                                    rows=[row(key, 'Song ' + key) for key in keys]))
+        ui.settle()
+
+    def cell():
+        return ui.qml('table.itemAtIndex(desktop.model.index(0, 0))')
+
+    show(1, 'A', ['42', '43', '42'])
+    patch = dict(generation=1, patches={'42': {'status': 'skip'}})
+    bridge.receive('rowPatch', patch)
+    ui.settle()
+    assert cell().property('flashStatus') == 'skip' and bridge.table.counts['skipped'] == 2
+    assert qt.qml(cell(), 'flashOverlay.opacity') > 0
+    if target == 'motion':
+        ui.window.setProperty('animations', False)
+        assert cell().property('display') == 'Skipped'
+    else:
+        show(2, 'B' if target == 'other' else 'A', ['42', '44'])
+        bridge.receive('rowPatch', patch)
+        assert bridge.table.counts['skipped'] == 0 and cell().property('display') == 'New'
+        assert not ui.item('statusIcon', cell()).isVisible()
+    assert cell().property('flashStatus') == ''
+    assert qt.qml(cell(), 'flashOverlay.opacity') == 0
+    assert qt.qml(cell(), 'cellText.scale') == 1
+    assert qt.qml(cell(), 'cellText.color') == ui.qml('statusColor("skip")' if target == 'motion' else 'statusColor("new")')
 
 
 def test_qml_waveform_rests_loads_and_shows_the_loaded_track(ui):
@@ -1773,6 +1848,29 @@ def test_qml_play_and_space_pause_the_loaded_track_and_enter_starts_the_selected
     bridge.table.select(0)
     ui.settle()
     assert ui.item('downloadButton').isVisible() and ui.item('downloadButton').isEnabled()
+
+
+@pytest.mark.parametrize('sort', [True, False])
+def test_title_editor_saves_on_header_click_but_not_on_view_replacement(ui, sort):
+    local_view(ui, 'Zulu', 'Alpha', generation=3)
+    ui.bridge.table.select(0)
+    table = ui.item('trackTable')
+    table.forceActiveFocus()
+    ui.key(Qt.Key_F2)
+    ui.item('cellEditor').setProperty('text', 'Renamed')
+    calls = ui.bridge.backend.calls
+    calls.clear()
+    if sort:
+        x = ui.qml('table.columnWidth(0) + table.columnWidth(1) + 35')
+        point = table.mapToScene(QPointF(x, -18)).toPoint()
+        QTest.mouseClick(ui.window, Qt.LeftButton, pos=point)
+        ui.settle()
+        assert ui.bridge.table.sortColumn == 2
+        assert calls == [('rename', dict(keys=['z'], field='title', value='Renamed', generation=3))]
+    else:
+        local_view(ui, 'Alpha', 'Zulu', generation=4)
+        assert not calls
+    assert ui.item('cellEditor') is None
 
 
 def test_qml_a_slow_second_click_renames_in_place(ui):

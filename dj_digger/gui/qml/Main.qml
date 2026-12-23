@@ -70,6 +70,13 @@ ApplicationWindow {
     // Rows whose status just changed flash once; delegates created or reused in
     // this short window (after a sort or filter reset) still catch the flash.
     property var flashKeys: ({})
+    readonly property int viewGeneration: desktop.view.generation
+    function clearFlash() {
+        flashTimer.stop()
+        flashKeys = ({})
+    }
+    onViewGenerationChanged: clearFlash()
+    onMotionChanged: if (!motion) clearFlash()
     Timer { id: flashTimer; interval: 700; onTriggered: root.flashKeys = ({}) }
     Connections {
         target: desktop.model
@@ -256,6 +263,7 @@ ApplicationWindow {
     // Logical column per visual position; TableView keeps delegates and widths logical.
     property var columnOrder: allColumns.slice()
     readonly property int titleColumn: 2
+    readonly property int titleFitLimit: 240
     property bool compactRows: false
     readonly property int rowHeight: compactRows ? 24 : 28
     function applyColumnOrder(order) {
@@ -295,13 +303,25 @@ ApplicationWindow {
         if (width === undefined) known[kind][text] = width = metrics.advanceWidth(text)
         return width
     }
+    // Verify digit widths and pair spacing in the current font before measuring just the largest position.
+    function tabularDigits() {
+        let digits = "0123456789", width = cellMetrics.advanceWidth("0")
+        for (let a of digits) {
+            if (cellMetrics.advanceWidth(a) !== width) return false
+            for (let b of digits) if (cellMetrics.advanceWidth(a + b) !== 2 * width) return false
+        }
+        return true
+    }
     // Width of the widest visible value (or the header) in a column, in cell pixels.
-    function contentWidth(column) {
+    function contentWidth(column, automatic) {
         // Header and cell text sit 7 px from both edges, past the 25 px icon slot in Status and the title.
         let inset = column === 0 || column === titleColumn ? 32 : 14
         let known = knownWidths()
         let width = Math.max(40, textWidth(known, "fit", fitMetrics, desktop.model.headerName(column) + " ▲") + inset)
-        for (let text of desktop.model.columnTexts(column)) {
+        if (column === 12 && automatic && known.tabular === undefined) known.tabular = tabularDigits()
+        let texts = column === 12 && automatic && known.tabular
+                  ? [desktop.model.longestPosition()] : desktop.model.columnTexts(column)
+        for (let text of texts) {
             let needed
             if (column === 9) {
                 let badges = text ? text.split(", ") : []
@@ -313,24 +333,37 @@ ApplicationWindow {
                 needed = textWidth(known, "cell", cellMetrics, text) + (column === titleColumn ? 52 : inset)
             }
             width = Math.max(width, needed)
+            // Wider titles only affect an explicit fit. The automatic column fills the remaining space.
+            if (automatic && column === titleColumn && width >= titleFitLimit) return titleFitLimit
         }
         return Math.ceil(width)
     }
-    // Only shown columns: one hidden or unavailable stays at 0 until it appears, then it is measured.
     function measureColumns(missing) {
-        measuredWidths = allColumns.map(c => !columnVisible(c) ? 0 : missing && measuredWidths[c] ? measuredWidths[c] : contentWidth(c))
+        measuredWidths = allColumns.map(c => {
+            if (!columnVisible(c) || table.explicitColumnWidth(columnOrder.indexOf(c)) >= 0) return 0
+            return missing && measuredWidths[c] ? measuredWidths[c] : contentWidth(c, true)
+        })
         table.forceLayout()
+    }
+    function measureStatus() {
+        if (!columnVisible(0) || table.explicitColumnWidth(columnOrder.indexOf(0)) >= 0) return
+        let width = contentWidth(0, true)
+        if (measuredWidths[0] !== width) {
+            measuredWidths[0] = width
+            table.forceLayout()
+        }
     }
     onHiddenColumnsChanged: measureColumns(true)
-    function fitColumn(column) {
-        if (!columnVisible(column)) return
-        table.setColumnWidth(columnOrder.indexOf(column), measuredWidths[column])
+    function fitColumns(columns) {
+        for (let column of columns)
+            if (columnVisible(column)) table.setColumnWidth(columnOrder.indexOf(column), contentWidth(column))
         table.forceLayout()
     }
-    function fitAllColumns() { for (let i of allColumns) fitColumn(i) }
+    function fitColumn(column) { fitColumns([column]) }
+    function fitAllColumns() { fitColumns(allColumns) }
     function resetColumnWidths() {
         table.clearColumnWidths()
-        table.forceLayout()
+        measureColumns()
     }
     function toggleColumn(column) {
         if (column === titleColumn) return
@@ -561,7 +594,13 @@ ApplicationWindow {
     readonly property var statusSets: ({ unhandled: ["new", "played", "opened"], new: ["new", "played"], opened: ["opened"], got: ["got"], skip: ["skip"] })
     readonly property bool extraFilters: bpmMin > 0 || bpmMax > 0 || keyMatch || genreFilter !== ""
     readonly property bool filtersActive: search.text !== "" || storeFilter.length > 0 || statusFilter !== "" || extraFilters
+    property bool deferredFilter: false
+    function resumeFilter() {
+        if (deferredFilter && !filterTimer.running) applyFilters()
+    }
     function applyFilters() {
+        deferredFilter = table.gesture !== null || table.activeEditor !== null || columnDrag.source >= 0
+        if (deferredFilter) return
         let playing = desktop.nowPlaying.camelot || "", codes = []
         if (keyMatch && playing)
             for (let n = 1; n <= 12; n++) for (let mode of ["A", "B"]) if (harmonic(n + mode, playing)) codes.push(n + mode)
@@ -2844,6 +2883,7 @@ ApplicationWindow {
                         preventStealing: true
                         property real startX
                         property int source: -1
+                        onSourceChanged: if (source < 0 && root.deferredFilter) Qt.callLater(root.resumeFilter)
                         property int originalSlot: -1
                         property bool dragging: false
                         property var slots: []
@@ -2853,6 +2893,8 @@ ApplicationWindow {
                             dragging = false
                         }
                         onPressed: mouse => {
+                            // Commit the original edit before sorting can remove its delegate.
+                            if (table.activeEditor) table.activeEditor.finish(true)
                             startX = mouse.x
                             // Keep hit targets fixed while differently sized columns trade places.
                             slots = []
@@ -2947,12 +2989,13 @@ ApplicationWindow {
                             if (i !== slot && root.columnVisible(root.columnOrder[i])) other += chosenWidth(i)
                         // The title takes what the other columns leave, down to 240 px, and elides; past
                         // that the table scrolls sideways rather than pushing Stores, Time and Label away.
-                        return Math.max(Math.min(needed, 240), width - other)
+                        return Math.max(Math.min(needed, root.titleFitLimit), width - other)
                     }
                     property bool localView: !!desktop.view.local
                     onLocalViewChanged: forceLayout()
                     // Emitted once per column whose visual slot changed, so slots can be assigned directly.
                     onColumnMoved: (logicalIndex, oldVisualIndex, newVisualIndex) => {
+                        desktop.model.noteColumnMove()
                         let order = root.columnOrder.slice()
                         order[newVisualIndex] = logicalIndex
                         root.columnOrder = order
@@ -2962,7 +3005,11 @@ ApplicationWindow {
                     Connections {
                         target: desktop.model
                         function onColumnContentsChanged() { Qt.callLater(root.measureColumns) }
+                        function onStatusContentsChanged() { Qt.callLater(root.measureStatus) }
                         function onRowsChanged() { root.textWidths = null }
+                        function onModelAboutToBeReset() { table.cancelInput() }
+                        function onRowsAboutToBeRemoved() { table.cancelInput() }
+                        function onRowsAboutToBeInserted() { table.cancelInput() }
                         function onModelReset() {
                             // Qt 6.11: moving a column also freezes a row mapping sized to the rows of that
                             // moment, and the next larger view aborted the app in getRowHeight. Rows are
@@ -2995,8 +3042,16 @@ ApplicationWindow {
                         // Only the hover layer fades; theme and selection colours switch at once.
                         // A delegate taken from the pool shows its new row's state without fading into it.
                         property bool recycled: false
-                        TableView.onPooled: recycled = true
-                        TableView.onReused: Qt.callLater(() => recycled = false)
+                        TableView.onPooled: {
+                            recycled = true
+                            resetFlash()
+                            // A range drag keeps its mouse grab when scrolling past the first row.
+                            if ((table.gesture === cellMouse && cellMouse.deferred) || editorLoader.active) table.cancelInput()
+                        }
+                        TableView.onReused: {
+                            Qt.callLater(() => recycled = false)
+                            if (flashStatus) flash.restart()
+                        }
                         Rectangle {
                             objectName: "hoverShade"
                             anchors.fill: parent; color: root.hoverSurface
@@ -3023,8 +3078,16 @@ ApplicationWindow {
                             color: cell.chosen ? root.rowSelectionText : desktop.playing ? root.accent : root.muted
                             opacity: cell.chosen && !desktop.playing ? .5 : 1
                         }
-                        readonly property string flashStatus: root.flashKeys[trackKey] || ""
-                        onFlashStatusChanged: if (flashStatus) flash.restart()
+                        readonly property string flashStatus: root.flashKeys[trackKey] === status ? status : ""
+                        function resetFlash() {
+                            flash.stop()
+                            flashOverlay.opacity = 0
+                            cellText.scale = 1
+                        }
+                        onFlashStatusChanged: {
+                            if (flashStatus && !recycled) flash.restart()
+                            else resetFlash()
+                        }
                         Component.onCompleted: if (flashStatus) flash.restart()
                         ParallelAnimation {
                             id: flash
@@ -3077,68 +3140,110 @@ ApplicationWindow {
                         // A YouTube API video carries the YouTube mark before its title, as YouTube published it.
                         required property bool youtubeApi
                         readonly property bool fromYouTube: cell.titleCell && cell.youtubeApi
-                        ColorImage {
-                            objectName: "youtubeMark"
-                            visible: cell.fromYouTube
-                            x: 25; anchors.verticalCenter: parent.verticalCenter
-                            width: 18; height: 18; sourceSize: Qt.size(18, 18); source: "icons/provider-youtube.svg"
-                            color: root.brandMono(cell.chosen, "youtube")
-                            HoverHandler { id: youtubeHover }
-                            ToolTip.visible: youtubeHover.hovered; ToolTip.delay: root.tipDelay
-                            ToolTip.text: qsTr("From YouTube: the video title and channel as published")
-                            Accessible.role: Accessible.Graphic; Accessible.name: qsTr("From YouTube")
-                        }
-                        // The name keeps a fixed slot for the play state, so it never shifts when a track starts or stops.
-                        ColorImage {
-                            objectName: "playState"
-                            visible: cell.titleCell && cell.playing
-                            x: 7; anchors.verticalCenter: parent.verticalCenter
-                            width: 12; height: 12; sourceSize: Qt.size(12, 12)
-                            source: desktop.playing ? "icons/play.svg" : "icons/pause.svg"
-                            color: cell.chosen ? root.rowSelectionText : desktop.playing ? root.accent : root.muted
-                        }
-                        ColorImage {
-                            objectName: "foundLocally"
-                            visible: cell.found
-                            x: cell.fromYouTube ? 47 : 25; anchors.verticalCenter: parent.verticalCenter
-                            width: 14; height: 14; sourceSize: Qt.size(14, 14); source: "icons/folder.svg"
-                            color: cell.chosen ? root.rowSelectionText : root.silver
-                            HoverHandler { id: foundHover }
-                            ToolTip.visible: foundHover.hovered; ToolTip.delay: root.tipDelay; ToolTip.text: cell.manual ? qsTr("A file you linked") : qsTr("Found in your local files")
-                        }
-                        // On a selected row the status keeps its colour on a panel pill, like the chips and store badges.
-                        Rectangle {
-                            objectName: "statusPill"
-                            visible: cell.chosen && cell.column === 0 && cell.progress < 0 && cell.display !== ""
-                            // Clear of the loaded-track bar, which takes the same colour family on a selected row.
-                            readonly property real inset: (statusIcon.visible ? 3 : 21) + (cell.playing && cell.column === root.firstVisibleColumn ? 2 : 0)
-                            x: inset; anchors.verticalCenter: parent.verticalCenter
-                            width: cellText.x + Math.min(cellText.contentWidth, cellText.width) + 4 - inset
-                            height: root.compactRows ? 18 : 20; radius: 4; color: root.panel
-                        }
-                        // The status as a small icon before its word; New has none, so decided tracks stand out.
-                        ColorImage {
-                            id: statusIcon
-                            objectName: "statusIcon"
-                            readonly property string icon: cell.progress >= 0 ? "" : ({ got: "owned", skip: "skip", opened: "link", played: "play" })[cell.status] || ""
-                            visible: cell.column === 0 && icon !== ""
-                            x: 7; anchors.verticalCenter: parent.verticalCenter
-                            width: 12; height: 12; sourceSize: Qt.size(12, 12)
-                            source: icon ? "icons/" + icon + ".svg" : ""
-                            color: root.statusColor(cell.status)
-                        }
                         readonly property bool chipColumn: cell.column === 4 || cell.column === 5
-                        Chip {
-                            visible: cell.chipColumn && cell.display !== ""
-                            anchors.verticalCenter: parent.verticalCenter
-                            anchors.right: cell.column === 4 ? parent.right : undefined
-                            anchors.left: cell.column === 5 ? parent.left : undefined
-                            anchors.margins: 6
-                            text: cell.chipColumn ? cell.display : ""
-                            code: cell.column === 5 ? cell.camelot : ""
-                            selected: cell.chosen
-                            match: !cell.playing && (cell.column === 5 ? root.harmonic(cell.camelot, desktop.nowPlaying.camelot || "")
-                                                                         : cell.column === 4 && root.tempoMatch(parseFloat(cell.display), desktop.nowPlaying.bpm || 0))
+                        Loader {
+                            anchors.fill: parent
+                            sourceComponent: cell.titleCell ? titleIcons : cell.column === 0 ? statusBadge
+                                           : cell.chipColumn ? musicChip : cell.column === 9 ? storeBadges : null
+                        }
+                        Component {
+                            id: titleIcons
+                            Item {
+                                ColorImage {
+                                    objectName: "youtubeMark"
+                                    visible: cell.fromYouTube
+                                    x: 25; anchors.verticalCenter: parent.verticalCenter
+                                    width: 18; height: 18; sourceSize: Qt.size(18, 18); source: "icons/provider-youtube.svg"
+                                    color: root.brandMono(cell.chosen, "youtube")
+                                    HoverHandler { id: youtubeHover }
+                                    ToolTip.visible: youtubeHover.hovered; ToolTip.delay: root.tipDelay
+                                    ToolTip.text: qsTr("From YouTube: the video title and channel as published")
+                                    Accessible.role: Accessible.Graphic; Accessible.name: qsTr("From YouTube")
+                                }
+                                // The name keeps a fixed slot for the play state, so it never shifts when a track starts or stops.
+                                ColorImage {
+                                    objectName: "playState"
+                                    visible: cell.playing
+                                    x: 7; anchors.verticalCenter: parent.verticalCenter
+                                    width: 12; height: 12; sourceSize: Qt.size(12, 12)
+                                    source: desktop.playing ? "icons/play.svg" : "icons/pause.svg"
+                                    color: cell.chosen ? root.rowSelectionText : desktop.playing ? root.accent : root.muted
+                                }
+                                ColorImage {
+                                    objectName: "foundLocally"
+                                    visible: cell.found
+                                    x: cell.fromYouTube ? 47 : 25; anchors.verticalCenter: parent.verticalCenter
+                                    width: 14; height: 14; sourceSize: Qt.size(14, 14); source: "icons/folder.svg"
+                                    color: cell.chosen ? root.rowSelectionText : root.silver
+                                    HoverHandler { id: foundHover }
+                                    ToolTip.visible: foundHover.hovered; ToolTip.delay: root.tipDelay; ToolTip.text: cell.manual ? qsTr("A file you linked") : qsTr("Found in your local files")
+                                }
+                            }
+                        }
+                        Component {
+                            id: statusBadge
+                            Item {
+                                // On a selected row the status keeps its colour on a panel pill, like the chips and store badges.
+                                Rectangle {
+                                    objectName: "statusPill"
+                                    visible: cell.chosen && cell.progress < 0 && cell.display !== ""
+                                    // Clear of the loaded-track bar, which takes the same colour family on a selected row.
+                                    readonly property real inset: (statusIcon.visible ? 3 : 21) + (cell.playing && cell.column === root.firstVisibleColumn ? 2 : 0)
+                                    x: inset; anchors.verticalCenter: parent.verticalCenter
+                                    width: cellText.x + Math.min(cellText.contentWidth, cellText.width) + 4 - inset
+                                    height: root.compactRows ? 18 : 20; radius: 4; color: root.panel
+                                }
+                                // The status as a small icon before its word; New has none, so decided tracks stand out.
+                                ColorImage {
+                                    id: statusIcon
+                                    objectName: "statusIcon"
+                                    readonly property string icon: cell.progress >= 0 ? "" : ({ got: "owned", skip: "skip", opened: "link", played: "play" })[cell.status] || ""
+                                    visible: icon !== ""
+                                    x: 7; anchors.verticalCenter: parent.verticalCenter
+                                    width: 12; height: 12; sourceSize: Qt.size(12, 12)
+                                    source: icon ? "icons/" + icon + ".svg" : ""
+                                    color: root.statusColor(cell.status)
+                                }
+                            }
+                        }
+                        Component {
+                            id: musicChip
+                            Item {
+                                Chip {
+                                    visible: cell.display !== ""
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    anchors.right: cell.column === 4 ? parent.right : undefined
+                                    anchors.left: cell.column === 5 ? parent.left : undefined
+                                    anchors.margins: 6
+                                    text: cell.display
+                                    code: cell.column === 5 ? cell.camelot : ""
+                                    selected: cell.chosen
+                                    match: !cell.playing && (cell.column === 5 ? root.harmonic(cell.camelot, desktop.nowPlaying.camelot || "")
+                                                                                 : cell.column === 4 && root.tempoMatch(parseFloat(cell.display), desktop.nowPlaying.bpm || 0))
+                                }
+                            }
+                        }
+                        Component {
+                            id: storeBadges
+                            Item {
+                                Row {
+                                    anchors.fill: parent; anchors.leftMargin: 7; anchors.rightMargin: 4; spacing: 4; clip: true
+                                    Repeater {
+                                        // "no-link" is the absence of a store, so it leaves the cell empty.
+                                        // A gate badge names its site; its category (same position) picks the colour.
+                                        model: cell.display.split(", ").map((name, i) => ({ name: name, category: cell.stores.split(", ")[i] }))
+                                                                   .filter(s => s.name && s.category !== "no-link")
+                                        Rectangle {
+                                            required property var modelData
+                                            width: badge.implicitWidth + 30; height: root.compactRows ? 18 : 20; radius: 4
+                                            anchors.verticalCenter: parent ? parent.verticalCenter : undefined
+                                            color: cell.chosen ? root.panel : root.alternate
+                                            StoreMark { x: 3; anchors.verticalCenter: parent.verticalCenter; category: parent.modelData.category || ""; scale: root.compactRows ? .875 : 1 }
+                                            Label { id: badge; x: 23; anchors.verticalCenter: parent.verticalCenter; text: parent.modelData.name; textFormat: Text.PlainText; font.pixelSize: root.fontCaption; color: root.storeColor(parent.modelData.category) }
+                                        }
+                                    }
+                                }
+                            }
                         }
                         Label {
                             id: cellText
@@ -3152,25 +3257,8 @@ ApplicationWindow {
                             color: cell.column === 0 && cell.progress < 0 ? root.statusColor(cell.status) : cell.chosen ? root.rowSelectionText
                                  : cell.progress >= 0 ? root.fg : [3, 7, 8, 10, 11].indexOf(cell.column) >= 0 ? root.muted : root.fg
                         }
-                        Row {
-                            visible: cell.column === 9
-                            anchors.fill: parent; anchors.leftMargin: 7; anchors.rightMargin: 4; spacing: 4; clip: true
-                            Repeater {
-                                // "no-link" is the absence of a store, so it leaves the cell empty.
-                                // A gate badge names its site; its category (same position) picks the colour.
-                                model: cell.column === 9 ? cell.display.split(", ").map((name, i) => ({ name: name, category: cell.stores.split(", ")[i] }))
-                                                           .filter(s => s.name && s.category !== "no-link") : []
-                                Rectangle {
-                                    required property var modelData
-                                    width: badge.implicitWidth + 30; height: root.compactRows ? 18 : 20; radius: 4
-                                    anchors.verticalCenter: parent ? parent.verticalCenter : undefined
-                                    color: cell.chosen ? root.panel : root.alternate
-                                    StoreMark { x: 3; anchors.verticalCenter: parent.verticalCenter; category: parent.modelData.category || ""; scale: root.compactRows ? .875 : 1 }
-                                    Label { id: badge; x: 23; anchors.verticalCenter: parent.verticalCenter; text: parent.modelData.name; textFormat: Text.PlainText; font.pixelSize: root.fontCaption; color: root.storeColor(parent.modelData.category) }
-                                }
-                            }
-                        }
                         MouseArea {
+                            id: cellMouse
                             anchors.fill: parent; acceptedButtons: Qt.LeftButton | Qt.RightButton
                             // Dragging across rows selects them, so the view never takes the press over to flick.
                             preventStealing: true
@@ -3184,6 +3272,8 @@ ApplicationWindow {
                                 // Taking focus first saves an open in-place edit (its editor saves on focus loss)
                                 // before the selection or the menu change anything.
                                 table.forceActiveFocus()
+                                table.gesture = cellMouse
+                                slowClick.stop()
                                 dragRow = row
                                 pressedAt = Qt.point(mouse.x, mouse.y)
                                 let toggle = (mouse.modifiers & Qt.ControlModifier) !== 0, extend = (mouse.modifiers & Qt.ShiftModifier) !== 0
@@ -3218,6 +3308,8 @@ ApplicationWindow {
                                 table.positionViewAtRow(target, TableView.Contain)
                             }
                             onReleased: {
+                                if (table.gesture !== cellMouse) return
+                                table.gesture = null
                                 dragRow = -1
                                 if (trackDrag.Drag.active) { trackDrag.Drag.drop(); return }
                                 if (!deferred) return
@@ -3226,11 +3318,17 @@ ApplicationWindow {
                                 desktop.model.select(row, false, false)
                                 if (only && cell.editable) { slowClick.key = cell.trackKey; slowClick.column = cell.column; slowClick.restart() }
                             }
-                            onCanceled: { dragRow = -1; deferred = false; trackDrag.Drag.cancel() }
+                            onCanceled: if (table.gesture === cellMouse) table.cancelInput()
+                            function cancelGesture() {
+                                dragRow = -1
+                                deferred = false
+                                trackDrag.Drag.cancel()
+                            }
                             onClicked: function(mouse) { if (mouse.button === Qt.RightButton) contextMenu.popup() }
                             // A double click always plays; renaming is F2 or a slow second click on a selected name.
                             onDoubleClicked: function(mouse) {
                                 if (mouse.button !== Qt.LeftButton) return
+                                if (table.gesture === cellMouse) table.gesture = null
                                 deferred = false
                                 slowClick.stop()
                                 desktop.action("play")
@@ -3240,22 +3338,30 @@ ApplicationWindow {
                         // a new name renames the file on disk.
                         readonly property bool editable: table.localView && (cell.column === 1 || cell.column === root.titleColumn)
                         Loader {
+                            id: editorLoader
                             active: cell.editable && table.editKey === cell.trackKey && table.editColumn === cell.column
                             anchors.fill: parent; anchors.margins: 2; z: 2
                             sourceComponent: TextField {
                                 objectName: "cellEditor"
-                                text: cell.display
+                                property var owner
                                 leftPadding: 5; rightPadding: 5; topPadding: 0; bottomPadding: 0
                                 background: Rectangle { color: root.panel; border.color: root.accent; border.width: 2; radius: 3 }
                                 property bool done: false
                                 function finish(save) {
                                     if (done) return
                                     done = true
-                                    if (save && text.trim() !== cell.display)
-                                        desktop.rename(cell.trackKey, cell.column === root.titleColumn ? "title" : "artist", text)
-                                    Qt.callLater(table.stopEditing)
+                                    if (save && owner && owner.generation === desktop.view.generation && text.trim() !== owner.text)
+                                        desktop.rename(owner.key, owner.field, text)
+                                    Qt.callLater(table.stopEditing, owner)
                                 }
-                                Component.onCompleted: { forceActiveFocus(); selectAll() }
+                                Component.onCompleted: {
+                                    owner = table.editTarget
+                                    table.activeEditor = this
+                                    owner.text = cell.display
+                                    text = owner.text
+                                    forceActiveFocus()
+                                    selectAll()
+                                }
                                 // Handled here: the field would let Enter on to the table, where it opens links.
                                 Keys.onReturnPressed: event => { finish(true); event.accepted = true }
                                 Keys.onEnterPressed: event => { finish(true); event.accepted = true }
@@ -3269,11 +3375,33 @@ ApplicationWindow {
                             }
                         }
                     }
-                    property string editKey: ""
-                    property int editColumn: -1
-                    function startEditing(key, column) { editKey = key; editColumn = column }
+                    property Item gesture: null
+                    property var editTarget: null
+                    property Item activeEditor: null
+                    readonly property string editKey: editTarget ? editTarget.key : ""
+                    readonly property int editColumn: editTarget ? editTarget.column : -1
+                    onGestureChanged: if (!gesture && root.deferredFilter) Qt.callLater(root.resumeFilter)
+                    onActiveEditorChanged: if (!activeEditor && root.deferredFilter) Qt.callLater(root.resumeFilter)
+                    function cancelInput() {
+                        slowClick.stop()
+                        if (gesture) {
+                            gesture.cancelGesture()
+                            gesture = null
+                        }
+                        if (activeEditor) activeEditor.finish(false)
+                        activeEditor = null
+                        editTarget = null
+                    }
+                    function startEditing(key, column) {
+                        editTarget = {key, column, generation: root.viewGeneration, field: column === root.titleColumn ? "title" : "artist"}
+                    }
                     // A menu opened by the click that ended the edit keeps the keyboard; focus comes back when it closes.
-                    function stopEditing() { editKey = ""; editColumn = -1; if (!contextMenu.visible) forceActiveFocus() }
+                    function stopEditing(owner) {
+                        if (editTarget !== owner) return
+                        activeEditor = null
+                        editTarget = null
+                        if (!contextMenu.visible) forceActiveFocus()
+                    }
                     function popupMenu() {
                         if (keyboardRow >= 0) positionViewAtRow(keyboardRow, TableView.Contain)
                         let item = keyboardRow >= 0 ? itemAtCell(Qt.point(root.titleColumn, keyboardRow)) : null

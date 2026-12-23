@@ -5,9 +5,9 @@
 | **Status** | Accepted — describes shipped behavior |
 | **Version** | 1.3.0 |
 | **Owner** | Filip Białogrecki |
-| **Last updated** | 2026-12-22 |
+| **Last updated** | 2026-12-23 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->5239<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->5324<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -53,68 +53,68 @@ text is never promoted into the map.
 | 2 | Product purpose and execution modes | 161–224 |
 | 2.1 | ↳ Problem and product boundary | 163–189 |
 | 2.2 | ↳ Execution modes | 190–224 |
-| 3 | User-visible capabilities | 225–2125 |
+| 3 | User-visible capabilities | 225–2200 |
 | 3.1 | ↳ Track collection | 227–259 |
 | 3.2 | ↳ Link classification and exports | 260–280 |
 | 3.3 | ↳ Track statuses | 281–320 |
-| 3.4 | ↳ Audio preview | 321–564 |
-| 3.5 | ↳ Downloads and local-file matching | 565–753 |
-| 3.6 | ↳ Store purchase assistance | 754–939 |
-| 3.7 | ↳ Local library, analysis and audio export | 940–1298 |
-| 3.8 | ↳ Qt Quick desktop | 1299–2125 |
-| 4 | System context and data flow | 2126–2178 |
-| 4.1 | ↳ Context diagram | 2128–2155 |
-| 4.2 | ↳ Collection-to-library flow | 2156–2178 |
-| 5 | Repository layout and component ownership | 2179–2285 |
-| 5.1 | ↳ Entry, orchestration, and models | 2181–2196 |
-| 5.2 | ↳ Network and external-system adapters | 2197–2236 |
-| 5.3 | ↳ Persistence, local media, and UI | 2237–2285 |
-| 6 | Runtime architecture and environments | 2286–2533 |
-| 6.1 | ↳ Runtime and dependencies | 2288–2316 |
-| 6.2 | ↳ Concurrency and lifecycle | 2317–2480 |
-| 6.3 | ↳ Local paths and environment variables | 2481–2533 |
-| 7 | Data model and persistence | 2534–2782 |
-| 7.1 | ↳ Domain objects and identity | 2536–2573 |
-| 7.2 | ↳ SQLite schema and invariants | 2574–2678 |
-| 7.3 | ↳ Crate persistence and deletion | 2679–2711 |
-| 7.4 | ↳ Configuration and credential stores | 2712–2782 |
-| 8 | Public interfaces and contracts | 2783–2951 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2785–2850 |
-| 8.2 | ↳ JSON and CSV summary input | 2851–2936 |
-| 8.3 | ↳ URL-opening contract | 2937–2951 |
-| 9 | Authentication and authorization | 2952–3057 |
-| 9.1 | ↳ SoundCloud authentication | 2954–3005 |
-| 9.2 | ↳ Gate action consent | 3006–3036 |
-| 9.3 | ↳ YouTube desktop authorization | 3037–3057 |
-| 10 | External integrations | 3058–4263 |
-| 10.1 | ↳ SoundCloud API and media | 3060–3183 |
-| 10.2 | ↳ Link hubs and download gates | 3184–3424 |
-| 10.2 · block | ↳ ↳ Hypeddit | 3198–3330 |
-| 10.2 · block | ↳ ↳ ToneDen | 3332–3396 |
-| 10.2 · block | ↳ ↳ Other resolvers | 3398–3407 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 3409–3424 |
-| 10.3 | ↳ Browsers and clipboard | 3425–4102 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 4103–4216 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 4217–4263 |
-| 11 | Security requirements and threat model | 4264–4562 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4266–4284 |
-| 11.2 | ↳ Secret and personal-data handling | 4285–4303 |
-| 11.3 | ↳ File and mutation safety | 4304–4349 |
-| 11.4 | ↳ Browser-extension trust boundary | 4350–4562 |
-| 12 | Privacy, lifecycle, and retention | 4563–4718 |
-| 12.1 | ↳ Data stored locally | 4565–4624 |
-| 12.2 | ↳ Data sent to third parties | 4625–4687 |
-| 12.3 | ↳ User-controlled deletion | 4688–4718 |
-| 13 | Failure behavior and current limitations | 4719–4923 |
-| 13.1 | ↳ Error isolation and reporting | 4721–4758 |
-| 13.2 | ↳ Confirmed limitations | 4759–4923 |
-| 14 | Verification, CI, and release | 4924–5188 |
-| 14.1 | ↳ Offline and live test suites | 4926–5018 |
-| 14.2 | ↳ Continuous integration and publishing | 5019–5171 |
-| 14.3 | ↳ Specification-map verification | 5172–5188 |
-| 15 | References | 5189–5239 |
-| 15.1 | ↳ Primary implementation evidence | 5191–5221 |
-| 15.2 | ↳ User and historical documentation | 5222–5239 |
+| 3.4 | ↳ Audio preview | 321–576 |
+| 3.5 | ↳ Downloads and local-file matching | 577–765 |
+| 3.6 | ↳ Store purchase assistance | 766–951 |
+| 3.7 | ↳ Local library, analysis and audio export | 952–1310 |
+| 3.8 | ↳ Qt Quick desktop | 1311–2200 |
+| 4 | System context and data flow | 2201–2253 |
+| 4.1 | ↳ Context diagram | 2203–2230 |
+| 4.2 | ↳ Collection-to-library flow | 2231–2253 |
+| 5 | Repository layout and component ownership | 2254–2360 |
+| 5.1 | ↳ Entry, orchestration, and models | 2256–2271 |
+| 5.2 | ↳ Network and external-system adapters | 2272–2311 |
+| 5.3 | ↳ Persistence, local media, and UI | 2312–2360 |
+| 6 | Runtime architecture and environments | 2361–2612 |
+| 6.1 | ↳ Runtime and dependencies | 2363–2391 |
+| 6.2 | ↳ Concurrency and lifecycle | 2392–2559 |
+| 6.3 | ↳ Local paths and environment variables | 2560–2612 |
+| 7 | Data model and persistence | 2613–2867 |
+| 7.1 | ↳ Domain objects and identity | 2615–2652 |
+| 7.2 | ↳ SQLite schema and invariants | 2653–2763 |
+| 7.3 | ↳ Crate persistence and deletion | 2764–2796 |
+| 7.4 | ↳ Configuration and credential stores | 2797–2867 |
+| 8 | Public interfaces and contracts | 2868–3036 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2870–2935 |
+| 8.2 | ↳ JSON and CSV summary input | 2936–3021 |
+| 8.3 | ↳ URL-opening contract | 3022–3036 |
+| 9 | Authentication and authorization | 3037–3142 |
+| 9.1 | ↳ SoundCloud authentication | 3039–3090 |
+| 9.2 | ↳ Gate action consent | 3091–3121 |
+| 9.3 | ↳ YouTube desktop authorization | 3122–3142 |
+| 10 | External integrations | 3143–4348 |
+| 10.1 | ↳ SoundCloud API and media | 3145–3268 |
+| 10.2 | ↳ Link hubs and download gates | 3269–3509 |
+| 10.2 · block | ↳ ↳ Hypeddit | 3283–3415 |
+| 10.2 · block | ↳ ↳ ToneDen | 3417–3481 |
+| 10.2 · block | ↳ ↳ Other resolvers | 3483–3492 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 3494–3509 |
+| 10.3 | ↳ Browsers and clipboard | 3510–4187 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 4188–4301 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 4302–4348 |
+| 11 | Security requirements and threat model | 4349–4647 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4351–4369 |
+| 11.2 | ↳ Secret and personal-data handling | 4370–4388 |
+| 11.3 | ↳ File and mutation safety | 4389–4434 |
+| 11.4 | ↳ Browser-extension trust boundary | 4435–4647 |
+| 12 | Privacy, lifecycle, and retention | 4648–4803 |
+| 12.1 | ↳ Data stored locally | 4650–4709 |
+| 12.2 | ↳ Data sent to third parties | 4710–4772 |
+| 12.3 | ↳ User-controlled deletion | 4773–4803 |
+| 13 | Failure behavior and current limitations | 4804–5008 |
+| 13.1 | ↳ Error isolation and reporting | 4806–4843 |
+| 13.2 | ↳ Confirmed limitations | 4844–5008 |
+| 14 | Verification, CI, and release | 5009–5273 |
+| 14.1 | ↳ Offline and live test suites | 5011–5103 |
+| 14.2 | ↳ Continuous integration and publishing | 5104–5256 |
+| 14.3 | ↳ Specification-map verification | 5257–5273 |
+| 15 | References | 5274–5324 |
+| 15.1 | ↳ Primary implementation evidence | 5276–5306 |
+| 15.2 | ↳ User and historical documentation | 5307–5324 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -488,12 +488,17 @@ On PipeWire with 50 ms periods the measured queue is about 50-70 ms.
 `waveforms` table (§7.2) or computes it from the track's own audio and stores a
 non-empty result as a list of 1024 peaks. A row kept by 1.4.0-1.5.0 as
 `{peaks, bands}` gives its peaks without a new decode. Waveforms use 4 kHz
-PCM. FFmpeg decodes local files and buffered fragmented MP4. For a streamed
-MP3, `miniaudio` decodes the audio once the progressive or HLS source returns
-the complete file through `whole()`. A source that does
-not hold the whole file (an unbuffered or failed progressive download, a
-download restarted by a far seek, a closed source) yields no waveform and
-nothing is stored. A local file's row is valid only for its current file
+stereo 16-bit PCM. FFmpeg decodes local files and buffered fragmented MP4.
+Miniaudio decodes streamed MP3. For either stream format, the source supplies
+the complete encoded audio once via `whole()`. Two passes over the same bytes
+process PCM in blocks. The first counts decoded frames, the second takes the
+peak across both channels in bins of `ceil(frames / 1024)` frames. Neither
+pass retains the full decoded track. Both passes check for cancellation between
+blocks, and the service checks again before saving. An incomplete download,
+empty decode, trailing partial frame, disagreement between frame counts or
+decoder failure leaves no cached result. A cancelled request publishes nothing.
+Otherwise the current track receives an empty waveform on failure and keeps
+playing. A local file's row is valid only for its current file
 signature; a changed file is decoded again.
 `services.playback.remote_artwork()` downloads the artwork URL through the same
 SoundCloud-CDN host check and bounded redirects as HLS media, at most 4 MiB,
@@ -521,7 +526,14 @@ numbers (`positions`). Without those numbers repeated keys map in source
 order. Selecting the loaded occurrence again toggles it. Starting a different
 occurrence replaces the queue, even when both share a track key.
 Next, previous, automatic advance at EOF and preparation in the last 15 seconds
-use that same queue. Under the player lock, before handing a prepared source
+use that same queue. Next and EOF can take over a ready or still running
+preparation only for the same queue entries, occurrence index, track key and
+file binding. Switching the table view leaves the playback queue intact.
+The backend awaits the claimed result outside the player and credential locks.
+For a SoundCloud stream, it checks the pinned client and credentials before
+loading and again before playback. A failed prefetch can fall back to ordinary
+preparation for a current request. Device and decoder failures end the attempt.
+Under the player lock, before handing a prepared source
 to the player, the backend rechecks the occurrence's current local file path.
 If it changed, the backend closes the obsolete source and prepares that
 occurrence once more outside the lock, unless superseded. A second change
@@ -1434,11 +1446,16 @@ lighter for B keys. A key chip is ringed in the text colour, never a key hue, wh
 playing track (same key, one step around the wheel, or the relative
 major/minor) and a BPM chip when it is within 3 % of the playing tempo; the
 playing row itself is never ringed.
-Motion is on by default and Preferences → Animations turns all of it off: rows fade to
-a hover surface; a status change other than to `played` flashes its rows (the status colour for owned,
-skipped and opened, accent otherwise; not for more than 100 rows at once, and also after a sort or
-filter rebuilt the rows); download fills carry a sweeping highlight only while
-an operation runs; the play button pops when its icon changes. The player panel
+Motion is on by default and Preferences → Animations turns it off. Rows fade to
+a hover surface. A change to a status other than `played` flashes the affected
+rows for up to 100 distinct track keys per update. The flash uses the status
+colour for owned, skipped and opened, and the accent otherwise. For 700 ms
+after `statusFlashed`, cells shown after sorting, filtering or reuse can pick
+up the effect if both the track key and status match. A new view generation
+clears the effect even for the same playlist. Turning off motion clears it too.
+Cells entering the reuse pool stop the animation and reset opacity and text scale.
+Download fills carry a sweeping highlight only while an operation runs.
+The play button pops when its icon changes. The player panel
 is 30 % of the window height, at least 184 px and at most 300 px, and keeps that height from startup: with nothing loaded the record stands on the
 pair's colours with a white label and no code, the waveform shows the loading noise
 standing still (it settles there once the last track's bars have scattered into it), with no cursor, seeking or hover time, and the
@@ -1465,8 +1482,8 @@ noise, each rising and falling with its own random range, speed and phase, unrel
 (about 30 repaints a second of the unplayed layer only). A track change scatters the bars on screen into
 that noise (450 ms); when the waveform arrives the bars settle from their current heights into the envelope (700 ms) while the key colours and the record code fade in
 (600 ms). Without animations the placeholder stands still and both switch at once. The waveform and artwork keep their base colours, and the kick light
-is part of this motion. Theme changes and recycled table delegates
-are not animated. Space always belongs to playback, wherever focus
+is part of this motion. Theme changes and the initial hover state of a reused
+cell have no transition. Space always belongs to playback, wherever focus
 is, except while typing in a text field or inside a modal dialog: while a track
 is loaded it only pauses or resumes that track, whatever is selected; with nothing
 loaded (at startup or after Stop) it starts the selected track. Enter in the track
@@ -1555,7 +1572,65 @@ folders with only files or hidden subfolders remain selectable leaves.
 Selecting a folder opens its tracks in the paged table, and the page range appears only for folders above one page. Root and tree rows highlight only the folder whose tracks are loaded (paths compared after normalization), so opening a playlist clears the folder highlight. It provides
 search, multi-select store filtering with per-store counts derived from the loaded view,
 status, BPM, key and genre filtering, stable-key selection, numeric sorting with a header
-arrow (a click sorts ascending, a second descending, a third returns to source order; ties fall back to artist, then title, ascending; the sort persists across restarts), resizable columns, keyboard navigation and native clipboard copying. Each column fits the pixel width of its translated header and the widest displayed value across the filtered rows, including offscreen rows, badges and space for icons. Filters, sorting and a new language reuse the text widths already measured for the current rows, and any change to the rows (a new view, an update or a patch) drops them in the same call, before the window paints or runs queued work. Track name takes the width the other columns leave, down to 240 px (or its own width when narrower), and elides beyond it, so Stores, Time and Label stay in view; only when the other columns alone need more than that does the table scroll horizontally. Headers sit exactly over their cells' text, past the icon slot in Status and the title, and numeric columns (BPM, Year, Time, #) align right. Dragging a divider overrides the automatic width for that field across moves and restarts. Reset column widths restores automatic sizing. Older saved arrays mixed calculated sizes with unloaded columns, so they return to automatic sizing on upgrade. Double-clicking a divider fits the column to its widest visible value or header; the divider strip does not sort. Right-clicking a header opens a column menu with Fit column to contents, Fit all columns, Reset column widths, Reset column order and a checkable entry per column; the title column cannot be hidden and BPM/key stay unavailable outside local views. Two more columns, Format (the file's extension plus its bitrate once probed, e.g. `MP3 320 kbps`) and Comment (the file's comment tag on one line), exist for local views only and are hidden by default, also for settings saved before they existed; date added, last played, rating and energy are not shown because no per-track value for them is stored. Dragging a header previews its position by moving and shading the entire column. Release commits the order and Escape restores the previous position. Delegates, widths and sorting keep their logical column, and the visual order is restored at startup. Rows are never reordered: every model reset drops the row mapping that Qt 6.11 freezes when a column moves, which otherwise aborted the app when a larger view loaded, while the column order stays.
+arrow (a click sorts ascending, a second descending, a third returns to source order; ties fall back to artist, then title, ascending; the sort persists across restarts), resizable columns, keyboard navigation and native clipboard copying.
+The backend resolves the playlist scope once per batch of row values and
+skips key conversion for empty musical keys. Each occurrence keeps its own
+position, metadata and link classification. The table reuses cells and
+synchronously creates title icons, status indicators, BPM/key chips and store
+badges only in their respective logical columns.
+
+The search field and filter controls share a 120 ms timer. Clearing filters
+stops any pending timer and applies the current settings. While a table cell
+is pressed, a header is being dragged or a cell is being edited, the window
+defers filtering and resumes with the latest settings. A repeated request
+with identical search text, store and status sets, BPM bounds, key codes and
+normalized genre leaves the model and column measurements alone.
+With no filters, the model sorts a shallow copy of the source list. For a text
+query it case-folds each row's search text once for all words. Only active BPM
+and genre filters convert their respective fields.
+
+For filter changes on the same data, the model compares occurrences by row
+object identity in display order. Identical results need no structural change.
+When one result is a subsequence of the other, the model can insert or remove
+up to 16 contiguous ranges using Qt row signals, inserting from the start or
+removing from the end. Other changes use a model reset. Moving a column, even
+back to its old position, forces a reset on the next change of result size
+unless an intervening reset already cleared Qt's row mapping. Replacing the
+view, sorting and reapplying filters after a row patch use the reset path.
+Structural changes cancel pending slow clicks, unfinished selection gestures
+and any still-open editor. A range drag keeps its mouse grab when scrolling
+returns the starting cell to the pool. An editor keeps the original track key,
+field, text and view generation. It submits a changed value at most once and
+only in that generation. Pressing a header finishes the edit and submits any
+change before sorting can reset the table.
+
+Automatic sizing measures only shown columns without an explicit width.
+It uses the translated header and the widest displayed value across filtered
+rows, including offscreen rows, badges and space for icons. The track name
+fills the remaining space and elides when needed. Its minimum is the smaller
+of 240 px and its content width, so automatic measurement can stop at 240 px.
+For `#`, if all digits have equal width and every digit pair measures twice
+that width in the current font, the largest visible source position suffices.
+Otherwise the table measures all distinct visible positions. An empty result
+still accounts for the header.
+Filters, sorting and a new language reuse the text widths already measured
+for the current rows. Any change to the rows (a new view, update or patch)
+drops them through `rowsChanged` in the same call, before the window paints
+or runs queued work. A patch to fields beyond status or a change to the
+status-filtered result schedules automatic sizing via `columnContentsChanged`.
+A status-only change with unchanged membership uses `statusContentsChanged`
+to remeasure just the automatic Status column. Progress updates repaint rows
+without requesting a width measurement.
+Headers sit exactly over their cells' text, past the icon slot in Status and
+the title, and numeric columns (BPM, Year, Time, #) align right.
+Dragging a divider overrides the automatic width for that field across moves and
+restarts. Reset column widths clears overrides and recomputes automatic sizes.
+Older saved arrays mixed calculated sizes with unloaded columns, so they return
+to automatic sizing on upgrade. Double-clicking a divider or choosing Fit measures
+the full width of the header and filtered contents, even for an overridden column
+or a title wider than 240 px. Fit all applies these widths in one layout pass.
+The divider strip does not sort.
+Right-clicking a header opens a column menu with Fit column to contents, Fit all columns, Reset column widths, Reset column order and a checkable entry per column; the title column cannot be hidden and BPM/key stay unavailable outside local views. Two more columns, Format (the file's extension plus its bitrate once probed, e.g. `MP3 320 kbps`) and Comment (the file's comment tag on one line), exist for local views only and are hidden by default, also for settings saved before they existed; date added, last played, rating and energy are not shown because no per-track value for them is stored. Dragging a header previews its position by moving and shading the entire column. Release commits the order and Escape restores the previous position. Delegates, widths and sorting keep their logical column, and the visual order is restored at startup. Rows are never reordered: every model reset drops the row mapping that Qt 6.11 freezes when a column moves, which otherwise aborted the app when a larger view loaded, while the column order stays.
 Mark, undo and first playback send the changed track keys to the model. All occurrences
 share the status, including filtered rows, and unrelated download progress is preserved.
 Status cells read `New`, `Played`, `Opened`, `Owned` and `Skipped`, the decided ones after a 12 px icon in the same colour (play,
@@ -2422,9 +2497,13 @@ between requests, pages, chunks or files. A cancelled dig is not persisted.
 Workers receive copies of track inputs; collection and file services persist
 completed effects before delivering view updates. Playlist view generations
 reject late metadata/progress, while database generations prevent an old result
-from recreating a deleted/recreated playlist. Playback requests and prefetch
-share a generation counter. Superseded preparations release their sources and
-their errors are ignored, including repeated A→B→A requests. Byte progress is
+from recreating a deleted/recreated playlist. Each playback request advances
+the playback generation and takes or discards the next-track preparation before
+yielding. The owner waits for the task and closes any unused source, including
+one that arrives after Stop, replacement or shutdown. A successful load transfers
+ownership to the player. A pending outgoing decoder error leaves ownership with
+the caller. Superseded requests cannot clear a newer request's loading indicator,
+including repeated A→B→A requests. Byte progress is
 coalesced to the latest value per track/operation; terminal outcomes are delivered
 individually. Painting retains the existing throttling and stable cursor.
 
@@ -2587,6 +2666,12 @@ additions, excluding removed keys and additions already in provider membership. 
 active local file members of a local playlist. SQLite groups file occurrences
 with removed keys in one pass over the removal list per playlist, preserving
 duplicate positions of active files. The sidebar never deserializes tracks.
+The SQLite owner caches only the last committed header list for its connection.
+Inside a fresh read transaction it checks both `total_changes` for local writes
+and `PRAGMA data_version` for commits from other connections. Matching values
+allow reuse. Nested calls bypass the cache, and each caller gets fresh dictionaries.
+Deleting playlists through the repository or closing the connection clears the
+cache. Current account ownership checks and the YouTube overlay run separately.
 `rename_crate()` sets a title the user chose and marks the record
 `renamed`, so `remember_collection()` keeps it over the provider's title on refresh;
 `upsert_local_files()` writes scanner rows in one transaction.

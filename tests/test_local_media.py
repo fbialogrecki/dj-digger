@@ -669,6 +669,51 @@ def test_waveform_peaks_match_the_frame_by_frame_fold():
     assert peaks.tolist() == expected
 
 
+@pytest.mark.parametrize('codec', ['libmp3lame', 'aac'])
+def test_streamed_waveform_matches_full_decode_across_blocks(codec):
+    import miniaudio
+    import numpy as np
+
+    from dj_digger.local_audio import _fold_peaks, encoded_waveform
+
+    if not shutil.which('ffmpeg'):
+        pytest.skip('FFmpeg is not installed')
+    options = ['-movflags', 'empty_moov+frag_keyframe', '-f', 'mp4'] if codec == 'aac' else ['-f', 'mp3']
+    data = subprocess.check_output(['ffmpeg', '-v', 'error', '-f', 'lavfi', '-i',
+                                    'sine=frequency=427:duration=5.13', '-af', 'tremolo=f=3:d=0.99',
+                                    '-ac', '2', '-c:a', codec, *options, 'pipe:1'])
+    if codec == 'aac':
+        pcm = b''.join(media.pcm_blocks(None, rate=4000, channels=2, sample_format='s16le', feed=[data]))
+    else:
+        pcm = miniaudio.decode(data, nchannels=2, sample_rate=4000).samples.tobytes()
+    frames = len(pcm) // 4
+    assert 16384 < frames < 32768
+    expected = np.zeros(1024, dtype=np.int32)
+    _fold_peaks(expected, pcm, 0, (frames + 1023) // 1024)
+    assert encoded_waveform(data) == expected.tolist()
+
+
+@pytest.mark.parametrize('second_pass', [b'', b'abc', bytes(4), b'\x01\0\x02\0\x03\0\x04\0', bytes(9)])
+def test_streamed_waveform_only_stores_matching_complete_frames(db, monkeypatch, second_pass):
+    from types import SimpleNamespace
+
+    from dj_digger import local_audio
+    from dj_digger.services.playback import track_waveform
+
+    data = b'1234ftyp'
+    passes = iter([bytes(8), second_pass])
+    def blocks(path, **options):
+        assert options['feed'] == [data]
+        pcm = next(passes)
+        yield pcm[:3]
+        yield pcm[3:]
+    monkeypatch.setattr(local_audio, 'pcm_blocks', blocks)
+    track = Track('Remote', 'Artist', id=7)
+    result = track_waveform(db, track, SimpleNamespace(whole=lambda cancel: data))
+    assert result == ([2, 4] + [0] * 1022 if len(second_pass) == 8 else [])
+    assert db.waveform(track.key, '') == (result or None)
+
+
 def test_a_played_waveform_is_kept_in_the_library(tmp_path, db, monkeypatch):
     import io
     import wave

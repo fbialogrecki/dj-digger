@@ -32,6 +32,26 @@ def test_store_filter_takes_several_store_names(app):
     assert keys(model) == ['a', 'b', 'c', 'd', 'e']
 
 
+def test_identical_filter_skips_work_but_keeps_exact_export_query(app):
+    from PySide6.QtTest import QSignalSpy
+
+    model = TrackModel()
+    model.replace([track('a', 'bandcamp', bpm=125, camelot='8A', genre='House')])
+    options = dict(stores=['bandcamp', 'beatport'], statuses=['new'], bpmMin=125, bpmMax=130, keys=['8A'], genre='House')
+    model.filter('A', options)
+    resets, widths = QSignalSpy(model.modelReset), QSignalSpy(model.columnContentsChanged)
+    model.filter('A', dict(options, stores=['beatport', 'bandcamp'], bpmMin='125', genre=' house '))
+    assert resets.count() == widths.count() == 0
+    model.filter(' a ', options)
+    assert model.search == ' a ' and keys(model) == ['a']
+    for field, value in (('stores', ['beatport']), ('statuses', ['skip']), ('bpmMin', 126),
+                         ('bpmMax', 124), ('keys', ['9B']), ('genre', 'bass')):
+        model.filter(' a ', dict(options, **{field: value}))
+        assert not model.visible
+        model.filter(' a ', options)
+        assert keys(model) == ['a']
+
+
 def test_status_bpm_key_and_genre_filters_combine(app):
     model = TrackModel()
     model.replace([track('a', '', 'new', bpm=124, camelot='8A', genre='Deep House'),
@@ -103,6 +123,43 @@ ROWS = [track('a', 'bandcamp'), track('b', 'beatport'), track('c', 'bandcamp, be
 def marks(ui):
     return sorted(m.property('category') for m in ui.item('storeFilter').property('contentItem').childItems()
                   if m.objectName() == 'storeFilterMark' and m.isVisible())
+
+
+def test_switching_views_resets_once_and_cancels_pending_search(app, tmp_path):
+    from PySide6.QtTest import QSignalSpy
+
+    with qt.desk(tmp_path) as ui:
+        model = ui.bridge.table
+        show(ui, ROWS)
+        for status, rows, source in [('', [], 'empty'), ('skip', [track('s', '', 'skip')], 'other')]:
+            ui.qml(f'statusFilter = "{status}"; applyFilters(); search.text = "pending"')
+            assert ui.qml('filterTimer.running')
+            resets, widths = QSignalSpy(model.modelReset), QSignalSpy(model.columnContentsChanged)
+            show(ui, rows, source, 2 if not status else 3)
+            assert resets.count() == widths.count() == 1
+            assert not ui.qml('filterTimer.running') and not model.search
+            assert model.statuses == ({status} if status else set()) and model.visible == rows
+
+
+def test_search_keystrokes_and_pending_filter_do_not_retarget_skip(app, tmp_path):
+    from PySide6.QtTest import QTest
+
+    with qt.desk(tmp_path) as ui:
+        model = ui.bridge.table
+        show(ui, ROWS)
+        model.select(0)
+        ui.qml('search.forceActiveFocus()')
+        QTest.keyClick(ui.window, Qt.Key_K)
+        assert ui.qml('search.text') == 'k' and not model.search
+        assert not any(call[0] == 'mark' for call in ui.bridge.backend.calls)
+        QTest.keyClick(ui.window, Qt.Key_Backspace)
+        ui.qml('setStatusFilter("new"); search.text = "pending"')
+        show(ui, [track('other', 'bandcamp'), track('hidden', 'bandcamp', 'skip')], 'sc:2', 2)
+        assert keys(model) == ['other'] and not ui.qml('filterTimer.running')
+        ui.item('trackTable').forceActiveFocus()
+        ui.key(Qt.Key_Down)
+        ui.key(Qt.Key_K)
+        assert ui.bridge.backend.calls[-1] == ('mark', dict(keys=['other'], generation=2, status='skip'))
 
 
 def test_qml_stores_are_ticked_with_the_mouse_and_cleared_at_once(ui):

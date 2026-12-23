@@ -10,7 +10,7 @@ import time
 from collections import defaultdict
 from contextlib import asynccontextmanager, suppress
 from copy import deepcopy
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from datetime import date
 from pathlib import Path
 from time import monotonic
@@ -22,7 +22,7 @@ from ..cart_models import CartBatchOutcome, CartCancelled, CartResult
 from ..config import LOG_LEVELS, PLAYLIST_SYNC_MODES, is_real_email, real_name, valid_bpm_range
 from ..diagnostics import log_safe_text
 from ..media import MediaError
-from ..models import GOT, NEW, SKIP, Cancelled, Crate, check_cancelled, is_cancelled
+from ..models import GOT, NEW, SKIP, Cancelled, Crate, Track, check_cancelled, is_cancelled
 from ..paths import data_dir, playlist_download_directory
 from ..rows import Row
 from ..services import soundcloud_playlists, store_search
@@ -91,6 +91,18 @@ class _SourceChanged(Exception):
     """The file binding changed while the source was being prepared."""
 
 
+@dataclass
+class _Prefetch:
+    target: PlaybackQueue
+    track: Track
+    generation: int
+    task: asyncio.Task | None = None
+
+    def matches(self, queue, track):
+        return (self.target.entries is queue.entries and self.target.index == queue.index
+                and self.track.key == track.key and self.track.local_path == track.local_path)
+
+
 class Backend(ProviderImports, StoreSearch):
     def __init__(self, emit, services_factory=ApplicationServices, connect_browser=False, check_updates=False,
                  refresh_playlists=False, watch_volumes=False):
@@ -134,9 +146,7 @@ class Backend(ProviderImports, StoreSearch):
         self.queue_token = None
         self.media_epoch = 0
         self.media = {}
-        self.prepared = None
-        self.prefetch_task = None
-        self.prefetch_attempt = None
+        self.prefetching = None
         self.undo = []
         self.last_export = None
         self.owned_pending = None
@@ -619,7 +629,7 @@ class Backend(ProviderImports, StoreSearch):
                           'mixedPlaylist': self.record is not None and (has_streams or not local_playlist)
                                            and any(track.local_id for track in tracks),
                           'local': self.folder is not None or (local_playlist and not has_streams),
-                          'rows': [self.row_value(r) for r in self.rows]}, copy=False)
+                          'rows': self.row_values()}, copy=False)
 
     def view_scope(self):
         return self.record.scope if self.record else self.provisional_scope
@@ -656,14 +666,18 @@ class Backend(ProviderImports, StoreSearch):
             track = self.now_playing_track
             self.publish_now_playing(track if track and track.key == loaded.track.key else loaded.track)
 
-    def row_value(self, row):
+    def row_values(self):
+        scope = self.view_scope()
+        return [self.row_value(row, scope) for row in self.rows]
+
+    def row_value(self, row, scope=None):
         t = row.track
-        classic, camelot = key_names(t.key_signature) or ('', '')
+        classic, camelot = (t.key_signature and key_names(t.key_signature)) or ('', '')
         key = t.key
         openable = bool(provider_url(t))
         return dict(key=key, position=row.position + 1, title=t.title, artist=t.artist, genre=t.genre_label,
                     bpm=self.effective_bpm(t) or '', keySignature=t.key_signature, classicKey=classic, camelot=camelot, year=t.release_year or '',
-                    label=t.label_name, duration=t.duration, status=self.services.state.get(key, self.view_scope()),
+                    label=t.label_name, duration=t.duration, status=self.services.state.get(key, self.view_scope() if scope is None else scope),
                     format=t.audio_format, comment=t.comment,
                     stores=', '.join(row.categories), storeNames=', '.join(row.names), url=t.permalink_url,
                     media=bool(t.local_id), publishable=openable and _has_soundcloud_id(t), provider=t.provider, **self.file_fields(row),
@@ -686,7 +700,7 @@ class Backend(ProviderImports, StoreSearch):
                 self.reset_stores()
                 self.store_context = generation, source, revision
             self.rows = rows
-            self.send('rows', {'generation': generation, 'rows': [self.row_value(r) for r in rows]}, copy=False)
+            self.send('rows', {'generation': generation, 'rows': self.row_values()}, copy=False)
             player = self.services.current_player
             # Analysis or an edit may have given the playing track its BPM or key.
             if player and player.loaded and (row := next((r for r in rows if r.track.key == player.loaded.track.key), None)):
@@ -987,7 +1001,7 @@ class Backend(ProviderImports, StoreSearch):
         self.provisional_scope = crate.scope
         self.rows = [Row(i, t, links.categorise(t)) for i, t in enumerate(crate.tracks)]
         self.send('view', {'generation': generation, 'title': crate.title, 'source': crate.source, 'local': False,
-                           'rows': [self.row_value(r) for r in self.rows]}, copy=False)
+                           'rows': self.row_values()}, copy=False)
         if self.importing and self.importing['title'] != crate.title:
             self.importing['title'] = crate.title
             self.send_sidebar()
@@ -1173,7 +1187,7 @@ class Backend(ProviderImports, StoreSearch):
     def send_rows(self, generation):
         """Statuses changed but the crate did not: rebuild the row values from memory."""
         if generation == self.generation:
-            self.send('rows', {'generation': generation, 'rows': [self.row_value(r) for r in self.rows]}, copy=False)
+            self.send('rows', {'generation': generation, 'rows': self.row_values()}, copy=False)
 
     async def action_open(self, values):
         scope = self.view_scope()
@@ -2808,9 +2822,6 @@ class Backend(ProviderImports, StoreSearch):
 
     async def skip_metadata_gap(self, queue, direction, generation):
         # Only metadata with no possible stream or current file can bypass preparation.
-        if self.prepared:
-            stale, self.prepared = self.prepared, None
-            await self.io(stale.close)
         notices = []
         count = 0
         while queue and generation == self.play_generation and not self.closing:
@@ -2839,30 +2850,39 @@ class Backend(ProviderImports, StoreSearch):
         self.play_loading = True
         previous = self.play_queue
         retried_index = None
-        self.prefetch_attempt = None
+        # Detach before yielding. Either this request or discard_prefetch owns the result.
+        pending, self.prefetching = self.prefetching, None
         try:
             while queue and generation == self.play_generation and not self.closing:
                 position, original = queue.current
                 track = self.playable(original)
+                gap = track.provider != 'soundcloud' and not track.local_path
+                if pending and (direction != 1 or gap or not pending.matches(queue, track)):
+                    self.spawn(self.discard_prefetch(pending))
+                    pending = None
                 self.send('playLoading', {'key': track.key})
                 self.publish_media()
-                if direction and track.provider != 'soundcloud' and not track.local_path:
+                if direction and gap:
                     queue = await self.skip_metadata_gap(queue, direction, generation)
                     continue
                 track = deepcopy(track)
                 source = 'local' if track.local_path else 'soundcloud'
                 attempt = self.playback_requested(source)
-                prepared, self.prepared = self.prepared, None
-                if prepared and (direction != 1 or prepared.key != track.key
-                                 or prepared.track.local_path != track.local_path):
-                    await self.io(prepared.close)
-                    prepared = None
-                if generation != self.play_generation or self.closing:
-                    return
+                prepared = check_session = None
                 try:
+                    if pending:
+                        pending.generation = generation
+                        prepared, check_session = await asyncio.shield(pending.task)
+                        pending = None
                     if prepared is None:
+                        if generation != self.play_generation or self.closing:
+                            return
+                        if check_session:
+                            await self.io(check_session)
+                            if generation != self.play_generation or self.closing:
+                                return
                         prepared = await self.prepare_track(track)
-                    if not await self.prepare_and_play(track, generation, attempt, source, prepared, original):
+                    if not await self.prepare_and_play(track, generation, attempt, source, prepared, original, check_session):
                         LOGGER.info('Playback start superseded: play=%d elapsed=%.3fs',
                                     attempt[0], time.monotonic() - attempt[1])
                         return
@@ -2899,6 +2919,8 @@ class Backend(ProviderImports, StoreSearch):
                     await self.action_transport({'operation': 'stop'})
                 return
         finally:
+            if pending:
+                self.spawn(self.discard_prefetch(pending))
             if generation == self.play_generation:
                 self.play_loading = False
                 self.send('playLoading', {})
@@ -2909,7 +2931,7 @@ class Backend(ProviderImports, StoreSearch):
         if await self.io(self.services.state.mark_played, track.key, queue.scope):
             self.send_statuses([track.key])
 
-    async def prepare_and_play(self, track, generation, attempt, source_kind, prepared, original):
+    async def prepare_and_play(self, track, generation, attempt, source_kind, prepared, original, check_session):
         from ..player import PendingPlaybackError
 
         player = self.services.player
@@ -2920,6 +2942,12 @@ class Backend(ProviderImports, StoreSearch):
             async with self.player_lock:
                 if generation != self.play_generation or self.closing:
                     return
+                if check_session:
+                    session = await self.io(check_session)
+                    if generation != self.play_generation or self.closing:
+                        return
+                else:
+                    session = None if track.local_path else self.services.client.session
                 if self.playable(original).local_path != prepared.track.local_path:
                     raise _SourceChanged()
                 event = self.handle_playback_event(player.take_event())
@@ -2931,7 +2959,6 @@ class Backend(ProviderImports, StoreSearch):
                 self.waveform_cancel = waveform_cancel = threading.Event()
                 source = prepared.source
                 reason = 'finished' if player.ended else 'replaced'
-                session = None if track.local_path else self.services.client.session
                 try:
                     loaded = await self.io(
                         player.load, track, prepared.stream, session, source,
@@ -2947,6 +2974,12 @@ class Backend(ProviderImports, StoreSearch):
                 self.playback_id = uuid4().hex
                 prepared.source = None
                 self.play_queue = None
+                if check_session:
+                    try:
+                        await self.io(check_session)
+                    except Exception:
+                        await self.io(player.unload)
+                        raise
                 if generation != self.play_generation or self.closing:
                     await self.io(player.unload)
                     return
@@ -3232,16 +3265,26 @@ class Backend(ProviderImports, StoreSearch):
             return Prepared(track, stream, open_source(client.session, stream.url, stream.protocol))
         return await self.io(prepare)
 
-    async def prefetch(self, track, generation):
+    async def prefetch(self, pending):
+        track = pending.track
+        check_session = None
         try:
-            prepared = await self.prepare_track(track)
+            if not track.local_path and track.provider == 'soundcloud':
+                client = self.services.client
+                check_session = await self.io(self.services.pin_soundcloud_playback, client)
+                if self.services.client is not client:
+                    return None, check_session
+            if self.closing or pending.generation != self.play_generation:
+                return None, check_session
+            return await self.prepare_track(track), check_session
         except Exception as exc:
             LOGGER.debug('Prefetch unavailable: %s', log_safe_text(exc))
-            return
-        if generation != self.play_generation or self.closing or self.prepared is not None:
+            return None, check_session
+
+    async def discard_prefetch(self, pending):
+        prepared, _ = await pending.task
+        if prepared:
             await self.io(prepared.close)
-        else:
-            self.prepared = prepared
 
     async def tick(self):
         sent_kicks = None
@@ -3268,12 +3311,10 @@ class Backend(ProviderImports, StoreSearch):
                     self.publish_media()
                     await self.io(p.stop)
             if (snapshot['playing'] and snapshot['duration'] - snapshot['position'] < 15
-                    and self.prepared is None and (self.prefetch_task is None or self.prefetch_task.done())
-                    and not self.play_loading and (target := self.step_target(1))
-                    and self.prefetch_attempt != target.index):
-                self.prefetch_attempt = target.index
+                    and self.prefetching is None and not self.play_loading and (target := self.step_target(1))):
                 track = self.playable(deepcopy(target.current[1]))
-                self.prefetch_task = self.spawn(self.prefetch(track, self.play_generation))
+                self.prefetching = _Prefetch(target, track, self.play_generation)
+                self.prefetching.task = self.spawn(self.prefetch(self.prefetching))
             if event and event.kind != 'error':
                 if not self.play_loading:
                     await self.dispatch('step', {'direction': 1})
@@ -3299,6 +3340,9 @@ class Backend(ProviderImports, StoreSearch):
         if operation == 'stop':
             self.waveform_cancel.set()
             self.play_generation += 1
+            if self.prefetching:
+                self.spawn(self.discard_prefetch(self.prefetching))
+                self.prefetching = None
             self.play_queue = None
             self.play_stopped = self.play_seq
             self.play_loading = False
@@ -3307,9 +3351,6 @@ class Backend(ProviderImports, StoreSearch):
             self.publish_media()
             async with self.player_lock:
                 await self.io(player.unload)
-            if self.prepared is not None:
-                old, self.prepared = self.prepared, None
-                await self.io(old.close)
             self.send('audio', {})
             self.publish_browser()
         elif operation in ('toggle', 'play', 'pause'):
@@ -3419,7 +3460,7 @@ class Backend(ProviderImports, StoreSearch):
         self.record, self.folder = None, None
         self.rows = [Row(i, group[0].track, group) for i, group in enumerate(grouped.values())]
         self.send('view', {'generation': generation, 'title': Path(path).name, 'local': False,
-                          'rows': [self.row_value(r) for r in self.rows]}, copy=False)
+                          'rows': self.row_values()}, copy=False)
 
     async def folder_io(self, operation, *args, access, **kwargs):
         if access is None:
@@ -4059,6 +4100,7 @@ class Backend(ProviderImports, StoreSearch):
             self.update_timer.cancel()
         self.waveform_cancel.set()
         self.play_generation += 1
+        self.play_loading = False
         if hasattr(self, 'services'):
             self.services.operations.stop_accepting()
         for future in self.questions.values():
@@ -4072,9 +4114,9 @@ class Backend(ProviderImports, StoreSearch):
             await self.ticker
         async with self.player_lock:
             self.playback_ended('shutdown')
-        if self.prepared is not None:
-            await self.io(self.prepared.close)
-            self.prepared = None
+        if self.prefetching:
+            await self.discard_prefetch(self.prefetching)
+            self.prefetching = None
         if hasattr(self, 'services'):
             if self.services._cart is not None:
                 await self.services._cart.close()

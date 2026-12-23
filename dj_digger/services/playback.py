@@ -5,7 +5,7 @@ from dataclasses import dataclass, replace
 from functools import lru_cache
 from pathlib import Path
 
-from ..models import Track
+from ..models import Track, check_cancelled
 from ..soundcloud_errors import SoundCloudError
 
 LOGGER = logging.getLogger(__name__)
@@ -155,8 +155,10 @@ def track_waveform(db, track: Track, source, cancel=None) -> list[int]:
         samples = local_audio.waveform(Path(track.local_path), cancel, metadata=getattr(source, "metadata", None))
     else:
         data = source.whole(cancel) if hasattr(source, "whole") else None
-        samples = local_audio.encoded_waveform(data) if data else []
+        check_cancelled(cancel)
+        samples = local_audio.encoded_waveform(data, cancel) if data else []
     if samples:
+        check_cancelled(cancel)
         db.save_waveform(track.key, mark, samples)
     return samples
 

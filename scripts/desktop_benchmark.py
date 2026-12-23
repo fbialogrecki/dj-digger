@@ -135,8 +135,10 @@ def measure(root, repeats, launched):
                     frame()
                 if not iteration:
                     original = [row['title'] for row in model.visible]
+                    filtered = [title for title in original if str(size // 10) in title]
                     key = model.visible[0]['key']
                     assert original != sorted_titles
+                    assert 0 < len(filtered) < size
                 assert model.visible[0]['key'] == key
                 assert model.data(model.index(0, title_column)) == original[0]
                 model.select(0)
@@ -152,9 +154,13 @@ def measure(root, repeats, launched):
                 with timing(f'filter_{size}_to_frame'):
                     model.filter(f'Track {size // 10}', {})
                     frame()
-                assert 0 < model.rowCount() < size
-                model.filter('', {})
-                frame()
+                assert table.property('rows') == len(filtered)
+                assert [row['title'] for row in model.visible] == filtered
+                with timing(f'clear_filter_{size}_to_frame'):
+                    model.filter('', {})
+                    frame()
+                assert table.property('rows') == size
+                assert [row['title'] for row in model.visible] == original
                 with timing(f'sort_{size}_to_frame'):
                     model.sortBy(title_column)
                     frame()

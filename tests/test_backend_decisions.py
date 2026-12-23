@@ -400,6 +400,36 @@ def test_scan_owned_keeps_conflicting_occurrences_until_matching(worker, tmp_pat
     assert state.get('tidal:1') == GOT and not state.local_file('tidal:1')
 
 
+def test_published_rows_keep_occurrence_metadata_and_actions(worker, monkeypatch):
+    from unittest.mock import Mock
+
+    from dj_digger.gui import backend
+
+    names = Mock(wraps=backend.key_names)
+    scope = Mock(wraps=worker.view_scope)
+    monkeypatch.setattr(backend, 'key_names', names)
+    monkeypatch.setattr(worker, 'view_scope', scope)
+    tracks = [
+        Track('Original', '', id=1, key_signature='Am', purchase_url='https://artist.bandcamp.com/track/a'),
+        Track('Dub', '', id=1, purchase_url='https://hypeddit.com/track/abc'),
+        Track('Hub', '', id=2, purchase_url='https://armada.lnk.to/track'),
+        Track('Direct', '', id=3, downloadable=True, has_downloads_left=True),
+        Track('Unsafe', '', id=4, purchase_url='file:///not-a-link'),
+        Track('Local', '', local_id='1', local_path='one.wav'),
+        Track('Empty', '', id=5),
+    ]
+    worker.record.tracks = tracks
+    run(worker, worker.publish(tracks, 'List', worker.generation))
+    rows = last(worker, 'view')['rows']
+    scope.assert_called_once_with()
+    names.assert_called_once_with('Am')
+    assert [r['stores'] for r in rows] == ['bandcamp', 'gate', 'smartlink', 'soundcloud', 'no-link', 'no-link', 'no-link']
+    assert [r['downloadable'] for r in rows] == [False, True, False, True, False, False, False]
+    assert [(r['title'], r['camelot']) for r in rows[:2]] == [('Original', '8A'), ('Dub', '')]
+    assert rows[5]['path'] == 'one.wav' and rows[5]['analyzable']
+    assert rows == [worker.row_value(row) for row in worker.rows]
+
+
 def test_mixed_row_positions_links_and_preview_revision(worker):
     valid = Track('Valid', 'https://soundcloud.com/a/one', id=1)
     spoof = Track('Spoof', 'https://soundcloud.com.evil/a/one', id=1)

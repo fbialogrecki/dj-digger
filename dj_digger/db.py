@@ -108,6 +108,7 @@ class Database:
     def _open(self) -> None:
         self._owner = threading.get_ident()
         self._conn = open_database(self.path)
+        self._crate_headers = None
         # Only IDs moved in this session need to invalidate existing row snapshots.
         self.moved_media = {}
         self.pending_renames = {}
@@ -157,7 +158,10 @@ class Database:
 
     def close(self) -> None:
         if not self._closed:
-            self._executor.submit(self._conn.close).result()
+            def close_connection():
+                self._crate_headers = None
+                self._conn.close()
+            self._executor.submit(close_connection).result()
             self._closed = True
             self._executor.shutdown()
 
@@ -525,7 +529,13 @@ class Database:
         own parser (json_extract is built in since SQLite 3.38).
         """
 
+        nested = self._conn.in_transaction
         with self.connection() as conn:
+            if not nested:
+                # Only reuse committed reads. An outer transaction may still roll back.
+                version = (conn.total_changes, conn.execute("PRAGMA data_version").fetchone()[0])
+                if self._crate_headers and self._crate_headers[0] == version:
+                    return [header.copy() for header in self._crate_headers[1]]
             rows = conn.execute(
                 """SELECT source, title, updated,
                           json_extract(record_json, '$.partial') AS partial,
@@ -567,7 +577,10 @@ class Database:
                           END AS count
                    FROM crates ORDER BY updated DESC"""
             ).fetchall()
-        return [dict(row, partial=bool(row["partial"]), count=row["media_count"] + row["count"]) for row in rows]
+        headers = [dict(row, partial=bool(row["partial"]), count=row["media_count"] + row["count"]) for row in rows]
+        if not nested:
+            self._crate_headers = version, [header.copy() for header in headers]
+        return headers
 
     @owned
     def rename_crate(self, source: str, title: str) -> bool:
@@ -635,6 +648,7 @@ class Database:
                     if origin:
                         pending.append((origin, digest))
             conn.executemany("DELETE FROM crates WHERE source = ?", ((source,) for source in sources))
+        self._crate_headers = None
         for origin, digest in pending:
             origin.csv_digest = digest
         with self._generation_lock:

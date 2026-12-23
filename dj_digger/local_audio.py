@@ -1,9 +1,11 @@
 """Local PCM playback that keeps what it decoded; subprocess and pipe work stays off the audio callback."""
 import array
 import threading
+from contextlib import closing
 from pathlib import Path
 
 from .media import MediaError, pcm_blocks, probe, signature
+from .models import check_cancelled
 from .services.playback import Prepared, Stream
 
 # Protect loaded and prefetched media, including the short replacement commit.
@@ -225,21 +227,38 @@ def waveform(path, cancel=None, *, metadata=None):
     return peaks.tolist() if signature(path) == before else []
 
 
-def encoded_waveform(data):
-    """The same 1024 peaks from a whole encoded file held in memory: a
-    streamed MP3, or SoundCloud's AAC in fragmented MP4 through FFmpeg."""
+def encoded_waveform(data, cancel=None):
+    """Count decoded frames first so bin boundaries never depend on an estimated duration."""
     import numpy as np
 
-    if bytes(data[4:8]) == b'ftyp':
-        pcm = b''.join(pcm_blocks(None, rate=4000, channels=2, sample_format='s16le', feed=[bytes(data)]))
-        frames = len(pcm) // 4
-        pcm = pcm[:frames * 4]
-    else:
-        import miniaudio
-        decoded = miniaudio.decode(bytes(data), output_format=miniaudio.SampleFormat.SIGNED16, nchannels=2, sample_rate=4000)
-        pcm, frames = decoded.samples.tobytes(), decoded.num_frames
+    if not data:
+        return []
     peaks = np.zeros(1024, dtype=np.int32)
-    _fold_peaks(peaks, pcm, 0, max(1, -(-frames // 1024)))
+
+    def decode(frames_per_bin=None):
+        check_cancelled(cancel)
+        if data[4:8] == b'ftyp':
+            decoder = pcm_blocks(None, rate=4000, channels=2, sample_format='s16le', feed=[data], cancel=cancel)
+        else:
+            import miniaudio
+            decoder = miniaudio.stream_memory(data, output_format=miniaudio.SampleFormat.SIGNED16,
+                                              nchannels=2, sample_rate=4000, frames_to_read=16384)
+        frame, tail = 0, b''
+        with closing(decoder):
+            for block in decoder:
+                check_cancelled(cancel)
+                pcm = tail + bytes(block)
+                end = len(pcm) // BYTES_PER_FRAME * BYTES_PER_FRAME
+                tail = pcm[end:]
+                if frames_per_bin is None:
+                    frame += end // BYTES_PER_FRAME
+                elif end:
+                    frame = _fold_peaks(peaks, pcm[:end], frame, frames_per_bin)
+        return 0 if tail else frame
+
+    frames = decode()
+    if not frames or decode((frames + 1023) // 1024) != frames:
+        return []
     return peaks.tolist()
 
 
