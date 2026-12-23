@@ -4951,8 +4951,8 @@ uv run --extra dev pytest -m hypeddit_live
 The live SoundCloud suite checks client-ID discovery, long collection,
 50-ID hydration, and non-silent decoding and seeking with the selected
 progressive MP3, HLS MP3 or HLS fragmented MP4 AAC stream. Separate checks
-report missing progressive delivery or missing MP3 HLS on the reference track
-even if another format plays. The MP3 HLS check also decodes and seeks.
+decode progressive and HLS MP3 on the first of 20 reference tracks that offers it and are
+skipped when none does, as SoundCloud serves most tracks as AAC only.
 Store-live tests read
 public Bandcamp/Beatport pages without logging in or changing a cart, through the
 connected browser extension: they skip without it and need the desktop closed,
@@ -5055,8 +5055,8 @@ configured upstream, builds with the lockfile and installs for the current user 
 default options. `-SkipUpdate` builds the current working tree, including local edits.
 Build tools are reused after SHA-256 verification.
 
-`.github/workflows/live.yml` runs the `live` marker weekly on Monday at 06:00 UTC
-and by manual dispatch. It is an external-contract monitor rather than a release
+`.github/workflows/live.yml` runs the `live` and `hypeddit_live` markers in separate jobs weekly on
+Monday at 06:00 UTC and by manual dispatch. It is an external-contract monitor rather than a release
 gate.
 
 `.github/workflows/publish.yml` runs all nine OS/Python combinations for a published

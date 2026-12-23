@@ -53,29 +53,8 @@ def test_batch_hydration_still_caps_at_fifty():
         client.close()
 
 
-def test_a_track_still_offers_a_plain_mp3():
-    """Monitor loss of progressive delivery even when HLS still plays."""
-
-    client = soundcloud.SoundCloudClient()
-    try:
-        track_id = client.resolve(LIVE_URL)["tracks"][0]["id"]
-        payload = client.fetch_track(track_id)
-
-        protocols = {
-            (item.get("format") or {}).get("protocol")
-            for item in payload["media"]["transcodings"]
-        }
-        assert "progressive" in protocols, f"only got {protocols}"
-        assert payload.get("track_authorization")
-
-        stream = playback.resolve_stream(client, track_id)
-        assert stream.url.startswith("https://")
-    finally:
-        client.close()
-
-
 def test_audio_decodes_straight_off_the_socket():
-    """Check actual playback independently of the two MP3 availability alarms."""
+    """The stream the app would pick, whatever format SoundCloud offers for it today."""
 
     client = soundcloud.SoundCloudClient()
     try:
@@ -88,18 +67,25 @@ def test_audio_decodes_straight_off_the_socket():
         client.close()
 
 
-def test_mp3_hls_decodes_and_seeks_when_progressive_is_absent(monkeypatch):
+@pytest.mark.parametrize("protocol", ["progressive", "hls"])
+def test_mp3_still_plays_where_soundcloud_offers_it(monkeypatch, protocol):
+    """Most tracks have come as AAC only since October 2026, so its absence is not an alarm."""
+
     with soundcloud.SoundCloudClient() as client:
-        track_id = client.resolve(LIVE_URL)["tracks"][0]["id"]
-        payload = client.fetch_track(track_id)
-        payload["media"]["transcodings"] = [
-            item for item in payload["media"]["transcodings"]
-            if item.get("format") == {"protocol": "hls", "mime_type": "audio/mpeg"}
-        ]
-        assert payload["media"]["transcodings"], "Reference track no longer offers MP3 HLS"
+        for stub in client.resolve(LIVE_URL)["tracks"][:20]:
+            payload = client.fetch_track(stub["id"])
+            media = payload.get("media") or {}
+            media["transcodings"] = [
+                item for item in media.get("transcodings") or []
+                if item.get("format") == {"protocol": protocol, "mime_type": "audio/mpeg"}
+            ]
+            if playback.unplayable_reason(payload) is None:
+                break
+        else:
+            pytest.skip(f"none of the first 20 tracks offers {protocol} MP3")
         monkeypatch.setattr(client, "fetch_track", lambda _id: payload)
-        stream = playback.resolve_stream(client, track_id)
-        assert stream.protocol == "hls"
+        stream = playback.resolve_stream(client, stub["id"])
+        assert stream.protocol == protocol
         check_audio(client.session, stream)
 
 

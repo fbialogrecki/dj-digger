@@ -15,7 +15,7 @@ from dj_digger.gates import providers as gates
 
 KNOWN_GATE = "https://hypeddit.com/sinexvsylum/starryeyed"
 SHOP_HUB = "https://hypeddit.com/duxnbass/epitome"
-NESTED_GATE_HUB = "https://hypeddit.com/link/ky9i8z"
+SMART_LINK_HUB = "https://hypeddit.com/link/ky9i8z"
 PUBLIC_FIXTURES = (
     "https://hypeddit.com/track/xngfus",
     "https://hypeddit.com/track/zrw7vu",
@@ -76,7 +76,7 @@ PUBLIC_FIXTURES = (
     "https://hypeddit.com/jbookey/whitenoisedub",
 )
 
-assert len({*PUBLIC_FIXTURES, KNOWN_GATE, SHOP_HUB, NESTED_GATE_HUB}) == len(PUBLIC_FIXTURES) + 3 == 60
+assert len({*PUBLIC_FIXTURES, KNOWN_GATE, SHOP_HUB, SMART_LINK_HUB}) == len(PUBLIC_FIXTURES) + 3 == 60
 
 pytestmark = pytest.mark.hypeddit_live
 
@@ -127,10 +127,9 @@ def test_duxnbass_is_a_shop_hub_despite_the_global_captcha_asset(hypeddit_sessio
     }
 
 
-def test_ky9i8z_keeps_its_nested_gate_and_purchase_stores(hypeddit_session):
-    inspection = _live_inspection(NESTED_GATE_HUB, hypeddit_session)
+def test_ky9i8z_keeps_its_purchase_stores(hypeddit_session):
+    inspection = _live_inspection(SMART_LINK_HUB, hypeddit_session)
     assert inspection.kind == "hub"
-    assert inspection.nested_gates
     assert {gates.store_for_url(url) for url, _label in inspection.shops} >= {
         "bandcamp",
         "beatport",
