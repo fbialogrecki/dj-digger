@@ -1104,10 +1104,10 @@ def test_a_gate_reads_and_filters_as_its_site(app):
     from dj_digger.models import LinkRecord, Track
     from dj_digger.rows import Row
     track = Track('T', 'https://soundcloud.com/a/t')
-    records = [LinkRecord('gate', track, 'https://www.toneden.io/a/post/t', ''),
+    records = [LinkRecord('gate', track, 'https://www.gaterush.me/9w9HQB', ''),
                LinkRecord('bandcamp', track, 'https://a.bandcamp.com/track/t', ''),
                LinkRecord('gate', track, 'https://gate.example/t', '')]
-    assert Row(0, track, records).names == ['ToneDen', 'bandcamp', 'gate']
+    assert Row(0, track, records).names == ['GateRush', 'bandcamp', 'gate']
     assert links.gate_name('https://hypd.it/x') == 'Hypeddit'
     model = TrackModel()
     model.replace([{**row('a', 'Alpha'), 'stores': 'gate, bandcamp', 'storeNames': 'Hypeddit, bandcamp'}])

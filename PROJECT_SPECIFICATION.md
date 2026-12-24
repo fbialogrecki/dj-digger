@@ -269,7 +269,10 @@ The canonical category order is `soundcloud`, `no-link`, `bandcamp`, `beatport`,
 `traxsource`, `junodownload`, `apple`, `shop`, `gate`, `smartlink`, `streaming`,
 and `others`. Matching uses URL scheme validation and domain boundaries. A free
 SoundCloud download is retained even when a store link exists. A track with no
-usable link receives a `no-link` record carrying its source permalink, if available. A
+usable link receives a `no-link` record carrying its source permalink, if available.
+A link to a closed service (`DEAD_HOSTS` in `links.py`, now ToneDen) is no link: it is passed over
+wherever a track's links are read, so a saved track shows its other links or `no-link` while its
+stored fields stay as they are, and an older summary or CSV opens the same way. A
 `smartlink` (link hub: lnk.to, ffm.to, orcd.co, bfan.link and other `.link` domains,
 DistroKid, fanlink, li.sten.to, …) lists shops and streaming only: it is never a gate
 or a download route, and the desktop names it Hub.
@@ -1641,7 +1644,7 @@ only decided tracks stand out; the status filter, the toolbar and the status bar
 Durations read m:ss, or h:mm:ss from an hour, in the table and the transport. Store cells render one badge style
 for every store: the store's 16 px mark (the SoundCloud, Bandcamp, Beatport, Traxsource and Apple Music logos from Simple Icons
 on their brand colour, a J on Juno Download's tile, a download icon for a gate, a play icon for Streaming and a link icon for
-Shop, Hub and Others) before its name, with download gates in the warning colour; a gate badge names its site (Hypeddit, ToneDen, GateRush, …, or Gate for a site without a name) and every other category reads by its display name (SoundCloud, Bandcamp, Beatport, Traxsource, Juno Download, Apple Music, Shop, Hub, Streaming, Others, No link; one table in `gui/model.py`, the generic words translated, store and site names not), and the store filter's rows and counts name and mark them the same way; `no-link` leaves the cell empty. A Hub (`smartlink`) badge shows only on a row with no shop, gate or SoundCloud download; beside one it is left out of the cell, the store count and the store filter alike. Outside local views a
+Shop, Hub and Others) before its name, with download gates in the warning colour; a gate badge names its site (Hypeddit, Droploud, GateRush, …, or Gate for a site without a name) and every other category reads by its display name (SoundCloud, Bandcamp, Beatport, Traxsource, Juno Download, Apple Music, Shop, Hub, Streaming, Others, No link; one table in `gui/model.py`, the generic words translated, store and site names not), and the store filter's rows and counts name and mark them the same way; `no-link` leaves the cell empty. A Hub (`smartlink`) badge shows only on a row with no shop, gate or SoundCloud download; beside one it is left out of the cell, the store count and the store filter alike. Outside local views a
 folder icon (tooltip “Found in your local files”, or “A file you linked” for a manual link) before the name marks a track with a local file; the
 loaded track's row has an accent tint with no hover surface under it and a 3 px accent bar at its left edge (fainter tint and a muted bar while paused) and a play or pause icon in a fixed 18 px slot before the name, so the name never shifts or changes weight. A press selects (Ctrl toggles, Shift selects the range from the anchor to the row and replaces the selection, Ctrl+Shift adds that range); dragging across rows selects the range and scrolls a row per move past the top or bottom edge; a plain press on an already selected row waits for the release. The anchor and the keyboard row are track keys, so sorting or filtering never moves them to another track; the keyboard row also keeps its source row number, so it stays on the copy of a repeated track it was put on. Selection is by track, like statuses and Remove, so every copy of a selected track shows selected. Play starts the first selected track on the keyboard row's copy when that copy is of it, and sends the visible order with every row's source number (§3.4). After a successful queue step (`queueAdvanced` of the open view's generation and source), the selection moves to the new occurrence only when it was exactly the finished occurrence (its track alone, the keyboard row on that copy), nothing changed it since the step began loading, and the new row is visible; then the anchor and keyboard row move with it and the list scrolls to it only if the finished row was in sight. Filters, sorting and the open view never change. A `queueUnavailable` for one occurrence shows an info toast naming the artist and title when that row is in the open view, otherwise a generic one. A grouped one (with `count`, §3.4) shows a single info toast with only that number, in the language's plural form and grouped like the window's other counts, whatever view is open and in either direction. Without a visible anchor (after Select all, a filter or in a new view) a range starts at the keyboard row. Up/Down, Home/End and Page Up/Down (by the rows that fit) move the keyboard row, with Shift extending and Ctrl+Shift adding; with no keyboard row, Down starts at the first row and Up at the last. The table's accessible description names the keyboard row's artist, name and status, whether it is selected and its place (“3 of 60”), so screen readers can query the row the drawn cells show. Another playlist, folder or link summary opens scrolled to its top, while a refresh of the open one keeps its place. Rows are 28 px; View → Compact rows switches to 24 px rows and persists. BPM and key chips are 20 px high (18 px compact). A double click always plays. In local views F2 edits the name in place, and a second, slow click on the only selected artist or name edits it once the double-click interval has passed:
 Enter or leaving the field saves, Esc cancels and no shortcut fires while typing; a new name renames the file
@@ -3414,12 +3417,8 @@ synthetic manual-action error. The single-item adapter raises `Cancelled` when
 no file or genuine failure was produced.
 
 <!-- spec-map-block: ToneDen -->
-ToneDen (`toneden.io`, `www.` once) has been decommissioned. Its HTTP resolver makes
-no request and fails every ToneDen link, gate post or not, as a gone gate (`GateGone`,
-summary group `gone`) with "ToneDen has been decommissioned; its download gates no longer
-work"; the row never reaches the browser pass, and the combined action treats it like any
-other gone gate. Neither the desktop nor the extension (since 1.5.2) has a ToneDen driver,
-host permission or hand-off route; a ToneDen link keeps its ToneDen gate badge.
+ToneDen (`toneden.io` and its subdomains) has been decommissioned, so its links are no links (§3.2):
+no resolver, driver, badge, host permission or hand-off route knows it.
 
 Droploud (`droploud.com/track/<uuid>`) and GateRush (`gaterush.me/<slug>`), `www.` once,
 check their SoundCloud steps on their servers, through a SoundCloud account the fan connected

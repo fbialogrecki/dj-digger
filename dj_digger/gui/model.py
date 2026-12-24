@@ -21,7 +21,7 @@ FLASH_LIMIT = 100
 # A played track is not decided on yet; the view mutes it, so the listening history still shows.
 STATUS_LABELS = {'new': 'New', 'played': 'Played', 'opened': 'Opened', 'got': 'Owned', 'skip': 'Skipped'}
 # How a link category reads in the Stores column and on the store pills; the filter keeps the category.
-# Gates already read as their site (Hypeddit, ToneDen ...). The generic words are in the catalogs.
+# Gates already read as their site (Hypeddit, GateRush ...). The generic words are in the catalogs.
 STORE_LABELS = {'soundcloud': 'SoundCloud', 'no-link': 'No link', 'bandcamp': 'Bandcamp', 'beatport': 'Beatport',
                 'traxsource': 'Traxsource', 'junodownload': 'Juno Download', 'apple': 'Apple Music', 'shop': 'Shop',
                 'gate': 'Gate', 'smartlink': 'Hub', 'streaming': 'Streaming', 'others': 'Others'}

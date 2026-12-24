@@ -162,9 +162,9 @@ def test_workflow_reports_published_but_unrecorded_path_without_retransfer(tmp_p
         assert calls == ['1']
 
 
-def test_browser_gate_rows_go_to_the_browser_pass_and_toneden_rows_fail_at_once():
+def test_browser_gate_rows_go_to_the_browser_pass_and_other_gates_fail_at_once():
     from dj_digger.gate_models import GateAuthenticationRequired, GateGone
-    from dj_digger.gates.providers import TONEDEN_DECOMMISSIONED
+    from dj_digger.gates.providers import GATE_GONE
     from dj_digger.services.downloads import _BatchProgress
 
     one, two, three, four, five = (
@@ -177,7 +177,7 @@ def test_browser_gate_rows_go_to_the_browser_pass_and_toneden_rows_fail_at_once(
         return progress.record(track, url, "failed", error, False, retry_prerequisites=True)
 
     assert record(one, "https://hypeddit.com/track/abc", live) == "waiting"
-    assert record(two, "https://toneden.io/ilovedjcj/post/wish", GateGone(TONEDEN_DECOMMISSIONED)) == "failed"
+    assert record(two, "https://theartistunion.com/tracks/5832b2", GateGone(GATE_GONE)) == "failed"
     assert record(three, "https://gaterush.me/9w9HQB", live) == "waiting"
     assert record(four, "https://droploud.com/track/678f3aa8-8167-4b63-90a3-111f3a27fd8d", live) == "waiting"
     assert record(five, "https://wump.io/x", live) == "failed"  # no browser driver for it

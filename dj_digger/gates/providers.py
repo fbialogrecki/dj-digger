@@ -1,4 +1,4 @@
-"""Bypass and resolver module for download gates (Hypeddit, ToneDen, etc.).
+"""Bypass and resolver module for download gates (Hypeddit, Droploud, GateRush).
 
 Extracts direct file download URLs from gate pages without requiring manual
 social media login steps.
@@ -81,8 +81,6 @@ def _identity_for(config: Any | None) -> Any:
 # these needs no resolver; a browser download without one is kept as .mp3.
 DOWNLOAD_SUFFIXES = (".mp3", ".wav", ".flac", ".aiff", ".aif", ".zip")
 
-# ToneDen shut down (its site says "ToneDen has been decommissioned", seen 2026-12-04).
-TONEDEN_DECOMMISSIONED = "ToneDen has been decommissioned; its download gates no longer work"
 # A gate page that answers one of these was taken down: a reason, not a job for the browser.
 GONE_STATUSES = (404, 410)
 GATE_GONE = "the gate page no longer exists"
@@ -697,15 +695,6 @@ def _post_unlock(
     return result
 
 
-def resolve_toneden_download_url(
-    url: str, session: requests.Session, timeout: float = 10.0, config: Any | None = None, cancel=None
-) -> str | None:
-    """Fail every ToneDen gate at once: the service is gone, so nothing is fetched
-    and nothing goes on to the browser."""
-
-    raise GateGone(TONEDEN_DECOMMISSIONED)
-
-
 def gate_page_gone(url: str, session: requests.Session, timeout: float = 10.0) -> bool:
     """True when the gate's page answers 404 or 410: the gate was taken down.
 
@@ -980,8 +969,6 @@ _RESOLVERS: dict[str, Callable[..., str | None]] = {
     "www.droploud.com": resolve_droploud_download_url,
     "gaterush.me": resolve_gaterush_download_url,
     "www.gaterush.me": resolve_gaterush_download_url,
-    "toneden.io": resolve_toneden_download_url,
-    "www.toneden.io": resolve_toneden_download_url,
     "mediafire.com": resolve_mediafire_download_url,
     "www.mediafire.com": resolve_mediafire_download_url,
     "dropbox.com": resolve_dropbox_download_url,
