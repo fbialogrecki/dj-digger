@@ -738,7 +738,6 @@ async function testJobProgress() {
     ["Adding to store carts", "cart_preflight", "Checking the store pages"],
     ["Adding to store carts", "cart_approval", "Waiting for your approval"],
     ["Adding to store carts", "cart_adding", "Adding to carts"],
-    ["Adding to store carts", "cart_manual", "Finish in the browser"],
     ["Adding to store carts", "cart_ready", "Cart results"],
     ["Adding to store carts", "cart_", "Adding to store carts"], // the bare prefix is no stage
   ]) {

@@ -506,7 +506,7 @@ def test_qml_playlists_are_filtered_folded_and_opened(sidebar):
     ui.click(ui.item('playlist-' + LOCAL))
     ui.click(ui.item('playlist-' + REMOTE), modifier=Qt.ControlModifier)
     assert qml('root.selectedPlaylists.join("|")') == f'{LOCAL}|{REMOTE}'
-    qml(f'root.playlistMenuAt("{LOCAL}"); playlistMenu.itemAt(8).triggered(); playlistMenu.close()')
+    qml(f'root.playlistMenuAt("{LOCAL}"); playlistMenu.itemAt(9).triggered(); playlistMenu.close()')
     assert calls[-1] == ('delete_playlist', {'sources': [LOCAL, REMOTE]})
     # A long press opens the menu without opening the playlist.
     calls.clear()
@@ -534,18 +534,18 @@ def test_qml_playlist_and_folder_menus_act_on_the_row_they_opened_on(sidebar):
         qml(f'{menu}.itemAt({index}).triggered(); {menu}.close()')
         return calls[-1]
 
-    assert pick('playlistMenu', REMOTE, 1) == ('refresh', {'source': REMOTE})
-    assert pick('playlistMenu', REMOTE, 2) == ('restore', {'source': REMOTE})
-    assert pick('playlistMenu', LOCAL, 3) == ('rename_playlist', {'source': LOCAL})
-    assert pick('playlistMenu', LOCAL, 5) == ('export', {'source': LOCAL})
+    assert pick('playlistMenu', REMOTE, 2) == ('refresh', {'source': REMOTE})
+    assert pick('playlistMenu', REMOTE, 3) == ('restore', {'source': REMOTE})
+    assert pick('playlistMenu', LOCAL, 4) == ('rename_playlist', {'source': LOCAL})
+    assert pick('playlistMenu', LOCAL, 6) == ('export', {'source': LOCAL})
     # Only a local playlist's files can be exported, and only a set the signed-in account owns synchronized.
-    assert [qml(f'playlistMenu.itemAt({i}).text') for i in (5, 6)] == ['Export audio…', 'Sync with SoundCloud…']
-    assert [pick('playlistMenu', REMOTE, index) for index in (4, 5, 6)] == [None] * 3
+    assert [qml(f'playlistMenu.itemAt({i}).text') for i in (6, 7)] == ['Export audio…', 'Sync with SoundCloud…']
+    assert [pick('playlistMenu', REMOTE, index) for index in (5, 6, 7)] == [None] * 3
     for count in (1, 0):  # some or no files here
         fill(ui, media=count)
         qml(f'root.playlistMenuAt("{LOCAL}")')
-        assert qml('playlistMenu.itemAt(5).text') == f'Export local files ({count})…'
-        assert qml('playlistMenu.itemAt(5).enabled') == bool(count)
+        assert qml('playlistMenu.itemAt(6).text') == f'Export local files ({count})…'
+        assert qml('playlistMenu.itemAt(6).enabled') == bool(count)
         qml('playlistMenu.close()')
     sets = (ui.home / 'Sets').as_posix()
     for index, action in ((8, 'unpin'), (1, 'analyze_folder')):
