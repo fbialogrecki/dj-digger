@@ -261,7 +261,8 @@ day's saved result. These records retain their order without a refresh or provid
 
 Each track is converted to one or more `LinkRecord` values. Candidate priority is
 the structured `purchase_url`, then `extra_links`, then URLs in the description.
-At most one link per recognized category is retained. Description links are
+At most one link per recognized category is retained; a Bandcamp or Beatport link to a track
+or release wins over one to an artist, label or home page. Description links are
 restricted to purchase/download categories to avoid collecting general promo
 and streaming boilerplate.
 
@@ -815,14 +816,16 @@ uploaded by a label is asked for by the artist in the title. A release that cred
 label and names the artist inside its own track title is read the same way. Direct track
 links pin the track. An explicit request on a release, including square-bracket
 version suffixes, requires the complete qualifier, matching artist credit, and
-release membership. Only a release linked by the artist proves a bare title by itself;
+release membership. On a release linked by the artist one shared artist name is enough
+for a named version, and an upload that names no artist needs the same length. Only a release linked by the artist proves a bare title by itself;
 a track or album found by Bandcamp's autocomplete also needs the exact artist. A populated version field also has to agree with the
 product version and artist. A Bandcamp autocomplete track can lack release
 membership, but still requires verification on the exact product page.
 Direct product links retain their store-specific identity checks. If an
 automatic search decision supplied the link, its candidate stays in memory
 with the track. Both the candidate and the first product page must independently
-meet the same exact search criteria against the current track before quoting.
+meet the same exact search criteria, length included, against the current track before
+quoting; a page that states no length is judged with the one the search read.
 A conflict skips the product without forwarding its URL to the Beatport playlist.
 Manual choices and artist-provided direct links still pin their target.
 A possible Original/Extended pair with missing or
@@ -1987,7 +1990,7 @@ The Qt owner thread only receives detached values through signals. A dedicated
 asyncio backend thread owns service orchestration, with blocking work delegated
 to the existing managed executor. Results carry view generations; selection uses
 track keys. The existing operation coordinator admits a main operation and the
-independent scan lane. Cancellation waits for worker settlement; shutdown requests
+independent scan and store search lanes; a search does not hold back downloads or carts. Cancellation waits for worker settlement; shutdown requests
 cancellation and applies the existing three-second emergency process cleanup
 policy. QML renders provider text as plain text, loads packaged QML, and does not
 embed a WebView; artwork reaches QML only as a data URL prepared by the backend. Provider flows that need
@@ -2464,7 +2467,7 @@ The desktop samples changed `operationProgress` snapshots on its orchestration l
 most ten times per second. Admission, the first cancellation and settlement bypass sampling.
 Repeated cancellations do not force another snapshot or restart the timer.
 The main job takes precedence. Its final snapshot keeps actual counts even on failure
-or cancellation, followed by the current scan, saved-playlist refresh or idle,
+or cancellation, followed by the current scan, store search, saved-playlist refresh or idle,
 in that order. A hidden job finishing never replaces a higher-priority job. The scan counts encountered audio files with no
 known total before matching tracks. Export preparation and execution count files
 separately. Gate counts follow the browser handoff, independently of per-row progress.
@@ -4189,21 +4192,36 @@ such a page wait for the next startup pass or a manual Refresh.
 
 The store search worker runs in a background extension session with one
 tab per store and at least three seconds between searches at each store.
-Bandcamp uses the visible autocomplete field first. Only an absent control
-before typing allows regular search. Beatport uses track search. A simplified
-query requires an explicit empty page on the same origin, path and query.
-Missing autocomplete suggestions, partial responses, unsupported pages and
-network failures never establish absence. A challenge stops that store
-for the batch. Cancellation stops new work and drops pending replies.
+Bandcamp uses the visible autocomplete field first, waiting up to five seconds
+for it. Only a control still absent before typing allows regular search. Beatport
+uses track search. The order is: the store page the track links to (an artist, label or
+shop page), then artist, title and version, then artist and title, then title
+and label. The last two leave out noise and versions that would hide a match; the
+first step with a candidate ends the lookup. Title and label words, and a label
+upload that names no artist, only ever give suggestions. When a listing lacks
+nothing but the length for a certain match, that one product page is opened to
+read it. "None" is stored only when the store answered: silence from the
+autocomplete, partial responses, unsupported pages and network failures never
+establish absence. A challenge stops that store for the batch. Cancellation
+stops new work and drops pending replies. Each result is saved as it arrives, so
+a stopped batch continues where it ended. Requests to one store take turns
+between batches, so a lookup of a few tracks does not wait for a long one.
 
-Discovery uses the cart's title, artist and mix normalization. Only one
+Search, matching and carts share one title clean-up (`store_match.clean_title`).
+It drops premiere and free-download notes, catalogue numbers and label names in
+brackets or around "Artist - Title", and keeps every version, part, volume and year.
+A result has one of three levels: `certain` goes to the cart, `choose` holds up to
+three suggestions with the best first, and `none` was not found. Only one
 unambiguous hit with an exact artist, title and explicit matching version
-can be certain. Known durations must agree within five seconds. Conflicting
+can be certain. The store must state its length, within five seconds of the
+track's when the track has one; without it the hit stays a suggestion. A bare
+title is always a suggestion. A remix, edit, flip or bootleg never matches the original
+or another version, not even as a suggestion. Conflicting
 ISRCs prevent certainty and matching ISRCs never override a version mismatch.
-Only standalone promotional tags are discarded. Additional text in a
-promotional tag can contain a guest or version credit and prevents certainty
-and automatic release selection. Artist and remixer punctuation must agree
-apart from equivalent artist-list separators and featuring abbreviations.
+Additional text in a promotional tag can contain a guest or version credit and
+prevents certainty and automatic release selection. Artists are compared as a set, so
+their order and separators do not matter; an uploader who is the named remixer
+counts as the credited artist. Remixer punctuation must agree.
 An artist prefix in a title can replace a SoundCloud uploader or supply a
 missing artist. For other sources a different artist field stays in the query
 alongside the full title. A match on the prefix alone requires review even
@@ -4216,11 +4234,15 @@ evidence leaves new candidates for manual review.
 Bare titles and similar credits can produce suggestions. Original/Extended
 preference orders suggestions, while the cart requires linked release proof.
 
-Automatic discovery checks the underlying no-link category on SoundCloud
-and eligible YouTube tracks, and missing stores individually elsewhere.
-Each saved choice or result skips that store on resume. Manual discovery
-can revisit it. An explicit manual selection takes precedence over artist
-links, then automatic matches. Both stores can contribute categories. The
+Automatic discovery covers SoundCloud and eligible YouTube tracks without a link to
+the track or release itself (a store's home, artist or label page, a link hub or
+another site does not count) and missing stores individually elsewhere. A track with a
+gate or a free SoundCloud download is left out unless the caller asks for those too.
+Each saved choice or result skips that store on resume. Automatic `none` and `choose`
+results older than the current rules (`RULES_SINCE`) are looked up again and old
+`certain` ones are judged again on reading; manual choices and rejections are kept. Manual discovery
+can revisit a saved result. An explicit manual selection takes precedence over artist
+links to the track or release, then automatic matches, then links to a store page. Both stores can contribute categories. The
 overlay is excluded from playlist JSON and Beatport transfer must not
 rewrite artist metadata for a saved match. Removing a decision restores
 the underlying link. Discovery does not approve any cart operation.
