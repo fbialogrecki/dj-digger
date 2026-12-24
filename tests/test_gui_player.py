@@ -73,6 +73,7 @@ def test_qml_waveform_gaps_survive_live_sidebar_resize(window):
     for playing in (False, True):
         bridge.receive('audio', audio('flat', 25, playing=playing))
         bridge.receive('waveform', dict(key='flat', samples=[1000] * 1024))
+        assert qt.wait(lambda: qml(root, 'player.growth') == 1)  # the first playback opens the player up
         settle(root)
         painted_gaps()
         point = handle.mapToScene(QPointF(handle.width() / 2, handle.height() / 2)).toPoint()
@@ -85,6 +86,22 @@ def test_qml_waveform_gaps_survive_live_sidebar_resize(window):
             painted_gaps()
         QTest.mouseRelease(root, Qt.LeftButton, pos=point + QPoint(24, 0))
         assert len(widths) == 5 and any(width % 3 for width in widths)
+
+
+def test_the_player_opens_up_once_at_the_first_playback_and_never_jumps_back(window):
+    root, bridge = window
+    root.setProperty('animations', False)
+    settle(root)
+    low = qml(root, 'player.height')
+    bridge.receive('audio', audio('flat', 0))
+    assert qml(root, 'player.growth') == 1, 'animations are off, so it opens at once'
+    settle(root)
+    assert qml(root, 'player.height') > low
+    full = qml(root, 'player.height')
+    for event in (dict(audio('flat', 0), key='', title='', state='stopped', duration=0), audio('other', 30), audio('other', 30, playing=True)):
+        bridge.receive('audio', event)
+        settle(root)
+        assert qml(root, 'player.height') == full
 
 
 def gap_columns(root, waveform):

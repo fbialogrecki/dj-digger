@@ -193,7 +193,7 @@
     </message>
     <message>
       <source>Mark owned</source>
-      <translation>Oznacz jako posiadane</translation>
+      <translation>Mam już</translation>
     </message>
     <message>
       <source>Skip</source>
@@ -769,7 +769,7 @@
     </message>
     <message>
       <source>Start digging</source>
-      <translation>Zacznij kopanie</translation>
+      <translation>Zacznij digowanie</translation>
     </message>
     <message>
       <source>Pick a playlist or folder in the sidebar, or add one.</source>
@@ -848,10 +848,6 @@
       <translation>Kopiuj link</translation>
     </message>
     <message>
-      <source>Reveal in file manager</source>
-      <translation>Pokaż plik w menedżerze plików</translation>
-    </message>
-    <message>
       <source>select one track</source>
       <translation>zaznacz jeden utwór</translation>
     </message>
@@ -902,10 +898,6 @@
     <message>
       <source>Selected tracks (%1)…</source>
       <translation>Wybrane utwory (%1)…</translation>
-    </message>
-    <message>
-      <source>Send to</source>
-      <translation>Wyślij do</translation>
     </message>
     <message>
       <source>Files and SoundCloud tracks selected</source>
@@ -1462,6 +1454,26 @@
     <message>
       <source>Undo reposts (%1)</source>
       <translation>Cofnij reposty (%1)</translation>
+    </message>
+    <message>
+      <source>Add to playlist</source>
+      <translation>Dodaj do playlisty</translation>
+    </message>
+    <message>
+      <source>Show file</source>
+      <translation>Pokaż plik</translation>
+    </message>
+    <message>
+      <source>More</source>
+      <translation>Więcej</translation>
+    </message>
+    <message>
+      <source>%1 selected</source>
+      <translation>Zaznaczone: %1</translation>
+    </message>
+    <message>
+      <source>Search automatically</source>
+      <translation>Szukaj automatycznie</translation>
     </message>
   </context>
   <context>
@@ -2075,16 +2087,8 @@
       <translation>{0} (niedostępna na tym komputerze)</translation>
     </message>
     <message>
-      <source>Downloads</source>
-      <translation>Pobieranie</translation>
-    </message>
-    <message>
       <source>Each playlist gets its own folder inside it.</source>
       <translation>Każda playlista dostaje w nim własny folder.</translation>
-    </message>
-    <message>
-      <source>Gates and carts</source>
-      <translation>Bramki i koszyki</translation>
     </message>
     <message>
       <source>Gates are free downloads you get for a follow, a like or your email; dj-digger fills them in for you. Gates may submit your name and email. Social actions may follow, like, repost or comment, and connect Spotify, Deezer or Apple Music, on the accounts logged in to your browser.</source>
@@ -2117,10 +2121,6 @@
     <message>
       <source>Player</source>
       <translation>Odtwarzacz</translation>
-    </message>
-    <message>
-      <source>Library folders</source>
-      <translation>Foldery biblioteki</translation>
     </message>
     <message>
       <source>Where dj-digger looks for music you already have.</source>
@@ -2872,7 +2872,7 @@
     </message>
     <message>
       <source>Mark owned</source>
-      <translation>Oznacz jako posiadane</translation>
+      <translation>Mam już</translation>
     </message>
     <message>
       <source>With a file: {0}</source>
@@ -4605,6 +4605,238 @@
     <message>
       <source>SoundCloud did not answer as expected, so DJ Digger stopped.</source>
       <translation>SoundCloud nie odpowiedział tak, jak trzeba, więc DJ Digger przerwał.</translation>
+    </message>
+    <message>
+      <source>Downloads and gates</source>
+      <translation>Pobieranie i bramki</translation>
+    </message>
+    <message>
+      <source>Carts and stores</source>
+      <translation>Koszyki i sklepy</translation>
+    </message>
+    <message>
+      <source>Folders</source>
+      <translation>Foldery</translation>
+    </message>
+    <message>
+      <source>already bought on this Beatport account</source>
+      <translation>już kupione na tym koncie Beatport</translation>
+    </message>
+    <message>
+      <source>Bandcamp sells it only as part of an album</source>
+      <translation>Bandcamp sprzedaje go tylko z całym albumem</translation>
+    </message>
+    <message>
+      <source>free or pay-what-you-want on Bandcamp. Open its page to get it</source>
+      <translation>na Bandcampie za darmo lub za dowolną kwotę. Otwórz jego stronę, aby go pobrać</translation>
+    </message>
+    <message>
+      <source>the store wants a security check. Complete it in the browser</source>
+      <translation>sklep wymaga sprawdzenia zabezpieczeń. Dokończ je w przeglądarce</translation>
+    </message>
+    <message>
+      <source>the store does not sell this track separately</source>
+      <translation>sklep nie sprzedaje tego utworu osobno</translation>
+    </message>
+    <message>
+      <source>the store has no track that certainly matches</source>
+      <translation>sklep nie ma utworu, który na pewno pasuje</translation>
+    </message>
+    <message>
+      <source>the store price has changed</source>
+      <translation>cena w sklepie się zmieniła</translation>
+    </message>
+    <message>
+      <source>the store page has changed</source>
+      <translation>strona sklepu się zmieniła</translation>
+    </message>
+    <message>
+      <source>the browser could not open the store page</source>
+      <translation>przeglądarka nie mogła otworzyć strony sklepu</translation>
+    </message>
+    <message>
+      <source>the store link leads somewhere else</source>
+      <translation>link do sklepu prowadzi gdzie indziej</translation>
+    </message>
+    <message>
+      <source>DJ Digger could not keep a record of this attempt, so nothing was added</source>
+      <translation>DJ Digger nie mógł zapamiętać tej próby, więc niczego nie dodał</translation>
+    </message>
+    <message>
+      <source>ready for a Beatport playlist</source>
+      <translation>gotowe do playlisty Beatport</translation>
+    </message>
+    <message>
+      <source>the same store product as {0}</source>
+      <translation>ten sam produkt w sklepie co {0}</translation>
+    </message>
+    <message>
+      <source>SoundCloud blocks playback of this track for your account or region</source>
+      <translation>SoundCloud blokuje odtwarzanie tego utworu na Twoim koncie lub w Twoim kraju</translation>
+    </message>
+    <message>
+      <source>SoundCloud only offers a 30 second snippet of this one</source>
+      <translation>SoundCloud udostępnia tylko 30 sekund tego utworu</translation>
+    </message>
+    <message>
+      <source>This track is not streamable</source>
+      <translation>Tego utworu nie można odtwarzać</translation>
+    </message>
+    <message>
+      <source>SoundCloud did not provide any audio streams for this track</source>
+      <translation>SoundCloud nie udostępnił dźwięku tego utworu</translation>
+    </message>
+    <message>
+      <source>SoundCloud only offers this track as a DRM-protected stream, which dj-digger cannot play</source>
+      <translation>SoundCloud udostępnia ten utwór tylko z zabezpieczeniem DRM, którego dj-digger nie odtworzy</translation>
+    </message>
+    <message>
+      <source>SoundCloud did not offer a stream dj-digger can play (MP3 or AAC)</source>
+      <translation>SoundCloud nie udostępnił dźwięku, który dj-digger odtworzy (MP3 lub AAC)</translation>
+    </message>
+    <message>
+      <source>SoundCloud did not hand back a stream URL</source>
+      <translation>SoundCloud nie podał adresu dźwięku</translation>
+    </message>
+    <message>
+      <source>No audio output on this machine or session</source>
+      <translation>Ten komputer lub sesja nie ma wyjścia dźwięku</translation>
+    </message>
+    <message>
+      <source>The audio device would not start - try again</source>
+      <translation>Urządzenie dźwiękowe się nie uruchomiło. Spróbuj ponownie</translation>
+    </message>
+    <message>
+      <source>Audio playback component could not be loaded; reinstall dj-digger</source>
+      <translation>Nie udało się wczytać modułu odtwarzania. Zainstaluj dj-digger ponownie</translation>
+    </message>
+    <message>
+      <source>SoundCloud HLS connection failed; try playing again</source>
+      <translation>Nie udało się połączyć z SoundCloudem. Odtwórz ponownie</translation>
+    </message>
+    <message>
+      <source>SoundCloud HLS manifest transfer failed; try playing again</source>
+      <translation>Pobieranie dźwięku z SoundClouda się nie udało. Odtwórz ponownie</translation>
+    </message>
+    <message>
+      <source>SoundCloud HLS transfer failed; try playing again</source>
+      <translation>Pobieranie dźwięku z SoundClouda się nie udało. Odtwórz ponownie</translation>
+    </message>
+    <message>
+      <source>SoundCloud HLS transfer timed out; try playing again</source>
+      <translation>SoundCloud zbyt długo nie wysyła dźwięku. Odtwórz ponownie</translation>
+    </message>
+    <message>
+      <source>SoundCloud rate limited the request</source>
+      <translation>SoundCloud chwilowo ogranicza liczbę zapytań. Spróbuj za kilka minut</translation>
+    </message>
+    <message>
+      <source>SoundCloud returned 404. Check the link; for your own private playlists, sign in to SoundCloud first.</source>
+      <translation>SoundCloud nie ma takiej strony. Sprawdź link, a przy własnych prywatnych playlistach najpierw zaloguj się do SoundClouda.</translation>
+    </message>
+    <message>
+      <source>Download request failed</source>
+      <translation>Nie udało się rozpocząć pobierania</translation>
+    </message>
+    <message>
+      <source>Unlock the system keyring and retry signing out</source>
+      <translation>Odblokuj systemowy magazyn haseł i wyloguj się ponownie</translation>
+    </message>
+    <message>
+      <source>Could not clear the system keyring; retry signing out</source>
+      <translation>Nie udało się wyczyścić systemowego magazynu haseł. Wyloguj się ponownie</translation>
+    </message>
+    <message>
+      <source>Could not remove the SoundCloud login file; retry signing out</source>
+      <translation>Nie udało się usunąć pliku z logowaniem SoundCloud. Wyloguj się ponownie</translation>
+    </message>
+    <message>
+      <source>SoundCloud rejected the login token.</source>
+      <translation>SoundCloud nie przyjął tego logowania.</translation>
+    </message>
+    <message>
+      <source>SoundCloud login was cancelled.</source>
+      <translation>Logowanie do SoundClouda anulowano.</translation>
+    </message>
+    <message>
+      <source>The SoundCloud sign-in tab was closed; no credentials were saved.</source>
+      <translation>Kartę logowania do SoundClouda zamknięto. Niczego nie zapisano.</translation>
+    </message>
+    <message>
+      <source>Could not use your browser for the SoundCloud login.</source>
+      <translation>Nie udało się użyć przeglądarki do logowania w SoundCloudzie.</translation>
+    </message>
+    <message>
+      <source>This link is not a SoundCloud profile</source>
+      <translation>Ten link nie prowadzi do profilu SoundCloud</translation>
+    </message>
+    <message>
+      <source>Sign into the profile owner account to import private playlists</source>
+      <translation>Aby zaimportować prywatne playlisty, zaloguj się na konto właściciela profilu</translation>
+    </message>
+    <message>
+      <source>Private playlists require the signed-in profile owner</source>
+      <translation>Prywatne playlisty zaimportuje tylko zalogowany właściciel profilu</translation>
+    </message>
+    <message>
+      <source>SoundCloud repeated a page cursor; existing playlists have been kept</source>
+      <translation>SoundCloud wysłał niepełną listę playlist. Zapisane playlisty pozostają bez zmian</translation>
+    </message>
+    <message>
+      <source>Incomplete playlist page; existing playlists have been kept</source>
+      <translation>SoundCloud wysłał niepełną listę playlist. Zapisane playlisty pozostają bez zmian</translation>
+    </message>
+    <message>
+      <source>Playlist owner or ID missing from response</source>
+      <translation>SoundCloud wysłał niepełną listę playlist. Zapisane playlisty pozostają bez zmian</translation>
+    </message>
+    <message>
+      <source>SoundCloud pagination made no progress; import stopped</source>
+      <translation>SoundCloud wysłał niepełną listę playlist. Zapisane playlisty pozostają bez zmian</translation>
+    </message>
+    <message>
+      <source>SoundCloud session changed; import stopped</source>
+      <translation>Konto SoundCloud się zmieniło, więc import zatrzymano</translation>
+    </message>
+    <message>
+      <source>{0}: {1}, {2}</source>
+      <translation>{0}: {1}, {2}</translation>
+    </message>
+    <message>
+      <source>deleted or changed here during the import; left as it is</source>
+      <translation>zmieniona lub usunięta tutaj w trakcie importu; bez zmian</translation>
+    </message>
+    <message>
+      <source>SoundCloud sent it incomplete; the previous copy was kept</source>
+      <translation>SoundCloud wysłał ją niepełną; zostaje poprzednia wersja</translation>
+    </message>
+    <message>
+      <source>created by someone else</source>
+      <translation>utworzona przez kogoś innego</translation>
+    </message>
+    <message>
+      <source>private playlist</source>
+      <translation>prywatna playlista</translation>
+    </message>
+    <message>
+      <source>no longer on the profile</source>
+      <translation>nie ma jej już na profilu</translation>
+    </message>
+    <message>
+      <source>Not available</source>
+      <translation>Brak</translation>
+    </message>
+    <message>
+      <source>Manual</source>
+      <translation>Wpisane ręcznie</translation>
+    </message>
+    <message>
+      <source>Analysis (estimate)</source>
+      <translation>Z analizy (szacunek)</translation>
+    </message>
+    <message>
+      <source>File tag</source>
+      <translation>Z tagu w pliku</translation>
     </message>
   </context>
   <context>

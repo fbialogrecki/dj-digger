@@ -2135,10 +2135,16 @@ ApplicationWindow {
                 SplitView.fillWidth: true; SplitView.minimumWidth: 0
             Rectangle {
                 id: player
-                // Always full height: before anything plays the record and a slowly drifting
-                // waveform already stand where the track will appear.
-                // A little taller on tall windows, so the waveform is not squashed flat.
-                Layout.fillWidth: true; Layout.preferredHeight: Math.round(Math.max(184, Math.min(300, root.height * .3)))
+                // Low until the first playback, so the track list has the room; then it grows once and keeps
+                // its height and its lines, also after Stop. A little taller on tall windows, so the waveform
+                // is not squashed flat.
+                property bool grown: false
+                readonly property bool wanted: root.loaded || !!desktop.loadingTrackKey
+                onWantedChanged: grown = true
+                property real growth: grown ? 1 : 0
+                Behavior on growth { enabled: root.motion; NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                readonly property int fullHeight: Math.round(Math.max(184, Math.min(300, root.height * .3)))
+                Layout.fillWidth: true; Layout.preferredHeight: Math.round(96 + (fullHeight - 96) * growth)
                 Layout.rightMargin: root.edge
                 color: root.panel; radius: 6
                 RowLayout {
@@ -2161,7 +2167,7 @@ ApplicationWindow {
                 ColumnLayout {
                     Layout.fillWidth: true; Layout.fillHeight: true; Layout.minimumWidth: 0; spacing: 6
                     ColumnLayout {
-                        visible: root.loaded; spacing: 2; Layout.fillWidth: true; Layout.minimumWidth: 0
+                        visible: player.grown; spacing: 2; Layout.fillWidth: true; Layout.minimumWidth: 0
                         Label {
                             objectName: "nowPlayingTitle"
                             Layout.fillWidth: true; Layout.minimumWidth: 0
@@ -2171,11 +2177,10 @@ ApplicationWindow {
                         // BPM and key sit right after the artist, where the eye already is.
                         RowLayout {
                             objectName: "nowPlayingDetails"
-                            Layout.fillWidth: true; Layout.minimumWidth: 0; spacing: 6
-                            visible: !!desktop.nowPlaying.artist || (desktop.nowPlaying.bpm || 0) > 0 || !!desktop.nowPlaying.camelot
+                            Layout.fillWidth: true; Layout.minimumWidth: 0; Layout.preferredHeight: keyChip.implicitHeight; spacing: 6
                             Label {
                                 // Up to its own width, giving way (elided) before the chips do.
-                                Layout.fillWidth: true; Layout.minimumWidth: 0; Layout.maximumWidth: implicitWidth
+                                Layout.fillWidth: true; Layout.minimumWidth: 0; Layout.maximumWidth: Math.ceil(implicitWidth)
                                 visible: text.length > 0; text: desktop.nowPlaying.artist || ""
                                 textFormat: Text.PlainText; elide: Text.ElideRight; color: root.silver
                             }
@@ -2497,7 +2502,8 @@ ApplicationWindow {
                         TransportButton { text: qsTr("Stop"); enabled: stopAction.enabled; icon.source: "icons/stop.svg"; keys: stopAction.shortcut; onClicked: stopAction.trigger() }
                         Label { visible: root.loaded; text: root.clock(desktop.audio.position) + " / " + root.clock(desktop.audio.duration); color: root.muted; font.features: root.tabular }
                         Item { visible: root.loaded; Layout.fillWidth: true; Layout.minimumWidth: 0 }
-                        Label { visible: !root.loaded; text: root.hasSelection ? qsTr("Press Space to play the selected track") : qsTr("Select a track to play"); color: root.muted; elide: Text.ElideRight; Layout.fillWidth: true; Layout.minimumWidth: 0 }
+                        Label { visible: !root.loaded; text: root.hasSelection ? qsTr("Press Space to play the selected track") : qsTr("Select a track to play"); color: root.muted; elide: Text.ElideRight; Layout.fillWidth: true; Layout.minimumWidth: 0
+                                opacity: truncated ? 0 : 1 }  // half a hint helps nobody
                         // A speaker, struck through while muted; the words stay for tooltips and screen readers.
                         ToolButton {
                             objectName: "muteButton"
@@ -2553,13 +2559,21 @@ ApplicationWindow {
                     id: toolbar
                     Layout.fillWidth: true; Layout.minimumWidth: 0; Layout.rightMargin: root.edge
                     spacing: 8
-                    readonly property bool compactActions: width < Math.max(560, statusBox.implicitWidth + moreFilters.implicitWidth + (storeFilterButton.visible ? storeFilterButton.implicitWidth : 0)
-                                                                       + (clearAllFilters.visible ? clearAllFilters.implicitWidth + 6 : 0) + 225)
+                    // What the filters at the right leave for the actions.
+                    readonly property real actionsWidth: width - statusBox.implicitWidth - moreFilters.implicitWidth - (storeFilterButton.visible ? storeFilterButton.implicitWidth : 0)
+                                                         - (clearAllFilters.visible ? clearAllFilters.implicitWidth + 6 : 0) - 24
+                    // What the icons and the short count need; with less only the main button and the menu stay.
+                    readonly property real iconsWidth: localActions && remoteActions ? 266 : 224
+                    readonly property bool compactActions: actionsWidth < iconsWidth
                     readonly property bool localActions: root.hasSelection ? root.selectionAnalyzable : !!desktop.view.local || !!desktop.view.mixedPlaylist
                     readonly property bool remoteActions: root.hasSelection ? root.selectionShareable : root.viewShareable
-                    // The main button, then Mark owned and Skip say their names where there is room; narrower, only icons.
-                    readonly property bool labelledMain: width >= 820
-                    readonly property bool labelledActions: width >= 1040
+                    // The main button and the count, then Mark owned and Skip say their names where those fit whole; narrower, only icons.
+                    // The count's room is kept while nothing is selected, so selecting never takes a name away.
+                    FontMetrics { id: nameMetrics; font: root.font }
+                    function nameWidth(text) { return Math.ceil(nameMetrics.advanceWidth(text)) + 6 }
+                    readonly property real namedWidth: iconsWidth + nameWidth(selectionCount.name(9999)) + (remoteActions ? nameWidth(acquireButton.text) : 0)
+                    readonly property bool labelledMain: actionsWidth >= namedWidth
+                    readonly property bool labelledActions: actionsWidth >= namedWidth + nameWidth(ownedAction.text) + nameWidth(skipAction.text)
                     // Every control of the toolbar is 32 px high with the same faint outline; a filter
                     // that is on takes the selection colour and an accent outline.
                     component Toggle: ToolButton {
@@ -2640,7 +2654,7 @@ ApplicationWindow {
                                 text: root.acquireLabel(plan.routes) + (root.hasSelection || !plan.count ? "" : " (" + plan.count + ")")
                                 keys: root.hasSelection ? acquireAction.shortcut : ""
                                 enabled: plan.count > 0 && !desktop.busy && toolbar.remoteActions
-                                icon.source: "icons/download.svg"; visible: !toolbar.compactActions && toolbar.remoteActions
+                                icon.source: "icons/download.svg"; visible: toolbar.remoteActions
                                 onClicked: desktop.action("acquire")
                             }
                             ActionButton { id: ownedButton; objectName: "ownedButton"; labelled: true; action: ownedAction; icon.source: "icons/owned.svg"; visible: !toolbar.compactActions && (toolbar.remoteActions || root.mixedSelection) }
@@ -2650,6 +2664,19 @@ ApplicationWindow {
                                 id: moreActions; objectName: "moreActions"
                                 text: qsTr("More actions"); icon.source: "icons/more.svg"; display: AbstractButton.IconOnly
                                 onClicked: contextMenu.popup(moreActions, 0, moreActions.height)
+                            }
+                            // How many tracks the actions apply to; a click lets them go.
+                            ActionButton {
+                                id: selectionCount; objectName: "selectionCount"
+                                function name(count) { return qsTr("%1 selected").arg(count) }
+                                visible: root.hasSelection
+                                text: toolbar.labelledMain ? name(desktop.model.counts.selected) : desktop.model.counts.selected
+                                display: AbstractButton.TextBesideIcon; LayoutMirroring.enabled: true  // the cross after the words
+                                icon.source: "icons/close.svg"; icon.width: 12; icon.height: 12; icon.color: root.muted
+                                font.features: root.tabular
+                                Accessible.name: name(desktop.model.counts.selected) + ", " + qsTr("Select none")
+                                ToolTip.text: qsTr("Select none") + " (Esc)"
+                                onClicked: { desktop.model.clearSelection(); table.forceActiveFocus() }
                             }
                         }
                         // The stores in the view as one list of ticks: several at once, none ticked shows every store.
@@ -4046,9 +4073,13 @@ ApplicationWindow {
                       enabled: root.hasSelection && desktop.model.selectionKinds.playable > 0
                       reason: root.hasSelection && !desktop.model.selectionKinds.playable ? qsTr("no audio here: choose a file for it") : "" }
         AppMenuSection { visible: root.mixedSelection; title: qsTr("Files and SoundCloud tracks selected") }
+        AppMenuItem { objectName: "acquire"; action: acquireAction; visible: root.selectionShareable; reason: contextMenu.busyReason }
+        AppMenuItem { objectName: "owned"; action: ownedAction; visible: root.selectionRemote || root.mixedSelection }
+        AppMenuItem { objectName: "skip"; action: skipAction }
+        AppSeparator {}
         AppMenu {
             id: sendToMenu
-            title: qsTr("Send to")
+            title: qsTr("Add to playlist")
             enabled: root.hasSelection && !desktop.busy
             maximumWidth: 360
             readonly property var targets: desktop.playlists.filter(p => !p.pending)
@@ -4075,90 +4106,93 @@ ApplicationWindow {
                 onObjectRemoved: (index, object) => sendToMenu.removeItem(object)
             }
         }
-        AppMenuItem {
-            objectName: "openSoundCloud"; text: qsTr("Open track in SoundCloud")
-            visible: desktop.model.selectionKinds.soundcloud && contextMenu.selected === 1
-            onTriggered: desktop.trackLink("SoundCloud")
-        }
-        AppMenuItem {
-            objectName: "unshare"; action: unshareAction; visible: !desktop.view.local
-            reason: !root.hasSelection ? "" : desktop.busy ? contextMenu.busyReason
-                  : !desktop.model.selectionKinds.soundcloud ? qsTr("select SoundCloud tracks only") : ""
-        }
         AppMenu {
-            id: searchProviderMenu
-            title: qsTr("Find in")
-            enabled: contextMenu.selected === 1 && !root.selectionApi
-            MenuEntries {
-                menu: searchProviderMenu; model: ["Beatport", "Bandcamp", "YouTube", "YouTube Music", "Spotify"]
-                delegate: AppMenuItem {
-                    required property string modelData
-                    text: modelData
-                    onTriggered: desktop.trackLink(modelData)
-                }
+            id: storesMenu
+            title: qsTr("Find in stores")
+            enabled: root.hasSelection
+            // The extension looks the selection up on Beatport and Bandcamp; results come back in a banner, never a cart.
+            AppMenuItem {
+                objectName: "findInStores"; text: qsTr("Search automatically")
+                enabled: desktop.model.selectionKinds.storeSearch > 0 && !desktop.busy
+                reason: !root.hasSelection ? "" : desktop.busy ? contextMenu.busyReason
+                      : root.selectionApi ? qsTr("YouTube titles stay in DJ Digger")
+                      : !desktop.model.selectionKinds.storeSearch ? qsTr("no title to look up") : ""
+                onTriggered: desktop.action("store_search")
             }
+            AppMenuItem {
+                objectName: "storeResults"; text: qsTr("Store results…")
+                visible: desktop.model.selectionKinds.storeSaved > 0
+                enabled: !desktop.busy; reason: contextMenu.busyReason
+                onTriggered: desktop.action("store_review")
+            }
+            // The website's own search in the browser, for one track at a time.
+            component WebSearch: AppMenuItem { visible: contextMenu.selected === 1 && !root.selectionApi; onTriggered: desktop.trackLink(text) }
+            AppMenuSection { title: qsTr("Find in"); visible: contextMenu.selected === 1 && !root.selectionApi }
+            WebSearch { text: "Beatport" }
+            WebSearch { text: "Bandcamp" }
+            WebSearch { text: "YouTube" }
+            WebSearch { text: "YouTube Music" }
+            WebSearch { text: "Spotify" }
         }
-        // The extension looks the selection up on Beatport and Bandcamp; results come back in a banner, never a cart.
         AppMenuItem {
-            objectName: "findInStores"; text: qsTr("Find in stores")
-            enabled: desktop.model.selectionKinds.storeSearch > 0 && !desktop.busy
-            reason: !root.hasSelection ? "" : desktop.busy ? contextMenu.busyReason
-                  : root.selectionApi ? qsTr("YouTube titles stay in DJ Digger")
-                  : !desktop.model.selectionKinds.storeSearch ? qsTr("no title to look up") : ""
-            onTriggered: desktop.action("store_search")
-        }
-        AppMenuItem {
-            objectName: "storeResults"; text: qsTr("Store results…")
-            visible: desktop.model.selectionKinds.storeSaved > 0
-            enabled: !desktop.busy; reason: contextMenu.busyReason
-            onTriggered: desktop.action("store_review")
-        }
-        AppMenuItem { objectName: "open"; action: openAction; visible: root.selectionShareable; reason: contextMenu.busyReason }
-        AppMenuItem {
-            objectName: "openProvider"; visible: !!desktop.model.selectionKinds.provider
-            text: qsTr("Open in %1").arg(root.providerNames[desktop.model.selectionKinds.provider] || "")
-            onTriggered: desktop.openInProvider()
-        }
-        AppSeparator {}
-        AppMenuItem { objectName: "acquire"; action: acquireAction; visible: root.selectionShareable; reason: contextMenu.busyReason }
-        AppMenuItem { objectName: "owned"; action: ownedAction; visible: !ownedButton.visible && (root.selectionRemote || root.mixedSelection) }
-        AppMenuItem { objectName: "skip"; action: skipAction; visible: !skipButton.visible }
-        AppMenuItem { objectName: "reset"; action: resetAction }
-        AppMenuItem { objectName: "resetGlobal"; action: resetGlobalAction; visible: !desktop.view.local }
-        AppSeparator { visible: contextMenu.files }
-        AppMenuItem {
-            objectName: "assignFile"; action: assignFileAction; visible: contextMenu.files
-            reason: desktop.model.selectionKinds.tracks > 1 ? qsTr("select one track") : contextMenu.busyReason
-        }
-        AppMenuItem { objectName: "detachFile"; action: detachFileAction; visible: contextMenu.files; reason: root.hasSelection ? qsTr("no linked file") : "" }
-        AppSeparator {}
-        AppMenuItem { objectName: "copy"; text: qsTr("Copy artist and title"); keys: "Ctrl+C"; enabled: root.hasSelection && desktop.model.selectionKinds.api < desktop.model.selectionKinds.tracks
-                      reason: root.selectionApi ? qsTr("YouTube titles stay in DJ Digger") : ""; onTriggered: root.copied(desktop.copy()) }
-        AppMenuItem { objectName: "copyLink"; text: qsTr("Copy link"); visible: root.selectionShareable; enabled: root.hasSelection; onTriggered: root.copied(desktop.copyLinks()) }
-        AppSeparator { visible: contextMenu.local }
-        AppMenuItem {
-            objectName: "reveal"; text: qsTr("Reveal in file manager"); visible: contextMenu.local
+            objectName: "reveal"; text: qsTr("Show file"); visible: contextMenu.local
             enabled: contextMenu.selected === 1; reason: contextMenu.selected > 1 ? qsTr("select one track") : ""
             onTriggered: desktop.reveal()
-        }
-        AppMenuItem { objectName: "edit"; action: editAction; visible: contextMenu.local
-                      reason: contextMenu.selected > 1 ? qsTr("select one track") : !root.selectionLocal ? qsTr("open the file's folder to edit it") : "" }
-        AppMenuItem { objectName: "analyze"; action: analyzeAction; visible: !analyzeButton.visible && root.selectionAnalyzable; reason: contextMenu.busyReason }
-        AppMenuItem {
-            objectName: "export"; visible: contextMenu.local; enabled: root.hasSelection && !desktop.busy; reason: contextMenu.busyReason
-            text: contextMenu.selected > 1 ? qsTr("Export %n tracks…", "", contextMenu.selected) : qsTr("Export audio…")
-            onTriggered: desktop.action("export")
         }
         AppSeparator {}
         AppMenuItem {
             objectName: "remove"; action: removeAction; visible: root.removableView; destructive: true
             text: contextMenu.selected > 1 ? qsTr("Remove %n from playlist…", "", contextMenu.selected) : removeAction.text
         }
-        AppMenuItem {
-            objectName: "deleteFiles"; visible: contextMenu.local && desktop.view.local && !desktop.view.localPlaylist; destructive: true
-            enabled: root.hasSelection && !desktop.busy; reason: contextMenu.busyReason
-            text: contextMenu.selected > 1 ? qsTr("Delete %n files…", "", contextMenu.selected) : qsTr("Delete files…")
-            onTriggered: desktop.action("delete_files")
+        // Everything needed less often, so the menu itself stays short.
+        AppMenu {
+            id: moreMenu
+            title: qsTr("More")
+            AppMenuItem { objectName: "open"; action: openAction; visible: root.selectionShareable; reason: contextMenu.busyReason }
+            AppMenuItem {
+                objectName: "openProvider"; visible: !!desktop.model.selectionKinds.provider
+                text: qsTr("Open in %1").arg(root.providerNames[desktop.model.selectionKinds.provider] || "")
+                onTriggered: desktop.openInProvider()
+            }
+            AppMenuItem {
+                objectName: "openSoundCloud"; text: qsTr("Open track in SoundCloud")
+                visible: desktop.model.selectionKinds.soundcloud && contextMenu.selected === 1
+                onTriggered: desktop.trackLink("SoundCloud")
+            }
+            AppSeparator { visible: !desktop.view.local }
+            AppMenuItem { objectName: "reset"; action: resetAction }
+            AppMenuItem { objectName: "resetGlobal"; action: resetGlobalAction; visible: !desktop.view.local }
+            AppMenuItem {
+                objectName: "unshare"; action: unshareAction; visible: !desktop.view.local
+                reason: !root.hasSelection ? "" : desktop.busy ? contextMenu.busyReason
+                      : !desktop.model.selectionKinds.soundcloud ? qsTr("select SoundCloud tracks only") : ""
+            }
+            AppSeparator { visible: contextMenu.files }
+            AppMenuItem {
+                objectName: "assignFile"; action: assignFileAction; visible: contextMenu.files
+                reason: desktop.model.selectionKinds.tracks > 1 ? qsTr("select one track") : contextMenu.busyReason
+            }
+            AppMenuItem { objectName: "detachFile"; action: detachFileAction; visible: contextMenu.files; reason: root.hasSelection ? qsTr("no linked file") : "" }
+            AppSeparator { visible: contextMenu.local || root.selectionAnalyzable }
+            AppMenuItem { objectName: "edit"; action: editAction; visible: contextMenu.local
+                          reason: contextMenu.selected > 1 ? qsTr("select one track") : !root.selectionLocal ? qsTr("open the file's folder to edit it") : "" }
+            AppMenuItem { objectName: "analyze"; action: analyzeAction; visible: root.selectionAnalyzable; reason: contextMenu.busyReason }
+            AppMenuItem {
+                objectName: "export"; visible: contextMenu.local; enabled: root.hasSelection && !desktop.busy; reason: contextMenu.busyReason
+                text: contextMenu.selected > 1 ? qsTr("Export %n tracks…", "", contextMenu.selected) : qsTr("Export audio…")
+                onTriggered: desktop.action("export")
+            }
+            AppSeparator {}
+            AppMenuItem { objectName: "copy"; text: qsTr("Copy artist and title"); keys: "Ctrl+C"; enabled: root.hasSelection && desktop.model.selectionKinds.api < desktop.model.selectionKinds.tracks
+                          reason: root.selectionApi ? qsTr("YouTube titles stay in DJ Digger") : ""; onTriggered: root.copied(desktop.copy()) }
+            AppMenuItem { objectName: "copyLink"; text: qsTr("Copy link"); visible: root.selectionShareable; enabled: root.hasSelection; onTriggered: root.copied(desktop.copyLinks()) }
+            AppSeparator { visible: contextMenu.local && desktop.view.local && !desktop.view.localPlaylist }
+            AppMenuItem {
+                objectName: "deleteFiles"; visible: contextMenu.local && desktop.view.local && !desktop.view.localPlaylist; destructive: true
+                enabled: root.hasSelection && !desktop.busy; reason: contextMenu.busyReason
+                text: contextMenu.selected > 1 ? qsTr("Delete %n files…", "", contextMenu.selected) : qsTr("Delete files…")
+                onTriggered: desktop.action("delete_files")
+            }
         }
     }
     FolderDialog {

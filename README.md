@@ -30,7 +30,7 @@ These instructions cover the current source checkout. See the [changelog](CHANGE
 
 For Spotify and TIDAL, press `Shift+A` and import your own playlist CSV. YouTube and YouTube Music accept CSV too, or public and unlisted playlist links with a configured read-only connection. These sources provide track information only. Link your own audio with `F` for playback. See [playlist imports and limits](docs/workflows.md#import-and-organize-playlists).
 
-Right-click selected tracks and choose **Send to → Create playlist from selection…** to keep a shortlist in table order. A local playlist can mix downloaded files with SoundCloud tracks. **Find in** searches a single track by artist and title. Import **Daily Drops** or **Weekly Wave** to keep a dated snapshot of a mix before SoundCloud changes it. The [workflow guide](docs/workflows.md) covers playlist sync, [browser playback and Skip track](docs/workflows.md#browser-playback), column sizing and export options.
+Right-click selected tracks and choose **Add to playlist → Create playlist from selection…** to keep a shortlist in table order. A local playlist can mix downloaded files with SoundCloud tracks. **Find in stores** searches a single track by artist and title. Import **Daily Drops** or **Weekly Wave** to keep a dated snapshot of a mix before SoundCloud changes it. The [workflow guide](docs/workflows.md) covers playlist sync, [browser playback and Skip track](docs/workflows.md#browser-playback), column sizing and export options.
 
 ## Work with local music
 

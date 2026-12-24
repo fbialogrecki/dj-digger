@@ -312,20 +312,20 @@ def test_menu_offers_search_and_review_only_where_they_apply(window):
     win, bridge = window
     view(bridge, [track('a', 'Orbit', storeSaved=True), dict(track('b', 'Halo'), storeSearch=False, youtubeApi=True),
                   dict(track('c', 'Dune'), storeSearch=False)])
-    entry = 'Array.from({length: contextMenu.count}, (_, i) => contextMenu.itemAt(i)).find(i => i.objectName === "%s")'
+    entry = qt.menu_entry('%s')
     bridge.table.select(1)
     qml(win, 'contextMenu.open()')
     settle(win)
     assert not qml(win, entry % 'findInStores' + '.enabled')
     assert qml(win, entry % 'findInStores' + '.reason') == 'YouTube titles stay in DJ Digger'
-    assert not qml(win, entry % 'storeResults' + '.visible')
+    assert qt.menu_shown(win, 'storesMenu') == ['findInStores']
     qml(win, 'contextMenu.close()')
     bridge.table.select(2)
     assert qml(win, entry % 'findInStores' + '.reason') == 'no title to look up'
     bridge.table.select(0)
     qml(win, 'contextMenu.open()')
     settle(win)
-    assert qml(win, entry % 'findInStores' + '.enabled') and qml(win, entry % 'storeResults' + '.visible')
+    assert qml(win, entry % 'findInStores' + '.enabled') and qt.menu_shown(win, 'storesMenu') == ['findInStores', 'storeResults']
     qml(win, (entry % 'findInStores') + '.triggered()')
     qml(win, (entry % 'storeResults') + '.triggered()')
     assert calls(bridge, 'store_search')[0]['keys'] == ['a'] and calls(bridge, 'store_review')[0]['keys'] == ['a']
@@ -418,11 +418,29 @@ def test_cart_safety_words_match_the_engine_text_exactly():
         assert 'may be in the cart' in CART_REASONS[reason] and 'Nothing was added' not in CART_REASONS[reason]
     assert {'Store cart changed before Add', 'Store cart changed after preflight', 'Store cart changed after Add',
             'Store product ID or identity changed before Add', 'Store price or currency changed before Add'} <= set(CART_REASONS)
-    engine = ''.join(path.read_text(encoding='utf-8') for folder in ('dj_digger/services', 'dj_digger/stores')
+    engine = ''.join(path.read_text(encoding='utf-8') for folder in ('dj_digger', 'dj_digger/services', 'dj_digger/stores')
                      for path in Path(folder).glob('*.py'))
     engine = engine.replace('{expected.store}', 'bandcamp') + engine.replace('{expected.store}', 'beatport')
     for reason in CART_REASONS:
         assert f'"{reason}"' in engine, f'{reason!r} is no longer raised word for word'
+
+
+def test_a_store_reason_reads_as_plain_words_in_every_language():
+    from dj_digger.cart_models import CartResult
+    from dj_digger.gui.acquire import CART_CODES, CART_REASONS, cart_reason, store_reason
+    from dj_digger.gui.backend import line_text
+
+    def shown(reason, code):
+        return line_text(store_reason(CartResult('a', 'Orbit', 'beatport', 'skipped', reason, code)))
+    # The engine's own words stay in the log; a sentence of its own wins over what the code means.
+    assert shown('linked release has no exact track', 'unsafe_match') == 'the store has no track that certainly matches'
+    assert shown('exact Bandcamp track is sold only as part of a full album', 'unavailable') == 'Bandcamp sells it only as part of an album'
+    assert shown('same store product as {0} Dub', 'duplicate_product') == 'the same store product as {0} Dub'
+    assert cart_reason('{0} {1} Add') == '{0} {1} Add', 'an unknown text is a value, never a template'
+    for language in ('de', 'es', 'fr', 'it', 'pl', 'ru'):
+        catalog = Path(f'dj_digger/gui/translations/{language}.ts').read_text(encoding='utf-8')
+        for text in (*CART_CODES.values(), *CART_REASONS.values(), 'the same store product as {0}'):
+            assert f'<source>{text}</source>' in catalog, (language, text)
 
 
 def test_closing_waits_out_a_cover_in_flight_and_sends_nothing_after(backend, monkeypatch):

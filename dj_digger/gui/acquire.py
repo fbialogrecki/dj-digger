@@ -388,8 +388,7 @@ def acquire_reason(run, key):
     if kind == 'in_cart':
         return cart_status(cart)
     if kind in {'store_report', 'duplicate'} and cart:
-        reason = cart_reason(cart.reason) or cart_status(cart)
-        return reason if isinstance(reason, list) else ['{0}', reason]
+        return store_reason(cart)
     if kind == 'gate_report' and event:
         return failure_reason(event.group, event.message)
     if kind == 'neither':
@@ -485,14 +484,41 @@ CART_REASONS = {
     'cart state is uncertain after Add': 'Cart state is uncertain after Add. '
                                          'The track may be in the cart. Check the cart in the store. It is not added again automatically',
     'not signed in to Beatport in the browser': 'not signed in to Beatport in the browser',
+    'bought on this Beatport account already; not added again': 'already bought on this Beatport account',
+    'exact Bandcamp track is sold only as part of a full album': 'Bandcamp sells it only as part of an album',
+    'Bandcamp item has no positive cart price; open this name-your-price item manually':
+        'free or pay-what-you-want on Bandcamp. Open its page to get it',
+    "the store's security check did not clear on its own; complete it in the browser":
+        'the store wants a security check. Complete it in the browser',
     'Previous attempt is held for review': 'Previous attempt is held for review',
     'Previous gate attempt is held for review': 'Previous gate attempt is held for review',
     'Previous cart or gate attempt is held for review': 'Previous cart or gate attempt is held for review',
 }
+# What a cart result's code means, for every reason not named above. The other codes never reach a report row
+# (services/acquire.py turns them into "not started", "unconfirmed" or "duplicate").
+CART_CODES = {
+    'unavailable': 'the store does not sell this track separately',
+    'unsafe_match': 'the store has no track that certainly matches',
+    'price_conflict': 'the store price has changed', 'store_structure': 'the store page has changed',
+    'browser_failure': 'the browser could not open the store page', 'unsafe_redirect': 'the store link leads somewhere else',
+    'ledger_full': 'DJ Digger could not keep a record of this attempt, so nothing was added',
+    'playlist_ready': 'ready for a Beatport playlist',
+}
 
 
 def cart_reason(reason):
+    if same := re.fullmatch('same store product as (.+)', reason):
+        return ['the same store product as {0}', same[1]]
     return [CART_REASONS[reason]] if reason in CART_REASONS else reason
+
+
+def store_reason(cart):
+    """Why a store did not take a track, as [template, *values]. The engine's own English stays in the log;
+    the person reads what the result's code means."""
+    reason = cart_reason(cart.reason)
+    if isinstance(reason, list):
+        return reason
+    return [CART_CODES[cart.code]] if cart.code in CART_CODES else ['{0}', reason] if reason else cart_status(cart)
 
 
 # Why a gate waits for a person, as gates/browser.py says it word for word, in the person's language.

@@ -14,14 +14,12 @@ def window(app, tmp_path):
 
 
 def shown(win):
-    """objectNames of the entries the open menu shows (hidden ones collapse to no height)."""
-    count = int(qml(win, 'contextMenu.count'))
-    return [qml(win, f'contextMenu.itemAt({i}).objectName') for i in range(count)
-            if qml(win, f'contextMenu.itemAt({i}).height') > 0 and qml(win, f'contextMenu.itemAt({i}).objectName')]
+    """Every entry on offer: the menu's own, then those of Find in stores and More."""
+    return [name for menu in qt.MENUS for name in qt.menu_shown(win, menu)]
 
 
 def entry(win, name):
-    return f'(function() {{ for (let i = 0; i < contextMenu.count; i++) if (contextMenu.itemAt(i).objectName === "{name}") return contextMenu.itemAt(i) }})()'
+    return qt.menu_entry(name)
 
 
 def test_menu_entries_follow_the_view_and_name_counts(window):
@@ -34,8 +32,9 @@ def test_menu_entries_follow_the_view_and_name_counts(window):
     bridge.table.selectAll()
     qml(win, 'contextMenu.open()')
     settle(win)
-    assert shown(win) == ['play', 'unshare', 'findInStores', 'open', 'acquire', 'reset', 'resetGlobal', 'assignFile', 'detachFile',
-                          'copy', 'copyLink', 'remove']
+    assert qt.menu_shown(win, 'contextMenu') == ['play', 'acquire', 'owned', 'skip', 'remove']
+    assert qt.menu_shown(win, 'storesMenu') == ['findInStores']
+    assert qt.menu_shown(win, 'moreMenu') == ['open', 'reset', 'resetGlobal', 'unshare', 'assignFile', 'detachFile', 'copy', 'copyLink']
     # Rows without a SoundCloud track link cannot have their reposts undone.
     assert qml(win, entry(win, 'unshare') + '.enabled') is False and qml(win, entry(win, 'unshare') + '.reason')
     # Translations may already be installed by another test, so labels are checked by what they carry.
@@ -43,10 +42,10 @@ def test_menu_entries_follow_the_view_and_name_counts(window):
     assert qml(win, entry(win, 'remove') + '.destructive') is True
     assert qml(win, entry(win, 'acquire') + '.shortcutText') == 'D'
     qml(win, 'contextMenu.close()')
-    win.setWidth(800)
-    qml(win, 'sidebar.SplitView.preferredWidth = 280')
+    win.setWidth(760)
+    qml(win, 'sidebar.SplitView.preferredWidth = 320')
     settle(win)
-    assert qml(win, 'toolbar.compactActions') and qml(win, 'moreActions.visible')
+    assert qml(win, 'moreActions.visible') and qml(win, 'acquireButton.visible')
     qml(win, 'contextMenu.open()')
     settle(win)
     assert {'acquire', 'owned', 'skip'} <= set(shown(win))
@@ -62,7 +61,8 @@ def test_menu_entries_follow_the_view_and_name_counts(window):
     bridge.table.selectAll()
     qml(win, 'contextMenu.open()')
     settle(win)
-    assert shown(win) == ['play', 'findInStores', 'reset', 'copy', 'reveal', 'edit', 'export', 'deleteFiles']
+    assert shown(win) == ['play', 'skip', 'reveal', 'findInStores', 'reset', 'edit', 'analyze', 'export', 'copy',
+                          'deleteFiles']
     assert '2' in qml(win, entry(win, 'deleteFiles') + '.text')
     # Disabled entries say why.
     assert qml(win, entry(win, 'edit') + '.enabled') is False
@@ -128,18 +128,21 @@ def test_send_to_and_find_in_follow_the_current_selection(window):
     entries = [qml(win, f'sendToMenu.itemAt({i}).text ?? sendToMenu.itemAt({i}).title') for i in range(qml(win, 'sendToMenu.count'))]
     assert entries == ['Create playlist from selection…', 'SoundCloud', 'Mine', 'DJ Digger', 'Local', 'Other', 'Daily']
     assert qml(win, 'sendToMenu.itemAt(2).enabled')
-    assert qml(win, entry(win, 'openSoundCloud') + '.visible')
-    assert qml(win, 'searchProviderMenu.count') == 5
-    qml(win, 'searchProviderMenu.itemAt(3).triggered()')
+    assert 'openSoundCloud' in qt.menu_shown(win, 'moreMenu')
+    websites = 'Array.from({length: storesMenu.count}, (_, i) => storesMenu.itemAt(i)).filter(i => i.visible && !i.objectName).map(i => i.text).join("|")'
+    qml(win, 'storesMenu.open()')
+    settle(win)
+    assert qml(win, websites).split('|')[1:] == ['Beatport', 'Bandcamp', 'YouTube', 'YouTube Music', 'Spotify']  # after their heading
+    qml(win, 'Array.from({length: storesMenu.count}, (_, i) => storesMenu.itemAt(i)).find(i => i.text === "YouTube Music").triggered()')
     assert ('track_link', dict(keys=['a'], generation=3, provider='YouTube Music')) in bridge.backend.calls
     bridge.table.selectAll()
-    assert not qml(win, 'searchProviderMenu.enabled')
+    assert qml(win, 'storesMenu.enabled') and qml(win, websites) == ''  # a website is searched for one track at a time
     assert qml(win, 'sendToMenu.itemAt(2).enabled && sendToMenu.itemAt(4).enabled && sendToMenu.itemAt(5).enabled')
     assert not qml(win, 'sendToMenu.itemAt(6).enabled')
     assert qml(win, 'sendToMenu.itemAt(6).reason') == 'Recommendation snapshots are read-only'
     qml(win, 'sendToMenu.itemAt(5).triggered()')
     assert ('add_to_playlist', dict(source='foreign', keys=['a', 'b'], generation=3)) in bridge.backend.calls
-    assert not qml(win, entry(win, 'openSoundCloud') + '.visible')
+    assert 'openSoundCloud' not in qt.menu_shown(win, 'moreMenu')
     qml(win, 'sendToMenu.itemAt(4).triggered()')
     assert ('add_to_playlist', dict(source='local-playlist:1', keys=['a', 'b'], generation=3)) in bridge.backend.calls
 

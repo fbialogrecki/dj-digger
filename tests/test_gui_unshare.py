@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import pytest
 
 pytest.importorskip("PySide6")
-from qt import qml, row, settle, wait_event
+from qt import menu_entry, qml, row, settle, wait_event
 from test_gui_acquire import Cart, Client, setup, track_row
 from test_gui_store_review import calls, view, window  # noqa: F401
 
@@ -135,7 +135,7 @@ def test_the_menu_entry_counts_the_selection_and_takes_soundcloud_tracks_only(wi
     win, bridge = window
     view(bridge, [dict(row(key, key), url=url) for key, url in (
         ("a", "https://soundcloud.com/supra/halo"), ("b", "https://soundcloud.com/supra/orbit"), ("c", "https://example.com/c"))])
-    entry = 'Array.from({length: contextMenu.count}, (_, i) => contextMenu.itemAt(i)).find(i => i.objectName === "unshare")'
+    entry = menu_entry("unshare")
     bridge.table.selectAll()
     assert not qml(win, entry + ".enabled") and qml(win, entry + ".reason") == "select SoundCloud tracks only"
     bridge.table.select(0)

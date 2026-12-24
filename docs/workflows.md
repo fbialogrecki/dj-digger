@@ -28,10 +28,10 @@ These four services supply metadata only. Link your own file for playback. To up
 ### Working with saved playlists
 
 - **Keep a recommendation mix.** Import Daily Drops or Weekly Wave from its SoundCloud page or paste its playlist link. Reopening the same day’s import returns that copy. Importing on a different day creates another dated entry.
-- **Save a shortlist.** Select tracks in the table, right-click and choose **Send to → Create playlist from selection…**. A local playlist keeps the selected order and accepts both SoundCloud tracks and files. Drag a selection onto an editable playlist, or choose it under **Send to**, to append tracks. Existing entries are skipped.
-- **Add to an imported playlist.** Drop tracks onto a saved SoundCloud import or choose it under **Send to**. The first time you add SoundCloud tracks to a set, choose whether to sync automatically, ask each time or keep additions local. Change this under **Preferences → Accounts**. Sync requires a signed-in account that owns the destination.
+- **Save a shortlist.** Select tracks in the table, right-click and choose **Add to playlist → Create playlist from selection…**. A local playlist keeps the selected order and accepts both SoundCloud tracks and files. Drag a selection onto an editable playlist, or choose it under **Add to playlist**, to append tracks. Existing entries are skipped.
+- **Add to an imported playlist.** Drop tracks onto a saved SoundCloud import or choose it under **Add to playlist**. The first time you add SoundCloud tracks to a set, choose whether to sync automatically, ask each time or keep additions local. Change this under **Preferences → Accounts**. Sync requires a signed-in account that owns the destination.
 - **Create a SoundCloud playlist.** When every selected track has a confirmed SoundCloud identity, **Create playlist from selection…** also offers to create a private or public set on your SoundCloud account.
-- **Look up a track.** **Find in** searches Beatport, Bandcamp, YouTube, YouTube Music or Spotify with the selected artist and title. **Open track in SoundCloud** opens a known permalink. Both leave the track’s status as it was.
+- **Look up a track.** Select one track and pick Beatport, Bandcamp, YouTube, YouTube Music or Spotify under **Find in stores** to search there for its artist and title. **More → Open track in SoundCloud** opens a known permalink. Both leave the track’s status as it was.
 
 ## Preview and mark decisions
 
@@ -104,7 +104,7 @@ Login checks for a valid existing credential, then a readable Firefox session, t
 
 ### Undo SoundCloud reposts
 
-Sign in to SoundCloud in the desktop app. When the app is idle, select only SoundCloud tracks with public track links, then right-click the selection or open **More actions**. Choose **Undo reposts (12)**. The number is how many tracks you selected. The command starts at once, so check it before you click: DJ Digger cannot bring a repost back, and a repost you made on purpose goes too.
+Sign in to SoundCloud in the desktop app. When the app is idle, select only SoundCloud tracks with public track links, then right-click the selection or open **More actions**. Choose **More → Undo reposts (12)**. The number is how many tracks you selected. The command starts at once, so check it before you click: DJ Digger cannot bring a repost back, and a repost you made on purpose goes too.
 
 DJ Digger removes only the selected tracks that your account has reposted, one per second, and shows the progress. **Cancel** stops the next removal. At the end it reads your reposts again and says how many are gone. **Help → Messages** lists every track with its link. **Sent 12, could not confirm** means the last check failed: look at your profile on SoundCloud before doing anything else. DJ Digger never retries a removal by itself.
 
@@ -112,7 +112,7 @@ DJ Digger removes only the selected tracks that your account has reposted, one p
 
 One button gets your tracks. Its name follows the store filter or the selection: **Download** for gates and SoundCloud, **Add to cart** for Beatport and Bandcamp, **Download / add to cart** for a mix. The command can change accounts and carts.
 
-**Preferences → Gates and carts → When a track is both free and in a store** sets the order. **Free first** is the default. The other way follows only when the first one certainly has nothing: the gate is gone or refuses, or the store does not sell the track. A lost connection, a sign-in, a changed price or an unclear result stops that track and goes in the report.
+**Preferences → Carts and stores → When a track is both free and in a store** sets the order. **Free first** is the default. The other way follows only when the first one certainly has nothing: the gate is gone or refuses, or the store does not sell the track. A lost connection, a sign-in, a changed price or an unclear result stops that track and goes in the report.
 
 The report opens at the end, also after **Cancel** or a lost browser. It lists **Downloaded**, **In the cart** and **Failed** with a reason, then **Skipped** and **Unconfirmed** folded below. **Try again** continues what never started. **Choose…** opens the store results when several tracks match. **Show carts** opens the carts.
 
@@ -122,9 +122,9 @@ For **Unconfirmed**, check the account, files and cart before taking any further
 
 The **Stores** column distinguishes Bandcamp, Beatport, Traxsource, Juno Download, Apple, record shops and download gates. Smart links and link-in-bio pages show as one **Hub** badge, and only when the track has no store, gate or SoundCloud download; they are never treated as download gates. A store filter can surface several tracks sold at the same shop. Some link hubs expand into individual store destinations. Use **Open saved link** to visit a destination directly.
 
-**Find in stores** uses the connected browser to look up selected tracks. Under **Preferences → Gates and carts**, choose **Ask each time** (default), **Always** or **Never** for searches after import. **Not now** declines an offer. Use **Resume** to continue an interrupted search.
+**Find in stores → Search automatically** uses the connected browser to look up selected tracks. Under **Preferences → Carts and stores**, choose **Ask each time** (default), **Always** or **Never** for searches after import. **Not now** declines an offer. Use **Resume** to continue an interrupted search.
 
-Open **Review…** or **Store results…** and compare artist, version, duration and ISRC. A strong match can be saved automatically. If a name in the title matches the store artist but conflicts with the artist credited in your CSV, review the result even when the ISRC matches. Use **This one** or **None of these** for uncertain matches, **Not this track** for an incorrect match and **Forget result** to remove a saved choice. Rejections and no matches last 30 days. **Search again** checks now. A blocked or incomplete page stays unverified. **Find in** opens a manual search. Saved choices stay separate from the artist’s links. Searching and reviewing leave carts untouched.
+Open **Review…** or **Store results…** and compare artist, version, duration and ISRC. A strong match can be saved automatically. If a name in the title matches the store artist but conflicts with the artist credited in your CSV, review the result even when the ISRC matches. Use **This one** or **None of these** for uncertain matches, **Not this track** for an incorrect match and **Forget result** to remove a saved choice. Rejections and no matches last 30 days. **Search again** checks now. A blocked or incomplete page stays unverified. **Find in** a store opens a manual search. Saved choices stay separate from the artist’s links. Searching and reviewing leave carts untouched.
 
 1. Tick Beatport, Bandcamp or both under **Stores**, select the tracks and choose **Add to cart** (`D`). Unless store search is set to **Never**, tracks without a store link are looked up first. The browser extension checks the product and version on Bandcamp or Beatport, then verifies each addition. A Bandcamp guest cart works. Beatport requires a signed-in browser and an exact track match.
 2. Read the result for each track. Album-only tracks, ambiguous matches and changed prices are reported. For an unconfirmed result, check the cart yourself. Avoid repeating a possible addition. Checkout and payment take place in the browser under your control.

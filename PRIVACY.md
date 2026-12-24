@@ -182,7 +182,7 @@ requests, including for SoundCloud media, linked sites and downloads.
 Desktop update checks contact GitHub. They run daily by default and can be
 disabled in Preferences. Installing an update can contact GitHub or PyPI.
 
-**Find in** sends the selected artist and title to the search service you
+**Find in stores** sends the selected artist and title to the search service you
 choose, such as Spotify or Bandcamp, through your browser. A requested
 Beatport playlist transfer saves a text file locally and sends the playlist
 name and accepted track titles and artists to Soundiiz. On success, the app
