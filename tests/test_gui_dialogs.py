@@ -121,7 +121,7 @@ def test_welcome_imports_the_profile_in_the_background_then_asks_the_basics(exte
     assert not worker.services.config.onboarded
     imported = []
 
-    def fake_import(client, db, url, *, private, cancel, current, progress):
+    def fake_import(client, db, url, *, private, cancel, current, progress, only):
         imported.append((url, private))
         progress(1, 2)
         progress(2, 2)
