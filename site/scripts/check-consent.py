@@ -95,6 +95,10 @@ def check(browser, origin):
     page.locator("#tab-windows").click()
     page.locator('[data-installer="windows-x64"]').click()
     assert page.evaluate("dataLayer.filter(x => x[1] === 'download_windows_x64').length") == 1
+    page.locator("#tab-macos").click()
+    expect(page.locator("#macos [data-installer]")).to_have_count(1)
+    page.locator('[data-installer="macos-arm64"]').click()
+    assert page.evaluate("dataLayer.filter(x => x[1] === 'download_macos_arm64').length") == 1
     # Prevent navigation while exercising real links. Keep the site's bubbling listener active.
     def click_event(path, selector, event, category):
         page.goto(origin + path + "?private_query=example#fragment")

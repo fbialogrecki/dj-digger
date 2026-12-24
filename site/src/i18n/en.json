@@ -260,7 +260,7 @@
       },
       "requirements": {
         "heading": "System requirements",
-        "text": "Windows 10+, macOS 15+ and Linux."
+        "text": "Windows 10+, macOS 15+ (Apple Silicon) and Linux."
       },
       "end": {
         "heading": "Download dj-digger",
@@ -350,7 +350,7 @@
     },
     "download": {
       "title": "Download dj-digger {version} for Windows, macOS and Linux",
-      "description": "Download dj-digger {version} for Windows 10 and 11 or macOS 15 and newer, or install it on Linux with one command. Every file has a SHA-256 checksum.",
+      "description": "Download dj-digger {version} for Windows 10 and 11 or macOS 15 and newer (Apple Silicon), or install it on Linux with one command. Every file has a SHA-256 checksum.",
       "intro": {
         "heading": "Download dj-digger",
         "version": "Version",
@@ -366,7 +366,7 @@
         "guide": "Installation guide"
       },
       "macos": {
-        "requirements": "macOS 15 or newer. *About This Mac* shows an Apple chip or an Intel processor.",
+        "requirements": "Requires macOS 15 or newer and Apple Silicon. Check your chip in *About This Mac*.",
         "unsigned": "An unsigned preview: if macOS cannot verify the app, open *System Settings, Privacy & Security* and click *Open Anyway*.",
         "guide": "Installation guide"
       },
@@ -456,7 +456,7 @@
         },
         "systems": {
           "question": "Which computers and browsers does it run on?",
-          "answer": "Windows 10 (version 1809 or newer) and 11, macOS 15 or newer on Apple Silicon and Intel, and Linux. The extension runs in Chrome, Edge and Brave; browsers installed as Flatpak or Snap cannot connect to the app."
+          "answer": "Windows 10 (version 1809 or newer) and 11, macOS 15 or newer on Apple Silicon, and Linux. The extension runs in Chrome, Edge and Brave; browsers installed as Flatpak or Snap cannot connect to the app."
         },
         "owned": {
           "question": "Does it know which tracks I already own?",

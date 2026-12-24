@@ -44,8 +44,7 @@ On Mac the app opens the verified disk image, where you can drag the app to Appl
 | Your computer | What to download |
 | --- | --- |
 | Windows 10 (version 1809 or newer) or Windows 11, 64-bit Intel or AMD | File ending in `windows-x64-test.exe` |
-| Mac with an Apple M-series chip, macOS 15 or newer | File ending in `macos-arm64-test.dmg` |
-| Mac with an Intel processor, macOS 15 or newer | File ending in `macos-x86_64-test.dmg` |
+| Mac with Apple Silicon, macOS 15 or newer | File ending in `macos-arm64-test.dmg` |
 
 The version number at the beginning of the filename can change. The word `test`
 is expected for these previews. You do not need **Source code**, `.whl`,
@@ -121,13 +120,9 @@ and [Smart App Control](https://support.microsoft.com/en-us/windows/security/thr
 
 ### 1. Check your Mac
 
-You need **macOS 15 (Sequoia) or newer**.
-
-Open the **Apple menu → About This Mac** to check your macOS version and processor:
-
-- If you see **Chip: Apple M1, M2, M3**, or another Apple M-series chip, choose
-  the download with **`arm64`** in its name.
-- If you see **Processor: Intel**, choose the download with **`x86_64`** in its name.
+You need **Apple Silicon and macOS 15 (Sequoia) or newer**.
+Open **Apple menu → About This Mac** to check the chip and macOS version.
+Intel Macs are no longer supported. The arm64 disk image will not work on them.
 
 ### 2. Install the app
 
@@ -351,7 +346,7 @@ manually, close dj-digger and open the [official downloads page](https://djdigge
 
 - **Windows:** download and run the new installer. It keeps the installation folder,
   language and desktop shortcut choice. Open dj-digger from Start when it finishes.
-- **Mac:** download the new DMG for your processor and drag the app into
+- **Mac:** download the new arm64 DMG and drag the app into
   Applications again. Choose **Replace** when asked.
 - **Linux:** run the install script again.
 

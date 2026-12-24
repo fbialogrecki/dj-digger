@@ -12,7 +12,7 @@ the dj-digger extension in your browser. See the [installation guide](../install
 
 ## Build desktop previews
 
-Use Windows x64 for the EXE or a matching macOS 15+ machine for the DMG. Install
+Use Windows x64 for the EXE or an Apple Silicon Mac with macOS 15+ for the DMG. Install
 FFmpeg with Homebrew on the Mac build machine.
 
 ### Update and install on your Windows PC
@@ -43,7 +43,7 @@ uv run --frozen --extra gui --extra analyze --group desktop-build --python 3.12 
 
 Build outputs are in `dist/installer/`. On GitHub, open **Actions → Windows installer → Run workflow**
 to build a Windows preview for a selected branch or tag. When it passes, download
-`windows-x64-test-installer` under **Artifacts** on that run. **macOS installers** builds both DMGs
+`windows-x64-test-installer` under **Artifacts** on that run. **macOS installer** builds `macos-arm64-test-dmg`
 in a separate run. See the [Windows workflow](../../.github/workflows/desktop-windows.yml)
 and [macOS workflow](../../.github/workflows/desktop-macos.yml) for the checks each file passes.
 
@@ -296,7 +296,8 @@ check, diff whitespace check and isolated startup/shutdown smoke also passed.
 
 ## macOS test DMG — 2026-09-10
 
-Build on a native macOS 15+ Apple Silicon or Intel machine:
+The original preview supported Apple Silicon and Intel Macs running macOS 15+.
+For current builds, follow [Build desktop previews](#build-desktop-previews).
 
 ```bash
 brew install ffmpeg
@@ -325,7 +326,7 @@ its native build dependencies come from macOS 15 runners. It does not claim
 compatibility with older macOS versions. Users may need to approve this specific
 test app under Privacy & Security; no system-wide security changes are requested.
 
-The desktop workflow uses `macos-15` for arm64 and `macos-15-intel` for x86_64.
+The original workflow used separate Apple Silicon and Intel runners.
 After building, it mounts each DMG read-only, copies the app into an isolated
 Applications directory containing spaces, ejects the image and tests the copied
 app. The check verifies architecture, ad-hoc signature integrity, absence of
@@ -338,7 +339,7 @@ Gatekeeper first-launch approval, Finder interaction, audible playback and
 physical device/high-DPI checks remain manual acceptance work. CI runtime
 results are recorded separately once builds finish.
 
-Intel DMGs use Numba 0.62.x / llvmlite 0.45.x, the last series with Intel macOS wheels. The build dependency markers keep the newer Numba series on other platforms. The dependency audit uses `otool -m` to handle Chromium helper names containing parentheses.
+Intel DMGs used Numba 0.62.x / llvmlite 0.45.x, the last series with Intel macOS wheels. The build dependency markers kept the newer Numba series on other platforms. The dependency audit uses `otool -m` to handle Chromium helper names containing parentheses.
 
 
 ## Explorer, selection bar and menu redesign — 2026-09-15

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The Mac app now requires Apple Silicon and macOS 15 or newer. Intel Macs are no longer supported.
 - Import playlist CSV files from Spotify, TIDAL, YouTube and YouTube Music. A configured read-only YouTube session also supports public and unlisted playlist links. Reopen DJ Digger link summaries in JSON or CSV.
 - Mark tracks owned with or without audio, match a folder, change or detach files and undo the change. Skip now applies to one playlist. Matching deleted CSV playlists offer a choice to recover skips.
 - If you switch playlists during a scan, a late refresh can no longer replace the new playlist’s tracks with those from the previous one.

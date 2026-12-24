@@ -15,8 +15,9 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def main():
-    if sys.platform != 'darwin' or platform.machine() not in {'arm64', 'x86_64'}:
-        raise SystemExit('Build the DMG natively on an Apple Silicon or Intel Mac.')
+    architecture = platform.machine()
+    if sys.platform != 'darwin' or architecture != 'arm64':
+        raise SystemExit('Build the DMG natively on an Apple Silicon Mac.')
     os.chdir(ROOT)
     tools = {}
     for name in ('ffmpeg', 'ffprobe'):
@@ -57,7 +58,6 @@ def main():
                     shutil.copyfile(file, target)
     shutil.copyfile(ROOT / 'LICENSE', resources / 'LICENSE')
     version = tomllib.loads((ROOT / 'pyproject.toml').read_text(encoding='utf-8'))['project']['version']
-    architecture = platform.machine()
     manifest = {'commit': subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip(),
                 'python': sys.version, 'platform': 'darwin', 'architecture': architecture,
                 'minimum_macos': '15.0', 'developer_id': False, 'notarized': False,

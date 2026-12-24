@@ -36,9 +36,15 @@ def test_uv_must_own_running_environment_and_pin_extras(tmp_path, monkeypatch):
     assert updates.target('1.8.0')[0] == 'manual'
 
 
+def test_intel_mac_never_receives_a_native_installer(monkeypatch):
+    monkeypatch.setattr(updates.sys, 'platform', 'darwin')
+    monkeypatch.setattr(updates.sys, 'frozen', True, raising=False)
+    monkeypatch.setattr(updates.platform, 'machine', lambda: 'x86_64')
+    assert updates.target('1.8.0')[0] == 'manual'
+
+
 @pytest.mark.parametrize(('os', 'arch', 'suffix'), [('win32', 'AMD64', 'windows-x64-test.exe'),
-                                                    ('darwin', 'arm64', 'macos-arm64-test.dmg'),
-                                                    ('darwin', 'x86_64', 'macos-x86_64-test.dmg')])
+                                                    ('darwin', 'arm64', 'macos-arm64-test.dmg')])
 def test_installer_verified_before_native_handoff(os, arch, suffix, tmp_path, monkeypatch):
     monkeypatch.setattr(updates.sys, 'platform', os)
     monkeypatch.setattr(updates.sys, 'frozen', True, raising=False)

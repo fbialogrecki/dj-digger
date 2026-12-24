@@ -260,7 +260,7 @@
       },
       "requirements": {
         "heading": "Системные требования",
-        "text": "Windows 10+, macOS 15+ и Linux."
+        "text": "Windows 10+, macOS 15+ (Apple Silicon) и Linux."
       },
       "end": {
         "heading": "Скачай dj-digger",
@@ -350,7 +350,7 @@
     },
     "download": {
       "title": "Скачать dj-digger {version} для Windows, macOS и Linux",
-      "description": "Скачай dj-digger {version} для Windows 10 и 11 или macOS 15 и новее либо установи на Linux одной командой. У каждого файла есть контрольная сумма SHA-256.",
+      "description": "Скачай dj-digger {version} для Windows 10 и 11 или macOS 15 и новее (Apple Silicon) либо установи на Linux одной командой. У каждого файла есть контрольная сумма SHA-256.",
       "intro": {
         "heading": "Скачать dj-digger",
         "version": "Версия",
@@ -366,7 +366,7 @@
         "guide": "Руководство по установке"
       },
       "macos": {
-        "requirements": "macOS 15 или новее. *Об этом Mac* показывает чип Apple или процессор Intel.",
+        "requirements": "Нужен Mac с чипом Apple и macOS 15 или новее. Модель чипа указана в меню *Об этом Mac*.",
         "unsigned": "Неподписанная предварительная сборка: если macOS не может проверить приложение, открой *Системные настройки, Конфиденциальность и безопасность* и нажми *Всё равно открыть*.",
         "guide": "Руководство по установке"
       },

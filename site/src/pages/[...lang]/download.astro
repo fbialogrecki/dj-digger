@@ -13,7 +13,6 @@ const { t, to, lang } = pageIn(Astro.url.pathname, "download");
 const fileName = (url) => url.split("/").pop();
 const windows = asset("windows-x64-test.exe");
 const arm = asset("macos-arm64-test.dmg");
-const intel = asset("macos-x86_64-test.dmg");
 const guide = `${repo}/blob/main/docs/installation.md`;
 const script = new URL("install.sh", Astro.site).href;
 
@@ -61,8 +60,7 @@ const released = new Date(releaseDate).toLocaleDateString(lang, { dateStyle: "lo
         <h2><Icon name="apple-logo" />macOS</h2>
         <p class="copy"><Text text={t.macos.requirements} /></p>
         <div class="cta">
-          <a class="button" href={arm} data-installer="macos-arm64"><Icon name="download-simple" />Apple Silicon</a>
-          <a class="button" href={intel} data-installer="macos-x86_64"><Icon name="download-simple" />Intel</a>
+          <a class="button primary" href={arm} data-installer="macos-arm64"><Icon name="download-simple" />Apple Silicon</a>
         </div>
         <p class="note">
           <Icon name="info" />
@@ -89,7 +87,7 @@ const released = new Date(releaseDate).toLocaleDateString(lang, { dateStyle: "lo
   <Track id="verify" title={t.verify.heading}>
     <p class="copy"><Text text={t.verify.text} as="code" /></p>
     <Code label="Windows, PowerShell" code={`Get-FileHash .\\${fileName(windows)} -Algorithm SHA256`} />
-    <Code label={t.verify.terminal} code={`shasum -a 256 dj-digger-${version}-macos-*.dmg`} />
+    <Code label={t.verify.terminal} code={`shasum -a 256 ${fileName(arm)}`} />
     <div class="cta">
       <a class="button" href={`${repo}/releases`}><Icon name="github-logo" />{t.verify.releases}</a>
     </div>

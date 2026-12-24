@@ -260,7 +260,7 @@
       },
       "requirements": {
         "heading": "Requisitos del sistema",
-        "text": "Windows 10+, macOS 15+ y Linux."
+        "text": "Windows 10+, macOS 15+ (Apple Silicon) y Linux."
       },
       "end": {
         "heading": "Descarga dj-digger",
@@ -350,7 +350,7 @@
     },
     "download": {
       "title": "Descargar dj-digger {version} para Windows, macOS y Linux",
-      "description": "Descarga dj-digger {version} para Windows 10 y 11 o macOS 15 y posteriores, o instálalo en Linux con un solo comando. Cada archivo tiene una suma de comprobación SHA-256.",
+      "description": "Descarga dj-digger {version} para Windows 10 y 11 o macOS 15 y posteriores (Apple Silicon), o instálalo en Linux con un solo comando. Cada archivo tiene una suma de comprobación SHA-256.",
       "intro": {
         "heading": "Descargar dj-digger",
         "version": "Versión",
@@ -366,7 +366,7 @@
         "guide": "Guía de instalación"
       },
       "macos": {
-        "requirements": "macOS 15 o posterior. *Acerca de este Mac* muestra un chip de Apple o un procesador Intel.",
+        "requirements": "Requiere macOS 15 o posterior y un Mac con chip de Apple. Consulta el tipo de chip en *Acerca de este Mac*.",
         "unsigned": "Una versión preliminar sin firmar: si macOS no puede verificar la app, abre *Ajustes del Sistema, Privacidad y seguridad* y haz clic en *Abrir igualmente*.",
         "guide": "Guía de instalación"
       },

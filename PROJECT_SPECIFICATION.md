@@ -1729,7 +1729,7 @@ available version and the next button click rechecks. A registry-based uv tool
 installation must match
 the running Python environment and retains its GUI/analysis extras when upgrading
 to the displayed version after confirming a non-yanked wheel is published on PyPI.
-The uv installation reopens after a successful or failed upgrade. A packaged Windows x64 or macOS arm64/Intel app downloads
+The uv installation reopens after a successful or failed upgrade. A packaged Windows x64 or macOS arm64 app downloads
 its exact release asset, verifies the published SHA-256 and size, closes the app
 and opens the native installer or disk image; the Windows installer writes its log to `setup.log` in the
 update download folder. The Windows handoff requires an unelevated desktop matching
@@ -2181,8 +2181,8 @@ Setup removes older `dj_sc_digger-*.dist-info` directories so the upgraded app r
 A failed file replacement preserves the previous version's metadata. Platform acceptance status belongs in the desktop
 implementation record, not an inference from the presence of these build recipes.
 
-macOS packaging builds separate native arm64 and x86_64 test DMGs on macOS 15
-runners. The shared PyInstaller specification creates `dj-digger.app`, including
+The macOS desktop supports only Apple Silicon. Packaging builds a native arm64
+test DMG on macOS 15. The shared PyInstaller specification creates `dj-digger.app`, including
 Python, Qt Quick, audio/analysis libraries, a separate analysis helper, bundled
 FFmpeg/ffprobe with collected dylibs, and the extension files. Frozen macOS tools
 resolve inside `Contents/Resources`; the analysis helper and `dj-digger-host` live in
@@ -5123,7 +5123,7 @@ The isolated package check verifies the reported version against the wheel name.
 `.github/workflows/desktop.yml` runs GUI contracts and isolated startup on Linux,
 Windows and macOS, including the startup playlist refresh tests. The independent
 `desktop-windows.yml` and `desktop-macos.yml` workflows build the Windows x64 installer
-and native macOS arm64 and x86_64 DMGs respectively. Each can be dispatched alone.
+and the native macOS arm64 DMG respectively. Each can be dispatched alone.
 They run automatically for changes to their inputs on main and pull requests, and on tag pushes.
 Each platform checks its bundled runtime and installer before uploading the unsigned preview.
 The frozen runtime smoke
@@ -5163,7 +5163,7 @@ inputs. It uses read-only repository access and requires no deployment credentia
 
 The Website workflow builds the Astro site from main and deploys to Firebase Hosting on a
 published stable release or a manual dispatch from main. CI resolves the latest public stable
-GitHub release, requires all three desktop installers and their checksums and a matching PyPI
+GitHub release, requires the Windows x64 and macOS arm64 installers, their checksums and a matching PyPI
 wheel, and uses that version for all seven localized download pages and the hosted Linux
 installer. The deploy checks the release tag and main SHA again. Missing production settings
 fail the job. The deploy job requests a GitHub OIDC token and authenticates to Google Cloud

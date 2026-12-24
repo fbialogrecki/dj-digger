@@ -88,7 +88,7 @@ dj-digger is a free, open-source, local-first crate-digging desktop app for DJs,
 4. **Decide** (`decide`): statuses that follow the track into every playlist; matching against files on disk; status filter crop.
 5. **Acquire** (`acquire`): classified store links, download gates, carts never checkout; three crops.
 6. **Prepare** (`prepare`): the local library with BPM and key; export for documented deck audio profiles; two crops.
-7. **System requirements** (`requirements`): Windows 10 (1809+) or 11 x64; macOS 15+, Apple Silicon or Intel; Linux through the install command; Chrome, Edge or Brave with the extension.
+7. **System requirements** (`requirements`): Windows 10 (1809+) or 11 x64; macOS 15+, Apple Silicon only; Linux through the install command; Chrome, Edge or Brave with the extension.
 8. **Get it** (`end`): Download.
 
 ## Browser extension (`/extension/`)
@@ -110,7 +110,7 @@ dj-digger is a free, open-source, local-first crate-digging desktop app for DJs,
 1. **Download dj-digger** (`download`)
    - Purpose: The version, then one box with tabs Windows, macOS and Linux. The visitor's system is detected in the browser only (nothing is sent); its tab moves first and is selected. Tabs follow the WAI-ARIA pattern (arrow keys, Home and End). Without JavaScript the three systems stand one under another.
    - Windows: Windows 10 (1809+) or 11, 64-bit; one .exe; what SmartScreen says and how to run it anyway; the installation guide.
-   - macOS: macOS 15+; two disk images, Apple Silicon and Intel; what Gatekeeper says and Open Anyway; the installation guide.
+   - macOS: macOS 15+; one disk image for Apple Silicon; what Gatekeeper says and Open Anyway; the installation guide.
    - Linux: the one command (`wget -qO- https://[site]/install.sh | sh`) with Copy, one sentence, and Read the script.
 2. **Verify your download** (`verify`)
    - Purpose: One line and one command each for Windows and macOS against the `.sha256` beside the file; All releases and checksums.

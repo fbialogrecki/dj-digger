@@ -260,7 +260,7 @@
       },
       "requirements": {
         "heading": "Systemvoraussetzungen",
-        "text": "Windows 10+, macOS 15+ und Linux."
+        "text": "Windows 10+, macOS 15+ (Apple Silicon) und Linux."
       },
       "end": {
         "heading": "dj-digger herunterladen",
@@ -350,7 +350,7 @@
     },
     "download": {
       "title": "dj-digger {version} für Windows, macOS und Linux herunterladen",
-      "description": "Lade dj-digger {version} für Windows 10 und 11 oder macOS 15 und neuer herunter, oder installiere es unter Linux mit einem Befehl. Jede Datei hat eine SHA-256-Prüfsumme.",
+      "description": "Lade dj-digger {version} für Windows 10 und 11 oder macOS 15 und neuer (Apple Silicon) herunter, oder installiere es unter Linux mit einem Befehl. Jede Datei hat eine SHA-256-Prüfsumme.",
       "intro": {
         "heading": "dj-digger herunterladen",
         "version": "Version",
@@ -366,7 +366,7 @@
         "guide": "Installationsanleitung"
       },
       "macos": {
-        "requirements": "macOS 15 oder neuer. *Über diesen Mac* zeigt einen Apple-Chip oder einen Intel-Prozessor.",
+        "requirements": "Erfordert macOS 15 oder neuer und Apple Silicon. Den Chip findest du unter *Über diesen Mac*.",
         "unsigned": "Eine unsignierte Vorschau: Kann macOS die App nicht überprüfen, öffne *Systemeinstellungen, Datenschutz & Sicherheit* und klicke auf *Dennoch öffnen*.",
         "guide": "Installationsanleitung"
       },
@@ -456,7 +456,7 @@
         },
         "systems": {
           "question": "Auf welchen Computern und Browsern läuft es?",
-          "answer": "Windows 10 (Version 1809 oder neuer) und 11, macOS 15 oder neuer auf Apple Silicon und Intel, und Linux. Die Erweiterung läuft in Chrome, Edge und Brave; als Flatpak oder Snap installierte Browser können sich nicht mit der App verbinden."
+          "answer": "Windows 10 (Version 1809 oder neuer) und 11, macOS 15 oder neuer auf Apple Silicon sowie Linux. Die Erweiterung läuft in Chrome, Edge und Brave; als Flatpak oder Snap installierte Browser können sich nicht mit der App verbinden."
         },
         "owned": {
           "question": "Weiß es, welche Tracks ich schon habe?",

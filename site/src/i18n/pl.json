@@ -260,7 +260,7 @@
       },
       "requirements": {
         "heading": "Wymagania systemowe",
-        "text": "Windows 10+, macOS 15+ i Linux."
+        "text": "Windows 10+, macOS 15+ (Apple Silicon) i Linux."
       },
       "end": {
         "heading": "Pobierz dj-digger",
@@ -350,7 +350,7 @@
     },
     "download": {
       "title": "Pobierz dj-digger {version} na Windows, macOS i Linuksa",
-      "description": "Pobierz dj-digger {version} na Windows 10 i 11 albo macOS 15 i nowszy lub zainstaluj go na Linuksie jednym poleceniem. Każdy plik ma sumę kontrolną SHA-256.",
+      "description": "Pobierz dj-digger {version} na Windows 10 i 11 albo macOS 15 i nowszy (Apple Silicon) lub zainstaluj go na Linuksie jednym poleceniem. Każdy plik ma sumę kontrolną SHA-256.",
       "intro": {
         "heading": "Pobierz dj-digger",
         "version": "Wersja",
@@ -366,7 +366,7 @@
         "guide": "Instrukcja instalacji"
       },
       "macos": {
-        "requirements": "macOS 15 lub nowszy. *Ten Mac* pokazuje układ Apple albo procesor Intel.",
+        "requirements": "Wymagany jest Mac z układem Apple Silicon i systemem macOS 15 lub nowszym. Układ sprawdzisz w oknie *Ten Mac*.",
         "unsigned": "Niepodpisana wersja zapoznawcza: jeśli macOS nie może zweryfikować aplikacji, otwórz *Ustawienia systemowe, Prywatność i ochrona* i kliknij *Otwórz mimo to*.",
         "guide": "Instrukcja instalacji"
       },
@@ -456,7 +456,7 @@
         },
         "systems": {
           "question": "Na jakich komputerach i przeglądarkach działa?",
-          "answer": "Windows 10 (wersja 1809 lub nowsza) i 11, macOS 15 lub nowszy na Apple Silicon i Intelu oraz Linux. Rozszerzenie działa w Chrome, Edge i Brave; przeglądarki zainstalowane jako Flatpak lub Snap nie połączą się z aplikacją."
+          "answer": "Windows 10 (wersja 1809 lub nowsza) i 11, macOS 15 lub nowszy na Macach z układem Apple Silicon oraz Linux. Rozszerzenie działa w Chrome, Edge i Brave; przeglądarki zainstalowane jako Flatpak lub Snap nie połączą się z aplikacją."
         },
         "owned": {
           "question": "Czy wie, które utwory już mam?",
