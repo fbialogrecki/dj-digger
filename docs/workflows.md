@@ -75,15 +75,15 @@ Offline tests cover the foreground Qt event path, the playback session lifecycle
 
 ## Downloads and gates
 
-Choose **Download** for a track with an artist-provided download or a supported gate. DJ Digger saves files in a playlist-named folder under your configured download directory and marks them **Owned** when it updates the library. A preview stream alone does not supply a downloadable file.
+Select tracks and press `D`, or choose the main button above the table. Without a selection the button takes every visible track you do not own or skip and shows how many. DJ Digger saves files in a playlist-named folder under your configured download directory and marks them **Owned** when it updates the library. A preview stream alone does not supply a downloadable file.
 
 **Library → Scan local library** checks your configured scan folders for music you already have. The player can use the matched file directly. When you want to browse or analyze a folder’s contents, open it from **Folders** in the sidebar.
 
-Hypeddit, GateRush and Droploud each have a supported download flow. ToneDen has been decommissioned, so its links fail at once with a message saying so. Some gates require a name or email. The desktop tells you who will receive it before retrying. Review **Allow social actions** in Settings. When enabled, an already-authorized gate app can follow, repost or save through the account signed into your browser. Turn it off to handle required social steps yourself.
+Hypeddit, GateRush and Droploud each have a supported download flow. ToneDen has been decommissioned, so its links fail at once with a message saying so. Before the first gate the desktop asks once for your agreement: gates get the name and email you enter there, and they may like, follow, repost or comment from the accounts in your browser. No gate opens without it. Review **Allow social actions** in Settings. When enabled, an already-authorized gate app can follow, repost or save through the account signed into your browser. Turn it off to handle required social steps yourself.
 
-If the desktop reports **Gates need you**, check each reason in the app’s language. Site names and messages from the page may stay in their original language. Open the waiting gates to handle a sign-in, provider approval or CAPTCHA, or skip them. See the [browser setup guide](installation.md#connect-your-browser).
+When everything else is done, **Some gates need you** lists the gates that want a sign-in, provider approval or CAPTCHA. **Open gates** shows them in your browser. **Add to cart** buys the ones that are also in a store. **Not now** leaves them in the report. Site names and messages from the page may stay in their original language. See the [browser setup guide](installation.md#connect-your-browser).
 
-The batch results list failed downloads. **Before you retry**, check your download folder and the account you used for the gate. If the gate stopped responding after submission, it may already have completed the action. DJ Digger won’t repeat an unconfirmed submission automatically. If Hypeddit returns an unclear email check result, DJ Digger also stops before opening the form in a browser. If the file was saved but the library update failed, use `F` to link the saved file.
+The report lists what failed and why. **Before you try an unconfirmed track again**, check your download folder and the account you used for the gate. If the gate stopped responding after submission, it may already have completed the action. DJ Digger won’t repeat an unconfirmed submission automatically. If Hypeddit returns an unclear email check result, DJ Digger also stops before opening the form in a browser. If the file was saved but the library update failed, use `F` to link the saved file.
 
 ### SoundCloud sign-in
 
@@ -103,13 +103,17 @@ Sign in to SoundCloud in the desktop app. When the app is idle, select only Soun
 
 If **Open tracks on SoundCloud?** appears instead, the app can only open the ticked pages. Lists of five or fewer pages start with every page ticked. Longer lists start with no ticks. Choose **Not now** to leave them closed. If a removal result is uncertain, check SoundCloud before doing anything else. DJ Digger never retries it automatically.
 
-Under **Preferences → Gates and carts → Undo reposts after downloads**, **Ask after the downloads** is the default. With a valid session, the app compares reposts before and after downloads, including the download pass of **Download or add to carts**. Earlier reposts stay. No current gate can prove it made a new repost, so even **Always, gate-confirmed reposts only** leaves new reposts unticked for you to review and confirm. **Never** skips both reads. Manual review remains available.
+Under **Preferences → Gates and carts → Undo reposts after downloads**, **Ask after the downloads** is the default. With a valid session, the app compares reposts before the first gate of a run and after its last one. Earlier reposts stay. No current gate can prove it made a new repost, so even **Always, gate-confirmed reposts only** leaves new reposts unticked for you to review and confirm. **Never** skips both reads. Manual review remains available.
 
-### Download or add to carts
+### Download / add to cart
 
-This combined command can change accounts and carts. It tries available downloads first and can add store-only tracks directly. A gate that returned 404 or 410 needs a separate choice before switching to a cart. Review the totals and each track’s outcome. **Show carts** opens the carts. **Resume** continues eligible work and can check an uncertain addition without repeating it.
+One button gets your tracks. Its name follows the store filter or the selection: **Download** for gates and SoundCloud, **Add to cart** for Beatport and Bandcamp, **Download / add to cart** for a mix. The command can change accounts and carts.
 
-For **Outcome unknown** or **Held for review, nothing sent**, check the account, files and cart before taking any further action. A gate may already have run. The combined command keeps holds across restarts, including for other tracks sharing the gate or product. **Try again** in the report checks the cart first, then frees the tracks held in it and runs them once more. An email, follow or repost may go out a second time. Standalone **Download** and **Add to store carts…** bypass these holds.
+**Preferences → Gates and carts → When a track is both free and in a store** sets the order. **Free first** is the default. The other way follows only when the first one certainly has nothing: the gate is gone or refuses, or the store does not sell the track. A lost connection, a sign-in, a changed price or an unclear result stops that track and goes in the report.
+
+The report opens at the end, also after **Cancel** or a lost browser. It lists **Downloaded**, **In the cart** and **Failed** with a reason, then **Skipped** and **Unconfirmed** folded below. **Try again** continues what never started. **Choose…** opens the store results when several tracks match. **Show carts** opens the carts.
+
+For **Unconfirmed**, check the account, files and cart before taking any further action. A gate may already have run, and an addition may have gone through. DJ Digger keeps these tracks back, also after a restart, together with other tracks that share the gate or product. **Try unconfirmed again** checks the cart first and then runs them once more. An email, follow or repost may go out a second time.
 
 ## Store links and carts
 
@@ -119,8 +123,8 @@ The **Stores** column distinguishes Bandcamp, Beatport, Traxsource, Juno Downloa
 
 Open **Review…** or **Store results…** and compare artist, version, duration and ISRC. A strong match can be saved automatically. If a name in the title matches the store artist but conflicts with the artist credited in your CSV, review the result even when the ISRC matches. Use **This one** or **None of these** for uncertain matches, **Not this track** for an incorrect match and **Forget result** to remove a saved choice. Rejections and no matches last 30 days. **Search again** checks now. A blocked or incomplete page stays unverified. **Find in** opens a manual search. Saved choices stay separate from the artist’s links. Searching and reviewing leave carts untouched.
 
-1. Select the tracks and choose **Add to store carts…** (`C`). The browser extension checks the product and version on Bandcamp or Beatport, then verifies each addition. A Bandcamp guest cart works. Beatport requires a signed-in browser and an exact track match.
-2. Read the result for each track. Album-only tracks, ambiguous matches and changed prices are reported. For an uncertain result, check the cart before using **Finish in browser**. Avoid repeating a possible addition. Checkout and payment take place in the browser under your control.
+1. Tick Beatport, Bandcamp or both under **Stores**, select the tracks and choose **Add to cart** (`D`). Unless store search is set to **Never**, tracks without a store link are looked up first. The browser extension checks the product and version on Bandcamp or Beatport, then verifies each addition. A Bandcamp guest cart works. Beatport requires a signed-in browser and an exact track match.
+2. Read the result for each track. Album-only tracks, ambiguous matches and changed prices are reported. For an unconfirmed result, check the cart yourself. Avoid repeating a possible addition. Checkout and payment take place in the browser under your control.
 3. For remaining Beatport tracks, **Send playlist to Soundiiz** saves `Beatport playlist.txt` and prepares a transfer for your review. A Soundiiz import takes up to 200 tracks. The local text file is available even when a transfer cannot be prepared.
 
 The JSON and CSV exports use the category names `soundcloud`, `no-link`, `bandcamp`, `beatport`, `traxsource`, `junodownload`, `apple`, `shop`, `gate`, `smartlink`, `streaming` and `others`. For example, `dj-digger open playlist.json --category bandcamp --limit 5` opens up to five saved Bandcamp links. Use `--no-open` to inspect a JSON or CSV summary. On the desktop, **Library → Import saved summary…** opens either format as a temporary view. Use `Shift+A` for provider playlists instead.

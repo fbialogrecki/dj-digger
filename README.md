@@ -26,7 +26,7 @@ These instructions cover the current source checkout. See the [changelog](CHANGE
 1. **Import.** Press `A` and paste a SoundCloud playlist link. You can also collect likes, reposts, an artist’s uploads or a single track. Sign in to SoundCloud for your own private playlists.
 2. **Listen.** Select a row and press `Enter` to play it. `Space` pauses or resumes the loaded track. Click the waveform to seek, or use `N` and `P` to follow the queue captured when you started playback.
 3. **Decide.** Press `G` to mark a track owned across playlists, with or without a file. Press `K` to skip it in this playlist. Press `H` to hide handled tracks. Use `/` to search or select one or more shops under **Stores**. A playlist refresh brings new arrivals to the top.
-4. **Get the file.** Press `O` to open a saved link or `D` for an available artist download. **Find in stores** looks for a match on Bandcamp and Beatport. **Add to store carts…** (`C`) is a separate action that can change your carts. You review the cart and complete checkout.
+4. **Get the file.** Select tracks and press `D`, or use the main button for every track in view. **Download / add to cart** gets the free file where there is one and puts the rest in your Bandcamp or Beatport cart, then shows one report. `O` opens a saved link instead. You review the cart and complete checkout.
 
 For Spotify and TIDAL, press `Shift+A` and import your own playlist CSV. YouTube and YouTube Music accept CSV too, or public and unlisted playlist links with a configured read-only connection. These sources provide track information only. Link your own audio with `F` for playback. See [playlist imports and limits](docs/workflows.md#import-and-organize-playlists).
 
