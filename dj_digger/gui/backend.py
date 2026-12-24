@@ -62,6 +62,7 @@ BROWSER_POSITION_EVERY = 5.0
 # A SoundCloud page saw the user change a playlist: pull it after this much quiet, at most once per gap.
 CHANGED_QUIET = 5.0
 CHANGED_GAP = 60.0
+QUIET_LANES = frozenset({'refresh', 'search'})  # shown as progress, but they hold no other action back
 SYNC_LISTED = 30  # track names listed per side in Sync with SoundCloud
 # SoundCloud links the browser extension may hand over for an import (backend.import_target).
 IMPORT_HOSTS = frozenset({'soundcloud.com', 'www.soundcloud.com', 'm.soundcloud.com'})
@@ -883,7 +884,7 @@ class Backend(ProviderImports, StoreSearch):
         outcome, failure = 'returned', ''
         try:
             if operations.visible is handle:
-                if lane != 'refresh':
+                if lane not in QUIET_LANES:
                     self.send('busy', {'value': True, 'text': name})
                 self.show_progress()
             return await work(handle)
@@ -905,9 +906,9 @@ class Backend(ProviderImports, StoreSearch):
             if visible:
                 self.show_progress(handle)
                 self.show_progress()
-                if lane != 'refresh':
+                if lane not in QUIET_LANES:
                     current = operations.visible
-                    busy = current is not None and current.lane != 'refresh'
+                    busy = current is not None and current.lane not in QUIET_LANES
                     self.send('busy', {'value': busy, 'text': self.operation_progress['label'] if busy else ''})
 
     def import_progress(self, handle):

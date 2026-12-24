@@ -139,7 +139,8 @@ class StoreSearch:
             return []
 
         try:
-            results = await self.job("store_search", work)
+            # Its own lane: a first search can take an hour, and downloads and carts go on meanwhile.
+            results = await self.job("store_search", work, lane="search")
         except OperationBusy:
             return self.store_results("busy")
         if not self.store_current(context):
