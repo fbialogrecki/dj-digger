@@ -22,6 +22,7 @@ from ..gate_models import (
     GateAuthenticationRequired,
     GateCaptchaRequired,
     GateEffectUnknown,
+    GateError,
     GateGone,
     GateManualActionRequired,
     GateProfileRequired,
@@ -448,6 +449,17 @@ def _gate_post(session: requests.Session, url: str, **kwargs: Any) -> requests.R
     raise GateEffectUnknown(f"Gate submission was not confirmed (HTTP {status})")
 
 
+def _http_refusal(what: str, status: int) -> GateError:
+    """What an HTTP error in answer to a submission says. It is a refusal only in the gate's own words:
+    401, 403 or 419 may be a lost cookie or a bot check, so the browser gets its turn."""
+
+    if status in GONE_STATUSES:
+        return GateGone(GATE_GONE)
+    message = f"{what} (HTTP {status})"
+    # Too busy (services/acquire.py): neither a refusal nor worth asking again at once in the browser.
+    return GateRejected(message) if status == 429 or status >= 500 else GateProtocolChanged(message)
+
+
 def _hypeddit_reply(reply: requests.Response, what: str, *, email_kept: bool) -> Any:
     """The JSON body of a Hypeddit answer to a submission, a CAPTCHA demand raised. ``email_kept``:
     the gate may keep the address even though it refused."""
@@ -455,7 +467,7 @@ def _hypeddit_reply(reply: requests.Response, what: str, *, email_kept: bool) ->
     if reply.status_code != 200:
         if not email_kept:
             clear_gate_write()
-        raise GateRejected(f"Hypeddit {what} returned HTTP {reply.status_code}")
+        raise _http_refusal(f"Hypeddit {what} was not accepted", reply.status_code)
     try:
         result = reply.json()
     except ValueError as exc:
@@ -765,6 +777,19 @@ def _droploud_gate(text: str) -> tuple[str, list[dict]]:
     return track_id, steps
 
 
+def _droploud_refusal(reply: requests.Response) -> GateError:
+    """Droploud answers 403 with ``{"error": "... step not completed"}`` when it does not unlock."""
+
+    what = "Droploud did not unlock the download"
+    try:
+        body = reply.json()
+    except ValueError:
+        body = None
+    if reply.status_code == 403 and isinstance(body, dict) and "not completed" in str(body.get("error")):
+        return GateRejected(f"{what} (HTTP 403)")
+    return _http_refusal(what, reply.status_code)
+
+
 def resolve_droploud_download_url(
     url: str, session: requests.Session, timeout: float = 10.0, config: Any | None = None, cancel=None
 ) -> str | None:
@@ -809,14 +834,14 @@ def resolve_droploud_download_url(
         )
         if reply.status_code != 200:
             clear_gate_write()
-            raise GateRejected(f"Droploud refused the email step (HTTP {reply.status_code})")
+            raise _http_refusal("Droploud did not take the email step", reply.status_code)
     guard()
     mark_gate_write(url, guard=guard)
     reply = _gate_post(session, f"{api}/download", json={"session_id": session_id}, headers=headers, timeout=timeout)
     if reply.status_code != 200:
         if not kinds:
             clear_gate_write()
-        raise GateRejected(f"Droploud did not unlock the download (HTTP {reply.status_code})")
+        raise _droploud_refusal(reply)
     try:
         body = reply.json()
     except ValueError as exc:
@@ -897,7 +922,7 @@ def resolve_gaterush_download_url(
         if reply.status_code != 200:
             if step == ids[0]:
                 clear_gate_write()
-            raise GateRejected(f"GateRush refused a step (HTTP {reply.status_code})")
+            raise _http_refusal("GateRush did not take a step", reply.status_code)
 
     try:
         for step in ids:
@@ -920,7 +945,7 @@ def resolve_gaterush_download_url(
         return target
     if download.status_code == 200:
         return f"https://gaterush.me/download/{slug}"
-    raise GateRejected(f"GateRush did not unlock the download (HTTP {download.status_code})")
+    raise _http_refusal("GateRush did not unlock the download", download.status_code)
 
 
 def resolve_mediafire_download_url(

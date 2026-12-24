@@ -704,3 +704,50 @@ def test_withheld_site_access_reads_apart_from_a_disconnect_and_keeps_the_batch(
                                   "withholds its site access; review that in the browser's extension settings, then try again.", 2]
     assert ['handoff', 'Open failed pages ({0})', 2] in report['actions']
     assert listener.connections == 1 and cart.adds == ['3'] and len(cart.requests) == 1
+
+
+@pytest.mark.parametrize('prefer', ['free', 'buy'])
+def test_a_store_link_behind_a_hub_goes_to_the_cart_in_the_same_run(backend, tmp_path, monkeypatch, prefer):
+    from dj_digger.crate_models import CrateRecord
+    from dj_digger.services import collection
+
+    worker, events = backend
+    source = 'https://soundcloud.com/a/sets/x'
+    track = Track('Song', 'https://soundcloud.com/a/s', id=1, artist='A', purchase_url='https://unknown.example/x')
+    worker.services.state.db.save_crate(CrateRecord(source, 'X', [track]).to_json())
+    worker.submit('load', {'source': source})
+    while events.get(timeout=10)[0] != 'view':
+        pass
+
+    def expand(tracks, **_options):
+        for item in tracks:
+            item.purchase_url = 'https://www.beatport.com/track/song/77'
+        return len(tracks)
+    monkeypatch.setattr(collection, 'expand_link_hubs', expand)
+    record, cart = worker.record, Cart()
+    setup(worker, tmp_path, worker.rows, Client(), cart, prefer=prefer)
+    worker.record = record
+    click(worker, [1])
+    report, _ = reported(events)
+    assert cart.adds == ['1'] and lines(report) == {'cart': ['A - Song: in Beatport cart']}
+
+
+def test_two_tracks_on_one_gate_open_it_once(backend, tmp_path):
+    from dj_digger.gate_models import mark_gate_write
+
+    class Gates(Client):
+        def download_track(self, track, directory, **kwargs):
+            mark_gate_write(kwargs['gate_url'])
+            return super().download_track(track, directory, **kwargs)
+
+    worker, events = backend
+    client = Gates()
+    setup(worker, tmp_path, [track_row(1, gate=True), track_row(2, gate=True)], client, Cart())
+    click(worker, [1, 2])
+    report, _ = reported(events)
+    assert len(client.calls) == 1
+    used = client.calls[0]
+    other = '2' if used == '1' else '1'
+    assert lines(report) == {'downloaded': [f'Track {used}'], 'skipped': [
+        f'Track {other}: same gate as Track {used}, so it was not opened again']}
+    assert [row['page'] for section in report['sections'] for row in section['rows']] == [False, True]

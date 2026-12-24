@@ -6,11 +6,13 @@ from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
+from dj_digger.automation_errors import AutomationError
 from dj_digger.db import Database
 from dj_digger.links import candidate_links, categorise
 from dj_digger.models import Track
 from dj_digger.services import store_search as service
 from dj_digger.services.playlist_csv import import_playlist_csv
+from dj_digger.webext.link import ExtensionMissing
 from dj_digger.webext.page import PageTimeout, Response
 
 BP = "https://www.beatport.com/track/orbit/123"
@@ -37,7 +39,7 @@ EMPTY = '<main><p data-testid="no-results">No results found</p></main>'
 
 class Tab:
     def __init__(self, browser):
-        self.browser = browser
+        self.browser = self.context = browser
 
     def goto(self, url, timeout):
         self.url = url
@@ -87,6 +89,7 @@ class Tab:
 
 class Browser:
     def __init__(self):
+        self.lost = None
         self.visits = []
         self.home = "<main>Bandcamp</main>"
         self.suggestions = []
@@ -575,3 +578,42 @@ def test_what_only_the_label_query_finds_is_never_certain(db, browser, track):
     browser.pages = [(200, EMPTY), (200, EMPTY), (200, BEATPORT), (200, BANDCAMP)]
     hits = service.search(db, [track], Event())
     assert [r.status for r in hits] == ["choose", "certain"] and hits[0].candidates
+
+
+@pytest.mark.parametrize("how", ["lost", "missing"])
+def test_a_closed_browser_stops_the_search_at_once(db, browser, track, monkeypatch, how):
+    error = AutomationError("restarted") if how == "lost" else ExtensionMissing("gone")
+    others = [replace(track, id=n, title=f"Long {n} (Original Mix)") for n in range(20, 24)]
+    browser.pages = [(200, EMPTY), (200, EMPTY), (200, EMPTY), (200, error)]
+    read = Tab.goto
+
+    def goto(tab, url, timeout):
+        if len(browser.pages) == 1:
+            browser.lost = error if how == "lost" else None
+        return read(tab, url, timeout)
+
+    monkeypatch.setattr(Tab, "goto", goto)
+    with pytest.raises(ExtensionMissing):
+        service.search(db, others, Event())
+    assert browser.pages == [] and len(browser.visits) == 4
+
+
+def test_two_searches_at_once_ask_for_each_track_once(db, browser, track, monkeypatch):
+    others = [replace(track, id=n, title=f"Long {n} (Original Mix)") for n in range(20, 26)]
+    asked = []
+
+    def read_page(tab, store, query, cancel):
+        asked.append((store, query))
+        cancel.wait(0.01)
+        return [], True
+
+    monkeypatch.setattr(service, "read_page", read_page)
+    monkeypatch.setattr(service.page, "session", lambda **_: contextmanager(lambda: iter([browser]))())
+    answers = []
+    searches = [Thread(target=lambda: answers.append(service.search(db, others, Event()))) for _ in range(2)]
+    for search in searches:
+        search.start()
+    for search in searches:
+        search.join(10)
+    assert len(asked) == len(set(asked))
+    assert [[r.status for r in results] for results in answers] == [["none"] * 12] * 2

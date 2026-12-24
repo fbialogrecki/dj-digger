@@ -869,6 +869,40 @@ def test_bandcamp_autocomplete_album_is_bounded_and_inspected_for_exact_track(
     ]
 
 
+@pytest.mark.parametrize("length, taken", [(300_000, True), (None, True), (420_000, False)])
+def test_an_autocomplete_track_is_checked_by_the_length_on_its_own_page(monkeypatch, length, taken):
+    candidate = replace(track("Artist - Signal", artist="Uploader"), duration=302_000)
+    found = cart_models.StoreProduct("bandcamp", "https://artist.bandcamp.com/track/signal", "", "Signal", "Artist")
+
+    class Page:
+        url = "about:blank"
+
+    async def go(page, url, _store):
+        page.url = url
+        return 200 if url == found.url else 404
+
+    async def search(*_args):
+        return [found], []
+
+    async def products(*_args):
+        return [replace(found, product_id="7", price=Decimal("1"), currency="EUR", duration=length)]
+
+    monkeypatch.setattr(bandcamp_adapter, "_navigate_async", go)
+    monkeypatch.setattr(bandcamp_adapter, "_bandcamp_search_candidates_async", search)
+    monkeypatch.setattr(bandcamp_adapter, "_page_products_async", products)
+
+    class Quoted(Exception):
+        pass
+
+    async def quote(*_args):
+        raise Quoted
+
+    monkeypatch.setattr(bandcamp_adapter, "_quote_async", quote)
+    with pytest.raises(Quoted if taken else cart_models.UnsafeMatch):
+        asyncio.run(bandcamp_adapter._resolve_cart_item_async(
+            Page(), candidate, "bandcamp", "https://label.bandcamp.com/album/missing", asyncio.Event()))
+
+
 def test_beatport_release_rejects_a_different_mix_on_the_target_page(monkeypatch):
     candidate = track("Signal (Rido Remix)")
     release_product = cart_models.StoreProduct(

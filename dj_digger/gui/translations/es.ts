@@ -4825,6 +4825,14 @@
       <source>File tag</source>
       <translation>De la etiqueta del archivo</translation>
     </message>
+    <message>
+      <source>same gate as {0}, so it was not opened again</source>
+      <translation>el mismo gate que {0}, así que no se abrió otra vez</translation>
+    </message>
+    <message>
+      <source>already added to a cart since dj-digger started</source>
+      <translation>ya añadido a un carrito desde que se abrió dj-digger</translation>
+    </message>
   </context>
   <context>
     <name>TrackModel</name>

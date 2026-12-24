@@ -269,3 +269,40 @@ def test_incomplete_duplicate_cannot_confirm_product(backend, browser, tmp_path)
     results = wait_event(events, "storeResults")["results"]
     assert [r["status"] for r in results] == ["choose", "choose"]
     assert all(not row.track.store_links for row in worker.rows)
+
+
+def test_a_running_search_survives_new_links_and_lets_results_be_decided(backend, browser, tmp_path, monkeypatch):  # noqa: F811
+    worker, events = backend
+    scope = add_csv(worker, tmp_path)
+    offer, db = wait_event(events, "storeOffer"), worker.services.state.db
+    started, release = threading.Event(), threading.Event()
+    read = service.read_page
+
+    def pause(tab, store, query, cancel):
+        if store == "bandcamp":
+            started.set()
+            assert release.wait(5)
+        return read(tab, store, query, cancel)
+
+    monkeypatch.setattr(service, "read_page", pause)
+    browser.pages = [(200, BEATPORT), (200, BANDCAMP)]
+    task = run_in(worker, worker.dispatch("store_search", offer))
+    assert started.wait(5)
+    key = worker.rows[0].track.key
+    try:
+        dispatch(worker, "store_review", **scope, keys=[key])
+        event = wait_event(events, "storeResults")
+        assert event["code"] == "ok"
+        dispatch(worker, "store_decide", **scope, token=event["results"][0]["token"], choice="reject")
+        assert wait_event(events, "storeDecision")["status"] == "rejected"
+        dispatch(worker, "store_search", **scope, keys=[key])
+        assert wait_event(events, "storeResults")["code"] == "busy"
+        # A download beside it resolved the track's link.
+        assert db.merge_track_metadata(scope["source"], db.crate_generation(scope["source"]),
+                                       {key: {"purchase_url": "https://hypeddit.com/track/z"}})
+    finally:
+        release.set()
+    task.result(timeout=5)
+    assert wait_event(events, "storeResults")["code"] == "ok"
+    assert {store: value[0] for (_, store), value in db.store_decisions([key]).items()} == {
+        "beatport": "rejected", "bandcamp": "certain"}

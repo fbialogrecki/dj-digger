@@ -4838,6 +4838,14 @@
       <source>File tag</source>
       <translation>Из тега файла</translation>
     </message>
+    <message>
+      <source>same gate as {0}, so it was not opened again</source>
+      <translation>тот же гейт, что у {0}, поэтому повторно не открывался</translation>
+    </message>
+    <message>
+      <source>already added to a cart since dj-digger started</source>
+      <translation>уже добавлено в корзину с момента запуска dj-digger</translation>
+    </message>
   </context>
   <context>
     <name>TrackModel</name>

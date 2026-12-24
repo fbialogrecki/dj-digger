@@ -57,6 +57,7 @@ from ..store_match import (
     clean_title,
     match_release_product,
     match_search,
+    same_length,
 )
 from ..store_parse import (
     MAX_HTML_BYTES,
@@ -867,6 +868,9 @@ async def _resolve_cart_item_async(
             or (require_own_track and not verified.own_track)
             or (chosen.price is not None and chosen.price != verified.price)
             or (chosen.currency and chosen.currency != verified.currency)
+            # A track found by the autocomplete states its length only here.
+            or (store == "bandcamp" and not chosen.release_member and track.duration and verified.duration
+                and not same_length(track, verified))
         ):
             raise UnsafeMatch(f"{store} track identity, artist, title or version changed after release lookup")
         chosen = verified

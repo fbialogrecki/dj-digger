@@ -3,6 +3,7 @@
 import re
 import threading
 import time
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass, replace
 from urllib.parse import urlsplit
 
@@ -20,13 +21,14 @@ from ..store_match import (
 from ..store_urls import canonical_store_url
 from ..stores.search import PAGES, Blocked, artwork_url, product_url, read_page, read_products
 from ..webext import page
+from ..webext.link import ExtensionMissing
 
 NEGATIVE_TTL = 30 * 86400
 INTERVAL = 3.0
 SUGGESTIONS = 3
 # Automatic results saved before 2026-12-24 come from looser queries and matching, and are looked up again.
 RULES_SINCE = 1798070400
-# One request at a time per store: a small search takes its turns inside a long background one.
+# One track at a time per store: a small search takes its turns inside a long background one.
 _turns = {store: threading.Lock() for store in PAGES}
 _next = {}
 
@@ -186,21 +188,32 @@ def _queries(track):
             yield query, exact
 
 
+@contextmanager
+def _turn(store, cancel):
+    """This store for one track, its saved answer included, so that two searches never ask the same twice."""
+    while not _turns[store].acquire(timeout=0.1):
+        if cancel.is_set():
+            raise ValueError
+    try:
+        yield
+    finally:
+        _turns[store].release()
+        time.sleep(0.01)  # a lock is not fair: let a waiting search have it before this one's next track
+
+
 def _lookup(tab, store, track, occurrences, cancel, preferred, current):
     def read(reader, *args):
         """One request at this store, three seconds after the previous one."""
-        while not _turns[store].acquire(timeout=0.1):
-            if cancel.is_set():
-                raise ValueError
+        if cancel.wait(max(0, _next.get(store, 0) - time.monotonic())) or (current and not current()):
+            raise ValueError
         try:
-            if cancel.wait(max(0, _next.get(store, 0) - time.monotonic())) or (current and not current()):
-                raise ValueError
-            try:
-                return reader(tab, store, *args, cancel)
-            finally:
-                _next[store] = time.monotonic() + INTERVAL
+            return reader(tab, store, *args, cancel)
+        except AutomationError as exc:
+            if tab.context.lost:  # the browser went away: no other request can succeed
+                raise ExtensionMissing(str(exc)) from exc
+            raise
         finally:
-            _turns[store].release()
+            _next[store] = time.monotonic() + INTERVAL
 
     opened = {}
 
@@ -221,6 +234,8 @@ def _lookup(tab, store, track, occurrences, cancel, preferred, current):
                 if row.url not in opened:
                     opened[row.url] = ()
                     opened[row.url] = [_validated(store, item) for item in read(read_products, row.url)]
+            except ExtensionMissing:
+                raise
             except (AutomationError, page.PageError, OSError, ValueError):
                 return status, choices
             if own := next((item for item in opened[row.url] if item.url == row.url), None):
@@ -232,6 +247,8 @@ def _lookup(tab, store, track, occurrences, cancel, preferred, current):
     if link and not names_release(link, store) and (url := canonical_store_url(link, store)):
         try:
             status, choices = judge(read(read_products, url))
+        except ExtensionMissing:
+            raise
         except (AutomationError, page.PageError, OSError, ValueError):
             pass  # the artist's page is only the first place to look
         else:
@@ -254,6 +271,7 @@ def search(db, tracks, cancel, *, manual=False, user_supplied=False, gates=False
     Every result is saved as it comes, so a stopped batch goes on where it ended. ``certain`` is
     good for the cart, ``choose`` holds up to three suggestions with the best first, ``none`` was
     not found. ``unverified`` and ``blocked`` say nothing about the track and are never saved.
+    Raises ExtensionMissing as soon as the browser is gone.
     """
     tracks = list(tracks)
     results = []
@@ -271,29 +289,44 @@ def search(db, tracks, cancel, *, manual=False, user_supplied=False, gates=False
                 break
             pair = track.key, store
             occurrences = by_key[track.key]
+            revision = rows[pair][2] if pair in rows else None
             try:
                 if store in blocked:
                     raise Blocked
-                if store not in tabs:
-                    tabs[store] = session.new_page()
-                result = _lookup(tabs[store], store, track, occurrences, cancel, preferred, current)
+                with _turn(store, cancel):
+                    # Another search, or the person, may have answered since this one began.
+                    latest = db.store_decisions([track.key]).get(pair)
+                    if latest and latest[2] != revision:
+                        revision = latest[2]
+                        result = decisions(db, occurrences).get(pair)
+                    else:
+                        result = None
+                    if result is None:
+                        if store not in tabs:
+                            tabs[store] = session.new_page()
+                        result = _lookup(tabs[store], store, track, occurrences, cancel, preferred, current)
+                        if cancel.is_set() or (current and not current()):
+                            break
+                        if (result.status in ("certain", "choose", "none")
+                                and not (pair in saved and saved[pair].status == "manual")):
+                            updated = time.time()
+                            if db.save_store_decision(*pair, result.status, [asdict(c) for c in result.candidates],
+                                                      updated, expected=revision, current=current):
+                                revision = updated
+                            else:
+                                result = decisions(db, occurrences).get(pair, Result(*pair, "unverified"))
+                                revision = result.revision
             except Blocked:
                 blocked.add(store)
                 result = Result(*pair, "blocked")
-            except (AutomationError, page.PageError, OSError, ValueError):
+            except ExtensionMissing:
+                raise
+            except (AutomationError, page.PageError, OSError, ValueError) as exc:
+                if session.lost:
+                    raise ExtensionMissing(str(exc)) from exc
                 result = Result(*pair, "unverified")
             if cancel.is_set() or (current and not current()):
                 break
-            revision = rows[pair][2] if pair in rows else None
-            if (result.status in ("certain", "choose", "none")
-                    and not (pair in saved and saved[pair].status == "manual")):
-                updated = time.time()
-                if not db.save_store_decision(*pair, result.status, [asdict(c) for c in result.candidates],
-                                              updated, expected=revision, current=current):
-                    result = decisions(db, occurrences).get(pair, Result(*pair, "unverified"))
-                    revision = result.revision
-                else:
-                    revision = updated
             result = replace(result, revision=revision)
             results.append(result)
             if progress:

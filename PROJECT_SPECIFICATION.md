@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-23 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.7.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->5370<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->5390<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -53,68 +53,68 @@ text is never promoted into the map.
 | 2 | Product purpose and execution modes | 161–224 |
 | 2.1 | ↳ Problem and product boundary | 163–189 |
 | 2.2 | ↳ Execution modes | 190–224 |
-| 3 | User-visible capabilities | 225–2237 |
+| 3 | User-visible capabilities | 225–2249 |
 | 3.1 | ↳ Track collection | 227–259 |
 | 3.2 | ↳ Link classification and exports | 260–284 |
 | 3.3 | ↳ Track statuses | 285–324 |
 | 3.4 | ↳ Audio preview | 325–580 |
-| 3.5 | ↳ Downloads and local-file matching | 581–798 |
-| 3.6 | ↳ Store purchase assistance | 799–965 |
-| 3.7 | ↳ Local library, analysis and audio export | 966–1318 |
-| 3.8 | ↳ Qt Quick desktop | 1319–2237 |
-| 4 | System context and data flow | 2238–2290 |
-| 4.1 | ↳ Context diagram | 2240–2267 |
-| 4.2 | ↳ Collection-to-library flow | 2268–2290 |
-| 5 | Repository layout and component ownership | 2291–2397 |
-| 5.1 | ↳ Entry, orchestration, and models | 2293–2308 |
-| 5.2 | ↳ Network and external-system adapters | 2309–2347 |
-| 5.3 | ↳ Persistence, local media, and UI | 2348–2397 |
-| 6 | Runtime architecture and environments | 2398–2649 |
-| 6.1 | ↳ Runtime and dependencies | 2400–2428 |
-| 6.2 | ↳ Concurrency and lifecycle | 2429–2596 |
-| 6.3 | ↳ Local paths and environment variables | 2597–2649 |
-| 7 | Data model and persistence | 2650–2905 |
-| 7.1 | ↳ Domain objects and identity | 2652–2689 |
-| 7.2 | ↳ SQLite schema and invariants | 2690–2800 |
-| 7.3 | ↳ Crate persistence and deletion | 2801–2832 |
-| 7.4 | ↳ Configuration and credential stores | 2833–2905 |
-| 8 | Public interfaces and contracts | 2906–3084 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2908–2973 |
-| 8.2 | ↳ JSON and CSV summary input | 2974–3069 |
-| 8.3 | ↳ URL-opening contract | 3070–3084 |
-| 9 | Authentication and authorization | 3085–3190 |
-| 9.1 | ↳ SoundCloud authentication | 3087–3138 |
-| 9.2 | ↳ Gate action consent | 3139–3169 |
-| 9.3 | ↳ YouTube desktop authorization | 3170–3190 |
-| 10 | External integrations | 3191–4384 |
-| 10.1 | ↳ SoundCloud API and media | 3193–3259 |
-| 10.2 | ↳ Link hubs and download gates | 3260–3494 |
-| 10.2 · block | ↳ ↳ Hypeddit | 3274–3400 |
-| 10.2 · block | ↳ ↳ ToneDen | 3402–3466 |
-| 10.2 · block | ↳ ↳ Other resolvers | 3468–3477 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 3479–3494 |
-| 10.3 | ↳ Browsers and clipboard | 3495–4204 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 4205–4337 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 4338–4384 |
-| 11 | Security requirements and threat model | 4385–4690 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4387–4405 |
-| 11.2 | ↳ Secret and personal-data handling | 4406–4424 |
-| 11.3 | ↳ File and mutation safety | 4425–4470 |
-| 11.4 | ↳ Browser-extension trust boundary | 4471–4690 |
-| 12 | Privacy, lifecycle, and retention | 4691–4847 |
-| 12.1 | ↳ Data stored locally | 4693–4752 |
-| 12.2 | ↳ Data sent to third parties | 4753–4816 |
-| 12.3 | ↳ User-controlled deletion | 4817–4847 |
-| 13 | Failure behavior and current limitations | 4848–5051 |
-| 13.1 | ↳ Error isolation and reporting | 4850–4887 |
-| 13.2 | ↳ Confirmed limitations | 4888–5051 |
-| 14 | Verification, CI, and release | 5052–5318 |
-| 14.1 | ↳ Offline and live test suites | 5054–5148 |
-| 14.2 | ↳ Continuous integration and publishing | 5149–5301 |
-| 14.3 | ↳ Specification-map verification | 5302–5318 |
-| 15 | References | 5319–5370 |
-| 15.1 | ↳ Primary implementation evidence | 5321–5352 |
-| 15.2 | ↳ User and historical documentation | 5353–5370 |
+| 3.5 | ↳ Downloads and local-file matching | 581–807 |
+| 3.6 | ↳ Store purchase assistance | 808–975 |
+| 3.7 | ↳ Local library, analysis and audio export | 976–1328 |
+| 3.8 | ↳ Qt Quick desktop | 1329–2249 |
+| 4 | System context and data flow | 2250–2302 |
+| 4.1 | ↳ Context diagram | 2252–2279 |
+| 4.2 | ↳ Collection-to-library flow | 2280–2302 |
+| 5 | Repository layout and component ownership | 2303–2409 |
+| 5.1 | ↳ Entry, orchestration, and models | 2305–2320 |
+| 5.2 | ↳ Network and external-system adapters | 2321–2359 |
+| 5.3 | ↳ Persistence, local media, and UI | 2360–2409 |
+| 6 | Runtime architecture and environments | 2410–2661 |
+| 6.1 | ↳ Runtime and dependencies | 2412–2440 |
+| 6.2 | ↳ Concurrency and lifecycle | 2441–2608 |
+| 6.3 | ↳ Local paths and environment variables | 2609–2661 |
+| 7 | Data model and persistence | 2662–2917 |
+| 7.1 | ↳ Domain objects and identity | 2664–2701 |
+| 7.2 | ↳ SQLite schema and invariants | 2702–2812 |
+| 7.3 | ↳ Crate persistence and deletion | 2813–2844 |
+| 7.4 | ↳ Configuration and credential stores | 2845–2917 |
+| 8 | Public interfaces and contracts | 2918–3096 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2920–2985 |
+| 8.2 | ↳ JSON and CSV summary input | 2986–3081 |
+| 8.3 | ↳ URL-opening contract | 3082–3096 |
+| 9 | Authentication and authorization | 3097–3202 |
+| 9.1 | ↳ SoundCloud authentication | 3099–3150 |
+| 9.2 | ↳ Gate action consent | 3151–3181 |
+| 9.3 | ↳ YouTube desktop authorization | 3182–3202 |
+| 10 | External integrations | 3203–4404 |
+| 10.1 | ↳ SoundCloud API and media | 3205–3271 |
+| 10.2 | ↳ Link hubs and download gates | 3272–3509 |
+| 10.2 · block | ↳ ↳ Hypeddit | 3286–3412 |
+| 10.2 · block | ↳ ↳ ToneDen | 3414–3478 |
+| 10.2 · block | ↳ ↳ Other resolvers | 3480–3489 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 3491–3509 |
+| 10.3 | ↳ Browsers and clipboard | 3510–4219 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 4220–4357 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 4358–4404 |
+| 11 | Security requirements and threat model | 4405–4710 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4407–4425 |
+| 11.2 | ↳ Secret and personal-data handling | 4426–4444 |
+| 11.3 | ↳ File and mutation safety | 4445–4490 |
+| 11.4 | ↳ Browser-extension trust boundary | 4491–4710 |
+| 12 | Privacy, lifecycle, and retention | 4711–4867 |
+| 12.1 | ↳ Data stored locally | 4713–4772 |
+| 12.2 | ↳ Data sent to third parties | 4773–4836 |
+| 12.3 | ↳ User-controlled deletion | 4837–4867 |
+| 13 | Failure behavior and current limitations | 4868–5071 |
+| 13.1 | ↳ Error isolation and reporting | 4870–4907 |
+| 13.2 | ↳ Confirmed limitations | 4908–5071 |
+| 14 | Verification, CI, and release | 5072–5338 |
+| 14.1 | ↳ Offline and live test suites | 5074–5168 |
+| 14.2 | ↳ Continuous integration and publishing | 5169–5321 |
+| 14.3 | ↳ Specification-map verification | 5322–5338 |
+| 15 | References | 5339–5390 |
+| 15.1 | ↳ Primary implementation evidence | 5341–5372 |
+| 15.2 | ↳ User and historical documentation | 5373–5390 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -617,18 +617,26 @@ marked Skip gets no download, copy or cart call. `prefer` (Preferences → Carts
 
 | | Free first (`free`, default) | Buy first (`buy`) |
 | --- | --- | --- |
-| Order | gates and SoundCloud downloads, carts, store search | carts, store search, then gates and SoundCloud downloads |
+| Order | gates and SoundCloud downloads, carts, store search | carts, store search, gates and SoundCloud downloads, then carts for store links found behind them |
 | Store pages were read and do not sell this exact track | reported | on to the free route |
-| Gate is gone (404 or 410), offers no file, or refuses | on to the store link, else the store search | reported |
+| Gate is gone (404 or 410), offers no file, or says itself that it does not unlock (§10.2) | on to the store link, else the store search | reported |
 | Gate needs a person (sign-in, CAPTCHA, manual step) | the one question at the end | the one question at the end |
-| Network, browser, sign-in, timeout, rate limit or server error, changed price or identity, uncertain result | reported | reported |
+| Network, browser, sign-in, timeout, rate limit, server or unexplained HTTP error, changed price or identity, uncertain result | reported | reported |
 
-The store search (§10.4) runs for tracks without a link to a requested store, unless
-`store_search` is `never` or the route is Download: with free first only for tracks that
+The store search (§10.4) runs for tracks without a link to a track or release in a requested
+store (an artist's or label's page is not one; without a search the cart looks at that page),
+unless `store_search` is `never` or the route is Download: with free first only for tracks that
 got no file, with buy first also for tracks that still have a gate. Already decided pairs
 are not looked up again and new answers are saved. A found track goes on to the cart, a
 certain "none" ends its store route, several candidates wait in the report under
-"Choose…", and an unfinished search is reported and never sends a track to its gate.
+"Choose…", and an unfinished search is reported and never sends a track to its gate. Try
+again then repeats only the search of a track whose gate had already said no. A browser lost
+during the search stops it at once and leaves the rest "not started".
+
+A link or gate that turns out to be a hub changes the track's route in the same run, within the
+route and stores fixed at the click. One gate address is used once in a run: another track with
+the same gate, also when that shows only on the way, is reported as "same gate as" the first and
+sends nothing. A gate that provably kept nothing stays free for the other track.
 
 Gates run in batches of eight; each batch reserves its own holds and settles before the
 next one, because the hold store refuses more than 256. Cancel, or a lost browser link,
@@ -670,7 +678,7 @@ unstarted reservation. A track then in a cart counts as opened (§3.3).
 The report ("Download and cart report", `gui/qml/AcquireReport.qml`) lists each track once,
 with a plain reason, in the order of the view, in foldable sections with counts:
 Downloaded, In the cart, Failed, and, folded, Skipped (owned, marked Skip, or the same
-product as another track) and Unconfirmed (an Add sent but not confirmed, a gate the run
+product or gate as another track) and Unconfirmed (an Add sent but not confirmed, a gate the run
 cannot prove stopped before a write or whose hold it could not release, or a hold of an
 earlier attempt with nothing sent now). Unconfirmed is decided first; such a row says only
 that the gate may have been used, never the gate's own error or transport detail. Other
@@ -706,7 +714,8 @@ Try again first checks read-only whether an unconfirmed Add is in the cart of th
 browser and store account, then runs only tracks that provably never started or that
 stopped on a passing fault with proof that nothing was sent. An unconfirmed Add is
 sent again only by Try unconfirmed again (below); a store product already added or pending in
-this desktop session is reported as a duplicate, not added for another track. A product ID or
+this desktop session is reported as a duplicate, not added for another track. The same track
+again reads as already in the cart, or, when the cart no longer holds it, as added earlier. A product ID or
 identity change and a price or currency change before Add read apart in the report and are
 never resumed.
 
@@ -723,8 +732,8 @@ outcome ends that row without a second hidden or attended pass. A
 hold ends only on proof: the file arrived, no download was offered, the gate was not
 started, the gate page answered 404 or 410, the request provably stopped before
 sending anything, the gate refused the first submission and kept nothing (a refused
-unlock that carried the email is not such proof), the item is verified in the cart (or already was), or no Add was
-clicked. A cancelled or lost reply after a possible send, an unconfirmed Add, a
+unlock that carried the email is not such proof), the item is verified in the cart (or already was),
+Beatport said the account bought it before, or no Add was clicked. A cancelled or lost reply after a possible send, an unconfirmed Add, a
 failed release or a crash keeps it. The run retains uncertainty
 for an unfinished gate row when a send may have happened or its hold could not
 be released. A browser transport failure after binding remains an unconfirmed
@@ -845,7 +854,8 @@ links pin the track. An explicit request on a release, including square-bracket
 version suffixes, requires the complete qualifier, matching artist credit, and
 release membership. On a release linked by the artist one shared artist name is enough
 for a named version, and an upload that names no artist needs the same length. Only a release linked by the artist proves a bare title by itself;
-a track or album found by Bandcamp's autocomplete also needs the exact artist. A populated version field also has to agree with the
+a track or album found by Bandcamp's autocomplete also needs the exact artist and, when both lengths
+are known, the track's length within five seconds. A populated version field also has to agree with the
 product version and artist. A Bandcamp autocomplete track can lack release
 membership, but still requires verification on the exact product page.
 Direct product links retain their store-specific identity checks. If an
@@ -2123,7 +2133,9 @@ Resume skips completed pairs. `store_review` reads saved decisions offline.
 Both commands return `storeResults` with store-specific candidates and status.
 `store_decide` accepts a candidate index, reject or forget with the result's
 single-use token, source and generation. It never accepts a product URL.
-An intervening playlist write or decision invalidates a stale choice.
+An intervening playlist write or decision invalidates a stale choice; a write that only
+changes links or files does not, nor does it stop a running search. `store_review` and
+`store_decide` work while a search runs, but not beside a download or cart job.
 `storeDecision` and updated rows report successful changes. Rows expose
 `storeSearch` and `storeSaved`. Reopening a view reapplies saved matches and
 rechecks automatic matches against the current metadata. Store categories
@@ -3478,11 +3490,14 @@ single source for `can_resolve()` and routing.
 <!-- spec-map-block: Network-write boundary -->
 Gate resolution sends provider-specific data only during an explicit download
 action. Gate POSTs never follow redirects, including the best-effort visit ping.
-A submission expects HTTP 200. Providers handle 4xx responses as refusals
-except for 408. HTTP 408, other unexpected statuses, transport errors and
+A submission expects HTTP 200. A refusal is only what the gate says itself: Hypeddit's
+`download_status: false` or `status: F`, and Droploud's 403 naming a step as not completed. HTTP 404
+or 410 means the gate is gone. Any other 4xx, such as 401, 403 or 419, proves neither: the row goes on
+to the browser pass when the gate accepted nothing before it, and is unconfirmed otherwise. HTTP 429
+is reported as a busy gate. HTTP 408, other unexpected statuses, transport errors and
 unreadable required JSON yield `GateEffectUnknown`. So does a Hypeddit unlock
 without a boolean status or a CAPTCHA challenge.
-The download never automatically sends that row
+The download never automatically sends an unconfirmed row
 to the browser or repeats the submission. The workflow tracks whether the
 resolver may have sent a write. A subsequent protocol failure such as a
 missing or unsafe file URL then also ends the attempt as unconfirmed.
@@ -4218,12 +4233,17 @@ read it. "None" is stored only when the store answered: silence from the
 autocomplete, partial responses, unsupported pages and network failures never
 establish absence. A challenge stops that store for the batch. Cancellation
 stops new work and drops pending replies. Each result is saved as it arrives, so
-a stopped batch continues where it ended. Requests to one store take turns
-between batches, so a lookup of a few tracks does not wait for a long one.
+a stopped batch continues where it ended. Searches running at once take turns at a
+store track by track, so a lookup of a few tracks does not wait for a long one, and a
+track one of them has just answered is not asked for again. A lost browser link ends the
+search at once with `ExtensionMissing`.
 
 Search, matching and carts share one title clean-up (`store_match.clean_title`).
 It drops premiere and free-download notes, catalogue numbers and label names in
 brackets or around "Artist - Title", and keeps every version, part, volume and year.
+Re-Work, Mash-Up and Re-Fix count as rework, mashup and refix. Other square brackets are left
+out for the cart only when they hold one word that names no version, or a guest; two unknown words can be a
+remixer's credit, so without them a match is only a suggestion.
 A result has one of three levels: `certain` goes to the cart, `choose` holds up to
 three suggestions with the best first, and `none` was not found. Only one
 unambiguous hit with an exact artist, title and explicit matching version

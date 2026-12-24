@@ -1791,6 +1791,23 @@ def test_only_a_refusal_that_kept_nothing_proves_there_was_no_effect(steps, verd
         gate_models.gate_write_possible.reset(token)
 
 
+@pytest.mark.parametrize("steps, possible", [("sc", False), ("email", True)])
+@pytest.mark.parametrize("status, error", [
+    (403, gate_models.GateProtocolChanged), (419, gate_models.GateProtocolChanged), (410, gate_models.GateGone)])
+def test_an_unexplained_http_error_goes_to_the_browser_unless_the_email_was_sent(steps, possible, status, error):
+    session = session_for_gate(gate_html(steps=steps), download_payload={})
+    answer = session.post.side_effect
+    session.post.side_effect = lambda url, *args, **kwargs: (
+        MagicMock(status_code=status) if url.endswith("/ul") else answer(url, *args, **kwargs))
+    token = gate_models.gate_write_possible.set(False)
+    try:
+        with pytest.raises(error):
+            _resolve(session)
+        assert gate_models.gate_write_possible.get() is possible
+    finally:
+        gate_models.gate_write_possible.reset(token)
+
+
 def test_disabled_social_choice_cannot_switch_to_email():
     page = gate_html(steps="sc,email").replace("</body>", '<input name="steps_select" value="sc|email"></body>')
     session = session_for_gate(page)

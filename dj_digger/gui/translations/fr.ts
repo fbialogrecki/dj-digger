@@ -4825,6 +4825,14 @@
       <source>File tag</source>
       <translation>D’après le tag du fichier</translation>
     </message>
+    <message>
+      <source>same gate as {0}, so it was not opened again</source>
+      <translation>même gate que {0}, donc pas ouvert une seconde fois</translation>
+    </message>
+    <message>
+      <source>already added to a cart since dj-digger started</source>
+      <translation>déjà ajouté à un panier depuis le démarrage de dj-digger</translation>
+    </message>
   </context>
   <context>
     <name>TrackModel</name>

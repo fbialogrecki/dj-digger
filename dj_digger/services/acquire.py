@@ -36,7 +36,7 @@ from ..cart_models import (
     ProgressCallback,
 )
 from ..diagnostics import log_safe_text
-from ..links import categorise
+from ..links import categorise, names_release
 from ..models import GOT, SKIP, Track
 from ..paths import data_dir
 from ..rows import Row
@@ -59,6 +59,7 @@ from .downloads import (
     finished_in_browser,
 )
 from .purchases import CartBrowserSession, CartScope
+from .store_search import permitted
 
 StoreKey = tuple[str, str]
 Role = Literal["owned", "skip", "gate_only", "store_only", "both", "neither"]
@@ -66,14 +67,14 @@ DispositionKind = Literal[
     "owned", "skip", "neither", "gate_ready", "gate_running", "gate_report",
     "downloaded", "gate_not_started", "gone", "refused", "no_download", "store_ready",
     "store_not_started", "store_report", "cart_uncertain", "in_cart", "duplicate",
-    "search_not_started", "choose",
+    "search_not_started", "choose", "shared_gate",
 ]
 Route = Literal["download", "cart", "both"]
 
 STORES = ("bandcamp", "beatport")
 # The gate side's certain answers that there is no file to get; the store may follow them.
 NO_FILE = frozenset({"gone", "refused", "no_download"})
-# A gate that is overloaded or down has not refused anything.
+# A gate that is overloaded or down has not refused anything (gates/providers.py).
 _BUSY = re.compile(r"HTTP (?:429|5\d\d)")
 # Gates only a person can finish, asked about once when the run has done everything else.
 PERSON_GROUPS = frozenset({"auth", "captcha", "consent", "manual"})
@@ -188,6 +189,10 @@ class AcquireLedger:
     def full(self) -> bool:
         return len(self._attempts) >= SESSION_LIMIT
 
+    def added(self, product: StoreKey) -> bool:
+        attempt = self._attempts.get(product)
+        return bool(attempt and attempt.result and attempt.result.status in {"added", "already_in_cart"})
+
     def unresolved_for(self, key: str) -> CartResult | None:
         for attempt in self._attempts.values():
             if attempt.item.track_key == key and attempt.unresolved:
@@ -196,6 +201,9 @@ class AcquireLedger:
                     attempted=attempt.dispatched,
                 )
         return None
+
+
+ADDED_EARLIER = "already added to a cart since dj-digger started"
 
 
 def unique_products(plan: CartPlan, ledger: AcquireLedger) -> CartPlan:
@@ -207,9 +215,12 @@ def unique_products(plan: CartPlan, ledger: AcquireLedger) -> CartPlan:
         if (not key[1] or not item.product_id.isascii() or not item.product_id.isdecimal()
                 or not canonical_store_url(item.product_url, item.store)):
             results.append(_item_result(item, "unsafe_match", "no proven store product identity"))
-        elif earlier := seen.get(key):
+        elif (earlier := seen.get(key)) and earlier.track_key != item.track_key:
             label = log_safe_text(earlier.track_label)[:120]
             results.append(_item_result(item, "duplicate_product", f"same store product as {label}"))
+        elif earlier and not item.already_in_cart and ledger.added(key):
+            # Gone from the cart since: removed or paid for. Another Add could buy it twice.
+            results.append(_item_result(item, "duplicate_product", ADDED_EARLIER))
         else:
             seen[key] = item
             items.append(item)
@@ -251,6 +262,9 @@ class AcquireRun:
         self.rows = {row.track.key: deepcopy(row) for row in rows}
         # A selection can include keys omitted by a filtered order.
         self.keys = tuple(key for key in dict.fromkeys((*order, *self.rows)) if key in self.rows)
+        # Which track used a gate address first, and the tracks left out because of it: a gate is used once a run.
+        self._gate_users: dict[str, str] = {}
+        self.shared: dict[str, str] = {}
         self.roles = {key: self._route(self.rows[key], status) for key in self.keys}
         self.dispositions: dict[str, Disposition] = {}
         self.cart_warnings: list[CartResult] = []
@@ -299,7 +313,18 @@ class AcquireRun:
                 self.dispositions[key] = Disposition(self._first(role))
 
     def _route(self, row: Row, status: Callable[[str], str]) -> Role:
-        return route(row, status(row.track.key), self.routes, self.stores)
+        role = route(row, status(row.track.key), self.routes, self.stores)
+        if role in {"both", "store_only"} and not self._request(row).links:
+            return "gate_only" if role == "both" else "neither"
+        return role
+
+    def _request(self, row: Row) -> CartRequest:
+        """Its store links. An artist's or label's page is not one when the store search, which reads it, can run."""
+        request, = cart_requests((row,), self.stores)
+        if self.search and permitted(row.track, self.source.startswith("csv:")):
+            request = replace(request, links=tuple(
+                (store, url) for store, url in request.links if names_release(url, store)))
+        return request
 
     def _first(self, role: Role) -> DispositionKind:
         if role == "both":
@@ -364,6 +389,10 @@ class AcquireRun:
                 self._change(key, role)
                 continue
             url = acquisition_download_link(row.track, row.records)
+            if url and (user := self._gate_users.get(gate_target(url), key)) != key:
+                self.shared[key] = user
+                self._change(key, "shared_gate")
+                continue
             if url and (self.browser_missing or self.declined):
                 # Any gate may need the browser: once the link is gone, the rest waits.
                 self._change(key, "gate_not_started")
@@ -403,6 +432,7 @@ class AcquireRun:
             track = replace(self.rows[event.key].track, **event.fields)
             records = categorise(track)
             self.rows[event.key] = replace(self.rows[event.key], track=track, records=records)
+            self.roles[event.key] = self._route(self.rows[event.key], self.status)
             url = acquisition_download_link(track, records)
             if url != self._gate_links[event.key]:
                 self._gate_handoff_excluded.add(event.key)
@@ -427,6 +457,9 @@ class AcquireRun:
             self._gate_handoff_excluded.add(event.key)
             if hold is None or not url:
                 raise HoldUnavailable("The gate has no durable reservation")
+            if (user := self._gate_users.setdefault(gate_target(url), event.key)) != event.key:
+                self.shared[event.key] = user
+                raise HoldUnavailable("Another track of this run already used the gate")
             self._remember_gate(event.key, url)
             self.ledger.holds.bind(hold, gate_target(url))
             self._gate_safe.discard(event.key)
@@ -446,6 +479,12 @@ class AcquireRun:
                 released = self._release_gate(event.key)
             unproven = event.kind != "downloaded" and (possible or (had_hold and not released))
             kind = "gate_report" if unproven else after_gate(event)
+            if not unproven and event.kind == "failed" and event.key in self.shared:
+                kind = "shared_gate"
+            if released and event.kind != "downloaded":  # the gate accepted nothing: another track may still use it
+                for target, user in list(self._gate_users.items()):
+                    if user == event.key:
+                        del self._gate_users[target]
             if not unproven and event.kind == "cancelled":
                 kind = "gate_not_started"
             elif not unproven and event.group == "browser":
@@ -509,7 +548,7 @@ class AcquireRun:
 
     def stop(self) -> None:
         """Whatever did not get its turn (cancelled, or the browser link broke) is "not started"."""
-        for key in self._unsearched({"neither"}):
+        for key in self._unsearched({"neither", *NO_FILE}):
             self._change(key, "search_not_started")
         for key, disposition in self.dispositions.items():
             if disposition.kind in {"gate_ready", "store_ready"}:
@@ -519,11 +558,15 @@ class AcquireRun:
         """Put the replayable tracks back in line at the person's request; the browser gets a new chance."""
         self.browser_missing = self.declined = False
         for key in replayable(self):
-            kind = self.dispositions[key].kind
+            kind, event = self.dispositions[key].kind, self.dispositions[key].download
             if kind == "store_not_started":
                 self.dispositions[key] = replace(self.dispositions[key], kind="store_ready", cart=None)
+            elif kind == "search_not_started":
+                # A gate that said no is not asked again; only its store search is still open.
+                answer = after_gate(event) if event else None
+                self._change(key, answer if answer in NO_FILE else self._first(self.roles[key]))
             else:
-                self._change(key, self._first(self.roles[key]) if kind == "search_not_started" else "gate_ready")
+                self._change(key, "gate_ready")
 
     def person_keys(self) -> tuple[str, ...]:
         """Gates that stopped, with nothing sent, at a step only a person can do in the browser."""
@@ -550,11 +593,11 @@ class AcquireRun:
             self._change(key, "store_ready")
 
     def search_keys(self) -> tuple[str, ...]:
-        """Tracks to look for in the stores next: those the cart route has no link for and, with the store
+        """Tracks to look for in the stores next: those without a file and a link to buy and, with the store
         first, those that would otherwise go on to their gate."""
         if self.browser_missing:
             return ()
-        return self._unsearched({"neither", "gate_ready"} if self.prefer == "buy" else {"neither", *NO_FILE})
+        return self._unsearched({"neither", *NO_FILE, *(("gate_ready",) if self.prefer == "buy" else ())})
 
     def _unsearched(self, kinds) -> tuple[str, ...]:
         return tuple(key for key in self.keys if self.search and key not in self._searched
@@ -575,7 +618,7 @@ class AcquireRun:
                     self._change(key, "store_ready")
             elif outcome == "choose":
                 self._change(key, "choose")
-            elif outcome == "unfinished" and kind in {"neither", "gate_ready"}:
+            elif outcome == "unfinished" and kind in {"neither", "gate_ready", *NO_FILE}:
                 self._change(key, "search_not_started")
 
     def _record_cart(self, result: CartResult) -> None:
@@ -617,7 +660,7 @@ class AcquireRun:
             if previous := self.ledger.unresolved_for(key):
                 self._record_cart(previous)
                 continue
-            request, = cart_requests((row,), self.stores)
+            request = self._request(row)
             if not request.links:
                 if kind == "store_ready":  # its store link went away since the click
                     self._change(key, "store_report")
@@ -752,7 +795,8 @@ class AcquireRun:
             attempt.result = result
             success = result.status in {"added", "already_in_cart"}
             untouched = not attempt.dispatched and not result.add_attempted
-            released = (success or untouched) and self.ledger.release(attempt.hold)
+            refused = result.code == "unavailable"  # the store said it added nothing: bought already
+            released = (success or untouched or refused) and self.ledger.release(attempt.hold)
             item = attempt.item
             aliases = request_aliases[target]
             if success or not released:

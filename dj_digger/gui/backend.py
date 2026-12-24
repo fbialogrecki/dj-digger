@@ -142,6 +142,7 @@ class Backend(ProviderImports, StoreSearch, AcquireJobs, FileMatches, ImportQueu
         self.offset = 0
         self.generation = 0
         self.store_lock = asyncio.Lock()
+        self.store_search_lock = asyncio.Lock()
         self.reset_stores()
         self.folder_cancel = threading.Event()
         self.folder_probe_lock = asyncio.Lock()
@@ -326,9 +327,11 @@ class Backend(ProviderImports, StoreSearch, AcquireJobs, FileMatches, ImportQueu
             if handler is None:
                 raise ValueError('Unknown desktop action')
             if action in {"store_review", "store_search", "store_decide"}:
-                if self.store_lock.locked() or self.services.operations.active():
+                # A search can take an hour; saved results are shown and decided meanwhile.
+                lock = self.store_search_lock if action == "store_search" else self.store_lock
+                if lock.locked() or self.services.operations.active():
                     return self.store_results("busy")
-                async with self.store_lock:
+                async with lock:
                     await handler(values)
             elif action in {'mark', 'undo', 'reset_global', 'detach_file'}:
                 async with self.mark_lock:
