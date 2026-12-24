@@ -687,6 +687,20 @@ def test_only_automatic_store_choice_requires_search_evidence_on_first_page(shop
         assert shop.added_ids == ["100001"]
 
 
+@pytest.mark.parametrize(("length", "code"), [(300000, ""), (0, "unsafe_match"), (420000, "unsafe_match")])
+def test_an_automatic_store_choice_needs_the_length_the_search_read(shop, monkeypatch, length, code):
+    from dj_digger.services.store_search import Result, apply_decisions
+    from dj_digger.store_match import Candidate
+
+    requested = replace(track("Signal (Original Mix)", artist="Test Artist"), duration=301000)
+    url = shop.tracks[0]
+    candidate = Candidate(shop.store, url, "Signal", "Test Artist", "Original Mix", length)
+    apply_decisions([requested], {(requested.key, shop.store): Result(requested.key, shop.store, "certain", (candidate,))})
+    _, outcome = batch(shop, monkeypatch, requested, url=url)
+    assert outcome.results[0].code == code
+    assert shop.added_ids == ([] if code else ["100001"])
+
+
 def test_stale_automatic_prefix_match_cannot_reach_add(shop, monkeypatch):
     from dj_digger.services.store_search import Result, apply_decisions
     from dj_digger.store_match import Candidate

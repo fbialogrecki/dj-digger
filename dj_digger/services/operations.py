@@ -20,7 +20,7 @@ class OperationHandle:
     done: int = 0
     failed: int = 0
     id: str = field(default_factory=lambda: uuid4().hex)
-    lane: Literal['main', 'scan', 'refresh'] = 'main'
+    lane: Literal['main', 'scan', 'search', 'refresh'] = 'main'
     state: Literal['running', 'cancelling', 'finished'] = 'running'
     unit: str = 'items'
     cancellable: bool = True
@@ -53,7 +53,7 @@ class OperationCoordinator:
     @property
     def visible(self) -> OperationHandle | None:
         with self._lock:
-            return self._slots.get('main') or self._slots.get('scan') or self._slots.get('refresh')
+            return next((self._slots[lane] for lane in ('main', 'scan', 'search', 'refresh') if lane in self._slots), None)
 
     def active(self, lane='main'):
         with self._lock:

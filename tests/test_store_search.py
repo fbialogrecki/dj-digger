@@ -1,6 +1,7 @@
+import json
 from contextlib import contextmanager
 from dataclasses import asdict, replace
-from threading import Event
+from threading import Event, Thread
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
@@ -10,7 +11,7 @@ from dj_digger.links import candidate_links, categorise
 from dj_digger.models import Track
 from dj_digger.services import store_search as service
 from dj_digger.services.playlist_csv import import_playlist_csv
-from dj_digger.webext.page import Response
+from dj_digger.webext.page import PageTimeout, Response
 
 BP = "https://www.beatport.com/track/orbit/123"
 BC = "https://supra.bandcamp.com/track/orbit"
@@ -22,6 +23,15 @@ BEATPORT = """<main><div data-testid="tracks-table-row">
 BANDCAMP = """<div id="search-results"><li class="searchresult">
 <div class="heading"><a href="https://supra.bandcamp.com/track/orbit?from=search">Orbit (Original Mix)</a></div>
 <div class="subhead">by Supra</div><img src="https://f4.bcbits.com/img/abc.jpg"></li></div>"""
+
+
+def bandcamp_page(title="Orbit (Original Mix)", artist="Supra", seconds=300, path="/track/orbit", number=5):
+    """What Bandcamp's own track page states: the search results never carry a length."""
+    data = {"artist": artist, "current": {"id": number, "title": title, "artist": artist},
+            "trackinfo": [{"track_id": number, "title": title, "title_link": path, "duration": seconds}]}
+    return f"<main data-tralbum='{json.dumps(data)}'></main>"
+
+
 EMPTY = '<main><p data-testid="no-results">No results found</p></main>'
 
 
@@ -33,7 +43,12 @@ class Tab:
         self.url = url
         if url == "https://bandcamp.com/":
             self.html = self.browser.home
+            self.__dict__.pop("query", None)
             return Response(200, url)
+        if "/track/" in url or url in self.browser.products:
+            self.browser.opened.append(url)
+            self.html = self.browser.products.get(url, "")
+            return Response(200 if self.html else 404, url)
         self.browser.visits.append((self, url))
         status, self.html = self.browser.pages.pop(0)
         if isinstance(self.html, Exception):
@@ -46,6 +61,10 @@ class Tab:
 
     def is_visible(self):
         return bool(self.browser.suggestions)
+
+    def wait_for(self, timeout):
+        if not self.browser.suggestions and not self.browser.search_box:
+            raise PageTimeout("timeout", "no search box")
 
     def locator(self, selector):
         return self
@@ -71,7 +90,10 @@ class Browser:
         self.visits = []
         self.home = "<main>Bandcamp</main>"
         self.suggestions = []
+        self.search_box = False
         self.pages = []
+        self.products = {BC: bandcamp_page()}
+        self.opened = []
         self.open = False
 
     @contextmanager
@@ -161,11 +183,12 @@ def test_unverified_never_retries_or_caches_absence(db, browser, track, response
 
 
 def test_explicit_empty_only_fallback_and_expiry(db, browser, track, monkeypatch):
-    browser.pages = [(200, EMPTY), (200, EMPTY), (200, BANDCAMP)]
+    track.label_name = "Night Label"
+    browser.pages = [(200, EMPTY), (200, EMPTY), (200, EMPTY), (200, BANDCAMP)]
     hits = service.search(db, [track], Event())
     assert [r.status for r in hits] == ["none", "certain"]
-    assert [parse_qs(urlsplit(url).query)["q"][0] for _, url in browser.visits[:2]] == [
-        "Supra Orbit (Original Mix)", "Orbit (Original Mix)"]
+    assert [parse_qs(urlsplit(url).query)["q"][0] for _, url in browser.visits[:3]] == [
+        "Supra Orbit (Original Mix)", "Supra Orbit", "Orbit Night Label"]
     service.decide(db, track.key, "bandcamp", None)
     assert service.eligible(db, [track]) == []
     assert len(service.eligible(db, [track], manual=True)) == 2
@@ -233,13 +256,14 @@ def test_reject_unsafe_decision(db, track):
 
 
 @pytest.mark.parametrize(("title", "expected"), [
-    ("Orbit (Original Mix)", "certain"), ("Orbit", "choose"), ("Somewhere Else", "unverified")
+    ("Orbit (Original Mix)", "certain"), ("Orbit", "choose"), ("Somewhere Else", "none"), ("", "unverified")
 ])
-def test_prefer_bandcamp_autocomplete_and_never_treat_it_as_absence(
+def test_prefer_bandcamp_autocomplete_and_never_treat_its_silence_as_absence(
     db, browser, track, monkeypatch, title, expected
 ):
     browser.suggestions = [{"attrs": {"href": BC + "?from=search&search_item_id=1"},
-                            "text": title + "\nby Supra"}]
+                            "text": title + "\nby Supra"}] if title else []
+    browser.search_box = True
     cancel = Event()
     monkeypatch.setattr(cancel, "wait", lambda _seconds: cancel.is_set())
     hits = service.search(db, [track], cancel, completed={(track.key, "beatport")})
@@ -386,7 +410,7 @@ def test_overlay_shares_identity_only_within_one_comparison(db, track, monkeypat
     from dj_digger import store_match
 
     track.title, track.version = "Orbit", "Original Mix"
-    item = service.Candidate("beatport", BP, track.title, track.artist, track.version)
+    item = service.Candidate("beatport", BP, track.title, track.artist, track.version, 300000)
     pair = track.key, item.store
     db.save_store_decision(*pair, "certain", [asdict(item)], 1)
     calls = []
@@ -403,3 +427,149 @@ def test_overlay_shares_identity_only_within_one_comparison(db, track, monkeypat
     assert not service.decisions(db, [track, replace(track, title="Orbit [Free DL - Remix]")])
     db.save_store_decision(*pair, "certain", [asdict(replace(item, artist="Other"))], 1)
     assert not service.decisions(db, [track])
+
+
+def suggested(*rows):
+    return [{"attrs": {"href": f"{url}?from=search&search_item_id=1"}, "text": f"{title}\nby {artist}"}
+            for url, title, artist in rows]
+
+
+@pytest.fixture
+def bandcamp_only(db, browser, monkeypatch):
+    """Bandcamp alone, with instant waits, as (tracks, **options) -> results."""
+    cancel = Event()
+    monkeypatch.setattr(cancel, "wait", lambda _seconds: cancel.is_set())
+
+    def search(*tracks, **options):
+        return service.search(db, tracks, cancel, completed={(t.key, "beatport") for t in tracks}, **options)
+    return search
+
+
+@pytest.mark.parametrize(("page", "status"), [
+    (bandcamp_page(), "certain"),
+    (bandcamp_page(seconds=0), "choose"),
+    (bandcamp_page(seconds=420), "choose"),
+    (bandcamp_page("Orbit (Kira Remix)"), "none"),
+    (bandcamp_page(path="/track/another"), "choose"),
+    ("", "choose"),
+])
+def test_only_the_product_page_makes_a_suggestion_certain(browser, bandcamp_only, track, page, status):
+    browser.suggestions = suggested((BC, "Orbit (Original Mix)", "Supra"))
+    browser.products = {BC: page}
+    result, = bandcamp_only(track)
+    assert (result.status, browser.opened) == (status, [BC])
+    assert not result.candidates or result.candidates[0].duration == (300000 if status == "certain" else
+                                                                      420000 if "420" in page else 0)
+
+
+def test_a_challenge_on_the_product_page_stops_the_store(db, browser, bandcamp_only, track):
+    browser.suggestions = suggested((BC, "Orbit (Original Mix)", "Supra"))
+    browser.products = {BC: "<title>Client Challenge</title>"}
+    results = bandcamp_only(track, replace(track, id=11))
+    assert [r.status for r in results] == ["blocked"] * 2 and browser.opened == [BC]
+    assert not db.store_decisions([track.key])
+
+
+def test_a_bare_title_is_suggested_without_opening_its_page(browser, bandcamp_only, track):
+    track.title = "Orbit"
+    browser.suggestions = suggested(*((f"{BC}-{n}", "Orbit", "Supra") for n in range(5)))
+    result, = bandcamp_only(track)
+    assert result.status == "choose" and len(result.candidates) == 3 and not browser.opened
+
+
+def test_a_label_upload_that_names_no_artist_gets_suggestions(browser, bandcamp_only, track):
+    track.artist = "Night Records"
+    ours = "https://nightrecords.bandcamp.com/track/orbit"
+    browser.suggestions = suggested((BC, "Orbit (Original Mix)", "Supra"), (ours, "Orbit (Original Mix)", "Mona"))
+    result, = bandcamp_only(track)
+    assert result.status == "choose" and [item.url for item in result.candidates] == [ours]
+
+
+def test_the_linked_store_page_is_read_before_any_search(browser, bandcamp_only, track):
+    home = "https://supra.bandcamp.com/"
+    track.purchase_url = home
+    browser.products[home] = """<div id="band-name-location"><span class="title">Supra</span></div>
+        <li class="music-grid-item"><a href="/album/orbit"><p class="title">Orbit (Original Mix)</p></a></li>
+        <li class="music-grid-item"><a href="https://mona.bandcamp.com/track/orbit"><p class="title">Orbit</p></a></li>
+        <li class="music-grid-item"><a href="/track/orbit"><p class="title">Orbit (Original Mix)</p></a></li>"""
+    result, = bandcamp_only(track)
+    assert (result.status, result.candidates[0].url) == ("certain", BC)
+    assert browser.opened == [home, BC] and not browser.visits
+    # A page that does not list the track, or does not open, leads on to the search.
+    for page in ("<main></main>", ""):
+        browser.products[home] = page
+        browser.suggestions = suggested((BC, "Orbit (Original Mix)", "Supra"))
+        assert bandcamp_only(track, manual=True)[0].status == "certain"
+
+
+def test_tracks_without_a_link_to_themselves_are_looked_up(db, track):
+    def pairs(url=None, **options):
+        return [store for _, store in service.eligible(db, [replace(track, purchase_url=url)], **options)]
+
+    both = ["beatport", "bandcamp"]
+    for url in (None, "https://supra.bandcamp.com/", "https://supra.bandcamp.com/music",
+                "https://www.beatport.com/label/night/1", "https://supra.lnk.to/orbit", "https://example.com/x"):
+        assert pairs(url) == both, url
+    for url in (BC, BP, "http://supra.bandcamp.com/album/orbit", "https://www.beatport.com/de/release/orbit/9",
+                "https://btprt.dj/abc"):
+        assert pairs(url) == pairs(url, gates=True) == [], url
+    assert pairs("https://hypeddit.com/orbit") == [] and pairs("https://hypeddit.com/orbit", gates=True) == both
+    free = replace(track, downloadable=True, has_downloads_left=True)
+    assert not service.eligible(db, [free]) and len(service.eligible(db, [free], gates=True)) == 2
+
+
+def test_a_certain_result_beats_a_store_page_but_not_the_artists_own_release(track):
+    item = service.Candidate("bandcamp", BC, "Orbit (Original Mix)", "Supra", "original", 300000)
+    found = {(track.key, "bandcamp"): service.Result(track.key, "bandcamp", "certain", (item,))}
+    service.apply_decisions([track], found)
+    for own, expected in (("https://night.bandcamp.com/", BC), ("https://night.bandcamp.com/album/orbit", None),
+                          ("https://night.bandcamp.com/track/orbit", None)):
+        track.purchase_url = own
+        assert [r.link_url for r in categorise(track)] == [expected or own]
+    # The release in the description is the artist's word too.
+    track.purchase_url, track.description = "https://night.bandcamp.com/", "Out: https://night.bandcamp.com/track/o"
+    assert [r.link_url for r in categorise(track)] == ["https://night.bandcamp.com/track/o"]
+
+
+def test_only_old_automatic_results_are_looked_up_again(db, track):
+    def save(status, candidate, updated):
+        db.save_store_decision(track.key, "bandcamp", status, [asdict(candidate)] if candidate else [], updated)
+        return len(service.eligible(db, [track])) == 2
+
+    good = service.Candidate("bandcamp", BC, "Orbit (Original Mix)", "Supra", "original", 300000)
+    old, now = service.RULES_SINCE - 1, service.time.time()
+    assert save("none", None, old) and save("choose", good, old) and save("certain", replace(good, duration=0), old)
+    assert not save("certain", good, old) and not save("manual", replace(good, title="Another"), old)
+    assert not save("none", None, now) and not save("choose", good, now)
+    db.save_store_decision(track.key, "bandcamp", "rejected", [], now)
+    assert len(service.eligible(db, [track])) == 1
+
+
+def test_a_small_search_takes_turns_inside_a_running_one(db, browser, track, monkeypatch):
+    reading, small_done = Event(), Event()
+    others = [replace(track, id=n, title=f"Long {n} (Original Mix)") for n in range(20, 24)]
+    done = []
+
+    def tick(result, count, total):
+        done.append(result.key)
+        if len(done) == 1:
+            reading.set()
+            assert small_done.wait(5)
+
+    browser.pages = [(200, EMPTY)] * 60
+    monkeypatch.setattr(service.page, "session", lambda **_: contextmanager(lambda: iter([browser]))())
+    long = Thread(target=service.search, args=(db, others, Event()), kwargs={"progress": tick})
+    long.start()
+    assert reading.wait(5)
+    assert len(service.search(db, [track], Event())) == 2
+    assert len(done) == 1
+    small_done.set()
+    long.join(5)
+    assert len(done) == 8
+
+
+def test_what_only_the_label_query_finds_is_never_certain(db, browser, track):
+    track.label_name = "Night Label"
+    browser.pages = [(200, EMPTY), (200, EMPTY), (200, BEATPORT), (200, BANDCAMP)]
+    hits = service.search(db, [track], Event())
+    assert [r.status for r in hits] == ["choose", "certain"] and hits[0].candidates

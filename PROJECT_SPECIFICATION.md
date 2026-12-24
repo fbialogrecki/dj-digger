@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-23 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->5354<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->5376<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -53,68 +53,68 @@ text is never promoted into the map.
 | 2 | Product purpose and execution modes | 161–224 |
 | 2.1 | ↳ Problem and product boundary | 163–189 |
 | 2.2 | ↳ Execution modes | 190–224 |
-| 3 | User-visible capabilities | 225–2222 |
+| 3 | User-visible capabilities | 225–2225 |
 | 3.1 | ↳ Track collection | 227–259 |
-| 3.2 | ↳ Link classification and exports | 260–280 |
-| 3.3 | ↳ Track statuses | 281–320 |
-| 3.4 | ↳ Audio preview | 321–576 |
-| 3.5 | ↳ Downloads and local-file matching | 577–773 |
-| 3.6 | ↳ Store purchase assistance | 774–959 |
-| 3.7 | ↳ Local library, analysis and audio export | 960–1312 |
-| 3.8 | ↳ Qt Quick desktop | 1313–2222 |
-| 4 | System context and data flow | 2223–2275 |
-| 4.1 | ↳ Context diagram | 2225–2252 |
-| 4.2 | ↳ Collection-to-library flow | 2253–2275 |
-| 5 | Repository layout and component ownership | 2276–2382 |
-| 5.1 | ↳ Entry, orchestration, and models | 2278–2293 |
-| 5.2 | ↳ Network and external-system adapters | 2294–2333 |
-| 5.3 | ↳ Persistence, local media, and UI | 2334–2382 |
-| 6 | Runtime architecture and environments | 2383–2634 |
-| 6.1 | ↳ Runtime and dependencies | 2385–2413 |
-| 6.2 | ↳ Concurrency and lifecycle | 2414–2581 |
-| 6.3 | ↳ Local paths and environment variables | 2582–2634 |
-| 7 | Data model and persistence | 2635–2887 |
-| 7.1 | ↳ Domain objects and identity | 2637–2674 |
-| 7.2 | ↳ SQLite schema and invariants | 2675–2785 |
-| 7.3 | ↳ Crate persistence and deletion | 2786–2817 |
-| 7.4 | ↳ Configuration and credential stores | 2818–2887 |
-| 8 | Public interfaces and contracts | 2888–3066 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2890–2955 |
-| 8.2 | ↳ JSON and CSV summary input | 2956–3051 |
-| 8.3 | ↳ URL-opening contract | 3052–3066 |
-| 9 | Authentication and authorization | 3067–3172 |
-| 9.1 | ↳ SoundCloud authentication | 3069–3120 |
-| 9.2 | ↳ Gate action consent | 3121–3151 |
-| 9.3 | ↳ YouTube desktop authorization | 3152–3172 |
-| 10 | External integrations | 3173–4378 |
-| 10.1 | ↳ SoundCloud API and media | 3175–3298 |
-| 10.2 | ↳ Link hubs and download gates | 3299–3539 |
-| 10.2 · block | ↳ ↳ Hypeddit | 3313–3445 |
-| 10.2 · block | ↳ ↳ ToneDen | 3447–3511 |
-| 10.2 · block | ↳ ↳ Other resolvers | 3513–3522 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 3524–3539 |
-| 10.3 | ↳ Browsers and clipboard | 3540–4217 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 4218–4331 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 4332–4378 |
-| 11 | Security requirements and threat model | 4379–4677 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4381–4399 |
-| 11.2 | ↳ Secret and personal-data handling | 4400–4418 |
-| 11.3 | ↳ File and mutation safety | 4419–4464 |
-| 11.4 | ↳ Browser-extension trust boundary | 4465–4677 |
-| 12 | Privacy, lifecycle, and retention | 4678–4833 |
-| 12.1 | ↳ Data stored locally | 4680–4739 |
-| 12.2 | ↳ Data sent to third parties | 4740–4802 |
-| 12.3 | ↳ User-controlled deletion | 4803–4833 |
-| 13 | Failure behavior and current limitations | 4834–5038 |
-| 13.1 | ↳ Error isolation and reporting | 4836–4873 |
-| 13.2 | ↳ Confirmed limitations | 4874–5038 |
-| 14 | Verification, CI, and release | 5039–5303 |
-| 14.1 | ↳ Offline and live test suites | 5041–5133 |
-| 14.2 | ↳ Continuous integration and publishing | 5134–5286 |
-| 14.3 | ↳ Specification-map verification | 5287–5303 |
-| 15 | References | 5304–5354 |
-| 15.1 | ↳ Primary implementation evidence | 5306–5336 |
-| 15.2 | ↳ User and historical documentation | 5337–5354 |
+| 3.2 | ↳ Link classification and exports | 260–281 |
+| 3.3 | ↳ Track statuses | 282–321 |
+| 3.4 | ↳ Audio preview | 322–577 |
+| 3.5 | ↳ Downloads and local-file matching | 578–774 |
+| 3.6 | ↳ Store purchase assistance | 775–962 |
+| 3.7 | ↳ Local library, analysis and audio export | 963–1315 |
+| 3.8 | ↳ Qt Quick desktop | 1316–2225 |
+| 4 | System context and data flow | 2226–2278 |
+| 4.1 | ↳ Context diagram | 2228–2255 |
+| 4.2 | ↳ Collection-to-library flow | 2256–2278 |
+| 5 | Repository layout and component ownership | 2279–2385 |
+| 5.1 | ↳ Entry, orchestration, and models | 2281–2296 |
+| 5.2 | ↳ Network and external-system adapters | 2297–2336 |
+| 5.3 | ↳ Persistence, local media, and UI | 2337–2385 |
+| 6 | Runtime architecture and environments | 2386–2637 |
+| 6.1 | ↳ Runtime and dependencies | 2388–2416 |
+| 6.2 | ↳ Concurrency and lifecycle | 2417–2584 |
+| 6.3 | ↳ Local paths and environment variables | 2585–2637 |
+| 7 | Data model and persistence | 2638–2890 |
+| 7.1 | ↳ Domain objects and identity | 2640–2677 |
+| 7.2 | ↳ SQLite schema and invariants | 2678–2788 |
+| 7.3 | ↳ Crate persistence and deletion | 2789–2820 |
+| 7.4 | ↳ Configuration and credential stores | 2821–2890 |
+| 8 | Public interfaces and contracts | 2891–3069 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2893–2958 |
+| 8.2 | ↳ JSON and CSV summary input | 2959–3054 |
+| 8.3 | ↳ URL-opening contract | 3055–3069 |
+| 9 | Authentication and authorization | 3070–3175 |
+| 9.1 | ↳ SoundCloud authentication | 3072–3123 |
+| 9.2 | ↳ Gate action consent | 3124–3154 |
+| 9.3 | ↳ YouTube desktop authorization | 3155–3175 |
+| 10 | External integrations | 3176–4400 |
+| 10.1 | ↳ SoundCloud API and media | 3178–3301 |
+| 10.2 | ↳ Link hubs and download gates | 3302–3542 |
+| 10.2 · block | ↳ ↳ Hypeddit | 3316–3448 |
+| 10.2 · block | ↳ ↳ ToneDen | 3450–3514 |
+| 10.2 · block | ↳ ↳ Other resolvers | 3516–3525 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 3527–3542 |
+| 10.3 | ↳ Browsers and clipboard | 3543–4220 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 4221–4353 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 4354–4400 |
+| 11 | Security requirements and threat model | 4401–4699 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4403–4421 |
+| 11.2 | ↳ Secret and personal-data handling | 4422–4440 |
+| 11.3 | ↳ File and mutation safety | 4441–4486 |
+| 11.4 | ↳ Browser-extension trust boundary | 4487–4699 |
+| 12 | Privacy, lifecycle, and retention | 4700–4855 |
+| 12.1 | ↳ Data stored locally | 4702–4761 |
+| 12.2 | ↳ Data sent to third parties | 4762–4824 |
+| 12.3 | ↳ User-controlled deletion | 4825–4855 |
+| 13 | Failure behavior and current limitations | 4856–5060 |
+| 13.1 | ↳ Error isolation and reporting | 4858–4895 |
+| 13.2 | ↳ Confirmed limitations | 4896–5060 |
+| 14 | Verification, CI, and release | 5061–5325 |
+| 14.1 | ↳ Offline and live test suites | 5063–5155 |
+| 14.2 | ↳ Continuous integration and publishing | 5156–5308 |
+| 14.3 | ↳ Specification-map verification | 5309–5325 |
+| 15 | References | 5326–5376 |
+| 15.1 | ↳ Primary implementation evidence | 5328–5358 |
+| 15.2 | ↳ User and historical documentation | 5359–5376 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -261,7 +261,8 @@ day's saved result. These records retain their order without a refresh or provid
 
 Each track is converted to one or more `LinkRecord` values. Candidate priority is
 the structured `purchase_url`, then `extra_links`, then URLs in the description.
-At most one link per recognized category is retained. Description links are
+At most one link per recognized category is retained; a Bandcamp or Beatport link to a track
+or release wins over one to an artist, label or home page. Description links are
 restricted to purchase/download categories to avoid collecting general promo
 and streaming boilerplate.
 
@@ -823,14 +824,16 @@ uploaded by a label is asked for by the artist in the title. A release that cred
 label and names the artist inside its own track title is read the same way. Direct track
 links pin the track. An explicit request on a release, including square-bracket
 version suffixes, requires the complete qualifier, matching artist credit, and
-release membership. Only a release linked by the artist proves a bare title by itself;
+release membership. On a release linked by the artist one shared artist name is enough
+for a named version, and an upload that names no artist needs the same length. Only a release linked by the artist proves a bare title by itself;
 a track or album found by Bandcamp's autocomplete also needs the exact artist. A populated version field also has to agree with the
 product version and artist. A Bandcamp autocomplete track can lack release
 membership, but still requires verification on the exact product page.
 Direct product links retain their store-specific identity checks. If an
 automatic search decision supplied the link, its candidate stays in memory
 with the track. Both the candidate and the first product page must independently
-meet the same exact search criteria against the current track before quoting.
+meet the same exact search criteria, length included, against the current track before
+quoting; a page that states no length is judged with the one the search read.
 A conflict skips the product without forwarding its URL to the Beatport playlist.
 Manual choices and artist-provided direct links still pin their target.
 A possible Original/Extended pair with missing or
@@ -1990,7 +1993,7 @@ The Qt owner thread only receives detached values through signals. A dedicated
 asyncio backend thread owns service orchestration, with blocking work delegated
 to the existing managed executor. Results carry view generations; selection uses
 track keys. The existing operation coordinator admits a main operation and the
-independent scan lane. Cancellation waits for worker settlement; shutdown requests
+independent scan and store search lanes; a search does not hold back downloads or carts. Cancellation waits for worker settlement; shutdown requests
 cancellation and applies the existing three-second emergency process cleanup
 policy. QML renders provider text as plain text, loads packaged QML, and does not
 embed a WebView; artwork reaches QML only as a data URL prepared by the backend. Provider flows that need
@@ -2486,7 +2489,7 @@ The desktop samples changed `operationProgress` snapshots on its orchestration l
 most ten times per second. Admission, the first cancellation and settlement bypass sampling.
 Repeated cancellations do not force another snapshot or restart the timer.
 The main job takes precedence. Its final snapshot keeps actual counts even on failure
-or cancellation, followed by the current scan, saved-playlist refresh or idle,
+or cancellation, followed by the current scan, store search, saved-playlist refresh or idle,
 in that order. A hidden job finishing never replaces a higher-priority job. The scan counts encountered audio files with no
 known total before matching tracks. Export preparation and execution count files
 separately. Gate counts follow the browser handoff, independently of per-row progress.
@@ -4219,21 +4222,36 @@ such a page wait for the next startup pass or a manual Refresh.
 
 The store search worker runs in a background extension session with one
 tab per store and at least three seconds between searches at each store.
-Bandcamp uses the visible autocomplete field first. Only an absent control
-before typing allows regular search. Beatport uses track search. A simplified
-query requires an explicit empty page on the same origin, path and query.
-Missing autocomplete suggestions, partial responses, unsupported pages and
-network failures never establish absence. A challenge stops that store
-for the batch. Cancellation stops new work and drops pending replies.
+Bandcamp uses the visible autocomplete field first, waiting up to five seconds
+for it. Only a control still absent before typing allows regular search. Beatport
+uses track search. The order is: the store page the track links to (an artist, label or
+shop page), then artist, title and version, then artist and title, then title
+and label. The last two leave out noise and versions that would hide a match; the
+first step with a candidate ends the lookup. Title and label words, and a label
+upload that names no artist, only ever give suggestions. When a listing lacks
+nothing but the length for a certain match, that one product page is opened to
+read it. "None" is stored only when the store answered: silence from the
+autocomplete, partial responses, unsupported pages and network failures never
+establish absence. A challenge stops that store for the batch. Cancellation
+stops new work and drops pending replies. Each result is saved as it arrives, so
+a stopped batch continues where it ended. Requests to one store take turns
+between batches, so a lookup of a few tracks does not wait for a long one.
 
-Discovery uses the cart's title, artist and mix normalization. Only one
+Search, matching and carts share one title clean-up (`store_match.clean_title`).
+It drops premiere and free-download notes, catalogue numbers and label names in
+brackets or around "Artist - Title", and keeps every version, part, volume and year.
+A result has one of three levels: `certain` goes to the cart, `choose` holds up to
+three suggestions with the best first, and `none` was not found. Only one
 unambiguous hit with an exact artist, title and explicit matching version
-can be certain. Known durations must agree within five seconds. Conflicting
+can be certain. The store must state its length, within five seconds of the
+track's when the track has one; without it the hit stays a suggestion. A bare
+title is always a suggestion. A remix, edit, flip or bootleg never matches the original
+or another version, not even as a suggestion. Conflicting
 ISRCs prevent certainty and matching ISRCs never override a version mismatch.
-Only standalone promotional tags are discarded. Additional text in a
-promotional tag can contain a guest or version credit and prevents certainty
-and automatic release selection. Artist and remixer punctuation must agree
-apart from equivalent artist-list separators and featuring abbreviations.
+Additional text in a promotional tag can contain a guest or version credit and
+prevents certainty and automatic release selection. Artists are compared as a set, so
+their order and separators do not matter; an uploader who is the named remixer
+counts as the credited artist. Remixer punctuation must agree.
 An artist prefix in a title can replace a SoundCloud uploader or supply a
 missing artist. For other sources a different artist field stays in the query
 alongside the full title. A match on the prefix alone requires review even
@@ -4246,11 +4264,15 @@ evidence leaves new candidates for manual review.
 Bare titles and similar credits can produce suggestions. Original/Extended
 preference orders suggestions, while the cart requires linked release proof.
 
-Automatic discovery checks the underlying no-link category on SoundCloud
-and eligible YouTube tracks, and missing stores individually elsewhere.
-Each saved choice or result skips that store on resume. Manual discovery
-can revisit it. An explicit manual selection takes precedence over artist
-links, then automatic matches. Both stores can contribute categories. The
+Automatic discovery covers SoundCloud and eligible YouTube tracks without a link to
+the track or release itself (a store's home, artist or label page, a link hub or
+another site does not count) and missing stores individually elsewhere. A track with a
+gate or a free SoundCloud download is left out unless the caller asks for those too.
+Each saved choice or result skips that store on resume. Automatic `none` and `choose`
+results older than the current rules (`RULES_SINCE`) are looked up again and old
+`certain` ones are judged again on reading; manual choices and rejections are kept. Manual discovery
+can revisit a saved result. An explicit manual selection takes precedence over artist
+links to the track or release, then automatic matches, then links to a store page. Both stores can contribute categories. The
 overlay is excluded from playlist JSON and Beatport transfer must not
 rewrite artist metadata for a saved match. Removing a decision restores
 the underlying link. Discovery does not approve any cart operation.

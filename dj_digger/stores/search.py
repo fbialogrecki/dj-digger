@@ -2,15 +2,19 @@
 
 import re
 from contextlib import closing
+from dataclasses import replace
 from http.client import HTTPException, HTTPSConnection
 from time import monotonic
 from urllib.parse import parse_qs, urlencode, urljoin, urlsplit
 
 from bs4 import BeautifulSoup
 
+from ..cart_models import SecurityChallengeBlocked
 from ..http import USER_AGENT
 from ..store_match import Candidate
+from ..store_parse import products_from_html
 from ..store_urls import is_store_url
+from ..webext.page import PageTimeout
 from .beatport import ADD_LABEL, ROWS
 
 PAGES = {"beatport": "https://www.beatport.com/search/tracks",
@@ -154,7 +158,9 @@ def _suggestions(page, query, cancel):
     if response.status != 200:
         raise ValueError
     field = page.get_by_placeholder("Search for artist, album, or track").first
-    if not field.is_visible():
+    try:
+        field.wait_for(timeout=5000)  # the page can draw its search box a moment after it loads
+    except PageTimeout:
         _document(page)
         return None  # No query sent. Use the regular search route.
     anchors = page.locator('a[href*="from=search"][href*="bandcamp.com/"]')
@@ -167,7 +173,11 @@ def _suggestions(page, query, cancel):
         if anchors.count():
             break
     _document(page)
-    if page.url != home or field.input_value(timeout=1000) != query or not anchors.first.is_visible():
+    if page.url != home or field.input_value(timeout=1000) != query:
+        raise ValueError
+    if not anchors.count():
+        return [], False  # Nothing shown can also mean that the suggestions did not load.
+    if not anchors.first.is_visible():
         raise ValueError
     rows = anchors.all_texts_and_attrs(["href"], limit=41)
     if not 0 < len(rows) <= 40:
@@ -186,17 +196,55 @@ def _suggestions(page, query, cancel):
             raise ValueError
         artist = next((line[3:].strip() for line in lines[1:] if line.lower().startswith("by ")), "")
         items.append(Candidate("bandcamp", link, lines[0], artist))
-    if not items:
+    return items, True
+
+
+def read_products(page, store, url, cancel):
+    """The tracks a store page names itself, with their length: the artist's own page or one product."""
+    if cancel.is_set():
         raise ValueError
+    response = page.goto(url, timeout=15000)
+    if response.status in (401, 403, 429):
+        raise Blocked
+    soup = _document(page)
+    if response.status != 200 or not is_store_url(page.url, store):
+        raise ValueError
+    found = {}
+    if store == "bandcamp":
+        host = urlsplit(page.url).hostname
+        band = soup.select_one("#band-name-location .title")
+        band = band.get_text(" ", strip=True) if band else ""
+        for link in soup.select('.music-grid-item a[href*="/track/"]')[:200]:
+            target = urlsplit(urljoin(page.url, link["href"]))
+            name = link.select_one(".title")
+            if target.hostname != host or name is None:
+                continue
+            credit = name.select_one(".artist-override")
+            artist = credit.extract().get_text(" ", strip=True) if credit else band
+            found[target.path] = Candidate(store, target._replace(query="", fragment="").geturl(),
+                                           name.get_text(" ", strip=True), artist)
+    try:
+        products = products_from_html(page.content(), page.url, store)
+    except SecurityChallengeBlocked:
+        raise Blocked from None
+    for product in products:
+        found[urlsplit(product.url).path] = Candidate(
+            store, product.url, product.title, product.artist, product.mix, product.duration or 0)
+    items = []
+    for item in found.values():
+        try:
+            items.append(replace(item, url=product_url(store, item.url.split("?")[0].split("#")[0])))
+        except ValueError:
+            continue
     return items
 
 
 def read_page(page, store, query, cancel):
-    """Return candidates and whether a negative finding is supported by this page."""
+    """Return candidates and whether the store answered, so that no match means not found."""
     if store == "bandcamp":
         suggestions = _suggestions(page, query, cancel)
         if suggestions is not None:
-            return suggestions, False
+            return suggestions
     params = {"q": query}
     if store == "bandcamp":
         params["item_type"] = "t"

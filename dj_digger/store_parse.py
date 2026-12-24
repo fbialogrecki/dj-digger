@@ -32,6 +32,11 @@ def _decimal(value: Any) -> Decimal | None:
     return result if result.is_finite() and result >= 0 else None
 
 
+def _milliseconds(value: Any, unit: int = 1) -> int | None:
+    number = _decimal(value)
+    return round(number * unit) or None if number is not None and number < 10**9 else None
+
+
 def purchase_price(
     minimum: Decimal, default: Decimal | None, step: Decimal | None, *, suggested: bool = False
 ) -> Decimal:
@@ -237,6 +242,7 @@ def _bandcamp_tralbum_products(
                 credit,
                 release_member=is_release and urlparse(url).hostname == urlparse(page_url).hostname,
                 own_track=own,
+                duration=_milliseconds(item.get("duration"), 1000),
             )
             earlier = by_id.get(product_id)
             if is_release and earlier and (
@@ -291,6 +297,7 @@ def _beatport_data_products(soup: Any, page_url: str) -> dict[str, StoreProduct]
                 release_page and isinstance(release, dict) and str(release.get("id")) == release_page[1]
             ),
             own_track=own,
+            duration=_milliseconds(node.get("length_ms")),
         )
 
     by_id: dict[str, StoreProduct] = {}

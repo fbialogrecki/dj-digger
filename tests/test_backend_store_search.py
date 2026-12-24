@@ -139,8 +139,13 @@ def test_inflight_guard_and_resume(backend, browser, tmp_path, monkeypatch, inte
     assert started.wait(5)
     db = worker.services.state.db
     try:
-        job = worker.services.operations.snapshot()
+        # The files of the import may still be matched in the scan lane, so ask for the search itself.
+        operations = worker.services.operations
+        job = operations.snapshot(operations.active("search"))
         assert job["stage"] == "store_search" and (job["done"], job["total"]) == (1, 2)
+        # It runs beside downloads and carts and does not claim the window.
+        assert worker.services.operations.active() is None
+        assert not any(name == "busy" and data["text"] == "store_search" for name, data in list(events.queue))
         if interrupt == "cancel":
             dispatch(worker, "cancel", id=job["id"])
         elif interrupt == "reload":

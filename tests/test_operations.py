@@ -31,6 +31,8 @@ def test_scan_is_independent_and_visible_again_after_main_settles():
     operations = OperationCoordinator()
     refresh = operations.start('Collecting tracks', lane='refresh', cancellable=False)
     assert operations.visible is refresh and not operations.cancel(refresh)
+    search = operations.start('store_search', lane='search')
+    assert operations.visible is search and operations.active() is None
     scan = operations.start('Scanning', lane='scan')
     main = operations.start('Digging')
     assert operations.visible is main

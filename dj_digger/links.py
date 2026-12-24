@@ -24,6 +24,7 @@ from .http import is_fetchable, is_openable
 from .models import REMOTE_PROVIDERS, LinkRecord, Track
 from .private_json import atomic_csv, write_json_atomic
 from .services.playlist_csv import MAX_BYTES, MAX_TRACKS, provider_identity, read_csv_text
+from .store_urls import STORE_HOME, canonical_store_url
 
 # What the table calls each gate site: one "gate" filter, but a row says whose gate it is.
 GATE_NAMES = {
@@ -239,6 +240,15 @@ PURCHASE_FIELD = "purchase"
 DESCRIPTION_FIELD = "description"
 
 
+def names_release(url: str, store: str) -> bool:
+    """Whether a Bandcamp or Beatport link names a track or a release, not an artist's or label's page."""
+
+    if host_of(url) == "btprt.dj":
+        return True  # a short link says nothing about its page until it is opened
+    page = canonical_store_url(url, store)
+    return bool(page) and urlparse(page).path.startswith(("/track/", "/album/", "/release/"))
+
+
 def candidate_links(track: Track) -> list[tuple[str, str, str]]:
     """Every link worth inspecting for one track as (url, text, source).
 
@@ -271,7 +281,13 @@ def candidate_links(track: Track) -> list[tuple[str, str, str]]:
     for url, source in track.store_links:
         if source == "certain":
             add(url, "Buy", source)
-    return candidates
+    if len(candidates) < 2:
+        return candidates
+    # A track or release, given by the artist or found, beats a link to a page of the same store.
+    pages = {link: names_release(link[0], store) for link in candidates
+             if (store := store_for_url(link[0])) in STORE_HOME}
+    named = {store_for_url(link[0]) for link, release in pages.items() if release}
+    return sorted(candidates, key=lambda link: not pages.get(link, True) and store_for_url(link[0]) in named)
 
 
 def automatic_store_link(track: Track, url: str) -> bool:

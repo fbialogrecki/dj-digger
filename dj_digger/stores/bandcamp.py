@@ -54,6 +54,7 @@ from ..store_match import (
     _same_track_target,
     _same_track_url,
     _track_title,
+    clean_title,
     match_release_product,
     match_search,
 )
@@ -311,7 +312,7 @@ async def _bandcamp_search_candidates_async(
         )
     if search is None:
         return [], []
-    query = _display_text(track.title)[:200]
+    query = clean_title(track.title, track.artist, track.label_name)[:200]
     try:
         await search.fill(query)
     except Exception:
@@ -873,7 +874,9 @@ async def _resolve_cart_item_async(
         raise UnsafeMatch(f"{store} did not load an exact track page")
     if automatic_store_link(track, source_url):
         saved = [c for c in track.automatic_products if c.store == store and c.url == source_url]
-        actual = Candidate(store, chosen.url, chosen.title, chosen.artist, chosen.mix)
+        # The search read the length on this page; a page that no longer states it proves the rest.
+        length = chosen.duration or next((c.duration for c in saved), 0)
+        actual = Candidate(store, chosen.url, chosen.title, chosen.artist, chosen.mix, length)
         if match_search(track, saved)[0] != "certain" or match_search(track, [actual])[0] != "certain":
             raise UnsafeMatch("Store product ID or identity changed before Add")
     quote = await _quote_async(page, store, chosen)
