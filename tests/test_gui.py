@@ -3,6 +3,7 @@ import json
 import math
 import os
 import queue
+import shutil
 import subprocess
 import sys
 import threading
@@ -1801,6 +1802,53 @@ def test_every_colour_pair_reads_in_every_theme_and_flashes_safely(ui):
         search.setProperty('enabled', False)
         assert 2 <= qt.contrast(search.property('color'), field) <= qt.contrast(colour('muted'), field) - 2
         search.setProperty('enabled', True)
+
+
+def test_every_step_of_a_pairs_gradient_stays_clean_readable_and_safe(ui):
+    """Between the two colours nothing greys, fades into the panel or breaks the flash limits the ends keep."""
+    from PySide6.QtGui import QColor
+    window, qml = ui.window, ui.qml
+
+    def ramp(first, second):
+        return [QColor(c) for c in qml(f'ramp({first}, {second}).map(c => c.toString()).join()').split(',')]
+
+    def red_share(color):
+        r, g, b = (c / 12.92 if c <= .04045 else ((c + .055) / 1.055) ** 2.4 for c in (color.redF(), color.greenF(), color.blueF()))
+        return r / (r + g + b)
+
+    def over(color, base, alpha):
+        return QColor.fromRgbF(*(a * alpha + b * (1 - alpha) for a, b in zip(color.getRgbF()[:3], base.getRgbF()[:3], strict=True)))
+
+    popup = {}
+    for theme in ('dark', 'light'):
+        window.setProperty('themeChoice', theme)
+        for pair in qml('Object.keys(colorPairs).join()').split(','):
+            window.setProperty('colorPair', pair)
+            where = theme, pair
+            ends = [window.property(f'wave{name}') for name in ('RestFoot', 'RestTop', 'NeonFoot', 'NeonTop')]
+            rest, neon = ramp('waveRestFoot', 'waveRestTop'), ramp('waveNeonFoot', 'waveNeonTop')
+            peak = ramp('peakColor(waveRestFoot)', 'peakColor(waveRestTop)')
+            for steps, first, second in ((rest, *ends[:2]), (neon, *ends[2:])):
+                popup[f'{first.name()} {second.name()}'] = [c.name() for c in steps]
+                assert len(steps) == 65 and steps[0].name() == first.name() and steps[-1].name() == second.name(), where
+                assert max(map(red_share, steps)) < .81, where
+                assert min(c.hsvSaturationF() for c in steps) >= .2, where  # RGB went down to .04 between far hues
+            assert min(qt.contrast(c, window.property(surface)) for c in rest for surface in ('panel', 'bg')) >= 3, where
+            if theme == 'dark':
+                assert all(qt.luminance(n) >= 2 * qt.luminance(r) for r, n in zip(rest, neon, strict=True)), where
+            # The artwork's peak, under its pool of the middle tone too.
+            for alpha in (0, .25, .5, .75):
+                assert max(abs(qt.luminance(over(peak[32], p, alpha)) - qt.luminance(over(rest[32], r, alpha)))
+                           for r, p in zip(rest[::4], peak[::4], strict=True)) < .1, where
+    # The extension's panel blends the same way.
+    if node := shutil.which('node'):
+        source = Path('dj_digger/webext/extension/popup.js').read_text(encoding='utf-8')
+        body = source[source.index('function ramp('):source.index('// The rings of the main buttons')]
+        script = f'{body}; console.log(JSON.stringify({json.dumps(list(popup))}.map((pair) => ramp(...pair.split(" ")))))'
+        found = json.loads(subprocess.run([node, '-e', script], capture_output=True, text=True, check=True).stdout)
+        for wanted, steps in zip(popup.values(), found, strict=True):
+            assert all(abs(a - b) <= 1 for name, step in zip(wanted, steps, strict=True)
+                       for a, b in zip(QColor(name).getRgb()[:3], step, strict=True))
 
 
 def local_view(ui, *titles, generation=1):

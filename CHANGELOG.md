@@ -20,6 +20,7 @@
 - **Change** now reopens the correct track’s playlist panel after a quick add on SoundCloud. The confirmation appears at the top right, below SoundCloud’s own notices. After updating from 1.5.2, finish your work and reload each SoundCloud tab to use the fix.
 - Check progress in the desktop status bar and extension panel. The desktop explains common gate prompts in your chosen language. The welcome page shows the browser connection and privacy information.
 - Choose BPM bounds and key notation before analysis. If several selected tracks share the same file path, DJ Digger analyzes and counts that file once. Review export counts, problems and deck compatibility, inspect individual files and resume interrupted copies.
+- Cleaner gradients in all 18 colour pairs. The waveform, volume bar, record backdrop and the extension panel now pass through a vivid middle colour instead of going grey or brown between the two ends.
 - Windows upgrades keep setup choices and skip repeated questions. Show more reveals the installation stages and log.
 
 ## 1.8.2 — 2026-12-03
