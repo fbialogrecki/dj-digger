@@ -441,7 +441,7 @@ def test_mixed_row_positions_links_and_preview_revision(worker):
     worker.record.tracks = [valid, local, spoof, remote]
     state = worker.services.state
     state.set_many([('1', SKIP)], worker.record.scope)
-    worker.preview_paths[remote.key] = ('preview.wav', state.observe_file(remote.key).revision)
+    worker.file_suggestions[remote.key] = ('maybe.wav', 'Spotify')
 
     run(worker, worker.publish([remote, valid, spoof, local, no_id, valid], 'List', worker.generation))
     rows = last(worker, 'view')['rows']
@@ -449,8 +449,7 @@ def test_mixed_row_positions_links_and_preview_revision(worker):
     assert [r['status'] for r in rows] == [NEW, SKIP, SKIP, NEW, NEW, SKIP]
     assert [r['openable'] for r in rows] == [True, True, False, False, True, True]
     assert [r['publishable'] for r in rows] == [False, True, False, False, False, True]
-    assert rows[0]['playable'] and rows[0]['path'] == 'preview.wav'
-    assert not any(rows[0][field] for field in ('local', 'assigned', 'analyzable', 'exportable'))
+    assert not any(rows[0][field] for field in ('playable', 'path', 'local', 'assigned', 'analyzable', 'exportable'))
     state.set_local_file(remote.key, 'other.wav')
     fields = worker.file_fields(worker.rows[0])
     assert not fields['playable'] and not fields['path']

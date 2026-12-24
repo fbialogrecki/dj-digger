@@ -24,6 +24,7 @@ class OperationHandle:
     state: Literal['running', 'cancelling', 'finished'] = 'running'
     unit: str = 'items'
     cancellable: bool = True
+    background: bool = False
     _lock: RLock = field(default_factory=RLock, repr=False)
 
     def report(self, stage, done=0, total=None, unit='tracks'):
@@ -58,14 +59,15 @@ class OperationCoordinator:
         with self._lock:
             return self._slots.get(lane)
 
-    def start(self, name, total=None, *, lane='main', cancel=None, detail='', animate=True, cancellable=True):
+    def start(self, name, total=None, *, lane='main', cancel=None, detail='', animate=True, cancellable=True,
+              background=False):
         with self._lock:
             if not self._accepting:
                 raise OperationBusy('Application is closing')
             if lane in self._slots:
                 raise OperationBusy(f'{self._slots[lane].name} is still running')
             handle = OperationHandle(name, total, cancel or Event(), detail, animate, lane=lane,
-                                     cancellable=cancellable, _lock=self._lock)
+                                     cancellable=cancellable, background=background, _lock=self._lock)
             self._slots[lane] = handle
             return handle
 

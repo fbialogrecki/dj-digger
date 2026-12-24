@@ -260,6 +260,14 @@
       <translation>Lokale Bibliothek scannen</translation>
     </message>
     <message>
+      <source>Check found files (%1)…</source>
+      <translation>Gefundene Dateien prüfen (%1)…</translation>
+    </message>
+    <message>
+      <source>Files that may be your tracks: the name or the version differs</source>
+      <translation>Dateien, die deine Tracks sein könnten: Name oder Version weicht ab</translation>
+    </message>
+    <message>
       <source>Previous track</source>
       <translation>Vorheriger Track</translation>
     </message>
@@ -362,6 +370,14 @@
     <message>
       <source>Undo status or file change</source>
       <translation>Status- oder Dateiänderung rückgängig machen</translation>
+    </message>
+    <message>
+      <source>Undo</source>
+      <translation>Rückgängig</translation>
+    </message>
+    <message>
+      <source>Check…</source>
+      <translation>Prüfen…</translation>
     </message>
     <message>
       <source>Remove from playlist…</source>
@@ -2916,16 +2932,16 @@
       <translation>Überschreibt die Dateien an Ort und Stelle. Das lässt sich nicht rückgängig machen.</translation>
     </message>
     <message>
-      <source>Marked as Owned: {0} · {1} undoes it</source>
-      <translation>Als vorhanden markiert: {0} · {1} macht es rückgängig</translation>
+      <source>Marked as Owned: {0}</source>
+      <translation>Als vorhanden markiert: {0}</translation>
     </message>
     <message>
-      <source>Marked as Skipped: {0} · {1} undoes it</source>
-      <translation>Als übersprungen markiert: {0} · {1} macht es rückgängig</translation>
+      <source>Marked as Skipped: {0}</source>
+      <translation>Als übersprungen markiert: {0}</translation>
     </message>
     <message>
-      <source>Status reset: {0} · {1} undoes it</source>
-      <translation>Status zurückgesetzt: {0} · {1} macht es rückgängig</translation>
+      <source>Status reset: {0}</source>
+      <translation>Status zurückgesetzt: {0}</translation>
     </message>
     <message>
       <source>Skipped an unplayable track: {0}</source>
@@ -2943,16 +2959,20 @@
       </translation>
     </message>
     <message>
-      <source>File linked and marked Owned · {1} undoes it</source>
-      <translation>Datei verknüpft und als vorhanden markiert · {1} macht es rückgängig</translation>
+      <source>File linked and marked Owned</source>
+      <translation>Datei verknüpft und als vorhanden markiert</translation>
     </message>
     <message>
-      <source>File detached: {0} · {1} undoes it</source>
-      <translation>Datei getrennt: {0} · {1} macht es rückgängig</translation>
+      <source>File detached: {0}</source>
+      <translation>Datei getrennt: {0}</translation>
     </message>
     <message>
-      <source>Status reset in all playlists: {0} · {1} undoes it</source>
-      <translation>Status in allen Playlists zurückgesetzt: {0} · {1} macht es rückgängig</translation>
+      <source>Status reset in all playlists: {0}</source>
+      <translation>Status in allen Playlists zurückgesetzt: {0}</translation>
+    </message>
+    <message>
+      <source>Some of these tracks changed again since then, so they stay as they are</source>
+      <translation>Einige dieser Tracks wurden seitdem erneut geändert und bleiben, wie sie sind</translation>
     </message>
     <message>
       <source>The file could not be linked: it is missing, changed since the search or not an audio format DJ Digger plays. Nothing was changed.</source>
@@ -4627,6 +4647,38 @@
     <message>
       <source>Local file is not indexed</source>
       <translation>Die lokale Datei ist nicht indexiert</translation>
+    </message>
+    <message>
+      <source>Linked your files: {0}. Files to check: {1}.</source>
+      <translation>Deine Dateien verknüpft: {0}. Dateien zum Prüfen: {1}.</translation>
+    </message>
+    <message>
+      <source>Linked your files: {0}</source>
+      <translation>Deine Dateien verknüpft: {0}</translation>
+    </message>
+    <message>
+      <source>No new files found</source>
+      <translation>Keine neuen Dateien gefunden</translation>
+    </message>
+    <message>
+      <source>No files to check</source>
+      <translation>Keine Dateien zum Prüfen</translation>
+    </message>
+    <message>
+      <source>Are these your files?</source>
+      <translation>Sind das deine Dateien?</translation>
+    </message>
+    <message>
+      <source>These files look like your tracks, but the name or the version differs. Tick the ones that match. DJ Digger does not move or change them.</source>
+      <translation>Diese Dateien sehen aus wie deine Tracks, aber Name oder Version weichen ab. Hake die passenden an. DJ Digger verschiebt oder ändert sie nicht.</translation>
+    </message>
+    <message>
+      <source>Files to check</source>
+      <translation>Dateien zum Prüfen</translation>
+    </message>
+    <message>
+      <source>Link ticked files</source>
+      <translation>Angehakte verknüpfen</translation>
     </message>
   </context>
   <context>

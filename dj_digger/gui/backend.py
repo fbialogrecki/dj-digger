@@ -45,6 +45,7 @@ from ..soundcloud import is_soundcloud_url
 from ..soundcloud_errors import SoundCloudError
 from ..webext.link import ExtensionError, ExtensionMissing
 from . import desktop_startup
+from .file_matches import FileMatches
 from .provider_imports import ProviderImports, playback_identity, provider_host, provider_url
 from .store_search import StoreSearch
 from .unshare import RepostReview
@@ -103,7 +104,7 @@ class _Prefetch:
                 and self.track.key == track.key and self.track.local_path == track.local_path)
 
 
-class Backend(ProviderImports, StoreSearch):
+class Backend(ProviderImports, StoreSearch, FileMatches):
     def __init__(self, emit, services_factory=ApplicationServices, connect_browser=False, check_updates=False,
                  refresh_playlists=False, watch_volumes=False):
         self.emit = emit
@@ -148,11 +149,13 @@ class Backend(ProviderImports, StoreSearch):
         self.media = {}
         self.prefetching = None
         self.undo = []
+        self.undo_tokens = {}
         self.last_export = None
         self.owned_pending = None
         self.provisional_scope = ""
-        # Title-only scan matches: local preview only, never ownership, download or export.
-        self.preview_paths = {}
+        # Files that may be a track's (gui/file_matches.py): key -> (path, label). Never played or owned until ticked.
+        self.file_suggestions = {}
+        self.match_lock = asyncio.Lock()
         # The playlist being imported, listed in the sidebar before it is saved.
         self.importing = None
         self.saved_playlists = []
@@ -642,7 +645,7 @@ class Backend(ProviderImports, StoreSearch):
         track = row.track
         local = bool(track.local_path)
         key = track.key
-        path = track.local_path or self.preview_path(key)
+        path = track.local_path or ''
         return dict(assigned=bool(not track.local_id and track.local_path),
                     manual=self.services.state.is_manual(key),
                     playable=bool(path or track.provider == "soundcloud" and track.id),
@@ -874,16 +877,18 @@ class Backend(ProviderImports, StoreSearch):
         if snapshot['busy']:
             self.progress_timer = self.loop.call_later(.1, self.show_progress)
 
-    async def job(self, name, work, lane='main', *, operation=None, cancellable=True):
+    async def job(self, name, work, lane='main', *, operation=None, cancellable=True, background=False):
+        """``background`` work shows its progress without making the window busy, as the refresh lane does."""
         operations = self.services.operations
-        handle = operations.start(name, lane=lane, cancellable=cancellable)
+        background = background or lane == 'refresh'
+        handle = operations.start(name, lane=lane, cancellable=cancellable, background=background)
         started, op = time.monotonic(), handle.id[:8]
         operation = operation or name
         LOGGER.info('Operation started: op=%s name=%s lane=%s', op, operation, lane)
         outcome, failure = 'returned', ''
         try:
             if operations.visible is handle:
-                if lane != 'refresh':
+                if not background:
                     self.send('busy', {'value': True, 'text': name})
                 self.show_progress()
             return await work(handle)
@@ -905,9 +910,9 @@ class Backend(ProviderImports, StoreSearch):
             if visible:
                 self.show_progress(handle)
                 self.show_progress()
-                if lane != 'refresh':
+                if not background:
                     current = operations.visible
-                    busy = current is not None and current.lane != 'refresh'
+                    busy = current is not None and not current.background
                     self.send('busy', {'value': busy, 'text': self.operation_progress['label'] if busy else ''})
 
     def import_progress(self, handle):
@@ -979,6 +984,7 @@ class Backend(ProviderImports, StoreSearch):
                 if record and not record.partial and not handle.cancel.is_set():
                     self.send("playlistImported", {"provider": record.provider, "source": record.source})
                     if adding:
+                        self.match_imported(record.source)
                         return record
             finally:
                 if adding and generation == self.generation:
@@ -1035,14 +1041,19 @@ class Backend(ProviderImports, StoreSearch):
         changes = [(r.track.key, status) for r in rows]
         decisions = await self.io(self.services.state.set_many, changes, self.view_scope(),
                                   expected_crate=crate)
-        self.publish_decisions(decisions)
+        token = self.publish_decisions(decisions)
         if decisions:
-            self.send('message', {'text': MARKED[status], 'args': [len(decisions)], 'shortcut': 'Ctrl+Z'})
+            self.send('message', {'text': MARKED[status], 'args': [len(decisions)], 'undo': token})
 
     def publish_decisions(self, decisions):
-        if decisions:
-            self.undo.append(decisions)
-            self.send_statuses((item.key for item in decisions), self.changed_files(decisions))
+        """Show a change and put it on the undo stack; its token lets its own notice undo it, whatever came later."""
+        if not decisions:
+            return ''
+        token = uuid4().hex
+        self.undo.append(decisions)
+        self.undo_tokens[token] = decisions
+        self.send_statuses((item.key for item in decisions), self.changed_files(decisions), undo=token)
+        return token
 
     def owned_tracks(self, values):
         return {r.track.key: r.track for r in self.targets(values) if not r.track.local_id}
@@ -1141,13 +1152,21 @@ class Backend(ProviderImports, StoreSearch):
                                              expected_crate=crate))
 
     async def action_undo(self, values):
-        if self.undo:
-            changes = self.changed_files(self.undo[-1])
-            restored = await self.io(self.services.state.undo, self.undo[-1])
-            self.undo.pop()
-            self.send_statuses((item.key for item in restored), changes)
-            if changes and restored:
-                await self.refresh_rows()
+        """Take back the latest change, or exactly the one a notice names by its token. Tracks changed
+        again since then keep the later change."""
+        token = values.get('token')
+        decisions = self.undo_tokens.get(token) if token else self.undo[-1] if self.undo else None
+        if decisions is None:
+            return
+        changes = self.changed_files(decisions)
+        restored = await self.io(self.services.state.undo, decisions)
+        self.undo[:] = [item for item in self.undo if item is not decisions]
+        self.undo_tokens = {key: item for key, item in self.undo_tokens.items() if item is not decisions}
+        self.send_statuses((item.key for item in restored), changes)
+        if changes and restored:
+            await self.refresh_rows()
+        if token and len(restored) < len(decisions):
+            self.send('message', {'text': 'Some of these tracks changed again since then, so they stay as they are'})
 
     async def mark_queue_skip(self, token):
         """One skip per live position token, independent of the current view."""
@@ -1169,20 +1188,16 @@ class Backend(ProviderImports, StoreSearch):
         return {item.key for item in decisions if item.previous and
                 (item.path, item.manual) != (item.previous.path, item.previous.manual)}
 
-    def send_statuses(self, keys, files=()):
+    def send_statuses(self, keys, files=(), undo=''):
         scope = self.view_scope()
         patches = {key: {'status': self.services.state.get(key, scope)} for key in keys}
-        for key in patches.keys() & self.preview_paths.keys():
-            if not self.preview_path(key):
-                self.preview_paths.pop(key)
-                patches[key]['path'] = self.services.state.local_file(key) or ''
         if files:
             for row in self.rows:
                 track = row.track
                 if track.key in files and track.key in patches and not track.local_id:
                     track.local_path = self.services.state.local_file(track.key)
                     patches[track.key].update(self.file_fields(row))
-        self.send('rowPatch', dict(generation=self.generation, patches=patches), copy=False)
+        self.send('rowPatch', dict(generation=self.generation, patches=patches, undo=undo), copy=False)
 
     def send_rows(self, generation):
         """Statuses changed but the crate did not: rebuild the row values from memory."""
@@ -2288,6 +2303,7 @@ class Backend(ProviderImports, StoreSearch):
             await self.io(private_json.write_private_json, output, {'profile': answer['url'], 'results': report, 'error': error})
             return report, error, output
         report, error, output = await self.job('Importing playlists', work)
+        self.match_imported(*[item['source'] for item in report if item.get('source')])
         await self.skippable(self.ask('Profile import', answer['url'], [*profile_summary(report, error),
                                                                         field('report', 'Full report', str(output), 'path')], ok='Close'))
 
@@ -3227,19 +3243,12 @@ class Backend(ProviderImports, StoreSearch):
         self.send('nowPlaying', self.now_playing)
         self.publish_browser()
 
-    def preview_path(self, key):
-        preview = self.preview_paths.get(key)
-        if preview and self.services.state.observe_file(key).revision == preview[1]:
-            return preview[0]
-        return ''
-
     def playable(self, track):
         if track.local_id:
             return track if self.services.state.current_source(track) else replace(track, local_path=None)
         observed = self.services.state.observe_file(track.key)
-        path = observed.path or self.preview_path(track.key)
-        if path or observed.revision:
-            return replace(track, local_path=path or None)
+        if observed.path or observed.revision:
+            return replace(track, local_path=observed.path)
         return track
 
     async def prepare_track(self, track):
@@ -3581,26 +3590,6 @@ class Backend(ProviderImports, StoreSearch):
             await self.sidebar()
             if self.record is record:
                 await self.action_load({'source': record.source})
-
-    async def action_scan(self, values):
-        tracks = deepcopy([r.track for r in self.rows if not r.track.youtube_api])
-        observations = {track.key: self.services.state.observe_file(track.key) for track in tracks}
-
-        async def work(handle):
-            scanner = self.services.library.scanner(self.services.config.scan_directories)
-            handle.files(0)
-            await self.io(scanner.scan, cancel=handle.cancel, progress=handle.files)
-            check_cancelled(handle.cancel)
-            previews = {}
-            if tracks:
-                await self.io(self.services.library.match_tracks, tracks, scanner, previews=previews,
-                              observations=observations, cancel=handle.cancel,
-                              progress=lambda n, total: handle.report('', n, total))
-            for track in tracks:
-                self.preview_paths.pop(track.key, None)
-            self.preview_paths.update(previews)
-            await self.refresh_rows()
-        await self.job('Scanning', work, lane='scan')
 
     async def action_resume(self, values):
         from ..export import execute, resume_plan
@@ -4434,8 +4423,7 @@ def soundcloud_playlist_track(track):
     return _has_soundcloud_id(track) and bool(soundcloud_track_url(track.permalink_url))
 
 
-MARKED = {GOT: 'Marked as Owned: {0} · {1} undoes it', SKIP: 'Marked as Skipped: {0} · {1} undoes it',
-          NEW: 'Status reset: {0} · {1} undoes it'}
+MARKED = {GOT: 'Marked as Owned: {0}', SKIP: 'Marked as Skipped: {0}', NEW: 'Status reset: {0}'}
 # The saved level stays a logging name; people read what it records.
 LOG_LEVEL_LABELS = {'CRITICAL': 'Critical errors only', 'ERROR': 'Errors only', 'WARNING': 'Warnings and errors',
                     'INFO': 'Normal', 'DEBUG': 'Detailed (for bug reports)'}

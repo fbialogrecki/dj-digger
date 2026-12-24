@@ -145,7 +145,8 @@ def _import_playlist(client, db, identifier, owner_id, cache, generations, check
     incoming['preserve_order'] = True
     check()
     saved = db.remember_collection(incoming, generations)
-    return {'id': identifier, 'status': 'imported' if saved else 'locally_changed', 'tracks': len(tracks)}
+    return {'id': identifier, 'status': 'imported' if saved else 'locally_changed', 'tracks': len(tracks),
+            'source': source}
 
 
 def _import_profile(client, db, url, private, cancel, current, progress, report):

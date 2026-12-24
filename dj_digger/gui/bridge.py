@@ -157,12 +157,15 @@ class Bridge(QObject):
     question = Signal('QVariantMap')
     dismiss = Signal(str)
     notice = Signal(str, str)
+    # A notice with one button: text, what the button does ('undo' or 'check_files') and the token it needs.
+    actionNotice = Signal(str, str, str)
     # A queue step moved the selection: the visible rows of the finished and the new occurrence.
     queueFollowed = Signal(int, int)
     # 'file' or 'folder' with the folder to start in: the window opens that picker; '' closes an open one.
     ownedPick = Signal(str, str)
     # The store search offer, results and report changed; one candidate's cover (a data URL, '' for none) arrived.
     storeChanged = Signal()
+    fileSuggestionsChanged = Signal()
     storeCover = Signal(str, int, str)
     # Saved store results to review arrived: the window opens the review.
     storeReview = Signal()
@@ -266,6 +269,7 @@ class Bridge(QObject):
         self._store_covers = {}
         self._store_waiting = []
         self._store_flight = set()
+        self._file_suggestions = 0
         self.event.connect(self.receive)
         self._stored_settings = settings or load_presentation()
         self._stored_settings.add_done_callback(self._settings_read)
@@ -321,6 +325,8 @@ class Bridge(QObject):
     storeOffer = Property('QVariantMap', lambda self: self._store_offer, notify=storeChanged)
     # The last store search or review: code, review, resume, counts per status; empty once dismissed.
     storeReport = Property('QVariantMap', lambda self: self._store_report, notify=storeChanged)
+    # Files that may be a track's, waiting for a tick (Library → Check found files).
+    fileSuggestions = Property(int, lambda self: self._file_suggestions, notify=fileSuggestionsChanged)
     storeResults = Property(QObject, lambda self: self._store_results, constant=True)
     ready = Property(bool, lambda self: self._ready, notify=changed)
     volume = Property(float, lambda self: self._volume, notify=changed)
@@ -608,11 +614,22 @@ class Bridge(QObject):
         self._message, self._level = self.tr(values['text']), level
         # An argument given as [text] is a word of the app's, translated in turn; the others never are.
         args = [line_text(arg, self.tr) if isinstance(arg, list) else arg for arg in values.get('args', ())]
-        if 'shortcut' in values:  # shown as the menu shows it: Strg+Z in German, ⌘Z on macOS
-            args.append(QKeySequence(values['shortcut']).toString(QKeySequence.SequenceFormat.NativeText))
         if args:
             self._message = self._message.format(*args)
-        self.notice.emit(self._message, self._level)
+        if token := values.get('undo'):
+            self.actionNotice.emit(self._message, 'undo', token)
+        elif action := values.get('action'):
+            self.actionNotice.emit(self._message, action, '')
+        else:
+            self.notice.emit(self._message, self._level)
+
+    @Slot(str)
+    def undoChange(self, token):
+        """The Undo of one notice: that change, not the latest one."""
+        self.backend.submit('undo', {'token': token})
+
+    def _on_fileSuggestions(self, values):
+        self._set('_file_suggestions', values['count'], self.fileSuggestionsChanged)
 
     def _on_question(self, values):
         values['info'] = values.get('ok') == 'Close'
@@ -626,8 +643,9 @@ class Bridge(QObject):
             if 'filters' in item:  # file picker choices: [label, patterns]
                 item['filters'] = [[self.tr(label), patterns] for label, patterns in item['filters']]
             # An option may carry arguments for its label after it: [value, label, *args].
-            item['options'] = [[value, self.tr(label).format(*args) if args else self.tr(label)]
-                               for value, label, *args in item.get('options', [])]
+            if item['kind'] != 'picks':  # a pick's rows are track and file names, never catalog text
+                item['options'] = [[value, self.tr(label).format(*args) if args else self.tr(label)]
+                                   for value, label, *args in item.get('options', [])]
             if 'lines' in item:  # an export review or result: catalog templates, file names and errors as values
                 item['value'] = '\n'.join(line_text(line, self.tr) for line in item['lines'])
             elif item['kind'] == 'note':
@@ -1020,9 +1038,12 @@ class Bridge(QObject):
         self._expect = (action, request['generation'], set(request['keys']))
         self.backend.submit(action, dict(request, **extra))
 
-    def _notify(self, text, level):
+    def _notify(self, text, level, undo=''):
         self._message, self._level = text, level
-        self.notice.emit(text, level)
+        if undo:
+            self.actionNotice.emit(text, 'undo', undo)
+        else:
+            self.notice.emit(text, level)
         self.changed.emit()
 
     def _confirm_owned(self, values):
@@ -1034,11 +1055,11 @@ class Bridge(QObject):
         if not done:
             return
         self._expect = None
-        texts = {'assign_file': self.tr('File linked and marked Owned · {1} undoes it'),
-                 'apply_owned': self.tr('Marked as Owned: {0} · {1} undoes it'),
-                 'detach_file': self.tr('File detached: {0} · {1} undoes it'),
-                 'reset_global': self.tr('Status reset in all playlists: {0} · {1} undoes it')}
-        self._notify(texts[action].format(done, self._undo_key()), 'info')
+        texts = {'assign_file': self.tr('File linked and marked Owned'),
+                 'apply_owned': self.tr('Marked as Owned: {0}'),
+                 'detach_file': self.tr('File detached: {0}'),
+                 'reset_global': self.tr('Status reset in all playlists: {0}')}
+        self._notify(texts[action].format(done), 'info', values.get('undo', ''))
 
     def _owned_error(self, code):
         texts = {'invalid_file': self.tr('The file could not be linked: it is missing, changed since the search or not '

@@ -7,6 +7,7 @@ easily share a title, and being wrong here would overwrite a decision the user
 made by hand.
 """
 
+import itertools
 import logging
 import os
 import re
@@ -17,13 +18,15 @@ from typing import NamedTuple
 
 from .db import Database, database
 from .models import Track, check_cancelled, is_cancelled
-from .store_match import _search_identity, _track_title
+from .store_match import _search_identity, _track_title, search_credit
 
 LOGGER = logging.getLogger(__name__)
 
 AUDIO_EXTENSIONS = {".mp3", ".wav", ".flac", ".aiff", ".m4a", ".aac", ".ogg", ".alac"}
 # Files written to SQLite per transaction while scanning.
 SCAN_BATCH = 200
+# Words of a plain mix of the same recording; any other word in a version (a remixer, live, dub, VIP) names another one.
+_PLAIN_MIX = frozenset("original extended radio club full short long main album single clean dirty mix version edit cut".split())
 
 
 def normalize_string(text: str) -> str:
@@ -33,19 +36,22 @@ def normalize_string(text: str) -> str:
     return text
 
 
+def _another_recording(version: str) -> bool:
+    return bool(set(re.findall(r"\w+", version.lower())) - _PLAIN_MIX)
+
+
 def _conflicting_mix(track: Track, path: Path | str) -> bool:
-    """Compare explicit qualifiers only. Extra filename text need not be a version."""
+    """Compare explicit qualifiers only, except that a remix never stands for the original, nor the
+    original for a remix. Extra filename text need not be a version."""
     # Plain titles cannot carry a bracketed, dash-separated or trailing mix/version qualifier.
     title, embedded = track.title, ""
     if re.search(r"[)\]–—-]|(?:mix|version)\s*$", title, re.I):
         title = _track_title(title, track.artist)
         _, embedded, _ = _search_identity(title, "")
-    elif not track.version:
-        return False
     separate = _search_identity("", track.version)[1] if track.version else ""
     requested = normalize_string(embedded or separate)
     normalized_title = normalize_string(title)
-    if not requested or not normalized_title:
+    if not normalized_title:
         return False
     if separate and normalize_string(separate) != requested:
         return True
@@ -53,23 +59,26 @@ def _conflicting_mix(track: Track, path: Path | str) -> bool:
     # for the version parser. Artist and catalogue prefixes are not mix credits.
     stem = Path(path).stem.lower()
     _, matched, after = normalize_string(stem).rpartition(normalized_title)
-    if not matched or not after:
+    if not matched:
         return False
+    stated = False
     positions = [m.start() for m in re.finditer(r"\w", stem)]
-    for suffix in re.split(r"[()\[\]]", stem[positions[-len(after)]:]):
+    for suffix in re.split(r"[()\[\]]", stem[positions[-len(after)]:]) if after else ():
         if suffix.strip():
             _, actual, _ = _search_identity(f"{matched} - {suffix}", "")
-            if actual and normalize_string(actual) != requested:
-                return True
-    return False
+            if actual:
+                stated = True
+                if normalize_string(actual) != requested if requested else _another_recording(actual):
+                    return True
+    return not (stated or embedded) and _another_recording(separate)
 
 
 class LocalMatch(NamedTuple):
     """A file on disk that looks like a track, and how much it looks like it."""
 
     path: str
-    # True when artist and title both matched. A title on its own is enough to
-    # point at a file and nowhere near enough to mark a track as owned.
+    # True when the file is named exactly after the track: its artist, title and version.
+    # Anything looser is worth showing and nowhere near enough to mark a track as owned.
     confident: bool
 
 
@@ -186,8 +195,20 @@ class LocalScanner:
         self._exact_paths = dict(paths)
 
     @staticmethod
+    def _exact_stems(track):
+        """The whole name with its version, also by the artist a SoundCloud title names before the uploader."""
+        version = _search_identity("", track.version)[1] and normalize_string(track.version)
+        stems = []
+        for artist, title in dict.fromkeys(((track.artist, track.title), search_credit(track))):
+            artist, title = normalize_string(artist), normalize_string(title)
+            if artist and title:
+                stems.append(artist + title + ("" if title.endswith(version) else version))
+        return stems
+
+    @staticmethod
     def _patterns(track):
-        """In priority order: normalized stem, optional decorated search, confidence."""
+        """In priority order: normalized stem, optional decorated search, and whether a folder the person chose
+        for these tracks may answer with it (``match_selection``)."""
         if not track.title:
             return
         artist = normalize_string(track.artist)
@@ -202,7 +223,10 @@ class LocalScanner:
                 yield title, "", False
 
     def match_track(self, track: Track) -> LocalMatch | None:
-        for stem, decorated, confident in self._patterns(track):
+        """An exactly named file of the same version is certain; any looser match is only a suggestion."""
+        exact = ((stem, None, True) for stem in self._exact_stems(track))
+        loose = ((stem, decorated, False) for stem, decorated, _ in self._patterns(track))
+        for stem, decorated, confident in itertools.chain(exact, loose):
             if path := self._existing_match(stem, decorated):
                 if _conflicting_mix(track, path):
                     return None
@@ -282,7 +306,7 @@ class LocalScanner:
     def had_stale_match(self, track: Track) -> bool:
         exact = normalize_string(f"{track.artist}{track.title}")
         title = normalize_string(track.title)
-        return exact in self._stale_stems or (
+        return not self._stale_stems.isdisjoint([exact, *self._exact_stems(track)]) or (
             len(title) >= 6 and title in self._stale_stems
         )
 

@@ -260,6 +260,14 @@
       <translation>Escanear biblioteca local</translation>
     </message>
     <message>
+      <source>Check found files (%1)…</source>
+      <translation>Revisar archivos encontrados (%1)…</translation>
+    </message>
+    <message>
+      <source>Files that may be your tracks: the name or the version differs</source>
+      <translation>Archivos que pueden ser tus pistas: el nombre o la versión no coincide</translation>
+    </message>
+    <message>
       <source>Previous track</source>
       <translation>Pista anterior</translation>
     </message>
@@ -362,6 +370,14 @@
     <message>
       <source>Undo status or file change</source>
       <translation>Deshacer cambio de estado o de archivo</translation>
+    </message>
+    <message>
+      <source>Undo</source>
+      <translation>Deshacer</translation>
+    </message>
+    <message>
+      <source>Check…</source>
+      <translation>Revisar…</translation>
     </message>
     <message>
       <source>Remove from playlist…</source>
@@ -2916,16 +2932,16 @@
       <translation>Sobrescribe los archivos en su sitio. No se puede deshacer.</translation>
     </message>
     <message>
-      <source>Marked as Owned: {0} · {1} undoes it</source>
-      <translation>Marcadas como conseguidas: {0} · {1} lo deshace</translation>
+      <source>Marked as Owned: {0}</source>
+      <translation>Marcadas como conseguidas: {0}</translation>
     </message>
     <message>
-      <source>Marked as Skipped: {0} · {1} undoes it</source>
-      <translation>Marcadas como omitidas: {0} · {1} lo deshace</translation>
+      <source>Marked as Skipped: {0}</source>
+      <translation>Marcadas como omitidas: {0}</translation>
     </message>
     <message>
-      <source>Status reset: {0} · {1} undoes it</source>
-      <translation>Estado restablecido: {0} · {1} lo deshace</translation>
+      <source>Status reset: {0}</source>
+      <translation>Estado restablecido: {0}</translation>
     </message>
     <message>
       <source>Skipped an unplayable track: {0}</source>
@@ -2943,16 +2959,20 @@
       </translation>
     </message>
     <message>
-      <source>File linked and marked Owned · {1} undoes it</source>
-      <translation>Archivo vinculado y marcada como conseguida · {1} lo deshace</translation>
+      <source>File linked and marked Owned</source>
+      <translation>Archivo vinculado y marcada como conseguida</translation>
     </message>
     <message>
-      <source>File detached: {0} · {1} undoes it</source>
-      <translation>Archivo desvinculado: {0} · {1} lo deshace</translation>
+      <source>File detached: {0}</source>
+      <translation>Archivo desvinculado: {0}</translation>
     </message>
     <message>
-      <source>Status reset in all playlists: {0} · {1} undoes it</source>
-      <translation>Estado restablecido en todas las playlists: {0} · {1} lo deshace</translation>
+      <source>Status reset in all playlists: {0}</source>
+      <translation>Estado restablecido en todas las playlists: {0}</translation>
+    </message>
+    <message>
+      <source>Some of these tracks changed again since then, so they stay as they are</source>
+      <translation>Algunas de estas pistas han vuelto a cambiar desde entonces y se quedan como están</translation>
     </message>
     <message>
       <source>The file could not be linked: it is missing, changed since the search or not an audio format DJ Digger plays. Nothing was changed.</source>
@@ -4627,6 +4647,38 @@
     <message>
       <source>Local file is not indexed</source>
       <translation>El archivo local no está indexado</translation>
+    </message>
+    <message>
+      <source>Linked your files: {0}. Files to check: {1}.</source>
+      <translation>Archivos tuyos vinculados: {0}. Archivos por revisar: {1}.</translation>
+    </message>
+    <message>
+      <source>Linked your files: {0}</source>
+      <translation>Archivos tuyos vinculados: {0}</translation>
+    </message>
+    <message>
+      <source>No new files found</source>
+      <translation>No se han encontrado archivos nuevos</translation>
+    </message>
+    <message>
+      <source>No files to check</source>
+      <translation>No hay archivos por revisar</translation>
+    </message>
+    <message>
+      <source>Are these your files?</source>
+      <translation>¿Son estos tus archivos?</translation>
+    </message>
+    <message>
+      <source>These files look like your tracks, but the name or the version differs. Tick the ones that match. DJ Digger does not move or change them.</source>
+      <translation>Estos archivos se parecen a tus pistas, pero el nombre o la versión no coincide. Marca los que correspondan. DJ Digger no los mueve ni los cambia.</translation>
+    </message>
+    <message>
+      <source>Files to check</source>
+      <translation>Archivos por revisar</translation>
+    </message>
+    <message>
+      <source>Link ticked files</source>
+      <translation>Vincular los marcados</translation>
     </message>
   </context>
   <context>

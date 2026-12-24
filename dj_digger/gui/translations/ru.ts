@@ -260,6 +260,14 @@
       <translation>Сканировать локальную библиотеку</translation>
     </message>
     <message>
+      <source>Check found files (%1)…</source>
+      <translation>Проверить найденные файлы (%1)…</translation>
+    </message>
+    <message>
+      <source>Files that may be your tracks: the name or the version differs</source>
+      <translation>Файлы, которые могут быть вашими треками: отличается название или версия</translation>
+    </message>
+    <message>
       <source>Previous track</source>
       <translation>Предыдущий трек</translation>
     </message>
@@ -362,6 +370,14 @@
     <message>
       <source>Undo status or file change</source>
       <translation>Отменить изменение статуса или файла</translation>
+    </message>
+    <message>
+      <source>Undo</source>
+      <translation>Отменить</translation>
+    </message>
+    <message>
+      <source>Check…</source>
+      <translation>Проверить…</translation>
     </message>
     <message>
       <source>Remove from playlist…</source>
@@ -2927,16 +2943,16 @@
       <translation>Перезаписывает файлы на месте. Отменить это нельзя.</translation>
     </message>
     <message>
-      <source>Marked as Owned: {0} · {1} undoes it</source>
-      <translation>Отмечено как имеющиеся: {0} · {1} отменяет</translation>
+      <source>Marked as Owned: {0}</source>
+      <translation>Отмечено как имеющиеся: {0}</translation>
     </message>
     <message>
-      <source>Marked as Skipped: {0} · {1} undoes it</source>
-      <translation>Отмечено как пропущенные: {0} · {1} отменяет</translation>
+      <source>Marked as Skipped: {0}</source>
+      <translation>Отмечено как пропущенные: {0}</translation>
     </message>
     <message>
-      <source>Status reset: {0} · {1} undoes it</source>
-      <translation>Статус сброшен: {0} · {1} отменяет</translation>
+      <source>Status reset: {0}</source>
+      <translation>Статус сброшен: {0}</translation>
     </message>
     <message>
       <source>Skipped an unplayable track: {0}</source>
@@ -2955,16 +2971,20 @@
       </translation>
     </message>
     <message>
-      <source>File linked and marked Owned · {1} undoes it</source>
-      <translation>Файл связан, трек отмечен как имеющийся · {1} отменяет</translation>
+      <source>File linked and marked Owned</source>
+      <translation>Файл связан, трек отмечен как имеющийся</translation>
     </message>
     <message>
-      <source>File detached: {0} · {1} undoes it</source>
-      <translation>Файл отвязан: {0} · {1} отменяет</translation>
+      <source>File detached: {0}</source>
+      <translation>Файл отвязан: {0}</translation>
     </message>
     <message>
-      <source>Status reset in all playlists: {0} · {1} undoes it</source>
-      <translation>Статус сброшен во всех плейлистах: {0} · {1} отменяет</translation>
+      <source>Status reset in all playlists: {0}</source>
+      <translation>Статус сброшен во всех плейлистах: {0}</translation>
+    </message>
+    <message>
+      <source>Some of these tracks changed again since then, so they stay as they are</source>
+      <translation>Некоторые из этих треков с тех пор изменились и останутся как есть</translation>
     </message>
     <message>
       <source>The file could not be linked: it is missing, changed since the search or not an audio format DJ Digger plays. Nothing was changed.</source>
@@ -4645,6 +4665,38 @@
     <message>
       <source>Local file is not indexed</source>
       <translation>Локальный файл не проиндексирован</translation>
+    </message>
+    <message>
+      <source>Linked your files: {0}. Files to check: {1}.</source>
+      <translation>Ваших файлов привязано: {0}. Нужно проверить: {1}.</translation>
+    </message>
+    <message>
+      <source>Linked your files: {0}</source>
+      <translation>Ваших файлов привязано: {0}</translation>
+    </message>
+    <message>
+      <source>No new files found</source>
+      <translation>Новых файлов не найдено</translation>
+    </message>
+    <message>
+      <source>No files to check</source>
+      <translation>Нет файлов для проверки</translation>
+    </message>
+    <message>
+      <source>Are these your files?</source>
+      <translation>Это ваши файлы?</translation>
+    </message>
+    <message>
+      <source>These files look like your tracks, but the name or the version differs. Tick the ones that match. DJ Digger does not move or change them.</source>
+      <translation>Эти файлы похожи на ваши треки, но отличаются названием или версией. Отметьте подходящие. DJ Digger не перемещает и не изменяет их.</translation>
+    </message>
+    <message>
+      <source>Files to check</source>
+      <translation>Файлы для проверки</translation>
+    </message>
+    <message>
+      <source>Link ticked files</source>
+      <translation>Привязать отмеченные</translation>
     </message>
   </context>
   <context>

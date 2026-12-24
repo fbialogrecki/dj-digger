@@ -842,6 +842,7 @@ ApplicationWindow {
             if (level === "error") root.errorMessage = text
             else root.toast(text)
         }
+        function onActionNotice(text, action, token) { root.note(text, "info"); root.toast(text, action, token) }
     }
 
     // Actions shown by the toolbar, the player or the sidebar live here, outside the menus,
@@ -952,6 +953,9 @@ ApplicationWindow {
             Action { text: qsTr("Refresh"); shortcut: "R"; enabled: !desktop.busy && (root.remoteView || root.folderView); onTriggered: desktop.action("refresh") }
             Action { text: qsTr("Scan local library"); property string tip: qsTr("Find these tracks among the files in your scan folders")
                      enabled: !desktop.busy; onTriggered: desktop.action("scan") }
+            Action { objectName: "checkFiles"; text: qsTr("Check found files (%1)…").arg(desktop.fileSuggestions)
+                     property string tip: qsTr("Files that may be your tracks: the name or the version differs")
+                     enabled: desktop.fileSuggestions > 0 && !desktop.busy; onTriggered: desktop.action("check_files") }
             Action { text: qsTr("Resume interrupted export…"); property string tip: qsTr("Finish an audio export to a folder that was cut short")
                      enabled: !desktop.busy; onTriggered: desktop.action("resume") }
             AppSeparator {}
@@ -3703,19 +3707,37 @@ ApplicationWindow {
         radius: shown && target.background && typeof target.background.radius === "number" ? target.background.radius : 0
     }
     // Short confirmations (copied, added, downloaded, imported…) in the bottom-right corner: three at
-    // most, each for 3 s, newest at the bottom; a click dismisses one. They never take focus.
+    // most, each for 3 s, newest at the bottom; a click dismisses one. They never take focus. One with a
+    // button (Undo) stays 10 s, waits under the pointer and while its button has the focus, and Tab reaches it.
     ListModel { id: toastModel }
     property int toastSerial: 0
-    function toast(text) {
+    function toast(text, action, token) {
         if (!text || shuttingDown) return
-        toastModel.append({text: String(text), ident: ++toastSerial})
-        while (toastModel.count > 3) toastModel.remove(0)
+        toastModel.append({text: String(text), ident: ++toastSerial, action: action || "", token: token || ""})
+        while (toastModel.count > 3) {
+            let old = 0  // a plain confirmation makes room before one that still offers its button
+            while (old < 2 && toastModel.get(old).action) ++old
+            toastModel.remove(old)
+        }
     }
     // By identity: an evicted toast's delegate outlives its row briefly (index -1), and a late timer or
     // click from it must neither warn nor take a newer toast with it.
     function dismissToast(ident) {
         for (let i = 0; i < toastModel.count; ++i)
             if (toastModel.get(i).ident === ident) return toastModel.remove(i)
+    }
+    // A popup is outside the window's Tab order. This last stop of it passes the focus on to the first button
+    // of a shown confirmation, and past the buttons Tab goes on where it would have.
+    Item {
+        id: toastStop
+        parent: root.contentItem
+        activeFocusOnTab: { for (let i = 0; i < toastModel.count; ++i) if (toastModel.get(i).action) return true; return false }
+        function walk(from, step) {
+            for (let i = from; i >= 0 && i < toastModel.count; i += step)
+                if (toastModel.get(i).action) return toastList.itemAtIndex(i).button.forceActiveFocus(step > 0 ? Qt.TabFocusReason : Qt.BacktabFocusReason)
+            nextItemInFocusChain(step > 0).forceActiveFocus(step > 0 ? Qt.TabFocusReason : Qt.BacktabFocusReason)
+        }
+        onActiveFocusChanged: if (activeFocus) walk(0, 1)
     }
     function copied(count) { if (count > 0) toast(qsTr("Copied to the clipboard")) }
     // Counts up to 2^53 − 1, grouped for the chosen language. qsTr's %n is 32-bit, so it only picks the plural
@@ -3759,18 +3781,46 @@ ApplicationWindow {
             displaced: Transition { enabled: root.motion; NumberAnimation { property: "y"; duration: 150 } }
             delegate: Rectangle {
                 id: toastItem
+                required property int index
                 required property int ident
                 required property string text
-                width: ListView.view.width; height: toastLabel.implicitHeight + 20
+                readonly property Item button: toastButton
+                required property string action
+                required property string token
+                width: ListView.view.width; height: Math.max(toastLabel.implicitHeight, toastButton.visible ? toastButton.height : 0) + 20
                 radius: 6; color: root.panel; border.color: root.border
                 Label {
                     id: toastLabel
-                    anchors.fill: parent; anchors.margins: 10; verticalAlignment: Text.AlignVCenter
+                    anchors.fill: parent; anchors.margins: 10; anchors.rightMargin: toastButton.visible ? toastButton.width + 18 : 10
+                    verticalAlignment: Text.AlignVCenter
                     text: toastItem.text; textFormat: Text.PlainText; wrapMode: Text.Wrap; maximumLineCount: 3; elide: Text.ElideRight
                     color: root.fg
                 }
-                Timer { running: true; interval: 3000; onTriggered: root.dismissToast(toastItem.ident) }
+                HoverHandler { id: toastHover }
+                Timer {
+                    running: !toastHover.hovered && !toastButton.activeFocus
+                    interval: toastItem.action ? 10000 : 3000; onTriggered: root.dismissToast(toastItem.ident)
+                }
                 TapHandler { onTapped: root.dismissToast(toastItem.ident) }
+                AppButton {
+                    id: toastButton
+                    objectName: "toastAction"
+                    visible: toastItem.action.length > 0
+                    anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter
+                    text: toastItem.action === "undo" ? qsTr("Undo") : qsTr("Check…")
+                    Accessible.name: text + ": " + toastItem.text
+                    onClicked: {
+                        // The focus would leave with the toast: hand it back to the tracks first.
+                        if (activeFocus) table.forceActiveFocus()
+                        if (toastItem.action === "undo") desktop.undoChange(toastItem.token)
+                        else desktop.action(toastItem.action)
+                        root.dismissToast(toastItem.ident)
+                    }
+                    Keys.onReturnPressed: clicked()
+                    Keys.onEnterPressed: clicked()
+                    Keys.onTabPressed: toastStop.walk(toastItem.index + 1, 1)
+                    Keys.onBacktabPressed: toastStop.walk(toastItem.index - 1, -1)
+                }
                 Accessible.role: Accessible.AlertMessage
                 Accessible.name: text
             }

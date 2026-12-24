@@ -66,19 +66,19 @@ def test_decorated_matches_follow_changes_from_either_connection(tmp_path: Path)
     for _ in range(2):
         assert local.match_track(track) is None
 
-    first = tmp_path / "Someone - Éclipse (Live).mp3"
+    first = tmp_path / "Someone - Éclipse (HQ).mp3"
     first.touch()
     local.db.upsert_local_files([(str(first), 0, normalize_string(first.stem))])
-    assert local.match_track(track) == (str(first), True)
+    assert local.match_track(track) == (str(first), False)
     other = Track("Another", "", artist="Someone")
     for _ in range(2):
         assert local.match_track(other) is None
 
-    second = tmp_path / "Someone - Another (Live).mp3"
+    second = tmp_path / "Someone - Another (HQ).mp3"
     second.touch()
     with closing(sqlite3.connect(local.db.path)) as conn, conn:
         conn.execute("INSERT INTO local_files VALUES (?, ?, ?)", (str(second), 0, normalize_string(second.stem)))
-    assert local.match_track(other) == (str(second), True)
+    assert local.match_track(other) == (str(second), False)
 
 
 def test_exact_matches_use_the_scan_index(tmp_path: Path, monkeypatch) -> None:
@@ -278,9 +278,48 @@ def test_conflicting_mix_is_not_a_file_match(tmp_path, title, version, filename)
     ("Unknown", " (Radio Edit)"),
     ("", " (Extended Mix)"),
 ])
-def test_compatible_or_unstated_mix_keeps_decorated_match(tmp_path, version, suffix):
+def test_compatible_or_unstated_mix_is_only_suggested(tmp_path, version, suffix):
     local = scanner_over(tmp_path, "01 - Artist - Song Title" + suffix + ".wav")
     track = Track("Song Title", "", artist="Artist", version=version)
     path, confident = local.match_track(track)
-    assert confident
+    assert not confident, "a file named otherwise is a suggestion, never ownership"
     assert local.match_selection([track], [Path(path)]) == ({track.key: Path(path)}, set())
+
+
+@pytest.mark.parametrize("title,artist,version,filename", [
+    ("Song Title", "Artist", "", "Artist - Song Title"),
+    ("Song Title", "Artist", "Unknown", "ARTIST – song, title"),
+    ("Song Title", "Artist", "Alex Remix", "Artist - Song Title (Alex Remix)"),
+    ("Song Title (Alex Remix)", "Artist", "", "Artist - Song Title [Alex Remix]"),
+    ("Song Title (Alex Remix)", "Artist", "Alex Remix", "Artist - Song Title (Alex Remix)"),
+    ("Artist - Song Title", "Uploader Label", "", "Artist - Song Title"),
+    ("Artist - Song Title [Free DL]", "Uploader Label", "", "Artist - Song Title"),
+])
+def test_the_whole_name_and_version_is_certain(tmp_path, title, artist, version, filename):
+    local = scanner_over(tmp_path, filename + ".wav")
+    assert local.match_track(Track(title, "", artist=artist, version=version)) == (
+        str((tmp_path / "Music" / (filename + ".wav")).resolve()), True)
+
+
+@pytest.mark.parametrize("title,version,filename", [
+    ("Song Title", "", "Artist - Song Title (Alex Remix)"),
+    ("Song Title", "", "Artist - Song Title [CAT1] [Alex Bootleg]"),
+    ("Song Title", "", "Artist - Song Title VIP"),
+    ("Song Title", "", "Artist - Song Title (Live)"),
+    ("Song Title", "Original Mix", "Artist - Song Title (Alex Remix)"),
+    ("Song Title", "Alex Remix", "Artist - Song Title"),
+    ("Song Title (Alex Remix)", "", "Artist - Song Title"),
+])
+def test_a_remix_and_the_original_never_stand_for_each_other(tmp_path, title, version, filename):
+    local = scanner_over(tmp_path, filename + ".wav")
+    track = Track(title, "", artist="Artist", version=version)
+    assert local.match_track(track) is None
+    assert local.match_selection([track], (tmp_path / "Music").iterdir())[0] == {}
+
+
+@pytest.mark.parametrize("version,filename", [
+    ("", "Artist - Song Title (Extended Mix)"), ("", "Artist - Song Title (Original Mix)"),
+    ("Extended Mix", "Artist - Song Title"), ("", "01 Artist - Song Title")])
+def test_another_mix_or_name_is_suggested(tmp_path, version, filename):
+    local = scanner_over(tmp_path, filename + ".wav")
+    assert local.match_track(Track("Song Title", "", artist="Artist", version=version)).confident is False

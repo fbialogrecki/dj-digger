@@ -321,7 +321,7 @@ within each group.
 ### 3.4 Audio preview
 
 The desktop player uses the local file when a track has one (library media, a
-download or a title-only match). Otherwise it resolves a SoundCloud stream.
+download); a suggested file (§3.5) never plays in its place. Otherwise it resolves a SoundCloud stream.
 Local playback uses FFmpeg to produce 44.1 kHz stereo signed-16 PCM. Decoded
 audio is retained in memory, up to 64 MB per source (about six minutes); once
 that cap is reached the oldest audio more than 30 s behind the read head is
@@ -723,14 +723,22 @@ AIFF, M4A, AAC, OGG, and ALAC files, following symbolic links, and caches the pa
 modification time and normalized filename stem in SQLite in batches of
 200 rows per transaction. Automatic scans log inaccessible folders at DEBUG level
 without an error banner; explicit explorer access reports errors. Cancellation
-stops the walk between files while keeping what was already written. Artist-plus-title matches are confident and
-may set `got`; title-only matches require at least six normalized characters and
-attach a path for local preview in the desktop. Download still treats the track
-as unowned. A unique filename may contain extra text around the matched
-artist/title, such as a mix label; ambiguous decorated matches are rejected.
-A recognizable mix suffix conflicting with the track's explicit version or
-title qualifier excludes an automatic match and counts as ambiguous in a
-selected folder. Missing version evidence alone does not disqualify a match.
+stops the walk between files while keeping what was already written. Only a file named exactly after the
+track is certain and may set `got`: its artist, title and version, normalized, where the artist may also be the
+one a SoundCloud title names before the uploader. Everything looser is a suggestion that sets nothing: the title alone
+(at least six normalized characters), or a unique filename with extra text around the artist and title, such as a
+plain mix label (Extended Mix, Radio Edit); ambiguous decorated matches are rejected.
+A mix suffix conflicting with the track's explicit version or title qualifier excludes a match, and counts as
+ambiguous in a selected folder. So does another recording's version (a remix, bootleg, live, dub or VIP) for a track
+that names none, and a file that names none for a track whose separate version is one: a remix never counts as the
+original, nor the original as a remix.
+
+The desktop matches files in the background after an import (a link, CSV or profile; not YouTube videos): it walks the scan
+folders at most once per app start, later imports read the index that walk left, and Library → Scan local library always
+walks again. The background match runs behind a scan already going, shows its progress without making the window busy,
+and only reads the disk. Suggestions stay in memory until the app closes. A toast names both counts, and Library → Check
+found files (N)… (or the toast's Check…) lists the suggestions with their paths, none ticked; the ticked files are linked and
+marked Owned after the same media check as Assign file, as one undoable change. Unticked ones are dropped until the next match.
 Both searches compare filenames without reading embedded audio tags.
 Missing files are removed only after a complete readable parent listing on the
 known volume; inaccessible or replaced roots retain their records. Directory
@@ -1652,7 +1660,7 @@ follows column widths and horizontal scrolling; selection remains visible in
 both themes. The player card, search field, toolbar and table share one 8 px right margin. The toolbar above the table has two rows: the search field across its whole width, then the actions on the selection at the left and, at the right end, the store filter, the status filter and Filters. The status bar counts the tracks the filters leave. Every toolbar control is 32 px high. The search field has rounded corners and the toolbar buttons' faint outline on the window background (accent while focused), shows `/`, its shortcut, as a key at its right end while empty and unfocused, and a clear (×) button while it holds text. Dialog field outlines, checkbox frames and scroll handles use the `border` colour (palette `mid`), at least 3:1 against both surfaces; menu separators stay in the quieter `alternate` colour. Buttons follow one system: primary (filled accent, its label near-black or white, whichever reads better on the fill: luminance above 0.179 takes near-black), secondary (1 px `border` outline) and quiet (text only), 32 px high with a 6 px radius; a destructive confirmation fills with the danger colour. Selects are outlined like fields with one muted chevron, checkboxes are 18 px squares flush with the labels (accent fill and a dark tick when on), and fields take the accent outline while focused. A 2 px accent focus ring shows for keyboard focus only, never after a click. Menus, popups and dialogs are elevated: a lighter surface (`#1b1b21` dark, white light), a quiet outline, an 8 px radius and a soft shadow; menu rows highlight with a 4 px radius. In playlist views the store filter follows the search: one button reading “Stores” with nothing ticked, else the marks of the ticked stores (three at most, the rest as “+N”), with a chevron; its accessible name and tooltip list the ticked stores by name. It opens a drop-down list of ticks, one row per store or gate site present in the view with its mark, named and counted as the Stores column names them (Bandcamp 12, Hypeddit 3), most frequent first, its right edge under the button's; it never reaches past the window's bottom edge and scrolls what does not fit. Opening it focuses the first store (with the focus ring when opened by keyboard: Return or Enter, or Space while no track is loaded, since Space otherwise plays); the arrows move between rows inside the list, Return or Enter (Space likewise) ticks and Esc returns to the button. The list stays open while ticking; several can be ticked at once (a track matching any of them shows) and none ticked shows every store; the filter keeps store names, so changing counts never shift it, and a store that leaves the view leaves the filter. The status filter is as wide as its longest option in the current language and offers All statuses, Unhandled (new, played and opened), New (new and played), Opened, Owned and Skipped; H switches it between All statuses and Unhandled. Filters opens a small popup with a BPM range and “Mixes with the playing track” (Camelot-compatible keys, local views only) and a genre fragment, plus Clear filters; it takes the selection colour and an accent outline while any of these is set, like the store filter while a store is ticked. While any filter or search is set, a Clear filters (×) button left of the store filter clears them all and returns focus to the table. When nothing matches, the empty table says so and offers Clear filters. With no view open the table shows a start state:
 a playlist icon, “Start digging”, a line pointing at the sidebar, Import playlist from link… as the primary button, Add folder… and Import profile
 playlists… as secondary ones, and the shortcuts beneath. The buttons share one row while they fit the table area, else take two (without the icon) or one each, and stay
-centred in it also where a language makes them wider than the 520 px text column; the filter row and the table header stay hidden until a view is open. Esc clears the selection, then the search, then every filter. Opening another view (another source or title, not another page or a refresh) clears the search, store, BPM, key and genre filters and keeps the status filter. For a loaded view the quick actions are Download, Mark owned and Skip for remote tracks, and Analyze and Skip for files; where the toolbar is at least 820 px wide Download, Mark owned and Skip show their names beside their icons, narrower only icons. Marking tracks owned or skipped, or resetting them, says so once in a toast (“Marked as Owned: 3 · Ctrl+Z undoes it”, the shortcut written as the menu writes it: Strg+Z in German, ⌘Z on macOS).
+centred in it also where a language makes them wider than the 520 px text column; the filter row and the table header stay hidden until a view is open. Esc clears the selection, then the search, then every filter. Opening another view (another source or title, not another page or a refresh) clears the search, store, BPM, key and genre filters and keeps the status filter. For a loaded view the quick actions are Download, Mark owned and Skip for remote tracks, and Analyze and Skip for files; where the toolbar is at least 820 px wide Download, Mark owned and Skip show their names beside their icons, narrower only icons. Marking tracks owned or skipped, or resetting them, says so once in a toast with an Undo button (“Marked as Owned: 3”).
 On narrow layouts these commands move into More actions. A right click, Menu, Shift+F10 and More actions open the same selection menu.
 Mixed selections disable commands that require all files or all SoundCloud tracks; Mark owned and the file commands below stay available.
 Mark owned (G, the toolbar and the selection menu) is offered while the selection holds a playlist track. When every
@@ -1670,7 +1678,7 @@ Detach file… (Shift+F; sends only the keys with a linked or found file) and, o
 all playlists… (Shift+U). Detach and global reset each confirm in their own words (the file stays on disk and the
 status stays; Skip marks and links stay), while U resets without asking: it removes this playlist's Skip, otherwise
 sets the track back to New, keeping its file. Once the row patch of an assignment, confirmed folder result, detach or
-global reset arrives, a toast names the count and the undo key; Tracks → Undo status or file change (Ctrl+Z)
+global reset arrives, a toast names the count and offers Undo; Tracks → Undo status or file change (Ctrl+Z)
 restores status, Skip and link. Playlist rows with a file act as files for Analyze BPM/key, Export audio and Reveal
 in file manager; Edit BPM/key stays with folder files and says so. Play is disabled with a reason when no selected
 track can play. A status bar spans the whole window below the sidebar and the table with visible/total/owned/skipped counts on the left, the busy indicator, a Cancel button during operations, the last message, the installed desktop version and, at the far right, the signature “Peregrin” with an Instagram icon (accessible name and tooltip “Peregrin on Instagram”; icon only below 900 px of status bar, and hidden there while an operation runs so the operation and Cancel keep the room), which by click, Return or Enter opens `https://www.instagram.com/peregrin.bonheur/` in the “Open links in” browser (the system one before the library has loaded) on a background thread. An update button appears immediately to the left of the version when a newer stable release is available.
@@ -1761,7 +1769,11 @@ is cut short (ending in “…”) the button reads “Show full error”. Later
 the banner retains it in the log. While an error is the latest message the status bar reads “Error — see the message above”
 (empty once the banner is closed). Informational messages remain in the footer and are also confirmed in toasts: small
 non-modal popups at the bottom right, above the status bar and the error banner, each for 3 s, at most three (the oldest
-goes first), fading in only with animations on, dismissed by a click, never taking focus, and accessible alerts. Each
+goes first, one without a button before one with), fading in only with animations on, dismissed by a click, never taking
+focus, and accessible alerts. One with a button (Undo, Check…) stays 10 s and does not run out under the pointer or while
+the button has the focus; Tab reaches the buttons after the window's last control, their accessible names repeat the toast's
+text, and pressing one hands the focus to the table. Undo carries a token naming exactly its own change, so it never takes
+back a later one; tracks changed again since then keep the later change, and a toast says so. Each
 toast is dismissed by its own identity, so the expiry timer or a late click of one already evicted or dismissed removes
 nothing else. Copying
 (artist and title, links, a path) shows “Copied to the clipboard” when something was copied. The status-bar counts, filter count,
@@ -2791,8 +2803,7 @@ Listing orders the database query by update time but returns records sorted by
 case-folded title. Deleting a crate deletes its database row and does not delete
 track states, credentials, downloads, or source media. Scan decisions use the revision
 observed before checking the file. A later status or file decision takes precedence over
-an earlier scan, including speculative playback paths. A title-only match can suggest
-a preview but never automatically marks the track as owned.
+an earlier scan, including suggested files.
 
 ### 7.4 Configuration and credential stores
 

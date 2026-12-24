@@ -298,6 +298,8 @@ class ProviderImports:
                 await self.action_load({"source": record.source})
             self.import_event(provider, "ok", record.source, omitted=omitted)
             self.send("playlistImported", {"provider": provider, "source": record.source})
+            if csv:
+                self.match_imported(record.source)
             if (csv and not target and not handle.cancel.is_set() and self.generation == generation + 1
                     and self.record and self.record.source == record.source):
                 return self.record

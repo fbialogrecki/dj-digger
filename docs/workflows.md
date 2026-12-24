@@ -77,7 +77,7 @@ Offline tests cover the foreground Qt event path, the playback session lifecycle
 
 Choose **Download** for a track with an artist-provided download or a supported gate. DJ Digger saves files in a playlist-named folder under your configured download directory and marks them **Owned** when it updates the library. A preview stream alone does not supply a downloadable file.
 
-**Library → Scan local library** checks your configured scan folders for music you already have. The player can use the matched file directly. When you want to browse or analyze a folder’s contents, open it from **Folders** in the sidebar.
+**Library → Scan local library** checks your configured scan folders for music you already have; DJ Digger also does this in the background after your first import. A file named exactly like the track, in the same version, is linked at once and the player uses it. Files that only look similar wait in **Library → Check found files** until you tick them. A remix never counts as the original, and nothing on your disk is moved or changed. When you want to browse or analyze a folder’s contents, open it from **Folders** in the sidebar.
 
 Hypeddit, GateRush and Droploud each have a supported download flow. ToneDen has been decommissioned, so its links fail at once with a message saying so. Some gates require a name or email. The desktop tells you who will receive it before retrying. Review **Allow social actions** in Settings. When enabled, an already-authorized gate app can follow, repost or save through the account signed into your browser. Turn it off to handle required social steps yourself.
 
