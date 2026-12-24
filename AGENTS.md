@@ -11,10 +11,11 @@ crate-digging headless CLI and Qt Quick desktop (`dj-digger-gui`).
 - Run `git status -sb` and `git worktree list` to confirm the task's branch,
   working directory and existing edits. Keep `main` in the primary checkout
   and use separate worktrees for parallel branches.
-- Always load the `graphify` skill and read the existing `graphify-out/graph.json`
-  at task startup, including for simple tasks. Inspect its structure and retrieve
-  task-relevant nodes and relationships; checking that the file exists is not
-  enough. Verify implementation decisions against current source files.
+- Load the `graphify` skill and read `graphify-out/graph.json` at task startup when the
+  task spans several files or depends on how parts connect; skip it for localized edits
+  and for questions the specification or a grep already answers. Retrieve task-relevant
+  nodes and relationships; checking that the file exists is not enough. Verify
+  implementation decisions against current source files.
 - Automatic `graphify` use is strictly read-only. Never create, rebuild, update,
   repair, cluster, export, or write graph files, sidecars, memories, or reflections
   without an explicit user request for that operation. A missing or stale graph,
@@ -26,7 +27,7 @@ crate-digging headless CLI and Qt Quick desktop (`dj-digger-gui`).
   `ponytail` and apply its default `full` level unless the user selects another
   level or opts out. Do not activate it for prose-only tasks.
 - These are explicit exceptions to any general manual-only skill policy:
-  `graphify` for required read-only startup and `ponytail` before coding.
+  `graphify` for read-only startup and `ponytail` before coding.
   Other skills require explicit user invocation. Read the versioned skills
   `.agents/skills/graphify/SKILL.md` and `.agents/skills/ponytail/SKILL.md`
   relative to the repository root, including in cloud checkouts.
@@ -59,7 +60,7 @@ crate-digging headless CLI and Qt Quick desktop (`dj-digger-gui`).
 - `dj_digger/cli.py`, `services/`, `models.py`, `crate_models.py`, `links.py`: entry, collection
   orchestration, shared objects, classification, and exports.
 - `dj_digger/soundcloud.py`: SoundCloud API v2 inputs.
-- `dj_digger/gui/`, `player.py`, `beats.py`: PySide6/Qt Quick desktop, optional
+- `dj_digger/gui/`, `player.py`, `beats.py`: PySide6/Qt Quick desktop,
   in-memory audio preview, and the beat grid the desktop pulses with.
 - `dj_digger/db.py`, `schema.py`, `state.py`, `scanner.py`, `config.py`: SQLite
   state, crates, local-file matching, and preferences.
@@ -122,6 +123,7 @@ PySide6 from the `gui` extra and skip on installations without it.
 | --- | --- |
 | Desktop playlists, status changes and preview controls | `uv run --frozen --extra dev --extra gui --python 3.12 pytest tests/test_gui.py tests/test_gui_table.py tests/test_gui_player.py tests/test_playlist_workflows.py` |
 | Audio decoding and seeking | `uv run --frozen --extra dev pytest tests/test_player.py tests/test_hls_audio.py tests/test_local_audio.py` (requires FFmpeg) |
+| BPM and key analysis | `uv run --frozen --extra dev --extra analyze pytest tests/test_analysis.py tests/test_media_errors.py` (requires FFmpeg; without the `analyze` extra these tests skip) |
 | Browser extension and native host | `uv run --frozen --extra dev pytest tests/test_webext*.py` (Node is required for the JavaScript checks). |
 | Website, translations and SEO | From `site/`, run `npm ci && npm run build && python3 scripts/check-seo.py` (CI uses Node 24). |
 
