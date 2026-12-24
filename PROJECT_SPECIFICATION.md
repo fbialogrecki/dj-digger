@@ -1014,16 +1014,10 @@ including playlist tracks with a linked file. Identical selected path strings
 are analyzed, counted and reported once in first occurrence order, including
 when analysis fails. Analyze folder (the sidebar folder menu, or `Shift+J` for the open
 folder) covers all immediate audio files in that folder, ignoring selection, filters and
-pagination; it does not recurse into subfolders. Before either starts, while
-`ask_before_analysis` is on, the desktop asks for the analysis settings: Lowest BPM and Highest BPM
-(seeded from the saved range), Key notation (Camelot or classic, seeded from the table's notation),
-Don't ask again, and, for a folder, its path; Analyze starts the job and Cancel or Escape starts and
-saves nothing. A bound that is empty, not a positive finite
-number, or a highest not above the lowest reopens the dialog with a translated message and the focus in
-that field. An accepted dialog saves only changed bounds and `ask_before_analysis: false` when ticked,
-reapplies changed bounds at once through `refresh_analysis_values()` and sends a changed notation to the
-window as presentation. Preferences → BPM and key holds the same range, Key notation and Ask before each
-analysis, which turns the question back on; the same validation applies there.
+pagination; it does not recurse into subfolders. Both start at once with the saved settings from Preferences →
+BPM and key: Lowest BPM, Highest BPM and Key notation (Camelot or classic). A bound that is empty, not a positive finite
+number, or a highest not above the lowest keeps Preferences open with a translated message and the focus in
+that field; changed bounds are reapplied to the open view at once through `refresh_analysis_values()`.
 The BPM/key edit dialog shows the independently resolved source for each field:
 Manual, Analysis (estimate), File tag or Not available. Its BPM starts at the value the table shows;
 saving a field unchanged leaves it as it was, so an estimate or tag is not turned into a manual value. It shares value-resolution
@@ -1119,7 +1113,7 @@ file systems may differ) share one box, `decks.DECK_GROUPS`, ten groups laid
 out two to a row; ticking one chooses all its decks, and a group starts ticked
 when any of its decks was chosen before. At least one group is required. The
 review shows the resulting format. The validated deck choice is saved in the
-plan and remembered as `export_decks` through the serialized preferences writer.
+plan and remembered as `export_decks` through the serialized preferences writer, with a copy's destination as `export_folder`.
 If that write fails, the review and export still use the validated choice.
 Resumed plans and their reports keep the plan's decks; before a choice is saved,
 and for plans saved before this, the set is CDJ-350, 850/850-K, 2000, 2000NXS, 2000NXS2, 3000 and
@@ -1726,7 +1720,7 @@ Tracks holds Select all and Invert selection at every window width, alongside Se
 Bulk open, download and cart commands show the number of tracks visible after filtering. The two link export choices show their selected or visible track count.
 Playback holds transport, seeking and volume. View controls sidebar, fullscreen, columns, layout reset and compact rows.
 The desktop checks the public GitHub Releases API for a newer stable version once
-per day unless disabled in Preferences. Help can check on demand. An available
+per day unless disabled in Preferences. Help can check on demand. The daily check only shows the status bar button; from there or Help, an available
 version asks before installation. The status bar button exposes “Desktop update
 available” and the target version to keyboard and assistive-technology users. It
 checks the latest stable release on each click before offering an update.
@@ -2813,11 +2807,11 @@ directories, browser choice, download directory, `gate_social_actions`,
 `mutual_pause` (boolean, enabled by default for desktop and SoundCloud playback),
 `analysis_bpm_min` and `analysis_bpm_max` (positive finite numbers, minimum
 strictly below maximum, defaulting together to 60 and 200 on invalid input),
-`ask_before_analysis` (enabled unless explicitly false),
 and local preferences including `pinned_directories`, `hidden_directories` (folders
 the desktop's folder tree leaves out) and
 `export_decks`, the decks of the last audio export in deck order (unknown names
-dropped, every deck when none remain), and `default_artwork`, the path of a
+dropped, every deck when none remain), `export_folder`, where the last audio copies went
+(offered again while it is a folder), and `default_artwork`, the path of a
 picture for the record label of tracks without artwork (empty for none; Settings
 requires an existing file, read up to 16 MiB). The optional `artwork_crop` is a fraction from 0 to 1 along the longer side, default 0.5. The private playlist_sync preference records auto, ask or off; an empty value prompts on first use. The Settings preview supports dragging and arrow keys. The same crop applies to all default cover renditions. Config also stores `nyp_price`, `minimum` (default) or `suggested`: the
 price a Bandcamp name-your-price item goes into the cart at (§3.6; any other value

@@ -188,6 +188,12 @@ def test_linked_playlist_review_details_result_and_open_folder(library):
     for path in ('/etc', str(ui.music), ''):
         ui.bridge.receive('exportFolder', {'path': path})
     assert ui.opened == [str(folder)]
+    # The next export starts in the same folder, until it is gone.
+    assert fields(export_view(ui))['folder']['value'] == str(ui.out)
+    ui.key(Qt.Key_Escape)
+    assert ui.wait(lambda: not ui.qml('dialog.visible'))
+    ui.out.rename(ui.out.parent / 'elsewhere')
+    assert fields(export_view(ui))['folder']['value'] == ''
 
 
 def test_filtered_folder_cancel_and_resume(library):

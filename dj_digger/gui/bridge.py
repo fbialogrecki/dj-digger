@@ -736,8 +736,6 @@ class Bridge(QObject):
             self._after_connect = None
         if name == 'export':  # a whole folder is filtered again in the worker, across every page
             values.update(bpm=list(self.table.bpm), keyCodes=sorted(self.table.key_codes), genre=self.table.genre)
-        if name in ('analyze', 'analyze_folder'):  # the settings asked before analysis open on the notation the table shows
-            values['keyNotation'] = self.table.key_notation
         if name in ('store_search', 'store_review'):
             self._store_asked = name
         self.backend.submit(name, values)
@@ -1654,8 +1652,6 @@ class Bridge(QObject):
         values = {'path': self.localPath(path)}
         if token:
             values['token'] = token
-        if name == 'analyze_folder':
-            values['keyNotation'] = self.table.key_notation
         self._interrupt(name, values)
 
     @Slot(str, str)

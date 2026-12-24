@@ -3143,14 +3143,6 @@
       <translation>Etap koszyków zakończony</translation>
     </message>
     <message>
-      <source>Analyze BPM / key</source>
-      <translation>Analizuj BPM / tonację</translation>
-    </message>
-    <message>
-      <source>Analyze</source>
-      <translation>Analizuj</translation>
-    </message>
-    <message>
       <source>Cancel</source>
       <translation>Anuluj</translation>
     </message>
@@ -3161,26 +3153,6 @@
     <message>
       <source>Highest BPM</source>
       <translation>Najwyższe BPM</translation>
-    </message>
-    <message>
-      <source>Key notation</source>
-      <translation>Zapis tonacji</translation>
-    </message>
-    <message>
-      <source>Camelot (8A)</source>
-      <translation>Camelot (8A)</translation>
-    </message>
-    <message>
-      <source>Classic (Am)</source>
-      <translation>Klasyczny (Am)</translation>
-    </message>
-    <message>
-      <source>Don't ask again</source>
-      <translation>Nie pytaj ponownie</translation>
-    </message>
-    <message>
-      <source>Preferences can turn this question back on.</source>
-      <translation>Pytanie można ponownie włączyć w Preferencjach.</translation>
     </message>
     <message>
       <source>Folder</source>
@@ -3201,14 +3173,6 @@
     <message>
       <source>BPM and key</source>
       <translation>BPM i tonacja</translation>
-    </message>
-    <message>
-      <source>Ask before each analysis</source>
-      <translation>Pytaj przed każdą analizą</translation>
-    </message>
-    <message>
-      <source>Shows these settings before tracks or a folder are analyzed.</source>
-      <translation>Pokazuje te ustawienia przed analizą utworów lub folderu.</translation>
     </message>
     <message>
       <source>Destination drive</source>

@@ -1587,45 +1587,14 @@ class Backend(ProviderImports, StoreSearch, FileMatches):
 
     async def action_analyze(self, values):
         selected = {Path(r.track.local_path): r.track for r in self.targets(values, snapshot=False) if r.track.local_path}
-        request = self.folder_request
-        if request:
-            await self.volumes.guard(request)
-        await self.analyze_paths(tuple(selected), sources=selected, request=request, notation=values.get('keyNotation', ''))
+        if self.folder_request:
+            await self.volumes.guard(self.folder_request)
+        await self.analyze_paths(tuple(selected), sources=selected)
 
-    async def analysis_preflight(self, notation, folder=None):
-        """The tempo range, key notation and whether to ask, before any analysis; Cancel starts and saves nothing."""
-        config = self.services.config
-        if not config.ask_before_analysis:
-            return False
-        notation = notation if notation in dict(KEY_NOTATIONS) else 'camelot'
-
-        def validate(answer):
-            if answer.get('keyNotation') not in dict(KEY_NOTATIONS):
-                raise FieldError('Key notation', 'keyNotation')
-            return (*bpm_bounds(answer), answer['keyNotation'], answer.get('dont_ask') is True)
-        low, high, chosen, quiet = await self.form('Analyze BPM / key', ANALYSIS_RANGE_HINT, [
-            *bpm_range_fields(config),
-            field('keyNotation', 'Key notation', notation, 'choice', KEY_NOTATIONS),
-            field('dont_ask', "Don't ask again", False, 'bool', hint='Preferences can turn this question back on.'),
-            *([field('folder', 'Folder', str(folder), 'path')] if folder is not None else [])],
-            validate, ok='Analyze', dismiss='Cancel')
-        changed = (low, high) != (config.analysis_bpm_min, config.analysis_bpm_max)
-        values = {**(dict(analysis_bpm_min=low, analysis_bpm_max=high) if changed else {}),
-                  **({'ask_before_analysis': False} if quiet else {})}
-        if values and not await self.io(self.services.accounts.save_preferences, values):
-            raise OSError('Could not save preferences')
-        if changed:
-            self.refresh_analysis_values()
-        if chosen != notation:
-            self.send('presentation', {'keyNotation': chosen})
-        return True
-
-    async def analyze_paths(self, paths=(), *, sources=None, folder=None, access=None, request=None, notation=''):
-        """``request`` was guarded by the caller; it is guarded again when the settings dialog was open in between."""
+    async def analyze_paths(self, paths=(), *, sources=None, folder=None, access=None):
+        """Starts at once with the tempo range and key notation saved in Preferences; the caller guarded the volume."""
         from ..analysis import analyze_track
         from ..analysis_report import AnalysisReport
-        if await self.analysis_preflight(notation, folder) and request:
-            access = await self.volumes.guard(request)
         async def work(handle):
             selected = paths
             if folder is not None:
@@ -1787,7 +1756,8 @@ class Backend(ProviderImports, StoreSearch, FileMatches):
             return
         answer = await self.export_form(self.services.config)
         current()
-        await self.io(self.services.accounts.save_preferences, {'export_decks': answer['decks']})
+        await self.io(self.services.accounts.save_preferences, {
+            'export_decks': answer['decks'], **({'export_folder': answer['folder']} if answer['mode'] == 'copy' else {})})
 
         async def work(handle):
             async def reread(access):
@@ -1929,12 +1899,16 @@ class Backend(ProviderImports, StoreSearch, FileMatches):
             best_profile(decks, answer['format'])
             # A copy: a retry re-opens the dialog with the ticked groups, not deck names.
             return dict(answer, decks=decks)
+        # The last folder copies went to, unless it is gone or its drive is unplugged.
+        last = config.export_folder
+        if last and not await self.io(lambda: Path(last).expanduser().is_dir()):
+            last = ''
         # Mode first: it decides whether a destination is asked for; Replace turns Export red.
         return await self.form(
             'Export audio', '',
             [dict(field('mode', 'Mode', 'copy', 'segment', [['copy', 'Copy'], ['replace', 'Replace originals']]),
                   danger='replace', dangerHint='Overwrites the files in place. This cannot be undone.'),
-             dict(field('folder', 'Destination folder', kind='folder'), requires='mode', requiresValue='copy'),
+             dict(field('folder', 'Destination folder', last, 'folder'), requires='mode', requiresValue='copy'),
              # A non-breaking hyphen keeps a model name such as OPUS-QUAD on one line.
              field('decks', 'Decks', [str(index) for index, group in enumerate(DECK_GROUPS) if set(group) & set(config.export_decks)],
                    'checks', [(str(index), ', '.join(group).replace('-', '\u2011')) for index, group in enumerate(DECK_GROUPS)]),
@@ -2415,8 +2389,6 @@ class Backend(ProviderImports, StoreSearch, FileMatches):
             section('section_analysis', 'BPM and key', ANALYSIS_RANGE_HINT, collapsed=True),
             *bpm_range_fields(config),
             *notation,
-            field('ask_before_analysis', 'Ask before each analysis', config.ask_before_analysis, 'bool',
-                  hint='Shows these settings before tracks or a folder are analyzed.'),
             section('section_diagnostics', 'Updates and diagnostics', collapsed=True),
             field('check_updates', 'Check for desktop updates daily', config.check_updates, 'bool'),
             field('log_level', 'Log level', config.log_level, 'choice', [[name, LOG_LEVEL_LABELS[name]] for name in LOG_LEVELS])]
@@ -2568,19 +2540,15 @@ class Backend(ProviderImports, StoreSearch, FileMatches):
             if available != self.services.config.available_update_version:
                 await self.io(self.services.accounts.save_preferences, {'available_update_version': available})
             self.send('updateAvailable', {'version': available})
+            if automatic:
+                return  # the status bar's update icon is the whole notice; clicking it asks
             if not release:
-                if not automatic:
-                    self.send('message', {'text': 'You have the latest desktop version'})
+                self.send('message', {'text': 'You have the latest desktop version'})
                 return
             version, assets = release
             mode, target = await self.io(updates.target, version)
             if mode == 'installer':
-                try:
-                    asset = updates.installer_asset(version, target, assets)
-                except ValueError:
-                    if automatic:
-                        return
-                    raise
+                asset = updates.installer_asset(version, target, assets)
             version_note = field('version', 'Version', version, 'note')
             if mode == 'manual':
                 await self.ask('Desktop update available',
@@ -3418,7 +3386,7 @@ class Backend(ProviderImports, StoreSearch, FileMatches):
             return
         request = values if values.get('path') else self.folder_request or {'path': str(folder)}
         access = await self.volumes.guard(request)
-        await self.analyze_paths(folder=folder, access=access, request=request, notation=values.get('keyNotation', ''))
+        await self.analyze_paths(folder=folder, access=access)
 
     async def action_delete_files(self, values):
         if self.folder is None:
@@ -4543,7 +4511,6 @@ class FieldError(ValueError):
 
 ANALYSIS_RANGE_HINT = ('Estimated tempos outside this range are shown doubled or halved to fit it. '
                        'BPM from file tags or set by hand stays as it is.')
-KEY_NOTATIONS = [['camelot', 'Camelot (8A)'], ['classic', 'Classic (Am)']]
 
 
 def bpm_range_fields(config):

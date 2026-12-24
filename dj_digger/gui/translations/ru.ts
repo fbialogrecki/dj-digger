@@ -3143,14 +3143,6 @@
       <translation>Этап корзин завершён</translation>
     </message>
     <message>
-      <source>Analyze BPM / key</source>
-      <translation>Анализировать BPM / тональность</translation>
-    </message>
-    <message>
-      <source>Analyze</source>
-      <translation>Анализировать</translation>
-    </message>
-    <message>
       <source>Cancel</source>
       <translation>Отмена</translation>
     </message>
@@ -3161,26 +3153,6 @@
     <message>
       <source>Highest BPM</source>
       <translation>Максимальный BPM</translation>
-    </message>
-    <message>
-      <source>Key notation</source>
-      <translation>Обозначение тональности</translation>
-    </message>
-    <message>
-      <source>Camelot (8A)</source>
-      <translation>Camelot (8A)</translation>
-    </message>
-    <message>
-      <source>Classic (Am)</source>
-      <translation>Классическое (Am)</translation>
-    </message>
-    <message>
-      <source>Don't ask again</source>
-      <translation>Больше не спрашивать</translation>
-    </message>
-    <message>
-      <source>Preferences can turn this question back on.</source>
-      <translation>Этот вопрос можно снова включить в настройках.</translation>
     </message>
     <message>
       <source>Folder</source>
@@ -3201,14 +3173,6 @@
     <message>
       <source>BPM and key</source>
       <translation>BPM и тональность</translation>
-    </message>
-    <message>
-      <source>Ask before each analysis</source>
-      <translation>Спрашивать перед каждым анализом</translation>
-    </message>
-    <message>
-      <source>Shows these settings before tracks or a folder are analyzed.</source>
-      <translation>Показывает эти настройки перед анализом треков или папки.</translation>
     </message>
     <message>
       <source>Destination drive</source>
