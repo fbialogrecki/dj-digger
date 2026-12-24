@@ -79,6 +79,7 @@ class StoreProduct:
     mix: str = ""
     release_member: bool = False
     own_track: bool = False
+    duration: int | None = None  # milliseconds, like Track
 
     def merged_over(self, earlier: "StoreProduct") -> "StoreProduct":
         """This product, with *earlier* filling in whatever it does not say itself."""

@@ -8,6 +8,7 @@ import re
 import unicodedata
 from dataclasses import dataclass, replace
 from difflib import SequenceMatcher
+from functools import lru_cache
 from urllib.parse import urlparse
 
 from .cart_models import CartItem, ProductUnavailable, StoreProduct, UnsafeMatch
@@ -38,6 +39,10 @@ VERSION_PHRASES = (
     "edit",
     "dub",
     "cut",
+    "flip",
+    "rework",
+    "refix",
+    "mashup",
 )
 # No phrase contains or overlaps another, so one pass finds them all.
 _VERSION = re.compile(rf"\b(?:{'|'.join(VERSION_PHRASES)})\b")
@@ -53,8 +58,73 @@ PROMO_TAG = re.compile(r"[\[(]" + _PROMO + r"[\s!.]*[\])]", re.I)
 _PROMO_START = re.compile(r"[\[(]\s*" + _PROMO + r"\b", re.I)
 
 
+# What a title carries besides the artist, the name and the version. A bracket or a segment goes only
+# when all of it is noise, and never when it holds a word that can name a version or a guest.
+_NOISE = re.compile(
+    _PROMO + r"|(?:[\w.&'’]+\s+){0,3}(?:premi[eèé]re?s?|exclusive)|(?:limited\s+)?free(?:\s*(?:dl|download))?"
+    r"|clip|preview|teaser|snippets?|unreleased|reupload|forthcoming|wav|mp3|\d{3}\s*kbps|.*\b(?:records|recordings|recs?)",
+    re.I,
+)
+_QUALIFIER = re.compile(
+    rf"\b(?:{'|'.join(VERSION_PHRASES)}|mix|version|live|session|acoustic|unplugged|remaster(?:ed)?|feat|featuring|ft)\b",
+    re.I,
+)
+# TWR11, TFT038GT, UNSR-012, UKM 041 or 001, but not Part 2, Vol. 10 or a year.
+_CATALOGUE = re.compile(
+    r"(?!(?:part|pt|vol|mix|ver|version|take|mk|rev|demo|bpm|day|phase|act|chapter|episode|ep|disc|cd|lp|side|"
+    r"track|set|test|no)[-_. ]*\d)(?!.*(?:19|20)\d\d$)"
+    r"(?:[a-z][a-z0-9&_.-]*[a-z][-_.]?\d{2,4}(?:\.\d)?[a-z]{0,3}|[a-z]{2,}\s(?:0\d{1,3}|\d{3})|0\d{1,3})",
+    re.I,
+)
+_NOISE_PREFIX = re.compile(r"\W*(\w.*?)[\])*]*(?:\s*[^\w\s.,&'’\x22()\[\]+*#!?$@–—-]+\s*|\s+([-–—])\s+)(?=\S)")
+_NOISE_SUFFIX = re.compile(r"\s*(?:\||//|\s[-–—]\s)\s*([^|/]+?)\W*$")
+
+
+@lru_cache(maxsize=16384)  # every saved match is judged again each time a playlist opens
+def clean_title(title: str, *labels: str) -> str:
+    """The one clean-up for searching, matching and the cart. The remix name always stays."""
+
+    text = " ".join(unicodedata.normalize("NFKC", title or "").split())
+    text = re.sub(r"\b(?:rmx|remiks)\b", "Remix", text, flags=re.I)
+    text = re.sub(r'^([^"“]*[^"“\s)\]–—-])\s*["“]([^"”]+)["”](?=\s*(?:$|[\[(]))', r"\1 - \2 ", text)  # Artist "Title"
+    names = {_normalise(label) for label in labels} - {""}
+
+    def noise(part, catalogue=True):
+        part = part.strip(" !.")
+        return not _QUALIFIER.search(part) and bool(
+            _NOISE.fullmatch(part) or _normalise(part) in names or catalogue and _CATALOGUE.fullmatch(part)
+        )
+
+    def bracket(match):
+        inside = match[0][1:-1]
+        return " " if all(map(noise, re.split(r"\s*[|,/]+\s*|\s+[-–—]\s+", inside.strip()))) else match[0]
+
+    text = PROMO_PREFIX.sub("", re.sub(r"\[[^\[\]]*\]|\([^()]*\)|\*[^*]+\*", bracket, text)).strip()
+    # Outside brackets a lone code or plain word is a name: "Artist - XR21", "Artist - Free". It is noise
+    # only while the rest still reads "Artist - Title".
+    while match := _NOISE_PREFIX.match(text):
+        head, dash = match.groups()
+        named = " - " in text[match.end():]
+        position = named and (_CATALOGUE.fullmatch(head) or re.fullmatch(r"[A-D]\d", head))
+        if not (position if dash else position or noise(head, False)):
+            break
+        text = text[match.end():]
+    text = re.sub(r"(?:(?<=[)\]])|[\s|/*–—-]+)(?:free\s+(?:dl|download)|out\s+now)[^\w\])]*$", "", text, flags=re.I)
+    while (match := _NOISE_SUFFIX.search(text)) and " - " in text[:match.start()] and noise(match[1]):
+        text = text[:match.start()]
+    return " ".join(text.split()).strip(" –—-") or (title or "").strip()
+
+
 def _mixed_promo(*fields):
-    return any(_PROMO_START.search(PROMO_TAG.sub("", field)) for field in fields if field)
+    return any(_PROMO_START.search(clean_title(field)) for field in fields if field)
+
+
+def _artists(credit: str) -> frozenset[str]:
+    """Everyone a credit names, whatever the order and the separator."""
+
+    return frozenset(filter(None, (
+        name.strip() for name in re.split(r",\s|\s(?:x|×|vs\.?|ft|and|with)\s", _credit(credit))
+    )))
 
 
 def _credit(value):
@@ -107,7 +177,7 @@ def _without_nonversion_context(title: str) -> str:
 
 
 def _title_variants(title: str, artist: str = "") -> set[str]:
-    cleaned = PROMO_PREFIX.sub("", PROMO_TAG.sub(" ", title or "")).strip()
+    cleaned = clean_title(title, artist)
     variants = {_normalise(cleaned)}
     without_context = _without_nonversion_context(cleaned)
     variants.add(_normalise(without_context))
@@ -153,7 +223,7 @@ def _base_title(title: str) -> str:
 def _trailing_title(title: str) -> tuple[str, bool]:
     """A release title after a possible artist prefix, without fuzzy matching."""
 
-    cleaned = _without_nonversion_context(PROMO_TAG.sub(" ", title or "")).strip()
+    cleaned = _without_nonversion_context(clean_title(title)).strip()
     for separator in (" - ", " – ", " — ", " | "):
         if separator in cleaned:
             return _normalise(cleaned.rsplit(separator, 1)[1]), True
@@ -276,7 +346,7 @@ def _track_title(title: str, artist: str) -> str:
 
 
 def _explicit_title(title: str, artist: str, mix: str = "") -> str:
-    title = _track_title(PROMO_TAG.sub(" ", title).strip(), artist)
+    title = _track_title(clean_title(title, artist), artist)
     base, kind = _mix_title(title)
     if kind:
         return f"{_normalise(base)} {kind} mix"
@@ -292,11 +362,11 @@ def _credited(track: Track) -> Track:
     return replace(track, artist=artist, title=title)
 
 
-def _credited_product(product: StoreProduct, artist: str) -> StoreProduct:
+def _credited_product(product, artist: str):
     """The product by this artist, whom a label's own list names only inside the title."""
 
-    parts = re.split(r"\s+[-–—|]\s+", product.title, maxsplit=1)
-    if len(parts) == 2 and artist and _normalise(parts[0]) == artist:
+    parts = re.split(r"\s+[-–—|]\s+", clean_title(product.title, product.artist), maxsplit=1)
+    if len(parts) == 2 and artist and _artists(parts[0]) == _artists(artist):
         return replace(product, artist=parts[0], title=parts[1])
     return product
 
@@ -306,29 +376,37 @@ def match_release_product(
 ) -> StoreProduct:
     """An explicit version requires the full qualifier and the same artist credit.
 
-    A release the artist linked vouches for its own tracks. A store's search result
+    A release the artist linked vouches for its own tracks: there one shared name is enough,
+    and the same length does when the upload does not say who the artist is. A store's search result
     (``linked=False``) vouches for nothing, so there a bare title needs the artist too.
     """
 
     requested = _credited(track)
-    artist = _normalise(requested.artist)
+    artists = _artists(requested.artist)
     explicit = _explicit_version(requested.title)
     if explicit or not linked:
-        by_artist = [
-            (product, credited) for product in products
-            if artist and _normalise((credited := _credited_product(product, artist)).artist) == artist
-        ]
+        credits = [(product, _credited_product(product, requested.artist)) for product in products]
+        by_artist = [pair for pair in credits if artists and _artists(pair[1].artist) == artists]
     if not explicit:
         chosen = match_product(track, products if linked else [product for product, _credited in by_artist])
         if track.version and linked and not chosen.release_member:
             raise UnsafeMatch("release does not prove the requested version and artist credit")
         return chosen
     title = _explicit_title(requested.title, requested.artist)
-    matches = [
-        (product, credited) for product, credited in by_artist
-        if (product.release_member or not linked)
-        and _explicit_title(credited.title, credited.artist, credited.mix) == title
-    ]
+    def titled(pairs):
+        return [
+            (product, credited) for product, credited in pairs
+            if (product.release_member or not linked)
+            and _explicit_title(credited.title, credited.artist, credited.mix) == title
+        ]
+
+    matches = titled(by_artist)
+    if linked and not matches:
+        unnamed = requested.artist == track.artist.strip()
+        matches = titled(
+            pair for pair in credits
+            if unnamed and same_length(track, pair[0]) or artists & _artists(pair[1].artist)
+        )
     if len(matches) != 1:
         raise UnsafeMatch("release does not prove the requested version and artist credit")
     product, credited = matches[0]
@@ -374,7 +452,7 @@ def _exact_by_title(track: Track, products: list[StoreProduct]) -> StoreProduct 
     """The one product a title variant matches outright; artists break a tie."""
 
     targets = _title_variants(track.title, track.artist)
-    source = PROMO_TAG.sub(" ", track.title).strip()
+    source = clean_title(track.title, track.artist)
     _, mix = _mix_title(source)
     if mix:
         targets = {title for title in targets if title.endswith(f" {mix} mix")}
@@ -545,12 +623,17 @@ class Candidate:
 
 def search_credit(track: Track) -> tuple[str, str]:
     """Prefer a title prefix over a SoundCloud uploader, but keep structured credits."""
-    title = PROMO_PREFIX.sub("", PROMO_TAG.sub(" ", track.title)).strip()
+    title = clean_title(track.title, track.artist, track.label_name)
     parts = re.split(r"\s+[-–—]\s+", title, maxsplit=1)
     # A dash can belong to the title. Never discard an independent artist field.
     if (len(parts) == 2 and track.provider != "soundcloud" and track.artist.strip()
             and _credit(parts[0]) != _credit(track.artist)):
         return track.artist.strip(), title
+    # "Title - Artist", "Title (Someone Remix) - Artist"
+    if len(parts) == 2 and (_normalise(parts[1]) == _normalise(track.artist)
+                            or parts[0].endswith((")", "]")) and _version_tokens(parts[0])
+                            and not _version_tokens(parts[1])):
+        return parts[1], parts[0]
     if len(parts) == 2 and re.search(r"[\[(][^\])]*$", parts[0]):
         return track.artist.strip(), title
     if len(parts) == 2 and not re.search(
@@ -563,17 +646,23 @@ def search_credit(track: Track) -> tuple[str, str]:
     return track.artist.strip(), title
 
 
+def split_version(title: str) -> tuple[str, str]:
+    """The title without its version, and the version with the entire remixer credit."""
+
+    base, kind = _mix_title(title)
+    if kind:
+        return base, kind
+    suffix = re.fullmatch(r"(.+?)\s*(?:\(([^()]+)\)|\[([^\[\]]+)\]|\s+[-–—]\s+(.+))", title)
+    if suffix:
+        tail = next(value for value in suffix.groups()[1:] if value)
+        if _version_tokens(tail) or re.search(r"\b(mix|version|live)\b", tail, re.I):
+            return suffix[1], _credit(tail)
+    return title, ""
+
+
 def _search_identity(title, version):
     """Keep the entire remixer credit. A bare title never implies Original."""
-    title = PROMO_TAG.sub(" ", title).strip()
-    base, kind = _mix_title(title)
-    qualifier = kind
-    if not qualifier:
-        suffix = re.fullmatch(r"(.+?)\s*(?:\(([^()]+)\)|\[([^\[\]]+)\]|\s+[-–—]\s+(.+))", title)
-        if suffix:
-            tail = next(value for value in suffix.groups()[1:] if value)
-            if _version_tokens(tail) or re.search(r"\b(mix|version|live)\b", tail, re.I):
-                base, qualifier = suffix[1], _credit(tail)
+    base, qualifier = split_version(clean_title(title))
     separate = re.sub(r"^(original|extended) (mix|version)$", r"\1", _credit(version))
     conflict = bool(qualifier and separate and qualifier != separate)
     if _normalise(separate) in ("", "unknown", "none", "n a", "na", "unspecified", "tbd", "null"):
@@ -585,55 +674,110 @@ def _isrc(value):
     return value.upper().replace("-", "").strip()
 
 
+DURATION_SLACK = 5000
+_GENERIC_VERSION = {word for phrase in VERSION_PHRASES for word in phrase.split()} - {
+    "remix", "bootleg", "flip", "rework", "refix", "mashup"}
+
+
+def _names_a_remix(version: str) -> bool:
+    return not set(_normalise(version).split()) <= _GENERIC_VERSION
+
+
+def _guests(base: str) -> tuple[str, frozenset[str]]:
+    title, _, guests = base.partition(" ft ")
+    return title, frozenset({guests} if guests else ())
+
+
+def same_length(track: Track, item: Candidate | StoreProduct) -> bool:
+    return bool(track.duration and item.duration and abs(track.duration - item.duration) <= DURATION_SLACK)
+
+
+def _other_readings(track: Track):
+    """Looser readings of a title. They can only suggest."""
+
+    title = clean_title(track.title, track.artist, track.label_name)
+    plain = " ".join(_without_nonversion_context(title).split())
+    if plain != title:
+        yield replace(track, title=plain)
+    parts = re.split(r"\s+[-–—]\s+", plain, maxsplit=1)
+    if track.provider == "soundcloud" and len(parts) == 2:
+        yield replace(track, title=plain, artist=parts[0])
+        yield replace(track, title=parts[1])
+
+
 def match_search(track: Track, candidates: list[Candidate], preferred="extended"):
-    """Discovery needs stronger proof than resolving a release already linked by its artist."""
+    """Discovery needs stronger proof than resolving a release already linked by its artist.
+
+    ``certain`` is one product with the same artists, title, named version and length. A product
+    whose length is unknown is never certain. ``choose`` lists what a person could still pick.
+    """
+    status, choices = _match_reading(track, candidates, preferred)
+    if status == "none" and candidates:
+        for reading in _other_readings(track):
+            if choices := _match_reading(reading, candidates, preferred)[1]:
+                return "choose", choices
+    return status, choices
+
+
+def _match_reading(track, candidates, preferred):
     raw_artist, title = search_credit(track)
-    credit = _credit(raw_artist)
     artist = _normalise(raw_artist)
     source_version = track.version
     identity = _search_identity(title, source_version)
-    base, version, conflict = identity
-    promo = _mixed_promo(track.title, track.artist, source_version)
+    version, conflict = identity[1:]
+    base, guests = _guests(identity[0])
+    artists = _artists(raw_artist) | guests
+    # "Title (Uploader Remix)" does not say whose original it is, but names the one remixer.
+    own_remix = (track.provider == "soundcloud" and raw_artist == track.artist.strip()
+                 and _names_a_remix(version) and version.startswith(_credit(raw_artist) + " "))
+    promo = _mixed_promo(title, track.artist, source_version)
     code = _isrc(track.isrc)
     choices = []
     certain = []
     for item in candidates:
-        item_title = _track_title(item.title, item.artist)
+        credited = _credited_product(item, raw_artist)
+        item_title = _track_title(credited.title, credited.artist)
         target, mix, inconsistent = (
             identity if item_title == title and item.version == source_version
             else _search_identity(item_title, item.version)
         )
-        same_artist = item.artist == raw_artist
-        other = artist if same_artist else _normalise(item.artist)
+        target, other_guests = _guests(target)
+        other = artist if credited.artist == raw_artist else _normalise(credited.artist)
+        others = _artists(credited.artist) | other_guests
         other_code = _isrc(item.isrc)
         same_code = code == other_code and bool(re.fullmatch(r"[A-Z]{2}[A-Z0-9]{3}\d{7}", code))
-        if version and mix and version != mix and _normalise(version) != _normalise(mix):
+        # What else such a tag says is unknown, so only a person can tell these versions apart.
+        unclear = promo or _mixed_promo(item.title, item.artist, item.version)
+        if not unclear and version != mix and _normalise(version) != _normalise(mix) and (
+            version and mix or _names_a_remix(version or mix)
+        ):
             continue
         # A product matching only the apparent prefix is still worth reviewing.
-        same_credit = same_artist or credit == _credit(item.artist)
-        if track.provider != "soundcloud" and not same_credit:
+        if track.provider != "soundcloud" and artists != others:
             short = _track_title(title, item.artist)
             if short != title and _search_identity(short, track.version)[0] == target:
                 choices.append(item)
                 continue
-        if not same_code and base != target and (
-            artist != other or SequenceMatcher(None, base, target).ratio() < 0.78
-        ):
-            continue
-        if not same_code and artist and other and artist != other and not (
+        same_remix = own_remix and version == mix and base == target
+        related = not artist or not other or bool(artists & others) or same_remix or (
             _artists_compatible(artist, other) or SequenceMatcher(None, artist, other).ratio() >= 0.8
-        ):
+        )
+        if not same_code and (not related or base != target and (
+            artist != other or SequenceMatcher(None, base, target).ratio() < 0.78
+        )):
             continue
         choices.append(item)
-        if (artist and artist == other and base and base == target and version and version == mix
-                and same_credit
-                and not _mixed_promo(item.title, item.artist, item.version)
-                and not (promo or conflict or inconsistent or (code and other_code and not same_code))
-                and not (track.duration and item.duration and abs(track.duration - item.duration) > 5000)):
+        if (base and base == target and version and version == mix
+                and (artists and artists == others or same_remix and same_length(track, item))
+                # A playlist file can leave the track's own length out; the product's is always needed.
+                and item.duration and (same_length(track, item) or not track.duration)
+                and not (unclear or conflict or inconsistent or (code and other_code and not same_code))):
             certain.append(item)
     if len(choices) == len(certain) == 1:
         return "certain", tuple(certain)
     # Search rows cannot prove release membership for the cart's Original/Extended rule.
     choices.sort(key=lambda c: (_isrc(c.isrc) != code if code else False,
-                                _search_identity(c.title, c.version)[1] != preferred))
+                                _artists(_credited_product(c, raw_artist).artist) != artists,
+                                _search_identity(c.title, c.version)[1] != preferred,
+                                not same_length(track, c)))
     return ("choose" if choices else "none"), tuple(choices)

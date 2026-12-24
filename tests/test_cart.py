@@ -1741,3 +1741,16 @@ def test_cancel_after_second_unknown_add_reports_the_remaining_items_once(monkey
     assert results == observed
     assert [r.track_key for r in results] == ["0", "1", "2", "3"]
     assert [r.code for r in results] == ["cart_unverified", "cart_unverified", "cancelled", "cancelled"]
+
+
+def test_products_carry_the_length_their_page_states():
+    listed = bandcamp_page("/album/orbit", {"trackinfo": [
+        {"track_id": 1, "title": "Orbit", "title_link": "/track/orbit", "duration": 301.48},
+        {"track_id": 2, "title": "Hidden", "title_link": "/track/hidden", "duration": 0.0},
+    ]})
+    assert [product.duration for product in listed] == [301480, None]
+    row = {"id": 7, "slug": "orbit", "name": "Orbit", "mix_name": "Original Mix", "length_ms": 301000,
+           "price": {"value": 1.49, "code": "USD"}, "artists": [{"name": "Supra"}]}
+    page = f'<script id="__NEXT_DATA__" type="application/json">{json.dumps({"props": {"tracks": [row]}})}</script>'
+    found = store_parse.products_from_html(page, "https://www.beatport.com/label/night/1", "beatport")
+    assert [(product.product_id, product.duration) for product in found] == [("7", 301000)]
