@@ -198,7 +198,7 @@ def test_startup_cache_is_immediate_and_failures_share_the_cooldown(library, mon
         assert progress[-2]["done"] == progress[-2]["total"] == 6
         assert progress[-1]["state"] == "idle"
         # Only the mark's own toast speaks; the background refresh stays silent.
-        assert [value['text'] for kind, value in emitted if kind == 'message'] == ['Marked as Owned: {0} · {1} undoes it']
+        assert [value['text'] for kind, value in emitted if kind == 'message'] == ['Marked as Owned: {0}']
         assert not {kind for kind, _ in emitted} & {'busy', 'error', 'question'}
         assert backend.generation == view['generation']
         assert [call[1] for call in calls] == [first, refused, offline, limited, limited, last, '99', private]

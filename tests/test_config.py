@@ -99,23 +99,20 @@ def test_analysis_preferences_are_validated_before_commit(tmp_path):
     from dj_digger.services.accounts import AccountService
 
     path = tmp_path / "config.json"
-    path.write_text('{"analysis_bpm_min": 90, "analysis_bpm_max": 80, "ask_before_analysis": 0}', encoding="utf-8")
+    path.write_text('{"analysis_bpm_min": 90, "analysis_bpm_max": 80, "ask_before_analysis": false}', encoding="utf-8")
     config = AppConfig(path)
-    assert (config.analysis_bpm_min, config.analysis_bpm_max, config.ask_before_analysis) == (60, 200, True)
+    assert (config.analysis_bpm_min, config.analysis_bpm_max) == (60, 200)
     accounts = AccountService(config, None, nullcontext)
-    assert accounts.save_preferences(dict(analysis_bpm_min=95.5, analysis_bpm_max=170, ask_before_analysis=False))
+    assert accounts.save_preferences(dict(analysis_bpm_min=95.5, analysis_bpm_max=170))
     saved = path.read_bytes()
+    assert b'ask_before' not in saved, 'the setting older versions saved is ignored and dropped'
     for bad in (0, -1, True, "90", None, float("nan"), 170, 201):
         assert not accounts.save_preferences(dict(analysis_bpm_min=bad))
     for bad in (float("inf"), 10**400):
         assert not accounts.save_preferences(dict(analysis_bpm_max=bad))
-    assert not accounts.save_preferences(dict(ask_before_analysis="yes"))
     assert path.read_bytes() == saved
     for current in (config, AppConfig(path)):
         assert (current.analysis_bpm_min, current.analysis_bpm_max) == (95.5, 170)
-        assert current.ask_before_analysis is False
-    assert accounts.save_preferences(dict(ask_before_analysis=True))
-    assert AppConfig(path).ask_before_analysis is True
 
 
 @pytest.mark.parametrize('flag', ['gate_social_actions', 'mutual_pause'])

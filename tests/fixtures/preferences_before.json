@@ -310,13 +310,6 @@
    ]
   },
   {
-   "name": "ask_before_analysis",
-   "kind": "bool",
-   "label": "Ask before each analysis",
-   "hint": true,
-   "options": []
-  },
-  {
    "name": "section_diagnostics",
    "kind": "section",
    "label": "Updates and diagnostics",

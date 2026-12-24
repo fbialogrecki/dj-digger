@@ -1224,10 +1224,6 @@
       <translation>Отключить</translation>
     </message>
     <message>
-      <source>Drop a playlist CSV file or a DJ Digger link summary to import it</source>
-      <translation>Перетащите CSV-файл плейлиста или сводку ссылок DJ Digger, чтобы импортировать</translation>
-    </message>
-    <message>
       <source>YouTube privacy notice…</source>
       <translation>Уведомление о конфиденциальности YouTube…</translation>
     </message>
@@ -1434,6 +1430,30 @@
     <message>
       <source>selected</source>
       <translation>выбран</translation>
+    </message>
+    <message>
+      <source>Check found files (%1)…</source>
+      <translation>Проверить найденные файлы (%1)…</translation>
+    </message>
+    <message>
+      <source>Files that may be your tracks: the name or the version differs</source>
+      <translation>Файлы, которые могут быть вашими треками: отличается название или версия</translation>
+    </message>
+    <message>
+      <source>Undo</source>
+      <translation>Отменить</translation>
+    </message>
+    <message>
+      <source>Check…</source>
+      <translation>Проверить…</translation>
+    </message>
+    <message>
+      <source>waiting</source>
+      <translation>ожидает</translation>
+    </message>
+    <message>
+      <source>Drop a playlist link, a music folder, a CSV file or a link summary</source>
+      <translation>Перетащите ссылку на плейлист, папку с музыкой, файл CSV или сводку ссылок</translation>
     </message>
   </context>
   <context>
@@ -2263,32 +2283,8 @@
       <translation>Добро пожаловать в dj-digger</translation>
     </message>
     <message>
-      <source>dj-digger lists the tracks of your SoundCloud playlists with their free downloads and store links, so you can preview, download and buy them in one place. Start with your own playlists: paste your profile link and every playlist you created is imported.</source>
-      <translation>dj-digger показывает треки ваших плейлистов SoundCloud вместе с бесплатными скачиваниями и ссылками на магазины, чтобы вы могли прослушать, скачать и купить их в одном месте. Начните со своих плейлистов: вставьте ссылку на профиль, и все созданные вами плейлисты будут импортированы.</translation>
-    </message>
-    <message>
       <source>Import all my playlists</source>
       <translation>Импортировать все мои плейлисты</translation>
-    </message>
-    <message>
-      <source>Downloads and gates</source>
-      <translation>Загрузки и гейты</translation>
-    </message>
-    <message>
-      <source>Where downloads go, and the name and email that gates (free downloads for a follow, a like or your email) may submit. Everything else is in Settings.</source>
-      <translation>Куда сохраняются загрузки, а также имя и email, которые могут отправлять гейты (бесплатные скачивания за подписку, лайк или ваш email). Всё остальное — в настройках.</translation>
-    </message>
-    <message>
-      <source>Save and continue</source>
-      <translation>Сохранить и продолжить</translation>
-    </message>
-    <message>
-      <source>Connect your browser</source>
-      <translation>Подключите браузер</translation>
-    </message>
-    <message>
-      <source>SoundCloud sign-in, gates and carts need the dj-digger extension in your browser. They open in the browser where it is installed, with the accounts you are signed in to there.</source>
-      <translation>Для входа в SoundCloud, гейтов и корзин нужно расширение dj-digger в браузере. Они открываются в браузере, где оно установлено, с аккаунтами, в которые вы там вошли.</translation>
     </message>
     <message>
       <source>Imported {0} / {1} playlists</source>
@@ -2927,18 +2923,6 @@
       <translation>Перезаписывает файлы на месте. Отменить это нельзя.</translation>
     </message>
     <message>
-      <source>Marked as Owned: {0} · {1} undoes it</source>
-      <translation>Отмечено как имеющиеся: {0} · {1} отменяет</translation>
-    </message>
-    <message>
-      <source>Marked as Skipped: {0} · {1} undoes it</source>
-      <translation>Отмечено как пропущенные: {0} · {1} отменяет</translation>
-    </message>
-    <message>
-      <source>Status reset: {0} · {1} undoes it</source>
-      <translation>Статус сброшен: {0} · {1} отменяет</translation>
-    </message>
-    <message>
       <source>Skipped an unplayable track: {0}</source>
       <translation>Пропущен трек, который не удаётся воспроизвести: {0}</translation>
     </message>
@@ -2953,18 +2937,6 @@
         <numerusform>Пропущены {0} трека, которые не удаётся воспроизвести</numerusform>
         <numerusform>Пропущено {0} треков, которые не удаётся воспроизвести</numerusform>
       </translation>
-    </message>
-    <message>
-      <source>File linked and marked Owned · {1} undoes it</source>
-      <translation>Файл связан, трек отмечен как имеющийся · {1} отменяет</translation>
-    </message>
-    <message>
-      <source>File detached: {0} · {1} undoes it</source>
-      <translation>Файл отвязан: {0} · {1} отменяет</translation>
-    </message>
-    <message>
-      <source>Status reset in all playlists: {0} · {1} undoes it</source>
-      <translation>Статус сброшен во всех плейлистах: {0} · {1} отменяет</translation>
     </message>
     <message>
       <source>The file could not be linked: it is missing, changed since the search or not an audio format DJ Digger plays. Nothing was changed.</source>
@@ -3123,14 +3095,6 @@
       <translation>Этап корзин завершён</translation>
     </message>
     <message>
-      <source>Analyze BPM / key</source>
-      <translation>Анализировать BPM / тональность</translation>
-    </message>
-    <message>
-      <source>Analyze</source>
-      <translation>Анализировать</translation>
-    </message>
-    <message>
       <source>Cancel</source>
       <translation>Отмена</translation>
     </message>
@@ -3141,26 +3105,6 @@
     <message>
       <source>Highest BPM</source>
       <translation>Максимальный BPM</translation>
-    </message>
-    <message>
-      <source>Key notation</source>
-      <translation>Обозначение тональности</translation>
-    </message>
-    <message>
-      <source>Camelot (8A)</source>
-      <translation>Camelot (8A)</translation>
-    </message>
-    <message>
-      <source>Classic (Am)</source>
-      <translation>Классическое (Am)</translation>
-    </message>
-    <message>
-      <source>Don't ask again</source>
-      <translation>Больше не спрашивать</translation>
-    </message>
-    <message>
-      <source>Preferences can turn this question back on.</source>
-      <translation>Этот вопрос можно снова включить в настройках.</translation>
     </message>
     <message>
       <source>Folder</source>
@@ -3181,14 +3125,6 @@
     <message>
       <source>BPM and key</source>
       <translation>BPM и тональность</translation>
-    </message>
-    <message>
-      <source>Ask before each analysis</source>
-      <translation>Спрашивать перед каждым анализом</translation>
-    </message>
-    <message>
-      <source>Shows these settings before tracks or a folder are analyzed.</source>
-      <translation>Показывает эти настройки перед анализом треков или папки.</translation>
     </message>
     <message>
       <source>Destination drive</source>
@@ -3935,14 +3871,6 @@
       <translation>Продолжить в браузере</translation>
     </message>
     <message>
-      <source>Drop one CSV or JSON file: a playlist export or a DJ Digger link summary.</source>
-      <translation>Перетащите один файл CSV или JSON: экспорт плейлиста или сводку ссылок DJ Digger.</translation>
-    </message>
-    <message>
-      <source>Only a file on this computer can be imported. Drop one CSV or JSON file from a local folder.</source>
-      <translation>Импортировать можно только файл с этого компьютера. Перетащите один файл CSV или JSON из локальной папки.</translation>
-    </message>
-    <message>
       <source>About this notice</source>
       <translation>Об этом уведомлении</translation>
     </message>
@@ -4681,6 +4609,94 @@
     <message>
       <source>Local file is not indexed</source>
       <translation>Локальный файл не проиндексирован</translation>
+    </message>
+    <message>
+      <source>dj-digger lists the tracks of your SoundCloud playlists with their free downloads and store links, so you can preview, download and buy them in one place. Paste your profile link to import every playlist you created, or sign in to import your private playlists too.</source>
+      <translation>dj-digger показывает треки из ваших плейлистов SoundCloud вместе с бесплатными загрузками и ссылками на магазины, чтобы слушать, скачивать и покупать их в одном месте. Вставьте ссылку на профиль, чтобы импортировать все созданные вами плейлисты, или войдите, чтобы импортировать и приватные.</translation>
+    </message>
+    <message>
+      <source>Sign in to SoundCloud</source>
+      <translation>Войти в SoundCloud</translation>
+    </message>
+    <message>
+      <source>Marked as Owned: {0}</source>
+      <translation>Отмечено как имеющиеся: {0}</translation>
+    </message>
+    <message>
+      <source>Marked as Skipped: {0}</source>
+      <translation>Отмечено как пропущенные: {0}</translation>
+    </message>
+    <message>
+      <source>Status reset: {0}</source>
+      <translation>Статус сброшен: {0}</translation>
+    </message>
+    <message>
+      <source>File linked and marked Owned</source>
+      <translation>Файл связан, трек отмечен как имеющийся</translation>
+    </message>
+    <message>
+      <source>File detached: {0}</source>
+      <translation>Файл отвязан: {0}</translation>
+    </message>
+    <message>
+      <source>Status reset in all playlists: {0}</source>
+      <translation>Статус сброшен во всех плейлистах: {0}</translation>
+    </message>
+    <message>
+      <source>Some of these tracks changed again since then, so they stay as they are</source>
+      <translation>Некоторые из этих треков с тех пор изменились и останутся как есть</translation>
+    </message>
+    <message>
+      <source>Linked your files: {0}. Files to check: {1}.</source>
+      <translation>Ваших файлов привязано: {0}. Нужно проверить: {1}.</translation>
+    </message>
+    <message>
+      <source>Linked your files: {0}</source>
+      <translation>Ваших файлов привязано: {0}</translation>
+    </message>
+    <message>
+      <source>No new files found</source>
+      <translation>Новых файлов не найдено</translation>
+    </message>
+    <message>
+      <source>No files to check</source>
+      <translation>Нет файлов для проверки</translation>
+    </message>
+    <message>
+      <source>Are these your files?</source>
+      <translation>Это ваши файлы?</translation>
+    </message>
+    <message>
+      <source>These files look like your tracks, but the name or the version differs. Tick the ones that match. DJ Digger does not move or change them.</source>
+      <translation>Эти файлы похожи на ваши треки, но отличаются названием или версией. Отметьте подходящие. DJ Digger не перемещает и не изменяет их.</translation>
+    </message>
+    <message>
+      <source>Files to check</source>
+      <translation>Файлы для проверки</translation>
+    </message>
+    <message>
+      <source>Link ticked files</source>
+      <translation>Привязать отмеченные</translation>
+    </message>
+    <message>
+      <source>Accepted. Imports waiting: {0}. They start one by one and are lost if you close DJ Digger.</source>
+      <translation>Принято. Импортов в очереди: {0}. Они начнутся по одному и пропадут, если закрыть DJ Digger.</translation>
+    </message>
+    <message>
+      <source>This import is already running or waiting</source>
+      <translation>Этот импорт уже идёт или ждёт в очереди</translation>
+    </message>
+    <message>
+      <source>20 imports are already waiting. Try again when one of them is done.</source>
+      <translation>В очереди уже 20 импортов. Повторите, когда один из них закончится.</translation>
+    </message>
+    <message>
+      <source>Drop a playlist link, a folder, or one CSV or JSON file.</source>
+      <translation>Перетащите ссылку на плейлист, папку или один файл CSV или JSON.</translation>
+    </message>
+    <message>
+      <source>Only a file or folder on this computer can be added. Drop it from a local folder.</source>
+      <translation>Добавить можно только файл или папку на этом компьютере. Перетащите их из локальной папки.</translation>
     </message>
   </context>
   <context>

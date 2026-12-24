@@ -239,6 +239,8 @@ ApplicationWindow {
     }
     // What selected tracks dragged from the table carry; only local playlists accept it.
     readonly property string trackDragKey: "application/x-dj-digger-tracks"
+    // Files dragged out of this window come back over it: only a sidebar playlist takes them.
+    function ownDrag(drag) { return drag.formats.indexOf(trackDragKey) >= 0 }
     property bool shuttingDown: false
     property real volume: desktop.volume
     // Where a newly started track begins: "" at its start, "30" at 30 %.
@@ -842,6 +844,14 @@ ApplicationWindow {
             if (level === "error") root.errorMessage = text
             else root.toast(text)
         }
+        // The dragged tracks have files. The system takes the drag over, so they can be dropped in another program;
+        // over this window it still carries the tracks to a sidebar playlist.
+        function onFilesReady() {
+            if (!trackDrag.Drag.active) return
+            table.cancelInput()
+            Qt.callLater(desktop.dragOut, root)
+        }
+        function onActionNotice(text, action, token) { root.note(text, "info"); root.toast(text, action, token) }
     }
 
     // Actions shown by the toolbar, the player or the sidebar live here, outside the menus,
@@ -919,12 +929,12 @@ ApplicationWindow {
         AppMenu {
             title: qsTr("Library")
             AppMenuItem { action: addPlaylistAction }
-            Action { objectName: "importCsv"; text: qsTr("Import playlist from CSV file…"); shortcut: "Shift+A"; enabled: !desktop.busy
+            Action { objectName: "importCsv"; text: qsTr("Import playlist from CSV file…"); shortcut: "Shift+A"
                      property string tip: qsTr("A playlist exported from Spotify, TIDAL, YouTube or YouTube Music")
                      onTriggered: desktop.importCsv() }
             AppMenuItem { action: addFolderAction }
             Action { text: qsTr("Import profile playlists…"); property string tip: qsTr("Add every playlist of a SoundCloud profile to the sidebar")
-                     enabled: !desktop.busy; onTriggered: desktop.action("profile") }
+                     onTriggered: desktop.action("profile") }
             Action { text: qsTr("Import saved summary…"); property string tip: qsTr("Show the tracks of a JSON or CSV link summary exported earlier")
                      enabled: !desktop.busy; onTriggered: desktop.action("import_summary") }
             Action { objectName: "youtubeConnection"; text: desktop.youtubeConnected ? qsTr("Disconnect YouTube") : qsTr("Connect YouTube…")
@@ -952,6 +962,9 @@ ApplicationWindow {
             Action { text: qsTr("Refresh"); shortcut: "R"; enabled: !desktop.busy && (root.remoteView || root.folderView); onTriggered: desktop.action("refresh") }
             Action { text: qsTr("Scan local library"); property string tip: qsTr("Find these tracks among the files in your scan folders")
                      enabled: !desktop.busy; onTriggered: desktop.action("scan") }
+            Action { objectName: "checkFiles"; text: qsTr("Check found files (%1)…").arg(desktop.fileSuggestions)
+                     property string tip: qsTr("Files that may be your tracks: the name or the version differs")
+                     enabled: desktop.fileSuggestions > 0 && !desktop.busy; onTriggered: desktop.action("check_files") }
             Action { text: qsTr("Resume interrupted export…"); property string tip: qsTr("Finish an audio export to a folder that was cut short")
                      enabled: !desktop.busy; onTriggered: desktop.action("resume") }
             AppSeparator {}
@@ -1742,11 +1755,14 @@ ApplicationWindow {
                                         color: root.brandMono(playlistItem.highlighted, "tidal")
                                     }
                                     BusyIndicator {
-                                        visible: playlistItem.pending; running: visible
+                                        visible: playlistItem.pending && !modelData.waiting; running: visible
                                         implicitWidth: 16; implicitHeight: 16; padding: 0
                                         palette.dark: playlistItem.highlighted ? root.rowSelectionText : root.accent
                                     }
                                     Label { Layout.fillWidth: true; text: modelData.title; textFormat: Text.PlainText; elide: Text.ElideRight; color: playlistItem.highlighted ? root.rowSelectionText : root.fg }
+                                    Label {
+                                        visible: !!modelData.waiting; text: qsTr("waiting"); font.pixelSize: root.fontCaption; color: root.muted
+                                    }
                                     Label {
                                         objectName: "playlistCount"
                                         visible: !playlistItem.pending && modelData.count !== undefined
@@ -1755,7 +1771,7 @@ ApplicationWindow {
                                         color: playlistItem.highlighted ? root.rowSelectionText : root.muted
                                     }
                                 }
-                                Accessible.name: modelData.title + ", " + kindName
+                                Accessible.name: modelData.title + ", " + (modelData.waiting ? qsTr("waiting") : kindName)
                                 function open() { if (!pending) root.selectPlaylist(modelData.source, 0) }
                                 property int modifiers: 0
                                 TapHandler {
@@ -2084,6 +2100,9 @@ ApplicationWindow {
                         DropArea {
                             id: folderDrop; objectName: "folderDrop"
                             anchors.fill: parent; keys: ["text/uri-list"]
+                            onEntered: drag => {
+                                if (root.ownDrag(drag) || !drag.urls.every(url => url.toString().startsWith("file:"))) drag.accepted = false
+                            }
                             onDropped: drop => {
                                 for (let url of drop.urls) desktop.addFolder(url.toString())
                                 drop.acceptProposedAction()
@@ -3494,7 +3513,7 @@ ApplicationWindow {
                         AppButton {
                             id: emptyImportProfile; objectName: "emptyImportProfile"
                             Layout.columnSpan: startButtons.columns === 2 ? 2 : 1; Layout.alignment: Qt.AlignHCenter; Layout.fillWidth: startButtons.columns === 1
-                            text: qsTr("Import profile playlists…"); enabled: !desktop.busy; onClicked: desktop.action("profile")
+                            text: qsTr("Import profile playlists…"); onClicked: desktop.action("profile")
                         }
                     }
                     Label {
@@ -3703,19 +3722,37 @@ ApplicationWindow {
         radius: shown && target.background && typeof target.background.radius === "number" ? target.background.radius : 0
     }
     // Short confirmations (copied, added, downloaded, imported…) in the bottom-right corner: three at
-    // most, each for 3 s, newest at the bottom; a click dismisses one. They never take focus.
+    // most, each for 3 s, newest at the bottom; a click dismisses one. They never take focus. One with a
+    // button (Undo) stays 10 s, waits under the pointer and while its button has the focus, and Tab reaches it.
     ListModel { id: toastModel }
     property int toastSerial: 0
-    function toast(text) {
+    function toast(text, action, token) {
         if (!text || shuttingDown) return
-        toastModel.append({text: String(text), ident: ++toastSerial})
-        while (toastModel.count > 3) toastModel.remove(0)
+        toastModel.append({text: String(text), ident: ++toastSerial, action: action || "", token: token || ""})
+        while (toastModel.count > 3) {
+            let old = 0  // a plain confirmation makes room before one that still offers its button
+            while (old < 2 && toastModel.get(old).action) ++old
+            toastModel.remove(old)
+        }
     }
     // By identity: an evicted toast's delegate outlives its row briefly (index -1), and a late timer or
     // click from it must neither warn nor take a newer toast with it.
     function dismissToast(ident) {
         for (let i = 0; i < toastModel.count; ++i)
             if (toastModel.get(i).ident === ident) return toastModel.remove(i)
+    }
+    // A popup is outside the window's Tab order. This last stop of it passes the focus on to the first button
+    // of a shown confirmation, and past the buttons Tab goes on where it would have.
+    Item {
+        id: toastStop
+        parent: root.contentItem
+        activeFocusOnTab: { for (let i = 0; i < toastModel.count; ++i) if (toastModel.get(i).action) return true; return false }
+        function walk(from, step) {
+            for (let i = from; i >= 0 && i < toastModel.count; i += step)
+                if (toastModel.get(i).action) return toastList.itemAtIndex(i).button.forceActiveFocus(step > 0 ? Qt.TabFocusReason : Qt.BacktabFocusReason)
+            nextItemInFocusChain(step > 0).forceActiveFocus(step > 0 ? Qt.TabFocusReason : Qt.BacktabFocusReason)
+        }
+        onActiveFocusChanged: if (activeFocus) walk(0, 1)
     }
     function copied(count) { if (count > 0) toast(qsTr("Copied to the clipboard")) }
     // Counts up to 2^53 − 1, grouped for the chosen language. qsTr's %n is 32-bit, so it only picks the plural
@@ -3759,18 +3796,46 @@ ApplicationWindow {
             displaced: Transition { enabled: root.motion; NumberAnimation { property: "y"; duration: 150 } }
             delegate: Rectangle {
                 id: toastItem
+                required property int index
                 required property int ident
                 required property string text
-                width: ListView.view.width; height: toastLabel.implicitHeight + 20
+                readonly property Item button: toastButton
+                required property string action
+                required property string token
+                width: ListView.view.width; height: Math.max(toastLabel.implicitHeight, toastButton.visible ? toastButton.height : 0) + 20
                 radius: 6; color: root.panel; border.color: root.border
                 Label {
                     id: toastLabel
-                    anchors.fill: parent; anchors.margins: 10; verticalAlignment: Text.AlignVCenter
+                    anchors.fill: parent; anchors.margins: 10; anchors.rightMargin: toastButton.visible ? toastButton.width + 18 : 10
+                    verticalAlignment: Text.AlignVCenter
                     text: toastItem.text; textFormat: Text.PlainText; wrapMode: Text.Wrap; maximumLineCount: 3; elide: Text.ElideRight
                     color: root.fg
                 }
-                Timer { running: true; interval: 3000; onTriggered: root.dismissToast(toastItem.ident) }
+                HoverHandler { id: toastHover }
+                Timer {
+                    running: !toastHover.hovered && !toastButton.activeFocus
+                    interval: toastItem.action ? 10000 : 3000; onTriggered: root.dismissToast(toastItem.ident)
+                }
                 TapHandler { onTapped: root.dismissToast(toastItem.ident) }
+                AppButton {
+                    id: toastButton
+                    objectName: "toastAction"
+                    visible: toastItem.action.length > 0
+                    anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter
+                    text: toastItem.action === "undo" ? qsTr("Undo") : qsTr("Check…")
+                    Accessible.name: text + ": " + toastItem.text
+                    onClicked: {
+                        // The focus would leave with the toast: hand it back to the tracks first.
+                        if (activeFocus) table.forceActiveFocus()
+                        if (toastItem.action === "undo") desktop.undoChange(toastItem.token)
+                        else desktop.action(toastItem.action)
+                        root.dismissToast(toastItem.ident)
+                    }
+                    Keys.onReturnPressed: clicked()
+                    Keys.onEnterPressed: clicked()
+                    Keys.onTabPressed: toastStop.walk(toastItem.index + 1, 1)
+                    Keys.onBacktabPressed: toastStop.walk(toastItem.index - 1, -1)
+                }
                 Accessible.role: Accessible.AlertMessage
                 Accessible.name: text
             }
@@ -3781,7 +3846,7 @@ ApplicationWindow {
         id: trackDrag; objectName: "trackDrag"
         property point at
         function follow(scenePoint) { at = root.contentItem.mapFromItem(null, scenePoint) }
-        function start(scenePoint) { follow(scenePoint); Drag.active = true }
+        function start(scenePoint) { follow(scenePoint); Drag.active = true; desktop.dragFiles() }
         x: at.x + 12; y: at.y + 12; z: 100
         visible: Drag.active
         width: dragLabel.implicitWidth + 16; height: 24; radius: 4
@@ -4966,8 +5031,9 @@ ApplicationWindow {
     DropArea {
         id: fileDrop; objectName: "fileDrop"
         parent: root.contentItem; anchors.fill: parent; z: -1
-        keys: ["text/uri-list"]
-        onDropped: drop => { if (drop.hasUrls && desktop.dropFiles(drop.urls)) drop.accept(Qt.CopyAction) }
+        keys: ["text/uri-list", "text/plain"]
+        onEntered: drag => { if (root.ownDrag(drag)) drag.accepted = false }
+        onDropped: drop => { if (drop.hasUrls ? desktop.dropFiles(drop.urls) : desktop.dropLink(drop.text)) drop.accept(Qt.CopyAction) }
     }
     Item {
         parent: root.contentItem; anchors.fill: parent; z: 100; visible: fileDrop.containsDrag
@@ -4977,7 +5043,7 @@ ApplicationWindow {
             Label {
                 anchors.centerIn: parent; width: Math.min(parent.width - 40, 520)
                 horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; color: root.fg; font.pixelSize: root.fontTitle
-                text: qsTr("Drop a playlist CSV file or a DJ Digger link summary to import it")
+                text: qsTr("Drop a playlist link, a music folder, a CSV file or a link summary")
             }
         }
     }

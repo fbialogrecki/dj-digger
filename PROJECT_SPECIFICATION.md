@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-23 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->5345<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->5354<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -53,68 +53,68 @@ text is never promoted into the map.
 | 2 | Product purpose and execution modes | 161–224 |
 | 2.1 | ↳ Problem and product boundary | 163–189 |
 | 2.2 | ↳ Execution modes | 190–224 |
-| 3 | User-visible capabilities | 225–2211 |
+| 3 | User-visible capabilities | 225–2222 |
 | 3.1 | ↳ Track collection | 227–259 |
 | 3.2 | ↳ Link classification and exports | 260–280 |
 | 3.3 | ↳ Track statuses | 281–320 |
 | 3.4 | ↳ Audio preview | 321–576 |
-| 3.5 | ↳ Downloads and local-file matching | 577–765 |
-| 3.6 | ↳ Store purchase assistance | 766–951 |
-| 3.7 | ↳ Local library, analysis and audio export | 952–1310 |
-| 3.8 | ↳ Qt Quick desktop | 1311–2211 |
-| 4 | System context and data flow | 2212–2264 |
-| 4.1 | ↳ Context diagram | 2214–2241 |
-| 4.2 | ↳ Collection-to-library flow | 2242–2264 |
-| 5 | Repository layout and component ownership | 2265–2371 |
-| 5.1 | ↳ Entry, orchestration, and models | 2267–2282 |
-| 5.2 | ↳ Network and external-system adapters | 2283–2322 |
-| 5.3 | ↳ Persistence, local media, and UI | 2323–2371 |
-| 6 | Runtime architecture and environments | 2372–2623 |
-| 6.1 | ↳ Runtime and dependencies | 2374–2402 |
-| 6.2 | ↳ Concurrency and lifecycle | 2403–2570 |
-| 6.3 | ↳ Local paths and environment variables | 2571–2623 |
-| 7 | Data model and persistence | 2624–2878 |
-| 7.1 | ↳ Domain objects and identity | 2626–2663 |
-| 7.2 | ↳ SQLite schema and invariants | 2664–2774 |
-| 7.3 | ↳ Crate persistence and deletion | 2775–2807 |
-| 7.4 | ↳ Configuration and credential stores | 2808–2878 |
-| 8 | Public interfaces and contracts | 2879–3057 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2881–2946 |
-| 8.2 | ↳ JSON and CSV summary input | 2947–3042 |
-| 8.3 | ↳ URL-opening contract | 3043–3057 |
-| 9 | Authentication and authorization | 3058–3163 |
-| 9.1 | ↳ SoundCloud authentication | 3060–3111 |
-| 9.2 | ↳ Gate action consent | 3112–3142 |
-| 9.3 | ↳ YouTube desktop authorization | 3143–3163 |
-| 10 | External integrations | 3164–4369 |
-| 10.1 | ↳ SoundCloud API and media | 3166–3289 |
-| 10.2 | ↳ Link hubs and download gates | 3290–3530 |
-| 10.2 · block | ↳ ↳ Hypeddit | 3304–3436 |
-| 10.2 · block | ↳ ↳ ToneDen | 3438–3502 |
-| 10.2 · block | ↳ ↳ Other resolvers | 3504–3513 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 3515–3530 |
-| 10.3 | ↳ Browsers and clipboard | 3531–4208 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 4209–4322 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 4323–4369 |
-| 11 | Security requirements and threat model | 4370–4668 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4372–4390 |
-| 11.2 | ↳ Secret and personal-data handling | 4391–4409 |
-| 11.3 | ↳ File and mutation safety | 4410–4455 |
-| 11.4 | ↳ Browser-extension trust boundary | 4456–4668 |
-| 12 | Privacy, lifecycle, and retention | 4669–4824 |
-| 12.1 | ↳ Data stored locally | 4671–4730 |
-| 12.2 | ↳ Data sent to third parties | 4731–4793 |
-| 12.3 | ↳ User-controlled deletion | 4794–4824 |
-| 13 | Failure behavior and current limitations | 4825–5029 |
-| 13.1 | ↳ Error isolation and reporting | 4827–4864 |
-| 13.2 | ↳ Confirmed limitations | 4865–5029 |
-| 14 | Verification, CI, and release | 5030–5294 |
-| 14.1 | ↳ Offline and live test suites | 5032–5124 |
-| 14.2 | ↳ Continuous integration and publishing | 5125–5277 |
-| 14.3 | ↳ Specification-map verification | 5278–5294 |
-| 15 | References | 5295–5345 |
-| 15.1 | ↳ Primary implementation evidence | 5297–5327 |
-| 15.2 | ↳ User and historical documentation | 5328–5345 |
+| 3.5 | ↳ Downloads and local-file matching | 577–773 |
+| 3.6 | ↳ Store purchase assistance | 774–959 |
+| 3.7 | ↳ Local library, analysis and audio export | 960–1312 |
+| 3.8 | ↳ Qt Quick desktop | 1313–2222 |
+| 4 | System context and data flow | 2223–2275 |
+| 4.1 | ↳ Context diagram | 2225–2252 |
+| 4.2 | ↳ Collection-to-library flow | 2253–2275 |
+| 5 | Repository layout and component ownership | 2276–2382 |
+| 5.1 | ↳ Entry, orchestration, and models | 2278–2293 |
+| 5.2 | ↳ Network and external-system adapters | 2294–2333 |
+| 5.3 | ↳ Persistence, local media, and UI | 2334–2382 |
+| 6 | Runtime architecture and environments | 2383–2634 |
+| 6.1 | ↳ Runtime and dependencies | 2385–2413 |
+| 6.2 | ↳ Concurrency and lifecycle | 2414–2581 |
+| 6.3 | ↳ Local paths and environment variables | 2582–2634 |
+| 7 | Data model and persistence | 2635–2887 |
+| 7.1 | ↳ Domain objects and identity | 2637–2674 |
+| 7.2 | ↳ SQLite schema and invariants | 2675–2785 |
+| 7.3 | ↳ Crate persistence and deletion | 2786–2817 |
+| 7.4 | ↳ Configuration and credential stores | 2818–2887 |
+| 8 | Public interfaces and contracts | 2888–3066 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2890–2955 |
+| 8.2 | ↳ JSON and CSV summary input | 2956–3051 |
+| 8.3 | ↳ URL-opening contract | 3052–3066 |
+| 9 | Authentication and authorization | 3067–3172 |
+| 9.1 | ↳ SoundCloud authentication | 3069–3120 |
+| 9.2 | ↳ Gate action consent | 3121–3151 |
+| 9.3 | ↳ YouTube desktop authorization | 3152–3172 |
+| 10 | External integrations | 3173–4378 |
+| 10.1 | ↳ SoundCloud API and media | 3175–3298 |
+| 10.2 | ↳ Link hubs and download gates | 3299–3539 |
+| 10.2 · block | ↳ ↳ Hypeddit | 3313–3445 |
+| 10.2 · block | ↳ ↳ ToneDen | 3447–3511 |
+| 10.2 · block | ↳ ↳ Other resolvers | 3513–3522 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 3524–3539 |
+| 10.3 | ↳ Browsers and clipboard | 3540–4217 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 4218–4331 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 4332–4378 |
+| 11 | Security requirements and threat model | 4379–4677 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4381–4399 |
+| 11.2 | ↳ Secret and personal-data handling | 4400–4418 |
+| 11.3 | ↳ File and mutation safety | 4419–4464 |
+| 11.4 | ↳ Browser-extension trust boundary | 4465–4677 |
+| 12 | Privacy, lifecycle, and retention | 4678–4833 |
+| 12.1 | ↳ Data stored locally | 4680–4739 |
+| 12.2 | ↳ Data sent to third parties | 4740–4802 |
+| 12.3 | ↳ User-controlled deletion | 4803–4833 |
+| 13 | Failure behavior and current limitations | 4834–5038 |
+| 13.1 | ↳ Error isolation and reporting | 4836–4873 |
+| 13.2 | ↳ Confirmed limitations | 4874–5038 |
+| 14 | Verification, CI, and release | 5039–5303 |
+| 14.1 | ↳ Offline and live test suites | 5041–5133 |
+| 14.2 | ↳ Continuous integration and publishing | 5134–5286 |
+| 14.3 | ↳ Specification-map verification | 5287–5303 |
+| 15 | References | 5304–5354 |
+| 15.1 | ↳ Primary implementation evidence | 5306–5336 |
+| 15.2 | ↳ User and historical documentation | 5337–5354 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -321,7 +321,7 @@ within each group.
 ### 3.4 Audio preview
 
 The desktop player uses the local file when a track has one (library media, a
-download or a title-only match). Otherwise it resolves a SoundCloud stream.
+download); a suggested file (§3.5) never plays in its place. Otherwise it resolves a SoundCloud stream.
 Local playback uses FFmpeg to produce 44.1 kHz stereo signed-16 PCM. Decoded
 audio is retained in memory, up to 64 MB per source (about six minutes); once
 that cap is reached the oldest audio more than 30 s behind the read head is
@@ -723,14 +723,22 @@ AIFF, M4A, AAC, OGG, and ALAC files, following symbolic links, and caches the pa
 modification time and normalized filename stem in SQLite in batches of
 200 rows per transaction. Automatic scans log inaccessible folders at DEBUG level
 without an error banner; explicit explorer access reports errors. Cancellation
-stops the walk between files while keeping what was already written. Artist-plus-title matches are confident and
-may set `got`; title-only matches require at least six normalized characters and
-attach a path for local preview in the desktop. Download still treats the track
-as unowned. A unique filename may contain extra text around the matched
-artist/title, such as a mix label; ambiguous decorated matches are rejected.
-A recognizable mix suffix conflicting with the track's explicit version or
-title qualifier excludes an automatic match and counts as ambiguous in a
-selected folder. Missing version evidence alone does not disqualify a match.
+stops the walk between files while keeping what was already written. Only a file named exactly after the
+track is certain and may set `got`: its artist, title and version, normalized, where the artist may also be the
+one a SoundCloud title names before the uploader. Everything looser is a suggestion that sets nothing: the title alone
+(at least six normalized characters), or a unique filename with extra text around the artist and title, such as a
+plain mix label (Extended Mix, Radio Edit); ambiguous decorated matches are rejected.
+A mix suffix conflicting with the track's explicit version or title qualifier excludes a match, and counts as
+ambiguous in a selected folder. So does another recording's version (a remix, bootleg, live, dub or VIP) for a track
+that names none, and a file that names none for a track whose separate version is one: a remix never counts as the
+original, nor the original as a remix.
+
+The desktop matches files in the background after an import (a link, CSV or profile; not YouTube videos): it walks the scan
+folders at most once per app start, later imports read the index that walk left, and Library → Scan local library always
+walks again. The background match runs behind a scan already going, shows its progress without making the window busy,
+and only reads the disk. Suggestions stay in memory until the app closes. A toast names both counts, and Library → Check
+found files (N)… (or the toast's Check…) lists the suggestions with their paths, none ticked; the ticked files are linked and
+marked Owned after the same media check as Assign file, as one undoable change. Unticked ones are dropped until the next match.
 Both searches compare filenames without reading embedded audio tags.
 Missing files are removed only after a complete readable parent listing on the
 known volume; inaccessible or replaced roots retain their records. Directory
@@ -1006,16 +1014,10 @@ including playlist tracks with a linked file. Identical selected path strings
 are analyzed, counted and reported once in first occurrence order, including
 when analysis fails. Analyze folder (the sidebar folder menu, or `Shift+J` for the open
 folder) covers all immediate audio files in that folder, ignoring selection, filters and
-pagination; it does not recurse into subfolders. Before either starts, while
-`ask_before_analysis` is on, the desktop asks for the analysis settings: Lowest BPM and Highest BPM
-(seeded from the saved range), Key notation (Camelot or classic, seeded from the table's notation),
-Don't ask again, and, for a folder, its path; Analyze starts the job and Cancel or Escape starts and
-saves nothing. A bound that is empty, not a positive finite
-number, or a highest not above the lowest reopens the dialog with a translated message and the focus in
-that field. An accepted dialog saves only changed bounds and `ask_before_analysis: false` when ticked,
-reapplies changed bounds at once through `refresh_analysis_values()` and sends a changed notation to the
-window as presentation. Preferences → BPM and key holds the same range, Key notation and Ask before each
-analysis, which turns the question back on; the same validation applies there.
+pagination; it does not recurse into subfolders. Both start at once with the saved settings from Preferences →
+BPM and key: Lowest BPM, Highest BPM and Key notation (Camelot or classic). A bound that is empty, not a positive finite
+number, or a highest not above the lowest keeps Preferences open with a translated message and the focus in
+that field; changed bounds are reapplied to the open view at once through `refresh_analysis_values()`.
 The BPM/key edit dialog shows the independently resolved source for each field:
 Manual, Analysis (estimate), File tag or Not available. Its BPM starts at the value the table shows;
 saving a field unchanged leaves it as it was, so an estimate or tag is not turned into a manual value. It shares value-resolution
@@ -1111,7 +1113,7 @@ file systems may differ) share one box, `decks.DECK_GROUPS`, ten groups laid
 out two to a row; ticking one chooses all its decks, and a group starts ticked
 when any of its decks was chosen before. At least one group is required. The
 review shows the resulting format. The validated deck choice is saved in the
-plan and remembered as `export_decks` through the serialized preferences writer.
+plan and remembered as `export_decks` through the serialized preferences writer, with a copy's destination as `export_folder`.
 If that write fails, the review and export still use the validated choice.
 Resumed plans and their reports keep the plan's decks; before a choice is saved,
 and for plans saved before this, the set is CDJ-350, 850/850-K, 2000, 2000NXS, 2000NXS2, 3000 and
@@ -1509,7 +1511,7 @@ not open the folder) opens a menu acting on that folder, whatever view is loaded
 it when it is the open folder), Show in file manager (§8.3), Copy path, Pin folder or, for a pinned folder, Unpin folder (which
 takes a pinned root off the list, or returns a pinned Downloads or Music root to its default place), and Hide folder. A hidden folder, root or not, is saved in `hidden_directories` and leaves the
 tree with everything below it; the Folders section menu lists the hidden folders under Hidden folders, and choosing one shows it
-again (Settings → Preferences → Library folders → Hidden folders still edits the list, one row per folder). Folders dropped on the Folders section from a
+again (Settings → Preferences → Library folders → Hidden folders still edits the list, one row per folder). Folders dropped on the Folders section, or one folder dropped anywhere on the window, from a
 file manager are added as Add folder… adds them.
 
 Mounted devices (§7.4, §11.3) follow the roots, after Downloads and Music, each named after its label with a drive
@@ -1539,7 +1541,7 @@ Clicking a playlist or folder selects it without an outline; the 2 px accent out
 
 Each playlist row shows its source icon with an accessible name, its title and
 its active track count (§7.2). Local playlists use a list with a note. Pending
-SoundCloud imports show a spinner in place of the count. Arrows move through the
+SoundCloud imports show a spinner in place of the count, and imports waiting their turn say “waiting”. Arrows move through the
 list, and Enter or a click opens the current playlist. The menu acts on that
 playlist. Refresh reads a SoundCloud collection again, refreshes a YouTube API
 playlist in an authorized session, or asks for a replacement file for a CSV
@@ -1550,7 +1552,10 @@ active member order and their local files exported when idle (§3.7). Owned
 SoundCloud sets offer Sync with SoundCloud (§10.3).
 
 Drag a single row sideways, or drag any row in a selection, onto a sidebar
-playlist to add the tracks in displayed order. A vertical drag from an unselected
+playlist to add the tracks in displayed order, or out of the window to copy their files into another program. The worker
+first names the dragged tracks' own files that exist (linked or library files, never suggested ones); the system drag then
+takes over from the window's own, offers only a copy, and carries a marker type that a sidebar playlist accepts and the
+window's folder and import zones ignore. With no such file the drag stays inside the window. A vertical drag from an unselected
 row selects a range. Drag and Send to use the same local save and optional
 SoundCloud sync. Dated recommendation snapshots are read-only.
 
@@ -1652,7 +1657,7 @@ follows column widths and horizontal scrolling; selection remains visible in
 both themes. The player card, search field, toolbar and table share one 8 px right margin. The toolbar above the table has two rows: the search field across its whole width, then the actions on the selection at the left and, at the right end, the store filter, the status filter and Filters. The status bar counts the tracks the filters leave. Every toolbar control is 32 px high. The search field has rounded corners and the toolbar buttons' faint outline on the window background (accent while focused), shows `/`, its shortcut, as a key at its right end while empty and unfocused, and a clear (×) button while it holds text. Dialog field outlines, checkbox frames and scroll handles use the `border` colour (palette `mid`), at least 3:1 against both surfaces; menu separators stay in the quieter `alternate` colour. Buttons follow one system: primary (filled accent, its label near-black or white, whichever reads better on the fill: luminance above 0.179 takes near-black), secondary (1 px `border` outline) and quiet (text only), 32 px high with a 6 px radius; a destructive confirmation fills with the danger colour. Selects are outlined like fields with one muted chevron, checkboxes are 18 px squares flush with the labels (accent fill and a dark tick when on), and fields take the accent outline while focused. A 2 px accent focus ring shows for keyboard focus only, never after a click. Menus, popups and dialogs are elevated: a lighter surface (`#1b1b21` dark, white light), a quiet outline, an 8 px radius and a soft shadow; menu rows highlight with a 4 px radius. In playlist views the store filter follows the search: one button reading “Stores” with nothing ticked, else the marks of the ticked stores (three at most, the rest as “+N”), with a chevron; its accessible name and tooltip list the ticked stores by name. It opens a drop-down list of ticks, one row per store or gate site present in the view with its mark, named and counted as the Stores column names them (Bandcamp 12, Hypeddit 3), most frequent first, its right edge under the button's; it never reaches past the window's bottom edge and scrolls what does not fit. Opening it focuses the first store (with the focus ring when opened by keyboard: Return or Enter, or Space while no track is loaded, since Space otherwise plays); the arrows move between rows inside the list, Return or Enter (Space likewise) ticks and Esc returns to the button. The list stays open while ticking; several can be ticked at once (a track matching any of them shows) and none ticked shows every store; the filter keeps store names, so changing counts never shift it, and a store that leaves the view leaves the filter. The status filter is as wide as its longest option in the current language and offers All statuses, Unhandled (new, played and opened), New (new and played), Opened, Owned and Skipped; H switches it between All statuses and Unhandled. Filters opens a small popup with a BPM range and “Mixes with the playing track” (Camelot-compatible keys, local views only) and a genre fragment, plus Clear filters; it takes the selection colour and an accent outline while any of these is set, like the store filter while a store is ticked. While any filter or search is set, a Clear filters (×) button left of the store filter clears them all and returns focus to the table. When nothing matches, the empty table says so and offers Clear filters. With no view open the table shows a start state:
 a playlist icon, “Start digging”, a line pointing at the sidebar, Import playlist from link… as the primary button, Add folder… and Import profile
 playlists… as secondary ones, and the shortcuts beneath. The buttons share one row while they fit the table area, else take two (without the icon) or one each, and stay
-centred in it also where a language makes them wider than the 520 px text column; the filter row and the table header stay hidden until a view is open. Esc clears the selection, then the search, then every filter. Opening another view (another source or title, not another page or a refresh) clears the search, store, BPM, key and genre filters and keeps the status filter. For a loaded view the quick actions are Download, Mark owned and Skip for remote tracks, and Analyze and Skip for files; where the toolbar is at least 820 px wide Download, Mark owned and Skip show their names beside their icons, narrower only icons. Marking tracks owned or skipped, or resetting them, says so once in a toast (“Marked as Owned: 3 · Ctrl+Z undoes it”, the shortcut written as the menu writes it: Strg+Z in German, ⌘Z on macOS).
+centred in it also where a language makes them wider than the 520 px text column; the filter row and the table header stay hidden until a view is open. Esc clears the selection, then the search, then every filter. Opening another view (another source or title, not another page or a refresh) clears the search, store, BPM, key and genre filters and keeps the status filter. For a loaded view the quick actions are Download, Mark owned and Skip for remote tracks, and Analyze and Skip for files; where the toolbar is at least 820 px wide Download, Mark owned and Skip show their names beside their icons, narrower only icons. Marking tracks owned or skipped, or resetting them, says so once in a toast with an Undo button (“Marked as Owned: 3”).
 On narrow layouts these commands move into More actions. A right click, Menu, Shift+F10 and More actions open the same selection menu.
 Mixed selections disable commands that require all files or all SoundCloud tracks; Mark owned and the file commands below stay available.
 Mark owned (G, the toolbar and the selection menu) is offered while the selection holds a playlist track. When every
@@ -1670,7 +1675,7 @@ Detach file… (Shift+F; sends only the keys with a linked or found file) and, o
 all playlists… (Shift+U). Detach and global reset each confirm in their own words (the file stays on disk and the
 status stays; Skip marks and links stay), while U resets without asking: it removes this playlist's Skip, otherwise
 sets the track back to New, keeping its file. Once the row patch of an assignment, confirmed folder result, detach or
-global reset arrives, a toast names the count and the undo key; Tracks → Undo status or file change (Ctrl+Z)
+global reset arrives, a toast names the count and offers Undo; Tracks → Undo status or file change (Ctrl+Z)
 restores status, Skip and link. Playlist rows with a file act as files for Analyze BPM/key, Export audio and Reveal
 in file manager; Edit BPM/key stays with folder files and says so. Play is disabled with a reason when no selected
 track can play. A status bar spans the whole window below the sidebar and the table with visible/total/owned/skipped counts on the left, the busy indicator, a Cancel button during operations, the last message, the installed desktop version and, at the far right, the signature “Peregrin” with an Instagram icon (accessible name and tooltip “Peregrin on Instagram”; icon only below 900 px of status bar, and hidden there while an operation runs so the operation and Cancel keep the room), which by click, Return or Enter opens `https://www.instagram.com/peregrin.bonheur/` in the “Open links in” browser (the system one before the library has loaded) on a background thread. An update button appears immediately to the left of the version when a newer stable release is available.
@@ -1718,7 +1723,7 @@ Tracks holds Select all and Invert selection at every window width, alongside Se
 Bulk open, download and cart commands show the number of tracks visible after filtering. The two link export choices show their selected or visible track count.
 Playback holds transport, seeking and volume. View controls sidebar, fullscreen, columns, layout reset and compact rows.
 The desktop checks the public GitHub Releases API for a newer stable version once
-per day unless disabled in Preferences. Help can check on demand. An available
+per day unless disabled in Preferences. Help can check on demand. The daily check only shows the status bar button; from there or Help, an available
 version asks before installation. The status bar button exposes “Desktop update
 available” and the target version to keyboard and assistive-technology users. It
 checks the latest stable release on each click before offering an update.
@@ -1761,7 +1766,11 @@ is cut short (ending in “…”) the button reads “Show full error”. Later
 the banner retains it in the log. While an error is the latest message the status bar reads “Error — see the message above”
 (empty once the banner is closed). Informational messages remain in the footer and are also confirmed in toasts: small
 non-modal popups at the bottom right, above the status bar and the error banner, each for 3 s, at most three (the oldest
-goes first), fading in only with animations on, dismissed by a click, never taking focus, and accessible alerts. Each
+goes first, one without a button before one with), fading in only with animations on, dismissed by a click, never taking
+focus, and accessible alerts. One with a button (Undo, Check…) stays 10 s and does not run out under the pointer or while
+the button has the focus; Tab reaches the buttons after the window's last control, their accessible names repeat the toast's
+text, and pressing one hands the focus to the table. Undo carries a token naming exactly its own change, so it never takes
+back a later one; tracks changed again since then keep the later change, and a toast says so. Each
 toast is dismissed by its own identity, so the expiry timer or a late click of one already evicted or dismissed removes
 nothing else. Copying
 (artist and title, links, a path) shows “Copied to the clipboard” when something was copied. The status-bar counts, filter count,
@@ -1908,17 +1917,11 @@ records only the person's edits. Enter in a one-line field answers the dialog on
 editor Enter adds a line.
 
 On a first start (`first_run`) or with no saved playlist, while `onboarded` is false, the
-window runs Welcome once it is ready: a profile link with Import all my playlists / Skip
-(an Include private playlists box only when signed in, since private sets need the owner's
-sign-in), then Downloads and gates (download folder, name, email) with Save and continue /
-Skip, then, without a connected extension, Connect your browser explaining that SoundCloud
-sign-in, gates and carts open in the browser with the extension (Connect browser / Skip).
-The import runs as a background job with done/total progress while the next steps are
-shown; every step can be skipped, and finishing or skipping saves `onboarded` and
-`name_asked`. Without Welcome, a start whose `user_name` is still the placeholder (`Music
-Listener`) or empty and whose `name_asked` is false shows the same Downloads and gates step
-once (`askName` on `ready`); saving or skipping it saves `name_asked`, so it is not asked
-again. Both forms, and Settings, show the placeholder name as an empty field; an empty name
+window runs Welcome once it is ready, one dialog that can be skipped: paste a profile link and Import all my playlists, or
+Sign in to SoundCloud, which signs in through the browser and imports the account's own playlists with the private ones.
+The import runs as a background job with done/total progress. Finishing or skipping saves `onboarded`; a failed or cancelled
+sign-in does not, so Welcome comes back at the next start. The browser extension, the name and email for gates and the
+download folder are not asked for here but when something first needs them (§3.5). Settings shows the placeholder name as an empty field; an empty name
 is saved as the placeholder. Import
 profile playlists… uses the same link check. Both end in a Profile import dialog:
 "Imported N / M playlists", skipped and failed counts, each set that did not come in with
@@ -1996,6 +1999,13 @@ data-directory `InstanceLock` (§6.2), refusing a second desktop with a message 
 the backend then opens the extension channel and registers the host in a background thread (§10.3); the packaged
 smoke start (`--smoke-test`) opens no socket and registers nothing.
 
+An import (link, CSV file, YouTube playlist or profile, also from the extension) that arrives while a main operation runs
+waits in `gui/import_queue.py`: a toast says it is accepted, how many wait and that closing DJ Digger loses them. The queue
+holds up to 20, in memory only; a further one is refused with a message. The same import running or waiting is not added
+again. Each starts, in order, when the main operation ends, without asking anything again; it leaves the open view
+alone unless that is the same playlist, and is announced as imported. Cancel ends only the running one. With store search set
+to always, a playlist whose search cannot start because the next import runs gets the offer instead.
+
 The backend accepts `import_csv` with provider, absolute local path or local
 file URI, and an optional explicit CSV target (§8.2). File URIs allow only an
 empty authority or literal `localhost` and an absolute path decoded once as
@@ -2046,9 +2056,10 @@ Spotify or TIDAL link (`spotify:` addresses and `spotify.link` included) with th
 opens by saying that such links cannot be read. A single dropped `.csv` file asks the same
 question unless its header is a DJ Digger link summary, which opens as one; a summary chosen in the CSV form
 is pointed to Import saved summary. A drop must be exactly one `file:` URI, checked as dropped (fully encoded,
-before any conversion) by the same local-path rule as `import_csv`; dropped text, web links, a remote host or
+before any conversion) by the same local-path rule as `import_csv`; a remote host or
 UNC share, a query, a fragment or an invalid escape are refused with a message, and several items are never
-filtered down to one. Refresh of a CSV playlist asks for a new file under the playlist's own
+filtered down to one. Any other local item must be a folder, checked by the worker. One dropped web link, or dropped text, is only
+ever read as a playlist link and goes through the same check and import as a link pasted into Import playlist from link. Refresh of a CSV playlist asks for a new file under the playlist's own
 service and button Update. Every `providerImport` code shows a translated sentence (with `Line N:` when a
 line is known); `ok` names any omitted videos and lists left-out CSV rows with their line and reason in a dialog,
 `csvBadRows` lists them the same way and asks Update without them or Cancel, `exists` offers Update of the listed playlist explicitly, and
@@ -2802,8 +2813,7 @@ Listing orders the database query by update time but returns records sorted by
 case-folded title. Deleting a crate deletes its database row and does not delete
 track states, credentials, downloads, or source media. Scan decisions use the revision
 observed before checking the file. A later status or file decision takes precedence over
-an earlier scan, including speculative playback paths. A title-only match can suggest
-a preview but never automatically marks the track as owned.
+an earlier scan, including suggested files.
 
 ### 7.4 Configuration and credential stores
 
@@ -2813,11 +2823,11 @@ directories, browser choice, download directory, `gate_social_actions`,
 `mutual_pause` (boolean, enabled by default for desktop and SoundCloud playback),
 `analysis_bpm_min` and `analysis_bpm_max` (positive finite numbers, minimum
 strictly below maximum, defaulting together to 60 and 200 on invalid input),
-`ask_before_analysis` (enabled unless explicitly false),
 and local preferences including `pinned_directories`, `hidden_directories` (folders
 the desktop's folder tree leaves out) and
 `export_decks`, the decks of the last audio export in deck order (unknown names
-dropped, every deck when none remain), and `default_artwork`, the path of a
+dropped, every deck when none remain), `export_folder`, where the last audio copies went
+(offered again while it is a folder), and `default_artwork`, the path of a
 picture for the record label of tracks without artwork (empty for none; Settings
 requires an existing file, read up to 16 MiB). The optional `artwork_crop` is a fraction from 0 to 1 along the longer side, default 0.5. The private playlist_sync preference records auto, ask or off; an empty value prompts on first use. The Settings preview supports dragging and arrow keys. The same crop applies to all default cover renditions. Config also stores `nyp_price`, `minimum` (default) or `suggested`: the
 price a Bandcamp name-your-price item goes into the cart at (§3.6; any other value
@@ -2839,8 +2849,7 @@ field, only an explicit JSON `true` enables the action when the key is present.
 A save with a non-boolean value for either field rejects the entire change.
 The default email uses the reserved `.invalid` domain. A first missing config is
 created and marks the launch as first-run. `onboarded` is true once the desktop's
-Welcome steps were finished or skipped (§3.8); only `true` is read as true. `name_asked`
-is true once the desktop asked for a name in place of the placeholder (§3.8), read the same way.
+Welcome was finished or skipped (§3.8); only `true` is read as true.
 
 `pinned_directories` keeps the saved spellings and order. The
 `pinned_volumes` mapping uses that exact spelling as its key. A binding stores
@@ -3874,8 +3883,8 @@ The extension sends `{event: "import.request", request, url, date}` after the
 desktop advertises `importInstance`. The request ID is a UUID and the date is
 the local calendar date of the click, in ISO format. The desktop validates the
 canonical link again and sends `{event: "import.result", request, code}` on the
-requesting connection. `accepted` means the desktop obtained the main operation
-slot. A busy or invalid request leaves the view untouched. A pending import may
+requesting connection. `accepted` means the desktop started the import or put it in
+line behind other work (§3.8); `busy` means the line of 20 is full. A waiting, busy or invalid request leaves the view untouched. A pending import may
 retry with the same request ID on a reconnect to the same desktop. A bounded
 cache of admissions prevents duplicate work. A restarted desktop interrupts a
 request that had already reached the previous instance. Import progress and

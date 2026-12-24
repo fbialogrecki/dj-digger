@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 import qt
 from PySide6.QtCore import QPointF, Qt, QThread, QUrl
-from PySide6.QtGui import QGuiApplication, QKeySequence
+from PySide6.QtGui import QGuiApplication
 from PySide6.QtTest import QTest
 from qt import FakeLink, next_of, online_rows, row, run_in, wait_event
 
@@ -524,7 +524,7 @@ def test_export_decks_interleave_with_a_preferences_log_level_save(backend, tmp_
 
     def capture_patch(values):
         if 'export_decks' in values:
-            assert values == {'export_decks': decks}
+            assert values == {'export_decks': decks, 'export_folder': str(tmp_path)}
             assert threading.current_thread() is not worker.thread
             export_saving.set()
         return save(values)
@@ -966,7 +966,7 @@ def test_empty_replace_selection_reports_instead_of_crashing(backend, tmp_path):
     assert 'No audio files selected' in event[1]['text']
 
 
-def test_title_only_scan_match_is_a_local_preview_only(backend, tmp_path, monkeypatch):
+def test_title_only_scan_match_waits_for_a_tick_and_never_plays(backend, tmp_path, monkeypatch):
     from dj_digger.models import Track
     from dj_digger.rows import Row
     worker, events = backend
@@ -981,19 +981,12 @@ def test_title_only_scan_match_is_a_local_preview_only(backend, tmp_path, monkey
     monkeypatch.setattr(library, 'scanner', lambda directories: scanner)
     worker.submit('scan', {})
     row = wait_event(events, 'rows')['rows'][0]
-    assert row['path'] == str(loose) and row['status'] != 'got'
-    assert worker.rows[0].track.local_path is None
-    prepared = []
-    def prepare_local(track):
-        prepared.append(track.local_path)
-        raise ValueError('stop before audio')
-    monkeypatch.setattr('dj_digger.local_audio.prepare_local', prepare_local)
-    worker.submit('play', {'keys': ['7'], 'generation': worker.generation})
-    next_of(events, 'error')
-    assert prepared == [str(loose)]
-    worker.submit('mark', {'keys': ['7'], 'status': 'skip', 'generation': worker.generation})
-    assert wait_event(events, 'rowPatch')['patches']['7'] == {'status': 'skip', 'path': ''}
+    assert not row['path'] and row['status'] != 'got'
+    assert wait_event(events, 'fileSuggestions') == {'count': 1}
     assert worker.playable(worker.rows[0].track).local_path is None
+    # A decision that names a file, or detaching one, answers the suggestion.
+    worker.services.state.set_many([('7', 'got')], files={'7': str(tmp_path / 'other.wav')})
+    assert not worker.suggested_files()
 
 
 def test_a_track_without_an_id_says_there_is_nothing_to_stream(backend):
@@ -1077,9 +1070,10 @@ def test_finished_operation_label_is_cleared_but_results_stay(app, tmp_path, mon
     bridge.receive('busy', {'value': False, 'text': ''})
     bridge.receive('error', {'text': 'Disk full'})
     assert bridge.message == 'Disk full'
-    bridge.receive('message', {'text': 'Marked as Owned: {0} · {1} undoes it', 'args': [3], 'shortcut': 'Ctrl+Z'})
-    undo = QKeySequence('Ctrl+Z').toString(QKeySequence.SequenceFormat.NativeText)  # ⌘Z on macOS
-    assert bridge.message == f'Marked as Owned: 3 · {undo} undoes it'
+    offered = []
+    bridge.actionNotice.connect(lambda *notice: offered.append(notice))
+    bridge.receive('message', {'text': 'Marked as Owned: {0}', 'args': [3], 'undo': 'token'})
+    assert bridge.message == 'Marked as Owned: 3' and offered == [('Marked as Owned: 3', 'undo', 'token')]
 
 
 def test_model_counts_store_summary_and_status_labels(app):

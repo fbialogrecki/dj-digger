@@ -15,6 +15,7 @@ from PySide6.QtCore import (
     QEvent,
     QLibraryInfo,
     QLocale,
+    QMimeData,
     QModelIndex,
     QObject,
     QPersistentModelIndex,
@@ -26,7 +27,7 @@ from PySide6.QtCore import (
     Signal,
     Slot,
 )
-from PySide6.QtGui import QDesktopServices, QGuiApplication, QKeySequence
+from PySide6.QtGui import QDesktopServices, QDrag, QGuiApplication, QKeySequence
 
 from .. import __version__
 from ..media import FORMATS
@@ -47,6 +48,8 @@ PROFILE_URL = 'https://www.instagram.com/peregrin.bonheur/'
 SAFE_COUNT = 2**53 - 1
 OPERATION_UNITS = ('tracks', 'files', 'bytes', 'playlists', 'items', 'links', 'gates')
 MACHINE_KEY = re.compile(r'[a-z0-9_]+')
+# Marks a drag that began in this window, so its own drop zones leave it alone; Main.qml's trackDragKey.
+TRACK_DRAG = 'application/x-dj-digger-tracks'
 # Brand names are never translated (§3.8).
 PROVIDER_NAMES = {'spotify': 'Spotify', 'tidal': 'TIDAL', 'youtube': 'YouTube', 'youtube_music': 'YouTube Music'}
 YOUTUBE_PLAYLIST = 'https://www.youtube.com/playlist?list='
@@ -157,12 +160,17 @@ class Bridge(QObject):
     question = Signal('QVariantMap')
     dismiss = Signal(str)
     notice = Signal(str, str)
+    # A notice with one button: text, what the button does ('undo' or 'check_files') and the token it needs.
+    actionNotice = Signal(str, str, str)
     # A queue step moved the selection: the visible rows of the finished and the new occurrence.
     queueFollowed = Signal(int, int)
     # 'file' or 'folder' with the folder to start in: the window opens that picker; '' closes an open one.
     ownedPick = Signal(str, str)
     # The store search offer, results and report changed; one candidate's cover (a data URL, '' for none) arrived.
     storeChanged = Signal()
+    # The dragged tracks have files: the window hands its own drag over to the system (dragOut).
+    filesReady = Signal()
+    fileSuggestionsChanged = Signal()
     storeCover = Signal(str, int, str)
     # Saved store results to review arrived: the window opens the review.
     storeReview = Signal()
@@ -266,6 +274,8 @@ class Bridge(QObject):
         self._store_covers = {}
         self._store_waiting = []
         self._store_flight = set()
+        self._file_suggestions = 0
+        self._drag_ticket, self._drag_paths = 0, []
         self.event.connect(self.receive)
         self._stored_settings = settings or load_presentation()
         self._stored_settings.add_done_callback(self._settings_read)
@@ -321,6 +331,8 @@ class Bridge(QObject):
     storeOffer = Property('QVariantMap', lambda self: self._store_offer, notify=storeChanged)
     # The last store search or review: code, review, resume, counts per status; empty once dismissed.
     storeReport = Property('QVariantMap', lambda self: self._store_report, notify=storeChanged)
+    # Files that may be a track's, waiting for a tick (Library → Check found files).
+    fileSuggestions = Property(int, lambda self: self._file_suggestions, notify=fileSuggestionsChanged)
     storeResults = Property(QObject, lambda self: self._store_results, constant=True)
     ready = Property(bool, lambda self: self._ready, notify=changed)
     volume = Property(float, lambda self: self._volume, notify=changed)
@@ -608,11 +620,22 @@ class Bridge(QObject):
         self._message, self._level = self.tr(values['text']), level
         # An argument given as [text] is a word of the app's, translated in turn; the others never are.
         args = [line_text(arg, self.tr) if isinstance(arg, list) else arg for arg in values.get('args', ())]
-        if 'shortcut' in values:  # shown as the menu shows it: Strg+Z in German, ⌘Z on macOS
-            args.append(QKeySequence(values['shortcut']).toString(QKeySequence.SequenceFormat.NativeText))
         if args:
             self._message = self._message.format(*args)
-        self.notice.emit(self._message, self._level)
+        if token := values.get('undo'):
+            self.actionNotice.emit(self._message, 'undo', token)
+        elif action := values.get('action'):
+            self.actionNotice.emit(self._message, action, '')
+        else:
+            self.notice.emit(self._message, self._level)
+
+    @Slot(str)
+    def undoChange(self, token):
+        """The Undo of one notice: that change, not the latest one."""
+        self.backend.submit('undo', {'token': token})
+
+    def _on_fileSuggestions(self, values):
+        self._set('_file_suggestions', values['count'], self.fileSuggestionsChanged)
 
     def _on_question(self, values):
         values['info'] = values.get('ok') == 'Close'
@@ -626,8 +649,9 @@ class Bridge(QObject):
             if 'filters' in item:  # file picker choices: [label, patterns]
                 item['filters'] = [[self.tr(label), patterns] for label, patterns in item['filters']]
             # An option may carry arguments for its label after it: [value, label, *args].
-            item['options'] = [[value, self.tr(label).format(*args) if args else self.tr(label)]
-                               for value, label, *args in item.get('options', [])]
+            if item['kind'] != 'picks':  # a pick's rows are track and file names, never catalog text
+                item['options'] = [[value, self.tr(label).format(*args) if args else self.tr(label)]
+                                   for value, label, *args in item.get('options', [])]
             if 'lines' in item:  # an export review or result: catalog templates, file names and errors as values
                 item['value'] = '\n'.join(line_text(line, self.tr) for line in item['lines'])
             elif item['kind'] == 'note':
@@ -678,8 +702,6 @@ class Bridge(QObject):
         self._volume = values.get('volume', self._volume)
         if values.get('welcome'):
             self.backend.submit('welcome')
-        elif values.get('askName'):
-            self.backend.submit('gate_name')
 
     def _on_closed(self, values):
         if self._close_timer:
@@ -718,8 +740,6 @@ class Bridge(QObject):
             self._after_connect = None
         if name == 'export':  # a whole folder is filtered again in the worker, across every page
             values.update(bpm=list(self.table.bpm), keyCodes=sorted(self.table.key_codes), genre=self.table.genre)
-        if name in ('analyze', 'analyze_folder'):  # the settings asked before analysis open on the notation the table shows
-            values['keyNotation'] = self.table.key_notation
         if name in ('store_search', 'store_review'):
             self._store_asked = name
         self.backend.submit(name, values)
@@ -1020,9 +1040,12 @@ class Bridge(QObject):
         self._expect = (action, request['generation'], set(request['keys']))
         self.backend.submit(action, dict(request, **extra))
 
-    def _notify(self, text, level):
+    def _notify(self, text, level, undo=''):
         self._message, self._level = text, level
-        self.notice.emit(text, level)
+        if undo:
+            self.actionNotice.emit(text, 'undo', undo)
+        else:
+            self.notice.emit(text, level)
         self.changed.emit()
 
     def _confirm_owned(self, values):
@@ -1034,11 +1057,11 @@ class Bridge(QObject):
         if not done:
             return
         self._expect = None
-        texts = {'assign_file': self.tr('File linked and marked Owned · {1} undoes it'),
-                 'apply_owned': self.tr('Marked as Owned: {0} · {1} undoes it'),
-                 'detach_file': self.tr('File detached: {0} · {1} undoes it'),
-                 'reset_global': self.tr('Status reset in all playlists: {0} · {1} undoes it')}
-        self._notify(texts[action].format(done, self._undo_key()), 'info')
+        texts = {'assign_file': self.tr('File linked and marked Owned'),
+                 'apply_owned': self.tr('Marked as Owned: {0}'),
+                 'detach_file': self.tr('File detached: {0}'),
+                 'reset_global': self.tr('Status reset in all playlists: {0}')}
+        self._notify(texts[action].format(done), 'info', values.get('undo', ''))
 
     def _owned_error(self, code):
         texts = {'invalid_file': self.tr('The file could not be linked: it is missing, changed since the search or not '
@@ -1516,26 +1539,58 @@ class Bridge(QObject):
 
     @Slot('QVariantList', result=bool)
     def dropFiles(self, urls):
-        """A CSV or JSON file dropped on the window: a summary opens as one, a playlist export asks for its service."""
+        """A link, a folder, or a CSV or JSON file dropped on the window: a summary opens as one, a playlist export
+        asks for its service."""
         from .provider_imports import PlaylistCsvError, csv_path
         # Check the URI as dropped: toLocalFile() and QUrl's tolerant parsing drop a host, query or fragment.
         dropped = [url.toEncoded().data().decode('ascii') if isinstance(url, QUrl) else str(url) for url in urls]
         if len(dropped) != 1:
-            self._notify(self.tr('Drop one CSV or JSON file: a playlist export or a DJ Digger link summary.'), 'error')
+            self._notify(self.tr('Drop a playlist link, a folder, or one CSV or JSON file.'), 'error')
             return False
         try:
+            if re.match('https?:', dropped[0], re.I):
+                return self.dropLink(dropped[0])
             if not dropped[0][:5].lower() == 'file:':
-                raise PlaylistCsvError('file')  # dropped text or a web link is never read as a path
+                raise PlaylistCsvError('file')  # anything else is never read as a path
             path = csv_path(dropped[0])
         except PlaylistCsvError:
-            self._notify(self.tr('Only a file on this computer can be imported. Drop one CSV or JSON file from a local folder.'),
+            self._notify(self.tr('Only a file or folder on this computer can be added. Drop it from a local folder.'),
                          'error')
             return False
-        if path.suffix.lower() not in ('.csv', '.json'):
-            self._notify(self.tr('Drop one CSV or JSON file: a playlist export or a DJ Digger link summary.'), 'error')
-            return False
-        self._interrupt('import_summary' if path.suffix.lower() == '.json' else 'import_csv', {'path': str(path)})
+        # Only the worker may look at the disk: whatever is no CSV or JSON file must be a folder there.
+        action = {'.csv': 'import_csv', '.json': 'import_summary'}.get(path.suffix.lower(), 'drop_folder')
+        self._interrupt(action, {'path': str(path)})
         return True
+
+    @Slot(str, result=bool)
+    def dropLink(self, text):
+        """Dropped text, only ever read as a playlist link; the worker checks it like a pasted one."""
+        self._interrupt('drop_link', {'target': text.strip()})
+        return True
+
+    @Slot()
+    def dragFiles(self):
+        """A drag of the selected tracks began: ask which of them have a file to drag out of the window."""
+        self._drag_ticket += 1
+        self.backend.submit('drag_files', self._selection(ticket=self._drag_ticket))
+
+    def _on_dragFiles(self, values):
+        if values['ticket'] == self._drag_ticket and values['paths']:
+            self._drag_paths = values['paths']
+            self.filesReady.emit()
+
+    @Slot(QObject)
+    def dragOut(self, window):
+        """Hand the files to the system as a copy: no program is ever offered to move the originals."""
+        paths, self._drag_paths = self._drag_paths, []
+        if not paths:
+            return
+        mime = QMimeData()
+        mime.setUrls([QUrl.fromLocalFile(path) for path in paths])
+        mime.setData(TRACK_DRAG, b'1')
+        drag = QDrag(window)
+        drag.setMimeData(mime)
+        drag.exec(Qt.DropAction.CopyAction)
 
     @Slot()
     def openInProvider(self):
@@ -1653,8 +1708,6 @@ class Bridge(QObject):
         values = {'path': self.localPath(path)}
         if token:
             values['token'] = token
-        if name == 'analyze_folder':
-            values['keyNotation'] = self.table.key_notation
         self._interrupt(name, values)
 
     @Slot(str, str)

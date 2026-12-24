@@ -47,8 +47,8 @@ PERSISTED_FIELDS = (
     "mutual_pause",
     "analysis_bpm_min",
     "analysis_bpm_max",
-    "ask_before_analysis",
     "export_decks",
+    "export_folder",
     "default_artwork",
     "artwork_crop",
     "nyp_price",
@@ -56,7 +56,6 @@ PERSISTED_FIELDS = (
     "store_search",
     "unshare",
     "onboarded",
-    "name_asked",
     "playlist_sync",
     "check_updates",
     "last_update_check",
@@ -138,9 +137,9 @@ class AppConfig:
         self.volume: float = 0.8
         self.mutual_pause = True
         self.analysis_bpm_min, self.analysis_bpm_max = DEFAULT_BPM_RANGE
-        self.ask_before_analysis = True
         # Decks the last audio export was for, in deck order; the export format follows from them.
         self.export_decks: list[str] = list(DEFAULT_DECKS)
+        self.export_folder: str = ""  # where the last audio copies went
         # A picture for the record label of tracks without artwork; empty for a blank label.
         self.default_artwork: str = ""
         self.artwork_crop = 0.5
@@ -159,8 +158,6 @@ class AppConfig:
         self.log_level = "INFO"  # desktop file-log level; the CLI uses --log-level
         # The desktop's Welcome steps were finished or skipped; they are not shown again.
         self.onboarded: bool = False
-        # The desktop asked once for a name to replace the placeholder (saved or skipped).
-        self.name_asked: bool = False
         self.load()
 
     def load(self) -> None:
@@ -204,10 +201,10 @@ class AppConfig:
                 low, high = raw.get("analysis_bpm_min"), raw.get("analysis_bpm_max")
                 if valid_bpm_range(low, high):
                     self.analysis_bpm_min, self.analysis_bpm_max = low, high
-                self.ask_before_analysis = raw.get("ask_before_analysis") is not False
                 decks = raw.get("export_decks")
                 if isinstance(decks, list):
                     self.export_decks = [name for name in DECK_NAMES if name in {str(d) for d in decks}] or list(DEFAULT_DECKS)
+                self.export_folder = str(raw.get("export_folder") or "").strip()
                 self.default_artwork = str(raw.get("default_artwork") or "").strip()
                 crop = raw.get("artwork_crop")
                 if type(crop) in (float, int) and 0 <= crop <= 1:
@@ -224,7 +221,6 @@ class AppConfig:
                 if isinstance(raw.get("available_update_version"), str):
                     self.available_update_version = raw["available_update_version"]
                 self.onboarded = raw.get("onboarded") is True
-                self.name_asked = raw.get("name_asked") is True
         except FileNotFoundError:
             self.first_run = True
             self.save()
@@ -236,7 +232,7 @@ class AppConfig:
             return False
         if self.store_search not in STORE_SEARCH_MODES or self.unshare not in UNSHARE_MODES:
             return False
-        if not valid_bpm_range(self.analysis_bpm_min, self.analysis_bpm_max) or type(self.ask_before_analysis) is not bool:
+        if not valid_bpm_range(self.analysis_bpm_min, self.analysis_bpm_max):
             return False
         payload = {name: getattr(self, name) for name in PERSISTED_FIELDS}
         try:

@@ -45,6 +45,8 @@ from ..soundcloud import is_soundcloud_url
 from ..soundcloud_errors import SoundCloudError
 from ..webext.link import ExtensionError, ExtensionMissing
 from . import desktop_startup
+from .file_matches import FileMatches
+from .import_queue import ImportQueue
 from .provider_imports import (
     ProviderImports,
     pasted_link,
@@ -109,7 +111,7 @@ class _Prefetch:
                 and self.track.key == track.key and self.track.local_path == track.local_path)
 
 
-class Backend(ProviderImports, StoreSearch):
+class Backend(ProviderImports, StoreSearch, FileMatches, ImportQueue):
     def __init__(self, emit, services_factory=ApplicationServices, connect_browser=False, check_updates=False,
                  refresh_playlists=False, watch_volumes=False):
         self.emit = emit
@@ -154,11 +156,15 @@ class Backend(ProviderImports, StoreSearch):
         self.media = {}
         self.prefetching = None
         self.undo = []
+        self.undo_tokens = {}
         self.last_export = None
         self.owned_pending = None
         self.provisional_scope = ""
-        # Title-only scan matches: local preview only, never ownership, download or export.
-        self.preview_paths = {}
+        # Files that may be a track's (gui/file_matches.py): key -> (path, label). Never played or owned until ticked.
+        self.file_suggestions = {}
+        # Imports in line (gui/import_queue.py) as (key, action, title, values), and the key of the running one.
+        self.waiting_imports, self.running_import = [], None
+        self.match_lock = asyncio.Lock()
         # The playlist being imported, listed in the sidebar before it is saved.
         self.importing = None
         self.saved_playlists = []
@@ -366,10 +372,8 @@ class Backend(ProviderImports, StoreSearch):
         # The window asks for Welcome (action_welcome) once it is up: first start, or nothing imported yet.
         await self.refresh_default_art()
         welcome = not config.onboarded and (config.first_run or not self.saved_playlists)
-        # An install from before Welcome asked (or that kept the placeholder) is asked once for the name gates submit.
         self.send("youtubeState", {"connected": False})
-        self.send('ready', {'volume': config.volume, 'welcome': welcome,
-                            'askName': not welcome and not config.name_asked and not real_name(config.user_name)})
+        self.send('ready', {'volume': config.volume, 'welcome': welcome})
         if self.refresh_claimed is not None:
             self._start('refresh_saved_playlists', {})
         if self.connect_browser_link and getattr(self.services, 'browser_link', None) is not None:
@@ -403,10 +407,10 @@ class Backend(ProviderImports, StoreSearch):
         self.send_sidebar(quiet=quiet)
 
     def send_sidebar(self, *, quiet=False):
-        pending = [dict(self.importing)] if self.importing else []
+        pending = ([dict(self.importing)] if self.importing else []) + self.waiting_rows()
         config = vars(self.services.config).copy()
         values = {'items': pending + [item for item in self.saved_playlists
-                                     if not pending or item['source'] != pending[0]['source']],
+                                     if not self.importing or item['source'] != self.importing['source']],
                   'pinned': list(config['pinned_directories']),
                   'hidden': list(config['hidden_directories']),
                   **self.volumes.sidebar(config['pinned_directories'], config['pinned_volumes'])}
@@ -648,7 +652,7 @@ class Backend(ProviderImports, StoreSearch):
         track = row.track
         local = bool(track.local_path)
         key = track.key
-        path = track.local_path or self.preview_path(key)
+        path = track.local_path or ''
         return dict(assigned=bool(not track.local_id and track.local_path),
                     manual=self.services.state.is_manual(key),
                     playable=bool(path or track.provider == "soundcloud" and track.id),
@@ -880,16 +884,18 @@ class Backend(ProviderImports, StoreSearch):
         if snapshot['busy']:
             self.progress_timer = self.loop.call_later(.1, self.show_progress)
 
-    async def job(self, name, work, lane='main', *, operation=None, cancellable=True):
+    async def job(self, name, work, lane='main', *, operation=None, cancellable=True, background=False):
+        """``background`` work shows its progress without making the window busy, as the refresh lane does."""
         operations = self.services.operations
-        handle = operations.start(name, lane=lane, cancellable=cancellable)
+        background = background or lane == 'refresh'
+        handle = operations.start(name, lane=lane, cancellable=cancellable, background=background)
         started, op = time.monotonic(), handle.id[:8]
         operation = operation or name
         LOGGER.info('Operation started: op=%s name=%s lane=%s', op, operation, lane)
         outcome, failure = 'returned', ''
         try:
             if operations.visible is handle:
-                if lane != 'refresh':
+                if not background:
                     self.send('busy', {'value': True, 'text': name})
                 self.show_progress()
             return await work(handle)
@@ -908,12 +914,15 @@ class Backend(ProviderImports, StoreSearch):
             operations.finish(handle)
             LOGGER.info('Operation ended: op=%s name=%s lane=%s outcome=%s%s elapsed=%.3fs',
                         op, operation, lane, outcome, failure, time.monotonic() - started)
+            if lane == 'main':
+                self.running_import = None
+                self.loop.call_soon(self.next_import)
             if visible:
                 self.show_progress(handle)
                 self.show_progress()
-                if lane != 'refresh':
+                if not background:
                     current = operations.visible
-                    busy = current is not None and current.lane != 'refresh'
+                    busy = current is not None and not current.background
                     self.send('busy', {'value': busy, 'text': self.operation_progress['label'] if busy else ''})
 
     def import_progress(self, handle):
@@ -945,14 +954,21 @@ class Backend(ProviderImports, StoreSearch):
             target = parsed[1]
             snapshot['snapshot_date'] = values.get('snapshot_date') or date.today().isoformat()
         shown = [0.0]
+        manual = values.get('manual', not values.get('target'))
+        if adding and await self.queue_import('dig', (target,), target, dict(
+                values, target=target, add=True, manual=manual, **snapshot)):
+            return
+        # An import that waited its turn leaves the view the person has open since then alone.
+        show = adding and not values.get('queued')
 
         async def work(handle):
             if accepted := values.get('accepted'):
                 await accepted()
             if adding:
+                self.importing = dict(title=target, source=target, pending=True)
+            if show:
                 self.new_view()
                 self.record, self.folder = None, None
-                self.importing = dict(title=target, source=target, pending=True)
                 self.show_import(Crate(source=target, tracks=[], title=target), self.generation)
             generation = self.generation
             report = self.import_progress(handle)
@@ -963,7 +979,7 @@ class Backend(ProviderImports, StoreSearch):
                 # Each batch rebuilds the table, so only show it again when complete or after a second.
                 now = time.monotonic()
                 complete = bool(crate.declared_count) and len(crate.tracks) >= crate.declared_count
-                if adding and (complete or now - shown[0] >= 1):
+                if show and (complete or now - shown[0] >= 1):
                     shown[0] = now
                     self._post(self.show_import, crate, generation)
 
@@ -972,22 +988,26 @@ class Backend(ProviderImports, StoreSearch):
                     await self.sidebar()
                 async with self.manual_collection_slot(handle.cancel):
                     record = await self.io(self.services.collection.collect, target,
-                                           DigOptions(manual_import=not values.get('target')),
+                                           DigOptions(manual_import=manual),
                                            self.services.state.db.snapshot_generations(), 'none', None,
                                            handle.cancel, progress, arrived, **snapshot)
                     if (self.refresh_claimed is not None and record and not record.partial
                             and not handle.cancel.is_set()):
                         self.refresh_claimed.update((target, record.source))
-                if record and (adding or not record.partial) and generation == self.generation:
+                if (record and (show or not record.partial) and generation == self.generation
+                        and (show or not adding or self.record and self.record.source == record.source)):
                     self.record, self.folder = record, None
                     self.new_view()
                     await self.publish(record.active_tracks, record.title, self.generation)
                 if record and not record.partial and not handle.cancel.is_set():
                     self.send("playlistImported", {"provider": record.provider, "source": record.source})
                     if adding:
+                        self.match_imported(record.source)
+                        if not show:
+                            self.import_event(record.provider, 'ok', record.source)
                         return record
             finally:
-                if adding and generation == self.generation:
+                if show and generation == self.generation:
                     # Nothing was saved (failed, cancelled or empty): withdraw the half-filled view.
                     self.new_view()
                     self.rows = []
@@ -1041,14 +1061,19 @@ class Backend(ProviderImports, StoreSearch):
         changes = [(r.track.key, status) for r in rows]
         decisions = await self.io(self.services.state.set_many, changes, self.view_scope(),
                                   expected_crate=crate)
-        self.publish_decisions(decisions)
+        token = self.publish_decisions(decisions)
         if decisions:
-            self.send('message', {'text': MARKED[status], 'args': [len(decisions)], 'shortcut': 'Ctrl+Z'})
+            self.send('message', {'text': MARKED[status], 'args': [len(decisions)], 'undo': token})
 
     def publish_decisions(self, decisions):
-        if decisions:
-            self.undo.append(decisions)
-            self.send_statuses((item.key for item in decisions), self.changed_files(decisions))
+        """Show a change and put it on the undo stack; its token lets its own notice undo it, whatever came later."""
+        if not decisions:
+            return ''
+        token = uuid4().hex
+        self.undo.append(decisions)
+        self.undo_tokens[token] = decisions
+        self.send_statuses((item.key for item in decisions), self.changed_files(decisions), undo=token)
+        return token
 
     def owned_tracks(self, values):
         return {r.track.key: r.track for r in self.targets(values) if not r.track.local_id}
@@ -1147,13 +1172,21 @@ class Backend(ProviderImports, StoreSearch):
                                              expected_crate=crate))
 
     async def action_undo(self, values):
-        if self.undo:
-            changes = self.changed_files(self.undo[-1])
-            restored = await self.io(self.services.state.undo, self.undo[-1])
-            self.undo.pop()
-            self.send_statuses((item.key for item in restored), changes)
-            if changes and restored:
-                await self.refresh_rows()
+        """Take back the latest change, or exactly the one a notice names by its token. Tracks changed
+        again since then keep the later change."""
+        token = values.get('token')
+        decisions = self.undo_tokens.get(token) if token else self.undo[-1] if self.undo else None
+        if decisions is None:
+            return
+        changes = self.changed_files(decisions)
+        restored = await self.io(self.services.state.undo, decisions)
+        self.undo[:] = [item for item in self.undo if item is not decisions]
+        self.undo_tokens = {key: item for key, item in self.undo_tokens.items() if item is not decisions}
+        self.send_statuses((item.key for item in restored), changes)
+        if changes and restored:
+            await self.refresh_rows()
+        if token and len(restored) < len(decisions):
+            self.send('message', {'text': 'Some of these tracks changed again since then, so they stay as they are'})
 
     async def mark_queue_skip(self, token):
         """One skip per live position token, independent of the current view."""
@@ -1175,20 +1208,16 @@ class Backend(ProviderImports, StoreSearch):
         return {item.key for item in decisions if item.previous and
                 (item.path, item.manual) != (item.previous.path, item.previous.manual)}
 
-    def send_statuses(self, keys, files=()):
+    def send_statuses(self, keys, files=(), undo=''):
         scope = self.view_scope()
         patches = {key: {'status': self.services.state.get(key, scope)} for key in keys}
-        for key in patches.keys() & self.preview_paths.keys():
-            if not self.preview_path(key):
-                self.preview_paths.pop(key)
-                patches[key]['path'] = self.services.state.local_file(key) or ''
         if files:
             for row in self.rows:
                 track = row.track
                 if track.key in files and track.key in patches and not track.local_id:
                     track.local_path = self.services.state.local_file(track.key)
                     patches[track.key].update(self.file_fields(row))
-        self.send('rowPatch', dict(generation=self.generation, patches=patches), copy=False)
+        self.send('rowPatch', dict(generation=self.generation, patches=patches, undo=undo), copy=False)
 
     def send_rows(self, generation):
         """Statuses changed but the crate did not: rebuild the row values from memory."""
@@ -1578,45 +1607,14 @@ class Backend(ProviderImports, StoreSearch):
 
     async def action_analyze(self, values):
         selected = {Path(r.track.local_path): r.track for r in self.targets(values, snapshot=False) if r.track.local_path}
-        request = self.folder_request
-        if request:
-            await self.volumes.guard(request)
-        await self.analyze_paths(tuple(selected), sources=selected, request=request, notation=values.get('keyNotation', ''))
+        if self.folder_request:
+            await self.volumes.guard(self.folder_request)
+        await self.analyze_paths(tuple(selected), sources=selected)
 
-    async def analysis_preflight(self, notation, folder=None):
-        """The tempo range, key notation and whether to ask, before any analysis; Cancel starts and saves nothing."""
-        config = self.services.config
-        if not config.ask_before_analysis:
-            return False
-        notation = notation if notation in dict(KEY_NOTATIONS) else 'camelot'
-
-        def validate(answer):
-            if answer.get('keyNotation') not in dict(KEY_NOTATIONS):
-                raise FieldError('Key notation', 'keyNotation')
-            return (*bpm_bounds(answer), answer['keyNotation'], answer.get('dont_ask') is True)
-        low, high, chosen, quiet = await self.form('Analyze BPM / key', ANALYSIS_RANGE_HINT, [
-            *bpm_range_fields(config),
-            field('keyNotation', 'Key notation', notation, 'choice', KEY_NOTATIONS),
-            field('dont_ask', "Don't ask again", False, 'bool', hint='Preferences can turn this question back on.'),
-            *([field('folder', 'Folder', str(folder), 'path')] if folder is not None else [])],
-            validate, ok='Analyze', dismiss='Cancel')
-        changed = (low, high) != (config.analysis_bpm_min, config.analysis_bpm_max)
-        values = {**(dict(analysis_bpm_min=low, analysis_bpm_max=high) if changed else {}),
-                  **({'ask_before_analysis': False} if quiet else {})}
-        if values and not await self.io(self.services.accounts.save_preferences, values):
-            raise OSError('Could not save preferences')
-        if changed:
-            self.refresh_analysis_values()
-        if chosen != notation:
-            self.send('presentation', {'keyNotation': chosen})
-        return True
-
-    async def analyze_paths(self, paths=(), *, sources=None, folder=None, access=None, request=None, notation=''):
-        """``request`` was guarded by the caller; it is guarded again when the settings dialog was open in between."""
+    async def analyze_paths(self, paths=(), *, sources=None, folder=None, access=None):
+        """Starts at once with the tempo range and key notation saved in Preferences; the caller guarded the volume."""
         from ..analysis import analyze_track
         from ..analysis_report import AnalysisReport
-        if await self.analysis_preflight(notation, folder) and request:
-            access = await self.volumes.guard(request)
         async def work(handle):
             selected = paths
             if folder is not None:
@@ -1778,7 +1776,8 @@ class Backend(ProviderImports, StoreSearch):
             return
         answer = await self.export_form(self.services.config)
         current()
-        await self.io(self.services.accounts.save_preferences, {'export_decks': answer['decks']})
+        await self.io(self.services.accounts.save_preferences, {
+            'export_decks': answer['decks'], **({'export_folder': answer['folder']} if answer['mode'] == 'copy' else {})})
 
         async def work(handle):
             async def reread(access):
@@ -1920,12 +1919,16 @@ class Backend(ProviderImports, StoreSearch):
             best_profile(decks, answer['format'])
             # A copy: a retry re-opens the dialog with the ticked groups, not deck names.
             return dict(answer, decks=decks)
+        # The last folder copies went to, unless it is gone or its drive is unplugged.
+        last = config.export_folder
+        if last and not await self.io(lambda: Path(last).expanduser().is_dir()):
+            last = ''
         # Mode first: it decides whether a destination is asked for; Replace turns Export red.
         return await self.form(
             'Export audio', '',
             [dict(field('mode', 'Mode', 'copy', 'segment', [['copy', 'Copy'], ['replace', 'Replace originals']]),
                   danger='replace', dangerHint='Overwrites the files in place. This cannot be undone.'),
-             dict(field('folder', 'Destination folder', kind='folder'), requires='mode', requiresValue='copy'),
+             dict(field('folder', 'Destination folder', last, 'folder'), requires='mode', requiresValue='copy'),
              # A non-breaking hyphen keeps a model name such as OPUS-QUAD on one line.
              field('decks', 'Decks', [str(index) for index, group in enumerate(DECK_GROUPS) if set(group) & set(config.export_decks)],
                    'checks', [(str(index), ', '.join(group).replace('-', '\u2011')) for index, group in enumerate(DECK_GROUPS)]),
@@ -2273,6 +2276,8 @@ class Backend(ProviderImports, StoreSearch):
                 field('url', 'Your SoundCloud profile link', hint='For example https://soundcloud.com/your-name'),
                 field('private', 'Include private playlists', False, 'bool',
                       hint='Only when you are signed in to SoundCloud as this profile')], profile_answer, ok='Import')
+        if await self.queue_import('profile', (answer['url'], answer['private']), answer['url'], {**values, **answer}):
+            return
         client = self.services.client
         async def work(handle):
             if accepted := values.get('accepted'):
@@ -2294,6 +2299,7 @@ class Backend(ProviderImports, StoreSearch):
             await self.io(private_json.write_private_json, output, {'profile': answer['url'], 'results': report, 'error': error})
             return report, error, output
         report, error, output = await self.job('Importing playlists', work)
+        self.match_imported(*[item['source'] for item in report if item.get('source')])
         await self.skippable(self.ask('Profile import', answer['url'], [*profile_summary(report, error),
                                                                         field('report', 'Full report', str(output), 'path')], ok='Close'))
 
@@ -2405,8 +2411,6 @@ class Backend(ProviderImports, StoreSearch):
             section('section_analysis', 'BPM and key', ANALYSIS_RANGE_HINT, collapsed=True),
             *bpm_range_fields(config),
             *notation,
-            field('ask_before_analysis', 'Ask before each analysis', config.ask_before_analysis, 'bool',
-                  hint='Shows these settings before tracks or a folder are analyzed.'),
             section('section_diagnostics', 'Updates and diagnostics', collapsed=True),
             field('check_updates', 'Check for desktop updates daily', config.check_updates, 'bool'),
             field('log_level', 'Log level', config.log_level, 'choice', [[name, LOG_LEVEL_LABELS[name]] for name in LOG_LEVELS])]
@@ -2558,19 +2562,15 @@ class Backend(ProviderImports, StoreSearch):
             if available != self.services.config.available_update_version:
                 await self.io(self.services.accounts.save_preferences, {'available_update_version': available})
             self.send('updateAvailable', {'version': available})
+            if automatic:
+                return  # the status bar's update icon is the whole notice; clicking it asks
             if not release:
-                if not automatic:
-                    self.send('message', {'text': 'You have the latest desktop version'})
+                self.send('message', {'text': 'You have the latest desktop version'})
                 return
             version, assets = release
             mode, target = await self.io(updates.target, version)
             if mode == 'installer':
-                try:
-                    asset = updates.installer_asset(version, target, assets)
-                except ValueError:
-                    if automatic:
-                        return
-                    raise
+                asset = updates.installer_asset(version, target, assets)
             version_note = field('version', 'Version', version, 'note')
             if mode == 'manual':
                 await self.ask('Desktop update available',
@@ -2597,6 +2597,7 @@ class Backend(ProviderImports, StoreSearch):
             self.send('closeForUpdate', {})
         finally:
             self.checking_update = False
+            self.next_import()
             self.plan_update_check()
 
     def require_idle_update(self):
@@ -3233,19 +3234,12 @@ class Backend(ProviderImports, StoreSearch):
         self.send('nowPlaying', self.now_playing)
         self.publish_browser()
 
-    def preview_path(self, key):
-        preview = self.preview_paths.get(key)
-        if preview and self.services.state.observe_file(key).revision == preview[1]:
-            return preview[0]
-        return ''
-
     def playable(self, track):
         if track.local_id:
             return track if self.services.state.current_source(track) else replace(track, local_path=None)
         observed = self.services.state.observe_file(track.key)
-        path = observed.path or self.preview_path(track.key)
-        if path or observed.revision:
-            return replace(track, local_path=path or None)
+        if observed.path or observed.revision:
+            return replace(track, local_path=observed.path)
         return track
 
     async def prepare_track(self, track):
@@ -3415,7 +3409,7 @@ class Backend(ProviderImports, StoreSearch):
             return
         request = values if values.get('path') else self.folder_request or {'path': str(folder)}
         access = await self.volumes.guard(request)
-        await self.analyze_paths(folder=folder, access=access, request=request, notation=values.get('keyNotation', ''))
+        await self.analyze_paths(folder=folder, access=access)
 
     async def action_delete_files(self, values):
         if self.folder is None:
@@ -3557,6 +3551,24 @@ class Backend(ProviderImports, StoreSearch):
             raise volumes.VolumeUnavailable()
         await self.action_folder(dict(path=path, token=token))
 
+    async def action_drop_folder(self, values):
+        """Something else than a CSV or JSON file dropped on the window: a folder is added, a file is refused."""
+        if not await self.io(Path(values['path']).is_dir):
+            raise ValueError('Drop a playlist link, a folder, or one CSV or JSON file.')
+        await self.action_add_folder(values)
+
+    async def action_drop_link(self, values):
+        """A link dropped on the window: checked and imported exactly like one pasted into Import playlist from link."""
+        target = playlist_link({'target': values['target']})['target'].strip()
+        await self.action_dig({'target': target, 'add': True, 'manual': True})
+
+    async def action_drag_files(self, values):
+        """The dragged tracks' own files that exist now; a suggested file is not one of them."""
+        paths = dict.fromkeys(path for row in self.targets(values, snapshot=False)
+                              if (path := self.playable(row.track).local_path))
+        self.send('dragFiles', {'ticket': values['ticket'],
+                                'paths': await self.io(lambda: [str(path) for path in paths if Path(path).is_file()])})
+
     async def action_folder_children(self, values):
         children = await self.volumes.guard(values, volumes.directory_children)
         if children is not None:
@@ -3587,26 +3599,6 @@ class Backend(ProviderImports, StoreSearch):
             await self.sidebar()
             if self.record is record:
                 await self.action_load({'source': record.source})
-
-    async def action_scan(self, values):
-        tracks = deepcopy([r.track for r in self.rows if not r.track.youtube_api])
-        observations = {track.key: self.services.state.observe_file(track.key) for track in tracks}
-
-        async def work(handle):
-            scanner = self.services.library.scanner(self.services.config.scan_directories)
-            handle.files(0)
-            await self.io(scanner.scan, cancel=handle.cancel, progress=handle.files)
-            check_cancelled(handle.cancel)
-            previews = {}
-            if tracks:
-                await self.io(self.services.library.match_tracks, tracks, scanner, previews=previews,
-                              observations=observations, cancel=handle.cancel,
-                              progress=lambda n, total: handle.report('', n, total))
-            for track in tracks:
-                self.preview_paths.pop(track.key, None)
-            self.preview_paths.update(previews)
-            await self.refresh_rows()
-        await self.job('Scanning', work, lane='scan')
 
     async def action_resume(self, values):
         from ..export import execute, resume_plan
@@ -4021,61 +4013,28 @@ class Backend(ProviderImports, StoreSearch):
             return closed
 
     async def action_welcome(self, values):
-        """First start: import the person's own playlists, then the settings that matter. Every step skips."""
-        config = self.services.config
-        if config.onboarded:
+        """First start, one question: a profile link or a sign-in. Whatever else is needed is asked when first used."""
+        from ..services.soundcloud_playlists import account_profile
+        if self.services.config.onboarded:
             return
-        signed_in = await self.io(lambda: bool(self.services.client.oauth_token))
-        fields = [field('url', 'Your SoundCloud profile link', hint='For example https://soundcloud.com/your-name')]
-        if signed_in:  # private playlists come only with the owner's own sign-in
-            fields.append(field('private', 'Include private playlists', False, 'bool',
-                                hint='Only when you are signed in to SoundCloud as this profile'))
         answer = {}
-        async def profile():
+        async def start():
             answer.update(await self.form(
                 'Welcome to dj-digger', 'dj-digger lists the tracks of your SoundCloud playlists with their free downloads '
-                'and store links, so you can preview, download and buy them in one place. Start with your own playlists: '
-                'paste your profile link and every playlist you created is imported.', fields, profile_answer,
-                ok='Import all my playlists', dismiss='Skip'))
-        if await self.skippable(profile()):
-            # In the background: the next steps do not wait for it; its summary follows when done.
+                'and store links, so you can preview, download and buy them in one place. Paste your profile link to import '
+                'every playlist you created, or sign in to import your private playlists too.',
+                [field('url', 'Your SoundCloud profile link', hint='For example https://soundcloud.com/your-name'),
+                 field('next', '', 'import', 'buttons',
+                       [['import', 'Import all my playlists'], ['login', 'Sign in to SoundCloud']])],
+                lambda answer: answer if answer['next'] == 'login' else profile_answer(answer), dismiss='Skip'))
+        if await self.skippable(start()):
+            if answer['next'] == 'login':  # a failed or cancelled sign-in brings Welcome back at the next start
+                await self.action_login({})
+                _, url = await self.io(account_profile, self.services.client)
+                answer = {'url': url, 'private': True}
             self._start('profile', answer)
-        await self.skippable(self.gate_profile())
-        if not self.connected_browser():
-            async def browser():
-                await self.ask('Connect your browser', 'SoundCloud sign-in, gates and carts need the dj-digger extension in '
-                               'your browser. They open in the browser where it is installed, with the accounts you are '
-                               'signed in to there.', ok='Connect browser', dismiss='Skip')
-                await self.connect_browser()
-            await self.skippable(browser())
-        config.first_run = False
-        await self.io(self.services.accounts.save_preferences, {'onboarded': True, 'name_asked': True})
-
-    async def gate_profile(self):
-        """Welcome's step for the download folder and the name and email gates submit; Skip raises Cancelled."""
-        config = self.services.config
-        def basics(answer):
-            if answer['user_email'] and not is_real_email(answer['user_email']):
-                raise ValueError('Enter a valid email')
-            if not answer['download_directory'].strip():
-                raise ValueError('Specify a download folder')
-            return answer
-        await self.io(self.services.accounts.save_preferences, await self.form(
-            'Downloads and gates', 'Where downloads go, and the name and email that gates (free downloads for a '
-            'follow, a like or your email) may submit. Everything else is in Settings.',
-            [field('download_directory', 'Download folder', config.download_directory, 'folder',
-                   hint='Each playlist gets its own folder inside it.'),
-             field('user_name', 'Name', real_name(config.user_name)),
-             field('user_email', 'Email', config.user_email if config.has_real_email() else '',
-                   hint='Some gates ask for one before the download.')], basics, ok='Save and continue', dismiss='Skip'))
-
-    async def action_gate_name(self, values):
-        """Once, at start, while the name is still the placeholder (``askName``): saved or skipped, never again."""
-        config = self.services.config
-        if config.name_asked or real_name(config.user_name):
-            return
-        await self.skippable(self.gate_profile())
-        await self.io(self.services.accounts.save_preferences, {'name_asked': True})
+        self.services.config.first_run = False
+        await self.io(self.services.accounts.save_preferences, {'onboarded': True})
 
     async def action_disconnect_browsers(self, values):
         from ..webext import register
@@ -4440,8 +4399,7 @@ def soundcloud_playlist_track(track):
     return _has_soundcloud_id(track) and bool(soundcloud_track_url(track.permalink_url))
 
 
-MARKED = {GOT: 'Marked as Owned: {0} · {1} undoes it', SKIP: 'Marked as Skipped: {0} · {1} undoes it',
-          NEW: 'Status reset: {0} · {1} undoes it'}
+MARKED = {GOT: 'Marked as Owned: {0}', SKIP: 'Marked as Skipped: {0}', NEW: 'Status reset: {0}'}
 # The saved level stays a logging name; people read what it records.
 LOG_LEVEL_LABELS = {'CRITICAL': 'Critical errors only', 'ERROR': 'Errors only', 'WARNING': 'Warnings and errors',
                     'INFO': 'Normal', 'DEBUG': 'Detailed (for bug reports)'}
@@ -4561,7 +4519,6 @@ class FieldError(ValueError):
 
 ANALYSIS_RANGE_HINT = ('Estimated tempos outside this range are shown doubled or halved to fit it. '
                        'BPM from file tags or set by hand stays as it is.')
-KEY_NOTATIONS = [['camelot', 'Camelot (8A)'], ['classic', 'Classic (Am)']]
 
 
 def bpm_range_fields(config):

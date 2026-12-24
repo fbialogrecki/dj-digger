@@ -427,7 +427,7 @@ def test_reassignment_and_u_or_undo_keep_a_manual_path_in_a_skipped_playlist(wir
         bridge.ownedPicked(Path(path).as_uri())
         flush()
         view()
-    assert state.local_file(track.key) == two and 'Ctrl+Z' in bridge.message
+    assert state.local_file(track.key) == two and bridge.message == 'File linked and marked Owned'
     scope = worker.view_scope()
     bridge.mark('skip')
     flush()

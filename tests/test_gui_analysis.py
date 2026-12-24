@@ -1,14 +1,17 @@
-"""Settings asked before analysis, and the same settings in Preferences, in the real window.
+"""Analysis starts at once with the settings from Preferences, in the real window.
 
 The real Backend runs behind the real Bridge and Main.qml. Playback uses a null output and the
 analysis engine is replaced. The keyboard drives every dialog. Range and notation changes must
 reach the visible table and the playing track without analyzing again or touching the audio files.
 """
 import json
+import sys
 import threading
 import wave
 from functools import partial
+from importlib.machinery import ModuleSpec
 from pathlib import Path
+from types import ModuleType
 
 import pytest
 
@@ -18,12 +21,6 @@ from PySide6.QtCore import Qt
 from tests import test_gui_preferences as preferences
 
 ui, minimum = preferences.ui, preferences.minimum  # ui is a shared fixture
-
-NEW_BRIDGE_TEXT = ('Analyze BPM / key', 'Analyze', 'Cancel', 'Lowest BPM', 'Highest BPM', 'Key notation', 'Classic (Am)',
-                   "Don't ask again", 'Preferences can turn this question back on.', 'Enter a BPM above 0',
-                   'The highest BPM must be above the lowest', 'BPM and key', 'Ask before each analysis',
-                   'Shows these settings before tracks or a folder are analyzed.')
-
 
 def silence(path, seconds=20):
     with wave.open(str(path), 'wb') as stream:
@@ -61,6 +58,10 @@ def library(ui, tmp_path, monkeypatch):
     analyzed, jobs, gate = [], [], threading.Event()
     gate.set()  # a test clears it to hold the job open
     monkeypatch.setattr('dj_digger.media.binary', lambda name: name)
+    if 'librosa' not in sys.modules:  # only looked up here, so the analyze extra is not needed
+        engine = ModuleType('librosa')
+        engine.__spec__ = ModuleSpec('librosa', None)
+        monkeypatch.setitem(sys.modules, 'librosa', engine)
     monkeypatch.setattr('dj_digger.analysis.analyze_track', lambda db, track, cancel: gate.wait(10) and {'bpm': 64, 'key': 'Am'})
     monkeypatch.setattr(backend.local, 'register', lambda path, cancel=None: analyzed.append(path) or path)
     original = backend.job
@@ -93,14 +94,10 @@ def cells(ui, row=0):
     return [model.data(model.index(row, column)) for column in (4, 5)]
 
 
-def ask(ui):
+def analyze(ui, key=Qt.Key_J, modifiers=Qt.NoModifier):
     """J, the Analyze BPM / key shortcut, from the track list."""
-    seen = len(ui.questions)
     ui.qml('table.forceActiveFocus()')
-    ui.key(Qt.Key_J)
-    assert ui.wait(lambda: len(ui.questions) > seen and ui.qml('dialog.opened')), 'no analysis settings'
-    ui.settle()
-    return ui.questions[-1]
+    ui.key(key, modifiers)
 
 
 def retype(ui, text):
@@ -109,57 +106,12 @@ def retype(ui, text):
     ui.type(text)
 
 
-def resubmit(ui):
-    """Enter in a number field; the same dialog comes back with the message when validation fails."""
-    seen = len(ui.questions)
-    ui.key(Qt.Key_Return)
-    assert ui.wait(lambda: len(ui.questions) > seen and ui.qml('dialog.opened'))
-    ui.settle()
-    return ui.questions[-1]
-
-
 def close(ui):
     ui.key(Qt.Key_Escape)
     assert ui.wait(lambda: not ui.qml('dialog.visible'))
 
 
-def test_early_cancel_and_invalid_ranges_start_and_save_nothing(library):
-    ui = library
-    show_playlist(ui)
-    saved = ui.config.read_bytes()
-    question = ask(ui)
-    assert (question['title'], question['ok'], question['cancel']) == ('Analyze BPM / key', 'Analyze', 'Cancel')
-    assert [(f['name'], f['kind'], f['value']) for f in question['fields']] == [
-        ('analysis_bpm_min', 'number', '60'), ('analysis_bpm_max', 'number', '200'),
-        ('keyNotation', 'choice', 'camelot'), ('dont_ask', 'bool', False)]
-    assert 'doubled or halved' in question['body'] and ui.focus() == 'field-analysis_bpm_min'
-    close(ui)  # straight away: nothing runs, nothing is said
-    assert ui.jobs == [] and ui.config.read_bytes() == saved
-    ask(ui)
-    retype(ui, '0')
-    question = resubmit(ui)
-    assert question['error'] == 'Enter a BPM above 0' and ui.focus() == 'field-analysis_bpm_min'
-    error = ui.item('dialogError')
-    assert error.isVisible() and error.property('text') == 'Enter a BPM above 0'
-    retype(ui, '150')
-    ui.tab_to('analysis_bpm_max')
-    retype(ui, '120')
-    question = resubmit(ui)
-    assert question['error'] == 'The highest BPM must be above the lowest' and ui.focus() == 'field-analysis_bpm_max'
-    assert [f['value'] for f in question['fields'][:2]] == ['150', '120'], 'the typed values stay for correction'
-    retype(ui, '')
-    assert resubmit(ui)['error'] == 'Enter a BPM above 0' and ui.focus() == 'field-analysis_bpm_max'
-    ui.tab_to('dont_ask')
-    ui.key(Qt.Key_Space)
-    assert ui.qml('dialog.values.dont_ask') is True
-    close(ui)
-    config = ui.bridge.backend.services.config
-    assert ui.jobs == [] and ui.analyzed == [] and ui.config.read_bytes() == saved
-    assert (config.analysis_bpm_min, config.analysis_bpm_max, config.ask_before_analysis) == (60, 200, True)
-    assert cells(ui) == ['64', '8A']
-
-
-def test_submit_reapplies_range_and_notation_and_preferences_ask_again(library, monkeypatch):
+def test_analysis_starts_at_once_and_preferences_reapply_range_and_notation(library, monkeypatch):
     import miniaudio
 
     monkeypatch.setattr(miniaudio, 'PlaybackDevice',
@@ -173,56 +125,25 @@ def test_submit_reapplies_range_and_notation_and_preferences_ask_again(library, 
     assert ui.wait(lambda: not ui.bridge.playing)
     assert (ui.item('nowPlayingBpm').property('text'), ui.qml('keyChip.text')) == ('64 BPM', '8A')
     before = stamp(*ui.files)
-    ask(ui)
-    asked = len(ui.questions)
-    retype(ui, '110')
-    ui.tab_to('keyNotation')
-    ui.choose('classic')
-    ui.tab_to('dont_ask')
-    ui.key(Qt.Key_Space)
-    ui.key(Qt.Key_J)  # the shortcut does not queue a second dialog over this one
-    assert ui.qml('dialog.opened') and len(ui.questions) == asked
-    ui.gate.clear()
-    ui.press_ok()
-    # Applied before the job ends: the change needs no new analysis.
-    assert ui.wait(lambda: ui.qml('desktop.busy') and cells(ui) == ['128', 'Am'])
-    assert ui.wait(lambda: ui.item('nowPlayingBpm').property('text') == '128 BPM' and ui.qml('keyChip.text') == 'Am')
-    assert ui.reports == []
-    ui.gate.set()
-    assert finished(ui, 1) and ui.analyzed == [ui.files[0]]
-    saved = json.loads(ui.config.read_text())
-    assert (saved['analysis_bpm_min'], saved['analysis_bpm_max'], saved['ask_before_analysis']) == (110, 200, False)
-    # The estimate shows in the new octave and the chosen notation, in the table and on the playing track.
-    assert ui.wait(lambda: cells(ui) == ['128', 'Am'])
-    assert ui.wait(lambda: ui.item('nowPlayingBpm').property('text') == '128 BPM' and ui.qml('keyChip.text') == 'Am')
-    assert ui.qml('keyNotation') == 'classic' and ui.qml('previewStart') == '30'
-    # Don't ask again: the next analysis starts straight away.
     seen = len(ui.questions)
-    assert ui.qml('analyzeAction.enabled')
-    ui.qml('table.forceActiveFocus()')
-    ui.key(Qt.Key_J)
-    assert finished(ui, 2) and len(ui.analyzed) == 2 and len(ui.questions) == seen
-    # Preferences hold the same settings; going back needs no analysis and no file read.
+    analyze(ui)
+    assert finished(ui, 1) and ui.analyzed == [ui.files[0]] and len(ui.questions) == seen
+    # Preferences hold the settings; changing them needs no new analysis and no file read.
     monkeypatch.setattr(ui.bridge.backend.local, 'register', lambda *a, **kw: pytest.fail('a file was read'))
     monkeypatch.setattr(ui.bridge.backend.services.state.db, 'media_many', lambda *a, **kw: pytest.fail('unnecessary reload'))
-    question = ui.open()
-    fields = {f['name']: f for f in question['fields']}
-    assert [fields[n]['value'] for n in ('analysis_bpm_min', 'analysis_bpm_max', 'keyNotation', 'ask_before_analysis')] == \
-        ['110', '200', 'classic', False]
-    ui.category('section_analysis')
-    ui.tab_to('analysis_bpm_min')
-    retype(ui, '60')
-    ui.tab_to('keyNotation')
-    ui.choose('camelot')
-    ui.tab_to('ask_before_analysis')
-    ui.key(Qt.Key_Space)
-    ui.save(analysis_bpm_min=60, ask_before_analysis=True)
-    assert ui.wait(lambda: cells(ui) == ['64', '8A'])
-    assert ui.wait(lambda: ui.item('nowPlayingBpm').property('text') == '64 BPM' and ui.qml('keyChip.text') == '8A')
+    for low, notation, shown in (('110', 'classic', ('128', 'Am')), ('60', 'camelot', ('64', '8A'))):
+        fields = {f['name'] for f in ui.open()['fields']}
+        assert 'ask_before_analysis' not in fields
+        ui.category('section_analysis')
+        ui.tab_to('analysis_bpm_min')
+        retype(ui, low)
+        ui.tab_to('keyNotation')
+        ui.choose(notation)
+        ui.save(analysis_bpm_min=int(low))
+        assert ui.wait(lambda: cells(ui) == list(shown))
+        assert ui.wait(lambda: ui.item('nowPlayingBpm').property('text') == f'{shown[0]} BPM' and ui.qml('keyChip.text') == shown[1])
     assert ui.qml('previewStart') == '30'
-    assert [f['value'] for f in ask(ui)['fields'][:3]] == ['60', '200', 'camelot']
-    close(ui)
-    assert len(ui.analyzed) == 2 and stamp(*ui.files) == before
+    assert ui.jobs == ['Analyzing audio'] and stamp(*ui.files) == before
 
 
 def test_invalid_preferences_range_keeps_the_saved_one(library):
@@ -250,63 +171,23 @@ def test_invalid_preferences_range_keeps_the_saved_one(library):
     assert ui.config.read_bytes() == saved and (config.analysis_bpm_min, config.analysis_bpm_max) == (60, 200)
 
 
-def test_selection_and_sidebar_folder_both_ask_first(library):
+def test_selection_and_folders_start_without_asking(library):
     ui = library
     folder = ui.files[0].parent
     ui.bridge.backend.submit('folder', {'path': str(folder)})
     assert ui.wait(lambda: len(ui.bridge.table.visible) == 2)
+    seen = len(ui.questions)
     ui.qml('table.forceActiveFocus()')
     ui.key(Qt.Key_A, Qt.ControlModifier)
-    question = ask(ui)
-    assert 'folder' not in [f['name'] for f in question['fields']]
-    ui.key(Qt.Key_Return)
+    analyze(ui)
     assert finished(ui, 1) and sorted(ui.analyzed) == ui.files
-    # The sidebar folder menu names its folder in the dialog and opens on the notation the table shows.
-    ui.qml('keyNotation = "classic"')
-    seen = len(ui.questions)
     ui.bridge.folderAction('analyze_folder', str(folder))
-    assert ui.wait(lambda: len(ui.questions) > seen and ui.qml('dialog.opened'))
-    ui.settle()
-    fields = {f['name']: f for f in ui.questions[-1]['fields']}
-    assert (fields['folder']['kind'], fields['folder']['value'], fields['keyNotation']['value']) == ('path', str(folder), 'classic')
-    assert ui.focus() == 'field-analysis_bpm_min'
-    ui.key(Qt.Key_Return)
     assert finished(ui, 2) and len(ui.analyzed) == 4
-    # Shift+J: the open folder, the same dialog naming it.
-    seen = len(ui.questions)
-    ui.qml('table.forceActiveFocus()')
-    ui.key(Qt.Key_J, Qt.ShiftModifier)
-    assert ui.wait(lambda: len(ui.questions) > seen and ui.qml('dialog.opened'))
-    ui.settle()
-    assert {f['name']: f['value'] for f in ui.questions[-1]['fields']}['folder'] == str(folder)
-    ui.key(Qt.Key_Return)
+    analyze(ui, Qt.Key_J, Qt.ShiftModifier)  # the open folder
     assert finished(ui, 3) and len(ui.analyzed) == 6
-    assert ui.jobs == ['Analyzing audio'] * 3
-
-
-def test_the_key_is_listed_and_long_translations_fit_a_small_window(library):
-    from PySide6.QtCore import QTranslator
-
-    from dj_digger.gui.bridge import LANGUAGES
-    ui = library
+    assert ui.jobs == ['Analyzing audio'] * 3 and len(ui.questions) == seen
     listed = ui.qml('shortcutList()')
     assert '  J\tAnalyze BPM / key' in listed and '  Shift+J\tAnalyze folder' in listed
-    for code in LANGUAGES:
-        translator = QTranslator()
-        assert translator.load(f'dj_digger/gui/translations/{code}.qm')
-        for text in NEW_BRIDGE_TEXT:
-            assert translator.translate('Bridge', text) not in ('', text), (code, text)
-    minimum(ui)
-    show_playlist(ui)
-    for code in ('de', 'ru'):
-        ui.bridge.language(code)
-        question = ask(ui)
-        assert question['title'] != 'Analyze BPM / key'
-        # The whole dialog, its footer buttons included, lies inside the smallest window.
-        assert ui.qml('dialog.x >= 0 && dialog.y >= 0 && dialog.x + dialog.width <= root.width && dialog.y + dialog.height <= root.height')
-        assert ui.qml('dialog.footer.x + dialog.footer.implicitWidth <= dialog.width')
-        close(ui)
-    ui.bridge.language('en')
 
 
 def test_edit_saved_unchanged_keeps_the_estimate_automatic(library, monkeypatch):

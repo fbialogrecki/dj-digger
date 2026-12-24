@@ -126,15 +126,15 @@ def test_qml_menus_list_every_command_with_its_keys_and_counts(ui):
         ['Library', 'Tracks', 'Playback', 'View', 'Settings', 'Help']
     assert texts(ui, library) == ['Import playlist from link…', 'Import playlist from CSV file…', 'Add folder…', 'Import profile playlists…',
                                   'Import saved summary…', 'Connect YouTube…', 'YouTube privacy notice…', 'Open recent', 'Refresh',
-                                  'Scan local library', 'Resume interrupted export…', 'Quit']
+                                  'Scan local library', 'Check found files (0)…', 'Resume interrupted export…', 'Quit']
     assert texts(ui, playback) == ['Play / pause', 'Stop', 'Previous track', 'Next track', 'Seek backward 10 s', 'Seek forward 10 s',
                                    'Seek backward 30 s', 'Seek forward 30 s', 'Volume down', 'Volume up', 'Mute']
     assert texts(ui, view) == ['Show sidebar', 'Full screen', 'Columns', 'Compact rows', 'Reset layout']
     assert texts(ui, settings) == ['Preferences…']
-    # While something runs a profile cannot be imported.
-    for busy in (True, False):
-        bridge.receive('busy', {'value': busy, 'text': ''})
-        assert qml(f'{library}.itemAt(3).enabled') is not busy
+    # While something runs every playlist import still starts: it waits its turn.
+    bridge.receive('busy', {'value': True, 'text': ''})
+    assert all(qml(f'{library}.itemAt({index}).enabled') for index in (0, 1, 3)) and not qml(f'{library}.itemAt(4).enabled')
+    bridge.receive('busy', {'value': False, 'text': ''})
     # Checked follows the state whichever side changes it.
     for change, visible in (('sidebarAction.trigger()', False), ('root.sidebarVisible = true', True)):
         qml(change)
@@ -331,16 +331,15 @@ def test_footer_rechecks_latest_and_preserves_advertised_version_offline(backend
         return ('2.0.0', [])
     monkeypatch.setattr(updates, 'latest', latest)
     monkeypatch.setattr(updates, 'target', lambda version: ('manual', 'fixture'))
+    # The daily check only lights the status bar's icon; the dialog comes with a click on it.
     worker.submit('updates', {'automatic': True})
     assert wait_event(events, 'updateAvailable') == {'version': '2.0.0'}
-    question = wait_event(events, 'question')
-    assert question['title'] == 'Desktop update available'
-    worker.answer(question['id'], None)
-    wait_event(events, 'dismiss')
+    assert qt.wait(lambda: not worker.checking_update) and not worker.questions
     assert AppConfig(tmp_path / 'config.json').available_update_version == '2.0.0'
     worker.submit('updates')
     assert wait_event(events, 'updateAvailable') == {'version': '2.0.0'}
     question = wait_event(events, 'question')
+    assert question['title'] == 'Desktop update available'
     assert len(calls) == 2
     worker.answer(question['id'], None)
     wait_event(events, 'dismiss')
