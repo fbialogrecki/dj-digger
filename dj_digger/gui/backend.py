@@ -366,10 +366,8 @@ class Backend(ProviderImports, StoreSearch, FileMatches, ImportQueue):
         # The window asks for Welcome (action_welcome) once it is up: first start, or nothing imported yet.
         await self.refresh_default_art()
         welcome = not config.onboarded and (config.first_run or not self.saved_playlists)
-        # An install from before Welcome asked (or that kept the placeholder) is asked once for the name gates submit.
         self.send("youtubeState", {"connected": False})
-        self.send('ready', {'volume': config.volume, 'welcome': welcome,
-                            'askName': not welcome and not config.name_asked and not real_name(config.user_name)})
+        self.send('ready', {'volume': config.volume, 'welcome': welcome})
         if self.refresh_claimed is not None:
             self._start('refresh_saved_playlists', {})
         if self.connect_browser_link and getattr(self.services, 'browser_link', None) is not None:
@@ -4009,61 +4007,28 @@ class Backend(ProviderImports, StoreSearch, FileMatches, ImportQueue):
             return closed
 
     async def action_welcome(self, values):
-        """First start: import the person's own playlists, then the settings that matter. Every step skips."""
-        config = self.services.config
-        if config.onboarded:
+        """First start, one question: a profile link or a sign-in. Whatever else is needed is asked when first used."""
+        from ..services.soundcloud_playlists import account_profile
+        if self.services.config.onboarded:
             return
-        signed_in = await self.io(lambda: bool(self.services.client.oauth_token))
-        fields = [field('url', 'Your SoundCloud profile link', hint='For example https://soundcloud.com/your-name')]
-        if signed_in:  # private playlists come only with the owner's own sign-in
-            fields.append(field('private', 'Include private playlists', False, 'bool',
-                                hint='Only when you are signed in to SoundCloud as this profile'))
         answer = {}
-        async def profile():
+        async def start():
             answer.update(await self.form(
                 'Welcome to dj-digger', 'dj-digger lists the tracks of your SoundCloud playlists with their free downloads '
-                'and store links, so you can preview, download and buy them in one place. Start with your own playlists: '
-                'paste your profile link and every playlist you created is imported.', fields, profile_answer,
-                ok='Import all my playlists', dismiss='Skip'))
-        if await self.skippable(profile()):
-            # In the background: the next steps do not wait for it; its summary follows when done.
+                'and store links, so you can preview, download and buy them in one place. Paste your profile link to import '
+                'every playlist you created, or sign in to import your private playlists too.',
+                [field('url', 'Your SoundCloud profile link', hint='For example https://soundcloud.com/your-name'),
+                 field('next', '', 'import', 'buttons',
+                       [['import', 'Import all my playlists'], ['login', 'Sign in to SoundCloud']])],
+                lambda answer: answer if answer['next'] == 'login' else profile_answer(answer), dismiss='Skip'))
+        if await self.skippable(start()):
+            if answer['next'] == 'login':  # a failed or cancelled sign-in brings Welcome back at the next start
+                await self.action_login({})
+                _, url = await self.io(account_profile, self.services.client)
+                answer = {'url': url, 'private': True}
             self._start('profile', answer)
-        await self.skippable(self.gate_profile())
-        if not self.connected_browser():
-            async def browser():
-                await self.ask('Connect your browser', 'SoundCloud sign-in, gates and carts need the dj-digger extension in '
-                               'your browser. They open in the browser where it is installed, with the accounts you are '
-                               'signed in to there.', ok='Connect browser', dismiss='Skip')
-                await self.connect_browser()
-            await self.skippable(browser())
-        config.first_run = False
-        await self.io(self.services.accounts.save_preferences, {'onboarded': True, 'name_asked': True})
-
-    async def gate_profile(self):
-        """Welcome's step for the download folder and the name and email gates submit; Skip raises Cancelled."""
-        config = self.services.config
-        def basics(answer):
-            if answer['user_email'] and not is_real_email(answer['user_email']):
-                raise ValueError('Enter a valid email')
-            if not answer['download_directory'].strip():
-                raise ValueError('Specify a download folder')
-            return answer
-        await self.io(self.services.accounts.save_preferences, await self.form(
-            'Downloads and gates', 'Where downloads go, and the name and email that gates (free downloads for a '
-            'follow, a like or your email) may submit. Everything else is in Settings.',
-            [field('download_directory', 'Download folder', config.download_directory, 'folder',
-                   hint='Each playlist gets its own folder inside it.'),
-             field('user_name', 'Name', real_name(config.user_name)),
-             field('user_email', 'Email', config.user_email if config.has_real_email() else '',
-                   hint='Some gates ask for one before the download.')], basics, ok='Save and continue', dismiss='Skip'))
-
-    async def action_gate_name(self, values):
-        """Once, at start, while the name is still the placeholder (``askName``): saved or skipped, never again."""
-        config = self.services.config
-        if config.name_asked or real_name(config.user_name):
-            return
-        await self.skippable(self.gate_profile())
-        await self.io(self.services.accounts.save_preferences, {'name_asked': True})
+        self.services.config.first_run = False
+        await self.io(self.services.accounts.save_preferences, {'onboarded': True})
 
     async def action_disconnect_browsers(self, values):
         from ..webext import register

@@ -2283,32 +2283,16 @@
       <translation>Добро пожаловать в dj-digger</translation>
     </message>
     <message>
-      <source>dj-digger lists the tracks of your SoundCloud playlists with their free downloads and store links, so you can preview, download and buy them in one place. Start with your own playlists: paste your profile link and every playlist you created is imported.</source>
-      <translation>dj-digger показывает треки ваших плейлистов SoundCloud вместе с бесплатными скачиваниями и ссылками на магазины, чтобы вы могли прослушать, скачать и купить их в одном месте. Начните со своих плейлистов: вставьте ссылку на профиль, и все созданные вами плейлисты будут импортированы.</translation>
+      <source>dj-digger lists the tracks of your SoundCloud playlists with their free downloads and store links, so you can preview, download and buy them in one place. Paste your profile link to import every playlist you created, or sign in to import your private playlists too.</source>
+      <translation>dj-digger показывает треки из ваших плейлистов SoundCloud вместе с бесплатными загрузками и ссылками на магазины, чтобы слушать, скачивать и покупать их в одном месте. Вставьте ссылку на профиль, чтобы импортировать все созданные вами плейлисты, или войдите, чтобы импортировать и приватные.</translation>
+    </message>
+    <message>
+      <source>Sign in to SoundCloud</source>
+      <translation>Войти в SoundCloud</translation>
     </message>
     <message>
       <source>Import all my playlists</source>
       <translation>Импортировать все мои плейлисты</translation>
-    </message>
-    <message>
-      <source>Downloads and gates</source>
-      <translation>Загрузки и гейты</translation>
-    </message>
-    <message>
-      <source>Where downloads go, and the name and email that gates (free downloads for a follow, a like or your email) may submit. Everything else is in Settings.</source>
-      <translation>Куда сохраняются загрузки, а также имя и email, которые могут отправлять гейты (бесплатные скачивания за подписку, лайк или ваш email). Всё остальное — в настройках.</translation>
-    </message>
-    <message>
-      <source>Save and continue</source>
-      <translation>Сохранить и продолжить</translation>
-    </message>
-    <message>
-      <source>Connect your browser</source>
-      <translation>Подключите браузер</translation>
-    </message>
-    <message>
-      <source>SoundCloud sign-in, gates and carts need the dj-digger extension in your browser. They open in the browser where it is installed, with the accounts you are signed in to there.</source>
-      <translation>Для входа в SoundCloud, гейтов и корзин нужно расширение dj-digger в браузере. Они открываются в браузере, где оно установлено, с аккаунтами, в которые вы там вошли.</translation>
     </message>
     <message>
       <source>Imported {0} / {1} playlists</source>

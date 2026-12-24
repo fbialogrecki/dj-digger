@@ -702,8 +702,6 @@ class Bridge(QObject):
         self._volume = values.get('volume', self._volume)
         if values.get('welcome'):
             self.backend.submit('welcome')
-        elif values.get('askName'):
-            self.backend.submit('gate_name')
 
     def _on_closed(self, values):
         if self._close_timer:

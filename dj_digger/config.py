@@ -56,7 +56,6 @@ PERSISTED_FIELDS = (
     "store_search",
     "unshare",
     "onboarded",
-    "name_asked",
     "playlist_sync",
     "check_updates",
     "last_update_check",
@@ -159,8 +158,6 @@ class AppConfig:
         self.log_level = "INFO"  # desktop file-log level; the CLI uses --log-level
         # The desktop's Welcome steps were finished or skipped; they are not shown again.
         self.onboarded: bool = False
-        # The desktop asked once for a name to replace the placeholder (saved or skipped).
-        self.name_asked: bool = False
         self.load()
 
     def load(self) -> None:
@@ -224,7 +221,6 @@ class AppConfig:
                 if isinstance(raw.get("available_update_version"), str):
                     self.available_update_version = raw["available_update_version"]
                 self.onboarded = raw.get("onboarded") is True
-                self.name_asked = raw.get("name_asked") is True
         except FileNotFoundError:
             self.first_run = True
             self.save()

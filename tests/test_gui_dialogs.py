@@ -114,49 +114,62 @@ def answer_titles(events, worker, answers, until):
     return asked
 
 
-def test_welcome_imports_the_profile_in_the_background_then_asks_the_basics(extension, tmp_path, monkeypatch):
+def welcome(worker, events, monkeypatch, answer):
+    """Run Welcome with one answer; the questions asked, and what the import was given."""
     from dj_digger.services import profile_import
-    worker, events, *_ = extension
-    worker.services.config.first_run = True
-    assert not worker.services.config.onboarded
-    imported = []
+    imported, summary = [], []
 
     def fake_import(client, db, url, *, private, cancel, current, progress):
         imported.append((url, private))
         progress(1, 2)
         progress(2, 2)
         return [dict(id=1, title='A', status='imported'), dict(id=2, title='B', status='imported')]
-
     monkeypatch.setattr(profile_import, 'import_profile', fake_import)
-    summary = []
-    answers = {
-        'Welcome to dj-digger': lambda q: {'url': 'm.soundcloud.com/digger/sets'},
-        'Downloads and gates': lambda q: {'download_directory': str(tmp_path), 'user_name': 'Digger', 'user_email': 'dj@example.com'},
-        'Connect your browser': None,
-        'Profile import': lambda q: summary.append(q) or {},
-    }
+    worker.services.config.first_run = True
     worker.submit('welcome', {})
-    asked = answer_titles(events, worker, answers, lambda: summary and worker.services.config.onboarded)
-    assert imported == [('https://soundcloud.com/digger', False)]
-    assert asked.count('Welcome to dj-digger') == 1 and 'Connect your browser' in asked
+    asked = answer_titles(events, worker, {'Welcome to dj-digger': answer, 'Profile import': lambda q: summary.append(q) or {}},
+                          lambda: (summary or answer is None) and worker.services.config.onboarded)
+    return asked, imported, summary
+
+
+def test_welcome_asks_one_thing_and_imports_the_profile(extension, tmp_path, monkeypatch):
+    worker, events, *_ = extension
+    asked, imported, summary = welcome(worker, events, monkeypatch, {'url': 'm.soundcloud.com/digger/sets', 'next': 'import'})
+    assert asked == ['Welcome to dj-digger', 'Profile import'] and imported == [('https://soundcloud.com/digger', False)]
     fields = {f['name']: f for f in summary[0]['fields']}
     assert fields['summary']['value'].format(*fields['summary']['args']) == 'Imported 2 / 2 playlists'
     assert fields['report']['kind'] == 'path'
-    assert json.loads((tmp_path / 'config.json').read_text())['onboarded'] is True
-    assert worker.services.config.user_email == 'dj@example.com' and not worker.services.config.first_run
+    assert json.loads((tmp_path / 'config.json').read_text())['onboarded'] is True and not worker.services.config.first_run
 
 
-def test_welcome_skipped_everywhere_is_not_shown_again(extension, tmp_path):
+def test_welcome_signs_in_and_imports_the_own_profile_with_private_playlists(extension, monkeypatch):
+    from dj_digger.services import soundcloud_playlists
     worker, events, *_ = extension
+    signed = []
+
+    async def login(values):
+        signed.append(values)
+    monkeypatch.setattr(worker, 'action_login', login)
+    monkeypatch.setattr(soundcloud_playlists, 'account_profile', lambda client: (7, 'https://soundcloud.com/digger'))
+    asked, imported, _ = welcome(worker, events, monkeypatch, {'url': '', 'next': 'login'})
+    assert signed == [{}] and imported == [('https://soundcloud.com/digger', True)] and asked[0] == 'Welcome to dj-digger'
+
+
+def test_welcome_comes_back_after_a_failed_sign_in(extension, monkeypatch):
+    worker, events, *_ = extension
+
+    async def login(values):
+        raise ValueError('No answer from the browser')
+    monkeypatch.setattr(worker, 'action_login', login)
     worker.submit('welcome', {})
-    prefilled = []
-    asked = answer_titles(events, worker, {'Welcome to dj-digger': None, 'Connect your browser': None,
-                                           'Downloads and gates': lambda q: prefilled.extend(
-                                               f['value'] for f in q['fields'] if f['name'] == 'user_name')},
-                          lambda: worker.services.config.onboarded)
-    assert asked == ['Welcome to dj-digger', 'Downloads and gates', 'Connect your browser']
-    assert prefilled == [''], 'the placeholder name is not offered as an answer'
-    assert worker.services.config.name_asked, 'Welcome asked for the name: the start does not ask again'
+    worker.answer(wait_event(events, 'question')['id'], {'url': '', 'next': 'login'})
+    assert qt.next_of(events, 'error')[1]['text'] == 'No answer from the browser' and not worker.services.config.onboarded
+
+
+def test_welcome_skipped_is_not_shown_again(extension, monkeypatch):
+    worker, events, *_ = extension
+    asked, imported, _ = welcome(worker, events, monkeypatch, None)
+    assert asked == ['Welcome to dj-digger'] and not imported
     worker.submit('welcome', {})
     worker.submit('logs', {})  # a later action; Welcome would have asked before it
     assert wait_event(events, 'question')['title'] == 'Diagnostics'
@@ -166,9 +179,8 @@ def test_welcome_rejects_a_link_that_is_not_a_profile(extension):
     worker, events, *_ = extension
     worker.submit('welcome', {})
     question = wait_event(events, 'question')
-    assert question['ok'] == 'Import all my playlists' and question['cancel'] == 'Skip'
-    assert [f['name'] for f in question['fields']] == ['url'], 'private sets need a sign-in, so no checkbox'
-    worker.answer(question['id'], {'url': 'https://evil.example/digger'})
+    assert question['cancel'] == 'Skip' and [f['name'] for f in question['fields']] == ['url', 'next']
+    worker.answer(question['id'], {'url': 'https://evil.example/digger', 'next': 'import'})
     retry = wait_event(events, 'question')
     assert retry['error'] == 'Paste a profile link like https://soundcloud.com/your-name'
     assert retry['fields'][0]['value'] == 'https://evil.example/digger'
@@ -205,35 +217,12 @@ def test_ready_asks_for_welcome_only_until_done(start, tmp_path):
             assert ready['welcome'] is not onboarded
 
 
-@pytest.mark.parametrize('name', [None, 'Digger'])
-def test_an_install_still_named_music_listener_is_asked_once_at_start(start, tmp_path, name):
-    """Saved or skipped, the name is asked for once; the browser pass then fills #email_name from the same config."""
-    from dj_digger.config import DEFAULT_NAME
-    from dj_digger.gates import browser as gate_browser
-
-    path = tmp_path / 'config.json'
-    path.write_text(json.dumps({'onboarded': True, 'user_name': DEFAULT_NAME}), encoding='utf-8')
-    with start() as (worker, events, config, ready):
-        assert ready['askName']
-        worker.submit('gate_name', {})
-        question = wait_event(events, 'question')
-        values = {f['name']: f['value'] for f in question['fields']}
-        assert question['title'] == 'Downloads and gates' and values['user_name'] == ''
-        worker.answer(question['id'], None if name is None else dict(values, user_name=name))
-        assert qt.wait(lambda: config.name_asked, 10000)
-        assert gate_browser._gate_name(config) == name
-    with start() as (*_, ready):
-        assert ready['askName'] is False
-    saved = json.loads(path.read_text(encoding='utf-8'))
-    assert saved['name_asked'] is True and saved['user_name'] == (name or DEFAULT_NAME)
-
-
-def test_the_window_asks_for_welcome_or_the_name_once_it_is_up(app, tmp_path):
+def test_the_window_asks_for_welcome_once_it_is_up(app, tmp_path):
     from dj_digger.gui.bridge import Bridge
 
-    for welcome, name, asked in ((True, False, [('welcome',)]), (False, True, [('gate_name',)]), (False, False, [])):
+    for welcome, asked in ((True, [('welcome',)]), (False, [])):
         bridge = Bridge(None, backend_factory=qt.PassiveBackend, home_path=tmp_path)
-        bridge.receive('ready', {'welcome': welcome, 'askName': name})
+        bridge.receive('ready', {'welcome': welcome})
         assert bridge.backend.calls[1:] == asked
 
 

@@ -1917,17 +1917,11 @@ records only the person's edits. Enter in a one-line field answers the dialog on
 editor Enter adds a line.
 
 On a first start (`first_run`) or with no saved playlist, while `onboarded` is false, the
-window runs Welcome once it is ready: a profile link with Import all my playlists / Skip
-(an Include private playlists box only when signed in, since private sets need the owner's
-sign-in), then Downloads and gates (download folder, name, email) with Save and continue /
-Skip, then, without a connected extension, Connect your browser explaining that SoundCloud
-sign-in, gates and carts open in the browser with the extension (Connect browser / Skip).
-The import runs as a background job with done/total progress while the next steps are
-shown; every step can be skipped, and finishing or skipping saves `onboarded` and
-`name_asked`. Without Welcome, a start whose `user_name` is still the placeholder (`Music
-Listener`) or empty and whose `name_asked` is false shows the same Downloads and gates step
-once (`askName` on `ready`); saving or skipping it saves `name_asked`, so it is not asked
-again. Both forms, and Settings, show the placeholder name as an empty field; an empty name
+window runs Welcome once it is ready, one dialog that can be skipped: paste a profile link and Import all my playlists, or
+Sign in to SoundCloud, which signs in through the browser and imports the account's own playlists with the private ones.
+The import runs as a background job with done/total progress. Finishing or skipping saves `onboarded`; a failed or cancelled
+sign-in does not, so Welcome comes back at the next start. The browser extension, the name and email for gates and the
+download folder are not asked for here but when something first needs them (§3.5). Settings shows the placeholder name as an empty field; an empty name
 is saved as the placeholder. Import
 profile playlists… uses the same link check. Both end in a Profile import dialog:
 "Imported N / M playlists", skipped and failed counts, each set that did not come in with
@@ -2844,8 +2838,7 @@ field, only an explicit JSON `true` enables the action when the key is present.
 A save with a non-boolean value for either field rejects the entire change.
 The default email uses the reserved `.invalid` domain. A first missing config is
 created and marks the launch as first-run. `onboarded` is true once the desktop's
-Welcome steps were finished or skipped (§3.8); only `true` is read as true. `name_asked`
-is true once the desktop asked for a name in place of the placeholder (§3.8), read the same way.
+Welcome was finished or skipped (§3.8); only `true` is read as true.
 
 `pinned_directories` keeps the saved spellings and order. The
 `pinned_volumes` mapping uses that exact spelling as its key. A binding stores

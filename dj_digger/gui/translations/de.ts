@@ -2272,32 +2272,16 @@
       <translation>Willkommen bei dj-digger</translation>
     </message>
     <message>
-      <source>dj-digger lists the tracks of your SoundCloud playlists with their free downloads and store links, so you can preview, download and buy them in one place. Start with your own playlists: paste your profile link and every playlist you created is imported.</source>
-      <translation>dj-digger listet die Tracks deiner SoundCloud-Playlists mit ihren kostenlosen Downloads und Shop-Links auf, damit du sie an einem Ort vorhören, herunterladen und kaufen kannst. Starte mit deinen eigenen Playlists: Füge deinen Profillink ein, und jede Playlist, die du erstellt hast, wird importiert.</translation>
+      <source>dj-digger lists the tracks of your SoundCloud playlists with their free downloads and store links, so you can preview, download and buy them in one place. Paste your profile link to import every playlist you created, or sign in to import your private playlists too.</source>
+      <translation>dj-digger zeigt die Tracks deiner SoundCloud-Playlists mit ihren Gratis-Downloads und Shop-Links, damit du sie an einem Ort anhören, herunterladen und kaufen kannst. Füge deinen Profil-Link ein, um alle von dir erstellten Playlists zu importieren, oder melde dich an, um auch deine privaten Playlists zu importieren.</translation>
+    </message>
+    <message>
+      <source>Sign in to SoundCloud</source>
+      <translation>Bei SoundCloud anmelden</translation>
     </message>
     <message>
       <source>Import all my playlists</source>
       <translation>Alle meine Playlists importieren</translation>
-    </message>
-    <message>
-      <source>Downloads and gates</source>
-      <translation>Downloads und Gates</translation>
-    </message>
-    <message>
-      <source>Where downloads go, and the name and email that gates (free downloads for a follow, a like or your email) may submit. Everything else is in Settings.</source>
-      <translation>Wohin Downloads gespeichert werden und welchen Namen und welche E-Mail-Adresse Gates (kostenlose Downloads für ein Follow, ein Like oder deine E-Mail) übermitteln dürfen. Alles Weitere findest du in den Einstellungen.</translation>
-    </message>
-    <message>
-      <source>Save and continue</source>
-      <translation>Speichern und weiter</translation>
-    </message>
-    <message>
-      <source>Connect your browser</source>
-      <translation>Verbinde deinen Browser</translation>
-    </message>
-    <message>
-      <source>SoundCloud sign-in, gates and carts need the dj-digger extension in your browser. They open in the browser where it is installed, with the accounts you are signed in to there.</source>
-      <translation>SoundCloud-Anmeldung, Gates und Warenkörbe brauchen die dj-digger-Erweiterung in deinem Browser. Sie öffnen sich in dem Browser, in dem sie installiert ist, mit den Konten, bei denen du dort angemeldet bist.</translation>
     </message>
     <message>
       <source>Imported {0} / {1} playlists</source>
