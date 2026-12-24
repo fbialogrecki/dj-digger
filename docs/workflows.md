@@ -104,11 +104,9 @@ Login checks for a valid existing credential, then a readable Firefox session, t
 
 ### Undo SoundCloud reposts
 
-Sign in to SoundCloud in the desktop app. When the app is idle, select only SoundCloud tracks with public track links, then right-click the selection or open **More actions**. Choose **Undo reposts…**. DJ Digger needs a verified account and a complete list of your reposts. Check the account name, ID and links. Matching reposts start ticked. For one track, choose **Continue with 1 repost**, check the account and link again, then confirm with a separate click or keypress on **Undo 1 repost**. Holding Enter through both steps leaves the repost in place. To cancel, choose **Back** and then **Keep reposts**.
+Sign in to SoundCloud in the desktop app. When the app is idle, select only SoundCloud tracks with public track links, then right-click the selection or open **More actions**. Choose **Undo reposts (12)**. The number is how many tracks you selected. The command starts at once, so check it before you click: DJ Digger cannot bring a repost back, and a repost you made on purpose goes too.
 
-If **Open tracks on SoundCloud?** appears instead, the app can only open the ticked pages. Lists of five or fewer pages start with every page ticked. Longer lists start with no ticks. Choose **Not now** to leave them closed. If a removal result is uncertain, check SoundCloud before doing anything else. DJ Digger never retries it automatically.
-
-Under **Preferences → Gates and carts → Undo reposts after downloads**, **Ask after the downloads** is the default. With a valid session, the app compares reposts before the first gate of a run and after its last one. Earlier reposts stay. No current gate can prove it made a new repost, so even **Always, gate-confirmed reposts only** leaves new reposts unticked for you to review and confirm. **Never** skips both reads. Manual review remains available.
+DJ Digger removes only the selected tracks that your account has reposted, one per second, and shows the progress. **Cancel** stops the next removal. At the end it reads your reposts again and says how many are gone. **Help → Messages** lists every track with its link. **Sent 12, could not confirm** means the last check failed: look at your profile on SoundCloud before doing anything else. DJ Digger never retries a removal by itself.
 
 ### Download / add to cart
 

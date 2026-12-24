@@ -16,7 +16,6 @@ from ..services.acquire import NO_FILE, STORES, AcquireLedger, AcquireRun, cart_
 from ..services.downloads import DownloadRequest, DownloadWorkflow, acquisition_download_link
 from ..webext.link import ExtensionError, ExtensionMissing
 from ..webext.page import PageError
-from .unshare import RepostReview
 
 
 @dataclass
@@ -115,7 +114,6 @@ class AcquireJobs:
             elif choice == 'cart':
                 run.buy_instead(run.cart_keys(waiting))
                 await step.carts()
-        await step.review.finish()
 
     async def acquire_again(self, acquired, handle, choice):
         """The report's follow-ups. An uncertain cart is read again before anything is added a second time."""
@@ -140,7 +138,6 @@ class AcquireJobs:
             await step.open(run.stopped_keys({'login'}))
         elif await self.gates_agreed(handle.cancel, again=True):
             await step.open(run.stopped_keys({'profile'}))
-        await step.review.finish()
 
     async def gates_agreed(self, cancel, *, again=False):
         """Once in a lifetime, before the first gate: what gates get. ``again`` asks for a missing name or email."""
@@ -273,7 +270,6 @@ class AcquireSteps:
 
     def __init__(self, worker, acquired, handle):
         self.worker, self.acquired, self.run, self.handle = worker, acquired, acquired.run, handle
-        self.review = RepostReview(worker, handle)
 
     async def gates(self, attended=False):
         """Batches of gates, each settled and its holds freed before the next one is reserved."""
@@ -281,7 +277,6 @@ class AcquireSteps:
         put, flushing = worker.progress_batch({'generation': self.acquired.generation})
         done, total = 0, sum(d.kind == 'gate_ready' for d in run.dispositions.values())
         def emit(event):
-            self.review.observe(event)
             run.record_download(event)
             if event.kind == 'progress':
                 put(event.key, event.progress)
@@ -300,7 +295,6 @@ class AcquireSteps:
                                     client=lambda: worker.services.client, config=worker.services.config,
                                     emit=emit, attended=attended, progress=progress)
         while items := await worker.io(run.download_items):
-            await self.review.before()
             try:
                 async with flushing():
                     await worker.io(workflow.run_batch, items)

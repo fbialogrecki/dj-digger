@@ -1,6 +1,7 @@
-"""One worker-owned SoundCloud repost review. Nothing is persisted."""
+"""Undo the selected SoundCloud reposts of the signed-in account. Nothing is persisted."""
 
 import json
+import logging
 import re
 import time
 from collections.abc import Callable, Iterable
@@ -13,12 +14,14 @@ import requests
 
 from .. import auth
 from ..models import Track
+from ..soundcloud_errors import SoundCloudLoginRequired
 from .opening import soundcloud_track_url
 from .soundcloud_playlists import account_profile
 
 _API = "https://api.soundcloud.com"
 _LIST = _API + "/me/reposts/tracks"
 _FIRST = _LIST + "?linked_partitioning=true&limit=200"
+LOGGER = logging.getLogger(__name__)
 
 
 class UnshareError(Exception):
@@ -33,30 +36,17 @@ class Repost:
     title: str
     artist: str
     url: str
-    origin: str
-
-
-@dataclass(frozen=True)
-class Review:
-    account_id: int
-    username: str
-    items: tuple[Repost, ...]
-    existing_count: int = 0
 
 
 @dataclass(frozen=True)
 class Result:
-    removed: tuple[int, ...]
-    unknown: tuple[int, ...]
-    remaining: tuple[int, ...]
+    """``removed`` is absent from the final read; ``unknown`` was sent without that proof; ``remaining`` never went out."""
+
+    removed: tuple[Repost, ...]
+    unknown: tuple[Repost, ...]
+    remaining: tuple[Repost, ...]
     reason: str = ""
-
-
-def browser_url(track: Track) -> str:
-    """Only for an explicit handoff. Never drive a control on the page."""
-    if track.provider == "soundcloud" and not track.local_id:
-        return soundcloud_track_url(track.permalink_url) or ""
-    return ""
+    confirmed: bool = True  # False when the final read failed
 
 
 def _identifier(row, kind):
@@ -147,12 +137,10 @@ class Unshare:
         self._client = client
         self._pinned = None
         self._route_ids = {}
-        self._baseline = None
         self._username = ""
-        self._candidates = None
 
-    def _check(self, cancel):
-        if cancel.is_set():
+    def _check(self):
+        if self._stopped():
             raise UnshareError("cancelled")
         with auth.credential_guard():
             client = self._client()
@@ -163,24 +151,24 @@ class Unshare:
             if self._pinned is None:
                 self._pinned = current
             elif current != self._pinned:
-                raise UnshareError("session")
-        if cancel.is_set():
+                raise UnshareError("account")
+        if self._stopped():
             raise UnshareError("cancelled")
         return token
 
-    def _account(self, cancel):
-        profile = _request("GET", _API + "/me", self._check(cancel))
+    def _account(self):
+        profile = _request("GET", _API + "/me", self._check())
         if _identifier(profile, "users") != self._owner:
             raise UnshareError("account")
         username = repost_label(profile.get("username"))
         if not username:
             raise UnshareError("incomplete")
-        self._check(cancel)
+        self._check()
         if self._username and username != self._username:
             raise UnshareError("account")
         self._username = username
 
-    def _snapshot(self, cancel, origin="unknown"):
+    def _snapshot(self):
         rows, seen = {}, set()
         total = None
         url = _FIRST
@@ -188,8 +176,8 @@ class Unshare:
             if url in seen or len(seen) >= 500:
                 raise UnshareError("incomplete")
             seen.add(url)
-            self._account(cancel)
-            page = _request("GET", url, self._check(cancel))
+            self._account()
+            page = _request("GET", url, self._check())
             items = page.get("collection") if isinstance(page, dict) else None
             if (
                 not isinstance(items, list)
@@ -217,7 +205,6 @@ class Unshare:
                     repost_label(row.get("title")),
                     repost_label(user.get("username")) if isinstance(user, dict) else "",
                     route if route and row.get("sharing", "public") == "public" else "",
-                    origin,
                 )
             url = _next(page.get("next_href"), len(rows))
             if "has_more" in page and page["has_more"] is not bool(url):
@@ -226,97 +213,62 @@ class Unshare:
                 raise UnshareError("incomplete")
             if not url and total is not None and len(rows) != total:
                 raise UnshareError("incomplete")
-        self._account(cancel)
+        self._account()
         return rows
 
-    def _start(self, cancel, origin):
-        if self._pinned is not None:
-            raise UnshareError("session")
-        self._check(cancel)
-        try:
-            self._owner, _ = account_profile(self._pinned[0])
-        except Exception:
-            raise UnshareError("account") from None
-        return self._snapshot(cancel, origin)
-
-    def manual(self, tracks: Iterable[Track], cancel: Event) -> Review:
-        selected = {(t.id, browser_url(t)) for t in tracks if type(t.id) is int and t.id > 0}
-        rows = self._start(cancel, "selected")
-        self._candidates = {k: v for k, v in rows.items() if v.url and (k, v.url) in selected}
-        return Review(self._owner, self._username, tuple(self._candidates.values()))
-
-    def before(self, cancel: Event) -> None:
-        self._baseline = set(self._start(cancel, "unknown"))
-
-    def after(self, cancel: Event) -> Review:
-        # New reposts are only listed, never removed here. No current gate returns authenticated account + track
-        # mutation receipts, and neither an OAuth grant nor a new repost proves which actor created it.
-        baseline, self._baseline = self._baseline, None
-        if baseline is None:
-            raise UnshareError("incomplete")
-        rows = self._snapshot(cancel)
-        self._candidates = {k: v for k, v in rows.items() if v.url and k not in baseline}
-        return Review(
-            self._owner,
-            self._username,
-            tuple(self._candidates.values()),
-            len(baseline & rows.keys()),
-        )
-
-    def remove(
+    def undo(
         self,
-        ids: Iterable[int],
+        tracks: Iterable[Track],
         cancel: Event,
-        consent: Callable[[], bool],
-        progress: Callable[[int, int], None] | None = None,
+        current: Callable[[], bool],
+        progress: Callable[..., None],
     ) -> Result:
-        """Consume this review once. Remaining means no DELETE was dispatched."""
-        candidates, self._candidates = self._candidates, None
-        ids = tuple(ids)
-        if (
-            not candidates
-            or not ids
-            or any(type(i) is not int or i not in candidates for i in ids)
-            or len(set(ids)) != len(ids)
-        ):
-            return Result((), (), ids, "selection")
-        removed = []
-        attempted = ()
-        deadline = 0
+        """Remove the selected reposts this account has, one attempt each, then read the list again."""
+        self._stopped = lambda: cancel.is_set() or not current()
+        selected = {
+            (t.id, soundcloud_track_url(t.permalink_url))
+            for t in tracks
+            if t.provider == "soundcloud" and not t.local_id and type(t.id) is int
+        }
+        todo, sent, reason, deadline = (), [], "", 0
+        progress("unshare_read")
         try:
-            rows = self._snapshot(cancel)
-            for i, key in enumerate(ids):
-                if key not in rows or rows[key].url != candidates[key].url:
-                    raise UnshareError("unconfirmed")
+            self._check()
+            try:
+                self._owner, _ = account_profile(self._pinned[0])
+            except (SoundCloudLoginRequired, ValueError):
+                raise UnshareError("session") from None
+            rows = self._snapshot()
+            todo = tuple(r for r in rows.values() if r.url and (r.id, r.url) in selected)
+            for repost in todo:
+                progress("unshare_remove", len(sent), len(todo))
                 while (delay := deadline - time.monotonic()) > 0:
-                    self._check(cancel)
+                    self._check()
                     time.sleep(min(delay, 0.1))
-                # Consent is a local predicate. Recheck it after the blocking account read.
-                self._check(cancel)
-                if consent() is not True:
-                    raise UnshareError("consent")
-                self._account(cancel)
+                self._account()
                 with auth.credential_guard():
-                    token = self._check(cancel)
-                    if consent() is not True:
-                        raise UnshareError("consent")
-                    self._check(cancel)
-                    attempted = (key,)
-                    try:
-                        _request("DELETE", f"{_API}/reposts/tracks/soundcloud:tracks:{key}", token)
-                        failure = ""
-                    except UnshareError as exc:
-                        failure = exc.code
+                    token = self._check()
+                    sent.append(repost)
+                    _request("DELETE", f"{_API}/reposts/tracks/soundcloud:tracks:{repost.id}", token)
                 deadline = time.monotonic() + 1
-                rows = self._snapshot(cancel)
-                if key in rows:
-                    raise UnshareError(failure or "unconfirmed")
-                removed.append(key)
-                attempted = ()
-                if progress:
-                    progress(i + 1, len(ids))
-                if failure:
-                    raise UnshareError(failure)
         except UnshareError as exc:
-            return Result(tuple(removed), attempted, ids[len(removed) + len(attempted) :], exc.code)
-        return Result(tuple(removed), (), ())
+            reason = exc.code
+        except Exception as exc:  # may follow a write, so the final read still runs
+            LOGGER.error("Undoing reposts stopped: %s", type(exc).__name__)
+            reason = "unavailable"
+        remaining = todo[len(sent) :]
+        if not sent:
+            return Result((), (), remaining, reason)
+        progress("unshare_read", len(sent), len(todo))
+        # Cancel stops the removals, not the answer about those already sent.
+        self._stopped = lambda: not current()
+        try:
+            left = self._snapshot()
+        except Exception:
+            return Result((), tuple(sent), remaining, reason, confirmed=False)
+        return Result(
+            tuple(r for r in sent if r.id not in left),
+            tuple(r for r in sent if r.id in left),
+            remaining,
+            reason,
+        )

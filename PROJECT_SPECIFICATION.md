@@ -1685,8 +1685,8 @@ track can play. A status bar spans the whole window below the sidebar and the ta
 While the worker's `operationProgress` snapshot (§10.3) is busy it drives the bar, at most ten frames a second: a progress
 bar, a Cancel button, the operation's words and its counts right after them. The bridge keeps only the contract's typed
 fields (counters capped at 2^53 − 1, unknown units, states and IDs dropped) and turns the stage, else the name, into words:
-English names and stages through the catalog, machine keys (`store_search`, `unshare`, `unshare_read`, `unshare_review`,
-`unshare_open`, `unshare_remove`, export `checking` and `writing`, and one per cart phase: `cart_starting` “Preparing
+English names and stages through the catalog, machine keys (`store_search`, `unshare`, `unshare_read`,
+`unshare_remove`, export `checking` and `writing`, and one per cart phase: `cart_starting` “Preparing
 store carts”, `cart_login` “Waiting for a store sign-in”, `cart_preflight` “Checking store pages”, `cart_approval` “Waiting
 for your approval”, `cart_adding` “Adding to store carts” and `cart_ready`
 “Store cart step finished”, which claims no success: its count may stay below the total) through words of their own,
@@ -1879,10 +1879,7 @@ Connect another browser… once one is connected). A long signed-in account name
 (§3.5, §7.4), and "Track version to add to the cart", Extended Mix (default) or Original Mix, saved as
 `cart_version` (§3.6, §7.4); a value outside a setting's own two is rejected with that label. It is followed by
 "Search Beatport and Bandcamp after an import": Ask each time (default), Always or Never, saved as
-`store_search` (§7.4); any other value is rejected with that label. Then "Undo reposts after downloads": Ask after the
-downloads (default), "Always, gate-confirmed reposts only" or Never, saved as `unshare` (§7.4, §10.1); its hint says no gate
-confirms its reposts yet, so new ones are undone only when ticked, and earlier reposts stay. Any other value is rejected with
-that label. Most
+`store_search` (§7.4); any other value is rejected with that label. Most
 fields carry a one-line plain-language hint. Its Browser automation note (the row's value names it) is read inside the Browser connection row rather than as a row of its own, the state
 of the extension: browser name and extension version with "connected", "missing
 site access", "out of date: reload it", or "not connected". A saved Open links in browser
@@ -2132,7 +2129,8 @@ sends nothing. Offers and results for another view are dropped and a new view
 clears them. The track menu, which is also More actions, has Find in stores
 (enabled while a selected row has `storeSearch`; otherwise it names why: YouTube
 titles stay in DJ Digger, or no title to look up) and, for rows with `storeSaved`,
-Store results…; the manual Find in submenu stays. Outside local views it has Undo reposts… (`unshare`), enabled when
+Store results…; the manual Find in submenu stays. Outside local views it has Undo reposts (N) (`unshare`, N the
+selected tracks, §10.1), enabled when
 every selected row has a canonical SoundCloud track link and nothing is running; otherwise it names why: select SoundCloud
 tracks only, or wait for the current task. `storeResults` replaces the
 banner's text with how the search went (found, to choose, not found, not checked),
@@ -2337,8 +2335,7 @@ resolved for playback separately from saved playlist data.
   `services/store_search.py` coordinates read-only lookups and decisions.
   `gui/store_search.py` binds a review to a view and guards stale replies.
   Cart mutations remain with `services/purchases.py`.
-- `services/unshare.py` handles SoundCloud repost reads, selection and removal.
-  `gui/unshare.py` checks the operation, view and consent for a review.
+- `services/unshare.py` handles SoundCloud repost reads and removal of the selected ones.
 
 ### 5.3 Persistence, local media, and UI
 
@@ -2829,7 +2826,7 @@ an earlier scan, including suggested files.
 
 `config.json` contains `user_name`, `user_email`, custom gate comments, scan
 directories, browser choice, download directory, `gate_social_actions`,
-`store_search` and `unshare` (each ask, always or never, default ask even on malformed input),
+`store_search` (ask, always or never, default ask even on malformed input),
 `mutual_pause` (boolean, enabled by default for desktop and SoundCloud playback),
 `soundcloud_badges` (boolean, enabled by default: “On disk” marks on SoundCloud, §10.3),
 `analysis_bpm_min` and `analysis_bpm_max` (positive finite numbers, minimum
@@ -3207,7 +3204,7 @@ Artist downloads may use a direct URL or `/tracks/{id}/download`. The client ID
 is attached to file requests only when the destination host matches the
 `soundcloud.com` domain boundary.
 
-**Repost review.** Each worker-owned `services.unshare.Unshare` operation pins
+**Undo reposts.** Each `services.unshare.Unshare` operation pins
 the active client, credential revision, token fingerprint and API v2 account ID.
 The same OAuth login must independently identify that user at
 `https://api.soundcloud.com/me`. The service rechecks the account around
@@ -3217,97 +3214,40 @@ present, `partial` must be false, `has_more` must be a boolean matching the
 continuation, and `total` must agree with the running and final counts.
 It rejects ambiguous IDs, duplicates, cycles, partial data, redirects,
 legacy bare lists and responses over 8 MB per page or 500 pages. An incompatible
-login or unavailable API cannot authorize removal. The optional browser handoff
-supplies only a validated public track link for the user to open manually.
+login or unavailable API cannot authorize removal.
 
-Manual review intersects selected SoundCloud IDs and canonical track links
-with the complete response. Within one operation each canonical track link
-must identify a single URN across pages and snapshots, including readback.
-A conflict invalidates the read. Private records and records without a safe
-public link still count toward membership but cannot be selected in either
-mode. Batch review keeps the initial IDs in memory, excludes prior reposts,
-and returns eligible additions for explicit selection,
-including tracks outside the download. No current gate supplies authenticated
-proof of a specific repost on that account. OAuth consent, download success,
-and changes in membership leave attribution unknown and automatic IDs empty.
-
-A review accepts one explicit subset once. The service refreshes membership,
-checks local consent before a fresh `/me` read and rechecks consent,
-the pinned session and cancellation under the credential guard before each
+`undo` reads the list once and keeps only the reposts whose SoundCloud ID and
+canonical public track link both match a selected track. Within one operation each
+canonical track link must identify a single URN across pages and both reads; a
+conflict invalidates the read. Private records and records without a safe
+public link still count toward membership but are never removed. Before each
 `DELETE /reposts/tracks/{track_urn}` (deprecated in the
-[public specification](https://developers.soundcloud.com/docs/api/explorer/api.json)),
-and waits at least one second between writes. It reads back membership after
-each attempt when the session and cancellation permit. Lost replies stop the
-batch even if absence is verified. Results separate confirmed absence, attempts
-without confirmed absence, and untouched IDs. No writes are retried or sent
-to API v2. No repost history is saved.
+[public specification](https://developers.soundcloud.com/docs/api/explorer/api.json))
+it makes a fresh `/me` read, then rechecks the pinned session, cancellation and
+ownership of the operation under the credential guard. Removals start at least one second
+apart and the first failure, also a lost reply, stops them. Nothing is retried or
+sent to API v2. When anything was sent, the list is read once more, also after a
+cancel or an error; only a closing app or a changed login skips it. The result
+separates reposts absent from that read, reposts sent without that proof, and
+reposts never sent, and says when the final read failed. No repost history is saved.
 
-The desktop backend admits manual `unshare` for selected SoundCloud rows
-in the current view, independently of the batch preference. Repeated entries
-with the same SoundCloud ID and canonical link collapse to one candidate.
-Conflicting identifiers or links invalidate the selection. An
-acquisition job in ask or always mode takes one baseline before
-its first gate and compares once at its end. Never
-skips both reads. Missing login skips batch review without starting sign-in.
-Cancellation, interrupted downloads, a stale view or a changed mode invalidate
-pending batch approval. A failed repost read does not block downloads.
+The desktop's “Undo reposts (N)” acts at once on the selected SoundCloud rows,
+with no list window and no confirmation; the count in the label is the guard
+against an accidental Select all. N counts the selected tracks, before the
+account's list is read. The operation reports `unshare_read` and `unshare_remove`
+with counts and can be cancelled; opening another view does not stop it.
+`unshareResult` carries the removed, unknown and remaining reposts, the reason and
+whether the final read worked. The notice reads “12 reposts undone”, “Stopped. 12 of
+50 reposts undone” after a cancel, “Sent 12, could not confirm” when the final read
+failed, or the reason first after an error. When anything was sent, Messages also
+lists every track under what happened to it, as plain artist – title text and
+its SoundCloud link. Downloads never read or change reposts. Only operation
+progress reaches the browser panel.
 
-`unshareReview` carries a one-use desktop question ID, operation ID,
-mode, account ID and name, prior count, reason and the exact candidate rows.
-IDs cross the desktop boundary as strings. Only a matching account and a
-nonempty distinct subset of those IDs can authorize removal. The worker
-checks operation ownership, cancellation and view validity before each write.
-Manual fallback uses a separate open-only answer for validated links held
-by the worker. `unshareResult` carries the operation, mode, reason, items,
-removed, unknown and remaining IDs. Only operation progress reaches the
-browser panel. No browser command can answer a repost review.
-
-The window shows `unshareReview` through the ordinary question queue, after any
-question already waiting, such as a gate or cart approval. The bridge keeps the
-account ID and name, the offered IDs and the action. It refuses a review whose
-rows lack distinct string IDs or distinct `https://soundcloud.com/` links. Such a
-review is answered as closed and reported as an error, and nothing changes.
-
-Each row reads as plain artist – title text, clamped to two lines, above the
-track's whole SoundCloud link. The link is plain text that wraps anywhere and is
-never elided or clickable, so tracks with the same name stay apart. The row's
-accessible name carries both. The list builds only the rows in view and is one
-tab stop. The arrows, Home, End and the page keys move in it and Space ticks the
-current row once, however long it is held. Ticks are kept in a map by ID and the bridge names OK for each
-count through `reviewOk`. A review at the service's upper bound of 100,000
-reposts opens in about one second offline. Ticks start on `selected` rows. They
-start on `browser` rows only when the fallback lists five tracks or fewer, and
-never on `unknown` rows in any mode.
-
-Removal takes two steps under the same question ID.
-The bridge accepts a positive answer to the read-only confirmation only with an
-empty map. It ignores repeated selection payloads without reopening the
-confirmation, even after the half-second delay.
-“Undo reposts on
-SoundCloud?” names the account as “Signed in to SoundCloud as name (account ID
-n)”, explains the new reposts and any prior count, and in Always mode says that
-none is gate-confirmed. Its OK reads “Continue with N reposts” and is disabled at
-none, and Return then does nothing. The confirmation “Undo N reposts on SoundCloud?” repeats the account line
-and lists only the ticked reposts with their links. Its red OK reads “Undo N
-reposts” and Back returns to the same ticks. In every question dialog Return
-accepts once per press and only while OK is enabled, and a held key clicks a
-button once. The window calls `reviewShown` once the confirmation is open, after
-any click or key queued while a long list was built, and the bridge's half-second
-settle time starts there. While the confirmation is open the bridge restarts it
-whenever Return, Enter, Space or Select repeats, or is released after a press on
-the step before, because X11 can report a repeat as a new press. An accept within
-the settle time shows the confirmation again. A double click, a double press, a
-late click or a held key on the first step therefore never confirms, and only a
-new press or click on the confirmation does. Only the confirmation sends
-`remove`. The
-fallback “Open tracks on SoundCloud?” takes one step. It says DJ Digger undoes
-none and offers “Open N tracks”. Escape on the first step, no ticks or a worker
-dismissal closes the review without a removal or open answer, and a SoundCloud
-sign-out closes any open removal review. A second answer to the same review finds
-nothing. `unshareResult` shows SoundCloud's confirmed count, or that opened
-tracks were neither changed nor checked, in the notice. Unconfirmed or untouched
-tracks appear in an information dialog in the same list, each with its link,
-and failures appear as errors.
+In every question dialog Return accepts once per press and only while OK is
+enabled, and a held key clicks a button once. A list of rows to tick builds only
+the rows in view and is one tab stop. The arrows, Home, End and the page keys move
+in it and Space ticks the current row once, however long it is held.
 
 ### 10.2 Link hubs and download gates
 
@@ -4809,7 +4749,7 @@ Playlist reads send the access token and relevant playlist and video identifiers
 to the YouTube Data API (§10.5). Disconnect requests revocation once. Importing
 a local provider CSV requires no connection to that provider.
 
-SoundCloud repost review reads the account and repost list. An approved removal
+Undo reposts reads the SoundCloud account and repost list. Each removal
 sends the corresponding track URN to SoundCloud (§10.1). Repost snapshots and
 the selection stay in memory for the operation. The extension receives progress
 without the list or account identity.
@@ -5397,7 +5337,8 @@ markers, unowned named blocks, or absent numbered headings are explicit errors.
 - Media and integration checks include `tests/test_gui_owned.py`,
   `tests/test_gui_analysis.py`, `tests/test_gui_export_backend.py`,
   `tests/test_backend_remote.py`, `tests/test_webext_popup_chromium.py`,
-  `tests/test_unshare.py` and `tests/test_store_search.py`.
+  `tests/test_unshare.py`, `tests/test_gui_unshare.py`, `tests/test_gui_question_keys.py` and
+  `tests/test_store_search.py`.
 - Test configuration and release workflows live in `pyproject.toml` and
   `.github/workflows/`.
 

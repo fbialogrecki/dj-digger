@@ -611,7 +611,7 @@ def test_a_track_without_audio_offers_its_service_page_only_on_request(ui):
     assert not ui.calls('open_provider') and not ui.calls('play')
     # The play gesture never answers it: a second play adds no question, and Return or OK at once (a held key,
     # or a repeat some systems report as a new press) only asks again.
-    from dj_digger.gui.bridge import UNSHARE_SETTLE_SECONDS
+    from dj_digger.gui.bridge import SETTLE_SECONDS
     asked = len(ui.questions)
     ui.bridge.action('play')
     ui.bridge.action('play')
@@ -625,7 +625,7 @@ def test_a_track_without_audio_offers_its_service_page_only_on_request(ui):
     assert ui.wait(lambda: ui.qml('dialog.visible')) and len(ui.questions) == asked + 3
     assert not ui.calls('open_provider') and not ui.calls('play')
     # Only a later, deliberate OK opens the page, the one current track's, through open_provider.
-    time.sleep(UNSHARE_SETTLE_SECONDS)
+    time.sleep(SETTLE_SECONDS)
     ui.qml('dialog.accept()')
     opened = [dict(keys=['youtube:api:' + 'a' * 64], generation=3)]
     assert ui.calls('open_provider') == opened and not ui.calls('play')
@@ -648,7 +648,7 @@ def test_a_track_without_audio_offers_its_service_page_only_on_request(ui):
 
 def test_a_video_without_a_file_opens_its_official_page_only_on_request(backend, ui, monkeypatch):
     """The real worker turns the offer's answer into the video's own canonical page, and nothing before it."""
-    from dj_digger.gui.bridge import UNSHARE_SETTLE_SECONDS
+    from dj_digger.gui.bridge import SETTLE_SECONDS
     worker, events = backend
     monkeypatch.setattr(youtube_auth, 'request', API())
     monkeypatch.setattr(youtube_auth, 'authorize', lambda *a, **kw: ('fake', 3600))
@@ -673,7 +673,7 @@ def test_a_video_without_a_file_opens_its_official_page_only_on_request(backend,
     assert ui.wait(lambda: ui.qml('dialog.visible') and ui.qml('dialog.title') == 'Not playable in DJ Digger')
     assert ui.qml('dialog.okText') == 'Open in YouTube Music'
     assert not opened and not [c for c in sent if c[0] in ('play', 'open_provider')]
-    time.sleep(UNSHARE_SETTLE_SECONDS)
+    time.sleep(SETTLE_SECONDS)
     ui.qml('dialog.accept()')
     (action, values), = [c for c in sent if c[0] == 'open_provider']
     dispatch(worker, action, **values)

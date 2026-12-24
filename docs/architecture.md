@@ -118,8 +118,8 @@ in-flight profile save. Old dialogs retain their originating cancellation event.
 - `soundcloud.py` resolves discovery and media requests. Public transfers have
   separate sessions and parallel gates have separate cookie jars.
   `services/soundcloud_playlists.py` handles playlist writes.
-  `services/unshare.py` verifies the account and full repost list, spaces
-  removals and checks the result. Uncertain writes receive no automatic retry.
+  `services/unshare.py` verifies the account, reads the repost list before
+  and after, and spaces the removals. Uncertain writes receive no automatic retry.
 - `gates/` handles provider protocols and browser completion. `gate_models.py`
   contains shared typed outcomes. `services/acquire.py` coordinates downloads
   and carts. `acquire_holds.py` records uncertain effects across restarts.

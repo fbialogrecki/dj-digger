@@ -242,11 +242,11 @@ def test_the_desktops_job_names_are_translated_in_the_panel():
     Constructed keys the scan cannot see are listed: both carts' stages, one per CartPhase."""
     root = Path(__file__).parents[1] / "dj_digger"
     # Every literal first argument of a job, a stage report or a progress callback, in either quote style.
-    call = re.compile(r"""(?:\.job|\.report|\breport_progress|\bself\.progress|\bupdate)\(\s*(['"])([^'"\n]+)\1""")
+    call = re.compile(r"""(?:\.job|\.report|\breport_progress|\bprogress|\bupdate)\(\s*(['"])([^'"\n]+)\1""")
     names = {m.group(2) for path in root.rglob("*.py") for m in call.finditer(path.read_text(encoding="utf-8"))}
     names |= set(re.findall(r'^STAGE_\w+ = "([^"]+)"', (root / "services" / "collection.py").read_text(encoding="utf-8"), re.M))
     # The scan reaches the sources that use double quotes, machine keys and export's callbacks.
-    assert {"unshare", "unshare_read", "unshare_review", "unshare_remove", "unshare_open", "store_search", "checking",
+    assert {"unshare", "unshare_read", "unshare_remove", "store_search", "checking",
             "writing", "Sign out", "Collecting tracks", "Downloading gates in the background", "Reading the link"} <= names
     cart = {f"cart_{phase}" for phase in typing.get_args(CartPhase)}
     assert cart == {CartProgress(phase, 0, 0).stage for phase in typing.get_args(CartPhase)}

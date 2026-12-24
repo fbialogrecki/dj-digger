@@ -1396,10 +1396,6 @@
       <translation>brak tytułu do wyszukania</translation>
     </message>
     <message>
-      <source>Undo reposts…</source>
-      <translation>Cofnij reposty…</translation>
-    </message>
-    <message>
       <source>select SoundCloud tracks only</source>
       <translation>zaznacz tylko utwory z SoundClouda</translation>
     </message>
@@ -1462,6 +1458,10 @@
     <message>
       <source>Choosing here adds nothing to a cart: Add to cart checks the product, price and cart again.</source>
       <translation>Wybór tutaj niczego nie dodaje do koszyka: „Dodaj do koszyka” jeszcze raz sprawdza produkt, cenę i koszyk.</translation>
+    </message>
+    <message>
+      <source>Undo reposts (%1)</source>
+      <translation>Cofnij reposty (%1)</translation>
     </message>
   </context>
   <context>
@@ -2915,20 +2915,8 @@
       <translation>Wyszukiwanie w sklepach</translation>
     </message>
     <message>
-      <source>Repost review</source>
-      <translation>Przegląd repostów</translation>
-    </message>
-    <message>
       <source>Checking your reposts</source>
       <translation>Sprawdzanie Twoich repostów</translation>
-    </message>
-    <message>
-      <source>Waiting for your choice</source>
-      <translation>Czekanie na Twój wybór</translation>
-    </message>
-    <message>
-      <source>Opening reposts in the browser</source>
-      <translation>Otwieranie repostów w przeglądarce</translation>
     </message>
     <message>
       <source>Removing reposts</source>
@@ -3983,66 +3971,6 @@
       <translation>poprzednia próba koszyka lub bramki jest wstrzymana do sprawdzenia</translation>
     </message>
     <message>
-      <source>Open tracks on SoundCloud?</source>
-      <translation>Otworzyć utwory na SoundCloudzie?</translation>
-    </message>
-    <message>
-      <source>Tracks to open</source>
-      <translation>Utwory do otwarcia</translation>
-    </message>
-    <message numerus="yes">
-      <source>Open %n tracks</source>
-      <translation>
-        <numerusform>Otwórz %n utwór</numerusform>
-        <numerusform>Otwórz %n utwory</numerusform>
-        <numerusform>Otwórz %n utworów</numerusform>
-      </translation>
-    </message>
-    <message>
-      <source>Undo reposts on SoundCloud?</source>
-      <translation>Cofnąć reposty na SoundCloudzie?</translation>
-    </message>
-    <message>
-      <source>Keep reposts</source>
-      <translation>Zostaw reposty</translation>
-    </message>
-    <message>
-      <source>Selected tracks reposted on this account</source>
-      <translation>Zaznaczone utwory repostowane na tym koncie</translation>
-    </message>
-    <message>
-      <source>New reposts</source>
-      <translation>Nowe reposty</translation>
-    </message>
-    <message>
-      <source>Always undoes only reposts a gate confirms. None is confirmed, so each waits for you.</source>
-      <translation>„Zawsze” cofa tylko reposty potwierdzone przez bramkę. Żaden nie jest potwierdzony, więc każdy czeka na Twój wybór.</translation>
-    </message>
-    <message numerus="yes">
-      <source>%n reposts from before the downloads are not listed and stay.</source>
-      <translation>
-        <numerusform>%n repost sprzed pobierania nie jest na liście i zostaje.</numerusform>
-        <numerusform>%n reposty sprzed pobierania nie są na liście i zostają.</numerusform>
-        <numerusform>%n repostów sprzed pobierania nie ma na liście i zostają.</numerusform>
-      </translation>
-    </message>
-    <message numerus="yes">
-      <source>Undo %n reposts</source>
-      <translation>
-        <numerusform>Cofnij %n repost</numerusform>
-        <numerusform>Cofnij %n reposty</numerusform>
-        <numerusform>Cofnij %n repostów</numerusform>
-      </translation>
-    </message>
-    <message numerus="yes">
-      <source>SoundCloud confirms %n reposts undone.</source>
-      <translation>
-        <numerusform>SoundCloud potwierdza cofnięcie %n repostu.</numerusform>
-        <numerusform>SoundCloud potwierdza cofnięcie %n repostów.</numerusform>
-        <numerusform>SoundCloud potwierdza cofnięcie %n repostów.</numerusform>
-      </translation>
-    </message>
-    <message>
       <source>None of these tracks is reposted on your SoundCloud account.</source>
       <translation>Żaden z tych utworów nie jest repostowany na Twoim koncie SoundCloud.</translation>
     </message>
@@ -4051,132 +3979,16 @@
       <translation>Zaloguj się do SoundClouda, aby sprawdzić reposty.</translation>
     </message>
     <message>
-      <source>The SoundCloud account changed during the repost review.</source>
-      <translation>Konto SoundCloud zmieniło się podczas przeglądu repostów.</translation>
-    </message>
-    <message>
       <source>SoundCloud returned an incomplete list of your reposts.</source>
       <translation>SoundCloud zwrócił niepełną listę Twoich repostów.</translation>
-    </message>
-    <message>
-      <source>The browser could not open the tracks.</source>
-      <translation>Przeglądarka nie mogła otworzyć utworów.</translation>
-    </message>
-    <message>
-      <source>Your SoundCloud reposts could not be checked.</source>
-      <translation>Nie udało się sprawdzić Twoich repostów na SoundCloudzie.</translation>
     </message>
     <message>
       <source>SoundCloud is limiting requests. Try again later.</source>
       <translation>SoundCloud ogranicza żądania. Spróbuj ponownie później.</translation>
     </message>
     <message>
-      <source>Repost review cancelled.</source>
-      <translation>Przegląd repostów anulowany.</translation>
-    </message>
-    <message>
-      <source>The ticked reposts no longer matched the review, so none was undone.</source>
-      <translation>Zaznaczone reposty nie zgadzały się już z przeglądem, więc żadnego nie cofnięto.</translation>
-    </message>
-    <message>
-      <source>SoundCloud did not confirm every change. DJ Digger did not try again.</source>
-      <translation>SoundCloud nie potwierdził każdej zmiany. DJ Digger nie ponawiał próby.</translation>
-    </message>
-    <message>
-      <source>Undo reposts after downloads</source>
-      <translation>Cofanie repostów po pobieraniu</translation>
-    </message>
-    <message>
-      <source>Ask after the downloads</source>
-      <translation>Pytaj po pobieraniu</translation>
-    </message>
-    <message>
-      <source>Always, gate-confirmed reposts only</source>
-      <translation>Zawsze, tylko reposty potwierdzone przez bramkę</translation>
-    </message>
-    <message>
-      <source>Compares your SoundCloud reposts before and after the downloads. No gate confirms its reposts yet, so new ones are only undone when you tick them. Reposts you had before stay.</source>
-      <translation>Porównuje Twoje reposty na SoundCloudzie przed pobieraniem i po nim. Żadna bramka nie potwierdza jeszcze swoich repostów, więc nowe są cofane tylko po zaznaczeniu. Wcześniejsze reposty zostają.</translation>
-    </message>
-    <message>
-      <source>Open 1 track</source>
-      <translation>Otwórz 1 utwór</translation>
-    </message>
-    <message>
-      <source>1 repost from before the downloads is not listed and stays.</source>
-      <translation>1 repost sprzed pobierania nie jest na liście i zostaje.</translation>
-    </message>
-    <message>
-      <source>Undo 1 repost</source>
-      <translation>Cofnij 1 repost</translation>
-    </message>
-    <message>
-      <source>SoundCloud confirms 1 repost undone.</source>
-      <translation>SoundCloud potwierdza cofnięcie 1 repostu.</translation>
-    </message>
-    <message>
-      <source>DJ Digger could not show each repost with its own SoundCloud link, so nothing changed.</source>
-      <translation>DJ Digger nie mógł pokazać każdego repostu z jego własnym linkiem SoundCloud, więc niczego nie zmienił.</translation>
-    </message>
-    <message>
-      <source>Signed in to SoundCloud as {0} (account ID {1}).</source>
-      <translation>Zalogowano do SoundClouda jako {0} (ID konta {1}).</translation>
-    </message>
-    <message>
-      <source>DJ Digger could not check your reposts on SoundCloud, so it undoes none. Each row shows the track and its own SoundCloud link. DJ Digger can open the ticked ones in your browser, where you undo a repost yourself.</source>
-      <translation>DJ Digger nie mógł sprawdzić Twoich repostów na SoundCloudzie, więc żadnego nie cofa. Każdy wiersz pokazuje utwór i jego własny link SoundCloud. DJ Digger może otworzyć zaznaczone w przeglądarce, gdzie sam cofniesz repost.</translation>
-    </message>
-    <message>
-      <source>These reposts appeared during the downloads. No gate confirms that it made them, so none is ticked. Some may be your own.</source>
-      <translation>Te reposty pojawiły się podczas pobierania. Żadna bramka nie potwierdza, że to ona je zrobiła, więc żaden nie jest zaznaczony. Część może być Twoja.</translation>
-    </message>
-    <message>
-      <source>Each row shows the track and its own SoundCloud link. You confirm the ticked reposts on the next step.</source>
-      <translation>Każdy wiersz pokazuje utwór i jego własny link SoundCloud. Zaznaczone reposty potwierdzisz w następnym kroku.</translation>
-    </message>
-    <message>
-      <source>Undo 1 repost on SoundCloud?</source>
-      <translation>Cofnąć 1 repost na SoundCloudzie?</translation>
-    </message>
-    <message numerus="yes">
-      <source>Undo %n reposts on SoundCloud?</source>
-      <translation>
-        <numerusform>Cofnąć %n repost na SoundCloudzie?</numerusform>
-        <numerusform>Cofnąć %n reposty na SoundCloudzie?</numerusform>
-        <numerusform>Cofnąć %n repostów na SoundCloudzie?</numerusform>
-      </translation>
-    </message>
-    <message>
-      <source>DJ Digger undoes the reposts listed here one at a time and then checks SoundCloud again.</source>
-      <translation>DJ Digger cofa wymienione tu reposty po jednym, a potem ponownie sprawdza SoundCloud.</translation>
-    </message>
-    <message>
-      <source>Reposts to undo</source>
-      <translation>Reposty do cofnięcia</translation>
-    </message>
-    <message>
       <source>Back</source>
       <translation>Wstecz</translation>
-    </message>
-    <message>
-      <source>Continue with 1 repost</source>
-      <translation>Dalej z 1 repostem</translation>
-    </message>
-    <message numerus="yes">
-      <source>Continue with %n reposts</source>
-      <translation>
-        <numerusform>Dalej z %n repostem</numerusform>
-        <numerusform>Dalej z %n repostami</numerusform>
-        <numerusform>Dalej z %n repostami</numerusform>
-      </translation>
-    </message>
-    <message>
-      <source>The tracks opened on SoundCloud in your browser. Undo the reposts there. DJ Digger did not change or check them.</source>
-      <translation>Utwory otworzyły się na SoundCloudzie w przeglądarce. Cofnij tam reposty. DJ Digger ich nie zmienił ani nie sprawdził.</translation>
-    </message>
-    <message>
-      <source>Stopped before the next change because the repost review no longer applies.</source>
-      <translation>Zatrzymano przed kolejną zmianą, bo przegląd repostów jest już nieaktualny.</translation>
     </message>
     <message>
       <source>Undone and confirmed by SoundCloud ({0})</source>
@@ -4761,6 +4573,38 @@
     <message>
       <source>Droploud gives no downloads to creator accounts</source>
       <translation>Droploud nie daje pobrań kontom twórców</translation>
+    </message>
+    <message>
+      <source>1 repost undone</source>
+      <translation>Cofnięto 1 repost</translation>
+    </message>
+    <message numerus="yes">
+      <source>%n reposts undone</source>
+      <translation>
+        <numerusform>Cofnięto %n repost</numerusform>
+        <numerusform>Cofnięto %n reposty</numerusform>
+        <numerusform>Cofnięto %n repostów</numerusform>
+      </translation>
+    </message>
+    <message>
+      <source>{0} of {1} reposts undone</source>
+      <translation>Cofnięte reposty: {0} z {1}</translation>
+    </message>
+    <message>
+      <source>Sent {0}, could not confirm</source>
+      <translation>Wysłano {0}, nie udało się potwierdzić</translation>
+    </message>
+    <message>
+      <source>Stopped.</source>
+      <translation>Zatrzymano.</translation>
+    </message>
+    <message>
+      <source>The SoundCloud sign-in changed, so DJ Digger stopped.</source>
+      <translation>Zmieniło się logowanie do SoundClouda, więc DJ Digger przerwał.</translation>
+    </message>
+    <message>
+      <source>SoundCloud did not answer as expected, so DJ Digger stopped.</source>
+      <translation>SoundCloud nie odpowiedział tak, jak trzeba, więc DJ Digger przerwał.</translation>
     </message>
   </context>
   <context>
