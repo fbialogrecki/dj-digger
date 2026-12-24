@@ -467,7 +467,7 @@ class Database:
             ).items() if store == "beatport" and status in ("manual", "certain")}
             if _remember_exact_beatport_links(record, outcome, protected):
                 raw = record.to_json()
-                self.save_crate(raw)
+                self.save_crate(raw, links_only=True)
             return raw
 
     @owned
@@ -484,13 +484,14 @@ class Database:
                 key = track_key(track)
                 if key in updates and key not in removed:
                     track.update(updates[key])
-            self.save_crate(record)
+            self.save_crate(record, links_only=True)
             return True
 
     # --- Crates API ---
     @owned
-    def save_crate(self, record: dict[str, Any]) -> None:
-        """Store a whole ``CrateRecord.to_json()``.
+    def save_crate(self, record: dict[str, Any], *, links_only: bool = False) -> None:
+        """Store a whole ``CrateRecord.to_json()``. ``links_only``: nothing a store search matches by has
+        changed, so a running search and its results stay valid (``store_revision``).
 
         source, title and updated are kept as columns as well, so a listing can
         be ordered without parsing every record.
@@ -510,8 +511,9 @@ class Database:
                 ),
             )
 
-            with self._generation_lock:
-                self._store_revisions[record["source"]] = uuid4().hex
+            if not links_only:
+                with self._generation_lock:
+                    self._store_revisions[record["source"]] = uuid4().hex
 
     @owned
     def load_crate(self, source: str) -> dict[str, Any] | None:
