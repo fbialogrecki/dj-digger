@@ -12,6 +12,7 @@ from dj_digger.gui.backend import Dismissed  # noqa: E402
 from dj_digger.gui.import_queue import WAITING_IMPORTS  # noqa: E402
 from dj_digger.models import Crate, Track  # noqa: E402
 from dj_digger.services.profile_import import import_profile, list_profile  # noqa: E402
+from dj_digger.soundcloud_errors import SoundCloudError  # noqa: E402
 
 URL = 'https://soundcloud.com/owner'
 
@@ -37,6 +38,8 @@ class Profile:
 
     def _get(self, path, **params):
         if path == '/me':
+            if isinstance(self.me, Exception):
+                raise self.me
             return {'id': self.me}
         if path == '/tracks':
             return [dict(id=1, title='One', permalink_url=URL + '/one')]
@@ -44,7 +47,8 @@ class Profile:
         return dict(id=int(path.rsplit('/', 1)[1]), title='Set', track_count=1, tracks=[{'id': 1}], permalink_url=f'{URL}/sets/{path[-2:]}')
 
 
-@pytest.mark.parametrize(('me', 'token', 'titles'), [(5, 'token', ['Mine', 'Secret']), (6, 'token', ['Mine']), (5, '', ['Mine'])])
+@pytest.mark.parametrize(('me', 'token', 'titles'), [(5, 'token', ['Mine', 'Secret']), (6, 'token', ['Mine']), (5, '', ['Mine']),
+                                                      (SoundCloudError('expired', status_code=401), 'token', ['Mine'])])
 def test_private_playlists_are_listed_only_for_their_signed_in_owner(me, token, titles):
     client = Profile(me)
     client.oauth_token = token

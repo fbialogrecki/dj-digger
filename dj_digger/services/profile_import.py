@@ -60,7 +60,12 @@ def _list_profile(client, url, check):
     check()
     if owner.get('kind') != 'user' or not owner.get('id'):
         raise SoundCloudError('This link is not a SoundCloud profile')
-    own = bool(client.oauth_token) and client._get('/me').get('id') == owner['id']
+    try:
+        own = bool(client.oauth_token) and client._get('/me').get('id') == owner['id']
+    except SoundCloudError as exc:
+        if exc.status_code != 401:
+            raise
+        own = False  # an expired login owns nothing; the public playlists need none
     check()
     playlists = [dict(id=header['id'], title=str(header.get('title') or header['id']), count=header.get('track_count') or 0,
                       private=header.get('sharing') == 'private')

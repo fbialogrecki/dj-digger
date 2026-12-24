@@ -1933,7 +1933,7 @@ its reason, and the private JSON report's path with Copy path; a stopped import 
 reason and what was imported before it. A profile sent from the browser (its page's logo button, the toolbar panel or the
 context menu) opens the profile panel instead (`ProfilePanel.qml`, `gui/profile_panel.py`): the window comes forward,
 the profile's playlists load into a list with a tick each (all ticked, Select all and none), and Liked tracks sits apart,
-unticked. Private playlists show, marked, only when the signed-in account owns the profile; reposted playlists never do.
+unticked. Private playlists show, marked, only when the signed-in account owns the profile (an expired sign-in owns none); reposted playlists never do.
 Import runs the same background job for the ticked playlists alone and then imports the likes as one local playlist.
 A playlist gone meanwhile is reported as skipped. While other work runs the import waits in line; if the line is full, the panel comes
 back with the same ticks. Disconnect browsers asks for confirmation, removes the host
