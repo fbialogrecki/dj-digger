@@ -635,6 +635,7 @@ def test_beatport_lookup_failure_still_prepares_a_metadata_playlist(monkeypatch)
             "Beatport will match this track by artist and title",
             "playlist_ready",
             candidate.links[0][1],
+            absent=True,
         ),
     )
 
@@ -1050,24 +1051,6 @@ def test_a_cart_that_shows_nothing_and_then_fails_is_warned_about_twice(monkeypa
     assert [w.code for w in warnings] == ["cart_view_incomplete", "cart_view_failed"]
 
 
-def test_retry_targets_do_not_repeat_a_successful_store_for_the_same_track():
-    outcome = cart_models.CartBatchOutcome(
-        (
-            cart_models.CartResult("10", "Signal", "bandcamp", "added"),
-            cart_models.CartResult(
-                "10",
-                "Signal",
-                "beatport",
-                "failed",
-                "browser failed",
-                "browser_failure",
-            ),
-        )
-    )
-
-    assert outcome.retryable_targets == frozenset({("10", "beatport")})
-
-
 def test_unverified_bandcamp_click_is_kept_open_for_manual_inspection(monkeypatch):
     item = resolved_item("bandcamp")
     plan = cart_models.CartPlan((item,))
@@ -1299,7 +1282,7 @@ def test_diagnostics_keep_only_the_last_ten(tmp_path, monkeypatch):
     assert len([p for p in root.iterdir() if p.is_dir()]) == cart_models.CART_DIAGNOSTICS_KEEP
 
 
-def test_second_unverified_click_switches_the_store_to_manual_mode(monkeypatch):
+def test_second_unverified_click_stops_the_store(monkeypatch):
     items = [
         replace(
             resolved_item("bandcamp"),
@@ -1345,73 +1328,8 @@ def test_second_unverified_click_switches_the_store_to_manual_mode(monkeypatch):
 
     assert observed == results
     assert clicks == ["0", "1"], "the third and fourth are never clicked"
-    assert [r.code for r in results] == ["cart_unverified"] * 4
-    assert "manual completion" in results[2].reason
-
-
-def test_manual_completion_records_manual_results_without_clicking(monkeypatch):
-    item = resolved_item("bandcamp")
-    session = cart.CartBrowserSession()
-
-    class Page:
-        url = item.product_url
-        closed = False
-
-        async def bring_to_front(self):
-            pass
-
-        def is_closed(self):
-            return self.closed
-
-        async def close(self):
-            self.closed = True
-
-        def get_by_role(self, *_a, **_k):
-            return None
-
-        def get_by_text(self, *_a, **_k):
-            return None
-
-        def locator(self, *_a, **_k):
-            return None
-
-    class Context:
-        async def new_page(self):
-            return Page()
-
-    async def context():
-        return Context()
-
-    async def navigate(_page, _url, _store):
-        return 200
-
-    async def banner(_page):
-        return None
-
-    async def nothing_visible(*_locators):
-        return None
-
-    added = []
-
-    async def contains(_page, _item, _cancel, navigate=True):
-        return bool(added)
-
-    async def manual(items):
-        added.extend(items)  # "the person pressed Add to cart"
-        return True
-
-    monkeypatch.setattr(session, "_shown_context", context)
-    monkeypatch.setattr(bandcamp_adapter, "_navigate_async", navigate)
-    monkeypatch.setattr(bandcamp_adapter, "_dismiss_bandcamp_cookie_banner", banner)
-    monkeypatch.setattr(bandcamp_adapter, "_first_visible_async", nothing_visible)
-    monkeypatch.setattr(bandcamp_adapter, "_only_visible_async", nothing_visible)
-    monkeypatch.setattr(bandcamp_adapter, "_cart_contains_async", contains)
-
-    updates = []
-    results = asyncio.run(session.finish_manually([item], manual, asyncio.Event(), progress=updates.append))
-    assert [(p.phase, p.completed, p.total) for p in updates] == [("manual", 0, 1), ("manual", 1, 1)]
-
-    assert [(r.status, r.code) for r in results] == [("manual", "manual_verified")]
+    assert [r.code for r in results] == ["cart_unverified"] * 2 + ["not_started"] * 2
+    assert all(r.retryable for r in results[2:]), "nothing was sent for them"
 
 
 def test_cancel_after_a_cart_click_finishes_verification_instead_of_clicking_again(

@@ -623,7 +623,7 @@ ApplicationWindow {
     }
     readonly property string viewIdentity: desktop.view.source || desktop.view.title || ""
     // Another view starts with its filters cleared.
-    onViewIdentityChanged: resetFilters(false)
+    onViewIdentityChanged: { resetFilters(false); if (acquireAfterOpening) Qt.callLater(acquireOpened) }
     Connections {
         target: desktop.model
         // A store that left the view leaves the filter too; counts changing never shift it.
@@ -660,8 +660,8 @@ ApplicationWindow {
             lines.push("\n" + title)
             for (let action of actions) if (action && action.shortcut) line(action.shortcut, action.text)
         }
-        section(qsTr("Selected tracks"), [openAction, downloadAction, ownedAction, skipAction, resetAction, resetGlobalAction,
-                                          assignFileAction, detachFileAction, analyzeAction, editAction, cartAction, removeAction])
+        section(qsTr("Selected tracks"), [acquireAction, openAction, ownedAction, skipAction, resetAction, resetGlobalAction,
+                                          assignFileAction, detachFileAction, analyzeAction, editAction, removeAction])
         section(qsTr("Other"), [analyzeFolderAction, deletePlaylistAction, searchAction, hideAction, exportLinksAction])
         lines.push("\n" + qsTr("Track list"))
         lines.push("  Enter\t" + qsTr("Play the selected track"), "  Delete\t" + qsTr("Remove from playlist"),
@@ -859,7 +859,26 @@ ApplicationWindow {
     // Store links, downloads, owning and carts belong to playlists; local files have none of them.
     // Opening runs as an operation of its own, so it waits for the running one like Download.
     Action { id: openAction; text: qsTr("Open saved link"); shortcut: "O"; enabled: root.hasSelection && !desktop.busy && root.selectionShareable; onTriggered: desktop.action("open") }
-    Action { id: downloadAction; text: qsTr("Download"); shortcut: "D"; enabled: root.hasSelection && !desktop.busy && root.selectionShareable; onTriggered: desktop.action("download") }
+    // The one way to get tracks: free downloads and gates, store carts or both, as the selection or the ticked
+    // stores say. The key and the menus need a selection; the toolbar button also takes every pending track.
+    Action { id: acquireAction; text: root.acquireLabel(desktop.model.acquire.routes); shortcut: "D"; enabled: root.hasSelection && !desktop.busy && root.selectionShareable; onTriggered: desktop.action("acquire") }
+    function acquireLabel(routes) {
+        return routes === "download" ? qsTr("Download") : routes === "cart" ? qsTr("Add to cart") : qsTr("Download / add to cart")
+    }
+    // A sidebar playlist opens first, with every track in view, then its pending tracks start.
+    property string acquireAfterOpening: ""
+    function acquirePlaylist(source) {
+        acquireAfterOpening = source
+        if (desktop.view.source === source) acquireOpened(); else desktop.load(source)
+    }
+    function acquireOpened() {
+        let source = acquireAfterOpening
+        acquireAfterOpening = ""
+        if (!source || desktop.view.source !== source || desktop.busy || !viewShareable) return
+        resetFilters(true)
+        if (desktop.model.acquire.pending > 0) desktop.action("acquire", true)
+        else toast(qsTr("Nothing left to get in this playlist."))
+    }
     // Tracks without a file ask for one first (or a folder to look in); with files they are marked at once.
     Action { id: ownedAction; text: qsTr("Mark owned"); shortcut: "G"; enabled: root.selectionSources; onTriggered: desktop.markOwned() }
     Action { id: skipAction; text: qsTr("Skip"); shortcut: "K"; enabled: root.hasSelection; onTriggered: desktop.mark("skip") }
@@ -876,9 +895,6 @@ ApplicationWindow {
     Action { id: analyzeAction; text: qsTr("Analyze BPM / key"); shortcut: "J"; enabled: root.hasSelection && !desktop.busy && root.selectionAnalyzable; onTriggered: desktop.action("analyze") }
     Action { id: analyzeFolderAction; text: qsTr("Analyze folder"); shortcut: "Shift+J"; enabled: root.folderView && !desktop.busy; onTriggered: desktop.action("analyze_folder") }
     Action { id: editAction; text: qsTr("Edit BPM / key…"); shortcut: "E"; enabled: desktop.model.counts.selected === 1 && root.selectionLocal; onTriggered: desktop.action("edit") }
-    Action { id: cartAction; text: qsTr("Add to store carts…"); shortcut: "C"; enabled: root.hasSelection && !desktop.busy && root.selectionShareable; onTriggered: desktop.action("cart") }
-    // One job for the selection: download what has a download, else add it to the store carts (Ctrl+A selects all).
-    Action { id: acquireAction; text: qsTr("Download or add to carts"); enabled: root.hasSelection && !desktop.busy && root.selectionShareable; onTriggered: desktop.action("acquire") }
     // SoundCloud's own repost list decides; the review dialog names the account and each repost before anything changes.
     Action { id: unshareAction; text: qsTr("Undo reposts…"); enabled: root.hasSelection && !desktop.busy && desktop.model.selectionKinds.soundcloud; onTriggered: desktop.action("unshare") }
     Action { id: removeAction; text: qsTr("Remove from playlist…"); shortcut: "X"; enabled: root.hasSelection && root.removableView; onTriggered: desktop.action("remove") }
@@ -977,10 +993,7 @@ ApplicationWindow {
             Action { text: qsTr("Invert selection"); shortcut: "Ctrl+I"; enabled: root.hasRows; onTriggered: desktop.model.invertSelection() }
             Action { text: qsTr("Undo status or file change"); shortcut: "Ctrl+Z"; onTriggered: desktop.action("undo") }
             AppSeparator {}
-            AppMenuItem { action: acquireAction }
             Action { text: qsTr("Open saved links for all visible tracks (%1)").arg(desktop.model.counts.visible); shortcut: "Shift+O"; enabled: root.hasRows && !desktop.busy && root.viewShareable && desktop.model.selectionKinds.visibleFiles === 0; onTriggered: desktop.action("open", true) }
-            Action { text: qsTr("Download all visible (%1)").arg(desktop.model.counts.visible); shortcut: "Shift+D"; enabled: root.hasRows && !desktop.busy && root.viewShareable && desktop.model.selectionKinds.visibleFiles === 0; onTriggered: desktop.action("download", true) }
-            Action { text: qsTr("Add all visible to store carts (%1)…").arg(desktop.model.counts.visible); shortcut: "Shift+C"; enabled: root.hasRows && !desktop.busy && root.viewShareable && desktop.model.selectionKinds.visibleFiles === 0; onTriggered: desktop.action("cart", true) }
             AppSeparator {}
             AppMenuItem { action: exportAudioAction }
             AppMenu {
@@ -2545,8 +2558,9 @@ ApplicationWindow {
                                                                        + (clearAllFilters.visible ? clearAllFilters.implicitWidth + 6 : 0) + 225)
                     readonly property bool localActions: root.hasSelection ? root.selectionAnalyzable : !!desktop.view.local || !!desktop.view.mixedPlaylist
                     readonly property bool remoteActions: root.hasSelection ? root.selectionShareable : root.viewShareable
-                    // Download, Mark owned and Skip say their names where there is room; narrower, only icons.
-                    readonly property bool labelledActions: width >= 820
+                    // The main button, then Mark owned and Skip say their names where there is room; narrower, only icons.
+                    readonly property bool labelledMain: width >= 820
+                    readonly property bool labelledActions: width >= 1040
                     // Every control of the toolbar is 32 px high with the same faint outline; a filter
                     // that is on takes the selection colour and an accent outline.
                     component Toggle: ToolButton {
@@ -2619,7 +2633,17 @@ ApplicationWindow {
                             }
                             // The same actions as the shortcuts, so a tooltip always names the key that works.
                             // Playlist actions show in playlist views, file actions in local views.
-                            ActionButton { id: downloadButton; objectName: "downloadButton"; labelled: true; action: downloadAction; icon.source: "icons/download.svg"; visible: !toolbar.compactActions && toolbar.remoteActions }
+                            ActionButton {
+                                id: acquireButton; objectName: "acquireButton"
+                                // Its name is the longest: it shows first, the others only with more room.
+                                display: toolbar.labelledMain ? AbstractButton.TextBesideIcon : AbstractButton.IconOnly
+                                readonly property var plan: desktop.model.acquire
+                                text: root.acquireLabel(plan.routes) + (root.hasSelection || !plan.count ? "" : " (" + plan.count + ")")
+                                keys: root.hasSelection ? acquireAction.shortcut : ""
+                                enabled: plan.count > 0 && !desktop.busy && toolbar.remoteActions
+                                icon.source: "icons/download.svg"; visible: !toolbar.compactActions && toolbar.remoteActions
+                                onClicked: desktop.action("acquire")
+                            }
                             ActionButton { id: ownedButton; objectName: "ownedButton"; labelled: true; action: ownedAction; icon.source: "icons/owned.svg"; visible: !toolbar.compactActions && (toolbar.remoteActions || root.mixedSelection) }
                             ActionButton { id: skipButton; objectName: "skipButton"; labelled: true; action: skipAction; icon.source: "icons/skip.svg"; visible: !toolbar.compactActions }
                             ActionButton { id: analyzeButton; objectName: "analyzeButton"; action: analyzeAction; icon.source: "icons/analyze.svg"; visible: !toolbar.compactActions && toolbar.localActions }
@@ -3944,6 +3968,7 @@ ApplicationWindow {
         readonly property int trackCount: playlistEntry?.count ?? 0
         readonly property int localFileCount: playlistEntry?.mediaCount ?? 0
         AppMenuItem { text: qsTr("Open"); enabled: !playlistMenu.pending; onTriggered: desktop.load(playlistMenu.source) }
+        AppMenuItem { objectName: "acquirePlaylist"; text: root.acquireLabel("both"); enabled: !desktop.busy && !playlistMenu.pending; onTriggered: root.acquirePlaylist(playlistMenu.source) }
         // SoundCloud playlists import again from SoundCloud; local ones have nothing to fetch.
         AppMenuItem { text: qsTr("Refresh"); visible: !playlistMenu.local && !playlistMenu.source.startsWith("sc-snapshot:"); enabled: !desktop.busy && !playlistMenu.pending; onTriggered: desktop.playlistAction("refresh", playlistMenu.source) }
         AppMenuItem { text: qsTr("Restore removed tracks…"); enabled: !desktop.busy && !playlistMenu.pending && !playlistMenu.source.startsWith("sc-snapshot:"); onTriggered: desktop.playlistAction("restore", playlistMenu.source) }
@@ -4096,7 +4121,7 @@ ApplicationWindow {
             onTriggered: desktop.openInProvider()
         }
         AppSeparator {}
-        AppMenuItem { objectName: "download"; action: downloadAction; visible: !downloadButton.visible && root.selectionShareable; reason: contextMenu.busyReason }
+        AppMenuItem { objectName: "acquire"; action: acquireAction; visible: root.selectionShareable; reason: contextMenu.busyReason }
         AppMenuItem { objectName: "owned"; action: ownedAction; visible: !ownedButton.visible && (root.selectionRemote || root.mixedSelection) }
         AppMenuItem { objectName: "skip"; action: skipAction; visible: !skipButton.visible }
         AppMenuItem { objectName: "reset"; action: resetAction }
@@ -4125,9 +4150,6 @@ ApplicationWindow {
             text: contextMenu.selected > 1 ? qsTr("Export %n tracks…", "", contextMenu.selected) : qsTr("Export audio…")
             onTriggered: desktop.action("export")
         }
-        AppSeparator { visible: !contextMenu.local }
-        AppMenuItem { objectName: "cart"; action: cartAction; visible: root.selectionShareable; reason: contextMenu.busyReason }
-        AppMenuItem { objectName: "acquire"; action: acquireAction; visible: root.selectionShareable; reason: contextMenu.busyReason }
         AppSeparator {}
         AppMenuItem {
             objectName: "remove"; action: removeAction; visible: root.removableView; destructive: true
@@ -4198,6 +4220,33 @@ ApplicationWindow {
                        text: root.messages.length ? root.messages.join("\n") : qsTr("No messages yet.") }
         }
     }
+    // What one "Download / add to cart" run did, with the steps still open. A step that runs a job closes the
+    // window, which comes back with the new report; one track's page or store results open over it.
+    AppDialog {
+        id: acquireDialog
+        objectName: "acquireDialog"
+        title: qsTr("Download and cart report")
+        anchors.centerIn: parent; width: Math.min(760, root.width - 50); height: Math.min(root.height - 50, implicitHeight)
+        standardButtons: Dialog.Close
+        Connections {
+            target: desktop
+            function onAcquireReported() { acquireDialog.open() }
+        }
+        contentItem: AcquireReport {
+            id: acquireView
+            theme: root; report: desktop.acquireReport
+            button: AppButton {
+                required property var modelData
+                objectName: "acquire-" + modelData.name
+                text: modelData.label; enabled: !desktop.busy
+                onClicked: acquireView.pick(modelData)
+            }
+            onPicked: (name, key) => {
+                if (!key) acquireDialog.close()
+                desktop.acquireNext(report.id, name, key)
+            }
+        }
+    }
     // Store search results (§3.8): one row per track and store, the ones to choose first. Up and Down move between
     // rows, Tab goes through the current row's buttons only. Titles are plain text; covers are pictures the worker
     // fetched and shrank, asked for only while their row exists. Nothing here adds to a cart.
@@ -4254,7 +4303,7 @@ ApplicationWindow {
                 objectName: "storeDialogSummary"
                 Layout.fillWidth: true; wrapMode: Text.Wrap; textFormat: Text.PlainText; color: root.muted
                 text: (storeDialog.report.review ? "" : root.storeReportText(storeDialog.report) + " ")
-                      + qsTr("Choosing here adds nothing to a cart: Add to store carts checks the product, price and cart again.")
+                      + qsTr("Choosing here adds nothing to a cart: Add to cart checks the product, price and cart again.")
             }
             Label {
                 visible: storeList.count === 0; Layout.fillWidth: true; color: root.muted

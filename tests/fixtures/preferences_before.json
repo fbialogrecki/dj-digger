@@ -214,6 +214,16 @@
    "options": []
   },
   {
+   "name": "prefer",
+   "kind": "choice",
+   "label": "When a track is both free and in a store",
+   "hint": true,
+   "options": [
+    "free",
+    "buy"
+   ]
+  },
+  {
    "name": "nyp_price",
    "kind": "choice",
    "label": "Bandcamp name-your-price items go into the cart at",

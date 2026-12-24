@@ -587,7 +587,7 @@ def test_an_extension_too_old_for_droploud_and_gaterush_fails_those_rows_with_it
     )
 
     failures = dict(result.failures)
-    assert sorted(failures) == ["1", "2"] and all(type(e) is gate_models.GateBrowserLost for e in failures.values())
+    assert sorted(failures) == ["1", "2"] and all(type(e) is gate_models.GateBrowserOutdated for e in failures.values())
     assert str(failures["1"]) == ("Update the dj-digger browser extension to 1.5.0 or newer: "
                                   "version 1.4.5 cannot open Droploud gates")
     assert str(failures["2"]).endswith("cannot open GateRush gates")

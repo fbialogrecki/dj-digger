@@ -51,10 +51,10 @@ def run_gates(services, run, client):
     items = run.download_items()
     if items:
         handle = services.operations.start("Downloading")
+        services.config.gates_agreed = True
         workflow = DownloadWorkflow(
             services.downloads, DownloadRequest("", run.generation, run.directory, 1), handle,
             client=lambda: client(handle.cancel), config=services.config, emit=run.record_download,
-            prerequisites=lambda *_: [], acquire=True,
         )
         try:
             workflow.run_batch(items)
@@ -120,7 +120,8 @@ def test_cancel_or_lost_http_reply_holds_track_and_gate_alias_after_restart(tmp_
             ("cancelled", "") if error is Cancelled else ("failed", "gate_effect_unknown")
         )
         assert run.handoff_urls() == ((), 0) and replayable(run) == ()
-        assert not run.download_items(resume=True)
+        run.resume()
+        assert not run.download_items()
     with services_at(tmp_path) as restarted:
         same_track = new_run([selected], tmp_path, ledger=AcquireLedger(holds))
         assert run_gates(restarted, same_track, Provider) == []
@@ -140,7 +141,7 @@ def test_cancel_or_lost_http_reply_holds_track_and_gate_alias_after_restart(tmp_
         assert holds.stat().st_mode & 0o777 == 0o600
 
 
-def test_browser_transport_after_binding_is_unknown_only_in_acquisition(tmp_path, monkeypatch):
+def test_browser_transport_after_binding_is_unknown(tmp_path, monkeypatch):
     holds = tmp_path / "holds.sqlite3"
     selected = row(1, gate=GATE, store=True)
     landing = "https://hypeddit.com/track/redirected"
@@ -169,9 +170,10 @@ def test_browser_transport_after_binding_is_unknown_only_in_acquisition(tmp_path
         assert disposition.download.group == "gate_effect_unknown"
         assert disposition.download.message.startswith("The browser did not confirm the gate outcome")
         assert run.handoff_urls() == ((), 0) and replayable(run) == ()
-        assert not run.download_items(resume=True)
+        run.resume()
+        assert not run.download_items()
         store = Store()
-        asyncio.run(run.run_cart(store, [selected], asyncio.Event(), status=lambda _: NEW, allow_gone=True))
+        asyncio.run(run.run_cart(store, [selected], asyncio.Event(), status=lambda _: NEW))
         assert not store.requests
 
         alias = row(2, gate=landing)
@@ -179,21 +181,7 @@ def test_browser_transport_after_binding_is_unknown_only_in_acquisition(tmp_path
         assert not run_gates(app, restarted, Provider)
         held = restarted.dispositions["2"]
         assert held.kind == "gate_report" and not held.unproven and not held.download.operation_id
-
-        events = []
-        handle = app.operations.start("Downloading")
-        try:
-            workflow = DownloadWorkflow(
-                app.downloads, DownloadRequest("", "gen", tmp_path, 1), handle,
-                client=lambda: Provider(handle.cancel), config=app.config, emit=events.append,
-                prerequisites=lambda *_: [],
-            )
-            workflow.run_batch([(selected.track, GATE)])
-        finally:
-            app.operations.finish(handle)
-    assert calls == [True, False]
-    failed, = (event for event in events if event.kind == "failed")
-    assert failed.group == "protocol" and failed.message.startswith("browser reply lost")
+    assert calls == [True]
 
 
 def test_proven_pre_dispatch_denial_releases_only_its_own_hold(tmp_path):
@@ -242,7 +230,7 @@ def test_pre_write_gone_cannot_fall_back_to_cart_when_hold_release_fails(tmp_pat
         assert disposition.download.group == "gone" and run.ledger.holds.snapshot()[0]
         assert run.handoff_urls() == ((), 0) and replayable(run) == ()
         store = Store()
-        asyncio.run(run.run_cart(store, [selected], asyncio.Event(), status=lambda _: NEW, allow_gone=True))
+        asyncio.run(run.run_cart(store, [selected], asyncio.Event(), status=lambda _: NEW))
         assert not store.requests
 
 
@@ -269,7 +257,8 @@ def test_a_person_can_try_a_held_gate_again_after_a_restart(tmp_path):
         run.retry_held()
         assert run.retry_keys() == () and replayable(run) == ("1",)
         assert len(AcquireHolds(path).snapshot()[0]) == 1  # another track's hold stays
-        [(again, _url)] = run.download_items(resume=True)
+        run.resume()
+        [(again, _url)] = run.download_items()
         assert again.key == "1" and len(AcquireHolds(path).snapshot()[0]) == 2
 
 

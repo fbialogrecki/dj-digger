@@ -250,7 +250,7 @@ def test_the_desktops_job_names_are_translated_in_the_panel():
             "writing", "Sign out", "Collecting tracks", "Downloading gates in the background", "Reading the link"} <= names
     cart = {f"cart_{phase}" for phase in typing.get_args(CartPhase)}
     assert cart == {CartProgress(phase, 0, 0).stage for phase in typing.get_args(CartPhase)}
-    assert len(cart) == 7 and "cart_login" in cart and "cart_" not in names
+    assert len(cart) == 6 and "cart_login" in cart and "cart_" not in names
     names |= cart
     locales = {p.name: json.loads((p / "messages.json").read_text(encoding="utf-8")) for p in (EXTENSION / "_locales").iterdir()}
     for name in names:

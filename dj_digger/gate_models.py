@@ -14,6 +14,10 @@ class GateProfileRequired(GateError):
     """The gate would submit contact data that the user has not configured."""
 
 
+class GateAgreementRequired(GateError):
+    """The person has not seen and accepted yet what gates get: name, email, likes, follows, reposts."""
+
+
 class GateSocialActionsDisabled(GateError):
     """The user declined the social steps declared by this gate."""
 
@@ -86,6 +90,10 @@ def clear_gate_write() -> None:
 class GateBrowserLost(GateError):
     """The browser link failed under a gate (browser closed, extension restarted or not
     connected): nothing a person can do at the gate; connect the browser and retry."""
+
+
+class GateBrowserOutdated(GateBrowserLost):
+    """The connected extension answers, but is too old for this gate's site."""
 
 
 class GateBrowserPageFailed(GateError):

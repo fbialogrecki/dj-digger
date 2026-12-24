@@ -260,9 +260,6 @@
  "job_cart_adding": {
   "message": "Ajout aux paniers"
  },
- "job_cart_manual": {
-  "message": "Terminez dans le navigateur"
- },
  "job_cart_ready": {
   "message": "Résultats du panier"
  },

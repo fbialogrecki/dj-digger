@@ -16,20 +16,44 @@ def keys(model):
     return [r['key'] for r in model.visible]
 
 
-def test_store_filter_takes_several_store_names(app):
+def test_store_filter_takes_several_stores_and_one_gate_entry(app):
     model = TrackModel()
     model.replace([track('a', 'bandcamp'), track('b', 'beatport'), track('c', 'gate', storeNames='Hypeddit'),
-                   track('d', 'bandcamp, beatport'), track('e', 'no-link')])
-    assert {s['name']: s['count'] for s in model.stores} == {'bandcamp': 2, 'beatport': 2, 'Hypeddit': 1, 'no-link': 1}
+                   track('d', 'bandcamp, beatport'), track('e', 'no-link'),
+                   track('f', 'gate, gate', storeNames='Droploud, Hypeddit')])
+    assert {s['name']: s['count'] for s in model.stores} == {'bandcamp': 2, 'beatport': 2, 'gate': 2, 'no-link': 1}
     # Pills read display names; the filter below still takes the names.
-    assert {s['name']: s['label'] for s in model.stores} == {'bandcamp': 'Bandcamp', 'beatport': 'Beatport', 'Hypeddit': 'Hypeddit', 'no-link': model.tr('No link')}
-    model.filter('', {'stores': ['beatport', 'Hypeddit']})
-    assert keys(model) == ['b', 'c', 'd']
+    assert {s['name']: s['label'] for s in model.stores} == {'bandcamp': 'Bandcamp', 'beatport': 'Beatport', 'gate': model.tr('Gate'), 'no-link': model.tr('No link')}
+    model.filter('', {'stores': ['beatport', 'gate']})
+    assert keys(model) == ['b', 'c', 'd', 'f']
     # Names, not substrings or positions: a store missing from the view matches nothing.
     model.filter('', {'stores': ['beat']})
     assert keys(model) == []
     model.filter('', {})
-    assert keys(model) == ['a', 'b', 'c', 'd', 'e']
+    assert keys(model) == ['a', 'b', 'c', 'd', 'e', 'f']
+
+
+def test_the_main_button_reads_its_route_from_the_filter_or_the_tracks(app):
+    model = TrackModel()
+    model.replace([track('a', 'gate', storeNames='Hypeddit'), track('b', 'soundcloud'), track('c', 'bandcamp'),
+                   track('d', 'gate, beatport', storeNames='Hypeddit, beatport'), track('e', 'streaming'),
+                   track('f', 'gate', 'got'), track('g', 'gate', 'skip'), track('h', 'gate', local=True), track('a', 'gate')])
+    # Nothing selected: what is still to get, a repeated track once.
+    assert model.acquire == dict(count=5, routes='both', pending=5)
+    for chosen, routes in (({'a', 'b'}, 'download'), ({'c'}, 'cart'), ({'a', 'c'}, 'both'), ({'d'}, 'both'), ({'e'}, 'both'),
+                           ({'f'}, 'download')):
+        model.set_selection(chosen)
+        assert model.acquire == dict(count=len(chosen), routes=routes, pending=5), chosen
+    model.set_selection({'d'})
+    for stores, routes in ((['gate'], 'download'), (['beatport'], 'cart'), (['beatport', 'gate'], 'both')):
+        model.filter('', {'stores': stores})
+        assert model.acquire_plan() == dict(keys=['d'], routes=routes)
+    # Any other store only narrows the list.
+    model.filter('', {'stores': ['streaming']})
+    model.set_selection(set())
+    assert model.acquire_plan() == dict(keys=['e'], routes='both')
+    model.filter('', {'stores': ['gate']})
+    assert model.acquire_plan(everything=True) == dict(keys=['a', 'd'], routes='download')
 
 
 def test_identical_filter_skips_work_but_keeps_exact_export_query(app):
@@ -75,7 +99,7 @@ def test_status_bpm_key_and_genre_filters_combine(app):
     assert keys(model) == ['c']
 
 
-def test_open_honours_store_names_including_a_gate_site(backend):
+def test_open_honours_the_store_filter_including_gates(backend):
     from dj_digger.models import LinkRecord
     worker, events = backend
     rows = online_rows(1)
@@ -83,11 +107,11 @@ def test_open_honours_store_names_including_a_gate_site(backend):
     worker.rows = rows
     opened = []
     worker.services.opening.open_one = lambda url, *args: opened.append(url)
-    worker.submit('open', {'keys': ['1'], 'generation': 0, 'stores': ['Hypeddit', 'beatport']})
+    worker.submit('open', {'keys': ['1'], 'generation': 0, 'stores': ['gate', 'beatport']})
     wait_event(events, 'rows')
     assert opened == ['https://beatport.com/track/0']
     opened.clear()
-    worker.submit('open', {'keys': ['1'], 'generation': 0, 'stores': ['Hypeddit']})
+    worker.submit('open', {'keys': ['1'], 'generation': 0, 'stores': ['gate']})
     wait_event(events, 'rows')
     assert opened == ['https://hypd.it/x']
 

@@ -16,6 +16,8 @@ from dj_digger.models import Track
 pytest.register_assert_rewrite("cdp", "qt")
 
 FIXTURES = Path(__file__).parent / "fixtures"
+# Short, because a socket path has a length limit that tmp_path can pass.
+_runtime_dir = tempfile.TemporaryDirectory(prefix="djd-run-", ignore_cleanup_errors=True)
 
 
 class FakeResponse:
@@ -86,6 +88,8 @@ def isolate_user_data(tmp_path, monkeypatch):
     # Everything that goes through paths.data_dir() / config_dir() - the store
     # browser profile, cart diagnostics - lands under tmp_path as well; a test
     # run once left eight diagnostics folders in the developer's real data dir.
+    # The browser extension's socket too, or a test that needs the browser would open the developer's own.
+    monkeypatch.setenv("XDG_RUNTIME_DIR", _runtime_dir.name)
     monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "xdg-cache"))
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "xdg-data"))
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "xdg-config"))

@@ -148,7 +148,7 @@ def test_mixed_playlist_privacy_and_local_playback(auth, monkeypatch):
     assert queue.current[1].local_path == "fixture.wav"
     opened = []
     monkeypatch.setattr(worker.services.opening, "open_one", lambda url, *_: opened.append(url) or True)
-    for action in ("acquire", "cart", "summary", "track_link", "download", "open"):
+    for action in ("acquire", "summary", "track_link", "open"):
         dispatch(worker, action, **values)
         assert wait_event(events, "providerImport")["code"] == "blocked"
     assert not opened

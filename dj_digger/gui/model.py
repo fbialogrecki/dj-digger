@@ -21,7 +21,7 @@ FLASH_LIMIT = 100
 # A played track is not decided on yet; the view mutes it, so the listening history still shows.
 STATUS_LABELS = {'new': 'New', 'played': 'Played', 'opened': 'Opened', 'got': 'Owned', 'skip': 'Skipped'}
 # How a link category reads in the Stores column and on the store pills; the filter keeps the category.
-# Gates already read as their site (Hypeddit, ToneDen ...). The generic words are in the catalogs.
+# In the table a gate reads as its site (Hypeddit ...). The generic words are in the catalogs.
 STORE_LABELS = {'soundcloud': 'SoundCloud', 'no-link': 'No link', 'bandcamp': 'Bandcamp', 'beatport': 'Beatport',
                 'traxsource': 'Traxsource', 'junodownload': 'Juno Download', 'apple': 'Apple Music', 'shop': 'Shop',
                 'gate': 'Gate', 'smartlink': 'Hub', 'streaming': 'Streaming', 'others': 'Others'}
@@ -33,6 +33,9 @@ def clock(seconds):
     return f'{hours}:{rest // 60:02d}:{rest % 60:02d}' if hours else f'{rest // 60}:{rest % 60:02d}'
 
 
+# What the "Download / add to cart" button does with each category it can act on.
+DOWNLOAD_CATEGORIES = {'gate', 'soundcloud'}
+CART_CATEGORIES = {'bandcamp', 'beatport'}
 # A hub (smart link) only lists shops and streaming, so beside any of these it is left out.
 HUB_HIDDEN_BY = {'soundcloud', 'gate', *SHOP_CATEGORIES}
 
@@ -86,7 +89,7 @@ class TrackModel(QAbstractTableModel):
         self.visible = []
         self.selected = set()
         self.search = ''
-        # Store names (as the Stores column shows them) and statuses to keep; empty keeps all.
+        # Store categories and statuses to keep; empty keeps all.
         self.store_filter = set()
         self.statuses = set()
         # BPM bounds (0 = open), Camelot codes to keep and a genre fragment.
@@ -111,7 +114,7 @@ class TrackModel(QAbstractTableModel):
 
     def _changed(self, stores=False, selection=False):
         # Store counts read only the rows' store fields, so they go with ``stores`` alone; row totals ignore the selection.
-        kept = () if stores else ('stores', 'content') if selection else ('stores',)
+        kept = () if stores else ('stores', 'content', 'pending') if selection else ('stores',)
         self._cache = {name: value for name, value in self._cache.items() if name in kept}
         if stores:
             self.storesChanged.emit()
@@ -271,7 +274,7 @@ class TrackModel(QAbstractTableModel):
                     return False
         low, high = self.bpm
         bpm = float(row.get('bpm') or 0) if low or high else 0
-        return ((not self.store_filter or not self.store_filter.isdisjoint(store_names(row)))
+        return ((not self.store_filter or not self.store_filter.isdisjoint(c for _, c in store_pairs(row)))
                 and (not self.statuses or row['status'] in self.statuses)
                 and (not low or bpm >= low) and (not high or 0 < bpm <= high)
                 and (not self.key_codes or row.get('camelot', '') in self.key_codes)
@@ -335,10 +338,10 @@ class TrackModel(QAbstractTableModel):
         self._changed(stores)
 
     def store_counts(self):
-        pairs = [pair for row in self.rows for pair in store_pairs(row)]
-        categories = dict(pairs)
-        return [dict(name=name, label=self.store_label(name), count=count, category=categories[name])
-                for name, count in Counter(name for name, _ in pairs).most_common()]
+        """The store filter's entries: one per category, so every gate site counts under "Gate"."""
+        return [dict(name=name, label=self.store_label(name), count=count, category=name)
+                for name, count in Counter(category for row in self.rows
+                                           for category in {c for _, c in store_pairs(row)}).most_common()]
 
     def content_counts(self):
         """Totals over all rows and the filtered ones, which a click leaves as they are."""
@@ -522,6 +525,27 @@ class TrackModel(QAbstractTableModel):
                     and tracks[0].get('provider') not in (None, 'soundcloud') else '')
 
     selectionKinds = Property('QVariantMap', lambda self: self._cached('selectionKinds', self.selection_kinds), notify=changed)
+
+    def pending(self):
+        """The visible tracks still to get, each once: not owned, not skipped, no file here."""
+        return list({r['key']: r for r in self.visible if r['status'] not in ('got', 'skip')
+                     and not r.get('local') and not r.get('media') and not r.get('youtubeApi')}.values())
+
+    def acquire_plan(self, everything=False):
+        """What "Download / add to cart" would act on now, and how: the selection, else every pending track.
+        Ticked Gate, SoundCloud, Beatport or Bandcamp set the route; without them the tracks' own stores do."""
+        rows = [] if everything else self.selected_rows()
+        rows = rows or self._cached('pending', self.pending)
+        kinds = self.store_filter & (DOWNLOAD_CATEGORIES | CART_CATEGORIES)
+        kinds = kinds or {c for stores in {r.get('stores', '') for r in rows} for c in stores.split(', ')}
+        routes = 'download' if kinds <= DOWNLOAD_CATEGORIES else 'cart' if kinds <= CART_CATEGORIES else 'both'
+        return dict(keys=[r['key'] for r in rows], routes=routes if rows else 'both')
+
+    def acquire_summary(self):
+        plan = self.acquire_plan()
+        return dict(count=len(plan['keys']), routes=plan['routes'], pending=len(self._cached('pending', self.pending)))
+
+    acquire = Property('QVariantMap', lambda self: self._cached('acquire', self.acquire_summary), notify=changed)
 
     def keys(self):
         return [r['key'] for r in self.picked()]

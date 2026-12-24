@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-23 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.7.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->5425<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->5418<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -53,31 +53,31 @@ text is never promoted into the map.
 | 2 | Product purpose and execution modes | 161–224 |
 | 2.1 | ↳ Problem and product boundary | 163–189 |
 | 2.2 | ↳ Execution modes | 190–224 |
-| 3 | User-visible capabilities | 225–2231 |
+| 3 | User-visible capabilities | 225–2228 |
 | 3.1 | ↳ Track collection | 227–259 |
 | 3.2 | ↳ Link classification and exports | 260–281 |
 | 3.3 | ↳ Track statuses | 282–321 |
 | 3.4 | ↳ Audio preview | 322–577 |
-| 3.5 | ↳ Downloads and local-file matching | 578–774 |
-| 3.6 | ↳ Store purchase assistance | 775–962 |
-| 3.7 | ↳ Local library, analysis and audio export | 963–1315 |
-| 3.8 | ↳ Qt Quick desktop | 1316–2231 |
-| 4 | System context and data flow | 2232–2284 |
-| 4.1 | ↳ Context diagram | 2234–2261 |
-| 4.2 | ↳ Collection-to-library flow | 2262–2284 |
-| 5 | Repository layout and component ownership | 2285–2391 |
-| 5.1 | ↳ Entry, orchestration, and models | 2287–2302 |
-| 5.2 | ↳ Network and external-system adapters | 2303–2342 |
-| 5.3 | ↳ Persistence, local media, and UI | 2343–2391 |
-| 6 | Runtime architecture and environments | 2392–2643 |
-| 6.1 | ↳ Runtime and dependencies | 2394–2422 |
-| 6.2 | ↳ Concurrency and lifecycle | 2423–2590 |
-| 6.3 | ↳ Local paths and environment variables | 2591–2643 |
-| 7 | Data model and persistence | 2644–2897 |
-| 7.1 | ↳ Domain objects and identity | 2646–2683 |
-| 7.2 | ↳ SQLite schema and invariants | 2684–2794 |
-| 7.3 | ↳ Crate persistence and deletion | 2795–2826 |
-| 7.4 | ↳ Configuration and credential stores | 2827–2897 |
+| 3.5 | ↳ Downloads and local-file matching | 578–792 |
+| 3.6 | ↳ Store purchase assistance | 793–959 |
+| 3.7 | ↳ Local library, analysis and audio export | 960–1312 |
+| 3.8 | ↳ Qt Quick desktop | 1313–2228 |
+| 4 | System context and data flow | 2229–2281 |
+| 4.1 | ↳ Context diagram | 2231–2258 |
+| 4.2 | ↳ Collection-to-library flow | 2259–2281 |
+| 5 | Repository layout and component ownership | 2282–2389 |
+| 5.1 | ↳ Entry, orchestration, and models | 2284–2299 |
+| 5.2 | ↳ Network and external-system adapters | 2300–2339 |
+| 5.3 | ↳ Persistence, local media, and UI | 2340–2389 |
+| 6 | Runtime architecture and environments | 2390–2641 |
+| 6.1 | ↳ Runtime and dependencies | 2392–2420 |
+| 6.2 | ↳ Concurrency and lifecycle | 2421–2588 |
+| 6.3 | ↳ Local paths and environment variables | 2589–2641 |
+| 7 | Data model and persistence | 2642–2897 |
+| 7.1 | ↳ Domain objects and identity | 2644–2681 |
+| 7.2 | ↳ SQLite schema and invariants | 2682–2792 |
+| 7.3 | ↳ Crate persistence and deletion | 2793–2824 |
+| 7.4 | ↳ Configuration and credential stores | 2825–2897 |
 | 8 | Public interfaces and contracts | 2898–3076 |
 | 8.1 | ↳ CLI arguments and exit behavior | 2900–2965 |
 | 8.2 | ↳ JSON and CSV summary input | 2966–3061 |
@@ -86,35 +86,35 @@ text is never promoted into the map.
 | 9.1 | ↳ SoundCloud authentication | 3079–3130 |
 | 9.2 | ↳ Gate action consent | 3131–3161 |
 | 9.3 | ↳ YouTube desktop authorization | 3162–3182 |
-| 10 | External integrations | 3183–4439 |
+| 10 | External integrations | 3183–4433 |
 | 10.1 | ↳ SoundCloud API and media | 3185–3308 |
-| 10.2 | ↳ Link hubs and download gates | 3309–3549 |
-| 10.2 · block | ↳ ↳ Hypeddit | 3323–3455 |
-| 10.2 · block | ↳ ↳ ToneDen | 3457–3521 |
-| 10.2 · block | ↳ ↳ Other resolvers | 3523–3532 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 3534–3549 |
-| 10.3 | ↳ Browsers and clipboard | 3550–4259 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 4260–4392 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 4393–4439 |
-| 11 | Security requirements and threat model | 4440–4745 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4442–4460 |
-| 11.2 | ↳ Secret and personal-data handling | 4461–4479 |
-| 11.3 | ↳ File and mutation safety | 4480–4525 |
-| 11.4 | ↳ Browser-extension trust boundary | 4526–4745 |
-| 12 | Privacy, lifecycle, and retention | 4746–4902 |
-| 12.1 | ↳ Data stored locally | 4748–4807 |
-| 12.2 | ↳ Data sent to third parties | 4808–4871 |
-| 12.3 | ↳ User-controlled deletion | 4872–4902 |
-| 13 | Failure behavior and current limitations | 4903–5107 |
-| 13.1 | ↳ Error isolation and reporting | 4905–4942 |
-| 13.2 | ↳ Confirmed limitations | 4943–5107 |
-| 14 | Verification, CI, and release | 5108–5374 |
-| 14.1 | ↳ Offline and live test suites | 5110–5204 |
-| 14.2 | ↳ Continuous integration and publishing | 5205–5357 |
-| 14.3 | ↳ Specification-map verification | 5358–5374 |
-| 15 | References | 5375–5425 |
-| 15.1 | ↳ Primary implementation evidence | 5377–5407 |
-| 15.2 | ↳ User and historical documentation | 5408–5425 |
+| 10.2 | ↳ Link hubs and download gates | 3309–3543 |
+| 10.2 · block | ↳ ↳ Hypeddit | 3323–3449 |
+| 10.2 · block | ↳ ↳ ToneDen | 3451–3515 |
+| 10.2 · block | ↳ ↳ Other resolvers | 3517–3526 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 3528–3543 |
+| 10.3 | ↳ Browsers and clipboard | 3544–4253 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 4254–4386 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 4387–4433 |
+| 11 | Security requirements and threat model | 4434–4739 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4436–4454 |
+| 11.2 | ↳ Secret and personal-data handling | 4455–4473 |
+| 11.3 | ↳ File and mutation safety | 4474–4519 |
+| 11.4 | ↳ Browser-extension trust boundary | 4520–4739 |
+| 12 | Privacy, lifecycle, and retention | 4740–4896 |
+| 12.1 | ↳ Data stored locally | 4742–4801 |
+| 12.2 | ↳ Data sent to third parties | 4802–4865 |
+| 12.3 | ↳ User-controlled deletion | 4866–4896 |
+| 13 | Failure behavior and current limitations | 4897–5100 |
+| 13.1 | ↳ Error isolation and reporting | 4899–4936 |
+| 13.2 | ↳ Confirmed limitations | 4937–5100 |
+| 14 | Verification, CI, and release | 5101–5367 |
+| 14.1 | ↳ Offline and live test suites | 5103–5197 |
+| 14.2 | ↳ Continuous integration and publishing | 5198–5350 |
+| 14.3 | ↳ Specification-map verification | 5351–5367 |
+| 15 | References | 5368–5418 |
+| 15.1 | ↳ Primary implementation evidence | 5370–5400 |
+| 15.2 | ↳ User and historical documentation | 5401–5418 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -284,7 +284,7 @@ by category. CSV stores one row per link. The default path is
 Statuses are `new`, `played`, `opened`, `skip`, and `got`. Starting a track in the
 desktop player promotes `new` to `played` (`TrackState.mark_played`, stored in
 `track_states` like the others; never over another status). Opening a link promotes
-`new` or `played` to `opened`, and so does a track the desktop's cart batch puts in a store cart (added, already there, or verified after Finish in browser). `played` is not handled: the Unhandled status filter (H) keeps it, and the Status cell reads a muted `Played` so the listening history stays visible. Played, opened and got are global by stable track key.
+`new` or `played` to `opened`, and so does a track the desktop's cart batch puts in a store cart (added or already there). `played` is not handled: the Unhandled status filter (H) keeps it, and the Status cell reads a muted `Played` so the listening history stays visible. Played, opened and got are global by stable track key.
 `TrackState` takes an explicit playlist scope for skip. A skip masks the global
 status only in that scope, including every duplicate. Marking a skipped row new
 removes its skip and reveals the underlying status and file. Marking it got
@@ -306,7 +306,7 @@ Global reset preserves skips and
 file links by default. Detach removes the link without changing the status
 or deleting audio.
 The desktop backend captures the playlist scope before starting open, download,
-cart and combined acquisition work. Bulk open, standalone download, cart and
+and acquisition work. Bulk open and
 playlist export exclude skipped keys. Acquisition reports them as skipped.
 The queue supplies the playback scope even after a view switch. Its live
 position token admits one backend skip for the playing playlist incarnation.
@@ -577,14 +577,13 @@ the beginning.
 
 ### 3.5 Downloads and local-file matching
 
-The selected track or all eligible visible tracks download into a playlist-named
-subfolder of the configured directory in the desktop. It uses
+Tracks download into a playlist-named subfolder of the configured directory in the
+desktop. It uses
 `paths.playlist_download_directory`: expand `~`, replace invalid filename
 characters, collapse whitespace, trim dots/spaces, and limit the
 folder name to 120 UTF-8 bytes. Track download stems are limited to 180 UTF-8 bytes. A blank title uses the configured directory;
 an already matching final directory name is reused case-insensitively. The
-destination is captured for the operation, including gate completion and copies
-of existing local files. When SoundCloud offers the artist's own file and the person is
+destination is captured for the operation, including gate completion. When SoundCloud offers the artist's own file and the person is
 signed in, that file is asked for first; a refusal falls back to the gate. Otherwise the
 priority is a selected gate, an explicit artist download URL, then the authenticated
 SoundCloud download endpoint. The selected
@@ -597,93 +596,113 @@ collision-free filename. Recognized suffixes are MP3, WAV, FLAC, AIFF/AIF, and
 ZIP. HTML responses are rejected as files, redirect hops are bounded at five,
 and the maximum body size is 2 GiB.
 
-Batch downloads use at most eight worker threads. Each gate flow uses its own HTTP
-session because cookies are flow state. Prerequisites such as a real profile,
-SoundCloud login, or Hypeddit browser completion are collected and retried
-at most once by the desktop flow. A file finished in the user's browser is copied
+One command, `acquire`, gets the tracks: Download, Add to cart or Download / add to cart
+(the toolbar button, `D`, the track menu and Tracks). There is no separate download or
+cart command. Its label and its route come from the store filter when that holds only
+Gate and SoundCloud (Download) or only Beatport and Bandcamp (Add to cart, limited to the
+chosen stores), otherwise from the links of the tracks it would take; a mix, a track
+without either, or no such track reads Download / add to cart. With a selection it takes
+the selection. Without one the toolbar button takes every visible track that is not owned,
+not marked Skip and has no local file, and shows their count; `D` and the menu need a
+selection. The same entry in a sidebar playlist's menu opens that playlist first, clears
+its filters and starts with all such tracks. Route, stores, view order, playlist, crate
+generation, folder and the `prefer` setting are fixed at the click.
+
+A run settles every track once. A track marked owned, one with a local file, or one
+marked Skip gets no download, copy or cart call. `prefer` (Preferences → Gates and carts,
+"When a track is both free and in a store") sets the order:
+
+| | Free first (`free`, default) | Buy first (`buy`) |
+| --- | --- | --- |
+| Order | gates and SoundCloud downloads, carts, store search | carts, store search, then gates and SoundCloud downloads |
+| Store pages were read and do not sell this exact track | reported | on to the free route |
+| Gate is gone (404 or 410), offers no file, or refuses | on to the store link, else the store search | reported |
+| Gate needs a person (sign-in, CAPTCHA, manual step) | the one question at the end | the one question at the end |
+| Network, browser, sign-in, timeout, rate limit or server error, changed price or identity, uncertain result | reported | reported |
+
+The store search (§10.4) runs for tracks without a link to a requested store, unless
+`store_search` is `never` or the route is Download: with free first only for tracks that
+got no file, with buy first also for tracks that still have a gate. Already decided pairs
+are not looked up again and new answers are saved. A found track goes on to the cart, a
+certain "none" ends its store route, several candidates wait in the report under
+"Choose…", and an unfinished search is reported and never sends a track to its gate.
+
+Gates run in batches of eight; each batch reserves its own holds and settles before the
+next one, because the hold store refuses more than 256. Cancel, or a lost browser link,
+leaves the rest "not started": no further gate or cart is opened, while SoundCloud's own
+free downloads continue after a lost link. The report appears in either case.
+
+Before the first gate of a lifetime the desktop asks once for agreement ("Free downloads
+behind gates"): it names what gates get (the name and email, both editable there) and that
+they may like, follow, repost or comment from the browser's accounts. Agree and continue
+saves `gates_agreed` (§7.4), also when the profile was filled in earlier. The download
+workflow refuses to open a gate without it (`GateAgreementRequired`). Not now leaves the
+run's gates not started and does the rest. SoundCloud's own downloads need no agreement.
+The first download ever also shows a message naming the download folder.
+
+Downloads use at most eight worker threads. Each gate flow uses its own HTTP
+session because cookies are flow state. A file finished in the user's browser is copied
 to a temporary file and validated. Only after exclusive publication of a nonempty final file
 does the app ask the extension to discard the browser copy. A failed cleanup leaves the published file usable (§10.2). Completed downloads store their local path and mark
 the track `got`. While a batch runs, each row shows its own state in the desktop:
-the transfer's progress, a half bar while it is handed to the browser pass or a
-prerequisite, a full bar once its file is in, and no bar with "✗ Failed" in its Status cell when it failed;
+the transfer's progress, a half bar while it is handed to the browser pass or waits
+for another step, a full bar once its file is in, and no bar with "✗ Failed" in its Status cell when it failed;
 a gate whose page answers 404 or 410 fails at once with "the gate page no longer exists" and is
 never handed to the browser or asked about;
-statuses are refreshed when the batch ends. No browser window or tab appears for
-a gate unless the user opens one (§10.2). A batch with failed rows, or rows it
-handed on and never started (more gates than one browser batch takes), ends in a
-"Download results" screen listing each with a plain reason from its failure group
-(needs a sign-in on the gate site, a CAPTCHA solved, a step only you can do, the gate
-refused or is gone, the browser was closed or the extension restarted, the browser could not
-open the gate page, the extension has no site access, the browser extension is out of date, timed out, the
-download failed, needs a SoundCloud sign-in or your name and email, not started) followed
-in brackets by one part of the original message: the error itself, or, when its words only repeat
-the reason, what happened before it (`after: …`), never both nested; the list uses the UI font, so
-emoji and non-Latin titles render; Open in browser is the default only when a reason needs a
-person, else Retry these. While the screen waits the status bar shows no running job (a
-retry shows Downloading again). Retry these runs them
-again, Open in browser opens each one's gate (or its SoundCloud page),
-and, when the browser pass was needed and no extension is connected, Connect browser
-and retry shows the Connect browser dialog (§3.8) first; Close ends the download. The
-default button is Open in browser when any row needs a person, else Retry these. Skipping
-the Settings or sign-in step a prerequisite asks for skips only those rows, which then
-appear in the results with that reason; Stop download ends the whole download.
+statuses are refreshed when the job ends. No browser window or tab appears for
+a gate unless the user opens one (§10.2).
 
-Download or add to carts (selection menu and Tracks; Ctrl+A first selects every
-visible row) takes the selection once, in view order, and runs one job with one
-cumulative report; more than ten tracks ask first. Like Download, it takes the
-playlist's source, title and crate generation with the selection, before the
-first-run Settings step can let another view open; the folder is the base folder
-saved in that step plus the original playlist's title. A track marked owned, one with a
-local file, or one marked Skip gets no download, copy or cart call. A track with a
-download route goes through the Download workflow above, with its Settings and
-sign-in steps, the gate-consent switch and Gates need you; only a gate's sign-in,
-CAPTCHA or manual step goes to the browser pass, and gates beyond one browser batch
-are not started. A hub that expands to no download, or a track with only a Bandcamp
-or Beatport link, goes on to the store step; a smart link is never a download route
-here either, so a track with only smart links, streaming or other stores has no route. A track with a download route and a store
-link reaches the store step only when its gate page itself answered 404 or 410 and the
-user picks Add tracks with a gone gate to the store carts; Close or Enter declines.
-Every other gate outcome (refused, cancelled, browser lost, timed out, or possibly
-already sent to the gate) is only reported. The store step reloads the tracks from the
-saved playlist, reads their statuses and local files again, and runs one cart pass
-(§3.6) that opens no cart tab and never reconnects the extension by itself; the status
-bar shows the phase and done/total counts. Immediately before dispatch the
-job rechecks global ownership and the original playlist's Skip. Either status
-blocks Add and releases the unstarted reservation. A track then in a cart counts as opened
-(§3.3). The report lists each selected track once, with its reason, in one of six
-sections, each in selection order: Done (downloaded or in a store cart), Skipped
-(owned, marked Skip, or no route), Not downloaded, Not added to a cart, Held for
-review, nothing sent, and Outcome unknown (an Add sent but not confirmed, or a gate
-the run cannot prove stopped before a write or whose hold it could not release,
-whatever error the gate reported). Held is decided first. An unknown gate row says only
-that it was not confirmed, cancelled or not finished and that the gate may have been used,
-never the gate's own error or transport detail. One line counts downloaded, in the store carts and each other
-section. Its buttons are Resume (Connect browser and resume when the extension went
-away), Add tracks with a gone gate to the store carts, Open failed pages in the browser
-and Show carts; only Show carts is preselected, so Enter starts no new work (with the
-footer focused, as when the report opens, Enter does nothing). Open failed pages in the
-browser, with its page count, appears only while the run still has eligible failed gate
-or product pages, at most eight distinct pages per click (§10.3, §11.4); held, unknown,
-skipped and successful targets never qualify. A click sends that batch once from a
-worker thread and shows the report again with the outcome and its numbers: opened in
-one new tab group; opened as separate tabs because the browser did not group them;
-opened k of n, the rest kept; nothing opened because the extension is not connected,
-is connected but the browser withholds its site access (a separate note points to the
-browser's extension settings; nothing reconnects or requests permissions), is too old
+When everything else is done and gates remain that want something only a person can do
+with nothing sent yet, one question ("Some gates need you") lists them and offers Open
+gates and, for those with a store link that was not tried, Add to cart. Open gates runs
+them once more in a visible browser pass; Not now leaves them in the report. The browser
+extension's panel can answer the same question (§10.3).
+
+The store step reloads the tracks from the saved playlist, reads their statuses and local
+files again, and runs the cart pass (§3.6) in batches; it opens no cart tab and never
+reconnects the extension by itself. Immediately before dispatch the job rechecks global
+ownership and the original playlist's Skip. Either status blocks Add and releases the
+unstarted reservation. A track then in a cart counts as opened (§3.3).
+
+The report ("Download and cart report", `gui/qml/AcquireReport.qml`) lists each track once,
+with a plain reason, in the order of the view, in foldable sections with counts:
+Downloaded, In the cart, Failed, and, folded, Skipped (owned, marked Skip, or the same
+product as another track) and Unconfirmed (an Add sent but not confirmed, a gate the run
+cannot prove stopped before a write or whose hold it could not release, or a hold of an
+earlier attempt with nothing sent now). Unconfirmed is decided first; such a row says only
+that the gate may have been used, never the gate's own error or transport detail. Other
+gate rows name their failure group (§3.8 templates), followed by the original message when
+it adds something. "Choose…" opens the store results of an ambiguous track over the report,
+and Open page opens the track's gate, store or SoundCloud page in the configured browser.
+
+Buttons below the list appear only when they apply: Open gates, Add to cart, Try again,
+Connect browser and try again (instead of those three when the extension went away), Sign in
+to SoundCloud, Add name and email, Try unconfirmed again, Open failed pages, Send playlist
+to Soundiiz and Show carts. Every step keeps the same run and ends in the same report; the
+next click on the main button replaces it. A request that names another run is ignored.
+
+Open failed pages appears only while the run still has eligible failed gate
+or product pages and no gate waits for a person, at most eight distinct pages per click
+(§10.3, §11.4); held, unknown, skipped and successful targets never qualify. A click sends
+that batch once from a worker thread and shows the report again with the outcome and its
+numbers: opened in one new tab group; opened as separate tabs because the browser did not
+group them; opened k of n, the rest kept; nothing opened because the extension is not
+connected, is connected but the browser withholds its site access (a separate note points to
+the browser's extension settings; nothing reconnects or requests permissions), is too old
 (`unknown_cmd`) or has no normal, non-private window in front (`no_window`), the batch
 kept; or delivery unknown (timeout, disconnect, malformed reply), and the
 whole batch is never offered again. A batch refused by local validation is not offered
 again either. While more pages remain, a note says how many. Opening pages changes no
 row, hold, track status or cart, and never reconnects, resumes, retries or falls back to
-the system browser. The report opens no SoundCloud page and has no Finish in browser,
-Open links not added or Soundiiz step. Resume first checks read-only whether
-an unconfirmed Add is in the cart of the same browser and store account, then reruns
-only downloads and cart items that provably never started. An unconfirmed Add is
-sent again only by Try again (below); a store product already added or pending in this desktop session
-is reported as a duplicate, not added for another track. A product ID or identity
-change and a price or currency change before Add read apart in the report and are
-never resumed. Cancel ends the job without a report or another call; finished work
-stays.
+the system browser.
+
+Try again first checks read-only whether an unconfirmed Add is in the cart of the same
+browser and store account, then runs only tracks that provably never started or that
+stopped on a passing fault with proof that nothing was sent. An unconfirmed Add is
+sent again only by Try unconfirmed again (below); a store product already added or pending in
+this desktop session is reported as a duplicate, not added for another track. A product ID or
+identity change and a price or currency change before Add read apart in the report and are
+never resumed.
 
 Before a gate request that might send data, and before any approved Add, the job
 writes a hold for the track and for the gate's host and path (query left out) or the
@@ -700,24 +719,23 @@ started, the gate page answered 404 or 410, the request provably stopped before
 sending anything, the gate refused the first submission and kept nothing (a refused
 unlock that carried the email is not such proof), the item is verified in the cart (or already was), or no Add was
 clicked. A cancelled or lost reply after a possible send, an unconfirmed Add, a
-failed release or a crash keeps it. The combined service retains uncertainty
+failed release or a crash keeps it. The run retains uncertainty
 for an unfinished gate row when a send may have happened or its hold could not
 be released. A browser transport failure after binding remains an unconfirmed
-gate outcome. A gate whose outcome is uncertain is unavailable to Resume, the
-gone-gate cart option and manual page opening. In later runs, including after
+gate outcome. A gate whose outcome is uncertain is unavailable to Try again, the
+cart fallback and manual page opening. In later runs, including after
 a restart, a held track, and any track sharing its gate address or store product, is reported as
-"held, nothing sent" and counted as held for review. Resume never includes it. Try
-again (N) in the report, never preselected and shown with a warning that an email, follow
+unconfirmed, with nothing sent. Try again never includes it. Try
+unconfirmed again (N) in the report, shown with a warning that an email, follow
 or repost may go out twice, first runs the read-only cart check, then drops the holds
 of this run's held and unproven tracks, also those of an earlier launch, and runs them once
 more. A track held only through another track's gate or product stays held, and the
-report then explains how to clear holds. A same-session unconfirmed Add
-can still be resolved by Resume's read-only cart check, which ends its hold when the
+report then says to try that one again first. A same-session unconfirmed Add
+can still be resolved by Try again's read-only cart check, which ends its hold when the
 product is found. The job sends nothing that may mutate when the file cannot be
 opened, is not a private regular file (§12.1), fails its schema or integrity
-check, or already holds 256 tracks; those rows report the reason. Download and Add to
-store carts do not read holds, and marking a track owned or Skip makes the job leave
-it alone without ending its hold.
+check, or already holds 256 tracks; those rows report the reason. Marking a track owned or
+Skip makes the job leave it alone without ending its hold.
 
 The local scanner recursively indexes configured directories for MP3, WAV, FLAC,
 AIFF, M4A, AAC, OGG, and ALAC files, following symbolic links, and caches the path,
@@ -778,37 +796,32 @@ Store assistance is explicitly initiated by the user. Bandcamp uses verified
 cart automation; Beatport uses the same verified cart when the browser is signed in
 to Beatport with an exact track ID and otherwise produces a playlist for a supported
 transfer. The application never logs in to either store. The work runs in the user's own
-browser through the extension (§10.3). Each batch (and the result screen's Finish
-in browser and Show carts) opens one lazy background session of it and closes it
+browser through the extension (§10.3). Each batch (and the report's Show carts) opens one lazy background session of it and closes it
 when it ends, however it ends: product discovery, revalidation and mutation run
 in at most two inactive tabs of the user's own last focused browser window, so no
 window appears, nothing is brought forward and the user's current tab stays
 active (a browser without any window gets one new window, closed with the
 session unless a cart tab was handed over in it). Closing the session closes every
 work tab it still owns (lookups, a skipped item's page, a cart view that failed to
-load). The only automatic visible effect is the end of a batch: one cart tab
-per store with verified or unconfirmed items is made active and handed over to the user, who
-reviews and checks out there; the extension no longer owns, guards or closes that
-tab. Items to finish by hand open as tabs only when the user picks that on the
-result screen. There is no second browser, cookie copy, application-owned profile
+load). Show carts opens one cart tab per store with verified or unconfirmed items, makes it
+active and hands it over to the user, who reviews and checks out there; the extension no
+longer owns, guards or closes that tab. There is no second browser, cookie copy, application-owned profile
 or store login: the browser's own Bandcamp and Beatport sessions are used as they
 are, and Bandcamp cart continuity depends on the browser's cookie jar (a guest
 cart needs no account login). When no extension is connected, the batch stops and
-the desktop shows the Connect browser dialog (§3.8) before retrying.
+the report offers Connect browser and try again (§3.8).
 `P` opens every exact Beatport track page among the targeted rows in the
 configured regular browser (release links are counted and skipped), with the
 same confirmation threshold as bulk open. With no store filter, Bandcamp is preferred and Beatport is the
-business-level fallback, regardless of link order. Add to store carts restricts
-the request to a single selected cart store. When both cart stores are explicitly
-selected, this command emits independent
-requests so a successful Bandcamp addition does not remove that track from the
-Beatport playlist. A repeated key or additional URLs for the same store do
+business-level fallback, regardless of link order. A store filter with one cart store
+restricts the request to it. A track gets one Add at most, also with both cart stores
+selected. A repeated key or additional URLs for the same store do
 not generate additional requests. Distinct alternatives stay in one ordered request per store.
 
-Both cart actions use `CartProgress.stage` to report item counts by `CartPhase`.
-Keys are `cart_starting`, `cart_login`, `cart_preflight`, `cart_approval`, `cart_adding`,
-`cart_manual` and `cart_ready`. Preflight counts resolved requests including failures,
-execution counts processed items and the manual stage counts checked results.
+The cart pass uses `CartProgress.stage` to report item counts by `CartPhase`.
+Keys are `cart_starting`, `cart_login`, `cart_preflight`, `cart_approval`, `cart_adding`
+and `cart_ready`. Preflight counts resolved requests including failures and
+execution counts processed items.
 A cancelled or untouched item does not advance its phase. The ready count
 preserves the actual execution count, including on early termination.
 
@@ -872,7 +885,7 @@ cart page, including during verification. A product already in the cart at
 preflight cannot be added if it later disappears. A changed or lost identity
 between preflight, cart inspection and the product page blocks Add. After
 dispatch, verification by counter or cart contents must still match that
-identity. A mismatch leaves the Add unconfirmed and the combined job keeps
+identity. A mismatch leaves the Add unconfirmed and the run keeps
 its hold. Bandcamp guest carts need no fan ID. Ambiguous matches, version mismatch,
 changed price or product identity, unavailable controls, external redirects, or
 failed cart verification skip or fail the affected item. An add is not retried
@@ -895,30 +908,20 @@ under `cart-diagnostics` in the data directory, keeping the last ten (the page c
 also has e-mail addresses removed and is omitted when the page exceeds 2,000,000
 bytes; the screenshot is best effort and never taken in a background tab). After two
 unverified clicks in one store the batch stops clicking and reports the rest as
-uncertain. "Finish in browser" on the result screen opens those products with Buy
-expanded and the price filled, the desktop asks the user to press Add to cart
-themselves, and one read-only cart check per item records `manual` or a manual
-failure (Beatport pages are opened as they are; there is nothing to expand). A price above the minimum is filled into Bandcamp's current price input
-or fails before the add click; it is never silently discarded. A store whose
-Add stays uncertain gets its cart tab too, for manual inspection. The flow leaves these carts open for
-the user while releasing the batch worker for another request; a failure to
-show the final cart window is reported as a warning and never discards the
+not started, since nothing was sent for them. A price above the minimum is filled into Bandcamp's current price input
+or fails before the add click; it is never silently discarded. Show carts also covers a store whose
+Add stays uncertain, for manual inspection; a failure to show a cart never discards the
 verified additions. Mutation is serial within each store,
 cancellation after a click waits for one bounded verification, and repeated
 structural failures open a per-store circuit breaker without
-navigating the rest of the queue. Results group identical root causes and mark
-only failures that are safe to retry. The result screen counts what was added and
-lists every targeted track that was not: a ticked track without any Bandcamp or
-Beatport link is reported as such (it is never dropped silently), as are tracks not
-found, ambiguous, unavailable or failed. Its next steps are footer buttons, offered
-only when they apply and the likeliest first and preselected (taken by Enter): Retry
-failed items, Finish in browser, Send playlist to Soundiiz, Open links not added and
-Show carts; Close (also Esc) ends it, and so does Open links not added. "Open links not added" opens, for each, its store link (or the failing result's URL), else the
-track's purchase link, else its SoundCloud page, in the configured regular browser.
+navigating the rest of the queue. A result marks `absent` only when every linked store
+page was read and none sells this exact track; that alone lets a run go on to the free route.
+Every track the cart did not take is in the report (§3.5) with its reason, as not
+found, ambiguous, unavailable or failed.
 "Show carts" opens fresh cart tabs of the last batch's stores. Beatport items that could not be put in the cart (not signed in, challenge, no
 exact ID) and safe Beatport lookup fallbacks are reported as playlist-ready, not
-as cart failures; the result log shows "in Beatport cart" apart from "to playlist". The
-result action writes a new, non-overwriting plain-text playlist in the playlist's
+as cart failures; the report shows "in Beatport cart" apart from "to playlist". Send playlist
+to Soundiiz writes a new, non-overwriting plain-text playlist in the playlist's
 download folder and copies its entries to the clipboard. It also sends the
 accepted titles and artists, with Beatport preset as the destination, to
 Soundiiz's public playlist-import endpoint and opens the returned HTTPS review
@@ -938,15 +941,10 @@ turn into a stored direct link. Other
 rows use the cleaned `artist - title`. Match review, transfer approval, payment,
 and checkout remain manual.
 
-The combined Download or add to carts job (§3.5) uses the same preflight,
-revalidation, verification and circuit breakers, but its carts appear only through
-Show carts, and an unverified Add stays in its report as not confirmed. This
-job always uses one request per key with Bandcamp first and Beatport as fallback.
-
 Cart results translate internal statuses into readable labels while preserving
 machine-readable status/reason codes. Unknown statuses remain explicitly unknown.
-The Cart results log and each section of the combined report reach the window as
-catalog templates (`lines`), so statuses, report phrases and the cart's identity,
+The report's rows reach the window as
+catalog templates, so statuses, report phrases and the cart's identity,
 price and continuity stops read in the window's language: Store cart changed before
 Add or after the product check (nothing was added), Store product ID or identity
 changed before Add, Store price or currency changed before Add, and Store cart changed
@@ -957,8 +955,7 @@ reason stay literal values. The Store cart changed reasons, the product and cart
 revalidation and the uncertain-after-Add reason read as plain sentences with their
 outcome in English too. A stop raised before the Add click says nothing was added, and
 one after it says the track may be in the cart. Holds and retry boundaries are unchanged.
-The result table is sized to the batch and available height, with actions in a
-two-column grid; track labels and reasons are rendered as literal text.
+Track labels and store texts are rendered as literal text.
 
 ### 3.7 Local library, analysis and audio export
 
@@ -1660,7 +1657,7 @@ follows column widths and horizontal scrolling; selection remains visible in
 both themes. The player card, search field, toolbar and table share one 8 px right margin. The toolbar above the table has two rows: the search field across its whole width, then the actions on the selection at the left and, at the right end, the store filter, the status filter and Filters. The status bar counts the tracks the filters leave. Every toolbar control is 32 px high. The search field has rounded corners and the toolbar buttons' faint outline on the window background (accent while focused), shows `/`, its shortcut, as a key at its right end while empty and unfocused, and a clear (×) button while it holds text. Dialog field outlines, checkbox frames and scroll handles use the `border` colour (palette `mid`), at least 3:1 against both surfaces; menu separators stay in the quieter `alternate` colour. Buttons follow one system: primary (filled accent, its label near-black or white, whichever reads better on the fill: luminance above 0.179 takes near-black), secondary (1 px `border` outline) and quiet (text only), 32 px high with a 6 px radius; a destructive confirmation fills with the danger colour. Selects are outlined like fields with one muted chevron, checkboxes are 18 px squares flush with the labels (accent fill and a dark tick when on), and fields take the accent outline while focused. A 2 px accent focus ring shows for keyboard focus only, never after a click. Menus, popups and dialogs are elevated: a lighter surface (`#1b1b21` dark, white light), a quiet outline, an 8 px radius and a soft shadow; menu rows highlight with a 4 px radius. In playlist views the store filter follows the search: one button reading “Stores” with nothing ticked, else the marks of the ticked stores (three at most, the rest as “+N”), with a chevron; its accessible name and tooltip list the ticked stores by name. It opens a drop-down list of ticks, one row per store or gate site present in the view with its mark, named and counted as the Stores column names them (Bandcamp 12, Hypeddit 3), most frequent first, its right edge under the button's; it never reaches past the window's bottom edge and scrolls what does not fit. Opening it focuses the first store (with the focus ring when opened by keyboard: Return or Enter, or Space while no track is loaded, since Space otherwise plays); the arrows move between rows inside the list, Return or Enter (Space likewise) ticks and Esc returns to the button. The list stays open while ticking; several can be ticked at once (a track matching any of them shows) and none ticked shows every store; the filter keeps store names, so changing counts never shift it, and a store that leaves the view leaves the filter. The status filter is as wide as its longest option in the current language and offers All statuses, Unhandled (new, played and opened), New (new and played), Opened, Owned and Skipped; H switches it between All statuses and Unhandled. Filters opens a small popup with a BPM range and “Mixes with the playing track” (Camelot-compatible keys, local views only) and a genre fragment, plus Clear filters; it takes the selection colour and an accent outline while any of these is set, like the store filter while a store is ticked. While any filter or search is set, a Clear filters (×) button left of the store filter clears them all and returns focus to the table. When nothing matches, the empty table says so and offers Clear filters. With no view open the table shows a start state:
 a playlist icon, “Start digging”, a line pointing at the sidebar, Import playlist from link… as the primary button, Add folder… and Import profile
 playlists… as secondary ones, and the shortcuts beneath. The buttons share one row while they fit the table area, else take two (without the icon) or one each, and stay
-centred in it also where a language makes them wider than the 520 px text column; the filter row and the table header stay hidden until a view is open. Esc clears the selection, then the search, then every filter. Opening another view (another source or title, not another page or a refresh) clears the search, store, BPM, key and genre filters and keeps the status filter. For a loaded view the quick actions are Download, Mark owned and Skip for remote tracks, and Analyze and Skip for files; where the toolbar is at least 820 px wide Download, Mark owned and Skip show their names beside their icons, narrower only icons. Marking tracks owned or skipped, or resetting them, says so once in a toast with an Undo button (“Marked as Owned: 3”).
+centred in it also where a language makes them wider than the 520 px text column; the filter row and the table header stay hidden until a view is open. Esc clears the selection, then the search, then every filter. Opening another view (another source or title, not another page or a refresh) clears the search, store, BPM, key and genre filters and keeps the status filter. For a loaded view the quick actions are the main button (Download, Add to cart or Download / add to cart, §3.5), Mark owned and Skip for remote tracks, and Analyze and Skip for files; the main button shows its name, and without a selection the count, where the toolbar is at least 820 px wide, Mark owned and Skip from 1040 px, narrower only icons. Marking tracks owned or skipped, or resetting them, says so once in a toast with an Undo button (“Marked as Owned: 3”).
 On narrow layouts these commands move into More actions. A right click, Menu, Shift+F10 and More actions open the same selection menu.
 Mixed selections disable commands that require all files or all SoundCloud tracks; Mark owned and the file commands below stay available.
 Mark owned (G, the toolbar and the selection menu) is offered while the selection holds a playlist track. When every
@@ -1688,7 +1685,7 @@ fields (counters capped at 2^53 − 1, unknown units, states and IDs dropped) an
 English names and stages through the catalog, machine keys (`store_search`, `unshare`, `unshare_read`, `unshare_review`,
 `unshare_open`, `unshare_remove`, export `checking` and `writing`, and one per cart phase: `cart_starting` “Preparing
 store carts”, `cart_login` “Waiting for a store sign-in”, `cart_preflight` “Checking store pages”, `cart_approval` “Waiting
-for your approval”, `cart_adding` “Adding to store carts”, `cart_manual` “Waiting for you in the browser” and `cart_ready`
+for your approval”, `cart_adding` “Adding to store carts” and `cart_ready`
 “Store cart step finished”, which claims no success: its count may stay below the total) through words of their own,
 and Sign out as “Signing out”; no prefix stands in for a phase, so an unknown `cart_` key falls back like any other;
 any other key-shaped text falls back to the name, then “Working…”. The legacy `busy` text uses the same words. A known total
@@ -1722,8 +1719,8 @@ source order, before NEW tracks are promoted or removed tracks hidden. Older
 playlists use their existing ordered data. Filters retain the original numbers.
 Tracks omitted by SoundCloud are absent from the stored order.
 
-Tracks holds Select all and Invert selection at every window width, alongside Select none, status undo and Download or add to carts for the selection (§3.5), which the selection menu also lists after Add to store carts.
-Bulk open, download and cart commands show the number of tracks visible after filtering. The two link export choices show their selected or visible track count.
+Tracks holds Select all and Invert selection at every window width, alongside Select none and status undo. The one get-the-tracks command (§3.5) stands there and in the selection menu under its current name: Download, Add to cart or Download / add to cart.
+Bulk open shows the number of tracks visible after filtering. The two link export choices show their selected or visible track count.
 Playback holds transport, seeking and volume. View controls sidebar, fullscreen, columns, layout reset and compact rows.
 The desktop checks the public GitHub Releases API for a newer stable version once
 per day unless disabled in Preferences. Help can check on demand. The daily check only shows the status bar button; from there or Help, an available
@@ -1761,9 +1758,8 @@ list and the panel (also out of the one-entry-per-line editors), and Enter in th
 the focused control fully into view, and values edited in one section are kept while another is shown.
 Other dialogs keep their foldable sections and likewise scroll a control reached with Tab or Shift+Tab into view. Help retains shortcuts, messages, diagnostics,
 data/log folders, update checking and About. Account changes use the existing sign-in, sign-out and connection flows. Space is the shortcut of the Play / pause action. Single-key shortcuts (add, refresh, open, download, got/skip/reset, undo, remove, search, hide handled, seek, percentage jumps, next/previous, stop, volume, mute, sidebar) and Shift+S for Preferences are listed in a generated Help dialog; they are suppressed while text fields or modal dialogs have focus. Actions that need a selection are disabled without one;
-whole-view variants (open all visible, download all visible, cart for all
-visible) are separate explicit commands, and opening more than ten links or
-downloading more than ten tracks asks first, naming the count. Errors appear in a separate, dismissible banner with a
+opening all visible links is a separate explicit command, and opening more than ten links
+asks first, naming the count. Errors appear in a separate, dismissible banner with a
 Details button opening the message log; the banner is an accessible alert, shows at most three lines, and when the message
 is cut short (ending in “…”) the button reads “Show full error”. Later informational messages do not dismiss an error; closing
 the banner retains it in the log. While an error is the latest message the status bar reads “Error — see the message above”
@@ -1860,8 +1856,8 @@ Desktop actions use the existing services for collection/refresh/profile import,
 summary import/export, playlists, status/undo, local folders/scanning, downloads,
 BPM/key analysis and overrides, reviewed audio export/recovery, SoundCloud login
 and cart preflight. Browser links select one eligible destination per
-track: the first openable link among the stores ticked in the store filter (named as the Stores column names them, a gate by its site), or any store when none is ticked. Bulk opening and destructive actions require
-confirmation; cart retry/manual completion and Soundiiz metadata transfer are
+track: the first openable link among the stores ticked in the store filter (one "Gate" entry covers every gate site, which the Stores column still names), or any store when none is ticked. Bulk opening and destructive actions require
+confirmation; cart retry and Soundiiz metadata transfer are
 explicit choices. There is no store login: the browser's own sessions are used, and
 neither store has a login: the Beatport cart needs the browser signed in to Beatport, else its path is the Soundiiz playlist. Settings shows an
 empty Email field while the reserved placeholder is configured, so saving never
@@ -1875,9 +1871,10 @@ panel keeps its scroll bar in view. It opens on Appearance; after an account act
 correct, scrolled to that field with the keyboard focus in it; Cancel or Escape saves nothing. Accounts opens with two connection rows, each a name, a status dot (success colour when
 connected) and its state: SoundCloud with Not signed in or Signed in as <name> and one Sign in… (primary) or Sign out…
 button, and Browser with the extension state below and Disconnect… while one is connected, then Connect browser… (quiet
-Connect another browser… once one is connected). A long signed-in account name wraps beside its button. Gates and carts ends with
-"Track version to add to the cart", Extended Mix (default) or Original Mix, saved as
-`cart_version` (§3.6, §7.4); a value outside those two is rejected with that label. It is followed by
+Connect another browser… once one is connected). A long signed-in account name wraps beside its button. Gates and carts has
+"When a track is both free and in a store", Free first (default) or Buy first, saved as `prefer`
+(§3.5, §7.4), and "Track version to add to the cart", Extended Mix (default) or Original Mix, saved as
+`cart_version` (§3.6, §7.4); a value outside a setting's own two is rejected with that label. It is followed by
 "Search Beatport and Bandcamp after an import": Ask each time (default), Always or Never, saved as
 `store_search` (§7.4); any other value is rejected with that label. Then "Undo reposts after downloads": Ask after the
 downloads (default), "Always, gate-confirmed reposts only" or Never, saved as `unshare` (§7.4, §10.1); its hint says no gate
@@ -1924,7 +1921,8 @@ window runs Welcome once it is ready, one dialog that can be skipped: paste a pr
 Sign in to SoundCloud, which signs in through the browser and imports the account's own playlists with the private ones.
 The import runs as a background job with done/total progress. Finishing or skipping saves `onboarded`; a failed or cancelled
 sign-in does not, so Welcome comes back at the next start. The browser extension, the name and email for gates and the
-download folder are not asked for here but when something first needs them (§3.5). Settings shows the placeholder name as an empty field; an empty name
+download folder are not asked for here but when something first needs them (§3.5): the gate agreement
+asks for the name and email before the first gate. It and Settings show the placeholder name as an empty field; an empty name
 is saved as the placeholder. Import
 profile playlists… uses the same link check. Both end in a Profile import dialog:
 "Imported N / M playlists", skipped and failed counts, each set that did not come in with
@@ -1934,9 +1932,8 @@ context menu) opens the profile panel instead (`ProfilePanel.qml`, `gui/profile_
 the profile's playlists load into a list with a tick each (all ticked, Select all and none), and Liked tracks sits apart,
 unticked. Private playlists show, marked, only when the signed-in account owns the profile; reposted playlists never do.
 Import runs the same background job for the ticked playlists alone and then imports the likes as one local playlist.
-A playlist gone meanwhile is reported as skipped. If another operation is running, the panel comes back with the same
-ticks. The first download of a first run asks for
-Settings once; Skip goes on with the defaults and says where files go. Disconnect browsers asks for confirmation, removes the host
+A playlist gone meanwhile is reported as skipped. While other work runs the import waits in line; if the line is full, the panel comes
+back with the same ticks. Disconnect browsers asks for confirmation, removes the host
 registration and closes the relays already connected; the desktop registers again at its next start. Cancelling a cart is
 reported as cancelled, not as an error. Playing a track with no SoundCloud id reports that there is nothing to stream.
 Import saved summary asks for a JSON or CSV summary file; one dropped on the window opens the same way. A
@@ -2151,7 +2148,7 @@ Forgotten and keeps only Search again. Up and Down (Page, Home and End) move bet
 rows and Tab goes through the current row's buttons only. A click on a row makes it
 current in the same way, so its first button takes the keyboard and the previous
 row's buttons leave the Tab order. All metadata is plain
-text, nothing in the dialog adds to a cart, and its note says Add to store carts
+text, nothing in the dialog adds to a cart, and its note says Add to cart
 checks the product, price and cart again. Covers are asked for by result token and
 candidate index (`store_cover`) only while the review is open and their row exists,
 at most three in flight; the worker answers every request, empty for an unknown token, a missing
@@ -2354,11 +2351,12 @@ resolved for playback separately from saved playlist data.
   Collection, downloads, library reconciliation, accounts, browser opening and
   purchases are services; none imports Qt. Operation admission and
   settlement live in `services/operations.py`, independently of execution.
-  `DownloadWorkflow` owns the common single/batch attempt, eight-thread HTTP
-  pool, browser completion and approved prerequisite retry. `services/acquire.py`
-  owns the combined run's routing, ordered dispositions, gone-gate and resume
+  `DownloadWorkflow` owns one batch: the eight-thread HTTP
+  pool, browser completion and the gate agreement check. `services/acquire.py`
+  owns a run's routing, its order by `prefer`, dispositions, fallback and resume
   eligibility, and the session ledger of store Adds; `services/acquire_holds.py` owns
-  the private durable hold file. The desktop drives both. Its request holds
+  the private durable hold file. `gui/acquire.py` drives both: the order of the passes, the
+  agreement, the one question, the store search step (`acquire_search`) and the report. Its request holds
   source/generation, destination and timeout; keyed events carry the operation
   ID. Terminal outcomes distinguish downloaded, published-but-unrecorded (with
   its path), failed, cancelled, and waiting for user input. Batch summaries count
@@ -2481,7 +2479,7 @@ result is announced through the bridge's queued event signal. The Qt thread neve
 `OperationCoordinator` admits one main operation, one background scan
 and one independent saved-playlist refresh, with no task queue or scheduler. Main operations include manual playlist
 import and refresh, profile import, SoundCloud writes and removals, download
-and gate batches, cart and combined acquisition, bulk opening, manual file
+and gate batches, carts (one acquisition run), bulk opening, manual file
 matching, analysis, deletion, audio export and resume, sign-in and installer
 download. Existing worker threads, thread pools and the asynchronous
 browser-extension adapter execute the work. Each `OperationHandle` identifies progress, cancellation and
@@ -2596,7 +2594,7 @@ Defaults follow XDG paths:
 - config: `$XDG_CONFIG_HOME/dj-digger` or `~/.config/dj-digger`;
 - cache: `$XDG_CACHE_HOME/dj-digger` or `~/.cache/dj-digger`.
 
-Download or add to carts keeps its holds in `data_dir()/acquire-holds.sqlite3`
+Gates and store Adds keep their holds in `data_dir()/acquire-holds.sqlite3`
 (§3.5), beside the library database `digger.db`.
 
 The extension channel adds `config_dir()/webext.json` (the shared key, §7.4),
@@ -2859,7 +2857,9 @@ field, only an explicit JSON `true` enables the action when the key is present.
 A save with a non-boolean value for any of them rejects the entire change.
 The default email uses the reserved `.invalid` domain. A first missing config is
 created and marks the launch as first-run. `onboarded` is true once the desktop's
-Welcome was finished or skipped (§3.8); only `true` is read as true.
+Welcome was finished or skipped (§3.8); only `true` is read as true. `gates_agreed`
+is true once the person agreed to what gates get (§3.5), read the same way; without it no gate
+opens. `prefer` is `free` (default) or `buy` (§3.5); any other value reads as `free`.
 
 `pinned_directories` keeps the saved spellings and order. The
 `pinned_volumes` mapping uses that exact spelling as its key. A binding stores
@@ -3133,7 +3133,7 @@ Sign out clears the credential and replaces the client together, ordered against
 The configuration flag `gate_social_actions` defaults to true and is user-editable
 in Settings. When false, Hypeddit gates declaring non-email steps fail with a
 typed `GateSocialActionsDisabled`, which the desktop hands to the browser's
-work window where the user completes the steps themselves; Droploud and GateRush rows
+work window only when the user picks Open gates, to complete the steps themselves; Droploud and GateRush rows
 with social steps fail the same way, and their browser drivers press nothing. Gates that require a real email fail before submission while the
 reserved placeholder remains configured. Browser steps recheck current consent
 before each social action and re-read the profile before submission. Changing
@@ -3242,9 +3242,9 @@ to API v2. No repost history is saved.
 The desktop backend admits manual `unshare` for selected SoundCloud rows
 in the current view, independently of the batch preference. Repeated entries
 with the same SoundCloud ID and canonical link collapse to one candidate.
-Conflicting identifiers or links invalidate the selection. Download and
-combined acquisition jobs in ask or always mode take one baseline before
-the download pass and compare once after all retries and resumes. Never
+Conflicting identifiers or links invalidate the selection. An
+acquisition job in ask or always mode takes one baseline before
+its first gate and compares once at its end. Never
 skips both reads. Missing login skips batch review without starting sign-in.
 Cancellation, interrupted downloads, a stale view or a changed mode invalidate
 pending batch approval. A failed repost read does not block downloads.
@@ -3348,12 +3348,11 @@ skipped. Only a boolean `download_status: false` without CAPTCHA permits the
 single retry for skipped steps with `is_skippable=1` (unless already set), the
 way the page's own skip buttons do, before it is typed as rejected. A direct URL is accepted only when safe to fetch. Typed failures distinguish
 profile, consent, provider login, CAPTCHA, unknown action, protocol change,
-rejection, transfer, and provider availability. Ordinary downloads can hand
-provider login, CAPTCHA, manual steps, protocol changes before submission,
-explicit refusal and disabled social actions to the browser. Combined acquisition
-allows only login, CAPTCHA and manual steps before a possible write (§3.5).
-An unconfirmed submission ends the attempt in either workflow. A batch hands
-at most eight gates to the browser per run and leaves the rest new. Browser fallback runs in one work window of the user's own browser,
+rejection, transfer, and provider availability. Provider login, CAPTCHA, manual steps
+and protocol changes before a possible write go on to the hidden browser pass; an explicit
+refusal is an answer and does not, and disabled social actions do only once the user picks
+Open gates (§3.5). An unconfirmed submission ends the attempt. A batch hands
+at most eight gates to the browser; the next batch follows when it ends. Browser fallback runs in one work window of the user's own browser,
 driven by the extension (§10.3), hidden first. In Chromium the hidden pass is
 offscreen: the gates are frames of the extension's offscreen document, with no browser
 window at all (the page is visible to itself, timers run at full speed, the user's
@@ -3386,20 +3385,16 @@ error in the offscreen pass can get one more offscreen document of its own.
 The driver records the possibility of a submission immediately before each
 control that can send data or start the file. An ambiguous control failure
 after that point ends the row as `GateEffectUnknown` in both hidden and
-attended passes. Standalone
-Download retains its manual handoff for a recognized sign-in, CAPTCHA, or
-browser file prompt. The combined action keeps any unresolved row after a
-possible dispatch for review, including these handoffs. When the hidden pass ends with deferred rows, nothing is
-shown until the caller agrees: the desktop asks "Gates need you" with each row's
-reason and the buttons Open in browser / Skip these / Stop download (which cancels the whole download, which then asks nothing more). The question's rows travel as
-`lines`, and `gate_reason` in `backend.py` turns each reason the driver says word for word into a
+attended passes, and stays unconfirmed for review. When the hidden pass ends with deferred
+rows, nothing is shown: they fail with their reason, and the desktop asks about them once, at
+the end of the run ("Some gates need you", §3.5). The question's rows travel as
+`lines`, and `gate_reason` in `gui/acquire.py` turns each reason the driver says word for word into a
 catalog word or template, so the bridge shows it in the window's language. A captured host, site
 or step name stays a value, and `log_safe_text` redacts credentials in it before it reaches the
 bridge, because a step name can be the gate page's own title. The track label is a value too and
 is never looked up, formatted or redacted. Any other reason is shown as it came, with credentials
-redacted the same way. Skipped rows fail as manual
-actions with their reason (a caller without that question, such as a single-gate
-download, goes on as follows). Then the tabs of settled rows and
+redacted the same way. Only an attended pass, which the person starts with Open gates,
+goes on as follows. The tabs of settled rows and
 every popup are closed, each deferred row's tab is reloaded in place at its gate,
 and the same window is shown (not reopened); an offscreen session cannot be shown,
 so it is closed and a normal visible work window opens the deferred rows' gates
@@ -3419,13 +3414,13 @@ row whose gate the frame could not open. A lost browser link (the browser closed
 extension restarted or the connection dropped; the adapter's session ended) is never deferred
 to a person: the batch stops there, and every row not yet settled, the ones the pass had
 deferred or failed after the loss included, fails as `GateBrowserLost` (failure group
-`browser`, which Download results words as "the browser was closed or the extension
-restarted", Retry first, Connect browser and retry offered when no extension is connected).
+`browser`, which the report words as not started because the browser is not connected, with
+Connect browser and try again).
 If a control may already have sent a request, loss instead reports an unconfirmed
 gate action.
 A gate page the browser could not load in a visible window (a network error, a navigation it reports
 failed) fails as `GateBrowserPageFailed` (group `navigation`, "the browser could not open the gate
-page", Retry first), never as a gone or changed gate.
+page"), never as a gone or changed gate.
 Nothing outside Hypeddit's page is ever clicked. A hidden pass always ends five
 minutes after its driving; a single gate's window has the same limit, a
 batch's window lasts as long as a tab stays open. Downloads are accepted only for
@@ -3437,9 +3432,8 @@ application accepts it only for a download announced for an owned tab, requires 
 regular, non-symlink file within the size limit, copies it and asks the extension
 to delete the browser's file and history entry. A download the browser holds
 back, a "where to save" prompt (a filename still missing after five seconds) or a
-file it flags as unsafe, is never accepted automatically. Standalone Download
-can defer it from a hidden pass to a visible window. The combined action
-reports it for review without reopening the gate. A
+file it flags as unsafe, is never accepted automatically; the row is reported for review
+without reopening the gate. A
 download the browser reports as interrupted is a download failure. Without a
 connected extension every row is unavailable with an instruction to connect the
 browser. Closing one tab does not
@@ -3457,7 +3451,7 @@ no file or genuine failure was produced.
 ToneDen (`toneden.io`, `www.` once) has been decommissioned. Its HTTP resolver makes
 no request and fails every ToneDen link, gate post or not, as a gone gate (`GateGone`,
 summary group `gone`) with "ToneDen has been decommissioned; its download gates no longer
-work"; the row never reaches the browser pass, and the combined action treats it like any
+work"; the row never reaches the browser pass, and a run treats it like any
 other gone gate. Neither the desktop nor the extension (since 1.5.2) has a ToneDen driver,
 host permission or hand-off route; a ToneDen link keeps its ToneDen gate badge.
 
@@ -3537,11 +3531,11 @@ A submission expects HTTP 200. Providers handle 4xx responses as refusals
 except for 408. HTTP 408, other unexpected statuses, transport errors and
 unreadable required JSON yield `GateEffectUnknown`. So does a Hypeddit unlock
 without a boolean status or a CAPTCHA challenge.
-Neither the ordinary nor the combined download automatically sends that row
-to the browser or repeats the submission. Both workflows track whether the
+The download never automatically sends that row
+to the browser or repeats the submission. The workflow tracks whether the
 resolver may have sent a write. A subsequent protocol failure such as a
 missing or unsafe file URL then also ends the attempt as unconfirmed.
-Only combined acquisition records durable holds. Droploud submits the configured
+Droploud submits the configured
 email (with consent) and GateRush the configured email and any required real
 name, each only on a gate their HTTP resolver can finish. Hypeddit sends profile
 fields only for the selected steps described above. Provider
@@ -3628,7 +3622,7 @@ and an older extension ignores the field. The other `args` are `title`,
 the position was read), `seed` (Main.qml's cover hash of the track key, never the
 key), `artwork` (a 192 px JPEG `data:` URL, left out above 48 KB), `jobs` (`busy`, `label`
 — the status bar's English job or import stage —, `done`, `total`, from the backend's
-`busy` and `importProgress` events on older desktops), `needs` (the gates of an open "Gates need you"
+`busy` and `importProgress` events on older desktops), `needs` (the gates of an open "Some gates need you"
 question, else 0) and, once the window has reported them, `colors` (the pair's four
 colours) and `dark`. The panel draws the desktop's record from them: the backdrop, the
 barcode and the label colour come from the seed, the artwork sits on the label, and the
@@ -3863,7 +3857,7 @@ the seek to the playback loaded at dispatch. SoundCloud tab commands use
 their own target independently.
 
 A gate choice answers the visible
-"Gates need you" question. For a structured job the background worker accepts
+"Some gates need you" question. For a structured job the background worker accepts
 `{op: "cancel", operationId}` only for the matching running, cancellable job.
 The native event carries this same 32-character lowercase hexadecimal
 `operationId` because `id` is reserved for RPC replies. The desktop validates
@@ -3980,7 +3974,7 @@ events. The adapter keeps its `windowId`, ignores events for other windows and
 tabs, and on `window.removed` closes its pages and fires its `close` callbacks.
 Events are delivered to every session of a connection and filtered there.
 
-For an explicit manual handoff from a combined acquisition report, the desktop
+For an explicit manual handoff from an acquisition report, the desktop
 adapter sends `tabs.handoff {urls}` on the most recently active compatible
 connection. It uses one command without
 opening a work session. The extension validates the entire batch of one to eight
@@ -4492,7 +4486,7 @@ partial files are removed on failure or cancellation. HTTP, browser and local
 copies share the name lock and check cancellation at final publication. Finished
 files are retained even when the subsequent library write fails;
 `PublishedFileUnrecorded` carries the published path and is never a transfer retry.
-Combined acquisition preserves this `unrecorded` event and its path even after
+Acquisition preserves this `unrecorded` event and its path even after
 a gate write, retaining the gate hold and omitting the path from the outcome log.
 Downloads have no filesystem/SQLite transaction or recovery journal. Declared
 and observed sizes are limited to 2 GiB, and HTML bodies are rejected.
@@ -4890,8 +4884,8 @@ still requires an explicit recovery choice.
 removes the host manifests and registry keys; the extension is removed by the user
 in the browser. A `spotify.json` left by a release before 1.0, and the
 `soundcloud-browser/` and `store-browser/` profiles left by releases before 1.4, are
-not read or deleted by the application. Holds of Download or add to carts are
-cleared for one report's tracks by Try again (§3.5), and all at once only by quitting the
+not read or deleted by the application. Holds are
+cleared for one report's tracks by Try unconfirmed again (§3.5), and all at once only by quitting the
 desktop and deleting `acquire-holds.sqlite3` from the data folder. The repository provides
 no command that deletes all database state, configuration, client-ID cache,
 downloads, generated Beatport playlists, or indexed
@@ -4931,7 +4925,7 @@ Connect browser dialog, gates fail their rows as `GateBrowserLost` (as on a lost
 Cart outcomes distinguish `added`, `already_in_cart`, `skipped`, and `failed`,
 carry a machine-readable cause, and expose retry only for failures before an
 uncertain click. Repeated batch failures are grouped in the error banner while
-per-track details remain in the result screen. The cart lifecycle, bounded
+per-track details remain in the report. The cart lifecycle, bounded
 navigation status, redacted product URL, per-track result, and aggregate counts
 are written to the configured log; browser queries, credentials, obvious secret
 fields, and raw console text are omitted. Audio callback failures are delivered
@@ -4988,9 +4982,9 @@ log level or losing a write can leave a boundary without a matching end record.
   activation refreshes other mount locations. Device guards check immediately
   before an action, and a mount can still change during an ongoing operation.
 
-- A Download or add to carts hold from an earlier desktop session cannot be checked
+- A gate or cart hold from an earlier desktop session cannot be checked
   by the app: the original browser and account proof is gone, so the track stays
-  held until the person chooses Try again, which can repeat the gate's actions. Holds compare gate addresses without
+  held until the person chooses Try unconfirmed again, which can repeat the gate's actions. Holds compare gate addresses without
   queries and product IDs without leading zeros, so different gates or products can
   collide and be held together. An unconfirmed Add stays unresolved when the
   extension restarted or the cart cannot be read for the same account.
@@ -5045,8 +5039,7 @@ log level or losing a write can leave a boundary without a matching end record.
   offline only (their page markup is read from the live pages of 2026-12-02): their SoundCloud
   connect, whether their servers then accept the steps, the Droploud file's attribution, and the
   HTTP path of an email-only gate (none was found live) are unconfirmed. A Droploud gate in manual
-  repost mode, and a GateRush gate whose reward is a link rather than a file, stay manual. Their
-  windowed rows come after the framed ones, so a batch with both can ask "Gates need you" twice.
+  repost mode, and a GateRush gate whose reward is a link rather than a file, stay manual.
   Adding their hosts makes Chromium ask the person to grant the new site access again.
   SoundCloud approval is verified offline only (the owner's Polish consent page of 2026-12-03, the
   same page with English texts, and a reconstructed sign-in page, in Chromium and in the background

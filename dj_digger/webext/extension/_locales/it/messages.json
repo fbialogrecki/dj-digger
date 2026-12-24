@@ -260,9 +260,6 @@
  "job_cart_adding": {
   "message": "Aggiunta ai carrelli"
  },
- "job_cart_manual": {
-  "message": "Completa nel browser"
- },
  "job_cart_ready": {
   "message": "Risultati del carrello"
  },

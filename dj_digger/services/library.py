@@ -80,12 +80,6 @@ class LibraryService:
             self.state.set_local_file(track.key, track.local_path)
         return True
 
-    def needs_copy(self, path, directory):
-        if not path:
-            return False
-        source = Path(path)
-        return source.is_file() and not source.resolve().is_relative_to(directory.resolve())
-
     def scanner(self, directories):
         return LocalScanner([Path(d).expanduser() for d in directories], db=self.state.db)
 

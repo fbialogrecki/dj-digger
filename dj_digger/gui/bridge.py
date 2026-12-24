@@ -176,6 +176,9 @@ class Bridge(QObject):
     storeReview = Signal()
     # The profile panel's playlists changed, it opened (a new id) or closed (empty).
     profileChanged = Signal()
+    # A "Download / add to cart" run ended: the window opens its report.
+    acquireReported = Signal()
+    acquireReportChanged = Signal()
     closed = Signal()
 
     def __init__(self, engine, *, backend_factory=Backend, home_path=None, watch_native=False, settings=None):
@@ -267,6 +270,8 @@ class Bridge(QObject):
         self._session_list = ('', -1)
         # The open question offering a track's page at its service, so a held play key cannot stack another.
         self._offer = None
+        # The last run's report as the worker sent it; its property says it in the current language.
+        self._acquired = {}
         # Store search (§3.8): the open offer, the results' list and report, the last request, covers.
         self._store_results = StoreResults(self)
         self._store_offer = {}
@@ -749,6 +754,8 @@ class Bridge(QObject):
             keys = [row['key'] for row in self.table.visible]
         values = dict(keys=keys, order=[r['key'] for r in self.table.visible], selected=selected, search=self.table.search,
                       statuses=sorted(self.table.statuses), stores=sorted(self.table.store_filter), generation=self._view['generation'])
+        if name == 'acquire':  # the route is what the button said at this click
+            values.update(self.table.acquire_plan(everything))
         if name == 'play' and not everything:
             kinds = self.table.selection_kinds()
             if not kinds['playable'] and (service := PROVIDER_NAMES.get(kinds['provider'])):
@@ -781,7 +788,6 @@ class Bridge(QObject):
             'cart_preflight': self.tr('Checking store pages'),
             'cart_approval': self.tr('Waiting for your approval'),
             'cart_adding': self.tr('Adding to store carts'),
-            'cart_manual': self.tr('Waiting for you in the browser'),
             'cart_ready': self.tr('Store cart step finished'),
             # The job is named after its button; while it runs it reads as an activity.
             'Sign out': self.tr('Signing out'),
@@ -967,6 +973,38 @@ class Bridge(QObject):
             self.backend.submit('store_search', dict(self._store_scope(), token=self._store_offer['token']))
             self._store_offer = {}
             self.storeChanged.emit()
+
+    def _on_acquireReport(self, values):
+        self._acquired = values
+        self.acquireReportChanged.emit()
+        self.acquireReported.emit()
+
+    def _acquire_report(self):
+        report = self._acquired
+        if not report:
+            return {}
+        def say(line):
+            return line_text(line, self.tr)
+        sections = []
+        for section in report['sections']:
+            rows = [dict(key=row['key'], label=row['label'], reason=say(row['reason']) if row['reason'] else '',
+                         actions=[dict(name=name, label=label, key=row['key']) for name, label in (
+                             ('choose', self.tr('Choose…')), ('page', self.tr('Open page'))) if row[name]])
+                    for row in section['rows']]
+            sections.append(dict(name=section['name'], label=self.tr(section['label']), rows=rows))
+        return dict(id=report['id'], sections=sections, notes=[say(note) for note in report['notes']],
+                    actions=[dict(name=name, label=say([label, count]), key='') for name, label, count in report['actions']])
+
+    # One line per track of the last run, by outcome, with the steps the person can still take.
+    acquireReport = Property('QVariantMap', _acquire_report, notify=acquireReportChanged)
+
+    @Slot(str, str, str)
+    def acquireNext(self, ident, choice, key):
+        """A button of the report shown as ``ident``; ``key`` is its track, if it is one track's."""
+        if choice == 'choose':
+            self._store_asked = 'store_review'
+            return self.backend.submit('store_review', dict(self._store_scope(), keys=[key]))
+        self.backend.submit('acquire_next', dict(id=ident, choice=choice, key=key))
 
     @Slot()
     def dismissStore(self):
@@ -1954,6 +1992,7 @@ class Bridge(QObject):
                 app.installTranslator(self._translator)
         self.engine.retranslate()
         self.operationChanged.emit()
+        self.acquireReportChanged.emit()
         last = self.table.columnCount() - 1
         self.table.headerDataChanged.emit(Qt.Horizontal, 0, last)
         if self.table.visible:

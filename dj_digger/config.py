@@ -57,6 +57,8 @@ PERSISTED_FIELDS = (
     "store_search",
     "unshare",
     "onboarded",
+    "gates_agreed",
+    "prefer",
     "playlist_sync",
     "check_updates",
     "last_update_check",
@@ -68,6 +70,8 @@ PERSISTED_FIELDS = (
 NYP_PRICES = ("minimum", "suggested")
 STORE_SEARCH_MODES = UNSHARE_MODES = ("ask", "always", "never")
 CART_VERSIONS = ("extended", "original")
+# Which way a track goes first when it is both free and in a store: its free download, or the store.
+PREFER_MODES = ("free", "buy")
 # The CLI's --log-level choices and the desktop's saved Diagnostics level.
 LOG_LEVELS = ["CRITICAL", "ERROR", "WARNING", "INFO", "DEBUG"]
 PLAYLIST_SYNC_MODES = {"ask": "Ask every time", "auto": "Sync automatically", "off": "Keep additions in DJ Digger only"}
@@ -161,6 +165,10 @@ class AppConfig:
         self.log_level = "INFO"  # desktop file-log level; the CLI uses --log-level
         # The desktop's Welcome steps were finished or skipped; they are not shown again.
         self.onboarded: bool = False
+        # Once in a lifetime, before the first gate: the person saw what gates get and agreed.
+        self.gates_agreed: bool = False
+        # Which way a track both free and in a store goes first.
+        self.prefer: str = PREFER_MODES[0]
         self.load()
 
     def load(self) -> None:
@@ -216,6 +224,7 @@ class AppConfig:
                 # An unknown choice keeps the default set in __init__.
                 for name, choices in (("nyp_price", NYP_PRICES), ("store_search", STORE_SEARCH_MODES),
                                       ("unshare", UNSHARE_MODES), ("cart_version", CART_VERSIONS),
+                                      ("prefer", PREFER_MODES),
                                       ("playlist_sync", list(PLAYLIST_SYNC_MODES)), ("log_level", LOG_LEVELS)):
                     if raw.get(name) in choices:
                         setattr(self, name, raw[name])
@@ -225,6 +234,7 @@ class AppConfig:
                 if isinstance(raw.get("available_update_version"), str):
                     self.available_update_version = raw["available_update_version"]
                 self.onboarded = raw.get("onboarded") is True
+                self.gates_agreed = raw.get("gates_agreed") is True
         except FileNotFoundError:
             self.first_run = True
             self.save()
@@ -235,7 +245,8 @@ class AppConfig:
         if type(self.gate_social_actions) is not bool or type(self.mutual_pause) is not bool \
                 or type(self.soundcloud_badges) is not bool:
             return False
-        if self.store_search not in STORE_SEARCH_MODES or self.unshare not in UNSHARE_MODES:
+        if (self.store_search not in STORE_SEARCH_MODES or self.unshare not in UNSHARE_MODES
+                or self.prefer not in PREFER_MODES or type(self.gates_agreed) is not bool):
             return False
         if not valid_bpm_range(self.analysis_bpm_min, self.analysis_bpm_max):
             return False

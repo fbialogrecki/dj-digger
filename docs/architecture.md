@@ -124,7 +124,7 @@ in-flight profile save. Old dialogs retain their originating cancellation event.
   contains shared typed outcomes. `services/acquire.py` coordinates downloads
   and carts. `acquire_holds.py` records uncertain effects across restarts.
 - `services/store_search.py` handles Bandcamp and Beatport discovery.
-  `services/purchases.py` coordinates cart batches, manual fallback and Soundiiz
+  `services/purchases.py` coordinates cart batches and Soundiiz
   handoff. Store adapters in `stores/` handle selectors and cart verification.
 - Extension 1.7.0 controls SoundCloud tabs independently. Native Messaging
   connects the extension through a local relay to `webext/link.py`. The

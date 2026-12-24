@@ -5,6 +5,7 @@ import json
 import struct
 import zlib
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 import qt
@@ -380,13 +381,8 @@ def test_preferences_ask_when_to_search_the_stores(backend, tmp_path):
 def test_cart_safety_stops_read_in_every_language(app, code):
     from PySide6.QtCore import QTranslator
 
-    from dj_digger.gui.backend import (
-        CART_REASONS,
-        acquire_reason,
-        cart_reason,
-        cart_status,
-        line_text,
-    )
+    from dj_digger.gui.acquire import CART_REASONS, acquire_reason, cart_reason, cart_status
+    from dj_digger.gui.backend import line_text
     translator = QTranslator()
     assert translator.load(f'dj_digger/gui/translations/{code}.qm')
 
@@ -407,12 +403,12 @@ def test_cart_safety_stops_read_in_every_language(app, code):
         kind, unproven, download = 'store_report', False, None
         cart = CartResult('k', 'x', 'bandcamp', 'skipped', 'Store price or currency changed before Add', 'price_conflict')
 
-    assert line_text(acquire_reason(Disposition()), tr) == (
-        tr('not added:') + ' ' + tr('Store price or currency changed before Add'))
+    run = SimpleNamespace(dispositions={'k': Disposition()})
+    assert line_text(acquire_reason(run, 'k'), tr) == tr('Store price or currency changed before Add')
 
 
 def test_cart_safety_words_match_the_engine_text_exactly():
-    from dj_digger.gui.backend import CART_REASONS
+    from dj_digger.gui.acquire import CART_REASONS
     assert CART_REASONS['Store cart changed after Add'].endswith('It is not added again automatically')
     # Stopped before the click: nothing was added. After it: the track may be in the cart.
     for reason in ('Store cart changed before Add', 'Store cart changed after preflight',

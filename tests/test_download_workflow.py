@@ -10,6 +10,7 @@ from dj_digger.gate_models import GateProfileRequired
 from dj_digger.models import Track
 from dj_digger.services.downloads import DownloadRequest, DownloadWorkflow
 from dj_digger.services.runtime import ApplicationServices
+from dj_digger.soundcloud_errors import SoundCloudLoginRequired
 from dj_digger.state import TrackState
 
 
@@ -26,15 +27,16 @@ def tracks():
     ]
 
 
-def run_batch(services, directory, client, items, *, emit=lambda event: None, prerequisites=lambda *args: [],
-              report=False, crate="", **options):
+def run_batch(services, directory, client, items, *, emit=lambda event: None, report=False, crate="",
+              agreed=True, **options):
     """One whole batch under its own operation, which is returned finished."""
 
+    services.config.gates_agreed = agreed
     handle = services.operations.start("Downloading")
     try:
         DownloadWorkflow(
             services.downloads, DownloadRequest(crate, "gen", directory, 20), handle, client=client,
-            config=services.config, emit=emit, prerequisites=prerequisites,
+            config=services.config, emit=emit,
             progress=handle.report if report else None, **options,
         ).run_batch(items)
     finally:
@@ -42,7 +44,7 @@ def run_batch(services, directory, client, items, *, emit=lambda event: None, pr
     return handle
 
 
-def test_profile_retry_only_repeats_approved_waiting_tracks(tmp_path):
+def test_missing_settings_and_sign_in_fail_with_their_own_group_and_repeat_nothing(tmp_path):
     calls, events = Counter(), []
     state = TrackState(tmp_path / "library.db")
     with ApplicationServices(state=state) as services:
@@ -50,21 +52,66 @@ def test_profile_retry_only_repeats_approved_waiting_tracks(tmp_path):
         class Client:
             def download_track(self, track, directory, **kwargs):
                 calls[track.key] += 1
-                if track.id == 2 and calls[track.key] == 1:
-                    raise GateProfileRequired("name and email")
-                path = directory / f"{track.id}.wav"
-                path.write_bytes(b"audio")
-                return path
+                raise GateProfileRequired("name and email") if track.id == 2 else SoundCloudLoginRequired("sign in")
 
-        handle = run_batch(services, tmp_path, Client, [(track, None) for track in tracks()],
-                           emit=events.append, prerequisites=lambda profiles, auth: profiles)
-        assert calls == {"1": 1, "2": 2}
+        handle = run_batch(services, tmp_path, Client, [(track, None) for track in tracks()], emit=events.append)
+        assert calls == {"1": 1, "2": 1}
         assert all(event.operation_id == handle.id for event in events)
-        assert [event.key for event in events if event.kind == "downloaded"] == ["1", "2"]
-        assert state.get("1") == state.get("2") == "got"
-        summaries = [event.summary for event in events if event.kind == "summary"]
-        assert [summary.pending for summary in summaries] == [1, 0]
+        assert {event.key: event.group for event in events if event.kind == "failed"} == {"1": "login", "2": "profile"}
 
+
+def test_no_gate_is_opened_before_the_person_agreed_to_what_gates_get(tmp_path, monkeypatch):
+    """The last line of defence behind the desktop's one question: a gate link and no agreement sends nothing."""
+    called, events = [], []
+
+    class Client:
+        def download_track(self, track, directory, **kwargs):
+            called.append(track.key)
+            path = directory / f"{track.id}.wav"
+            path.write_bytes(b"audio")
+            return path
+
+    one, two = tracks()
+    with ApplicationServices(state=TrackState(tmp_path / "library.db")) as services:
+        monkeypatch.setattr(services.downloads, "finish_gates", lambda *a, **k: called.append("browser"))
+        run_batch(services, tmp_path, Client, [(one, "https://hypeddit.com/a/one"), (two, None)],
+                  emit=events.append, agreed=False)
+    assert called == ["2"]  # SoundCloud's own free download is no gate
+    assert [(e.key, e.group) for e in events if e.kind == "failed"] == [("1", "agreement")]
+
+
+def test_a_gate_behind_a_link_hub_needs_the_agreement_too(tmp_path, monkeypatch):
+    from dj_digger.services import downloads
+
+    def expand(tracks, **options):
+        tracks[0].purchase_url = "https://hypeddit.com/a/one"
+        return 1
+
+    one, _two = tracks()
+    one.purchase_url = "https://linktr.ee/artist"
+    called, events = [], []
+
+    class Client:
+        def download_track(self, track, directory, **kwargs):
+            called.append(track.key)
+
+    monkeypatch.setattr(downloads.collection, "expand_link_hubs", expand)
+    with ApplicationServices(state=TrackState(tmp_path / "library.db")) as services:
+        run_batch(services, tmp_path, Client, [(one, None)], emit=events.append, crate="crate", agreed=False)
+    assert not called and [(e.key, e.group) for e in events if e.kind == "failed"] == [("1", "agreement")]
+
+
+def test_a_changed_gate_goes_to_the_browser_and_a_switched_off_follow_only_with_the_person_there():
+    from dj_digger.gate_models import GateProtocolChanged, GateRejected, GateSocialActionsDisabled
+    from dj_digger.services.downloads import _BatchProgress
+
+    def verdict(error, attended):
+        return _BatchProgress(total=1).record(tracks()[0], "https://hypeddit.com/artist/track", "failed",
+                                              error("stopped"), False, attended=attended)
+
+    assert [verdict(GateProtocolChanged, there) for there in (False, True)] == ["waiting", "waiting"]
+    assert [verdict(GateSocialActionsDisabled, there) for there in (False, True)] == ["failed", "waiting"]
+    assert [verdict(GateRejected, there) for there in (False, True)] == ["failed", "failed"]
 
 def test_cancelled_pool_keeps_its_slot_and_resources_until_every_file_settles(tmp_path):
     entered, release = Event(), Event()
@@ -89,7 +136,6 @@ def test_cancelled_pool_keeps_its_slot_and_resources_until_every_file_settles(tm
         client=Client,
         config=services.config,
         emit=events.append,
-        prerequisites=lambda *args: [],
     )
 
     def run():
@@ -139,7 +185,7 @@ def test_cancelled_http_and_browser_items_are_terminal_cancellations(tmp_path, m
             assert {event.key for event in events if event.kind == 'cancelled'} == {'1', '2'}
             summary = [event.summary for event in events if event.kind == 'summary'][-1]
             assert summary.cancelled == 2
-            assert summary.pending == summary.failed == summary.completed == 0
+            assert summary.failed == summary.completed == 0
 
 
 def test_workflow_reports_published_but_unrecorded_path_without_retransfer(tmp_path, monkeypatch):
@@ -174,8 +220,7 @@ def test_browser_gate_rows_go_to_the_browser_pass_and_toneden_rows_fail_at_once(
     live = GateAuthenticationRequired("the gate needs a provider sign-in")
 
     def record(track, url, error):
-        return progress.record(track, url, "failed", error, False, retry_prerequisites=True)
-
+        return progress.record(track, url, "failed", error, False)
     assert record(one, "https://hypeddit.com/track/abc", live) == "waiting"
     assert record(two, "https://toneden.io/ilovedjcj/post/wish", GateGone(TONEDEN_DECOMMISSIONED)) == "failed"
     assert record(three, "https://gaterush.me/9w9HQB", live) == "waiting"
@@ -223,14 +268,18 @@ def test_a_failed_gate_logs_the_step_that_stopped_it_but_no_foreign_error_text(t
     """The owner's log of four refused Hypeddit gates said only type=GateManualActionRequired."""
     import logging
 
-    from dj_digger.gate_models import GateDownloadError, GateManualActionRequired, GateRejected
+    from dj_digger.gate_models import (
+        GateDownloadError,
+        GateManualActionRequired,
+        GateProtocolChanged,
+    )
     from dj_digger.services.downloads import FileBatchResult
 
     gate = 'https://hypeddit.com/test/track?email=me%40example.com'
     with ApplicationServices(state=TrackState(tmp_path / 'library.db')) as services:
         class Client:
             def download_track(self, track, *args, **kwargs):
-                raise GateRejected('Hypeddit did not unlock the download')
+                raise GateProtocolChanged('Hypeddit changed its download')
 
         def finish(items, *args, **kwargs):
             return FileBatchResult(failures=(
@@ -245,7 +294,7 @@ def test_a_failed_gate_logs_the_step_that_stopped_it_but_no_foreign_error_text(t
     failed = {r.getMessage().split(':')[0]: r.getMessage() for r in caplog.records if r.levelno == logging.WARNING}
     assert failed['Download hypeddit.com 1'].endswith(
         '[manual] type=GateManualActionRequired reason=Spotify wants you to sign in; open the gate in the browser'
-        ' after=Hypeddit did not unlock the download')
+        ' after=Hypeddit changed its download')
     assert failed['Download hypeddit.com 2'].endswith('[download] type=GateDownloadError')
     assert 'someone' not in caplog.text and 'example.com' not in caplog.text
 
@@ -279,7 +328,7 @@ def test_acquisition_distinguishes_resolved_hub_gone_and_possible_write(tmp_path
 
     with ApplicationServices(state=TrackState(tmp_path / "library.db")) as services:
         monkeypatch.setattr(downloads.collection, "expand_link_hubs", expand)
-        run_batch(services, tmp_path, Client, items, emit=events.append, crate="crate", acquire=True)
+        run_batch(services, tmp_path, Client, items, emit=events.append, crate="crate")
 
     outcomes = {e.key: (e.kind, e.group) for e in events if e.kind in {"failed", "no_download", "waiting"}}
     assert outcomes == {
@@ -307,7 +356,7 @@ def test_combined_browser_limit_marks_only_unsubmitted_rows_not_started(tmp_path
                 raise GateCaptchaRequired("CAPTCHA")
 
         monkeypatch.setattr(downloads, "BROWSER_BATCH_MAX", 0)
-        run_batch(services, tmp_path, Client, items, emit=events.append, acquire=True)
+        run_batch(services, tmp_path, Client, items, emit=events.append)
 
     assert {(e.key, e.kind, e.group) for e in events if e.kind in {"not_started", "failed", "waiting"}} == {
         ("1", "not_started", ""),
@@ -315,9 +364,8 @@ def test_combined_browser_limit_marks_only_unsubmitted_rows_not_started(tmp_path
     }
 
 
-@pytest.mark.parametrize("acquire, reply", [(True, {}), (False, []), (False, {"status": "unknown"}),
-                                            (True, {"status": None}), (True, {"status": []})])
-def test_ambiguous_email_check_stops_without_retry_or_browser(tmp_path, monkeypatch, acquire, reply):
+@pytest.mark.parametrize("reply", [{}, [], {"status": "unknown"}, {"status": None}, {"status": []}])
+def test_ambiguous_email_check_stops_without_retry_or_browser(tmp_path, monkeypatch, reply):
     from unittest.mock import Mock
 
     from test_gates import _name_gate_session, _named
@@ -336,7 +384,7 @@ def test_ambiguous_email_check_stops_without_retry_or_browser(tmp_path, monkeypa
     browser = Mock(return_value=FileBatchResult())
     with ApplicationServices(state=TrackState(tmp_path / "library.db")) as services:
         monkeypatch.setattr(services.downloads, "finish_gates", browser)
-        run_batch(services, tmp_path, Client, [(tracks()[0], url)], emit=events.append, acquire=acquire)
+        run_batch(services, tmp_path, Client, [(tracks()[0], url)], emit=events.append)
 
     assert [call.args[0].split("/")[-1] for call in session.post.call_args_list] == ["ge", "verifyEmailAddress"]
     browser.assert_not_called()
@@ -369,18 +417,6 @@ def test_protocol_failure_after_gate_submission_never_starts_browser(tmp_path, m
             run_batch(services, tmp_path, Client, [(tracks()[0], url)], emit=events.append)
             assert [e.group for e in events if e.kind == "failed"] == ["gate_effect_unknown"]
         assert not browser
-
-
-def test_combined_denial_and_protocol_change_do_not_start_a_browser_fallback():
-    from dj_digger.gate_models import GateProtocolChanged, GateRejected, GateSocialActionsDisabled
-    from dj_digger.services.downloads import _BatchProgress
-
-    progress = _BatchProgress(total=3)
-    for error in (GateSocialActionsDisabled, GateRejected, GateProtocolChanged):
-        assert progress.record(tracks()[0], "https://hypeddit.com/artist/track", "failed", error("stopped"),
-                               False, retry_prerequisites=True, acquire=True) == "failed"
-    assert progress.failed == 3
-    assert not progress.browser_items
 
 
 def test_a_smart_link_is_never_a_gate_or_a_download_route(tmp_path):

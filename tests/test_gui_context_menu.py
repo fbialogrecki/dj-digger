@@ -34,14 +34,14 @@ def test_menu_entries_follow_the_view_and_name_counts(window):
     bridge.table.selectAll()
     qml(win, 'contextMenu.open()')
     settle(win)
-    assert shown(win) == ['play', 'unshare', 'findInStores', 'open', 'reset', 'resetGlobal', 'assignFile', 'detachFile', 'copy', 'copyLink',
-                          'cart', 'acquire', 'remove']
+    assert shown(win) == ['play', 'unshare', 'findInStores', 'open', 'acquire', 'reset', 'resetGlobal', 'assignFile', 'detachFile',
+                          'copy', 'copyLink', 'remove']
     # Rows without a SoundCloud track link cannot have their reposts undone.
     assert qml(win, entry(win, 'unshare') + '.enabled') is False and qml(win, entry(win, 'unshare') + '.reason')
     # Translations may already be installed by another test, so labels are checked by what they carry.
     assert '3' in qml(win, entry(win, 'remove') + '.text')
     assert qml(win, entry(win, 'remove') + '.destructive') is True
-    assert qml(win, entry(win, 'download') + '.shortcutText') == 'D'
+    assert qml(win, entry(win, 'acquire') + '.shortcutText') == 'D'
     qml(win, 'contextMenu.close()')
     win.setWidth(800)
     qml(win, 'sidebar.SplitView.preferredWidth = 280')
@@ -49,7 +49,7 @@ def test_menu_entries_follow_the_view_and_name_counts(window):
     assert qml(win, 'toolbar.compactActions') and qml(win, 'moreActions.visible')
     qml(win, 'contextMenu.open()')
     settle(win)
-    assert {'download', 'owned', 'skip'} <= set(shown(win))
+    assert {'acquire', 'owned', 'skip'} <= set(shown(win))
     assert {'selectAll', 'invert'}.isdisjoint(shown(win))
     qml(win, 'contextMenu.close()')
     win.setWidth(1200)

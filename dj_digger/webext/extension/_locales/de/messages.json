@@ -260,9 +260,6 @@
  "job_cart_adding": {
   "message": "Wird in Warenkörbe gelegt"
  },
- "job_cart_manual": {
-  "message": "Im Browser abschließen"
- },
  "job_cart_ready": {
   "message": "Warenkorb-Ergebnisse"
  },

@@ -923,7 +923,7 @@ def resolve_gaterush_download_url(
             f"https://gaterush.me/download/{slug}", headers=headers, allow_redirects=False, timeout=timeout
         )
     except requests.RequestException as exc:
-        raise GateRejected("GateRush download request failed") from exc
+        raise GateUnavailable("GateRush download request failed") from exc
     if download.status_code in (301, 302, 303, 307, 308):
         target = _clean_url(urllib.parse.urljoin(url, download.headers.get("Location") or ""))
         if not target or not is_fetchable(target):

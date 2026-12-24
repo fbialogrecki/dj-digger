@@ -149,8 +149,7 @@ def test_qml_menus_list_every_command_with_its_keys_and_counts(ui):
     bridge.table.select(0)
     for search, selected, visible in (('Night', 1, 2), ('no match', 0, 0)):
         bridge.table.filter(search, {})
-        assert {f'Open saved links for all visible tracks ({visible})', f'Download all visible ({visible})',
-                f'Add all visible to store carts ({visible})…'} <= set(texts(ui, tracks))
+        assert {f'Open saved links for all visible tracks ({visible})'} <= set(texts(ui, tracks))
         assert texts(ui, f'{tracks}.menuAt({tracks}.count - 1)') == [f'Selected tracks ({selected})…', f'All visible tracks ({visible})…']
     # Recently opened playlists and folders, newest first; playlists gone from the sidebar drop out.
     bridge.receive('sidebar', {'items': [{'source': 'sc:1', 'title': 'Peak time'}]})

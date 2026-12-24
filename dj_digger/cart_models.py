@@ -131,7 +131,6 @@ CartStatus = Literal[
     "playlist_ready",
     "skipped",
     "failed",
-    "manual",
 ]
 
 
@@ -153,17 +152,15 @@ CartResultCode = Literal[
     "ledger_full",
     "pending_review",
     "playlist_ready",
-    "manual_verified",
-    "manual_unverified",
 ]
 
 
 # After this many unverified clicks in one store the batch stops clicking and
-# hands the rest to the person at the browser window instead.
-MANUAL_AFTER_UNVERIFIED = 2
+# leaves the rest not started.
+STOP_AFTER_UNVERIFIED = 2
 
 
-# How many product pages the manual mode opens at once.
+# How many pages open at once when gates are handed to the person.
 MANUAL_TABS_MAX = 8
 
 
@@ -195,6 +192,8 @@ class CartResult:
     url: str = ""
     add_attempted: bool = False
     conflict: Literal["", "identity", "price"] = ""
+    # Every linked store page was read and does not sell this exact track.
+    absent: bool = False
 
     @property
     def retryable(self) -> bool:
@@ -213,7 +212,7 @@ class PriceQuote:
     selected: Decimal
 
 
-CartPhase = Literal["starting", "login", "preflight", "approval", "adding", "manual", "ready"]
+CartPhase = Literal["starting", "login", "preflight", "approval", "adding", "ready"]
 
 
 @dataclass(frozen=True)
@@ -241,9 +240,6 @@ class CartBatchOutcome:
     results: tuple[CartResult, ...]
     cart_stores: tuple[str, ...] = ()
     cancelled: bool = False
-    # Items whose click could not be verified; the result screen offers to
-    # finish them in the browser.
-    manual_candidates: tuple[CartItem, ...] = ()
     browser_missing: bool = False
 
     @property
@@ -252,14 +248,6 @@ class CartBatchOutcome:
             result.store == "beatport"
             and result.code == "playlist_ready"
             for result in self.results
-        )
-
-    @property
-    def retryable_targets(self) -> frozenset[tuple[str, str]]:
-        return frozenset(
-            (result.track_key, result.store)
-            for result in self.results
-            if result.retryable
         )
 
 
@@ -294,8 +282,3 @@ ProgressCallback = Callable[[CartProgress], None]
 
 
 ApprovalCallback = Callable[[CartPlan], Awaitable[CartPlan | None]]
-
-
-# Asked to let the person finish the given items in the browser window; True
-# once they say they are done, False to give up on them.
-ManualCallback = Callable[[list[CartItem]], Awaitable[bool]]

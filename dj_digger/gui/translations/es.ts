@@ -356,10 +356,6 @@
       <translation>Abrir enlaces guardados de todas las pistas visibles (%1)</translation>
     </message>
     <message>
-      <source>Download all visible (%1)</source>
-      <translation>Descargar todas las visibles (%1)</translation>
-    </message>
-    <message>
       <source>Undo status or file change</source>
       <translation>Deshacer cambio de estado o de archivo</translation>
     </message>
@@ -572,10 +568,6 @@
       <translation>Abrir enlace guardado</translation>
     </message>
     <message>
-      <source>Add to store carts…</source>
-      <translation>Añadir a los carritos de las tiendas…</translation>
-    </message>
-    <message>
       <source>Seek backward 30 s</source>
       <translation>Retroceder 30 s</translation>
     </message>
@@ -614,10 +606,6 @@
     <message>
       <source>Invert selection</source>
       <translation>Invertir selección</translation>
-    </message>
-    <message>
-      <source>Add all visible to store carts (%1)…</source>
-      <translation>Añadir todas las visibles a los carritos de las tiendas (%1)…</translation>
     </message>
     <message>
       <source>Full screen</source>
@@ -936,10 +924,6 @@
       <translation>Eliminar listas…</translation>
     </message>
     <message>
-      <source>Download or add to carts</source>
-      <translation>Descargar o añadir a los carritos</translation>
-    </message>
-    <message>
       <source>Not connected</source>
       <translation>No conectado</translation>
     </message>
@@ -1238,10 +1222,6 @@
       <translation>Elige la pista correcta</translation>
     </message>
     <message>
-      <source>Choosing here adds nothing to a cart: Add to store carts checks the product, price and cart again.</source>
-      <translation>Elegir aquí no añade nada a un carrito: «Añadir a los carritos de las tiendas» vuelve a comprobar el producto, el precio y el carrito.</translation>
-    </message>
-    <message>
       <source>Connect the dj-digger browser extension to look tracks up in the stores, then Resume.</source>
       <translation>Conecta la extensión de dj-digger en el navegador para buscar las pistas en las tiendas y luego pulsa Reanudar.</translation>
     </message>
@@ -1452,6 +1432,26 @@
       <source>Import</source>
       <translation>Importar</translation>
     </message>
+    <message>
+      <source>Add to cart</source>
+      <translation>Añadir al carrito</translation>
+    </message>
+    <message>
+      <source>Download / add to cart</source>
+      <translation>Descargar / añadir al carrito</translation>
+    </message>
+    <message>
+      <source>Nothing left to get in this playlist.</source>
+      <translation>No queda nada por conseguir en esta playlist.</translation>
+    </message>
+    <message>
+      <source>Download and cart report</source>
+      <translation>Informe de descargas y carrito</translation>
+    </message>
+    <message>
+      <source>Choosing here adds nothing to a cart: Add to cart checks the product, price and cart again.</source>
+      <translation>Elegir aquí no añade nada al carrito: «Añadir al carrito» vuelve a comprobar el producto, el precio y el carrito.</translation>
+    </message>
   </context>
   <context>
     <name>Bridge</name>
@@ -1496,32 +1496,8 @@
       <translation>Arrastra para encuadrar la portada</translation>
     </message>
     <message>
-      <source>Gates need you</source>
-      <translation>Los gates te necesitan</translation>
-    </message>
-    <message>
-      <source>These gates want something only you can do, such as a login or a CAPTCHA.</source>
-      <translation>Estos gates piden algo que solo tú puedes hacer, como iniciar sesión o resolver un CAPTCHA.</translation>
-    </message>
-    <message>
       <source>Downloading gates in the background</source>
       <translation>Descargando gates en segundo plano</translation>
-    </message>
-    <message>
-      <source>Download results</source>
-      <translation>Resultados de la descarga</translation>
-    </message>
-    <message>
-      <source>Retry these</source>
-      <translation>Reintentar estos</translation>
-    </message>
-    <message>
-      <source>Added to the carts: {0}. Not added: {1}.</source>
-      <translation>Añadidos a los carritos: {0}. No añadidos: {1}.</translation>
-    </message>
-    <message>
-      <source>Open links not added</source>
-      <translation>Abrir enlaces no añadidos</translation>
     </message>
     <message>
       <source>Bandcamp name-your-price items go into the cart at</source>
@@ -1622,10 +1598,6 @@
     <message>
       <source>Close</source>
       <translation>Cerrar</translation>
-    </message>
-    <message>
-      <source>Download</source>
-      <translation>Descargar</translation>
     </message>
     <message>
       <source>Open links</source>
@@ -1772,10 +1744,6 @@
       <translation>No hay exportaciones de carpeta sin terminar</translation>
     </message>
     <message>
-      <source>Finish in browser</source>
-      <translation>Terminar en el navegador</translation>
-    </message>
-    <message>
       <source>Deleting files</source>
       <translation>Eliminando archivos</translation>
     </message>
@@ -1842,14 +1810,6 @@
     <message>
       <source>Send playlist to Soundiiz</source>
       <translation>Enviar lista a Soundiiz</translation>
-    </message>
-    <message>
-      <source>Retry failed items</source>
-      <translation>Reintentar elementos fallidos</translation>
-    </message>
-    <message>
-      <source>Cart results</source>
-      <translation>Resultados del carrito</translation>
     </message>
     <message>
       <source>Specify a download folder</source>
@@ -2042,22 +2002,6 @@
     <message>
       <source>Downloading to {0}; change the folder in Settings</source>
       <translation>Descargando en {0}; cambia la carpeta en Ajustes</translation>
-    </message>
-    <message>
-      <source>Download {0} tracks?</source>
-      <translation>¿Descargar {0} pistas?</translation>
-    </message>
-    <message>
-      <source>Skip these</source>
-      <translation>Omitir estos</translation>
-    </message>
-    <message>
-      <source>Stop download</source>
-      <translation>Detener descarga</translation>
-    </message>
-    <message>
-      <source>Connect browser and retry</source>
-      <translation>Conectar navegador y reintentar</translation>
     </message>
     <message>
       <source>Install the analyze extra to analyze audio</source>
@@ -2628,44 +2572,12 @@
       <translation>La actualización a {0} no se completó. Estás usando la versión {1}.</translation>
     </message>
     <message>
-      <source>Download or add to carts</source>
-      <translation>Descargar o añadir a los carritos</translation>
-    </message>
-    <message>
-      <source>Download or add {0} tracks to the store carts?</source>
-      <translation>¿Descargar o añadir {0} pistas a los carritos de las tiendas?</translation>
-    </message>
-    <message>
-      <source>Continue</source>
-      <translation>Continuar</translation>
-    </message>
-    <message>
       <source>Downloading or adding to carts</source>
       <translation>Descargando o añadiendo a los carritos</translation>
     </message>
     <message>
-      <source>Adding to store carts: {0} of {1}</source>
-      <translation>Añadiendo a los carritos de las tiendas: {0} de {1}</translation>
-    </message>
-    <message>
-      <source>Download and cart results</source>
-      <translation>Resultados de la descarga y del carrito</translation>
-    </message>
-    <message>
-      <source>Downloaded: {0}. In the store carts: {1}. Skipped: {2}. Not downloaded: {3}. Not added to a cart: {4}. Held: {5}. Unknown: {6}.</source>
-      <translation>Descargadas: {0}. En los carritos de las tiendas: {1}. Omitidas: {2}. No descargadas: {3}. No añadidas a un carrito: {4}. Retenidas: {5}. Desconocidas: {6}.</translation>
-    </message>
-    <message>
-      <source>Open failed pages in the browser ({0})</source>
-      <translation>Abrir las páginas fallidas en el navegador ({0})</translation>
-    </message>
-    <message>
       <source>Try again ({0})</source>
       <translation>Reintentar ({0})</translation>
-    </message>
-    <message>
-      <source>An earlier attempt may already have reached the gate or store for {0} of these tracks. Trying again can send your email, a follow or a repost a second time.</source>
-      <translation>Es posible que un intento anterior ya llegara al gate o a la tienda. Pistas afectadas: {0}. Reintentar puede enviar tu correo, un seguimiento o un repost por segunda vez.</translation>
     </message>
     <message>
       <source>Failed pages left to open: {0}. Each click opens the next {1}.</source>
@@ -2676,28 +2588,8 @@
       <translation>Abriendo las páginas fallidas en el navegador</translation>
     </message>
     <message>
-      <source>Done</source>
-      <translation>Hecho</translation>
-    </message>
-    <message>
       <source>Skipped</source>
       <translation>Omitidas</translation>
-    </message>
-    <message>
-      <source>Not downloaded</source>
-      <translation>No descargadas</translation>
-    </message>
-    <message>
-      <source>Not added to a cart</source>
-      <translation>No añadidas a un carrito</translation>
-    </message>
-    <message>
-      <source>Held for review, nothing sent</source>
-      <translation>Retenidas para revisar, no se envió nada</translation>
-    </message>
-    <message>
-      <source>Outcome unknown: check the gate or cart yourself</source>
-      <translation>Resultado desconocido: comprueba tú mismo el gate o el carrito</translation>
     </message>
     <message>
       <source>Pages opened in your browser: {0}, in one new tab group.</source>
@@ -2734,18 +2626,6 @@
     <message>
       <source>Pages opened: none of {0}. They did not pass the safety check and are not offered again.</source>
       <translation>Páginas abiertas: ninguna de {0}. No superaron la comprobación de seguridad y no se vuelven a ofrecer.</translation>
-    </message>
-    <message>
-      <source>This action never sends a held track again, even after a restart, because an earlier attempt may have reached the gate or store. Check it there yourself; Download and Add to store carts still work for it. To clear every hold, quit dj-digger and delete acquire-holds.sqlite3 in the data folder.</source>
-      <translation>Esta acción nunca vuelve a enviar una pista retenida, ni siquiera tras reiniciar, porque un intento anterior puede haber llegado ya al gate o a la tienda. Compruébalo allí tú mismo; Descargar y Añadir a los carritos de las tiendas siguen funcionando para ella. Para quitar todas las retenciones, cierra dj-digger y borra acquire-holds.sqlite3 de la carpeta de datos.</translation>
-    </message>
-    <message>
-      <source>Connect browser and resume</source>
-      <translation>Conectar navegador y reanudar</translation>
-    </message>
-    <message>
-      <source>Add tracks with a gone gate to the store carts</source>
-      <translation>Añadir a los carritos de las tiendas las pistas cuyo gate ya no existe</translation>
     </message>
     <message>
       <source>The folder or its device is unavailable</source>
@@ -3081,10 +2961,6 @@
     <message>
       <source>Waiting for your approval</source>
       <translation>Esperando tu aprobación</translation>
-    </message>
-    <message>
-      <source>Waiting for you in the browser</source>
-      <translation>Esperando tu acción en el navegador</translation>
     </message>
     <message>
       <source>Store cart step finished</source>
@@ -3987,20 +3863,12 @@
       <translation>Espera a que termine la tarea actual y vuelve a intentarlo.</translation>
     </message>
     <message>
-      <source>Add to cart sent but not confirmed; check the cart</source>
-      <translation>Se envió Añadir al carrito pero sin confirmar. Comprueba el carrito</translation>
-    </message>
-    <message>
       <source>Always</source>
       <translation>Siempre</translation>
     </message>
     <message>
       <source>Ask each time</source>
       <translation>Preguntar cada vez</translation>
-    </message>
-    <message>
-      <source>Looks up tracks without a store link in your browser, read only. Nothing is added to a cart. Find in stores in the track menu searches at any time.</source>
-      <translation>Busca en tu navegador las pistas sin enlace de tienda, solo lectura. No se añade nada a un carrito. «Buscar en tiendas» en el menú de la pista busca en cualquier momento.</translation>
     </message>
     <message>
       <source>Never</source>
@@ -4043,24 +3911,12 @@
       <translation>ya conseguida</translation>
     </message>
     <message>
-      <source>cart step not started; Resume runs it</source>
-      <translation>paso del carrito no iniciado. «Reanudar» lo ejecuta</translation>
-    </message>
-    <message>
-      <source>download not started; Resume runs it</source>
-      <translation>descarga no iniciada. «Reanudar» la ejecuta</translation>
-    </message>
-    <message>
       <source>downloaded</source>
       <translation>descargada</translation>
     </message>
     <message>
       <source>failed</source>
       <translation>fallido</translation>
-    </message>
-    <message>
-      <source>held, nothing sent: {0}</source>
-      <translation>retenida, no se envió nada: {0}</translation>
     </message>
     <message>
       <source>in {0} cart</source>
@@ -4071,48 +3927,16 @@
       <translation>marcada como Omitir</translation>
     </message>
     <message>
-      <source>no download and no Bandcamp or Beatport link</source>
-      <translation>sin descarga ni enlace de Bandcamp o Beatport</translation>
-    </message>
-    <message>
       <source>no download offered</source>
       <translation>no se ofrece descarga</translation>
-    </message>
-    <message>
-      <source>not added to a cart</source>
-      <translation>no añadida a un carrito</translation>
-    </message>
-    <message>
-      <source>not added:</source>
-      <translation>no añadida:</translation>
-    </message>
-    <message>
-      <source>not confirmed</source>
-      <translation>sin confirmar</translation>
-    </message>
-    <message>
-      <source>not finished</source>
-      <translation>sin terminar</translation>
-    </message>
-    <message>
-      <source>not finished; the gate may have been used</source>
-      <translation>sin terminar. Puede que el gate se haya usado</translation>
     </message>
     <message>
       <source>skipped</source>
       <translation>omitida</translation>
     </message>
     <message>
-      <source>the gate is gone; nothing was added to a cart</source>
-      <translation>el gate ya no existe. No se añadió nada a un carrito</translation>
-    </message>
-    <message>
       <source>to playlist</source>
       <translation>a la playlist</translation>
-    </message>
-    <message>
-      <source>{0}; the gate may have been used. Check it there</source>
-      <translation>{0}. Puede que el gate se haya usado. Compruébalo allí</translation>
     </message>
     <message>
       <source>manual</source>
@@ -4695,6 +4519,226 @@
     <message>
       <source>The browser extension marks the tracks on SoundCloud pages that you already have on this computer.</source>
       <translation>La extensión del navegador marca en las páginas de SoundCloud las pistas que ya tienes en este ordenador.</translation>
+    </message>
+    <message>
+      <source>When a track is both free and in a store</source>
+      <translation>Cuando un tema está gratis y también en una tienda</translation>
+    </message>
+    <message>
+      <source>Free first</source>
+      <translation>Primero gratis</translation>
+    </message>
+    <message>
+      <source>Buy first</source>
+      <translation>Primero comprar</translation>
+    </message>
+    <message>
+      <source>The other way follows only when the first one certainly has nothing.</source>
+      <translation>La otra vía solo sigue cuando la primera seguro que no tiene nada.</translation>
+    </message>
+    <message>
+      <source>Looks up tracks without a store link in your browser; the search itself adds nothing to a cart. Unless this is Never, Add to cart also searches for such tracks. Find in stores in the track menu searches at any time.</source>
+      <translation>Busca en tu navegador los temas sin enlace de tienda; la búsqueda no añade nada al carrito. Salvo con «Nunca», «Añadir al carrito» también busca esos temas. «Buscar en tiendas», en el menú del tema, busca en cualquier momento.</translation>
+    </message>
+    <message>
+      <source>Choose…</source>
+      <translation>Elegir…</translation>
+    </message>
+    <message>
+      <source>Open page</source>
+      <translation>Abrir página</translation>
+    </message>
+    <message>
+      <source>Free downloads behind gates</source>
+      <translation>Descargas gratis tras gates</translation>
+    </message>
+    <message>
+      <source>A gate gives the file for something in return. dj-digger opens gates for you: they get this name and email, and they may like, follow, repost or comment from the accounts you are signed in to in your browser. You are asked this only once; Settings can change the name and email and switch likes, follows and reposts off.</source>
+      <translation>Un gate da el archivo a cambio de algo. dj-digger abre los gates por ti: reciben este nombre y correo, y pueden dar «me gusta», seguir, republicar o comentar desde las cuentas abiertas en tu navegador. Solo se pregunta una vez; en Ajustes puedes cambiar el nombre y el correo y desactivar los «me gusta», los follows y los reposts.</translation>
+    </message>
+    <message>
+      <source>Agree and continue</source>
+      <translation>Aceptar y continuar</translation>
+    </message>
+    <message>
+      <source>Some gates need you</source>
+      <translation>Algunos gates te necesitan</translation>
+    </message>
+    <message>
+      <source>Everything else is done. These gates want something only you can do, such as a login or a CAPTCHA.</source>
+      <translation>Todo lo demás está hecho. Estos gates piden algo que solo tú puedes hacer, como iniciar sesión o resolver un CAPTCHA.</translation>
+    </message>
+    <message>
+      <source>Open gates ({0})</source>
+      <translation>Abrir gates ({0})</translation>
+    </message>
+    <message>
+      <source>Add to cart ({0})</source>
+      <translation>Añadir al carrito ({0})</translation>
+    </message>
+    <message>
+      <source>Downloaded</source>
+      <translation>Descargados</translation>
+    </message>
+    <message>
+      <source>In the cart</source>
+      <translation>En el carrito</translation>
+    </message>
+    <message>
+      <source>Failed</source>
+      <translation>Fallidos</translation>
+    </message>
+    <message>
+      <source>Unconfirmed</source>
+      <translation>Sin confirmar</translation>
+    </message>
+    <message>
+      <source>Connect browser and try again</source>
+      <translation>Conectar el navegador y reintentar</translation>
+    </message>
+    <message>
+      <source>Sign in to SoundCloud ({0})</source>
+      <translation>Iniciar sesión en SoundCloud ({0})</translation>
+    </message>
+    <message>
+      <source>Add name and email ({0})</source>
+      <translation>Añadir nombre y correo ({0})</translation>
+    </message>
+    <message>
+      <source>Try unconfirmed again ({0})</source>
+      <translation>Reintentar sin confirmar ({0})</translation>
+    </message>
+    <message>
+      <source>Open failed pages ({0})</source>
+      <translation>Abrir páginas fallidas ({0})</translation>
+    </message>
+    <message>
+      <source>Unconfirmed: {0}. The gate or store may already have got them, so trying again can send your email, a follow or a repost a second time. Carts are read again first.</source>
+      <translation>Sin confirmar: {0}. Puede que el gate o la tienda ya los haya recibido, así que reintentar puede enviar tu correo, un follow o un repost por segunda vez. Los carritos se leen antes de nuevo.</translation>
+    </message>
+    <message>
+      <source>Another track on the same gate or product is unconfirmed. Try that one again first.</source>
+      <translation>Otro tema del mismo gate o producto está sin confirmar. Reintenta primero ese.</translation>
+    </message>
+    <message>
+      <source>Soundiiz opened with the playlist; its file is {0}</source>
+      <translation>Soundiiz se abrió con la playlist; su archivo es {0}</translation>
+    </message>
+    <message>
+      <source>Soundiiz did not take the playlist; its file was saved to {0}</source>
+      <translation>Soundiiz no aceptó la playlist; su archivo se guardó en {0}</translation>
+    </message>
+    <message>
+      <source>an earlier attempt may have gone through</source>
+      <translation>puede que un intento anterior funcionara</translation>
+    </message>
+    <message>
+      <source>the gate may have been used; look there first</source>
+      <translation>puede que el gate ya se haya usado. Míralo primero</translation>
+    </message>
+    <message>
+      <source>sent to the cart but not confirmed; look in the cart</source>
+      <translation>enviado al carrito, pero sin confirmar. Mira el carrito</translation>
+    </message>
+    <message>
+      <source>its store link is gone</source>
+      <translation>su enlace de tienda ya no está</translation>
+    </message>
+    <message>
+      <source>needs a CAPTCHA solved</source>
+      <translation>necesita que resuelvas un CAPTCHA</translation>
+    </message>
+    <message>
+      <source>needs a SoundCloud sign-in</source>
+      <translation>necesita iniciar sesión en SoundCloud</translation>
+    </message>
+    <message>
+      <source>needs a step only you can do</source>
+      <translation>necesita un paso que solo tú puedes hacer</translation>
+    </message>
+    <message>
+      <source>needs you to sign in on the gate site</source>
+      <translation>necesita que inicies sesión en el sitio del gate</translation>
+    </message>
+    <message>
+      <source>needs your name and email (Settings)</source>
+      <translation>necesita tu nombre y correo (Ajustes)</translation>
+    </message>
+    <message>
+      <source>wants a follow, like or comment (switched off in Settings)</source>
+      <translation>pide un follow, like o comentario (desactivado en Ajustes)</translation>
+    </message>
+    <message>
+      <source>the browser extension is out of date</source>
+      <translation>la extensión del navegador está desactualizada</translation>
+    </message>
+    <message>
+      <source>the browser could not open the gate page</source>
+      <translation>el navegador no pudo abrir la página del gate</translation>
+    </message>
+    <message>
+      <source>the download failed</source>
+      <translation>la descarga falló</translation>
+    </message>
+    <message>
+      <source>the download failed: {0}</source>
+      <translation>la descarga falló: {0}</translation>
+    </message>
+    <message>
+      <source>the gate has changed</source>
+      <translation>el gate ha cambiado</translation>
+    </message>
+    <message>
+      <source>the gate is gone</source>
+      <translation>el gate ya no existe</translation>
+    </message>
+    <message>
+      <source>the gate refused the download</source>
+      <translation>el gate rechazó la descarga</translation>
+    </message>
+    <message>
+      <source>timed out</source>
+      <translation>se agotó el tiempo</translation>
+    </message>
+    <message>
+      <source>no free download</source>
+      <translation>sin descarga gratuita</translation>
+    </message>
+    <message>
+      <source>no store link</source>
+      <translation>sin enlace de tienda</translation>
+    </message>
+    <message>
+      <source>no free download and no store link</source>
+      <translation>sin descarga gratuita ni enlace de tienda</translation>
+    </message>
+    <message>
+      <source>not found in the stores</source>
+      <translation>no encontrado en las tiendas</translation>
+    </message>
+    <message>
+      <source>no free download and not found in the stores</source>
+      <translation>sin descarga gratuita y no encontrado en las tiendas</translation>
+    </message>
+    <message>
+      <source>several store tracks match; choose one</source>
+      <translation>coinciden varios temas de la tienda. Elige uno</translation>
+    </message>
+    <message>
+      <source>the store search did not finish</source>
+      <translation>la búsqueda en tiendas no terminó</translation>
+    </message>
+    <message>
+      <source>not started</source>
+      <translation>sin empezar</translation>
+    </message>
+    <message>
+      <source>not started: the browser is not connected</source>
+      <translation>sin empezar: el navegador no está conectado</translation>
+    </message>
+    <message>
+      <source>waits for your answer about gates</source>
+      <translation>espera tu respuesta sobre los gates</translation>
     </message>
   </context>
   <context>
