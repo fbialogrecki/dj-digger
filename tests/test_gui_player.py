@@ -385,14 +385,14 @@ def test_the_browser_panel_mirrors_the_player_and_drives_it(backend, monkeypatch
                 state='idle', busy=False, cancelled=False, cancellable=False)
     run(worker.action_look({'colors': pair + ['red'], 'dark': True}))
     assert latest(1) == dict(title='', artist='', playing=False, position=0.0, duration=0.0, seed=7, artwork='', colors=pair,
-                             dark=True, jobs=idle, needs=0)
+                             dark=True, jobs=idle, needs=0, abilities=['profile-panel', 'on-disk'])
     track = Track('Song', '', artist='Artist', local_path='synthetic.wav', local_id='abc')
     player = worker.services.player
     player.loaded = Loaded(track, Stream('synthetic.wav', duration=100))
     try:
         worker.loop.call_soon_threadsafe(worker.publish_now_playing)
         assert latest(2) == dict(title='Song', artist='Artist', playing=False, position=0.0, duration=100.0, seed=1713381292,
-                                 artwork='', colors=pair, dark=True, jobs=idle, needs=0)
+                                 artwork='', colors=pair, dark=True, jobs=idle, needs=0, abilities=['profile-panel', 'on-disk'])
         assert abs(published[-1]['at'] - time.time()) < 5  # when the position was read: the panel's clock runs from there
         worker.browser_artwork = (track.key, 'data:image/jpeg;base64,AA==')
         worker.loop.call_soon_threadsafe(worker.publish_browser)
@@ -524,12 +524,12 @@ def test_the_browser_import_starts_the_windows_own_import(backend, monkeypatch):
     run = lambda coroutine: run_in(worker, coroutine).result(timeout=5)  # noqa: E731
     started = []
     monkeypatch.setattr(worker, 'action_dig', lambda values: asyncio.sleep(0, started.append(('dig', values))))
-    monkeypatch.setattr(worker, 'action_profile', lambda values: asyncio.sleep(0, started.append(('profile', values))))
+    monkeypatch.setattr(worker, 'action_profile_panel', lambda values: asyncio.sleep(0, started.append(('profile', values))))
     for url in ('https://soundcloud.com/a/sets/b?x=1', 'https://www.soundcloud.com/a/reposts', 'https://soundcloud.com/a/t',
                 'https://soundcloud.com/a/likes', 'http://soundcloud.com/a/t'):
         run(worker.action_remote({'op': 'import', 'url': url}))
     assert started == [('dig', {'target': 'https://soundcloud.com/a/sets/b', 'add': True}),
-                       ('profile', {'url': 'https://soundcloud.com/a'}),
+                       ('profile', {'url': 'https://soundcloud.com/a', 'opened': None}),  # its panel, never an import at once
                        ('dig', {'target': 'https://soundcloud.com/a/t', 'add': True})]  # a track: a one-track playlist
 
 

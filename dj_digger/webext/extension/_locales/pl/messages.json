@@ -42,13 +42,16 @@
   "message": "Pokaż dj-digger"
  },
  "import_profile": {
-  "message": "Importuj wszystkie playlisty tego profilu"
+  "message": "Importuj playlisty tego profilu"
  },
  "import_playlist": {
   "message": "Importuj tę playlistę"
  },
  "action_accepted": {
   "message": "Importowanie w dj-digger…"
+ },
+ "action_panel": {
+  "message": "Wybierz w dj-digger, co zaimportować."
  },
  "action_sent": {
   "message": "Wysłano do dj-digger"
@@ -412,5 +415,11 @@
  },
  "quick_no_move_plain": {
   "message": "Tym razem bez przeniesienia. Nic nie zostanie usunięte."
+ },
+ "page_import": {
+  "message": "Importuj do DJ Digger"
+ },
+ "page_on_disk": {
+  "message": "Na dysku"
  }
 }

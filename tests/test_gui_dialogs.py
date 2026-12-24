@@ -119,7 +119,7 @@ def welcome(worker, events, monkeypatch, answer):
     from dj_digger.services import profile_import
     imported, summary = [], []
 
-    def fake_import(client, db, url, *, private, cancel, current, progress):
+    def fake_import(client, db, url, *, private, cancel, current, progress, only):
         imported.append((url, private))
         progress(1, 2)
         progress(2, 2)

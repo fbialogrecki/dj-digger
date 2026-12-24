@@ -174,6 +174,8 @@ class Bridge(QObject):
     storeCover = Signal(str, int, str)
     # Saved store results to review arrived: the window opens the review.
     storeReview = Signal()
+    # The profile panel's playlists changed, it opened (a new id) or closed (empty).
+    profileChanged = Signal()
     closed = Signal()
 
     def __init__(self, engine, *, backend_factory=Backend, home_path=None, watch_native=False, settings=None):
@@ -224,6 +226,7 @@ class Bridge(QObject):
         self._now_playing = {}
         self._kicks = {}
         self._import = {}
+        self._profile, self._profile_shown = {}, None
         self._operation = operation_snapshot({})
         self._account = {}
         self._update_version = ''
@@ -330,6 +333,7 @@ class Bridge(QObject):
     # A complete import's offer to search the stores: count, or empty.
     storeOffer = Property('QVariantMap', lambda self: self._store_offer, notify=storeChanged)
     # The last store search or review: code, review, resume, counts per status; empty once dismissed.
+    profile = Property('QVariantMap', lambda self: self._profile, notify=profileChanged)
     storeReport = Property('QVariantMap', lambda self: self._store_report, notify=storeChanged)
     # Files that may be a track's, waiting for a tick (Library → Check found files).
     fileSuggestions = Property(int, lambda self: self._file_suggestions, notify=fileSuggestionsChanged)
@@ -658,6 +662,20 @@ class Bridge(QObject):
                 item['value'] = self.tr(item['value']).format(*item['args']) if 'args' in item else self.tr(item['value'])
         self.question.emit(values)
 
+    def _on_profilePanel(self, values):
+        self._profile_shown = values.pop('shown')
+        self._set('_profile', dict(values, error=self.tr(values['error'])), self.profileChanged)
+
+    def _on_profileRows(self, values):
+        if values['id'] == self._profile.get('id'):  # the panel may have closed meanwhile
+            self._set('_profile', dict(values, error=self.tr(values['error'])), self.profileChanged)
+
+    @Slot()
+    def profileShown(self):
+        shown, self._profile_shown = self._profile_shown, None
+        if shown:
+            shown()
+
     def _on_settingsRead(self, values):
         self.settingsLoaded.emit()
 
@@ -695,6 +713,8 @@ class Bridge(QObject):
     def _on_dismiss(self, values):
         self._recovery.pop(values['id'], None)
         self._unshare.pop(values['id'], None)
+        if values['id'] == self._profile.get('id'):
+            self._set('_profile', {}, self.profileChanged)
         self.dismiss.emit(values['id'])
 
     def _on_ready(self, values):

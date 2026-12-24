@@ -230,7 +230,7 @@ start the intended one to refresh the browser host path.
 
 Use a browser profile signed into the accounts you want to use for gates,
 store search and carts. The extension also supports SoundCloud sign-in and
-playlist imports. The features below describe extension **1.6.0** in this
+playlist imports. The features below describe extension **1.7.0** in this
 checkout. Store and release versions may differ.
 
 1. Start the browser once, then start dj-digger to register its Native Messaging

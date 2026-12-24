@@ -1444,6 +1444,14 @@
       <source>Drop a playlist link, a music folder, a CSV file or a link summary</source>
       <translation>Suelta un enlace de playlist, una carpeta de música, un CSV o un resumen de enlaces</translation>
     </message>
+    <message>
+      <source>Import from %1</source>
+      <translation>Importar de %1</translation>
+    </message>
+    <message>
+      <source>Import</source>
+      <translation>Importar</translation>
+    </message>
   </context>
   <context>
     <name>Bridge</name>
@@ -4680,6 +4688,14 @@
       <source>Only a file or folder on this computer can be added. Drop it from a local folder.</source>
       <translation>Solo se puede añadir un archivo o carpeta de este ordenador. Arrástralo desde una carpeta local.</translation>
     </message>
+    <message>
+      <source>Show “On disk” on SoundCloud</source>
+      <translation>Mostrar «En el disco» en SoundCloud</translation>
+    </message>
+    <message>
+      <source>The browser extension marks the tracks on SoundCloud pages that you already have on this computer.</source>
+      <translation>La extensión del navegador marca en las páginas de SoundCloud las pistas que ya tienes en este ordenador.</translation>
+    </message>
   </context>
   <context>
     <name>TrackModel</name>
@@ -4782,6 +4798,37 @@
     <message>
       <source>#</source>
       <translation>#</translation>
+    </message>
+  </context>
+  <context>
+    <name>ProfilePanel</name>
+    <message>
+      <source>Private</source>
+      <translation>Privada</translation>
+    </message>
+    <message>
+      <source>Reading the profile…</source>
+      <translation>Leyendo el perfil…</translation>
+    </message>
+    <message>
+      <source>All playlists</source>
+      <translation>Todas las playlists</translation>
+    </message>
+    <message>
+      <source>%1 of %2</source>
+      <translation>%1 de %2</translation>
+    </message>
+    <message>
+      <source>Playlists</source>
+      <translation>Playlists</translation>
+    </message>
+    <message>
+      <source>This profile has no playlists to show.</source>
+      <translation>Este perfil no tiene playlists que mostrar.</translation>
+    </message>
+    <message>
+      <source>Liked tracks</source>
+      <translation>Pistas que le gustan</translation>
     </message>
   </context>
 </TS>

@@ -115,7 +115,7 @@ def test_analysis_preferences_are_validated_before_commit(tmp_path):
         assert (current.analysis_bpm_min, current.analysis_bpm_max) == (95.5, 170)
 
 
-@pytest.mark.parametrize('flag', ['gate_social_actions', 'mutual_pause'])
+@pytest.mark.parametrize('flag', ['gate_social_actions', 'mutual_pause', 'soundcloud_badges'])
 def test_automatic_actions_require_boolean_preferences(tmp_path, flag):
     from contextlib import nullcontext
 

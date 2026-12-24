@@ -142,6 +142,13 @@
    "options": []
   },
   {
+   "name": "soundcloud_badges",
+   "kind": "bool",
+   "label": "Show “On disk” on SoundCloud",
+   "hint": true,
+   "options": []
+  },
+  {
    "name": "browser_status",
    "kind": "note",
    "label": "Browser automation",

@@ -599,16 +599,20 @@ let canLaunch = false;
 let desktopAction = null;
 function desktopLost() {
   desktop = null;
+  library?.done(null);
+  tellPages();
   relayOffline = false;
   canLaunch = false;
   if (desktopAction) desktopAction.sent = false;
 }
 function finishDesktopAction(code) {
   if (!desktopAction) return;
-  const { replies, timer } = desktopAction;
+  const { replies, timer, target } = desktopAction;
   desktopAction = null;
   clearTimeout(timer);
-  const result = { ok: ["accepted", "opened", "sent"].includes(code), code };
+  // An accepted profile opened the app's panel, where the person now chooses; an older app imports it all at once.
+  const panel = code === "accepted" && target?.kind === "profile" && !!desktop?.abilities.includes("profile-panel");
+  const result = { ok: ["accepted", "opened", "sent"].includes(code), code, ...(panel ? { panel } : {}) };
   for (const reply of replies) {
     try { reply(result); } catch { /* the tab or popup can close while the action waits */ }
   }
@@ -648,6 +652,34 @@ function beginDesktopAction(target, reply) {
   connect();
   advanceDesktopAction();
   return true;
+}
+
+// What the running app can do beyond the first import buttons (player.state `abilities`; an older app names nothing).
+// soundcloud.js asks when it starts and hears every change, so its profile button and badges come and go with the app.
+const ABILITIES = ["profile-panel", "on-disk"];
+let told = null;
+function tellPages() {
+  const abilities = desktop?.abilities ?? [];
+  if (told === abilities.join()) return;
+  told = abilities.join();
+  quiet(api.tabs.query({ url: "https://soundcloud.com/*" }).then((tabs) => Promise.all(
+    tabs.map((tab) => quiet(api.tabs.sendMessage(tab.id, { op: "abilities", abilities }, { frameId: 0 }))))));
+}
+// "Which of these tracks have a file on this computer?" for the badges: one question at a time, whatever the tabs ask.
+const LIBRARY_URLS = 50, LIBRARY_WAIT_MS = 5000;
+let library = null, libraryTail = Promise.resolve();
+function askLibrary(urls) {
+  return (libraryTail = libraryTail.then(() => new Promise((resolve) => {
+    if (!desktop?.abilities.includes("on-disk")) return resolve(null);
+    const request = crypto.randomUUID();
+    const timer = setTimeout(() => library.done(null), LIBRARY_WAIT_MS);
+    library = { request, count: urls.length, done(answer) {
+      clearTimeout(timer);
+      library = null;
+      resolve(answer);
+    } };
+    if (!send({ event: "library.request", request, urls })) library.done(null);
+  })));
 }
 
 // Fixed isolated-world entry point. Never send the page a native command,
@@ -724,10 +756,18 @@ api.runtime.onMessage.addListener((m, sender, reply) => {
       if (desktop && set?.kind === "set" && set.url === m.url) send({ event: "playlist.changed", url: set.url });
       return;
     }
+    if (m.op === "abilities") return void reply(desktop?.abilities ?? []);
+    if (m.op === "on-disk") {
+      const known = (url) => typeof url === "string" && importTarget(url)?.kind === "track" && importTarget(url).url === url;
+      if (!Array.isArray(m.urls) || !m.urls.length || m.urls.length > LIBRARY_URLS || !m.urls.every(known)) return void reply(null);
+      askLibrary(m.urls).then(reply);
+      return true;
+    }
     const target = m.op === "import" ? importTarget(m.url) : null;
     const matchesPage = m.tilePage === undefined ? target?.url === importTarget(sender.url)?.url :
       typeof m.tilePage === "string" && m.tilePage.length <= 512 && m.tilePage === parse(sender.url).pathname;
-    if (isPlaylist(target) && matchesPage) return beginDesktopAction(target, reply);
+    const panel = target?.kind === "profile" && desktop?.abilities.includes("profile-panel");
+    if ((isPlaylist(target) || panel) && matchesPage) return beginDesktopAction(target, reply);
     return;
   }
   if (sender.url !== api.runtime.getURL("popup.html") || (sender.frameId !== undefined && sender.frameId !== 0)) return;
@@ -863,6 +903,11 @@ function onMessage(m) {
     if (desktopAction?.request === m.request && m.event === event && codes.includes(m.code)) finishDesktopAction(m.code);
     return;
   }
+  if (m.event === "library.result") {
+    const fits = Array.isArray(m.onDisk) && m.onDisk.length === library?.count && m.onDisk.every((v) => typeof v === "boolean");
+    if (library?.request === m.request) library.done(fits ? m.onDisk : null);
+    return;
+  }
   if (m.cmd === "player.state") {
     const instance = isId(m.importInstance) ? m.importInstance : null;
     const state = playerState(m.args);
@@ -871,7 +916,9 @@ function onMessage(m) {
     const sameStart = desktop?.playing && desktop.startedAt === startedAt && desktop.mutualPause === mutualPause;
     desktop = { instance, jobs: state.jobs, playing: state.playing, playbackId: state.playbackId,
       skipToken: state.skipToken, startedAt, mutualPause,
+      abilities: ABILITIES.filter((name) => Array.isArray(m.args?.abilities) && m.args.abilities.includes(name)),
       pausing: sameStart && desktop.pausing };
+    tellPages();
     setPlayer(state);
     if (!sameStart && state.playing) quiet(reconcilePlayback());
     advanceDesktopAction();

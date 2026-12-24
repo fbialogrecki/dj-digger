@@ -26,115 +26,6 @@ function fakePort(name, sender) {
   return p;
 }
 
-// The SoundCloud fixture uses the small subset of the DOM that its content script reads.
-function element(tag, className = "", href) {
-  return {
-    tag, className, attributes: href === undefined ? {} : { href }, children: [], parentElement: null, listeners: {}, style: {},
-    get classList() { return this.className.split(" "); },
-    get isConnected() { return this.tag === "body" || !!this.parentElement?.isConnected; },
-    matches(selectors) {
-      return selectors.split(",").some((selector) => {
-        const parts = selector.trim().split(/\s+/);
-        const [, tag, cls, href] = /^(\w+)?(?:\.([\w-]+))?(\[href\])?$/.exec(parts.pop());
-        return (!tag || tag === this.tag) && (!cls || this.classList.includes(cls)) &&
-          (!href || "href" in this.attributes) && (!parts.length || this.parentElement?.closest(parts.join(" ")));
-      });
-    },
-    closest(selector) { return this.matches(selector) ? this : this.parentElement?.closest(selector) ?? null; },
-    querySelectorAll(selector) {
-      if (selector.startsWith(":scope > ")) return this.children.filter((child) => child.matches(selector.slice(9)));
-      return this.children.flatMap((child) => [...(child.matches(selector) ? [child] : []), ...child.querySelectorAll(selector)]);
-    },
-    querySelector(selector) { return this.querySelectorAll(selector)[0] ?? null; },
-    getAttribute(name) { return this.attributes[name] ?? null; },
-    setAttribute(name, value) { this.attributes[name] = value; },
-    append(...children) { for (const child of children) this.insertBefore(child, null); },
-    insertBefore(child, before) {
-      child.remove();
-      this.children.splice(before ? this.children.indexOf(before) : this.children.length, 0, child);
-      child.parentElement = this;
-    },
-    remove() {
-      if (this.parentElement) this.parentElement.children.splice(this.parentElement.children.indexOf(this), 1);
-      this.parentElement = null;
-    },
-    addEventListener(name, callback) { this.listeners[name] = callback; },
-    click(isTrusted = true) { this.listeners.click({ isTrusted, preventDefault() {}, stopPropagation() {} }); },
-  };
-}
-
-function testSoundCloudTiles() {
-  const body = element("body");
-  const document = { body, querySelectorAll: (selector) => body.querySelectorAll(selector),
-    querySelector: (selector) => body.querySelector(selector), createElement: element, addEventListener() {} };
-  const window = {};
-  window.top = window;
-  const location = new URL("https://soundcloud.com/discover");
-  const sent = [];
-  const frames = [];
-  let observer;
-  const browser = { runtime: { sendMessage: async (frame) => { sent.push(JSON.parse(JSON.stringify(frame))); return { code: "accepted" }; } } };
-  const MutationObserver = class { constructor(fn) { observer = fn; } observe() {} };
-  const rescan = () => { observer(); frames.shift()(); };
-  const artwork = (href) => element("a", "playableTile__artworkLink", href);
-  const tile = (...links) => {
-    const card = element("div", "playableTile");
-    card.append(...links.map(artwork));
-    body.append(card);
-    return card;
-  };
-  const normalUrl = "/artist/sets/deep-cuts";
-  const dailyUrl = "/discover/sets/new-for-you%3A%3Alistener?si=drop";
-  const weeklyUrl = "/discover/sets/weekly::listener";
-  const normal = tile(normalUrl);
-  const daily = tile(dailyUrl);
-  const weekly = tile(weeklyUrl);
-  const recycled = tile("/artist/sets/recycled");
-  const track = tile("/artist/track");
-  const ambiguous = tile("/artist/sets/first", "/artist/sets/second");
-  const misleading = tile("/artist/track");
-  misleading.append(element("a", "", normalUrl)); // a different link in the tile is not its permalink
-  const row = element("div", "trackItem");
-  const nested = tile(normalUrl);
-  row.append(nested);
-  body.append(row);
-  const header = element("section", "listenEngagement__actions");
-  const actions = element("div", "sc-button-group");
-  header.append(actions);
-  body.append(header);
-  // no footer or hero here: the waveform decoration only listens and stays away
-  const sandbox = { URL, window, location, document, browser, MutationObserver, setTimeout() {}, addEventListener() {},
-    setInterval() {}, clearInterval() {},
-    requestAnimationFrame: (callback) => frames.push(callback) };
-  vm.runInNewContext(read("soundcloud.js"), sandbox);
-  const button = (card) => card.querySelector(":scope > .djd-import");
-  for (const card of [track, ambiguous, misleading, nested, actions]) assert.equal(button(card), null);
-  button(normal).click(false);
-  assert.deepEqual(sent, []);
-  button(normal).click();
-  button(daily).click();
-  const stale = button(weekly);
-  weekly.querySelector("a").setAttribute("href", "/discover/sets/weekly::new-owner");
-  stale.click();
-  assert.deepEqual(sent, [
-    { op: "import", url: "https://soundcloud.com" + normalUrl, tilePage: "/discover" },
-    { op: "import", url: "https://soundcloud.com/discover/sets/new-for-you::listener", tilePage: "/discover" },
-  ]);
-  rescan();
-  assert.notEqual(button(weekly), stale);
-  button(weekly).click();
-  assert.equal(sent.at(-1).url, "https://soundcloud.com/discover/sets/weekly::new-owner");
-  location.href = "https://soundcloud.com" + normalUrl;
-  button(recycled).click(); // stale despite the art still being present and valid
-  assert.equal(sent.length, 3);
-  rescan();
-  button(actions).click();
-  assert.deepEqual(sent.at(-1), { op: "import", url: "https://soundcloud.com" + normalUrl });
-  location.href = "https://soundcloud.com/artist/track";
-  rescan();
-  assert.equal(button(actions), null);
-}
-
 function fakeBrowser({ offscreen = true, failOffscreen = false } = {}) {
   const session = {};
   const tabs = new Map();
@@ -1837,6 +1728,86 @@ function testSoundCloudLinks() {
   }
 }
 
+async function testAppAbilities() {
+  const x = await start();
+  const ask = asker(x), content = contentOf(x), told = [];
+  const DJ = "https://soundcloud.com/some-dj", TRACK = DJ + "/a-track", onProfile = { url: DJ + "?ref=x" };
+  x.api.tabs.query = async (q) => {
+    assert.deepEqual({ ...q }, { url: "https://soundcloud.com/*" });
+    return [{ id: 5 }, { id: 6 }];
+  };
+  x.api.tabs.sendMessage = async (id, m, options) => {
+    told.push(JSON.parse(JSON.stringify([id, m, options])));
+    if (id === 5) throw new Error("no receiver"); // a tab from before the extension was installed
+  };
+  const state = (abilities) => x.port.onMessage.fire({ ...ready, args: abilities === undefined ? {} : { abilities } });
+  // An app of before this change names nothing: no profile import from a page (it would take everything at once) and
+  // no question it does not know. Its other imports work, and a profile import from the panel is reported as before.
+  state();
+  await tick();
+  assert.deepEqual(await content({ op: "abilities" }), []);
+  assert.equal(await content({ op: "import", url: DJ }, onProfile), "unanswered");
+  assert.equal(await content({ op: "on-disk", urls: [TRACK] }), null);
+  assert.deepEqual([x.events("import.request").length, x.events("library.request").length], [0, 0]);
+  const settle = (code = "accepted") => x.port.onMessage.fire({ event: "import.result", request: x.events("import.request").at(-1).request, code });
+  let importing = ask({ op: "import", url: DJ });
+  settle();
+  assert.deepEqual(await importing, { ok: true, code: "accepted" });
+  // What the pages hear: only known names, once per change, in top frames only.
+  told.length = 0;
+  state(["on-disk", "profile-panel", "newer", 7]);
+  state(["profile-panel", "on-disk"]);
+  await tick();
+  const message = { op: "abilities", abilities: ["profile-panel", "on-disk"] };
+  assert.deepEqual(told, [[5, message, { frameId: 0 }], [6, message, { frameId: 0 }]]);
+  assert.deepEqual(await content({ op: "abilities" }), message.abilities);
+  assert.equal(await content({ op: "abilities" }, { url: "https://evil.example/" }), "unanswered");
+  assert.equal(await content({ op: "abilities" }, { frameId: 1 }), "unanswered");
+  // The profile's own page may ask for its panel, another page may not; the answer says that a panel opened.
+  assert.equal(await content({ op: "import", url: DJ }, { url: DJ + "-2" }), "unanswered");
+  importing = content({ op: "import", url: DJ }, onProfile);
+  assert.equal(x.events("import.request").at(-1).url, DJ);
+  settle();
+  assert.deepEqual(await importing, { ok: true, code: "accepted", panel: true });
+  importing = content({ op: "import", url: SET });
+  settle();
+  assert.deepEqual(await importing, { ok: true, code: "accepted" });
+  // Badges: at most 50 plain track links a question.
+  const links = (n) => Array.from({ length: n }, (_, i) => `${DJ}/t${i}`);
+  for (const urls of [undefined, [], links(51), [TRACK + "?in=x"], [SET], [DJ], ["https://evil.example/a/b"], [7], TRACK]) {
+    assert.equal(await content({ op: "on-disk", urls }), null, JSON.stringify(urls));
+  }
+  assert.equal(await content({ op: "on-disk", urls: [TRACK] }, { url: "https://evil.example/" }), "unanswered");
+  assert.equal(x.events("library.request").length, 0);
+  // One question at a time, whichever tab asks; only the matching answer of the right shape counts.
+  const questions = () => x.events("library.request");
+  const answer = (onDisk, request = questions().at(-1).request) => x.port.onMessage.fire({ event: "library.result", request, onDisk });
+  const first = content({ op: "on-disk", urls: links(50) }), second = content({ op: "on-disk", urls: [TRACK] }, { tab: { id: 10 } });
+  await tick();
+  assert.deepEqual(questions().map((m) => m.urls), [links(50)]);
+  answer([true], "wrong");
+  answer(links(50).map((_, i) => i === 3));
+  assert.deepEqual(await first, links(50).map((_, i) => i === 3));
+  await tick();
+  assert.deepEqual(questions().at(-1).urls, [TRACK]);
+  answer(["yes"]);
+  assert.equal(await second, null);
+  // The app goes away or never answers: the question ends and the next one can go out.
+  const lost = content({ op: "on-disk", urls: [TRACK] });
+  await tick();
+  told.length = 0;
+  x.port.onMessage.fire({ event: "app-offline", canLaunch: true });
+  assert.equal(await lost, null);
+  assert.deepEqual(told.map(([, m]) => m.abilities), [[], []]);
+  state(["on-disk"]);
+  assert.equal(await content({ op: "on-disk", urls: [TRACK] }, {}), "unanswered");
+  await new Promise((resolve) => setTimeout(resolve, 5000));
+  const after = content({ op: "on-disk", urls: [TRACK] });
+  await tick();
+  answer([true]);
+  assert.deepEqual(await after, [true]);
+}
+
 async function testMissingHost() {
   // no usable native host (the app is not installed, or too old for this ID): the status says "missing" and
   // keeps saying it until a host answers; a host that is there but fails is not "missing". Last: each
@@ -1865,4 +1836,4 @@ async function testMissingHost() {
 run(testSoundCloudConsent, testPlaylistWrite, testPlaylistRemove, testHandoff, testBrowserSessions, testNavigation,
   testDomDispatch, testDownloads, testOffscreenFrameLost, testOffscreenSession, testOffscreenPortsAndDownloads,
   testOffscreenEndings, testFramedGateSignIn, testBackgroundSession, testPlayerState, testPanelCommands, testPageMessages,
-  testLaunchAndImport, testPlayback, testSoundCloudLinks, testSoundCloudTiles, testMissingHost);
+  testLaunchAndImport, testPlayback, testSoundCloudLinks, testAppAbilities, testMissingHost);

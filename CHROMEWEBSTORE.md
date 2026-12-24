@@ -1,6 +1,6 @@
 # Chrome Web Store listing for dj-digger
 
-Draft for extension **1.6.0** (unreleased), updated 2026-12-18.
+Draft for extension **1.7.0** (unreleased), updated 2026-12-24.
 [Polish publishing guide](docs/store/PUBLISHING-pl.md) · [Privacy policy](PRIVACY.md)
 
 ## Store listing
@@ -26,7 +26,9 @@ LISTEN AND SORT
 • Next moves on. Skip track also marks the current desktop track skipped in its source playlist. You can undo that decision in the desktop app.
 
 BRING IN MUSIC
-• Import a SoundCloud playlist or profile from the toolbar, a playlist from a header or tile, or a track from the context menu while connected. Opening the desktop or importing a playlist can start the app.
+• Import a SoundCloud playlist from its page, from the menu of its tile or from the toolbar, or a track from the context menu while connected. Opening the desktop or importing a playlist can start the app.
+• Import a whole profile. The desktop lists its playlists and you tick the ones you want, with liked tracks as a separate choice.
+• See which tracks on SoundCloud you already have on disk. The page itself cannot read the marks, and you can turn them off in desktop preferences.
 • See the current job, follow progress, cancel supported jobs and respond to gates that need you.
 • On SoundCloud, keep the waveform in view and reuse the last playlist you added to on the page. You can change that choice.
 • Connect the desktop to your signed-in SoundCloud account. Choose whether to sync additions to playlists you own. The extension can use SoundCloud's playlist form for creation, additions and confirmed removals.
@@ -38,10 +40,10 @@ FIND AND GET TRACKS
 • Optional SoundCloud approval lets the extension press Allow for GateRush and Droploud when social actions are enabled. This can grant the gate access to the SoundCloud account signed in to your browser.
 
 GET STARTED
-Install the desktop for Windows, macOS or Linux from https://github.com/fbialogrecki/dj-digger and run it once. Check the connection and site access on the extension's options page. The welcome page opens on first installation. It and the toolbar support English, German, Spanish, French, Italian, Polish and Russian.
+Install the desktop for Windows, macOS or Linux from https://djdigger.app/download/ and run it once. Check the connection and site access on the extension's options page. The welcome page opens on first installation. It and the toolbar support English, German, Spanish, French, Italian, Polish and Russian.
 
 PRIVACY
-The extension uses a local Native Messaging connection. It reads SoundCloud's sign-in cookie for desktop login, checks tabs for imports and playback, and reads pages, prices, cart status and download details for your tasks. Websites receive requests through your session. Browser playback details stay out of the desktop connection. The toolbar may fetch a public cover from SoundCloud's CDN. No extension analytics or ads.
+The extension uses a local Native Messaging connection. It reads SoundCloud's sign-in cookie for desktop login, checks tabs for imports and playback, asks the desktop which tracks shown on SoundCloud are on disk, and reads pages, prices, cart status and download details for your tasks. Websites receive requests through your session. Browser playback details stay out of the desktop connection. The toolbar may fetch a public cover from SoundCloud's CDN. No extension analytics or ads.
 
 Privacy policy https://github.com/fbialogrecki/dj-digger/blob/main/PRIVACY.md
 Support https://github.com/fbialogrecki/dj-digger/issues
@@ -73,7 +75,7 @@ Regenerate with `uv run --extra gui python scripts/store_screenshots.py dj_digge
 | Permission | Purpose |
 |---|---|
 | nativeMessaging | The local host `com.github.fbialogrecki.djdigger` relays browser tasks, sign-in, imports, results, commands and desktop state. Open and Import can start the installed desktop. |
-| tabs | Manage work tabs, windows and provider popups, hand over carts and capture a visible work tab for local cart diagnostics. Identify eligible SoundCloud tabs, including paused ones, to select and verify the player and coordinate pauses. |
+| tabs | Manage work tabs, windows and provider popups, hand over carts and capture a visible work tab for local cart diagnostics. Identify eligible SoundCloud tabs, including paused ones, to select and verify the player and coordinate pauses. Tell open SoundCloud tabs what the running desktop supports. |
 | scripting | Run bundled functions for gates, search, carts, SoundCloud playlist forms and opt-in gate approval. Read and operate top-frame SoundCloud players outside work tabs. Register Hypeddit frame scripts during hidden sessions. |
 | downloads | Compare download URLs and referrers with work tabs, report attributed file paths and safety status locally, then remove the browser copy and history entry after transfer. |
 | cookies | Read SoundCloud's `oauth_token` for desktop sign-in and remove Hypeddit's `filedownloading` flag between downloads. These are the only direct cookie operations. |
@@ -90,7 +92,7 @@ Regenerate with `uv run --extra gui python scripts/store_screenshots.py dj_digge
 ```text
 On hypeddit.com, hypd.it, droploud.com, gaterush.me and their www hosts, the extension completes supported gate forms, social steps when enabled and file downloads.
 On bandcamp.com, *.bandcamp.com, beatport.com and *.beatport.com, the extension searches by artist and title, inspects product details, validates prices and adds selected items to the signed-in cart. Checkout stays with the user.
-On soundcloud.com, the extension connects desktop sign-in, imports playlists, shows the footer waveform, reuses a playlist choice, reports playlist changes and controls playback. Separate temporary tabs handle authorized playlist edits. General gate and store commands cannot operate SoundCloud pages.
+On soundcloud.com, the extension connects desktop sign-in, imports playlists and profiles, marks tracks that have a file on this computer, shows the footer waveform, reuses a playlist choice, reports playlist changes and controls playback. Separate temporary tabs handle authorized playlist edits. General gate and store commands cannot operate SoundCloud pages.
 ```
 
 **Optional HTTPS host**
@@ -118,7 +120,7 @@ and [Privacy practices guidance](https://developer.chrome.com/docs/webstore/cws-
 | Authentication information | Yes | The local desktop receives the SoundCloud cookie and uses it with SoundCloud. Optional authorization lets SoundCloud return a code to the gate. |
 | Personal communications | Yes | Configured comments can go to gates for posting on the signed-in account. |
 | Location | No location feature | No geolocation request or location inference by the extension. Network destinations see the connecting IP address. |
-| Web history | Yes | Current tab, import, playlist, navigation, redirect and download URLs. Selected links reach the desktop and the relevant services. No history database is queried. |
+| Web history | Yes | Current tab, import, playlist, navigation, redirect and download URLs. Addresses of tracks shown on SoundCloud go to the desktop on the same computer for the "On disk" marks and are not stored. Selected links reach the desktop and the relevant services. No history database is queried. |
 | User activity | Yes | Player starts and state, playlist interactions, commands and download activity. The app can receive a pause or playlist refresh hint. Browser listening metadata stays out of that channel. |
 | Website content | Yes | Track data, artwork, gate forms, products and page content. The artwork CDN receives a thumbnail request. The desktop can retain local cart diagnostics including page copies and screenshots. |
 
@@ -141,13 +143,14 @@ submission.
 **Reviewer instructions**
 
 ```text
-With site access enabled, play a public track on soundcloud.com and open the toolbar. Try pausing and resuming it with the desktop closed. For desktop features, install a compatible DJ Digger build from https://github.com/fbialogrecki/dj-digger and start it once to register the local host. Check the link on the options page. Open a public SoundCloud playlist and choose Import from the toolbar. Try desktop playback and check which source the toolbar controls. Account changes, gate authorization and purchases are unnecessary for these checks.
+With site access enabled, play a public track on soundcloud.com and open the toolbar. Try pausing and resuming it with the desktop closed. For desktop features, install a compatible DJ Digger build from https://djdigger.app/download/ and start it once to register the local host. Check the link on the options page. Open a public SoundCloud playlist and choose Import from the toolbar. Try desktop playback and check which source the toolbar controls. Account changes, gate authorization and purchases are unnecessary for these checks.
 ```
 
 ## Version History
 
 | Version | Package notes | Status |
 |---|---|---|
+| 1.7.0 | Import in the tile menu and as a logo button, profile import with a choice of playlists and likes, "On disk" marks, footer waveform on playlist pages | Unreleased draft |
 | 1.6.0 | SoundCloud tab controls, mutual pause, desktop Skip track, job progress, store search, optional SoundCloud gate approval and localized toolbar and welcome pages | Unreleased draft |
 
 Earlier 1.4.x draft notes are preserved in Git history. Check the dashboard
@@ -162,7 +165,7 @@ for actual submission and publication history.
   store ID `ndimmdooibgcajgnoncdnckolhlmnnkb` in `dj_digger/webext/register.py`.
   Verify the existing item and availability of a compatible desktop build.
 - Build with `python3 scripts/package_extension.py`. The candidate is
-  `dist/extension/dj-digger-chrome-1.6.0.zip`. The release workflow can submit
+  `dist/extension/dj-digger-chrome-1.7.0.zip`. The release workflow can submit
   packages. Listing text, privacy answers and screenshots require separate
   dashboard updates.
 

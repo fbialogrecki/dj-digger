@@ -1455,6 +1455,14 @@
       <source>Drop a playlist link, a music folder, a CSV file or a link summary</source>
       <translation>Перетащите ссылку на плейлист, папку с музыкой, файл CSV или сводку ссылок</translation>
     </message>
+    <message>
+      <source>Import from %1</source>
+      <translation>Импорт из %1</translation>
+    </message>
+    <message>
+      <source>Import</source>
+      <translation>Импортировать</translation>
+    </message>
   </context>
   <context>
     <name>Bridge</name>
@@ -4698,6 +4706,14 @@
       <source>Only a file or folder on this computer can be added. Drop it from a local folder.</source>
       <translation>Добавить можно только файл или папку на этом компьютере. Перетащите их из локальной папки.</translation>
     </message>
+    <message>
+      <source>Show “On disk” on SoundCloud</source>
+      <translation>Показывать «На диске» на SoundCloud</translation>
+    </message>
+    <message>
+      <source>The browser extension marks the tracks on SoundCloud pages that you already have on this computer.</source>
+      <translation>Расширение браузера отмечает на страницах SoundCloud треки, которые уже есть на этом компьютере.</translation>
+    </message>
   </context>
   <context>
     <name>TrackModel</name>
@@ -4800,6 +4816,37 @@
     <message>
       <source>#</source>
       <translation>#</translation>
+    </message>
+  </context>
+  <context>
+    <name>ProfilePanel</name>
+    <message>
+      <source>Private</source>
+      <translation>Приватный</translation>
+    </message>
+    <message>
+      <source>Reading the profile…</source>
+      <translation>Чтение профиля…</translation>
+    </message>
+    <message>
+      <source>All playlists</source>
+      <translation>Все плейлисты</translation>
+    </message>
+    <message>
+      <source>%1 of %2</source>
+      <translation>%1 из %2</translation>
+    </message>
+    <message>
+      <source>Playlists</source>
+      <translation>Плейлисты</translation>
+    </message>
+    <message>
+      <source>This profile has no playlists to show.</source>
+      <translation>В этом профиле нет плейлистов.</translation>
+    </message>
+    <message>
+      <source>Liked tracks</source>
+      <translation>Понравившиеся треки</translation>
     </message>
   </context>
 </TS>

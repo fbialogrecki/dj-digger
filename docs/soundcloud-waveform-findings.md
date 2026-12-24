@@ -133,3 +133,14 @@ uniqueness check refused for every later track. Hidden sliders are now skipped
   that path were add-to-playlist buttons (one visible). Panel rows had no `aria-pressed`. All 30 loaded rows,
   including 9 private playlists (`.addToPlaylistItem__private`), link a plain `/<user>/sets/<name>` without a
   share token. The panel was opened and closed; no row was clicked.
+
+## Playlist pages (2026-12-24, signed out, throwaway profile, public pages)
+
+- The classic playlist page has a `.fullHero` without `a.fullHero__titleTextText`; the playing row is `.trackItem.active`
+  (gone on pause), and its link and the footer's both carry `?in=<user>/sets/<name>`.
+- Play adds `.playing` to the first track's `.waveform.loaded`. Next and the natural end replace the element in the same
+  tick as the active row and the footer; the new one becomes `.loaded` without `.playing`.
+- An element scrolled away gets no canvas until it is on screen. One placed at a fixed position in the window is drawn in
+  about 1.5 s. The real extension then showed the waveform after Play and after two Nexts with the hero out of view,
+  and dropped it on pause.
+- Signed-in playlist pages, and a new layout for them, were not looked at.

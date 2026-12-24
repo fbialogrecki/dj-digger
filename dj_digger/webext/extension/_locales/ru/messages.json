@@ -42,13 +42,16 @@
   "message": "Показать dj-digger"
  },
  "import_profile": {
-  "message": "Импортировать все плейлисты профиля"
+  "message": "Импортировать плейлисты этого профиля"
  },
  "import_playlist": {
   "message": "Импортировать плейлист"
  },
  "action_accepted": {
   "message": "Импорт в dj-digger…"
+ },
+ "action_panel": {
+  "message": "Выберите в dj-digger, что импортировать."
  },
  "action_sent": {
   "message": "Отправлено в dj-digger"
@@ -412,5 +415,11 @@
  },
  "quick_no_move_plain": {
   "message": "В этот раз без переноса. Ничего не будет удалено."
+ },
+ "page_import": {
+  "message": "Импорт в DJ Digger"
+ },
+ "page_on_disk": {
+  "message": "На диске"
  }
 }

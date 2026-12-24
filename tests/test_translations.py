@@ -46,12 +46,12 @@ def test_catalog_is_complete_and_the_compiled_one_is_current(code):
 
 
 def test_every_qml_string_is_in_the_catalog():
-    """A qsTr literal added to Main.qml without a catalog entry would show in English."""
-    qml = Path('dj_digger/gui/qml/Main.qml').read_text(encoding='utf-8')
-    used = {re.sub(r'\\(.)', r'\1', text) for text in QS_TR.findall(qml)}
-    catalog = {source for context, source, _, _ in messages('pl') if context == 'Main'}
-    assert used - catalog == set()
-    assert catalog - used == set(), 'obsolete Main entries'
+    """A qsTr literal added to a QML file without an entry in its context would show in English."""
+    for path in Path('dj_digger/gui/qml').glob('*.qml'):
+        used = {re.sub(r'\\(.)', r'\1', text) for text in QS_TR.findall(path.read_text(encoding='utf-8'))}
+        catalog = {source for context, source, _, _ in messages('pl') if context == path.stem}
+        assert used - catalog == set(), path.stem
+        assert catalog - used == set(), f'obsolete {path.stem} entries'
     model = {source for context, source, _, _ in messages('pl') if context == 'TrackModel'}
     assert {*HEADERS, *STATUS_LABELS.values(), '✗ Failed'} <= model
     # Generic store words are translated; store and site names stay as they are.

@@ -1,10 +1,9 @@
 // soundcloud.js - the manifest's one static content script, on https://soundcloud.com/* top frames only.
-// Add "Import to DJ digger" to playlist headers and tiles with their own playlist
-// permalink. Only a trusted click hands a link to the background for import.
+// Adds "Import to DJ Digger" to a playlist tile's More menu, a small logo button to a playlist and a profile, and
+// "On disk" marks to tracks the app has a file for. Only a trusted click hands a link to the background for import.
 // Also decorates the footer seek bar with the hero's waveform (djdWave); it reads the top document and the
 // new layout's same-origin page iframe, and sends nothing anywhere. Quick add reuses SoundCloud's own panel.
 "use strict";
-const DJD_LABEL = "Import to DJ digger";
 // icons/icon-32.png (a test keeps them equal): with no web_accessible_resources the page cannot load the file
 const DJD_ICON = "data:image/png;base64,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";
 const DJD_PAGES = new Set(["discover", "feed", "stream", "you", "search", "upload", "charts", "settings", "messages",
@@ -12,6 +11,8 @@ const DJD_PAGES = new Set(["discover", "feed", "stream", "you", "search", "uploa
 const DJD_SET = /^\/([A-Za-z0-9_-]+)\/sets\/([A-Za-z0-9_-]+)\/?$/;
 const DJD_SYSTEM_SET = /^\/discover\/sets\/(new-for-you|weekly)(?::|%3[aA])(?::|%3[aA])([A-Za-z0-9_-]+)\/?$/;
 const DJD_HEADER = ".listenEngagement__actions .sc-button-group";
+const DJD_PROFILE_BAR = ".userInfoBar__buttons .sc-button-group";
+const DJD_PROFILE = /^\/([A-Za-z0-9_-]+)(?:\/(?:sets|tracks|albums|popular-tracks|reposts))?\/?$/;
 const DJD_TILE = ".playableTile";
 const DJD_ROW = ".trackItem, .trackItem__actions, .sound__soundActions";
 
@@ -33,6 +34,12 @@ function djdTarget(href) {
   if (system) return `https://soundcloud.com/discover/sets/${system[1]}::${system[2]}`;
   const set = DJD_SET.exec(u.pathname);
   return set && !DJD_PAGES.has(set[1].toLowerCase()) ? `https://soundcloud.com/${set[1]}/sets/${set[2]}` : null;
+}
+
+// The profile a page shows, on its own page or one of its tabs, else null.
+function djdProfile(href) {
+  const profile = DJD_PROFILE.exec(djdUrl(href)?.pathname ?? "");
+  return profile && !DJD_PAGES.has(profile[1].toLowerCase()) ? `https://soundcloud.com/${profile[1]}` : null;
 }
 
 function djdTileAnchor(tile) {
@@ -69,22 +76,37 @@ function djdFresh(element) {
   if (!djdFirstSeen.has(element)) djdFirstSeen.set(element, location.pathname);
   return djdFirstSeen.get(element) === location.pathname;
 }
+// The path of the sound a playlist's hero waveform shows, or null while that is not proven (live 2026-12-24). The
+// playing row carries `active`, and SoundCloud changes that row and puts in a new waveform element in one go, so an
+// element belongs to the row that was active when it was first seen. One seen before anything played shows the first
+// track, so it counts only once it is marked as playing.
+const djdListWaves = new WeakMap();
+function djdListWave(wave) {
+  const paths = new Set([...document.querySelectorAll(".trackItem.active a.trackItem__trackTitle[href]")].map((a) => djdPath(a.href)));
+  const active = paths.size === 1 ? [...paths][0] : null;
+  if (!djdListWaves.has(wave)) djdListWaves.set(wave, active);
+  if (djdListWaves.get(wave) === null && wave.matches(".playing")) djdListWaves.set(wave, active);
+  return active && djdListWaves.get(wave) === active ? active : null;
+}
 function djdWaveSource(watch) {
   const controls = djdOne(document, ".playControls");
   const bar = controls && djdOne(controls, ".playbackTimeline__progressWrapper[role=progressbar]");
   const sound = djdPath(controls && djdOne(controls, "a.playbackSoundBadge__titleLink")?.href);
   const hero = document.querySelector(".fullHero");
   if (hero) {
-    // Classic layout (stations): the hero keeps its seed after Next, so only its playing waveform counts.
     const wave = djdOne(document, ".fullHero .fullHero__waveform .waveform");
-    if (!wave || !djdFresh(wave) || !bar || !sound || djdOne(document, ".fullHero") !== hero ||
-        djdPath(djdOne(hero, "a.fullHero__titleTextText")?.href) !== sound || !wave.matches(".loaded.playing")) return null;
-    const canvas = wave.querySelector(":scope > .waveform__scene > canvas.sceneLayer:not(.waveformCommentsNode)");
-    if (!canvas?.width || !canvas.height) return null;
+    if (!wave || !djdFresh(wave) || !bar || !sound || djdOne(document, ".fullHero") !== hero) return null;
+    const title = djdOne(hero, "a.fullHero__titleTextText");
+    // Classic layout with the track's own link (stations): the hero keeps its seed after Next, so only its playing
+    // waveform counts. A playlist's hero has no such link and follows the playing track.
+    if (title ? djdPath(title.href) !== sound || !wave.matches(".loaded.playing") : djdListWave(wave) !== sound) return null;
     const r = wave.getBoundingClientRect();
     const top = document.querySelector("header.header")?.getBoundingClientRect().bottom ?? 0;
-    return { bar, away: r.bottom <= top || r.top >= controls.getBoundingClientRect().top,
-      draw: (g, w, h) => g.drawImage(canvas, 0, 0, w, h) };
+    const away = r.bottom <= top || r.top >= controls.getBoundingClientRect().top;
+    if (!wave.matches(".loaded")) return { bar, away: false, sleeping: away ? wave : null };
+    const canvas = wave.querySelector(":scope > .waveform__scene > canvas.sceneLayer:not(.waveformCommentsNode)");
+    if (!canvas?.width || !canvas.height) return null;
+    return { bar, away, draw: (g, w, h) => g.drawImage(canvas, 0, 0, w, h) };
   }
   // New track-page layout: the page itself is one visible same-origin iframe at /n/<user>/<track>.
   const frame = djdPageFrame(), doc = frame?.contentDocument;
@@ -185,6 +207,17 @@ function djdTrack(href) {
   const track = /^\/([A-Za-z0-9_-]+)\/([A-Za-z0-9_-]+)\/?$/.exec(u.pathname);
   return track && !DJD_PAGES.has(track[1].toLowerCase()) && !DJD_PROFILE_PAGES.test(track[2])
     ? `https://soundcloud.com/${track[1]}/${track[2]}` : null;
+}
+// Where a track's "On disk" mark goes: before the play count of a playlist row, or beside the title in a feed.
+const DJD_TRACK_LINK = ".trackItem a.trackItem__trackTitle[href], .sound a.soundTitle__title[href]";
+function djdMarkPlace(link) {
+  const end = link.matches(".trackItem__trackTitle") ? link.closest(".trackItem").querySelector(".trackItem__additional") :
+    link.closest(".soundTitle__titleContainer")?.querySelector(":scope > .soundTitle__additionalContainer");
+  return end ? (end.matches(".trackItem__additional") ? [end, end.firstChild] : [end.parentElement, end]) : [];
+}
+function djdMarkLink(place) {
+  const row = place?.closest(".trackItem, .soundTitle__titleContainer");
+  return row && djdOne(row, "a.trackItem__trackTitle[href], a.soundTitle__title[href]");
 }
 // What binds a classic control to its track. On the track page's own toolbar it is the page, when that is a track.
 // Elsewhere it is the control's row, the nearest list item or else the highest ancestor below the body in which it is
@@ -304,57 +337,118 @@ if (globalThis.document && window.top === window) {
       position: Math.min(duration, seconds("aria-valuenow")), at: Date.now() / 1000,
       canToggle: enabled(play), canPrev: enabled(prev), canNext: enabled(next) };
   };
-  const buttons = new Map();
+  // Import to DJ Digger: the last item of a tile's own More menu, and a small logo button on a playlist and a profile
+  // that shows its words on hover and focus. Every click is the person's own, reads its link again and ends in a notice.
+  const abilities = new Set(); // what the running app announced (background.js ABILITIES); none without it
   const STYLE = /^sc-button(-secondary|-tertiary|-small|-medium|-large|-icon|-responsive)?$/;
-  const show = (b, label, text) => {
-    label.textContent = b.title = text;
-    b.setAttribute("aria-label", text);
+  const LOOK = Object.assign(document.createElement("style"), { textContent:
+    // The slot keeps its 40 x 32 px. The words grow over the empty space beside it and move nothing on the page.
+    ".djd-logo{position:relative;float:left;box-sizing:border-box;width:40px;height:32px;padding:0;border:0;background:none;cursor:pointer}" +
+    ".djd-logo>span{position:absolute;top:0;left:0;z-index:1;display:grid;grid-template-columns:16px 0fr;align-items:center;" +
+    "box-sizing:border-box;width:max-content;height:32px;padding:0 12px;border-radius:4px;white-space:nowrap;font-size:14px;font-weight:600;line-height:20px;" +
+    "background:var(--highlight-color,#f3f3f3);color:var(--font-primary-color,#121212);transition:grid-template-columns .18s ease-out}" +
+    ".djd-logo.djd-end>span{left:auto;right:0}" +
+    ".djd-logo>span>span{min-width:0;overflow:hidden;text-indent:8px}" +
+    ".djd-logo:is(:hover,:focus-visible)>span{grid-template-columns:16px 1fr}" +
+    ".djd-logo:focus-visible{outline:none}.djd-logo:focus-visible>span{outline:2px solid currentColor;outline-offset:2px}" +
+    ".djd-logo:disabled{cursor:default;opacity:.6}" +
+    "@media (prefers-reduced-motion:reduce){.djd-logo>span{transition:none}}" });
+  const logo = () => {
+    const icon = Object.assign(document.createElement("img"), { src: DJD_ICON, alt: "" });
+    icon.style.cssText = "display:block;width:16px;height:16px;border-radius:3px";
+    return icon;
   };
-  async function send(b, label, url, tilePage) {
-    b.disabled = true;
-    show(b, label, "Opening or sending to dj-digger…");
+  let importing = false;
+  async function send(url, anchor, tilePage) {
+    if (importing || !alive()) return;
+    importing = true;
+    notice(t("sending_import"), null, anchor);
     let answer = null;
     try {
       answer = await api.runtime.sendMessage({ op: "import", url, ...(tilePage === undefined ? {} : { tilePage }) });
     } catch {
       // the extension was reloaded or updated under this page
     }
-    const messages = {
-      accepted: "Importing in dj-digger…", sent: "Sent to dj-digger", busy: "dj-digger is busy. Try again.",
-      missing: "Install dj-digger and start it once.", update: "Update dj-digger to use this import.",
-      "launch-failed": "Could not start dj-digger.", timeout: "dj-digger did not respond. Try again.",
-    };
-    show(b, label, messages[answer?.code] ?? "Could not send to dj-digger. Try again.");
-    setTimeout(() => {
-      show(b, label, DJD_LABEL);
-      b.disabled = false;
-    }, 3000);
+    importing = false;
+    const code = answer?.panel ? "panel" : String(answer?.code);
+    notice(code === "missing" ? t("install_text") : t("action_" + code.replace("-", "_")) || t("action_unavailable"), null, anchor);
   }
-  function add(holder, ref, place, url, matches, tilePage) {
-    if (!url || buttons.has(holder)) return;
-    const page = location.href;
-    const b = document.createElement("button");
-    b.type = "button";
-    const classes = ref ? [...ref.classList].filter((c) => STYLE.test(c)) : ["sc-button", "sc-button-secondary", "sc-button-small"];
-    b.className = ["djd-import", ...classes].join(" ");
-    b.title = DJD_LABEL;
-    b.setAttribute("aria-label", DJD_LABEL);
-    const icon = Object.assign(document.createElement("img"), { src: DJD_ICON, alt: "" });
-    icon.style.cssText = "width:16px;height:16px;vertical-align:middle;border-radius:3px";
-    const box = document.createElement("div");
-    box.append(icon);
-    const label = Object.assign(document.createElement("span"), { textContent: DJD_LABEL });
-    label.className = ref?.querySelector(".sc-button-label")?.className || "sc-button-label";
-    b.append(box, label);
-    const valid = () => b.isConnected && b.parentElement === holder && location.href === page && matches();
+  // Runs `act` on the person's own click only: the page must not start a desktop app by clicking our button.
+  function onPress(b, act) {
     b.addEventListener("click", (e) => {
-      if (!e.isTrusted) return; // the page must not start a desktop app by clicking our button
+      if (!e.isTrusted) return;
       e.preventDefault();
       e.stopPropagation();
-      if (!b.disabled && valid()) send(b, label, url, tilePage);
+      act();
     });
+  }
+  const buttons = new Map(); // holder -> its button and whether that still stands
+  function add(holder, b, place, matches, press) {
+    const page = location.href;
+    const valid = () => b.isConnected && b.parentElement === holder && location.href === page && matches();
+    onPress(b, () => valid() && press());
     place(b);
     buttons.set(holder, { b, valid });
+  }
+  function logoButton(end) {
+    if (!LOOK.isConnected) document.head.append(LOOK);
+    const b = Object.assign(document.createElement("button"), { type: "button", className: end ? "djd-import djd-logo djd-end" : "djd-import djd-logo" });
+    b.setAttribute("aria-label", t("page_import"));
+    b.style.cssText = end ? "margin:0 16px 0 0" : "margin:0"; // SoundCloud gives every button but the last this gap
+    const pill = document.createElement("span");
+    pill.append(logo(), Object.assign(document.createElement("span"), { textContent: t("page_import") }));
+    b.append(pill);
+    return b;
+  }
+  // The tile's own More: the one button whose aria-owns names the menu it opens.
+  const tileMore = (tile) => djdOne(tile, "button.sc-button-more[aria-owns]");
+  let closed = false; // an opened tile menu took no item: SoundCloud changed it, so tiles get their own button instead
+  function tileButton(tile, anchor, url) {
+    const b = Object.assign(document.createElement("button"), { type: "button", title: t("page_import"),
+      className: "djd-import sc-button sc-button-secondary sc-button-small" });
+    const label = Object.assign(document.createElement("span"), { className: "sc-button-label", textContent: t("page_import") });
+    label.style.marginLeft = "6px";
+    b.append(logo(), label);
+    add(tile, b, () => tile.append(b), () => (closed || !tileMore(tile)) && djdTileAnchor(tile) === anchor &&
+      djdTarget(anchor.getAttribute("href")) === url, () => send(url, b, location.pathname));
+  }
+  // SoundCloud draws a tile's menu under <body> when it opens and removes it when it closes. The item copies the
+  // look of the menu's last one and stays the last.
+  function menuItem(tile) {
+    const more = tileMore(tile), menu = more && djdDropdown(more), anchor = djdTileAnchor(tile);
+    const url = djdTarget(anchor?.getAttribute("href"));
+    if (!menu || !url || menu.contains(more)) return;
+    const native = [...menu.querySelectorAll(".moreActions button.moreActions__button:not(.djd-item)")].at(-1);
+    let item = menu.querySelector(".djd-item");
+    if (!native) {
+      if (!item) setTimeout(() => {
+        if (closed || !menu.isConnected || menu.querySelector(".djd-item")) return;
+        closed = true;
+        schedule();
+      }, 1000);
+      return;
+    }
+    if (item) return void (native.nextElementSibling === item || native.after(item));
+    item = Object.assign(document.createElement("button"), { type: "button", title: t("page_import"),
+      className: ["djd-item", "moreActions__button", ...[...native.classList].filter((c) => STYLE.test(c))].join(" ") });
+    const box = document.createElement("div");
+    box.append(logo());
+    item.append(box, Object.assign(document.createElement("span"),
+      { textContent: t("page_import"), className: "sc-button-label" }));
+    const page = location.href;
+    onPress(item, () => {
+      const same = more.isConnected && djdDropdown(more) === menu && location.href === page &&
+        djdTileAnchor(tile) === anchor && djdTarget(anchor.getAttribute("href")) === url;
+      if (alive() && more.matches(".sc-button-selected")) more.click(); // closes the menu, as a second click on More does
+      more.focus({ preventScroll: true });
+      if (same) send(url, more, location.pathname);
+    });
+    const before = menu.getBoundingClientRect();
+    native.after(item);
+    // SoundCloud placed the menu for its own items: one that opened upwards still ends at More, and none leaves the window.
+    const after = menu.getBoundingClientRect();
+    const up = menu.matches(".ui-flipped-top") ? after.height - before.height : Math.max(0, after.bottom - innerHeight + 8);
+    if (up > 0) menu.style.top = `${parseFloat(menu.style.top) - up}px`;
   }
   function scan() {
     queued = false;
@@ -368,18 +462,101 @@ if (globalThis.document && window.top === window) {
     for (const g of document.querySelectorAll(DJD_HEADER)) {
       const header = () => g.matches(DJD_HEADER) && !g.closest(`${DJD_TILE}, ${DJD_ROW}`);
       if (!target || !header() || buttons.has(g)) continue;
-      const after = g.querySelector(":scope > .sc-button-addtoset");
-      const more = g.querySelector(":scope > .sc-button-more");
-      add(g, after ?? more ?? g.querySelector(":scope > button"),
-        (b) => (after ? after.after(b) : g.insertBefore(b, more)), target, header);
+      const b = logoButton(false);
+      add(g, b, () => g.append(b), header, () => send(target, b));
     }
+    const profile = abilities.has("profile-panel") && djdProfile(location.href);
+    const bar = profile && djdOne(document, DJD_PROFILE_BAR);
+    if (bar && !buttons.has(bar)) {
+      const b = logoButton(true);
+      add(bar, b, () => bar.prepend(b), () => bar.matches(DJD_PROFILE_BAR) && abilities.has("profile-panel"), () => send(profile, b));
+    }
+    const open = !!document.querySelector(".dropdownMenu");
     for (const tile of document.querySelectorAll(DJD_TILE)) {
-      if (buttons.has(tile)) continue;
+      if (open) menuItem(tile);
+      if (buttons.has(tile) || (tileMore(tile) && !closed)) continue;
       const anchor = djdTileAnchor(tile);
       const url = djdTarget(anchor?.getAttribute("href"));
-      add(tile, null, (b) => tile.append(b), url,
-        () => djdTileAnchor(tile) === anchor && djdTarget(anchor.getAttribute("href")) === url, location.pathname);
+      if (url) tileButton(tile, anchor, url);
     }
+    badges();
+  }
+  // "On disk": a mark beside every track whose file the app knows. The page must learn nothing from it: every track
+  // gets the same element before anything is asked, the answer changes only what is drawn inside a closed shadow root,
+  // and no text, size, animation, focus or request differs (test_webext_soundcloud_pages.py tries to tell).
+  const marks = new Map(); // host -> { url, on(bool) }
+  let onDisk = new Map(), asking = false; // track URL -> answer
+  function mark(url) {
+    const host = document.createElement("span"), root = host.attachShadow({ mode: "closed" });
+    host.className = "djd-mark";
+    host.style.cssText = "display:block;flex:none;align-self:center;width:16px;height:16px;margin:0 8px 0 0;contain:strict";
+    const box = document.createElement("div");
+    box.setAttribute("role", "img");
+    box.style.cssText = "width:16px;height:16px;opacity:0";
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", "0 0 16 16");
+    svg.style.cssText = "display:block;width:16px;height:16px;pointer-events:none";
+    for (const [name, values] of [["circle", { cx: 8, cy: 8, r: 7, fill: "#1f9d57" }],
+      ["path", { d: "M4.8 8.2l2.2 2.2 4.2-4.6", fill: "none", stroke: "#fff", "stroke-width": 1.6, "stroke-linecap": "round", "stroke-linejoin": "round" }]]) {
+      const shape = document.createElementNS("http://www.w3.org/2000/svg", name);
+      for (const [key, value] of Object.entries(values)) shape.setAttribute(key, value);
+      svg.append(shape);
+    }
+    box.append(svg);
+    box.setAttribute("aria-hidden", "true");
+    root.append(box);
+    marks.set(host, { url, on(yes) {
+      box.style.opacity = yes ? "1" : "0";
+      box.title = yes ? t("page_on_disk") : "";
+      box.ariaLabel = yes ? t("page_on_disk") : null;
+      box.ariaHidden = yes ? null : "true";
+    } });
+    return host;
+  }
+  function badges() {
+    const wanted = abilities.has("on-disk");
+    for (const [host, { url }] of marks) {
+      if (wanted && host.isConnected && djdTrack(djdMarkLink(host.parentElement)?.href) === url) continue;
+      host.remove();
+      marks.delete(host);
+    }
+    if (!wanted) return;
+    for (const link of document.querySelectorAll(DJD_TRACK_LINK)) {
+      const url = djdTrack(link.href), [place, before] = url ? djdMarkPlace(link) : [];
+      if (!place || place.querySelector(":scope > .djd-mark")) continue;
+      const host = mark(url);
+      place.insertBefore(host, before);
+      if (onDisk.has(url)) marks.get(host).on(onDisk.get(url));
+    }
+    askOnDisk();
+  }
+  // At most 50 links a question and one question at a time. An answer stays until the page or the window comes back.
+  async function askOnDisk() {
+    if (asking || !alive()) return;
+    const urls = [...new Set([...marks.values()].map((m) => m.url))].filter((url) => !onDisk.has(url)).slice(0, 50);
+    if (!urls.length) return;
+    asking = true;
+    const answers = onDisk;
+    let answer = null;
+    try {
+      answer = await api.runtime.sendMessage({ op: "on-disk", urls });
+    } catch { /* the extension went away meanwhile */ }
+    asking = false;
+    urls.forEach((url, i) => answers.set(url, answer?.[i] === true)); // no answer: not asked again until then either
+    for (const { url, on } of marks.values()) if (onDisk.has(url)) on(onDisk.get(url));
+    askOnDisk();
+  }
+  // The files may have changed: ask again, and keep what is drawn until the answer comes.
+  function refreshOnDisk() {
+    onDisk = new Map();
+    askOnDisk();
+  }
+  function announced(names) {
+    if (!Array.isArray(names) || names.join() === [...abilities].join()) return;
+    abilities.clear();
+    for (const name of names) abilities.add(name);
+    onDisk = new Map();
+    schedule();
   }
   // A confirmed membership change in the panel: the app, if it is already running, pulls that playlist again.
   function changed(destination) {
@@ -722,8 +899,33 @@ if (globalThis.document && window.top === window) {
     doc.addEventListener("click", clicked, true);
     new MutationObserver(schedule).observe(doc, { childList: true, subtree: true, attributeFilter: ["aria-valuemax"] });
   }
+  // SoundCloud draws a hero waveform only once it is on screen, so after Next in a scrolled playlist there is none to
+  // copy. Each such waveform is put behind the footer once, unseen, for at most 2 s, until SoundCloud has drawn it.
+  const woken = new WeakSet();
+  let waking = null;
+  function wake(wave) {
+    if (woken.has(wave)) return;
+    woken.add(wave);
+    const box = wave.closest(".fullHero__waveform"), style = box.getAttribute("style");
+    const hero = box.parentElement, height = hero.style.height;
+    hero.style.height = getComputedStyle(hero).height; // the page below keeps its place meanwhile
+    box.style.cssText = `position:fixed;left:0;bottom:0;width:${box.clientWidth}px;opacity:0;pointer-events:none;z-index:-1`;
+    const done = () => {
+      clearTimeout(timer);
+      waking = null;
+      hero.style.height = height;
+      if (!hero.getAttribute("style")) hero.removeAttribute("style");
+      if (style === null) box.removeAttribute("style");
+      else box.setAttribute("style", style);
+      schedule();
+    };
+    const timer = setTimeout(done, 2000);
+    waking = { wave, done };
+  }
   function wave() {
-    const source = djdWaveSource(watch);
+    if (waking && (!waking.wave.isConnected || waking.wave.matches(".loaded"))) waking.done();
+    const source = waking ? null : djdWaveSource(watch);
+    if (source?.sleeping) wake(source.sleeping);
     if (!source || !source.away || getComputedStyle(source.bar).position === "static") {
       art?.remove();
       art = null;
@@ -768,6 +970,11 @@ if (globalThis.document && window.top === window) {
     schedule();
   }).observe(document.body, { childList: true, attributes: true, attributeFilter: ["class", "href", "aria-valuemax"], subtree: true });
   addEventListener("scroll", schedule, { capture: true, passive: true });
+  addEventListener("focus", refreshOnDisk);
+  api.runtime.onMessage.addListener((m, sender) => {
+    if (sender.id === api.runtime.id && m?.op === "abilities") announced(m.abilities);
+  });
+  quietly(() => api.runtime.sendMessage({ op: "abilities" }).then(announced));
   scan();
   wave();
 }
