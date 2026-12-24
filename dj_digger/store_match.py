@@ -161,19 +161,24 @@ def _normalise(value: str) -> str:
     value = PROMO_TAG.sub(" ", value)
     value = re.sub(r"\b(?:feat(?:uring)?|ft)\.?\b", "ft", value)
     value = value.replace("–", "-").replace("—", "-")
-    return " ".join(re.sub(r"[^\w]+", " ", value, flags=re.UNICODE).split())
+    value = " ".join(re.sub(r"[^\w]+", " ", value, flags=re.UNICODE).split())
+    return re.sub(r"\b(?:(re) (?=(?:work|fix)\b)|(mash) (?=up\b))", r"\1\2", value)  # Re-Work, Mash-Up
 
 
-def _without_nonversion_context(title: str) -> str:
-    return re.sub(
-        r"\[([^\]]+)\]",
-        lambda match: (
-            match.group(0)
-            if _mix_title(match.group(0))[1] or _version_tokens(match.group(1))
-            else " "
-        ),
-        title or "",
-    )
+def _without_nonversion_context(title: str, *, guess: bool = False) -> str:
+    """The title without square brackets that say nothing about the version.
+
+    Two unknown words, as in [Kira Remode], can be a remixer's credit, so they go only to ``guess``
+    what a person may pick. One word is a genre or a series, and a guest changes no version.
+    """
+
+    def keep(inside):
+        words = _normalise(inside).split()
+        guest = words[:1] == ["ft"]
+        return bool(_mix_title(f"[{inside}]")[1] or _version_tokens(inside)
+                    or not guest and (_QUALIFIER.search(inside) or len(words) > 1 and not guess))
+
+    return re.sub(r"\[([^\]]+)\]", lambda match: match[0] if keep(match[1]) else " ", title or "")
 
 
 def _title_variants(title: str, artist: str = "") -> set[str]:
@@ -378,9 +383,13 @@ def match_release_product(
 
     A release the artist linked vouches for its own tracks: there one shared name is enough,
     and the same length does when the upload does not say who the artist is. A store's search result
-    (``linked=False``) vouches for nothing, so there a bare title needs the artist too.
+    (``linked=False``) vouches for nothing, so there a bare title needs the artist too, and two known
+    lengths have to agree.
     """
 
+    if not linked:
+        products = [product for product in products
+                    if not (track.duration and product.duration) or same_length(track, product)]
     requested = _credited(track)
     artists = _artists(requested.artist)
     explicit = _explicit_version(requested.title)
@@ -696,7 +705,7 @@ def _other_readings(track: Track):
     """Looser readings of a title. They can only suggest."""
 
     title = clean_title(track.title, track.artist, track.label_name)
-    plain = " ".join(_without_nonversion_context(title).split())
+    plain = " ".join(_without_nonversion_context(title, guess=True).split())
     if plain != title:
         yield replace(track, title=plain)
     parts = re.split(r"\s+[-–—]\s+", plain, maxsplit=1)

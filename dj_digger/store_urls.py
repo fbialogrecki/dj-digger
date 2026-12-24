@@ -16,8 +16,8 @@ STORE_HOME = {
 }
 
 
-# Beatport shares links in the reader's language ("/de/track/..."); the page is the same without it.
-_BEATPORT_LANGUAGE = re.compile(r"^/[a-z]{2}(?=/(?:track|release|artist|label|chart|genre)/)")
+# Beatport shares links in the reader's language ("/de/track/...", "/en-us/track/..."); the page is the same without it.
+_BEATPORT_LANGUAGE = re.compile(r"^/[a-z]{2}(?:-[a-z]{2})?(?=/(?:track|release|artist|label|chart|genre)/)")
 
 
 def _store_origin(url: str, store: str) -> tuple[ParseResult, str, int | None] | None:

@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from dj_digger.cart_models import StoreProduct, UnsafeMatch
+from dj_digger.cart_models import ProductUnavailable, StoreProduct, UnsafeMatch
 from dj_digger.models import Track
 from dj_digger.store_match import Candidate, clean_title, match_release_product, match_search
 
@@ -190,3 +190,34 @@ def test_a_linked_release_proves_a_track_whose_upload_words_the_credit_different
     ):
         with pytest.raises(UnsafeMatch):
             match(title, item, linked)
+
+
+@pytest.mark.parametrize("bracket, original", [
+    ("Kira Re-Work", False), ("Kira Mash-Up", False), ("Kira Re-Fix", False), ("Kira Remode", False), ("Live", False),
+    ("TWR11", True), ("Free DL", True), ("Premiere", True), ("Night Records", True), ("Hardtekk", True),
+])
+@pytest.mark.parametrize("linked", [True, False])
+def test_a_square_bracket_that_may_name_a_version_never_buys_the_original(bracket, original, linked):
+    def product(title):
+        return StoreProduct("bandcamp", "https://night.bandcamp.com/track/a", "1", title, "Supra", release_member=True)
+
+    track = Track(f"Supra - Orbit [{bracket}]", "", artist="Night Label", duration=300000)
+    if original:
+        assert match_release_product(track, [product("Orbit")], linked=linked).title == "Orbit"
+        return
+    with pytest.raises((UnsafeMatch, ProductUnavailable)):
+        match_release_product(track, [product("Orbit")], linked=linked)
+    # Nor is the original upload that version.
+    with pytest.raises((UnsafeMatch, ProductUnavailable)):
+        match_release_product(replace(track, title="Supra - Orbit"), [product(f"Orbit [{bracket}]")], linked=linked)
+
+
+def test_a_product_found_by_searching_needs_the_length_of_the_track():
+    def match(length, linked):
+        return match_release_product(Track("Supra - Orbit", "", artist="Night Label", duration=120000), [
+            StoreProduct("bandcamp", "https://supra.bandcamp.com/track/orbit", "1", "Orbit", "Supra", duration=length)],
+            linked=linked)
+
+    assert match(420000, True) and match(121000, False) and match(None, False)
+    with pytest.raises(ProductUnavailable):
+        match(420000, False)
