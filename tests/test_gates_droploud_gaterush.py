@@ -151,7 +151,7 @@ def test_an_email_step_waits_for_a_real_address(gate, session):
     pytest.param(_DL_GATE, _droploud_session(_DL_EMAIL, _reply(body={"type": "r2"})),
                  gate_models.GateProtocolChanged, id="droploud no address"),
     pytest.param(_GR_GATE, _gaterush_session(_gaterush_page([_GR_IG]), _reply(status=403)),
-                 gate_models.GateRejected, id="gaterush refused"),
+                 gate_models.GateProtocolChanged, id="gaterush unexplained 403"),
     pytest.param(_GR_GATE, _gaterush_session(
         _gaterush_page([_GR_IG]), _reply(status=302, headers={"Location": "http://10.0.0.1/file.wav"})),
                  gate_models.GateProtocolChanged, id="gaterush private address"),
@@ -785,3 +785,21 @@ def test_soundcloud_consent_in_the_droploud_tab_itself_is_allowed_too(tmp_path, 
     assert page.approvals == ["droploud.com"] and page.popups == []
     assert page.posted == [("email", "dj@example.com"), ("soundcloud",)]
     assert asked == [] and [key for key, _path in result.completed] == ["7"] and result.failures == ()
+
+
+@pytest.mark.parametrize("status, error", [
+    (401, gate_models.GateProtocolChanged), (403, gate_models.GateProtocolChanged),
+    (419, gate_models.GateProtocolChanged), (404, gate_models.GateGone), (429, gate_models.GateRejected),
+])
+@pytest.mark.parametrize("gate", [_DL_GATE, _GR_GATE], ids=["droploud", "gaterush"])
+def test_an_unexplained_http_error_is_no_refusal(gate, status, error):
+    """The first step was not taken, so nothing is held and the browser may try (§10.2)."""
+    session = _session({_DL_GATE: _reply(text=_droploud_page(_DL_EMAIL)), _GR_GATE: _reply(text=_gaterush_page([_GR_IG]))},
+                       {"/step": _reply(status=status), "/gate-step/9w9HQB": _reply(status=status)})
+    token = gate_models.gate_write_possible.set(False)
+    try:
+        with pytest.raises(error):
+            resolve_gate_download_url(gate, session, config=_DJ)
+        assert gate_models.gate_write_possible.get() is False
+    finally:
+        gate_models.gate_write_possible.reset(token)
