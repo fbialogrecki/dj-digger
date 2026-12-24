@@ -251,19 +251,16 @@ def test_escape_drops_every_edit_and_save_keeps_it(ui):
         ui.choose('auto')
         ui.tab_to('mutual_pause')
         ui.key(Qt.Key_Space)
-        ui.category('section_gates')
-        ui.tab_to('unshare')
-        ui.choose('always')
 
     def values(question):
-        return {f['name']: f['value'] for f in question['fields'] if f['name'] in ('mutual_pause', 'playlist_sync', 'unshare', 'browser')}
+        return {f['name']: f['value'] for f in question['fields'] if f['name'] in ('mutual_pause', 'playlist_sync', 'browser')}
 
     def reads(name):
         """What the closed list of a field shows."""
         return next(c for c in ui.controls(name) if c.inherits('QQuickComboBox')).property('displayText')
 
     before = ui.config.read_bytes(), ui.config.stat().st_mtime_ns
-    old = dict(mutual_pause=True, playlist_sync='', unshare='ask', browser='netsurf')
+    old = dict(mutual_pause=True, playlist_sync='', browser='netsurf')
     assert values(ui.open()) == old
     edit()
     ui.escape()
@@ -271,7 +268,7 @@ def test_escape_drops_every_edit_and_save_keeps_it(ui):
     assert ui.presentation == [] and ui.qml('animations') is True and not (ui.config.parent / 'gui.json').exists()
     assert values(ui.open()) == old
     edit()
-    new = dict(mutual_pause=False, playlist_sync='auto', unshare='always', browser='netsurf')  # this computer lacks the browser, and keeps it
+    new = dict(mutual_pause=False, playlist_sync='auto', browser='netsurf')  # this computer lacks the browser, and keeps it
     ui.save(**new)
     assert ui.wait(lambda: ui.qml('animations') is False)
     question = ui.open(Qt.Key_Comma, Qt.ControlModifier)
@@ -280,8 +277,6 @@ def test_escape_drops_every_edit_and_save_keeps_it(ui):
     assert '' not in [option[0] for f in question['fields'] if f['name'] == 'playlist_sync' for option in f['options']]
     ui.qml('dialog.category = "section_browser"')
     assert reads('browser') == 'netsurf (not available on this computer)'
-    ui.qml('dialog.category = "section_gates"')
-    assert reads('unshare') == 'Always, gate-confirmed reposts only'
 
 
 def test_a_rejected_save_opens_the_field_in_its_category_with_focus_and_keeps_drafts(ui, tmp_path):
@@ -322,8 +317,7 @@ def test_a_rejected_save_opens_the_field_in_its_category_with_focus_and_keeps_dr
 def test_a_rejected_list_value_is_replaced_by_choosing_the_option_on_show(ui):
     minimum(ui)
     cases = (('playlist_sync', 'SoundCloud playlist sync', 'section_browser', ''), ('log_level', 'Log level', 'section_diagnostics', 'CRITICAL'),
-             ('cart_version', 'Track version to add to the cart', 'section_gates', 'extended'),
-             ('unshare', 'Undo reposts after downloads', 'section_gates', 'ask'))
+             ('cart_version', 'Track version to add to the cart', 'section_gates', 'extended'))
     ui.open()
     for name, *_ in cases:
         ui.qml(f'dialog.values.{name} = "sometimes"')  # a value no option offers

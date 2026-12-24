@@ -55,7 +55,6 @@ PERSISTED_FIELDS = (
     "nyp_price",
     "cart_version",
     "store_search",
-    "unshare",
     "onboarded",
     "gates_agreed",
     "prefer",
@@ -68,7 +67,7 @@ PERSISTED_FIELDS = (
 # What a Bandcamp "name your price" item goes into the cart at: its minimum, or the price the
 # artist suggests (owner's decision 2026-10-07: minimum unless changed in Settings).
 NYP_PRICES = ("minimum", "suggested")
-STORE_SEARCH_MODES = UNSHARE_MODES = ("ask", "always", "never")
+STORE_SEARCH_MODES = ("ask", "always", "never")
 CART_VERSIONS = ("extended", "original")
 # Which way a track goes first when it is both free and in a store: its free download, or the store.
 PREFER_MODES = ("free", "buy")
@@ -152,7 +151,6 @@ class AppConfig:
         self.artwork_crop = 0.5
         self.nyp_price: str = NYP_PRICES[0]
         self.store_search = "ask"
-        self.unshare = "ask"
         self.cart_version: str = CART_VERSIONS[0]
         # True when there was no config file to read, i.e. this is the first
         # launch. The desktop uses it to ask for the settings before anything needs
@@ -223,8 +221,7 @@ class AppConfig:
                     self.artwork_crop = crop
                 # An unknown choice keeps the default set in __init__.
                 for name, choices in (("nyp_price", NYP_PRICES), ("store_search", STORE_SEARCH_MODES),
-                                      ("unshare", UNSHARE_MODES), ("cart_version", CART_VERSIONS),
-                                      ("prefer", PREFER_MODES),
+                                      ("cart_version", CART_VERSIONS), ("prefer", PREFER_MODES),
                                       ("playlist_sync", list(PLAYLIST_SYNC_MODES)), ("log_level", LOG_LEVELS)):
                     if raw.get(name) in choices:
                         setattr(self, name, raw[name])
@@ -245,7 +242,7 @@ class AppConfig:
         if type(self.gate_social_actions) is not bool or type(self.mutual_pause) is not bool \
                 or type(self.soundcloud_badges) is not bool:
             return False
-        if (self.store_search not in STORE_SEARCH_MODES or self.unshare not in UNSHARE_MODES
+        if (self.store_search not in STORE_SEARCH_MODES
                 or self.prefer not in PREFER_MODES or type(self.gates_agreed) is not bool):
             return False
         if not valid_bpm_range(self.analysis_bpm_min, self.analysis_bpm_max):

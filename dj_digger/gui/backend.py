@@ -10,7 +10,7 @@ import time
 from collections import defaultdict
 from contextlib import asynccontextmanager, suppress
 from copy import deepcopy
-from dataclasses import dataclass, replace
+from dataclasses import asdict, dataclass, replace
 from datetime import date
 from pathlib import Path
 from time import monotonic
@@ -40,6 +40,7 @@ from ..services.operations import OperationBusy
 from ..services.playback import PlaybackQueue, Prepared, remote_artwork, resolve_stream
 from ..services.runtime import ApplicationServices
 from ..services.soundcloud_playlists import SavedSetClient, refresh_saved_group, saved_set_sources
+from ..services.unshare import Unshare
 from ..services.youtube import YouTubeSession
 from ..soundcloud import is_soundcloud_url
 from ..soundcloud_errors import SoundCloudError
@@ -56,7 +57,6 @@ from .provider_imports import (
     provider_url,
 )
 from .store_search import StoreSearch
-from .unshare import RepostReview
 from .volume_folders import VolumeFolders, binding_key
 
 LOGGER = logging.getLogger(__name__)
@@ -1388,7 +1388,9 @@ class Backend(ProviderImports, StoreSearch, AcquireJobs, FileMatches, ImportQueu
         tracks = [r.track for r in self.targets(values) if _has_soundcloud_id(r.track)]
         if tracks:
             async def work(handle):
-                await RepostReview(self, handle, manual=True).finish(tracks)
+                result = await self.io(Unshare(lambda: self.services.client).undo, tracks, handle.cancel,
+                                       lambda: not self.closing and self.services.operations.current(handle), handle.report)
+                self.send('unshareResult', asdict(result))
             await self.job('unshare', work)
 
     def progress_batch(self, values):
@@ -2160,7 +2162,7 @@ class Backend(ProviderImports, StoreSearch, AcquireJobs, FileMatches, ImportQueu
             answer['analysis_bpm_min'], answer['analysis_bpm_max'] = bpm_bounds(answer)
             for item in fields:
                 name = item['name']
-                if (name in ('prefer', 'cart_version', 'store_search', 'unshare') and name in answer
+                if (name in ('prefer', 'cart_version', 'store_search') and name in answer
                         and answer[name] not in [value for value, _ in item['options']]):
                     raise FieldError(item['label'], name)
             if answer['user_email'] and not is_real_email(answer['user_email']):
@@ -2237,11 +2239,6 @@ class Backend(ProviderImports, StoreSearch, AcquireJobs, FileMatches, ImportQueu
                   hint='Looks up tracks without a store link in your browser; the search itself adds nothing to a cart. '
                        'Unless this is Never, Add to cart also searches for such tracks. '
                        'Find in stores in the track menu searches at any time.'),
-            # No gate proves which repost it made yet, so Always still waits for a tick on every new one.
-            field('unshare', 'Undo reposts after downloads', config.unshare, 'choice',
-                  [['ask', 'Ask after the downloads'], ['always', 'Always, gate-confirmed reposts only'], ['never', 'Never']],
-                  hint='Compares your SoundCloud reposts before and after the downloads. No gate confirms its reposts yet, '
-                       'so new ones are only undone when you tick them. Reposts you had before stay.'),
             # One path per line underneath, shown as a list with Add folder… and a remove button per row.
             section('section_folders', 'Library folders', collapsed=True),
             field('scan_directories', 'Scan folders', '\n'.join(config.scan_directories), 'folders',

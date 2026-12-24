@@ -762,15 +762,14 @@ ApplicationWindow {
         dialog.ident = q.id; dialog.title = q.title; dialog.body = q.body; dialog.error = q.error || ""
         // Read-only rows and section headers are not answers; a folded section starts folded.
         let values = {}, collapsed = {}
-        let picked = 0
         for (let f of q.fields) {
             // A pick's starting ticks come apart from its value, which every field's controls read as text.
             if (f.kind === "picks") {
                 let ticks = {}
                 for (let v of f.ticked) ticks[v] = true
-                values[f.name] = ticks; picked = Object.keys(ticks).length
+                values[f.name] = ticks
             }
-            else if (["note", "path", "copy", "section", "connections", "link", "tracks"].indexOf(f.kind) < 0) values[f.name] = f.value
+            else if (["note", "path", "copy", "section", "connections", "link"].indexOf(f.kind) < 0) values[f.name] = f.value
             if (f.kind === "section" && f.collapsed === true && !f.expanded) collapsed[f.name] = true
         }
         dialog.categories = q.categories === true; dialog.focusName = q.focus || ""
@@ -779,8 +778,7 @@ ApplicationWindow {
         let sections = q.fields.filter(f => f.kind === "section"), index = q.fields.findIndex(f => f.name === dialog.focusName)
         dialog.category = !dialog.categories ? "" : index >= 0 ? dialog.fieldSection(index)
             : (sections.find(f => f.expanded) ?? sections[0] ?? {name: ""}).name
-        dialog.pickedCount = picked; dialog.pickRevision++
-        dialog.countOk = q.countOk === true; dialog.danger = q.danger === true
+        dialog.pickRevision++
         dialog.okText = q.ok || ""; dialog.cancelText = q.cancel || ""; dialog.info = !!q.info
         dialogScroll.contentItem.contentY = 0  // a new question starts at its top, not where the last one was left
         dialog.open()
@@ -851,6 +849,7 @@ ApplicationWindow {
             table.cancelInput()
             Qt.callLater(desktop.dragOut, root)
         }
+        function onNoted(text) { root.note(text, "info") }
         function onActionNotice(text, action, token) { root.note(text, "info"); root.toast(text, action, token) }
     }
 
@@ -895,8 +894,8 @@ ApplicationWindow {
     Action { id: analyzeAction; text: qsTr("Analyze BPM / key"); shortcut: "J"; enabled: root.hasSelection && !desktop.busy && root.selectionAnalyzable; onTriggered: desktop.action("analyze") }
     Action { id: analyzeFolderAction; text: qsTr("Analyze folder"); shortcut: "Shift+J"; enabled: root.folderView && !desktop.busy; onTriggered: desktop.action("analyze_folder") }
     Action { id: editAction; text: qsTr("Edit BPM / key…"); shortcut: "E"; enabled: desktop.model.counts.selected === 1 && root.selectionLocal; onTriggered: desktop.action("edit") }
-    // SoundCloud's own repost list decides; the review dialog names the account and each repost before anything changes.
-    Action { id: unshareAction; text: qsTr("Undo reposts…"); enabled: root.hasSelection && !desktop.busy && desktop.model.selectionKinds.soundcloud; onTriggered: desktop.action("unshare") }
+    // SoundCloud's own repost list decides which of them are undone. The count is the guard against a stray Ctrl+A.
+    Action { id: unshareAction; text: qsTr("Undo reposts (%1)").arg(desktop.model.selectionKinds.tracks); enabled: root.hasSelection && !desktop.busy && desktop.model.selectionKinds.soundcloud; onTriggered: desktop.action("unshare") }
     Action { id: removeAction; text: qsTr("Remove from playlist…"); shortcut: "X"; enabled: root.hasSelection && root.removableView; onTriggered: desktop.action("remove") }
     // Space always belongs to playback: it pauses or resumes the loaded track, whatever is selected;
     // only with nothing loaded does it start the selected track. Enter starts the selected track.
@@ -4505,21 +4504,15 @@ ApplicationWindow {
         property string okText: ""
         property string cancelText: ""
         property bool info: false
-        // A pick (repost review): the ticks live in a map by id, so a long list costs one lookup per row on show.
-        // OK is named by the bridge after the number ticked and is disabled at none.
-        property bool countOk: false
-        property bool danger: false
-        property int pickedCount: 0
+        // A pick: the ticks live in a map by id, so a long list costs one lookup per row on show.
         property int pickRevision: 0
         function pick(name, id) {
             let ticks = values[name]
-            if (ticks[id]) { delete ticks[id]; pickedCount-- } else { ticks[id] = true; pickedCount++ }
+            if (ticks[id]) delete ticks[id]; else ticks[id] = true
             pickRevision++
         }
-        readonly property string okLabel: countOk ? desktop.reviewOk(ident, pickedCount) : okText
-        function dressOk() { let ok = standardButton(Dialog.Ok); if (ok) { ok.text = okLabel || qsTr("OK"); ok.enabled = !countOk || pickedCount > 0 } }
-        onOkLabelChanged: dressOk()
-        onPickedCountChanged: dressOk()
+        function dressOk() { let ok = standardButton(Dialog.Ok); if (ok) ok.text = okText || qsTr("OK") }
+        onOkTextChanged: dressOk()
         property var fields: []
         property var values: ({})
         property var collapsed: ({})
@@ -4559,7 +4552,7 @@ ApplicationWindow {
         // A `buttons` field puts one footer button per option in place of OK.
         readonly property var choiceField: fields.find(f => f.kind === "buttons") ?? null
         // A field whose `danger` value is chosen (Export → Replace originals) turns OK into a red button.
-        readonly property bool dangerous: danger || fields.some(f => f.danger !== undefined && String(values[f.name] ?? f.value) === f.danger)
+        readonly property bool dangerous: fields.some(f => f.danger !== undefined && String(values[f.name] ?? f.value) === f.danger)
         onDangerousChanged: { let ok = standardButton(Dialog.Ok); if (ok) ok.danger = dangerous }
         // A row shows only while the field it `requires` is ticked, or holds `requiresValue`.
         function shown(field) {
@@ -4582,7 +4575,7 @@ ApplicationWindow {
         onCancelTextChanged: dressCancel()
         onAccepted: desktop.answer(ident, values, true)
         onRejected: desktop.answer(ident, {}, false)
-        onClosed: { presenting = false; Qt.callLater(root.nextQuestion) }
+        onClosed: Qt.callLater(root.nextQuestion)
         function dressButtons() {
             let ok = standardButton(Dialog.Ok)
             dressOk()
@@ -4594,14 +4587,6 @@ ApplicationWindow {
         readonly property bool typedFirst: ["text", "number", "folder", "file", "savefile", "image"].indexOf(fields[0]?.kind) >= 0
         onOpened: {
             dressButtons(); Qt.callLater(dressButtons); if (categories || focusName || typedFirst) Qt.callLater(focusField)
-            presenting = danger
-        }
-        // A danger question's settle time starts in the bridge with the first frame laid out after it opened, so a long
-        // list's layout and the clicks and keys queued meanwhile all come first.
-        property bool presenting: false
-        Connections {
-            target: root; enabled: dialog.presenting
-            function onAfterAnimating() { dialog.presenting = false; desktop.reviewShown(dialog.ident) }
         }
         // Return accepts only as OK would: once per real press, and never while OK is disabled.
         function submitKey(event) {
@@ -4873,15 +4858,14 @@ ApplicationWindow {
                                 }
                             }
                         }
-                        // A list of tracks to tick (picks) or to read (tracks), of any length. Only the rows in view exist, the
+                        // A list of tracks to tick, of any length. Only the rows in view exist, the
                         // list is one tab stop, the arrows, Home, End and the page keys move in it and Space ticks.
                         Loader {
-                            active: fieldItem.kind === "picks" || fieldItem.kind === "tracks"
+                            active: fieldItem.kind === "picks"
                             visible: active; Layout.fillWidth: true
                             sourceComponent: ListView {
                                 id: trackList
                                 objectName: "list-" + fieldItem.name
-                                readonly property bool picks: fieldItem.kind === "picks"
                                 readonly property string field: fieldItem.name
                                 model: fieldItem.modelData.options
                                 implicitHeight: Math.min(contentHeight, Math.max(120, root.height - 380))
@@ -4890,10 +4874,10 @@ ApplicationWindow {
                                 ScrollBar.vertical: ScrollBar { id: trackScroll; policy: trackList.contentHeight > trackList.height + 1 ? ScrollBar.AlwaysOn : ScrollBar.AsNeeded }
                                 Accessible.role: Accessible.List; Accessible.name: fieldItem.modelData.label
                                 highlight: Rectangle { color: "transparent"; radius: 4; border.width: 2; border.color: root.accent; visible: trackList.activeFocus }
-                                function toggle(index) { if (picks && index >= 0 && index < count) dialog.pick(field, model[index][0]) }
+                                function toggle(index) { if (index >= 0 && index < count) dialog.pick(field, model[index][0]) }
                                 // Space ticks here, before the window's Space shortcut for playback.
-                                Keys.onShortcutOverride: event => event.accepted = picks && event.key === Qt.Key_Space
-                                Keys.onSpacePressed: event => { toggle(currentIndex); event.accepted = picks }
+                                Keys.onShortcutOverride: event => event.accepted = event.key === Qt.Key_Space
+                                Keys.onSpacePressed: event => { toggle(currentIndex); event.accepted = true }
                                 Keys.onPressed: event => {
                                     let page = Math.max(1, Math.floor(height / 40))
                                     if (event.key === Qt.Key_Home) currentIndex = 0
@@ -4910,12 +4894,11 @@ ApplicationWindow {
                                     objectName: "check-" + trackList.field + "-" + modelData[0]
                                     width: trackList.width - (trackScroll.visible ? trackScroll.width : 0)
                                     focusPolicy: Qt.NoFocus; checkable: false
-                                    indicator.visible: trackList.picks
-                                    checked: trackList.picks && dialog.pickRevision >= 0 && !!(dialog.values[trackList.field] ?? {})[modelData[0]]
+                                    checked: dialog.pickRevision >= 0 && !!(dialog.values[trackList.field] ?? {})[modelData[0]]
                                     text: modelData[1]
-                                    // Same names happen: the track's own SoundCloud link, always whole, tells it apart.
+                                    // Same names happen: the row's own path, always whole, tells it apart.
                                     Accessible.name: modelData[1] + ", " + modelData[2]
-                                    Accessible.checkable: trackList.picks; Accessible.checked: checked
+                                    Accessible.checkable: true; Accessible.checked: checked
                                     onClicked: { trackList.currentIndex = index; trackList.toggle(index) }
                                     // The row is a button and has the keys first. Return submits here as in the rest of the
                                     // dialog (some desktops make it a press key), and a held Space ticks once.
@@ -4925,7 +4908,7 @@ ApplicationWindow {
                                     }
                                     Keys.onReleased: event => { event.accepted = event.isAutoRepeat && event.key === Qt.Key_Space }
                                     contentItem: Column {
-                                        leftPadding: trackList.picks ? trackRow.indicator.width + trackRow.spacing : 0
+                                        leftPadding: trackRow.indicator.width + trackRow.spacing
                                         spacing: 2
                                         Label {
                                             width: parent.width - parent.leftPadding

@@ -1,4 +1,5 @@
 import json
+import logging
 from threading import Event
 from types import SimpleNamespace
 
@@ -7,6 +8,7 @@ import requests
 
 from dj_digger.models import Track
 from dj_digger.services import unshare as u
+from dj_digger.soundcloud_errors import SoundCloudError, SoundCloudTokenRejected
 
 
 def track(key):
@@ -36,7 +38,7 @@ def api(monkeypatch):
     )
     state.me = lambda: dict(urn=f"soundcloud:users:{state.account}", username="DJ")
     state.page = lambda url: dict(collection=[item(i) for i in state.reposts])
-    state.delete = state.reposts.remove
+    state.delete = lambda key: state.reposts.remove(key)
 
     def request(session, method, url, **kwargs):
         assert not session.trust_env and not kwargs["allow_redirects"]
@@ -62,66 +64,194 @@ def api(monkeypatch):
 
     monkeypatch.setattr(requests.Session, "request", request)
     monkeypatch.setattr(u, "account_profile", lambda client: (7, "https://soundcloud.com/dj"))
-    state.service = u.Unshare(lambda: state.client)
+    clock = [0.0]
+    monkeypatch.setattr(u, "time", SimpleNamespace(
+        monotonic=lambda: clock[0], sleep=lambda seconds: clock.__setitem__(0, clock[0] + seconds)))
+    state.clock = clock
+    state.current = lambda: True
+    state.progress = []
+
+    def undo(*keys):
+        result = u.Unshare(lambda: state.client).undo(
+            [k if isinstance(k, Track) else track(k) for k in keys],
+            state.cancel, lambda: state.current(), lambda *report: state.progress.append(report))
+        ids = [tuple(r.id for r in part) for part in (result.removed, result.unknown, result.remaining)]
+        return (*ids, result.reason, result.confirmed)
+
+    state.undo = undo
     return state
 
 
-def test_manual_matches_id_and_url_and_provider(api):
-    first = track(1)
+def lists(api):
+    """Reads of the repost list, by their first page."""
+    return api.calls.count(("GET", u._FIRST))
+
+
+
+
+def test_only_selected_tracks_this_account_reposted_are_removed(api):
+    first, spotify, local, moved = track(1), track(2), track(2), track(2)
     first.permalink_url += "?secret=ignored"
-    other = track(2)
-    other.provider = "spotify"
-    review = api.service.manual(
-        [first, first, other, Track("wrong", first.permalink_url, 2)], api.cancel
-    )
-    assert (review.account_id, review.username) == (7, "DJ")
-    assert review.items == (u.Repost(1, "Title 1", "Artist", track(1).permalink_url, "selected"),)
-    assert api.service.remove([1, 2], api.cancel, lambda: True).reason == "selection"
+    spotify.provider = "spotify"
+    local.local_id = "file"
+    moved.permalink_url = "https://soundcloud.com/artist/another"
+    api.reposts = [1, 2, 3]
+    result = api.undo(first, first, spotify, local, moved, Track("wrong", first.permalink_url, 2), track(9))
+    assert result == ((1,), (), (), "", True)
+    assert api.deletes == [1] and api.reposts == [2, 3]
+
+
+@pytest.mark.parametrize("url", [
+    "http://soundcloud.com/a/b", "https://evil.soundcloud.com/a/b", "https://soundcloud.com/a/reposts",
+    "https://soundcloud.com/a/b/s-private"])
+def test_a_repost_without_a_public_track_link_is_never_removed(api, url):
+    api.page = lambda _: dict(collection=[dict(item(1), permalink_url=url)])
+    assert api.undo(Track("x", url, 1)) == ((), (), (), "", True)
     assert not api.deletes
 
 
-@pytest.mark.parametrize(
-    "url",
-    [
-        "http://soundcloud.com/a/b",
-        "https://evil.soundcloud.com/a/b",
-        "https://soundcloud.com/a/reposts",
-        "https://soundcloud.com/a/b/s-private",
-    ],
-)
-def test_handoff_only_canonical_public_track(url):
-    assert not u.browser_url(Track("x", url, 1))
+def test_a_private_or_unlinked_repost_does_not_block_a_public_one(api):
+    api.page = lambda url: dict(collection=[{"urn": "soundcloud:tracks:5"}, *(
+        dict(item(i), sharing="private" if i == 1 else "public") for i in api.reposts)])
+    assert api.undo(1, 2, 5) == ((2,), (), (), "", True)
+    assert api.deletes == [2]
 
 
-def test_new_reposts_include_concurrent_user_activity_but_never_prove_gate(api):
-    api.service.before(api.cancel)
-    api.reposts += [3, 4]
-    review = api.service.after(api.cancel)
-    assert review.existing_count == 2
-    assert [(t.id, t.origin) for t in review.items] == [(3, "unknown"), (4, "unknown")]
+def test_nothing_reposted_reads_once_and_changes_nothing(api):
+    assert api.undo(8, 9) == ((), (), (), "", True)
+    assert lists(api) == 1 and not api.deletes
+
+
+def test_the_list_is_read_once_before_and_once_after_and_removals_are_a_second_apart(api):
+    api.reposts, times = list(range(1, 13)), []
+    api.delete = lambda key: (times.append(api.clock[0]), api.reposts.remove(key))
+    assert api.undo(*range(1, 13)) == (tuple(range(1, 13)), (), (), "", True)
+    assert lists(api) == 2
+    assert all(b - a >= 1 for a, b in zip(times, times[1:]))
+    # The account is read again right before every removal.
+    assert all(api.calls[i - 1] == ("GET", u._API + "/me") for i, call in enumerate(api.calls) if call[0] == "DELETE")
+    assert api.progress[0] == ("unshare_read",) and ("unshare_remove", 11, 12) in api.progress
+    assert api.progress[-1] == ("unshare_read", 12, 12)
+
+
+def test_cancel_after_12_of_50_still_confirms_the_12(api):
+    api.reposts = list(range(1, 51))
+
+    def delete(key):
+        api.reposts.remove(key)
+        if key == 12:
+            api.cancel.set()
+
+    api.delete = delete
+    assert api.undo(*range(1, 51)) == (tuple(range(1, 13)), (), tuple(range(13, 51)), "cancelled", True)
+    assert lists(api) == 2 and len(api.reposts) == 38
+
+
+def test_a_failed_final_read_confirms_nothing(api):
+    api.reposts = list(range(1, 13))
+
+    def delete(key):
+        api.reposts.remove(key)
+        if key == 12:
+            api.page = lambda url: {"collection": [], "partial": True}
+
+    api.delete = delete
+    assert api.undo(*range(1, 13)) == ((), tuple(range(1, 13)), (), "", False)
+
+
+@pytest.mark.parametrize(("change", "reason"), [
+    ("account", "account"), ("name", "account"), ("token", "account"), ("client", "account"),
+    ("logout", "session"), ("closing", "cancelled")])
+def test_a_change_during_the_run_stops_it_and_reads_no_other_list(api, change, reason):
+    api.reposts = [1, 2, 3]
+
+    def delete(key):
+        api.reposts.remove(key)
+        if change == "account":
+            api.account = 9
+        elif change == "name":
+            api.me = lambda: dict(urn="soundcloud:users:7", username="Other")
+        elif change == "token":
+            api.client.oauth_token = "changed"
+        elif change == "client":
+            api.client = SimpleNamespace(oauth_token="fixture", other=True)
+        elif change == "logout":
+            api.client.oauth_token = None
+        else:
+            api.current = lambda: False
+
+    api.delete = delete
+    assert api.undo(1, 2, 3) == ((), (1,), (2, 3), reason, False)
+    assert api.deletes == [1] and lists(api) == 1
+
+
+def test_a_change_during_the_last_account_read_prevents_the_removal(api):
+    reads = []
+
+    def me():
+        reads.append(1)
+        if len(reads) == 3:  # around the one page, then right before the removal
+            api.client.oauth_token = None
+        return dict(urn="soundcloud:users:7", username="DJ")
+
+    api.me = me
+    assert api.undo(1) == ((), (), (1,), "session", True)
     assert not api.deletes
-    result = api.service.remove([4], api.cancel, lambda: True)
-    assert result == u.Result((4,), (), ())
-    assert api.reposts == [1, 2, 3]
 
 
-@pytest.mark.parametrize("ids", [[1], [True], [3, 3], []])
-def test_review_does_not_authorize_baseline_or_ambiguous_ids(api, ids):
-    api.service.before(api.cancel)
-    api.reposts += [3]
-    api.service.after(api.cancel)
-    assert api.service.remove(ids, api.cancel, lambda: True).reason == "selection"
-    assert not api.deletes
+@pytest.mark.parametrize("applied", [True, False])
+def test_a_lost_reply_stops_without_a_retry_and_the_final_read_decides(api, applied):
+    def lose(key):
+        if applied:
+            api.reposts.remove(key)
+        raise requests.Timeout("opaque")
+
+    api.delete = lose
+    assert api.undo(1, 2) == ((1,) if applied else (), () if applied else (1,), (2,), "unavailable", True)
+    assert api.deletes == [1]
+
+
+def test_a_repost_still_listed_after_its_removal_is_not_reported_undone(api):
+    api.delete = lambda key: None if key == 1 else api.reposts.remove(key)
+    assert api.undo(1, 2) == ((2,), (1,), (), "", True)
+
+
+def test_an_unexpected_failure_keeps_what_was_sent_and_logs_no_detail(api, caplog):
+    def fail(key):
+        raise RuntimeError("private-exception-detail")
+
+    api.delete = fail
+    with caplog.at_level(logging.DEBUG):
+        assert api.undo(1, 2) == ((), (1,), (2,), "unavailable", True)
+    assert "RuntimeError" in caplog.text and "private-exception-detail" not in caplog.text
+
+
+@pytest.mark.parametrize(("error", "reason"), [
+    (ValueError("no account"), "session"), (SoundCloudTokenRejected("expired"), "session"),
+    (SoundCloudError("offline"), "unavailable")])
+def test_an_unknown_account_changes_nothing(api, monkeypatch, error, reason):
+    def fail(client):
+        raise error
+
+    monkeypatch.setattr(u, "account_profile", fail)
+    assert api.undo(1) == ((), (), (), reason, True)
+    assert not api.calls
+
+
+@pytest.mark.parametrize("status,reason", [(401, "session"), (429, "rate_limit"), (302, "unavailable")])
+def test_public_api_unavailable(api, status, reason):
+    api.status = status
+    assert api.undo(1) == ((), (), (), reason, True)
+    assert len(api.calls) == 1 and not api.deletes
 
 
 def test_complete_pages(api):
     api.page = lambda url: (
-        dict(collection=[item(2)], next_href=None, has_more=False, total=2)
+        dict(collection=[item(i) for i in api.reposts if i == 2], next_href=None, has_more=False)
         if "cursor" in url
-        else dict(collection=[item(1)], next_href=u._LIST + "?cursor=abc%3D", has_more=True, total=2)
+        else dict(collection=[item(1)], next_href=u._LIST + "?cursor=abc%3D", has_more=True)
     )
-    review = api.service.manual([track(2)], api.cancel)
-    assert [t.id for t in review.items] == [2]
+    assert api.undo(2) == ((2,), (), (), "", True)
     assert ("GET", u._FIRST + "&cursor=abc%3D") in api.calls
 
 
@@ -151,210 +281,43 @@ def test_complete_pages(api):
 )
 def test_incomplete_or_hostile_page(api, page):
     api.page = lambda url: page
-    with pytest.raises(u.UnshareError, match="incomplete"):
-        api.service.before(api.cancel)
+    assert api.undo(1) == ((), (), (), "incomplete", True)
     assert len(api.calls) == 2
-    with pytest.raises(u.UnshareError):
-        api.service.after(api.cancel)
+
+
+@pytest.mark.parametrize("metadata", [
+    {"next_href": u._LIST + "?cursor=x&offset="},
+    {"next_href": u._LIST + "?cursor=x", "has_more": False},
+    {"next_href": u._LIST + "?cursor=x", "total": 1},
+    {"has_more": 0},
+    {"partial": None},
+])
+def test_conflicting_metadata_stops_before_following_or_writing(api, metadata):
+    api.page = lambda url: dict(collection=[item(1)], **metadata) if url == u._FIRST else dict(collection=[])
+    assert api.undo(1) == ((), (), (), "incomplete", True)
+    assert len(api.calls) == 2
 
 
 def test_cursor_cycle(api):
     pages = iter([1, 2])
     api.page = lambda url: dict(collection=[item(next(pages))], next_href=u._LIST + "?cursor=loop")
-    with pytest.raises(u.UnshareError, match="incomplete"):
-        api.service.before(api.cancel)
+    assert api.undo(1) == ((), (), (), "incomplete", True)
 
 
-@pytest.mark.parametrize(
-    "status,reason", [(401, "session"), (429, "rate_limit"), (302, "unavailable")]
-)
-def test_public_api_unavailable(api, status, reason):
-    api.status = status
-    with pytest.raises(u.UnshareError, match=reason):
-        api.service.manual([track(1)], api.cancel)
-    assert len(api.calls) == 1 and not api.deletes
-
-
-@pytest.mark.parametrize("change", ["account", "name", "token", "logout", "client", "cancel"])
-def test_batch_invalidated(api, change):
-    api.service.before(api.cancel)
-    if change == "account":
-        api.account = 9
-    elif change == "name":
-        api.me = lambda: dict(urn="soundcloud:users:7", username="Other")
-    elif change == "token":
-        api.client.oauth_token = "changed"
-    elif change == "logout":
-        api.client.oauth_token = None
-    elif change == "client":
-        api.client = SimpleNamespace(oauth_token="different")
-    else:
-        api.cancel.set()
-    with pytest.raises(u.UnshareError):
-        api.service.after(api.cancel)
-    assert not api.deletes
-
-
-@pytest.mark.parametrize("applied", [True, False])
-def test_lost_reply_readback_stop_and_no_repeat(api, applied):
-    def lose(key):
-        if applied:
-            api.reposts.remove(key)
-        raise requests.Timeout("opaque")
-
-    api.delete = lose
-    api.service.manual([track(1), track(2)], api.cancel)
-    result = api.service.remove([1, 2], api.cancel, lambda: True)
-    assert result == u.Result((1,) if applied else (), () if applied else (1,), (2,), "unavailable")
-    assert api.service.remove([1], api.cancel, lambda: True).reason == "selection"
-    assert api.deletes == [1]
-
-
-@pytest.mark.parametrize(
-    "effect,reason",
-    [
-        ("no_effect", "unconfirmed"),
-        ("lost_account", "account"),
-        ("cancel", "cancelled"),
-        ("partial", "incomplete"),
-    ],
-)
-def test_readback_required(api, effect, reason):
-    def delete(key):
-        if effect == "lost_account":
-            api.account += 1
-        if effect == "cancel":
-            api.cancel.set()
-        if effect == "partial":
-            api.page = lambda url: {"collection": [], "partial": True}
-
-    api.delete = delete
-    api.service.manual([track(1), track(2)], api.cancel)
-    assert api.service.remove([1, 2], api.cancel, lambda: True) == u.Result((), (1,), (2,), reason)
-    assert api.deletes == [1]
-
-
-@pytest.mark.parametrize("allow_second", [True, False])
-def test_rate_and_fresh_consent(api, monkeypatch, allow_second):
-    clock = [0.0]
-    monkeypatch.setattr(
-        u,
-        "time",
-        SimpleNamespace(
-            monotonic=lambda: clock[0],
-            sleep=lambda seconds: clock.__setitem__(0, clock[0] + seconds),
-        ),
-    )
-    events = []
-    api.service.manual([track(1), track(2)], api.cancel)
-    result = api.service.remove(
-        [1, 2],
-        api.cancel,
-        lambda: allow_second or not api.deletes,
-        lambda done, total: events.append((done, total)),
-    )
-    assert clock[0] >= 1
-    assert events == ([(1, 2), (2, 2)] if allow_second else [(1, 2)])
-    assert result == (
-        u.Result((1, 2), (), ()) if allow_second else u.Result((1,), (), (2,), "consent")
-    )
-
-
-@pytest.mark.parametrize("change,reason", [
-    (lambda api: setattr(api.client, "oauth_token", None), "session"),
-    (lambda api: api.cancel.set(), "cancelled"),
-    (lambda api: setattr(api, "account", 9), "account"),
-], ids=["logout", "cancel", "account"])
-def test_a_change_during_consent_prevents_dispatch(api, change, reason):
-    api.service.manual([track(1)], api.cancel)
-
-    def consent():
-        change(api)
-        return True
-
-    assert api.service.remove([1], api.cancel, consent) == u.Result((), (), (1,), reason)
-    assert not api.deletes
-
-
-@pytest.mark.parametrize("answers", [[1], [True, 1]])
-def test_only_true_is_consent(api, answers):
-    api.service.manual([track(1)], api.cancel)
-    assert api.service.remove([1], api.cancel, iter(answers).__next__) == u.Result((), (), (1,), "consent")
-    assert not api.deletes
-
-
-def test_only_a_reviewed_track_still_at_its_address_is_removed(api):
-    api.service.manual([track(1)], api.cancel)
-    assert api.service.remove([True], api.cancel, lambda: True).reason == "selection"
-    api.service = u.Unshare(lambda: api.client)
-    api.service.manual([track(1)], api.cancel)
-    api.page = lambda url: dict(collection=[dict(item(1), permalink_url="https://soundcloud.com/artist/renamed")])
-    assert api.service.remove([1], api.cancel, lambda: True) == u.Result((), (), (1,), "unconfirmed")
-    assert not api.deletes
-
-
-def test_preflight_guards_against_stale_membership(api):
-    api.service.manual([track(1)], api.cancel)
-    api.reposts.remove(1)
-    assert api.service.remove([1], api.cancel, lambda: True) == u.Result(
-        (), (), (1,), "unconfirmed"
-    )
-    assert not api.deletes
-
-
-def test_session_changes_between_pages(api):
+def test_the_account_changes_between_pages(api):
     def first_page(url):
         api.account = 9
         return dict(collection=[item(1)], next_href=u._LIST + "?offset=1")
 
     api.page = first_page
-    with pytest.raises(u.UnshareError, match="account"):
-        api.service.before(api.cancel)
+    assert api.undo(1) == ((), (), (), "account", True)
     assert len(api.calls) == 3
 
 
-def test_untrusted_labels_and_urls(api):
-    api.service.before(api.cancel)
-    api.page = lambda url: dict(
-        collection=[
-            dict(item(3), title="a\u202eb\n"),
-            dict(item(4), permalink_url="https://evil.example"),
-            {"urn": "soundcloud:tracks:5"},
-            dict(item(6), sharing="private"),
-        ]
-    )
-    review = api.service.after(api.cancel)
-    assert [(r.id, r.title) for r in review.items] == [(3, "a b")]
-    assert api.service.remove([4], api.cancel, lambda: True).reason == "selection"
-    assert not api.deletes
-
-
-def test_private_repost_does_not_block_public_track(api):
-    api.page = lambda url: dict(
-        collection=[dict(item(i), sharing="private" if i == 1 else "public") for i in api.reposts]
-    )
-    review = api.service.manual([track(1), track(2)], api.cancel)
-    assert [r.id for r in review.items] == [2]
-    assert api.service.remove([2], api.cancel, lambda: True).removed == (2,)
-    assert api.deletes == [2]
-
-
-def test_missing_link_does_not_hide_baseline_membership(api):
-    api.page = lambda url: dict(collection=[{"urn": "soundcloud:tracks:1"}])
-    api.service.before(api.cancel)
-    api.page = lambda url: dict(collection=[item(1), item(2)])
-    review = api.service.after(api.cancel)
-    assert review.existing_count == 1
-    assert [r.id for r in review.items] == [2]
-
-
-def test_batch_rejects_reassigned_baseline_link(api):
-    api.service.before(api.cancel)
-    api.page = lambda url: dict(collection=[dict(item(3), permalink_url=track(1).permalink_url)])
-    with pytest.raises(u.UnshareError, match="incomplete"):
-        api.service.after(api.cancel)
-    assert api.service.remove([3], api.cancel, lambda: True).reason == "selection"
-    assert not api.deletes
+def test_labels_are_plain_printable_text(api):
+    api.page = lambda url: dict(collection=[dict(item(1), title="a\u202eb\n")])
+    result = u.Unshare(lambda: api.client).undo([track(1)], api.cancel, lambda: True, lambda *report: None)
+    assert result.unknown == (u.Repost(1, "a b", "Artist", track(1).permalink_url),)
 
 
 def conflicting_pages(url):
@@ -364,42 +327,18 @@ def conflicting_pages(url):
     return dict(collection=[item(1), item(2), item(3)], next_href=u._LIST + "?cursor=next")
 
 
-def test_conflicting_track_links_across_pages(api):
+def test_one_link_on_two_tracks_invalidates_the_read(api):
     api.page = conflicting_pages
-    with pytest.raises(u.UnshareError, match="incomplete"):
-        api.service.manual([track(3)], api.cancel)
+    assert api.undo(1, 3) == ((), (), (), "incomplete", True)
+    assert not api.deletes
 
 
-@pytest.mark.parametrize("readback", [False, True])
-def test_conflicting_links_stop_removal_and_consume_review(api, readback):
+def test_a_link_reassigned_after_the_removal_confirms_nothing(api):
     def delete(key):
-        api.page = conflicting_pages
+        api.page = lambda url: dict(collection=[dict(item(3), permalink_url=track(key).permalink_url)])
 
-    api.service.manual([track(1), track(2)], api.cancel)
-    if readback:
-        api.delete = delete
-    else:
-        api.page = conflicting_pages
-    result = api.service.remove([1, 2], api.cancel, lambda: True)
-    if readback:
-        assert result == u.Result((), (1,), (2,), "incomplete")
-    else:
-        assert result == u.Result((), (), (1, 2), "incomplete")
-    api.page = lambda url: dict(collection=[item(1), item(2)])
-    assert api.service.remove([1, 2], api.cancel, lambda: True).reason == "selection"
-    assert api.deletes == ([1] if readback else [])
-
-
-def test_track_route_reassigned_after_delete_is_not_verified_absence(api):
-    def delete(key):
-        api.page = lambda url: dict(
-            collection=[dict(item(3), permalink_url=track(key).permalink_url)]
-        )
-
-    api.service.manual([track(1)], api.cancel)
     api.delete = delete
-    assert api.service.remove([1], api.cancel, lambda: True) == u.Result((), (1,), (), "incomplete")
-    assert api.deletes == [1]
+    assert api.undo(1) == ((), (1,), (), "", False)
 
 
 def test_conflicting_json_fields_fail_closed(api, monkeypatch):
@@ -407,34 +346,4 @@ def test_conflicting_json_fields_fail_closed(api, monkeypatch):
         yield b'{"collection":[{}],"collection":[]}'
 
     monkeypatch.setattr(requests.Response, "iter_content", conflict)
-    with pytest.raises(u.UnshareError, match="incomplete"):
-        api.service.before(api.cancel)
-
-
-@pytest.mark.parametrize(
-    "metadata",
-    [
-        {"next_href": u._LIST + "?cursor=x&offset="},
-        {"next_href": u._LIST + "?cursor=x", "has_more": False},
-        {"next_href": u._LIST + "?cursor=x", "total": 1},
-        {"has_more": 0},
-        {"partial": None},
-    ],
-)
-def test_conflicting_preflight_stops_before_following_or_writing(api, metadata):
-    api.service.manual([track(1)], api.cancel)
-    api.calls.clear()
-    api.page = lambda url: (
-        dict(collection=[item(1)], **metadata) if url == u._FIRST else dict(collection=[])
-    )
-    assert api.service.remove([1], api.cancel, lambda: True) == u.Result((), (), (1,), "incomplete")
-    assert len(api.calls) == 2 and not api.deletes
-
-
-def test_consent_revoked_during_final_account_read(api):
-    api.service.manual([track(1)], api.cancel)
-    api.calls.clear()
-    assert api.service.remove([1], api.cancel, lambda: len(api.calls) < 4) == u.Result(
-        (), (), (1,), "consent"
-    )
-    assert len(api.calls) == 4 and not api.deletes
+    assert api.undo(1) == ((), (), (), "incomplete", True)

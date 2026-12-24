@@ -148,3 +148,13 @@ def test_extreme_volume_does_not_block_preference_loading(tmp_path, volume, expe
     assert config.volume == expected
     assert config.gate_social_actions is False and config.mutual_pause is False
     assert config.check_updates is False and config.playlist_sync == 'off'
+
+
+def test_the_removed_repost_setting_is_ignored_and_leaves_the_file_alone(tmp_path):
+    path = tmp_path / "config.json"
+    path.write_text('{"unshare": "always", "user_name": "DJ", "store_search": "never"}')
+    before = path.read_bytes()
+    config = AppConfig(path)
+    assert (config.user_name, config.store_search) == ("DJ", "never") and not hasattr(config, "unshare")
+    assert path.read_bytes() == before
+    assert config.save() and AppConfig(path).user_name == "DJ"

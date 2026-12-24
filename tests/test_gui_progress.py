@@ -85,8 +85,6 @@ def test_every_job_name_and_stage_has_words_in_every_language():
     sources = ''.join(path.read_text(encoding='utf-8') for path in Path('dj_digger').rglob('*.py'))
     keys = set(re.findall(r"\b(?:job|report|report_progress|progress)\(\s*['\"]([^'\"]+)['\"]", sources))
     keys |= {collection.STAGE_LINK, collection.STAGE_TRACKS, collection.STAGE_HUBS}
-    # Keys other work packages send to this desktop: every Unshare step.
-    keys |= {'store_search', 'unshare', 'unshare_read', 'unshare_review', 'unshare_open', 'unshare_remove', 'Sign out'}
     # Cart stages are built as f"cart_{phase}", so no literal names them; every phase needs its own words.
     keys |= {f'cart_{phase}' for phase in get_args(CartPhase)}
     assert {'cart_login', 'cart_ready'} <= keys

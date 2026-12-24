@@ -76,15 +76,13 @@ fallback, the extension checks the browser account against the app's account
 and uses SoundCloud's playlist form in a temporary track tab. Creation sends
 the chosen name and visibility. Local audio files stay local.
 
-Repost review is a separate desktop function. The app checks the account and
-complete repost list with SoundCloud. It rechecks consent and the account
-before each selected removal and verifies the result. It stops on an incomplete
-list and never automatically repeats an uncertain removal. Batch comparisons
-stay in memory. Even with **Always**, newly observed reposts require your
-choice because current gates cannot prove which ones they caused. **Never**
-skips both comparison reads. If manual review offers to open track pages,
-your browser requests the selected public links. DJ Digger sends no removal
-request in that case.
+Undo reposts is a separate desktop command. The app checks the account and
+complete repost list with SoundCloud, then removes only the selected tracks this
+account has reposted. It rechecks the account before each removal and reads the
+list again at the end. It stops at the first error and never automatically
+repeats an uncertain removal. The lists stay in memory, and the titles and links
+of the affected tracks appear in the app's Messages until it closes. Downloads
+do not read your repost list.
 
 ## Downloads and store activity
 

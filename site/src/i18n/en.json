@@ -229,7 +229,7 @@
         "gates": {
           "heading": "Download gates, handled",
           "text": "Follow-to-download gates on Hypeddit, GateRush and Droploud are resolved through their own download flows. When a gate needs the browser, the extension walks its steps out of sight and the file arrives in the app. Social steps follow *Allow social actions* in Settings, on by default; switch it off and those gates stay manual.",
-          "reposts": "A gate step can leave a repost on your SoundCloud account. Once the app is signed in to SoundCloud, select tracks and choose *Undo reposts…* in the track menu. The app lists the ones you have reposted with a tick each, and when you confirm it asks SoundCloud to undo only the ticked reposts. Tracks without a public link cannot be ticked. After downloads the app can also list reposts that appeared in the meantime. None of them is ticked for you, because no gate confirms which reposts it made and some may be your own. Reposts from before the downloads stay. After undoing, the app checks SoundCloud again and names any track it could not confirm. If it cannot check your reposts, it can open the tracks on SoundCloud instead. Opening a page leaves the repost in place, and you undo it there yourself.",
+          "reposts": "A gate step can leave a repost on your SoundCloud account. Once the app is signed in to SoundCloud, select tracks and choose *Undo reposts* in the track menu, which shows how many are selected. The app starts at once and asks SoundCloud to undo only the selected tracks you have reposted, one per second, and you can cancel on the way. Tracks without a public link are left alone. At the end the app checks SoundCloud again, says how many reposts are gone and lists each track with its link in Messages. It cannot bring a repost back.",
           "yours": "CAPTCHAs, provider sign-ins and first approvals. The app asks first, and a browser window opens only if you choose to.",
           "alt": "The Gates need you dialog: “These gates want something only you can do, such as a login or a CAPTCHA,” above a list of three tracks, each marked “the gate wants a CAPTCHA solved,” and the buttons Open in browser, Skip these and Stop download."
         },
@@ -471,7 +471,7 @@
         },
         "gates": {
           "question": "What does it do with download gates such as Hypeddit?",
-          "answer": "Gates on Hypeddit, GateRush and Droploud are completed through their own download flows. When a gate needs the browser, the extension walks its steps and the file arrives in the app. Social steps follow *Allow social actions* in Settings; CAPTCHAs, sign-ins and first approvals stay with you. A gate step can also leave a repost. After you sign in to SoundCloud, *Undo reposts…* in the track menu asks SoundCloud to undo only the ticked reposts and checks the result. Opening a track's page leaves a repost in place.",
+          "answer": "Gates on Hypeddit, GateRush and Droploud are completed through their own download flows. When a gate needs the browser, the extension walks its steps and the file arrives in the app. Social steps follow *Allow social actions* in Settings; CAPTCHAs, sign-ins and first approvals stay with you. A gate step can also leave a repost. After you sign in to SoundCloud, *Undo reposts* in the track menu asks SoundCloud to undo only the selected tracks you have reposted and checks the result.",
           "guideNote": ""
         },
         "buying": {
