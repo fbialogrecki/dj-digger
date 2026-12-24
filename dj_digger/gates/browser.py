@@ -134,7 +134,7 @@ GATERUSH_EMAIL_SUBMIT = f"{GATERUSH_STEP} button.btn-theme[data-go]"
 GATERUSH_COMMENT = f"{GATERUSH_STEP} #commentInput"
 GATERUSH_CONNECT = f"{GATERUSH_STEP} button.btn-soundcloud[data-go]"
 GATERUSH_FOLLOW = f"{GATERUSH_STEP} :is(button.list-btn, button[data-open], button[data-confirm]):not(.done)"
-# Droploud's v2 gate card (droploud.com/track/<id>, its Next.js chunks read 2026-12-02), titled
+# Droploud's v2 gate card (droploud.com/track/<id>, its Next.js chunks read 2026-12-24), titled
 # #dltg-card-t: the email form (#dltg-email, a consent box, its submit), or a button that reveals the
 # steps; SoundCloud's Connect (.ds-sc-btn, #dltg-sc-comment first when it wants a comment) opens
 # api.droploud.com/api/soundcloud/connect in a popup, after which Droploud's server runs the follow and
@@ -142,11 +142,16 @@ GATERUSH_FOLLOW = f"{GATERUSH_STEP} :is(button.list-btn, button[data-open], butt
 # a link step (Instagram, TikTok, Spotify ...) has an Open button per link and "I've done it"
 # ([data-honor-go], aria-disabled until every link opened); a follow on Droploud itself is skipped
 # (.dtr-dlfollow-skip); "Download unlocked" has the Download button.
+# The server sends the card before its scripts run: a click is then lost and a typed email never counted.
+# Next.js adds this element in the same moment the page's own handlers and session start.
+DROPLOUD_READY = "next-route-announcer"
 DROPLOUD_TITLE = "#dltg-card-t"
 DROPLOUD_EMAIL = "#dltg-email"
 DROPLOUD_CONSENT = "label.ds-check:has(> input[name=consent]:not(:checked))"
 DROPLOUD_EMAIL_SUBMIT = "form.ds-gate-pane button[type=submit]"
-DROPLOUD_OPEN = "section.ds-gate-card button.ds-gate-wide.ds-solid"  # the reveal, and the Download
+DROPLOUD_DOWNLOAD = "section.ds-gate-card button.ds-gate-wide.ds-solid"
+# The first card's button that reveals the steps looks the same; only its title takes no focus.
+DROPLOUD_REVEAL = f"section.ds-gate-card:has({DROPLOUD_TITLE}:not([tabindex])) button.ds-gate-wide.ds-solid"
 DROPLOUD_CONNECT = "button.ds-sc-btn"
 DROPLOUD_COMMENT = "#dltg-sc-comment"
 # A link row is marked opened by its name link (target=_blank), whose click handler records it on the
@@ -159,8 +164,13 @@ DROPLOUD_SKIP = "button.dtr-dlfollow-skip"
 DROPLOUD_UNLOCKED = "Download unlocked"
 DROPLOUD_CONNECTED = "SoundCloud connected"
 DROPLOUD_REPOST = ("Repost the track", "Repost and like the track")
-# After its Connect Droploud polls its server every two seconds, thirteen times, before it settles.
-DROPLOUD_SETTLE_SECONDS = 30
+DROPLOUD_CREATOR = "Not on creator accounts"
+# After its Connect Droploud polls its server every two seconds, thirteen times (longer when a poll is
+# slow), before it settles.
+DROPLOUD_SETTLE_SECONDS = 60
+# ponytail: nothing on the page says that its server's first answer is in; a gate begun earlier whose answer
+# takes longer than this gets its first step again.
+DROPLOUD_RESUME_SECONDS = 1.0
 # The step driver's own way of saying the person gave up, told apart from a
 # gate step it could not finish.
 CANCELLED = "cancelled"
@@ -408,11 +418,14 @@ def _wait_for_provider(
     moment it loads, so a popup that stays home afterwards has nothing left to do and is closed
     the way a person would close it. So is any popup left once the page settled.
     With ``approve`` a popup or the tab itself on SoundCloud's consent host within the first
-    ``UNATTENDED_PROVIDER_SECONDS`` is handed to it once ("clicked", "off" or "").
+    ``UNATTENDED_PROVIDER_SECONDS`` is handed to it ("clicked", "off" or ""), once more after a "": the
+    extension refuses, having pressed nothing, a consent page still loading after five seconds.
     """
 
     page, site, status, attended = gate.page, gate.site, gate.watch.status, gate.watch.attended
     limit = PROVIDER_WAIT_SECONDS if attended else UNATTENDED_PROVIDER_SECONDS
+    # A blocked popup sends the tab itself, once the gate's server answered; ``settled`` tells a finished step.
+    grace = POPUP_GRACE_SECONDS if settled is None else STEP_SETTLE_SECONDS
     started = _now()
     deadline = started + limit
     told = ""
@@ -420,7 +433,7 @@ def _wait_for_provider(
     seen = False
     returned = False
     came_home: dict[int, float] = {}
-    tried: set[int] = set()
+    tries: dict[int, int] = {}
     outcomes: set[str] = set()
     while _now() < deadline:
         gate.check_cancelled()
@@ -439,14 +452,14 @@ def _wait_for_provider(
                     popup.close()
         popups = [popup for popup in popups if not popup.is_closed()]
         off_host = not home(str(page.url))
-        if not popups and not off_host and (seen or _now() - started >= POPUP_GRACE_SECONDS):
+        if not popups and not off_host and (seen or _now() - started >= grace):
             return returned
         if approve is not None and _now() - started < UNATTENDED_PROVIDER_SECONDS:
             for target in [*popups, page] if off_host else popups:
-                if id(target) in tried or host_of(str(target.url)) != CONSENT_HOST:
+                if tries.get(id(target), 0) > 1 or host_of(str(target.url)) != CONSENT_HOST:
                     continue
-                tried.add(id(target))
-                outcomes.add(approve(target))
+                outcomes.add(answer := approve(target))
+                tries[id(target)] = 2 if answer else tries.get(id(target), 0) + 1
                 if "clicked" in outcomes:  # the callback still has to come back
                     deadline = max(deadline, _now() + UNATTENDED_PROVIDER_SECONDS)
         where = host_of(str(popups[0].url if popups else page.url)) or "the provider"
@@ -564,7 +577,12 @@ def _connect_soundcloud(
         gate.guard()
         page.locator(comment).first.fill(config_or_default(config).random_comment())
     before = list(gate.context.pages)
-    gate.press(page.locator(button).first)
+    try:
+        gate.press(page.locator(button).first)
+    except webpage.PageError as exc:
+        if exc.code != "unconfirmed":
+            raise
+        # The click took the tab away before the extension could answer: never repeated, the wait tells.
     yield from _wait_for_provider(gate, before, home=home, settled=settled, approve=approve)
 
 
@@ -632,24 +650,48 @@ def _drive_droploud_steps(gate: _Gate) -> Generator[None, None, bool]:
 
     page = gate.page
 
-    def card() -> tuple:
+    def read() -> tuple:
         title = page.locator(DROPLOUD_TITLE)
         text = str(title.first.inner_text(timeout=2_000)).strip() if title.count() else ""
         return (text, *(page.locator(part).count() for part in (DROPLOUD_EMAIL, DROPLOUD_CONNECT, DROPLOUD_HONOR_OPEN)))
 
+    def card() -> tuple:
+        """The card shown now; read twice, so never half of one card and half of the next."""
+        seen = read()
+        while (again := read()) != seen:
+            seen = again
+        return seen
+
+    shown: list[tuple] = []
+
+    def moved() -> bool:
+        """On a card not seen yet: back from SoundCloud the page starts at its first card again, until its
+        server says what is done."""
+        try:
+            now = card()
+        except webpage.PageError:
+            return False  # the tab is just leaving for SoundCloud or coming back
+        return bool(now[0]) and now not in shown
+
+    with suppress(_NeedsPerson):  # without the sign the page had its time to start anyway
+        yield from _settle(gate, lambda: bool(page.locator(DROPLOUD_READY).count()), STEP_SETTLE_SECONDS,
+                           "the gate's next step did not clear")
+        first = card()  # a gate begun earlier skips ahead once its server answers
+        yield from _settle(gate, lambda: card() != first, DROPLOUD_RESUME_SECONDS,
+                           "the gate's next step did not clear")
     for _ in range(MAX_GATE_STEPS):
         gate.guard()
         before = card()
+        shown.append(before)
         title, email, connect, links = before
         seconds = STEP_SETTLE_SECONDS
 
-        def moved(before=before) -> bool:
-            return card() != before
-
         if title == DROPLOUD_UNLOCKED:
-            return (yield from _click_gate_download(gate, DROPLOUD_OPEN, cookie=None))
+            return (yield from _click_gate_download(gate, DROPLOUD_DOWNLOAD, cookie=None))
         if title in DROPLOUD_REPOST:
             raise _KnownManualStep("Droploud wants the track reposted on SoundCloud by hand")
+        if title == DROPLOUD_CREATOR:
+            raise _KnownManualStep("Droploud gives no downloads to creator accounts")
         if email:  # also the gate's first card when it has an email step
             _share_email(gate, page, (DROPLOUD_EMAIL, None, DROPLOUD_EMAIL_SUBMIT), DROPLOUD_CONSENT)
         elif connect:
@@ -660,14 +702,20 @@ def _drive_droploud_steps(gate: _Gate) -> Generator[None, None, bool]:
             _click_each(gate, DROPLOUD_HONOR_OPEN)
             if page.locator(DROPLOUD_HONOR_BLOCKED).count():
                 raise _NeedsPerson("the gate's link did not open")
+            opened = card()  # the opened links changed the card already; only the next step counts
             gate.press(page.locator(DROPLOUD_HONOR_DONE).first)
+            yield from _settle(gate, lambda opened=opened: card() != opened, seconds,
+                               f"the gate's {title or 'next'} step did not clear")
+            continue
         elif page.locator(DROPLOUD_SKIP).count():
             gate.press(page.locator(DROPLOUD_SKIP).first)
-        elif page.locator(DROPLOUD_OPEN).count():
+        elif page.locator(DROPLOUD_REVEAL).count():
             gate.guard()
-            page.locator(DROPLOUD_OPEN).first.click(**_CLICK)  # reveals the steps; sends nothing
+            page.locator(DROPLOUD_REVEAL).first.click(**_CLICK)  # reveals the steps; sends nothing
         elif title == DROPLOUD_CONNECTED:
             seconds = DROPLOUD_SETTLE_SECONDS  # the server is still running the SoundCloud actions
+        elif card() != before:
+            continue  # it changed while the driver looked for its controls
         else:
             raise _NeedsPerson("the gate's step is not one this program knows")
         yield from _settle(gate, moved, seconds, f"the gate's {title or 'next'} step did not clear")

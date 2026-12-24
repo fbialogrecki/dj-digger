@@ -3448,23 +3448,27 @@ by `#progress`: a skippable step is skipped, the email form gets the profile's e
 real name, SoundCloud's Connect (after `#commentInput` gets a configured comment when shown)
 opens GateRush's popup, and Instagram/Spotify account buttons are clicked to open and then
 to confirm, their pages closed unread; `#download.ready` is the file. The Droploud driver
+first waits for the page's scripts (the `next-route-announcer` element: the card is in the server's HTML, but
+a click before that is lost), then
 reads the card title `#dltg-card-t`: the email form gets the email and its consent box, a
 gate without one is opened by its own button, SoundCloud's Connect opens Droploud's popup
-and the driver waits up to thirty seconds for the server's SoundCloud actions, each link
+or, when the browser blocks it, takes the gate tab itself through SoundCloud and back, where the page shows its
+first card again until its server answers, so the driver waits for a card it has not seen yet;
+it waits up to sixty seconds for the server's SoundCloud actions, each link
 step row's name link (`.ds-honor-n a[target=_blank]`) is clicked, which the page records as
 opened while the extension does not follow the link (the row's Open button calls `window.open`,
 which the browser refuses for a click without a user gesture, leaving the row "Didn't open"),
 and then "I've done it", a Droploud follow
 is skipped, and "Download unlocked" has the file. "Repost the track" (a repost Droploud
-asks the fan to make on soundcloud.com) is left to a person. Social controls and Connect
+asks the fan to make on soundcloud.com) and "Not on creator accounts" are left to a person. Social controls and Connect
 are pressed only while `gate_social_actions` holds, rechecked before each, and a sign-in
 still waiting at the provider defers the row. SoundCloud shows a signed-in fan
 its consent page ("allow this app", `secure.soundcloud.com/authorize`) on every GateRush or Droploud
 Connect. When the connected extension is 1.5.1 or newer (its hello's `version`) and SoundCloud
 approval is turned on in it (`soundcloudConsent`, from its hello and later `permissions` events,
 read before each use), the wait hands each popup on that host, or the gate tab itself when the
-gate took it there (Droploud does when its popup is blocked), once to `tab.approveSoundCloud`
-within its first twenty seconds, after rechecking cancellation and `gate_social_actions` (for a
+gate took it there (Droploud does when its popup is blocked), to `tab.approveSoundCloud`
+within its first twenty seconds, once more after a `refused` (the page was still loading after five seconds), after rechecking cancellation and `gate_social_actions` (for a
 popup also the bound gate page); the extension presses the page's Allow only when it is that gate's
 own (§11.4). An Allow the gate does
 not confirm within another twenty seconds ends the row as
@@ -4942,7 +4946,7 @@ log level or losing a write can leave a boundary without a matching end record.
   sign-in keeps the work window; a gate row that needs a Connect popup, a CAPTCHA or
   a provider login is moved to a visible window when the user agrees, and a gate with follow links and an email step in a frame is
   verified live only on the owner's browser. Droploud and GateRush in the browser are verified
-  offline only (their page markup is read from the live pages of 2026-12-02): their SoundCloud
+  offline only (GateRush's page markup is read from the live pages of 2026-12-02, Droploud's of 2026-12-24): their SoundCloud
   connect, whether their servers then accept the steps, the Droploud file's attribution, and the
   HTTP path of an email-only gate (none was found live) are unconfirmed. A Droploud gate in manual
   repost mode, and a GateRush gate whose reward is a link rather than a file, stay manual. Their

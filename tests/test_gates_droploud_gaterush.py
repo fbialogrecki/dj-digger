@@ -438,12 +438,20 @@ def test_gaterush_steps_are_not_clicked_once_consent_is_withdrawn(tmp_path, monk
 
 class _DroploudPage(_SitePage):
     """The v2 gate card (#dltg-card-t): the email form (or a reveal button), SoundCloud's Connect, a link
-    step's Open buttons and "I've done it", then "Download unlocked"."""
+    step's Open buttons and "I've done it", then "Download unlocked". The card is there before the page's
+    scripts (``started``), and a finished link step fades out with its buttons already gone."""
 
     def __init__(self, context, steps=("email", "soundcloud", "instagram"), *, manual_repost=False, **kwargs):
         super().__init__(context, **kwargs)
         self.steps, self.manual_repost = list(steps), manual_repost
         self.revealed, self.consent, self.index, self.honor = "email" in steps, False, 0, "todo"
+        self.started = False
+
+    def wait_for_timeout(self, milliseconds):
+        super().wait_for_timeout(milliseconds)
+        self.started = True
+        if self.honor == "fading":
+            self.honor, self.index = "todo", self.index + 1
 
     @property
     def step(self):
@@ -454,12 +462,13 @@ class _DroploudPage(_SitePage):
     def text(self, selector):
         assert selector == gate_browser.DROPLOUD_TITLE
         return {"reveal": "Free Download", "email": "Free Download", "soundcloud": "Connect SoundCloud",
-                "repost": "Repost the track", "instagram": "Follow on Instagram",
+                "repost": "Repost the track", "creator": "Not on creator accounts", "instagram": "Follow on Instagram",
                 "done": "Download unlocked"}[self.step]
 
     def count(self, selector):
         step = self.step
         return int({
+            gate_browser.DROPLOUD_READY: self.started,
             gate_browser.DROPLOUD_TITLE: True,
             gate_browser.DROPLOUD_EMAIL: step == "email",
             gate_browser.DROPLOUD_CONSENT: step == "email" and not self.consent,
@@ -469,12 +478,14 @@ class _DroploudPage(_SitePage):
             gate_browser.DROPLOUD_HONOR_OPEN: step == "instagram" and self.honor in (
                 ("todo", "blocked") if ".ds-honor-n " in gate_browser.DROPLOUD_HONOR_OPEN else ("todo",)),
             gate_browser.DROPLOUD_HONOR_BLOCKED: step == "instagram" and self.honor == "blocked",
-            gate_browser.DROPLOUD_HONOR_DONE: step == "instagram",
-            gate_browser.DROPLOUD_OPEN: step in ("reveal", "done"),
+            gate_browser.DROPLOUD_HONOR_DONE: step == "instagram" and self.honor != "fading",
+            gate_browser.DROPLOUD_REVEAL: step == "reveal",
+            gate_browser.DROPLOUD_DOWNLOAD: step in ("reveal", "done"),
         }.get(selector, False))
 
     def click(self, selector):
         step = self.step
+        assert self.started, "a click before the page's scripts run is lost"
         if selector == gate_browser.DROPLOUD_CONSENT:
             self.consent = True
         elif selector == gate_browser.DROPLOUD_EMAIL_SUBMIT:
@@ -491,10 +502,10 @@ class _DroploudPage(_SitePage):
         elif selector == gate_browser.DROPLOUD_HONOR_DONE:
             assert self.honor == "open", "I've done it stays aria-disabled until the link was opened"
             self.posted.append(("instagram",))
-            self.index += 1
-        elif selector == gate_browser.DROPLOUD_OPEN and step == "reveal":
+            self.honor = "fading"
+        elif selector == gate_browser.DROPLOUD_REVEAL and step == "reveal":
             self.revealed = True
-        elif selector == gate_browser.DROPLOUD_OPEN and step == "done":
+        elif selector == gate_browser.DROPLOUD_DOWNLOAD and step == "done":
             self.handlers["download"](_download("Waterfall.wav", b"RIFF-dl"))
 
     def connected(self, popup):
@@ -529,7 +540,7 @@ def test_a_droploud_gate_without_an_email_step_is_opened_by_its_own_button(tmp_p
     launches, _asked, result = _batch(monkeypatch, tmp_path, lambda ctx: _DroploudPage(ctx, steps=("soundcloud",)), _DL_GATE)
 
     [page] = launches[0][1].made
-    assert page.clicked[0] == gate_browser.DROPLOUD_OPEN and page.posted == [("soundcloud",)]
+    assert page.clicked[0] == gate_browser.DROPLOUD_REVEAL and page.posted == [("soundcloud",)]
     assert [key for key, _path in result.completed] == ["7"]
 
 
@@ -541,6 +552,12 @@ def test_a_droploud_repost_by_hand_is_left_to_a_person(tmp_path, monkeypatch):
     assert asked == [{"7": "Droploud wants the track reposted on SoundCloud by hand"}]
     [(key, error)] = result.failures
     assert key == "7" and isinstance(error, gate_models.GateManualActionRequired)
+
+
+def test_droploud_names_a_creator_account_as_the_reason(tmp_path, monkeypatch):
+    _launches, asked, _result = _batch(monkeypatch, tmp_path, lambda ctx: _DroploudPage(ctx, steps=("creator",)), _DL_GATE)
+
+    assert asked == [{"7": "Droploud gives no downloads to creator accounts"}]
 
 
 def test_hypeddit_stays_offscreen_while_a_gaterush_gate_of_the_same_batch_gets_the_hidden_window(tmp_path, monkeypatch):
@@ -575,7 +592,7 @@ def test_an_extension_too_old_for_droploud_and_gaterush_fails_those_rows_with_it
 
     class OldExtensionPage(_GatePage):
         def goto(self, url, **kwargs):
-            if "hypeddit.com" not in url:  # 1.4.5's allowlist: Hypeddit, ToneDen and the stores only
+            if "hypeddit.com" not in url:  # 1.4.5's allowlist: neither Droploud nor GateRush
                 raise PageError("refused", "host is not allowlisted")
             return super().goto(url, **kwargs)
 
@@ -658,7 +675,7 @@ def test_soundcloud_consent_is_allowed_by_the_extension_within_the_unattended_wa
     pytest.param("1.5.0", True, None, [], _NOT_ALLOWED, id="extension-1.5.0"),
     pytest.param("1.5.1", False, None, [], _TURN_ON, id="approval-off"),
     pytest.param("1.5.1", True, "no_permission", ["gaterush.me"], _TURN_ON, id="approval-taken-back"),
-    pytest.param("1.5.1", True, "refused", ["gaterush.me"], _NOT_ALLOWED, id="refused"),
+    pytest.param("1.5.1", True, "refused", ["gaterush.me", "gaterush.me"], _NOT_ALLOWED, id="refused"),
 ])
 def test_soundcloud_consent_the_extension_does_not_allow_is_left_to_a_person(
     tmp_path, monkeypatch, extension, consent, reply, approvals, reason,
@@ -672,6 +689,17 @@ def test_soundcloud_consent_the_extension_does_not_allow_is_left_to_a_person(
     assert asked == [{"7": reason}]
     [(key, error)] = result.failures
     assert key == "7" and type(error) is gate_models.GateManualActionRequired
+
+
+def test_a_soundcloud_consent_page_slow_to_load_is_asked_once_more(tmp_path, monkeypatch):
+    class Slow(_ConsentGateRushPage):
+        reply = property(lambda self: "refused" if len(self.approvals) == 1 else None, lambda self, value: None)
+
+    launches, asked, result = _batch(monkeypatch, tmp_path, Slow, _GR_GATE, extension="1.5.1", consent=True)
+
+    [page] = launches[0][1].made
+    assert page.approvals == ["gaterush.me", "gaterush.me"] and page.posted == [("soundcloud", None)]
+    assert asked == [] and [key for key, _path in result.completed] == ["7"]
 
 
 @pytest.mark.parametrize("reply", [None, "timeout", "unconfirmed", "tab_closed"])
@@ -707,24 +735,44 @@ def test_soundcloud_consent_is_never_allowed_without_social_actions(tmp_path, mo
 
 class _SameTabDroploudPage(_DroploudPage):
     """Droploud with its popup blocked: Connect takes the gate tab itself through SoundCloud's consent page
-    (via api.droploud.com/api/soundcloud/connect), and Allow brings it back to the gate."""
+    (via api.droploud.com/api/soundcloud/connect), and Allow brings it back to the gate, whose new page shows
+    the first card again until Droploud's server says what is done."""
 
     def __init__(self, context, **kwargs):
-        super().__init__(context, steps=("soundcloud",), **kwargs)
+        super().__init__(context, steps=("email", "soundcloud"), **kwargs)
         self.reply, self.approvals, self.allowed, self.landing = None, [], False, None
+        self.leaving, self.stale = False, 0
+
+    @property
+    def step(self):
+        return "email" if self.stale else super().step
+
+    def count(self, selector):
+        from dj_digger.webext.page import PageError
+
+        if self.leaving:
+            raise PageError("tab_closed", "the page is going away")
+        return super().count(selector)
 
     def click(self, selector):
+        assert not self.stale, "the first card is shown again, already done"
         if selector != gate_browser.DROPLOUD_CONNECT:
             return super().click(selector)
-        self.landing, self.url = self.url, _SC_CONSENT
+        from dj_digger.webext.page import PageError
+
+        self.leaving = True
+        raise PageError("unconfirmed", "page did not confirm the action")
 
     def approve_soundcloud(self, gate_host):
         _approve(self, self, gate_host)
 
     def wait_for_timeout(self, milliseconds):
-        self.context.clock["t"] += milliseconds / 1000
-        if self.url == _SC_CONSENT and self.allowed:
-            self.url = self.landing
+        super().wait_for_timeout(milliseconds)
+        self.stale = max(0, self.stale - 1)
+        if self.leaving:
+            self.leaving, self.landing, self.url = False, self.url, _SC_CONSENT
+        elif self.url == _SC_CONSENT and self.allowed:
+            self.url, self.stale = self.landing, 4
             self.posted.append(("soundcloud",))
             self.index += 1
 
@@ -734,5 +782,6 @@ def test_soundcloud_consent_in_the_droploud_tab_itself_is_allowed_too(tmp_path, 
         monkeypatch, tmp_path, _SameTabDroploudPage, _DL_GATE, extension="1.5.1", consent=True)
 
     [page] = launches[0][1].made
-    assert page.approvals == ["droploud.com"] and page.posted == [("soundcloud",)] and page.popups == []
+    assert page.approvals == ["droploud.com"] and page.popups == []
+    assert page.posted == [("email", "dj@example.com"), ("soundcloud",)]
     assert asked == [] and [key for key, _path in result.completed] == ["7"] and result.failures == ()

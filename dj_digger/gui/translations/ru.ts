@@ -4415,6 +4415,10 @@
       <translation>Droploud требует сделать репост трека в SoundCloud вручную</translation>
     </message>
     <message>
+      <source>Droploud gives no downloads to creator accounts</source>
+      <translation>Droploud не отдаёт файлы аккаунтам авторов</translation>
+    </message>
+    <message>
       <source>the gate's download button is not where it was</source>
       <translation>кнопка скачивания гейта уже не на прежнем месте</translation>
     </message>

@@ -4397,6 +4397,10 @@
       <translation>Droploud demande de reposter le morceau sur SoundCloud à la main</translation>
     </message>
     <message>
+      <source>Droploud gives no downloads to creator accounts</source>
+      <translation>Droploud ne donne pas de téléchargements aux comptes de créateur</translation>
+    </message>
+    <message>
       <source>the gate's download button is not where it was</source>
       <translation>le bouton de téléchargement du gate n’est plus là où il était</translation>
     </message>

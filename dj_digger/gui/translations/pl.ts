@@ -4415,6 +4415,10 @@
       <translation>Droploud wymaga ręcznego repostu utworu na SoundCloudzie</translation>
     </message>
     <message>
+      <source>Droploud gives no downloads to creator accounts</source>
+      <translation>Droploud nie daje pobrań kontom twórców</translation>
+    </message>
+    <message>
       <source>the gate's download button is not where it was</source>
       <translation>przycisk pobierania bramki nie jest tam, gdzie był</translation>
     </message>

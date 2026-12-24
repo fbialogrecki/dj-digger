@@ -4281,7 +4281,8 @@ def cart_reason(reason):
 GATE_REASONS = frozenset({
     'the gate wants a CAPTCHA solved', 'the gate wants a provider login (Connect)',
     'the gate wants an email address and the profile has none', 'the gate wants a name and the profile has none',
-    'Droploud wants the track reposted on SoundCloud by hand', "the gate's download button is not where it was",
+    'Droploud wants the track reposted on SoundCloud by hand',
+    'Droploud gives no downloads to creator accounts', "the gate's download button is not where it was",
     'the gate did not reach its download button', 'the gate did not reach its download', "the gate's link did not open",
     "the gate's step is not one this program knows", "the gate's next step is not one this program knows",
     'the gate page has no step controls this program knows', 'Hypeddit returned to its poll instead of the gate',
