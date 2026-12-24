@@ -1682,7 +1682,7 @@ def test_browser_cancellation_keeps_completed_files_and_real_errors_only(tmp_pat
     events = []
     workflow = DownloadWorkflow(DownloadService(State()), DownloadRequest('', 'initial', tmp_path, 20),
                                 handle, client=lambda: None, config=AppConfig(),
-                                emit=events.append, prerequisites=lambda *args: [])
+                                emit=events.append)
     from dj_digger.services.downloads import _BatchProgress
     progress = _BatchProgress(total=3, browser_items=items)
     workflow.browser_pass(progress)

@@ -16,6 +16,7 @@ from typing import Any
 
 from dj_digger.gate_models import (
     GateBrowserLost,
+    GateBrowserOutdated,
     GateBrowserPageFailed,
     GateDownloadError,
     GateEffectUnknown,
@@ -1248,7 +1249,7 @@ def _without_sites_the_extension_lacks(
                        ", ".join(sorted({str(browser_gate_site(pending[key][1])) for key in old})))
     for key in old:
         site = browser_gate_site(pending[key][1])
-        watch.failures[key] = GateBrowserLost(
+        watch.failures[key] = GateBrowserOutdated(
             f"Update the dj-digger browser extension to {'.'.join(map(str, needed[key]))} or newer: "
             f"version {log_safe_text(version)[:20] or 'unknown'} cannot open {site} gates"
         )

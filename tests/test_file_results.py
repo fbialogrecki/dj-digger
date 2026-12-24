@@ -1,9 +1,7 @@
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
 
-from dj_digger.files import copy_local_file
 from dj_digger.services.downloads import DownloadService, PublishedFileUnrecorded
 
 
@@ -27,21 +25,6 @@ def test_published_file_survives_database_failure_without_second_transfer(tmp_pa
     assert not failure.value.result.recorded
     assert target.read_bytes() == b'audio'
     assert client.calls == 1
-
-
-def test_copy_collisions_publish_distinct_complete_files(tmp_path):
-    sources = []
-    for i in range(12):
-        folder = tmp_path / str(i)
-        folder.mkdir()
-        source = folder / 'same.wav'
-        source.write_bytes(str(i).encode())
-        sources.append(source)
-    with ThreadPoolExecutor(max_workers=12) as pool:
-        targets = list(pool.map(lambda source: copy_local_file(source, tmp_path/'out'), sources))
-    assert len(set(targets)) == 12
-    assert {Path(path).read_bytes() for path in targets} == {str(i).encode() for i in range(12)}
-    assert not list((tmp_path/'out').glob('*.part'))
 
 
 def test_metadata_patch_preserves_new_marks_and_deletions_and_generation(tmp_path):

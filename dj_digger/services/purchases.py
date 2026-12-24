@@ -16,8 +16,7 @@ from urllib.parse import urljoin, urlparse
 from dj_digger.automation_errors import AutomationError
 
 from ..cart_models import (
-    MANUAL_AFTER_UNVERIFIED,
-    MANUAL_TABS_MAX,
+    STOP_AFTER_UNVERIFIED,
     VERIFY_BUDGET_SECONDS,
     AddIdentityConflict,
     AddPriceConflict,
@@ -34,7 +33,6 @@ from ..cart_models import (
     CartScope,
     CartStatus,
     CartUnverified,
-    ManualCallback,
     NotLoggedIn,
     ProductUnavailable,
     ProgressCallback,
@@ -264,35 +262,13 @@ def _log_batch_summary(outcome: CartBatchOutcome, op: str, phase: str, elapsed: 
     )
 
 
-async def _manual_result(
-    item: CartItem, page: Any, done: bool, cancel: asyncio.Event
-) -> CartResult:
-    """One read-only cart check decides what the person's own click achieved."""
-
-    if not done or cancel.is_set():
-        return _failed(item, "manual completion was given up", "cart_unverified")
-    try:
-        present = await bandcamp._cart_contains_async(page, item, asyncio.Event())
-    except Exception:
-        present = False
-    return CartResult(
-        item.track_key,
-        item.track_label,
-        item.store,
-        "manual" if present else "failed",
-        "added by hand in the browser" if present else "not found in the cart after manual completion",
-        "manual_verified" if present else "manual_unverified",
-    )
-
-
 class CartBrowserSession:
     """A lazy background session of the browser extension, one per cart batch.
 
     The work - product lookup, revalidation, the cart clicks - runs in inactive
     tabs of the person's own browser window: no window appears (plan Z1). The
-    finished cart is one tab per store, made active and handed over to them;
-    items to finish by hand open as tabs only when they ask. Every other tab
-    closes when the batch ends (``_batch``). There is no second browser and no
+    finished cart is one tab per store, made active and handed over to them.
+    Every other tab closes when the batch ends (``_batch``). There is no second browser and no
     cookie copying.
     """
 
@@ -413,7 +389,7 @@ class CartBrowserSession:
                 return _beatport_fallback(request, label, url, BEATPORT_SIGNED_OUT), page
             except ProductUnavailable as exc:
                 if store == "beatport":
-                    return _beatport_fallback(request, label, url), page
+                    return replace(_beatport_fallback(request, label, url), absent=True), page
                 unavailable.append(str(exc))
                 continue
             except Exception as exc:
@@ -436,6 +412,7 @@ class CartBrowserSession:
             "skipped",
             unavailable[-1] if unavailable else "no eligible Bandcamp or Beatport link",
             "unavailable",
+            absent=bool(unavailable),
         ), page
 
     async def _preflight(
@@ -576,13 +553,13 @@ class CartBrowserSession:
         unverified = 0
         for index, item in enumerate(items):
             cancelled = cancel.is_set()
-            if cancelled or unverified >= MANUAL_AFTER_UNVERIFIED:
-                # A cancellation takes precedence over handing the remaining items to the person.
+            if cancelled or unverified >= STOP_AFTER_UNVERIFIED:
+                # Nothing was clicked for the remaining items, so they can simply be tried again.
                 pending_results = [
                     _cancelled_result(pending) if cancelled else _failed(
                         pending,
-                        "left for manual completion after repeated unverified clicks",
-                        "cart_unverified",
+                        "not started after repeated unverified clicks",
+                        "not_started",
                     )
                     for pending in items[index:]
                 ]
@@ -854,65 +831,6 @@ class CartBrowserSession:
                     # Absence, access loss and unreadable cart data prove nothing.
                     continue
         return tuple(results)
-
-    async def _stage_manual_page(self, context: Any, item: CartItem) -> Any:
-        """A visible tab on the product, Buy control expanded and the price filled in."""
-
-        page = await context.new_page()
-        try:
-            await bandcamp._navigate_async(page, item.product_url, item.store)
-            if item.store == "bandcamp" and bandcamp._same_track_url(item.product_url, page.url):
-                price_input = await bandcamp._expand_buy_async(page, item.product_id, force=True)
-                if price_input is not None:
-                    await price_input.fill(format(item.price, "f"), timeout=webpage.ACTION_TIMEOUT_MS)
-        except Exception as exc:
-            LOGGER.debug(
-                "Manual staging could not prepare %r: %s", item.track_label, type(exc).__name__
-            )
-        return page
-
-    async def finish_manually(
-        self, items: list[CartItem], manual: ManualCallback, cancel: asyncio.Event, *, progress: ProgressCallback | None = None
-    ) -> list[CartResult]:
-        """The result screen's 'Finish in browser' for items a batch left uncertain.
-
-        Opens the unverified products for the person at the window, then checks.
-        Each page gets its Buy control expanded and the price filled, exactly
-        as preflight does; the Add-to-cart click is theirs. Once they say they
-        are done, one read-only cart check per item decides the result.
-        """
-
-        items = items[:MANUAL_TABS_MAX]
-        async with self._batch():
-            if not items:
-                return []
-            bandcamp._emit_progress(progress, CartProgress("manual", 0, len(items)))
-            try:
-                context = await self._shown_context()
-            except AutomationError as exc:
-                return [_failed(item, f"could not open a browser window: {exc}", "cart_unverified") for item in items]
-            staged: list[tuple[CartItem, Any]] = []
-            for item in items:
-                if cancel.is_set():
-                    break
-                staged.append((item, await self._stage_manual_page(context, item)))
-            if staged:
-                with contextlib.suppress(Exception):
-                    await staged[0][1].bring_to_front()
-            done = await manual([item for item, _page in staged])
-            results: list[CartResult] = []
-            completed = 0
-            for item, page in staged:
-                results.append(await _manual_result(item, page, done, cancel))
-                if results[-1].code in {"manual_verified", "manual_unverified"}:
-                    completed += 1
-                    bandcamp._emit_progress(progress, CartProgress("manual", completed, len(items)))
-                with contextlib.suppress(Exception):
-                    if not page.is_closed():
-                        await page.close()
-            for result in results:
-                bandcamp._log_cart_result("manual", result)
-            return results
 
     async def focus_carts(self) -> None:
         """The result screen's 'Show carts': the cart tabs were handed over, so each opens afresh."""

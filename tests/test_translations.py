@@ -73,3 +73,12 @@ def test_every_media_error_is_in_the_catalog():
             for single, double in MEDIA_ERROR.findall(path.read_text(encoding='utf-8'))}
     assert 'Media identity changed before replacement commit' in used
     assert used - {source for context, source, _, _ in messages('pl') if context == 'Bridge'} == set()
+
+
+def test_every_line_of_the_run_report_is_in_the_catalog():
+    from dj_digger.gui import acquire
+    used = {*acquire.ACQUIRE_REASONS.values(), *acquire.NOTHING_FOUND.values(), *acquire.FAILURE_REASONS.values(),
+            *acquire.PLAYLIST_NOTES.values(), *acquire.HANDOFF_NOTES.values(), *dict(acquire.ACQUIRE_SECTIONS).values()}
+    used |= set(re.findall(r"offer\('\w+', '([^']+)'", Path(acquire.__file__).read_text(encoding='utf-8')))
+    assert 'Try again ({0})' in used
+    assert used - {source for context, source, _, _ in messages('pl') if context == 'Bridge'} == set()

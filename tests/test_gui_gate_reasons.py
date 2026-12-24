@@ -8,7 +8,8 @@ import qt
 from PySide6.QtCore import QTranslator
 from qt import online_rows, wait_event
 
-from dj_digger.gui.backend import GATE_REASONS, GATE_TEMPLATES, gate_reason, line_text
+from dj_digger.gui.acquire import GATE_REASONS, GATE_TEMPLATES, gate_reason
+from dj_digger.gui.backend import line_text
 from dj_digger.gui.bridge import LANGUAGES
 
 DRIVER = Path('dj_digger/gates/browser.py')
@@ -125,6 +126,7 @@ def test_gates_need_you_sends_reasons_the_bridge_translates(app, backend, tmp_pa
     worker.rows = online_rows(3)
     worker.services.config.download_directory = str(tmp_path)
     worker.services.config.first_run = False
+    worker.services.config.gates_agreed = True
     for row in worker.rows:
         url = f'https://hypeddit.com/track/{row.track.key}'
         row.records = [LinkRecord('gate', row.track, url, '')]
@@ -143,13 +145,14 @@ def test_gates_need_you_sends_reasons_the_bridge_translates(app, backend, tmp_pa
         def close(self):
             pass
 
-    def finish_gates(items, directory, cancel, *, config, status=None, attend=None, progress=None):
-        answers.append(attend({track.key: reasons[track.key] for track, _url in items}))
-        return FileBatchResult()
+    def finish_gates(items, directory, cancel, *, attend, **kwargs):
+        from dj_digger.gate_models import GateManualActionRequired
+        answers.append(attend(()))
+        return FileBatchResult(failures=tuple((track.key, GateManualActionRequired(reasons[track.key])) for track, _url in items))
 
     worker.services._client = Client()
     worker.services.downloads.finish_gates = finish_gates
-    worker.submit('download', {'keys': list(reasons), 'generation': worker.generation})
+    worker.submit('acquire', {'keys': list(reasons), 'routes': 'download', 'generation': worker.generation})
     question = wait_event(events, 'question')
     gates = question['fields'][0]
     # The English value is what the dialog showed before, line for line, in the batch's order.
@@ -166,17 +169,12 @@ def test_gates_need_you_sends_reasons_the_bridge_translates(app, backend, tmp_pa
         bridge.receive('question', dict(question, fields=[dict(field) for field in question['fields']]))
     finally:
         bridge.language('en')
-    assert shown[0]['title'] == tr('Gates need you')
+    assert shown[0]['title'] == tr('Some gates need you')
     assert sorted(shown[0]['fields'][0]['value'].splitlines()) == sorted([
         f"{LABEL}: {tr('the gate wants a CAPTCHA solved')}",
         'Track 1: ' + tr('{0} wants you to sign in or to allow {1}').format('accounts.spotify.com', 'Hypeddit'),
         'Track 2: {0} <b>Provider</b> says no'])
     assert tr('the gate wants a CAPTCHA solved') != 'the gate wants a CAPTCHA solved'
-    worker.answer(question['id'], {'next': 'skip'})
-    while True:  # Skip these goes on to the results, which are closed unanswered
-        kind, value = events.get(timeout=10)
-        if kind == 'question':
-            worker.answer(value['id'], None)
-        if kind == 'busy' and not value['value']:
-            break
-    assert answers == [False]
+    worker.answer(question['id'], {'next': 'skip'})  # the browser panel's Not now
+    report = wait_event(events, 'acquireReport')
+    assert [len(section['rows']) for section in report['sections']] == [3] and answers == [False]

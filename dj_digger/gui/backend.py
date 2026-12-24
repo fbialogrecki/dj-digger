@@ -18,16 +18,16 @@ from uuid import uuid4
 
 from .. import auth, links, private_json, volumes
 from ..analysis import key_names
-from ..cart_models import CartBatchOutcome, CartCancelled, CartResult
+from ..cart_models import CartCancelled
 from ..config import LOG_LEVELS, PLAYLIST_SYNC_MODES, is_real_email, real_name, valid_bpm_range
 from ..diagnostics import log_safe_text
 from ..media import MediaError
 from ..models import GOT, NEW, SKIP, Cancelled, Crate, Track, check_cancelled, is_cancelled
-from ..paths import data_dir, playlist_download_directory
+from ..paths import data_dir
 from ..rows import Row
 from ..services import soundcloud_playlists, store_search
 from ..services.collection import STAGE_HUBS, DigOptions
-from ..services.downloads import DownloadRequest, DownloadWorkflow, acquisition_download_link
+from ..services.downloads import acquisition_download_link
 from ..services.local_library import (
     LocalLibrary,
     matches_record,
@@ -43,15 +43,16 @@ from ..services.soundcloud_playlists import SavedSetClient, refresh_saved_group,
 from ..services.youtube import YouTubeSession
 from ..soundcloud import is_soundcloud_url
 from ..soundcloud_errors import SoundCloudError
-from ..webext.link import ExtensionError, ExtensionMissing
+from ..webext.link import ExtensionMissing
 from . import desktop_startup
+from .acquire import AcquireJobs
 from .provider_imports import ProviderImports, playback_identity, provider_host, provider_url
 from .store_search import StoreSearch
 from .unshare import RepostReview
 from .volume_folders import VolumeFolders, binding_key
 
 LOGGER = logging.getLogger(__name__)
-# Opening or downloading more tracks than this asks first.
+# Opening more links than this asks first.
 CONFIRM_ABOVE = 10
 # How long a browser opened for the SoundCloud sign-in gets to start and connect its extension.
 BROWSER_START_TIMEOUT = 20.0
@@ -103,7 +104,7 @@ class _Prefetch:
                 and self.track.key == track.key and self.track.local_path == track.local_path)
 
 
-class Backend(ProviderImports, StoreSearch):
+class Backend(ProviderImports, StoreSearch, AcquireJobs):
     def __init__(self, emit, services_factory=ApplicationServices, connect_browser=False, check_updates=False,
                  refresh_playlists=False, watch_volumes=False):
         self.emit = emit
@@ -193,8 +194,6 @@ class Backend(ProviderImports, StoreSearch):
         self.browser_ready = not connect_browser
         self.browser_imports = {}
         self.gates_waiting = None
-        # Store Adds of this desktop session that a combined run must never repeat (services/acquire.py).
-        self.acquire_ledger = None
         self.thread.start()
 
     def _run(self):
@@ -304,7 +303,7 @@ class Backend(ProviderImports, StoreSearch):
                     if values.get('id', handle.id) == handle.id and self.services.operations.cancel(handle):
                         self.show_progress()
                 return
-            if action in {"summary", "track_link", "cart", "acquire", "download", "open"}:
+            if action in {"summary", "track_link", "acquire", "open"}:
                 keys = set(values.get("keys", ()))
                 if any(isinstance(key, str) and key.startswith("youtube:api:") for key in keys):
                     return self.import_event("youtube", "blocked")
@@ -360,10 +359,8 @@ class Backend(ProviderImports, StoreSearch):
         # The window asks for Welcome (action_welcome) once it is up: first start, or nothing imported yet.
         await self.refresh_default_art()
         welcome = not config.onboarded and (config.first_run or not self.saved_playlists)
-        # An install from before Welcome asked (or that kept the placeholder) is asked once for the name gates submit.
         self.send("youtubeState", {"connected": False})
-        self.send('ready', {'volume': config.volume, 'welcome': welcome,
-                            'askName': not welcome and not config.name_asked and not real_name(config.user_name)})
+        self.send('ready', {'volume': config.volume, 'welcome': welcome})
         if self.refresh_claimed is not None:
             self._start('refresh_saved_playlists', {})
         if self.connect_browser_link and getattr(self.services, 'browser_link', None) is not None:
@@ -1195,9 +1192,8 @@ class Backend(ProviderImports, StoreSearch):
         urls = []
         stores = set(values.get('stores') or ())
         for row in rows:
-            # A store filter names stores as the Stores column does, a gate by its site.
-            candidates = [record for record, name in zip(row.records, row.names)
-                          if (not stores or name in stores) and links.is_openable(record.link_url)]
+            candidates = [record for record in row.records
+                          if (not stores or record.category in stores) and links.is_openable(record.link_url)]
             if candidates:
                 urls.append((row.track.key, candidates[0].link_url))
         async def work(handle):
@@ -1353,169 +1349,6 @@ class Backend(ProviderImports, StoreSearch):
                 await RepostReview(self, handle, manual=True).finish(tracks)
             await self.job('unshare', work)
 
-    async def action_download(self, values):
-        scope = self.view_scope()
-        rows = [r for r in self.unskipped(values) if r.track.local_path or r.track.provider == "soundcloud"]
-        record = self.record
-        if not rows:
-            return
-        request = await self.download_request(record)
-        async def work(handle):
-            if len(rows) > CONFIRM_ABOVE:
-                await self.ask('Download', '', [note('count', 'Download {0} tracks?', len(rows))],
-                               handle.cancel, ok='Download')
-            review = RepostReview(self, handle)
-            workflow, flushing, failed, waiting, settled, browser = self.download_workflow(
-                handle, request, rows, values, observe=review.observe)
-            if any(not row.track.local_path for row in rows):
-                await review.before()
-            remote = await self.settle_local(rows, request.directory, handle)
-            while remote:
-                async with flushing():
-                    await self.io(workflow.run_batch, remote)
-                await self.refresh_rows()
-                # Rows the batch handed on and never settled (more gates than one browser batch takes)
-                # are retried with the failed ones.
-                left = waiting - settled
-                remote = await self.download_results(remote, failed, left, browser[0], handle.cancel, scope)
-                for seen in (failed, waiting, settled):
-                    seen.clear()
-            await self.refresh_rows()
-            await review.finish()
-        if any(r.track.provider == "soundcloud" and not r.track.local_path for r in rows):
-            self.services.client
-        await self.job('Downloading', work)
-
-    async def download_request(self, record):
-        """The folder and crate generation of ``record``, the playlist the selection was taken from (§3.5).
-        Taken before first-run Settings may switch the view; the folder Settings chose still applies."""
-        source = record.source if record else ''
-        generation = self.services.state.db.crate_generation(source)
-        if self.services.config.first_run:
-            # Asked once: Skip keeps the defaults and the download goes ahead.
-            self.services.config.first_run = False
-            if not await self.skippable(self.action_settings({})):
-                self.send('message', {'text': 'Downloading to {0}; change the folder in Settings',
-                                      'args': [self.services.config.download_directory]})
-        directory = playlist_download_directory(self.services.config.download_directory,
-                                                record.title if record and not record.youtube_api else '')
-        return DownloadRequest(source, generation, directory, 20)
-
-    def download_workflow(self, handle, request, rows, values, *, acquire=False, observe=None):
-        """The download workflow with its prerequisite and gate prompts and per-row progress.
-        ``observe`` also sees every event, on the thread that sent it."""
-        labels = {row.track.key: row.track.label for row in rows}
-        def prerequisites(profile, auth):
-            async def configure():
-                # Each step can be skipped on its own; its rows then end in the results with why.
-                ready = []
-                for items, step, group in ((profile, lambda: self.action_settings({}), 'profile'),
-                                           (auth, lambda: self.authenticate(handle.cancel), 'login')):
-                    if items and await self.skippable(step(), handle.cancel):
-                        ready += items
-                    else:
-                        for track, _url in items:
-                            failed[track.key] = (group, '')
-                            put(track.key, -1)
-                check_cancelled(handle.cancel)
-                return ready
-            return asyncio.run_coroutine_threadsafe(configure(), self.loop).result()
-        def attend(reasons):
-            # Nothing of the browser is shown unless the person asks for it here (plan Z2).
-            async def question():
-                gates = [['{0}: {1}', labels.get(key, key), gate_reason(reason)] for key, reason in reasons.items()]
-                def waiting(ident):
-                    # The browser panel shows how many and may answer this question (action_remote).
-                    self.gates_waiting = (ident, len(reasons))
-                    self.publish_browser()
-                try:
-                    answer = await self.ask('Gates need you', 'These gates want something only you can do, '
-                                            'such as a login or a CAPTCHA.',
-                                            [lines_field('gates', '', gates),
-                                             field('next', '', 'open', 'buttons',
-                                                   [['open', 'Open in browser'], ['skip', 'Skip these']])],
-                                            handle.cancel, dismiss='Stop download', opened=waiting)
-                except Cancelled:
-                    # Stop download ends the whole download, not just this question.
-                    self.services.operations.cancel(handle)
-                    raise
-                finally:
-                    self.gates_waiting = None
-                    self.publish_browser()
-                return answer['next'] == 'open'
-            return asyncio.run_coroutine_threadsafe(question(), self.loop).result()
-        put, flushing = self.progress_batch(values)
-        failed, waiting, settled, browser = {}, set(), set(), [False]
-        def emit(event):
-            if event.kind == 'progress':
-                put(event.key, event.progress)
-            elif event.kind == 'waiting':
-                waiting.add(event.key)
-                put(event.key, .5)  # handed on: the browser pass, a wizard or the next run
-            elif event.kind == 'downloaded':
-                settled.add(event.key)
-                put(event.key, 1.0)
-            elif event.kind in {'no_download', 'not_started'}:
-                put(event.key, .5)  # only a combined run sends these: on to the store step or a resume
-            elif event.kind in {'failed', 'unrecorded', 'cancelled'}:
-                settled.add(event.key)
-                put(event.key, -1)
-                if event.kind != 'cancelled':
-                    failed[event.key] = (event.group, event.message)
-            elif event.kind == 'browser_started':
-                browser[0] = True
-                self.send('busy', {'value': True, 'text': 'Downloading gates in the background'})
-            elif event.kind == 'browser_finished':
-                self.send('busy', {'value': True, 'text': 'Downloading'})
-            elif event.kind == 'status':
-                self.send('message', {'text': event.message})
-            if observe is not None:
-                observe(event)
-        workflow = DownloadWorkflow(self.services.downloads, request, handle,
-                                    client=lambda: self.services.client, config=self.services.config,
-                                    emit=emit, prerequisites=prerequisites, attend=attend, acquire=acquire,
-                                    progress=handle.report)
-        return workflow, flushing, failed, waiting, settled, browser
-
-    async def download_results(self, remote, failed, left, browser_used, cancel, scope=""):
-        """What a gate batch could not get, and what to do about it (plan Z3): the items to run again."""
-        keys = list(failed) + [key for key in left if key not in failed]
-        if not keys or is_cancelled(cancel):  # a cancelled download ends without another question
-            return []
-        by_key = {track.key: (track, url) for track, url in remote}
-        lines, human = [], False
-        for key in keys:
-            if key in by_key:
-                text, needs_person = failure_reason(*failed.get(key, ('left', '')))
-                lines.append(by_key[key][0].label + ': ' + text)
-                human = human or needs_person
-        # The first button is the default: the browser when a person must act, else another try.
-        options = [['open', 'Open in browser'], ['retry', 'Retry these']]
-        if not human:
-            options.reverse()
-        if browser_used and not (self.services.browser_link and self.services.browser_link.connections()):
-            options.append(['connect', 'Connect browser and retry'])
-        # The batch has ended: nothing runs while the results wait for an answer.
-        self.send('busy', {'value': False, 'text': ''})
-        answer = await self.unless_closed(self.ask('Download results', '', [
-            field('results', '', '\n'.join(lines), 'log'), field('next', '', options[0][0], 'buttons', options)],
-            cancel, dismiss='Close'), cancel)
-        if answer is None:
-            return []
-        chosen = [by_key[key] for key in keys if key in by_key]
-        if answer['next'] == 'open':
-            for track, url in chosen:
-                check_cancelled(cancel)
-                await self.io(self.services.opening.open_one, url or track.permalink_url, track.key,
-                              self.services.config.browser, scope)
-            return []
-        if answer['next'] not in {'retry', 'connect'}:
-            return []
-        self.send('busy', {'value': True, 'text': 'Downloading'})
-        if answer['next'] == 'connect':
-            await self.connect_browser(cancel)
-        return chosen
-
     def progress_batch(self, values):
         """Download threads `put` progress; inside `flushing()` the loop sends it every 100 ms."""
         pending = {}
@@ -1543,32 +1376,6 @@ class Backend(ProviderImports, StoreSearch):
                 settled.set()
                 await monitor
         return put, flushing
-
-    async def settle_local(self, rows, directory, handle):
-        """Copy or mark rows already on disk; return the rest with their gate links."""
-        from ..services.downloads import find_gate_url
-        remote = []
-        total = sum(bool(row.track.local_path) for row in rows)
-        done = 0
-        if total:
-            handle.files(0, total)
-        for row in rows:
-            check_cancelled(handle.cancel)
-            if row.track.local_path:
-                state = self.services.state
-                track = row.track
-                if not state.current_source(track) or (track.local_id and not await self.io(
-                        lambda: matches_record(track.local_path, state.db.media(track.local_id)))):
-                    raise Cancelled()
-                if await self.io(self.services.library.needs_copy, row.track.local_path, directory):
-                    await self.io(self.services.downloads.copy, row.track.key, Path(row.track.local_path), directory, handle.cancel)
-                else:
-                    await self.io(self.services.library.mark_existing, row.track)
-                done += 1
-                handle.files(done, total)
-            else:
-                remote.append((row.track, find_gate_url(row.records)))
-        return remote
 
     async def action_analyze(self, values):
         selected = {Path(r.track.local_path): r.track for r in self.targets(values, snapshot=False) if r.track.local_path}
@@ -1956,7 +1763,7 @@ class Backend(ProviderImports, StoreSearch):
             check_cancelled(cancel)
             if store_filter or inspect:
                 track = tracks[index]
-                if store_filter and store_filter.isdisjoint(Row(0, track, links.categorise(track)).names):
+                if store_filter and store_filter.isdisjoint(r.category for r in links.categorise(track)):
                     continue
                 bpm = self.effective_bpm(track) or 0
                 if ((low and bpm < low) or (high and not 0 < bpm <= high)
@@ -2312,7 +2119,7 @@ class Backend(ProviderImports, StoreSearch):
             answer['analysis_bpm_min'], answer['analysis_bpm_max'] = bpm_bounds(answer)
             for item in fields:
                 name = item['name']
-                if (name in ('cart_version', 'store_search', 'unshare') and name in answer
+                if (name in ('prefer', 'cart_version', 'store_search', 'unshare') and name in answer
                         and answer[name] not in [value for value, _ in item['options']]):
                     raise FieldError(item['label'], name)
             if answer['user_email'] and not is_real_email(answer['user_email']):
@@ -2373,6 +2180,9 @@ class Backend(ProviderImports, StoreSearch):
                   hint='Off: gates that want a follow, like, repost or comment are left for you to do in the browser.'),
             field('custom_comments', 'Gate comments (one per line)', '\n'.join(config.custom_comments), 'multiline',
                   hint='One is picked at random when a gate asks for a comment.'),
+            field('prefer', 'When a track is both free and in a store', config.prefer, 'choice',
+                  [['free', 'Free first'], ['buy', 'Buy first']],
+                  hint='The other way follows only when the first one certainly has nothing.'),
             field('nyp_price', 'Bandcamp name-your-price items go into the cart at', config.nyp_price, 'choice',
                   [['minimum', 'The minimum price'], ['suggested', 'The price the artist suggests']],
                   hint='Nothing is bought: you pay in the store yourself.'),
@@ -2381,7 +2191,8 @@ class Backend(ProviderImports, StoreSearch):
                   hint='Used when a track names no version and its release has both an Original Mix and an Extended Mix.'),
             field('store_search', 'Search Beatport and Bandcamp after an import', config.store_search, 'choice',
                   [['ask', 'Ask each time'], ['always', 'Always'], ['never', 'Never']],
-                  hint='Looks up tracks without a store link in your browser, read only. Nothing is added to a cart. '
+                  hint='Looks up tracks without a store link in your browser; the search itself adds nothing to a cart. '
+                       'Unless this is Never, Add to cart also searches for such tracks. '
                        'Find in stores in the track menu searches at any time.'),
             # No gate proves which repost it made yet, so Always still waits for a tick on every new one.
             field('unshare', 'Undo reposts after downloads', config.unshare, 'choice',
@@ -3636,279 +3447,6 @@ class Backend(ProviderImports, StoreSearch):
             self.export_result(report)
         await self.job('Exporting audio', work)
 
-    async def action_cart(self, values):
-        from ..services.acquire import cart_requests
-        scope = self.view_scope()
-        rows = self.unskipped(values)
-        requests = cart_requests(rows, values.get('stores', ()))
-        # A ticked track with no store link is reported, never dropped (plan Z5).
-        unlinked = tuple(CartResult(r.track.key, r.track.label, '', 'skipped', 'no Bandcamp or Beatport link', 'unavailable')
-                         for r in requests if not r.links)
-        requests = [r for r in requests if r.links]
-        if not requests and not unlinked:
-            return
-        tracks = {row.track.key: row.track for row in rows}
-        links = {(r.track.key, store): url for r in requests for store, url in r.links}
-        session = self.services.cart
-        record = self.record
-        source = record.source if record else ''
-        source_generation = self.services.state.db.crate_generation(source)
-        def link_for(result):
-            track = tracks[result.track_key]
-            return (result.url or links.get((result.track_key, result.store))
-                    or next((url for (key, _), url in links.items() if key == result.track_key), '')
-                    or track.purchase_url or track.permalink_url)
-        async def work(handle):
-            async def approve(plan):
-                return plan  # no review: the cart is not a purchase, its tab is the review (plan Z4)
-            async def manual(items):
-                await self.ask('Finish in browser', '\n'.join(i.track_label for i in items), cancel=handle.cancel)
-                return True
-            def progress(update):
-                handle.report(update.stage, update.completed, update.total, 'items')
-            def batch(requests):
-                # An uncertain click is offered below, never opened in a window unasked (Z1)
-                return self.with_extension(lambda: session.run_batch(requests, handle.cancel, approve=approve, progress=progress,
-                                                                     nyp_price=self.services.config.nyp_price, op=handle.id[:8]),
-                                           handle.cancel)
-            def mark_in_cart(results):
-                # A track now in a store's cart was acted on, as an opened link is (§3.3).
-                for result in results:
-                    if result.status in ('added', 'already_in_cart', 'manual'):
-                        self.services.state.mark_opened(result.track_key, scope)
-            outcome = await batch(requests) if requests else CartBatchOutcome(())
-            while True:
-                await self.io(mark_in_cart, outcome.results)
-                if source and outcome.beatport_playlist_ready:
-                    await self.io(self.services.library.remember_beatport, source, source_generation, outcome)
-                results = unlinked + outcome.results
-                missed = [r for r in results if r.track_key in tracks and r.status not in ('added', 'already_in_cart')]
-                # One footer button per step, the likeliest first and preselected; Close dismisses.
-                options = []
-                if outcome.retryable_targets:
-                    options.append(['retry', 'Retry failed items'])
-                if outcome.manual_candidates:
-                    options.append(['manual', 'Finish in browser'])
-                if outcome.beatport_playlist_ready:
-                    options.append(['playlist', 'Send playlist to Soundiiz'])
-                if missed:
-                    options.append(['links', 'Open links not added'])
-                if outcome.cart_stores:
-                    options.append(['focus', 'Show carts'])
-                counts = note('summary', 'Added to the carts: {0}. Not added: {1}.', len(results) - len(missed), len(missed))
-                answer = await self.unless_closed(self.ask('Cart results', '', [
-                    counts, lines_field('results', '', [['{0}: {1} {2}', r.track_label, cart_status(r), cart_reason(r.reason)]
-                                                        for r in results]),
-                    field('next', '', options[0][0] if options else '', 'buttons', options)],
-                    handle.cancel, dismiss='Close'), handle.cancel)
-                if answer is None:
-                    break
-                choice = answer['next']
-                if choice == 'focus':
-                    await session.focus_carts()
-                if choice == 'links':
-                    for result in missed:
-                        check_cancelled(handle.cancel)
-                        if url := link_for(result):
-                            await self.io(self.services.opening.open_one, url, result.track_key, self.services.config.browser, scope)
-                if choice == 'playlist':
-                    from ..services.purchases import prepare_playlist
-                    exported = await prepare_playlist(requests, outcome, record.title if record and not record.youtube_api else '',
-                                                      Path(self.services.config.download_directory),
-                                                      self.services.config.browser, io=self.io)
-                    if exported.limit_exceeded:
-                        self.send('message', {'text': 'Soundiiz accepts at most 200 tracks; the playlist file was saved to {0}', 'args': [str(exported.path)]})
-                    else:
-                        self.send('message', {'text': str(exported.path or '') + (' — Soundiiz import failed' if exported.import_failed else '')})
-                if choice == 'manual':
-                    results = await session.finish_manually(list(outcome.manual_candidates), manual, handle.cancel, progress=progress)
-                    await self.io(mark_in_cart, results)
-                    self.send('message', {'text': '\n'.join(r.track_label + ': ' + r.status for r in results)})
-                if choice != 'retry':
-                    if choice == 'links' or not options:
-                        break
-                    continue
-                retry = [replace(request, links=tuple((store, url) for store, url in request.links
-                         if (request.track.key, store) in outcome.retryable_targets)) for request in requests]
-                outcome = await batch([request for request in retry if request.links])
-            await self.refresh_rows()
-        await self.job('Adding to store carts', work)
-
-    async def action_acquire(self, values):
-        """Download or add to the carts each selected track, in one job with one cumulative report (§3.5)."""
-        from ..services.acquire import AcquireLedger, AcquireRun, replayable
-        scope = self.view_scope()
-        rows, record = self.targets(values), self.record
-        if not rows:
-            return
-        request = await self.download_request(record)
-        session, state = self.services.cart, self.services.state
-        self.acquire_ledger = self.acquire_ledger or AcquireLedger(state.db.path.with_name('acquire-holds.sqlite3'))
-        def status(key):
-            return state.get(key, scope)
-        run = AcquireRun(rows, order=values.get('order', ()), source=request.source, generation=request.generation,
-                         directory=request.directory, status=status, ledger=self.acquire_ledger)
-        marked = set()
-        async def work(handle):
-            if len(rows) > CONFIRM_ABOVE:
-                await self.ask('Download or add to carts', '',
-                               [note('count', 'Download or add {0} tracks to the store carts?', len(rows))], handle.cancel, ok='Continue')
-            review = RepostReview(self, handle)
-            def observe(event):
-                review.observe(event)
-                run.record_download(event)
-            workflow, flushing, failed, *_ = self.download_workflow(handle, request, rows, values, acquire=True,
-                                                                     observe=observe)
-            async def gates(resume):
-                items = run.download_items(resume=resume)
-                if not items:
-                    return
-                await review.before()
-                self.send('busy', {'value': True, 'text': 'Downloading'})
-                try:
-                    async with flushing():
-                        await self.io(workflow.run_batch, items)
-                finally:
-                    run.seal_gates()
-                check_cancelled(handle.cancel)
-            last = None
-            def progress(update):
-                nonlocal last
-                handle.report(update.stage, update.completed, update.total, 'items')
-                now = time.monotonic()
-                if last is not None and update.completed != update.total and now - last < .1:
-                    return
-                last = now
-                self.send('busy', {'value': True, 'text': 'Adding to store carts: {0} of {1}',
-                                   'args': [update.completed, update.total]})
-            def mark_in_cart():
-                # A track now in a store's cart was acted on, as an opened link is (§3.3).
-                for key in run.keys:
-                    if run.dispositions[key].kind == 'in_cart' and key not in marked:
-                        state.mark_opened(key, scope)
-                        marked.add(key)
-            async def carts(resume=False, allow_gone=False):
-                fresh = await self.reloaded(list(run.rows.values()), record)
-                self.send('busy', {'value': True, 'text': 'Adding to store carts'})
-                await run.run_cart(session, fresh, handle.cancel, status=status, allow_gone=allow_gone,
-                                   resume=resume, progress=progress, nyp_price=self.services.config.nyp_price,
-                                   op=handle.id[:8])
-                await self.io(mark_in_cart)
-                check_cancelled(handle.cancel)
-            try:
-                await gates(False)
-                await carts()
-                notice = None
-                while True:
-                    answer = await self.acquire_report(run, failed, replayable(run), handle.cancel, notice,
-                                                       retry=len(await self.io(run.retry_keys)))
-                    notice = None
-                    if answer == 'handoff':
-                        notice = await self.acquire_handoff(run, handle)
-                        continue
-                    if answer == 'focus':
-                        await session.focus_carts()
-                        continue
-                    if answer == 'gone':
-                        await carts(allow_gone=True)
-                        continue
-                    if answer == 'connect' and not await self.skippable(self.connect_browser(handle.cancel), handle.cancel):
-                        continue
-                    if answer not in {'resume', 'connect', 'retry'}:
-                        break
-                    self.send('busy', {'value': True, 'text': 'Downloading'})
-                    handle.report('Downloading')
-                    await run.reconcile(session, handle.cancel)
-                    check_cancelled(handle.cancel)
-                    if answer == 'retry':  # after the read-only cart check, so a found product is not added twice
-                        await self.io(run.retry_held)
-                    await gates(True)
-                    await carts(resume=True)
-                await review.finish()
-            finally:
-                await self.refresh_rows()
-        if any(r.track.provider == "soundcloud" and not r.track.local_path for r in rows):
-            self.services.client
-        await self.job('Downloading or adding to carts', work)
-
-    async def acquire_report(self, run, failed, resumable, cancel, notice=None, retry=0):
-        """The combined run's one report, one section per outcome in the selection's order; the chosen
-        next step or None for Close. ``notice`` is the last handoff's outcome as (template, args)."""
-        store = {key for key, row in run.rows.items() if any(r.category in {'bandcamp', 'beatport'} for r in row.records)}
-        kinds = [run.dispositions[key].kind for key in run.keys]
-        sections = {name: [] for name, _ in ACQUIRE_SECTIONS}
-        for key in run.keys:
-            disposition, failure = run.dispositions[key], failed.get(key)
-            sections[acquire_section(disposition, failure)].append(
-                ['{0}: {1}', run.rows[key].track.label, acquire_reason(disposition, failure)])
-        options = []
-        if resumable or 'cart_uncertain' in kinds:
-            options.append(['connect' if run.browser_missing else 'resume',
-                            'Connect browser and resume' if run.browser_missing else 'Resume'])
-        if any(run.dispositions[key].kind == 'gone' and key in store for key in run.keys):
-            options.append(['gone', 'Add tracks with a gone gate to the store carts'])
-        urls, left = run.handoff_urls()
-        if urls:
-            options.append(['handoff', 'Open failed pages in the browser ({0})', len(urls)])
-        if retry:
-            options.append(['retry', 'Try again ({0})', retry])
-        if run.cart_stores:
-            options.append(['focus', 'Show carts'])
-        downloaded = kinds.count('downloaded')
-        counts = [note('summary', 'Downloaded: {0}. In the store carts: {1}. Skipped: {2}. Not downloaded: {3}. '
-                       'Not added to a cart: {4}. Held: {5}. Unknown: {6}.',
-                       downloaded, len(sections['done']) - downloaded,
-                       *(len(sections[name]) for name, _ in ACQUIRE_SECTIONS[1:]))]
-        if notice:
-            counts.insert(0, note('handoff_result', notice[0], *notice[1]))
-        if left > len(urls):
-            counts.append(note('handoff_more', 'Failed pages left to open: {0}. Each click opens the next {1}.', left, len(urls)))
-        if retry:
-            counts.append(note('retry', 'An earlier attempt may already have reached the gate or store for {0} of these '
-                               'tracks. Trying again can send your email, a follow or a repost a second time.', retry))
-        elif sections['held']:
-            counts.append(field('held', '', 'This action never sends a held track again, even after a restart, because '
-                                'an earlier attempt may have reached the gate or store. Check it there yourself; Download '
-                                'and Add to store carts still work for it. To clear every hold, quit dj-digger and delete '
-                                'acquire-holds.sqlite3 in the data folder.', 'note'))
-        logs = [lines_field('results_' + name, label, sections[name])
-                for name, label in ACQUIRE_SECTIONS if sections[name]]
-        # Nothing runs while the report waits, and Enter never starts more work: only Show carts is preselected.
-        self.send('busy', {'value': False, 'text': ''})
-        answer = await self.unless_closed(self.ask('Download and cart results', '', [
-            *counts, *logs, field('next', '', 'focus' if run.cart_stores else '', 'buttons', options)],
-            cancel, dismiss='Close'), cancel, {})
-        return answer.get('next') if answer.get('next') in {option[0] for option in options} else None
-
-    async def acquire_handoff(self, run, handle):
-        """Hand the report's next failed pages to the browser once, off the UI thread; the outcome as a note.
-        Tabs change no row, hold or status, and nothing here retries, reconnects or falls back (§3.5)."""
-        from ..automation_errors import AutomationError
-        from ..webext import link, page
-        urls, _left = run.handoff_urls()
-        handle.report('Opening failed pages in the browser', 0, len(urls), 'links')
-        self.send('busy', {'value': True, 'text': 'Opening failed pages in the browser'})
-        try:
-            result = await self.io(page.hand_off, urls)
-        except ValueError:
-            run.handoff_consume(urls)  # refused locally before anything was sent: never offered again
-            return HANDOFF_NOTES['refused'], [len(urls)]
-        except AutomationError as exc:
-            if isinstance(exc, ExtensionMissing):
-                code = 'site_access' if str(exc) == link.SITE_ACCESS else 'missing'
-            else:
-                code = exc.code if isinstance(exc, ExtensionError) else ''
-            if code not in {'site_access', 'missing', 'unknown_cmd', 'no_window'}:
-                # Sent, but delivery is unknown: the whole batch is spent so no page can open twice.
-                run.handoff_consume(urls)
-                code = 'unconfirmed'
-            return HANDOFF_NOTES[code], [len(urls)]
-        handle.report('Opening failed pages in the browser', result.opened, len(urls), 'links')
-        run.handoff_consume(urls[:result.opened])
-        if result.opened < len(urls):
-            return HANDOFF_NOTES['partial'], [result.opened, len(urls)]
-        return HANDOFF_NOTES['grouped' if result.grouped else 'ungrouped'], [result.opened]
-
     def browser_status(self):
         """The extension's state as a translatable template and its arguments."""
         link = self.services.browser_link
@@ -4034,7 +3572,6 @@ class Backend(ProviderImports, StoreSearch):
         if await self.skippable(profile()):
             # In the background: the next steps do not wait for it; its summary follows when done.
             self._start('profile', answer)
-        await self.skippable(self.gate_profile())
         if not self.connected_browser():
             async def browser():
                 await self.ask('Connect your browser', 'SoundCloud sign-in, gates and carts need the dj-digger extension in '
@@ -4043,33 +3580,7 @@ class Backend(ProviderImports, StoreSearch):
                 await self.connect_browser()
             await self.skippable(browser())
         config.first_run = False
-        await self.io(self.services.accounts.save_preferences, {'onboarded': True, 'name_asked': True})
-
-    async def gate_profile(self):
-        """Welcome's step for the download folder and the name and email gates submit; Skip raises Cancelled."""
-        config = self.services.config
-        def basics(answer):
-            if answer['user_email'] and not is_real_email(answer['user_email']):
-                raise ValueError('Enter a valid email')
-            if not answer['download_directory'].strip():
-                raise ValueError('Specify a download folder')
-            return answer
-        await self.io(self.services.accounts.save_preferences, await self.form(
-            'Downloads and gates', 'Where downloads go, and the name and email that gates (free downloads for a '
-            'follow, a like or your email) may submit. Everything else is in Settings.',
-            [field('download_directory', 'Download folder', config.download_directory, 'folder',
-                   hint='Each playlist gets its own folder inside it.'),
-             field('user_name', 'Name', real_name(config.user_name)),
-             field('user_email', 'Email', config.user_email if config.has_real_email() else '',
-                   hint='Some gates ask for one before the download.')], basics, ok='Save and continue', dismiss='Skip'))
-
-    async def action_gate_name(self, values):
-        """Once, at start, while the name is still the placeholder (``askName``): saved or skipped, never again."""
-        config = self.services.config
-        if config.name_asked or real_name(config.user_name):
-            return
-        await self.skippable(self.gate_profile())
-        await self.io(self.services.accounts.save_preferences, {'name_asked': True})
+        await self.io(self.services.accounts.save_preferences, {'onboarded': True})
 
     async def action_disconnect_browsers(self, values):
         from ..webext import register
@@ -4236,168 +3747,6 @@ def export_notice(report):
     return ('error' if report['status'] == 'partial' else 'message'), {'text': 'Export: {0}; missing files: {1}; {2}: {3}', 'args': args}
 
 
-def cart_status(result):
-    """A cart result's status as [template, *values] for the bridge to translate: in a store's cart apart from to a
-    playlist; an unknown status stays as it is."""
-    if result.status in ('added', 'already_in_cart'):
-        return ['in {0} cart' if result.status == 'added' else 'already in {0} cart', (result.store or 'store').capitalize()]
-    return [CART_STATUSES[result.status]] if result.status in CART_STATUSES else ['{0}', result.status]
-
-
-CART_STATUSES = {'playlist_ready': 'to playlist', 'skipped': 'skipped', 'failed': 'failed', 'manual': 'manual'}
-# The cart's identity, price, continuity and hold stops (services/purchases.py, services/acquire.py,
-# stores/bandcamp.py), in the person's language. Nothing was sent, except after Add
-# by itself. Any other reason is a store's or a page's own text and is shown as it is.
-_LISTED_PRICE = 'Product identity or listed price changed after the product check. Nothing was added'
-CART_REASONS = {
-    'Store cart changed before Add': 'Store cart changed before Add. Nothing was added',
-    'Store cart changed after preflight': 'Store cart changed after the product check. Nothing was added',
-    'Store cart changed after Add': 'Store cart changed after Add. '
-                                    'The track may be in the cart. Check the cart in the store. It is not added again automatically',
-    'Store product ID or identity changed before Add': 'Store product ID or identity changed before Add',
-    'Store price or currency changed before Add': 'Store price or currency changed before Add',
-    'product identity or price changed after preflight':
-        'Product identity or price changed after the product check. Nothing was added',
-    'product identity or price changed after cart inspection':
-        'Product identity or price changed after the cart check. Nothing was added',
-    'bandcamp product identity or listed price changed after preflight': _LISTED_PRICE,
-    'beatport product identity or listed price changed after preflight': _LISTED_PRICE,
-    'cart state is uncertain after Add': 'Cart state is uncertain after Add. '
-                                         'The track may be in the cart. Check the cart in the store. It is not added again automatically',
-    'not signed in to Beatport in the browser': 'not signed in to Beatport in the browser',
-    'Previous attempt is held for review': 'Previous attempt is held for review',
-    'Previous gate attempt is held for review': 'Previous gate attempt is held for review',
-    'Previous cart or gate attempt is held for review': 'Previous cart or gate attempt is held for review',
-}
-
-
-def cart_reason(reason):
-    return [CART_REASONS[reason]] if reason in CART_REASONS else reason
-
-
-# Why a gate waits for a person, as gates/browser.py says it word for word, in the person's language.
-# Captured values (a host, a site, a step) are never looked up and carry no credential. Any other text is
-# shown as it came, without credentials.
-GATE_REASONS = frozenset({
-    'the gate wants a CAPTCHA solved', 'the gate wants a provider login (Connect)',
-    'the gate wants an email address and the profile has none', 'the gate wants a name and the profile has none',
-    'Droploud wants the track reposted on SoundCloud by hand', "the gate's download button is not where it was",
-    'the gate did not reach its download button', 'the gate did not reach its download', "the gate's link did not open",
-    "the gate's step is not one this program knows", "the gate's next step is not one this program knows",
-    'the gate page has no step controls this program knows', 'Hypeddit returned to its poll instead of the gate',
-    "the gate's step did not clear", "the gate's next step did not clear", 'the next step did not clear',
-    'The browser did not confirm the gate step', 'the hidden browser could not open the gate',
-    'the browser is asking where to save the download', 'the browser flagged the download as unsafe',
-})
-# The gate's own step comes before any step, which would also match it.
-GATE_TEMPLATES = (
-    (re.compile(r"(?P<where>\S+|the provider) wants you to sign in or to allow (\w+); turn on SoundCloud approval in the "
-                r"dj-digger browser extension's panel or options to let it allow \2 for you"),
-     "{0} wants you to sign in or to allow {1}. Turn on SoundCloud approval in the dj-digger browser extension's "
-     "panel or options so it can allow {1} for you"),
-    (re.compile(r'(?P<where>\S+|the provider) wants you to sign in or to allow (\w+)'), '{0} wants you to sign in or to allow {1}'),
-    (re.compile(r'(\w+) did not confirm SoundCloud after its consent was approved or may have been'),
-     '{0} did not confirm SoundCloud after its consent was approved or may have been'),
-    (re.compile(r"the gate's (\w+) step is not one this program knows"), "the gate's {0} step is not one this program knows"),
-    (re.compile(r"the gate's (.+) step did not clear"), "the gate's {0} step did not clear"),
-    (re.compile(r'the (.+) step did not clear'), 'the {0} step did not clear'),
-)
-
-
-def gate_reason(reason):
-    """A gate's reason as [template, *values] for the bridge to translate, or the text as it came."""
-    if reason in GATE_REASONS:
-        return [reason]
-    for pattern, template in GATE_TEMPLATES:
-        if match := pattern.fullmatch(reason):
-            values = [log_safe_text(value) for value in match.groups()]  # a step title is the page's own text
-            if match.groupdict().get('where') == 'the provider':  # the driver's word for a page without a host
-                values[0] = [values[0]]
-            return [template, *values]
-    return log_safe_text(reason)
-
-
-# The combined run's report line for each disposition (services/acquire.py).
-ACQUIRE_REASONS = {
-    'owned': 'already owned', 'skip': 'marked Skip', 'neither': 'no download and no Bandcamp or Beatport link',
-    'downloaded': 'downloaded', 'gate_not_started': 'download not started; Resume runs it',
-    'gone': 'the gate is gone; nothing was added to a cart', 'no_download': 'no download offered',
-    'store_ready': 'not added to a cart', 'store_not_started': 'cart step not started; Resume runs it',
-    'cart_uncertain': 'Add to cart sent but not confirmed; check the cart',
-}
-
-
-# The report's sections, in order; every row is in exactly one (acquire_section).
-ACQUIRE_SECTIONS = (
-    ('done', 'Done'), ('skipped', 'Skipped'), ('download_failed', 'Not downloaded'),
-    ('cart_failed', 'Not added to a cart'), ('held', 'Held for review, nothing sent'),
-    ('unknown', 'Outcome unknown: check the gate or cart yourself'),
-)
-# What one click on Open failed pages in the browser did; site_access, missing, unknown_cmd and no_window opened nothing.
-HANDOFF_NOTES = {
-    'grouped': 'Pages opened in your browser: {0}, in one new tab group.',
-    'ungrouped': 'Pages opened in your browser: {0}, as separate tabs; this browser did not group them.',
-    'partial': 'Pages opened in your browser: {0} of {1}. The browser stopped before the rest; they stay here.',
-    'missing': 'Pages opened: none of {0}. The browser extension is not connected; connect it, then try again.',
-    'site_access': 'Pages opened: none of {0}. The browser extension is connected, but the browser withholds its site '
-                   'access; review that in the browser\'s extension settings, then try again.',
-    'unknown_cmd': 'Pages opened: none of {0}. The browser extension is too old for this; update it, then try again.',
-    'no_window': 'Pages opened: none of {0}. Bring a normal, non-private browser window to the front, then try again.',
-    'unconfirmed': 'Pages opened: unknown, of {0}. The browser did not confirm; check it yourself. '
-                   'These pages are not offered again.',
-    'refused': 'Pages opened: none of {0}. They did not pass the safety check and are not offered again.',
-}
-
-
-def acquire_section(disposition, failure=None):
-    """The report section of one combined-run row; a row without proof of its outcome is unknown."""
-    kind, event = disposition.kind, disposition.download
-    if acquire_held(disposition):
-        return 'held'
-    if disposition.unproven:
-        return 'unknown'
-    if kind in {'downloaded', 'in_cart'}:
-        return 'done'
-    if kind in {'owned', 'skip', 'neither'}:
-        return 'skipped'
-    if kind in {'store_ready', 'store_not_started', 'store_report', 'duplicate'}:
-        return 'cart_failed'
-    if kind in {'gone', 'no_download', 'gate_not_started'} or kind == 'gate_report' and (
-            event.kind in {'failed', 'cancelled'} if event else bool(failure)):
-        return 'download_failed'
-    return 'unknown'
-
-
-def acquire_held(disposition):
-    """Nothing was sent because a durable hold, or a hold store that cannot be trusted, fenced the row."""
-    cart, event = disposition.cart, disposition.download
-    # The run itself writes a blocked gate row; every workflow event carries its operation ID.
-    return bool(cart and cart.code in {'pending_review', 'ledger_full'}) or bool(
-        disposition.kind == 'gate_report' and event and not event.operation_id)
-
-
-def acquire_reason(disposition, failure=None):
-    """Plain words for one combined-run row, from its gate or cart evidence, as [template, *values] for the
-    bridge to translate; gate and store texts stay values, never templates."""
-    if acquire_held(disposition):
-        return ['held, nothing sent: {0}', cart_reason(disposition.cart.reason if disposition.cart else disposition.download.message)]
-    if disposition.unproven:
-        # The gate's own error may say gone or changed, or carry transport detail; neither is proven here.
-        event = disposition.download
-        word = ('cancelled' if event.kind == 'cancelled' else 'not confirmed') if event else 'not finished'
-        return ['{0}; the gate may have been used. Check it there', [word]]
-    if (cart := disposition.cart) and disposition.kind in {'in_cart', 'store_report', 'duplicate'}:
-        status = ['not added:'] if cart.status == 'skipped' else cart_status(cart)
-        return ['{0} {1}', status, cart_reason(cart.reason)] if cart.reason else ['{0}', status]
-    if disposition.kind == 'gate_report':
-        event = disposition.download
-        if event and event.kind == 'cancelled':
-            return ['cancelled']
-        group, message = (event.group, event.message) if event else failure or ('', '')
-        return ['{0}', failure_reason(group, message)[0]] if group or message else ['not finished; the gate may have been used']
-    return [ACQUIRE_REASONS[disposition.kind]] if disposition.kind in ACQUIRE_REASONS else ['{0}', disposition.kind]
-
-
 def field(name, label, value='', kind='text', options=(), hint=''):
     """A form row. ``hint`` is a line of plain-language help shown under it. Kinds besides inputs:
     ``note`` / ``path`` / ``copy`` read-only text (the last two with a Copy button), ``section`` a
@@ -4450,46 +3799,6 @@ def profile_answer(answer):
     """Form validation: the profile link, normalised (ValueError says what to paste)."""
     from ..services.profile_import import profile_url
     return dict(answer, url=profile_url(answer.get('url')), private=bool(answer.get('private')))
-
-
-# Why a download failed, in plain words, by the service's failure group; True when only a person can fix it.
-FAILURE_REASONS = {
-    'auth': ('needs you to sign in on the gate site', True),
-    'captcha': ('needs a CAPTCHA solved', True),
-    'consent': ('wants a follow, like or comment (switched off in Settings)', True),
-    'manual': ('needs a step only you can do', True),
-    'rejected': ('the gate refused the download', True),
-    'protocol': ('the gate is gone or has changed', True),
-    'login': ('needs a SoundCloud sign-in', True),
-    'profile': ('needs your name and email (Settings)', True),
-    'browser': ('the browser was closed or the extension restarted', False),
-    'navigation': ('the browser could not open the gate page', False),
-    'download': ('the download failed', False),
-    'left': ('not started; run it again', False),
-}
-
-
-def failure_reason(group, message):
-    """(text, needs a person) for one failed row: the plain phrase, then in brackets the one part of the
-    original message (``error (after: earlier reason)``) that does not just repeat the phrase."""
-    main, _, after = message.partition(' (after: ')
-    lowered = main.lower()  # what failed, not what came before it
-    if 'no longer exists' in lowered:
-        phrase, human = 'the gate is gone', True
-    elif 'site access' in lowered:
-        phrase, human = 'the extension has no site access', False
-    elif 'update the dj-digger browser extension' in lowered:
-        phrase, human = 'the browser extension is out of date', False
-    elif 'timed out' in lowered or 'timeout' in lowered:
-        phrase, human = 'timed out', False
-    else:
-        phrase, human = FAILURE_REASONS.get(group, ('', False))
-    words = set(re.findall(r'\w+', phrase.lower()))
-    after = after.removesuffix(')')
-    parts = [log_safe_text(part).strip()[:200] for part in (main, after and 'after: ' + after)]
-    detail = next((part for part in parts if not set(re.findall(r'\w+', part.lower())) <= words), '')
-    text = phrase + (f' ({detail})' if detail else '') if phrase else detail or 'failed'
-    return text, human
 
 
 def profile_summary(report, error=''):

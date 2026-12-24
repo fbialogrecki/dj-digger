@@ -223,9 +223,8 @@ def test_cart_receives_both_categories_only_on_explicit_command(backend, browser
     browser.pages = [(200, BEATPORT), (200, BANDCAMP)]
     dispatch(worker, "store_search", **wait_event(events, "storeOffer"))
     assert not received
-    worker.submit("cart", dict(scope, keys=[worker.rows[0].track.key]))
-    question = wait_event(events, "question")
-    worker.answer(question["id"], None)
+    worker.submit("acquire", dict(scope, keys=[worker.rows[0].track.key], routes="cart"))
+    wait_event(events, "acquireReport")
     assert received and all(dict(r.links) == {"beatport": BP, "bandcamp": BC} for r in received)
 
 

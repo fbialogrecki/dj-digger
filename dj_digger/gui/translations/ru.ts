@@ -356,10 +356,6 @@
       <translation>Открыть сохранённые ссылки всех видимых треков (%1)</translation>
     </message>
     <message>
-      <source>Download all visible (%1)</source>
-      <translation>Скачать все видимые (%1)</translation>
-    </message>
-    <message>
       <source>Undo status or file change</source>
       <translation>Отменить изменение статуса или файла</translation>
     </message>
@@ -572,10 +568,6 @@
       <translation>Открыть сохранённую ссылку</translation>
     </message>
     <message>
-      <source>Add to store carts…</source>
-      <translation>Добавить в корзины магазинов…</translation>
-    </message>
-    <message>
       <source>Seek backward 30 s</source>
       <translation>Назад на 30 с</translation>
     </message>
@@ -614,10 +606,6 @@
     <message>
       <source>Invert selection</source>
       <translation>Обратить выделение</translation>
-    </message>
-    <message>
-      <source>Add all visible to store carts (%1)…</source>
-      <translation>Добавить все видимые в корзины магазинов (%1)…</translation>
     </message>
     <message>
       <source>Full screen</source>
@@ -940,10 +928,6 @@
       <translation>Удалить плейлисты…</translation>
     </message>
     <message>
-      <source>Download or add to carts</source>
-      <translation>Скачать или добавить в корзины</translation>
-    </message>
-    <message>
       <source>Not connected</source>
       <translation>Не подключено</translation>
     </message>
@@ -1252,10 +1236,6 @@
       <translation>Выберите нужный трек</translation>
     </message>
     <message>
-      <source>Choosing here adds nothing to a cart: Add to store carts checks the product, price and cart again.</source>
-      <translation>Выбор здесь ничего не добавляет в корзину: «Добавить в корзины магазинов» заново проверяет товар, цену и корзину.</translation>
-    </message>
-    <message>
       <source>Connect the dj-digger browser extension to look tracks up in the stores, then Resume.</source>
       <translation>Подключите расширение dj-digger в браузере, чтобы искать треки в магазинах, затем нажмите «Продолжить».</translation>
     </message>
@@ -1435,6 +1415,26 @@
       <source>selected</source>
       <translation>выбран</translation>
     </message>
+    <message>
+      <source>Add to cart</source>
+      <translation>В корзину</translation>
+    </message>
+    <message>
+      <source>Download / add to cart</source>
+      <translation>Скачать / в корзину</translation>
+    </message>
+    <message>
+      <source>Nothing left to get in this playlist.</source>
+      <translation>В этом плейлисте больше нечего получать.</translation>
+    </message>
+    <message>
+      <source>Download and cart report</source>
+      <translation>Отчёт о загрузках и корзине</translation>
+    </message>
+    <message>
+      <source>Choosing here adds nothing to a cart: Add to cart checks the product, price and cart again.</source>
+      <translation>Выбор здесь ничего не добавляет в корзину: «В корзину» ещё раз проверяет товар, цену и корзину.</translation>
+    </message>
   </context>
   <context>
     <name>Bridge</name>
@@ -1479,32 +1479,8 @@
       <translation>Перетащите, чтобы расположить обложку</translation>
     </message>
     <message>
-      <source>Gates need you</source>
-      <translation>Гейтам нужна ваша помощь</translation>
-    </message>
-    <message>
-      <source>These gates want something only you can do, such as a login or a CAPTCHA.</source>
-      <translation>Эти гейты требуют того, что можете сделать только вы, например войти в аккаунт или пройти CAPTCHA.</translation>
-    </message>
-    <message>
       <source>Downloading gates in the background</source>
       <translation>Скачивание гейтов в фоне</translation>
-    </message>
-    <message>
-      <source>Download results</source>
-      <translation>Результаты скачивания</translation>
-    </message>
-    <message>
-      <source>Retry these</source>
-      <translation>Повторить эти</translation>
-    </message>
-    <message>
-      <source>Added to the carts: {0}. Not added: {1}.</source>
-      <translation>Добавлено в корзины: {0}. Не добавлено: {1}.</translation>
-    </message>
-    <message>
-      <source>Open links not added</source>
-      <translation>Открыть недобавленные ссылки</translation>
     </message>
     <message>
       <source>Bandcamp name-your-price items go into the cart at</source>
@@ -1605,10 +1581,6 @@
     <message>
       <source>Close</source>
       <translation>Закрыть</translation>
-    </message>
-    <message>
-      <source>Download</source>
-      <translation>Скачать</translation>
     </message>
     <message>
       <source>Open links</source>
@@ -1755,10 +1727,6 @@
       <translation>Нет незавершённых экспортов папок</translation>
     </message>
     <message>
-      <source>Finish in browser</source>
-      <translation>Завершить в браузере</translation>
-    </message>
-    <message>
       <source>Deleting files</source>
       <translation>Удаление файлов</translation>
     </message>
@@ -1825,14 +1793,6 @@
     <message>
       <source>Send playlist to Soundiiz</source>
       <translation>Отправить плейлист в Soundiiz</translation>
-    </message>
-    <message>
-      <source>Retry failed items</source>
-      <translation>Повторить неудачные</translation>
-    </message>
-    <message>
-      <source>Cart results</source>
-      <translation>Результаты корзины</translation>
     </message>
     <message>
       <source>Specify a download folder</source>
@@ -2025,22 +1985,6 @@
     <message>
       <source>Downloading to {0}; change the folder in Settings</source>
       <translation>Скачивание в {0}; папку можно изменить в настройках</translation>
-    </message>
-    <message>
-      <source>Download {0} tracks?</source>
-      <translation>Скачать треки ({0})?</translation>
-    </message>
-    <message>
-      <source>Skip these</source>
-      <translation>Пропустить эти</translation>
-    </message>
-    <message>
-      <source>Stop download</source>
-      <translation>Остановить скачивание</translation>
-    </message>
-    <message>
-      <source>Connect browser and retry</source>
-      <translation>Подключить браузер и повторить</translation>
     </message>
     <message>
       <source>Install the analyze extra to analyze audio</source>
@@ -2269,18 +2213,6 @@
     <message>
       <source>Import all my playlists</source>
       <translation>Импортировать все мои плейлисты</translation>
-    </message>
-    <message>
-      <source>Downloads and gates</source>
-      <translation>Загрузки и гейты</translation>
-    </message>
-    <message>
-      <source>Where downloads go, and the name and email that gates (free downloads for a follow, a like or your email) may submit. Everything else is in Settings.</source>
-      <translation>Куда сохраняются загрузки, а также имя и email, которые могут отправлять гейты (бесплатные скачивания за подписку, лайк или ваш email). Всё остальное — в настройках.</translation>
-    </message>
-    <message>
-      <source>Save and continue</source>
-      <translation>Сохранить и продолжить</translation>
     </message>
     <message>
       <source>Connect your browser</source>
@@ -2635,44 +2567,12 @@
       <translation>Обновление до {0} не завершено. Запущена версия {1}.</translation>
     </message>
     <message>
-      <source>Download or add to carts</source>
-      <translation>Скачать или добавить в корзины</translation>
-    </message>
-    <message>
-      <source>Download or add {0} tracks to the store carts?</source>
-      <translation>Скачать или добавить в корзины магазинов треки ({0})?</translation>
-    </message>
-    <message>
-      <source>Continue</source>
-      <translation>Продолжить</translation>
-    </message>
-    <message>
       <source>Downloading or adding to carts</source>
       <translation>Скачивание или добавление в корзины</translation>
     </message>
     <message>
-      <source>Adding to store carts: {0} of {1}</source>
-      <translation>Добавление в корзины магазинов: {0} из {1}</translation>
-    </message>
-    <message>
-      <source>Download and cart results</source>
-      <translation>Результаты скачивания и корзины</translation>
-    </message>
-    <message>
-      <source>Downloaded: {0}. In the store carts: {1}. Skipped: {2}. Not downloaded: {3}. Not added to a cart: {4}. Held: {5}. Unknown: {6}.</source>
-      <translation>Скачано: {0}. В корзинах магазинов: {1}. Пропущено: {2}. Не скачано: {3}. Не добавлено в корзину: {4}. Задержано: {5}. Неизвестно: {6}.</translation>
-    </message>
-    <message>
-      <source>Open failed pages in the browser ({0})</source>
-      <translation>Открыть неудавшиеся страницы в браузере ({0})</translation>
-    </message>
-    <message>
       <source>Try again ({0})</source>
       <translation>Повторить ({0})</translation>
-    </message>
-    <message>
-      <source>An earlier attempt may already have reached the gate or store for {0} of these tracks. Trying again can send your email, a follow or a repost a second time.</source>
-      <translation>Предыдущая попытка могла уже дойти до гейта или магазина. Таких треков: {0}. Повтор может второй раз отправить ваш e-mail, подписку или репост.</translation>
     </message>
     <message>
       <source>Failed pages left to open: {0}. Each click opens the next {1}.</source>
@@ -2683,28 +2583,8 @@
       <translation>Открытие неудавшихся страниц в браузере</translation>
     </message>
     <message>
-      <source>Done</source>
-      <translation>Готово</translation>
-    </message>
-    <message>
       <source>Skipped</source>
       <translation>Пропущено</translation>
-    </message>
-    <message>
-      <source>Not downloaded</source>
-      <translation>Не скачано</translation>
-    </message>
-    <message>
-      <source>Not added to a cart</source>
-      <translation>Не добавлено в корзину</translation>
-    </message>
-    <message>
-      <source>Held for review, nothing sent</source>
-      <translation>Задержано для проверки, ничего не отправлено</translation>
-    </message>
-    <message>
-      <source>Outcome unknown: check the gate or cart yourself</source>
-      <translation>Результат неизвестен: проверьте гейт или корзину сами</translation>
     </message>
     <message>
       <source>Pages opened in your browser: {0}, in one new tab group.</source>
@@ -2741,18 +2621,6 @@
     <message>
       <source>Pages opened: none of {0}. They did not pass the safety check and are not offered again.</source>
       <translation>Открыто страниц: ни одной из {0}. Они не прошли проверку безопасности и больше не предлагаются.</translation>
-    </message>
-    <message>
-      <source>This action never sends a held track again, even after a restart, because an earlier attempt may have reached the gate or store. Check it there yourself; Download and Add to store carts still work for it. To clear every hold, quit dj-digger and delete acquire-holds.sqlite3 in the data folder.</source>
-      <translation>Это действие никогда не отправляет задержанный трек повторно, даже после перезапуска, потому что прежняя попытка могла уже дойти до гейта или магазина. Проверьте это там сами; «Скачать» и «Добавить в корзины магазинов» для него по-прежнему работают. Чтобы снять все задержки, закройте dj-digger и удалите acquire-holds.sqlite3 из папки данных.</translation>
-    </message>
-    <message>
-      <source>Connect browser and resume</source>
-      <translation>Подключить браузер и продолжить</translation>
-    </message>
-    <message>
-      <source>Add tracks with a gone gate to the store carts</source>
-      <translation>Добавить в корзины магазинов треки с исчезнувшим гейтом</translation>
     </message>
     <message>
       <source>The folder or its device is unavailable</source>
@@ -3113,10 +2981,6 @@
     <message>
       <source>Waiting for your approval</source>
       <translation>Ожидание вашего подтверждения</translation>
-    </message>
-    <message>
-      <source>Waiting for you in the browser</source>
-      <translation>Ожидание ваших действий в браузере</translation>
     </message>
     <message>
       <source>Store cart step finished</source>
@@ -4027,20 +3891,12 @@
       <translation>Дождитесь окончания текущей задачи и повторите.</translation>
     </message>
     <message>
-      <source>Add to cart sent but not confirmed; check the cart</source>
-      <translation>Добавление в корзину отправлено, но не подтверждено. Проверьте корзину</translation>
-    </message>
-    <message>
       <source>Always</source>
       <translation>Всегда</translation>
     </message>
     <message>
       <source>Ask each time</source>
       <translation>Спрашивать каждый раз</translation>
-    </message>
-    <message>
-      <source>Looks up tracks without a store link in your browser, read only. Nothing is added to a cart. Find in stores in the track menu searches at any time.</source>
-      <translation>Ищет треки без ссылки на магазин в вашем браузере, только чтение. Ничего не добавляется в корзину. «Найти в магазинах» в меню трека ищет в любой момент.</translation>
     </message>
     <message>
       <source>Never</source>
@@ -4083,24 +3939,12 @@
       <translation>уже есть</translation>
     </message>
     <message>
-      <source>cart step not started; Resume runs it</source>
-      <translation>шаг корзины не начат. «Продолжить» выполнит его</translation>
-    </message>
-    <message>
-      <source>download not started; Resume runs it</source>
-      <translation>загрузка не начата. «Продолжить» выполнит её</translation>
-    </message>
-    <message>
       <source>downloaded</source>
       <translation>скачано</translation>
     </message>
     <message>
       <source>failed</source>
       <translation>ошибка</translation>
-    </message>
-    <message>
-      <source>held, nothing sent: {0}</source>
-      <translation>задержано, ничего не отправлено: {0}</translation>
     </message>
     <message>
       <source>in {0} cart</source>
@@ -4111,48 +3955,16 @@
       <translation>отмечено «Пропустить»</translation>
     </message>
     <message>
-      <source>no download and no Bandcamp or Beatport link</source>
-      <translation>нет загрузки и ссылки на Bandcamp или Beatport</translation>
-    </message>
-    <message>
       <source>no download offered</source>
       <translation>загрузка не предлагается</translation>
-    </message>
-    <message>
-      <source>not added to a cart</source>
-      <translation>не добавлено в корзину</translation>
-    </message>
-    <message>
-      <source>not added:</source>
-      <translation>не добавлено:</translation>
-    </message>
-    <message>
-      <source>not confirmed</source>
-      <translation>не подтверждено</translation>
-    </message>
-    <message>
-      <source>not finished</source>
-      <translation>не завершено</translation>
-    </message>
-    <message>
-      <source>not finished; the gate may have been used</source>
-      <translation>не завершено. Гейт мог быть использован</translation>
     </message>
     <message>
       <source>skipped</source>
       <translation>пропущено</translation>
     </message>
     <message>
-      <source>the gate is gone; nothing was added to a cart</source>
-      <translation>гейта больше нет. Ничего не добавлено в корзину</translation>
-    </message>
-    <message>
       <source>to playlist</source>
       <translation>в плейлист</translation>
-    </message>
-    <message>
-      <source>{0}; the gate may have been used. Check it there</source>
-      <translation>{0}. Гейт мог быть использован. Проверьте его там</translation>
     </message>
     <message>
       <source>manual</source>
@@ -4645,6 +4457,226 @@
     <message>
       <source>Local file is not indexed</source>
       <translation>Локальный файл не проиндексирован</translation>
+    </message>
+    <message>
+      <source>When a track is both free and in a store</source>
+      <translation>Если трек есть и бесплатно, и в магазине</translation>
+    </message>
+    <message>
+      <source>Free first</source>
+      <translation>Сначала бесплатно</translation>
+    </message>
+    <message>
+      <source>Buy first</source>
+      <translation>Сначала купить</translation>
+    </message>
+    <message>
+      <source>The other way follows only when the first one certainly has nothing.</source>
+      <translation>Другой путь используется, только если в первом точно ничего нет.</translation>
+    </message>
+    <message>
+      <source>Looks up tracks without a store link in your browser; the search itself adds nothing to a cart. Unless this is Never, Add to cart also searches for such tracks. Find in stores in the track menu searches at any time.</source>
+      <translation>Ищет в вашем браузере треки без ссылки на магазин; сам поиск ничего не добавляет в корзину. Если не выбрано «Никогда», «В корзину» тоже ищет такие треки. «Найти в магазинах» в меню трека ищет в любой момент.</translation>
+    </message>
+    <message>
+      <source>Choose…</source>
+      <translation>Выбрать…</translation>
+    </message>
+    <message>
+      <source>Open page</source>
+      <translation>Открыть страницу</translation>
+    </message>
+    <message>
+      <source>Free downloads behind gates</source>
+      <translation>Бесплатные загрузки за гейтами</translation>
+    </message>
+    <message>
+      <source>A gate gives the file for something in return. dj-digger opens gates for you: they get this name and email, and they may like, follow, repost or comment from the accounts you are signed in to in your browser. You are asked this only once; Settings can change the name and email and switch likes, follows and reposts off.</source>
+      <translation>Гейт отдаёт файл за что-то взамен. dj-digger проходит гейты за вас: они получают это имя и e-mail и могут ставить лайки, подписываться, делать репосты или комментировать от имени аккаунтов, в которые вы вошли в браузере. Вопрос задаётся один раз; в настройках можно изменить имя и e-mail и отключить лайки, подписки и репосты.</translation>
+    </message>
+    <message>
+      <source>Agree and continue</source>
+      <translation>Согласиться и продолжить</translation>
+    </message>
+    <message>
+      <source>Some gates need you</source>
+      <translation>Некоторым гейтам нужны вы</translation>
+    </message>
+    <message>
+      <source>Everything else is done. These gates want something only you can do, such as a login or a CAPTCHA.</source>
+      <translation>Всё остальное готово. Эти гейты требуют того, что можете сделать только вы, например входа или CAPTCHA.</translation>
+    </message>
+    <message>
+      <source>Open gates ({0})</source>
+      <translation>Открыть гейты ({0})</translation>
+    </message>
+    <message>
+      <source>Add to cart ({0})</source>
+      <translation>В корзину ({0})</translation>
+    </message>
+    <message>
+      <source>Downloaded</source>
+      <translation>Скачано</translation>
+    </message>
+    <message>
+      <source>In the cart</source>
+      <translation>В корзине</translation>
+    </message>
+    <message>
+      <source>Failed</source>
+      <translation>Не удалось</translation>
+    </message>
+    <message>
+      <source>Unconfirmed</source>
+      <translation>Не подтверждено</translation>
+    </message>
+    <message>
+      <source>Connect browser and try again</source>
+      <translation>Подключить браузер и повторить</translation>
+    </message>
+    <message>
+      <source>Sign in to SoundCloud ({0})</source>
+      <translation>Войти в SoundCloud ({0})</translation>
+    </message>
+    <message>
+      <source>Add name and email ({0})</source>
+      <translation>Указать имя и e-mail ({0})</translation>
+    </message>
+    <message>
+      <source>Try unconfirmed again ({0})</source>
+      <translation>Повторить неподтверждённые ({0})</translation>
+    </message>
+    <message>
+      <source>Open failed pages ({0})</source>
+      <translation>Открыть неудавшиеся страницы ({0})</translation>
+    </message>
+    <message>
+      <source>Unconfirmed: {0}. The gate or store may already have got them, so trying again can send your email, a follow or a repost a second time. Carts are read again first.</source>
+      <translation>Не подтверждено: {0}. Гейт или магазин мог их уже получить, поэтому повтор может отправить ваш e-mail, подписку или репост второй раз. Сначала корзины читаются заново.</translation>
+    </message>
+    <message>
+      <source>Another track on the same gate or product is unconfirmed. Try that one again first.</source>
+      <translation>Другой трек с тем же гейтом или товаром не подтверждён. Сначала повторите его.</translation>
+    </message>
+    <message>
+      <source>Soundiiz opened with the playlist; its file is {0}</source>
+      <translation>Soundiiz открыт с плейлистом; его файл: {0}</translation>
+    </message>
+    <message>
+      <source>Soundiiz did not take the playlist; its file was saved to {0}</source>
+      <translation>Soundiiz не принял плейлист; его файл сохранён: {0}</translation>
+    </message>
+    <message>
+      <source>an earlier attempt may have gone through</source>
+      <translation>прошлая попытка могла пройти</translation>
+    </message>
+    <message>
+      <source>the gate may have been used; look there first</source>
+      <translation>гейт мог быть уже использован. Сначала проверьте там</translation>
+    </message>
+    <message>
+      <source>sent to the cart but not confirmed; look in the cart</source>
+      <translation>отправлено в корзину, но не подтверждено. Проверьте корзину</translation>
+    </message>
+    <message>
+      <source>its store link is gone</source>
+      <translation>ссылка на магазин исчезла</translation>
+    </message>
+    <message>
+      <source>needs a CAPTCHA solved</source>
+      <translation>нужно решить CAPTCHA</translation>
+    </message>
+    <message>
+      <source>needs a SoundCloud sign-in</source>
+      <translation>нужен вход в SoundCloud</translation>
+    </message>
+    <message>
+      <source>needs a step only you can do</source>
+      <translation>нужен шаг, который можете сделать только вы</translation>
+    </message>
+    <message>
+      <source>needs you to sign in on the gate site</source>
+      <translation>нужен ваш вход на сайте гейта</translation>
+    </message>
+    <message>
+      <source>needs your name and email (Settings)</source>
+      <translation>нужны ваши имя и e-mail (Настройки)</translation>
+    </message>
+    <message>
+      <source>wants a follow, like or comment (switched off in Settings)</source>
+      <translation>требует подписку, лайк или комментарий (выключено в настройках)</translation>
+    </message>
+    <message>
+      <source>the browser extension is out of date</source>
+      <translation>расширение браузера устарело</translation>
+    </message>
+    <message>
+      <source>the browser could not open the gate page</source>
+      <translation>браузер не смог открыть страницу гейта</translation>
+    </message>
+    <message>
+      <source>the download failed</source>
+      <translation>загрузка не удалась</translation>
+    </message>
+    <message>
+      <source>the download failed: {0}</source>
+      <translation>загрузка не удалась: {0}</translation>
+    </message>
+    <message>
+      <source>the gate has changed</source>
+      <translation>гейт изменился</translation>
+    </message>
+    <message>
+      <source>the gate is gone</source>
+      <translation>гейта больше нет</translation>
+    </message>
+    <message>
+      <source>the gate refused the download</source>
+      <translation>гейт отказал в загрузке</translation>
+    </message>
+    <message>
+      <source>timed out</source>
+      <translation>истекло время ожидания</translation>
+    </message>
+    <message>
+      <source>no free download</source>
+      <translation>нет бесплатной загрузки</translation>
+    </message>
+    <message>
+      <source>no store link</source>
+      <translation>нет ссылки на магазин</translation>
+    </message>
+    <message>
+      <source>no free download and no store link</source>
+      <translation>нет ни бесплатной загрузки, ни ссылки на магазин</translation>
+    </message>
+    <message>
+      <source>not found in the stores</source>
+      <translation>не найдено в магазинах</translation>
+    </message>
+    <message>
+      <source>no free download and not found in the stores</source>
+      <translation>нет бесплатной загрузки, и в магазинах не найдено</translation>
+    </message>
+    <message>
+      <source>several store tracks match; choose one</source>
+      <translation>подходит несколько треков магазина. Выберите один</translation>
+    </message>
+    <message>
+      <source>the store search did not finish</source>
+      <translation>поиск в магазинах не завершён</translation>
+    </message>
+    <message>
+      <source>not started</source>
+      <translation>не начато</translation>
+    </message>
+    <message>
+      <source>not started: the browser is not connected</source>
+      <translation>не начато: браузер не подключён</translation>
+    </message>
+    <message>
+      <source>waits for your answer about gates</source>
+      <translation>ждёт вашего ответа о гейтах</translation>
     </message>
   </context>
   <context>

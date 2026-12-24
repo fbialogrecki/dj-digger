@@ -16,7 +16,6 @@ from dj_digger import browser
 from dj_digger.config import AppConfig
 from dj_digger.models import Cancelled
 from dj_digger.services import unshare
-from dj_digger.soundcloud import SoundCloudError
 
 
 @pytest.fixture
@@ -163,8 +162,8 @@ def test_cancelling_the_fallback_opens_no_further_page(desktop, monkeypatch):
     assert state.opened == ["https://soundcloud.com/example/t1"]
 
 
-@pytest.mark.parametrize("action,mode", [("download", "ask"), ("acquire", "always")])
-def test_whole_batch_includes_retry_and_other_users_activity(desktop, action, mode):
+@pytest.mark.parametrize("mode", ["ask", "always"])
+def test_whole_run_includes_other_users_activity(desktop, mode):
     worker, events, state = desktop
     worker.services.config.unshare = mode
     client = worker.services.client
@@ -173,16 +172,11 @@ def test_whole_batch_includes_retry_and_other_users_activity(desktop, action, mo
     def download(*args, **kwargs):
         if 3 not in state.ids:
             state.ids.append(3)
-            if action == "download":
-                raise SoundCloudError("fixture")
         state.ids.append(4)
         return original(*args, **kwargs)
 
     client.download_track = download
-    state.submit(action)
-    question = wait_event(events, "question")
-    assert state.calls == [("read", (1, 2))]
-    worker.answer(question["id"], None if action == "acquire" else {"next": "retry"})
+    state.submit("acquire")
     review = wait_event(events, "unshareReview")
     assert state.calls == [("read", (1, 2)), ("read", (1, 2, 3, 4))]
     assert review["mode"] == mode and review["existingCount"] == 2
@@ -211,7 +205,7 @@ def test_no_review_after_interrupted_batch(desktop, setting):
         return original(*args, **kwargs)
 
     client.download_track = download
-    state.submit("download")
+    state.submit("acquire")
     while True:
         kind, payload = events.get(timeout=5)
         assert kind not in {"unshareReview", "question", "error"}
@@ -277,7 +271,7 @@ def test_repeated_track_handoff(desktop, conflict):
 def test_download_no_credentials_no_prompt_or_network(desktop):
     worker, events, state = desktop
     worker.services.client.oauth_token = None
-    state.submit("download")
+    state.submit("acquire")
     while True:
         kind, payload = events.get(timeout=5)
         assert kind not in {"unshareReview", "unshareResult", "question", "error"}

@@ -8,12 +8,18 @@ import pytest
 from test_acquire import candidate, new_run, row
 
 from dj_digger.cart_models import CartBatchOutcome, CartPlan, CartResult
+from dj_digger.gate_models import GateManualActionRequired
 from dj_digger.gates import providers
 from dj_digger.models import NEW, LinkRecord
 from dj_digger.rows import Row
 from dj_digger.services.acquire import AcquireLedger
 from dj_digger.services.acquire_holds import HoldUnavailable, gate_target, product_target
-from dj_digger.services.downloads import DownloadEvent, DownloadRequest, DownloadWorkflow
+from dj_digger.services.downloads import (
+    DownloadEvent,
+    DownloadRequest,
+    DownloadWorkflow,
+    FileBatchResult,
+)
 from dj_digger.webext.handoff import handoff_key
 
 GATE = "https://hypeddit.com/track/public-page"
@@ -108,7 +114,7 @@ def test_handoff_deduplicates_gate_aliases_before_cap_and_suppresses_success_acr
     selected = [row(2, gate=GATE), row(3, gate=www)]
     selected += [row(n, gate=url) for n, url in enumerate(urls, 4)]
     current = new_run(selected, tmp_path, ledger=previous.ledger)
-    for track, url in current.download_items():
+    for track, url in current.download_items(limit=99):
         gate_failed(current, track.key, url)
     expected = (www, *urls[1:])
     assert current.handoff_urls() == (expected[:8], 10)
@@ -158,7 +164,8 @@ def test_sealed_gate_preserves_uncertainty_after_binding_or_failed_release(tmp_p
     run.seal_gates()
     assert run.dispositions["1"].kind == "gate_report" and run.dispositions["1"].unproven
     assert run.ledger.holds.snapshot()[0] and run.handoff_urls() == ((), 0)
-    assert not run.download_items(resume=True)
+    run.resume()
+    assert not run.download_items()
 
 
 def test_hypeddit_landing_evidence_flows_from_production_workflow(tmp_path, monkeypatch):
@@ -179,10 +186,12 @@ def test_hypeddit_landing_evidence_flows_from_production_workflow(tmp_path, monk
     def fetch(_client, _track, _directory, *, gate_url, **_kwargs):
         return providers.resolve_hypeddit_download_url(gate_url, object())
 
+    # The changed gate goes to the browser too, which stops at a step it does not know without sending anything.
+    stopped = FileBatchResult(failures=(("1", GateManualActionRequired("the gate page has no step controls")),))
     workflow = DownloadWorkflow(
-        SimpleNamespace(fetch=fetch), DownloadRequest("", run.generation, run.directory, 1),
-        SimpleNamespace(id="op", cancel=asyncio.Event()), client=object, config=None, emit=emit,
-        prerequisites=lambda *_: [], acquire=True,
+        SimpleNamespace(fetch=fetch, finish_gates=lambda *_a, **_k: stopped), DownloadRequest("", run.generation, run.directory, 1),
+        SimpleNamespace(id="op", cancel=asyncio.Event()), client=object, emit=emit,
+        config=SimpleNamespace(gates_agreed=True),
     )
     workflow.run_batch(run.download_items())
     run.seal_gates()

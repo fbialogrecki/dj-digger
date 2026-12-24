@@ -6,11 +6,13 @@ from decimal import Decimal
 
 import pytest
 
-from dj_digger.cart_models import CartBatchOutcome, CartItem, CartPlan, CartResult
+from dj_digger.cart_models import CartBatchOutcome, CartItem, CartPlan, CartProgress, CartResult
 from dj_digger.links import categorise
 from dj_digger.models import GOT, NEW, SKIP, Track
 from dj_digger.rows import Row
-from dj_digger.services.acquire import LEDGER_LIMIT, AcquireLedger, AcquireRun, replayable
+from dj_digger.services import acquire
+from dj_digger.services.acquire import AcquireLedger, AcquireRun, replayable
+from dj_digger.services.acquire_holds import digest
 from dj_digger.services.downloads import DownloadEvent
 from dj_digger.webext.link import ExtensionMissing
 
@@ -28,6 +30,7 @@ def new_run(rows, tmp_path, **options):
     return AcquireRun(
         rows, order=options.get("order", ()), source="crate", generation="gen", directory=tmp_path,
         status=options.get("status", lambda _: NEW), ledger=options.get("ledger", AcquireLedger()),
+        **{name: options[name] for name in ("routes", "prefer", "stores") if name in options},
     )
 
 
@@ -56,24 +59,38 @@ class Store:
         return CartBatchOutcome(plan.results + tuple(results))
 
 
+def record(run, key, kind, group="", *, sent=False, message=""):
+    """One gate's outcome as DownloadWorkflow reports it, with or without something sent to the gate before."""
+    if not sent:
+        run.record_download(DownloadEvent("op", "gate_no_write", key=key))
+    run.record_download(DownloadEvent("op", kind, key=key, group=group, message=message))
+
+
 @pytest.mark.parametrize(
-    ("event", "group", "allow_gone", "expected", "adds"),
+    ("event", "group", "sent", "expected", "bought"),
     [
-        ("downloaded", "", False, "downloaded", ["4"]),
-        ("failed", "gone", False, "gone", ["4"]),
-        ("failed", "gone", True, "in_cart", ["4", "5"]),
-        ("failed", "consent", False, "gate_report", ["4"]),
-        ("failed", "browser", False, "gate_report", ["4"]),
-        ("failed", "protocol", True, "gate_report", ["4"]),
-        ("failed", "download", True, "gate_report", ["4"]),
-        ("failed", "gate_effect_unknown", True, "gate_report", ["4"]),
-        ("cancelled", "", True, "gate_report", ["4"]),
-        ("unrecorded", "", True, "gate_report", ["4"]),
-        ("waiting", "", True, "gate_report", ["4"]),
-        ("not_started", "", True, "gate_not_started", ["4"]),
+        ("downloaded", "", False, "downloaded", False),
+        # A certain no: there is no file at this gate.
+        ("failed", "gone", False, "in_cart", True),
+        ("failed", "rejected", False, "in_cart", True),
+        # Anything else stops at the report.
+        ("failed", "rejected", True, "gate_report", False),
+        ("failed", "consent", False, "gate_report", False),
+        ("failed", "captcha", False, "gate_report", False),
+        ("failed", "login", False, "gate_report", False),
+        ("failed", "profile", False, "gate_report", False),
+        ("failed", "navigation", False, "gate_report", False),
+        ("failed", "protocol", False, "gate_report", False),
+        ("failed", "download", False, "gate_report", False),
+        ("failed", "gate_effect_unknown", False, "gate_report", False),
+        ("cancelled", "", True, "gate_report", False),
+        ("cancelled", "", False, "gate_not_started", False),
+        ("unrecorded", "", False, "gate_report", False),
+        ("waiting", "", True, "gate_report", False),
+        ("not_started", "", False, "gate_not_started", False),
     ],
 )
-def test_six_roles_and_only_explicit_gone_fallback(tmp_path, event, group, allow_gone, expected, adds):
+def test_free_first_buys_only_after_the_gate_certainly_has_no_file(tmp_path, event, group, sent, expected, bought):
     rows = [row(1, store=True), row(2, gate=GATE), row(3, gate=GATE),
             row(4, store=True), row(5, gate=GATE, store=True), row(6)]
     status = lambda key: {"1": GOT, "2": SKIP}.get(key, NEW)  # noqa: E731
@@ -81,17 +98,221 @@ def test_six_roles_and_only_explicit_gone_fallback(tmp_path, event, group, allow
     assert run.keys == ("6", "3", "1", "4", "5", "2")
     assert tuple(run.roles.values()) == ("neither", "gate_only", "owned", "store_only", "both", "skip")
     assert [track.key for track, _ in run.download_items()] == ["3", "5"]
-    run.record_download(DownloadEvent("op", "failed", key="3", group="gone"))
-    run.record_download(DownloadEvent("op", event, key="5", group=group))
+    record(run, "3", "failed", "gone")
+    record(run, "5", event, group, sent=sent)
     run.seal_gates()
     store = Store()
-    asyncio.run(run.run_cart(store, reversed(rows), asyncio.Event(), status=status, allow_gone=allow_gone))
+    asyncio.run(run.run_cart(store, reversed(rows), asyncio.Event(), status=status))
 
-    assert store.adds == adds
+    assert store.adds == (["4", "5"] if bought else ["4"])
     assert [run.dispositions[key].kind for key in run.keys] == [
         "neither", "gone", "owned", "in_cart", expected, "skip",
     ]
-    assert replayable(run) == (("5",) if event == "not_started" else ())
+
+
+@pytest.mark.parametrize(("status", "code", "absent", "next_step"), [
+    ("skipped", "unavailable", True, "gate_ready"),
+    ("playlist_ready", "playlist_ready", True, "gate_ready"),  # Beatport does not sell the linked track
+    ("added", "", False, "in_cart"),
+    # A sign-in, a changed price, a page out of shape, an unclear match: the report, never the gate.
+    ("playlist_ready", "playlist_ready", False, "store_report"),
+    ("failed", "price_conflict", False, "store_report"),
+    ("failed", "store_structure", False, "store_report"),
+    ("skipped", "unsafe_match", False, "store_report"),
+    ("skipped", "unavailable", False, "store_report"),  # bought already
+    ("failed", "browser_failure", False, "store_not_started"),
+    ("failed", "cart_unverified", False, "cart_uncertain"),
+])
+def test_store_first_opens_the_gate_only_when_no_store_sells_the_track(tmp_path, status, code, absent, next_step):
+    rows = [row(1, gate=GATE, store=True), row(2, gate="https://hypeddit.com/track/free-only"), row(3, store=True)]
+    run = new_run(rows, tmp_path, prefer="buy")
+
+    class Answers(Store):
+        async def run_batch(self, requests, cancel, *, approve, **options):
+            self.requests.append(tuple(r.track.key for r in requests))
+            await approve(CartPlan())
+            return CartBatchOutcome(tuple(CartResult(r.track.key, r.track.label, "beatport", status, code=code,
+                                                     absent=absent) for r in requests))
+
+    store = Answers()
+    asyncio.run(run.run_cart(store, rows, asyncio.Event(), status=lambda _: NEW))
+    assert store.requests == [("1", "3")]
+    assert run.dispositions["1"].kind == next_step
+    assert run.dispositions["3"].kind == (next_step if next_step != "gate_ready" else "store_report")  # no gate to try
+    gates = [track.key for track, _ in run.download_items()]
+    assert gates == (["1", "2"] if next_step == "gate_ready" else ["2"])
+    if next_step == "gate_ready":
+        # And from a gate without a file there is no way back to the store that said no.
+        record(run, "1", "failed", "gone")
+        asyncio.run(run.run_cart(store, rows, asyncio.Event(), status=lambda _: NEW))
+        assert store.requests == [("1", "3")] and run.dispositions["1"].kind == "gone"
+
+
+def test_an_overloaded_gate_has_not_refused(tmp_path):
+    run = new_run([row(1, gate=GATE, store=True), row(2, gate="https://hypeddit.com/track/b", store=True)], tmp_path)
+    run.download_items()
+    record(run, "1", "failed", "rejected", message="Hypeddit download returned HTTP 429")
+    record(run, "2", "failed", "rejected", message="Hypeddit download returned HTTP 403")
+    assert [d.kind for d in run.dispositions.values()] == ["gate_report", "refused"]
+    assert replayable(run) == ("1",)
+
+
+def test_the_route_of_the_click_limits_what_a_run_does(tmp_path):
+    rows = [row(1, gate=GATE, store=True), row(2, gate="https://hypeddit.com/track/b"), row(3, store=True), row(4)]
+
+    def kinds(**options):
+        return [d.kind for d in new_run(rows, tmp_path, **options).dispositions.values()]
+
+    assert kinds(routes="download") == ["gate_ready", "gate_ready", "neither", "neither"]
+    assert kinds(routes="cart") == ["store_ready", "neither", "store_ready", "neither"]
+    assert kinds(routes="cart", stores=["gate", "bandcamp"]) == ["neither"] * 4
+    assert kinds(prefer="buy") == ["store_ready", "gate_ready", "store_ready", "neither"]
+    # A download-only run never buys, whatever the gate says.
+    run = new_run(rows, tmp_path, routes="download")
+    run.download_items()
+    record(run, "1", "failed", "gone")
+    store = Store()
+    asyncio.run(run.run_cart(store, rows, asyncio.Event(), status=lambda _: NEW))
+    assert store.requests == [] and not run.search_keys()
+
+
+@pytest.mark.parametrize("prefer", ["free", "buy"])
+def test_the_store_search_is_last_for_free_and_before_the_gates_for_buy(tmp_path, prefer):
+    gates = [f"https://hypeddit.com/track/{name}" for name in "abcd"]
+    rows = [row(n, gate=url) for n, url in enumerate(gates, 1)] + [row(5), row(6)]
+    run = new_run(rows, tmp_path, prefer=prefer)
+    if prefer == "free":
+        assert run.search_keys() == ("5", "6")  # nothing the gates may still bring is looked for
+        assert len(run.download_items()) == 4
+        record(run, "1", "failed", "gone")
+        for key in "234":
+            record(run, key, "downloaded")
+        assert run.search_keys() == ("1", "5", "6")
+    else:
+        assert run.search_keys() == ("1", "2", "3", "4", "5", "6")
+    found = [row(1, gate=gates[0], store=True), *rows[1:4], row(5, store=True), rows[5]]
+    run.searched(found, {"1": "found", "2": "none", "3": "choose", "4": "unfinished", "5": "found", "6": "none"})
+    store = Store()
+    asyncio.run(run.run_cart(store, found, asyncio.Event(), status=lambda _: NEW))
+    assert store.adds == ["1", "5"]
+    if prefer == "buy":
+        # Only a certain "not in the stores" goes on to its gate; the rest waits in the report.
+        assert [track.key for track, _ in run.download_items()] == ["2"]
+        assert [run.dispositions[key].kind for key in "346"] == ["choose", "search_not_started", "neither"]
+        assert replayable(run) == ("4",)
+        run.resume()
+        assert run.search_keys() == ("4",)  # the others have their answer
+
+
+def test_three_hundred_gates_run_in_batches_and_a_lost_browser_leaves_the_rest_not_started(tmp_path):
+    """The hold store refuses more than 256 holds at once; a run never holds more than its batch."""
+    def gates(prefix, count):
+        return [row(n, gate=f"https://hypeddit.com/track/{prefix}{n}") for n in range(1, count + 1)]
+
+    path = tmp_path / "holds.sqlite3"
+    run = new_run(gates("a", 300), tmp_path, ledger=AcquireLedger(path))
+    sizes = []
+    while items := run.download_items():
+        sizes.append(len(items))
+        assert len(run.ledger.holds.snapshot()[0]) == len(items)
+        for track, _ in items:
+            record(run, track.key, "downloaded")
+        run.seal_gates()
+    assert sum(sizes) == 300 and set(sizes) == {8, 4}
+    assert {d.kind for d in run.dispositions.values()} == {"downloaded"}
+
+    rows = gates("b", 300) + [row(301), row(302, store=True)]
+    rows[300].track.downloadable = rows[300].track.has_downloads_left = True
+    run = new_run(rows, tmp_path, ledger=AcquireLedger(path))
+    for track, _ in run.download_items():
+        record(run, track.key, "downloaded")
+    items = run.download_items()
+    record(run, items[0][0].key, "failed", "browser")
+    record(run, items[1][0].key, "cancelled")
+    run.seal_gates()
+    # SoundCloud's own free download needs no browser; every gate left does, and waits.
+    assert [track.key for track, _ in run.download_items()] == ["301"]
+    record(run, "301", "downloaded")
+    store = Store()
+    asyncio.run(run.run_cart(store, rows, asyncio.Event(), status=lambda _: NEW))
+    run.stop()
+    assert run.browser_missing and not store.requests
+    kinds = [d.kind for d in run.dispositions.values()]
+    assert kinds.count("downloaded") == 9 and kinds.count("store_not_started") == 1
+    assert kinds.count("gate_not_started") == 286 and kinds.count("gate_report") == 6  # their batch never answered
+    assert len(replayable(run)) == 287
+    run.resume()
+    assert [track.key for track, _ in run.download_items()] == ["9", "10", *map(str, range(17, 23))]
+
+
+def test_more_store_tracks_than_the_hold_store_takes_go_in_batches(tmp_path):
+    rows = [row(n, store=True) for n in range(1, 301)]
+    ledger = AcquireLedger(tmp_path / "holds.sqlite3")
+    ledger.holds.reserve([(f"old{n}", "cart", digest("old", str(n))) for n in range(200)])
+    run, store, seen = new_run(rows, tmp_path, ledger=ledger), Store(), []
+
+    class Progress(Store):
+        async def run_batch(self, requests, cancel, *, progress, **options):
+            progress(CartProgress("adding", len(requests), len(requests)))
+            return await store.run_batch(requests, cancel, **options)
+
+    asyncio.run(run.run_cart(Progress(), rows, asyncio.Event(), status=lambda _: NEW, progress=seen.append))
+    assert [len(batch) for batch in store.requests] == [50] * 6 and len(store.adds) == 300
+    assert [(p.completed, p.total) for p in seen] == [(done, 300) for done in range(50, 301, 50)]
+    assert {d.kind for d in run.dispositions.values()} == {"in_cart"}
+
+
+def test_the_one_question_offers_gates_a_person_can_finish_and_the_store_instead(tmp_path):
+    urls = [GATE, "https://hypeddit.com/track/b", "https://wump.io/x", "https://hypeddit.com/track/d"]
+    rows = [row(n, gate=url, store=n != 2) for n, url in enumerate(urls, 1)]
+    run = new_run(rows, tmp_path)
+    run.download_items()
+    for key, group, sent in (("1", "captcha", False), ("2", "auth", False), ("3", "captcha", False), ("4", "manual", True)):
+        record(run, key, "failed", group, sent=sent)
+    run.seal_gates()
+    waiting = run.person_keys()
+    assert waiting == ("1", "2")  # no driver opens wump.io; "4" may have been sent already
+    assert run.cart_keys(waiting) == ("1",)
+    run.buy_instead(run.cart_keys(waiting))
+    store = Store()
+    asyncio.run(run.run_cart(store, rows, asyncio.Event(), status=lambda _: NEW))
+    assert store.adds == ["1"]
+    run.open_gates(run.person_keys())
+    assert [track.key for track, _ in run.download_items()] == ["2"]
+
+
+def test_gates_wait_until_the_person_agrees_and_free_downloads_do_not(tmp_path):
+    rows = [row(1, gate=GATE, store=True), row(2)]
+    rows[1].track.downloadable = rows[1].track.has_downloads_left = True
+    run = new_run(rows, tmp_path)
+    assert run.needs_consent and not new_run(rows[1:], tmp_path).needs_consent
+    assert not new_run(rows, tmp_path, routes="cart").needs_consent
+    run.declined = True
+    assert [track.key for track, _ in run.download_items()] == ["2"]
+    store = Store()
+    asyncio.run(run.run_cart(store, rows, asyncio.Event(), status=lambda _: NEW))
+    assert run.dispositions["1"].kind == "gate_not_started" and not store.requests
+
+
+def test_a_gate_found_behind_a_hub_waits_for_the_agreement_and_gets_its_own_hold(tmp_path):
+    free = row(1)
+    free.track.downloadable = free.track.has_downloads_left = True
+    run = new_run([free], tmp_path, ledger=AcquireLedger(tmp_path / "holds.sqlite3"))
+    assert run.download_items()[0][1] is None and not run.needs_consent
+    run.record_download(DownloadEvent("op", "metadata", key="1", fields={"purchase_url": GATE}))
+    record(run, "1", "failed", "agreement")
+    run.seal_gates()
+    assert run.dispositions["1"].kind == "gate_not_started" and run.needs_consent
+    assert run.ledger.holds.snapshot()[0] == {}
+    run.resume()
+    assert run.download_items()[0][1] == GATE
+    # A gate found while it runs is held before anything can be sent to it.
+    run.ledger.holds.forget("1")
+    run = new_run([free], tmp_path, ledger=run.ledger)
+    run.download_items()
+    run.record_download(DownloadEvent("op", "metadata", key="1", fields={"purchase_url": GATE}))
+    run.record_download(DownloadEvent("op", "gate_write", key="1", fields={"url": GATE}))
+    assert run.dispositions["1"].unproven and len(run.ledger.holds.snapshot()[0]) == 1
 
 
 def test_unexpanded_hub_beside_a_store_blocks_cart_until_resolution(tmp_path):
@@ -114,7 +335,7 @@ def test_unexpanded_hub_beside_a_store_blocks_cart_until_resolution(tmp_path):
     assert run.keys == ("1",)
 
 
-def test_gone_approval_is_tied_to_the_gate_discovered_during_expansion(tmp_path):
+def test_the_way_to_the_store_is_tied_to_the_gate_discovered_during_expansion(tmp_path):
     original = row(1, gate="https://unknown.example/wrapper", store=True)
     run = new_run([original], tmp_path)
     run.download_items()
@@ -123,10 +344,10 @@ def test_gone_approval_is_tied_to_the_gate_discovered_during_expansion(tmp_path)
     store = Store()
 
     async def execute():
-        await run.run_cart(store, [original], asyncio.Event(), status=lambda _: NEW, allow_gone=True)
+        await run.run_cart(store, [original], asyncio.Event(), status=lambda _: NEW)
         assert store.adds == []
         await run.run_cart(store, [row(1, gate=GATE, store=True)], asyncio.Event(),
-                           status=lambda _: NEW, allow_gone=True)
+                           status=lambda _: NEW)
 
     asyncio.run(execute())
     assert store.adds == ["1"]
@@ -171,9 +392,10 @@ def test_partial_disconnect_preserves_success_and_holds_missing_approved_results
     assert run.dispositions["5"].kind == "cart_uncertain"
 
     resumed = Store()
-    asyncio.run(run.run_cart(resumed, rows, asyncio.Event(), status=status, resume=True))
+    run.resume()
+    asyncio.run(run.run_cart(resumed, rows, asyncio.Event(), status=status))
     assert resumed.requests == [("4",)]
-    assert run.download_items(resume=True) == []
+    assert run.download_items() == []
     assert [result.kind for result in run.dispositions.values()] == [
         "downloaded", "in_cart", "cart_uncertain", "in_cart", "cart_uncertain", "neither",
     ]
@@ -198,7 +420,7 @@ def test_partial_disconnect_preserves_success_and_holds_missing_approved_results
     assert unknown.dispositions["3"].kind == "cart_uncertain"
 
 
-def test_before_approval_disconnect_can_resume_and_ledger_refuses_overflow(tmp_path):
+def test_before_approval_disconnect_can_resume_and_ledger_refuses_overflow(tmp_path, monkeypatch):
     rows = [row(1, store=True)]
     run = new_run(rows, tmp_path)
 
@@ -211,9 +433,11 @@ def test_before_approval_disconnect_can_resume_and_ledger_refuses_overflow(tmp_p
     assert run.browser_missing and replayable(run) == ("1",)
 
     store = Store()
-    asyncio.run(run.run_cart(store, rows, asyncio.Event(), status=status, resume=True))
+    run.resume()
+    asyncio.run(run.run_cart(store, rows, asyncio.Event(), status=status))
     assert store.adds == ["1"]
-    rows = [row(key, store=True) for key in range(10, 10 + LEDGER_LIMIT)]
+    monkeypatch.setattr(acquire, "SESSION_LIMIT", 20)
+    rows = [row(key, store=True) for key in range(10, 30)]
     overflow = new_run(rows, tmp_path, ledger=run.ledger)
     asyncio.run(overflow.run_cart(store, rows, asyncio.Event(), status=status))
     assert store.adds == ["1"]
@@ -238,7 +462,7 @@ def test_duplicate_inside_batch_references_first_preflight_product(tmp_path):
     assert not run.dispositions["2"].cart.add_attempted
 
 
-def test_cart_selection_prefers_bandcamp_and_splits_explicit_stores():
+def test_one_cart_request_per_track_with_bandcamp_first_and_only_the_ticked_stores():
     from dj_digger.services.acquire import cart_requests
 
     item = row(9, store=True)
@@ -246,22 +470,14 @@ def test_cart_selection_prefers_bandcamp_and_splits_explicit_stores():
     bc = "bandcamp", "https://artist.bandcamp.com/track/nine"
     item.track.store_links = ((bc[1], "certain"),)
     item.records = categorise(item.track)
-    assert [r.links for r in cart_requests([item])] == [(bc, bp)]
+    for stores in ((), ("beatport", "bandcamp"), ("gate",)):
+        assert [r.links for r in cart_requests([item], stores)] == [(bc, bp)]
     for target in (bp, bc):
-        assert [r.links for r in cart_requests([item], [target[0]])] == [(target,)]
-    requests = cart_requests([item, row(8)], ["beatport", "bandcamp"])
-    assert [r.links for r in requests] == [(bc,), (bp,), ()]
-
-
-def test_cart_selection_never_splits_same_store_variants_or_duplicate_rows():
-    from dj_digger.services.acquire import cart_requests
-
-    item = row(9, store=True)
-    first, = item.records
+        assert [r.links for r in cart_requests([item, row(8)], [target[0]])] == [(target,), ()]
+    first = next(r for r in item.records if r.category == "beatport")
     item.records.extend([first, replace(first, link_url=first.link_url + "0")])
-    for stores in ((), ("beatport",), ("bandcamp", "beatport")):
-        request, = cart_requests([item, item], stores)
-        assert request.links == (("beatport", first.link_url), ("beatport", first.link_url + "0"))
+    request, = cart_requests([item, item], ("beatport",))
+    assert request.links == (bp, ("beatport", first.link_url + "0"))
 
 
 @pytest.mark.parametrize(("status", "kind"), [(GOT, "owned"), (SKIP, "skip")])

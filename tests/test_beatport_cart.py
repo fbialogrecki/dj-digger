@@ -17,7 +17,8 @@ from bs4 import BeautifulSoup
 from test_cart import track
 
 from dj_digger import cart_models
-from dj_digger.gui.backend import cart_status, line_text
+from dj_digger.gui.acquire import cart_status
+from dj_digger.gui.backend import line_text
 from dj_digger.services import purchases as cart
 from dj_digger.store_match import match_release_product
 from dj_digger.stores import bandcamp as bandcamp_adapter

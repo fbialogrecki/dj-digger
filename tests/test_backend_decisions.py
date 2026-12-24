@@ -18,7 +18,7 @@ from dj_digger.services.operations import OperationCoordinator
 from dj_digger.state import TrackState
 
 
-@pytest.mark.parametrize("method,args", [("submit", ("gate_name",)), ("answer", ("late", {})), ("close", ())])
+@pytest.mark.parametrize("method,args", [("submit", ("logs",)), ("answer", ("late", {})), ("close", ())])
 def test_delivery_racing_early_shutdown(monkeypatch, method, args):
     backend = Backend(lambda *_: None)
     post = backend.loop.call_soon_threadsafe
@@ -57,7 +57,7 @@ def test_open_loop_scheduling_errors_propagate(monkeypatch, worker):
     with monkeypatch.context() as patch:
         patch.setattr(worker.loop, "call_soon_threadsafe", fail)
         with pytest.raises(RuntimeError, match="scheduling failed"):
-            worker.submit("gate_name")
+            worker.submit("logs")
 
 
 @pytest.fixture
@@ -600,7 +600,6 @@ def test_row_file_flags_match_track_capabilities(worker):
 
 
 def test_stale_folder_selection_cannot_use_another_recording(worker, tmp_path, monkeypatch):
-    from dj_digger.models import Cancelled
 
     worker.record, worker.folder = None, tmp_path
     old = tmp_path / 'old.wav'
@@ -622,8 +621,6 @@ def test_stale_folder_selection_cannot_use_another_recording(worker, tmp_path, m
     monkeypatch.setattr(worker, 'analyze_paths', analyze)
     run(worker, worker.action_analyze(values))
     run(worker, worker.action_export(values))
-    with pytest.raises(Cancelled):
-        run(worker, worker.settle_local(worker.rows, tmp_path, SimpleNamespace(cancel=None, files=lambda *_: None)))
     assert old.read_bytes() == b'unrelated'
 
 

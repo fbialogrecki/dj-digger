@@ -488,13 +488,13 @@ def test_youtube_rows_carry_their_mark_and_open_only_at_youtube(ui):
     kinds = ui.qml('desktop.model.selectionKinds')
     assert kinds['api'] == 1 and kinds['provider'] == 'youtube'
     assert ui.qml('root.selectionApi') and not ui.qml('root.selectionShareable')
-    assert not ui.qml('openAction.enabled || downloadAction.enabled || cartAction.enabled || acquireAction.enabled')
+    assert not ui.qml('openAction.enabled || acquireAction.enabled || acquireButton.enabled')
     assert not ui.qml('exportLinksAction.enabled')
     ui.qml('contextMenu.popup()')
     ui.settle()
     texts = {ui.qml(f'contextMenu.itemAt({i}).objectName'): ui.qml(f'contextMenu.itemAt({i}).visible')
              for i in range(ui.qml('contextMenu.count'))}
-    assert texts['openProvider'] and not texts['open'] and not texts['cart'] and not texts['copyLink']
+    assert texts['openProvider'] and not texts['open'] and not texts['acquire'] and not texts['copyLink']
     names = [ui.qml(f'contextMenu.itemAt({i}).objectName') for i in range(ui.qml('contextMenu.count'))]
     assert ui.qml(f'contextMenu.itemAt({names.index("openProvider")}).text') == 'Open in YouTube'
     ui.qml('contextMenu.close()')

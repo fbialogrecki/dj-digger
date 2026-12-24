@@ -2,16 +2,16 @@
 
 import json
 import queue
-import threading
 import time
 from contextlib import contextmanager
 
 import pytest
 import qt
-from qt import FakeLink, next_of, online_rows, run_in, wait_event
+from qt import FakeLink, next_of, online_rows, wait_event
 
 from dj_digger.db import Database
-from dj_digger.gui.backend import failure_reason, profile_summary
+from dj_digger.gui.acquire import failure_reason
+from dj_digger.gui.backend import line_text, profile_summary
 from dj_digger.services.profile_import import import_profile, profile_url
 from dj_digger.soundcloud import API_ROOT
 from dj_digger.soundcloud_errors import SoundCloudError
@@ -70,31 +70,26 @@ def test_profile_import_reports_every_set_with_progress(tmp_path):
 
 
 FAILURES = [
-    ('captcha', 'Hypeddit CAPTCHA requires browser completion', 'needs a CAPTCHA solved (Hypeddit CAPTCHA requires browser completion)', True),
-    ('download', 'the gate page no longer exists', 'the gate is gone (the gate page no longer exists)', True),
-    ('download', 'Read timed out', 'timed out (Read timed out)', False),
-    ('other', 'something odd', 'something odd', False),
-    ('left', '', 'not started; run it again', False),
-    ('login', '', 'needs a SoundCloud sign-in', True),
-    ('browser', 'browser extension restarted', 'the browser was closed or the extension restarted', False),
-    # one detail, never nested: the original error, or what came before it when the error only repeats the phrase
-    ('browser', 'browser extension restarted (after: Hypeddit did not unlock the download)',
-     'the browser was closed or the extension restarted (after: Hypeddit did not unlock the download)', False),
-    ('captcha', 'Hypeddit CAPTCHA (after: the hidden browser timed out)', 'needs a CAPTCHA solved (Hypeddit CAPTCHA)', True),
-    ('browser', "Allow dj-digger site access in the browser's extension settings",
-     "the extension has no site access (Allow dj-digger site access in the browser's extension settings)", False),
-    ('browser', 'Update the dj-digger browser extension to 1.5.0 or newer: version 1.4.5 cannot open Droploud gates'
-     ' (after: Droploud step "soundcloud" requires browser completion)',
-     'the browser extension is out of date (Update the dj-digger browser extension to 1.5.0 or newer: '
-     'version 1.4.5 cannot open Droploud gates)', False),
-    ('navigation', 'Hypeddit did not load in the browser: Error code 2152398850',
-     'the browser could not open the gate page (Hypeddit did not load in the browser: Error code 2152398850)', False),
+    ('captcha', 'Hypeddit CAPTCHA requires browser completion', 'needs a CAPTCHA solved'),
+    ('download', 'Read timed out', 'timed out'),
+    ('other', 'something odd', 'the download failed: something odd'),
+    ('other', '', 'the download failed'),
+    ('login', '', 'needs a SoundCloud sign-in'),
+    # What failed, not what came before it.
+    ('captcha', 'Hypeddit CAPTCHA (after: the hidden browser timed out)', 'needs a CAPTCHA solved'),
+    ('outdated', 'Update the dj-digger browser extension to 1.5.0 or newer: version 1.4.5 cannot open Droploud gates'
+     ' (after: Droploud step "soundcloud" requires browser completion)', 'the browser extension is out of date'),
+    ('navigation', 'Hypeddit did not load in the browser: Error code 2152398850', 'the browser could not open the gate page'),
+    ('manual', 'accounts.spotify.com wants you to sign in or to allow Hypeddit; open the gate in the browser to finish it',
+     'accounts.spotify.com wants you to sign in or to allow Hypeddit'),
+    ('manual', "a page's {0} words", "a page's {0} words"),
+    ('manual', '', 'needs a step only you can do'),
 ]
 
 
 def test_download_failures_read_as_plain_reasons():
-    for group, message, text, human in FAILURES:
-        assert failure_reason(group, message) == (text, human)
+    for group, message, text in FAILURES:
+        assert line_text(failure_reason(group, message)) == text
 
 
 def answer_titles(events, worker, answers, until):
@@ -131,7 +126,6 @@ def test_welcome_imports_the_profile_in_the_background_then_asks_the_basics(exte
     summary = []
     answers = {
         'Welcome to dj-digger': lambda q: {'url': 'm.soundcloud.com/digger/sets'},
-        'Downloads and gates': lambda q: {'download_directory': str(tmp_path), 'user_name': 'Digger', 'user_email': 'dj@example.com'},
         'Connect your browser': None,
         'Profile import': lambda q: summary.append(q) or {},
     }
@@ -143,20 +137,15 @@ def test_welcome_imports_the_profile_in_the_background_then_asks_the_basics(exte
     assert fields['summary']['value'].format(*fields['summary']['args']) == 'Imported 2 / 2 playlists'
     assert fields['report']['kind'] == 'path'
     assert json.loads((tmp_path / 'config.json').read_text())['onboarded'] is True
-    assert worker.services.config.user_email == 'dj@example.com' and not worker.services.config.first_run
+    assert not worker.services.config.first_run and not worker.services.config.gates_agreed, 'gates ask before the first one'
 
 
 def test_welcome_skipped_everywhere_is_not_shown_again(extension, tmp_path):
     worker, events, *_ = extension
     worker.submit('welcome', {})
-    prefilled = []
-    asked = answer_titles(events, worker, {'Welcome to dj-digger': None, 'Connect your browser': None,
-                                           'Downloads and gates': lambda q: prefilled.extend(
-                                               f['value'] for f in q['fields'] if f['name'] == 'user_name')},
+    asked = answer_titles(events, worker, {'Welcome to dj-digger': None, 'Connect your browser': None},
                           lambda: worker.services.config.onboarded)
-    assert asked == ['Welcome to dj-digger', 'Downloads and gates', 'Connect your browser']
-    assert prefilled == [''], 'the placeholder name is not offered as an answer'
-    assert worker.services.config.name_asked, 'Welcome asked for the name: the start does not ask again'
+    assert asked == ['Welcome to dj-digger', 'Connect your browser']
     worker.submit('welcome', {})
     worker.submit('logs', {})  # a later action; Welcome would have asked before it
     assert wait_event(events, 'question')['title'] == 'Diagnostics'
@@ -205,35 +194,12 @@ def test_ready_asks_for_welcome_only_until_done(start, tmp_path):
             assert ready['welcome'] is not onboarded
 
 
-@pytest.mark.parametrize('name', [None, 'Digger'])
-def test_an_install_still_named_music_listener_is_asked_once_at_start(start, tmp_path, name):
-    """Saved or skipped, the name is asked for once; the browser pass then fills #email_name from the same config."""
-    from dj_digger.config import DEFAULT_NAME
-    from dj_digger.gates import browser as gate_browser
-
-    path = tmp_path / 'config.json'
-    path.write_text(json.dumps({'onboarded': True, 'user_name': DEFAULT_NAME}), encoding='utf-8')
-    with start() as (worker, events, config, ready):
-        assert ready['askName']
-        worker.submit('gate_name', {})
-        question = wait_event(events, 'question')
-        values = {f['name']: f['value'] for f in question['fields']}
-        assert question['title'] == 'Downloads and gates' and values['user_name'] == ''
-        worker.answer(question['id'], None if name is None else dict(values, user_name=name))
-        assert qt.wait(lambda: config.name_asked, 10000)
-        assert gate_browser._gate_name(config) == name
-    with start() as (*_, ready):
-        assert ready['askName'] is False
-    saved = json.loads(path.read_text(encoding='utf-8'))
-    assert saved['name_asked'] is True and saved['user_name'] == (name or DEFAULT_NAME)
-
-
-def test_the_window_asks_for_welcome_or_the_name_once_it_is_up(app, tmp_path):
+def test_the_window_asks_for_welcome_once_it_is_up(app, tmp_path):
     from dj_digger.gui.bridge import Bridge
 
-    for welcome, name, asked in ((True, False, [('welcome',)]), (False, True, [('gate_name',)]), (False, False, [])):
+    for welcome, asked in ((True, [('welcome',)]), (False, [])):
         bridge = Bridge(None, backend_factory=qt.PassiveBackend, home_path=tmp_path)
-        bridge.receive('ready', {'welcome': welcome, 'askName': name})
+        bridge.receive('ready', {'welcome': welcome})
         assert bridge.backend.calls[1:] == asked
 
 
@@ -349,7 +315,7 @@ def test_preferences_keep_the_draft_after_an_account_action(backend, tmp_path, m
     assert saved['user_name'] == 'Digger' and 'animations' not in saved and 'previewThirty' not in saved
 
 
-def test_skipping_first_run_settings_still_downloads(backend, tmp_path):
+def test_the_first_download_names_its_folder_without_a_dialog(backend, tmp_path):
     worker, events = backend
     worker.rows = online_rows(1)
     worker.services.config.download_directory = str(tmp_path)
@@ -367,25 +333,8 @@ def test_skipping_first_run_settings_still_downloads(backend, tmp_path):
             pass
 
     worker.services._client = Client()
-    worker.submit('download', {'keys': [row.track.key], 'generation': worker.generation})
-    question = wait_event(events, 'question')
-    assert question['title'] == 'Preferences'
-    worker.answer(question['id'], None)
+    worker.submit('acquire', {'keys': [row.track.key], 'generation': worker.generation})
     message = next_of(events, 'message', 'error')[1]
     assert message['text'] == 'Downloading to {0}; change the folder in Settings'
     wait_event(events, 'rows')
     assert worker.services.state.get(row.track.key) == 'got' and not worker.services.config.first_run
-
-
-def test_download_results_open_first_when_a_person_must_act(backend):
-    worker, events = backend
-    [row] = online_rows(1)
-    future = run_in(worker, worker.download_results([(row.track, 'https://hypeddit.com/x')],
-                                                    {row.track.key: ('captcha', 'CAPTCHA')}, set(), False, threading.Event()))
-    assert wait_event(events, 'busy') == {'value': False, 'text': ''}, 'the batch is over: no background job shown'
-    question = wait_event(events, 'question')
-    choice = next(f for f in question['fields'] if f['kind'] == 'buttons')
-    assert choice['value'] == 'open' and [o[0] for o in choice['options']] == ['open', 'retry']
-    assert question['cancel'] == 'Close' and 'needs a CAPTCHA solved' in question['fields'][0]['value']
-    worker.answer(question['id'], None)
-    assert future.result(timeout=10) == [], 'Close ends the download quietly'

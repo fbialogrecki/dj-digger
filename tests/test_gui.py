@@ -298,13 +298,12 @@ def test_cancel_bulk_open_has_no_browser_side_effect(backend):
     assert not opened
 
 
-@pytest.mark.parametrize('local', [False, True])
-def test_download_uses_playlist_folder(backend, tmp_path, local):
+def test_download_uses_playlist_folder(backend, tmp_path):
     from dj_digger.crate_models import CrateRecord
     from dj_digger.paths import playlist_download_directory
 
     worker, events = backend
-    worker.rows = online_rows(1 if local else 2)
+    worker.rows = online_rows(2)
     worker.record = CrateRecord(source='playlist', title='Warehouse / Session: 01')
     base = tmp_path / 'Downloads'
     # No title, or one the folder is already named after: no folder in a folder.
@@ -314,14 +313,9 @@ def test_download_uses_playlist_folder(backend, tmp_path, local):
     for item in worker.rows:
         item.track.downloadable = True
         item.track.has_downloads_left = True
-        if local:
-            source = tmp_path / 'existing.wav'
-            source.write_bytes(b'audio')
-            item.track.local_path = str(source)
 
     class Client:
         def download_track(self, track, directory, **kwargs):
-            assert not local
             directory.mkdir(parents=True, exist_ok=True)
             path = directory / f'{track.id}.wav'
             path.write_bytes(b'audio')
@@ -332,98 +326,13 @@ def test_download_uses_playlist_folder(backend, tmp_path, local):
 
     worker.services._client = Client()
     keys = [row.track.key for row in worker.rows]
-    worker.submit('download', {'keys': keys, 'generation': worker.generation})
+    worker.submit('acquire', {'keys': keys, 'generation': worker.generation})
     wait_event(events, 'rows')
     paths = worker.services.state.db.all_track_local_files()
     for key in keys:
         assert worker.services.state.get(key) == 'got'
         assert Path(paths[key]).parent == base / 'Warehouse Session 01'
         assert Path(paths[key]).read_bytes() == b'audio'
-
-
-@pytest.mark.parametrize('choice', ['retry', 'open'])
-def test_failed_downloads_end_in_results_with_retry_or_open(backend, tmp_path, choice):
-    from dj_digger.soundcloud import SoundCloudError
-
-    worker, events = backend
-    worker.rows = online_rows(1)
-    worker.services.config.download_directory = str(tmp_path)
-    worker.services.config.first_run = False
-    [row] = worker.rows
-    row.track.downloadable = True
-    row.track.has_downloads_left = True
-    calls, opened = [], []
-    worker.services.opening.open_one = lambda url, *args: opened.append(url)
-
-    class Client:
-        def download_track(self, track, directory, **kwargs):
-            calls.append(track.key)
-            if len(calls) == 1:
-                raise SoundCloudError('the file went away')
-            directory.mkdir(parents=True, exist_ok=True)
-            path = directory / f'{track.id}.wav'
-            path.write_bytes(b'audio')
-            return path
-
-        def close(self):
-            pass
-
-    worker.services._client = Client()
-    worker.submit('download', {'keys': [row.track.key], 'generation': worker.generation})
-    question = wait_event(events, 'question')
-    assert question['title'] == 'Download results'
-    assert 'the file went away' in question['fields'][0]['value']
-    worker.answer(question['id'], {'next': choice})
-    while wait_event(events, 'busy')['value']:
-        pass
-    if choice == 'retry':
-        assert calls == [row.track.key] * 2 and worker.services.state.get(row.track.key) == 'got'
-    else:
-        assert calls == [row.track.key] and opened == [row.track.permalink_url]
-
-
-def test_cancel_in_gates_need_you_stops_the_whole_download(backend, tmp_path):
-    from dj_digger.gate_models import GateCaptchaRequired
-    from dj_digger.models import LinkRecord
-    from dj_digger.services.downloads import FileBatchResult
-
-    worker, events = backend
-    from dj_digger.soundcloud import SoundCloudError
-
-    worker.rows = online_rows(2)
-    worker.services.config.download_directory = str(tmp_path)
-    worker.services.config.first_run = False
-    row, gone = worker.rows
-    row.records = [LinkRecord('gate', row.track, 'https://hypeddit.com/track/abc', '')]
-    row.track.purchase_url = 'https://hypeddit.com/track/abc'
-    gone.track.downloadable = gone.track.has_downloads_left = True
-
-    class Client:
-        def download_track(self, track, directory, **kwargs):
-            if track.key == gone.track.key:
-                raise SoundCloudError('the gate page no longer exists')
-            raise GateCaptchaRequired('Hypeddit CAPTCHA requires browser completion')
-
-        def close(self):
-            pass
-
-    def finish_gates(items, directory, cancel, *, config, status=None, attend=None, progress=None):
-        attend({key: 'the gate wants a CAPTCHA solved' for key in (t.key for t, _url in items)})
-        return FileBatchResult()
-
-    worker.services._client = Client()
-    worker.services.downloads.finish_gates = finish_gates
-    worker.submit('download', {'keys': [row.track.key, gone.track.key], 'generation': worker.generation})
-    question = wait_event(events, 'question')
-    assert question['title'] == 'Gates need you'
-    worker.answer(question['id'], None)
-    asked = []
-    while True:
-        kind, value = events.get(timeout=10)
-        asked += [value['title']] if kind == 'question' else []
-        if kind == 'busy' and not value['value']:
-            break
-    assert asked == [], "no Download results after Cancel"
 
 
 def test_form_reopens_with_entered_values_until_valid(backend, tmp_path):
@@ -589,8 +498,8 @@ def test_cart_version_setting_defaults_saves_reloads_and_reaches_the_cart_batch(
     monkeypatch.setattr(session, '_work_pages', pages)
     monkeypatch.setattr(session, '_preflight_batch', preflight)
     worker.rows = online_rows(1)
-    worker.submit('cart', {'keys': ['1'], 'generation': 0})
-    worker.answer(wait_event(events, 'question')['id'], None)
+    worker.submit('acquire', {'keys': ['1'], 'routes': 'cart', 'generation': 0})
+    wait_event(events, 'acquireReport')
     assert seen == ['original']
 
 
@@ -1113,8 +1022,8 @@ def test_a_gate_reads_and_filters_as_its_site(app):
     model.replace([{**row('a', 'Alpha'), 'stores': 'gate, bandcamp', 'storeNames': 'Hypeddit, bandcamp'}])
     assert model.data(model.index(0, 9)) == 'Hypeddit, Bandcamp'
     assert model.data(model.index(0, 9), Qt.UserRole + 6) == 'gate, bandcamp'
-    # The store filter names a gate by its site too, as the Stores column does, and marks it as a gate.
-    assert dict(name='Hypeddit', label='Hypeddit', count=1, category='gate') in model.store_counts()
+    # The store filter has one entry for every gate site.
+    assert dict(name='gate', label='Gate', count=1, category='gate') in model.store_counts()
 
 
 def test_a_hub_shows_only_when_nothing_better_is_there(app):
@@ -1243,9 +1152,9 @@ def test_closing_settings_is_not_a_cancelled_job_but_cancelling_a_job_is(backend
     worker.submit('no_such_action', {})
     assert next_of(events, 'message', 'error')[1]['text'] == 'Unknown desktop action'
     worker.rows = online_rows(11)
-    worker.submit('download', {'keys': [str(i) for i in range(1, 12)], 'generation': 0})
+    worker.submit('open', {'keys': [str(i) for i in range(1, 12)], 'generation': 0})
     question = wait_event(events, 'question')
-    assert question['title'] == 'Download' and question['fields'][0]['args'] == [11]  # "Download 11 tracks?" of a running job
+    assert question['title'] == 'Open in browser' and question['fields'][0]['args'] == [11]
     worker.answer(question['id'], None)
     assert next_of(events, 'message', 'error')[1]['text'] == 'Cancelled'
 
@@ -1815,7 +1724,7 @@ def test_qml_play_and_space_pause_the_loaded_track_and_enter_starts_the_selected
     local_view(ui, 'Alpha', 'Beta')
     skip = ui.item('skipButton')
     assert ui.item('trackActions').isVisible() and not skip.isEnabled()
-    assert not ui.item('downloadButton').isVisible()  # a folder's files are here already
+    assert not ui.item('acquireButton').isVisible()  # a folder's files are here already
     bridge.receive('audio', dict(key='a', title='Alpha', playing=True, duration=180, position=30))
     bridge.table.select(1)
     ui.settle()
@@ -1847,7 +1756,7 @@ def test_qml_play_and_space_pause_the_loaded_track_and_enter_starts_the_selected
     bridge.receive('view', dict(title='Playlist', source='sc:1', local=False, generation=2, rows=[row('a', 'Alpha')]))
     bridge.table.select(0)
     ui.settle()
-    assert ui.item('downloadButton').isVisible() and ui.item('downloadButton').isEnabled()
+    assert ui.item('acquireButton').isVisible() and ui.item('acquireButton').isEnabled()
 
 
 @pytest.mark.parametrize('sort', [True, False])
@@ -1959,56 +1868,6 @@ def test_qml_error_banner_and_controls_fit_the_smallest_window(ui):
     assert banner.isVisible()
     ui.click(ui.item('dismissError'))
     assert not banner.isVisible() and 'Unable to load track.' in str(ui.window.property('messages').toVariant())
-
-
-def test_cart_runs_without_review_and_offers_the_links_it_could_not_add(backend):
-    from dj_digger.cart_models import CartBatchOutcome, CartResult
-    from dj_digger.models import LinkRecord, Track
-    from dj_digger.rows import Row
-
-    worker, events = backend
-    worker.rows = online_rows(2)
-    bare = Track('No store', 'https://soundcloud.com/example/bare', id=9)
-    worker.rows.append(Row(2, bare, [LinkRecord('free', bare, 'https://hypeddit.com/x', '')]))
-    worker.services.config.nyp_price = 'suggested'
-    seen, opened = [], []
-    worker.services.opening.open_one = lambda url, *args: opened.append(url)
-
-    class Cart:
-        async def run_batch(self, requests, cancel, *, approve, nyp_price, op, progress, manual=None):
-            from dj_digger.cart_models import CartProgress
-            assert op == worker.services.operations.visible.id[:8]
-            progress(CartProgress('preflight', 1, 2, track_label='private'))
-            frame = worker.services.operations.snapshot()
-            assert frame['done'] == 1 and frame['total'] == 2 and 'private' not in str(frame)
-            assert frame['stage'] == 'cart_preflight'
-            seen.append(([r.track.key for r in requests], nyp_price, manual))
-            first, second = requests
-            return CartBatchOutcome((
-                CartResult(first.track.key, first.track.label, 'bandcamp', 'added'),
-                CartResult(second.track.key, second.track.label, 'beatport', 'playlist_ready',
-                           'not on its page', 'playlist_ready'),
-            ), ('bandcamp',))
-
-        async def close(self):
-            pass
-
-    worker.services._cart = Cart()
-    worker.submit('cart', {'keys': ['1', '2', bare.key], 'generation': 0})
-    question = wait_event(events, 'question')
-    assert question['title'] == 'Cart results', 'no review form before the cart'
-    assert seen == [(['1', '2'], 'suggested', None)]
-    summary, log, choice = question['fields']
-    assert summary['args'] == [1, 2] and 'no Bandcamp or Beatport link' in log['value']
-    # The steps are footer buttons (Close is the dialog's own), the playlist preselected.
-    assert choice['kind'] == 'buttons' and question['cancel'] == 'Close'
-    assert [value for value, _label in choice['options']] == ['playlist', 'links', 'focus'] and choice['value'] == 'playlist'
-    # In a cart counts as acted on, like an opened link; the playlist entry is not in a cart.
-    assert [worker.services.state.get(key) for key in ('1', '2')] == ['opened', 'new']
-    worker.answer(question['id'], {'next': 'links'})
-    while wait_event(events, 'busy')['value']:
-        pass
-    assert opened == [bare.permalink_url, 'https://beatport.com/track/1']
 
 
 def test_status_patch_preserves_progress_and_updates_hidden_duplicates(app):

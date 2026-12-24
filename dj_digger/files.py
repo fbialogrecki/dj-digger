@@ -2,7 +2,6 @@
 
 import os
 import re
-import shutil
 import tempfile
 import threading
 from collections.abc import Callable, Iterator
@@ -183,28 +182,3 @@ def save_browser_download(download: Any, track: Track, directory: Path, cancel=N
         path = _keep_download(temporary, track, directory, suffix, cancel)
     download.discard()
     return path
-
-
-def copy_local_file(source: Path, directory: Path, cancel=None) -> Path:
-    source = source.resolve(strict=True)
-    directory.mkdir(parents=True, exist_ok=True)
-    directory = directory.resolve()
-    if not source.stat().st_size:
-        raise SoundCloudError("The local file is empty")
-    if source.is_relative_to(directory):
-        return source
-    with _part_file(directory, ".dj-digger-copy-") as temporary:
-        with source.open("rb") as incoming, temporary.open("wb") as outgoing:
-            total = 0
-            while chunk := incoming.read(128 * 1024):
-                check_cancelled(cancel)
-                total += len(chunk)
-                if total > MAX_DOWNLOAD_BYTES:
-                    raise SoundCloudError("Local file exceeds download size limit")
-                if total == len(chunk) and _looks_like_html(chunk[:512]):
-                    raise _WebPageNotFile()
-                outgoing.write(chunk)
-        if not total:
-            raise SoundCloudError("The local file is empty")
-        shutil.copystat(source, temporary)
-        return publish(temporary, directory, source.stem, source.suffix, cancel)

@@ -321,7 +321,7 @@ def test_background_refresh_neither_locks_actions_nor_offers_cancel(footer):
         ui.bridge.receive('busy', {'value': False, 'text': ''})
         ui.settle()
         assert shown == status(ui) == ('Collecting tracks', '3 / 12 playlists · 25%'), sequence
-        assert not ui.qml('desktop.busy') and ui.qml('downloadAction.enabled') and ui.qml('cartAction.enabled'), sequence
+        assert not ui.qml('desktop.busy') and ui.qml('acquireAction.enabled') and ui.item('acquireButton').isEnabled(), sequence
         assert not ui.cancel.isVisible() and ui.bar.isVisible(), sequence
         ui.bridge.receive('operationProgress', IDLE)
 
