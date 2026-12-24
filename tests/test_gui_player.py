@@ -385,14 +385,14 @@ def test_the_browser_panel_mirrors_the_player_and_drives_it(backend, monkeypatch
                 state='idle', busy=False, cancelled=False, cancellable=False)
     run(worker.action_look({'colors': pair + ['red'], 'dark': True}))
     assert latest(1) == dict(title='', artist='', playing=False, position=0.0, duration=0.0, seed=7, artwork='', colors=pair,
-                             dark=True, jobs=idle, needs=0, abilities=['profile-panel', 'on-disk'])
+                             dark=True, jobs=idle, needs=0, abilities=['profile-panel'])
     track = Track('Song', '', artist='Artist', local_path='synthetic.wav', local_id='abc')
     player = worker.services.player
     player.loaded = Loaded(track, Stream('synthetic.wav', duration=100))
     try:
         worker.loop.call_soon_threadsafe(worker.publish_now_playing)
         assert latest(2) == dict(title='Song', artist='Artist', playing=False, position=0.0, duration=100.0, seed=1713381292,
-                                 artwork='', colors=pair, dark=True, jobs=idle, needs=0, abilities=['profile-panel', 'on-disk'])
+                                 artwork='', colors=pair, dark=True, jobs=idle, needs=0, abilities=['profile-panel'])
         assert abs(published[-1]['at'] - time.time()) < 5  # when the position was read: the panel's clock runs from there
         worker.browser_artwork = (track.key, 'data:image/jpeg;base64,AA==')
         worker.loop.call_soon_threadsafe(worker.publish_browser)

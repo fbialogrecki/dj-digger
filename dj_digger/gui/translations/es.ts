@@ -4517,8 +4517,8 @@
       <translation>Mostrar «En el disco» en SoundCloud</translation>
     </message>
     <message>
-      <source>The browser extension marks the tracks on SoundCloud pages that you already have on this computer.</source>
-      <translation>La extensión del navegador marca en las páginas de SoundCloud las pistas que ya tienes en este ordenador.</translation>
+      <source>The browser extension marks the tracks on SoundCloud pages that you already have on this computer. While this is on, SoundCloud could find out which ones they are.</source>
+      <translation>La extensión del navegador marca en las páginas de SoundCloud las pistas que ya tienes en este ordenador. Mientras esté activado, SoundCloud podría averiguar cuáles son.</translation>
     </message>
     <message>
       <source>When a track is both free and in a store</source>

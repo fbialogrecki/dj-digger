@@ -2831,7 +2831,7 @@ an earlier scan, including suggested files.
 directories, browser choice, download directory, `gate_social_actions`,
 `store_search` and `unshare` (each ask, always or never, default ask even on malformed input),
 `mutual_pause` (boolean, enabled by default for desktop and SoundCloud playback),
-`soundcloud_badges` (boolean, enabled by default: “On disk” marks on SoundCloud, §10.3),
+`soundcloud_badges` (boolean, disabled by default and on malformed input: “On disk” marks on SoundCloud, §10.3),
 `analysis_bpm_min` and `analysis_bpm_max` (positive finite numbers, minimum
 strictly below maximum, defaulting together to 60 and 200 on invalid input),
 and local preferences including `pinned_directories`, `hidden_directories` (folders
@@ -3799,10 +3799,12 @@ The page's notice (the one quick add uses) reports import admission, an opened p
 a busy desktop, or the need to install or update dj-digger.
 
 While the desktop names `on-disk`, the script marks the tracks the app has a file for in playlist rows
-(`.trackItem`, before the play count) and feeds (`.sound`, beside the title). The page must not learn which
-ones they are, so every track gets the same 16 × 16 px `span.djd-mark` before anything is asked, and the
-answer changes only the opacity, title and ARIA label inside its closed shadow root: a tick with "On disk"
-as its tooltip. The page sends `{op: "on-disk", urls}` with at most 50 canonical track links; the background
+(`.trackItem`, before the play count) and feeds (`.sound`, beside the title). So that the page learns
+as little as possible (§11 names what it still can read), every track gets the same 16 × 16 px `span.djd-mark` before
+anything is asked. Its style lives in its closed shadow root as `!important` `:host` rules, which the page cannot
+override. Both answers draw the same tick at full element opacity. The answer changes only the alpha of its paint
+(about 1 or about 0, never exactly 0, and a little different after every answer so that each one repaints), the title and
+the ARIA label: a visible tick has "On disk" as its tooltip. The page sends `{op: "on-disk", urls}` with at most 50 canonical track links; the background
 checks every link, keeps one question under way for all tabs, sends `{event: "library.request", request, urls}`
 and waits at most 5 s for `{event: "library.result", request, onDisk}`, one boolean per link in order. The desktop
 answers from its library by permalink (saved SoundCloud tracks joined with their local files), re-reading the
@@ -4067,8 +4069,8 @@ existing owned SoundCloud destination. Adding to an existing playlist always sav
 The first addition of identifiable SoundCloud tracks to a saved set asks whether to sync automatically,
 ask each time, or keep additions local. Preferences → Accounts can change this choice (its hint says what sync does).
 Right below it, the “Mutual pause with SoundCloud in the browser” checkbox (on by default, with a hint that neither side
-resumes on its own) saves `mutual_pause` (§7.4, §10.3). The “Show “On disk” on SoundCloud” checkbox (on by default)
-saves `soundcloud_badges` and takes effect in open SoundCloud tabs at once.
+resumes on its own) saves `mutual_pause` (§7.4, §10.3). The “Show “On disk” on SoundCloud” checkbox (off by default,
+with a hint that SoundCloud could find out which tracks are marked) saves `soundcloud_badges` and takes effect in open SoundCloud tabs at once.
 Only identifiable SoundCloud tracks can sync, and the application verifies playlist identity and ownership
 before writing. Files stay local. Cancelling or failing remote sync preserves the local addition.
 
@@ -4709,7 +4711,12 @@ Python caller, enforces its own limits, whatever the application sends:
 - **"On disk" marks.** The app's answer is one boolean per link, and it reaches only the script's isolated world and
   closed shadow roots. `tests/test_webext_soundcloud_pages.py` runs a page that watches markup, text, search, geometry,
   styles, hit testing, events, animations, observers, performance entries and patched DOM methods while answers
-  change, and sees no difference. The page's own links are the question, so a page learns that the extension is there, as
+  change, and sees no difference; a second page restyles the marks, probes what they cover with
+  `IntersectionObserver` visibility and has them copied, with the same result. **One reading is open:** with HTML in canvas
+  (Chromium 157 and later) a page can move its own row, mark included, into a `<canvas content="drawable">`, draw it and
+  read the pixels. Marking the tick `drawable` keeps it out of that drawing, but Chromium then passes the page the
+  element itself in the `paint` event's `changedElements`. The switch is therefore off by default and its hint, `PRIVACY.md`
+  and the store listing say that SoundCloud could find out. The page's own links are the question, so a page learns that the extension is there, as
   its buttons show anyway. A browser bug or a timing channel finer than this test is not excluded; the switch in Accounts ends
   every question.
 - **Desktop launch.** The extension exposes Open and the record button to its own

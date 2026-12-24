@@ -4517,8 +4517,8 @@
       <translation>Afficher « Sur le disque » sur SoundCloud</translation>
     </message>
     <message>
-      <source>The browser extension marks the tracks on SoundCloud pages that you already have on this computer.</source>
-      <translation>L’extension du navigateur marque sur les pages SoundCloud les morceaux que tu as déjà sur cet ordinateur.</translation>
+      <source>The browser extension marks the tracks on SoundCloud pages that you already have on this computer. While this is on, SoundCloud could find out which ones they are.</source>
+      <translation>L’extension du navigateur marque sur les pages SoundCloud les morceaux que tu as déjà sur cet ordinateur. Tant que cette option est activée, SoundCloud pourrait savoir lesquels.</translation>
     </message>
     <message>
       <source>When a track is both free and in a store</source>

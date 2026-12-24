@@ -158,6 +158,7 @@ def test_the_window_ticks_playlists_but_not_the_likes(app, tmp_path):
 
 def test_only_tracks_with_a_present_file_are_on_disk_and_the_switch_stops_the_answers(backend, tmp_path):
     worker, _ = backend
+    worker.services.config.soundcloud_badges = True
     state, answers = worker.services.state, []
     tracks = [Track(name, f'{URL}/{name}', id=number) for number, name in enumerate(('here', 'deleted', 'none'), 1)]
     tracks.append(Track('old', f'{URL}/old'))  # saved before IDs: keyed by its link

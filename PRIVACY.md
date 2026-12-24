@@ -49,12 +49,13 @@ associate actions with your signed-in account. Their own privacy policies apply.
   Import sends the canonical SoundCloud URL without query or fragment to
   the app, with a local date and request ID for imports through the toolbar or page button. Open and Import can start the
   registered app. Collection and refresh send requests to SoundCloud.
-- **"On disk" marks.** On by default in desktop preferences. While the app runs,
-  the extension sends it the addresses of the tracks shown on your open
+- **"On disk" marks.** Off until you turn them on in Preferences → Accounts.
+  While they are on and the app runs, the extension sends it the addresses of the tracks shown on your open
   SoundCloud pages, and the app answers which of them have a file on this
-  computer. This stays on your computer and neither side stores it. The marks
-  are drawn so that the page cannot read which tracks have one. Turn them off
-  in Preferences → Accounts.
+  computer. The app and the extension send this nowhere and do not store it.
+  The marks are drawn on SoundCloud's page, though. We hide them from the page
+  as far as browsers allow, but a page made for it can still read them in
+  current Chrome, so SoundCloud could find out which tracks you have.
 - **Quick add.** After you add a track through SoundCloud's playlist panel,
   the script remembers the playlist name and address in that page until
   reload or close. It can reuse that choice on your next add and offers a

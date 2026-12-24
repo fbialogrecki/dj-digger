@@ -28,7 +28,7 @@ LISTEN AND SORT
 BRING IN MUSIC
 • Import a SoundCloud playlist from its page, from the menu of its tile or from the toolbar, or a track from the context menu while connected. Opening the desktop or importing a playlist can start the app.
 • Import a whole profile. The desktop lists its playlists and you tick the ones you want, with liked tracks as a separate choice.
-• See which tracks on SoundCloud you already have on disk. The page itself cannot read the marks, and you can turn them off in desktop preferences.
+• See which tracks on SoundCloud you already have on disk. This is off until you turn it on in desktop preferences, because SoundCloud could find out which tracks are marked.
 • See the current job, follow progress, cancel supported jobs and respond to gates that need you.
 • On SoundCloud, keep the waveform in view and reuse the last playlist you added to on the page. You can change that choice.
 • Connect the desktop to your signed-in SoundCloud account. Choose whether to sync additions to playlists you own. The extension can use SoundCloud's playlist form for creation, additions and confirmed removals.
@@ -43,7 +43,7 @@ GET STARTED
 Install the desktop for Windows, macOS or Linux from https://djdigger.app/download/ and run it once. Check the connection and site access on the extension's options page. The welcome page opens on first installation. It and the toolbar support English, German, Spanish, French, Italian, Polish and Russian.
 
 PRIVACY
-The extension uses a local Native Messaging connection. It reads SoundCloud's sign-in cookie for desktop login, checks tabs for imports and playback, asks the desktop which tracks shown on SoundCloud are on disk, and reads pages, prices, cart status and download details for your tasks. Websites receive requests through your session. Browser playback details stay out of the desktop connection. The toolbar may fetch a public cover from SoundCloud's CDN. No extension analytics or ads.
+The extension uses a local Native Messaging connection. It reads SoundCloud's sign-in cookie for desktop login, checks tabs for imports and playback, asks the desktop which tracks shown on SoundCloud are on disk if you turned that on, and reads pages, prices, cart status and download details for your tasks. Websites receive requests through your session. Browser playback details stay out of the desktop connection. The toolbar may fetch a public cover from SoundCloud's CDN. No extension analytics or ads.
 
 Privacy policy https://github.com/fbialogrecki/dj-digger/blob/main/PRIVACY.md
 Support https://github.com/fbialogrecki/dj-digger/issues
@@ -120,7 +120,7 @@ and [Privacy practices guidance](https://developer.chrome.com/docs/webstore/cws-
 | Authentication information | Yes | The local desktop receives the SoundCloud cookie and uses it with SoundCloud. Optional authorization lets SoundCloud return a code to the gate. |
 | Personal communications | Yes | Configured comments can go to gates for posting on the signed-in account. |
 | Location | No location feature | No geolocation request or location inference by the extension. Network destinations see the connecting IP address. |
-| Web history | Yes | Current tab, import, playlist, navigation, redirect and download URLs. Addresses of tracks shown on SoundCloud go to the desktop on the same computer for the "On disk" marks and are not stored. Selected links reach the desktop and the relevant services. No history database is queried. |
+| Web history | Yes | Current tab, import, playlist, navigation, redirect and download URLs. Addresses of tracks shown on SoundCloud go to the desktop on the same computer for the "On disk" marks, if you turned them on, and are not stored. Selected links reach the desktop and the relevant services. No history database is queried. |
 | User activity | Yes | Player starts and state, playlist interactions, commands and download activity. The app can receive a pause or playlist refresh hint. Browser listening metadata stays out of that channel. |
 | Website content | Yes | Track data, artwork, gate forms, products and page content. The artwork CDN receives a thumbnail request. The desktop can retain local cart diagnostics including page copies and screenshots. |
 

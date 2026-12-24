@@ -4535,8 +4535,8 @@
       <translation>Показывать «На диске» на SoundCloud</translation>
     </message>
     <message>
-      <source>The browser extension marks the tracks on SoundCloud pages that you already have on this computer.</source>
-      <translation>Расширение браузера отмечает на страницах SoundCloud треки, которые уже есть на этом компьютере.</translation>
+      <source>The browser extension marks the tracks on SoundCloud pages that you already have on this computer. While this is on, SoundCloud could find out which ones they are.</source>
+      <translation>Расширение браузера отмечает на страницах SoundCloud треки, которые уже есть на этом компьютере. Пока это включено, SoundCloud может узнать, какие это треки.</translation>
     </message>
     <message>
       <source>When a track is both free and in a store</source>

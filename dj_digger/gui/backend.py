@@ -2204,7 +2204,8 @@ class Backend(ProviderImports, StoreSearch, AcquireJobs, FileMatches, ImportQueu
                   hint='Starting playback in dj-digger pauses playing SoundCloud tabs, and starting SoundCloud '
                        'pauses dj-digger. Neither resumes on its own.'),
             field('soundcloud_badges', 'Show “On disk” on SoundCloud', config.soundcloud_badges, 'bool',
-                  hint='The browser extension marks the tracks on SoundCloud pages that you already have on this computer.'),
+                  hint='The browser extension marks the tracks on SoundCloud pages that you already have on this computer. '
+                      'While this is on, SoundCloud could find out which ones they are.'),
             browser_status,
             field('browser', 'Open links in', config.browser, 'choice', browsers,
                   hint='Store and artist links open here. SoundCloud sign-in, gates and carts open in the browser '

@@ -142,7 +142,7 @@ class AppConfig:
         self.volume: float = 0.8
         self.mutual_pause = True
         # The browser extension may ask which tracks on a SoundCloud page have a file here.
-        self.soundcloud_badges = True
+        self.soundcloud_badges = False
         self.analysis_bpm_min, self.analysis_bpm_max = DEFAULT_BPM_RANGE
         # Decks the last audio export was for, in deck order; the export format follows from them.
         self.export_decks: list[str] = list(DEFAULT_DECKS)
@@ -209,7 +209,7 @@ class AppConfig:
                 if isinstance(raw.get("volume"), (int, float)) and not isinstance(raw.get("volume"), bool):
                     self.volume = float(max(0.0, min(1.0, raw["volume"])))
                 self.mutual_pause = raw.get("mutual_pause", True) is True
-                self.soundcloud_badges = raw.get("soundcloud_badges", True) is True
+                self.soundcloud_badges = raw.get("soundcloud_badges") is True
                 low, high = raw.get("analysis_bpm_min"), raw.get("analysis_bpm_max")
                 if valid_bpm_range(low, high):
                     self.analysis_bpm_min, self.analysis_bpm_max = low, high

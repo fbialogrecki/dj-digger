@@ -124,7 +124,7 @@ def test_automatic_actions_require_boolean_preferences(tmp_path, flag):
     path = tmp_path / 'config.json'
     path.write_text('{}', encoding="utf-8")
     config = AppConfig(path)
-    assert getattr(config, flag) is True
+    assert getattr(config, flag) is (flag != 'soundcloud_badges')  # a page could read the marks
     accounts = AccountService(config, None, nullcontext)
     assert accounts.save_preferences({flag: False})
     saved = path.read_bytes()

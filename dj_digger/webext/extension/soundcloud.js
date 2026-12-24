@@ -481,36 +481,46 @@ if (globalThis.document && window.top === window) {
     }
     badges();
   }
-  // "On disk": a mark beside every track whose file the app knows. The page must learn nothing from it: every track
-  // gets the same element before anything is asked, the answer changes only what is drawn inside a closed shadow root,
-  // and no text, size, animation, focus or request differs (test_webext_soundcloud_pages.py tries to tell).
+  // "On disk": a mark beside every track whose file the app knows. The page should learn as little as possible, so every
+  // track gets the same element before anything is asked and both answers draw the same shapes at the same size: an
+  // answer changes only how solid their paint is, and the tooltip and label, inside a closed shadow root. The paint is
+  // never fully clear, which a browser would skip, and changes a little with every answer, so that a "no" repaints like
+  // a "yes". The page's own styles and edits cannot reach the host: these rules win over them.
+  // One reading stays open, so the app's switch is off by default: a page may draw its own rows, marks included, on a
+  // canvas and read the pixels (HTML in canvas, Chromium 157). A `drawable` attribute in here would keep the mark out of
+  // the drawing, but Chromium then hands the page that element, label and all, in the canvas's paint event.
+  const MARK = ":host{all:initial!important;display:block!important;flex:none!important;align-self:center!important;" +
+    "width:16px!important;height:16px!important;margin:0 8px 0 0!important;contain:strict!important;" +
+    // Selected text that is copied or dragged would carry the label to the page.
+    "user-select:none!important}" +
+    "div,svg{display:block;width:16px;height:16px}svg{pointer-events:none}" +
+    "circle{fill:rgb(31 157 87/var(--ink))}path{fill:none;stroke:rgb(255 255 255/var(--ink));stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}";
   const marks = new Map(); // host -> { url, on(bool) }
   let onDisk = new Map(), asking = false; // track URL -> answer
   function mark(url) {
     const host = document.createElement("span"), root = host.attachShadow({ mode: "closed" });
     host.className = "djd-mark";
-    host.style.cssText = "display:block;flex:none;align-self:center;width:16px;height:16px;margin:0 8px 0 0;contain:strict";
     const box = document.createElement("div");
     box.setAttribute("role", "img");
-    box.style.cssText = "width:16px;height:16px;opacity:0";
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     svg.setAttribute("viewBox", "0 0 16 16");
-    svg.style.cssText = "display:block;width:16px;height:16px;pointer-events:none";
-    for (const [name, values] of [["circle", { cx: 8, cy: 8, r: 7, fill: "#1f9d57" }],
-      ["path", { d: "M4.8 8.2l2.2 2.2 4.2-4.6", fill: "none", stroke: "#fff", "stroke-width": 1.6, "stroke-linecap": "round", "stroke-linejoin": "round" }]]) {
+    for (const [name, values] of [["circle", { cx: 8, cy: 8, r: 7 }], ["path", { d: "M4.8 8.2l2.2 2.2 4.2-4.6" }]]) {
       const shape = document.createElementNS("http://www.w3.org/2000/svg", name);
       for (const [key, value] of Object.entries(values)) shape.setAttribute(key, value);
       svg.append(shape);
     }
     box.append(svg);
-    box.setAttribute("aria-hidden", "true");
-    root.append(box);
-    marks.set(host, { url, on(yes) {
-      box.style.opacity = yes ? "1" : "0";
+    let turn = 0;
+    const on = (yes) => {
+      turn ^= 1;
+      svg.style.setProperty("--ink", (yes ? 0.98 : 0.004) + turn * 0.004);
       box.title = yes ? t("page_on_disk") : "";
       box.ariaLabel = yes ? t("page_on_disk") : null;
       box.ariaHidden = yes ? null : "true";
-    } });
+    };
+    on(false);
+    root.append(Object.assign(document.createElement("style"), { textContent: MARK }), box);
+    marks.set(host, { url, on });
     return host;
   }
   function badges() {
