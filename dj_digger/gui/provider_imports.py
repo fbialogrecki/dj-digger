@@ -268,6 +268,12 @@ class ProviderImports:
         target = values.get("target") or None
         if target is not None and not isinstance(target, str):
             return self.import_event(provider, "target" if csv else "conflict")
+        if not refresh:
+            title = Path(values["path"]).name if csv else values["url"]
+            key = (provider, values["path"] if csv else source, target)
+            if await self.queue_import("import_csv" if csv else "import_youtube", key, title, values):
+                return
+        queued = values.get("queued")
 
         async def work(handle):
             report = self.import_progress(handle)
@@ -278,7 +284,7 @@ class ProviderImports:
                                        target=target, cancel=handle.cancel, offer_recovery=True)
                 if isinstance(record, CsvRecovery):
                     def current():
-                        return generation == self.generation and not self.closing
+                        return (queued or generation == self.generation) and not self.closing
 
                     answer = await self.request_answer("csvRecovery", dict(provider=provider, options=record.options),
                                                        handle.cancel, current=current)
@@ -294,7 +300,7 @@ class ProviderImports:
                     record, omitted = await self.io(self.youtube.import_playlist, db, values["url"],
                                                     target=target, cancel=handle.cancel, progress=progress)
             await self.sidebar()
-            if generation == self.generation:
+            if generation == self.generation and (not queued or self.record and self.record.source == record.source):
                 await self.action_load({"source": record.source})
             self.import_event(provider, "ok", record.source, omitted=omitted)
             self.send("playlistImported", {"provider": provider, "source": record.source})

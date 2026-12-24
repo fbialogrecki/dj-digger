@@ -56,7 +56,7 @@ class StoreSearch:
         keys = {track.key for track, _ in targets}
         self.store_pending = token, keys, False, set()
         payload = dict(generation=self.generation, source=record.source, token=token)
-        if mode == "always":
+        if mode == "always" and not self.services.operations.active():
             await self.dispatch("store_search", payload)
         else:
             self.send("storeOffer", dict(payload, count=len(keys)))

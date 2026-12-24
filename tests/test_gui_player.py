@@ -547,17 +547,21 @@ def test_browser_import_acknowledges_admission_and_retries_only_once(backend, mo
         command = {'op': 'import', 'url': url, 'date': date, 'request': 'one', 'reply': seen.append}
         lock = worker.services.operations.start('Downloading')
         before = worker.generation
-        try:
-            await worker.action_remote(command)
-            assert worker.generation == before and worker.importing is None
-        finally:
-            worker.services.operations.finish(lock)
-        await worker.action_remote(command)
+        await worker.action_remote(command)  # other work runs: accepted at once, collected later, view untouched
+        await worker.action_remote(command)  # the extension's own retry
+        await worker.action_remote(dict(command, request='two'))  # the same playlist sent again
+        assert worker.generation == before and worker.importing is None and len(worker.waiting_imports) == 1
+        assert seen == ['accepted'] * 3
+        worker.services.operations.finish(lock)
+        worker.next_import()
+        while worker.waiting_imports or worker.running_import:
+            await asyncio.sleep(.01)
+        assert worker.generation == before
         await worker.action_remote(command)
         await worker.action_remote(dict(command, url='https://soundcloud.com/a/sets/b'))
 
     run_in(worker, scenario()).result(timeout=5)
-    assert seen == ['busy', 'accepted', (url, date), 'accepted', 'invalid']
+    assert seen == ['accepted'] * 3 + [(url, date), 'accepted', 'invalid']
 
 
 def test_pasting_a_system_playlist_in_the_desktop_captures_the_local_date(backend, monkeypatch):

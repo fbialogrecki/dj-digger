@@ -920,12 +920,12 @@ ApplicationWindow {
         AppMenu {
             title: qsTr("Library")
             AppMenuItem { action: addPlaylistAction }
-            Action { objectName: "importCsv"; text: qsTr("Import playlist from CSV file…"); shortcut: "Shift+A"; enabled: !desktop.busy
+            Action { objectName: "importCsv"; text: qsTr("Import playlist from CSV file…"); shortcut: "Shift+A"
                      property string tip: qsTr("A playlist exported from Spotify, TIDAL, YouTube or YouTube Music")
                      onTriggered: desktop.importCsv() }
             AppMenuItem { action: addFolderAction }
             Action { text: qsTr("Import profile playlists…"); property string tip: qsTr("Add every playlist of a SoundCloud profile to the sidebar")
-                     enabled: !desktop.busy; onTriggered: desktop.action("profile") }
+                     onTriggered: desktop.action("profile") }
             Action { text: qsTr("Import saved summary…"); property string tip: qsTr("Show the tracks of a JSON or CSV link summary exported earlier")
                      enabled: !desktop.busy; onTriggered: desktop.action("import_summary") }
             Action { objectName: "youtubeConnection"; text: desktop.youtubeConnected ? qsTr("Disconnect YouTube") : qsTr("Connect YouTube…")
@@ -1746,11 +1746,14 @@ ApplicationWindow {
                                         color: root.brandMono(playlistItem.highlighted, "tidal")
                                     }
                                     BusyIndicator {
-                                        visible: playlistItem.pending; running: visible
+                                        visible: playlistItem.pending && !modelData.waiting; running: visible
                                         implicitWidth: 16; implicitHeight: 16; padding: 0
                                         palette.dark: playlistItem.highlighted ? root.rowSelectionText : root.accent
                                     }
                                     Label { Layout.fillWidth: true; text: modelData.title; textFormat: Text.PlainText; elide: Text.ElideRight; color: playlistItem.highlighted ? root.rowSelectionText : root.fg }
+                                    Label {
+                                        visible: !!modelData.waiting; text: qsTr("waiting"); font.pixelSize: root.fontCaption; color: root.muted
+                                    }
                                     Label {
                                         objectName: "playlistCount"
                                         visible: !playlistItem.pending && modelData.count !== undefined
@@ -1759,7 +1762,7 @@ ApplicationWindow {
                                         color: playlistItem.highlighted ? root.rowSelectionText : root.muted
                                     }
                                 }
-                                Accessible.name: modelData.title + ", " + kindName
+                                Accessible.name: modelData.title + ", " + (modelData.waiting ? qsTr("waiting") : kindName)
                                 function open() { if (!pending) root.selectPlaylist(modelData.source, 0) }
                                 property int modifiers: 0
                                 TapHandler {
@@ -3498,7 +3501,7 @@ ApplicationWindow {
                         AppButton {
                             id: emptyImportProfile; objectName: "emptyImportProfile"
                             Layout.columnSpan: startButtons.columns === 2 ? 2 : 1; Layout.alignment: Qt.AlignHCenter; Layout.fillWidth: startButtons.columns === 1
-                            text: qsTr("Import profile playlists…"); enabled: !desktop.busy; onClicked: desktop.action("profile")
+                            text: qsTr("Import profile playlists…"); onClicked: desktop.action("profile")
                         }
                     }
                     Label {

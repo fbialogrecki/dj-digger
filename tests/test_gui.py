@@ -524,7 +524,7 @@ def test_export_decks_interleave_with_a_preferences_log_level_save(backend, tmp_
 
     def capture_patch(values):
         if 'export_decks' in values:
-            assert values == {'export_decks': decks}
+            assert values == {'export_decks': decks, 'export_folder': str(tmp_path)}
             assert threading.current_thread() is not worker.thread
             export_saving.set()
         return save(values)

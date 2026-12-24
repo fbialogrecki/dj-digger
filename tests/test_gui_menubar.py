@@ -131,10 +131,10 @@ def test_qml_menus_list_every_command_with_its_keys_and_counts(ui):
                                    'Seek backward 30 s', 'Seek forward 30 s', 'Volume down', 'Volume up', 'Mute']
     assert texts(ui, view) == ['Show sidebar', 'Full screen', 'Columns', 'Compact rows', 'Reset layout']
     assert texts(ui, settings) == ['Preferences…']
-    # While something runs a profile cannot be imported.
-    for busy in (True, False):
-        bridge.receive('busy', {'value': busy, 'text': ''})
-        assert qml(f'{library}.itemAt(3).enabled') is not busy
+    # While something runs every playlist import still starts: it waits its turn.
+    bridge.receive('busy', {'value': True, 'text': ''})
+    assert all(qml(f'{library}.itemAt({index}).enabled') for index in (0, 1, 3)) and not qml(f'{library}.itemAt(4).enabled')
+    bridge.receive('busy', {'value': False, 'text': ''})
     # Checked follows the state whichever side changes it.
     for change, visible in (('sidebarAction.trigger()', False), ('root.sidebarVisible = true', True)):
         qml(change)

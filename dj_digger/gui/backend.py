@@ -46,6 +46,7 @@ from ..soundcloud_errors import SoundCloudError
 from ..webext.link import ExtensionError, ExtensionMissing
 from . import desktop_startup
 from .file_matches import FileMatches
+from .import_queue import ImportQueue
 from .provider_imports import ProviderImports, playback_identity, provider_host, provider_url
 from .store_search import StoreSearch
 from .unshare import RepostReview
@@ -104,7 +105,7 @@ class _Prefetch:
                 and self.track.key == track.key and self.track.local_path == track.local_path)
 
 
-class Backend(ProviderImports, StoreSearch, FileMatches):
+class Backend(ProviderImports, StoreSearch, FileMatches, ImportQueue):
     def __init__(self, emit, services_factory=ApplicationServices, connect_browser=False, check_updates=False,
                  refresh_playlists=False, watch_volumes=False):
         self.emit = emit
@@ -155,6 +156,8 @@ class Backend(ProviderImports, StoreSearch, FileMatches):
         self.provisional_scope = ""
         # Files that may be a track's (gui/file_matches.py): key -> (path, label). Never played or owned until ticked.
         self.file_suggestions = {}
+        # Imports in line (gui/import_queue.py) as (key, action, title, values), and the key of the running one.
+        self.waiting_imports, self.running_import = [], None
         self.match_lock = asyncio.Lock()
         # The playlist being imported, listed in the sidebar before it is saved.
         self.importing = None
@@ -400,10 +403,10 @@ class Backend(ProviderImports, StoreSearch, FileMatches):
         self.send_sidebar(quiet=quiet)
 
     def send_sidebar(self, *, quiet=False):
-        pending = [dict(self.importing)] if self.importing else []
+        pending = ([dict(self.importing)] if self.importing else []) + self.waiting_rows()
         config = vars(self.services.config).copy()
         values = {'items': pending + [item for item in self.saved_playlists
-                                     if not pending or item['source'] != pending[0]['source']],
+                                     if not self.importing or item['source'] != self.importing['source']],
                   'pinned': list(config['pinned_directories']),
                   'hidden': list(config['hidden_directories']),
                   **self.volumes.sidebar(config['pinned_directories'], config['pinned_volumes'])}
@@ -907,6 +910,9 @@ class Backend(ProviderImports, StoreSearch, FileMatches):
             operations.finish(handle)
             LOGGER.info('Operation ended: op=%s name=%s lane=%s outcome=%s%s elapsed=%.3fs',
                         op, operation, lane, outcome, failure, time.monotonic() - started)
+            if lane == 'main':
+                self.running_import = None
+                self.loop.call_soon(self.next_import)
             if visible:
                 self.show_progress(handle)
                 self.show_progress()
@@ -944,14 +950,21 @@ class Backend(ProviderImports, StoreSearch, FileMatches):
             target = parsed[1]
             snapshot['snapshot_date'] = values.get('snapshot_date') or date.today().isoformat()
         shown = [0.0]
+        manual = values.get('manual', not values.get('target'))
+        if adding and await self.queue_import('dig', (target,), target, dict(
+                values, target=target, add=True, manual=manual, **snapshot)):
+            return
+        # An import that waited its turn leaves the view the person has open since then alone.
+        show = adding and not values.get('queued')
 
         async def work(handle):
             if accepted := values.get('accepted'):
                 await accepted()
             if adding:
+                self.importing = dict(title=target, source=target, pending=True)
+            if show:
                 self.new_view()
                 self.record, self.folder = None, None
-                self.importing = dict(title=target, source=target, pending=True)
                 self.show_import(Crate(source=target, tracks=[], title=target), self.generation)
             generation = self.generation
             report = self.import_progress(handle)
@@ -962,7 +975,7 @@ class Backend(ProviderImports, StoreSearch, FileMatches):
                 # Each batch rebuilds the table, so only show it again when complete or after a second.
                 now = time.monotonic()
                 complete = bool(crate.declared_count) and len(crate.tracks) >= crate.declared_count
-                if adding and (complete or now - shown[0] >= 1):
+                if show and (complete or now - shown[0] >= 1):
                     shown[0] = now
                     self._post(self.show_import, crate, generation)
 
@@ -971,13 +984,14 @@ class Backend(ProviderImports, StoreSearch, FileMatches):
                     await self.sidebar()
                 async with self.manual_collection_slot(handle.cancel):
                     record = await self.io(self.services.collection.collect, target,
-                                           DigOptions(manual_import=not values.get('target')),
+                                           DigOptions(manual_import=manual),
                                            self.services.state.db.snapshot_generations(), 'none', None,
                                            handle.cancel, progress, arrived, **snapshot)
                     if (self.refresh_claimed is not None and record and not record.partial
                             and not handle.cancel.is_set()):
                         self.refresh_claimed.update((target, record.source))
-                if record and (adding or not record.partial) and generation == self.generation:
+                if (record and (show or not record.partial) and generation == self.generation
+                        and (show or not adding or self.record and self.record.source == record.source)):
                     self.record, self.folder = record, None
                     self.new_view()
                     await self.publish(record.active_tracks, record.title, self.generation)
@@ -985,9 +999,11 @@ class Backend(ProviderImports, StoreSearch, FileMatches):
                     self.send("playlistImported", {"provider": record.provider, "source": record.source})
                     if adding:
                         self.match_imported(record.source)
+                        if not show:
+                            self.import_event(record.provider, 'ok', record.source)
                         return record
             finally:
-                if adding and generation == self.generation:
+                if show and generation == self.generation:
                     # Nothing was saved (failed, cancelled or empty): withdraw the half-filled view.
                     self.new_view()
                     self.rows = []
@@ -2256,6 +2272,8 @@ class Backend(ProviderImports, StoreSearch, FileMatches):
                 field('url', 'Your SoundCloud profile link', hint='For example https://soundcloud.com/your-name'),
                 field('private', 'Include private playlists', False, 'bool',
                       hint='Only when you are signed in to SoundCloud as this profile')], profile_answer, ok='Import')
+        if await self.queue_import('profile', (answer['url'], answer['private']), answer['url'], {**values, **answer}):
+            return
         client = self.services.client
         async def work(handle):
             if accepted := values.get('accepted'):
@@ -2575,6 +2593,7 @@ class Backend(ProviderImports, StoreSearch, FileMatches):
             self.send('closeForUpdate', {})
         finally:
             self.checking_update = False
+            self.next_import()
             self.plan_update_check()
 
     def require_idle_update(self):

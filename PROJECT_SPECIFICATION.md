@@ -1541,7 +1541,7 @@ Clicking a playlist or folder selects it without an outline; the 2 px accent out
 
 Each playlist row shows its source icon with an accessible name, its title and
 its active track count (§7.2). Local playlists use a list with a note. Pending
-SoundCloud imports show a spinner in place of the count. Arrows move through the
+SoundCloud imports show a spinner in place of the count, and imports waiting their turn say “waiting”. Arrows move through the
 list, and Enter or a click opens the current playlist. The menu acts on that
 playlist. Refresh reads a SoundCloud collection again, refreshes a YouTube API
 playlist in an authorized session, or asks for a replacement file for a CSV
@@ -2001,6 +2001,13 @@ a browser use the user's own through the extension; the desktop bundles none. At
 data-directory `InstanceLock` (§6.2), refusing a second desktop with a message on stderr and exit status 1, and
 the backend then opens the extension channel and registers the host in a background thread (§10.3); the packaged
 smoke start (`--smoke-test`) opens no socket and registers nothing.
+
+An import (link, CSV file, YouTube playlist or profile, also from the extension) that arrives while a main operation runs
+waits in `gui/import_queue.py`: a toast says it is accepted, how many wait and that closing DJ Digger loses them. The queue
+holds up to 20, in memory only; a further one is refused with a message. The same import running or waiting is not added
+again. Each starts, in order, when the main operation ends, without asking anything again; it leaves the open view
+alone unless that is the same playlist, and is announced as imported. Cancel ends only the running one. With store search set
+to always, a playlist whose search cannot start because the next import runs gets the offer instead.
 
 The backend accepts `import_csv` with provider, absolute local path or local
 file URI, and an optional explicit CSV target (§8.2). File URIs allow only an
@@ -3858,8 +3865,8 @@ The extension sends `{event: "import.request", request, url, date}` after the
 desktop advertises `importInstance`. The request ID is a UUID and the date is
 the local calendar date of the click, in ISO format. The desktop validates the
 canonical link again and sends `{event: "import.result", request, code}` on the
-requesting connection. `accepted` means the desktop obtained the main operation
-slot. A busy or invalid request leaves the view untouched. A pending import may
+requesting connection. `accepted` means the desktop started the import or put it in
+line behind other work (§3.8); `busy` means the line of 20 is full. A waiting, busy or invalid request leaves the view untouched. A pending import may
 retry with the same request ID on a reconnect to the same desktop. A bounded
 cache of admissions prevents duplicate work. A restarted desktop interrupts a
 request that had already reached the previous instance. Import progress and

@@ -1440,6 +1440,10 @@
       <source>selected</source>
       <translation>selezionato</translation>
     </message>
+    <message>
+      <source>waiting</source>
+      <translation>in attesa</translation>
+    </message>
   </context>
   <context>
     <name>Bridge</name>
@@ -4643,6 +4647,18 @@
     <message>
       <source>Link ticked files</source>
       <translation>Collega i file spuntati</translation>
+    </message>
+    <message>
+      <source>Accepted. Imports waiting: {0}. They start one by one and are lost if you close DJ Digger.</source>
+      <translation>Accettato. Importazioni in attesa: {0}. Partono una alla volta e vanno perse se chiudi DJ Digger.</translation>
+    </message>
+    <message>
+      <source>This import is already running or waiting</source>
+      <translation>Questa importazione è già in corso o in attesa</translation>
+    </message>
+    <message>
+      <source>20 imports are already waiting. Try again when one of them is done.</source>
+      <translation>Ci sono già 20 importazioni in attesa. Riprova quando una è finita.</translation>
     </message>
   </context>
   <context>
