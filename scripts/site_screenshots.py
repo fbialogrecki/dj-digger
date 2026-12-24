@@ -191,6 +191,7 @@ def library():
 def seed(files):
     config = AppConfig()
     config.user_name, config.user_email, config.onboarded = 'Demo Digger', 'digger@example.com', True
+    config.gates_agreed, config.store_search = True, 'never'  # no consent dialog and no store lookup in the shots
     config.scan_directories, config.download_directory = [str(HOME / 'Music')], str(HOME / 'Downloads')
     config.save()
     state = TrackState()
@@ -241,7 +242,7 @@ def wait(condition, what, timeout=30):
 
 class Cart:
     """The browser cart session, as tests/test_gui.py fakes it: no browser, no store."""
-    async def run_batch(self, requests, cancel, *, approve, nyp_price, op, progress, manual=None):
+    async def run_batch(self, requests, cancel, *, progress, **_options):
         results = []
         for n, request in enumerate(requests):
             store, url = request.links[0]
@@ -425,23 +426,25 @@ def desktop(files):
 
     backend.services._cart = Cart()
     select('Slow Orbit', 'Copper Rain', 'Paper Engines', 'Sodium Lights', 'Quiet Voltage')
-    ask('Cart results', bridge.action, 'cart')
-    # The cart job is still running while its results wait for the person: the panel shows its card.
-    job = panel(lambda state: state['jobs']['busy'])
-    shoot('desktop-cart', cart=(24, 'rect(dialog.background)'))
-    dismiss()
+    bridge.action('acquire')
+    wait(lambda: qml('acquireDialog.opened') and not bridge.property('busy'), 'the cart report')
+    shoot('desktop-cart', cart=(24, 'rect(acquireDialog.background)'))
+    qml('acquireDialog.close()')
 
     backend.services._client = Client()
 
-    def finish_gates(items, directory, cancel, *, config, status=None, attend=None, progress=None, bind=None):
-        attend({key: 'the gate wants a CAPTCHA solved' for key in (t.key for t, _url in items)})
-        return FileBatchResult()
+    def finish_gates(items, directory, cancel, **_options):
+        return FileBatchResult(failures=tuple((track.key, GateCaptchaRequired('solve it')) for track, _url in items))
 
     backend.services.downloads.finish_gates = finish_gates
     select('Glasshouse Dub', 'Fold the Map', 'Harbor Code')
-    ask('Gates need you', bridge.action, 'download')
+    ask('Some gates need you', bridge.action, 'acquire')
+    # The job is still running while its question waits for the person: the panel shows its card.
+    job = panel(lambda state: state['jobs']['busy'])
     shoot('desktop-jobs-gates', gates=(24, 'rect(dialog.background)'))
     dismiss()
+    wait(lambda: qml('acquireDialog.opened'), 'the gates report')
+    qml('acquireDialog.close()')
 
     music = item(window.contentItem(), 'root-music')
     if music is None or music.parentItem().property('expandable') is not True:

@@ -80,7 +80,7 @@ def measure(root, repeats, launched):
     app = QGuiApplication([])
     app.setQuitOnLastWindowClosed(False)
     config = AppConfig()
-    config.onboarded = config.name_asked = True
+    config.onboarded = True
     config.scan_directories = [str(root)]
     config.save()
     sizes = (100, 1000, 10000)
