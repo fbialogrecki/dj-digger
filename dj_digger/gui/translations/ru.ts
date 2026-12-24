@@ -4758,6 +4758,10 @@
       <source>waits for your answer about gates</source>
       <translation>ждёт вашего ответа о гейтах</translation>
     </message>
+    <message>
+      <source>Droploud gives no downloads to creator accounts</source>
+      <translation>Droploud не отдаёт файлы аккаунтам авторов</translation>
+    </message>
   </context>
   <context>
     <name>TrackModel</name>

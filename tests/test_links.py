@@ -207,6 +207,49 @@ def test_hub_links_are_the_purchase_links_worth_opening():
     assert links.hub_links(Track("T", PAGE, purchase_url="file:///etc/passwd")) == []
 
 
+DEAD = "https://www.toneden.io/some-artist/post/a-track?ref=sc"
+BUY = "https://artist.bandcamp.com/track/a"
+
+
+@pytest.mark.parametrize("fields", [
+    dict(purchase_url=DEAD, purchase_title="Free download"),
+    dict(purchase_url="http://toneden.io/some-artist"),
+    dict(extra_links=[(DEAD, "Free download")]),
+    dict(description=f"FREE DL: {DEAD}."),
+])
+def test_a_track_with_only_a_toneden_link_is_a_track_without_links(fields):
+    from dj_digger.services.downloads import acquisition_download_link, find_gate_url
+
+    def shown(**fields):
+        track = Track(title="A", permalink_url="https://soundcloud.com/a/b", id=1, **fields)
+        records = links.categorise(track)
+        assert links.hub_links(track) == [] and find_gate_url(records) is None
+        assert acquisition_download_link(track, records) is None
+        return [(record.category, record.link_url, record.link_text) for record in records]
+
+    assert shown(**fields) == shown()
+
+
+def test_a_toneden_link_leaves_the_tracks_other_link():
+    track = Track(title="A", permalink_url="https://soundcloud.com/a/b", purchase_url=DEAD, extra_links=[(BUY, "Buy")])
+
+    assert [(record.category, record.link_url) for record in links.categorise(track)] == [("bandcamp", BUY)]
+    assert links.categorise(Track(title="A", permalink_url="https://soundcloud.com/a/b",
+                                  purchase_url="https://toneden.io.example/a"))[0].category == "others"
+
+
+@pytest.mark.parametrize("fmt", ["json", "csv"])
+def test_an_old_summary_with_toneden_links_opens_without_them(tmp_path, fmt):
+    one, two = (Track(title=str(i), permalink_url=f"https://soundcloud.com/a/{i}", id=i) for i in (1, 2))
+    path = links.export_records([links.LinkRecord("gate", one, DEAD, "Free"), links.LinkRecord("gate", two, DEAD, "Free"),
+                                 links.LinkRecord("bandcamp", two, BUY, "Buy")], fmt, tmp_path / f"old.{fmt}")
+
+    records = links.load_summary(path)
+
+    assert sorted((r.track.id, r.category, r.link_url) for r in records) == [
+        (1, "no-link", one.permalink_url), (2, "bandcamp", BUY)]
+
+
 def test_is_hypeddit_url_needs_a_web_scheme_and_an_exact_host():
     expected = {
         "https://www.hypd.it/t/abc": True,

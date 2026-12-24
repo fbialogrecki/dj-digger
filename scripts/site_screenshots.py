@@ -199,7 +199,7 @@ def seed(files):
               'https://hypeddit.com/sablefern/glasshousedub', 'https://www.traxsource.com/track/90000004/night-ferry',
               'https://ostralumen.bandcamp.com/track/copper-rain', 'https://www.beatport.com/track/sodium-lights/90000006',
               'https://hypeddit.com/brineatlas/foldthemap', 'https://www.junodownload.com/products/low-tide-motel/90000008-02/',
-              'https://kilnandloom.bandcamp.com/track/paper-engines', 'https://toneden.io/vesnaradi/post/second-hearth',
+              'https://kilnandloom.bandcamp.com/track/paper-engines', 'https://gaterush.me/9v3TnQ',
               'https://music.apple.com/album/velvet-gradient/90000011', 'https://hypeddit.com/ilsamorrow/harborcode',
               'https://www.beatport.com/track/fern-signal/90000013', 'https://lunevarga.bandcamp.com/track/quiet-voltage']
     tracks = []

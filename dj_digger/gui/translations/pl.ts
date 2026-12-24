@@ -4758,6 +4758,10 @@
       <source>waits for your answer about gates</source>
       <translation>czeka na Twoją zgodę na bramki</translation>
     </message>
+    <message>
+      <source>Droploud gives no downloads to creator accounts</source>
+      <translation>Droploud nie daje pobrań kontom twórców</translation>
+    </message>
   </context>
   <context>
     <name>TrackModel</name>

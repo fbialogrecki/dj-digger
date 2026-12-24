@@ -60,17 +60,6 @@ def test_soundcloud_preview_path_is_never_a_gate_file():
     assert gates._clean_url("https://cf-preview-media.sndcdn.com/preview/example.128.mp3") is None
 
 
-@pytest.mark.parametrize("url", ["https://www.toneden.io/some-artist", "https://toneden.io/ilovedjcj/post/wish"])
-def test_a_toneden_gate_says_toneden_is_decommissioned_without_a_request(url):
-    session = MagicMock(spec=requests.Session)
-
-    with pytest.raises(gate_models.GateGone, match="ToneDen has been decommissioned") as caught:
-        gates.resolve_gate_download_url(url, session)
-
-    assert not isinstance(caught.value, gate_models.BROWSER_REQUIRED_ERRORS)
-    assert not session.method_calls
-
-
 def test_only_a_404_or_410_answer_means_the_gate_page_is_gone():
     session = MagicMock(spec=requests.Session)
 
@@ -475,7 +464,7 @@ def test_ky9i8z_smartlink_id_does_not_turn_the_wrapper_into_a_gate():
 def test_gate_hosts_must_match_exactly():
     assert gates.can_resolve("https://www.hypeddit.com/track/ok") is True
     assert gates.can_resolve("https://hypeddit.com.attacker.example/track/no") is False
-    assert gates.can_resolve("https://evil.toneden.io/post/no") is False
+    assert gates.can_resolve("https://evil.gaterush.me/no") is False
 
 
 def test_hypeddit_page_redirect_to_localhost_is_blocked_before_second_get():

@@ -240,6 +240,8 @@ def test_provider_boundary_and_metadata_eligibility(db, browser, track):
     assert len(service.eligible(db, [remote], user_supplied=True)) == 2
     linked = replace(track, purchase_url=BP)
     assert not service.eligible(db, [linked])
+    dead = replace(track, purchase_url="https://toneden.io/a/post/b")  # a closed service: as if it had no link
+    assert [store for _track, store in service.eligible(db, [dead])] == [store for _track, store in service.eligible(db, [track])] != []
     spotify = replace(remote, provider="spotify", purchase_url=BP)
     assert service.eligible(db, [spotify]) == [(spotify, "bandcamp")]
 

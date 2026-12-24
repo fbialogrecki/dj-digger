@@ -4740,6 +4740,10 @@
       <source>waits for your answer about gates</source>
       <translation>attende la tua risposta sui gate</translation>
     </message>
+    <message>
+      <source>Droploud gives no downloads to creator accounts</source>
+      <translation>Droploud non dà download agli account creator</translation>
+    </message>
   </context>
   <context>
     <name>TrackModel</name>

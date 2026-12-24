@@ -30,7 +30,6 @@ from .store_urls import STORE_HOME, canonical_store_url
 GATE_NAMES = {
     "hypeddit.com": "Hypeddit",
     "hypd.it": "Hypeddit",
-    "toneden.io": "ToneDen",
     "gaterush.me": "GateRush",
     "droploud.com": "Droploud",
     "wump.io": "Wump",
@@ -39,6 +38,10 @@ GATE_NAMES = {
     "hitsdistrict.com": "HitsDistrict",
     "click.dj": "click.dj",
 }
+
+# Closed for good, so a link to one is no link: it is neither collected nor shown, and one saved earlier is
+# passed over when a track is read. ToneDen's site says it "has been decommissioned" (seen 2026-12-04).
+DEAD_HOSTS = ("toneden.io",)
 
 # Domains grouped by where a link actually takes you. The membership here comes
 # from surveying purchase_url across 53 playlists / 3497 tracks rather than from
@@ -203,6 +206,10 @@ def host_matches(host: str, domain: str) -> bool:
     return host == domain or host.endswith("." + domain)
 
 
+def is_dead_link(url: str) -> bool:
+    return is_openable(url) and any(host_matches(host_of(url), domain) for domain in DEAD_HOSTS)
+
+
 def store_for_url(url: str) -> str | None:
     # The scheme is checked before the host, because the host is the only thing
     # the domain tables look at: ``file://bandcamp.com/etc/passwd`` matches
@@ -263,7 +270,7 @@ def candidate_links(track: Track) -> list[tuple[str, str, str]]:
 
     def add(url: str, text: str, source: str) -> None:
         url = (url or "").strip().rstrip(TRAILING_PUNCTUATION)
-        if not url or url in seen:
+        if not url or url in seen or is_dead_link(url):
             return
         seen.add(url)
         candidates.append((url, text, source))
@@ -464,7 +471,7 @@ def _load_csv(path: Path) -> list[LinkRecord]:
             records.append(_record_from_item(item.pop("category"), item))
     except (csv.Error, ValueError):
         raise ValueError(f"Invalid summary CSV record ending on line {reader.line_num + 1}") from None
-    return records
+    return _without_dead_links(records)
 
 
 def export_records(
@@ -548,7 +555,22 @@ def load_summary(path: Path) -> list[LinkRecord]:
         if not isinstance(items, list):
             raise ValueError(f"Category '{category}' in {path} should contain a list")
         records.extend(_record_from_item(category, item) for item in items)
-    return records
+    return _without_dead_links(records)
+
+
+def _without_dead_links(records: list[LinkRecord]) -> list[LinkRecord]:
+    """An older summary's dead links: the track keeps its other links, or reads as one without any."""
+
+    linked = {record.track.key for record in records if not is_dead_link(record.link_url)}
+    kept = []
+    for record in records:
+        if is_dead_link(record.link_url):
+            if record.track.key in linked:
+                continue
+            linked.add(record.track.key)
+            record = categorise(record.track)[0]
+        kept.append(record)
+    return kept
 
 
 def _summary_identity(item: dict, track_url: str) -> tuple[str, str]:

@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-23 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.7.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->5418<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->5421<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -53,68 +53,68 @@ text is never promoted into the map.
 | 2 | Product purpose and execution modes | 161–224 |
 | 2.1 | ↳ Problem and product boundary | 163–189 |
 | 2.2 | ↳ Execution modes | 190–224 |
-| 3 | User-visible capabilities | 225–2228 |
+| 3 | User-visible capabilities | 225–2231 |
 | 3.1 | ↳ Track collection | 227–259 |
-| 3.2 | ↳ Link classification and exports | 260–281 |
-| 3.3 | ↳ Track statuses | 282–321 |
-| 3.4 | ↳ Audio preview | 322–577 |
-| 3.5 | ↳ Downloads and local-file matching | 578–792 |
-| 3.6 | ↳ Store purchase assistance | 793–959 |
-| 3.7 | ↳ Local library, analysis and audio export | 960–1312 |
-| 3.8 | ↳ Qt Quick desktop | 1313–2228 |
-| 4 | System context and data flow | 2229–2281 |
-| 4.1 | ↳ Context diagram | 2231–2258 |
-| 4.2 | ↳ Collection-to-library flow | 2259–2281 |
-| 5 | Repository layout and component ownership | 2282–2389 |
-| 5.1 | ↳ Entry, orchestration, and models | 2284–2299 |
-| 5.2 | ↳ Network and external-system adapters | 2300–2339 |
-| 5.3 | ↳ Persistence, local media, and UI | 2340–2389 |
-| 6 | Runtime architecture and environments | 2390–2641 |
-| 6.1 | ↳ Runtime and dependencies | 2392–2420 |
-| 6.2 | ↳ Concurrency and lifecycle | 2421–2588 |
-| 6.3 | ↳ Local paths and environment variables | 2589–2641 |
-| 7 | Data model and persistence | 2642–2897 |
-| 7.1 | ↳ Domain objects and identity | 2644–2681 |
-| 7.2 | ↳ SQLite schema and invariants | 2682–2792 |
-| 7.3 | ↳ Crate persistence and deletion | 2793–2824 |
-| 7.4 | ↳ Configuration and credential stores | 2825–2897 |
-| 8 | Public interfaces and contracts | 2898–3076 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2900–2965 |
-| 8.2 | ↳ JSON and CSV summary input | 2966–3061 |
-| 8.3 | ↳ URL-opening contract | 3062–3076 |
-| 9 | Authentication and authorization | 3077–3182 |
-| 9.1 | ↳ SoundCloud authentication | 3079–3130 |
-| 9.2 | ↳ Gate action consent | 3131–3161 |
-| 9.3 | ↳ YouTube desktop authorization | 3162–3182 |
-| 10 | External integrations | 3183–4433 |
-| 10.1 | ↳ SoundCloud API and media | 3185–3308 |
-| 10.2 | ↳ Link hubs and download gates | 3309–3543 |
-| 10.2 · block | ↳ ↳ Hypeddit | 3323–3449 |
-| 10.2 · block | ↳ ↳ ToneDen | 3451–3515 |
-| 10.2 · block | ↳ ↳ Other resolvers | 3517–3526 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 3528–3543 |
-| 10.3 | ↳ Browsers and clipboard | 3544–4253 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 4254–4386 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 4387–4433 |
-| 11 | Security requirements and threat model | 4434–4739 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4436–4454 |
-| 11.2 | ↳ Secret and personal-data handling | 4455–4473 |
-| 11.3 | ↳ File and mutation safety | 4474–4519 |
-| 11.4 | ↳ Browser-extension trust boundary | 4520–4739 |
-| 12 | Privacy, lifecycle, and retention | 4740–4896 |
-| 12.1 | ↳ Data stored locally | 4742–4801 |
-| 12.2 | ↳ Data sent to third parties | 4802–4865 |
-| 12.3 | ↳ User-controlled deletion | 4866–4896 |
-| 13 | Failure behavior and current limitations | 4897–5100 |
-| 13.1 | ↳ Error isolation and reporting | 4899–4936 |
-| 13.2 | ↳ Confirmed limitations | 4937–5100 |
-| 14 | Verification, CI, and release | 5101–5367 |
-| 14.1 | ↳ Offline and live test suites | 5103–5197 |
-| 14.2 | ↳ Continuous integration and publishing | 5198–5350 |
-| 14.3 | ↳ Specification-map verification | 5351–5367 |
-| 15 | References | 5368–5418 |
-| 15.1 | ↳ Primary implementation evidence | 5370–5400 |
-| 15.2 | ↳ User and historical documentation | 5401–5418 |
+| 3.2 | ↳ Link classification and exports | 260–284 |
+| 3.3 | ↳ Track statuses | 285–324 |
+| 3.4 | ↳ Audio preview | 325–580 |
+| 3.5 | ↳ Downloads and local-file matching | 581–795 |
+| 3.6 | ↳ Store purchase assistance | 796–962 |
+| 3.7 | ↳ Local library, analysis and audio export | 963–1315 |
+| 3.8 | ↳ Qt Quick desktop | 1316–2231 |
+| 4 | System context and data flow | 2232–2284 |
+| 4.1 | ↳ Context diagram | 2234–2261 |
+| 4.2 | ↳ Collection-to-library flow | 2262–2284 |
+| 5 | Repository layout and component ownership | 2285–2392 |
+| 5.1 | ↳ Entry, orchestration, and models | 2287–2302 |
+| 5.2 | ↳ Network and external-system adapters | 2303–2342 |
+| 5.3 | ↳ Persistence, local media, and UI | 2343–2392 |
+| 6 | Runtime architecture and environments | 2393–2644 |
+| 6.1 | ↳ Runtime and dependencies | 2395–2423 |
+| 6.2 | ↳ Concurrency and lifecycle | 2424–2591 |
+| 6.3 | ↳ Local paths and environment variables | 2592–2644 |
+| 7 | Data model and persistence | 2645–2900 |
+| 7.1 | ↳ Domain objects and identity | 2647–2684 |
+| 7.2 | ↳ SQLite schema and invariants | 2685–2795 |
+| 7.3 | ↳ Crate persistence and deletion | 2796–2827 |
+| 7.4 | ↳ Configuration and credential stores | 2828–2900 |
+| 8 | Public interfaces and contracts | 2901–3079 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2903–2968 |
+| 8.2 | ↳ JSON and CSV summary input | 2969–3064 |
+| 8.3 | ↳ URL-opening contract | 3065–3079 |
+| 9 | Authentication and authorization | 3080–3185 |
+| 9.1 | ↳ SoundCloud authentication | 3082–3133 |
+| 9.2 | ↳ Gate action consent | 3134–3164 |
+| 9.3 | ↳ YouTube desktop authorization | 3165–3185 |
+| 10 | External integrations | 3186–4436 |
+| 10.1 | ↳ SoundCloud API and media | 3188–3311 |
+| 10.2 | ↳ Link hubs and download gates | 3312–3546 |
+| 10.2 · block | ↳ ↳ Hypeddit | 3326–3452 |
+| 10.2 · block | ↳ ↳ ToneDen | 3454–3518 |
+| 10.2 · block | ↳ ↳ Other resolvers | 3520–3529 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 3531–3546 |
+| 10.3 | ↳ Browsers and clipboard | 3547–4256 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 4257–4389 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 4390–4436 |
+| 11 | Security requirements and threat model | 4437–4742 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4439–4457 |
+| 11.2 | ↳ Secret and personal-data handling | 4458–4476 |
+| 11.3 | ↳ File and mutation safety | 4477–4522 |
+| 11.4 | ↳ Browser-extension trust boundary | 4523–4742 |
+| 12 | Privacy, lifecycle, and retention | 4743–4899 |
+| 12.1 | ↳ Data stored locally | 4745–4804 |
+| 12.2 | ↳ Data sent to third parties | 4805–4868 |
+| 12.3 | ↳ User-controlled deletion | 4869–4899 |
+| 13 | Failure behavior and current limitations | 4900–5103 |
+| 13.1 | ↳ Error isolation and reporting | 4902–4939 |
+| 13.2 | ↳ Confirmed limitations | 4940–5103 |
+| 14 | Verification, CI, and release | 5104–5370 |
+| 14.1 | ↳ Offline and live test suites | 5106–5200 |
+| 14.2 | ↳ Continuous integration and publishing | 5201–5353 |
+| 14.3 | ↳ Specification-map verification | 5354–5370 |
+| 15 | References | 5371–5421 |
+| 15.1 | ↳ Primary implementation evidence | 5373–5403 |
+| 15.2 | ↳ User and historical documentation | 5404–5421 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -270,7 +270,10 @@ The canonical category order is `soundcloud`, `no-link`, `bandcamp`, `beatport`,
 `traxsource`, `junodownload`, `apple`, `shop`, `gate`, `smartlink`, `streaming`,
 and `others`. Matching uses URL scheme validation and domain boundaries. A free
 SoundCloud download is retained even when a store link exists. A track with no
-usable link receives a `no-link` record carrying its source permalink, if available. A
+usable link receives a `no-link` record carrying its source permalink, if available.
+A link to a closed service (`DEAD_HOSTS` in `links.py`, now ToneDen) is no link: it is passed over
+wherever a track's links are read, so a saved track shows its other links or `no-link` while its
+stored fields stay as they are, and an older summary or CSV opens the same way. A
 `smartlink` (link hub: lnk.to, ffm.to, orcd.co, bfan.link and other `.link` domains,
 DistroKid, fanlink, li.sten.to, …) lists shops and streaming only: it is never a gate
 or a download route, and the desktop names it Hub.
@@ -1646,7 +1649,7 @@ only decided tracks stand out; the status filter, the toolbar and the status bar
 Durations read m:ss, or h:mm:ss from an hour, in the table and the transport. Store cells render one badge style
 for every store: the store's 16 px mark (the SoundCloud, Bandcamp, Beatport, Traxsource and Apple Music logos from Simple Icons
 on their brand colour, a J on Juno Download's tile, a download icon for a gate, a play icon for Streaming and a link icon for
-Shop, Hub and Others) before its name, with download gates in the warning colour; a gate badge names its site (Hypeddit, ToneDen, GateRush, …, or Gate for a site without a name) and every other category reads by its display name (SoundCloud, Bandcamp, Beatport, Traxsource, Juno Download, Apple Music, Shop, Hub, Streaming, Others, No link; one table in `gui/model.py`, the generic words translated, store and site names not), and the store filter's rows and counts name and mark them the same way; `no-link` leaves the cell empty. A Hub (`smartlink`) badge shows only on a row with no shop, gate or SoundCloud download; beside one it is left out of the cell, the store count and the store filter alike. Outside local views a
+Shop, Hub and Others) before its name, with download gates in the warning colour; a gate badge names its site (Hypeddit, Droploud, GateRush, …, or Gate for a site without a name) and every other category reads by its display name (SoundCloud, Bandcamp, Beatport, Traxsource, Juno Download, Apple Music, Shop, Hub, Streaming, Others, No link; one table in `gui/model.py`, the generic words translated, store and site names not), and the store filter's rows and counts name and mark them the same way; `no-link` leaves the cell empty. A Hub (`smartlink`) badge shows only on a row with no shop, gate or SoundCloud download; beside one it is left out of the cell, the store count and the store filter alike. Outside local views a
 folder icon (tooltip “Found in your local files”, or “A file you linked” for a manual link) before the name marks a track with a local file; the
 loaded track's row has an accent tint with no hover surface under it and a 3 px accent bar at its left edge (fainter tint and a muted bar while paused) and a play or pause icon in a fixed 18 px slot before the name, so the name never shifts or changes weight. A press selects (Ctrl toggles, Shift selects the range from the anchor to the row and replaces the selection, Ctrl+Shift adds that range); dragging across rows selects the range and scrolls a row per move past the top or bottom edge; a plain press on an already selected row waits for the release. The anchor and the keyboard row are track keys, so sorting or filtering never moves them to another track; the keyboard row also keeps its source row number, so it stays on the copy of a repeated track it was put on. Selection is by track, like statuses and Remove, so every copy of a selected track shows selected. Play starts the first selected track on the keyboard row's copy when that copy is of it, and sends the visible order with every row's source number (§3.4). After a successful queue step (`queueAdvanced` of the open view's generation and source), the selection moves to the new occurrence only when it was exactly the finished occurrence (its track alone, the keyboard row on that copy), nothing changed it since the step began loading, and the new row is visible; then the anchor and keyboard row move with it and the list scrolls to it only if the finished row was in sight. Filters, sorting and the open view never change. A `queueUnavailable` for one occurrence shows an info toast naming the artist and title when that row is in the open view, otherwise a generic one. A grouped one (with `count`, §3.4) shows a single info toast with only that number, in the language's plural form and grouped like the window's other counts, whatever view is open and in either direction. Without a visible anchor (after Select all, a filter or in a new view) a range starts at the keyboard row. Up/Down, Home/End and Page Up/Down (by the rows that fit) move the keyboard row, with Shift extending and Ctrl+Shift adding; with no keyboard row, Down starts at the first row and Up at the last. The table's accessible description names the keyboard row's artist, name and status, whether it is selected and its place (“3 of 60”), so screen readers can query the row the drawn cells show. Another playlist, folder or link summary opens scrolled to its top, while a refresh of the open one keeps its place. Rows are 28 px; View → Compact rows switches to 24 px rows and persists. BPM and key chips are 20 px high (18 px compact). A double click always plays. In local views F2 edits the name in place, and a second, slow click on the only selected artist or name edits it once the double-click interval has passed:
 Enter or leaving the field saves, Esc cancels and no shortcut fires while typing; a new name renames the file
@@ -3448,12 +3451,8 @@ synthetic manual-action error. The single-item adapter raises `Cancelled` when
 no file or genuine failure was produced.
 
 <!-- spec-map-block: ToneDen -->
-ToneDen (`toneden.io`, `www.` once) has been decommissioned. Its HTTP resolver makes
-no request and fails every ToneDen link, gate post or not, as a gone gate (`GateGone`,
-summary group `gone`) with "ToneDen has been decommissioned; its download gates no longer
-work"; the row never reaches the browser pass, and a run treats it like any
-other gone gate. Neither the desktop nor the extension (since 1.5.2) has a ToneDen driver,
-host permission or hand-off route; a ToneDen link keeps its ToneDen gate badge.
+ToneDen (`toneden.io` and its subdomains) has been decommissioned, so its links are no links (§3.2):
+no resolver, driver, badge, host permission or hand-off route knows it.
 
 Droploud (`droploud.com/track/<uuid>`) and GateRush (`gaterush.me/<slug>`), `www.` once,
 check their SoundCloud steps on their servers, through a SoundCloud account the fan connected
@@ -3483,23 +3482,27 @@ by `#progress`: a skippable step is skipped, the email form gets the profile's e
 real name, SoundCloud's Connect (after `#commentInput` gets a configured comment when shown)
 opens GateRush's popup, and Instagram/Spotify account buttons are clicked to open and then
 to confirm, their pages closed unread; `#download.ready` is the file. The Droploud driver
+first waits for the page's scripts (the `next-route-announcer` element: the card is in the server's HTML, but
+a click before that is lost), then
 reads the card title `#dltg-card-t`: the email form gets the email and its consent box, a
 gate without one is opened by its own button, SoundCloud's Connect opens Droploud's popup
-and the driver waits up to thirty seconds for the server's SoundCloud actions, each link
+or, when the browser blocks it, takes the gate tab itself through SoundCloud and back, where the page shows its
+first card again until its server answers, so the driver waits for a card it has not seen yet;
+it waits up to sixty seconds for the server's SoundCloud actions, each link
 step row's name link (`.ds-honor-n a[target=_blank]`) is clicked, which the page records as
 opened while the extension does not follow the link (the row's Open button calls `window.open`,
 which the browser refuses for a click without a user gesture, leaving the row "Didn't open"),
 and then "I've done it", a Droploud follow
 is skipped, and "Download unlocked" has the file. "Repost the track" (a repost Droploud
-asks the fan to make on soundcloud.com) is left to a person. Social controls and Connect
+asks the fan to make on soundcloud.com) and "Not on creator accounts" are left to a person. Social controls and Connect
 are pressed only while `gate_social_actions` holds, rechecked before each, and a sign-in
 still waiting at the provider defers the row. SoundCloud shows a signed-in fan
 its consent page ("allow this app", `secure.soundcloud.com/authorize`) on every GateRush or Droploud
 Connect. When the connected extension is 1.5.1 or newer (its hello's `version`) and SoundCloud
 approval is turned on in it (`soundcloudConsent`, from its hello and later `permissions` events,
 read before each use), the wait hands each popup on that host, or the gate tab itself when the
-gate took it there (Droploud does when its popup is blocked), once to `tab.approveSoundCloud`
-within its first twenty seconds, after rechecking cancellation and `gate_social_actions` (for a
+gate took it there (Droploud does when its popup is blocked), to `tab.approveSoundCloud`
+within its first twenty seconds, once more after a `refused` (the page was still loading after five seconds), after rechecking cancellation and `gate_social_actions` (for a
 popup also the bound gate page); the extension presses the page's Allow only when it is that gate's
 own (§11.4). An Allow the gate does
 not confirm within another twenty seconds ends the row as
@@ -5036,7 +5039,7 @@ log level or losing a write can leave a boundary without a matching end record.
   sign-in keeps the work window; a gate row that needs a Connect popup, a CAPTCHA or
   a provider login is moved to a visible window when the user agrees, and a gate with follow links and an email step in a frame is
   verified live only on the owner's browser. Droploud and GateRush in the browser are verified
-  offline only (their page markup is read from the live pages of 2026-12-02): their SoundCloud
+  offline only (GateRush's page markup is read from the live pages of 2026-12-02, Droploud's of 2026-12-24): their SoundCloud
   connect, whether their servers then accept the steps, the Droploud file's attribution, and the
   HTTP path of an email-only gate (none was found live) are unconfirmed. A Droploud gate in manual
   repost mode, and a GateRush gate whose reward is a link rather than a file, stay manual.
