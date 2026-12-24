@@ -121,7 +121,9 @@ def test_csv_form_drop_link_and_refresh_take_one_path(backend, tmp_path):
     assert fields['provider']['kind'] == 'segment' and fields['provider']['value'] == 'spotify'
     assert [o[0] for o in fields['provider']['options']] == ['spotify', 'tidal', 'youtube', 'youtube_music']
     assert fields['path']['filters'] == [['CSV', '*.csv *.CSV']]
-    assert fields['how_tidal']['requiresValue'] == 'tidal' and 'does not sign in to TIDAL' in fields['how_tidal']['value']
+    assert fields['how_tidal']['requiresValue'] == 'tidal' and fields['how_tidal']['value'].count('\n') == 2
+    assert (fields['exportify']['kind'], fields['exportify']['value']) == ('link', 'https://exportify.app/')
+    assert fields['exportify']['requiresValue'] == 'spotify' and form['body'] == ''
     worker.answer(form['id'], {'provider': 'spotify', 'path': str(spotify_csv(tmp_path / 'set.csv'))})
     _, result, _ = until(events, 'providerImport')
     assert result['code'] == 'ok' and result['source'].startswith('csv:spotify:')
@@ -137,7 +139,9 @@ def test_csv_form_drop_link_and_refresh_take_one_path(backend, tmp_path):
     # A dropped playlist export asks only for its service.
     run(worker, 'import_csv', path=str(tmp_path / 'set.csv'))
     _, form, _ = until(events, 'question')
-    assert {f['name']: f['value'] for f in form['fields']}['path'] == str(tmp_path / 'set.csv')
+    asked = {f['name']: f['value'] for f in form['fields']}
+    assert asked['path'] == str(tmp_path / 'set.csv')
+    assert not {'how_spotify', 'exportify', 'how_tidal', 'tunemymusic'} & set(asked), 'the file is already there'
     worker.answer(form['id'], None)
 
     # A Spotify link explains the file; the bridge answers the code with the same form.
@@ -146,7 +150,8 @@ def test_csv_form_drop_link_and_refresh_take_one_path(backend, tmp_path):
     assert (code['code'], code['provider']) == ('csv', 'spotify')
     run(worker, 'import_csv', provider='tidal')
     _, form, _ = until(events, 'question')
-    assert form['title'] == 'Import TIDAL playlist' and [f['name'] for f in form['fields']] == ['path', 'how_tidal']
+    assert form['title'] == 'Import TIDAL playlist' and [f['name'] for f in form['fields']] == ['how_tidal', 'tunemymusic', 'path']
+    assert form['body'].startswith('DJ Digger cannot read TIDAL links.')
     worker.answer(form['id'], None)
 
     # Refresh asks for the file under the playlist's own service, saying what stays.
@@ -164,6 +169,48 @@ def test_csv_form_drop_link_and_refresh_take_one_path(backend, tmp_path):
     worker.answer(form['id'], {'provider': 'spotify', 'path': str(summary)})
     _, error, _ = until(events, 'error')
     assert error['text'] == 'This file is a DJ Digger link summary. Open it with Import saved summary.'
+
+
+OTHER = SPOTIFY[::-1]
+
+
+def test_a_new_import_leaves_bad_rows_out_and_names_them(backend, tmp_path):
+    worker, events = backend
+    path = tmp_path / 'set.csv'
+    path.write_text(f'ID,Title\n{SPOTIFY},Track\nbroken,Lost\n{OTHER},\n')
+    run(worker, 'import_csv', provider='spotify', path=str(path))
+    _, done, seen = until(events, 'providerImport')
+    assert done['code'] == 'ok' and done['rows'] == [(3, 'identity'), (4, 'title')]
+    assert 'csvBadRows' not in [kind for kind, _ in seen]
+    assert [t.title for t in worker.services.library.load(done['source']).tracks] == ['Track']
+
+
+@pytest.mark.parametrize('answer', ['update', 'cancel', 'changed'])
+def test_an_update_asks_before_bad_rows_remove_tracks(backend, tmp_path, answer):
+    worker, events = backend
+    path = tmp_path / 'set.csv'
+    path.write_text(f'ID,Title\n{SPOTIFY},Track\n{OTHER},Second\n')
+    run(worker, 'import_csv', provider='spotify', path=str(path))
+    source = until(events, 'providerImport')[1]['source']
+    before = worker.services.state.db.load_crate(source)
+    path.write_text(f'ID,Title\n{SPOTIFY},Revised\nbroken,Second\n')
+    run(worker, 'import_csv', provider='spotify', path=str(path), target=source)
+    _, asked, _ = until(events, 'csvBadRows')
+    assert asked['rows'] == [(3, 'identity')] and worker.services.state.db.load_crate(source) == before
+    if answer == 'changed':
+        path.write_text(f'ID,Title\n{SPOTIFY},Other\nbroken,Second\n')
+    worker.answer(asked['id'], None if answer == 'cancel' else {})
+    if answer == 'cancel':
+        until(events, 'dismiss')
+        assert qt.wait(lambda: not worker.services.operations.active())
+    else:
+        _, done, _ = until(events, 'providerImport')
+        assert done['code'] == ('ok' if answer == 'update' else 'conflict')
+    tracks = worker.services.state.db.load_crate(source)
+    if answer == 'update':
+        assert [t['title'] for t in tracks['tracks']] == ['Revised']
+    else:
+        assert tracks == before
 
 
 @pytest.mark.parametrize('pasted,event', [
@@ -1037,6 +1084,39 @@ def test_csv_recovery_asks_for_one_explicit_choice(ui):
     assert 'r5' not in ui.bridge._recovery and ui.bridge.backend.answers[-1][0] == 'r4'
 
 
+def test_bad_rows_are_named_after_an_import_and_asked_about_before_an_update(ui):
+    rows = [[3, 'identity'], [9, 'title']]
+    named = 'Line 3: This row has no valid track ID or link of this service.\nLine 9: This row has no track name.'
+    ui.bridge.receive('providerImport', dict(provider='spotify', source='csv:spotify:x', code='ok', line=0, omitted=0, rows=rows))
+    assert ui.wait(lambda: ui.qml('dialog.visible') and ui.qml('dialog.info'))
+    assert ui.questions[-1]['fields'][0]['value'] == named and ui.notices[-1] == ('Playlist imported', 'info')
+    ui.qml('dialog.accept()')
+    for ident, accept in (('b1', True), ('b2', False)):
+        ui.bridge.receive('csvBadRows', dict(id=ident, provider='spotify', rows=rows))
+        assert ui.wait(lambda ident=ident: ui.qml('dialog.visible') and ui.qml('dialog.ident') == ident)
+        ui.settle()
+        assert ui.questions[-1]['fields'][0]['value'] == named and 'removed from this playlist' in ui.questions[-1]['body']
+        assert ui.fits()
+        ui.qml('dialog.accept()' if accept else 'dialog.reject()')
+        answered, values = ui.bridge.backend.answers[-1]
+        assert answered == ident and (values is not None) == accept
+
+
+def test_the_three_steps_open_only_their_own_site(ui, monkeypatch):
+    from dj_digger import browser
+    from dj_digger.gui.provider_imports import ProviderImports
+    opened = []
+    monkeypatch.setattr(browser, 'open_url', lambda url, *_: opened.append(url) or True)
+    title, body, fields, _ = ProviderImports.csv_form('spotify', '', '')
+    ui.bridge.receive('question', dict(id='s1', title=title, body=body, fields=fields, ok='Import', cancel='', error='', focus=''))
+    assert ui.wait(lambda: ui.qml('dialog.opened'))
+    ui.settle()
+    focus(ui, 'open-exportify')
+    ui.key(Qt.Key_Space)
+    assert ui.wait(lambda: opened == ['https://exportify.app/'])
+    assert ui.qml('dialog.visible'), 'the form waits for the file'
+
+
 def test_dropped_files_choose_their_import(ui, tmp_path):
     from PySide6.QtCore import QMimeData
     from PySide6.QtGui import QGuiApplication
@@ -1086,15 +1166,15 @@ def test_every_import_sentence_is_translated():
 
     from dj_digger.gui import backend
     from dj_digger.gui.bridge import LANGUAGES
-    from dj_digger.gui.provider_imports import CSV_HINTS
-    sent = [*CSV_HINTS.values(), 'Paste a playlist link from SoundCloud, YouTube or YouTube Music',
+    from dj_digger.gui.provider_imports import CSV_HINTS, CSV_LINK_TEXT
+    sent = [*CSV_HINTS.values(), *CSV_LINK_TEXT.values(), 'Paste a playlist link from SoundCloud, YouTube or YouTube Music',
             'Spotify and TIDAL playlists come in as a CSV file; paste their link to see how.', 'Summary file (JSON or CSV)',
             'Link summaries', 'A CSV summary needs a file name ending in .csv', 'A JSON summary needs a file name ending in .json',
             'Playlist from', 'CSV file', 'Choose where the playlist comes from', 'Update playlist from CSV file',
             'Import Spotify playlist', 'Import TIDAL playlist', 'Import playlist from CSV file',
             'This file is a DJ Digger link summary. Open it with Import saved summary.',
             'Import into', 'A new playlist', '{0}. {1} · tracks: {2} · updated {3}', '{0}. {1} · tracks: {2}',
-            'Choose a new playlist or one of the saved playlists listed', target_form()['fields'][2]['hint'],
+            'Choose a new playlist or one of the saved playlists listed', next(f['hint'] for f in target_form()['fields'] if f['name'] == 'target_spotify'),
             "The file's tracks replace this playlist's tracks, in the file's order. Your statuses, linked files, removed tracks "
             "and the playlist's name stay."]
     from dj_digger.services.playlist_csv import PlaylistCsvError

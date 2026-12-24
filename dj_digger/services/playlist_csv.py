@@ -1,4 +1,4 @@
-"""Offline, all-or-nothing imports of provider playlists. Run in an IO worker."""
+"""Offline imports of provider playlists: written whole, or not at all. Run in an IO worker."""
 
 import csv
 import hashlib
@@ -210,35 +210,54 @@ def _tracks(text, provider, cancel):
     if len(set(known)) != len(known) or len(fields) > 256:
         raise PlaylistCsvError("header", 1)
     reader = csv.reader(stream, delimiter=delimiter, strict=True)
-    tracks = []
+    tracks, bad = [], []
     while True:
         check_cancelled(cancel)
         line = reader.line_num + 2
         try:
-            values = next(reader, None)
-        except csv.Error:
-            raise PlaylistCsvError("syntax", line) from None
-        if values is None:
-            break
-        if not values:
-            continue
-        if len(tracks) >= MAX_TRACKS:
-            raise PlaylistCsvError("count", line)
-        if len(values) != len(fields):
-            raise PlaylistCsvError("columns", line)
-        row = {field: value.strip() for field, value in zip(fields, values) if field}
-        # Optional descriptions may exceed the ordinary metadata field limit.
-        # Skip oversized text entirely so a truncated URL can never be accepted.
-        description = row.pop("description", "")
-        if any(len(value) > 4096 or _CONTROL.search(value) for value in row.values()):
-            raise PlaylistCsvError("field", line)
-        track = _track(provider, row, line)
-        if description and len(description) <= 10000 and not _CONTROL.search(description):
-            track.extra_links = list(_description_links(description))
-        tracks.append(track)
+            try:
+                values = next(reader, None)
+            except csv.Error:
+                raise PlaylistCsvError("syntax", line) from None
+            if values is None:
+                break
+            if not values:
+                continue
+            if len(tracks) + len(bad) >= MAX_TRACKS:
+                raise PlaylistCsvError("count", line)
+            tracks.append(_row_track(provider, fields, values, line))
+        except PlaylistCsvError as error:
+            # A stray quote can swallow the good rows after it; then no line number could name what was lost.
+            swallowed = error.code in {"syntax", "columns", "field"} and reader.line_num + 1 > line
+            if error.code == "count" or swallowed:
+                raise
+            bad.append(error)
     if not tracks:
-        raise PlaylistCsvError("empty")
-    return tracks
+        raise bad[0] if bad else PlaylistCsvError("empty")
+    return tracks, bad
+
+
+def _row_track(provider, fields, values, line):
+    if len(values) != len(fields):
+        raise PlaylistCsvError("columns", line)
+    row = {field: value.strip() for field, value in zip(fields, values) if field}
+    # Optional descriptions may exceed the ordinary metadata field limit.
+    # Skip oversized text entirely so a truncated URL can never be accepted.
+    description = row.pop("description", "")
+    if any(len(value) > 4096 or _CONTROL.search(value) for value in row.values()):
+        raise PlaylistCsvError("field", line)
+    track = _track(provider, row, line)
+    if description and len(description) <= 10000 and not _CONTROL.search(description):
+        track.extra_links = list(_description_links(description))
+    return track
+
+
+@dataclass(frozen=True)
+class CsvBadRows:
+    """Nothing is saved yet: these rows cannot be read, as (line, error code). Passed back as ``without``,
+    it imports the same file without them."""
+    rows: tuple
+    fingerprint: bytes
 
 
 @dataclass
@@ -272,7 +291,7 @@ class CsvRecovery:
 
 
 def import_playlist_csv(db, path, provider: str, *, target: str | None = None, cancel=None,
-                        offer_recovery=False) -> CrateRecord | CsvRecovery:
+                        offer_recovery=False, without: CsvBadRows | None = None) -> CrateRecord | CsvRecovery | CsvBadRows:
     """Create an independent playlist or refresh an explicit CSV source of the same provider."""
     check_cancelled(cancel)
     if provider not in REMOTE_PROVIDERS:
@@ -291,7 +310,13 @@ def import_playlist_csv(db, path, provider: str, *, target: str | None = None, c
             raise PlaylistCsvError("target")
         title = previous["title"]
     data = _read_bytes(path)
-    tracks = _tracks(_decode(data), provider, cancel)
+    tracks, bad = _tracks(_decode(data), provider, cancel)
+    fingerprint = hashlib.sha256(data).digest()
+    found = CsvBadRows(tuple((error.line, error.code) for error in bad), fingerprint)
+    if without is None and bad:
+        return found
+    if without is not None and without != found:
+        raise PlaylistCsvError("conflict")
     incoming = CrateRecord.from_crate(Crate(source, tracks, title, provider=provider)).to_json()
     check_cancelled(cancel)
     if offer_recovery and target is None and (candidates := db.csv_recoveries(incoming)):
@@ -303,7 +328,7 @@ def import_playlist_csv(db, path, provider: str, *, target: str | None = None, c
             check_cancelled(cancel)
             matches = sorted(i for key in keys for i in positions.get(key, ()))
             options.append(dict(source=scope, count=len(keys), matches=len(matches), positions=matches[:20]))
-        return CsvRecovery(path, hashlib.sha256(data).digest(), incoming, candidates, options)
+        return CsvRecovery(path, fingerprint, incoming, candidates, options)
     check_cancelled(cancel)
     saved = db.remember_collection(incoming, generation, unchanged=previous)
     if saved is None:

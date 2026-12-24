@@ -50,7 +50,7 @@ MACHINE_KEY = re.compile(r'[a-z0-9_]+')
 # Brand names are never translated (§3.8).
 PROVIDER_NAMES = {'spotify': 'Spotify', 'tidal': 'TIDAL', 'youtube': 'YouTube', 'youtube_music': 'YouTube Music'}
 YOUTUBE_PLAYLIST = 'https://www.youtube.com/playlist?list='
-# The pages a YouTube connection must point to before sign-in; the only addresses openPolicy opens.
+# The pages a YouTube connection must point to before sign-in; with CSV_TOOLS the only addresses openPolicy opens.
 YOUTUBE_POLICIES = {'terms': 'https://www.youtube.com/t/terms',
                     'privacy': 'https://policies.google.com/privacy',
                     'security': 'https://security.google.com/settings/security/permissions'}
@@ -1199,6 +1199,11 @@ class Bridge(QObject):
         youtube = provider in ('youtube', 'youtube_music') and source.startswith(YOUTUBE_PLAYLIST)
         url = source.replace('www.youtube.com', 'music.youtube.com', 1) if provider == 'youtube_music' else source
         self._after_connect = None
+        if code == 'ok' and (rows := values.get('rows')):
+            self._notify(self.tr('Playlist imported'), 'info')
+            return self._prompt(self.tr('Some rows were left out'),
+                                self.tr('The rest of the file was imported. These rows could not be read:'),
+                                self.tr('Close'), lambda _: None, [self._bad_rows(rows, provider)], info=True)
         if code == 'ok':
             text = (self.tr('Playlist imported. Left out unavailable, private or deleted videos: {0}').format(omitted)
                     if omitted else self.tr('Playlist imported'))
@@ -1225,6 +1230,19 @@ class Bridge(QObject):
         if line:
             text = self.tr('Line {0}: {1}').format(line, text)
         self._notify(text, 'info' if code == 'blocked' else 'error')
+
+    def _bad_rows(self, rows, provider):
+        return field('rows', 'log', '', '\n'.join(
+            self.tr('Line {0}: {1}').format(line, self._import_text(code, provider)) for line, code in rows))
+
+    def _on_csvBadRows(self, values):
+        """An update from a CSV file with unreadable rows: their tracks would leave the playlist, so ask first."""
+        self.question.emit(dict(
+            id=values['id'], title=self.tr('Update without some rows?'),
+            body=self.tr('These rows of the file could not be read. If you update now, their tracks are removed from this '
+                         'playlist. To keep them, cancel and export the file again.'),
+            fields=[self._bad_rows(values['rows'], values.get('provider', ''))],
+            ok=self.tr('Update without them'), cancel=self.tr('Cancel'), error='', info=False))
 
     def _on_youtubeState(self, values):
         connected = bool(values.get('connected'))
@@ -1486,8 +1504,9 @@ class Bridge(QObject):
 
     @Slot(str)
     def openPolicy(self, name):
-        """One of the fixed YouTube and Google policy pages, in the "Open links in" browser."""
-        if url := YOUTUBE_POLICIES.get(name):
+        """One of the fixed policy pages or playlist CSV tools, in the "Open links in" browser."""
+        from .provider_imports import CSV_TOOLS
+        if url := YOUTUBE_POLICIES.get(name) or {tool: url for tool, _, url in CSV_TOOLS.values()}.get(name):
             self._browse(url)
 
     @Slot()

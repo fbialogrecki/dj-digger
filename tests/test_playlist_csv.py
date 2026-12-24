@@ -6,7 +6,7 @@ import pytest
 
 from dj_digger.models import Cancelled, Track
 from dj_digger.services import playlist_csv
-from dj_digger.services.playlist_csv import PlaylistCsvError, import_playlist_csv
+from dj_digger.services.playlist_csv import CsvBadRows, PlaylistCsvError, import_playlist_csv
 from dj_digger.state import TrackState
 
 SPOTIFY = "0123456789abcdefghijAB"
@@ -113,14 +113,16 @@ def test_rejects_bad_identity_without_echoing_input(provider, reference, db, tmp
     (b"Title,Artist\nx,DJ", ("header", 1)),
     (b"Title,ID\n", ("empty", 0)),
     (b"Title,ID\na,1\nb,\xff", ("encoding", 3)),
-    (b'Title,ID\n"a\nb",1\n"oops,2', ("syntax", 4)),
-    (b"Title,ID\na,1\n,2", ("title", 3)),
-    (b"Title,ID\na,1\na", ("columns", 3)),
+    # A stray quote that runs over the following rows still stops the import: what it swallowed cannot be named.
+    (b'Title,ID\na,1\n"oops,2\nb,3\nc,4', ("syntax", 3)),
+    (b'Title,ID\na,1\n"oops,2\nb",3,4\nc,5', ("columns", 3)),
+    pytest.param(b'Title,ID\na,1\n"oops' + b",2\n" * 2000 + b'",3', ("field", 3), id="swallowed rows"),
+    # Not one readable row: the first problem, as the file is probably another service's.
     (b"Title,ID\na,1,2", ("columns", 2)),
     (b"Title,ID,URL\na,1,https://tidal.com/track/2", ("identity", 2)),
     (b"Title,ID,Duration\na,1,4:90", ("duration", 2)),
     (b"Title,ID,ISRC\na,1,invalid", ("isrc", 2)),
-    (b"Title,ID\na,1\nb\x00,2", ("field", 3)),
+    (b"Title,ID\nb\x00,2\n,1", ("field", 2)),
 ])
 def test_bad_files_never_replace_complete_list(data, issue, db, tmp_path):
     path = tmp_path / "list.csv"
@@ -132,6 +134,41 @@ def test_bad_files_never_replace_complete_list(data, issue, db, tmp_path):
         import_playlist_csv(db, path, "tidal", target=source)
     assert err.value.args == issue
     assert db.load_crate(source) == before
+
+
+BAD_ROWS = (b'Title,ID,ISRC,Duration\n"a\nb",1,,\n"oops"x,2,,\n,3,,\nc\n\nd,x,,\ne,5,bad,\nf,6,,4:90\ng\x00,7,,\nh,8,,\n"end,9')
+BAD_LINES = ((4, "syntax"), (5, "title"), (6, "columns"), (8, "identity"), (9, "isrc"), (10, "duration"),
+             (11, "field"), (13, "syntax"))
+
+
+@pytest.mark.parametrize("update", [False, True])
+def test_bad_rows_are_named_and_left_out_only_when_told(update, db, tmp_path):
+    path = tmp_path / "list.csv"
+    write(path, "Title,ID\na,1\nd,4\nh,8")
+    target = import_playlist_csv(db, path, "tidal").source if update else None
+    before = {h["source"]: db.load_crate(h["source"]) for h in db.list_crate_headers()}
+    path.write_bytes(BAD_ROWS)
+    found = import_playlist_csv(db, path, "tidal", target=target)
+    assert isinstance(found, CsvBadRows) and found.rows == BAD_LINES
+    assert {h["source"]: db.load_crate(h["source"]) for h in db.list_crate_headers()} == before, "nothing is saved yet"
+    # Another file in the meantime was never agreed to.
+    path.write_bytes(BAD_ROWS.replace(b"h,8", b"i,9"))
+    with pytest.raises(PlaylistCsvError, match="conflict"):
+        import_playlist_csv(db, path, "tidal", target=target, without=found)
+    assert {h["source"]: db.load_crate(h["source"]) for h in db.list_crate_headers()} == before
+    path.write_bytes(BAD_ROWS)
+    record = import_playlist_csv(db, path, "tidal", target=target, without=found)
+    assert [t.provider_track_id for t in record.active_tracks] == ["1", "8"]
+    assert not update or record.source == target
+
+
+def test_bad_rows_count_towards_the_track_limit(db, tmp_path, monkeypatch):
+    monkeypatch.setattr("dj_digger.services.playlist_csv.MAX_TRACKS", 3)
+    path = tmp_path / "list.csv"
+    write(path, "Title,ID\na,1\n,2\n,3\nb,4")
+    with pytest.raises(PlaylistCsvError) as err:
+        import_playlist_csv(db, path, "tidal")
+    assert err.value.args == ("count", 5)
 
 
 def test_limits_cancellation_wrong_target_and_concurrent_edit(db, tmp_path, monkeypatch):

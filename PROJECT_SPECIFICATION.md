@@ -2009,8 +2009,13 @@ callbackText and errorText and opens the default system browser directly.
 nor `refresh` initiates sign-in. Existing IDs produce `exists` and the canonical
 source until explicitly targeted. Manual imports use the operation coordinator,
 cancellation and import progress. `providerImport` reports provider, source,
-code, line and omitted count. `playlistImported` carries source and provider
-after complete single-list imports.
+code, line, omitted count and `rows`, the CSV rows left out as (line, code).
+`playlistImported` carries source and provider after complete single-list imports.
+
+A new CSV import leaves unreadable rows (§8.2) out and names them afterwards. With a
+target the worker first sends `csvBadRows` with request `id`, `provider` and `rows`,
+since a missing row removes its track from the playlist. Only an accepted answer
+updates it; dismissal, cancellation or a changed view leaves it as it was.
 
 A new CSV import with matching recovery records (§8.2) waits for
 `csvRecovery` with request `id`, `provider` and `options`. Each option supplies
@@ -2022,7 +2027,10 @@ request closes with `dismiss` and its ID. Invalid answers, changed file bytes
 or stale recovery records return `conflict` without importing.
 
 In the desktop, Library has Import playlist from CSV file… (Shift+A), which asks for the service
-(Spotify, TIDAL, YouTube or YouTube Music) and one `.csv` file with a short how-to for that service. When
+(Spotify, TIDAL, YouTube or YouTube Music) and one `.csv` file with a short how-to for that service. For Spotify
+and TIDAL these are three steps with an Open button for the site that makes the file: Exportify
+(`https://exportify.app/`) and Tune My Music (its TIDAL to file page). `openPolicy` opens only those fixed
+addresses, in the Open links in browser. The steps are left out when the file is already chosen (a drop). When
 that service already has saved CSV playlists, the same form also offers Import into: A new playlist (the
 default) or one of them, read fresh from the library and listed only for the chosen service (a
 `target_<provider>` choice whose values are the opaque sources; local, SoundCloud, YouTube API and other
@@ -2034,14 +2042,16 @@ asking writes nothing. Choosing a saved list sends it as `target`, so no `csvRec
 playlist keeps it. Refresh (an explicit `target`) and `import_csv` with provider and path add no
 question. The link field of Import playlist from link accepts SoundCloud, YouTube (`youtu.be` included) and YouTube Music
 links, adds `https://` to one pasted without a scheme before the usual checks (`pasted_link`), and answers a
-Spotify or TIDAL link with the same form preset to that service. A single dropped `.csv` file asks the same
+Spotify or TIDAL link (`spotify:` addresses and `spotify.link` included) with the same form preset to that service, which
+opens by saying that such links cannot be read. A single dropped `.csv` file asks the same
 question unless its header is a DJ Digger link summary, which opens as one; a summary chosen in the CSV form
 is pointed to Import saved summary. A drop must be exactly one `file:` URI, checked as dropped (fully encoded,
 before any conversion) by the same local-path rule as `import_csv`; dropped text, web links, a remote host or
 UNC share, a query, a fragment or an invalid escape are refused with a message, and several items are never
 filtered down to one. Refresh of a CSV playlist asks for a new file under the playlist's own
 service and button Update. Every `providerImport` code shows a translated sentence (with `Line N:` when a
-line is known); `ok` names any omitted rows, `exists` offers Update of the listed playlist explicitly, and
+line is known); `ok` names any omitted videos and lists left-out CSV rows with their line and reason in a dialog,
+`csvBadRows` lists them the same way and asks Update without them or Cancel, `exists` offers Update of the listed playlist explicitly, and
 `client` offers CSV import instead. `csvRecovery` shows each deleted list's Skip marks and marked
 positions with Import as a new playlist preselected; only an explicit choice restores marks, and
 `dismiss` closes the question. Connect YouTube… (Library menu, the table banner, and the prompt after an
@@ -2976,7 +2986,7 @@ local file bindings or accepts YouTube API identities. The `open` command
 filters the loaded category labels. YAML filenames raise a legacy-format error.
 
 **Provider playlist CSV.** The separate worker service
-`services.playlist_csv.import_playlist_csv(db, path, provider, *, target=None, cancel=None, offer_recovery=False)`
+`services.playlist_csv.import_playlist_csv(db, path, provider, *, target=None, cancel=None, offer_recovery=False, without=None)`
 returns a saved `CrateRecord` for Spotify, YouTube, YouTube Music or Tidal.
 It reads a regular local `.csv` file (UTF-8 with optional BOM, comma, semicolon or tab,
 quoted fields and embedded newlines). Limits are 8 MiB, 20,000 tracks, 65,536 header
@@ -3008,6 +3018,16 @@ commit. Invalid files, detected concurrent changes and cancellation during parsi
 leave saved membership intact. `PlaylistCsvError` exposes a code and the physical
 starting line of the offending record (zero for file or target errors), without
 echoing input values.
+
+Rows that cannot be read (codes `syntax`, `columns`, `field`, `title`, `identity`,
+`isrc` and `duration`) do not stop the file. The service then saves nothing and
+returns `CsvBadRows`: every such row as (line, code) and the file's SHA-256
+fingerprint. Passing it back as `without` imports the same file without those rows;
+a file changed since gives `conflict`. Unreadable rows count towards the track limit.
+A bad header, encoding, size or count still stops the import, as does a `syntax`,
+`columns` or `field` error in a record that spans several lines, because a stray
+quote may have swallowed good rows. A file with no readable row raises its first
+row's error.
 
 With `offer_recovery=True` and no target, an exact provider and ordered track-key
 match against one or more deleted CSV scopes returns a pending `CsvRecovery`
