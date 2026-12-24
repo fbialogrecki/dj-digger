@@ -1,6 +1,6 @@
 # Privacy policy for the DJ Digger desktop app and browser extension
 
-Updated 2026-12-18. Includes extension 1.6.0 (unreleased).
+Updated 2026-12-24. Includes extension 1.7.0 (unreleased).
 
 DJ Digger keeps your music library on your computer. The optional extension
 connects your browser to the desktop app on that computer. It can also control
@@ -42,11 +42,19 @@ associate actions with your signed-in account. Their own privacy policies apply.
   the source playlist on this computer and advance. You can undo that mark in
   the app. A SoundCloud page cannot issue Skip or arbitrary desktop commands.
 - **Import.** Opening the toolbar checks your active tab's URL for a supported
-  playlist or profile. You can also import from a playlist header or tile, or
-  use the SoundCloud page or link context menu, which also supports tracks.
+  playlist or profile. You can also import from a playlist or profile page and
+  a playlist tile's menu, or use the SoundCloud page or link context menu, which
+  also supports tracks. For a profile the app reads its playlists from SoundCloud
+  and asks you which to import. Likes are read only if you tick them.
   Import sends the canonical SoundCloud URL without query or fragment to
   the app, with a local date and request ID for imports through the toolbar or page button. Open and Import can start the
   registered app. Collection and refresh send requests to SoundCloud.
+- **"On disk" marks.** On by default in desktop preferences. While the app runs,
+  the extension sends it the addresses of the tracks shown on your open
+  SoundCloud pages, and the app answers which of them have a file on this
+  computer. This stays on your computer and neither side stores it. The marks
+  are drawn so that the page cannot read which tracks have one. Turn them off
+  in Preferences → Accounts.
 - **Quick add.** After you add a track through SoundCloud's playlist panel,
   the script remembers the playlist name and address in that page until
   reload or close. It can reuse that choice on your next add and offers a
@@ -182,8 +190,8 @@ Beatport playlist transfer saves a text file locally and sends the playlist
 name and accepted track titles and artists to Soundiiz. On success, the app
 tries to copy the track list to your clipboard and open the review page.
 
-Links to [the project website](https://djdigger.app/), GitHub releases and
-repository, or Instagram open those sites when you choose them. The website
+Links to [the project website](https://djdigger.app/) and its download page, the
+GitHub repository, or Instagram open those sites when you choose them. The website
 has its own privacy notice.
 
 ## Retention and deletion

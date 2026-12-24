@@ -55,6 +55,10 @@ Press `G` on a playlist track. If the track has no file, select **Choose file…
 
 Use `F` to choose or change one file. **Detach file…** (`Shift+F`) leaves the status and audio on disk intact. **Tracks → Undo status or file change** (`Ctrl+Z`) reverses the last manual change. If you rename an indexed file in the library after detaching or replacing it, Undo follows the original file even if another recording now has its old name. Linked files work for playback, analysis, export and reveal in the file manager. Open the file in a folder view to edit BPM or key.
 
+### Import from the browser
+
+With the [extension](installation.md#connect-your-browser) connected, choose **Import to DJ Digger** at the end of a playlist tile’s **⋯** menu on SoundCloud, or the logo button on a playlist page. The logo on a profile opens a panel in the app: tick the playlists you want and, separately, **Liked tracks**. A green tick marks tracks whose file is in your library. Turn the marks off under **Preferences → Accounts**.
+
 ### Browser playback
 
 Check the source name in the extension panel. Previous, Play/Pause, Next and seeking work on a supported SoundCloud player even with the desktop closed. When both players are active the panel favors the desktop. **Preferences → Accounts → Mutual pause with SoundCloud in the browser** lets starting one pause the other. Neither resumes automatically.

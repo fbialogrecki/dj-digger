@@ -126,7 +126,7 @@ in-flight profile save. Old dialogs retain their originating cancellation event.
 - `services/store_search.py` handles Bandcamp and Beatport discovery.
   `services/purchases.py` coordinates cart batches, manual fallback and Soundiiz
   handoff. Store adapters in `stores/` handle selectors and cart verification.
-- Extension 1.6.0 controls SoundCloud tabs independently. Native Messaging
+- Extension 1.7.0 controls SoundCloud tabs independently. Native Messaging
   connects the extension through a local relay to `webext/link.py`. The
   background script verifies player state for mutual pause. Page scripts
   cannot issue arbitrary desktop commands. See [data flows](../PRIVACY.md).

@@ -6,7 +6,7 @@
 | **Version** | 1.3.0 |
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-23 |
-| **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.6.0 (`dj_digger/webext/extension/manifest.json`) |
+| **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.7.0 (`dj_digger/webext/extension/manifest.json`) |
 | **Document lines** | <!-- SPEC TOTAL LINES -->5324<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
@@ -1923,7 +1923,13 @@ is saved as the placeholder. Import
 profile playlists… uses the same link check. Both end in a Profile import dialog:
 "Imported N / M playlists", skipped and failed counts, each set that did not come in with
 its reason, and the private JSON report's path with Copy path; a stopped import shows its
-reason and what was imported before it. The first download of a first run asks for
+reason and what was imported before it. A profile sent from the browser (its page's logo button, the toolbar panel or the
+context menu) opens the profile panel instead (`ProfilePanel.qml`, `gui/profile_panel.py`): the window comes forward,
+the profile's playlists load into a list with a tick each (all ticked, Select all and none), and Liked tracks sits apart,
+unticked. Private playlists show, marked, only when the signed-in account owns the profile; reposted playlists never do.
+Import runs the same background job for the ticked playlists alone and then imports the likes as one local playlist.
+A playlist gone meanwhile is reported as skipped. If another operation is running, the panel comes back with the same
+ticks. The first download of a first run asks for
 Settings once; Skip goes on with the defaults and says where files go. Disconnect browsers asks for confirmation, removes the host
 registration and closes the relays already connected; the desktop registers again at its next start. Cancelling a cart is
 reported as cancelled, not as an error. Playing a track with no SoundCloud id reports that there is nothing to stream.
@@ -2800,6 +2806,7 @@ a preview but never automatically marks the track as owned.
 directories, browser choice, download directory, `gate_social_actions`,
 `store_search` and `unshare` (each ask, always or never, default ask even on malformed input),
 `mutual_pause` (boolean, enabled by default for desktop and SoundCloud playback),
+`soundcloud_badges` (boolean, enabled by default: “On disk” marks on SoundCloud, §10.3),
 `analysis_bpm_min` and `analysis_bpm_max` (positive finite numbers, minimum
 strictly below maximum, defaulting together to 60 and 200 on invalid input),
 `ask_before_analysis` (enabled unless explicitly false),
@@ -2823,9 +2830,9 @@ log as they were. A failed Preferences save shows "Could not save preferences".
 An explicit save writes the supplied values even when they equal the loaded
 defaults, and applies any supplied log level to the running logger.
 The saved numeric playback `volume` is clamped to 0–1 before conversion to float.
-Missing `gate_social_actions` and `mutual_pause` default to enabled. For either
+Missing `gate_social_actions`, `mutual_pause` and `soundcloud_badges` default to enabled. For each
 field, only an explicit JSON `true` enables the action when the key is present.
-A save with a non-boolean value for either field rejects the entire change.
+A save with a non-boolean value for any of them rejects the entire change.
 The default email uses the reserved `.invalid` domain. A first missing config is
 created and marks the launch as first-run. `onboarded` is true once the desktop's
 Welcome steps were finished or skipped (§3.8); only `true` is read as true. `name_asked`
@@ -3579,7 +3586,11 @@ colour pair or theme, the running job or the gates waiting for a person change (
 changes, at most one per 0.2 s; while a track plays its position alone at most every
 5 s), and `Listener` replays the last one after each `hello`. Desktop state
 includes a top-level `importInstance` once the backend can receive imports.
-It identifies the running desktop through a reconnect. `args` are `title`,
+It identifies the running desktop through a reconnect. `args.abilities` names what this desktop can do
+beyond that: `profile-panel` (a profile import opens a panel) and, while `soundcloud_badges` is on, `on-disk`
+(it answers `library.request`). The extension keeps only names it knows and offers the matching feature only
+while the running desktop names it, so an older desktop gets neither a profile from a page nor a question it does not know,
+and an older extension ignores the field. The other `args` are `title`,
 `artist`, `playing`, `position` and `duration` (seconds) with `at` (the epoch seconds
 the position was read), `seed` (Main.qml's cover hash of the track key, never the
 key), `artwork` (a 192 px JPEG `data:` URL, left out above 48 KB), `jobs` (`busy`, `label`
@@ -3726,41 +3737,66 @@ The window manager determines whether focus changes. It offers an
 import on an HTTPS `soundcloud.com` page (including `www.` and `m.`) for a set
 (`/<user>/sets/<name>`), Daily Drops or Weekly Wave, or a profile (`/<user>` and
 its `sets`, `tracks`, `albums`, `popular-tracks` or `reposts` tab). It says
-"Importing in dj-digger…" once the desktop admits the job. The context menu
+"Importing in dj-digger…" once the desktop admits the job, or "Choose what to import in dj-digger." once a
+desktop with `profile-panel` has shown the profile panel (§3.8). The context menu
 "Dig in dj-digger" accepts supported playlist, profile and single-track links
 or pages while the app runs. A single track imports as a one-track playlist (§3.1).
 
 On `https://soundcloud.com/*` the manifest's one static content script, `soundcloud.js`
-(top frames only), adds "Import to DJ digger" with the app icon (`icons/icon-32.png`,
-inlined as a `data:` URL because the extension has no web-accessible resources) to
-the action bar in a playlist page's header (`.listenEngagement__actions .sc-button-group`)
-and to a playlist tile (`.playableTile`) with one own
-`a.playableTile__artworkLink[href]` whose URL identifies a supported playlist.
-The script finds controls by class name and inserts the button after Add to
-playlist (`.sc-button-addtoset`) or before More (`.sc-button-more`). It uses the
-page's URL and the adjacent control's classes for the header. A tile uses
-its own artwork anchor. Track rows and nested or ambiguous tile scopes are
-excluded. The system playlist routes are
+(top frames only), offers "Import to DJ Digger" in three places, in the browser's language and with the
+app icon (`icons/icon-32.png`, inlined as a `data:` URL because the extension has no web-accessible resources):
+- **A playlist tile** (`.playableTile`) with one own `a.playableTile__artworkLink[href]` whose URL identifies a
+  supported playlist. The last item of the tile's own More menu (`button.sc-button-more[aria-owns]` names it)
+  takes the look of the item above it. The menu is moved so that one that opened upwards still ends at More and
+  none leaves the window. A tile without that button keeps a button of its own, and so do all tiles of the page once
+  an opened menu shows no known item for 1 s.
+- **A playlist page's header** (`.listenEngagement__actions .sc-button-group`): the last button, a 40 × 32 px logo.
+  Hover and keyboard focus grow its words over the empty space beside it without moving anything on the page,
+  at once with reduced motion. It uses the page's URL.
+- **A profile's button bar** (`.userInfoBar__buttons > .sc-button-group`, on the profile and its tabs): the same
+  logo as the first button, growing away from the window's edge, only while the desktop names `profile-panel`.
+
+Track rows and nested or ambiguous tile scopes are excluded. The system playlist routes are
 `/discover/sets/new-for-you::<slug>` and `/discover/sets/weekly::<slug>`. Encoded
 colons normalize to literal colons. Import URLs are bounded to 512 characters
 and handed over without query or fragment. A `MutationObserver` rescans at most
 once per animation frame and replaces obsolete controls. A trusted click must
-still match the same page and header or the same tile and artwork anchor.
+still match the same page and header or the same tile, menu, artwork anchor and link. The menu item closes the
+menu and returns the focus to More.
 The message carries `{op: "import", url}` with `tilePage` set to the sending
 page's path for a tile click.
-The control reports import admission, startup timeout, a busy desktop, or the
-need to install or update dj-digger.
+The page's notice (the one quick add uses) reports import admission, an opened profile panel, startup timeout,
+a busy desktop, or the need to install or update dj-digger.
+
+While the desktop names `on-disk`, the script marks the tracks the app has a file for in playlist rows
+(`.trackItem`, before the play count) and feeds (`.sound`, beside the title). The page must not learn which
+ones they are, so every track gets the same 16 × 16 px `span.djd-mark` before anything is asked, and the
+answer changes only the opacity, title and ARIA label inside its closed shadow root: a tick with "On disk"
+as its tooltip. The page sends `{op: "on-disk", urls}` with at most 50 canonical track links; the background
+checks every link, keeps one question under way for all tabs, sends `{event: "library.request", request, urls}`
+and waits at most 5 s for `{event: "library.result", request, onDisk}`, one boolean per link in order. The desktop
+answers from its library by permalink (saved SoundCloud tracks joined with their local files), re-reading the
+library at most every 30 s, and answers a malformed request with nothing. Each link is asked once until the window gets
+the focus again or the page reloads; no answer counts as no file. The background tells top frames of
+SoundCloud tabs `{op: "abilities", abilities}` when they change, and the script asks for them when it starts, so
+the marks and the profile button come and go with the desktop.
 
 The same script decorates the footer seek bar with the hero's already drawn waveform. It adds one
 `canvas.djd-wave` (`aria-hidden`, `pointer-events: none`) inside
 `.playControls .playbackTimeline__progressWrapper[role=progressbar]`; the native bar, its click,
 drag, keyboard, focus and times stay unchanged, and the canvas is removed whenever a condition
-fails. The footer sound is `a.playbackSoundBadge__titleLink`. Two hero shapes count:
+fails. The footer sound is `a.playbackSoundBadge__titleLink`, compared by path without `?in=`. Three hero shapes count:
 - Classic layout (stations, `/discover/sets/track-stations:<id>`): a unique `.fullHero` whose
   `a.fullHero__titleTextText` path equals the footer sound, with a unique
   `.fullHero__waveform .waveform.loaded.playing`. Its first non-comments `canvas.sceneLayer` is
   copied with `drawImage`. After Next the hero keeps its seed and loses `.playing`, so the copy
   goes.
+- Playlist page: a unique `.fullHero` without that title link. The playing track is the one marked row
+  (`.trackItem.active`), whose link must equal the footer sound. A waveform belongs to the row that was active when the
+  script first saw it, because SoundCloud replaces the element together with the row; one that was there before anything
+  played also has to be `.playing`. SoundCloud draws a hero waveform only once it is on screen. After Next in a scrolled
+  playlist the script therefore puts the undrawn one, unseen and once per element, behind the footer for at most 2 s,
+  with the hero's height held so the page keeps its place. A paused, foreign or unproven row keeps the native bar.
 - New track layout: one visible same-origin `iframe.webiIframe` at `/n` + the top path, which
   equals the footer sound. Its one rendered `[role=slider]` holds an `svg` with
   `clipPath[id^="waveform-progress-"]`; the previous page stays mounted under `display: none`
@@ -3854,7 +3890,8 @@ desktop advertises `importInstance`. The request ID is a UUID and the date is
 the local calendar date of the click, in ISO format. The desktop validates the
 canonical link again and sends `{event: "import.result", request, code}` on the
 requesting connection. `accepted` means the desktop obtained the main operation
-slot. A busy or invalid request leaves the view untouched. A pending import may
+slot or, for a profile, that the window showed the profile panel; it says nothing about what is then chosen
+there. A busy or invalid request leaves the view untouched. A pending import may
 retry with the same request ID on a reconnect to the same desktop. A bounded
 cache of admissions prevents duplicate work. A restarted desktop interrupts a
 request that had already reached the previous instance. Import progress and
@@ -3999,7 +4036,8 @@ existing owned SoundCloud destination. Adding to an existing playlist always sav
 The first addition of identifiable SoundCloud tracks to a saved set asks whether to sync automatically,
 ask each time, or keep additions local. Preferences → Accounts can change this choice (its hint says what sync does).
 Right below it, the “Mutual pause with SoundCloud in the browser” checkbox (on by default, with a hint that neither side
-resumes on its own) saves `mutual_pause` (§7.4, §10.3).
+resumes on its own) saves `mutual_pause` (§7.4, §10.3). The “Show “On disk” on SoundCloud” checkbox (on by default)
+saves `soundcloud_badges` and takes effect in open SoundCloud tabs at once.
 Only identifiable SoundCloud tracks can sync, and the application verifies playlist identity and ownership
 before writing. Files stay local. Cancelling or failing remote sync preserves the local addition.
 
@@ -4171,7 +4209,7 @@ no message and shows no notice. A panel it was keeping out of sight shows, a sho
 own controls work as usual. Each runtime call is guarded, so a lost context throws nothing. The hidden wait keeps the
 panel out of view only through a 4 s animation that the style starts on the root element. A panel whose script Firefox
 stopped together with the extension therefore shows once those 4 s pass, and later panels are never hidden. Tabs still
-running an older script (1.5.2, or 1.6.0 before this change) keep its behaviour until they are reloaded, because the
+running an older script (1.5.2, or an early 1.6.0) keep its behaviour until they are reloaded, because the
 extension injects nothing into open tabs.
 
 After a confirmed add or removal in that panel the content script sends `playlist-changed` with the plain set
@@ -4497,8 +4535,8 @@ Python caller, enforces its own limits, whatever the application sends:
   with a tab, so it is not used. Anything else is disconnected at once, and what a
   frame sends is untrusted page data. A refused offscreen start answers
   `offscreen:false` with `offscreenError`. There is no external messaging and no new
-  host; the one `runtime.onMessage` belongs to the player panel and the SoundCloud
-  import button and the one `contextMenus.onClicked` to its import entry (below). The frame script and the document are removed
+  host; the background's one `runtime.onMessage` belongs to the player panel and `soundcloud.js`,
+  whose own listener hears only the background's `abilities`, and the one `contextMenus.onClicked` to its import entry (below). The frame script and the document are removed
   with the last offscreen window (`window.close`, the app going away, a background
   restart, the offscreen document disappearing). Firefox has no offscreen API:
   `window.open` then answers `offscreen:false` and the session is the hidden
@@ -4607,16 +4645,23 @@ Python caller, enforces its own limits, whatever the application sends:
   else falls back to empty, with optional validated queue and playback identifiers), kept in `storage.session` as `djdPlayer` (set to `null` on
   `app-offline` and when the native port drops, which also clears the badge and hides
   the menu) and read by the panel; it is never sent to the network.
-- **SoundCloud import button and footer waveform.** The static `soundcloud.js` runs in the top frame's
+- **SoundCloud import, marks and footer waveform.** The static `soundcloud.js` runs in the top frame's
   isolated world on `https://soundcloud.com/*`. It reads the page URL and class
-  names for headers, or the one artwork link owned by the tile. For the footer waveform it
+  names for headers and profiles, or the one artwork link owned by the tile. For the footer waveform it
   reads only the hero, the footer player and the new layout's same-origin page iframe, all
   locally; nothing leaves the page. Only a
   browser-trusted click in the unchanged page and owner scope sends the import.
   The background verifies the extension's sender ID, tab, top frame and exact
   SoundCloud origin. It matches a header's canonical playlist URL to the sender
   URL and a tile's page path to the sender path. The desktop validates the
-  canonical playlist handoff again before starting a job (§10.3).
+  canonical playlist handoff again before starting a job (§10.3). A page can offer a profile only to a desktop that
+  asks what to import.
+- **"On disk" marks.** The app's answer is one boolean per link, and it reaches only the script's isolated world and
+  closed shadow roots. `tests/test_webext_soundcloud_pages.py` runs a page that watches markup, text, search, geometry,
+  styles, hit testing, events, animations, observers, performance entries and patched DOM methods while answers
+  change, and sees no difference. The page's own links are the question, so a page learns that the extension is there, as
+  its buttons show anyway. A browser bug or a timing channel finer than this test is not excluded; the switch in Accounts ends
+  every question.
 - **Desktop launch.** The extension exposes Open and the record button to its own
   popup, both as the existing `launch` op; showing the window adds no message,
   permission or frame. A validated
@@ -4746,8 +4791,9 @@ track-ID list, with the OAuth token, to api-v2 (`PUT /playlists/<id>`, §10.3); 
 SoundCloud refused there, use the signed-in site's own form instead. The player panel's title,
 artist, position, small cover, colours, job label and gate count stay in the browser's session
 storage. A SoundCloud set, track or profile link the user imports from the panel, the context menu
-or the "Import to DJ digger" button on soundcloud.com
-goes to the local application for collection. Dated recommendations use the public page's ordered IDs.
+or "Import to DJ Digger" on soundcloud.com
+goes to the local application for collection. While "On disk" marks are on, the links of the tracks shown on
+soundcloud.com go to the local application, which answers which have a file and stores nothing. Dated recommendations use the public page's ordered IDs.
 The Linux MPRIS session on the local session bus exposes the app identity, playback
 status, capabilities and an ephemeral track identifier. The Windows SMTC session exposes playback status,
 enabled buttons and the music media type. The macOS Now Playing entry carries the title `DJ Digger`, the
@@ -4874,8 +4920,8 @@ log level or losing a write can leave a boundary without a matching end record.
 - A SoundCloud page's `playlist.changed` hint names the plain permalink, so it pulls a set saved only under a
   private share link only at the next startup pass, a manual Refresh or Sync with SoundCloud….
 
-- The footer waveform copies only the two hero shapes captured signed in on 2026-12-02.
-  These are the classic station hero and the new track layout's SVG slider. It is checked on
+- The footer waveform copies only three hero shapes: the classic station hero and the new track layout's SVG
+  slider, captured signed in on 2026-12-02, and the classic playlist hero, read signed out on 2026-12-24. It is checked on
   SoundCloud-shaped offline pages, and once live on 2026-12-02 in the owner's signed-in Chromium
   with the unpacked build (Polish UI): a station and two tracks with an SPA change between them.
   The classic track page, other locales and other accounts' layouts are unverified.
@@ -5060,8 +5106,10 @@ restarted instances, a source check that the pickling `send`/`recv` never appear
 against an in-process fake extension speaking the protocol (waits, cancellation,
 event order, truncation, redacted popup URLs). `tests/js/background_harness.js` runs the
 real `background.js` on a fake browser API (work windows, the panel, context menu,
-import sender checks and permission changes) and exercises `soundcloud.js` on an offline DOM fixture
-with playlist, Daily Drops, Weekly Wave, recycled and ambiguous tiles.
+import sender checks, desktops with and without abilities, and permission changes).
+`tests/test_webext_soundcloud_pages.py` loads the real extension in an isolated offline Chromium with a stand-in
+app on its native port and SoundCloud-shaped pages: the tile menu, both logo buttons, the playlist waveform
+and the "On disk" marks, including a page that tries to read them.
 `tests/js/popup_harness.js` covers the panel (Open and Show, the link, translations, both sources and
 which one Play acts on, job progress, every cart phase, accepted and stale cancellation, legacy jobs,
 keys held without the `repeat` flag or across a new position, session or job, and seek gestures bound to
