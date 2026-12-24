@@ -2490,7 +2490,7 @@ most ten times per second. Admission, the first cancellation and settlement bypa
 Repeated cancellations do not force another snapshot or restart the timer.
 The main job takes precedence. Its final snapshot keeps actual counts even on failure
 or cancellation, followed by the current scan, store search, saved-playlist refresh or idle,
-in that order. A hidden job finishing never replaces a higher-priority job. The scan counts encountered audio files with no
+in that order; a background scan after an import comes after the store search. A hidden job finishing never replaces a higher-priority job. The scan counts encountered audio files with no
 known total before matching tracks. Export preparation and execution count files
 separately. Gate counts follow the browser handoff, independently of per-row progress.
 The download monitor drains final row values before returning from each batch.

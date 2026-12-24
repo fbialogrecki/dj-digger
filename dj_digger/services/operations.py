@@ -53,7 +53,10 @@ class OperationCoordinator:
     @property
     def visible(self) -> OperationHandle | None:
         with self._lock:
-            return next((self._slots[lane] for lane in ('main', 'scan', 'search', 'refresh') if lane in self._slots), None)
+            # A scan nobody asked for must not hide a store search, nor take its Cancel.
+            scan = self._slots.get('scan')
+            order = ('main', 'search', 'scan', 'refresh') if scan and scan.background else ('main', 'scan', 'search', 'refresh')
+            return next((self._slots[lane] for lane in order if lane in self._slots), None)
 
     def active(self, lane='main'):
         with self._lock:
