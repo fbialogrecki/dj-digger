@@ -118,7 +118,7 @@ def test_analysis_preferences_are_validated_before_commit(tmp_path):
     assert AppConfig(path).ask_before_analysis is True
 
 
-@pytest.mark.parametrize('flag', ['gate_social_actions', 'mutual_pause'])
+@pytest.mark.parametrize('flag', ['gate_social_actions', 'mutual_pause', 'soundcloud_badges'])
 def test_automatic_actions_require_boolean_preferences(tmp_path, flag):
     from contextlib import nullcontext
 

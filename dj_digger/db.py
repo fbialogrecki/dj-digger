@@ -4,6 +4,7 @@ import hashlib
 import json
 import sqlite3
 import threading
+import time
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager, nullcontext
@@ -109,6 +110,7 @@ class Database:
         self._owner = threading.get_ident()
         self._conn = open_database(self.path)
         self._crate_headers = None
+        self._links = None
         # Only IDs moved in this session need to invalidate existing row snapshots.
         self.moved_media = {}
         self.pending_renames = {}
@@ -581,6 +583,25 @@ class Database:
         if not nested:
             self._crate_headers = version, [header.copy() for header in headers]
         return headers
+
+    @owned
+    def soundcloud_links(self) -> dict[str, str]:
+        """Permalink -> track key of every saved SoundCloud track.
+
+        ponytail: a large library takes most of a second, so any write makes the map stale but it is read again at most
+        every 30 s; a playlist imported meanwhile waits that long. Index the links in a table if that gets too slow."""
+        with self.connection() as conn:
+            version = (conn.total_changes, conn.execute("PRAGMA data_version").fetchone()[0])
+            if self._links and (self._links[0] == version or time.monotonic() < self._links[1]):
+                return self._links[2]
+            links = dict(conn.execute(
+                """WITH saved(track) AS (
+                       SELECT t.value FROM crates, json_each(crates.record_json, '$.tracks') t
+                       UNION ALL SELECT track_json FROM local_playlist_soundcloud_items)
+                   SELECT track ->> '$.permalink_url', COALESCE(CAST(NULLIF(track ->> '$.id', 0) AS TEXT), track ->> '$.permalink_url')
+                   FROM saved WHERE track ->> '$.permalink_url' LIKE 'https://soundcloud.com/%'"""))
+            self._links = version, time.monotonic() + 30, links
+            return links
 
     @owned
     def rename_crate(self, source: str, title: str) -> bool:

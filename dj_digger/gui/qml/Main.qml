@@ -394,7 +394,7 @@ ApplicationWindow {
     // Owning and linking files belong to playlist tracks; a folder's files are their own file.
     readonly property bool selectionSources: hasSelection && !desktop.view.local && desktop.model.selectionKinds.sources > 0
     readonly property bool folderView: !!desktop.folder.path && desktop.view.title === desktop.folder.path
-    readonly property bool dialogOpen: dialog.visible || helpDialog.visible || messageLog.visible
+    readonly property bool dialogOpen: dialog.visible || helpDialog.visible || messageLog.visible || profileDialog.visible
     color: bg
     palette.window: bg
     palette.windowText: fg
@@ -4136,6 +4136,41 @@ ApplicationWindow {
     // Store search results (§3.8): one row per track and store, the ones to choose first. Up and Down move between
     // rows, Tab goes through the current row's buttons only. Titles are plain text; covers are pictures the worker
     // fetched and shrank, asked for only while their row exists. Nothing here adds to a cart.
+    // A SoundCloud profile sent by the browser extension: the bridge holds it while the panel is open.
+    AppDialog {
+        id: profileDialog
+        objectName: "profileDialog"
+        property string ident
+        property var shown: ({}) // the last profile, still there while the dialog fades out
+        title: qsTr("Import from %1").arg(shown.name ?? "")
+        closePolicy: Popup.CloseOnEscape
+        anchors.centerIn: parent; width: Math.min(520, root.width - 50); height: Math.min(root.height - 50, implicitHeight, 640)
+        standardButtons: Dialog.Ok | Dialog.Cancel
+        function dress() {
+            let ok = standardButton(Dialog.Ok)
+            if (ok) { ok.text = qsTr("Import"); ok.primary = true; ok.enabled = profilePanel.chosen }
+        }
+        onOpened: { dress(); profilePanel.forceActiveFocus() }
+        onAccepted: desktop.answer(ident, profilePanel.answer(), true)
+        onRejected: desktop.answer(ident, {}, false)
+        Connections {
+            target: desktop
+            function onProfileChanged() {
+                let id = desktop.profile.id ?? ""
+                if (id) profileDialog.shown = desktop.profile
+                if (id === profileDialog.ident) return
+                profileDialog.ident = id
+                if (id) profileDialog.open(); else profileDialog.close()
+                if (profileDialog.visible && id) desktop.profileShown() // also when the next profile takes an open panel over
+            }
+        }
+        contentItem: ProfilePanel {
+            id: profilePanel
+            theme: root; profile: profileDialog.shown
+            onChosenChanged: profileDialog.dress()
+            onSubmit: if (chosen) profileDialog.accept()
+        }
+    }
     AppDialog {
         id: storeDialog
         objectName: "storeDialog"

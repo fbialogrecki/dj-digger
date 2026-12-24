@@ -155,6 +155,8 @@ class Backend(ProviderImports, StoreSearch):
         self.preview_paths = {}
         # The playlist being imported, listed in the sidebar before it is saved.
         self.importing = None
+        # The open profile panel's question id, '' for none (profile_panel.choose).
+        self.profile_panel = ''
         self.saved_playlists = []
         self.sidebar_payload = None
         self.refresh_claimed = set() if refresh_playlists else None
@@ -370,6 +372,8 @@ class Backend(ProviderImports, StoreSearch):
             self.services.browser_link.on_desktop_request = lambda request, reply: self.submit(
                 'remote', dict(request, reply=reply))
             self.services.browser_link.on_playlist_changed = lambda url: self.submit('playlist_changed', {'url': url})
+            self.services.browser_link.on_library_request = lambda urls, reply: self.submit(
+                'library_request', {'urls': urls, 'reply': reply})
             self.browser_ready = True
             self.publish_browser()
         await self.action_account({})
@@ -2260,6 +2264,7 @@ class Backend(ProviderImports, StoreSearch):
     async def action_profile(self, values):
         """Import every playlist a profile created; Welcome passes the link it already asked for."""
         from ..services.profile_import import import_profile
+        from .profile_panel import import_likes
         if values.get('url'):
             answer = profile_answer(values)
         else:
@@ -2274,13 +2279,16 @@ class Backend(ProviderImports, StoreSearch):
             update = self.import_progress(handle)
             def progress(done, total):
                 update(handle.name, done, total, 'playlists')
-            error = ''
+            report, error, only = [], '', answer.get('only')
             try:
-                report = await self.io(import_profile, client, self.services.state.db, answer['url'],
-                                       private=answer['private'], cancel=handle.cancel,
-                                       current=lambda: self.services._client is client, progress=progress)
+                if only != {}:
+                    report = await self.io(import_profile, client, self.services.state.db, answer['url'],
+                                           private=answer['private'], cancel=handle.cancel, only=only,
+                                           current=lambda: self.services._client is client, progress=progress)
+                if answer.get('likes'):
+                    report.append(await import_likes(self, answer['url'], handle, update))
             except SoundCloudError as exc:
-                report, error = getattr(exc, 'report', []), str(exc)
+                report, error = getattr(exc, 'report', report), str(exc)
             finally:
                 self.send('importProgress', {})
                 await self.sidebar()
@@ -2290,6 +2298,22 @@ class Backend(ProviderImports, StoreSearch):
         report, error, output = await self.job('Importing playlists', work)
         await self.skippable(self.ask('Profile import', answer['url'], [*profile_summary(report, error),
                                                                         field('report', 'Full report', str(output), 'path')], ok='Close'))
+
+    async def action_profile_panel(self, values):
+        from .profile_panel import choose
+        await choose(self, values['url'], values['opened'])
+
+    async def action_library_request(self, values):
+        """Which of these SoundCloud tracks have a file here, for the extension's "On disk" badges."""
+        if self.services.config.soundcloud_badges is not True:
+            return
+        state = self.services.state
+
+        def on_disk():
+            links = state.db.soundcloud_links()
+            paths = (state.local_file(links[url]) if url in links else None for url in values['urls'])
+            return [bool(path) and Path(path).is_file() for path in paths]
+        await self.io(values['reply'], await self.io(on_disk))
 
     async def action_settings(self, values):
         config = self.services.config
@@ -2355,6 +2379,8 @@ class Backend(ProviderImports, StoreSearch):
             field('mutual_pause', 'Mutual pause with SoundCloud in the browser', config.mutual_pause, 'bool',
                   hint='Starting playback in dj-digger pauses playing SoundCloud tabs, and starting SoundCloud '
                        'pauses dj-digger. Neither resumes on its own.'),
+            field('soundcloud_badges', 'Show “On disk” on SoundCloud', config.soundcloud_badges, 'bool',
+                  hint='The browser extension marks the tracks on SoundCloud pages that you already have on this computer.'),
             browser_status,
             field('browser', 'Open links in', config.browser, 'choice', browsers,
                   hint='Store and artist links open here. SoundCloud sign-in, gates and carts open in the browser '
@@ -2440,7 +2466,7 @@ class Backend(ProviderImports, StoreSearch):
             saved = await self.io(accounts.save_preferences, service_preferences)
         if not saved:
             raise OSError('Could not save preferences')
-        if 'mutual_pause' in service_preferences:
+        if service_preferences.keys() & {'mutual_pause', 'soundcloud_badges'}:
             self.publish_browser()
         if bounds != (config.analysis_bpm_min, config.analysis_bpm_max):
             self.refresh_analysis_values()
@@ -3083,7 +3109,9 @@ class Backend(ProviderImports, StoreSearch):
         p = self.services.current_player
         jobs = self.operation_progress or self.services.operations.snapshot()
         state = dict(title='', artist='', playing=False, position=0.0, duration=0.0, seed=cover_hash(''), artwork='',
-                     jobs=jobs, needs=self.gates_waiting[1] if self.gates_waiting else 0, **self.browser_look)
+                     jobs=jobs, needs=self.gates_waiting[1] if self.gates_waiting else 0, **self.browser_look,
+                     # What this app can do for the extension's SoundCloud buttons and badges; an older one names nothing.
+                     abilities=['profile-panel', *(['on-disk'] if self.services.config.soundcloud_badges is True else [])])
         if self.playback and p and p.loaded:
             state.update(mutualPause=self.services.config.mutual_pause is True, startedAt=self.started_at,
                          skipToken=self.queue_position_token() or '')
@@ -3175,7 +3203,7 @@ class Backend(ProviderImports, StoreSearch):
                 options['snapshot_date'] = values['date']
             try:
                 if target[0] == 'profile':
-                    await self.action_profile({'url': target[1], **options})
+                    await self.action_profile_panel({'url': target[1], 'opened': options.get('accepted')})
                 else:
                     await self.action_dig({'target': target[1], 'add': True, **options})
             except OperationBusy:

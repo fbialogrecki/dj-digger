@@ -77,6 +77,8 @@ ANOTHER_APP = "another dj-digger is already connected to the browser extension"
 PLAYER_OPS = ("prev", "toggle", "next", "cancel")
 MAX_IMPORT_URL = 512  # a SoundCloud set, track or profile link from the panel, menu or page button
 MAX_ARTWORK = 48 * 1024  # the panel's cover, a data: URL; a larger one is left out
+MAX_LIBRARY_URLS = 50  # one "On disk" question
+LIBRARY_URL = re.compile(r"https://soundcloud\.com/[A-Za-z0-9_-]{1,255}/[A-Za-z0-9_-]{1,255}")
 IMPORT_REQUEST_ID = re.compile(r"[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}")
 
 
@@ -133,6 +135,15 @@ def import_request(frame: dict) -> dict | None:
     except ValueError:
         return None
     return {"request": request, "url": url, "date": clicked}
+
+
+def library_request(frame: dict) -> dict | None:
+    """The "On disk" badges' question: its id and 1..MAX_LIBRARY_URLS canonical SoundCloud track links."""
+    request, urls = desktop_request_id(frame), frame.get("urls")
+    if (request is None or not isinstance(urls, list) or not 0 < len(urls) <= MAX_LIBRARY_URLS
+            or not all(isinstance(url, str) and LIBRARY_URL.fullmatch(url) for url in urls)):
+        return None
+    return {"request": request, "urls": urls}
 
 
 class ExtensionMissing(AutomationError):
@@ -719,6 +730,13 @@ class Connection:
             if (self.compatible and callback is not None and isinstance(url, str)
                     and re.fullmatch(r"https://soundcloud\.com/[\w-]+/sets/[\w-]+", url, re.ASCII)):
                 _guarded("webext playlist hint failed", callback, url)
+        elif event == "library.request":
+            request, callback, epoch = library_request(frame), self._listener.on_library_request, self._instance_epoch
+            if self.compatible and request is not None and callback is not None:
+                def answer(on_disk):
+                    self._send_quietly({"event": "library.result", "request": request["request"], "onDisk": on_disk},
+                                       instance_epoch=epoch)
+                _guarded("webext library callback failed", callback, request["urls"], answer)
         elif event in ("import.request", "activate.request"):
             op = event.removesuffix(".request")
             request = import_request(frame) if op == "import" else {"request": desktop_request_id(frame)}
@@ -795,6 +813,8 @@ class Listener:
         self.on_desktop_request: Callable[[dict, Callable[[str], None]], None] | None = None
         # A SoundCloud page saw the user change one of their own playlists (a pull hint, never a write).
         self.on_playlist_changed: Callable[[str], None] | None = None
+        # Which of the tracks on a SoundCloud page have a file here (the "On disk" badges).
+        self.on_library_request: Callable[[list[str], Callable[[list[bool]], None]], None] | None = None
         self._import_instance = secrets.token_hex(16)
 
     def start(self) -> None:

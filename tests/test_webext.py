@@ -469,6 +469,23 @@ def test_playlist_import_replies_only_to_the_requesting_connection(listener, add
     second.close()
 
 
+def test_library_question_takes_only_track_links_and_answers_its_own_connection(listener, address):
+    asked = []
+    listener.on_library_request = lambda urls, reply: asked.append(urls) or reply([True] * len(urls))
+    first, second = connect(address), connect(address)
+    request, track = str(uuid.uuid4()), "https://soundcloud.com/a/one"
+    for urls in ([], "x", [1], [track + "?in=a/sets/b"], ["http://soundcloud.com/a/one"], ["https://soundcloud.com/a"],
+                 [track + "/s-SECRET"], ["https://evil.com/a/one"], [track] * (link.MAX_LIBRARY_URLS + 1)):
+        assert link.library_request({"request": request, "urls": urls}) is None, urls
+        first.send_bytes(json.dumps({"event": "library.request", "request": request, "urls": urls}).encode())
+    assert link.library_request({"request": "bad", "urls": [track]}) is None
+    first.send_bytes(json.dumps({"event": "library.request", "request": request, "urls": [track] * 50, "more": 1}).encode())
+    assert recv(first) == {"event": "library.result", "request": request, "onDisk": [True] * 50}
+    assert asked == [[track] * 50] and not second.poll(0.05)
+    first.close()
+    second.close()
+
+
 def test_playlist_change_hint_passes_only_a_plain_set_url(listener, address):
     seen = []
     listener.on_playlist_changed = seen.append

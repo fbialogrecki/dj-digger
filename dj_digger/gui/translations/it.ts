@@ -1424,6 +1424,14 @@
       <source>selected</source>
       <translation>selezionato</translation>
     </message>
+    <message>
+      <source>Import from %1</source>
+      <translation>Importa da %1</translation>
+    </message>
+    <message>
+      <source>Import</source>
+      <translation>Importa</translation>
+    </message>
   </context>
   <context>
     <name>Bridge</name>
@@ -4628,6 +4636,18 @@
       <source>Local file is not indexed</source>
       <translation>Il file locale non è indicizzato</translation>
     </message>
+    <message>
+      <source>Another task is running. Import again when it ends.</source>
+      <translation>È in corso un’altra attività. Importa di nuovo quando finisce.</translation>
+    </message>
+    <message>
+      <source>Show “On disk” on SoundCloud</source>
+      <translation>Mostra «Su disco» su SoundCloud</translation>
+    </message>
+    <message>
+      <source>The browser extension marks the tracks on SoundCloud pages that you already have on this computer.</source>
+      <translation>L’estensione del browser segna sulle pagine di SoundCloud i brani che hai già su questo computer.</translation>
+    </message>
   </context>
   <context>
     <name>TrackModel</name>
@@ -4730,6 +4750,37 @@
     <message>
       <source>#</source>
       <translation>#</translation>
+    </message>
+  </context>
+  <context>
+    <name>ProfilePanel</name>
+    <message>
+      <source>Private</source>
+      <translation>Privata</translation>
+    </message>
+    <message>
+      <source>Reading the profile…</source>
+      <translation>Lettura del profilo…</translation>
+    </message>
+    <message>
+      <source>All playlists</source>
+      <translation>Tutte le playlist</translation>
+    </message>
+    <message>
+      <source>%1 of %2</source>
+      <translation>%1 di %2</translation>
+    </message>
+    <message>
+      <source>Playlists</source>
+      <translation>Playlist</translation>
+    </message>
+    <message>
+      <source>This profile has no playlists to show.</source>
+      <translation>Questo profilo non ha playlist da mostrare.</translation>
+    </message>
+    <message>
+      <source>Liked tracks</source>
+      <translation>Brani che piacciono</translation>
     </message>
   </context>
 </TS>

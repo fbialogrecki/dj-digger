@@ -54,6 +54,21 @@ def _resolve_owner(client, url, private, check):
     return owner['id']
 
 
+def _list_profile(client, url, check):
+    """What the profile panel offers: the playlists the profile created and its like count, private sets only to their owner."""
+    owner = client.resolve(url)
+    check()
+    if owner.get('kind') != 'user' or not owner.get('id'):
+        raise SoundCloudError('This link is not a SoundCloud profile')
+    own = bool(client.oauth_token) and client._get('/me').get('id') == owner['id']
+    check()
+    playlists = [dict(id=header['id'], title=str(header.get('title') or header['id']), count=header.get('track_count') or 0,
+                      private=header.get('sharing') == 'private')
+                 for header in _playlist_headers(client, owner['id'], check)
+                 if _owner_id(header) == owner['id'] and (own or header.get('sharing') != 'private')]
+    return dict(name=str(owner.get('username') or ''), own=own, likes=owner.get('likes_count') or 0, playlists=playlists)
+
+
 def _link_legacy_playlists(client, db, url, owner_id, generations, check):
     # Only a provider-confirmed playlist and owner can acquire an old URL alias.
     profile_path = urlparse(url).path.rstrip('/') + '/sets/'
@@ -148,7 +163,7 @@ def _import_playlist(client, db, identifier, owner_id, cache, generations, check
     return {'id': identifier, 'status': 'imported' if saved else 'locally_changed', 'tracks': len(tracks)}
 
 
-def _import_profile(client, db, url, private, cancel, current, progress, report):
+def _import_profile(client, db, url, private, cancel, current, progress, report, only=None):
     try:
         url = profile_url(url)
     except ValueError as exc:
@@ -165,7 +180,7 @@ def _import_profile(client, db, url, private, cancel, current, progress, report)
     _link_legacy_playlists(client, db, url, owner_id, generations, check)
     cache = OrderedDict()
     # Every page first, so the count is known before the first playlist is saved.
-    headers = list(_playlist_headers(client, owner_id, check))
+    headers = [header for header in _playlist_headers(client, owner_id, check) if only is None or header['id'] in only]
     for done, header in enumerate(headers, 1):
         if _owner_id(header) != owner_id:
             # The endpoint lists the sets the profile created; a liked or reposted one stays out.
@@ -180,6 +195,8 @@ def _import_profile(client, db, url, private, cancel, current, progress, report)
                 result = {'id': header['id'], 'status': 'failed', 'message': str(exc)}
         report.append(dict(result, title=str(header.get('title') or header['id'])))
         progress(done, len(headers))
+    for identifier in (only or {}).keys() - {header['id'] for header in headers}:
+        report.append({'id': identifier, 'status': 'skipped', 'message': 'no longer on the profile', 'title': only[identifier]})
     return report
 
 
@@ -198,16 +215,27 @@ class _ImportClient(SoundCloudClient):
         raise AssertionError('unreachable')
 
 
-def import_profile(client, db, url, *, private=False, cancel=None, current=lambda: True, progress=lambda done, total: None):
+def import_profile(client, db, url, *, private=False, cancel=None, current=lambda: True, progress=lambda done, total: None,
+                   only=None):
+    """``only`` ({playlist id: title}) limits the import to those of the profile's playlists."""
     report = []
 
     def perform(adapter, stop, valid):
         try:
-            return _import_profile(adapter, db, url, private, stop, valid, progress, report)
+            return _import_profile(adapter, db, url, private, stop, valid, progress, report, only)
         except SoundCloudError as exc:
             exc.report = report
             raise
 
+    return _isolated(client, cancel, current, perform)
+
+
+def list_profile(client, url, *, cancel=None):
+    return _isolated(client, cancel, lambda: True, lambda adapter, stop, valid: _list_profile(
+        adapter, url, lambda: check_cancelled(stop)))
+
+
+def _isolated(client, cancel, current, perform):
     if not isinstance(client, SoundCloudClient):
         return perform(client, cancel, current)
     token = client.oauth_token

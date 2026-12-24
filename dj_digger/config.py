@@ -45,6 +45,7 @@ PERSISTED_FIELDS = (
     "hidden_directories",
     "volume",
     "mutual_pause",
+    "soundcloud_badges",
     "analysis_bpm_min",
     "analysis_bpm_max",
     "ask_before_analysis",
@@ -137,6 +138,8 @@ class AppConfig:
         # Playback level shared by every player; mute is not kept.
         self.volume: float = 0.8
         self.mutual_pause = True
+        # The browser extension may ask which tracks on a SoundCloud page have a file here.
+        self.soundcloud_badges = True
         self.analysis_bpm_min, self.analysis_bpm_max = DEFAULT_BPM_RANGE
         self.ask_before_analysis = True
         # Decks the last audio export was for, in deck order; the export format follows from them.
@@ -201,6 +204,7 @@ class AppConfig:
                 if isinstance(raw.get("volume"), (int, float)) and not isinstance(raw.get("volume"), bool):
                     self.volume = float(max(0.0, min(1.0, raw["volume"])))
                 self.mutual_pause = raw.get("mutual_pause", True) is True
+                self.soundcloud_badges = raw.get("soundcloud_badges", True) is True
                 low, high = raw.get("analysis_bpm_min"), raw.get("analysis_bpm_max")
                 if valid_bpm_range(low, high):
                     self.analysis_bpm_min, self.analysis_bpm_max = low, high
@@ -232,7 +236,8 @@ class AppConfig:
             LOGGER.warning("Could not load config from %s: %s", self.path, exc)
 
     def save(self) -> bool:
-        if type(self.gate_social_actions) is not bool or type(self.mutual_pause) is not bool:
+        if type(self.gate_social_actions) is not bool or type(self.mutual_pause) is not bool \
+                or type(self.soundcloud_badges) is not bool:
             return False
         if self.store_search not in STORE_SEARCH_MODES or self.unshare not in UNSHARE_MODES:
             return False

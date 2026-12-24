@@ -1424,6 +1424,14 @@
       <source>selected</source>
       <translation>sélectionné</translation>
     </message>
+    <message>
+      <source>Import from %1</source>
+      <translation>Importer depuis %1</translation>
+    </message>
+    <message>
+      <source>Import</source>
+      <translation>Importer</translation>
+    </message>
   </context>
   <context>
     <name>Bridge</name>
@@ -4628,6 +4636,18 @@
       <source>Local file is not indexed</source>
       <translation>Le fichier local n'est pas indexé</translation>
     </message>
+    <message>
+      <source>Another task is running. Import again when it ends.</source>
+      <translation>Une autre tâche est en cours. Relance l’import quand elle sera finie.</translation>
+    </message>
+    <message>
+      <source>Show “On disk” on SoundCloud</source>
+      <translation>Afficher « Sur le disque » sur SoundCloud</translation>
+    </message>
+    <message>
+      <source>The browser extension marks the tracks on SoundCloud pages that you already have on this computer.</source>
+      <translation>L’extension du navigateur marque sur les pages SoundCloud les morceaux que tu as déjà sur cet ordinateur.</translation>
+    </message>
   </context>
   <context>
     <name>TrackModel</name>
@@ -4730,6 +4750,37 @@
     <message>
       <source>#</source>
       <translation>#</translation>
+    </message>
+  </context>
+  <context>
+    <name>ProfilePanel</name>
+    <message>
+      <source>Private</source>
+      <translation>Privée</translation>
+    </message>
+    <message>
+      <source>Reading the profile…</source>
+      <translation>Lecture du profil…</translation>
+    </message>
+    <message>
+      <source>All playlists</source>
+      <translation>Toutes les playlists</translation>
+    </message>
+    <message>
+      <source>%1 of %2</source>
+      <translation>%1 sur %2</translation>
+    </message>
+    <message>
+      <source>Playlists</source>
+      <translation>Playlists</translation>
+    </message>
+    <message>
+      <source>This profile has no playlists to show.</source>
+      <translation>Ce profil n’a aucune playlist à afficher.</translation>
+    </message>
+    <message>
+      <source>Liked tracks</source>
+      <translation>Morceaux aimés</translation>
     </message>
   </context>
 </TS>
