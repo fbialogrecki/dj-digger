@@ -106,7 +106,7 @@ def test_only_selected_tracks_this_account_reposted_are_removed(api):
     "https://soundcloud.com/a/b/s-private"])
 def test_a_repost_without_a_public_track_link_is_never_removed(api, url):
     api.page = lambda _: dict(collection=[dict(item(1), permalink_url=url)])
-    assert api.undo(Track("x", url, 1)) == ((), (), (), "", True)
+    assert api.undo(Track("x", url, 1)) == ((), (), (), "skipped", True)
     assert not api.deletes
 
 

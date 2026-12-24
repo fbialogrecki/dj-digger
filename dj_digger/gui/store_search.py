@@ -108,7 +108,7 @@ class StoreSearch:
         if not tracks:
             return self.store_results("blocked" if keys else "empty")
         db = self.services.state.db
-        code = "ok"
+        code, found = "ok", []
 
         async def work(handle):
             nonlocal code
@@ -119,6 +119,7 @@ class StoreSearch:
             def progress(result, done, total):
                 handle.report("store_search", done, total, "items")
                 completed.add((result.key, result.store))
+                found.append(result)
 
             try:
                 results = await self.io(stores.search, db, tracks, handle.cancel, manual=manual,
@@ -132,6 +133,7 @@ class StoreSearch:
                 return results
             except ExtensionMissing:
                 code = "missing"
+                return found
             except (AutomationError, PageError, OSError):
                 code = "blocked"
             finally:

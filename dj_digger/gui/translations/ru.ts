@@ -3975,6 +3975,10 @@
       <translation>Ни один из этих треков не репостнут в вашем аккаунте SoundCloud.</translation>
     </message>
     <message>
+      <source>These tracks are private or their address on SoundCloud changed, so their reposts were left alone. Undo them on SoundCloud.</source>
+      <translation>Эти треки приватные или их адрес на SoundCloud изменился, поэтому их репосты не тронуты. Отмените их на SoundCloud.</translation>
+    </message>
+    <message>
       <source>Sign in to SoundCloud to check your reposts.</source>
       <translation>Войдите в SoundCloud, чтобы проверить репосты.</translation>
     </message>

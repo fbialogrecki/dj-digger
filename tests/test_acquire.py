@@ -3,10 +3,13 @@
 import asyncio
 from dataclasses import replace
 from decimal import Decimal
+from threading import Event
 
 import pytest
 
 from dj_digger.cart_models import CartBatchOutcome, CartItem, CartPlan, CartProgress, CartResult
+from dj_digger.gate_models import GateUnavailable
+from dj_digger.gates.browser import _TabWatch
 from dj_digger.links import categorise
 from dj_digger.models import GOT, NEW, SKIP, Track
 from dj_digger.rows import Row
@@ -575,6 +578,36 @@ def test_a_gate_is_used_once_in_a_run(tmp_path):
     kinds = {key: d.kind for key, d in run.dispositions.items()}
     assert kinds["2"] == kinds["9"] == "shared_gate" and run.shared == {"2": "1", "9": "1"}
     assert kinds["3"] == "refused" and run.ledger.holds.snapshot()[0] == {}
+
+
+@pytest.mark.parametrize("order", ["21", "12"])
+def test_a_refused_gate_goes_back_to_the_track_that_waited_for_it(tmp_path, order):
+    run = new_run([row(1, gate=GATE), row(2, gate=GATE)], tmp_path)
+    assert len(run.download_items()) == 2
+    write(run, "1", GATE)
+    with pytest.raises(HoldUnavailable):
+        write(run, "2", GATE)
+    for key in order:
+        record(run, key, "failed", "rejected" if key == "1" else "other")
+    assert [track.key for track, _ in run.download_items()] == ["2"]
+    write(run, "2", GATE)
+    record(run, "2", "downloaded", sent=True)
+    assert run.download_items() == []
+    assert {key: d.kind for key, d in run.dispositions.items()} == {"1": "refused", "2": "downloaded"}
+
+
+def test_a_link_that_lands_on_a_gate_used_already_holds_nothing(tmp_path):
+    link = "https://hypeddit.com/track/abc"
+    run = new_run([row(1, gate=GATE), row(2, gate=link)], tmp_path)
+    run.download_items()
+    write(run, "1", GATE)
+    record(run, "1", "downloaded", sent=True)
+    run.record_download(DownloadEvent("op", "gate_no_write", key="2"))
+    watch = _TabWatch({"2": (run.rows["2"].track, link)}, tmp_path, Event(), {}, bind=lambda key, url: write(run, key, url))
+    with pytest.raises(GateUnavailable):
+        watch.reserve("2", GATE)
+    record(run, "2", "failed", "protocol")
+    assert run.dispositions["2"].kind == "shared_gate" and run.ledger.holds.snapshot()[0] == {}
 
 
 def test_a_track_bought_already_keeps_no_hold(tmp_path):

@@ -114,6 +114,7 @@ def test_the_notice_says_what_happened(window):
         "The SoundCloud sign-in changed, so DJ Digger stopped. Sent 5, could not confirm", "error")
     assert result(bridge, 1, 1) == ("1 of 2 reposts undone", "error")
     assert result(bridge) == ("None of these tracks is reposted on your SoundCloud account.", "info")
+    assert result(bridge, reason="skipped")[0].startswith("These tracks are private or their address")
     assert result(bridge, reason="session") == ("Sign in to SoundCloud to check your reposts.", "error")
     assert result(bridge, reason="cancelled") == ("Stopped.", "info")
 

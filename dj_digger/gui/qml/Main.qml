@@ -441,7 +441,7 @@ ApplicationWindow {
         let found = (report.certain || 0) + (report.manual || 0), missing = (report.none || 0) + (report.rejected || 0)
         let unchecked = (report.blocked || 0) + (report.unverified || 0)
         let counts = qsTr("Found: %1. To choose: %2. Not found: %3. Not checked: %4.").arg(found).arg(report.choose || 0).arg(missing).arg(unchecked)
-        if (report.code === "missing") return qsTr("Connect the dj-digger browser extension to look tracks up in the stores, then Resume.")
+        if (report.code === "missing") return qsTr("Connect the dj-digger browser extension to look tracks up in the stores, then Resume.") + (found + missing + (report.choose || 0) ? " " + counts : "")
         if (report.code === "cancelled") return qsTr("Store search stopped. Resume looks up the rest.") + " " + counts
         return qsTr("Store search finished.") + " " + counts + (report.blocked ? " " + qsTr("A store stopped answering, so its remaining tracks were not checked. Find in still opens its search.") : "")
     }

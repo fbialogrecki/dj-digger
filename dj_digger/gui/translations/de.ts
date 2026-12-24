@@ -3963,6 +3963,10 @@
       <translation>Keiner dieser Titel ist auf deinem SoundCloud-Konto repostet.</translation>
     </message>
     <message>
+      <source>These tracks are private or their address on SoundCloud changed, so their reposts were left alone. Undo them on SoundCloud.</source>
+      <translation>Diese Titel sind privat oder ihre Adresse auf SoundCloud hat sich geändert, daher blieben ihre Reposts unverändert. Mach sie auf SoundCloud rückgängig.</translation>
+    </message>
+    <message>
       <source>Sign in to SoundCloud to check your reposts.</source>
       <translation>Melde dich bei SoundCloud an, um deine Reposts zu prüfen.</translation>
     </message>

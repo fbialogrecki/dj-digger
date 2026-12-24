@@ -3975,6 +3975,10 @@
       <translation>Żaden z tych utworów nie jest repostowany na Twoim koncie SoundCloud.</translation>
     </message>
     <message>
+      <source>These tracks are private or their address on SoundCloud changed, so their reposts were left alone. Undo them on SoundCloud.</source>
+      <translation>Te utwory są prywatne albo zmienił się ich adres na SoundCloud, więc ich reposty zostały bez zmian. Cofnij je na SoundCloud.</translation>
+    </message>
+    <message>
       <source>Sign in to SoundCloud to check your reposts.</source>
       <translation>Zaloguj się do SoundClouda, aby sprawdzić reposty.</translation>
     </message>

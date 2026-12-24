@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-23 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.7.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->5390<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->5391<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -86,35 +86,35 @@ text is never promoted into the map.
 | 9.1 | ↳ SoundCloud authentication | 3099–3150 |
 | 9.2 | ↳ Gate action consent | 3151–3181 |
 | 9.3 | ↳ YouTube desktop authorization | 3182–3202 |
-| 10 | External integrations | 3203–4404 |
-| 10.1 | ↳ SoundCloud API and media | 3205–3271 |
-| 10.2 | ↳ Link hubs and download gates | 3272–3509 |
-| 10.2 · block | ↳ ↳ Hypeddit | 3286–3412 |
-| 10.2 · block | ↳ ↳ ToneDen | 3414–3478 |
-| 10.2 · block | ↳ ↳ Other resolvers | 3480–3489 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 3491–3509 |
-| 10.3 | ↳ Browsers and clipboard | 3510–4219 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 4220–4357 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 4358–4404 |
-| 11 | Security requirements and threat model | 4405–4710 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4407–4425 |
-| 11.2 | ↳ Secret and personal-data handling | 4426–4444 |
-| 11.3 | ↳ File and mutation safety | 4445–4490 |
-| 11.4 | ↳ Browser-extension trust boundary | 4491–4710 |
-| 12 | Privacy, lifecycle, and retention | 4711–4867 |
-| 12.1 | ↳ Data stored locally | 4713–4772 |
-| 12.2 | ↳ Data sent to third parties | 4773–4836 |
-| 12.3 | ↳ User-controlled deletion | 4837–4867 |
-| 13 | Failure behavior and current limitations | 4868–5071 |
-| 13.1 | ↳ Error isolation and reporting | 4870–4907 |
-| 13.2 | ↳ Confirmed limitations | 4908–5071 |
-| 14 | Verification, CI, and release | 5072–5338 |
-| 14.1 | ↳ Offline and live test suites | 5074–5168 |
-| 14.2 | ↳ Continuous integration and publishing | 5169–5321 |
-| 14.3 | ↳ Specification-map verification | 5322–5338 |
-| 15 | References | 5339–5390 |
-| 15.1 | ↳ Primary implementation evidence | 5341–5372 |
-| 15.2 | ↳ User and historical documentation | 5373–5390 |
+| 10 | External integrations | 3203–4405 |
+| 10.1 | ↳ SoundCloud API and media | 3205–3272 |
+| 10.2 | ↳ Link hubs and download gates | 3273–3510 |
+| 10.2 · block | ↳ ↳ Hypeddit | 3287–3413 |
+| 10.2 · block | ↳ ↳ ToneDen | 3415–3479 |
+| 10.2 · block | ↳ ↳ Other resolvers | 3481–3490 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 3492–3510 |
+| 10.3 | ↳ Browsers and clipboard | 3511–4220 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 4221–4358 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 4359–4405 |
+| 11 | Security requirements and threat model | 4406–4711 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4408–4426 |
+| 11.2 | ↳ Secret and personal-data handling | 4427–4445 |
+| 11.3 | ↳ File and mutation safety | 4446–4491 |
+| 11.4 | ↳ Browser-extension trust boundary | 4492–4711 |
+| 12 | Privacy, lifecycle, and retention | 4712–4868 |
+| 12.1 | ↳ Data stored locally | 4714–4773 |
+| 12.2 | ↳ Data sent to third parties | 4774–4837 |
+| 12.3 | ↳ User-controlled deletion | 4838–4868 |
+| 13 | Failure behavior and current limitations | 4869–5072 |
+| 13.1 | ↳ Error isolation and reporting | 4871–4908 |
+| 13.2 | ↳ Confirmed limitations | 4909–5072 |
+| 14 | Verification, CI, and release | 5073–5339 |
+| 14.1 | ↳ Offline and live test suites | 5075–5169 |
+| 14.2 | ↳ Continuous integration and publishing | 5170–5322 |
+| 14.3 | ↳ Specification-map verification | 5323–5339 |
+| 15 | References | 5340–5391 |
+| 15.1 | ↳ Primary implementation evidence | 5342–5373 |
+| 15.2 | ↳ User and historical documentation | 5374–5391 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -2125,7 +2125,7 @@ ask and never open a browser.
 After a complete new SoundCloud or CSV import, eligible tracks cause
 `storeOffer` (ask) or background discovery (always). Never, partial imports,
 startup reads and refreshes do not initiate discovery. A missing extension
-returns `missing` with an explicit resume token. `store_search` takes the
+returns `missing` with an explicit resume token and the results found before. `store_search` takes the
 selected keys and view generation for manual lookup, or a single-use token,
 source and generation for an accepted offer or resume. It reports progress
 in track/store pairs and can be cancelled. Switching views cancels the batch.
@@ -3240,7 +3240,8 @@ login or unavailable API cannot authorize removal.
 canonical public track link both match a selected track. Within one operation each
 canonical track link must identify a single URN across pages and both reads; a
 conflict invalidates the read. Private records and records without a safe
-public link still count toward membership but are never removed. Before each
+public link still count toward membership but are never removed; when they are all the selection
+has, the result's reason is `skipped`. Before each
 `DELETE /reposts/tracks/{track_urn}` (deprecated in the
 [public specification](https://developers.soundcloud.com/docs/api/explorer/api.json))
 it makes a fresh `/me` read, then rechecks the pinned session, cancellation and

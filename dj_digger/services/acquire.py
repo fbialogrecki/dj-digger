@@ -481,10 +481,17 @@ class AcquireRun:
             kind = "gate_report" if unproven else after_gate(event)
             if not unproven and event.kind == "failed" and event.key in self.shared:
                 kind = "shared_gate"
+                if self.shared[event.key] not in self._gate_users.values():  # refused meanwhile: the gate is free
+                    del self.shared[event.key]
+                    kind = "gate_ready"
             if released and event.kind != "downloaded":  # the gate accepted nothing: another track may still use it
                 for target, user in list(self._gate_users.items()):
                     if user == event.key:
                         del self._gate_users[target]
+                for key, user in list(self.shared.items()):
+                    if user == event.key and self.dispositions[key].kind == "shared_gate":
+                        del self.shared[key]
+                        self._change(key, "gate_ready")
             if not unproven and event.kind == "cancelled":
                 kind = "gate_not_started"
             elif not unproven and event.group == "browser":

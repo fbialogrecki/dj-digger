@@ -3963,6 +3963,10 @@
       <translation>Ninguna de estas pistas tiene repost en tu cuenta de SoundCloud.</translation>
     </message>
     <message>
+      <source>These tracks are private or their address on SoundCloud changed, so their reposts were left alone. Undo them on SoundCloud.</source>
+      <translation>Estas pistas son privadas o su dirección en SoundCloud ha cambiado, así que sus reposts no se han tocado. Deshazlos en SoundCloud.</translation>
+    </message>
+    <message>
       <source>Sign in to SoundCloud to check your reposts.</source>
       <translation>Inicia sesión en SoundCloud para comprobar tus reposts.</translation>
     </message>

@@ -10,12 +10,13 @@ pytest.importorskip("PySide6")
 
 from qt import run_in, wait_event
 
+from dj_digger.automation_errors import AutomationError
 from dj_digger.config import AppConfig
 from dj_digger.crate_models import CrateRecord
 from dj_digger.models import Track
 from dj_digger.services import store_search as service
 from tests.test_backend_imports import ID, dispatch
-from tests.test_store_search import BANDCAMP, BC, BEATPORT, BP, browser  # noqa: F401
+from tests.test_store_search import BANDCAMP, BC, BEATPORT, BP, Tab, browser  # noqa: F401
 
 
 def test_preference_fails_closed(tmp_path):
@@ -306,3 +307,22 @@ def test_a_running_search_survives_new_links_and_lets_results_be_decided(backend
     assert wait_event(events, "storeResults")["code"] == "ok"
     assert {store: value[0] for (_, store), value in db.store_decisions([key]).items()} == {
         "beatport": "rejected", "bandcamp": "certain"}
+
+
+def test_a_browser_lost_during_the_search_keeps_what_was_found(backend, browser, tmp_path, monkeypatch):  # noqa: F811
+    worker, events = backend
+    add_csv(worker, tmp_path)
+    offer = wait_event(events, "storeOffer")
+    error, goto = AutomationError("restarted"), Tab.goto
+    browser.pages = [(200, BEATPORT), (200, error)]
+
+    def lose(tab, *args, **options):
+        if len(browser.pages) == 1:
+            browser.lost = error
+        return goto(tab, *args, **options)
+
+    monkeypatch.setattr(Tab, "goto", lose)
+    dispatch(worker, "store_search", **offer)
+    event = wait_event(events, "storeResults")
+    assert event["code"] == "missing" and event["resume"]
+    assert [(r["store"], r["status"]) for r in event["results"]] == [("beatport", "certain")]

@@ -822,7 +822,8 @@ class _TabWatch:
 
         if self.bind is None:
             return
-        for address in dict.fromkeys((self.pending[key][1], url)):  # the link itself and where it landed
+        # Where it landed goes first: a refusal there must come before the link itself counts as used.
+        for address in dict.fromkeys((url, self.pending[key][1])):
             if (key, address) in self.reserved:
                 continue
             try:

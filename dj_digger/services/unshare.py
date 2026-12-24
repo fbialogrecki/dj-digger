@@ -240,6 +240,8 @@ class Unshare:
                 raise UnshareError("session") from None
             rows = self._snapshot()
             todo = tuple(r for r in rows.values() if r.url and (r.id, r.url) in selected)
+            if not todo and rows.keys() & {key for key, _ in selected}:
+                raise UnshareError("skipped")  # reposted, but private or at another address than the selected track
             for repost in todo:
                 progress("unshare_remove", len(sent), len(todo))
                 while (delay := deadline - time.monotonic()) > 0:

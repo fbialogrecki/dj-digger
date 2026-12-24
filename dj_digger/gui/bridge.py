@@ -1372,6 +1372,8 @@ class Bridge(QObject):
         reason = values['reason']
         why = {
             '': '' if total else self.tr('None of these tracks is reposted on your SoundCloud account.'),
+            'skipped': self.tr('These tracks are private or their address on SoundCloud changed, so their reposts were '
+                               'left alone. Undo them on SoundCloud.'),
             'cancelled': self.tr('Stopped.'),
             'session': self.tr('Sign in to SoundCloud to check your reposts.'),
             'account': self.tr('The SoundCloud sign-in changed, so DJ Digger stopped.'),
@@ -1381,7 +1383,7 @@ class Bridge(QObject):
         outcome = ('' if not total else self.tr('Sent {0}, could not confirm').format(sent) if not values['confirmed']
                    else self.tr('{0} of {1} reposts undone').format(undone, total))
         self._notify(' '.join(filter(None, (why, outcome))),
-                     'info' if reason in ('', 'cancelled') and not unknown else 'error')
+                     'info' if reason in ('', 'skipped', 'cancelled') and not unknown else 'error')
 
     def _youtube_notice(self):
         """DJ Digger's privacy notice for its YouTube connection, the same in the consent and in the read-only view."""
