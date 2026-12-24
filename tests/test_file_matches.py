@@ -8,6 +8,7 @@ pytest.importorskip('PySide6')
 from test_backend_decisions import audio, last, run, worker  # noqa: E402, F401
 
 from dj_digger.crate_models import CrateRecord  # noqa: E402
+from dj_digger.db import REFUSED_FILE, Database  # noqa: E402
 from dj_digger.models import GOT, NEW, SKIP, Track  # noqa: E402
 
 
@@ -88,3 +89,35 @@ def test_a_notices_undo_takes_back_its_own_change_only(worker):  # noqa: F811
     assert state.get('6') == GOT and state.get('7', 'A') == NEW
     run(worker, worker.action_undo({}))  # Ctrl+Z still takes the latest one left
     assert state.get('3') == NEW and not worker.undo and not worker.undo_tokens
+
+
+def test_a_match_only_suggests_a_file_the_person_took_away(worker, music):  # noqa: F811
+    state, imported = worker.services.state, {'sources': ['https://soundcloud.com/dj/sets/new']}
+    file = str(music / 'DJ - Certain.wav')
+
+    def again():
+        worker.file_suggestions.clear()
+        run(worker, worker.action_match_imported(imported))
+        return state.get('11'), state.local_file('11'), '11' in worker.suggested_files()
+    assert again() == (GOT, file, False)
+    detached = state.detach(['11'])
+    assert again() == (GOT, None, True)
+    state.reset_global(['11'])
+    assert again() == (NEW, None, True)
+    restarted = Database(state.db.path)
+    assert restarted.is_skipped(REFUSED_FILE, '11')
+    restarted.close()
+    # The ticked suggestion is the person's own link.
+    linked = state.set_many([('11', GOT)], files={'11': file})
+    assert again() == (GOT, file, False)
+    # Undo gives back what was before each decision, the permission to link included.
+    state.undo(linked)
+    assert again() == (NEW, None, True)
+    state.set_many([('11', GOT)])
+    assert again() == (GOT, None, True)
+    assert state.undo(detached) and again() == (GOT, file, False)
+    # A reset alone keeps the link, but never lets the match say Owned again; a download does.
+    state.reset_global(['11'])
+    assert again() == (NEW, file, False)
+    state.set_local_file('11', file)
+    assert again() == (GOT, file, False) and not state.db.is_skipped(REFUSED_FILE, '11')

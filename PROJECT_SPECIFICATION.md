@@ -307,7 +307,9 @@ those records. The database owner checks the original playlist generation for
 manual marks, resets, file assignment and detachment before committing.
 Global reset preserves skips and
 file links by default. Detach removes the link without changing the status
-or deleting audio.
+or deleting audio. A track whose file or ownership the person took away (detached, reset, marked new or skipped
+everywhere) is refused to automatic matches, also after a restart: a file they find becomes a suggestion (§3.5) and the status
+stays. Linking a file by hand, a download, or undoing the decision ends that.
 The desktop backend captures the playlist scope before starting open, download,
 and acquisition work. Bulk open and
 playlist export exclude skipped keys. Acquisition reports them as skipped.
@@ -2762,7 +2764,8 @@ track across stores.
 
 Version 6 adds
 `playlist_skips(scope, key)` without a cascading playlist reference and
-`manual_files(key)` referencing the global link. The migration copies old
+`manual_files(key)` referencing the global link. Rows of `playlist_skips` under the reserved scope `refused-file` are no
+playlist's skips but the tracks an automatic match may not link (§3.3). The migration copies old
 skips to all saved memberships, including ordered local additions, preserving
 folder skips and unscoped marks outside playlists. A URL-only scope moves
 to the provider identity once an alias is confirmed. Reimport of that ID
