@@ -1,4 +1,4 @@
-name: macOS installers
+name: macOS installer
 
 on:
   push:
@@ -28,16 +28,8 @@ concurrency:
 
 jobs:
   dmg:
-    name: macOS DMG (${{ matrix.arch }})
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: macos-15
-            arch: arm64
-          - os: macos-15-intel
-            arch: x86_64
-    runs-on: ${{ matrix.os }}
+    name: macOS DMG (arm64)
+    runs-on: macos-15
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -58,7 +50,7 @@ jobs:
         run: uv run --no-sync --python 3.12 python packaging/macos/test_dmg.py
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: macos-${{ matrix.arch }}-test-dmg
+          name: macos-arm64-test-dmg
           path: dist/installer/*
           if-no-files-found: error
           compression-level: 0

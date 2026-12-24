@@ -8,13 +8,12 @@ Use the verified Search Console **Domain property djdigger.app** and the GA4 **d
 | --- | --- | --- |
 | download_windows_x64 | Visitor activated the Windows installer link | Yes |
 | download_macos_arm64 | Visitor activated the Apple Silicon installer link | Yes |
-| download_macos_x86_64 | Visitor activated the Intel Mac installer link | Yes |
 | copy_linux_command | Clipboard copy of the Linux command succeeded | Yes |
 | extension_install_click | Visitor followed the project’s Chrome Web Store listing | Yes |
 | guide_cta_click | Visitor activated an in-article product/download CTA | No |
 | github_click | Visitor followed the project repository root link | No |
 
-All five named key events were configured and verified in **Admin → Data display → Events**. They use code-emitted event names, no default monetary value and once-per-session counting for each name. A visitor may perform different key actions within one session. Use the session key-event rate or distinct sessions for conversion analysis. The events measure intent. Installer completion, Linux command execution and extension installation are outside the site’s observation.
+The four current key events were configured and verified in **Admin → Data display → Events**. They use code-emitted event names, no default monetary value and once-per-session counting for each name. A visitor may perform different key actions within one session. Use the session key-event rate or distinct sessions for conversion analysis. The events measure intent. Installer completion, Linux command execution and extension installation are outside the site’s observation.
 
 Existing installer names preserve reporting continuity. Events include language, release_version and content_category. Installer events include platform_name and architecture. Guide CTA events include a fixed destination (app, extension or download). Page location is built from the known page route. The tag receives the referrer origin. No custom link URL, search parameters, fragments, track names, contacts or clipboard contents are sent. Collection begins after consent. A previous opt-in requires renewal for the expanded purposes. An unexpired previous refusal remains valid.
 

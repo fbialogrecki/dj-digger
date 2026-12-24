@@ -14,7 +14,7 @@ def stable_version(release):
     version = tag[1:]
     files = {a['name'] for a in release['assets'] if a['state'] == 'uploaded' and a['size'] > 0}
     required = {'SHA256SUMS'}
-    for platform in ('windows-x64-test.exe', 'macos-arm64-test.dmg', 'macos-x86_64-test.dmg'):
+    for platform in ('windows-x64-test.exe', 'macos-arm64-test.dmg'):
         installer = f'dj-digger-{version}-{platform}'
         required.update((installer, installer + '.sha256'))
     if missing := required - files:

@@ -14,7 +14,7 @@ Spend less time tracking down the music you want to play. Listen through a Sound
 | Platform | Get started |
 | --- | --- |
 | Windows 10 (1809+) or 11, Intel or AMD x64 | Download the Windows installer. [Windows setup](docs/installation.md#windows) |
-| macOS 15+, Apple Silicon or Intel | Download the disk image for your processor. [Mac setup](docs/installation.md#mac) |
+| macOS 15+, Apple Silicon only | Download the arm64 disk image. [Mac setup](docs/installation.md#mac) |
 | Linux | Run the install command for Linux. [Linux setup](docs/installation.md#linux) |
 
 The [official download page](https://djdigger.app/download/) lists installers, checksums and the Linux command. Windows and macOS builds are unsigned previews. The installation guide explains the first-launch prompts. Upgrading an older Python installation? Start with [package-name migration](docs/workflows.md#upgrade-from-the-old-package-name).

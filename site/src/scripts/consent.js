@@ -126,7 +126,7 @@ function setup(panel) {
     const link = event.target.closest?.("a[href]");
     if (!link) return;
     const target = link.dataset.installer;
-    if (["windows-x64", "macos-arm64", "macos-x86_64"].includes(target)) {
+    if (["windows-x64", "macos-arm64"].includes(target)) {
       const [platform, architecture] = target.split("-");
       measure("download_" + target.replace("-", "_"), { platform_name: platform, architecture });
     } else if (link.href === panel.dataset.store) {

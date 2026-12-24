@@ -136,7 +136,7 @@ def target(version):
         raise ValueError('Invalid release version')
     arch = platform.machine().lower()
     if getattr(sys, 'frozen', False):
-        if sys.platform == 'darwin' and arch in ('arm64', 'x86_64'):
+        if sys.platform == 'darwin' and arch == 'arm64':
             return 'installer', f'dj-digger-{version}-macos-{arch}-test.dmg'
         if sys.platform == 'win32' and arch in ('amd64', 'x86_64') and windows_installation():
             return 'installer', f'dj-digger-{version}-windows-x64-test.exe'
