@@ -352,9 +352,9 @@ def shown(site, page):
         row = attributes.get("data-name", row)
         for shadow in node.get("shadowRoots", []):
             assert shadow["shadowRootType"] == "closed"
-            box = shadow["children"][0]
-            style = dict(zip(*[iter(box["attributes"])] * 2))
-            found[row or "d"] = (style.get("title", ""), "opacity: 1" in style["style"])
+            box = shadow["children"][-1]
+            title = dict(zip(*[iter(box["attributes"])] * 2)).get("title", "")
+            found[row or "d"] = (title, "--ink: 0.98" in " ".join(box["children"][0]["attributes"]))
         for child in node.get("children", []):
             walk(child, row)
     walk(root)
@@ -482,3 +482,55 @@ def test_the_page_cannot_tell_which_tracks_are_on_disk(site):
     # Two rows side by side differ in nothing but their own words.
     marks = "[...document.querySelectorAll('.trackItem .djd-mark')].map(h => h.outerHTML + JSON.stringify([h.offsetWidth, h.offsetHeight, h.offsetLeft]))"
     assert len(set(page.js(marks))) == 1
+
+
+# A page that fights over the mark's style, looks what it covers and has the row copied.
+RESTYLE = """(() => {
+  const css = 'user-select: text !important; position: relative !important; z-index: 5 !important; width: 0 !important; height: 0 !important; ' +
+    'contain: none !important; opacity: .5 !important; transition: opacity 9s !important';
+  document.head.append(Object.assign(document.createElement('style'), { textContent: `@layer x { .djd-mark { ${css} } } .trackItem * { user-select: text !important }` }));
+  document.querySelectorAll('.djd-mark').forEach(h => { h.style.cssText = css; h.animate({ opacity: [.2, .3] }, 1e6); });
+  window.covered = {};
+  const seen = new IntersectionObserver(all => all.forEach(e => { covered[e.target.className] = !e.isVisible; }), { trackVisibility: true, delay: 100 });
+  document.querySelectorAll('.trackItem').forEach(row => {
+    const under = Object.assign(document.createElement('div'), { className: 'under-' + row.dataset.name });
+    const r = row.querySelector('.djd-mark').getBoundingClientRect();
+    under.style.cssText = `position:absolute;left:${r.left}px;top:${r.top}px;width:16px;height:16px`;
+    document.body.prepend(under);
+    seen.observe(under);
+  });
+  const box = Object.assign(document.createElement('div'), { contentEditable: true, id: 'box' });
+  box.addEventListener('paste', e => { window.pasted = e.clipboardData.getData('text/html'); e.preventDefault(); });
+  document.body.append(box);
+  return true;
+})()"""
+COPY = """(() => {
+  window.pasted = '';
+  document.activeElement.blur();
+  getSelection().selectAllChildren(document.querySelector('ul'));
+  return document.execCommand('copy') && (document.getElementById('box').focus({ preventScroll: true }), true);
+})()"""
+
+
+def test_the_page_cannot_copy_or_restyle_a_mark(site):
+    site.app("on-disk")
+    page = Page(site, SET)
+    page.wait("document.querySelectorAll('.djd-mark').length === 4")
+    page.js(RESTYLE)
+    seen = []
+    for disk in ([], [PROFILE + "/a"]):
+        site.evaluate(site.worker, f"app.disk = {json.dumps(disk)}; true")
+        page.js("dispatchEvent(new Event('focus')); true")
+        eventually(lambda: shown(site, page)["a"], ON if disk else OFF)
+        style = page.js("(() => { const s = getComputedStyle(document.querySelector('.trackItem .djd-mark'));"
+                        " return [s.width, s.height, s.opacity, s.userSelect, s.contain]; })()")
+        page.js("scrollTo(0, 0); true")
+        time.sleep(.5)  # longer than the observer's delay
+        covered = page.js("covered")
+        assert style == ["16px", "16px", "1", "none", "strict"]
+        assert site.command("Runtime.evaluate", page.session, expression=COPY, userGesture=True)["result"]["value"]
+        site.command("Input.dispatchKeyEvent", page.session, type="keyDown", key="v", code="KeyV", modifiers=2, commands=["paste"])
+        page.wait("!!window.pasted")
+        seen.append((covered, page.js("pasted")))
+    assert "Title a" in seen[1][1] and "On disk" not in seen[1][1]
+    assert seen[0] == seen[1] and seen[0][0] == dict.fromkeys(("under-a", "under-b", "under-c"), True)

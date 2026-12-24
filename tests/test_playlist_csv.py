@@ -117,6 +117,7 @@ def test_rejects_bad_identity_without_echoing_input(provider, reference, db, tmp
     (b'Title,ID\na,1\n"oops,2\nb,3\nc,4', ("syntax", 3)),
     (b'Title,ID\na,1\n"oops,2\nb",3,4\nc,5', ("columns", 3)),
     pytest.param(b'Title,ID\na,1\n"oops' + b",2\n" * 2000 + b'",3', ("field", 3), id="swallowed rows"),
+    (b'Title,ID,Genres\na,1,House\nb,2,"Best of\nc,3,House\nd,4,Vinyl 12"\ne,5,', ("syntax", 3)),  # in a column nobody reads
     # Not one readable row: the first problem, as the file is probably another service's.
     (b"Title,ID\na,1,2", ("columns", 2)),
     (b"Title,ID,URL\na,1,https://tidal.com/track/2", ("identity", 2)),

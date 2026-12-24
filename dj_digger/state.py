@@ -14,7 +14,7 @@ import threading
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-from .db import UndoScope, database
+from .db import REFUSED_FILE, UndoScope, database
 from .models import GOT, NEW, OPENED, PLAYED, SKIP, STATUSES
 
 
@@ -37,10 +37,20 @@ class Decision:
     previous: "Decision | None" = field(default=None, compare=False)
     origin: UndoScope | None = field(default=None, compare=False)
     media_id: str | None = field(default=None, compare=False)
+    # The person took the file or the ownership away: an automatic match may only suggest a file.
+    refused: bool = field(default=False, compare=False)
 
     @property
     def resolved_scope(self):
         return self.origin.scope if self.origin else self.scope
+
+    @property
+    def touched(self):
+        """What this decision was about: the track in one playlist (a skip), its global status and file, or both."""
+        old = self.previous
+        skip = self.skipped or old.skipped
+        same = (self.status, self.path, self.manual) == (old.status, old.path, old.manual)
+        return ({(self.key, self.resolved_scope)} if skip else set()) | (set() if skip and same else {self.key})
 
 
 @dataclass(frozen=True)
@@ -96,7 +106,8 @@ class TrackState:
         scope = origin.scope if origin and origin.scope else scope
         skipped = self.db.is_skipped(scope, key)
         return Decision(key, scope, self._statuses.get(key, NEW), self._files.get(key),
-                        key in self._manual, skipped, self._revisions.get(key, 0), origin=origin)
+                        key in self._manual, skipped, self._revisions.get(key, 0), origin=origin,
+                        refused=self.db.is_skipped(REFUSED_FILE, key))
 
     def _commit(self, decisions, *, expected_crate=None):
         # Pin both sides of each undoable decision while moves hold the same lock.
@@ -150,6 +161,8 @@ class TrackState:
                     item = replace(current, status=status, skipped=False)
                 else:
                     item = replace(current, status=status, path=None, skipped=False)
+                if (item.status, item.path) != (current.status, current.path):
+                    item = replace(item, refused=status in (NEW, SKIP) or (current.refused and item.path is None))
                 if current.skipped and not item.skipped and current.scope.startswith("csv:"):
                     item = replace(item, origin=self.db.undo_scope(current.scope))
                 decisions.append(replace(item, previous=current))
@@ -165,9 +178,13 @@ class TrackState:
     def _change(self, keys, scope, expected_crate, **values):
         with self._lock:
             self._load()
-            current = [self._decision(key, scope) for key in dict.fromkeys(keys)]
-            return self._commit([replace(item, previous=item, **values) for item in current],
-                                expected_crate=expected_crate)
+            decisions = []
+            for key in dict.fromkeys(keys):
+                item = self._decision(key, scope)
+                change = replace(item, previous=item, **values)
+                taken = (change.status, change.path) != (item.status, item.path)
+                decisions.append(replace(change, refused=item.refused or taken))
+            return self._commit(decisions, expected_crate=expected_crate)
 
     def undo(self, decisions):
         """Compare the committed values, allowing stacked undo without rewinding scan revisions."""
@@ -261,6 +278,7 @@ class TrackState:
             if str(key) in self._manual or (self.db.pending_renames and str(path) in self.db.pending_sources()):
                 return
             self.db.set_track_state(key, GOT, str(path))
+            self.db.accept_file(str(key))
             self._remember(key, GOT)
             self._files[str(key)] = str(path)
 
@@ -281,6 +299,8 @@ class TrackState:
             updates = []
             paths = {}
             blocked = self.db.pending_sources() if self.db.pending_renames else None
+            matches = [replace(match, confident=False) if self.db.is_skipped(REFUSED_FILE, match.key) else match
+                       for match in matches]
             for match in matches:
                 key, path = match.key, match.path
                 confident, stale = match.confident, match.stale

@@ -4339,10 +4339,6 @@
       <translation>„Auf der Festplatte“ auf SoundCloud anzeigen</translation>
     </message>
     <message>
-      <source>The browser extension marks the tracks on SoundCloud pages that you already have on this computer.</source>
-      <translation>Die Browsererweiterung markiert auf SoundCloud-Seiten die Tracks, die du schon auf diesem Computer hast.</translation>
-    </message>
-    <message>
       <source>When a track is both free and in a store</source>
       <translation>Wenn ein Track kostenlos und im Shop zu haben ist</translation>
     </message>
@@ -4836,6 +4832,10 @@
     <message>
       <source>already added to a cart since dj-digger started</source>
       <translation>seit dem Start von dj-digger schon in einen Warenkorb gelegt</translation>
+    </message>
+    <message>
+      <source>The browser extension marks the tracks on SoundCloud pages that you already have on this computer. While this is on, SoundCloud could find out which ones they are.</source>
+      <translation>Die Browsererweiterung markiert auf SoundCloud-Seiten die Tracks, die du schon auf diesem Computer hast. Solange dies aktiv ist, könnte SoundCloud herausfinden, welche das sind.</translation>
     </message>
   </context>
   <context>

@@ -45,6 +45,8 @@ class UndoScope:
 
 
 _DATABASES = WeakSet()
+# Rows of playlist_skips under this name, never a playlist's own, hold the tracks whose file the person refused.
+REFUSED_FILE = "refused-file"
 _ALIAS_UNCHECKED = object()
 
 # One Database per file for the whole process. Before this, library._db() built a
@@ -260,6 +262,9 @@ class Database:
                     conn.execute("INSERT OR IGNORE INTO playlist_skips VALUES(?, ?)", (scope, item.key))
                 else:
                     conn.execute("DELETE FROM playlist_skips WHERE scope=? AND key=?", (scope, item.key))
+                if not item.previous or item.refused != item.previous.refused:
+                    conn.execute("INSERT OR IGNORE INTO playlist_skips VALUES(?, ?)" if item.refused else
+                                 "DELETE FROM playlist_skips WHERE scope=? AND key=?", (REFUSED_FILE, item.key))
 
             for scope in {item.scope for item in decisions if item.scope.startswith("csv:")}:
                 origin = self._undo_scopes.get(scope)
@@ -273,12 +278,20 @@ class Database:
                                 AND NOT EXISTS (SELECT 1 FROM playlist_skips WHERE scope=?)""", (scope, scope))
 
         for item in decisions:
-            pair = (item.resolved_scope, item.key)
-            if item.skipped:
-                self._skips.add(pair)
-            else:
-                self._skips.discard(pair)
+            for scope, held in ((item.resolved_scope, item.skipped), (REFUSED_FILE, item.refused)):
+                if held:
+                    self._skips.add((scope, item.key))
+                else:
+                    self._skips.discard((scope, item.key))
         return True
+
+    @owned
+    def accept_file(self, key: str) -> None:
+        """A download gave the track a file: automatic matches may follow it again."""
+        if self.is_skipped(REFUSED_FILE, key):
+            with self.connection(write=True) as conn:
+                conn.execute("DELETE FROM playlist_skips WHERE scope=? AND key=?", (REFUSED_FILE, key))
+            self._skips.discard((REFUSED_FILE, key))
 
     # --- Track State API ---
     @owned

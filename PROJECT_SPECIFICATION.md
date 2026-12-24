@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-23 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.7.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->5391<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->5402<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -53,68 +53,68 @@ text is never promoted into the map.
 | 2 | Product purpose and execution modes | 161–224 |
 | 2.1 | ↳ Problem and product boundary | 163–189 |
 | 2.2 | ↳ Execution modes | 190–224 |
-| 3 | User-visible capabilities | 225–2249 |
+| 3 | User-visible capabilities | 225–2251 |
 | 3.1 | ↳ Track collection | 227–259 |
 | 3.2 | ↳ Link classification and exports | 260–284 |
-| 3.3 | ↳ Track statuses | 285–324 |
-| 3.4 | ↳ Audio preview | 325–580 |
-| 3.5 | ↳ Downloads and local-file matching | 581–807 |
-| 3.6 | ↳ Store purchase assistance | 808–975 |
-| 3.7 | ↳ Local library, analysis and audio export | 976–1328 |
-| 3.8 | ↳ Qt Quick desktop | 1329–2249 |
-| 4 | System context and data flow | 2250–2302 |
-| 4.1 | ↳ Context diagram | 2252–2279 |
-| 4.2 | ↳ Collection-to-library flow | 2280–2302 |
-| 5 | Repository layout and component ownership | 2303–2409 |
-| 5.1 | ↳ Entry, orchestration, and models | 2305–2320 |
-| 5.2 | ↳ Network and external-system adapters | 2321–2359 |
-| 5.3 | ↳ Persistence, local media, and UI | 2360–2409 |
-| 6 | Runtime architecture and environments | 2410–2661 |
-| 6.1 | ↳ Runtime and dependencies | 2412–2440 |
-| 6.2 | ↳ Concurrency and lifecycle | 2441–2608 |
-| 6.3 | ↳ Local paths and environment variables | 2609–2661 |
-| 7 | Data model and persistence | 2662–2917 |
-| 7.1 | ↳ Domain objects and identity | 2664–2701 |
-| 7.2 | ↳ SQLite schema and invariants | 2702–2812 |
-| 7.3 | ↳ Crate persistence and deletion | 2813–2844 |
-| 7.4 | ↳ Configuration and credential stores | 2845–2917 |
-| 8 | Public interfaces and contracts | 2918–3096 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2920–2985 |
-| 8.2 | ↳ JSON and CSV summary input | 2986–3081 |
-| 8.3 | ↳ URL-opening contract | 3082–3096 |
-| 9 | Authentication and authorization | 3097–3202 |
-| 9.1 | ↳ SoundCloud authentication | 3099–3150 |
-| 9.2 | ↳ Gate action consent | 3151–3181 |
-| 9.3 | ↳ YouTube desktop authorization | 3182–3202 |
-| 10 | External integrations | 3203–4405 |
-| 10.1 | ↳ SoundCloud API and media | 3205–3272 |
-| 10.2 | ↳ Link hubs and download gates | 3273–3510 |
-| 10.2 · block | ↳ ↳ Hypeddit | 3287–3413 |
-| 10.2 · block | ↳ ↳ ToneDen | 3415–3479 |
-| 10.2 · block | ↳ ↳ Other resolvers | 3481–3490 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 3492–3510 |
-| 10.3 | ↳ Browsers and clipboard | 3511–4220 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 4221–4358 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 4359–4405 |
-| 11 | Security requirements and threat model | 4406–4711 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4408–4426 |
-| 11.2 | ↳ Secret and personal-data handling | 4427–4445 |
-| 11.3 | ↳ File and mutation safety | 4446–4491 |
-| 11.4 | ↳ Browser-extension trust boundary | 4492–4711 |
-| 12 | Privacy, lifecycle, and retention | 4712–4868 |
-| 12.1 | ↳ Data stored locally | 4714–4773 |
-| 12.2 | ↳ Data sent to third parties | 4774–4837 |
-| 12.3 | ↳ User-controlled deletion | 4838–4868 |
-| 13 | Failure behavior and current limitations | 4869–5072 |
-| 13.1 | ↳ Error isolation and reporting | 4871–4908 |
-| 13.2 | ↳ Confirmed limitations | 4909–5072 |
-| 14 | Verification, CI, and release | 5073–5339 |
-| 14.1 | ↳ Offline and live test suites | 5075–5169 |
-| 14.2 | ↳ Continuous integration and publishing | 5170–5322 |
-| 14.3 | ↳ Specification-map verification | 5323–5339 |
-| 15 | References | 5340–5391 |
-| 15.1 | ↳ Primary implementation evidence | 5342–5373 |
-| 15.2 | ↳ User and historical documentation | 5374–5391 |
+| 3.3 | ↳ Track statuses | 285–326 |
+| 3.4 | ↳ Audio preview | 327–582 |
+| 3.5 | ↳ Downloads and local-file matching | 583–809 |
+| 3.6 | ↳ Store purchase assistance | 810–977 |
+| 3.7 | ↳ Local library, analysis and audio export | 978–1330 |
+| 3.8 | ↳ Qt Quick desktop | 1331–2251 |
+| 4 | System context and data flow | 2252–2304 |
+| 4.1 | ↳ Context diagram | 2254–2281 |
+| 4.2 | ↳ Collection-to-library flow | 2282–2304 |
+| 5 | Repository layout and component ownership | 2305–2411 |
+| 5.1 | ↳ Entry, orchestration, and models | 2307–2322 |
+| 5.2 | ↳ Network and external-system adapters | 2323–2361 |
+| 5.3 | ↳ Persistence, local media, and UI | 2362–2411 |
+| 6 | Runtime architecture and environments | 2412–2663 |
+| 6.1 | ↳ Runtime and dependencies | 2414–2442 |
+| 6.2 | ↳ Concurrency and lifecycle | 2443–2610 |
+| 6.3 | ↳ Local paths and environment variables | 2611–2663 |
+| 7 | Data model and persistence | 2664–2920 |
+| 7.1 | ↳ Domain objects and identity | 2666–2703 |
+| 7.2 | ↳ SQLite schema and invariants | 2704–2815 |
+| 7.3 | ↳ Crate persistence and deletion | 2816–2847 |
+| 7.4 | ↳ Configuration and credential stores | 2848–2920 |
+| 8 | Public interfaces and contracts | 2921–3100 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2923–2988 |
+| 8.2 | ↳ JSON and CSV summary input | 2989–3085 |
+| 8.3 | ↳ URL-opening contract | 3086–3100 |
+| 9 | Authentication and authorization | 3101–3206 |
+| 9.1 | ↳ SoundCloud authentication | 3103–3154 |
+| 9.2 | ↳ Gate action consent | 3155–3185 |
+| 9.3 | ↳ YouTube desktop authorization | 3186–3206 |
+| 10 | External integrations | 3207–4411 |
+| 10.1 | ↳ SoundCloud API and media | 3209–3276 |
+| 10.2 | ↳ Link hubs and download gates | 3277–3514 |
+| 10.2 · block | ↳ ↳ Hypeddit | 3291–3417 |
+| 10.2 · block | ↳ ↳ ToneDen | 3419–3483 |
+| 10.2 · block | ↳ ↳ Other resolvers | 3485–3494 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 3496–3514 |
+| 10.3 | ↳ Browsers and clipboard | 3515–4226 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 4227–4364 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 4365–4411 |
+| 11 | Security requirements and threat model | 4412–4722 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4414–4432 |
+| 11.2 | ↳ Secret and personal-data handling | 4433–4451 |
+| 11.3 | ↳ File and mutation safety | 4452–4497 |
+| 11.4 | ↳ Browser-extension trust boundary | 4498–4722 |
+| 12 | Privacy, lifecycle, and retention | 4723–4879 |
+| 12.1 | ↳ Data stored locally | 4725–4784 |
+| 12.2 | ↳ Data sent to third parties | 4785–4848 |
+| 12.3 | ↳ User-controlled deletion | 4849–4879 |
+| 13 | Failure behavior and current limitations | 4880–5083 |
+| 13.1 | ↳ Error isolation and reporting | 4882–4919 |
+| 13.2 | ↳ Confirmed limitations | 4920–5083 |
+| 14 | Verification, CI, and release | 5084–5350 |
+| 14.1 | ↳ Offline and live test suites | 5086–5180 |
+| 14.2 | ↳ Continuous integration and publishing | 5181–5333 |
+| 14.3 | ↳ Specification-map verification | 5334–5350 |
+| 15 | References | 5351–5402 |
+| 15.1 | ↳ Primary implementation evidence | 5353–5384 |
+| 15.2 | ↳ User and historical documentation | 5385–5402 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -307,7 +307,9 @@ those records. The database owner checks the original playlist generation for
 manual marks, resets, file assignment and detachment before committing.
 Global reset preserves skips and
 file links by default. Detach removes the link without changing the status
-or deleting audio.
+or deleting audio. A track whose file or ownership the person took away (detached, reset, marked new or skipped
+everywhere) is refused to automatic matches, also after a restart: a file they find becomes a suggestion (§3.5) and the status
+stays. Linking a file by hand, a download, or undoing the decision ends that.
 The desktop backend captures the playlist scope before starting open, download,
 and acquisition work. Bulk open and
 playlist export exclude skipped keys. Acquisition reports them as skipped.
@@ -1787,7 +1789,7 @@ goes first, one without a button before one with), fading in only with animation
 focus, and accessible alerts. One with a button (Undo, Check…) stays 10 s and does not run out under the pointer or while
 the button has the focus; Tab reaches the buttons after the window's last control, their accessible names repeat the toast's
 text, and pressing one hands the focus to the table. Undo carries a token naming exactly its own change, so it never takes
-back a later one; tracks changed again since then keep the later change, and a toast says so. Each
+back a later one; tracks decided again since then, even the same way, keep the later decision, and a toast says so. Each
 toast is dismissed by its own identity, so the expiry timer or a late click of one already evicted or dismissed removes
 nothing else. Copying
 (artist and title, links, a path) shows “Copied to the clipboard” when something was copied. The status-bar counts, filter count,
@@ -1948,7 +1950,7 @@ its reason, and the private JSON report's path with Copy path; a stopped import 
 reason and what was imported before it. A profile sent from the browser (its page's logo button, the toolbar panel or the
 context menu) opens the profile panel instead (`ProfilePanel.qml`, `gui/profile_panel.py`): the window comes forward,
 the profile's playlists load into a list with a tick each (all ticked, Select all and none), and Liked tracks sits apart,
-unticked. Private playlists show, marked, only when the signed-in account owns the profile; reposted playlists never do.
+unticked. Private playlists show, marked, only when the signed-in account owns the profile (an expired sign-in owns none); reposted playlists never do.
 Import runs the same background job for the ticked playlists alone and then imports the likes as one local playlist.
 A playlist gone meanwhile is reported as skipped. While other work runs the import waits in line; if the line is full, the panel comes
 back with the same ticks. Disconnect browsers asks for confirmation, removes the host
@@ -2779,7 +2781,8 @@ track across stores.
 
 Version 6 adds
 `playlist_skips(scope, key)` without a cascading playlist reference and
-`manual_files(key)` referencing the global link. The migration copies old
+`manual_files(key)` referencing the global link. Rows of `playlist_skips` under the reserved scope `refused-file` are no
+playlist's skips but the tracks an automatic match may not link (§3.3). The migration copies old
 skips to all saved memberships, including ordered local additions, preserving
 folder skips and unscoped marks outside playlists. A URL-only scope moves
 to the provider identity once an alias is confirmed. Reimport of that ID
@@ -2848,7 +2851,7 @@ an earlier scan, including suggested files.
 directories, browser choice, download directory, `gate_social_actions`,
 `store_search` (ask, always or never, default ask even on malformed input),
 `mutual_pause` (boolean, enabled by default for desktop and SoundCloud playback),
-`soundcloud_badges` (boolean, enabled by default: “On disk” marks on SoundCloud, §10.3),
+`soundcloud_badges` (boolean, disabled by default and on malformed input: “On disk” marks on SoundCloud, §10.3),
 `analysis_bpm_min` and `analysis_bpm_max` (positive finite numbers, minimum
 strictly below maximum, defaulting together to 60 and 200 on invalid input),
 and local preferences including `pinned_directories`, `hidden_directories` (folders
@@ -3065,7 +3068,8 @@ fingerprint. Passing it back as `without` imports the same file without those ro
 a file changed since gives `conflict`. Unreadable rows count towards the track limit.
 A bad header, encoding, size or count still stops the import, as does a `syntax`,
 `columns` or `field` error in a record that spans several lines, because a stray
-quote may have swallowed good rows. A file with no readable row raises its first
+quote may have swallowed good rows. A line break inside a column the app does not
+read counts as such a `syntax` error. A file with no readable row raises its first
 row's error.
 
 With `offer_recovery=True` and no target, an exact provider and ordered track-key
@@ -3763,10 +3767,12 @@ The page's notice (the one quick add uses) reports import admission, an opened p
 a busy desktop, or the need to install or update dj-digger.
 
 While the desktop names `on-disk`, the script marks the tracks the app has a file for in playlist rows
-(`.trackItem`, before the play count) and feeds (`.sound`, beside the title). The page must not learn which
-ones they are, so every track gets the same 16 × 16 px `span.djd-mark` before anything is asked, and the
-answer changes only the opacity, title and ARIA label inside its closed shadow root: a tick with "On disk"
-as its tooltip. The page sends `{op: "on-disk", urls}` with at most 50 canonical track links; the background
+(`.trackItem`, before the play count) and feeds (`.sound`, beside the title). So that the page learns
+as little as possible (§11 names what it still can read), every track gets the same 16 × 16 px `span.djd-mark` before
+anything is asked. Its style lives in its closed shadow root as `!important` `:host` rules, which the page cannot
+override. Both answers draw the same tick at full element opacity. The answer changes only the alpha of its paint
+(about 1 or about 0, never exactly 0, and a little different after every answer so that each one repaints), the title and
+the ARIA label: a visible tick has "On disk" as its tooltip. The page sends `{op: "on-disk", urls}` with at most 50 canonical track links; the background
 checks every link, keeps one question under way for all tabs, sends `{event: "library.request", request, urls}`
 and waits at most 5 s for `{event: "library.result", request, onDisk}`, one boolean per link in order. The desktop
 answers from its library by permalink (saved SoundCloud tracks joined with their local files), re-reading the
@@ -4031,8 +4037,8 @@ existing owned SoundCloud destination. Adding to an existing playlist always sav
 The first addition of identifiable SoundCloud tracks to a saved set asks whether to sync automatically,
 ask each time, or keep additions local. Preferences → Accounts can change this choice (its hint says what sync does).
 Right below it, the “Mutual pause with SoundCloud in the browser” checkbox (on by default, with a hint that neither side
-resumes on its own) saves `mutual_pause` (§7.4, §10.3). The “Show “On disk” on SoundCloud” checkbox (on by default)
-saves `soundcloud_badges` and takes effect in open SoundCloud tabs at once.
+resumes on its own) saves `mutual_pause` (§7.4, §10.3). The “Show “On disk” on SoundCloud” checkbox (off by default,
+with a hint that SoundCloud could find out which tracks are marked) saves `soundcloud_badges` and takes effect in open SoundCloud tabs at once.
 Only identifiable SoundCloud tracks can sync, and the application verifies playlist identity and ownership
 before writing. Files stay local. Cancelling or failing remote sync preserves the local addition.
 
@@ -4678,7 +4684,12 @@ Python caller, enforces its own limits, whatever the application sends:
 - **"On disk" marks.** The app's answer is one boolean per link, and it reaches only the script's isolated world and
   closed shadow roots. `tests/test_webext_soundcloud_pages.py` runs a page that watches markup, text, search, geometry,
   styles, hit testing, events, animations, observers, performance entries and patched DOM methods while answers
-  change, and sees no difference. The page's own links are the question, so a page learns that the extension is there, as
+  change, and sees no difference; a second page restyles the marks, probes what they cover with
+  `IntersectionObserver` visibility and has them copied, with the same result. **One reading is open:** with HTML in canvas
+  (Chromium 157 and later) a page can move its own row, mark included, into a `<canvas content="drawable">`, draw it and
+  read the pixels. Marking the tick `drawable` keeps it out of that drawing, but Chromium then passes the page the
+  element itself in the `paint` event's `changedElements`. The switch is therefore off by default and its hint, `PRIVACY.md`
+  and the store listing say that SoundCloud could find out. The page's own links are the question, so a page learns that the extension is there, as
   its buttons show anyway. A browser bug or a timing channel finer than this test is not excluded; the switch in Accounts ends
   every question.
 - **Desktop launch.** The extension exposes Open and the record button to its own

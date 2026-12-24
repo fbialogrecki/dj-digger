@@ -1186,7 +1186,10 @@ class Backend(ProviderImports, StoreSearch, AcquireJobs, FileMatches, ImportQueu
         if decisions is None:
             return
         changes = self.changed_files(decisions)
-        restored = await self.io(self.services.state.undo, decisions)
+        # A later decision that says the same looks like this one in the database, so look for it here.
+        later = self.undo[next(i for i, item in enumerate(self.undo) if item is decisions) + 1:]
+        kept = set().union(*(item.touched for entry in later for item in entry))
+        restored = await self.io(self.services.state.undo, [item for item in decisions if not item.touched & kept])
         self.undo[:] = [item for item in self.undo if item is not decisions]
         self.undo_tokens = {key: item for key, item in self.undo_tokens.items() if item is not decisions}
         self.send_statuses((item.key for item in restored), changes)
@@ -2209,7 +2212,8 @@ class Backend(ProviderImports, StoreSearch, AcquireJobs, FileMatches, ImportQueu
                   hint='Starting playback in dj-digger pauses playing SoundCloud tabs, and starting SoundCloud '
                        'pauses dj-digger. Neither resumes on its own.'),
             field('soundcloud_badges', 'Show “On disk” on SoundCloud', config.soundcloud_badges, 'bool',
-                  hint='The browser extension marks the tracks on SoundCloud pages that you already have on this computer.'),
+                  hint='The browser extension marks the tracks on SoundCloud pages that you already have on this computer. '
+                      'While this is on, SoundCloud could find out which ones they are.'),
             browser_status,
             field('browser', 'Open links in', config.browser, 'choice', browsers,
                   hint='Store and artist links open here. SoundCloud sign-in, gates and carts open in the browser '

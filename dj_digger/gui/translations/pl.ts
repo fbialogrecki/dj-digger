@@ -4351,10 +4351,6 @@
       <translation>Pokazuj „Na dysku” na SoundCloud</translation>
     </message>
     <message>
-      <source>The browser extension marks the tracks on SoundCloud pages that you already have on this computer.</source>
-      <translation>Rozszerzenie przeglądarki oznacza na stronach SoundCloud utwory, które masz już na tym komputerze.</translation>
-    </message>
-    <message>
       <source>When a track is both free and in a store</source>
       <translation>Gdy utwór jest i za darmo, i w sklepie</translation>
     </message>
@@ -4849,6 +4845,10 @@
     <message>
       <source>already added to a cart since dj-digger started</source>
       <translation>już dodane do koszyka od uruchomienia dj-digger</translation>
+    </message>
+    <message>
+      <source>The browser extension marks the tracks on SoundCloud pages that you already have on this computer. While this is on, SoundCloud could find out which ones they are.</source>
+      <translation>Rozszerzenie przeglądarki oznacza na stronach SoundCloud utwory, które masz już na tym komputerze. Gdy ta opcja jest włączona, SoundCloud może się dowiedzieć, które to utwory.</translation>
     </message>
   </context>
   <context>

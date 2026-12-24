@@ -4339,10 +4339,6 @@
       <translation>Mostra «Su disco» su SoundCloud</translation>
     </message>
     <message>
-      <source>The browser extension marks the tracks on SoundCloud pages that you already have on this computer.</source>
-      <translation>L’estensione del browser segna sulle pagine di SoundCloud i brani che hai già su questo computer.</translation>
-    </message>
-    <message>
       <source>When a track is both free and in a store</source>
       <translation>Quando un brano è sia gratis sia in un negozio</translation>
     </message>
@@ -4836,6 +4832,10 @@
     <message>
       <source>already added to a cart since dj-digger started</source>
       <translation>già aggiunto a un carrello dall’avvio di dj-digger</translation>
+    </message>
+    <message>
+      <source>The browser extension marks the tracks on SoundCloud pages that you already have on this computer. While this is on, SoundCloud could find out which ones they are.</source>
+      <translation>L’estensione del browser segna sulle pagine di SoundCloud i brani che hai già su questo computer. Finché è attiva, SoundCloud potrebbe scoprire quali sono.</translation>
     </message>
   </context>
   <context>
