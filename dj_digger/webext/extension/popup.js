@@ -44,20 +44,53 @@ function canvas2d(el) {
   ctx.scale(ratio, ratio);
   return [ctx, size];
 }
-// Backdrop in Main.qml: the two colours blended along a seeded line, one pooled around a seeded spot.
+// ramp() in Main.qml: the way from one colour to the other in 65 [r, g, b] steps, blended in OKLCH through a
+// middle hue (for nearly opposite colours the one closer to violet-blue), so nothing greys in between.
+function ramp(first, second) {
+  const ends = [first, second].map((hex) => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+      .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+    const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+    const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+    const A = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, B = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s;
+    return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, Math.hypot(A, B), Math.atan2(B, A), 0.2126 * r + 0.7152 * g + 0.0722 * b];
+  });
+  const full = Math.PI * 2, wrap = (angle) => angle - full * Math.round(angle / full);
+  let turn = wrap(ends[1][2] - ends[0][2]);
+  if (Math.abs(turn) > (full * 140) / 360 && Math.abs(wrap(ends[0][2] + turn / 2 - full * 0.75)) > full / 4) turn -= full * Math.sign(turn);
+  const dip = 0.5 * Math.min(1, Math.abs(turn) / Math.PI) ** 2;
+  return Array.from({ length: 65 }, (_, i) => {
+    const t = i / 64, [L, chroma, , Y] = ends[0].map((value, k) => value + (ends[1][k] - value) * t), hue = ends[0][2] + turn * t;
+    const C = chroma * (1 - dip * 4 * t * (1 - t)), A = C * Math.cos(hue), B = C * Math.sin(hue);
+    const l = (L + 0.3963377774 * A + 0.2158037573 * B) ** 3, m = (L - 0.1055613458 * A - 0.0638541728 * B) ** 3, s = (L - 0.0894841775 * A - 1.291485548 * B) ** 3;
+    let rgb = [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+      -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s];
+    // The luminance runs straight between the ends; outside sRGB, towards the grey of that luminance until it fits.
+    const scale = Y / (0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]) || 0;
+    rgb = rgb.map((c) => c * scale);
+    const low = Math.min(...rgb), high = Math.max(...rgb);
+    const fit = Math.min(1, low < 0 ? Y / (Y - low) : 1, high > 1 ? (1 - Y) / (high - Y) : 1);
+    return rgb.map((c) => Math.max(0, Math.min(1, Y + (c - Y) * fit)))
+      .map((c) => Math.round(255 * (c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055)));
+  });
+}
+// The rings of the main buttons, in the same blend.
+const ring = (first, second) => `linear-gradient(135deg, ${ramp(first, second).filter((_, i) => i % 8 === 0).map((c) => `rgb(${c})`)})`;
+// Backdrop in Main.qml: the two colours blended along a seeded line, their middle tone pooled around a seeded spot.
 function drawBackdrop(seed, first, second) {
   const [ctx, w] = canvas2d($("backdrop"));
-  const random = seeded(seed);
+  const random = seeded(seed), colors = ramp(first, second);
   const angle = random() * Math.PI * 2, dx = (Math.cos(angle) * w) / 2, dy = (Math.sin(angle) * w) / 2;
   const line = ctx.createLinearGradient(w / 2 - dx, w / 2 - dy, w / 2 + dx, w / 2 + dy);
-  line.addColorStop(random() * 0.35, first);
-  line.addColorStop(0.65 + random() * 0.35, second);
+  const from = random() * 0.35, to = 0.65 + random() * 0.35;
+  for (let i = 0; i <= 64; i += 8) line.addColorStop(from + ((to - from) * i) / 64, `rgb(${colors[i]})`);
   ctx.fillStyle = line;
   ctx.fillRect(0, 0, w, w);
-  const pool = random() < 0.5 ? first : second, x = random() * w, y = random() * w;
+  const x = random() * w, y = random() * w;
   const spot = ctx.createRadialGradient(x, y, 0, x, y, w * (0.3 + random() * 0.4));
-  spot.addColorStop(0, pool);
-  spot.addColorStop(1, pool + "00");
+  spot.addColorStop(0, `rgb(${colors[32]})`);
+  spot.addColorStop(1, `rgba(${colors[32]},0)`);
   ctx.fillStyle = spot;
   ctx.fillRect(0, 0, w, w);
 }
@@ -351,6 +384,8 @@ function render(s) {
   const root = document.documentElement;
   root.dataset.theme = dark ? "dark" : "light";
   pair.forEach((c, i) => root.style.setProperty(`--c${i + 1}`, c));
+  root.style.setProperty("--ring", ring(pair[0], pair[1]));
+  root.style.setProperty("--ring-lit", ring(pair[2], pair[3]));
   root.style.setProperty("--label", darker((seed >> 5) % 2 ? pair[0] : pair[1]));
   const look = `${seed}|${pair}|${$("backdrop").clientWidth}`; // the record shrinks while cards show
   if (look !== drawn) {

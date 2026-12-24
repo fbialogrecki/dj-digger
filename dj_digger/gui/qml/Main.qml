@@ -1372,10 +1372,17 @@ ApplicationWindow {
             let close = standardButton(Dialog.Close); if (close) close.text = qsTr("Close")
         }
     }
-    // The resting bars' gradient, foot to top, behind the moving ones.
+    // The resting bars' gradient behind the moving ones, foot at the bottom, at paintBars' own stops.
     component RestGradient: Gradient {
-        GradientStop { position: 0; color: root.waveRestTop }
-        GradientStop { position: 1; color: root.waveRestFoot }
+        GradientStop { position: 0; color: root.restRamp[64] }
+        GradientStop { position: .125; color: root.restRamp[56] }
+        GradientStop { position: .25; color: root.restRamp[48] }
+        GradientStop { position: .375; color: root.restRamp[40] }
+        GradientStop { position: .5; color: root.restRamp[32] }
+        GradientStop { position: .625; color: root.restRamp[24] }
+        GradientStop { position: .75; color: root.restRamp[16] }
+        GradientStop { position: .875; color: root.restRamp[8] }
+        GradientStop { position: 1; color: root.restRamp[0] }
     }
     // One layer of waveform bars; the played layer is the same painting clipped to the progress.
     component WaveformBars: Canvas {
@@ -1412,14 +1419,15 @@ ApplicationWindow {
         HoverHandler { id: chipHover }
     }
     // Two colours laid out from the track hash: blended along a line at a random angle,
-    // each end held for a random stretch, with one of them pooled around a random spot, so
+    // each end held for a random stretch, with their middle tone pooled around a random spot, so
     // no two tracks share a backdrop. Only the loading layer turns.
     component Backdrop: Canvas {
         property int code: 0
         property real phase: 0
         property color first
         property color second
-        readonly property var look: [code, phase, first, second, width, height]
+        readonly property var ramp: root.ramp(first, second)
+        readonly property var look: [code, phase, ramp, width, height]
         onLookChanged: requestPaint()
         onPaint: {
             let ctx = getContext("2d"), random = root.seeded(code)
@@ -1427,11 +1435,13 @@ ApplicationWindow {
             ctx.beginPath(); ctx.roundedRect(0, 0, width, height, 6, 6); ctx.clip()
             let angle = phase + random() * Math.PI * 2, dx = Math.cos(angle) * width / 2, dy = Math.sin(angle) * height / 2
             let line = ctx.createLinearGradient(width / 2 - dx, height / 2 - dy, width / 2 + dx, height / 2 + dy)
-            line.addColorStop(random() * .35, first)
-            line.addColorStop(.65 + random() * .35, second)
+            // Read once: every read of the property copies the whole list.
+            let colors = ramp, from = random() * .35, to = .65 + random() * .35
+            for (let i = 0; i <= 64; i += 8) line.addColorStop(from + (to - from) * i / 64, colors[i])
             ctx.fillStyle = line
             ctx.fillRect(0, 0, width, height)
-            let pool = random() < .5 ? first : second, x = random() * width, y = random() * height
+            // The pool is the middle tone, near both ends: one end laid over the other would grey between them.
+            let pool = colors[32], x = random() * width, y = random() * height
             let spot = ctx.createRadialGradient(x, y, 0, x, y, width * (.3 + random() * .4))
             spot.addColorStop(0, pool)
             spot.addColorStop(1, Qt.rgba(pool.r, pool.g, pool.b, 0))
@@ -1590,9 +1600,47 @@ ApplicationWindow {
     readonly property color waveRestTop: pairColors[1]
     readonly property color waveNeonFoot: pairColors[2]
     readonly property color waveNeonTop: pairColors[3]
+    readonly property var restRamp: ramp(waveRestFoot, waveRestTop)
+    readonly property var neonRamp: ramp(waveNeonFoot, waveNeonTop)
     function linear(c) { return c <= .04045 ? c / 12.92 : Math.pow((c + .055) / 1.055, 2.4) }
     function luminance(color) {
         return .2126 * linear(color.r) + .7152 * linear(color.g) + .0722 * linear(color.b)
+    }
+    function oklch(color) {
+        let r = linear(color.r), g = linear(color.g), b = linear(color.b)
+        let l = Math.cbrt(.4122214708 * r + .5363325363 * g + .0514459929 * b)
+        let m = Math.cbrt(.2119034982 * r + .6806995451 * g + .1073969566 * b)
+        let s = Math.cbrt(.0883024619 * r + .2817188376 * g + .6299787005 * b)
+        let A = 1.9779984951 * l - 2.428592205 * m + .4505937099 * s, B = .0259040371 * l + .7827717662 * m - .808675766 * s
+        return {light: .2104542553 * l + .793617785 * m - .0040720468 * s, chroma: Math.hypot(A, B), hue: Math.atan2(B, A), luminance: luminance(color)}
+    }
+    // The way from one colour to the other in 65 steps, blended in OKLCH instead of RGB, which greys
+    // between far hues. It turns through a middle hue: the nearer one, or for nearly opposite colours the
+    // one closer to violet-blue, so green and pink do not meet in mustard. The farther the hues, the
+    // calmer the middle. Luminance runs straight between the ends, so whatever contrast and flash
+    // limits both ends keep, every step keeps. popup.js has the same function.
+    function ramp(first, second) {
+        function encode(c) {
+            c = Math.max(0, Math.min(1, c))
+            return c <= .0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - .055
+        }
+        const full = Math.PI * 2
+        function wrap(angle) { return angle - full * Math.round(angle / full) }
+        let from = oklch(first), to = oklch(second), turn = wrap(to.hue - from.hue)
+        if (Math.abs(turn) > full * 140 / 360 && Math.abs(wrap(from.hue + turn / 2 - full * .75)) > full / 4) turn -= full * Math.sign(turn)
+        let dip = .5 * Math.min(1, Math.abs(turn) / Math.PI) ** 2, steps = []
+        for (let i = 0; i <= 64; i++) {
+            let t = i / 64, hue = from.hue + turn * t, L = from.light + (to.light - from.light) * t, Y = from.luminance + (to.luminance - from.luminance) * t
+            let C = (from.chroma + (to.chroma - from.chroma) * t) * (1 - dip * 4 * t * (1 - t)), A = C * Math.cos(hue), B = C * Math.sin(hue)
+            let l = (L + .3963377774 * A + .2158037573 * B) ** 3, m = (L - .1055613458 * A - .0638541728 * B) ** 3, s = (L - .0894841775 * A - 1.291485548 * B) ** 3
+            let r = 4.0767416621 * l - 3.3077115913 * m + .2309699292 * s, g = -1.2684380046 * l + 2.6097574011 * m - .3413193965 * s
+            let b = -.0041960863 * l - .7034186147 * m + 1.707614701 * s, scale = Y / (.2126 * r + .7152 * g + .0722 * b)
+            r *= scale; g *= scale; b *= scale
+            // Outside sRGB: towards the grey of the same luminance until it fits.
+            let low = Math.min(r, g, b), high = Math.max(r, g, b), fit = Math.min(1, low < 0 ? Y / (Y - low) : 1, high > 1 ? (1 - Y) / (high - Y) : 1)
+            steps.push(Qt.rgba(encode(Y + (r - Y) * fit), encode(Y + (g - Y) * fit), encode(Y + (b - Y) * fit), 1))
+        }
+        return steps
     }
     // The same hue, more saturated and lighter: a kick makes a colour glow without
     // washing it out. A red (from 70 % of linear R+G+B) only lightens, and less, so
@@ -2313,9 +2361,8 @@ ApplicationWindow {
                         function paintBars(ctx, width, height, played, neon) {
                             ctx.reset()
                             // Raspberry at the foot of every bar rising into blue at the top of the panel.
-                            let rise = ctx.createLinearGradient(0, height, 0, 0)
-                            rise.addColorStop(0, neon ? root.waveNeonFoot : root.waveRestFoot)
-                            rise.addColorStop(1, neon ? root.waveNeonTop : root.waveRestTop)
+                            let rise = ctx.createLinearGradient(0, height, 0, 0), ramp = neon ? root.neonRamp : root.restRamp
+                            for (let i = 0; i <= 64; i += 8) rise.addColorStop(i / 64, ramp[i])
                             ctx.fillStyle = rise
                             ctx.globalAlpha = played ? 1 : root.dark ? .38 : .45
                             let count = ready && levels.length ? levels.length : columns, step = width / count
@@ -2527,12 +2574,9 @@ ApplicationWindow {
                                 Item {
                                     width: volumeSlider.visualPosition * parent.width; height: parent.height; clip: true
                                     Rectangle {
-                                        width: volumeSlider.availableWidth; height: parent.height; radius: 2
-                                        gradient: Gradient {
-                                            orientation: Gradient.Horizontal
-                                            GradientStop { position: 0; color: root.waveRestFoot }
-                                            GradientStop { position: 1; color: root.waveRestTop }
-                                        }
+                                        // The bars' gradient lying on its side: foot at the left.
+                                        x: height; width: parent.height; height: volumeSlider.availableWidth; radius: 2
+                                        transformOrigin: Item.TopLeft; rotation: 90; gradient: RestGradient {}
                                     }
                                 }
                             }
