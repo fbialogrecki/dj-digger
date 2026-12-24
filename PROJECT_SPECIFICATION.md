@@ -3048,7 +3048,8 @@ fingerprint. Passing it back as `without` imports the same file without those ro
 a file changed since gives `conflict`. Unreadable rows count towards the track limit.
 A bad header, encoding, size or count still stops the import, as does a `syntax`,
 `columns` or `field` error in a record that spans several lines, because a stray
-quote may have swallowed good rows. A file with no readable row raises its first
+quote may have swallowed good rows. A line break inside a column the app does not
+read counts as such a `syntax` error. A file with no readable row raises its first
 row's error.
 
 With `offer_recovery=True` and no target, an exact provider and ordered track-key

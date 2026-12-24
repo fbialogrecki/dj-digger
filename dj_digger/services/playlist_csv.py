@@ -240,6 +240,9 @@ def _tracks(text, provider, cancel):
 def _row_track(provider, fields, values, line):
     if len(values) != len(fields):
         raise PlaylistCsvError("columns", line)
+    # Two stray quotes in columns nobody reads would otherwise swallow the rows between them unnoticed.
+    if any(not field and re.search(r"[\r\n]", value) for field, value in zip(fields, values)):
+        raise PlaylistCsvError("syntax", line)
     row = {field: value.strip() for field, value in zip(fields, values) if field}
     # Optional descriptions may exceed the ordinary metadata field limit.
     # Skip oversized text entirely so a truncated URL can never be accepted.
