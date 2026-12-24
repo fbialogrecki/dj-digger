@@ -239,6 +239,8 @@ ApplicationWindow {
     }
     // What selected tracks dragged from the table carry; only local playlists accept it.
     readonly property string trackDragKey: "application/x-dj-digger-tracks"
+    // Files dragged out of this window come back over it: only a sidebar playlist takes them.
+    function ownDrag(drag) { return drag.formats.indexOf(trackDragKey) >= 0 }
     property bool shuttingDown: false
     property real volume: desktop.volume
     // Where a newly started track begins: "" at its start, "30" at 30 %.
@@ -841,6 +843,13 @@ ApplicationWindow {
             root.note(text, level)
             if (level === "error") root.errorMessage = text
             else root.toast(text)
+        }
+        // The dragged tracks have files. The system takes the drag over, so they can be dropped in another program;
+        // over this window it still carries the tracks to a sidebar playlist.
+        function onFilesReady() {
+            if (!trackDrag.Drag.active) return
+            table.cancelInput()
+            Qt.callLater(desktop.dragOut, root)
         }
         function onActionNotice(text, action, token) { root.note(text, "info"); root.toast(text, action, token) }
     }
@@ -2091,6 +2100,9 @@ ApplicationWindow {
                         DropArea {
                             id: folderDrop; objectName: "folderDrop"
                             anchors.fill: parent; keys: ["text/uri-list"]
+                            onEntered: drag => {
+                                if (root.ownDrag(drag) || !drag.urls.every(url => url.toString().startsWith("file:"))) drag.accepted = false
+                            }
                             onDropped: drop => {
                                 for (let url of drop.urls) desktop.addFolder(url.toString())
                                 drop.acceptProposedAction()
@@ -3834,7 +3846,7 @@ ApplicationWindow {
         id: trackDrag; objectName: "trackDrag"
         property point at
         function follow(scenePoint) { at = root.contentItem.mapFromItem(null, scenePoint) }
-        function start(scenePoint) { follow(scenePoint); Drag.active = true }
+        function start(scenePoint) { follow(scenePoint); Drag.active = true; desktop.dragFiles() }
         x: at.x + 12; y: at.y + 12; z: 100
         visible: Drag.active
         width: dragLabel.implicitWidth + 16; height: 24; radius: 4
@@ -5019,8 +5031,9 @@ ApplicationWindow {
     DropArea {
         id: fileDrop; objectName: "fileDrop"
         parent: root.contentItem; anchors.fill: parent; z: -1
-        keys: ["text/uri-list"]
-        onDropped: drop => { if (drop.hasUrls && desktop.dropFiles(drop.urls)) drop.accept(Qt.CopyAction) }
+        keys: ["text/uri-list", "text/plain"]
+        onEntered: drag => { if (root.ownDrag(drag)) drag.accepted = false }
+        onDropped: drop => { if (drop.hasUrls ? desktop.dropFiles(drop.urls) : desktop.dropLink(drop.text)) drop.accept(Qt.CopyAction) }
     }
     Item {
         parent: root.contentItem; anchors.fill: parent; z: 100; visible: fileDrop.containsDrag
@@ -5030,7 +5043,7 @@ ApplicationWindow {
             Label {
                 anchors.centerIn: parent; width: Math.min(parent.width - 40, 520)
                 horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; color: root.fg; font.pixelSize: root.fontTitle
-                text: qsTr("Drop a playlist CSV file or a DJ Digger link summary to import it")
+                text: qsTr("Drop a playlist link, a music folder, a CSV file or a link summary")
             }
         }
     }

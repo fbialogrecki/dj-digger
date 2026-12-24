@@ -1240,10 +1240,6 @@
       <translation>Rozłącz</translation>
     </message>
     <message>
-      <source>Drop a playlist CSV file or a DJ Digger link summary to import it</source>
-      <translation>Upuść plik CSV z playlistą lub podsumowanie linków DJ Digger, aby je zaimportować</translation>
-    </message>
-    <message>
       <source>YouTube privacy notice…</source>
       <translation>Informacja o prywatności YouTube…</translation>
     </message>
@@ -1454,6 +1450,10 @@
     <message>
       <source>waiting</source>
       <translation>czeka</translation>
+    </message>
+    <message>
+      <source>Drop a playlist link, a music folder, a CSV file or a link summary</source>
+      <translation>Upuść link do playlisty, folder z muzyką, plik CSV albo podsumowanie linków</translation>
     </message>
   </context>
   <context>
@@ -3887,14 +3887,6 @@
       <translation>Kontynuuj w przeglądarce</translation>
     </message>
     <message>
-      <source>Drop one CSV or JSON file: a playlist export or a DJ Digger link summary.</source>
-      <translation>Upuść jeden plik CSV lub JSON: wyeksportowaną playlistę lub podsumowanie linków DJ Digger.</translation>
-    </message>
-    <message>
-      <source>Only a file on this computer can be imported. Drop one CSV or JSON file from a local folder.</source>
-      <translation>Zaimportować można tylko plik z tego komputera. Upuść jeden plik CSV lub JSON z lokalnego folderu.</translation>
-    </message>
-    <message>
       <source>About this notice</source>
       <translation>O tej informacji</translation>
     </message>
@@ -4677,6 +4669,14 @@
     <message>
       <source>20 imports are already waiting. Try again when one of them is done.</source>
       <translation>W kolejce czeka już 20 importów. Spróbuj ponownie, gdy któryś się skończy.</translation>
+    </message>
+    <message>
+      <source>Drop a playlist link, a folder, or one CSV or JSON file.</source>
+      <translation>Upuść link do playlisty, folder albo jeden plik CSV lub JSON.</translation>
+    </message>
+    <message>
+      <source>Only a file or folder on this computer can be added. Drop it from a local folder.</source>
+      <translation>Dodać można tylko plik lub folder z tego komputera. Upuść go z lokalnego folderu.</translation>
     </message>
   </context>
   <context>

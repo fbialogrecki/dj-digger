@@ -1230,10 +1230,6 @@
       <translation>Desconectar</translation>
     </message>
     <message>
-      <source>Drop a playlist CSV file or a DJ Digger link summary to import it</source>
-      <translation>Suelta el archivo CSV de una playlist o un resumen de enlaces de DJ Digger para importarlo</translation>
-    </message>
-    <message>
       <source>YouTube privacy notice…</source>
       <translation>Aviso de privacidad de YouTube…</translation>
     </message>
@@ -1443,6 +1439,10 @@
     <message>
       <source>waiting</source>
       <translation>en espera</translation>
+    </message>
+    <message>
+      <source>Drop a playlist link, a music folder, a CSV file or a link summary</source>
+      <translation>Suelta un enlace de playlist, una carpeta de música, un CSV o un resumen de enlaces</translation>
     </message>
   </context>
   <context>
@@ -3875,14 +3875,6 @@
       <translation>Continuar en el navegador</translation>
     </message>
     <message>
-      <source>Drop one CSV or JSON file: a playlist export or a DJ Digger link summary.</source>
-      <translation>Suelta un solo archivo CSV o JSON: una playlist exportada o un resumen de enlaces de DJ Digger.</translation>
-    </message>
-    <message>
-      <source>Only a file on this computer can be imported. Drop one CSV or JSON file from a local folder.</source>
-      <translation>Solo se pueden importar archivos de este ordenador. Suelta un archivo CSV o JSON de una carpeta local.</translation>
-    </message>
-    <message>
       <source>About this notice</source>
       <translation>Sobre este aviso</translation>
     </message>
@@ -4659,6 +4651,14 @@
     <message>
       <source>20 imports are already waiting. Try again when one of them is done.</source>
       <translation>Ya hay 20 importaciones en espera. Vuelve a intentarlo cuando termine una.</translation>
+    </message>
+    <message>
+      <source>Drop a playlist link, a folder, or one CSV or JSON file.</source>
+      <translation>Suelta un enlace de playlist, una carpeta o un archivo CSV o JSON.</translation>
+    </message>
+    <message>
+      <source>Only a file or folder on this computer can be added. Drop it from a local folder.</source>
+      <translation>Solo se puede añadir un archivo o carpeta de este ordenador. Arrástralo desde una carpeta local.</translation>
     </message>
   </context>
   <context>

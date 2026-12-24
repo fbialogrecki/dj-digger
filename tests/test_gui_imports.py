@@ -1015,24 +1015,25 @@ def test_csv_recovery_asks_for_one_explicit_choice(ui):
 def test_dropped_files_choose_their_import(ui, tmp_path):
     from PySide6.QtCore import QMimeData
     from PySide6.QtGui import QGuiApplication
-    csv, summary, other = tmp_path / 'set.csv', tmp_path / 'links.JSON', tmp_path / 'notes.txt'
+    csv, summary, other = tmp_path / 'set.csv', tmp_path / 'links.JSON', tmp_path / 'Crates'
     for path in (csv, summary, other):
         path.write_text('x')
     assert ui.bridge.dropFiles([QUrl.fromLocalFile(str(summary)).toString()])
     assert ui.calls('import_summary') == [dict(path=str(summary))]
-    assert not ui.bridge.dropFiles([QUrl.fromLocalFile(str(other)).toString()])
+    # Anything else must be a folder; only the worker looks (drop_folder).
+    assert ui.bridge.dropFiles([QUrl.fromLocalFile(str(other)).toString()])
+    assert ui.calls('drop_folder') == [dict(path=str(other))]
     assert not ui.bridge.dropFiles([QUrl.fromLocalFile(str(csv)).toString(), QUrl.fromLocalFile(str(summary)).toString()])
-    assert ui.notices[-1] == ('Drop one CSV or JSON file: a playlist export or a DJ Digger link summary.', 'error')
+    assert ui.notices[-1] == ('Drop a playlist link, a folder, or one CSV or JSON file.', 'error')
     # Only one local file URI, checked as dropped: text, web links, hosts, queries and fragments are refused.
     named = tmp_path / 'Set #1 100% ść.csv'
     assert ui.bridge.dropFiles([QUrl.fromLocalFile(str(named))])
     assert ui.calls('import_csv') == [dict(path=str(named))]
-    for dropped in (['https://open.spotify.com/playlist/abc.csv'], [str(csv)], ['/etc/passwd.json'],
+    for dropped in ([str(csv)], ['/etc/passwd.json'],
                     [QUrl('file://server/share/list.json')], [QUrl('file:///tmp/a.csv?x=.csv')],
                     [QUrl('file:///tmp/a.csv#.csv')], [QUrl.fromLocalFile(str(csv)).toString() + '%00.csv']):
         assert not ui.bridge.dropFiles(dropped), dropped
-        assert ui.notices[-1] == ('Only a file on this computer can be imported. Drop one CSV or JSON file from a local '
-                                  'folder.', 'error')
+        assert ui.notices[-1] == ('Only a file or folder on this computer can be added. Drop it from a local folder.', 'error')
     assert ui.calls('import_csv') == [dict(path=str(named))] and ui.calls('import_summary') == [dict(path=str(summary))]
     ui.bridge.backend.calls.clear()
     # A real drop on the track area reaches the window's drop target.

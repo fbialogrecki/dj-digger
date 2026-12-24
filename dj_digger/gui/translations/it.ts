@@ -1230,10 +1230,6 @@
       <translation>Disconnetti</translation>
     </message>
     <message>
-      <source>Drop a playlist CSV file or a DJ Digger link summary to import it</source>
-      <translation>Rilascia il file CSV di una playlist o un riepilogo di link di DJ Digger per importarlo</translation>
-    </message>
-    <message>
       <source>YouTube privacy notice…</source>
       <translation>Informativa sulla privacy di YouTube…</translation>
     </message>
@@ -1443,6 +1439,10 @@
     <message>
       <source>waiting</source>
       <translation>in attesa</translation>
+    </message>
+    <message>
+      <source>Drop a playlist link, a music folder, a CSV file or a link summary</source>
+      <translation>Trascina un link a una playlist, una cartella di musica, un file CSV o un riepilogo dei link</translation>
     </message>
   </context>
   <context>
@@ -3875,14 +3875,6 @@
       <translation>Continua nel browser</translation>
     </message>
     <message>
-      <source>Drop one CSV or JSON file: a playlist export or a DJ Digger link summary.</source>
-      <translation>Rilascia un solo file CSV o JSON: una playlist esportata o un riepilogo di link di DJ Digger.</translation>
-    </message>
-    <message>
-      <source>Only a file on this computer can be imported. Drop one CSV or JSON file from a local folder.</source>
-      <translation>Si possono importare solo file di questo computer. Trascina un file CSV o JSON da una cartella locale.</translation>
-    </message>
-    <message>
       <source>About this notice</source>
       <translation>Informazioni su questa informativa</translation>
     </message>
@@ -4659,6 +4651,14 @@
     <message>
       <source>20 imports are already waiting. Try again when one of them is done.</source>
       <translation>Ci sono già 20 importazioni in attesa. Riprova quando una è finita.</translation>
+    </message>
+    <message>
+      <source>Drop a playlist link, a folder, or one CSV or JSON file.</source>
+      <translation>Trascina un link a una playlist, una cartella o un solo file CSV o JSON.</translation>
+    </message>
+    <message>
+      <source>Only a file or folder on this computer can be added. Drop it from a local folder.</source>
+      <translation>Si può aggiungere solo un file o una cartella di questo computer. Trascinalo da una cartella locale.</translation>
     </message>
   </context>
   <context>

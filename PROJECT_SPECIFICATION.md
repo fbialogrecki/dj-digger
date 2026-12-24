@@ -1511,7 +1511,7 @@ not open the folder) opens a menu acting on that folder, whatever view is loaded
 it when it is the open folder), Show in file manager (§8.3), Copy path, Pin folder or, for a pinned folder, Unpin folder (which
 takes a pinned root off the list, or returns a pinned Downloads or Music root to its default place), and Hide folder. A hidden folder, root or not, is saved in `hidden_directories` and leaves the
 tree with everything below it; the Folders section menu lists the hidden folders under Hidden folders, and choosing one shows it
-again (Settings → Preferences → Library folders → Hidden folders still edits the list, one row per folder). Folders dropped on the Folders section from a
+again (Settings → Preferences → Library folders → Hidden folders still edits the list, one row per folder). Folders dropped on the Folders section, or one folder dropped anywhere on the window, from a
 file manager are added as Add folder… adds them.
 
 Mounted devices (§7.4, §11.3) follow the roots, after Downloads and Music, each named after its label with a drive
@@ -1552,7 +1552,10 @@ active member order and their local files exported when idle (§3.7). Owned
 SoundCloud sets offer Sync with SoundCloud (§10.3).
 
 Drag a single row sideways, or drag any row in a selection, onto a sidebar
-playlist to add the tracks in displayed order. A vertical drag from an unselected
+playlist to add the tracks in displayed order, or out of the window to copy their files into another program. The worker
+first names the dragged tracks' own files that exist (linked or library files, never suggested ones); the system drag then
+takes over from the window's own, offers only a copy, and carries a marker type that a sidebar playlist accepts and the
+window's folder and import zones ignore. With no such file the drag stays inside the window. A vertical drag from an unselected
 row selects a range. Drag and Send to use the same local save and optional
 SoundCloud sync. Dated recommendation snapshots are read-only.
 
@@ -2049,9 +2052,10 @@ question. The link field of Import playlist from link accepts SoundCloud, YouTub
 Spotify or TIDAL link with the same form preset to that service. A single dropped `.csv` file asks the same
 question unless its header is a DJ Digger link summary, which opens as one; a summary chosen in the CSV form
 is pointed to Import saved summary. A drop must be exactly one `file:` URI, checked as dropped (fully encoded,
-before any conversion) by the same local-path rule as `import_csv`; dropped text, web links, a remote host or
+before any conversion) by the same local-path rule as `import_csv`; a remote host or
 UNC share, a query, a fragment or an invalid escape are refused with a message, and several items are never
-filtered down to one. Refresh of a CSV playlist asks for a new file under the playlist's own
+filtered down to one. Any other local item must be a folder, checked by the worker. One dropped web link, or dropped text, is only
+ever read as a playlist link and goes through the same check and import as a link pasted into Import playlist from link. Refresh of a CSV playlist asks for a new file under the playlist's own
 service and button Update. Every `providerImport` code shows a translated sentence (with `Line N:` when a
 line is known); `ok` names any omitted rows, `exists` offers Update of the listed playlist explicitly, and
 `client` offers CSV import instead. `csvRecovery` shows each deleted list's Skip marks and marked

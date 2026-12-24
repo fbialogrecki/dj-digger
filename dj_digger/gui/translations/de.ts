@@ -1230,10 +1230,6 @@
       <translation>Trennen</translation>
     </message>
     <message>
-      <source>Drop a playlist CSV file or a DJ Digger link summary to import it</source>
-      <translation>Lege eine Playlist-CSV-Datei oder eine DJ-Digger-Linkübersicht ab, um sie zu importieren</translation>
-    </message>
-    <message>
       <source>YouTube privacy notice…</source>
       <translation>YouTube-Datenschutzhinweis…</translation>
     </message>
@@ -1443,6 +1439,10 @@
     <message>
       <source>waiting</source>
       <translation>wartet</translation>
+    </message>
+    <message>
+      <source>Drop a playlist link, a music folder, a CSV file or a link summary</source>
+      <translation>Playlist-Link, Musikordner, CSV-Datei oder Link-Übersicht hier ablegen</translation>
     </message>
   </context>
   <context>
@@ -3875,14 +3875,6 @@
       <translation>Im Browser fortfahren</translation>
     </message>
     <message>
-      <source>Drop one CSV or JSON file: a playlist export or a DJ Digger link summary.</source>
-      <translation>Lege eine CSV- oder JSON-Datei ab: einen Playlist-Export oder eine DJ-Digger-Linkübersicht.</translation>
-    </message>
-    <message>
-      <source>Only a file on this computer can be imported. Drop one CSV or JSON file from a local folder.</source>
-      <translation>Importiert werden nur Dateien auf diesem Computer. Lege eine CSV- oder JSON-Datei aus einem lokalen Ordner ab.</translation>
-    </message>
-    <message>
       <source>About this notice</source>
       <translation>Über diesen Hinweis</translation>
     </message>
@@ -4659,6 +4651,14 @@
     <message>
       <source>20 imports are already waiting. Try again when one of them is done.</source>
       <translation>Es warten bereits 20 Importe. Versuche es erneut, wenn einer fertig ist.</translation>
+    </message>
+    <message>
+      <source>Drop a playlist link, a folder, or one CSV or JSON file.</source>
+      <translation>Lege einen Playlist-Link, einen Ordner oder eine CSV- oder JSON-Datei ab.</translation>
+    </message>
+    <message>
+      <source>Only a file or folder on this computer can be added. Drop it from a local folder.</source>
+      <translation>Nur Dateien oder Ordner auf diesem Computer lassen sich hinzufügen. Zieh sie aus einem lokalen Ordner.</translation>
     </message>
   </context>
   <context>

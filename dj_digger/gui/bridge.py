@@ -15,6 +15,7 @@ from PySide6.QtCore import (
     QEvent,
     QLibraryInfo,
     QLocale,
+    QMimeData,
     QModelIndex,
     QObject,
     QPersistentModelIndex,
@@ -26,7 +27,7 @@ from PySide6.QtCore import (
     Signal,
     Slot,
 )
-from PySide6.QtGui import QDesktopServices, QGuiApplication, QKeySequence
+from PySide6.QtGui import QDesktopServices, QDrag, QGuiApplication, QKeySequence
 
 from .. import __version__
 from ..media import FORMATS
@@ -47,6 +48,8 @@ PROFILE_URL = 'https://www.instagram.com/peregrin.bonheur/'
 SAFE_COUNT = 2**53 - 1
 OPERATION_UNITS = ('tracks', 'files', 'bytes', 'playlists', 'items', 'links', 'gates')
 MACHINE_KEY = re.compile(r'[a-z0-9_]+')
+# Marks a drag that began in this window, so its own drop zones leave it alone; Main.qml's trackDragKey.
+TRACK_DRAG = 'application/x-dj-digger-tracks'
 # Brand names are never translated (§3.8).
 PROVIDER_NAMES = {'spotify': 'Spotify', 'tidal': 'TIDAL', 'youtube': 'YouTube', 'youtube_music': 'YouTube Music'}
 YOUTUBE_PLAYLIST = 'https://www.youtube.com/playlist?list='
@@ -165,6 +168,8 @@ class Bridge(QObject):
     ownedPick = Signal(str, str)
     # The store search offer, results and report changed; one candidate's cover (a data URL, '' for none) arrived.
     storeChanged = Signal()
+    # The dragged tracks have files: the window hands its own drag over to the system (dragOut).
+    filesReady = Signal()
     fileSuggestionsChanged = Signal()
     storeCover = Signal(str, int, str)
     # Saved store results to review arrived: the window opens the review.
@@ -270,6 +275,7 @@ class Bridge(QObject):
         self._store_waiting = []
         self._store_flight = set()
         self._file_suggestions = 0
+        self._drag_ticket, self._drag_paths = 0, []
         self.event.connect(self.receive)
         self._stored_settings = settings or load_presentation()
         self._stored_settings.add_done_callback(self._settings_read)
@@ -1515,26 +1521,58 @@ class Bridge(QObject):
 
     @Slot('QVariantList', result=bool)
     def dropFiles(self, urls):
-        """A CSV or JSON file dropped on the window: a summary opens as one, a playlist export asks for its service."""
+        """A link, a folder, or a CSV or JSON file dropped on the window: a summary opens as one, a playlist export
+        asks for its service."""
         from .provider_imports import PlaylistCsvError, csv_path
         # Check the URI as dropped: toLocalFile() and QUrl's tolerant parsing drop a host, query or fragment.
         dropped = [url.toEncoded().data().decode('ascii') if isinstance(url, QUrl) else str(url) for url in urls]
         if len(dropped) != 1:
-            self._notify(self.tr('Drop one CSV or JSON file: a playlist export or a DJ Digger link summary.'), 'error')
+            self._notify(self.tr('Drop a playlist link, a folder, or one CSV or JSON file.'), 'error')
             return False
         try:
+            if re.match('https?:', dropped[0], re.I):
+                return self.dropLink(dropped[0])
             if not dropped[0][:5].lower() == 'file:':
-                raise PlaylistCsvError('file')  # dropped text or a web link is never read as a path
+                raise PlaylistCsvError('file')  # anything else is never read as a path
             path = csv_path(dropped[0])
         except PlaylistCsvError:
-            self._notify(self.tr('Only a file on this computer can be imported. Drop one CSV or JSON file from a local folder.'),
+            self._notify(self.tr('Only a file or folder on this computer can be added. Drop it from a local folder.'),
                          'error')
             return False
-        if path.suffix.lower() not in ('.csv', '.json'):
-            self._notify(self.tr('Drop one CSV or JSON file: a playlist export or a DJ Digger link summary.'), 'error')
-            return False
-        self._interrupt('import_summary' if path.suffix.lower() == '.json' else 'import_csv', {'path': str(path)})
+        # Only the worker may look at the disk: whatever is no CSV or JSON file must be a folder there.
+        action = {'.csv': 'import_csv', '.json': 'import_summary'}.get(path.suffix.lower(), 'drop_folder')
+        self._interrupt(action, {'path': str(path)})
         return True
+
+    @Slot(str, result=bool)
+    def dropLink(self, text):
+        """Dropped text, only ever read as a playlist link; the worker checks it like a pasted one."""
+        self._interrupt('drop_link', {'target': text.strip()})
+        return True
+
+    @Slot()
+    def dragFiles(self):
+        """A drag of the selected tracks began: ask which of them have a file to drag out of the window."""
+        self._drag_ticket += 1
+        self.backend.submit('drag_files', self._selection(ticket=self._drag_ticket))
+
+    def _on_dragFiles(self, values):
+        if values['ticket'] == self._drag_ticket and values['paths']:
+            self._drag_paths = values['paths']
+            self.filesReady.emit()
+
+    @Slot(QObject)
+    def dragOut(self, window):
+        """Hand the files to the system as a copy: no program is ever offered to move the originals."""
+        paths, self._drag_paths = self._drag_paths, []
+        if not paths:
+            return
+        mime = QMimeData()
+        mime.setUrls([QUrl.fromLocalFile(path) for path in paths])
+        mime.setData(TRACK_DRAG, b'1')
+        drag = QDrag(window)
+        drag.setMimeData(mime)
+        drag.exec(Qt.DropAction.CopyAction)
 
     @Slot()
     def openInProvider(self):

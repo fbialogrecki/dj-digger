@@ -3547,6 +3547,24 @@ class Backend(ProviderImports, StoreSearch, FileMatches, ImportQueue):
             raise volumes.VolumeUnavailable()
         await self.action_folder(dict(path=path, token=token))
 
+    async def action_drop_folder(self, values):
+        """Something else than a CSV or JSON file dropped on the window: a folder is added, a file is refused."""
+        if not await self.io(Path(values['path']).is_dir):
+            raise ValueError('Drop a playlist link, a folder, or one CSV or JSON file.')
+        await self.action_add_folder(values)
+
+    async def action_drop_link(self, values):
+        """A link dropped on the window: checked and imported exactly like one pasted into Import playlist from link."""
+        target = playlist_link({'target': values['target']})['target'].strip()
+        await self.action_dig({'target': target, 'add': True, 'manual': True})
+
+    async def action_drag_files(self, values):
+        """The dragged tracks' own files that exist now; a suggested file is not one of them."""
+        paths = dict.fromkeys(path for row in self.targets(values, snapshot=False)
+                              if (path := self.playable(row.track).local_path))
+        self.send('dragFiles', {'ticket': values['ticket'],
+                                'paths': await self.io(lambda: [str(path) for path in paths if Path(path).is_file()])})
+
     async def action_folder_children(self, values):
         children = await self.volumes.guard(values, volumes.directory_children)
         if children is not None:

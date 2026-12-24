@@ -1230,10 +1230,6 @@
       <translation>Déconnecter</translation>
     </message>
     <message>
-      <source>Drop a playlist CSV file or a DJ Digger link summary to import it</source>
-      <translation>Déposez le fichier CSV d'une playlist ou un résumé de liens DJ Digger pour l'importer</translation>
-    </message>
-    <message>
       <source>YouTube privacy notice…</source>
       <translation>Avis de confidentialité YouTube…</translation>
     </message>
@@ -1443,6 +1439,10 @@
     <message>
       <source>waiting</source>
       <translation>en attente</translation>
+    </message>
+    <message>
+      <source>Drop a playlist link, a music folder, a CSV file or a link summary</source>
+      <translation>Déposez un lien de playlist, un dossier de musique, un fichier CSV ou un récapitulatif de liens</translation>
     </message>
   </context>
   <context>
@@ -3875,14 +3875,6 @@
       <translation>Continuer dans le navigateur</translation>
     </message>
     <message>
-      <source>Drop one CSV or JSON file: a playlist export or a DJ Digger link summary.</source>
-      <translation>Déposez un seul fichier CSV ou JSON : une playlist exportée ou un résumé de liens DJ Digger.</translation>
-    </message>
-    <message>
-      <source>Only a file on this computer can be imported. Drop one CSV or JSON file from a local folder.</source>
-      <translation>Seuls les fichiers de cet ordinateur peuvent être importés. Déposez un fichier CSV ou JSON d’un dossier local.</translation>
-    </message>
-    <message>
       <source>About this notice</source>
       <translation>À propos de cet avis</translation>
     </message>
@@ -4659,6 +4651,14 @@
     <message>
       <source>20 imports are already waiting. Try again when one of them is done.</source>
       <translation>20 imports attendent déjà. Réessayez quand l’un d’eux sera terminé.</translation>
+    </message>
+    <message>
+      <source>Drop a playlist link, a folder, or one CSV or JSON file.</source>
+      <translation>Déposez un lien de playlist, un dossier ou un seul fichier CSV ou JSON.</translation>
+    </message>
+    <message>
+      <source>Only a file or folder on this computer can be added. Drop it from a local folder.</source>
+      <translation>Seul un fichier ou dossier de cet ordinateur peut être ajouté. Déposez-le depuis un dossier local.</translation>
     </message>
   </context>
   <context>

@@ -1240,10 +1240,6 @@
       <translation>Отключить</translation>
     </message>
     <message>
-      <source>Drop a playlist CSV file or a DJ Digger link summary to import it</source>
-      <translation>Перетащите CSV-файл плейлиста или сводку ссылок DJ Digger, чтобы импортировать</translation>
-    </message>
-    <message>
       <source>YouTube privacy notice…</source>
       <translation>Уведомление о конфиденциальности YouTube…</translation>
     </message>
@@ -1454,6 +1450,10 @@
     <message>
       <source>waiting</source>
       <translation>ожидает</translation>
+    </message>
+    <message>
+      <source>Drop a playlist link, a music folder, a CSV file or a link summary</source>
+      <translation>Перетащите ссылку на плейлист, папку с музыкой, файл CSV или сводку ссылок</translation>
     </message>
   </context>
   <context>
@@ -3887,14 +3887,6 @@
       <translation>Продолжить в браузере</translation>
     </message>
     <message>
-      <source>Drop one CSV or JSON file: a playlist export or a DJ Digger link summary.</source>
-      <translation>Перетащите один файл CSV или JSON: экспорт плейлиста или сводку ссылок DJ Digger.</translation>
-    </message>
-    <message>
-      <source>Only a file on this computer can be imported. Drop one CSV or JSON file from a local folder.</source>
-      <translation>Импортировать можно только файл с этого компьютера. Перетащите один файл CSV или JSON из локальной папки.</translation>
-    </message>
-    <message>
       <source>About this notice</source>
       <translation>Об этом уведомлении</translation>
     </message>
@@ -4677,6 +4669,14 @@
     <message>
       <source>20 imports are already waiting. Try again when one of them is done.</source>
       <translation>В очереди уже 20 импортов. Повторите, когда один из них закончится.</translation>
+    </message>
+    <message>
+      <source>Drop a playlist link, a folder, or one CSV or JSON file.</source>
+      <translation>Перетащите ссылку на плейлист, папку или один файл CSV или JSON.</translation>
+    </message>
+    <message>
+      <source>Only a file or folder on this computer can be added. Drop it from a local folder.</source>
+      <translation>Добавить можно только файл или папку на этом компьютере. Перетащите их из локальной папки.</translation>
     </message>
   </context>
   <context>
