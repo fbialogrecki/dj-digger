@@ -1772,7 +1772,7 @@ goes first, one without a button before one with), fading in only with animation
 focus, and accessible alerts. One with a button (Undo, Check…) stays 10 s and does not run out under the pointer or while
 the button has the focus; Tab reaches the buttons after the window's last control, their accessible names repeat the toast's
 text, and pressing one hands the focus to the table. Undo carries a token naming exactly its own change, so it never takes
-back a later one; tracks changed again since then keep the later change, and a toast says so. Each
+back a later one; tracks decided again since then, even the same way, keep the later decision, and a toast says so. Each
 toast is dismissed by its own identity, so the expiry timer or a late click of one already evicted or dismissed removes
 nothing else. Copying
 (artist and title, links, a path) shows “Copied to the clipboard” when something was copied. The status-bar counts, filter count,

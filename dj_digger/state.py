@@ -42,6 +42,14 @@ class Decision:
     def resolved_scope(self):
         return self.origin.scope if self.origin else self.scope
 
+    @property
+    def touched(self):
+        """What this decision was about: the track in one playlist (a skip), its global status and file, or both."""
+        old = self.previous
+        skip = self.skipped or old.skipped
+        same = (self.status, self.path, self.manual) == (old.status, old.path, old.manual)
+        return ({(self.key, self.resolved_scope)} if skip else set()) | (set() if skip and same else {self.key})
+
 
 @dataclass(frozen=True)
 class FileMatch:

@@ -76,5 +76,15 @@ def test_a_notices_undo_takes_back_its_own_change_only(worker):  # noqa: F811
     state.set_many([('2', GOT)])
     run(worker, worker.action_undo({'token': tokens[1]}))
     assert state.get('2') == GOT and 'changed again' in last(worker, 'message')['text']
+    # Decided the same way again since: that later decision stays too, but a skip in one playlist is another matter.
+    older = worker.publish_decisions(state.set_many([('5', GOT), ('6', GOT), ('7', GOT)]))
+    newer = worker.publish_decisions(state.set_many([('6', GOT)]))
+    skip = worker.publish_decisions(state.set_many([('7', SKIP)], 'A'))
+    run(worker, worker.action_undo({'token': older}))
+    assert [state.get(key) for key in '567'] == [NEW, GOT, NEW] and 'changed again' in last(worker, 'message')['text']
+    assert state.get('7', 'A') == SKIP
+    for token in (newer, skip):
+        run(worker, worker.action_undo({'token': token}))
+    assert state.get('6') == GOT and state.get('7', 'A') == NEW
     run(worker, worker.action_undo({}))  # Ctrl+Z still takes the latest one left
     assert state.get('3') == NEW and not worker.undo and not worker.undo_tokens
