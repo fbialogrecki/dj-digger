@@ -3619,12 +3619,48 @@
       <translation>Archivo CSV</translation>
     </message>
     <message>
-      <source>Export the playlist as a CSV file, for example with Exportify. Each row needs a track name and a Spotify track ID, URI or link.</source>
-      <translation>Exporta la playlist como archivo CSV, por ejemplo con Exportify. Cada fila necesita el nombre de la pista y un ID, URI o enlace de pista de Spotify.</translation>
+      <source>1. Open Exportify and sign in with Spotify. Save someone else's playlist to your Spotify library first.
+2. Click Export next to the playlist. Your browser downloads a CSV file.
+3. Choose that file below.</source>
+      <translation>1. Abre Exportify e inicia sesión con Spotify. Si la playlist es de otra persona, guárdala antes en tu biblioteca de Spotify.
+2. Haz clic en Export junto a la playlist. El navegador descarga un archivo CSV.
+3. Elige ese archivo abajo.</translation>
     </message>
     <message>
-      <source>DJ Digger does not sign in to TIDAL. Export the playlist as a CSV file with a tool you trust; each row needs a track name and a TIDAL track ID or link.</source>
-      <translation>DJ Digger no inicia sesión en TIDAL. Exporta la playlist como archivo CSV con una herramienta de tu confianza; cada fila necesita el nombre de la pista y un ID o enlace de pista de TIDAL.</translation>
+      <source>1. Open Tune My Music, choose TIDAL as the source and sign in there.
+2. Pick the playlist and export it to a CSV file.
+3. Choose that file below.</source>
+      <translation>1. Abre Tune My Music, elige TIDAL como origen e inicia sesión allí.
+2. Elige la playlist y expórtala a un archivo CSV.
+3. Elige ese archivo abajo.</translation>
+    </message>
+    <message>
+      <source>DJ Digger cannot read Spotify links. Bring the playlist in as a CSV file, in three steps:</source>
+      <translation>DJ Digger no puede leer enlaces de Spotify. Importa la playlist como archivo CSV en tres pasos:</translation>
+    </message>
+    <message>
+      <source>DJ Digger cannot read TIDAL links. Bring the playlist in as a CSV file, in three steps:</source>
+      <translation>DJ Digger no puede leer enlaces de TIDAL. Importa la playlist como archivo CSV en tres pasos:</translation>
+    </message>
+    <message>
+      <source>Some rows were left out</source>
+      <translation>Se omitieron algunas filas</translation>
+    </message>
+    <message>
+      <source>The rest of the file was imported. These rows could not be read:</source>
+      <translation>El resto del archivo se importó. Estas filas no se pudieron leer:</translation>
+    </message>
+    <message>
+      <source>Update without some rows?</source>
+      <translation>¿Actualizar sin algunas filas?</translation>
+    </message>
+    <message>
+      <source>These rows of the file could not be read. If you update now, their tracks are removed from this playlist. To keep them, cancel and export the file again.</source>
+      <translation>Estas filas del archivo no se pudieron leer. Si actualizas ahora, sus pistas se quitarán de esta playlist. Para conservarlas, cancela y vuelve a exportar el archivo.</translation>
+    </message>
+    <message>
+      <source>Update without them</source>
+      <translation>Actualizar sin ellas</translation>
     </message>
     <message>
       <source>Each row needs a video title and a video ID or link. Store links in a Description column are recognised without opening them.</source>

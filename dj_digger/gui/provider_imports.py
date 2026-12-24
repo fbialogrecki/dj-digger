@@ -11,6 +11,7 @@ from .. import browser, links
 from ..models import REMOTE_PROVIDERS, Track
 from ..services.opening import soundcloud_track_url
 from ..services.playlist_csv import (
+    CsvBadRows,
     CsvRecovery,
     PlaylistCsvError,
     import_playlist_csv,
@@ -45,20 +46,36 @@ def csv_path(value):
 
 # Hosts whose playlist links the desktop routes itself; anything else is not a provider link.
 PROVIDER_HOSTS = {"spotify.com": "spotify", "www.spotify.com": "spotify", "open.spotify.com": "spotify",
+                  "spotify.link": "spotify", "youtu.be": "youtube",
                   "tidal.com": "tidal", "www.tidal.com": "tidal", "listen.tidal.com": "tidal",
                   "www.youtube.com": "youtube", "youtube.com": "youtube", "m.youtube.com": "youtube",
                   "music.youtube.com": "youtube_music"}
 CSV_PROVIDERS = [("spotify", "Spotify"), ("tidal", "TIDAL"), ("youtube", "YouTube"), ("youtube_music", "YouTube Music")]
-# What each provider's CSV needs, shown in the import form (§8.2).
+# How to get each provider's CSV, or what it needs, shown in the import form (§8.2).
 CSV_HINTS = {
-    "spotify": "Export the playlist as a CSV file, for example with Exportify. Each row needs a track name "
-               "and a Spotify track ID, URI or link.",
-    "tidal": "DJ Digger does not sign in to TIDAL. Export the playlist as a CSV file with a tool you trust; "
-             "each row needs a track name and a TIDAL track ID or link.",
+    "spotify": "1. Open Exportify and sign in with Spotify. Save someone else's playlist to your Spotify library first.\n"
+               "2. Click Export next to the playlist. Your browser downloads a CSV file.\n"
+               "3. Choose that file below.",
+    "tidal": "1. Open Tune My Music, choose TIDAL as the source and sign in there.\n"
+             "2. Pick the playlist and export it to a CSV file.\n"
+             "3. Choose that file below.",
     "youtube": "Each row needs a video title and a video ID or link. Store links in a Description column "
                "are recognised without opening them.",
     "youtube_music": "Each row needs a title and a video ID or link.",
 }
+# The site that makes the CSV of step 1: field name, its own name, address. Bridge.openPolicy opens only these.
+CSV_TOOLS = {"spotify": ("exportify", "Exportify", "https://exportify.app/"),
+             "tidal": ("tunemymusic", "Tune My Music", "https://www.tunemymusic.com/transfer/tidal-to-file")}
+CSV_LINK_TEXT = {
+    "spotify": "DJ Digger cannot read Spotify links. Bring the playlist in as a CSV file, in three steps:",
+    "tidal": "DJ Digger cannot read TIDAL links. Bring the playlist in as a CSV file, in three steps:",
+}
+
+
+def pasted_link(value):
+    """A link as typed or pasted, with the https:// a browser leaves out; the usual checks then run on the whole link."""
+    value = value.strip()
+    return value if re.match(r"[a-z][a-z0-9+.-]*:", value, re.I) else "https://" + value
 
 
 def provider_host(target):
@@ -111,9 +128,9 @@ class ProviderImports:
             if revision == self.provider_revision:
                 return result
 
-    def import_event(self, provider, code, source="", *, line=0, omitted=0):
+    def import_event(self, provider, code, source="", *, line=0, omitted=0, rows=()):
         self.send("providerImport", dict(provider=provider, code=code, source=source,
-                                         line=line, omitted=omitted))
+                                         line=line, omitted=omitted, rows=list(rows)))
 
     def load_with_providers(self, source):
         record = self.services.library.load(source)
@@ -227,6 +244,13 @@ class ProviderImports:
         names = dict(CSV_PROVIDERS)
         lists = lists or {}
         fields = [] if provider else [field("provider", "Playlist from", "spotify", "segment", CSV_PROVIDERS)]
+        for name, hint in CSV_HINTS.items():
+            if provider in ("", name) and not (path and name in CSV_TOOLS):  # the steps end with choosing the file
+                how = [field("how_" + name, "", hint, "note")]
+                if name in CSV_TOOLS:
+                    tool, label, url = CSV_TOOLS[name]
+                    how.append(field(tool, label, url, "link"))
+                fields += [dict(f, **({} if provider else dict(requires="provider", requiresValue=name))) for f in how]
         fields.append(dict(field("path", "CSV file", path, "file"), filters=[["CSV", "*.csv *.CSV"]]))
         for name, options in lists.items():
             if provider in ("", name):
@@ -235,9 +259,6 @@ class ProviderImports:
                                         "file's order, and your statuses, linked files, removed tracks and its name stay. "
                                         "Saved playlists are numbered in sidebar order; a new playlist is separate.",
                                    **({} if provider else dict(requires="provider", requiresValue=name))))
-        for name, hint in CSV_HINTS.items():
-            if provider in ("", name):
-                fields.append(dict(field("how_" + name, "", hint, "note"), **({} if provider else dict(requires="provider", requiresValue=name))))
         if target:
             fields.append(field("how_update", "", "The file's tracks replace this playlist's tracks, in the file's order. "
                                 "Your statuses, linked files, removed tracks and the playlist's name stay.", "note"))
@@ -253,7 +274,8 @@ class ProviderImports:
             return required("path")(answer)
         title = ("Update playlist from CSV file" if target else
                  {"spotify": "Import Spotify playlist", "tidal": "Import TIDAL playlist"}.get(provider, "Import playlist from CSV file"))
-        return title, "", fields, validate
+        # A service given without a playlist to update means its link was pasted.
+        return title, "" if target or path else CSV_LINK_TEXT.get(provider, ""), fields, validate
 
     async def action_import_youtube(self, values):
         try:
@@ -271,11 +293,21 @@ class ProviderImports:
 
         async def work(handle):
             report = self.import_progress(handle)
-            omitted = 0
+            omitted, rows = 0, ()
             if csv:
                 report("Collecting tracks", 0, 1, "files")
-                record = await self.io(import_playlist_csv, db, csv_path(values.get("path")), provider,
-                                       target=target, cancel=handle.cancel, offer_recovery=True)
+
+                async def read(without=None):
+                    return await self.io(import_playlist_csv, db, csv_path(values.get("path")), provider, target=target,
+                                         cancel=handle.cancel, offer_recovery=True, without=without)
+
+                record = await read()
+                if isinstance(record, CsvBadRows):
+                    rows = record.rows
+                    if target:  # a track missing from the file leaves the playlist, so the person decides
+                        await self.request_answer("csvBadRows", dict(provider=provider, rows=list(rows)), handle.cancel,
+                                                  current=lambda: generation == self.generation and not self.closing)
+                    record = await read(record)
                 if isinstance(record, CsvRecovery):
                     def current():
                         return generation == self.generation and not self.closing
@@ -296,7 +328,7 @@ class ProviderImports:
             await self.sidebar()
             if generation == self.generation:
                 await self.action_load({"source": record.source})
-            self.import_event(provider, "ok", record.source, omitted=omitted)
+            self.import_event(provider, "ok", record.source, omitted=omitted, rows=rows)
             self.send("playlistImported", {"provider": provider, "source": record.source})
             if (csv and not target and not handle.cancel.is_set() and self.generation == generation + 1
                     and self.record and self.record.source == record.source):
