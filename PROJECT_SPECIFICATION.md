@@ -675,7 +675,10 @@ cannot prove stopped before a write or whose hold it could not release, or a hol
 earlier attempt with nothing sent now). Unconfirmed is decided first; such a row says only
 that the gate may have been used, never the gate's own error or transport detail. Other
 gate rows name their failure group (§3.8 templates), followed by the original message when
-it adds something. "Choose…" opens the store results of an ambiguous track over the report,
+it adds something. A store row says in the window's language what the result's code means (no
+certain match, not sold separately, price or page changed, page did not open), or one of the
+named sentences such as "Bandcamp sells it only as part of an album"; the store engine's own
+wording stays in the log. "Choose…" opens the store results of an ambiguous track over the report,
 and Open page opens the track's gate, store or SoundCloud page in the configured browser.
 
 Buttons below the list appear only when they apply: Open gates, Add to cart, Try again,
