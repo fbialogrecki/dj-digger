@@ -45,6 +45,7 @@ def csv_path(value):
 
 # Hosts whose playlist links the desktop routes itself; anything else is not a provider link.
 PROVIDER_HOSTS = {"spotify.com": "spotify", "www.spotify.com": "spotify", "open.spotify.com": "spotify",
+                  "spotify.link": "spotify", "youtu.be": "youtube",
                   "tidal.com": "tidal", "www.tidal.com": "tidal", "listen.tidal.com": "tidal",
                   "www.youtube.com": "youtube", "youtube.com": "youtube", "m.youtube.com": "youtube",
                   "music.youtube.com": "youtube_music"}
@@ -59,6 +60,12 @@ CSV_HINTS = {
                "are recognised without opening them.",
     "youtube_music": "Each row needs a title and a video ID or link.",
 }
+
+
+def pasted_link(value):
+    """A link as typed or pasted, with the https:// a browser leaves out; the usual checks then run on the whole link."""
+    value = value.strip()
+    return value if re.match(r"[a-z][a-z0-9+.-]*:", value, re.I) else "https://" + value
 
 
 def provider_host(target):

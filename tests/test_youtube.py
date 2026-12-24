@@ -11,6 +11,7 @@ from dj_digger.state import TrackState
 URL = "https://www.youtube.com/playlist?list=PLabc-01"
 MUSIC = "https://music.youtube.com/watch?v=Ignored&list=PLabc-01"
 VIDEO = "Ab_cd-12345"
+SHORT = f"https://youtu.be/{VIDEO}?list=PLabc-01"
 PRIVATE = "Ab_cd-12346"
 MISSING = "Ab_cd-12347"
 
@@ -71,10 +72,17 @@ def setup(tmp_path, monkeypatch):
     "csv:youtube_music:123", URL.replace("https:", "http:"), URL.replace("www.", "evil@www."),
     URL.replace(".com", ".com.attacker"), URL.replace(".com", ".com:443"), URL + "&list=x",
     URL + "%2f", URL + "%00", URL.replace("/playlist", "/embed"), "https://[bad", None,
+    URL.removeprefix("https://"), SHORT.replace("https:", "http:"), SHORT.replace("youtu.be", "evil@youtu.be"),
+    SHORT.replace("youtu.be", "youtu.be:443"), SHORT.replace("youtu.be", "youtu.be.attacker"), SHORT.partition("?")[0],
+    SHORT + "&list=x", SHORT.replace(VIDEO, ""), SHORT.replace(VIDEO, VIDEO + "/x"), SHORT.replace(VIDEO, "playlist"),
 ])
 def test_url_boundary(url):
     with pytest.raises(YouTubeError, match="invalid"):
         playlist_reference(url)
+
+
+def test_a_share_link_names_the_same_playlist():
+    assert playlist_reference(SHORT + "&si=abc") == playlist_reference(URL)
 
 
 def test_order_batches_dedupe_and_domain_switch(setup):

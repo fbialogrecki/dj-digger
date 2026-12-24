@@ -166,6 +166,31 @@ def test_csv_form_drop_link_and_refresh_take_one_path(backend, tmp_path):
     assert error['text'] == 'This file is a DJ Digger link summary. Open it with Import saved summary.'
 
 
+@pytest.mark.parametrize('pasted,event', [
+    ('youtube.com/playlist?list=PL0123456789', ('expired', URL)),
+    (' youtu.be/0123456789A?list=PL0123456789&si=x ', ('expired', URL)),
+    ('open.spotify.com/playlist/abc?si=x', ('csv', '')),
+    ('spotify:playlist:abc', ('csv', '')),
+    ('https://spotify.link/abc', ('csv', '')),
+    ('tidal.com/playlist/0a-1b', ('csv', '')),
+])
+def test_links_pasted_without_a_scheme_are_routed_like_whole_ones(backend, monkeypatch, pasted, event):
+    worker, events = backend
+    run(worker, 'dig')
+    _, form, _ = until(events, 'question')
+    worker.answer(form['id'], {'target': pasted})
+    _, value, _ = until(events, 'providerImport')
+    assert (value['code'], value['source']) == event
+
+
+@pytest.mark.parametrize('pasted', ['youtube.com:443/playlist?list=PL0123456789', 'evil.example/youtube.com', '//youtube.com/x',
+                                    'youtube.com.evil.example/playlist?list=PL0123456789', 'javascript:alert(1)', 'mix'])
+def test_a_link_without_a_scheme_gets_no_looser_check(pasted):
+    from dj_digger.gui.backend import playlist_link
+    with pytest.raises(ValueError):
+        playlist_link({'target': pasted})
+
+
 # --- A new CSV import may go into a saved CSV playlist of the same service instead ---
 
 CSV_FILES = {'spotify': f'ID,Title\n{SPOTIFY},Track\n', 'tidal': 'Title;ID\na;1\n',

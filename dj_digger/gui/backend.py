@@ -45,7 +45,13 @@ from ..soundcloud import is_soundcloud_url
 from ..soundcloud_errors import SoundCloudError
 from ..webext.link import ExtensionError, ExtensionMissing
 from . import desktop_startup
-from .provider_imports import ProviderImports, playback_identity, provider_host, provider_url
+from .provider_imports import (
+    ProviderImports,
+    pasted_link,
+    playback_identity,
+    provider_host,
+    provider_url,
+)
 from .store_search import StoreSearch
 from .unshare import RepostReview
 from .volume_folders import VolumeFolders, binding_key
@@ -931,7 +937,7 @@ class Backend(ProviderImports, StoreSearch):
             target = target or (await self.form('Import playlist from link', '', [
                 field('target', 'Paste a playlist link from SoundCloud, YouTube or YouTube Music',
                       hint='Spotify and TIDAL playlists come in as a CSV file; paste their link to see how.')],
-                playlist_link, ok='Import'))['target'].strip()
+                playlist_link, ok='Import'))['target']
         if not is_soundcloud_url(target):
             return await self.provider_link(target)
         snapshot = {}
@@ -4540,10 +4546,10 @@ def import_target(url):
 
 def playlist_link(answer):
     """Form validation: a SoundCloud link, or a YouTube, YouTube Music, Spotify or TIDAL one for provider_link to route."""
-    value = str(required('target')(answer)['target']).strip()
+    value = pasted_link(str(required('target')(answer)['target']))
     if not is_soundcloud_url(value) and not provider_host(value):
         raise ValueError('Paste a playlist link from SoundCloud, YouTube, YouTube Music, Spotify or TIDAL')
-    return answer
+    return dict(answer, target=value)
 
 
 class FieldError(ValueError):

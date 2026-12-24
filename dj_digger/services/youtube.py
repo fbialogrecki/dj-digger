@@ -18,6 +18,7 @@ from .youtube_auth import YouTubeError
 _PREFIX = "https://www.youtube.com/playlist?list="
 _MUSIC = "music.youtube.com"
 _HOSTS = {_MUSIC, "youtube.com", "www.youtube.com", "m.youtube.com"}
+_VIDEO_PATH = re.compile(r"/[a-zA-Z0-9_-]{11}")  # youtu.be/<video>?list=<playlist>
 _MAX_ITEMS = 5000
 
 
@@ -26,8 +27,9 @@ def playlist_reference(url):
         parts = urlsplit(url)
         identifier, = parse_qs(parts.query, keep_blank_values=True, max_num_fields=40)["list"]
         if (len(url) <= 4096 and url.isascii() and url.isprintable()
-                and parts.scheme == "https" and parts.netloc.lower() in _HOSTS
-                and parts.path in {"/playlist", "/watch"}
+                and parts.scheme == "https"
+                and (parts.netloc.lower() in _HOSTS and parts.path in {"/playlist", "/watch"}
+                     or parts.netloc.lower() == "youtu.be" and _VIDEO_PATH.fullmatch(parts.path))
                 and re.fullmatch(r"[a-zA-Z0-9_-]{1,128}", identifier)):
             provider = "youtube_music" if parts.hostname == _MUSIC else "youtube"
             return _PREFIX + identifier, provider, identifier

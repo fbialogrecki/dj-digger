@@ -2032,7 +2032,8 @@ order and keeps statuses, linked files, removed tracks and the name. A value not
 asks again; a list deleted before the answer gives `conflict`; a cancelled answer or a view changed while
 asking writes nothing. Choosing a saved list sends it as `target`, so no `csvRecovery` follows; a new
 playlist keeps it. Refresh (an explicit `target`) and `import_csv` with provider and path add no
-question. The link field of Import playlist from link accepts SoundCloud, YouTube and YouTube Music links and answers a
+question. The link field of Import playlist from link accepts SoundCloud, YouTube (`youtu.be` included) and YouTube Music
+links, adds `https://` to one pasted without a scheme before the usual checks (`pasted_link`), and answers a
 Spotify or TIDAL link with the same form preset to that service. A single dropped `.csv` file asks the same
 question unless its header is a DJ Digger link summary, which opens as one; a summary chosen in the CSV form
 is pointed to Import saved summary. A drop must be exactly one `file:` URI, checked as dropped (fully encoded,
@@ -4302,7 +4303,7 @@ Redirects outside the store boundary are never automated.
 ### 10.5 YouTube and YouTube Music playlist service
 
 `services/youtube.py` accepts HTTPS playlist and watch links on YouTube,
-www, m and Music hosts. The user-provided list ID determines a canonical
+www, m and Music hosts, and `youtu.be/<video ID>?list=` share links. The user-provided list ID determines a canonical
 `https://www.youtube.com/playlist?list=ID` source shared by both modes.
 `YouTubeSession.import_playlist` requires the existing source as an explicit
 target to update a saved list. `refresh` uses that source and saved mode.
