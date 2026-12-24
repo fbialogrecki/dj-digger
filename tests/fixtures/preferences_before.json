@@ -1,5 +1,5 @@
 {
- "source": "Preferences payload captured from the real Backend/Bridge/Main.qml (Shift+S) on a synthetic config before the category layout; browser options are machine-dependent and omitted. The BPM and key section (W23) joins the captured fields; Key notation moved there from Appearance. The store search choice (W8) joins Gates and carts after the cart version.",
+ "source": "Preferences payload captured from the real Backend/Bridge/Main.qml (Shift+S) on a synthetic config before the category layout; browser options are machine-dependent and omitted. The BPM and key section (W23) joins the captured fields; Key notation moved there from Appearance. The store search choice (W8) joins Gates and carts after the cart version. Downloads and gates share a page, and the cart and store choices have their own (Carts and stores).",
  "title": "Preferences",
  "ok": "Save",
  "fields": [
@@ -163,10 +163,10 @@
    "options": null
   },
   {
-   "name": "section_downloads",
+   "name": "section_gates",
    "kind": "section",
-   "label": "Downloads",
-   "hint": false,
+   "label": "Downloads and gates",
+   "hint": true,
    "options": [],
    "collapsed": true
   },
@@ -176,14 +176,6 @@
    "label": "Download folder",
    "hint": true,
    "options": []
-  },
-  {
-   "name": "section_gates",
-   "kind": "section",
-   "label": "Gates and carts",
-   "hint": true,
-   "options": [],
-   "collapsed": true
   },
   {
    "name": "user_name",
@@ -212,6 +204,14 @@
    "label": "Gate comments (one per line)",
    "hint": true,
    "options": []
+  },
+  {
+   "name": "section_carts",
+   "kind": "section",
+   "label": "Carts and stores",
+   "hint": false,
+   "options": [],
+   "collapsed": true
   },
   {
    "name": "prefer",
@@ -268,7 +268,7 @@
   {
    "name": "section_folders",
    "kind": "section",
-   "label": "Library folders",
+   "label": "Folders",
    "hint": false,
    "options": [],
    "collapsed": true

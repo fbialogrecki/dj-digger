@@ -564,11 +564,9 @@ def test_youtube_rows_carry_their_mark_and_open_only_at_youtube(ui):
     assert not ui.qml('exportLinksAction.enabled')
     ui.qml('contextMenu.popup()')
     ui.settle()
-    texts = {ui.qml(f'contextMenu.itemAt({i}).objectName'): ui.qml(f'contextMenu.itemAt({i}).visible')
-             for i in range(ui.qml('contextMenu.count'))}
-    assert texts['openProvider'] and not texts['open'] and not texts['acquire'] and not texts['copyLink']
-    names = [ui.qml(f'contextMenu.itemAt({i}).objectName') for i in range(ui.qml('contextMenu.count'))]
-    assert ui.qml(f'contextMenu.itemAt({names.index("openProvider")}).text') == 'Open in YouTube'
+    names = [name for menu in qt.MENUS for name in qt.menu_shown(ui.window, menu)]
+    assert 'openProvider' in names and not {'open', 'acquire', 'copyLink'} & set(names)
+    assert ui.qml(qt.menu_entry('openProvider') + '.text') == 'Open in YouTube'
     ui.qml('contextMenu.close()')
     assert ui.bridge.copy() == 0, 'API titles and channels never reach the clipboard'
     ui.bridge.openInProvider()

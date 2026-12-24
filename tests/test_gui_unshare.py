@@ -515,7 +515,7 @@ def test_results_say_what_soundcloud_confirmed_and_name_the_rest(window):
 def test_menu_entry_applies_to_soundcloud_tracks_only(window):
     win, bridge, answers = recorded(window)
     view(bridge, [dict(row("a", "Halo"), url="https://soundcloud.com/supra/halo"), dict(row("b", "Orbit"), url="https://example.com/b")])
-    entry = 'Array.from({length: contextMenu.count}, (_, i) => contextMenu.itemAt(i)).find(i => i.objectName === "unshare")'
+    entry = qt.menu_entry("unshare")
     bridge.table.select(1)
     assert not qml(win, entry + ".enabled") and qml(win, entry + ".reason") == "select SoundCloud tracks only"
     bridge.table.select(0)

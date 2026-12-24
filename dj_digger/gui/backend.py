@@ -1493,10 +1493,10 @@ class Backend(ProviderImports, StoreSearch, AcquireJobs, FileMatches, ImportQueu
                     raise FieldError('BPM must be between 0 and 999', 'bpm')
                 changed['bpm'] = bpm
             return changed
-        changed = await self.form('Edit BPM / key', f"BPM: {resolved['bpm'][1]}; Key: {resolved['key'][1]}",
-                                  [field('bpm', 'BPM', seeded['bpm'], 'number'),
+        changed = await self.form('Edit BPM / key', '',
+                                  [field('bpm', 'BPM', seeded['bpm'], 'number', hint=resolved['bpm'][1]),
                                    field('key', 'Key', seeded['key'], 'choice',
-                                         [['', ''], *[[k, f'{k} / {camelot(k)}'] for k in KEYS]])], validate, ok='Save')
+                                         [['', ''], *[[k, f'{k} / {camelot(k)}'] for k in KEYS]], hint=resolved['key'][1])], validate, ok='Save')
         if changed:
             await self.update_manual(track.local_id, **changed)
         await self.refresh_rows()
@@ -2209,13 +2209,12 @@ class Backend(ProviderImports, StoreSearch, AcquireJobs, FileMatches, ImportQueu
             field('browser', 'Open links in', config.browser, 'choice', browsers,
                   hint='Store and artist links open here. SoundCloud sign-in, gates and carts open in the browser '
                        'with the dj-digger extension.'),
-            section('section_downloads', 'Downloads', collapsed=True),
-            field('download_directory', 'Download folder', config.download_directory, 'folder',
-                  hint='Each playlist gets its own folder inside it.'),
-            section('section_gates', 'Gates and carts',
+            section('section_gates', 'Downloads and gates',
                     'Gates are free downloads you get for a follow, a like or your email; dj-digger fills them in for you. '
                     'Gates may submit your name and email. Social actions may follow, like, repost or comment, '
                     'and connect Spotify, Deezer or Apple Music, on the accounts logged in to your browser.', collapsed=True),
+            field('download_directory', 'Download folder', config.download_directory, 'folder',
+                  hint='Each playlist gets its own folder inside it.'),
             field('user_name', 'Name', real_name(config.user_name)),
             field('user_email', 'Email', config.user_email if config.has_real_email() else '',
                   hint='Some gates ask for one before the download.'),
@@ -2223,6 +2222,7 @@ class Backend(ProviderImports, StoreSearch, AcquireJobs, FileMatches, ImportQueu
                   hint='Off: gates that want a follow, like, repost or comment are left for you to do in the browser.'),
             field('custom_comments', 'Gate comments (one per line)', '\n'.join(config.custom_comments), 'multiline',
                   hint='One is picked at random when a gate asks for a comment.'),
+            section('section_carts', 'Carts and stores', collapsed=True),
             field('prefer', 'When a track is both free and in a store', config.prefer, 'choice',
                   [['free', 'Free first'], ['buy', 'Buy first']],
                   hint='The other way follows only when the first one certainly has nothing.'),
@@ -2243,7 +2243,7 @@ class Backend(ProviderImports, StoreSearch, AcquireJobs, FileMatches, ImportQueu
                   hint='Compares your SoundCloud reposts before and after the downloads. No gate confirms its reposts yet, '
                        'so new ones are only undone when you tick them. Reposts you had before stay.'),
             # One path per line underneath, shown as a list with Add folder… and a remove button per row.
-            section('section_folders', 'Library folders', collapsed=True),
+            section('section_folders', 'Folders', collapsed=True),
             field('scan_directories', 'Scan folders', '\n'.join(config.scan_directories), 'folders',
                   hint='Where dj-digger looks for music you already have.'),
             field('pinned_directories', 'Pinned folders', pin_text, 'folders',
@@ -3835,11 +3835,11 @@ def profile_summary(report, error=''):
             note('counts', 'Skipped: {0}. Failed: {1}.', len(skipped), len(failed))]
     if error:
         rows.append(note('stopped', 'The import stopped: {0}', log_safe_text(error)))
-    lines = [f"{item.get('title', item.get('id'))}: {verdict}, "
-             f"{reasons.get(item['status']) or log_safe_text(item.get('message') or item['status'])}"
+    lines = [['{0}: {1}, {2}', item.get('title', item.get('id')), [verdict],
+              [reasons.get(item['status']) or log_safe_text(item.get('message') or item['status'])]]
              for verdict, items in (('skipped', skipped), ('failed', failed)) for item in items]
     if lines:
-        rows.append(field('details', 'Not imported', '\n'.join(lines), 'log'))
+        rows.append(lines_field('details', 'Not imported', lines))
     return rows
 
 

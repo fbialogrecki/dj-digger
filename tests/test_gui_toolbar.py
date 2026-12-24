@@ -272,3 +272,29 @@ def test_qml_filters_follow_the_view(ui):
     ui.click(button)
     bottom = button.mapToScene(QPointF(0, button.height())).y() + qml('storePopup.height')
     assert bottom <= ui.window.height() and qml('storePopup.contentItem.contentHeight > storePopup.contentItem.height')
+
+
+def test_the_selection_count_clears_and_the_main_button_stays_in_the_smallest_window(app, tmp_path):
+    with qt.main_window(tmp_path) as (win, bridge, warnings):
+        bridge.receive('ready', {})
+        bridge.receive('view', dict(title='Playlist', source='sc:1', local=False, generation=1,
+                                    rows=[dict(track(k, 'bandcamp'), url=f'https://soundcloud.com/x/{k}') for k in 'abc']))
+        for language, width in (('en', 1400), ('en', 760), ('ru', 760)):
+            bridge.language(language)
+            win.setWidth(width)
+            qt.settle(win)
+            count, acquire = (qt.find(win.contentItem(), name) for name in ('selectionCount', 'acquireButton'))
+            assert not count.isVisible()
+            bridge.table.selectAll()
+            qt.settle(win)
+            assert count.isVisible() and '3' in count.property('text')
+            for button in (count, acquire):
+                left = button.mapToScene(QPointF(0, 0)).x()
+                assert button.isVisible() and left >= 0 and left + button.width() <= win.width()
+            assert qt.qml(win, 'acquireButton.Accessible.name')
+            # Only the longest filter names take room from Mark owned and Skip; those two stay in the menu.
+            assert qt.qml(win, 'ownedButton.visible && skipButton.visible') is (language == 'en')
+            qt.click(win, count)
+            assert bridge.table.keys() == [] and win.findChild(type(acquire), 'trackTable').hasActiveFocus()
+        bridge.language('en')
+        assert not warnings

@@ -69,6 +69,23 @@ def qml(window, expression):
     return value
 
 
+MENUS = ('contextMenu', 'storesMenu', 'moreMenu')
+
+
+def menu_entry(name):
+    """An entry of the track menu, wherever it sits: the menu itself, Find in stores or More."""
+    return (f'[{", ".join(MENUS)}].reduce((all, m) => all.concat(Array.from({{length: m.count}}, (_, i) => m.itemAt(i))), [])'
+            f'.find(i => i && i.objectName === "{name}")')
+
+
+def menu_shown(window, menu):
+    """objectNames of the entries an open menu shows (hidden ones collapse to no height)."""
+    qml(window, f'{menu}.open()')
+    settle(window)
+    return [name for i in range(int(qml(window, f'{menu}.count')))
+            if (name := qml(window, f'{menu}.itemAt({i}).objectName')) and qml(window, f'{menu}.itemAt({i}).height') > 0]
+
+
 def settle(window):
     painted = QSignalSpy(window.frameSwapped)
     window.update()

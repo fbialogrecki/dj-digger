@@ -847,10 +847,6 @@
       <translation>Link kopieren</translation>
     </message>
     <message>
-      <source>Reveal in file manager</source>
-      <translation>Datei im Dateimanager zeigen</translation>
-    </message>
-    <message>
       <source>select one track</source>
       <translation>wähle einen einzelnen Track</translation>
     </message>
@@ -898,10 +894,6 @@
     <message>
       <source>Selected tracks (%1)…</source>
       <translation>Ausgewählte Titel (%1)…</translation>
-    </message>
-    <message>
-      <source>Send to</source>
-      <translation>Senden an</translation>
     </message>
     <message>
       <source>Files and SoundCloud tracks selected</source>
@@ -1451,6 +1443,26 @@
     <message>
       <source>Choosing here adds nothing to a cart: Add to cart checks the product, price and cart again.</source>
       <translation>Eine Auswahl hier legt nichts in den Warenkorb: „In den Warenkorb“ prüft Produkt, Preis und Warenkorb erneut.</translation>
+    </message>
+    <message>
+      <source>Add to playlist</source>
+      <translation>Zur Playlist hinzufügen</translation>
+    </message>
+    <message>
+      <source>Show file</source>
+      <translation>Datei anzeigen</translation>
+    </message>
+    <message>
+      <source>More</source>
+      <translation>Mehr</translation>
+    </message>
+    <message>
+      <source>%1 selected</source>
+      <translation>%1 ausgewählt</translation>
+    </message>
+    <message>
+      <source>Search automatically</source>
+      <translation>Automatisch suchen</translation>
     </message>
   </context>
   <context>
@@ -2064,16 +2076,8 @@
       <translation>{0} (auf diesem Computer nicht verfügbar)</translation>
     </message>
     <message>
-      <source>Downloads</source>
-      <translation>Downloads</translation>
-    </message>
-    <message>
       <source>Each playlist gets its own folder inside it.</source>
       <translation>Jede Playlist bekommt darin einen eigenen Ordner.</translation>
-    </message>
-    <message>
-      <source>Gates and carts</source>
-      <translation>Gates und Warenkörbe</translation>
     </message>
     <message>
       <source>Gates are free downloads you get for a follow, a like or your email; dj-digger fills them in for you. Gates may submit your name and email. Social actions may follow, like, repost or comment, and connect Spotify, Deezer or Apple Music, on the accounts logged in to your browser.</source>
@@ -2106,10 +2110,6 @@
     <message>
       <source>Player</source>
       <translation>Player</translation>
-    </message>
-    <message>
-      <source>Library folders</source>
-      <translation>Bibliotheksordner</translation>
     </message>
     <message>
       <source>Where dj-digger looks for music you already have.</source>
@@ -4743,6 +4743,238 @@
     <message>
       <source>Droploud gives no downloads to creator accounts</source>
       <translation>Droploud gibt Creator-Konten keine Downloads</translation>
+    </message>
+    <message>
+      <source>Downloads and gates</source>
+      <translation>Downloads und Gates</translation>
+    </message>
+    <message>
+      <source>Carts and stores</source>
+      <translation>Warenkörbe und Shops</translation>
+    </message>
+    <message>
+      <source>Folders</source>
+      <translation>Ordner</translation>
+    </message>
+    <message>
+      <source>already bought on this Beatport account</source>
+      <translation>auf diesem Beatport-Konto schon gekauft</translation>
+    </message>
+    <message>
+      <source>Bandcamp sells it only as part of an album</source>
+      <translation>Bandcamp verkauft ihn nur mit dem ganzen Album</translation>
+    </message>
+    <message>
+      <source>free or pay-what-you-want on Bandcamp. Open its page to get it</source>
+      <translation>bei Bandcamp gratis oder zum frei wählbaren Preis. Öffne die Seite, um ihn zu holen</translation>
+    </message>
+    <message>
+      <source>the store wants a security check. Complete it in the browser</source>
+      <translation>der Shop verlangt eine Sicherheitsprüfung. Schließe sie im Browser ab</translation>
+    </message>
+    <message>
+      <source>the store does not sell this track separately</source>
+      <translation>der Shop verkauft diesen Track nicht einzeln</translation>
+    </message>
+    <message>
+      <source>the store has no track that certainly matches</source>
+      <translation>der Shop hat keinen Track, der sicher passt</translation>
+    </message>
+    <message>
+      <source>the store price has changed</source>
+      <translation>der Preis im Shop hat sich geändert</translation>
+    </message>
+    <message>
+      <source>the store page has changed</source>
+      <translation>die Shop-Seite hat sich geändert</translation>
+    </message>
+    <message>
+      <source>the browser could not open the store page</source>
+      <translation>der Browser konnte die Shop-Seite nicht öffnen</translation>
+    </message>
+    <message>
+      <source>the store link leads somewhere else</source>
+      <translation>der Shop-Link führt woandershin</translation>
+    </message>
+    <message>
+      <source>DJ Digger could not keep a record of this attempt, so nothing was added</source>
+      <translation>DJ Digger konnte diesen Versuch nicht festhalten, daher wurde nichts hinzugefügt</translation>
+    </message>
+    <message>
+      <source>ready for a Beatport playlist</source>
+      <translation>bereit für eine Beatport-Playlist</translation>
+    </message>
+    <message>
+      <source>the same store product as {0}</source>
+      <translation>dasselbe Shop-Produkt wie {0}</translation>
+    </message>
+    <message>
+      <source>SoundCloud blocks playback of this track for your account or region</source>
+      <translation>SoundCloud sperrt diesen Track für dein Konto oder deine Region</translation>
+    </message>
+    <message>
+      <source>SoundCloud only offers a 30 second snippet of this one</source>
+      <translation>SoundCloud bietet davon nur einen 30-Sekunden-Ausschnitt</translation>
+    </message>
+    <message>
+      <source>This track is not streamable</source>
+      <translation>Dieser Track lässt sich nicht streamen</translation>
+    </message>
+    <message>
+      <source>SoundCloud did not provide any audio streams for this track</source>
+      <translation>SoundCloud liefert für diesen Track kein Audio</translation>
+    </message>
+    <message>
+      <source>SoundCloud only offers this track as a DRM-protected stream, which dj-digger cannot play</source>
+      <translation>SoundCloud bietet diesen Track nur mit DRM-Schutz an, den dj-digger nicht abspielen kann</translation>
+    </message>
+    <message>
+      <source>SoundCloud did not offer a stream dj-digger can play (MP3 or AAC)</source>
+      <translation>SoundCloud bietet kein Audio an, das dj-digger abspielen kann (MP3 oder AAC)</translation>
+    </message>
+    <message>
+      <source>SoundCloud did not hand back a stream URL</source>
+      <translation>SoundCloud hat keine Audio-Adresse geliefert</translation>
+    </message>
+    <message>
+      <source>No audio output on this machine or session</source>
+      <translation>Kein Audioausgang an diesem Rechner oder in dieser Sitzung</translation>
+    </message>
+    <message>
+      <source>The audio device would not start - try again</source>
+      <translation>Das Audiogerät ist nicht gestartet. Versuch es noch einmal</translation>
+    </message>
+    <message>
+      <source>Audio playback component could not be loaded; reinstall dj-digger</source>
+      <translation>Die Audiowiedergabe konnte nicht geladen werden. Installiere dj-digger neu</translation>
+    </message>
+    <message>
+      <source>SoundCloud HLS connection failed; try playing again</source>
+      <translation>Verbindung zu SoundCloud fehlgeschlagen. Spiel den Track noch einmal ab</translation>
+    </message>
+    <message>
+      <source>SoundCloud HLS manifest transfer failed; try playing again</source>
+      <translation>Audio von SoundCloud konnte nicht geladen werden. Spiel den Track noch einmal ab</translation>
+    </message>
+    <message>
+      <source>SoundCloud HLS transfer failed; try playing again</source>
+      <translation>Audio von SoundCloud konnte nicht geladen werden. Spiel den Track noch einmal ab</translation>
+    </message>
+    <message>
+      <source>SoundCloud HLS transfer timed out; try playing again</source>
+      <translation>SoundCloud antwortet zu lange nicht. Spiel den Track noch einmal ab</translation>
+    </message>
+    <message>
+      <source>SoundCloud rate limited the request</source>
+      <translation>SoundCloud begrenzt gerade die Anfragen. Versuch es in ein paar Minuten noch einmal</translation>
+    </message>
+    <message>
+      <source>SoundCloud returned 404. Check the link; for your own private playlists, sign in to SoundCloud first.</source>
+      <translation>SoundCloud kennt diese Seite nicht. Prüfe den Link; für eigene private Playlists melde dich zuerst bei SoundCloud an.</translation>
+    </message>
+    <message>
+      <source>Download request failed</source>
+      <translation>Der Download konnte nicht gestartet werden</translation>
+    </message>
+    <message>
+      <source>Unlock the system keyring and retry signing out</source>
+      <translation>Entsperre den Schlüsselbund des Systems und melde dich erneut ab</translation>
+    </message>
+    <message>
+      <source>Could not clear the system keyring; retry signing out</source>
+      <translation>Der Schlüsselbund konnte nicht geleert werden. Melde dich erneut ab</translation>
+    </message>
+    <message>
+      <source>Could not remove the SoundCloud login file; retry signing out</source>
+      <translation>Die SoundCloud-Anmeldedatei konnte nicht gelöscht werden. Melde dich erneut ab</translation>
+    </message>
+    <message>
+      <source>SoundCloud rejected the login token.</source>
+      <translation>SoundCloud hat die Anmeldung abgelehnt.</translation>
+    </message>
+    <message>
+      <source>SoundCloud login was cancelled.</source>
+      <translation>Die SoundCloud-Anmeldung wurde abgebrochen.</translation>
+    </message>
+    <message>
+      <source>The SoundCloud sign-in tab was closed; no credentials were saved.</source>
+      <translation>Der SoundCloud-Anmeldetab wurde geschlossen. Es wurde nichts gespeichert.</translation>
+    </message>
+    <message>
+      <source>Could not use your browser for the SoundCloud login.</source>
+      <translation>Dein Browser konnte für die SoundCloud-Anmeldung nicht verwendet werden.</translation>
+    </message>
+    <message>
+      <source>This link is not a SoundCloud profile</source>
+      <translation>Dieser Link ist kein SoundCloud-Profil</translation>
+    </message>
+    <message>
+      <source>Sign into the profile owner account to import private playlists</source>
+      <translation>Melde dich mit dem Konto des Profilinhabers an, um private Playlists zu importieren</translation>
+    </message>
+    <message>
+      <source>Private playlists require the signed-in profile owner</source>
+      <translation>Private Playlists kann nur der angemeldete Profilinhaber importieren</translation>
+    </message>
+    <message>
+      <source>SoundCloud repeated a page cursor; existing playlists have been kept</source>
+      <translation>SoundCloud hat eine unvollständige Playlist-Liste geschickt. Deine gespeicherten Playlists bleiben unverändert</translation>
+    </message>
+    <message>
+      <source>Incomplete playlist page; existing playlists have been kept</source>
+      <translation>SoundCloud hat eine unvollständige Playlist-Liste geschickt. Deine gespeicherten Playlists bleiben unverändert</translation>
+    </message>
+    <message>
+      <source>Playlist owner or ID missing from response</source>
+      <translation>SoundCloud hat eine unvollständige Playlist-Liste geschickt. Deine gespeicherten Playlists bleiben unverändert</translation>
+    </message>
+    <message>
+      <source>SoundCloud pagination made no progress; import stopped</source>
+      <translation>SoundCloud hat eine unvollständige Playlist-Liste geschickt. Deine gespeicherten Playlists bleiben unverändert</translation>
+    </message>
+    <message>
+      <source>SoundCloud session changed; import stopped</source>
+      <translation>Das SoundCloud-Konto hat gewechselt, der Import wurde gestoppt</translation>
+    </message>
+    <message>
+      <source>{0}: {1}, {2}</source>
+      <translation>{0}: {1}, {2}</translation>
+    </message>
+    <message>
+      <source>deleted or changed here during the import; left as it is</source>
+      <translation>während des Imports hier geändert oder gelöscht; bleibt, wie sie ist</translation>
+    </message>
+    <message>
+      <source>SoundCloud sent it incomplete; the previous copy was kept</source>
+      <translation>von SoundCloud unvollständig geschickt; die vorige Fassung bleibt</translation>
+    </message>
+    <message>
+      <source>created by someone else</source>
+      <translation>von jemand anderem erstellt</translation>
+    </message>
+    <message>
+      <source>private playlist</source>
+      <translation>private Playlist</translation>
+    </message>
+    <message>
+      <source>no longer on the profile</source>
+      <translation>nicht mehr im Profil</translation>
+    </message>
+    <message>
+      <source>Not available</source>
+      <translation>Nicht vorhanden</translation>
+    </message>
+    <message>
+      <source>Manual</source>
+      <translation>Von Hand eingetragen</translation>
+    </message>
+    <message>
+      <source>Analysis (estimate)</source>
+      <translation>Aus der Analyse (Schätzung)</translation>
+    </message>
+    <message>
+      <source>File tag</source>
+      <translation>Aus dem Datei-Tag</translation>
     </message>
   </context>
   <context>

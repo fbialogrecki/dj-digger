@@ -612,7 +612,7 @@ its filters and starts with all such tracks. Route, stores, view order, playlist
 generation, folder and the `prefer` setting are fixed at the click.
 
 A run settles every track once. A track marked owned, one with a local file, or one
-marked Skip gets no download, copy or cart call. `prefer` (Preferences → Gates and carts,
+marked Skip gets no download, copy or cart call. `prefer` (Preferences → Carts and stores,
 "When a track is both free and in a store") sets the order:
 
 | | Free first (`free`, default) | Buy first (`buy`) |
@@ -831,7 +831,7 @@ preserves the actual execution count, including on early termination.
 Two asynchronous page workers preflight a batch. They resolve an exact product,
 check individual availability and price, and verify current cart membership. The
 Bandcamp or Beatport release preflight applies the local `cart_version`
-preference (Preferences → Gates and carts, §3.8) only to an unversioned source with an exact, nonempty normalized
+preference (Preferences → Carts and stores, §3.8) only to an unversioned source with an exact, nonempty normalized
 artist and title and a unique, explicit Original and Extended track on the
 linked release. A proven lone Original or Extended track is eligible with
 either setting. Other remix versions do not enter that choice. The requested artist
@@ -966,7 +966,7 @@ The desktop sidebar (§3.8) lists playlists above a lazy folder explorer in two 
 appear under the sidebar only for folders above one page.
 Names load before metadata; no audio analysis or content hashing
 runs just because a directory is opened.
-Local rows do not require a `LinkRecord`. Send to creates a playlist from the selected rows or appends them to an existing destination.
+Local rows do not require a `LinkRecord`. Add to playlist creates a playlist from the selected rows or appends them to an existing destination.
 Local track hydration decodes the stored metadata once for both tag display
 and the fallback values for artist, BPM and key.
 A local track's name is its file name on disk without the extension, never a tag
@@ -1461,7 +1461,9 @@ clears the effect even for the same playlist. Turning off motion clears it too.
 Cells entering the reuse pool stop the animation and reset opacity and text scale.
 Download fills carry a sweeping highlight only while an operation runs.
 The play button pops when its icon changes. The player panel
-is 30 % of the window height, at least 184 px and at most 300 px, and keeps that height from startup: with nothing loaded the record stands on the
+is 96 px high until the first playback, with a small cover, a low waveform and one transport row, so the track list has
+the room. The first track to load opens it once, over 220 ms (at once with animations off), to 30 % of the window height, at least 184 px
+and at most 300 px; it then keeps that height and the lines of the title and the artist, also after Stop. With nothing loaded the record stands on the
 pair's colours with a white label and no code, the waveform shows the loading noise
 standing still (it settles there once the last track's bars have scattered into it), with no cursor, seeking or hover time, and the
 transport row asks to select a track. The volume slider fills a 4 px track with the
@@ -1514,7 +1516,7 @@ not open the folder) opens a menu acting on that folder, whatever view is loaded
 it when it is the open folder), Show in file manager (§8.3), Copy path, Pin folder or, for a pinned folder, Unpin folder (which
 takes a pinned root off the list, or returns a pinned Downloads or Music root to its default place), and Hide folder. A hidden folder, root or not, is saved in `hidden_directories` and leaves the
 tree with everything below it; the Folders section menu lists the hidden folders under Hidden folders, and choosing one shows it
-again (Settings → Preferences → Library folders → Hidden folders still edits the list, one row per folder). Folders dropped on the Folders section, or one folder dropped anywhere on the window, from a
+again (Settings → Preferences → Folders → Hidden folders still edits the list, one row per folder). Folders dropped on the Folders section, or one folder dropped anywhere on the window, from a
 file manager are added as Add folder… adds them.
 
 Mounted devices (§7.4, §11.3) follow the roots, after Downloads and Music, each named after its label with a drive
@@ -1559,7 +1561,7 @@ playlist to add the tracks in displayed order, or out of the window to copy thei
 first names the dragged tracks' own files that exist (linked or library files, never suggested ones); the system drag then
 takes over from the window's own, offers only a copy, and carries a marker type that a sidebar playlist accepts and the
 window's folder and import zones ignore. With no such file the drag stays inside the window. A vertical drag from an unselected
-row selects a range. Drag and Send to use the same local save and optional
+row selects a range. Drag and Add to playlist use the same local save and optional
 SoundCloud sync. Dated recommendation snapshots are read-only.
 
 At interactive startup the desktop shows the saved sidebar and can open its cached playlists immediately.
@@ -1657,7 +1659,7 @@ Enter or leaving the field saves, Esc cancels and no shortcut fires while typing
 continuous progress fill spans the full row background while downloading, with
 the percentage in the Status column and text drawn above the fill. The fill
 follows column widths and horizontal scrolling; selection remains visible in
-both themes. The player card, search field, toolbar and table share one 8 px right margin. The toolbar above the table has two rows: the search field across its whole width, then the actions on the selection at the left and, at the right end, the store filter, the status filter and Filters. The status bar counts the tracks the filters leave. Every toolbar control is 32 px high. The search field has rounded corners and the toolbar buttons' faint outline on the window background (accent while focused), shows `/`, its shortcut, as a key at its right end while empty and unfocused, and a clear (×) button while it holds text. Dialog field outlines, checkbox frames and scroll handles use the `border` colour (palette `mid`), at least 3:1 against both surfaces; menu separators stay in the quieter `alternate` colour. Buttons follow one system: primary (filled accent, its label near-black or white, whichever reads better on the fill: luminance above 0.179 takes near-black), secondary (1 px `border` outline) and quiet (text only), 32 px high with a 6 px radius; a destructive confirmation fills with the danger colour. Selects are outlined like fields with one muted chevron, checkboxes are 18 px squares flush with the labels (accent fill and a dark tick when on), and fields take the accent outline while focused. A 2 px accent focus ring shows for keyboard focus only, never after a click. Menus, popups and dialogs are elevated: a lighter surface (`#1b1b21` dark, white light), a quiet outline, an 8 px radius and a soft shadow; menu rows highlight with a 4 px radius. In playlist views the store filter follows the search: one button reading “Stores” with nothing ticked, else the marks of the ticked stores (three at most, the rest as “+N”), with a chevron; its accessible name and tooltip list the ticked stores by name. It opens a drop-down list of ticks, one row per store or gate site present in the view with its mark, named and counted as the Stores column names them (Bandcamp 12, Hypeddit 3), most frequent first, its right edge under the button's; it never reaches past the window's bottom edge and scrolls what does not fit. Opening it focuses the first store (with the focus ring when opened by keyboard: Return or Enter, or Space while no track is loaded, since Space otherwise plays); the arrows move between rows inside the list, Return or Enter (Space likewise) ticks and Esc returns to the button. The list stays open while ticking; several can be ticked at once (a track matching any of them shows) and none ticked shows every store; the filter keeps store names, so changing counts never shift it, and a store that leaves the view leaves the filter. The status filter is as wide as its longest option in the current language and offers All statuses, Unhandled (new, played and opened), New (new and played), Opened, Owned and Skipped; H switches it between All statuses and Unhandled. Filters opens a small popup with a BPM range and “Mixes with the playing track” (Camelot-compatible keys, local views only) and a genre fragment, plus Clear filters; it takes the selection colour and an accent outline while any of these is set, like the store filter while a store is ticked. While any filter or search is set, a Clear filters (×) button left of the store filter clears them all and returns focus to the table. When nothing matches, the empty table says so and offers Clear filters. With no view open the table shows a start state:
+both themes. The player card, search field, toolbar and table share one 8 px right margin. The toolbar above the table has two rows: the search field across its whole width, then the actions on the selection at the left (the main button, Mark owned, Skip and More actions, with their names where these fit whole and as icons with tooltips and accessible names otherwise; where even those icons do not fit beside the filters, Mark owned and Skip leave for the menu and the main button stays), after them while rows are selected “3 selected” with a cross (only the number where names do not fit), which clears the selection and returns focus to the table, and, at the right end, the store filter, the status filter and Filters. The status bar counts the tracks the filters leave. Every toolbar control is 32 px high. The search field has rounded corners and the toolbar buttons' faint outline on the window background (accent while focused), shows `/`, its shortcut, as a key at its right end while empty and unfocused, and a clear (×) button while it holds text. Dialog field outlines, checkbox frames and scroll handles use the `border` colour (palette `mid`), at least 3:1 against both surfaces; menu separators stay in the quieter `alternate` colour. Buttons follow one system: primary (filled accent, its label near-black or white, whichever reads better on the fill: luminance above 0.179 takes near-black), secondary (1 px `border` outline) and quiet (text only), 32 px high with a 6 px radius; a destructive confirmation fills with the danger colour. Selects are outlined like fields with one muted chevron, checkboxes are 18 px squares flush with the labels (accent fill and a dark tick when on), and fields take the accent outline while focused. A 2 px accent focus ring shows for keyboard focus only, never after a click. Menus, popups and dialogs are elevated: a lighter surface (`#1b1b21` dark, white light), a quiet outline, an 8 px radius and a soft shadow; menu rows highlight with a 4 px radius. In playlist views the store filter follows the search: one button reading “Stores” with nothing ticked, else the marks of the ticked stores (three at most, the rest as “+N”), with a chevron; its accessible name and tooltip list the ticked stores by name. It opens a drop-down list of ticks, one row per store or gate site present in the view with its mark, named and counted as the Stores column names them (Bandcamp 12, Hypeddit 3), most frequent first, its right edge under the button's; it never reaches past the window's bottom edge and scrolls what does not fit. Opening it focuses the first store (with the focus ring when opened by keyboard: Return or Enter, or Space while no track is loaded, since Space otherwise plays); the arrows move between rows inside the list, Return or Enter (Space likewise) ticks and Esc returns to the button. The list stays open while ticking; several can be ticked at once (a track matching any of them shows) and none ticked shows every store; the filter keeps store names, so changing counts never shift it, and a store that leaves the view leaves the filter. The status filter is as wide as its longest option in the current language and offers All statuses, Unhandled (new, played and opened), New (new and played), Opened, Owned and Skipped; H switches it between All statuses and Unhandled. Filters opens a small popup with a BPM range and “Mixes with the playing track” (Camelot-compatible keys, local views only) and a genre fragment, plus Clear filters; it takes the selection colour and an accent outline while any of these is set, like the store filter while a store is ticked. While any filter or search is set, a Clear filters (×) button left of the store filter clears them all and returns focus to the table. When nothing matches, the empty table says so and offers Clear filters. With no view open the table shows a start state:
 a playlist icon, “Start digging”, a line pointing at the sidebar, Import playlist from link… as the primary button, Add folder… and Import profile
 playlists… as secondary ones, and the shortcuts beneath. The buttons share one row while they fit the table area, else take two (without the icon) or one each, and stay
 centred in it also where a language makes them wider than the 520 px text column; the filter row and the table header stay hidden until a view is open. Esc clears the selection, then the search, then every filter. Opening another view (another source or title, not another page or a refresh) clears the search, store, BPM, key and genre filters and keeps the status filter. For a loaded view the quick actions are the main button (Download, Add to cart or Download / add to cart, §3.5), Mark owned and Skip for remote tracks, and Analyze and Skip for files; the main button shows its name, and without a selection the count, where the toolbar is at least 820 px wide, Mark owned and Skip from 1040 px, narrower only icons. Marking tracks owned or skipped, or resetting them, says so once in a toast with an Undo button (“Marked as Owned: 3”).
@@ -1679,8 +1681,8 @@ all playlists… (Shift+U). Detach and global reset each confirm in their own wo
 status stays; Skip marks and links stay), while U resets without asking: it removes this playlist's Skip, otherwise
 sets the track back to New, keeping its file. Once the row patch of an assignment, confirmed folder result, detach or
 global reset arrives, a toast names the count and offers Undo; Tracks → Undo status or file change (Ctrl+Z)
-restores status, Skip and link. Playlist rows with a file act as files for Analyze BPM/key, Export audio and Reveal
-in file manager; Edit BPM/key stays with folder files and says so. Play is disabled with a reason when no selected
+restores status, Skip and link. Playlist rows with a file act as files for Analyze BPM/key, Export audio and Show
+file; Edit BPM/key stays with folder files and says so. Play is disabled with a reason when no selected
 track can play. A status bar spans the whole window below the sidebar and the table with visible/total/owned/skipped counts on the left, the busy indicator, a Cancel button during operations, the last message, the installed desktop version and, at the far right, the signature “Peregrin” with an Instagram icon (accessible name and tooltip “Peregrin on Instagram”; icon only below 900 px of status bar, and hidden there while an operation runs so the operation and Cancel keep the room), which by click, Return or Enter opens `https://www.instagram.com/peregrin.bonheur/` in the “Open links in” browser (the system one before the library has loaded) on a background thread. An update button appears immediately to the left of the version when a newer stable release is available.
 While the worker's `operationProgress` snapshot (§10.3) is busy it drives the bar, at most ten frames a second: a progress
 bar, a Cancel button, the operation's words and its counts right after them. The bridge keeps only the contract's typed
@@ -1754,8 +1756,8 @@ a cancelled or failed upgrade reports both the target and the actual version.
 Other installations show manual
 instructions. Active operations and playback block update handoff.
 
-Settings opens Preferences, also available through Shift+S or Ctrl+,. Appearance, playback, downloads, gates and carts,
-folders, account and browser controls are grouped in the preferences dialog: a narrow list of its sections on the left, the
+Settings opens Preferences, also available through Shift+S or Ctrl+,. Its settings
+are grouped in the preferences dialog: a narrow list of its sections on the left, the
 controls of the chosen one in a panel on the right. Up/Down switch sections in the list, Tab and Shift+Tab move between the
 list and the panel (also out of the one-entry-per-line editors), and Enter in the list moves into the panel; the panel scrolls
 the focused control fully into view, and values edited in one section are kept while another is shown.
@@ -1779,16 +1781,19 @@ nothing else. Copying
 busy indicator and operation progress carry accessible names and descriptions (the bar is named by the operation and
 described by its counts; Cancel is named “Cancel: <operation>”).
 
-The row menu includes Play, Send to, Open track in SoundCloud (one recognized
-track permalink) or Open in the selected provider (one validated track URL), Find in
-(Beatport, Bandcamp, YouTube, YouTube Music or Spotify), Open saved link, copy and reset status.
-Find in opens an encoded artist/title search in the configured browser, including for local files. Neither lookup
-changes track status. File actions include Reveal, BPM/key editing and audio export. Store carts are available
-for remote tracks. Removal from a playlist and deletion of files in a folder are distinct confirmed actions.
+The row menu, which is also More actions, has Play, the main command under its current name (§3.5), Mark owned, Skip,
+Add to playlist ▸, Find in stores ▸, Show file (folder files and playlist rows with a file), Remove from playlist… and
+More ▸. More holds the rest: Open saved link, Open in the selected provider (one validated track URL) or Open track in
+SoundCloud (one recognized track permalink), Reset status here and in all playlists, Undo reposts…, Choose, Change and
+Detach file…, Edit BPM/key, Analyze BPM/key, Export audio…, Copy artist and title, Copy link and Delete files….
+What a view or a selection cannot use is hidden; what only misses a condition is disabled and says why.
+Find in stores has Search automatically and Store results… (§3.8), then, for one selected track, Find in with Beatport,
+Bandcamp, YouTube, YouTube Music and Spotify, which open an encoded artist/title search in the configured browser,
+including for local files. Neither lookup changes track status. Removal from a playlist and deletion of files in a folder are distinct confirmed actions.
 Removal has one entry (menu, toolbar, `X` and Delete) and one confirmation: it always removes here and, in a
 SoundCloud set the signed-in account owns, also on SoundCloud for the tracks its last server list holds (§10.3);
 the confirmation says "Also removed on SoundCloud" or, for every other playlist, "Removed only in DJ Digger".
-Send to lists Create playlist from selection… first, then saved sidebar playlists
+Add to playlist lists Create playlist from selection… first, then saved sidebar playlists
 under SoundCloud (owned or owner-unverified sets) and DJ Digger (the rest).
 Names elide at the menu's 360 px width. Pending imports are excluded and dated
 snapshots are disabled. Local additions follow provider tracks, survive refresh
@@ -1797,12 +1802,12 @@ files and tracks from different providers. Equal titles still identify separate
 playlists. Creating a SoundCloud set from a selection requires every member to
 qualify. Adding to an existing set saves the selection locally first and only
 eligible SoundCloud members can go to SoundCloud (§10.3).
-The displayed selection order is captured when Send to is invoked. Existing entries are skipped in a transaction
+The displayed selection order is captured when Add to playlist is invoked. Existing entries are skipped in a transaction
 and previously removed entries can be restored. Local playlist deletion preserves media and global statuses. A right
 click below the last row keeps the selection. A right click while a name is edited in place saves
 the edit before the menu opens, and the table takes the keyboard back when the menu closes.
 
-The transport collapses to one row when nothing is loaded. Its row holds previous, play/pause, next, stop
+The transport row holds previous, play/pause, next, stop
 and the time played / length in muted text, then at the right end the mute toggle and the volume slider.
 It shows a position cursor, drag seeking and a mute toggle drawn as a speaker icon that is struck through while muted (its
 Mute/Unmute name stays in the tooltip and accessible name). Mute lives only in the player: a mute or
@@ -1848,7 +1853,7 @@ saturated, so they do not read as muddy on white. The current presentation value
 input placeholders, control indicators, disabled text, popup states and tooltips;
 selected rows pair their foreground with the selected background in both themes.
 Playlist and pinned-folder selection explicitly pair the accent background
-with selection text in both themes. At the 760×520 minimum window size, sidebar width is constrained to leave room for transport controls, volume is flexible, and the selection bar keeps to one icon-only row. The track table retains horizontal
+with selection text in both themes. At the 760×520 minimum window size, sidebar width is constrained to leave room for transport controls, volume is flexible, and the toolbar keeps to one icon-only row that never drops the main button. The track table retains horizontal
 scrolling for columns that do not fit.
 Window dimensions, column widths, hidden columns, column order, sidebar width, split ratio, visibility and folded sections (`sidebarCollapsed`), language, theme, colour pair (`colors`), key notation, the animation switch, the table sort (`sortColumn`, `sortReverse`), row density (`compactRows`), preview start (`previewStart`), vinyl artwork (`vinyl`) and the recent playlists and folders (`recent`: kind and target only) persist privately in `config_dir()/gui.json`. Unknown keys (including the removed pulse timing) are dropped when saving. A background thread reads the file and checks every known key before any value reaches Qt. A value of the wrong type, a non-finite number or a number outside its range drops only its own key. A missing, malformed or deeply nested file counts as no saved presentation, and whole-number columns saved as `4.0` by earlier versions still restore. When the values arrive after the window has opened with the defaults, the window applies them once unless it is already closing. Shutdown writes the file only after the stored values reached the window, so an early close or an unreadable file leaves it untouched. A window fitted to a smaller screen saves the stored size until it is resized, and the sidebar width is saved as chosen while the sidebar is hidden or narrowed by a small window. The playback level is a shared `volume` field in the
 common configuration: the runtime applies it when the player is created and
@@ -1864,8 +1869,8 @@ confirmation; cart retry and Soundiiz metadata transfer are
 explicit choices. There is no store login: the browser's own sessions are used, and
 neither store has a login: the Beatport cart needs the browser signed in to Beatport, else its path is the Soundiiz playlist. Settings shows an
 empty Email field while the reserved placeholder is configured, so saving never
-requires clearing it. Preferences lists Appearance, Playback, Accounts, Downloads, Gates and carts,
-Library folders with the scan, pinned and hidden folder lists (one row per folder with a remove button, Add folder… under each
+requires clearing it. Preferences lists Appearance, Playback, Accounts, Downloads and gates (the download
+folder, name, email, social actions and gate comments), Carts and stores, Folders with the scan, pinned and hidden folder lists (one row per folder with a remove button, Add folder… under each
 list and a muted “No folders yet.” when empty; each list is still saved as one path per line), BPM and key (§3.7), and
 Updates and diagnostics with Check for desktop updates daily and the Log level choice (§8.1), which reads Critical errors only,
 Errors only, Warnings and errors, Normal (INFO) and Detailed (for bug reports) (DEBUG) and saves the logging name. Field names read
@@ -1874,7 +1879,7 @@ panel keeps its scroll bar in view. It opens on Appearance; after an account act
 correct, scrolled to that field with the keyboard focus in it; Cancel or Escape saves nothing. Accounts opens with two connection rows, each a name, a status dot (success colour when
 connected) and its state: SoundCloud with Not signed in or Signed in as <name> and one Sign in… (primary) or Sign out…
 button, and Browser with the extension state below and Disconnect… while one is connected, then Connect browser… (quiet
-Connect another browser… once one is connected). A long signed-in account name wraps beside its button. Gates and carts has
+Connect another browser… once one is connected). A long signed-in account name wraps beside its button. Carts and stores has
 "When a track is both free and in a store", Free first (default) or Buy first, saved as `prefer`
 (§3.5, §7.4), and "Track version to add to the cart", Extended Mix (default) or Original Mix, saved as
 `cart_version` (§3.6, §7.4); a value outside a setting's own two is rejected with that label. It is followed by
@@ -1887,8 +1892,8 @@ fields carry a one-line plain-language hint. Its Browser automation note (the ro
 of the extension: browser name and extension version with "connected", "missing
 site access", "out of date: reload it", or "not connected". A saved Open links in browser
 this computer does not report stays selected as "<name> (not available on this computer)"
-and is saved unchanged (links still resolve to the system default, §10.3). The Gates and
-carts description says gates are free downloads for a follow, a like or an email, and
+and is saved unchanged (links still resolve to the system default, §10.3). The Downloads and
+gates description says gates are free downloads for a follow, a like or an email, and
 that gates may follow, like, repost or comment, and connect
 Spotify, Deezer or Apple Music, on the accounts logged in to the user's browser
 (§9.2). Preferences offers Connect browser… (a second browser can be connected and Check connection reached while one is), followed by Connected: <browser> — Disconnect… or, with none connected, a disabled No browser connected. A cart
@@ -2129,10 +2134,10 @@ The window shows `storeOffer` as a banner above the table, never as a dialog, so
 it cannot cover an import's own questions: the Beatport and Bandcamp marks, "Look
 up N tracks without a store link…", Search stores (primary) and Not now, which
 sends nothing. Offers and results for another view are dropped and a new view
-clears them. The track menu, which is also More actions, has Find in stores
+clears them. The track menu has Find in stores → Search automatically
 (enabled while a selected row has `storeSearch`; otherwise it names why: YouTube
 titles stay in DJ Digger, or no title to look up) and, for rows with `storeSaved`,
-Store results…; the manual Find in submenu stays. Outside local views it has Undo reposts… (`unshare`), enabled when
+Store results…. Outside local views its More has Undo reposts… (`unshare`), enabled when
 every selected row has a canonical SoundCloud track link and nothing is running; otherwise it names why: select SoundCloud
 tracks only, or wait for the current task. `storeResults` replaces the
 banner's text with how the search went (found, to choose, not found, not checked),
@@ -2146,7 +2151,7 @@ its state and what it means, and for every candidate a cover, title with version
 artist, ISRC and length (– when unknown). This one and None of these decide a row to
 choose; Not this track rejects a found match; Forget result removes a saved one;
 Find in <store> opens that store's own search for unchecked, not found and rejected
-rows; Search again runs Find in stores for that track. A decided row reads Saved or
+rows; Search again runs the automatic search for that track. A decided row reads Saved or
 Forgotten and keeps only Search again. Up and Down (Page, Home and End) move between
 rows and Tab goes through the current row's buttons only. A click on a row makes it
 current in the same way, so its first button takes the keyboard and the previous
@@ -4072,7 +4077,7 @@ saves `soundcloud_badges` and takes effect in open SoundCloud tabs at once.
 Only identifiable SoundCloud tracks can sync, and the application verifies playlist identity and ownership
 before writing. Files stay local. Cancelling or failing remote sync preserves the local addition.
 
-Additions to and removals from an existing owned playlist (Send to, a drop on a sidebar playlist, Remove, Sync
+Additions to and removals from an existing owned playlist (Add to playlist, a drop on a sidebar playlist, Remove, Sync
 with SoundCloud…) use SoundCloud's API without the browser, one track at a time, the way SoundCloud's own
 add-to-playlist panel saves (web bundles read 2026-12-03: the playlist model's `saveOrder` sends
 `PUT https://api-v2.soundcloud.com/playlists/<id>` with `client_id` and the JSON body
@@ -4850,7 +4855,7 @@ enabled buttons and the music media type. The macOS Now Playing entry carries th
 playback rate and the playback state. None sends a track title, artist, artwork, path, URL, length or current
 position. A `playlist.changed` hint carries only the plain URL of one of the user's own SoundCloud playlists to
 the already running local application.
-Find in sends the selected artist and title to the chosen search provider when the browser opens. Soundiiz receives no request
+Find in stores sends the selected artist and title to the chosen search provider when the browser opens. Soundiiz receives no request
 until the user chooses the Beatport playlist result; the application then sends
 the playlist title plus accepted track titles and artists to its public import
 endpoint and opens the temporary review URL returned by Soundiiz.

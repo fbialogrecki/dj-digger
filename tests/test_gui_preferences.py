@@ -195,11 +195,14 @@ def test_every_preference_shows_in_exactly_one_category(ui, tmp_path):
     owner = sections_of(question['fields'])
     sections = [f['name'] for f in question['fields'] if f['kind'] == 'section']
     assert [f['name'] for f in ui.qml('categoryList.model')] == sections and ui.qml('categoryList.visible')
+    assert [f['label'] for f in question['fields'] if f['kind'] == 'section'] == [
+        'Appearance', 'Playback', 'Accounts', 'Downloads and gates', 'Carts and stores', 'Folders', 'BPM and key',
+        'Updates and diagnostics']
     assert question['focus'] == '' and ui.qml('dialog.category') == sections[0] and ui.focus() == 'preferenceCategories'
     for category in sections:
         # The browser status reads inside the Accounts connection rows, not as a row of its own.
         assert visible(category, owner) == {name for name in owner if owner[name] == category and name not in ('artwork_crop', 'browser_status')}
-    # Gates and carts keeps its consent text under the heading.
+    # Downloads and gates keeps its consent text under the heading.
     ui.qml('dialog.category = "section_gates"')
     assert any('follow, like, repost or comment' in c.property('text') for c in ui.controls('section_gates'))
     # The crop shows with a default cover and goes when it is cleared; typed, so the draft is the person's.
@@ -251,7 +254,7 @@ def test_escape_drops_every_edit_and_save_keeps_it(ui):
         ui.choose('auto')
         ui.tab_to('mutual_pause')
         ui.key(Qt.Key_Space)
-        ui.category('section_gates')
+        ui.category('section_carts')
         ui.tab_to('unshare')
         ui.choose('always')
 
@@ -280,7 +283,7 @@ def test_escape_drops_every_edit_and_save_keeps_it(ui):
     assert '' not in [option[0] for f in question['fields'] if f['name'] == 'playlist_sync' for option in f['options']]
     ui.qml('dialog.category = "section_browser"')
     assert reads('browser') == 'netsurf (not available on this computer)'
-    ui.qml('dialog.category = "section_gates"')
+    ui.qml('dialog.category = "section_carts"')
     assert reads('unshare') == 'Always, gate-confirmed reposts only'
 
 
@@ -297,7 +300,7 @@ def test_a_rejected_save_opens_the_field_in_its_category_with_focus_and_keeps_dr
     ui.key(Qt.Key_Return)  # from the list Enter goes into the panel
     assert ui.qml('dialog.visible') and ui.focus() == 'field-check_updates'
     seen = len(ui.questions)
-    ui.press_ok()  # saved from Diagnostics; the mistake is in Gates and carts
+    ui.press_ok()  # saved from Diagnostics; the mistake is in Downloads and gates
     assert ui.wait(lambda: len(ui.questions) > seen and ui.qml('dialog.opened'))
     ui.settle()
     retry = ui.questions[-1]
@@ -322,12 +325,12 @@ def test_a_rejected_save_opens_the_field_in_its_category_with_focus_and_keeps_dr
 def test_a_rejected_list_value_is_replaced_by_choosing_the_option_on_show(ui):
     minimum(ui)
     cases = (('playlist_sync', 'SoundCloud playlist sync', 'section_browser', ''), ('log_level', 'Log level', 'section_diagnostics', 'CRITICAL'),
-             ('cart_version', 'Track version to add to the cart', 'section_gates', 'extended'),
-             ('unshare', 'Undo reposts after downloads', 'section_gates', 'ask'))
+             ('cart_version', 'Track version to add to the cart', 'section_carts', 'extended'),
+             ('unshare', 'Undo reposts after downloads', 'section_carts', 'ask'))
     ui.open()
     for name, *_ in cases:
         ui.qml(f'dialog.values.{name} = "sometimes"')  # a value no option offers
-    ui.category('section_downloads')
+    ui.category('section_player')
     ui.key(Qt.Key_Tab)
     for name, error, category, first in cases:  # one at a time, each where the last correction was saved
         seen = len(ui.questions)
@@ -351,7 +354,7 @@ def test_the_keyboard_reaches_every_control_in_the_smallest_window(ui):
     ui.open(Qt.Key_Comma, Qt.ControlModifier)
     assert ui.qml('dialog.x >= 0 && dialog.y >= 0 && dialog.x + dialog.width <= root.width && dialog.y + dialog.height <= root.height')
     panel = ui.qml('dialogScroll')
-    for category, last in (('section_appearance', 'animations'), ('section_gates', 'cart_version'), ('section_folders', 'hidden_directories')):
+    for category, last in (('section_appearance', 'animations'), ('section_carts', 'cart_version'), ('section_folders', 'hidden_directories')):
         ui.category(category)
         visited = []
         while visited[-1:] != ['field-' + last]:  # Tab from the list to the last field, the list editors included
