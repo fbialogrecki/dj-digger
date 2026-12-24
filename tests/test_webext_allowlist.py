@@ -183,8 +183,8 @@ def test_native_host_name_is_pinned():
     assert f'const HOST = "{HOST_NAME}"' in (EXTENSION / "background.js").read_text(encoding="utf-8")
 
 
-def test_a_missing_app_is_offered_from_its_latest_release_only():
-    latest = "https://github.com/fbialogrecki/dj-digger/releases/latest"
+def test_a_missing_app_is_offered_from_its_download_page_only():
+    latest = "https://djdigger.app/download/"
     # The welcome page also links the product website, its repository and the author's Instagram; nothing else.
     welcome = {latest, "https://djdigger.app/", "https://github.com/fbialogrecki/dj-digger", "https://www.instagram.com/peregrin.bonheur/"}
     for name, expected in (("popup.js", {latest}), ("popup.html", set()), ("popup.css", set()), ("welcome.html", welcome),
@@ -311,10 +311,14 @@ def test_no_remote_code_and_one_input_channel():
         ):  # fmt: skip
             assert forbidden not in source, forbidden
         # The toolbar panel: popup.js sends {op}, the background's one onMessage hears only popup.html.
-        assert ("runtime.onMessage" in source) == (path.name == "background.js")
+        # soundcloud.js hears one thing from its own background: what the running app can do.
+        assert ("runtime.onMessage" in source) == (path.name in {"background.js", "soundcloud.js"})
         assert source.count("runtime.onMessage") <= 1
-        assert ("sendMessage(" in source) == (path.name in {"popup.js", "soundcloud.js"})
+        assert ("sendMessage(" in source) == (path.name in {"popup.js", "soundcloud.js", "background.js"})
         if path.name == "background.js":
+            assert source.count("sendMessage(") == 1  # to SoundCloud tabs' top frames, and only what the app can do
+            assert 'api.tabs.query({ url: "https://soundcloud.com/*" }).then((tabs)' in source
+            assert 'api.tabs.sendMessage(tab.id, { op: "abilities", abilities }, { frameId: 0 })' in source
             assert 'sender.url !== api.runtime.getURL("popup.html")' in source
             assert "sender.id !== api.runtime.id" in source
             # soundcloud.js is heard only from a soundcloud.com top frame, for an import, a playback hint or a pull-only playlist hint
@@ -326,7 +330,9 @@ def test_no_remote_code_and_one_input_channel():
             assert 'target?.url === importTarget(sender.url)?.url' in source
             assert 'm.tilePage === parse(sender.url).pathname' in source
         if path.name == "soundcloud.js":
-            assert source.count("sendMessage(") == 3 and 'sendMessage({ op: "import", url,' in source
+            assert source.count("sendMessage(") == 5 and 'sendMessage({ op: "import", url' in source
+            assert 'sendMessage({ op: "abilities" })' in source and 'sendMessage({ op: "on-disk", urls })' in source
+            assert 'if (sender.id === api.runtime.id && m?.op === "abilities") announced(m.abilities);' in source
             assert 'sendMessage({ op: "playlist-changed", url: destination })' in source
             assert 'sendMessage({ op: "playback-started" })' in source
             assert 'if (!e.isTrusted) return;' in source

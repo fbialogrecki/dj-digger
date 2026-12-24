@@ -58,7 +58,7 @@ function element(tag, attrs = "", doc = {}) {
 // One popup opened with the background's stored `player` (null: the app is gone), the SoundCloud tab
 // browser-playing answers with (`web`) and the browser's language. The panel opened before is gone.
 let intervals = [];
-async function open({ player, missing = false, status, replies = {}, approval = { on: false }, web = null, lang = "en", stored = {} }) {
+async function open({ tab = "https://example.com/", kind = null, player, missing = false, status, replies = {}, approval = { on: false }, web = null, lang = "en", stored = {} }) {
   for (const id of intervals.splice(0)) clock.clearTimeout(id);
   const elements = {}, all = [], released = {};
   for (const [, tag, attrs] of html.matchAll(/<(\w+)((?:\s[^>]*)?)>/g)) {
@@ -93,7 +93,7 @@ async function open({ player, missing = false, status, replies = {}, approval = 
         // a key set to undefined survives a structured clone, and the background reads its presence
         assert.ok(Object.values(m).every((v) => v !== undefined), `no key without a value: ${Object.keys(m)}`);
         sent.push(JSON.parse(JSON.stringify(m)));
-        if (m.op === "page") return Promise.resolve({ kind: null });
+        if (m.op === "page") return Promise.resolve({ kind });
         if (m.op === "browser-playing") return Promise.resolve(fresh(web));
         if (m.op === "browser-command") return Promise.resolve(replies[m.op]);
         if (m.op === "skip-track") return typeof replies[m.op] === "function" ? replies[m.op](m.token) : Promise.resolve(replies[m.op]);
@@ -105,7 +105,7 @@ async function open({ player, missing = false, status, replies = {}, approval = 
       set: async (v) => void saved.push(JSON.parse(JSON.stringify(v))),
       onChanged: { addListener: (f) => changed.push(f) },
     } },
-    tabs: { query: async () => [{ url: "https://example.com/" }], create: ({ url }) => void created.push(url) },
+    tabs: { query: async () => [{ url: tab }], create: ({ url }) => void created.push(url) },
   };
   const select = (selector) => {
     const name = /^\[data-([\w-]+)\]$/.exec(selector)[1].replace(/-(\w)/g, (_, c) => c.toUpperCase());
@@ -203,6 +203,17 @@ async function testRecordAndApp() {
   assert.match(p.$("importDone").textContent, /taskbar/);
   assert.equal(p.$("importDone").hidden, false);
 
+  // A profile import: a current app opened its panel and the person chooses there; an older one is already importing.
+  for (const [reply, text] of [[{ panel: true }, "action_panel"], [{}, "action_accepted"]]) {
+    p = await open({ player: PLAYER, tab: "https://soundcloud.com/some-dj", kind: "profile", replies: { import: { ok: true, code: "accepted", ...reply } } });
+    assert.equal(p.$("importButton").textContent, say("import_profile"));
+    p.$("importButton").click();
+    await tick();
+    assert.deepEqual(p.sent.at(-1), { op: "import", url: "https://soundcloud.com/some-dj" });
+    await p.answer();
+    assert.equal(p.$("importDone").textContent, messages("en")[text].message);
+  }
+
   // The app quits or starts while the popup is open: Open comes and goes with it.
   p = await open({ player: PLAYER });
   await p.connect(null);
@@ -229,7 +240,7 @@ async function testRecordAndApp() {
   // Download opens the latest release in a tab, and the panel goes once the tab is there.
   p.$("download").click();
   await tick();
-  assert.deepEqual(p.created(), ["https://github.com/fbialogrecki/dj-digger/releases/latest"]);
+  assert.deepEqual(p.created(), ["https://djdigger.app/download/"]);
   assert.equal(p.closed(), true);
 
   // The link to the app, in words beside the dot: running, relay waiting, missing, failing.

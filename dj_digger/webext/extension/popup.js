@@ -22,7 +22,7 @@ const DEFAULT_PAIR = { dark: ["#b8286a", "#3a5fd6", "#ff2fa8", "#1e9bff"], light
 const PLAY = "M7 4 L21 12 L7 20 Z";
 const PAUSE = "M6 4 H10 V20 H6 Z M14 4 H18 V20 H14 Z";
 const EMPTY_SEED = 7; // cover.hash of no track
-const DOWNLOAD = "https://github.com/fbialogrecki/dj-digger/releases/latest";
+const DOWNLOAD = "https://djdigger.app/download/";
 const MAX_HEIGHT = 600; // the browser's popup limit; past it the panel would scroll
 // The optional SoundCloud approval (tab.approveSoundCloud), offered with the gates that need a person.
 const CONSENT = { origins: api.runtime.getManifest().optional_host_permissions };
@@ -124,7 +124,7 @@ const down = {}; // Enter and Space: true from a key's keydown until its own key
 let cancelSent = ""; // the operation already asked to cancel
 let notice = "", noticeTimer = 0;
 let room = MAX_HEIGHT; // the height the panel may take: lower once a short screen's toolbar container shows it
-const ACTION_CODES = ["accepted", "sent", "busy", "update", "launch-failed", "timeout", "interrupted", "attention", "unavailable", "invalid"];
+const ACTION_CODES = ["accepted", "panel", "sent", "busy", "update", "launch-failed", "timeout", "interrupted", "attention", "unavailable", "invalid"];
 let missing = false; // the background found no usable native host (djdStatus.missing): offer the app's download
 let approving = true; // the SoundCloud approval is on; until it is read no button shows
 
@@ -280,7 +280,7 @@ function render(s) {
   $("gatesText").textContent = t("gates_waiting", { n: number.format(needs) });
   $("consentButton").hidden = approving;
   $("install").hidden = !missing;
-  const done = result === "accepted" || result === "sent";
+  const done = ["accepted", "panel", "sent"].includes(result);
   // Open only while the app is gone; once it runs, the record is the way to it.
   $("launchButton").hidden = !known || !!s;
   $("launchButton").disabled = !!waiting;
@@ -439,7 +439,7 @@ async function act(request) {
   render(state);
   const answer = await ask(request);
   waiting = "";
-  result = answer?.code ?? "timeout";
+  result = answer?.panel ? "panel" : answer?.code ?? "timeout";
   if (result === "opened") window.close(); // the app's window is in front; "attention" stays to say where it is
   render(state);
 }
