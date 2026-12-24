@@ -12,7 +12,15 @@ from ..links import categorise, is_openable
 from ..models import check_cancelled
 from ..paths import playlist_download_directory
 from ..services import store_search as stores
-from ..services.acquire import NO_FILE, STORES, AcquireLedger, AcquireRun, cart_requests, replayable
+from ..services.acquire import (
+    ADDED_EARLIER,
+    NO_FILE,
+    STORES,
+    AcquireLedger,
+    AcquireRun,
+    cart_requests,
+    replayable,
+)
 from ..services.downloads import DownloadRequest, DownloadWorkflow, acquisition_download_link
 from ..webext.link import ExtensionError, ExtensionMissing
 from ..webext.page import PageError
@@ -105,7 +113,8 @@ class AcquireJobs:
         run, step = acquired.run, AcquireSteps(self, acquired, handle)
         if run.needs_consent and not await self.gates_agreed(handle.cancel):
             run.declined = True
-        for phase in (step.gates, step.shop) if run.prefer == 'free' else (step.shop, step.gates):
+        # A gate or hub can turn out to hold only a store link, so the stores have the last word either way.
+        for phase in (step.gates, step.shop) if run.prefer == 'free' else (step.shop, step.gates, step.carts):
             await phase()
         waiting = () if run.browser_missing else run.person_keys()
         if waiting:
@@ -313,7 +322,7 @@ class AcquireSteps:
         """The person is there now: these gates once more, in a window if they need one."""
         self.run.open_gates(keys)
         await self.gates(attended=True)
-        await self.carts()
+        await self.shop()
 
     async def shop(self):
         await self.carts()
@@ -350,6 +359,7 @@ ACQUIRE_REASONS = {
     'owned': 'already owned', 'skip': 'marked Skip', 'gate_not_started': 'not started', 'store_not_started': 'not started',
     'gone': 'the gate is gone', 'refused': 'the gate refused the download', 'no_download': 'no download offered',
     'search_not_started': 'the store search did not finish', 'choose': 'several store tracks match; choose one',
+    'shared_gate': 'same gate as {0}, so it was not opened again',
     'cart_uncertain': 'sent to the cart but not confirmed; look in the cart',
     'store_report': 'its store link is gone',
 }
@@ -379,7 +389,7 @@ def acquire_section(disposition):
     if disposition.unproven or kind == 'cart_uncertain' or acquire_held(disposition):
         return 'unconfirmed'
     return {'downloaded': 'downloaded', 'in_cart': 'cart', 'owned': 'skipped', 'skip': 'skipped',
-            'duplicate': 'skipped'}.get(kind, 'failed')
+            'duplicate': 'skipped', 'shared_gate': 'skipped'}.get(kind, 'failed')
 
 
 def acquire_reason(run, key):
@@ -398,6 +408,8 @@ def acquire_reason(run, key):
         return reason if isinstance(reason, list) else ['{0}', reason]
     if kind == 'gate_report' and event:
         return failure_reason(event.group, event.message)
+    if kind == 'shared_gate':
+        return [ACQUIRE_REASONS[kind], run.rows[run.shared[key]].track.label]
     if kind == 'neither':
         return [NOTHING_FOUND[run.routes, run.search]]
     if kind == 'gate_not_started' and run.declined:
@@ -431,7 +443,8 @@ def acquire_report(acquired, retry):
         name = acquire_section(disposition)
         rows[name].append(dict(key=key, label=run.rows[key].track.label, reason=acquire_reason(run, key),
                                choose=disposition.kind == 'choose',
-                               page=name in {'failed', 'unconfirmed'} and bool(acquire_page(run, key))))
+                               page=(name in {'failed', 'unconfirmed'} or disposition.kind == 'shared_gate')
+                               and bool(acquire_page(run, key))))
     person = run.person_keys()
     actions = []
     def offer(name, label, count=1):
@@ -491,6 +504,7 @@ CART_REASONS = {
     'cart state is uncertain after Add': 'Cart state is uncertain after Add. '
                                          'The track may be in the cart. Check the cart in the store. It is not added again automatically',
     'not signed in to Beatport in the browser': 'not signed in to Beatport in the browser',
+    ADDED_EARLIER: ADDED_EARLIER,
     'Previous attempt is held for review': 'Previous attempt is held for review',
     'Previous gate attempt is held for review': 'Previous gate attempt is held for review',
     'Previous cart or gate attempt is held for review': 'Previous cart or gate attempt is held for review',

@@ -617,18 +617,26 @@ marked Skip gets no download, copy or cart call. `prefer` (Preferences → Gates
 
 | | Free first (`free`, default) | Buy first (`buy`) |
 | --- | --- | --- |
-| Order | gates and SoundCloud downloads, carts, store search | carts, store search, then gates and SoundCloud downloads |
+| Order | gates and SoundCloud downloads, carts, store search | carts, store search, gates and SoundCloud downloads, then carts for store links found behind them |
 | Store pages were read and do not sell this exact track | reported | on to the free route |
-| Gate is gone (404 or 410), offers no file, or refuses | on to the store link, else the store search | reported |
+| Gate is gone (404 or 410), offers no file, or says itself that it does not unlock (§10.2) | on to the store link, else the store search | reported |
 | Gate needs a person (sign-in, CAPTCHA, manual step) | the one question at the end | the one question at the end |
-| Network, browser, sign-in, timeout, rate limit or server error, changed price or identity, uncertain result | reported | reported |
+| Network, browser, sign-in, timeout, rate limit, server or unexplained HTTP error, changed price or identity, uncertain result | reported | reported |
 
-The store search (§10.4) runs for tracks without a link to a requested store, unless
-`store_search` is `never` or the route is Download: with free first only for tracks that
+The store search (§10.4) runs for tracks without a link to a track or release in a requested
+store (an artist's or label's page is not one; without a search the cart looks at that page),
+unless `store_search` is `never` or the route is Download: with free first only for tracks that
 got no file, with buy first also for tracks that still have a gate. Already decided pairs
 are not looked up again and new answers are saved. A found track goes on to the cart, a
 certain "none" ends its store route, several candidates wait in the report under
-"Choose…", and an unfinished search is reported and never sends a track to its gate.
+"Choose…", and an unfinished search is reported and never sends a track to its gate. Try
+again then repeats only the search of a track whose gate had already said no. A browser lost
+during the search stops it at once and leaves the rest "not started".
+
+A link or gate that turns out to be a hub changes the track's route in the same run, within the
+route and stores fixed at the click. One gate address is used once in a run: another track with
+the same gate, also when that shows only on the way, is reported as "same gate as" the first and
+sends nothing. A gate that provably kept nothing stays free for the other track.
 
 Gates run in batches of eight; each batch reserves its own holds and settles before the
 next one, because the hold store refuses more than 256. Cancel, or a lost browser link,
@@ -670,7 +678,7 @@ unstarted reservation. A track then in a cart counts as opened (§3.3).
 The report ("Download and cart report", `gui/qml/AcquireReport.qml`) lists each track once,
 with a plain reason, in the order of the view, in foldable sections with counts:
 Downloaded, In the cart, Failed, and, folded, Skipped (owned, marked Skip, or the same
-product as another track) and Unconfirmed (an Add sent but not confirmed, a gate the run
+product or gate as another track) and Unconfirmed (an Add sent but not confirmed, a gate the run
 cannot prove stopped before a write or whose hold it could not release, or a hold of an
 earlier attempt with nothing sent now). Unconfirmed is decided first; such a row says only
 that the gate may have been used, never the gate's own error or transport detail. Other
@@ -703,7 +711,8 @@ Try again first checks read-only whether an unconfirmed Add is in the cart of th
 browser and store account, then runs only tracks that provably never started or that
 stopped on a passing fault with proof that nothing was sent. An unconfirmed Add is
 sent again only by Try unconfirmed again (below); a store product already added or pending in
-this desktop session is reported as a duplicate, not added for another track. A product ID or
+this desktop session is reported as a duplicate, not added for another track. The same track
+again reads as already in the cart, or, when the cart no longer holds it, as added earlier. A product ID or
 identity change and a price or currency change before Add read apart in the report and are
 never resumed.
 
@@ -720,8 +729,8 @@ outcome ends that row without a second hidden or attended pass. A
 hold ends only on proof: the file arrived, no download was offered, the gate was not
 started, the gate page answered 404 or 410, the request provably stopped before
 sending anything, the gate refused the first submission and kept nothing (a refused
-unlock that carried the email is not such proof), the item is verified in the cart (or already was), or no Add was
-clicked. A cancelled or lost reply after a possible send, an unconfirmed Add, a
+unlock that carried the email is not such proof), the item is verified in the cart (or already was),
+Beatport said the account bought it before, or no Add was clicked. A cancelled or lost reply after a possible send, an unconfirmed Add, a
 failed release or a crash keeps it. The run retains uncertainty
 for an unfinished gate row when a send may have happened or its hold could not
 be released. A browser transport failure after binding remains an unconfirmed
@@ -842,7 +851,8 @@ links pin the track. An explicit request on a release, including square-bracket
 version suffixes, requires the complete qualifier, matching artist credit, and
 release membership. On a release linked by the artist one shared artist name is enough
 for a named version, and an upload that names no artist needs the same length. Only a release linked by the artist proves a bare title by itself;
-a track or album found by Bandcamp's autocomplete also needs the exact artist. A populated version field also has to agree with the
+a track or album found by Bandcamp's autocomplete also needs the exact artist and, when both lengths
+are known, the track's length within five seconds. A populated version field also has to agree with the
 product version and artist. A Bandcamp autocomplete track can lack release
 membership, but still requires verification on the exact product page.
 Direct product links retain their store-specific identity checks. If an
@@ -2118,7 +2128,9 @@ Resume skips completed pairs. `store_review` reads saved decisions offline.
 Both commands return `storeResults` with store-specific candidates and status.
 `store_decide` accepts a candidate index, reject or forget with the result's
 single-use token, source and generation. It never accepts a product URL.
-An intervening playlist write or decision invalidates a stale choice.
+An intervening playlist write or decision invalidates a stale choice; a write that only
+changes links or files does not, nor does it stop a running search. `store_review` and
+`store_decide` work while a search runs, but not beside a download or cart job.
 `storeDecision` and updated rows report successful changes. Rows expose
 `storeSearch` and `storeSaved`. Reopening a view reapplies saved matches and
 rechecks automatic matches against the current metadata. Store categories
@@ -3530,11 +3542,14 @@ single source for `can_resolve()` and routing.
 <!-- spec-map-block: Network-write boundary -->
 Gate resolution sends provider-specific data only during an explicit download
 action. Gate POSTs never follow redirects, including the best-effort visit ping.
-A submission expects HTTP 200. Providers handle 4xx responses as refusals
-except for 408. HTTP 408, other unexpected statuses, transport errors and
+A submission expects HTTP 200. A refusal is only what the gate says itself: Hypeddit's
+`download_status: false` or `status: F`, and Droploud's 403 naming a step as not completed. HTTP 404
+or 410 means the gate is gone. Any other 4xx, such as 401, 403 or 419, proves neither: the row goes on
+to the browser pass when the gate accepted nothing before it, and is unconfirmed otherwise. HTTP 429
+is reported as a busy gate. HTTP 408, other unexpected statuses, transport errors and
 unreadable required JSON yield `GateEffectUnknown`. So does a Hypeddit unlock
 without a boolean status or a CAPTCHA challenge.
-The download never automatically sends that row
+The download never automatically sends an unconfirmed row
 to the browser or repeats the submission. The workflow tracks whether the
 resolver may have sent a write. A subsequent protocol failure such as a
 missing or unsafe file URL then also ends the attempt as unconfirmed.
@@ -4270,12 +4285,17 @@ read it. "None" is stored only when the store answered: silence from the
 autocomplete, partial responses, unsupported pages and network failures never
 establish absence. A challenge stops that store for the batch. Cancellation
 stops new work and drops pending replies. Each result is saved as it arrives, so
-a stopped batch continues where it ended. Requests to one store take turns
-between batches, so a lookup of a few tracks does not wait for a long one.
+a stopped batch continues where it ended. Searches running at once take turns at a
+store track by track, so a lookup of a few tracks does not wait for a long one, and a
+track one of them has just answered is not asked for again. A lost browser link ends the
+search at once with `ExtensionMissing`.
 
 Search, matching and carts share one title clean-up (`store_match.clean_title`).
 It drops premiere and free-download notes, catalogue numbers and label names in
 brackets or around "Artist - Title", and keeps every version, part, volume and year.
+Re-Work, Mash-Up and Re-Fix count as rework, mashup and refix. Other square brackets are left
+out for the cart only when they hold one word that names no version, or a guest; two unknown words can be a
+remixer's credit, so without them a match is only a suggestion.
 A result has one of three levels: `certain` goes to the cart, `choose` holds up to
 three suggestions with the best first, and `none` was not found. Only one
 unambiguous hit with an exact artist, title and explicit matching version

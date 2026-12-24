@@ -4721,6 +4721,14 @@
       <translation>sin descarga gratuita y no encontrado en las tiendas</translation>
     </message>
     <message>
+      <source>same gate as {0}, so it was not opened again</source>
+      <translation>el mismo gate que {0}, así que no se abrió otra vez</translation>
+    </message>
+    <message>
+      <source>already added to a cart since dj-digger started</source>
+      <translation>ya añadido a un carrito desde que se abrió dj-digger</translation>
+    </message>
+    <message>
       <source>several store tracks match; choose one</source>
       <translation>coinciden varios temas de la tienda. Elige uno</translation>
     </message>

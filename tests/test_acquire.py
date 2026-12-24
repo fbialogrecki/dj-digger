@@ -12,7 +12,7 @@ from dj_digger.models import GOT, NEW, SKIP, Track
 from dj_digger.rows import Row
 from dj_digger.services import acquire
 from dj_digger.services.acquire import AcquireLedger, AcquireRun, replayable
-from dj_digger.services.acquire_holds import digest
+from dj_digger.services.acquire_holds import HoldUnavailable, digest
 from dj_digger.services.downloads import DownloadEvent
 from dj_digger.webext.link import ExtensionMissing
 
@@ -508,3 +508,105 @@ def test_last_status_change_blocks_dispatch_and_releases_unstarted_hold(tmp_path
     assert not shop.clicked and not replayable(run)
     assert run.dispositions["9"].kind == kind
     assert not run.ledger.holds.snapshot()[0]
+
+
+def link_row(key, *links):
+    track = Track(str(key), f"https://soundcloud.com/test/{key}", id=key, purchase_url=links[0],
+                  extra_links=[(url, "Buy") for url in links[1:]])
+    return Row(key, track, categorise(track))
+
+
+@pytest.mark.parametrize("options, bought", [({}, True), ({"stores": ["bandcamp"]}, False), ({"routes": "download"}, False)])
+def test_a_store_link_found_behind_a_hub_is_bought_in_the_same_run(tmp_path, options, bought):
+    run = new_run([link_row(1, "https://unknown.example/wrapper")], tmp_path, **options)
+    run.download_items()
+    fields = {"purchase_url": "https://www.beatport.com/track/x/1", "extra_links": []}
+    run.record_download(DownloadEvent("op", "metadata", key="1", fields=fields))
+    record(run, "1", "no_download")
+    store = Store()
+    asyncio.run(run.run_cart(store, [link_row(1, fields["purchase_url"])], asyncio.Event(), status=lambda _: NEW))
+    assert store.adds == (["1"] if bought else [])
+
+
+@pytest.mark.parametrize("search", [True, False])
+def test_a_label_page_is_searched_and_not_bought_from(tmp_path, search):
+    rows = [link_row(1, "https://night.bandcamp.com"), link_row(2, GATE, "https://www.beatport.com/label/night/7")]
+    run = AcquireRun(rows, order=(), source="crate", generation="gen", directory=tmp_path, status=lambda _: NEW,
+                     ledger=AcquireLedger(), prefer="buy", search=search)
+    # Without a search the cart's own look at that page is the only chance.
+    assert tuple(run.roles.values()) == (("neither", "gate_only") if search else ("store_only", "both"))
+    assert run.search_keys() == (("1", "2") if search else ())
+
+
+def test_a_gate_that_said_no_gets_only_its_store_search_again(tmp_path):
+    rows = [row(1, gate=GATE), row(2, gate="https://hypeddit.com/track/b")]
+    run = new_run(rows, tmp_path)
+    run.download_items()
+    record(run, "1", "failed", "gone")
+    record(run, "2", "failed", "rejected")
+    run.searched(rows[:1], {"1": "unfinished"})  # the search stopped before the second track
+    run.stop()
+    assert replayable(run) == ("1", "2")
+    run.resume()
+    assert run.download_items() == [] and run.search_keys() == ("1", "2")
+
+
+def write(run, key, url):
+    run.record_download(DownloadEvent("op", "gate_write", key=key, fields={"url": url}))
+
+
+def test_a_gate_is_used_once_in_a_run(tmp_path):
+    rows = [row(1, gate=GATE), row(2, gate=GATE + "?utm=x"), row(3, gate="https://hypeddit.com/track/b"),
+            *(row(n, gate=f"https://hypeddit.com/track/o{n}") for n in range(4, 9)), row(9, gate=GATE)]
+    run = new_run(rows, tmp_path)
+    assert len(run.download_items()) == 8
+    write(run, "1", GATE)
+    record(run, "1", "downloaded", sent=True)
+    with pytest.raises(HoldUnavailable):
+        write(run, "2", GATE)
+    record(run, "2", "failed", "other")
+    # A gate that took nothing is still free for another track.
+    write(run, "3", "https://hypeddit.com/track/b")
+    record(run, "3", "failed", "rejected")
+    write(run, "4", "https://hypeddit.com/track/b")
+    for key in "45678":
+        record(run, key, "downloaded")
+    assert run.download_items() == []
+    kinds = {key: d.kind for key, d in run.dispositions.items()}
+    assert kinds["2"] == kinds["9"] == "shared_gate" and run.shared == {"2": "1", "9": "1"}
+    assert kinds["3"] == "refused" and run.ledger.holds.snapshot()[0] == {}
+
+
+def test_a_track_bought_already_keeps_no_hold(tmp_path):
+    class Bought(Store):
+        async def run_batch(self, requests, cancel, *, approve, on_click, on_result, **options):
+            item, = (await approve(CartPlan((candidate(requests[0]),)))).items
+            on_click(item, None)
+            on_result(CartResult(item.track_key, item.track_label, item.store, "skipped", "bought already",
+                                 "unavailable", add_attempted=True))
+            return CartBatchOutcome(())
+
+    ledger = AcquireLedger(tmp_path / "holds.sqlite3")
+    run = new_run([row(1, store=True)], tmp_path, ledger=ledger)
+    asyncio.run(run.run_cart(Bought(), run.rows.values(), asyncio.Event(), status=lambda _: NEW))
+    assert run.dispositions["1"].kind == "store_report" and not run.retry_keys()
+    assert ledger.holds.snapshot()[0] == {}
+
+
+@pytest.mark.parametrize("still_there, kind, reason", [
+    (True, "in_cart", ""), (False, "duplicate", acquire.ADDED_EARLIER)])  # gone: removed, or paid for
+def test_a_second_click_does_not_call_a_track_its_own_duplicate(tmp_path, still_there, kind, reason):
+    ledger, rows = AcquireLedger(tmp_path / "holds.sqlite3"), [row(1, store=True)]
+    store = Store()
+    asyncio.run(new_run(rows, tmp_path, ledger=ledger).run_cart(store, rows, asyncio.Event(), status=lambda _: NEW))
+
+    class Again(Store):
+        async def run_batch(self, requests, cancel, *, approve, on_result, **options):
+            plan = await approve(CartPlan((replace(candidate(requests[0]), already_in_cart=still_there),)))
+            for item in plan.items:
+                on_result(CartResult(item.track_key, item.track_label, item.store, "already_in_cart"))
+            return CartBatchOutcome(plan.results)
+
+    run = new_run(rows, tmp_path, ledger=ledger)
+    asyncio.run(run.run_cart(Again(), rows, asyncio.Event(), status=lambda _: NEW))
+    assert (run.dispositions["1"].kind, run.dispositions["1"].cart.reason) == (kind, reason)
