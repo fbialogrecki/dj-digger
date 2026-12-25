@@ -1,5 +1,6 @@
 """Read-only, track-only search pages in an extension session."""
 
+import json
 import re
 from contextlib import closing
 from dataclasses import replace
@@ -16,7 +17,7 @@ from ..store_parse import products_from_html
 from ..store_urls import is_store_url
 from ..webext.page import PageTimeout
 from .bandcamp import SEARCH_FIELD, SEARCH_RESULTS
-from .beatport import ADD_LABEL, ROWS, landed_url
+from .beatport import landed_url
 
 PAGES = {"beatport": "https://www.beatport.com/search/tracks",
          "bandcamp": "https://bandcamp.com/search"}
@@ -119,29 +120,46 @@ def artwork_bytes(url: str) -> bytes:
         return b""
 
 
+def _beatport_rows(soup, query):
+    """The tracks Beatport's own page data lists for this query, best first (up to 150, live 2026-12-25)."""
+    try:
+        queries = json.loads(soup.find("script", id="__NEXT_DATA__").string)["props"]["pageProps"]["dehydratedState"]["queries"]
+        rows = next(item["state"]["data"]["data"] for item in queries if item["state"]["status"] == "success"
+                    and item["queryKey"][0] == "search-tracks" and item["queryKey"][1]["q"] == query)
+    except (AttributeError, IndexError, KeyError, StopIteration, TypeError):
+        raise ValueError from None
+    if not isinstance(rows, list) or len(rows) > 200:
+        raise ValueError
+    return rows
+
+
+def _beatport_candidate(row):
+    try:
+        number, title, version, length = row["track_id"], row["track_name"], row["mix_name"] or "", row["length"] or 0
+        artist = ", ".join(dict.fromkeys(
+            person["artist_name"] for person in row["artists"] if person["artist_type_name"] != "Remixer"))
+        isrc = row.get("isrc") or ""
+        cover = str((row.get("release") or {}).get("release_image_dynamic_uri") or "")
+    except (AttributeError, KeyError, TypeError):
+        raise ValueError from None
+    if (type(number) is not int or type(length) is not int or length < 0
+            or not all(isinstance(text, str) and len(text) <= 500 for text in (title, version, artist, isrc))
+            or not title.strip()):
+        raise ValueError
+    # Only the number counts; Beatport opens it under any name.
+    slug = re.sub(r"[^a-z0-9]+", "-", title.casefold()).strip("-") or "track"
+    return Candidate("beatport", product_url("beatport", f"https://www.beatport.com/track/{slug}/{number}"), title, artist,
+                     version, length, isrc, artwork_url(cover.replace("{w}x{h}", "250x250")))
+
+
 def _candidate(store, row, query):
-    if store == "beatport":
-        links = row.select('a[href^="/track/"], a[href^="https://www.beatport.com/track/"]')
-        if len(links) != 1:
-            raise ValueError
-        link = links[0]
-        title = link.get("title") or link.get_text(" ", strip=True)
-        artist = ", ".join(a.get_text(strip=True) for a in row.select('a[href^="/artist/"]'))
-        version = ""
-        if control := row.select_one('button[aria-label^="Add track"]'):
-            label = ADD_LABEL.fullmatch(control["aria-label"])
-            if not label or title != label[1] or (artist and artist != label[3]):
-                raise ValueError
-            artist, version = label[3], label[2] or ""
-    else:
-        link = row.select_one(".heading a[href]")
-        if link is None:
-            raise ValueError
-        title = link.get_text(" ", strip=True)
-        sub = row.select_one(".subhead")
-        artist = re.sub(r"^by\s+", "", sub.get_text(" ", strip=True)) if sub else ""
-        version = ""
-    if not title.strip() or max(map(len, (title, artist, version))) > 500:
+    link = row.select_one(".heading a[href]")
+    if link is None:
+        raise ValueError
+    title = link.get_text(" ", strip=True)
+    sub = row.select_one(".subhead")
+    artist = re.sub(r"^by\s+", "", sub.get_text(" ", strip=True)) if sub else ""
+    if not title.strip() or max(map(len, (title, artist))) > 500:
         raise ValueError
     href = link["href"]
     if re.search(r"[\x00-\x20\\]", href):
@@ -149,15 +167,7 @@ def _candidate(store, row, query):
     url = urljoin(PAGES[store], href).split("?")[0].split("#")[0]
     image = row.select_one("img[src]")
     artwork = artwork_url(image["src"]) if image else ""
-    length = row.select_one('.length, .duration, [data-testid="track-length"]')
-    duration = 0
-    if length:
-        stamp = re.fullmatch(r"(\d{1,3}):([0-5]\d)", length.get_text(strip=True))
-        if not stamp:
-            raise ValueError
-        duration = (int(stamp[1]) * 60 + int(stamp[2])) * 1000
-    return Candidate(store, _found_url(store, url, title, query), title, artist, version, duration,
-                     row.get("data-isrc", ""), artwork)
+    return Candidate(store, _found_url(store, url, title, query), title, artist, artwork=artwork)
 
 
 def _document(page):
@@ -288,14 +298,18 @@ def read_page(page, store, query, cancel):
     ):
         raise Blocked
     soup = _document(page)
+    if store == "beatport":
+        if response.status != 200:
+            raise ValueError
+        return _readable(_beatport_candidate, _beatport_rows(soup, query)), True
     if response.status != 200 or soup.select_one(
         '[aria-busy="true"], [role=alert], .loading, .error, [data-testid="loading"]'
     ):
         raise ValueError
-    scope = soup.select_one("main" if store == "beatport" else "#search-results, .searchresults")
+    scope = soup.select_one("#search-results, .searchresults")
     if scope is None or scope.select_one('a[rel="next"], [data-testid="next-page"]:not([disabled])'):
         raise ValueError
-    rows = scope.select(ROWS if store == "beatport" else ".searchresult")
+    rows = scope.select(".searchresult")
     empty = scope.select_one('.noresults, .no-results, [data-testid="no-results"]')
     if empty and not empty.has_attr("style") and not rows and re.fullmatch(
         r"no (?:tracks|results)(?: found)?[.!]?", empty.get_text(" ", strip=True), re.I

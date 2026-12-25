@@ -20,7 +20,7 @@ from dj_digger import cart_models
 from dj_digger.gui.acquire import cart_status
 from dj_digger.gui.backend import line_text
 from dj_digger.services import purchases as cart
-from dj_digger.store_match import match_release_product
+from dj_digger.store_match import Candidate, match_release_product
 from dj_digger.stores import bandcamp as bandcamp_adapter
 from dj_digger.stores import beatport
 
@@ -183,9 +183,13 @@ def use_fake_store_clock(monkeypatch):
     monkeypatch.setattr(bandcamp_adapter, "save_cart_diagnostics", no_diagnostics)
 
 
-@pytest.fixture(autouse=True)
-def quick_and_private(monkeypatch):
+@pytest.fixture(autouse=True, params=["october", "redesign"])
+def quick_and_private(monkeypatch, request):
+    """Every test on both: the pages of October 2026 and those of the redesign, seen live on 2026-12-25."""
     use_fake_store_clock(monkeypatch)
+    if request.param == "redesign":
+        monkeypatch.setitem(globals(), "fixture_html", lambda name, old=fixture_html: old(
+            f"redesign/{name}" if (FIXTURES / "redesign" / name).exists() else name))
 
 
 def resolve(shop, url, title="Signal"):
@@ -216,6 +220,36 @@ def test_release_row_is_matched_by_its_track_id_not_by_position():
 
     assert "(Rido Remix)" in label and "$1.79" in label
     assert asyncio.run(beatport.add_control_async(page, "999")) is None
+
+
+def test_rows_that_name_no_release_are_its_tracks_only_when_the_page_has_no_others():
+    page = (FIXTURES / "redesign/release_page.html").read_text(encoding="utf-8")
+
+    def members(html):
+        shown = FakePage(SimpleNamespace(html=lambda _url: html, late=0), RELEASE)
+        return [p.release_member for p in asyncio.run(bandcamp_adapter._page_products_async(shown, "beatport"))]
+
+    assert members(page) == [True] * 3
+    assert members(page.replace('"track_count":3', '"track_count":2')) == [False] * 3
+    assert members(page.replace('"release_id":9001', '"release_id":9002')) == [False] * 3
+
+
+def test_the_track_page_proves_an_automatic_link_by_its_own_isrc_and_length(request):
+    if "redesign" not in request.node.name:
+        pytest.skip("the October pages had no ISRC")
+    found = Candidate("beatport", TRACK, "Signal", "Test Artist", "Original Mix", 300000, "GBABC2512345")
+    wanted = track("Another Name", artist="Test Artist")
+    wanted.duration, wanted.isrc = 300000, "GBABC2512345"
+    wanted.store_links, wanted.automatic_products = ((TRACK, "certain"),), (found,)
+
+    def resolved():
+        return asyncio.run(bandcamp_adapter._resolve_cart_item_async(
+            FakePage(Shop()), wanted, "beatport", TRACK, asyncio.Event()))
+
+    assert resolved().product_id == "100001"
+    wanted.isrc = "GBABC2500000"
+    with pytest.raises(cart_models.UnsafeMatch):
+        resolved()
 
 
 def test_release_link_resolves_the_exact_track_from_the_page_code():

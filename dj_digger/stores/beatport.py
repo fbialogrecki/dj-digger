@@ -36,18 +36,20 @@ from ..http import REQUEST_HEADERS, UnsafeRedirect, follow_redirects
 from ..links import host_of
 from ..soundcloud import create_requests_session
 from ..store_match import _conflicting_products, _normalise, _same_track_url
-from ..store_parse import _currency_from_text, _decimal, beatport_title
+from ..store_parse import _currency_from_text, _decimal, beatport_title, release_track_count
 from ..store_urls import _beatport_track_id, _direct_beatport_track_url, is_store_url
 from ..webext.page import ACTION_TIMEOUT_MS
 from . import bandcamp
 
 BEATPORT_CART_URL = "https://www.beatport.com/cart"
 # Release rows (narrow windows render list items) and the cart page's rows.
-ROWS = '[data-testid="tracks-table-row"], [data-testid="tracks-list-item"]'
+# The last one is the redesign seen live on 2026-12-25; an account may still get the pages before it.
+ROWS = '[data-testid="tracks-table-row"], [data-testid="tracks-list-item"], .row:has([data-overlayfor^="track-"])'
 # The add control, or what it turns into once the track is in the cart.
 ADD = 'button[aria-label^="Add track"], button[aria-label$="is already in your cart"]'
 # A track page's own control; the recommendations below it are rows with theirs.
-MAIN_ADD = f':is({ADD}):not([data-testid="tracks-table-row"] *):not([data-testid="tracks-list-item"] *)'
+MAIN_ADD = (f':is({ADD}):not([data-testid="tracks-table-row"] *):not([data-testid="tracks-list-item"] *)'
+            ':not([data-overlayfor] *)')
 CART_LINK = 'a[data-testid="header-mainnav-link-cart"]'
 # A real cart row has a "Move to cart" control; a recommendation has "Add track ...".
 CART_ROW_MARK = '[aria-label="Move to cart"]'
@@ -146,7 +148,10 @@ async def with_labels_async(page: Any, products: list[StoreProduct]) -> list[Sto
             found.append(_product(await _label(page.locator(MAIN_ADD)), page.url, pid, own_track=True))
         else:
             rows = page.locator(ROWS)
-            for index in range(min(await rows.count(), MAX_ROWS)):
+            count = await rows.count()
+            # Rows of the redesign do not name their release: they are its tracks when the page has just as many.
+            whole = 0 < count == release_track_count(await page.content(), page.url)
+            for index in range(min(count, MAX_ROWS)):
                 row = rows.nth(index)
                 tracks = set(await _row_tracks(page, row))
                 if len(tracks) != 1:
@@ -155,10 +160,10 @@ async def with_labels_async(page: Any, products: list[StoreProduct]) -> list[Sto
                     ["href"], text=False, limit=10
                 )
                 release_urls = {urljoin(page.url, a["attrs"].get("href") or "") for a in releases}
-                member = urlparse(page.url).path.startswith("/release/") and bool(release_urls) and all(
+                member = urlparse(page.url).path.startswith("/release/") and all(
                     is_store_url(url, "beatport") and _same_track_url(page.url, url)
                     for url in release_urls
-                )
+                ) and (bool(release_urls) or whole)
                 found.append(_product(await _label(row.locator(ADD)), *tracks.pop(), release_member=member))
     except Exception:
         pass  # the anchors alone still identify; the quote then reports the missing price

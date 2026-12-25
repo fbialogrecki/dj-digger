@@ -84,6 +84,7 @@ class StoreProduct:
     duration: int | None = None  # milliseconds, like Track
     # How the store gives it away: its download page, "email" when it sends the link, "" when it does not.
     free: str = field(default="", repr=False)
+    isrc: str = ""
 
     def merged_over(self, earlier: "StoreProduct") -> "StoreProduct":
         """This product, with *earlier* filling in whatever it does not say itself."""

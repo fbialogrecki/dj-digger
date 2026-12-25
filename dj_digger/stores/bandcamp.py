@@ -882,7 +882,7 @@ async def _resolve_cart_item_async(
         saved = [c for c in track.automatic_products if c.store == store and c.url == source_url]
         # The search read the length on this page; a page that no longer states it proves the rest.
         length = chosen.duration or next((c.duration for c in saved), 0)
-        actual = Candidate(store, chosen.url, chosen.title, chosen.artist, chosen.mix, length,
+        actual = Candidate(store, chosen.url, chosen.title, chosen.artist, chosen.mix, length, chosen.isrc,
                            seller=next((c.seller for c in saved), ""))
         if match_search(track, saved)[0] != "certain" or match_search(track, [actual])[0] != "certain":
             raise UnsafeMatch("Store product ID or identity changed before Add")

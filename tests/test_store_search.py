@@ -20,11 +20,26 @@ from dj_digger.webext.page import PageTimeout, Response
 
 BP = "https://www.beatport.com/track/orbit/123"
 BC = "https://supra.bandcamp.com/track/orbit"
-BEATPORT = """<main><div data-testid="tracks-table-row">
-<a href="/track/orbit/123" title="Orbit">Orbit Original Mix</a>
-<a href="/artist/supra/1">Supra</a><span class="length">5:00</span>
-<button aria-label="Add track 'Orbit' (Original Mix) by Supra to cart. Price: $1.49"></button>
-</div></main>"""
+
+
+def beatport_row(number=123, title="Orbit", mix="Original Mix", artists=("Supra",), length=300000, isrc=None, **other):
+    """One track of Beatport's search data, with the fields the live page had on 2026-12-25."""
+    return {"track_id": number, "track_name": title, "mix_name": mix, "length": length, "isrc": isrc,
+            "artists": [{"artist_id": 1, "artist_name": name, "artist_type_name": "Artist"} for name in artists],
+            "release": {"release_id": 9, "release_name": title, "release_image_dynamic_uri":
+                        "https://geo-media.beatport.com/image_size/{w}x{h}/4bbe73a8.jpg"},
+            "price": {"code": "USD", "value": 1.49}, "sale_type": "purchase", **other}
+
+
+def beatport_page(*rows, query="@query@", status="success"):
+    """The results are drawn by script; what the page is sent with is this data. ``@query@``: whatever was asked."""
+    data = {"props": {"pageProps": {"dehydratedState": {"queries": [{
+        "queryKey": ["search-tracks", {"q": query, "count": "150", "preorder": True}, "PL"],
+        "state": {"status": status, "data": {"data": list(rows)}}}]}}}, "page": "/search/[type]"}
+    return f'<main></main><p role="alert"></p><script id="__NEXT_DATA__" type="application/json">{json.dumps(data)}</script>'
+
+
+BEATPORT = beatport_page(beatport_row())
 BANDCAMP = """<div id="search-results"><li class="searchresult">
 <div class="heading"><a href="https://supra.bandcamp.com/track/orbit?from=search">Orbit (Original Mix)</a></div>
 <div class="subhead">by Supra</div><img src="https://f4.bcbits.com/img/abc.jpg"></li></div>"""
@@ -37,7 +52,7 @@ def bandcamp_page(title="Orbit (Original Mix)", artist="Supra", seconds=300, pat
     return f"<main data-tralbum='{json.dumps(data)}'></main>"
 
 
-EMPTY = '<main><p data-testid="no-results">No results found</p></main>'
+EMPTY = beatport_page() + '<div id="search-results"><p class="no-results">No results found</p></div>'
 
 
 class Tab:
@@ -58,6 +73,7 @@ class Tab:
         status, self.html = self.browser.pages.pop(0)
         if isinstance(self.html, Exception):
             raise self.html
+        self.html = self.html.replace("@query@", json.dumps(parse_qs(urlsplit(url).query)["q"][0])[1:-1])
         return Response(status, url)
 
     def get_by_placeholder(self, placeholder):
@@ -175,10 +191,12 @@ def test_challenge_stops_only_one_store(db, browser, track, response):
 
 
 @pytest.mark.parametrize("response", [
-    (500, EMPTY), (None, EMPTY), (200, ""), (200, "<main>No results</main>"),
-    (200, EMPTY + '<div aria-busy="true"></div>'), (200, BEATPORT.replace("123", "bad")),
-    (200, BEATPORT.replace("5:00", "bad")), (200, OSError()),
-    (200, BEATPORT.replace('title="Orbit"', 'title="Wrong"')),
+    (500, EMPTY), (None, EMPTY), (200, ""), (200, "<main>No results</main>"), (200, OSError()),
+    (200, beatport_page(beatport_row(), query="another search")), (200, beatport_page(status="error")),
+    (200, beatport_page(*[beatport_row()] * 201)), (200, beatport_page(None)), (200, beatport_page({"track_id": 123})),
+    (200, beatport_page(beatport_row(number="123"))), (200, beatport_page(beatport_row(number=-1))),
+    (200, beatport_page(beatport_row(length="5:00"))), (200, beatport_page(beatport_row(title=" "))),
+    (200, beatport_page(beatport_row(title="x" * 501))), (200, beatport_page(beatport_row(isrc=["x"]))),
 ])
 def test_unverified_never_retries_or_caches_absence(db, browser, track, response):
     browser.pages = [response, (200, BANDCAMP)]
@@ -189,9 +207,28 @@ def test_unverified_never_retries_or_caches_absence(db, browser, track, response
 
 
 def test_one_odd_row_does_not_hide_the_others(db, browser, track):
-    odd = BEATPORT.replace("</main>", '<div data-testid="tracks-table-row"></div></main>')
+    odd = beatport_page({"track_id": 5}, beatport_row())
     browser.pages = [(200, odd), (200, BANDCAMP.replace("</div>", '<li class="searchresult"></li></div>'))]
     assert [r.status for r in service.search(db, [track], Event())] == ["certain", "certain"]
+
+
+def test_beatports_own_data_gives_the_length_isrc_cover_and_artists_without_the_remixer(browser):
+    remixer = {"artist_id": 2, "artist_name": "Mona", "artist_type_name": "Remixer"}
+    row = beatport_row(7, "Só & It's / 100%", None, ("Supra", "Iko", "Supra"), isrc="GBABC2512345")
+    row["artists"].append(remixer)
+    browser.pages = [(200, beatport_page(row))]
+    (item,), answered = pages.read_page(Tab(browser), "beatport", 'Supra "Só"', Event())
+    assert answered and item == service.Candidate(
+        "beatport", "https://www.beatport.com/track/s-it-s-100/7", "Só & It's / 100%", "Supra, Iko", "", 300000,
+        "GBABC2512345", "https://geo-media.beatport.com/image_size/250x250/4bbe73a8.jpg")
+
+
+def test_the_same_isrc_and_length_settle_a_beatport_track_with_another_title(db, browser, track):
+    track.isrc, track.title = "GBABC2512345", "Orbit"
+    browser.pages = [(200, beatport_page(beatport_row(5, "Orbit", "Lunar Remix"),
+                                         beatport_row(123, "Orbit Pt. 1", isrc="GBABC2512345"))), (200, BANDCAMP)]
+    result = service.search(db, [track], Event())[0]
+    assert (result.status, result.candidates[0].url) == ("certain", BP.replace("orbit", "orbit-pt-1"))
 
 
 def test_a_shop_on_its_own_domain_is_read_at_its_bandcamp_address(browser, bandcamp_only, track, monkeypatch):
@@ -334,9 +371,7 @@ def test_bandcamp_home_challenge_prevents_fill_and_search(db, browser, track):
 
 def test_competing_rows_remain_proposals_and_manual_wins_on_rerun(db, browser, track):
     track.title = "Orbit"
-    other = BEATPORT.replace("123", "124").replace("Original Mix", "Extended Mix")
-    browser.pages = [(200, BEATPORT.replace("</main>", "") + other.replace("<main>", "")),
-                     (200, BANDCAMP)]
+    browser.pages = [(200, beatport_page(beatport_row(), beatport_row(124, mix="Extended Mix"))), (200, BANDCAMP)]
     hits = service.search(db, [track], Event())
     assert hits[0].status == "choose" and len(hits[0].candidates) == 2
     chosen = hits[0].candidates[1]
@@ -391,7 +426,7 @@ def test_mixed_promo_is_not_proof_in_html_or_saved_results(
     track.title, track.version = source, version
     item = service.Candidate("beatport", BP, product, "Supra", mix)
     db.save_store_decision(track.key, "beatport", "certain", [asdict(item)], 1)
-    browser.pages = [(200, BEATPORT.replace("Orbit", product).replace("Original Mix", mix))]
+    browser.pages = [(200, beatport_page(beatport_row(title=product, mix=mix)))]
     result = service._lookup(Tab(browser), "beatport", track, [track], Event(), "extended", None)
     assert result.status != "certain"
     assert not service.decisions(db, [track])
@@ -421,8 +456,7 @@ def test_certain_requires_every_occurrence(db, browser, track, change, reverse):
 
 
 def test_two_unique_products_for_one_key_need_review(db, browser, track):
-    remix = BEATPORT.replace("Original Mix", "Lunar Remix").replace("/123", "/456")
-    browser.pages = [(200, BEATPORT.replace("</main>", remix.removeprefix("<main>"))), (200, BANDCAMP)]
+    browser.pages = [(200, beatport_page(beatport_row(), beatport_row(456, mix="Lunar Remix"))), (200, BANDCAMP)]
     tracks = [track, replace(track, title="Orbit (Lunar Remix)")]
     result = service.search(db, tracks, Event())[0]
     assert result.status == "choose"

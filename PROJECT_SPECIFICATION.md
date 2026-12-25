@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-23 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.7.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->5487<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->5492<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -86,7 +86,7 @@ text is never promoted into the map.
 | 9.1 | ↳ SoundCloud authentication | 3155–3211 |
 | 9.2 | ↳ Gate action consent | 3212–3242 |
 | 9.3 | ↳ YouTube desktop authorization | 3243–3263 |
-| 10 | External integrations | 3264–4495 |
+| 10 | External integrations | 3264–4500 |
 | 10.1 | ↳ SoundCloud API and media | 3266–3336 |
 | 10.2 | ↳ Link hubs and download gates | 3337–3589 |
 | 10.2 · block | ↳ ↳ Hypeddit | 3359–3485 |
@@ -94,27 +94,27 @@ text is never promoted into the map.
 | 10.2 · block | ↳ ↳ Other resolvers | 3553–3569 |
 | 10.2 · block | ↳ ↳ Network-write boundary | 3571–3589 |
 | 10.3 | ↳ Browsers and clipboard | 3590–4302 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 4303–4448 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 4449–4495 |
-| 11 | Security requirements and threat model | 4496–4806 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4498–4516 |
-| 11.2 | ↳ Secret and personal-data handling | 4517–4535 |
-| 11.3 | ↳ File and mutation safety | 4536–4581 |
-| 11.4 | ↳ Browser-extension trust boundary | 4582–4806 |
-| 12 | Privacy, lifecycle, and retention | 4807–4964 |
-| 12.1 | ↳ Data stored locally | 4809–4868 |
-| 12.2 | ↳ Data sent to third parties | 4869–4933 |
-| 12.3 | ↳ User-controlled deletion | 4934–4964 |
-| 13 | Failure behavior and current limitations | 4965–5168 |
-| 13.1 | ↳ Error isolation and reporting | 4967–5004 |
-| 13.2 | ↳ Confirmed limitations | 5005–5168 |
-| 14 | Verification, CI, and release | 5169–5435 |
-| 14.1 | ↳ Offline and live test suites | 5171–5265 |
-| 14.2 | ↳ Continuous integration and publishing | 5266–5418 |
-| 14.3 | ↳ Specification-map verification | 5419–5435 |
-| 15 | References | 5436–5487 |
-| 15.1 | ↳ Primary implementation evidence | 5438–5469 |
-| 15.2 | ↳ User and historical documentation | 5470–5487 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 4303–4453 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 4454–4500 |
+| 11 | Security requirements and threat model | 4501–4811 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4503–4521 |
+| 11.2 | ↳ Secret and personal-data handling | 4522–4540 |
+| 11.3 | ↳ File and mutation safety | 4541–4586 |
+| 11.4 | ↳ Browser-extension trust boundary | 4587–4811 |
+| 12 | Privacy, lifecycle, and retention | 4812–4969 |
+| 12.1 | ↳ Data stored locally | 4814–4873 |
+| 12.2 | ↳ Data sent to third parties | 4874–4938 |
+| 12.3 | ↳ User-controlled deletion | 4939–4969 |
+| 13 | Failure behavior and current limitations | 4970–5173 |
+| 13.1 | ↳ Error isolation and reporting | 4972–5009 |
+| 13.2 | ↳ Confirmed limitations | 5010–5173 |
+| 14 | Verification, CI, and release | 5174–5440 |
+| 14.1 | ↳ Offline and live test suites | 5176–5270 |
+| 14.2 | ↳ Continuous integration and publishing | 5271–5423 |
+| 14.3 | ↳ Specification-map verification | 5424–5440 |
+| 15 | References | 5441–5492 |
+| 15.1 | ↳ Primary implementation evidence | 5443–5474 |
+| 15.2 | ↳ User and historical documentation | 5475–5492 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -4306,10 +4306,12 @@ The store search worker runs in a background extension session with one
 tab per store and at least three seconds between searches at each store.
 Bandcamp uses the visible autocomplete field first, waiting up to five seconds
 for it. Only a control still absent before typing allows regular search. Beatport
-uses track search. The order is: the store page the track links to (an artist, label or
+uses track search and reads the results from the data the page is built from (`__NEXT_DATA__`), not from its rows:
+title, version, length, artists without the remixers, and ISRC. Data for another query, or data that says it
+failed, counts as unsupported. The order is: the store page the track links to (an artist, label or
 shop page), then at most three queries: artist, title and version, then artist and title, then title
 and label, then the release artist and title. All but the first leave out noise and versions that would
-hide a match; the first step with a candidate ends the lookup. Search listings lack the length and never name
+hide a match; the first step with a candidate ends the lookup. Bandcamp's listings lack the length and never name
 the seller, so up to three products that need nothing else for a certain match are opened to read both. A row
 that cannot be read is left out; a listing with no readable row counts as unsupported. A label's Bandcamp on its
 own domain is read at the `bandcamp.com` address it forwards to, through the guarded redirect reader and only
@@ -4399,12 +4401,15 @@ Beatport identity requires its numeric track ID. A slug change on the canonical
 host is accepted when the track ID stays the same. The slug cannot prove a
 title or version for a release match.
 The Original/Extended choice uses explicit mix data and membership in the
-linked release, established by the track's release ID or its release-row link.
+linked release, established by the track's release ID or its release-row link. Rows of the redesigned pages
+(seen live 2026-12-25) name no release: they count as its tracks only when the page shows exactly as many rows as
+the release in its address has tracks. Both page designs are read.
 A slug or bare recommendation alone cannot establish a version for that choice.
 Direct track URLs are sanitized and read on their own page by the ID in the link,
 while release links are revalidated on the selected track page by ID and title/version.
 When server-rendered data and the Add label both provide identity, price or
-currency, their values must agree.
+currency, their values must agree. An automatic link is judged again on the track page, with the ISRC and
+length that page gives.
 The Beatport cart is `/cart`, which redirects to `/cart/cart/<id>` when signed in and
 to the home page when not (treated as not logged in); its rows and the recommendations
 are both `tracks-list-item`, and only a row with a "Move to cart" control counts as

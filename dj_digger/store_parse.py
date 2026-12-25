@@ -267,6 +267,18 @@ def beatport_title(name: str, mix: str | None) -> str:
     return f"{name} ({mix})" if mix and mix.casefold() != "original mix" else name
 
 
+def release_track_count(html: str, page_url: str) -> int:
+    """How many tracks a Beatport release page's own data says the release in its address has; 0 when it does not."""
+
+    script = BeautifulSoup(html, "html.parser").find("script", id="__NEXT_DATA__")
+    try:
+        release = json.loads(script.string)["props"]["pageProps"]["release"]
+        same = urlparse(page_url).path.rstrip("/").endswith(f"/{release['release_id']}")
+        return release["track_count"] if same and type(release["track_count"]) is int else 0
+    except (AttributeError, KeyError, TypeError, ValueError):
+        return 0
+
+
 def _beatport_data_products(soup: Any, page_url: str) -> dict[str, StoreProduct]:
     """Tracks from the page's server-rendered data (``__NEXT_DATA__``).
 
@@ -274,7 +286,8 @@ def _beatport_data_products(soup: Any, page_url: str) -> dict[str, StoreProduct]
     the price once the track is in the cart (the control then states none).
     Release rows and recommendations are whole track objects; a track page's
     own track is split over ``pageProps.track`` (price, mix, artists) and the
-    ``track_name`` of its details.
+    ``track_name`` of its details. Since the redesign (live 2026-12-25) that track
+    has it all, under ``track_`` names, and rows are no longer in the data.
     """
 
     script = soup.find("script", id="__NEXT_DATA__")
@@ -290,7 +303,8 @@ def _beatport_data_products(soup: Any, page_url: str) -> dict[str, StoreProduct]
         if not (isinstance(price, dict) and isinstance(name, str) and name and product_id.isdigit()):
             return None
         artists = ", ".join(
-            str(a.get("name")) for a in node.get("artists") or [] if isinstance(a, dict) and a.get("name")
+            str(a.get("name")) for a in node.get("artists") or []
+            if isinstance(a, dict) and a.get("name") and a.get("type") != "Remixer"  # as the add control credits it
         )
         currency = str(price.get("code") or price.get("currency") or "").upper()
         release = node.get("release")
@@ -303,7 +317,8 @@ def _beatport_data_products(soup: Any, page_url: str) -> dict[str, StoreProduct]
                 release_page and isinstance(release, dict) and str(release.get("id")) == release_page[1]
             ),
             own_track=own,
-            duration=_milliseconds(node.get("length_ms")),
+            duration=_milliseconds(node.get("length_ms") or node.get("track_length_ms")),
+            isrc=str(node.get("isrc") or ""),
         )
 
     by_id: dict[str, StoreProduct] = {}
@@ -336,10 +351,11 @@ def _beatport_data_products(soup: Any, page_url: str) -> dict[str, StoreProduct]
     if page_id:
         by_id.pop(page_id, None)  # recommendations have no authority over this track's identity
     if page_id and isinstance(own, dict):
-        if own.get("id") is not None and str(own["id"]) != page_id:
-            raise UnsafeMatch("Beatport track metadata disagrees with the URL's product ID")
-        if str(own.get("id")) != page_id:
+        own_id = own.get("id", own.get("track_id"))
+        if own_id is None:
             return by_id
+        if str(own_id) != page_id:
+            raise UnsafeMatch("Beatport track metadata disagrees with the URL's product ID")
         url = urlparse(page_url)._replace(query="", fragment="").geturl()
         found = product(url, page_id, own, own.get("name") or details.get(page_id), own=True)
         if found is not None:
