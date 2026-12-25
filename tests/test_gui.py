@@ -1381,12 +1381,12 @@ def test_qml_waveform_rests_loads_and_shows_the_loaded_track(ui):
 
     window, bridge = ui.window, ui.bridge
     cover, waveform, backdrop, cursor = (ui.item(name) for name in ('cover', 'waveform', 'loadingBackdrop', 'cursor'))
-    bars, lit = {name: ui.item(name) for name in ('noiseBars', 'unplayedBars', 'playedBars')}, ui.item('noisePlayed')
+    bars, shade = {name: ui.item(name) for name in ('noiseBars', 'unplayedBars', 'playedBars')}, ui.item('noiseShade')
     # Before anything plays: a white label with no code, slow noise for a waveform, and no position.
     assert cover.isVisible() and cover.property('idle') is True
     assert ui.item('whiteLabel').property('opacity') == 1 and ui.item('trackCode').property('opacity') == 0
     assert bars['noiseBars'].isVisible() and not bars['unplayedBars'].isVisible()
-    assert not cursor.isVisible() and not lit.isVisible()
+    assert not cursor.isVisible() and shade.x() == 0
     # Preparing the source moves the backdrop even before an audio snapshot, while motion is on.
     window.setProperty('animations', True)
     bridge.receive('playLoading', {'key': 'w'})
@@ -1399,11 +1399,11 @@ def test_qml_waveform_rests_loads_and_shows_the_loaded_track(ui):
     play(ui)
     bridge.receive('playLoading', {})
     assert cover.property('idle') is False and cursor.isVisible()
-    assert lit.isVisible() and lit.width() == pytest.approx(waveform.width() / 4, abs=1)
+    assert shade.x() == pytest.approx(waveform.width() / 4, abs=1) and shade.x() + shade.width() == pytest.approx(waveform.width())
     # An unknown length shows no position at all, not even the pointer's while scrubbing.
     play(ui, duration=0)
     waveform.setProperty('scrub', .5)
-    assert not lit.isVisible() and not cursor.isVisible()
+    assert shade.x() == 0 and not cursor.isVisible()
     waveform.setProperty('scrub', -1)
     play(ui)
     assert not waveform.property('ready') and cover.property('reveal') == 0
@@ -1727,19 +1727,6 @@ def test_every_step_of_a_pairs_gradient_stays_clean_readable_and_safe(ui):
         for wanted, steps in zip(popup.values(), found, strict=True):
             assert all(abs(a - b) <= 1 for name, step in zip(wanted, steps, strict=True)
                        for a, b in zip(QColor(name).getRgb()[:3], step, strict=True))
-
-
-def test_both_colours_of_the_pair_take_the_same_share_of_the_bars(ui):
-    """The gradient turns where it halves the painted bars, not at half the panel that low bars never reach."""
-    wave = ui.item('waveform')
-    assert qt.qml(wave, 'balance([1, 1])') == pytest.approx(1, abs=.01)  # full bars: half the height
-    assert qt.qml(wave, 'balance([0, 0])') == qt.qml(wave, 'balance([])') == 1
-    ui.bridge.receive('audio', dict(key='a', title='Alpha', playing=False, duration=180, position=0, playbackId='a'))
-    for samples in ([1000] * 1024, [300] * 1024, ([1000] + [150] * 7) * 128, [i for i in range(1024)]):
-        ui.bridge.receive('waveform', dict(key='a', samples=samples))
-        ui.settle()
-        levels, middle = json.loads(qt.qml(wave, 'JSON.stringify(Array.from(levels))')), wave.property('span') / 2
-        assert sum(min(level, middle) for level in levels) == pytest.approx(sum(levels) / 2, rel=.01)
 
 
 def local_view(ui, *titles, generation=1):

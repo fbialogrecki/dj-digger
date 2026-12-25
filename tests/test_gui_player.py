@@ -49,6 +49,11 @@ def kicks(key, start, levels, seeks=0, playback=1, step=.01):
     return dict(key=key, playbackId=f'{key}-{playback}', seeks=seeks, start=start, step=step, levels=levels)
 
 
+def same(pixel, colour):
+    """Equal but for one step a channel, which blending the shade over the unplayed bars may round to."""
+    return all(abs((pixel >> shift & 255) - (colour >> shift & 255)) <= 1 for shift in (0, 8, 16))
+
+
 def test_qml_waveform_gaps_survive_live_sidebar_resize(window):
     from PySide6.QtCore import QPoint, QPointF, Qt
     from PySide6.QtTest import QTest
@@ -68,7 +73,7 @@ def test_qml_waveform_gaps_survive_live_sidebar_resize(window):
         for start, end in ((.08, .18), (.58, .68)):
             row = range(round((origin.x() + waveform.width() * start) * scale),
                         round((origin.x() + waveform.width() * end) * scale))
-            assert .15 < sum(frame.pixel(x, y) == background for x in row) / len(row) < .55
+            assert .15 < sum(same(frame.pixel(x, y), background) for x in row) / len(row) < .55
 
     for playing in (False, True):
         bridge.receive('audio', audio('flat', 25, playing=playing))
@@ -114,7 +119,7 @@ def gap_columns(root, waveform):
     # Every placeholder bar reaches this low, so the row alternates bar and gap.
     y = round((origin.y() + waveform.height() - 3) * scale)
     row = range(round(origin.x() * scale), round((origin.x() + waveform.width()) * scale))
-    gaps = {x for x in row if frame.pixel(x, y) == background}
+    gaps = {x for x in row if same(frame.pixel(x, y), background)}
     for start, end in ((.08, .18), (.58, .68)):
         part = row[round(len(row) * start):round(len(row) * end)]
         assert .15 < len(gaps.intersection(part)) / len(part) < .55
@@ -123,10 +128,10 @@ def gap_columns(root, waveform):
 
 def test_the_loading_noise_keeps_its_gaps_with_few_nodes(window):
     """The moving bars keep the one-pixel gap after each bar in both themes, at the same pixels as the
-    settled waveform's gaps, whether the covers are painted (software renderer) or rectangles (GPU).
+    settled waveform's gaps, whether the bars are painted (software renderer) or rectangles (GPU).
 
     A gap rectangle per bar doubled the nodes the software renderer redraws on every frame of the
-    noise. Frames took up to 249 ms while a waveform loaded, and a rectangle per cover still held
+    noise. Frames took up to 249 ms while a waveform loaded, and one rectangle per bar still held
     the noise near 10 frames a second there."""
     root, bridge = window
     root.setWidth(1205)
@@ -137,7 +142,7 @@ def test_the_loading_noise_keeps_its_gaps_with_few_nodes(window):
 
     for theme, painted in (('dark', True), ('dark', False), ('light', True), ('light', False)):
         root.setProperty('themeChoice', theme)
-        waveform.setProperty('paintCovers', painted)
+        waveform.setProperty('paintMoving', painted)
         key = f'{theme}-{painted}'
         bridge.receive('audio', audio(key, 25))
         settle(root)
@@ -162,13 +167,13 @@ def bar_tops(root, waveform):
     foot = round((origin.y() + waveform.height() - 3) * scale)
     runs, run = [], []
     for x in range(round(origin.x() * scale), round((origin.x() + waveform.width()) * scale)):
-        if frame.pixel(x, foot) != background:
+        if not same(frame.pixel(x, foot), background):
             run.append(x)
         elif run:
             runs.append(run)
             run = []
     runs += [run] if run else []
-    return [next(y for y in range(top, bottom) if frame.pixel(r[len(r) // 2], y) != background) for r in runs]
+    return [next(y for y in range(top, bottom) if not same(frame.pixel(r[len(r) // 2], y), background)) for r in runs]
 
 
 def test_a_track_change_shows_every_bar_in_its_first_frame(window):
@@ -179,7 +184,7 @@ def test_a_track_change_shows_every_bar_in_its_first_frame(window):
     waveform = find(root.contentItem(), 'waveform')
     for painted, motion in ((True, True), (True, False), (False, True), (False, False)):
         root.setWidth(1200)
-        waveform.setProperty('paintCovers', painted)
+        waveform.setProperty('paintMoving', painted)
         before, after = f'a-{painted}-{motion}', f'b-{painted}-{motion}'
         bridge.receive('audio', audio(before, 0))
         settle(root)
@@ -203,29 +208,29 @@ def test_a_track_change_shows_every_bar_in_its_first_frame(window):
         root.setProperty('animations', False)
 
 
-def test_painted_covers_rest_while_the_noise_stands_still(window):
+def test_painted_bars_rest_while_the_noise_stands_still(window):
     """Without motion the painted noise stands still, and nothing repaints it frame after frame."""
     from PySide6.QtCore import SIGNAL
     from PySide6.QtTest import QSignalSpy, QTest
 
     root, bridge = window
-    waveform, mask = find(root.contentItem(), 'waveform'), find(root.contentItem(), 'noiseMask')
-    assert waveform.property('paintCovers')  # the suite runs on the software renderer
+    waveform, canvas = find(root.contentItem(), 'waveform'), find(root.contentItem(), 'noiseCanvas')
+    assert waveform.property('paintMoving')  # the suite runs on the software renderer
     bridge.receive('audio', audio('a', 0))
     settle(root)
     QTest.qWait(100)
-    painted = QSignalSpy(mask, SIGNAL('paint(QRect)'))
+    painted = QSignalSpy(canvas, SIGNAL('paint(QRect)'))
     QTest.qWait(300)
     assert find(root.contentItem(), 'noiseBars').isVisible() and painted.count() == 0
 
 
 def test_a_track_change_reuses_the_noise_bars(window):
-    """The cover rectangles outlive the settled waveform. Re-creating them on every track change blocked the
+    """The bar rectangles outlive the settled waveform. Re-creating them on every track change blocked the
     window for about 12 ms just as the next track's first kick played."""
     root, bridge = window
     root.setWidth(1200)
     noise, waveform = find(root.contentItem(), 'noiseBars'), find(root.contentItem(), 'waveform')
-    waveform.setProperty('paintCovers', False)
+    waveform.setProperty('paintMoving', False)
     bridge.receive('audio', audio('a', 1))
     settle(root)
     bridge.receive('waveform', dict(key='a', samples=[1000] * 1024))
@@ -241,6 +246,43 @@ def test_a_track_change_reuses_the_noise_bars(window):
     assert noise.isVisible() and bars()[0].property('kept') is True
     # The kept bars took the new placeholder's heights the moment the noise came back.
     assert len({round(bar.height()) for bar in bars()}) > 10
+
+
+def test_every_bar_runs_from_the_first_colour_to_the_second_at_its_own_tip(window):
+    """High or low, settled or moving, painted or as rectangles; a silent bar keeps to the second colour."""
+    from PySide6.QtCore import QPointF
+    from PySide6.QtGui import QColor
+
+    root, bridge = window
+    root.setWidth(1200)
+    waveform = find(root.contentItem(), 'waveform')
+    foot, top = root.property('waveRestFoot'), root.property('waveRestTop')
+
+    def close(color, wanted):
+        return all(abs(a - b) <= 12 for a, b in zip(QColor(color).getRgb(), wanted.getRgb(), strict=True))
+
+    for painted in (True, False):
+        waveform.setProperty('paintMoving', painted)
+        bridge.receive('audio', audio(f'{painted}', 100))  # the whole waveform is played, at full opacity
+        bridge.receive('waveform', dict(key=f'{painted}', samples=[1000] * 400 + [600] * 400 + [0] * 224))
+        for moving in (False, True):
+            if moving:  # a hair before the bars settle
+                qml(root, 'waveform.shown = Array.from(waveform.levels), waveform.blendFrom = waveform.shown, waveform.blend = .9999')
+                qml(root, 'waveform.refreshNoise()')
+            settle(root)
+            assert waveform.property('moving') is moving
+            frame, origin = root.grabWindow(), waveform.mapToScene(QPointF(0, 0))
+            panel, bottom, step = root.property('panel'), round(origin.y() + waveform.height()), waveform.width() / waveform.property('columns')
+            for share, height in ((.2, 'high'), (.6, 'low'), (.9, 'silent')):
+                x = round(origin.x() + round(int(share * waveform.property('columns')) * step))
+                column = [frame.pixelColor(x, y) for y in range(bottom - 1, round(origin.y()), -1)]
+                bar = [color for color in column if not close(color, panel)]
+                where = painted, moving, height, [color.name() for color in bar]
+                if height == 'silent':
+                    assert len(bar) == 1 and close(bar[0], top), where
+                else:
+                    assert len(bar) > 8 and close(bar[0], foot) and close(bar[-3], top), where
+        waveform.setProperty('blend', 1)
 
 
 def test_every_digit_and_cue_key_reaches_its_own_place(window):

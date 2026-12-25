@@ -1372,20 +1372,17 @@ ApplicationWindow {
             let close = standardButton(Dialog.Close); if (close) close.text = qsTr("Close")
         }
     }
-    // The resting bars' gradient behind the moving ones, foot at the bottom, at paintBars' own stops.
+    // The resting bars' gradient for the moving ones, foot at the bottom, at paintBars' own stops.
     component RestGradient: Gradient {
-        id: restGradient
-        // The share of the height it runs over, from the foot; the second colour fills the rest.
-        property real span: 1
-        GradientStop { position: 1 - restGradient.span * root.stopAt(64); color: root.restRamp[64] }
-        GradientStop { position: 1 - restGradient.span * root.stopAt(56); color: root.restRamp[56] }
-        GradientStop { position: 1 - restGradient.span * root.stopAt(48); color: root.restRamp[48] }
-        GradientStop { position: 1 - restGradient.span * root.stopAt(40); color: root.restRamp[40] }
-        GradientStop { position: 1 - restGradient.span * root.stopAt(32); color: root.restRamp[32] }
-        GradientStop { position: 1 - restGradient.span * root.stopAt(24); color: root.restRamp[24] }
-        GradientStop { position: 1 - restGradient.span * root.stopAt(16); color: root.restRamp[16] }
-        GradientStop { position: 1 - restGradient.span * root.stopAt(8); color: root.restRamp[8] }
-        GradientStop { position: 1 - restGradient.span * root.stopAt(0); color: root.restRamp[0] }
+        GradientStop { position: 1 - root.stopAt(64); color: root.restRamp[64] }
+        GradientStop { position: 1 - root.stopAt(56); color: root.restRamp[56] }
+        GradientStop { position: 1 - root.stopAt(48); color: root.restRamp[48] }
+        GradientStop { position: 1 - root.stopAt(40); color: root.restRamp[40] }
+        GradientStop { position: 1 - root.stopAt(32); color: root.restRamp[32] }
+        GradientStop { position: 1 - root.stopAt(24); color: root.restRamp[24] }
+        GradientStop { position: 1 - root.stopAt(16); color: root.restRamp[16] }
+        GradientStop { position: 1 - root.stopAt(8); color: root.restRamp[8] }
+        GradientStop { position: 1 - root.stopAt(0); color: root.restRamp[0] }
     }
     // One layer of waveform bars; the played layer is the same painting clipped to the progress.
     component WaveformBars: Canvas {
@@ -2260,41 +2257,24 @@ ApplicationWindow {
                         property real blend: 1
                         property var blendFrom: []
                         property var shown: []
-                        // How much of the height the gradient runs over: the colours meet where they halve the
-                        // painted area, since most bars are low and a middle at half the height left them mostly
-                        // the first colour. It glides with the blend.
-                        property real spanFrom: 1
-                        readonly property real spanTo: balance(ready ? levels : noiseShape.map(s => s[4] / 2))
-                        readonly property real span: spanFrom + (spanTo - spanFrom) * blend
-                        onSpanChanged: if (!moving) repaint()
-                        // Twice the height that has as much bar under it as over it.
-                        function balance(values) {
-                            let low = 0, high = 1, half = 0
-                            for (let i = 0; i < values.length; i++) half += values[i] / 2
-                            if (!(half > 0)) return 1
-                            for (let step = 0; step < 12; step++) {
-                                let middle = (low + high) / 2, under = 0
-                                for (let i = 0; i < values.length; i++) under += Math.min(values[i], middle)
-                                if (under < half) low = middle; else high = middle
-                            }
-                            return 2 * high
-                        }
                         // While the bars move (noise, or blending into or out of it) they are drawn by noiseBars,
-                        // plain rectangles the GPU batches; the canvas only paints the settled waveform. Repainting
+                        // rectangles the GPU batches; the canvas only paints the settled waveform. Repainting
                         // the gradient canvas every frame kept a whole CPU core busy at 60 fps.
                         readonly property bool moving: !ready || blend < 1
-                        // The software renderer redraws every rectangle that changes, so a cover per bar held the
-                        // loading noise near 10 frames a second there. It paints the covers onto the mask canvas
+                        // The software renderer redraws every rectangle that changes, so a rectangle per bar held the
+                        // loading noise near 10 frames a second there. It paints the bars onto one canvas
                         // each frame instead. With a GPU that repaint would cost more CPU than the rectangles.
-                        property bool paintCovers: GraphicsInfo.api === GraphicsInfo.Software
-                        onPaintCoversChanged: { noiseRepeater.model = paintCovers ? 0 : columns; refreshNoise() }
+                        property bool paintMoving: GraphicsInfo.api === GraphicsInfo.Software
+                        onPaintMovingChanged: { noiseRepeater.model = paintMoving ? 0 : columns; refreshNoise() }
                         signal repaint()
                         onLevelsChanged: repaint()
                         // The played and neon canvases are hidden while bars move; once they settle they are
                         // painted again, or they would keep the first frame of the blend (noise over the waveform).
                         onMovingChanged: if (!moving) repaint()
-                        onColumnsChanged: { if (noiseBars.visible && !paintCovers) noiseRepeater.model = columns; refreshNoise() }
-                        Component.onCompleted: { noiseRepeater.model = paintCovers ? 0 : columns; refreshNoise() }
+                        onColumnsChanged: { if (noiseBars.visible && !paintMoving) noiseRepeater.model = columns }
+                        // Only now does every column have its shape.
+                        onNoiseShapeChanged: refreshNoise()
+                        Component.onCompleted: { noiseRepeater.model = paintMoving ? 0 : columns; refreshNoise() }
                         onReadyChanged: {
                             // Leaving the noise, take the bars from the noise as it stands now: the frame loop
                             // that records them rests while minimized or inactive, and left them stale.
@@ -2305,7 +2285,6 @@ ApplicationWindow {
                             }
                             blendAnimation.stop()
                             blendFrom = shown
-                            spanFrom = balance(shown)
                             if (root.motion) {
                                 blendAnimation.duration = ready ? 700 : 450
                                 blendAnimation.restart()
@@ -2317,19 +2296,21 @@ ApplicationWindow {
                         // copied that array for every bar on every frame.
                         // Heights move in whole device pixels, so a slow drift touches only the bars that moved.
                         function refreshNoise() {
+                            if (!noiseShape) return  // the window is still being built
                             let values = [], height = noiseBars.height, pixel = Screen.devicePixelRatio || 1, shape = noiseShape, items = noiseRepeater.bars
                             for (let i = 0; i < columns; i++) {
                                 let value = level(i, shape), item = items[i]
                                 values.push(value)
                                 if (!item) continue
-                                let cover = Math.round((height - Math.max(1, value * (height - 2))) * pixel) / pixel
-                                if (item.height !== cover) item.height = cover
+                                let bar = Math.round(Math.max(1, value * (height - 2)) * pixel) / pixel
+                                let tall = Math.max(bar, fullBar)
+                                if (item.y !== height - bar || item.height !== tall) { item.y = height - bar; item.height = tall }
                             }
                             // What is on screen, for the next track change to scatter from. Read live, since inside
                             // onReadyChanged the moving binding has not caught up yet.
                             let live = !ready || blend < 1
                             if (live) shown = values
-                            if (paintCovers && live) noiseMask.requestPaint()
+                            if (paintMoving && live) noiseCanvas.requestPaint()
                         }
                         // Loading flickers; with nothing loaded the noise rests once the old waveform has
                         // scattered into it (an idle drift every frame cost a fifth of a core at idle).
@@ -2379,55 +2360,46 @@ ApplicationWindow {
                         readonly property string track: desktop.audioKey
                         onTrackChanged: pending = -1
                         Timer { id: pendingTimer; interval: 1500; onTriggered: waveform.pending = -1 }
+                        // A bar lower than this shows only the tip of its gradient, the rest falls below the edge: squeezed
+                        // into a pixel or two it would be the middle hue.
+                        readonly property int fullBar: 6
                         function paintBars(ctx, width, height, played, neon) {
-                            ctx.reset()
-                            // The first colour at the foot of every bar, rising into the second.
-                            let rise = ctx.createLinearGradient(0, height, 0, height * (1 - span)), ramp = neon ? root.neonRamp : root.restRamp
-                            for (let i = 0; i <= 64; i += 8) rise.addColorStop(root.stopAt(i), ramp[i])
-                            ctx.fillStyle = rise
-                            ctx.globalAlpha = played ? 1 : root.dark ? .38 : .45
-                            let count = ready && levels.length ? levels.length : columns, step = width / count
-                            let pixel = Screen.devicePixelRatio || 1
-                            let values = []
+                            let count = ready && levels.length ? levels.length : columns, values = []
                             for (let i = 0; i < count; i++) values.push(level(i))
                             // What is on screen, for the next track change to scatter from.
                             if (!played && !neon && !moving) shown = values
-                            for (let i = 0; i < count; i++) {
-                                let barHeight = Math.max(1, values[i] * (height - 2))
+                            fillBars(ctx, width, height, values, neon ? root.neonRamp : root.restRamp, played ? 1 : root.dark ? .38 : .45)
+                        }
+                        // Every bar rises from the first colour at its foot to the second at its own tip: one gradient
+                        // a unit high, stretched over each bar.
+                        function fillBars(ctx, width, height, values, ramp, alpha) {
+                            ctx.reset()
+                            let rise = ctx.createLinearGradient(0, 1, 0, 0), step = width / values.length, pixel = Screen.devicePixelRatio || 1
+                            for (let i = 0; i <= 64; i += 8) rise.addColorStop(root.stopAt(i), ramp[i])
+                            ctx.fillStyle = rise
+                            ctx.globalAlpha = alpha
+                            for (let i = 0; i < values.length; i++) {
+                                let bar = Math.max(1, values[i] * (height - 2))
                                 let x = Math.round(i * step * pixel) / pixel
                                 let end = Math.round((i + 1) * step * pixel) / pixel
-                                ctx.fillRect(x, height - barHeight, Math.max(1 / pixel, end - x - 1), barHeight)
+                                ctx.setTransform(1, 0, 0, Math.max(bar, fullBar), x, height - bar)
+                                ctx.fillRect(0, 0, Math.max(1 / pixel, end - x - 1), 1)
                             }
                         }
                         // The unplayed region stays in shadow and never pulses.
                         WaveformBars { objectName: "unplayedBars"; anchors.fill: parent; visible: !waveform.moving }
-                        // The same bars while they move: the rest gradient at the unplayed opacity, covered in the
-                        // panel colour above each bar and in the one-pixel gap after it.
+                        // The same bars while they move.
                         Item {
                             id: noiseBars; objectName: "noiseBars"
                             anchors.fill: parent; clip: true
                             visible: waveform.moving
                             onHeightChanged: waveform.refreshNoise()
-                            onVisibleChanged: if (visible && !waveform.paintCovers && noiseRepeater.count !== waveform.columns) {
+                            onVisibleChanged: if (visible && !waveform.paintMoving && noiseRepeater.count !== waveform.columns) {
                                 noiseRepeater.model = waveform.columns
-                                waveform.refreshNoise()  // new covers start closed
+                                waveform.refreshNoise()  // new bars start at nothing
                             }
-                            Rectangle {
-                                anchors.fill: parent; opacity: root.dark ? .38 : .45
-                                gradient: RestGradient { span: waveform.span }
-                            }
-                            // Left of the playhead the moving bars are lit like the settled played side; the
-                            // covers below mask both layers, so the edge moves with no extra work per bar.
-                            Item {
-                                objectName: "noisePlayed"
-                                width: waveform.fraction * waveform.width; height: parent.height; clip: true
-                                visible: root.loaded && width > 0
-                                Rectangle {
-                                    width: noiseBars.width; height: parent.height
-                                    gradient: RestGradient { span: waveform.span }
-                                }
-                            }
-                            // The covers outlive the settled waveform, so a track change reuses them. Building a few
+                            RestGradient { id: barGradient }
+                            // The bars outlive the settled waveform, so a track change reuses them. Building a few
                             // hundred again blocked the window just as the next track's first kick played. Their
                             // count follows the width only while they show, since a new count rebuilds them all.
                             Repeater {
@@ -2437,35 +2409,32 @@ ApplicationWindow {
                                 property var bars: []
                                 onItemAdded: (index, item) => { bars[index] = item; Qt.callLater(waveform.refreshNoise) }
                                 onItemRemoved: (index, item) => { if (bars[index] === item) bars[index] = null }
-                                // Panel colour above the bar, its height set by refreshNoise.
+                                // At the settled waveform's pixels, its height set by refreshNoise. What a low bar
+                                // has below the edge is clipped.
                                 Rectangle {
                                     objectName: "noiseBar"
                                     required property int index
+                                    readonly property real pixel: Screen.devicePixelRatio || 1
                                     readonly property real step: noiseBars.width / waveform.columns
-                                    x: index * step; width: step; height: noiseBars.height; color: root.panel
+                                    x: Math.round(index * step * pixel) / pixel; y: noiseBars.height
+                                    width: Math.max(1 / pixel, Math.round((index + 1) * step * pixel) / pixel - x - 1)
+                                    gradient: barGradient
                                 }
                             }
-                            // The gap after each bar at the settled waveform's pixels, painted once per size and
-                            // theme, since a rectangle per gap doubled what the software renderer redraws each frame.
-                            // With paintCovers it also paints the covers, from the bars on screen.
+                            // With paintMoving, the bars on screen painted at once.
                             Canvas {
-                                id: noiseMask; objectName: "noiseMask"
-                                anchors.fill: parent
-                                readonly property var look: [width, height, waveform.columns, root.panel, Screen.devicePixelRatio, waveform.paintCovers]
+                                id: noiseCanvas; objectName: "noiseCanvas"
+                                anchors.fill: parent; visible: waveform.paintMoving
+                                readonly property var look: [width, height, waveform.columns, root.restRamp, Screen.devicePixelRatio, visible]
                                 onLookChanged: requestPaint()
-                                onPaint: {
-                                    let ctx = getContext("2d"), pixel = Screen.devicePixelRatio || 1, step = width / waveform.columns
-                                    let covers = waveform.paintCovers ? waveform.shown : []
-                                    ctx.reset()
-                                    ctx.fillStyle = root.panel
-                                    for (let i = 0; i < waveform.columns; i++) {
-                                        let x = Math.round(i * step * pixel) / pixel, end = Math.round((i + 1) * step * pixel) / pixel
-                                        let bar = Math.max(1 / pixel, end - x - 1)
-                                        if (i < covers.length)
-                                            ctx.fillRect(x, 0, bar, Math.round((height - Math.max(1, covers[i] * (height - 2))) * pixel) / pixel)
-                                        ctx.fillRect(x + bar, 0, end - x - bar, height)
-                                    }
-                                }
+                                onPaint: if (waveform.shown.length) waveform.fillBars(getContext("2d"), width, height, waveform.shown, root.restRamp, 1)
+                            }
+                            // The panel over the bars right of the playhead leaves them at the unplayed opacity, so the
+                            // moving bars left of it are lit like the settled played side and the edge moves with no work per bar.
+                            Rectangle {
+                                objectName: "noiseShade"
+                                x: root.loaded ? waveform.fraction * parent.width : 0; width: parent.width - x; height: parent.height
+                                color: root.panel; opacity: 1 - (root.dark ? .38 : .45)
                             }
                         }
                         // On a kick the whole played side, everything left of the cursor, lights up in neon.

@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-25 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.7.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->5532<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->5531<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -53,7 +53,7 @@ text is never promoted into the map.
 | 2 | Product purpose and execution modes | 161–224 |
 | 2.1 | ↳ Problem and product boundary | 163–189 |
 | 2.2 | ↳ Execution modes | 190–224 |
-| 3 | User-visible capabilities | 225–2315 |
+| 3 | User-visible capabilities | 225–2314 |
 | 3.1 | ↳ Track collection | 227–259 |
 | 3.2 | ↳ Link classification and exports | 260–288 |
 | 3.3 | ↳ Track statuses | 289–330 |
@@ -61,60 +61,60 @@ text is never promoted into the map.
 | 3.5 | ↳ Downloads and local-file matching | 602–857 |
 | 3.6 | ↳ Store purchase assistance | 858–1033 |
 | 3.7 | ↳ Local library, analysis and audio export | 1034–1386 |
-| 3.8 | ↳ Qt Quick desktop | 1387–2315 |
-| 4 | System context and data flow | 2316–2368 |
-| 4.1 | ↳ Context diagram | 2318–2345 |
-| 4.2 | ↳ Collection-to-library flow | 2346–2368 |
-| 5 | Repository layout and component ownership | 2369–2476 |
-| 5.1 | ↳ Entry, orchestration, and models | 2371–2386 |
-| 5.2 | ↳ Network and external-system adapters | 2387–2426 |
-| 5.3 | ↳ Persistence, local media, and UI | 2427–2476 |
-| 6 | Runtime architecture and environments | 2477–2728 |
-| 6.1 | ↳ Runtime and dependencies | 2479–2507 |
-| 6.2 | ↳ Concurrency and lifecycle | 2508–2675 |
-| 6.3 | ↳ Local paths and environment variables | 2676–2728 |
-| 7 | Data model and persistence | 2729–2988 |
-| 7.1 | ↳ Domain objects and identity | 2731–2771 |
-| 7.2 | ↳ SQLite schema and invariants | 2772–2883 |
-| 7.3 | ↳ Crate persistence and deletion | 2884–2915 |
-| 7.4 | ↳ Configuration and credential stores | 2916–2988 |
-| 8 | Public interfaces and contracts | 2989–3168 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2991–3056 |
-| 8.2 | ↳ JSON and CSV summary input | 3057–3153 |
-| 8.3 | ↳ URL-opening contract | 3154–3168 |
-| 9 | Authentication and authorization | 3169–3279 |
-| 9.1 | ↳ SoundCloud authentication | 3171–3227 |
-| 9.2 | ↳ Gate action consent | 3228–3258 |
-| 9.3 | ↳ YouTube desktop authorization | 3259–3279 |
-| 10 | External integrations | 3280–4526 |
-| 10.1 | ↳ SoundCloud API and media | 3282–3352 |
-| 10.2 | ↳ Link hubs and download gates | 3353–3605 |
-| 10.2 · block | ↳ ↳ Hypeddit | 3375–3501 |
-| 10.2 · block | ↳ ↳ ToneDen | 3503–3567 |
-| 10.2 · block | ↳ ↳ Other resolvers | 3569–3585 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 3587–3605 |
-| 10.3 | ↳ Browsers and clipboard | 3606–4328 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 4329–4479 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 4480–4526 |
-| 11 | Security requirements and threat model | 4527–4847 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4529–4547 |
-| 11.2 | ↳ Secret and personal-data handling | 4548–4566 |
-| 11.3 | ↳ File and mutation safety | 4567–4612 |
-| 11.4 | ↳ Browser-extension trust boundary | 4613–4847 |
-| 12 | Privacy, lifecycle, and retention | 4848–5007 |
-| 12.1 | ↳ Data stored locally | 4850–4909 |
-| 12.2 | ↳ Data sent to third parties | 4910–4976 |
-| 12.3 | ↳ User-controlled deletion | 4977–5007 |
-| 13 | Failure behavior and current limitations | 5008–5213 |
-| 13.1 | ↳ Error isolation and reporting | 5010–5047 |
-| 13.2 | ↳ Confirmed limitations | 5048–5213 |
-| 14 | Verification, CI, and release | 5214–5480 |
-| 14.1 | ↳ Offline and live test suites | 5216–5310 |
-| 14.2 | ↳ Continuous integration and publishing | 5311–5463 |
-| 14.3 | ↳ Specification-map verification | 5464–5480 |
-| 15 | References | 5481–5532 |
-| 15.1 | ↳ Primary implementation evidence | 5483–5514 |
-| 15.2 | ↳ User and historical documentation | 5515–5532 |
+| 3.8 | ↳ Qt Quick desktop | 1387–2314 |
+| 4 | System context and data flow | 2315–2367 |
+| 4.1 | ↳ Context diagram | 2317–2344 |
+| 4.2 | ↳ Collection-to-library flow | 2345–2367 |
+| 5 | Repository layout and component ownership | 2368–2475 |
+| 5.1 | ↳ Entry, orchestration, and models | 2370–2385 |
+| 5.2 | ↳ Network and external-system adapters | 2386–2425 |
+| 5.3 | ↳ Persistence, local media, and UI | 2426–2475 |
+| 6 | Runtime architecture and environments | 2476–2727 |
+| 6.1 | ↳ Runtime and dependencies | 2478–2506 |
+| 6.2 | ↳ Concurrency and lifecycle | 2507–2674 |
+| 6.3 | ↳ Local paths and environment variables | 2675–2727 |
+| 7 | Data model and persistence | 2728–2987 |
+| 7.1 | ↳ Domain objects and identity | 2730–2770 |
+| 7.2 | ↳ SQLite schema and invariants | 2771–2882 |
+| 7.3 | ↳ Crate persistence and deletion | 2883–2914 |
+| 7.4 | ↳ Configuration and credential stores | 2915–2987 |
+| 8 | Public interfaces and contracts | 2988–3167 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2990–3055 |
+| 8.2 | ↳ JSON and CSV summary input | 3056–3152 |
+| 8.3 | ↳ URL-opening contract | 3153–3167 |
+| 9 | Authentication and authorization | 3168–3278 |
+| 9.1 | ↳ SoundCloud authentication | 3170–3226 |
+| 9.2 | ↳ Gate action consent | 3227–3257 |
+| 9.3 | ↳ YouTube desktop authorization | 3258–3278 |
+| 10 | External integrations | 3279–4525 |
+| 10.1 | ↳ SoundCloud API and media | 3281–3351 |
+| 10.2 | ↳ Link hubs and download gates | 3352–3604 |
+| 10.2 · block | ↳ ↳ Hypeddit | 3374–3500 |
+| 10.2 · block | ↳ ↳ ToneDen | 3502–3566 |
+| 10.2 · block | ↳ ↳ Other resolvers | 3568–3584 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 3586–3604 |
+| 10.3 | ↳ Browsers and clipboard | 3605–4327 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 4328–4478 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 4479–4525 |
+| 11 | Security requirements and threat model | 4526–4846 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4528–4546 |
+| 11.2 | ↳ Secret and personal-data handling | 4547–4565 |
+| 11.3 | ↳ File and mutation safety | 4566–4611 |
+| 11.4 | ↳ Browser-extension trust boundary | 4612–4846 |
+| 12 | Privacy, lifecycle, and retention | 4847–5006 |
+| 12.1 | ↳ Data stored locally | 4849–4908 |
+| 12.2 | ↳ Data sent to third parties | 4909–4975 |
+| 12.3 | ↳ User-controlled deletion | 4976–5006 |
+| 13 | Failure behavior and current limitations | 5007–5212 |
+| 13.1 | ↳ Error isolation and reporting | 5009–5046 |
+| 13.2 | ↳ Confirmed limitations | 5047–5212 |
+| 14 | Verification, CI, and release | 5213–5479 |
+| 14.1 | ↳ Offline and live test suites | 5215–5309 |
+| 14.2 | ↳ Continuous integration and publishing | 5310–5462 |
+| 14.3 | ↳ Specification-map verification | 5463–5479 |
+| 15 | References | 5480–5531 |
+| 15.1 | ↳ Primary implementation evidence | 5482–5513 |
+| 15.2 | ↳ User and historical documentation | 5514–5531 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -1392,10 +1392,10 @@ sit above the virtualized track table beside it. Status is the first table colum
 appear only in local views. Transport buttons use SVG icons with accessible labels and tooltips. The window icon is the packaged application icon (`gui/qml/icons/app.png`, 256 px: a record carrying an artwork-style barcode seeded from `dj-digger`, with a white label, on a blue-to-bordeaux tile; `scripts/app_icon.py` draws it and writes the same design to the Windows `.ico` and macOS `.icns`), so the title bar and taskbar show it alongside the executable's shortcut icon. The desktop file name (the Wayland app_id) is `dj-digger`, so a Linux desktop entry named `dj-digger.desktop` supplies the dock name and icon of the open window; the package does not ship that entry; the Linux install script (`site/public/install.sh`) writes one for the user. The desktop waveform rises
 from the bottom edge of its panel, never mirrored, filling the space down to the
 transport row; the desktop uses the same averaged, normalized envelope and
-level curve in `waveform.py`. Desktop bars share one vertical gradient from the
+level curve in `waveform.py`. Every desktop bar has its own vertical gradient from the
 first to the second resting colour of the colour pair chosen in Preferences → Colours,
-bottom to top. Its middle lies where it halves the painted area of the track's bars, not at half the
-panel, so both colours show equally however low the bars are; while bars blend, it glides along. Every blend of a pair (these bars, their neon copy, the
+from its foot to its own tip, so high and low bars alike show both in equal parts; a bar under 6 px shows
+only the tip of a 6 px one. Every blend of a pair (these bars, their neon copy, the
 volume fill and the artwork backdrop) follows `ramp()` in `Main.qml`: 65 steps in OKLCH
 instead of RGB, through a middle hue. That is the nearer one, or, for hues over 140° apart, the
 one closer to violet-blue (270°), so far hues meet in a colour instead of grey or mustard;
@@ -1549,13 +1549,12 @@ transport row asks to select a track. The volume slider fills a 4 px track with 
 pair's rest colours, foot to top across the whole track, and has a 12 px knob in the
 text colour (14 px while hovered or dragged); the slider is 32 px tall to grab it easily. Moving bars (the noise and the blends into and
 out of it) advance on every displayed frame by that frame's duration and are drawn
-as GPU-batched rectangles. The rest gradient lies at the unplayed opacity, and left of the playhead a copy at full
-opacity is clipped to the played fraction. A panel-coloured cover above each bar takes its height once per frame in whole device
-pixels from per-bar constants computed once per bar count. The one-pixel gaps sit at the settled waveform's gap pixels in one
-layer painted once per size and theme. The cover rectangles stay while the settled waveform shows, so a track change reuses them,
-and their count follows the width only while they show. On the Qt Quick software renderer, where a rectangle per cover held the
-noise near 10 frames a second, the covers are painted into the gap layer on every moving frame instead, at the settled
-waveform's bar pixels. So while a track loads, seeks or settles the bars left of
+as GPU-batched rectangles. Each bar takes its height once per frame in whole device pixels from per-bar constants computed
+once per bar count, at the settled waveform's bar pixels, and all share one rest gradient stretched to
+their own height. The panel colour lies over the bars right of the playhead and leaves them at the unplayed opacity.
+The rectangles stay while the settled waveform shows, so a track change reuses them,
+and their count follows the width only while they show. On the Qt Quick software renderer, where a rectangle per bar held the
+noise near 10 frames a second, the bars are painted into one canvas on every moving frame instead. So while a track loads, seeks or settles the bars left of
 the playhead are as bright as the settled played side and the edge follows the real position; with an unknown length
 there is no lit side and no cursor, even while dragging. The canvas paints only the
 settled waveform; its played and kick layers stay hidden until the bars settle and are then

@@ -44,7 +44,7 @@
 - The player stays low until you play something, then opens once and keeps its size. Preferences has eight clearer pages.
 - Check progress in the desktop status bar and extension panel. The desktop explains gate prompts, store results, playback and sign-in problems in your chosen language. The welcome page shows the browser connection and privacy information.
 - BPM and key analysis starts at once with your saved tempo range and key notation. If several selected tracks share the same file path, DJ Digger analyzes and counts that file once. Review export counts, problems and deck compatibility, inspect individual files and resume interrupted copies. Export audio remembers the last folder.
-- Cleaner gradients in all 18 colour pairs. The waveform, volume bar, record backdrop and the extension panel now keep to their two colours and join them through a narrow, vivid middle one instead of going grey or brown. Both colours take an equal share of the waveform and the record backdrop.
+- Cleaner gradients in all 18 colour pairs. The waveform, volume bar, record backdrop and the extension panel now keep to their two colours and join them through a narrow, vivid middle one instead of going grey or brown. Every waveform bar runs from one colour at its foot to the other at its own tip, so quiet parts show both too, and each takes half of the record backdrop.
 - Windows upgrades keep setup choices and skip repeated questions. Show more reveals the installation stages and log.
 
 ## 1.8.2 — 2026-12-03
