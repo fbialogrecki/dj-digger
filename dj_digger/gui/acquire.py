@@ -113,6 +113,7 @@ class AcquireJobs:
         if run.needs_consent and not await self.gates_agreed(handle.cancel):
             run.declined = True
         # A gate or hub can turn out to hold only a store link, so the stores have the last word either way.
+        await self.fresh_login(run, handle.cancel)
         for phase in (step.gates, step.shop) if run.prefer == 'free' else (step.shop, step.gates, step.carts):
             await phase()
         waiting = () if run.browser_missing else run.person_keys()
@@ -144,9 +145,29 @@ class AcquireJobs:
             await step.open(run.person_keys())
         elif choice == 'login':
             await self.authenticate(handle.cancel)
-            await step.open(run.stopped_keys({'login'}))
+            keys, run.signed_in = run.sign_in_keys(), True
+            await step.open(keys)
         elif await self.gates_agreed(handle.cancel, again=True):
             await step.open(run.stopped_keys({'profile'}))
+
+    async def fresh_login(self, run, cancel):
+        """Before SoundCloud's own files: a saved login it no longer accepts is renewed now, else they are left out."""
+        if not run.account_files():
+            return
+        def signed_in():
+            return bool(self.services.client.oauth_token)
+        had = await self.io(signed_in)
+        self.login_expired_asked = True  # asked here, inside the run's own job
+        try:
+            run.signed_in = await self.io(self.services.check_login)
+            check_cancelled(cancel)
+            if had and not run.signed_in and await self.unless_closed(self.ask_login_expired(cancel), cancel):
+                await self.unless_closed(self.authenticate(cancel), cancel)
+                run.signed_in = await self.io(signed_in)
+        except ValueError as exc:  # the sign-in did not work out; the report offers it again
+            self.send('message', {'text': str(exc)})
+        finally:
+            self.login_expired_asked = False
 
     async def gates_agreed(self, cancel, *, again=False):
         """Once in a lifetime, before the first gate: what gates get. ``again`` asks for a missing name or email."""
@@ -419,6 +440,8 @@ def _acquire_reason(run, key):
         return [BY_EMAIL if cart.free == 'email' else GIVEN_AWAY]
     if kind in {'store_report', 'duplicate'} and cart:
         return store_reason(cart)
+    if run.needs_sign_in(key):
+        return failure_reason('login', '')
     if kind == 'gate_report' and event:
         return failure_reason(event.group, event.message)
     if kind == 'shared_gate':
@@ -470,7 +493,7 @@ def acquire_report(acquired, retry):
         offer('gates', 'Open gates ({0})', len(person))
         offer('cart', 'Add to cart ({0})', len(run.cart_keys(person)))
         offer('resume', 'Try again ({0})', len(replayable(run)))
-    offer('login', 'Sign in to SoundCloud ({0})', len(run.stopped_keys({'login'})))
+    offer('login', 'Sign in to SoundCloud ({0})', len(run.sign_in_keys()))
     offer('profile', 'Add name and email ({0})', len(run.stopped_keys({'profile'})))
     offer('retry', 'Try unconfirmed again ({0})', retry)
     urls, left = run.handoff_urls()

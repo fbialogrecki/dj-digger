@@ -25,7 +25,7 @@ from dj_digger.gui.backend import line_text
 from dj_digger.models import Cancelled, LinkRecord, Track
 from dj_digger.rows import Row
 from dj_digger.services.downloads import FileBatchResult
-from dj_digger.soundcloud_errors import SoundCloudError
+from dj_digger.soundcloud_errors import SoundCloudError, SoundCloudLoginRequired
 from dj_digger.webext import page
 from dj_digger.webext.link import ExtensionError, ExtensionMissing
 
@@ -46,6 +46,8 @@ def track_row(key, *, gate=False, download=False, store=False):
 
 
 class Client:
+    oauth_token = None
+
     def __init__(self, gate_error=None, started=None):
         self.calls, self.gate_error, self.started = [], gate_error, started
 
@@ -239,6 +241,61 @@ def test_a_free_track_bandcamp_only_emails_says_so(backend, tmp_path, monkeypatc
     click(worker, [1])
     report, _ = reported(events)
     assert lines(report)['failed'] == ['Track 1: free on Bandcamp, which emails the link. Open its page to get it']
+
+
+@pytest.mark.parametrize('accepted', [True, False])
+@pytest.mark.parametrize('renew', ['ok', 'cancel', 'fail'])
+def test_an_expired_sign_in_is_renewed_before_the_artists_own_files(backend, tmp_path, monkeypatch, accepted, renew):
+    worker, events = backend
+
+    class Account(Client):
+        oauth_token = 'saved'
+
+        def check_login(self, guard):
+            with guard():
+                if not accepted:
+                    self.oauth_token = None
+
+        def download_track(self, track, directory, **kwargs):
+            if not self.oauth_token and not kwargs.get('gate_url'):
+                self.calls.append(track.key)
+                raise SoundCloudLoginRequired('sign in')
+            return super().download_track(track, directory, **kwargs)
+
+    client = Account()
+
+    async def authenticate(cancel):
+        if renew == 'fail':
+            raise ValueError('No sign-in found')
+        client.oauth_token = 'fresh'
+
+    setup(worker, tmp_path, [track_row(1, download=True), track_row(2, gate=True)], client, Cart())
+    monkeypatch.setattr(worker, 'authenticate', authenticate)
+    click(worker, [1, 2])
+    report, asked = reported(events, None if accepted else (worker, None if renew == 'cancel' else {}))
+    assert asked == ([] if accepted else ['SoundCloud login expired']) and not worker.login_expired_asked
+    if accepted or renew == 'ok':
+        assert lines(report)['downloaded'] == ['Track 1', 'Track 2']
+    else:
+        assert lines(report)['failed'] == ['Track 1: needs a SoundCloud sign-in'] and names(report) == ['login']
+
+
+def test_a_gate_that_gave_nothing_leaves_the_artists_own_file_to_a_sign_in(backend, tmp_path, monkeypatch):
+    """Signed out, such a track was reported with the gate's fault, though SoundCloud has the file."""
+    worker, events = backend
+    client, cart = Client(GateGone('the gate page no longer exists')), Cart()
+
+    async def authenticate(cancel):
+        client.oauth_token, client.gate_error = 'fresh', None
+
+    setup(worker, tmp_path, [track_row(1, gate=True, download=True, store=True)], client, cart)
+    monkeypatch.setattr(worker, 'authenticate', authenticate)
+    click(worker, [1])
+    report, _ = reported(events)
+    assert lines(report)['failed'] == ['Track 1: needs a SoundCloud sign-in'] and names(report) == ['login']
+    step(worker, report, 'login')
+    report, _ = reported(events)
+    assert lines(report)['downloaded'] == ['Track 1'] and cart.adds == []
 
 
 def test_store_first_buys_before_it_opens_a_gate(backend, tmp_path):

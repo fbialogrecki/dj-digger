@@ -10,6 +10,7 @@ from .. import auth
 from ..config import AppConfig
 from ..diagnostics import log_safe_text
 from ..models import Cancelled, check_cancelled
+from ..soundcloud_errors import SoundCloudError
 from ..state import TrackState
 from .downloads import DownloadService
 from .operations import OperationCoordinator
@@ -28,6 +29,8 @@ class ApplicationServices:
         self.browser_link = None
         # The desktop's "your login expired" prompt; called from worker threads.
         self.on_token_rejected = None
+        # A public read refused the login: it may have expired. Called once per client, from worker threads.
+        self.on_token_refused = None
         self._condition = Condition()
         self._active = 0
         self._closing = False
@@ -84,9 +87,7 @@ class ApplicationServices:
     def client(self):
         with self._condition:
             if self._client is None:
-                from ..soundcloud import SoundCloudClient
-
-                self._client = SoundCloudClient(config=self.config, on_token_rejected=self._token_rejected)
+                self._client = self._new_client()
             return self._client
 
     @property
@@ -150,15 +151,31 @@ class ApplicationServices:
                     else:
                         self._close_retired()
 
-    def _token_rejected(self):
-        if self.on_token_rejected is not None:
-            self.on_token_rejected()
-
-    def adopt_login(self, oauth_token):
+    def _new_client(self):
         from ..soundcloud import SoundCloudClient
 
-        self.retire_client(SoundCloudClient(config=self.config, on_token_rejected=self._token_rejected))
+        def tell(name):
+            if (listener := getattr(self, name)) is not None:
+                listener()
+
+        return SoundCloudClient(config=self.config, on_token_rejected=lambda: tell("on_token_rejected"),
+                                on_token_refused=lambda: tell("on_token_refused"))
+
+    def adopt_login(self, oauth_token):
+        self.retire_client(self._new_client())
         return True
+
+    def check_login(self):
+        """Ask SoundCloud whether it still accepts the saved login; True unless there is none or it said no."""
+        with auth.credential_guard():
+            client = self.client
+            token = client.oauth_token
+        if token:
+            try:
+                client.check_login(lambda: self.guard_soundcloud_session(client, token, None))
+            except (SoundCloudError, Cancelled):
+                pass  # not reached, or another account by now: that proves nothing
+        return bool(self.client.oauth_token)
 
     def sign_out(self):
         with auth.credential_guard():

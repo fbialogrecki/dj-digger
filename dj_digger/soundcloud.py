@@ -137,6 +137,7 @@ class SoundCloudClient:
         config=None,
         public_session: requests.Session | None = None,
         on_token_rejected=None,
+        on_token_refused=None,
     ) -> None:
         self._session = session or create_requests_session()
         self._public_session = public_session
@@ -146,6 +147,9 @@ class SoundCloudClient:
         self._oauth_token = oauth_token
         self._rejected_token: str | None = None
         self._on_token_rejected = on_token_rejected
+        # A track or stream read refused the login but worked without it: later ones go without it at once.
+        self._reads_without_login = False
+        self._on_token_refused = on_token_refused
 
         self.config = gates.config_or_default(config)
 
@@ -242,13 +246,15 @@ class SoundCloudClient:
             pass
         self._request(f"{API_ROOT}/me", guard=guard)
 
-    def _request(self, url: str, params: dict[str, Any] | None = None, *, guard=nullcontext) -> Any:
-        """GET with one automatic retry against a freshly discovered client_id."""
+    def _request(self, url: str, params: dict[str, Any] | None = None, *, guard=nullcontext, public=False) -> Any:
+        """GET with one automatic retry against a freshly discovered client_id.
+
+        ``public``: a track or its stream, which a refused login does not hold up; it is read without one first."""
 
         parsed = urlparse(url)
         if parsed.scheme != "https" or parsed.hostname != "api-v2.soundcloud.com" or parsed.username is not None or parsed.password is not None or parsed.port not in (None, 443):
             raise SoundCloudError("Refusing an untrusted SoundCloud API address")
-        refreshed = anonymous = False
+        refreshed, anonymous = False, public and self._reads_without_login
         while True:
             merged = dict(params or {})
             merged["client_id"] = self.client_id
@@ -266,12 +272,13 @@ class SoundCloudClient:
                 with guard():
                     if response.status_code == 401 and token and refreshed and parsed.path == "/me":
                         self._reject_token(token)
-                if response.status_code in self._refresh_statuses and not refreshed:
-                    refreshed = True
+                refused = response.status_code == 401 and token and parsed.path != "/me"
+                if response.status_code in self._refresh_statuses and not refreshed and not (public and refused):
+                    refreshed, anonymous = True, False
                     LOGGER.info("client_id rejected (%s), refreshing", response.status_code)
                     self._client_id = self._discover_client_id(force=True)
                     continue
-                if response.status_code == 401 and token and parsed.path != "/me":
+                if refused:
                     # Public resources can reject a signed-in request even while /me accepts it.
                     anonymous = True
                     continue
@@ -290,9 +297,14 @@ class SoundCloudClient:
                     )
 
                 try:
-                    return response.json()
+                    payload = response.json()
                 except ValueError as exc:
                     raise SoundCloudError(f"SoundCloud sent a non-JSON reply for {url}") from exc
+                if public and anonymous and not self._reads_without_login:
+                    self._reads_without_login = True
+                    if self._on_token_refused is not None:
+                        self._on_token_refused()
+                return payload
             finally:
                 response.close()
 
@@ -332,7 +344,10 @@ class SoundCloudClient:
         has to come here for ``media`` and ``track_authorization``.
         """
 
-        payload = self._get("/tracks", ids=str(int(track_id)))
+        params = {"ids": str(int(track_id))}
+        payload = self._request(f"{API_ROOT}/tracks", params, public=True)
+        if not payload and self._reads_without_login and self.oauth_token:
+            payload = self._get("/tracks", **params)  # a private track of this account
         if not isinstance(payload, list) or not payload:
             raise SoundCloudError(f"Track {track_id} is no longer available")
         return payload[0]
@@ -340,7 +355,7 @@ class SoundCloudClient:
     def authorize(self, url: str, **params: Any) -> dict[str, Any]:
         """Call an absolute api-v2 URL, such as a media transcoding."""
 
-        payload = self._request(url, params)
+        payload = self._request(url, params, public=True)
         if not isinstance(payload, dict):
             raise SoundCloudError(f"Unexpected reply from {url}")
         return payload

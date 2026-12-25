@@ -344,6 +344,8 @@ def test_the_first_download_names_its_folder_without_a_dialog(backend, tmp_path)
     row.track.downloadable = row.track.has_downloads_left = True
 
     class Client:
+        oauth_token = None
+
         def download_track(self, track, directory, **kwargs):
             directory.mkdir(parents=True, exist_ok=True)
             (directory / 'one.wav').write_bytes(b'audio')

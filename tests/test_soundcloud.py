@@ -514,14 +514,52 @@ def test_request_refreshes_a_rejected_client_id(monkeypatch):
 
 
 def test_public_playback_fallback_preserves_the_working_account(monkeypatch):
+    """A refused login costs one more request, once: no new client ID, and the next reads go without it."""
     client, session, rejected = account_client(monkeypatch, "good", [
-        FakeResponse(401), FakeResponse(401), FakeResponse(200, payload=[{"id": 1}]), FakeResponse(200, payload={"id": 7})])
+        FakeResponse(401), FakeResponse(200, payload=[{"id": 1}]), FakeResponse(200, payload={"url": "x"}),
+        FakeResponse(200, payload={"id": 7}), FakeResponse(200, payload=[]), FakeResponse(200, payload=[{"id": 2}])])
+    doubts = []
+    client._on_token_refused = lambda: doubts.append(1)
 
     assert client.fetch_track(1) == {"id": 1}
+    assert client.authorize(f"{soundcloud.API_ROOT}/media/1") == {"url": "x"}
     assert client._get("/me") == {"id": 7}
+    assert client.fetch_track(2) == {"id": 2}, "a private track is asked for with the login"
     auth = {"Authorization": "OAuth good"}
-    assert [call[2].get("headers") for call in session.calls] == [auth, auth, None, auth]
-    assert rejected == [] and client.oauth_token == "good"
+    assert [call[2].get("headers") for call in session.calls] == [auth, None, None, auth, None, auth]
+    assert {call[1]["client_id"] for call in session.calls} == {DUMMY_CLIENT_ID}
+    assert rejected == [] and doubts == [1] and client.oauth_token == "good"
+
+
+def test_a_stale_client_id_is_still_found_out_when_the_login_is_refused(monkeypatch):
+    client, session, _rejected = account_client(monkeypatch, "good", [
+        FakeResponse(401), FakeResponse(401), FakeResponse(200, payload=[{"id": 1}])])
+
+    assert client.fetch_track(1) == {"id": 1}
+    assert [(call[1]["client_id"], bool(call[2].get("headers"))) for call in session.calls] == [
+        (DUMMY_CLIENT_ID, True), (DUMMY_CLIENT_ID, False), ("1" * 32, True)]
+    assert not client._reads_without_login
+
+
+@pytest.mark.parametrize("status", [200, 401, 503])
+def test_the_account_itself_says_whether_a_refused_login_expired(monkeypatch, status):
+    from dj_digger import auth
+    from dj_digger.services.runtime import ApplicationServices
+
+    monkeypatch.setattr(auth, "get_stored_token", lambda: "saved")
+    monkeypatch.setattr(SoundCloudClient, "_discover_client_id", lambda self, force=False: DUMMY_CLIENT_ID)
+    session = FakeSession([FakeResponse(401), FakeResponse(200, payload=[{"id": 1}])]
+                          + [FakeResponse(status, payload={"id": 7})] * (2 if status == 401 else 1))
+    monkeypatch.setattr(soundcloud, "create_requests_session", lambda **_options: session)
+    said = []
+    with ApplicationServices() as services:
+        services.on_token_refused, services.on_token_rejected = lambda: said.append("doubt"), lambda: said.append("expired")
+        services.client.fetch_track(1)
+        assert said == ["doubt"]
+        assert services.check_login() is (status != 401)
+        assert said == ["doubt"] + ["expired"] * (status == 401)
+        if status == 401:
+            assert services.check_login() is False and not session.responses, "nothing left to ask about"
 
 
 @pytest.mark.parametrize("status", [401, 403, 503])
@@ -537,7 +575,7 @@ def test_only_an_unauthorized_account_check_reports_session_expiry(monkeypatch, 
 
 
 def test_a_login_is_kept_when_soundcloud_refuses_the_request_without_it_too(monkeypatch):
-    client, _session, rejected = account_client(monkeypatch, "good", [FakeResponse(401)] * 3)
+    client, _session, rejected = account_client(monkeypatch, "good", [FakeResponse(401)] * 4)
 
     with pytest.raises(SoundCloudError, match="401"):
         client.fetch_track(1)

@@ -359,6 +359,7 @@ class Backend(ProviderImports, StoreSearch, AcquireJobs, FileMatches, ImportQueu
         self.services.accounts
         self.services.opening
         self.services.on_token_rejected = lambda: self.submit('login_expired')
+        self.services.on_token_refused = lambda: self.submit('check_login')
         if self.connect_browser_link:
             try:
                 await self.io(self.services.connect_browser)
@@ -2339,17 +2340,26 @@ class Backend(ProviderImports, StoreSearch, AcquireJobs, FileMatches, ImportQueu
     async def action_login(self, values):
         await self.job('Signing in', lambda handle: self.authenticate(handle.cancel))
 
+    async def action_check_login(self, values):
+        """A public read refused the login. Only the account itself can say whether it expired; that answer
+        comes as action_login_expired."""
+        await self.io(self.services.check_login)
+
+    async def ask_login_expired(self, cancel=None):
+        await self.action_account({})
+        await self.ask('SoundCloud login expired', 'SoundCloud no longer accepts the saved login, so dj-digger '
+                       'continues without your account: no private playlists or artist downloads. Refresh the '
+                       'login from your browser now? A closed browser is opened on SoundCloud; sign in there '
+                       'if it asks.', cancel=cancel, ok='Refresh login', dismiss='Not now')
+        return True
+
     async def action_login_expired(self, values):
         """SoundCloud refused the saved login (the client already carries on without it): offer a fresh one."""
         if self.login_expired_asked:
             return
         self.login_expired_asked = True
         try:
-            await self.action_account({})
-            await self.ask('SoundCloud login expired', 'SoundCloud no longer accepts the saved login, so dj-digger '
-                           'continues without your account: no private playlists or artist downloads. Refresh the '
-                           'login from your browser now? A closed browser is opened on SoundCloud; sign in there '
-                           'if it asks.', ok='Refresh login', dismiss='Not now')
+            await self.ask_login_expired()
         finally:
             self.login_expired_asked = False
         await self.action_login({})

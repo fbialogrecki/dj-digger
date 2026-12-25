@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-23 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.7.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->5476<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->5487<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -53,68 +53,68 @@ text is never promoted into the map.
 | 2 | Product purpose and execution modes | 161–224 |
 | 2.1 | ↳ Problem and product boundary | 163–189 |
 | 2.2 | ↳ Execution modes | 190–224 |
-| 3 | User-visible capabilities | 225–2294 |
+| 3 | User-visible capabilities | 225–2300 |
 | 3.1 | ↳ Track collection | 227–259 |
 | 3.2 | ↳ Link classification and exports | 260–288 |
 | 3.3 | ↳ Track statuses | 289–330 |
 | 3.4 | ↳ Audio preview | 331–586 |
-| 3.5 | ↳ Downloads and local-file matching | 587–836 |
-| 3.6 | ↳ Store purchase assistance | 837–1012 |
-| 3.7 | ↳ Local library, analysis and audio export | 1013–1365 |
-| 3.8 | ↳ Qt Quick desktop | 1366–2294 |
-| 4 | System context and data flow | 2295–2347 |
-| 4.1 | ↳ Context diagram | 2297–2324 |
-| 4.2 | ↳ Collection-to-library flow | 2325–2347 |
-| 5 | Repository layout and component ownership | 2348–2454 |
-| 5.1 | ↳ Entry, orchestration, and models | 2350–2365 |
-| 5.2 | ↳ Network and external-system adapters | 2366–2404 |
-| 5.3 | ↳ Persistence, local media, and UI | 2405–2454 |
-| 6 | Runtime architecture and environments | 2455–2706 |
-| 6.1 | ↳ Runtime and dependencies | 2457–2485 |
-| 6.2 | ↳ Concurrency and lifecycle | 2486–2653 |
-| 6.3 | ↳ Local paths and environment variables | 2654–2706 |
-| 7 | Data model and persistence | 2707–2966 |
-| 7.1 | ↳ Domain objects and identity | 2709–2749 |
-| 7.2 | ↳ SQLite schema and invariants | 2750–2861 |
-| 7.3 | ↳ Crate persistence and deletion | 2862–2893 |
-| 7.4 | ↳ Configuration and credential stores | 2894–2966 |
-| 8 | Public interfaces and contracts | 2967–3146 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2969–3034 |
-| 8.2 | ↳ JSON and CSV summary input | 3035–3131 |
-| 8.3 | ↳ URL-opening contract | 3132–3146 |
-| 9 | Authentication and authorization | 3147–3252 |
-| 9.1 | ↳ SoundCloud authentication | 3149–3200 |
-| 9.2 | ↳ Gate action consent | 3201–3231 |
-| 9.3 | ↳ YouTube desktop authorization | 3232–3252 |
-| 10 | External integrations | 3253–4484 |
-| 10.1 | ↳ SoundCloud API and media | 3255–3325 |
-| 10.2 | ↳ Link hubs and download gates | 3326–3578 |
-| 10.2 · block | ↳ ↳ Hypeddit | 3348–3474 |
-| 10.2 · block | ↳ ↳ ToneDen | 3476–3540 |
-| 10.2 · block | ↳ ↳ Other resolvers | 3542–3558 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 3560–3578 |
-| 10.3 | ↳ Browsers and clipboard | 3579–4291 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 4292–4437 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 4438–4484 |
-| 11 | Security requirements and threat model | 4485–4795 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4487–4505 |
-| 11.2 | ↳ Secret and personal-data handling | 4506–4524 |
-| 11.3 | ↳ File and mutation safety | 4525–4570 |
-| 11.4 | ↳ Browser-extension trust boundary | 4571–4795 |
-| 12 | Privacy, lifecycle, and retention | 4796–4953 |
-| 12.1 | ↳ Data stored locally | 4798–4857 |
-| 12.2 | ↳ Data sent to third parties | 4858–4922 |
-| 12.3 | ↳ User-controlled deletion | 4923–4953 |
-| 13 | Failure behavior and current limitations | 4954–5157 |
-| 13.1 | ↳ Error isolation and reporting | 4956–4993 |
-| 13.2 | ↳ Confirmed limitations | 4994–5157 |
-| 14 | Verification, CI, and release | 5158–5424 |
-| 14.1 | ↳ Offline and live test suites | 5160–5254 |
-| 14.2 | ↳ Continuous integration and publishing | 5255–5407 |
-| 14.3 | ↳ Specification-map verification | 5408–5424 |
-| 15 | References | 5425–5476 |
-| 15.1 | ↳ Primary implementation evidence | 5427–5458 |
-| 15.2 | ↳ User and historical documentation | 5459–5476 |
+| 3.5 | ↳ Downloads and local-file matching | 587–842 |
+| 3.6 | ↳ Store purchase assistance | 843–1018 |
+| 3.7 | ↳ Local library, analysis and audio export | 1019–1371 |
+| 3.8 | ↳ Qt Quick desktop | 1372–2300 |
+| 4 | System context and data flow | 2301–2353 |
+| 4.1 | ↳ Context diagram | 2303–2330 |
+| 4.2 | ↳ Collection-to-library flow | 2331–2353 |
+| 5 | Repository layout and component ownership | 2354–2460 |
+| 5.1 | ↳ Entry, orchestration, and models | 2356–2371 |
+| 5.2 | ↳ Network and external-system adapters | 2372–2410 |
+| 5.3 | ↳ Persistence, local media, and UI | 2411–2460 |
+| 6 | Runtime architecture and environments | 2461–2712 |
+| 6.1 | ↳ Runtime and dependencies | 2463–2491 |
+| 6.2 | ↳ Concurrency and lifecycle | 2492–2659 |
+| 6.3 | ↳ Local paths and environment variables | 2660–2712 |
+| 7 | Data model and persistence | 2713–2972 |
+| 7.1 | ↳ Domain objects and identity | 2715–2755 |
+| 7.2 | ↳ SQLite schema and invariants | 2756–2867 |
+| 7.3 | ↳ Crate persistence and deletion | 2868–2899 |
+| 7.4 | ↳ Configuration and credential stores | 2900–2972 |
+| 8 | Public interfaces and contracts | 2973–3152 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2975–3040 |
+| 8.2 | ↳ JSON and CSV summary input | 3041–3137 |
+| 8.3 | ↳ URL-opening contract | 3138–3152 |
+| 9 | Authentication and authorization | 3153–3263 |
+| 9.1 | ↳ SoundCloud authentication | 3155–3211 |
+| 9.2 | ↳ Gate action consent | 3212–3242 |
+| 9.3 | ↳ YouTube desktop authorization | 3243–3263 |
+| 10 | External integrations | 3264–4495 |
+| 10.1 | ↳ SoundCloud API and media | 3266–3336 |
+| 10.2 | ↳ Link hubs and download gates | 3337–3589 |
+| 10.2 · block | ↳ ↳ Hypeddit | 3359–3485 |
+| 10.2 · block | ↳ ↳ ToneDen | 3487–3551 |
+| 10.2 · block | ↳ ↳ Other resolvers | 3553–3569 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 3571–3589 |
+| 10.3 | ↳ Browsers and clipboard | 3590–4302 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 4303–4448 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 4449–4495 |
+| 11 | Security requirements and threat model | 4496–4806 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4498–4516 |
+| 11.2 | ↳ Secret and personal-data handling | 4517–4535 |
+| 11.3 | ↳ File and mutation safety | 4536–4581 |
+| 11.4 | ↳ Browser-extension trust boundary | 4582–4806 |
+| 12 | Privacy, lifecycle, and retention | 4807–4964 |
+| 12.1 | ↳ Data stored locally | 4809–4868 |
+| 12.2 | ↳ Data sent to third parties | 4869–4933 |
+| 12.3 | ↳ User-controlled deletion | 4934–4964 |
+| 13 | Failure behavior and current limitations | 4965–5168 |
+| 13.1 | ↳ Error isolation and reporting | 4967–5004 |
+| 13.2 | ↳ Confirmed limitations | 5005–5168 |
+| 14 | Verification, CI, and release | 5169–5435 |
+| 14.1 | ↳ Offline and live test suites | 5171–5265 |
+| 14.2 | ↳ Continuous integration and publishing | 5266–5418 |
+| 14.3 | ↳ Specification-map verification | 5419–5435 |
+| 15 | References | 5436–5487 |
+| 15.1 | ↳ Primary implementation evidence | 5438–5469 |
+| 15.2 | ↳ User and historical documentation | 5470–5487 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -357,7 +357,7 @@ restriction. No returned streams and unsupported stream formats are separate
 errors. Non-streamable tracks and snippet-only policy are also rejected.
 Resolution ranks available streams in order of preference: progressive MP3,
 MP3 HLS, then AAC HLS in fragmented MP4. Within a format it prefers the higher advertised quality. It
-authorizes the chosen transcoding and
+authorizes the best transcoding, or the next one when that fails (a rate limit ends it), and
 returns its protocol, signed URL, duration and artwork URL (SoundCloud's
 `-large` image name rewritten to its `-t500x500` size). SoundCloud's own
 waveform JSON is not used. Playback
@@ -636,6 +636,12 @@ overloaded server) with nothing sent run a second time, once per run, before any
 A failed transfer counts as a fault of this computer when an operating system error other
 than a network one is behind it, however it was wrapped; such a track never goes to a store.
 SoundCloud's own file that the artist still offers is never replaced by a purchase.
+
+Before a run with such files the desktop checks the saved SoundCloud login (§9.1). When it
+expired, "SoundCloud login expired" is asked first and the run goes on with the fresh login,
+or without one. A gate that gave nothing for a track whose own file waits on SoundCloud,
+while nobody is signed in, is reported as "needs a SoundCloud sign-in" with the Sign in to
+SoundCloud button, not with the gate's fault, and neither searched for nor bought.
 
 A Bandcamp page that gives the proven track away without an email (§3.6) hands the run its
 file, once per run and also for a track that is not from SoundCloud: instead of the cart with
@@ -3152,10 +3158,15 @@ Public collection discovers and uses a SoundCloud web `client_id` and does not
 require a user account. The ID is cached and rediscovered once after a 401/403.
 After a 401 with the refreshed ID, a public resource request retries once without
 the OAuth token. That retry affects only this request and leaves the saved login
-available for private operations. Only a 401 on the authenticated account endpoint
+available for private operations. Reading one track or its stream turns that round: a
+refused login is tried without the token first, with the same ID, and a new ID is only
+looked for when that is refused too. Once it worked, this client reads tracks and streams
+without the token from the start; a track not found that way is asked for with it. Only a
+401 on the authenticated account endpoint
 (`/me`) with the refreshed ID marks the token rejected for this client and offers
 “SoundCloud login expired” in the desktop. Refresh login starts the sign-in flow.
-The stored credential stays in place.
+The stored credential stays in place. The desktop asks `/me` once per client after such a
+refused read, and before a run with files that only an account gets from SoundCloud (§3.5).
 
 During a manual desktop link import of a personal
 `/discover/sets/your-playback::<user>:<year>-liked-by` set, a 404 from

@@ -316,6 +316,8 @@ def test_download_uses_playlist_folder(backend, tmp_path):
         item.track.has_downloads_left = True
 
     class Client:
+        oauth_token = None
+
         def download_track(self, track, directory, **kwargs):
             directory.mkdir(parents=True, exist_ok=True)
             path = directory / f'{track.id}.wav'

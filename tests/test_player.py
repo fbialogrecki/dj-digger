@@ -109,6 +109,34 @@ def test_resolve_prefers_progressive_then_hls_mp3_and_passes_the_authorisation(o
     assert client.authorize_calls == [(chosen["url"], {"track_authorization": "token-123"})]
 
 
+@pytest.mark.parametrize("first", [SoundCloudError("HTTP 404", status_code=404), {}])
+def test_the_next_format_is_tried_when_the_best_one_fails(first):
+    class Client(FakeClient):
+        def authorize(self, url, **params):
+            answer = first if not self.authorize_calls else self.authorized
+            super().authorize(url, **params)
+            if isinstance(answer, Exception):
+                raise answer
+            return answer
+
+    client = Client()
+    assert playback.resolve_stream(client, 1).protocol == "hls"
+    assert [url for url, _params in client.authorize_calls] == [PROGRESSIVE["url"], HLS["url"]]
+
+
+@pytest.mark.parametrize(("status", "asked"), [(404, 2), (429, 1)])
+def test_a_stream_that_fails_in_every_format_says_why_and_a_rate_limit_ends_it(status, asked):
+    class Client(FakeClient):
+        def authorize(self, url, **params):
+            super().authorize(url, **params)
+            raise SoundCloudError("refused", status_code=status)
+
+    client = Client()
+    with pytest.raises(SoundCloudError, match="refused"):
+        playback.resolve_stream(client, 1)
+    assert len(client.authorize_calls) == asked
+
+
 def test_resolve_reads_the_duration_off_the_payload():
     """Nothing is written to disk, so duration cannot be measured from a file."""
 

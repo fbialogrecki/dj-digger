@@ -270,6 +270,7 @@ class AcquireRun:
         # Store links whose pages did not certainly sell the track; what the search finds takes their place.
         self._refused: dict[str, set[str]] = {}
         self._retried: set[str] = set()
+        self.signed_in = True  # to SoundCloud; its own files need that
         # Bandcamp pages that give the proven track away, and the tracks whose file it only sends by email.
         self._free: dict[str, str] = {}
         self.by_email: set[str] = set()
@@ -621,6 +622,19 @@ class AcquireRun:
         """Downloads that stopped, with nothing sent, for one of these failure groups."""
         return tuple(key for key in self.keys if self._stopped(key, groups))
 
+    def account_files(self) -> bool:
+        """Whether a waiting download is the artist's own file on SoundCloud, which only an account gets."""
+        return any(downloadable(self.rows[key].track, None) for key in self.downloads_waiting())
+
+    def sign_in_keys(self) -> tuple[str, ...]:
+        """Tracks a SoundCloud sign-in can still get: also those whose gate gave nothing while nobody was signed in."""
+        return tuple(key for key in self.keys if self.needs_sign_in(key))
+
+    def needs_sign_in(self, key: str) -> bool:
+        return self._stopped(key, {"login"}) or (
+            not self.signed_in and downloadable(self.rows[key].track, None)
+            and (self.dispositions[key].kind in NO_FILE or self._stopped(key, GAVE_NOTHING)))
+
     def _stopped(self, key: str, groups: Iterable[str]) -> bool:
         disposition = self.dispositions[key]
         return (disposition.kind == "gate_report" and not disposition.unproven
@@ -629,6 +643,8 @@ class AcquireRun:
     def _gave_nothing(self, key: str) -> bool:
         """The gate side is over with no file and nothing sent, so the stores are next. Not over are a gate a
         person can finish in the browser, which waits for the one question, and SoundCloud's own file."""
+        if self.needs_sign_in(key):
+            return False
         return self.dispositions[key].kind in NO_FILE or not downloadable(self.rows[key].track, None) and (
             self._stopped(key, GAVE_NOTHING)
             or self._stopped(key, PERSON_GROUPS) and not finished_in_browser(self._gate_links.get(key)))

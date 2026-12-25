@@ -104,13 +104,21 @@ def resolve_stream(client, track_id: int) -> Stream:
         )
         raise SoundCloudError(reason)
 
-    chosen = min((item for item in payload["media"]["transcodings"] if _rank(item) is not None), key=_rank)
-    authorized = client.authorize(
-        chosen["url"], track_authorization=payload.get("track_authorization")
-    )
-    url = authorized.get("url")
-    if not url:
-        raise SoundCloudError("SoundCloud did not hand back a stream URL")
+    failure = SoundCloudError("SoundCloud did not hand back a stream URL")
+    for chosen in sorted((item for item in payload["media"]["transcodings"] if _rank(item) is not None), key=_rank):
+        try:
+            url = client.authorize(
+                chosen["url"], track_authorization=payload.get("track_authorization")
+            ).get("url")
+        except SoundCloudError as exc:
+            if exc.status_code == 429:
+                raise
+            url, failure = None, exc
+        if url:
+            break
+        LOGGER.info("SoundCloud track %d: no %s stream", track_id, chosen["format"]["protocol"])
+    else:
+        raise failure
     milliseconds = payload.get("full_duration") or payload.get("duration") or 0
     return Stream(
         url=url,
