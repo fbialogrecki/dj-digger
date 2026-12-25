@@ -39,6 +39,7 @@ from .http import USER_AGENT, UnsafeRedirect, follow_redirects, is_openable
 from .links import host_matches, host_of
 from .models import Cancelled, Crate, Track, check_cancelled
 from .soundcloud_errors import SoundCloudError, SoundCloudLoginRequired, SoundCloudTokenRejected
+from .store_urls import is_free_page
 
 API_ROOT = "https://api-v2.soundcloud.com"
 DISCOVER_URL = "https://soundcloud.com/discover"
@@ -494,7 +495,7 @@ class SoundCloudClient:
         client's own, which is right for a single download.
         """
 
-        if track.provider != "soundcloud":
+        if track.provider != "soundcloud" and not is_free_page(gate_url or ""):
             raise SoundCloudError("This track has no active direct download or resolved gate link")
         if session is None:
             transfer = self._injected_transfer_session or create_requests_session()

@@ -64,6 +64,29 @@ def _extension_for(content_disp: str, content_type: str) -> str:
     return ".mp3"
 
 
+# How a file starts says what it is. A gate's headers and names often do not: archives came out as .mp3.
+_STARTS = tuple((suffix, re.compile(start, re.DOTALL)) for suffix, start in (
+    (".wav", rb"(?:RIFF|RF64|BW64)....WAVE"),
+    (".aiff", rb"FORM....AIF[FC]"),
+    (".flac", rb"fLaC"),
+    (".ogg", rb"OggS"),
+    (".m4a", rb"....ftyp"),
+    (".zip", rb"PK\x03\x04"),
+    (".rar", rb"Rar!\x1a\x07"),
+    (".7z", rb"7z\xbc\xaf\x27\x1c"),
+    (".aac", rb"\xff[\xf0\xf1\xf8\xf9]"),
+    (".mp3", rb"\xff[\xe2\xe3\xf2\xf3\xfa\xfb]|ID3"),
+))
+
+
+def _suffix_of(prefix: bytes, named: str) -> str:
+    """The suffix for a file that starts like this, or the one it was named when the start is unknown."""
+
+    if prefix.startswith(b"ID3") and named in {".flac", ".aac"}:
+        return named  # both can carry an MP3 tag in front
+    return next((suffix for suffix, start in _STARTS if start.match(prefix)), named)
+
+
 def _stream_to_file(
     response: Any,
     temporary: Path,
@@ -166,7 +189,7 @@ def _keep_download(temporary: Path, track: Track, directory: Path, suffix: str, 
         prefix = stream.read(512)
     if _looks_like_html(prefix):
         raise _WebPageNotFile()
-    return _claim_target(directory, track, suffix, temporary, cancel)
+    return _claim_target(directory, track, _suffix_of(prefix, suffix), temporary, cancel)
 
 
 def save_browser_download(download: Any, track: Track, directory: Path, cancel=None) -> Path:

@@ -4551,6 +4551,14 @@
       <translation>нет бесплатной загрузки, и в магазинах не найдено</translation>
     </message>
     <message>
+      <source>{0}; free if you give Bandcamp your email</source>
+      <translation>{0}; бесплатно, если оставить Bandcamp свой e-mail</translation>
+    </message>
+    <message>
+      <source>free on Bandcamp, which emails the link. Open its page to get it</source>
+      <translation>на Bandcamp бесплатно, ссылка приходит по e-mail. Откройте страницу, чтобы получить его</translation>
+    </message>
+    <message>
       <source>{0}; not found in the stores</source>
       <translation>{0}; в магазинах не найдено</translation>
     </message>

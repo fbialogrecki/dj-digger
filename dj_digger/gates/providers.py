@@ -37,7 +37,15 @@ from ..gate_models import (
     mark_gate_write,
 )
 from ..http import REQUEST_HEADERS, UnsafeRedirect, follow_redirects, is_fetchable
-from ..links import SHOP_CATEGORIES, host_of, is_hypeddit_url, redact_url, store_for_url
+from ..links import (
+    SHOP_CATEGORIES,
+    host_matches,
+    host_of,
+    is_hypeddit_url,
+    redact_url,
+    store_for_url,
+)
+from ..store_urls import is_free_page, is_store_url
 
 LOGGER = logging.getLogger(__name__)
 
@@ -980,6 +988,42 @@ def resolve_google_drive_download_url(
     return url
 
 
+# The formats of a free Bandcamp track, the best for a DJ first.
+BANDCAMP_FORMATS = ("aiff-lossless", "wav", "flac", "mp3-320")
+
+
+def resolve_bandcamp_download_url(
+    url: str, session: requests.Session, timeout: float = 10.0, config: Any | None = None, cancel=None
+) -> str:
+    """The file behind the page Bandcamp opens for a track it gives away.
+
+    The page asks the file's own address with ``statdownload`` first. The first answer is always "expired" with a
+    fresh address to ask again, the second is where the file lies (live 2026-12-25). Nothing is sent about the user.
+    """
+    _landed, text = _fetch_gate_page(url, session, timeout, "Bandcamp")
+    try:
+        data = BeautifulSoup(text, "html.parser").select_one("#pagedata")
+        files = json.loads(data["data-blob"])["download_items"][0]["downloads"]
+        address = next(files[kind]["url"] for kind in BANDCAMP_FORMATS if kind in files)
+        for _try in range(2):
+            check_gate_action(config, cancel)
+            if not is_store_url(address, "bandcamp") or "/download/" not in address:
+                break
+            response, _landed = follow_redirects(
+                session, f"{address.replace('/download/', '/statdownload/', 1)}&.vrs=1",
+                headers=REQUEST_HEADERS, timeout=timeout)
+            answer, _end = json.JSONDecoder().raw_decode(response.text, response.text.index('{"'))
+            found = answer.get("download_url") or ""
+            if answer.get("result") == "ok" and is_fetchable(found) and host_matches(host_of(found), "bcbits.com"):
+                return found
+            address = answer.get("retry_url") or ""
+    except (KeyError, IndexError, TypeError, ValueError, AttributeError, StopIteration) as exc:
+        raise GateProtocolChanged("Bandcamp's download page has changed") from exc
+    except requests.RequestException as exc:
+        raise GateUnavailable("Bandcamp's download page could not be reached") from exc
+    raise GateProtocolChanged("Bandcamp did not hand over the free file")
+
+
 # One table drives host routing. Every resolver takes the same
 # (url, session, timeout, config, cancel) and ignores what it has no use for - the
 # dropbox/gdrive ones are pure URL rewrites. The exact host spellings matter:
@@ -1001,6 +1045,7 @@ _RESOLVERS: dict[str, Callable[..., str | None]] = {
     "dl.dropboxusercontent.com": resolve_dropbox_download_url,
     "drive.google.com": resolve_google_drive_download_url,
     "docs.google.com": resolve_google_drive_download_url,
+    "bandcamp.com": resolve_bandcamp_download_url,
 }
 
 # Every host the routing knows how to unwrap. Derived from the table so a
@@ -1014,8 +1059,10 @@ def _resolver_for(url: str) -> Callable[..., str | None] | None:
         host = (parsed.hostname or "").lower()
     except ValueError:
         return None
-    # A Google form is a page to fill in, never a file.
-    return None if host == "docs.google.com" and parsed.path.startswith("/forms/") else _RESOLVERS.get(host)
+    # A Google form is a page to fill in, never a file. Bandcamp hands one over only on its download page.
+    if host == "docs.google.com" and parsed.path.startswith("/forms/") or host == "bandcamp.com" and not is_free_page(url):
+        return None
+    return _RESOLVERS.get(host)
 
 
 def can_resolve(url: str) -> bool:

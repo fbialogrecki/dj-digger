@@ -280,17 +280,17 @@ class AcquireSteps:
     def __init__(self, worker, acquired, handle):
         self.worker, self.acquired, self.run, self.handle = worker, acquired, acquired.run, handle
 
-    async def gates(self, attended=False):
-        """Every gate in line, then once more those a passing fault stopped."""
-        await self.gate_batches(attended)
+    async def gates(self, attended=False, given_away=False):
+        """Every gate in line, or only the files a store page gave away, then once more those a passing fault stopped."""
+        await self.gate_batches(attended, given_away)
         if self.run.second_try():
-            await self.gate_batches(attended)
+            await self.gate_batches(attended, given_away)
 
-    async def gate_batches(self, attended):
+    async def gate_batches(self, attended, given_away):
         """Batches of gates, each settled and its holds freed before the next one is reserved."""
         worker, run, handle = self.worker, self.run, self.handle
         put, flushing = worker.progress_batch({'generation': self.acquired.generation})
-        done, total = 0, sum(d.kind == 'gate_ready' for d in run.dispositions.values())
+        done, total = 0, len(run.downloads_waiting(given_away))
         def emit(event):
             run.record_download(event)
             if event.kind == 'progress':
@@ -309,7 +309,7 @@ class AcquireSteps:
         workflow = DownloadWorkflow(worker.services.downloads, self.acquired.request, handle,
                                     client=lambda: worker.services.client, config=worker.services.config,
                                     emit=emit, attended=attended, progress=progress)
-        while items := await worker.io(run.download_items):
+        while items := await worker.io(run.download_items, given_away):
             try:
                 async with flushing():
                     await worker.io(workflow.run_batch, items)
@@ -349,6 +349,9 @@ class AcquireSteps:
                 services.library.remember_beatport(run.source, run.generation, outcome)
         await worker.io(remember)
         check_cancelled(handle.cancel)
+        if run.downloads_waiting(given_away=True):
+            await self.gates(given_away=True)
+            await self.carts()  # a file that did not come can still be bought
 
 
 # The report's sections, in order; every track is in exactly one (acquire_section). The last two start folded.
@@ -397,7 +400,7 @@ def acquire_reason(run, key):
     stay values, never templates."""
     reason = _acquire_reason(run, key)
     disposition = run.dispositions[key]
-    if (key in run.unsold and acquire_section(disposition) == 'failed'
+    if (key in run.unsold and key not in run.by_email and acquire_section(disposition) == 'failed'
             and disposition.kind in {*NO_FILE, 'gate_report', 'store_report'}):
         return ['{0}; not found in the stores', reason]
     return reason
@@ -411,7 +414,9 @@ def _acquire_reason(run, key):
     if acquire_held(disposition):
         return ['an earlier attempt may have gone through']
     if kind == 'in_cart':
-        return cart_status(cart)
+        return ['{0}; free if you give Bandcamp your email', cart_status(cart)] if key in run.by_email else cart_status(cart)
+    if kind == 'store_report' and cart and cart.free:
+        return [BY_EMAIL if cart.free == 'email' else GIVEN_AWAY]
     if kind in {'store_report', 'duplicate'} and cart:
         return store_reason(cart)
     if kind == 'gate_report' and event:
@@ -451,7 +456,8 @@ def acquire_report(acquired, retry):
         name = acquire_section(disposition)
         rows[name].append(dict(key=key, label=run.rows[key].track.label, reason=acquire_reason(run, key),
                                choose=disposition.kind == 'choose' or key in run.choices and name == 'failed',
-                               page=(name in {'failed', 'unconfirmed'} or disposition.kind == 'shared_gate')
+                               page=(name in {'failed', 'unconfirmed'} or disposition.kind == 'shared_gate'
+                                     or name == 'cart' and key in run.by_email)
                                and bool(acquire_page(run, key))))
     person = run.person_keys()
     actions = []
@@ -495,6 +501,8 @@ CART_STATUSES = {'playlist_ready': 'to playlist', 'skipped': 'skipped', 'failed'
 # The cart's identity, price, continuity and hold stops (services/purchases.py, services/acquire.py,
 # stores/bandcamp.py), in the person's language. Nothing was sent, except after Add
 # by itself. Any other reason is a store's or a page's own text and is shown as it is.
+GIVEN_AWAY = 'free or pay-what-you-want on Bandcamp. Open its page to get it'
+BY_EMAIL = 'free on Bandcamp, which emails the link. Open its page to get it'
 _LISTED_PRICE = 'Product identity or listed price changed after the product check. Nothing was added'
 CART_REASONS = {
     'Store cart changed before Add': 'Store cart changed before Add. Nothing was added',
@@ -514,8 +522,7 @@ CART_REASONS = {
     'not signed in to Beatport in the browser': 'not signed in to Beatport in the browser',
     'bought on this Beatport account already; not added again': 'already bought on this Beatport account',
     'exact Bandcamp track is sold only as part of a full album': 'Bandcamp sells it only as part of an album',
-    'Bandcamp item has no positive cart price; open this name-your-price item manually':
-        'free or pay-what-you-want on Bandcamp. Open its page to get it',
+    'Bandcamp item has no positive cart price; open this name-your-price item manually': GIVEN_AWAY,
     "the store's security check did not clear on its own; complete it in the browser":
         'the store wants a security check. Complete it in the browser',
     ADDED_EARLIER: ADDED_EARLIER,

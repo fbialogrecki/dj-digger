@@ -127,6 +127,9 @@ file hosts can have different addresses from the gate itself.
   The image host receives your IP address and the requested image path.
   The desktop sends no cookies or account credentials and keeps the image
   bytes in memory only. Adding to a cart is a separate action.
+- **Free Bandcamp files.** When a track's Bandcamp page offers it as a free
+  download without an email, the desktop fetches that file from Bandcamp
+  and bcbits.com, without your cookies, name or email.
 - **Carts.** The extension handles product IDs, prices, currencies, cart
   contents and indicators such as Beatport's previous purchase warning.
   A requested addition sends the product and applicable price to the store

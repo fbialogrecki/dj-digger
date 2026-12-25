@@ -14,7 +14,7 @@ from test_beatport_cart import FakePage, Loc, use_fake_store_clock
 from test_cart import track
 
 from dj_digger.beatport_playlist import _beatport_playlist_lines
-from dj_digger.cart_models import CartRequest, UnsafeMatch
+from dj_digger.cart_models import CartPlan, CartRequest, UnsafeMatch
 from dj_digger.config import AppConfig
 from dj_digger.services.runtime import ApplicationServices
 from dj_digger.store_match import _remember_exact_beatport_links
@@ -54,6 +54,8 @@ class ReleaseShop:
         self.slug_redirect = ""
         self.drift = ""
         self.drift_by_product = {}
+        self.offer = {}  # what the page's own data says about a free download
+        self.free_page = None
 
     def on_click(self, element):
         label = element.get("aria-label", "")
@@ -109,7 +111,8 @@ class ReleaseShop:
             )
         title = f"Signal ({mix})" if mix else "Signal"
         tralbum = {
-            "current": {"id": product_id, "title": title, "artist": artist, "minimum_price": price},
+            "current": {"id": product_id, "title": title, "artist": artist, "minimum_price": price, **self.offer},
+            "freeDownloadPage": self.free_page,
             "trackinfo": [{"track_id": product_id, "title": title, "artist": artist, "title_link": url}],
         }
         structured = {
@@ -323,6 +326,39 @@ def test_bandcamp_album_only_cannot_use_album_buy(shop, monkeypatch):
     result, = outcome.results
     assert result.code == "unavailable" and "full album" in result.reason
     assert shop.clicked == []
+
+
+FREE_PAGE = "https://bandcamp.com/download?fsig=0a&id=100001&ts=1.0&type=track"
+
+
+@pytest.mark.parametrize("shop", ["bandcamp"], indirect=True)
+@pytest.mark.parametrize(("offer", "page", "sold", "free", "absent"), [
+    # Free: the price is what it once cost. Pay what you want: a cart price too.
+    ({"download_pref": 1, "minimum_price": 1.5}, FREE_PAGE, False, FREE_PAGE, False),
+    ({"download_pref": 2, "minimum_price": 0}, FREE_PAGE, True, FREE_PAGE, False),
+    ({"download_pref": 1, "require_email": 1}, None, False, "email", True),
+    ({"download_pref": 2, "minimum_price": 0, "require_email_0": 1}, None, True, "email", False),
+    ({"download_pref": 2, "minimum_price": 0}, "https://evil.example/download?id=1", True, "", False),
+    ({"download_pref": 2, "minimum_price": 0}, "https://artist.bandcamp.com/download", True, "", False),
+    ({"minimum_price": 0}, None, False, "", True),
+])
+def test_what_a_bandcamp_page_gives_away_is_known_before_the_cart(
+        shop, monkeypatch, offer, page, sold, free, absent):
+    shop.price, shop.suggested_price = "0", "1.00"
+    shop.offer, shop.free_page, shop.not_for_sale = offer, page, not sold
+    planned = []
+
+    async def approve(plan):
+        planned.extend(plan.items)
+        return CartPlan((), plan.results)
+
+    _, outcome = batch(shop, monkeypatch, approve=approve, url=shop.tracks[0])
+    if sold:
+        assert [(item.free, str(item.price)) for item in planned] == [(free, "1.00")]
+    else:
+        result, = outcome.results
+        assert not planned and (result.free, result.absent, result.code) == (free, absent, "unavailable")
+    assert "fsig" not in repr((planned, outcome))
 
 
 @pytest.mark.parametrize("shop", ["bandcamp"], indirect=True)

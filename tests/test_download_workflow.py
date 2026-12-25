@@ -60,6 +60,23 @@ def test_missing_settings_and_sign_in_fail_with_their_own_group_and_repeat_nothi
         assert {event.key: event.group for event in events if event.kind == "failed"} == {"1": "login", "2": "profile"}
 
 
+def test_a_file_a_store_gives_away_is_no_gate_and_can_be_any_playlists_track(tmp_path):
+    page, events = "https://bandcamp.com/download?fsig=0a&id=7", []
+    given = Track(id=None, title="Free", permalink_url="", provider="spotify", provider_track_id="0123456789abcdefghijAB")
+
+    class Client:
+        def download_track(self, track, directory, *, gate_url, **kwargs):
+            assert gate_url == page
+            path = directory / "free.aiff"
+            path.write_bytes(b"audio")
+            return path
+
+    with ApplicationServices(state=TrackState(tmp_path / "library.db")) as services:
+        run_batch(services, tmp_path, Client, [(given, page), (tracks()[0], page)], emit=events.append, agreed=False)
+        assert sorted(event.key for event in events if event.kind == "downloaded") == sorted((given.key, "1"))
+        assert services.state.get(given.key) == "got"
+
+
 def test_no_gate_is_opened_before_the_person_agreed_to_what_gates_get(tmp_path, monkeypatch):
     """The last line of defence behind the desktop's one question: a gate link and no agreement sends nothing."""
     called, events = [], []

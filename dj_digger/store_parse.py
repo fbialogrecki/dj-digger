@@ -17,7 +17,7 @@ from dj_digger.automation_errors import AutomationError
 
 from .cart_models import SecurityChallengeBlocked, StoreProduct, UnsafeMatch
 from .store_match import _conflicting_products, _normalise, _same_track_url
-from .store_urls import _beatport_track_id, _direct_beatport_track_url, is_store_url
+from .store_urls import _beatport_track_id, _direct_beatport_track_url, is_free_page, is_store_url
 
 MAX_HTML_BYTES = 2_000_000
 
@@ -227,6 +227,11 @@ def _bandcamp_tralbum_products(
     artist = _artist_name(current.get("artist"))
     is_release = urlparse(page_url).path.startswith("/album/")
     current_id = str(current.get("id") or current.get("track_id") or "")
+    # A free download (1) keeps the price it once had in minimum_price; the offer says 0.
+    minimum = Decimal(0) if current.get("download_pref") == 1 else _decimal(current.get("minimum_price"))
+    free = str(tralbum.get("freeDownloadPage") or "")
+    if not is_free_page(free):
+        free = "email" if minimum == 0 and (current.get("require_email") or current.get("require_email_0")) else ""
     for item in tralbum.get("trackinfo") or []:
         product_id = str(item.get("track_id") or item.get("id") or "")
         url = urljoin(page_url, str(item.get("title_link") or ""))
@@ -243,6 +248,7 @@ def _bandcamp_tralbum_products(
                 release_member=is_release and urlparse(url).hostname == urlparse(page_url).hostname,
                 own_track=own,
                 duration=_milliseconds(item.get("duration"), 1000),
+                free=free if own else "",
             )
             earlier = by_id.get(product_id)
             if is_release and earlier and (
@@ -252,8 +258,6 @@ def _bandcamp_tralbum_products(
             ):
                 raise UnsafeMatch("Bandcamp release has conflicting tracks for one product ID")
             by_id[product_id] = product
-    # A free download (1) keeps the price it once had in minimum_price; the offer says 0.
-    minimum = Decimal(0) if current.get("download_pref") == 1 else _decimal(current.get("minimum_price"))
     return by_id, minimum, page_credited
 
 

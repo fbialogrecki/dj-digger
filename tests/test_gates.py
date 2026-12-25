@@ -1,4 +1,5 @@
 import base64
+import html
 import json
 from contextlib import contextmanager
 from pathlib import Path
@@ -7,6 +8,7 @@ from unittest.mock import MagicMock
 import pytest
 import requests
 from bs4 import BeautifulSoup
+from conftest import FakeResponse
 
 from dj_digger import gate_models
 from dj_digger.automation_errors import AutomationError
@@ -70,6 +72,56 @@ def test_only_a_404_or_410_answer_means_the_gate_page_is_gone():
 
     assert [status for status in (200, 404, 410, 500) if gone(status)] == [404, 410]
     assert gone(404, "http://127.0.0.1/tracks/1") is False  # never fetched
+
+
+FREE_PAGE = "https://bandcamp.com/download?fsig=0a&id=7&ts=1.0&type=track"
+FREE_FILE = "https://p4.bcbits.com/download/track/0b/wav/7?fsig=0c&token=2"
+
+
+def free_track(answers, kinds=("mp3-v0", "mp3-320", "flac", "wav"), url="https://popplers5.bandcamp.com/download/track?enc={}&id=7"):
+    """Bandcamp's download page and what it answers when it is asked where each file lies."""
+    blob = {"download_items": [{"downloads": {kind: {"url": url.format(kind)} for kind in kinds}}]}
+    replies = [f'<div id="pagedata" data-blob="{html.escape(json.dumps(blob))}"></div>', *answers]
+    asked = []
+
+    class Session:
+        def get(self, url, **kwargs):
+            assert kwargs["allow_redirects"] is False
+            asked.append(url)
+            return FakeResponse(text=replies.pop(0))
+
+    return Session(), asked
+
+
+def stat(**answer):
+    return "if ( window.Downloads ) { Downloads.statResult ( " + json.dumps(answer) + " ) };"
+
+
+def test_a_free_bandcamp_track_is_fetched_as_its_page_does_in_the_best_format():
+    again = "https://popplers5.bandcamp.com/download/track?enc=wav&id=7&ts=2"
+    session, asked = free_track([stat(result="err", errortype="ExpiredFreeDownloadError", retry_url=again),
+                                 stat(result="ok", download_url=FREE_FILE)])
+    assert gates.resolve_gate_download_url(FREE_PAGE, session) == FREE_FILE
+    assert asked == [FREE_PAGE, "https://popplers5.bandcamp.com/statdownload/track?enc=wav&id=7&.vrs=1",
+                     "https://popplers5.bandcamp.com/statdownload/track?enc=wav&id=7&ts=2&.vrs=1"]
+    assert gates.can_resolve(FREE_PAGE) and not gates.can_resolve("https://bandcamp.com/discover")
+
+
+@pytest.mark.parametrize(("answers", "options", "requests_sent"), [
+    ([stat(result="err", retry_url="https://evil.example/download/track?id=7")], {}, 2),
+    ([stat(result="err")], {}, 2),
+    ([stat(result="err", retry_url="https://popplers5.bandcamp.com/download/x?a=1")] * 2, {}, 3),
+    ([stat(result="ok", download_url="https://evil.example/file.wav")], {}, 2),
+    ([stat(result="ok", download_url="http://127.0.0.1/file.wav")], {}, 2),
+    (["<html>Client Challenge</html>"], {}, 2),
+    ([], {"url": "https://evil.example/download/track?enc={}"}, 1),
+    ([], {"kinds": ("mp3-v0", "vorbis")}, 1),
+])
+def test_a_bandcamp_page_that_hands_over_nothing_safe_is_a_failed_download(answers, options, requests_sent):
+    session, asked = free_track(answers, **options)
+    with pytest.raises(gate_models.GateProtocolChanged):
+        gates.resolve_gate_download_url(FREE_PAGE, session)
+    assert len(asked) == requests_sent
 
 
 def test_resolve_gate_download_url_routing():

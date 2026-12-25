@@ -2,6 +2,7 @@
 
 import threading
 import time
+from dataclasses import replace
 from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
@@ -204,6 +205,40 @@ def test_the_route_of_the_click_decides(backend, tmp_path, routes, stores, calls
     click(worker, [1, 2, 3], routes=routes, stores=stores)
     reported(events)
     assert sorted(client.calls) == calls and cart.adds == adds
+
+
+@pytest.mark.parametrize(('free', 'broken', 'calls', 'adds', 'said'), [
+    ('https://bandcamp.com/download?fsig=0a&id=1', False, ['1'], [], {'downloaded': ['Track 1']}),
+    ('https://bandcamp.com/download?fsig=0a&id=1', True, ['1'], ['1'], {'cart': ['Track 1: in Bandcamp cart']}),
+    ('email', False, [], ['1'], {'cart': ['Track 1: in Bandcamp cart; free if you give Bandcamp your email']}),
+])
+def test_a_store_page_that_gives_the_track_away(backend, tmp_path, monkeypatch, free, broken, calls, adds, said):
+    worker, events = backend
+    client, cart = Client(GateProtocolChanged('changed') if broken else None), Cart()
+    plan = _plan
+    monkeypatch.setitem(globals(), '_plan', lambda requests: replace(
+        plan(requests), items=tuple(replace(item, free=free) for item in plan(requests).items)))
+    setup(worker, tmp_path, [track_row(1, store=True)], client, cart, gates_agreed=False)
+    click(worker, [1])
+    report, asked = reported(events)
+    assert (asked, client.calls, cart.adds) == ([], calls, adds)
+    assert {name: rows for name, rows in lines(report).items() if rows} == said
+    assert [row['page'] for section in report['sections'] for row in section['rows']] == [free == 'email']
+
+
+def test_a_free_track_bandcamp_only_emails_says_so(backend, tmp_path, monkeypatch):
+    worker, events = backend
+
+    class Emails(Cart):
+        async def run_batch(self, requests, cancel, **options):
+            return CartBatchOutcome(tuple(CartResult(
+                r.track.key, r.track.label, 'bandcamp', 'skipped', 'no Buy button', 'unavailable', free='email', absent=True)
+                for r in requests))
+
+    setup(worker, tmp_path, [track_row(1, store=True)], Client(), Emails())
+    click(worker, [1])
+    report, _ = reported(events)
+    assert lines(report)['failed'] == ['Track 1: free on Bandcamp, which emails the link. Open its page to get it']
 
 
 def test_store_first_buys_before_it_opens_a_gate(backend, tmp_path):

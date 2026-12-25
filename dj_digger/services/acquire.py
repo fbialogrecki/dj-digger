@@ -9,7 +9,8 @@ which seal_gates() closes; run_cart() does the store pass; searched() takes in w
 store search found. Which row waits for which pass is decided here alone:
 ``prefer`` picks the first route of a track that has both, and the other route
 follows once the first one is over with nothing sent (gone, refused, no file, a
-gate that gave nothing; or no certain match in the store), never a sign-in, a
+gate that gave nothing; or no certain match in the store). A store page that gives
+the track away is a download too, taken once at files_waiting(). Never after a sign-in, a
 changed price, a fault of this computer or an unknown outcome. stop() leaves the
 rest "not started" and resume() takes it up again. The ordered dispositions are
 the cumulative report. Never wrap a pass in a browser reconnect/retry loop.
@@ -41,7 +42,7 @@ from ..links import categorise, names_release, store_for_url
 from ..models import GOT, SKIP, Track
 from ..paths import data_dir
 from ..rows import Row
-from ..store_urls import canonical_store_url
+from ..store_urls import canonical_store_url, is_free_page
 from ..webext.handoff import handoff_key
 from ..webext.link import ExtensionMissing
 from .acquire_holds import (
@@ -269,6 +270,9 @@ class AcquireRun:
         # Store links whose pages did not certainly sell the track; what the search finds takes their place.
         self._refused: dict[str, set[str]] = {}
         self._retried: set[str] = set()
+        # Bandcamp pages that give the proven track away, and the tracks whose file it only sends by email.
+        self._free: dict[str, str] = {}
+        self.by_email: set[str] = set()
         self.stores = tuple(store for store in STORES if store in stores)
         self.source, self.generation, self.directory = source, generation, directory
         self.ledger = ledger
@@ -392,26 +396,41 @@ class AcquireRun:
                         or acquisition_download_link(self.rows[key].track, self.rows[key].records))
                    for key, role in self.roles.items())
 
-    def download_items(self, *, limit: int = BROWSER_BATCH_MAX) -> list[tuple[Track, str | None]]:
+    def downloads_waiting(self, given_away: bool = False) -> tuple[str, ...]:
+        """What the download pass has left, or only the files a store page gave away."""
+        return tuple(key for key in self.keys if self.dispositions[key].kind == "gate_ready"
+                     and (key in self._free or not given_away))
+
+    def download_items(self, given_away: bool = False, *, limit: int = BROWSER_BATCH_MAX) -> list[tuple[Track, str | None]]:
         """Admit the next batch of the download pass, reserving only its gates; [] once none is left."""
-        while ready := [key for key in self.keys if self.dispositions[key].kind == "gate_ready"][:limit]:
+        while ready := self.downloads_waiting(given_away)[:limit]:
             if admitted := self._admit(ready):
                 return admitted
         return []
 
-    def _admit(self, keys: list[str]) -> list[tuple[Track, str | None]]:
+    def _give_away(self, key: str, free: str, instead: bool = True) -> bool:
+        """The store gives this track away. True when its file is fetched now: once, and ``instead`` of buying it."""
+        if free == "email":
+            self.by_email.add(key)
+        if not (is_free_page(free) and instead and key not in self._free):
+            return False
+        self._free[key] = free
+        self.dispositions[key] = replace(self.dispositions[key], kind="gate_ready", cart=None)
+        return True
+
+    def _admit(self, keys: Iterable[str]) -> list[tuple[Track, str | None]]:
         items = []
         for key in keys:
             row = deepcopy(self.rows[key])
             if (role := self._route(row, self.status)) in {"owned", "skip"}:  # decided while the run was going
                 self._change(key, role)
                 continue
-            url = acquisition_download_link(row.track, row.records)
+            url = self._free.get(key) or acquisition_download_link(row.track, row.records)
             if url and (user := self._gate_users.get(gate_target(url), key)) != key:
                 self.shared[key] = user
                 self._change(key, "shared_gate")
                 continue
-            if url and (self.browser_missing or self.declined):
+            if url and key not in self._free and (self.browser_missing or self.declined):
                 # Any gate may need the browser: once the link is gone, the rest waits.
                 self._change(key, "gate_not_started")
                 continue
@@ -787,8 +806,10 @@ class AcquireRun:
             return aliases
 
         def report(result):
-            self._record_cart(result)
             reported.add(result.track_key)
+            if result.track_key in by_key and self._give_away(result.track_key, result.free):
+                return
+            self._record_cart(result)
             if result.absent and result.track_key in by_key:
                 self._refused.setdefault(result.track_key, set()).update(
                     _page(store, url) for store, url in by_key[result.track_key].links)
@@ -808,6 +829,9 @@ class AcquireRun:
                     reported.add(item.track_key)
                 elif previous := self.ledger.unresolved_for(item.track_key):
                     report(previous)
+                elif self._give_away(item.track_key, "" if item.already_in_cart else item.free,
+                                     self.prefer == "free" and self.routes == "both"):
+                    reported.add(item.track_key)
                 else:
                     ready.append(item)
             plan = unique_products(CartPlan(tuple(ready), plan.results), self.ledger)

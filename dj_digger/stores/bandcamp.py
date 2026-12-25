@@ -886,7 +886,11 @@ async def _resolve_cart_item_async(
                            seller=next((c.seller for c in saved), ""))
         if match_search(track, saved)[0] != "certain" or match_search(track, [actual])[0] != "certain":
             raise UnsafeMatch("Store product ID or identity changed before Add")
-    quote = await _quote_async(page, store, chosen)
+    try:
+        quote = await _quote_async(page, store, chosen)
+    except ProductUnavailable as exc:
+        exc.free = chosen.free
+        raise
     unresolved = CartItem(
         track.key,
         _display_text(track.label),
@@ -904,6 +908,7 @@ async def _resolve_cart_item_async(
         require_own_track=require_own_track,
         quoted_price=quote.selected,
         listed_price=chosen.price,
+        free=chosen.free,
     )
     return replace(unresolved, already_in_cart=await _cart_contains_async(
         page, unresolved, cancel

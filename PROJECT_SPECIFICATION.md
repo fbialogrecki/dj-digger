@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-23 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.7.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->5454<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->5476<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -53,68 +53,68 @@ text is never promoted into the map.
 | 2 | Product purpose and execution modes | 161–224 |
 | 2.1 | ↳ Problem and product boundary | 163–189 |
 | 2.2 | ↳ Execution modes | 190–224 |
-| 3 | User-visible capabilities | 225–2279 |
+| 3 | User-visible capabilities | 225–2294 |
 | 3.1 | ↳ Track collection | 227–259 |
 | 3.2 | ↳ Link classification and exports | 260–288 |
 | 3.3 | ↳ Track statuses | 289–330 |
 | 3.4 | ↳ Audio preview | 331–586 |
-| 3.5 | ↳ Downloads and local-file matching | 587–825 |
-| 3.6 | ↳ Store purchase assistance | 826–997 |
-| 3.7 | ↳ Local library, analysis and audio export | 998–1350 |
-| 3.8 | ↳ Qt Quick desktop | 1351–2279 |
-| 4 | System context and data flow | 2280–2332 |
-| 4.1 | ↳ Context diagram | 2282–2309 |
-| 4.2 | ↳ Collection-to-library flow | 2310–2332 |
-| 5 | Repository layout and component ownership | 2333–2439 |
-| 5.1 | ↳ Entry, orchestration, and models | 2335–2350 |
-| 5.2 | ↳ Network and external-system adapters | 2351–2389 |
-| 5.3 | ↳ Persistence, local media, and UI | 2390–2439 |
-| 6 | Runtime architecture and environments | 2440–2691 |
-| 6.1 | ↳ Runtime and dependencies | 2442–2470 |
-| 6.2 | ↳ Concurrency and lifecycle | 2471–2638 |
-| 6.3 | ↳ Local paths and environment variables | 2639–2691 |
-| 7 | Data model and persistence | 2692–2951 |
-| 7.1 | ↳ Domain objects and identity | 2694–2734 |
-| 7.2 | ↳ SQLite schema and invariants | 2735–2846 |
-| 7.3 | ↳ Crate persistence and deletion | 2847–2878 |
-| 7.4 | ↳ Configuration and credential stores | 2879–2951 |
-| 8 | Public interfaces and contracts | 2952–3131 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2954–3019 |
-| 8.2 | ↳ JSON and CSV summary input | 3020–3116 |
-| 8.3 | ↳ URL-opening contract | 3117–3131 |
-| 9 | Authentication and authorization | 3132–3237 |
-| 9.1 | ↳ SoundCloud authentication | 3134–3185 |
-| 9.2 | ↳ Gate action consent | 3186–3216 |
-| 9.3 | ↳ YouTube desktop authorization | 3217–3237 |
-| 10 | External integrations | 3238–4462 |
-| 10.1 | ↳ SoundCloud API and media | 3240–3310 |
-| 10.2 | ↳ Link hubs and download gates | 3311–3556 |
-| 10.2 · block | ↳ ↳ Hypeddit | 3333–3459 |
-| 10.2 · block | ↳ ↳ ToneDen | 3461–3525 |
-| 10.2 · block | ↳ ↳ Other resolvers | 3527–3536 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 3538–3556 |
-| 10.3 | ↳ Browsers and clipboard | 3557–4269 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 4270–4415 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 4416–4462 |
-| 11 | Security requirements and threat model | 4463–4773 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4465–4483 |
-| 11.2 | ↳ Secret and personal-data handling | 4484–4502 |
-| 11.3 | ↳ File and mutation safety | 4503–4548 |
-| 11.4 | ↳ Browser-extension trust boundary | 4549–4773 |
-| 12 | Privacy, lifecycle, and retention | 4774–4931 |
-| 12.1 | ↳ Data stored locally | 4776–4835 |
-| 12.2 | ↳ Data sent to third parties | 4836–4900 |
-| 12.3 | ↳ User-controlled deletion | 4901–4931 |
-| 13 | Failure behavior and current limitations | 4932–5135 |
-| 13.1 | ↳ Error isolation and reporting | 4934–4971 |
-| 13.2 | ↳ Confirmed limitations | 4972–5135 |
-| 14 | Verification, CI, and release | 5136–5402 |
-| 14.1 | ↳ Offline and live test suites | 5138–5232 |
-| 14.2 | ↳ Continuous integration and publishing | 5233–5385 |
-| 14.3 | ↳ Specification-map verification | 5386–5402 |
-| 15 | References | 5403–5454 |
-| 15.1 | ↳ Primary implementation evidence | 5405–5436 |
-| 15.2 | ↳ User and historical documentation | 5437–5454 |
+| 3.5 | ↳ Downloads and local-file matching | 587–836 |
+| 3.6 | ↳ Store purchase assistance | 837–1012 |
+| 3.7 | ↳ Local library, analysis and audio export | 1013–1365 |
+| 3.8 | ↳ Qt Quick desktop | 1366–2294 |
+| 4 | System context and data flow | 2295–2347 |
+| 4.1 | ↳ Context diagram | 2297–2324 |
+| 4.2 | ↳ Collection-to-library flow | 2325–2347 |
+| 5 | Repository layout and component ownership | 2348–2454 |
+| 5.1 | ↳ Entry, orchestration, and models | 2350–2365 |
+| 5.2 | ↳ Network and external-system adapters | 2366–2404 |
+| 5.3 | ↳ Persistence, local media, and UI | 2405–2454 |
+| 6 | Runtime architecture and environments | 2455–2706 |
+| 6.1 | ↳ Runtime and dependencies | 2457–2485 |
+| 6.2 | ↳ Concurrency and lifecycle | 2486–2653 |
+| 6.3 | ↳ Local paths and environment variables | 2654–2706 |
+| 7 | Data model and persistence | 2707–2966 |
+| 7.1 | ↳ Domain objects and identity | 2709–2749 |
+| 7.2 | ↳ SQLite schema and invariants | 2750–2861 |
+| 7.3 | ↳ Crate persistence and deletion | 2862–2893 |
+| 7.4 | ↳ Configuration and credential stores | 2894–2966 |
+| 8 | Public interfaces and contracts | 2967–3146 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2969–3034 |
+| 8.2 | ↳ JSON and CSV summary input | 3035–3131 |
+| 8.3 | ↳ URL-opening contract | 3132–3146 |
+| 9 | Authentication and authorization | 3147–3252 |
+| 9.1 | ↳ SoundCloud authentication | 3149–3200 |
+| 9.2 | ↳ Gate action consent | 3201–3231 |
+| 9.3 | ↳ YouTube desktop authorization | 3232–3252 |
+| 10 | External integrations | 3253–4484 |
+| 10.1 | ↳ SoundCloud API and media | 3255–3325 |
+| 10.2 | ↳ Link hubs and download gates | 3326–3578 |
+| 10.2 · block | ↳ ↳ Hypeddit | 3348–3474 |
+| 10.2 · block | ↳ ↳ ToneDen | 3476–3540 |
+| 10.2 · block | ↳ ↳ Other resolvers | 3542–3558 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 3560–3578 |
+| 10.3 | ↳ Browsers and clipboard | 3579–4291 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 4292–4437 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 4438–4484 |
+| 11 | Security requirements and threat model | 4485–4795 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4487–4505 |
+| 11.2 | ↳ Secret and personal-data handling | 4506–4524 |
+| 11.3 | ↳ File and mutation safety | 4525–4570 |
+| 11.4 | ↳ Browser-extension trust boundary | 4571–4795 |
+| 12 | Privacy, lifecycle, and retention | 4796–4953 |
+| 12.1 | ↳ Data stored locally | 4798–4857 |
+| 12.2 | ↳ Data sent to third parties | 4858–4922 |
+| 12.3 | ↳ User-controlled deletion | 4923–4953 |
+| 13 | Failure behavior and current limitations | 4954–5157 |
+| 13.1 | ↳ Error isolation and reporting | 4956–4993 |
+| 13.2 | ↳ Confirmed limitations | 4994–5157 |
+| 14 | Verification, CI, and release | 5158–5424 |
+| 14.1 | ↳ Offline and live test suites | 5160–5254 |
+| 14.2 | ↳ Continuous integration and publishing | 5255–5407 |
+| 14.3 | ↳ Specification-map verification | 5408–5424 |
+| 15 | References | 5425–5476 |
+| 15.1 | ↳ Primary implementation evidence | 5427–5458 |
+| 15.2 | ↳ User and historical documentation | 5459–5476 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -601,8 +601,9 @@ store, streaming and `smartlink` categories (an unknown host may hand over a fil
 track whose only links are stores, streaming or hubs has no download route and is left
 out of the batch.
 Finished files are atomically renamed from a `.part` file to a sanitized,
-collision-free filename. Recognized suffixes are MP3, WAV, FLAC, AIFF/AIF, and
-ZIP. HTML responses are rejected as files, redirect hops are bounded at five,
+collision-free filename. The suffix follows the first bytes of the file (WAV, AIFF, FLAC,
+OGG, M4A, AAC, MP3, ZIP, RAR, 7z); only when they say nothing does the name or type the
+server gave count. HTML responses are rejected as files, redirect hops are bounded at five,
 and the maximum body size is 2 GiB.
 
 One command, `acquire`, gets the tracks: Download, Add to cart or Download / add to cart
@@ -635,6 +636,16 @@ overloaded server) with nothing sent run a second time, once per run, before any
 A failed transfer counts as a fault of this computer when an operating system error other
 than a network one is behind it, however it was wrapped; such a track never goes to a store.
 SoundCloud's own file that the artist still offers is never replaced by a purchase.
+
+A Bandcamp page that gives the proven track away without an email (§3.6) hands the run its
+file, once per run and also for a track that is not from SoundCloud: instead of the cart with
+free first on the Download / add to cart route, otherwise only when the page sells nothing. It
+is no gate, so it needs no agreement and no browser. These files are fetched right after the
+cart pass, in both orders; when one does not come, the next cart pass buys the track if it has
+a price, else it is reported. When Bandcamp sends the link by email instead, no address is
+given: the track is bought if it has a cart price, with a note that it is free by email and a
+button for its page, else it is searched for like any track the page does not sell, and the
+report then says that Bandcamp emails the link instead of "not found in the stores".
 
 The store search (§10.4) runs for tracks without a link to a track or release in a requested
 store (an artist's or label's page is not one; without a search the cart looks at that page),
@@ -889,7 +900,11 @@ desktop adds the plan without a review screen (a cart is not a purchase; the car
 tab is the review). A Bandcamp name-your-price item goes in at its verified
 minimum, or at the price the artist suggests when the `nyp_price` setting says
 `suggested` and that price is higher (§7.4); an item whose minimum is zero and that
-declares no positive price is reported, not added. A canonical
+declares no positive price is reported, not added. What the page gives away travels with
+the item or the refusal (`free`): the download page its own data names
+(`freeDownloadPage`, only `https://bandcamp.com/download`), or `email` when a free or
+zero-minimum track requires an address. Only the page's own track gets it, never another
+track of the release. The page's address carries a signature and stays out of `repr` and logs. A canonical
 Beatport `/track/<slug>/<numeric-id>` link is exact by its ID and is read on its own
 page; a release link is read in the user's browser and the track is matched in
 its page code (never by searching Beatport by artist and title). Beatport reads
@@ -3533,6 +3548,13 @@ resolvers above, MediaFire page extraction, Dropbox URL rewriting, and Google
 Drive URL rewriting. Direct URLs ending in MP3, WAV, FLAC, ZIP, or AIFF are
 accepted by shape after fetch-safety validation. `_resolver_for`, over the resolver host table, is the
 single source for `can_resolve()` and routing; a Google form is a page to fill in and has no resolver.
+
+Bandcamp's own download page (`https://bandcamp.com/download`, reached only through §3.6) names every
+format in `#pagedata`. The app takes the first of AIFF, WAV, FLAC and MP3 320, asks its address with
+`statdownload` in place of `download`, repeats that once with the `retry_url` of the answer (the first one
+is always "expired"), and downloads the `download_url` it then gets. The questions go only to Bandcamp hosts and the
+file only comes from `bcbits.com`, over the guarded redirects; anything else is a changed page. No cookie of
+the user, name or email is sent.
 
 <!-- spec-map-block: Network-write boundary -->
 Gate resolution sends provider-specific data only during an explicit download

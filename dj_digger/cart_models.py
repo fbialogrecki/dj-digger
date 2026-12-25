@@ -18,6 +18,8 @@ from .models import Track
 class ProductUnavailable(RuntimeError):
     """The linked release has no exact, individually purchasable track."""
 
+    free = ""  # as StoreProduct.free
+
 
 class AlreadyPurchased(ProductUnavailable):
     """The store says the account bought this already; it is not put in the cart again."""
@@ -80,6 +82,8 @@ class StoreProduct:
     release_member: bool = False
     own_track: bool = False
     duration: int | None = None  # milliseconds, like Track
+    # How the store gives it away: its download page, "email" when it sends the link, "" when it does not.
+    free: str = field(default="", repr=False)
 
     def merged_over(self, earlier: "StoreProduct") -> "StoreProduct":
         """This product, with *earlier* filling in whatever it does not say itself."""
@@ -123,6 +127,7 @@ class CartItem:
     quoted_price: Decimal | None = None
     listed_price: Decimal | None = None
     scope: CartScope | None = field(default=None, repr=False)
+    free: str = field(default="", repr=False)  # as StoreProduct.free
 
 
 CartStatus = Literal[
@@ -195,6 +200,7 @@ class CartResult:
     # No linked store page certainly sells this exact track: read, gone, or out of shape. Never a sign-in,
     # a changed price or a page that did not load.
     absent: bool = False
+    free: str = field(default="", repr=False)  # as StoreProduct.free
 
     @property
     def retryable(self) -> bool:

@@ -47,6 +47,7 @@ from ..links import automatic_store_link, redact_url
 from ..store_urls import (
     _direct_beatport_track_url,
     canonical_store_url,
+    is_free_page,
 )
 from ..stores import bandcamp, beatport
 from ..webext import page as webpage
@@ -387,7 +388,9 @@ class CartBrowserSession:
                 return _beatport_fallback(request, label, url, BEATPORT_SIGNED_OUT), page
             except ProductUnavailable as exc:
                 refused = _beatport_fallback(request, label, url) if store == "beatport" else CartResult(
-                    request.track.key, label, store, "skipped", str(exc), "unavailable")
+                    request.track.key, label, store, "skipped", str(exc), "unavailable", free=exc.free)
+                if is_free_page(exc.free):
+                    return refused, page  # nothing to buy, and the file is right there
                 continue
             except Exception as exc:
                 if not isinstance(exc, (UnsafeMatch, AutomationError)):

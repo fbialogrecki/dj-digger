@@ -22,7 +22,7 @@ from .store_match import _search_identity, _track_title, search_credit
 
 LOGGER = logging.getLogger(__name__)
 
-AUDIO_EXTENSIONS = {".mp3", ".wav", ".flac", ".aiff", ".m4a", ".aac", ".ogg", ".alac"}
+AUDIO_EXTENSIONS = {".mp3", ".wav", ".flac", ".aiff", ".aif", ".m4a", ".aac", ".ogg", ".alac"}
 # Files written to SQLite per transaction while scanning.
 SCAN_BATCH = 200
 # Words of a plain mix of the same recording; any other word in a version (a remixer, live, dub, VIP) names another one.

@@ -17,6 +17,7 @@ from .. import soundcloud_errors as soundcloud
 from ..diagnostics import log_safe_text
 from ..gates.providers import can_resolve
 from ..models import Cancelled, LinkRecord, Track, check_cancelled
+from ..store_urls import is_free_page
 from ..webext.handoff import handoff_key
 from . import collection
 from .acquire_holds import gate_target
@@ -155,7 +156,7 @@ def finished_in_browser(url: str | None) -> bool:
 def downloadable(track: Track, gate_url: str | None) -> bool:
     """Whether there is anything to fetch: a free download, a direct file or a gate."""
 
-    return track.provider == "soundcloud" and bool(track.free_download or gate_url)
+    return is_free_page(gate_url or "") or track.provider == "soundcloud" and bool(track.free_download or gate_url)
 
 
 def _gate_failure_group(error: Exception) -> str:
@@ -389,6 +390,8 @@ class DownloadWorkflow:
         )
         try:
             check_cancelled(self.handle.cancel)
+            if is_free_page(url or ""):  # no gate: it asks for nothing, so no agreement is needed
+                return track, url, "downloaded", self.fetch(track, url), False
             if track.provider != "soundcloud":
                 return track, url, "no_download", None, False
             url, changed = self.normalise(track, url)

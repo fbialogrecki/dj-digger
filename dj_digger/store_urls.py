@@ -53,6 +53,13 @@ def is_store_url(url: str, store: str) -> bool:
     return parsed.scheme.lower() == "https" and port in (None, 443)
 
 
+def is_free_page(url: str) -> bool:
+    """The page Bandcamp opens for a track it gives away: every format of it, no email asked."""
+
+    return is_store_url(url, "bandcamp") and (parsed := urlparse(url)).hostname == "bandcamp.com" and (
+        parsed.path == "/download")
+
+
 def canonical_store_url(url: str, store: str) -> str | None:
     """Return a validated HTTPS store URL, upgrading only a plain HTTP origin."""
 

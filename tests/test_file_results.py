@@ -227,6 +227,25 @@ def test_failed_csv_keeps_prior_contents_and_permissions(tmp_path):
     assert path.read_text(encoding='utf-8') == 'new' and stat.S_IMODE(path.stat().st_mode) == mode
 
 
+@pytest.mark.parametrize(('named', 'body', 'suffix'), [
+    ('.mp3', b'Rar!\x1a\x07\x01\x00', '.rar'), ('.mp3', b'PK\x03\x04', '.zip'), ('.mp3', b"7z\xbc\xaf'\x1c", '.7z'),
+    ('.mp3', b'\0\0\0\x20ftypM4A ', '.m4a'), ('.mp3', b'RIFF\n\0\0\0WAVEfmt ', '.wav'), ('.mp3', b'fLaC\0', '.flac'),
+    ('.mp3', b'FORM\0\n\0\0AIFFCOMM', '.aiff'), ('.mp3', b'\xff\xf1\x50\x80', '.aac'), ('.zip', b'\xff\xfb\x90\x64', '.mp3'),
+    ('.wav', b'ID3\x03', '.mp3'), ('.flac', b'ID3\x03', '.flac'),  # a tag in front of either
+    ('.mp3', b'RIFF\n\0\0\0AVI ', '.mp3'), ('.wav', b'something else', '.wav'),  # unknown: as it was named
+])
+def test_a_download_is_named_by_what_it_is(tmp_path, named, body, suffix):
+    from dj_digger.files import _save_stream
+    from dj_digger.models import Track
+
+    class Response:
+        def iter_content(self, **_kwargs):
+            yield body
+
+    path = _save_stream(Response(), Track(id=1, title='one', permalink_url=''), tmp_path, named, None, None, None)
+    assert (path.name, path.read_bytes()) == (f'one{suffix}', body)
+
+
 def test_empty_browser_download_keeps_original_and_long_collision_fits(tmp_path):
     from dj_digger.files import save_browser_download
     from dj_digger.models import Track

@@ -596,6 +596,75 @@ def test_last_status_change_blocks_dispatch_and_releases_unstarted_hold(tmp_path
     assert not run.ledger.holds.snapshot()[0]
 
 
+FREE = "https://bandcamp.com/download?fsig=0a&id=1"
+
+
+class GivesAway(Store):
+    """A store whose pages give the track away; ``sold`` ones can also be bought."""
+
+    def __init__(self, free, sold):
+        super().__init__()
+        self.free, self.sold = free, sold
+
+    async def run_batch(self, requests, cancel, *, approve, on_click, on_result, **options):
+        self.requests.append(tuple(request.track.key for request in requests))
+        items = [replace(candidate(request), free=self.free) for request in requests] if self.sold else []
+        plan = await approve(CartPlan(tuple(items)))
+        results = [] if self.sold else [
+            CartResult(r.track.key, r.track.label, "bandcamp", "skipped", "no Buy button", "unavailable", free=self.free,
+                       absent=self.free == "email") for r in requests]
+        for item in plan.items:
+            on_click(item, None)
+            self.adds.append(item.track_key)
+            results.append(CartResult(item.track_key, item.track_label, item.store, "added", add_attempted=True))
+            on_result(results[-1])
+        return CartBatchOutcome(plan.results + tuple(results))
+
+
+@pytest.mark.parametrize(("options", "sold", "fetched"), [
+    ({}, True, True), ({}, False, True),
+    # Asked to buy, or only for the cart: what can be bought is bought.
+    ({"prefer": "buy"}, True, False), ({"routes": "cart"}, True, False),
+    ({"prefer": "buy"}, False, True), ({"routes": "cart"}, False, True),
+])
+def test_a_file_a_store_page_gives_away_is_downloaded_once(tmp_path, options, sold, fetched):
+    rows = [row(1, store=True)]
+    run = new_run(rows, tmp_path, **options)
+    run.declined = run.browser_missing = False
+    store = GivesAway(FREE, sold)
+    asyncio.run(run.run_cart(store, rows, asyncio.Event(), status=lambda _: NEW))
+    if not fetched:
+        assert store.adds == ["1"] and not run.downloads_waiting()
+        return
+    run.declined = True  # no gate, so nothing to agree to
+    assert not store.adds and not run.needs_consent and run.downloads_waiting(given_away=True) == ("1",)
+    assert [url for _track, url in run.download_items(True)] == [FREE]
+    record(run, "1", "failed", "protocol")
+    run.seal_gates()
+    # It did not come: bought when it can be, and never fetched in a circle.
+    asyncio.run(run.run_cart(store, rows, asyncio.Event(), status=lambda _: NEW))
+    assert not run.downloads_waiting() and len(store.requests) == 2
+    assert run.dispositions["1"].kind == ("in_cart" if sold else "store_report")
+
+
+def test_a_file_bandcamp_only_emails_is_bought_or_told(tmp_path):
+    rows = [row(1, store=True)]
+    for sold, kind in ((True, "in_cart"), (False, "store_report")):
+        run = new_run(rows, tmp_path)
+        asyncio.run(run.run_cart(GivesAway("email", sold), rows, asyncio.Event(), status=lambda _: NEW))
+        assert run.dispositions["1"].kind == kind and run.by_email == {"1"} and not run.downloads_waiting()
+
+
+def test_only_the_given_away_files_leave_before_the_gates(tmp_path):
+    rows = [row(1, gate=GATE), row(2, store=True)]
+    run = new_run(rows, tmp_path, prefer="buy")
+    asyncio.run(run.run_cart(GivesAway(FREE, False), rows, asyncio.Event(), status=lambda _: NEW))
+    assert run.downloads_waiting() == ("1", "2") and run.downloads_waiting(given_away=True) == ("2",)
+    assert [track.key for track, _url in run.download_items(True)] == ["2"]
+    record(run, "2", "downloaded")
+    assert run.dispositions["2"].kind == "downloaded" and run.dispositions["1"].kind == "gate_ready"
+
+
 def link_row(key, *links):
     track = Track(str(key), f"https://soundcloud.com/test/{key}", id=key, purchase_url=links[0],
                   extra_links=[(url, "Buy") for url in links[1:]])

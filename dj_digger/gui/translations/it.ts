@@ -4539,6 +4539,14 @@
       <translation>nessun download gratuito e non trovato nei negozi</translation>
     </message>
     <message>
+      <source>{0}; free if you give Bandcamp your email</source>
+      <translation>{0}; gratis se dai la tua email a Bandcamp</translation>
+    </message>
+    <message>
+      <source>free on Bandcamp, which emails the link. Open its page to get it</source>
+      <translation>gratis su Bandcamp, che invia il link per email. Apri la pagina per ottenerlo</translation>
+    </message>
+    <message>
       <source>{0}; not found in the stores</source>
       <translation>{0}; non trovato nei negozi</translation>
     </message>
