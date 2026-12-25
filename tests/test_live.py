@@ -79,7 +79,7 @@ def test_mp3_still_plays_where_soundcloud_offers_it(monkeypatch, protocol):
                 item for item in media.get("transcodings") or []
                 if item.get("format") == {"protocol": protocol, "mime_type": "audio/mpeg"}
             ]
-            if playback.unplayable_reason(payload) is None:
+            if playback.unplayable_reason(payload) is None and not playback.only_protected(media["transcodings"]):
                 break
         else:
             pytest.skip(f"none of the first 20 tracks offers {protocol} MP3")

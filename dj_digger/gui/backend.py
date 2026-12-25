@@ -44,6 +44,7 @@ from ..services.unshare import Unshare
 from ..services.youtube import YouTubeSession
 from ..soundcloud import is_soundcloud_url
 from ..soundcloud_errors import SoundCloudError
+from ..webext.audio import BrowserAudio, BrowserPlaybackError
 from ..webext.link import ExtensionMissing
 from . import desktop_startup
 from .acquire import AcquireJobs
@@ -2762,6 +2763,10 @@ class Backend(ProviderImports, StoreSearch, AcquireJobs, FileMatches, ImportQueu
                             continue
                         if not direction:
                             raise Cancelled() from exc
+                    elif isinstance(exc, BrowserPlaybackError):
+                        if not direction:
+                            self.spawn(self.offer_soundcloud(track, str(exc)))
+                            return
                     # Device and decoder failures end the attempt. Only skip an unavailable source.
                     elif not direction or prepared is not None:
                         raise
@@ -2793,6 +2798,13 @@ class Backend(ProviderImports, StoreSearch, AcquireJobs, FileMatches, ImportQueu
             self.ticker = self.loop.create_task(self.tick())
         if await self.io(self.services.state.mark_played, track.key, queue.scope):
             self.send_statuses([track.key])
+
+    async def offer_soundcloud(self, track, reason):
+        with suppress(Cancelled, Dismissed):
+            await self.ask('Play on SoundCloud', reason, ok='Open SoundCloud', dismiss='Not now')
+            url = soundcloud_track_url(track.permalink_url)
+            if not url or not await self.io(self.services.opening.open_one, url, None, self.services.config.browser):
+                self.send('error', {'text': 'Could not open the track link'})
 
     async def prepare_and_play(self, track, generation, attempt, source_kind, prepared, original, check_session):
         from ..player import PendingPlaybackError
@@ -3120,6 +3132,8 @@ class Backend(ProviderImports, StoreSearch, AcquireJobs, FileMatches, ImportQueu
         def prepare():
             from ..player import open_source
             stream = resolve_stream(client, track.id)
+            if stream.protocol == 'browser':
+                return Prepared(track, stream, BrowserAudio(self.services.browser_link, track.id))
             return Prepared(track, stream, open_source(client.session, stream.url, stream.protocol))
         return await self.io(prepare)
 
@@ -3154,6 +3168,8 @@ class Backend(ProviderImports, StoreSearch, AcquireJobs, FileMatches, ImportQueu
                 # A start after this snapshot (including automatic next) must interrupt idle polling.
                 self.ticker_wake.clear()
                 snapshot = self.publish_audio()
+                if p.loaded.stream.protocol == 'browser' and self.media.get('playing') != snapshot['playing']:
+                    self.publish_media()  # the browser's own media controls paused or resumed it
                 if snapshot['playing']:
                     # Kick levels come from decoded audio before the device takes it,
                     # so they reach the window ahead of the speakers.

@@ -81,7 +81,7 @@ def test_unsupported_codec_is_reported_with_track_id_without_authorization(caplo
     assert "token-123" not in caplog.text
 
 
-def test_aac_hls_from_october_2026_is_chosen_but_drm_only_is_reported():
+def test_aac_hls_from_october_2026_is_chosen_and_drm_only_goes_to_the_browser():
     # Every track tried on 2026-10-18 offered only these three, no MP3 at all.
     def aac(preset, quality):
         return {"preset": preset, "quality": quality, "url": f"https://api/media/{preset}",
@@ -93,7 +93,10 @@ def test_aac_hls_from_october_2026_is_chosen_but_drm_only_is_reported():
     assert playback.resolve_stream(client, 1).protocol == "hls"
     assert client.authorize_calls[0][0] == "https://api/media/aac_160k"
     drm = {"format": {"protocol": "ctr-encrypted-hls", "mime_type": 'audio/mp4; codecs="mp4a.40.2"'}}
-    assert "DRM" in playback.unplayable_reason(playable_payload(media={"transcodings": [drm]}))
+    client = FakeClient(playable_payload(full_duration=304025, media={"transcodings": [drm]}))
+    stream = playback.resolve_stream(client, 1)
+    assert (stream.protocol, stream.url, stream.duration) == ("browser", "", 304.025)
+    assert client.authorize_calls == []  # nothing of the protected stream is asked for
 
 
 # Resolving the stream

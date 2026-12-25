@@ -235,6 +235,7 @@ const PORT_WAIT_MS = 5000;
 let offscreenPort = null; // the offscreen document's port
 let offscreenStart = null; // promise of the running or finished start
 let offscreenHello = null;
+let offscreenClosed = Promise.resolve(); // the last document's end: the browser allows one at a time
 
 const tellOffscreen = (m) => {
   try {
@@ -248,6 +249,7 @@ async function startOffscreen() {
   const matches = Object.values(allow.groups).filter((g) => g.frames).flatMap((g) => g.hosts.flatMap((h) => [
     `https://${h}/*`, ...(g.www ? [`https://www.${h}/*`] : []), ...(g.subdomains ? [`https://*.${h}/*`] : []),
   ]));
+  await offscreenClosed;
   const connected = new Promise((r) => (offscreenHello = r));
   await api.scripting.unregisterContentScripts({ ids: FRAME_SCRIPTS }).catch(() => {});
   await api.scripting.registerContentScripts([
@@ -256,8 +258,8 @@ async function startOffscreen() {
     { id: FRAME_SCRIPTS[1], matches, js: ["frame-main.js"], allFrames: true, runAt: "document_start", world: "MAIN", persistAcrossSessions: false },
   ]);
   await api.offscreen.createDocument({
-    url: "offscreen.html", reasons: ["IFRAME_SCRIPTING"],
-    justification: "Runs download gates (Hypeddit) in hidden frames, since a hidden browser window cannot be made on every desktop.",
+    url: "offscreen.html", reasons: audio ? ["AUDIO_PLAYBACK", "IFRAME_SCRIPTING"] : ["IFRAME_SCRIPTING"],
+    justification: "Runs download gates (Hypeddit) in hidden frames, since a hidden browser window cannot be made on every desktop, and plays protected SoundCloud tracks in SoundCloud's own player for the DJ Digger app.",
   });
   await Promise.race([connected, sleep(PORT_WAIT_MS).then(() => Promise.reject(new Err("offscreen", "offscreen document did not start")))]);
 }
@@ -277,12 +279,40 @@ async function openOffscreen() {
     return false;
   }
 }
-async function closeOffscreen() {
+function closeOffscreen() {
   offscreenStart = null;
   offscreenPort = null;
-  await api.scripting?.unregisterContentScripts?.({ ids: FRAME_SCRIPTS }).catch(() => {});
-  await api.offscreen?.closeDocument().catch(() => {});
+  return (offscreenClosed = offscreenClosed.then(async () => {
+    await api.scripting?.unregisterContentScripts?.({ ids: FRAME_SCRIPTS }).catch(() => {});
+    await api.offscreen?.closeDocument().catch(() => {});
+  }));
 }
+
+// A track SoundCloud only streams with DRM plays in its own embeddable player, framed by offscreen.html, where
+// it may start without a click. The app sends a track number and steers; no audio and no address passes here.
+// ponytail: the document serves the gates or the player, never both, so a gate keeps a document of its own.
+// While a track is loaded the gates use the minimized window; a separate document needs browsers to allow two.
+let audio = null; // {id, state}: the app's token of the loaded track; "playing" once its time moves, or "error"
+function currentAudio(id) {
+  if (!audio || audio.id !== id) throw new Err("no_player", "this track is no longer loaded");
+}
+async function stopAudio() {
+  if (!audio) return;
+  audio = null;
+  await closeOffscreen();
+}
+function onAudio(m) {
+  if (!audio || m.id !== audio.id || !["playing", "paused", "progress", "finished", "error"].includes(m.state)) return;
+  if (m.state === "error" || m.position > 0) audio.state ??= m.state === "error" ? "error" : "playing";
+  emit({ event: "audio", player: audio.id, state: m.state,
+    position: Number.isFinite(m.position) && m.position >= 0 ? m.position : null });
+}
+const steer = (method, value = () => null) => async (args) => {
+  currentAudio(args.player);
+  const v = value(args);
+  if (v !== null && !(Number.isFinite(v) && v >= 0)) throw new Err("refused", "not a number the player takes");
+  tellOffscreen({ op: "audio", method, value: v });
+};
 
 function newFrame(windowId, url) {
   const tabId = nextVirtual--;
@@ -350,7 +380,8 @@ async function openFramePopup(f, url) {
   emit({ event: "tab.created", tabId: tab.id, openerTabId: opener, url: safeUrl(href) });
 }
 function onPortMessage(who, m) {
-  if (who === OFFSCREEN_PORT || !m || typeof m !== "object") return;
+  if (!m || typeof m !== "object") return;
+  if (who === OFFSCREEN_PORT) return void (m.op === "audio" && onAudio(m));
   if (m.op === "open") return void openFramePopup(who, m.url);
   const done = who.pending.get(m.id);
   who.pending.delete(m.id);
@@ -360,6 +391,8 @@ function onPortGone(who, p) {
   if (who === OFFSCREEN_PORT) {
     if (offscreenPort !== p) return; // closed on purpose
     offscreenPort = null; // the document is gone: so are its frames
+    if (audio) onAudio({ id: audio.id, state: "error" });
+    stopAudio();
     for (const [id, w] of windows) if (w.offscreen) dropWindow(id);
     return;
   }
@@ -468,6 +501,7 @@ function connect() {
     port = null;
     for (const controller of running.values()) controller.abort();
     helloSent = false;
+    stopAudio();
     desktopLost();
     setPlayer(null);
     retry(e);
@@ -889,6 +923,7 @@ function onMessage(m) {
     for (const controller of running.values()) controller.abort();
     // the relay lost the app: its sessions are over, leave no work window behind
     for (const id of [...windows.keys()]) dropWindow(id);
+    stopAudio();
     desktopLost();
     relayOffline = true;
     canLaunch = m.canLaunch === true;
@@ -1241,7 +1276,8 @@ const commands = {
     }
     // offscreen (hidden pass, Chromium): a virtual window without any browser window; elsewhere the
     // reply says offscreen:false and the session gets the minimized window as before
-    if (offscreen && !visible && (await openOffscreen())) {
+    if (audio) offscreenWhyNot = "the hidden page is playing a SoundCloud track";
+    if (offscreen && !visible && !audio && (await openOffscreen())) {
       const windowId = nextVirtual--;
       windows.set(windowId, { visible: false, spare: null, offscreen: true });
       persist();
@@ -1257,6 +1293,29 @@ const commands = {
     owned.set(spare, { popup: false, windowId: w.id });
     persist();
     return { windowId: w.id, offscreen: false, ...(offscreen && !visible ? { offscreenError: offscreenWhyNot } : {}) };
+  },
+  async "audio.load"({ player, trackId, volume }, { signal }) {
+    if (!isId(player) || !Number.isSafeInteger(trackId) || trackId <= 0 || !(volume >= 0 && volume <= 100)) {
+      throw new Err("refused", "not a SoundCloud track");
+    }
+    if (!audio && offscreenStart) throw new Err("busy", "a download gate is using the hidden page");
+    const mine = (audio = { id: player, state: null });
+    try {
+      if (!(await openOffscreen())) throw new Err("offscreen", offscreenWhyNot);
+      if (audio === mine) tellOffscreen({ op: "audio", id: player, trackId, volume });
+      await pollUntil(() => mine.state || audio !== mine, 20000, signal, "SoundCloud's player");
+      if (mine.state !== "playing") throw new Err("no_player", "SoundCloud's player did not start this track");
+    } catch (e) {
+      if (audio === mine) await stopAudio();
+      throw e;
+    }
+  },
+  "audio.play": steer("play"),
+  "audio.pause": steer("pause"),
+  "audio.seek": steer("seekTo", (a) => a.position),
+  "audio.volume": steer("setVolume", (a) => Math.min(a.volume, 100)),
+  async "audio.close"({ player }) {
+    if (audio?.id === player) await stopAudio();
   },
   "window.show": setVisible(true, { state: "normal", focused: true }),
   "window.hide": setVisible(false, HIDDEN),

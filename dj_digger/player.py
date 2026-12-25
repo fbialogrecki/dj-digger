@@ -453,7 +453,14 @@ class Player:
         return self.loaded.duration if self.loaded else 0.0
 
     @property
+    def _browser(self):
+        """The loaded source when the browser plays it (``webext.audio``) and this class only steers."""
+        return self._source if getattr(self._source, "in_browser", False) else None
+
+    @property
     def position(self) -> float:
+        if browser := self._browser:
+            return min(self.duration, browser.position)
         return self._position_at(self._handed[1])
 
     def _position_at(self, frames: int) -> float:
@@ -515,7 +522,8 @@ class Player:
         self._drop_generator()
         if self._source is not None:
             self._source.close()
-            self._source = None
+            if not self._browser:  # closed, the browser's can still play again
+                self._source = None
 
     def _feed(self, stream, generation: int, kicks: KickEnergy):
         # miniaudio sends a frame count into the callback generator, so the first
@@ -630,6 +638,8 @@ class Player:
         """Start playback and report whether this restarted an ended track."""
         if self.loaded is None:
             return False
+        if self._browser:
+            return self._play_in_browser()
         device = self._device_for(SAMPLE_RATE, CHANNELS)
         replay = self.ended
         if replay:
@@ -677,9 +687,41 @@ class Player:
             raise PlaybackUnavailable("The audio device would not start - try again") from exc
         return replay
 
+    def _play_in_browser(self) -> bool:
+        replay = self.ended
+        with self._event_lock:
+            self._generation += 1
+            generation = self._generation
+        browser = self._browser
+        browser.notify = lambda kind, message: self._browser_event(generation, kind, message)
+        start = 0.0 if replay else self.position
+        # As with the device: the intended state first, so its own events have the last word.
+        self.playing, self.ended = True, False
+        try:
+            browser.play(start, self.volume)
+        except Exception:
+            with self._event_lock:
+                self._generation += 1  # raised here, so its error event says nothing new
+                self.playing = False
+            raise
+        return replay
+
+    def _browser_event(self, generation: int, kind: str, message: str) -> None:
+        with self._event_lock:
+            if generation != self._generation:
+                return
+            # The browser's own media controls can pause and resume it too.
+            self.playing = kind == "playing"
+            if kind in ("finished", "error"):
+                self.ended = kind == "finished"
+                self._events.put(PlaybackEvent(kind, generation, message))
+
     def pause(self) -> None:
         if self.playing:
-            self._stop_device()
+            if self._browser:
+                self._browser.pause()
+            else:
+                self._stop_device()
         self.playing = False
 
     def stop(self, reject_pending_error: bool = False) -> None:
@@ -705,6 +747,10 @@ class Player:
         # Half a second short of the end: seeking to the exact end delivers an
         # immediate end-of-stream and the track reads as finished.
         target = max(0.0, min(max(0.0, self.duration - 0.5), seconds))
+        if self._browser:
+            self._browser.seek(target)
+            self.ended = False
+            return
         with self._event_lock:
             was_playing = self.playing
             self._generation += 1
@@ -727,9 +773,15 @@ class Player:
     def set_volume(self, volume: float) -> None:
         self._volume = max(0.0, min(1.0, volume))
         self.muted = False
+        self._tell_volume()
 
     def toggle_mute(self) -> None:
         self.muted = not self.muted
+        self._tell_volume()
+
+    def _tell_volume(self) -> None:
+        if self._browser:
+            self._browser.set_volume(self.volume)
 
     def kicks(self) -> tuple[float, float, list[float]]:
         """Kick levels around the device position: (time of the first, seconds apart, levels).
@@ -744,6 +796,8 @@ class Player:
     def heard(self) -> float:
         """The track time reaching the speaker now: the handed position less what is queued."""
 
+        if self._browser:
+            return self.position
         at, frames, handed = self._handed
         position = self._position_at(frames)
         clock = self._clock

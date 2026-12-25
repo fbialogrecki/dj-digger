@@ -185,6 +185,10 @@ how Google handles your data.
 Native Messaging uses an installed local relay and an authenticated connection
 to the app. The relay does not upload data. The desktop makes its own network
 requests, including for SoundCloud media, linked sites and downloads.
+When you play a track that SoundCloud protects with DRM, the Chromium extension opens
+SoundCloud's own embeddable player for it in a hidden page. The player contacts
+SoundCloud from your browser, as on any website that embeds it. The extension
+receives only the playback state and position and passes them to the app.
 Desktop update checks contact GitHub. They run daily by default and can be
 disabled in Preferences. Installing an update can contact GitHub or PyPI.
 

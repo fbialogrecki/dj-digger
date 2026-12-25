@@ -82,3 +82,9 @@ def test_every_line_of_the_run_report_is_in_the_catalog():
     used |= set(re.findall(r"offer\('\w+', '([^']+)'", Path(acquire.__file__).read_text(encoding='utf-8')))
     assert 'Try again ({0})' in used
     assert used - {source for context, source, _, _ in messages('pl') if context == 'Bridge'} == set()
+
+
+def test_every_reason_a_protected_track_does_not_play_is_in_the_catalog():
+    from dj_digger.webext import audio
+    used = {audio.NEEDS_EXTENSION, audio.BUSY, audio.FAILED, 'Play on SoundCloud', 'Open SoundCloud', 'Not now'}
+    assert used - {source for context, source, _, _ in messages('pl') if context == 'Bridge'} == set()

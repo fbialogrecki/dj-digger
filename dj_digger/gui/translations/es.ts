@@ -2304,6 +2304,26 @@
       <translation>No se pudo abrir el enlace de la pista</translation>
     </message>
     <message>
+      <source>Play on SoundCloud</source>
+      <translation>Reproducir en SoundCloud</translation>
+    </message>
+    <message>
+      <source>Open SoundCloud</source>
+      <translation>Abrir SoundCloud</translation>
+    </message>
+    <message>
+      <source>SoundCloud protects this track, so your browser has to play it. Connect or update the browser extension to hear it here.</source>
+      <translation>SoundCloud protege esta pista, así que debe reproducirla tu navegador. Conecta o actualiza la extensión del navegador para escucharla aquí.</translation>
+    </message>
+    <message>
+      <source>SoundCloud protects this track, so your browser has to play it. The browser is busy with a download gate now.</source>
+      <translation>SoundCloud protege esta pista, así que debe reproducirla tu navegador. El navegador está ocupado ahora con un gate.</translation>
+    </message>
+    <message>
+      <source>Your browser could not play this protected track here.</source>
+      <translation>Tu navegador no pudo reproducir aquí esta pista protegida.</translation>
+    </message>
+    <message>
       <source>Create</source>
       <translation>Crear</translation>
     </message>

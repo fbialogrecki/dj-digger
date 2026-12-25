@@ -44,11 +44,16 @@ def unplayable_reason(payload: dict) -> str | None:
     transcodings = (payload.get("media") or {}).get("transcodings") or []
     if not transcodings:
         return "SoundCloud did not provide any audio streams for this track"
-    if not any(_rank(item) is not None for item in transcodings):
-        if any("encrypted" in str((item.get("format") or {}).get("protocol")) for item in transcodings):
-            return "SoundCloud only offers this track as a DRM-protected stream, which dj-digger cannot play"
+    if not any(_rank(item) is not None for item in transcodings) and not only_protected(transcodings):
         return "SoundCloud did not offer a stream dj-digger can play (MP3 or AAC)"
     return None
+
+
+def only_protected(transcodings: list[dict]) -> bool:
+    """Whether SoundCloud streams the track with DRM alone: then its own player in the browser plays it."""
+
+    return not any(_rank(item) is not None for item in transcodings) and any(
+        "encrypted" in str((item.get("format") or {}).get("protocol")) for item in transcodings)
 
 
 QUALITY = {"hq": 0, "sq": 1, "lq": 2}
@@ -81,7 +86,7 @@ class Stream:
     # SoundCloud's artwork at 500 px; empty when the upload has none.
     artwork_url: str = ""
     duration: float = 0.0
-    protocol: str = "progressive"
+    protocol: str = "progressive"  # or "hls", or "browser" without a URL (webext.audio)
 
 
 def resolve_stream(client, track_id: int) -> Stream:
@@ -104,6 +109,15 @@ def resolve_stream(client, track_id: int) -> Stream:
         )
         raise SoundCloudError(reason)
 
+    milliseconds = payload.get("full_duration") or payload.get("duration") or 0
+    stream = Stream(
+        url="",
+        artwork_url=str(payload.get("artwork_url") or "").replace("-large.", "-t500x500."),
+        duration=float(milliseconds) / 1000.0,
+        protocol="browser",
+    )
+    if only_protected(payload["media"]["transcodings"]):
+        return stream
     failure = SoundCloudError("SoundCloud did not hand back a stream URL")
     for chosen in sorted((item for item in payload["media"]["transcodings"] if _rank(item) is not None), key=_rank):
         try:
@@ -119,13 +133,7 @@ def resolve_stream(client, track_id: int) -> Stream:
         LOGGER.info("SoundCloud track %d: no %s stream", track_id, chosen["format"]["protocol"])
     else:
         raise failure
-    milliseconds = payload.get("full_duration") or payload.get("duration") or 0
-    return Stream(
-        url=url,
-        artwork_url=str(payload.get("artwork_url") or "").replace("-large.", "-t500x500."),
-        duration=float(milliseconds) / 1000.0,
-        protocol=chosen["format"]["protocol"],
-    )
+    return replace(stream, url=url, protocol=chosen["format"]["protocol"])
 
 
 # ponytail: artwork is SoundCloud user content, so it stays in this session's memory only (API terms §5).

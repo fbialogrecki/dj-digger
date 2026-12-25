@@ -1264,6 +1264,122 @@ async function testOffscreenEndings() {
   assert.deepEqual([(await opened(x, { visible: true, offscreen: true })).offscreen, x.off.docs], [false, 0]);
 }
 
+// ---- a protected SoundCloud track in SoundCloud's own player, framed by the offscreen document
+const PLAYER = "a".repeat(32);
+const audioLoad = async (x, args = {}) => {
+  const seen = x.off.docs;
+  const reply = x.call("audio.load", { player: PLAYER, trackId: 438233802, volume: 80, ...args });
+  await until(() => x.off.docs > seen && x.off.port?.posted.some((m) => m.op === "audio"));
+  return { reply, tell: (state, position, id = args.player ?? PLAYER) => x.off.port.onMessage.fire({ op: "audio", id, state, position }) };
+};
+
+async function testProtectedTrack() {
+  let x = await start();
+  let { reply, tell } = await audioLoad(x);
+  assert.deepEqual(x.off.port.posted, [{ op: "audio", id: PLAYER, trackId: 438233802, volume: 80 }]);
+  assert.equal(x.off.opts.reasons.join(), "AUDIO_PLAYBACK,IFRAME_SCRIPTING");
+  // Pressing play proves nothing: the answer waits until the track's time moves.
+  tell("playing", 0);
+  tell("progress", 250.5);
+  tell("progress", 900, "b".repeat(32)); // an earlier track's late word
+  tell("anything", 900);
+  assert.equal((await reply).ok, true);
+  assert.deepEqual(x.events("audio").map((m) => [m.player, m.state, m.position]),
+    [[PLAYER, "playing", 0], [PLAYER, "progress", 250.5]]);
+
+  for (const [cmd, args] of [["pause", {}], ["seek", { position: 90000 }], ["volume", { volume: 400 }], ["play", {}]]) {
+    assert.equal((await x.call(`audio.${cmd}`, { player: PLAYER, ...args })).ok, true, cmd);
+  }
+  assert.deepEqual(x.off.port.posted.slice(1).map((m) => [m.method, m.value]),
+    [["pause", null], ["seekTo", 90000], ["setVolume", 100], ["play", null]]);
+  assert.equal((await x.call("audio.seek", { player: PLAYER, position: "1" })).error.code, "refused");
+  assert.equal((await x.call("audio.pause", { player: "b".repeat(32) })).error.code, "no_player");
+
+  // A gate keeps a document of its own: meanwhile it gets the minimized window, and the track plays on.
+  const gate = await opened(x);
+  assert.deepEqual([gate.offscreen, x.off.docs, x.off.closed], [false, 1, 0]);
+  assert.match(gate.offscreenError, /playing a SoundCloud track/);
+
+  // The next track does not wait for the last document: the browser allows only one at a time.
+  x.call("audio.close", { player: PLAYER });
+  const next = await audioLoad(x, { player: "c".repeat(32), trackId: 7 });
+  next.tell("progress", 200);
+  assert.equal((await next.reply).ok, true);
+  assert.deepEqual([x.off.docs, x.off.closed], [2, 1]);
+  await x.call("audio.close", { player: PLAYER }); // a stale close leaves the new track alone
+  assert.equal(x.off.closed, 1);
+
+  // Without the app nothing plays on.
+  x.port.onMessage.fire({ event: "app-offline" });
+  await until(() => x.off.closed === 2);
+
+  // A track its player cannot start, and a document that goes away.
+  x = await start();
+  ({ reply, tell } = await audioLoad(x));
+  tell("error");
+  assert.equal((await reply).error.code, "no_player");
+  assert.equal(x.off.closed, 1);
+  ({ reply, tell } = await audioLoad(x));
+  tell("progress", 10);
+  await reply;
+  x.off.port.onDisconnect.fire();
+  await tick();
+  assert.equal(x.events("audio").at(-1).state, "error");
+
+  // A gate has the document, the track number is not one, Firefox has no offscreen documents.
+  x = await start();
+  await opened(x);
+  assert.equal((await x.call("audio.load", { player: PLAYER, trackId: 1, volume: 80 })).error.code, "busy");
+  for (const args of [{ trackId: "1" }, { trackId: -1 }, { volume: 101 }, { player: "x" }]) {
+    assert.equal((await x.call("audio.load", { player: PLAYER, trackId: 1, volume: 80, ...args })).error.code, "refused");
+  }
+  x = await start(fakeBrowser({ offscreen: false }));
+  assert.equal((await x.call("audio.load", { player: PLAYER, trackId: 1, volume: 80 })).error.code, "offscreen");
+}
+
+// offscreen.js with a fake page: the one address it frames, and whose messages it believes.
+async function testProtectedTrackFrame() {
+  const port = fakePort("offscreen", {});
+  const made = [];
+  const heard = [];
+  let onMessage;
+  const context = {
+    chrome: { runtime: { connect: () => port } }, URLSearchParams, JSON, Object, Map, Date,
+    addEventListener: (_name, f) => (onMessage = f),
+    document: {
+      createElement: () => {
+        const frame = { remove: () => (frame.removed = true), contentWindow: { postMessage: (m, to) => heard.push([JSON.parse(m), to]) } };
+        made.push(frame);
+        return frame;
+      },
+      body: { append() {} },
+    },
+  };
+  vm.runInNewContext(read("offscreen.js"), context);
+  port.onMessage.fire({ op: "audio", id: PLAYER, trackId: 438233802, volume: 40 });
+  const [frame] = made;
+  const src = new URL(frame.src);
+  assert.deepEqual([src.origin, src.pathname, src.searchParams.get("url")],
+    ["https://w.soundcloud.com", "/player/", "https://api.soundcloud.com/tracks/438233802"]);
+  assert.deepEqual([frame.allow, frame.referrerPolicy], ["autoplay; encrypted-media", "no-referrer"]);
+  const say = (m, from = {}) => onMessage({ origin: src.origin, source: frame.contentWindow, data: typeof m === "string" ? m : JSON.stringify(m), ...from });
+  say({ method: "ready" });
+  assert.deepEqual(heard.map(([m]) => m.method), [...Array(5).fill("addEventListener"), "setVolume"]);
+  assert.ok(heard.every(([, to]) => to === "https://w.soundcloud.com"));
+  say({ method: "play", value: { currentPosition: 12 } });
+  say({ method: "playProgress", value: { currentPosition: 13 } }); // too soon after the last word
+  say({ method: "finish" });
+  say("not json");
+  say("null");
+  say({ method: "pause" }, { origin: "https://hypeddit.com" });
+  say({ method: "pause" }, { source: {} });
+  assert.deepEqual(port.posted, [{ op: "audio", id: PLAYER, state: "playing", position: 12 }, { op: "audio", id: PLAYER, state: "finished" }]);
+  port.onMessage.fire({ op: "audio", id: PLAYER, trackId: 7, volume: 40 });
+  assert.equal(frame.removed, true); // one player at a time
+  port.onDisconnect.fire();
+  assert.equal(made[1].removed, true); // nor one that nobody can stop
+}
+
 async function testFramedGateSignIn() {
   // a framed gate's Connect opens Spotify's sign-in as an inactive tab of the person's window, and
   // nothing else it asks to open (plan F10); the tab goes with the offscreen session
@@ -1833,7 +1949,7 @@ async function testMissingHost() {
   assert.equal(await gone("Native host has exited."), false);
 }
 
-run(testSoundCloudConsent, testPlaylistWrite, testPlaylistRemove, testHandoff, testBrowserSessions, testNavigation,
+run(testProtectedTrack, testProtectedTrackFrame, testSoundCloudConsent, testPlaylistWrite, testPlaylistRemove, testHandoff, testBrowserSessions, testNavigation,
   testDomDispatch, testDownloads, testOffscreenFrameLost, testOffscreenSession, testOffscreenPortsAndDownloads,
   testOffscreenEndings, testFramedGateSignIn, testBackgroundSession, testPlayerState, testPanelCommands, testPageMessages,
   testLaunchAndImport, testPlayback, testSoundCloudLinks, testAppAbilities, testMissingHost);

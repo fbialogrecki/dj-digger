@@ -83,7 +83,7 @@ Regenerate with `uv run --extra gui python scripts/store_screenshots.py dj_digge
 | webNavigation | Detect work tab loads, failures, popups and download navigations, verify gate authorization origins and close work tabs headed to known forbidden checkout or payment routes. |
 | storage | Session storage keeps work tab, window and download identifiers, connection state, desktop player and job snapshots, the last controlled tab ID and the selected player source. |
 | alarms | A 30-second alarm retries the local connection when the app or background worker stops. |
-| offscreen | Run muted Hypeddit steps in hidden frames of an extension document on Chromium. |
+| offscreen | Run muted Hypeddit steps in hidden frames of an extension document on Chromium, and play a DRM-protected track in SoundCloud's own embeddable player when the desktop app asks for it. |
 | activeTab | Check the active URL when the toolbar opens to offer a SoundCloud playlist or profile import. |
 | contextMenus | Offer import on SoundCloud pages and links while connected to the desktop, including individual tracks. |
 

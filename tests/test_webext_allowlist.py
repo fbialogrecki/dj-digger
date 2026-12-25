@@ -306,10 +306,17 @@ def test_no_remote_code_and_one_input_channel():
         assert "new Function" not in source
         assert "importScripts(" not in source or path.name == "background.js"
         for forbidden in (
-            "onMessageExternal", "onConnectExternal", "externally_connectable",
-            'addEventListener("message"', "executeScript({ target, code",
+            "onMessageExternal", "onConnectExternal", "externally_connectable", "executeScript({ target, code",
         ):  # fmt: skip
             assert forbidden not in source, forbidden
+        # The owner's one exception (2026-12-25): the offscreen document hears SoundCloud's player, from the
+        # frame it opened itself, first thing in its one listener (the harness sends it forged messages).
+        heard = re.findall(r"""(?:onmessage\b|addEventListener\(\s*['"`]message)""", source)
+        assert len(heard) == (path.name == "offscreen.js"), path.name
+        if heard:
+            assert ('addEventListener("message", ({ origin, source, data }) => {\n'
+                    '  if (origin !== WIDGET || !player || source !== player.frame.contentWindow) return;\n') in source
+            assert 'const WIDGET = "https://w.soundcloud.com";' in source
         # The toolbar panel: popup.js sends {op}, the background's one onMessage hears only popup.html.
         # soundcloud.js hears one thing from its own background: what the running app can do.
         assert ("runtime.onMessage" in source) == (path.name in {"background.js", "soundcloud.js"})

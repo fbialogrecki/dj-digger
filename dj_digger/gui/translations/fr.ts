@@ -2304,6 +2304,26 @@
       <translation>Impossible d’ouvrir le lien du titre</translation>
     </message>
     <message>
+      <source>Play on SoundCloud</source>
+      <translation>Écouter sur SoundCloud</translation>
+    </message>
+    <message>
+      <source>Open SoundCloud</source>
+      <translation>Ouvrir SoundCloud</translation>
+    </message>
+    <message>
+      <source>SoundCloud protects this track, so your browser has to play it. Connect or update the browser extension to hear it here.</source>
+      <translation>SoundCloud protège ce morceau, c’est donc votre navigateur qui doit le lire. Connectez ou mettez à jour l’extension du navigateur pour l’écouter ici.</translation>
+    </message>
+    <message>
+      <source>SoundCloud protects this track, so your browser has to play it. The browser is busy with a download gate now.</source>
+      <translation>SoundCloud protège ce morceau, c’est donc votre navigateur qui doit le lire. Le navigateur est occupé par un gate en ce moment.</translation>
+    </message>
+    <message>
+      <source>Your browser could not play this protected track here.</source>
+      <translation>Votre navigateur n’a pas pu lire ici ce morceau protégé.</translation>
+    </message>
+    <message>
       <source>Create</source>
       <translation>Créer</translation>
     </message>

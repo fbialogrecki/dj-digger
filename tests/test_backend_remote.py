@@ -43,7 +43,7 @@ def remote(worker, tmp_path, monkeypatch):  # noqa: F811
         p.loaded = None
 
     def load(track, *args):
-        p.loaded = SimpleNamespace(track=track)
+        p.loaded = SimpleNamespace(track=track, stream=args[0])
         p.ended = False
         return p.loaded
 

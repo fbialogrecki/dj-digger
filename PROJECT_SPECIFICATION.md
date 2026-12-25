@@ -5,9 +5,9 @@
 | **Status** | Accepted — describes shipped behavior |
 | **Version** | 1.3.0 |
 | **Owner** | Filip Białogrecki |
-| **Last updated** | 2026-12-23 |
+| **Last updated** | 2026-12-25 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.7.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->5492<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->5532<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -53,68 +53,68 @@ text is never promoted into the map.
 | 2 | Product purpose and execution modes | 161–224 |
 | 2.1 | ↳ Problem and product boundary | 163–189 |
 | 2.2 | ↳ Execution modes | 190–224 |
-| 3 | User-visible capabilities | 225–2300 |
+| 3 | User-visible capabilities | 225–2315 |
 | 3.1 | ↳ Track collection | 227–259 |
 | 3.2 | ↳ Link classification and exports | 260–288 |
 | 3.3 | ↳ Track statuses | 289–330 |
-| 3.4 | ↳ Audio preview | 331–586 |
-| 3.5 | ↳ Downloads and local-file matching | 587–842 |
-| 3.6 | ↳ Store purchase assistance | 843–1018 |
-| 3.7 | ↳ Local library, analysis and audio export | 1019–1371 |
-| 3.8 | ↳ Qt Quick desktop | 1372–2300 |
-| 4 | System context and data flow | 2301–2353 |
-| 4.1 | ↳ Context diagram | 2303–2330 |
-| 4.2 | ↳ Collection-to-library flow | 2331–2353 |
-| 5 | Repository layout and component ownership | 2354–2460 |
-| 5.1 | ↳ Entry, orchestration, and models | 2356–2371 |
-| 5.2 | ↳ Network and external-system adapters | 2372–2410 |
-| 5.3 | ↳ Persistence, local media, and UI | 2411–2460 |
-| 6 | Runtime architecture and environments | 2461–2712 |
-| 6.1 | ↳ Runtime and dependencies | 2463–2491 |
-| 6.2 | ↳ Concurrency and lifecycle | 2492–2659 |
-| 6.3 | ↳ Local paths and environment variables | 2660–2712 |
-| 7 | Data model and persistence | 2713–2972 |
-| 7.1 | ↳ Domain objects and identity | 2715–2755 |
-| 7.2 | ↳ SQLite schema and invariants | 2756–2867 |
-| 7.3 | ↳ Crate persistence and deletion | 2868–2899 |
-| 7.4 | ↳ Configuration and credential stores | 2900–2972 |
-| 8 | Public interfaces and contracts | 2973–3152 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2975–3040 |
-| 8.2 | ↳ JSON and CSV summary input | 3041–3137 |
-| 8.3 | ↳ URL-opening contract | 3138–3152 |
-| 9 | Authentication and authorization | 3153–3263 |
-| 9.1 | ↳ SoundCloud authentication | 3155–3211 |
-| 9.2 | ↳ Gate action consent | 3212–3242 |
-| 9.3 | ↳ YouTube desktop authorization | 3243–3263 |
-| 10 | External integrations | 3264–4500 |
-| 10.1 | ↳ SoundCloud API and media | 3266–3336 |
-| 10.2 | ↳ Link hubs and download gates | 3337–3589 |
-| 10.2 · block | ↳ ↳ Hypeddit | 3359–3485 |
-| 10.2 · block | ↳ ↳ ToneDen | 3487–3551 |
-| 10.2 · block | ↳ ↳ Other resolvers | 3553–3569 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 3571–3589 |
-| 10.3 | ↳ Browsers and clipboard | 3590–4302 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 4303–4453 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 4454–4500 |
-| 11 | Security requirements and threat model | 4501–4811 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4503–4521 |
-| 11.2 | ↳ Secret and personal-data handling | 4522–4540 |
-| 11.3 | ↳ File and mutation safety | 4541–4586 |
-| 11.4 | ↳ Browser-extension trust boundary | 4587–4811 |
-| 12 | Privacy, lifecycle, and retention | 4812–4969 |
-| 12.1 | ↳ Data stored locally | 4814–4873 |
-| 12.2 | ↳ Data sent to third parties | 4874–4938 |
-| 12.3 | ↳ User-controlled deletion | 4939–4969 |
-| 13 | Failure behavior and current limitations | 4970–5173 |
-| 13.1 | ↳ Error isolation and reporting | 4972–5009 |
-| 13.2 | ↳ Confirmed limitations | 5010–5173 |
-| 14 | Verification, CI, and release | 5174–5440 |
-| 14.1 | ↳ Offline and live test suites | 5176–5270 |
-| 14.2 | ↳ Continuous integration and publishing | 5271–5423 |
-| 14.3 | ↳ Specification-map verification | 5424–5440 |
-| 15 | References | 5441–5492 |
-| 15.1 | ↳ Primary implementation evidence | 5443–5474 |
-| 15.2 | ↳ User and historical documentation | 5475–5492 |
+| 3.4 | ↳ Audio preview | 331–601 |
+| 3.5 | ↳ Downloads and local-file matching | 602–857 |
+| 3.6 | ↳ Store purchase assistance | 858–1033 |
+| 3.7 | ↳ Local library, analysis and audio export | 1034–1386 |
+| 3.8 | ↳ Qt Quick desktop | 1387–2315 |
+| 4 | System context and data flow | 2316–2368 |
+| 4.1 | ↳ Context diagram | 2318–2345 |
+| 4.2 | ↳ Collection-to-library flow | 2346–2368 |
+| 5 | Repository layout and component ownership | 2369–2476 |
+| 5.1 | ↳ Entry, orchestration, and models | 2371–2386 |
+| 5.2 | ↳ Network and external-system adapters | 2387–2426 |
+| 5.3 | ↳ Persistence, local media, and UI | 2427–2476 |
+| 6 | Runtime architecture and environments | 2477–2728 |
+| 6.1 | ↳ Runtime and dependencies | 2479–2507 |
+| 6.2 | ↳ Concurrency and lifecycle | 2508–2675 |
+| 6.3 | ↳ Local paths and environment variables | 2676–2728 |
+| 7 | Data model and persistence | 2729–2988 |
+| 7.1 | ↳ Domain objects and identity | 2731–2771 |
+| 7.2 | ↳ SQLite schema and invariants | 2772–2883 |
+| 7.3 | ↳ Crate persistence and deletion | 2884–2915 |
+| 7.4 | ↳ Configuration and credential stores | 2916–2988 |
+| 8 | Public interfaces and contracts | 2989–3168 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2991–3056 |
+| 8.2 | ↳ JSON and CSV summary input | 3057–3153 |
+| 8.3 | ↳ URL-opening contract | 3154–3168 |
+| 9 | Authentication and authorization | 3169–3279 |
+| 9.1 | ↳ SoundCloud authentication | 3171–3227 |
+| 9.2 | ↳ Gate action consent | 3228–3258 |
+| 9.3 | ↳ YouTube desktop authorization | 3259–3279 |
+| 10 | External integrations | 3280–4526 |
+| 10.1 | ↳ SoundCloud API and media | 3282–3352 |
+| 10.2 | ↳ Link hubs and download gates | 3353–3605 |
+| 10.2 · block | ↳ ↳ Hypeddit | 3375–3501 |
+| 10.2 · block | ↳ ↳ ToneDen | 3503–3567 |
+| 10.2 · block | ↳ ↳ Other resolvers | 3569–3585 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 3587–3605 |
+| 10.3 | ↳ Browsers and clipboard | 3606–4328 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 4329–4479 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 4480–4526 |
+| 11 | Security requirements and threat model | 4527–4847 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4529–4547 |
+| 11.2 | ↳ Secret and personal-data handling | 4548–4566 |
+| 11.3 | ↳ File and mutation safety | 4567–4612 |
+| 11.4 | ↳ Browser-extension trust boundary | 4613–4847 |
+| 12 | Privacy, lifecycle, and retention | 4848–5007 |
+| 12.1 | ↳ Data stored locally | 4850–4909 |
+| 12.2 | ↳ Data sent to third parties | 4910–4976 |
+| 12.3 | ↳ User-controlled deletion | 4977–5007 |
+| 13 | Failure behavior and current limitations | 5008–5213 |
+| 13.1 | ↳ Error isolation and reporting | 5010–5047 |
+| 13.2 | ↳ Confirmed limitations | 5048–5213 |
+| 14 | Verification, CI, and release | 5214–5480 |
+| 14.1 | ↳ Offline and live test suites | 5216–5310 |
+| 14.2 | ↳ Continuous integration and publishing | 5311–5463 |
+| 14.3 | ↳ Specification-map verification | 5464–5480 |
+| 15 | References | 5481–5532 |
+| 15.1 | ↳ Primary implementation evidence | 5483–5514 |
+| 15.2 | ↳ User and historical documentation | 5515–5532 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -360,7 +360,22 @@ MP3 HLS, then AAC HLS in fragmented MP4. Within a format it prefers the higher a
 authorizes the best transcoding, or the next one when that fails (a rate limit ends it), and
 returns its protocol, signed URL, duration and artwork URL (SoundCloud's
 `-large` image name rewritten to its `-t500x500` size). SoundCloud's own
-waveform JSON is not used. Playback
+waveform JSON is not used.
+
+A track SoundCloud streams only with DRM (`only_protected()`: encrypted transcodings and no other
+playable one) gets a stream with the protocol `browser` and no URL; nothing of it is authorized or
+fetched. `webext/audio.py` `BrowserAudio` is then the player's source: SoundCloud's own embeddable
+player runs hidden in the user's Chromium-family browser (§10.3, §11.4), the browser decodes the
+track, and `Player` only steers it: play, pause, seek, volume, mute, replay and the end that moves the
+queue on. No audio reaches the application, so there is no waveform, kick light, BPM or key, and the
+sound uses the browser's output. The browser's own media controls can pause and resume it too.
+Playing starts without a click and needs no SoundCloud account. When the track cannot start (no
+connected extension, one older than these commands, Firefox, a gate using the hidden page, or the
+player's own failure) a track the user asked for opens "Play on SoundCloud" with the reason; Open
+SoundCloud opens its page in the browser. While a queue plays on by itself such a track is skipped like
+any unavailable one. A browser lost, or silent for 5 s when steered, ends the track with an error.
+
+Playback
 refusals log the numeric track ID, known policy, stream count and reason without
 signed URLs or tokens.
 
@@ -2386,7 +2401,8 @@ resolved for playback separately from saved playlist data.
   `register.py` writes the host manifests (and Windows registry keys) and copies
   the extension to `data_dir()/browser-extension/`; `page.py` exposes blocking
   (`ExtensionContext`) and asyncio (`AsyncExtensionContext`) pages, locators and downloads with the method names
-  and waiting semantics the gate, login and cart code uses. `webext/extension/`
+  and waiting semantics the gate, login and cart code uses; `audio.py` steers SoundCloud's player in the
+  browser for protected tracks (§3.4). `webext/extension/`
   is the MV3 extension shipped as package data: `manifest.json`,
   `allowlist.json` (the single source of hosts and forbidden paths),
   `background.js` (dispatcher and trust boundary), `dom.js` (locator engine),
@@ -4039,6 +4055,16 @@ extension replies `unknown_cmd`. Missing connection, `unknown_cmd` and
 `no_window` confirm zero creation. After an unconfirmed dispatch, the safe
 consumption boundary is the entire submitted batch for the life of the report.
 
+Protected tracks (§3.4) use `audio.load {player, trackId, volume}`, with `player` a random token of
+the application and the volume 0-100, then `audio.play`, `audio.pause`, `audio.seek {position}`
+(milliseconds), `audio.volume {volume}` and `audio.close`, each naming that token. `audio.load` answers
+once the track's time has moved, within 20 s, else `no_player`; it answers `busy` while a gate uses
+the offscreen document and `offscreen` where the browser has none. A token that is not the loaded one is
+`no_player` (`audio.close` ignores it), and a value that is not a number in range is `refused`. The event
+`audio {player, state, position}` reports `playing`, `paused`, `progress` (at most every 500 ms),
+`finished` or `error`. The offscreen document serves the gates or the player, never both: while a track is
+loaded `window.open` answers `offscreen:false`, so gates use the minimized window.
+
 `webext.page` gives the sync and asyncio flavours the methods and semantics the
 code was written for: element waits in actions and reads, immediate `count` and
 `is_visible`, role queries that skip hidden elements, a forced click that still
@@ -4655,6 +4681,15 @@ Python caller, enforces its own limits, whatever the application sends:
   restart, the offscreen document disappearing). Firefox has no offscreen API:
   `window.open` then answers `offscreen:false` and the session is the hidden
   window.
+- **SoundCloud's player (Chromium).** The same offscreen document (reasons `AUDIO_PLAYBACK` and
+  `IFRAME_SCRIPTING`) frames `https://w.soundcloud.com/player/` for one protected track (§10.3), with the
+  policy `autoplay; encrypted-media` and the referrer policy `no-referrer`. The address is built from
+  the numeric track ID alone, no extension script runs in that frame, and its host is in neither
+  `allowlist.json` nor `host_permissions`. By the owner's approval of 2026-12-25 `offscreen.js` has the
+  extension's only `message` listener. It drops everything whose origin is not exactly
+  `https://w.soundcloud.com` or whose source is not the frame it opened itself, and passes on only one of five
+  fixed states and a position; the background forwards them only for the loaded track's token. The player
+  ends with `audio.close`, the native host or the app going away, and the document.
 - **Own tabs only.** Gate and store automation commands act on tabs the extension created and on popups of
   those, and on the work windows it created (never on a window id it did not
   create). Automation never changes the user's other tabs or windows. Reading or clicking
@@ -4713,7 +4748,8 @@ Python caller, enforces its own limits, whatever the application sends:
   named read-only ones in `dom.js`, whose results are untrusted and capped at
   100,000 bytes. The only command input is the native port: the manifest has no
   `externally_connectable` and no `web_accessible_resources`, there is no
-  external-message handler and no page script listens to `window.postMessage`.
+  external-message handler, and only the offscreen document listens to `window.postMessage`, for the
+  state of SoundCloud's player (above), which can start no command.
   `welcome.html` can only request the host permissions and the optional SoundCloud approval, and
   link to the desktop app's latest GitHub release, `https://djdigger.app/`, the GitHub repository and
   the author's Instagram, as plain `target="_blank" rel="noopener noreferrer"` links.
@@ -4884,7 +4920,9 @@ the selection stay in memory for the operation. The extension receives progress
 without the list or account identity.
 
 SoundCloud receives public collection/media requests (including the artwork of a
-played track from its CDN) and, when configured, the OAuth token for authenticated API calls. Link hubs, gates, stores, and download
+played track from its CDN) and, when configured, the OAuth token for authenticated API calls. A protected
+track (§3.4) plays in SoundCloud's own player in the user's browser, which contacts SoundCloud as on any site that
+embeds it, with the browser's cookies where the browser allows them. Link hubs, gates, stores, and download
 hosts receive ordinary HTTP request metadata. A gate may receive the configured
 name, real email, and comment only in the provider flows described in §10.2.
 Store discovery sends the artist (also the release's), title and version to the respective store, and asks a label's own
@@ -5076,8 +5114,10 @@ log level or losing a write can leave a boundary without a matching end record.
   SoundCloud cookie of any browser it is installed in.
 - DNS names are not resolved and pinned by the automatic-fetch safety check.
 - SoundCloud previews support progressive MP3, MP3 HLS and AAC HLS in
-  fragmented MP4. HLS audio is capped at 50 MiB. Opus HLS, encrypted streams
-  and snippet-only tracks cannot supply a full preview (§3.4).
+  fragmented MP4. HLS audio is capped at 50 MiB. Opus HLS
+  and snippet-only tracks cannot supply a full preview (§3.4). Tracks streamed only with DRM need a
+  Chromium-family browser that has Widevine, with the extension connected, have no waveform, kick light, BPM or key, and
+  depend on SoundCloud's embeddable player; an artist can turn embedding off.
 - Kick detection is heuristic. The first note of a falling bass run can
   light up before its density is known. A deep or soft kick among louder
   falling sixteenths can be suppressed along with them, and a bass attack

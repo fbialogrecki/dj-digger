@@ -2315,6 +2315,26 @@
       <translation>Не удалось открыть ссылку на трек</translation>
     </message>
     <message>
+      <source>Play on SoundCloud</source>
+      <translation>Слушать на SoundCloud</translation>
+    </message>
+    <message>
+      <source>Open SoundCloud</source>
+      <translation>Открыть SoundCloud</translation>
+    </message>
+    <message>
+      <source>SoundCloud protects this track, so your browser has to play it. Connect or update the browser extension to hear it here.</source>
+      <translation>SoundCloud защищает этот трек, поэтому его должен воспроизвести браузер. Подключите или обновите расширение браузера, чтобы слушать его здесь.</translation>
+    </message>
+    <message>
+      <source>SoundCloud protects this track, so your browser has to play it. The browser is busy with a download gate now.</source>
+      <translation>SoundCloud защищает этот трек, поэтому его должен воспроизвести браузер. Сейчас браузер занят гейтом.</translation>
+    </message>
+    <message>
+      <source>Your browser could not play this protected track here.</source>
+      <translation>Браузер не смог воспроизвести здесь этот защищённый трек.</translation>
+    </message>
+    <message>
       <source>Create</source>
       <translation>Создать</translation>
     </message>

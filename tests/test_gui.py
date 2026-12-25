@@ -841,7 +841,7 @@ def test_playing_sends_the_kick_levels_ahead(backend):
         playing, position, duration = True, 10.0, 300.0
 
         def __init__(self):
-            self.loaded = SimpleNamespace(track=SimpleNamespace(key='k', label='K'))
+            self.loaded = SimpleNamespace(track=SimpleNamespace(key='k', label='K'), stream=SimpleNamespace(protocol='hls'))
 
         def heard(self):
             return 9.93
