@@ -450,6 +450,58 @@ def test_two_distinct_structural_failures_stop_pending_navigation(monkeypatch):
     assert all(result.code == "store_structure" for result in plan.results)
 
 
+BANDCAMP, BEATPORT = "https://label.bandcamp.com/track/signal", "https://www.beatport.com/track/signal/1"
+
+
+@pytest.mark.parametrize(("error", "tried", "absent"), [
+    (cart_models.UnsafeMatch("version"), 2, True),
+    (cart_models.ProductUnavailable("no Buy button"), 2, True),
+    (cart_models.StoreStructureError("page out of shape"), 2, True),
+    # Not an answer about the track: the second store is not asked instead.
+    (cart_models.PriceConflict("price"), 1, False),
+    (cart_models.AddIdentityConflict("cart"), 1, False),
+    (cart_models.BrowserNavigationError("offline"), 1, False),
+    (cart_models.SecurityChallengeBlocked("check"), 1, False),
+    (cart_models.CartCancelled("stop"), 1, False),
+])
+def test_the_second_store_is_read_once_the_first_does_not_sell_the_track(monkeypatch, error, tried, absent):
+    asked = []
+
+    async def resolve(_page, candidate, store, url, _cancel):
+        if store not in asked:
+            asked.append(store)
+        if store == "bandcamp" or not sells:
+            raise error if store == "bandcamp" else cart_models.ProductUnavailable("not there")
+        return resolved_for(candidate, store, url)
+
+    async def replace_page(page):
+        return page
+
+    monkeypatch.setattr(bandcamp_adapter, "_resolve_cart_item_async", resolve)
+    for sells in (True, False):
+        asked.clear()
+        session = cart.CartBrowserSession()
+        monkeypatch.setattr(session, "_replace_page", replace_page)
+        plan = preflight(session, (cart_models.CartRequest(
+            track("Signal"), (("bandcamp", BANDCAMP), ("beatport", BEATPORT))),))
+        assert len(asked) == tried
+        if tried == 2 and sells:
+            assert [item.store for item in plan.items] == ["beatport"]
+        else:
+            result, = plan.results
+            assert result.absent == absent
+
+
+def test_a_beatport_page_that_is_gone_does_not_sell_the_track(monkeypatch):
+    async def gone(_page, _url, _store):
+        return 404
+
+    monkeypatch.setattr(bandcamp_adapter, "_navigate_async", gone)
+    with pytest.raises(cart_models.ProductUnavailable, match="no longer"):
+        asyncio.run(bandcamp_adapter._resolve_cart_item_async(
+            SimpleNamespace(url=BEATPORT), track("Signal"), "beatport", BEATPORT, asyncio.Event()))
+
+
 def test_preflight_failure_is_logged_without_url_query_credentials(monkeypatch, caplog):
     async def blocked(_page, _candidate, _store, _url, _cancel):
         raise cart_models.SecurityChallengeBlocked("automated browser rejected")

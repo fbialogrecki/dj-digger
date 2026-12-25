@@ -403,7 +403,7 @@ def test_cart_safety_stops_read_in_every_language(app, code):
         kind, unproven, download = 'store_report', False, None
         cart = CartResult('k', 'x', 'bandcamp', 'skipped', 'Store price or currency changed before Add', 'price_conflict')
 
-    run = SimpleNamespace(dispositions={'k': Disposition()})
+    run = SimpleNamespace(dispositions={'k': Disposition()}, unsold=())
     assert line_text(acquire_reason(run, 'k'), tr) == tr('Store price or currency changed before Add')
 
 

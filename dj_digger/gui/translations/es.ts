@@ -4539,6 +4539,10 @@
       <translation>sin descarga gratuita y no encontrado en las tiendas</translation>
     </message>
     <message>
+      <source>{0}; not found in the stores</source>
+      <translation>{0}; no se encontró en las tiendas</translation>
+    </message>
+    <message>
       <source>several store tracks match; choose one</source>
       <translation>coinciden varios temas de la tienda. Elige uno</translation>
     </message>

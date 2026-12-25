@@ -4551,6 +4551,10 @@
       <translation>brak darmowego pobrania, nie znaleziono też w sklepach</translation>
     </message>
     <message>
+      <source>{0}; not found in the stores</source>
+      <translation>{0}; nie znaleziono w sklepach</translation>
+    </message>
+    <message>
       <source>several store tracks match; choose one</source>
       <translation>pasuje kilka utworów w sklepie. Wybierz jeden</translation>
     </message>

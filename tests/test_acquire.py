@@ -76,15 +76,19 @@ def record(run, key, kind, group="", *, sent=False, message=""):
         # A certain no: there is no file at this gate.
         ("failed", "gone", False, "in_cart", True),
         ("failed", "rejected", False, "in_cart", True),
+        # The gate failed with nothing sent: the store is next.
+        ("failed", "navigation", False, "in_cart", True),
+        ("failed", "protocol", False, "in_cart", True),
+        ("failed", "download", False, "in_cart", True),
         # Anything else stops at the report.
+        ("failed", "protocol", True, "gate_report", False),
+        ("failed", "download", True, "gate_report", False),
+        ("failed", "other", False, "gate_report", False),  # a full disk must not fill a cart
         ("failed", "rejected", True, "gate_report", False),
         ("failed", "consent", False, "gate_report", False),
         ("failed", "captcha", False, "gate_report", False),
         ("failed", "login", False, "gate_report", False),
         ("failed", "profile", False, "gate_report", False),
-        ("failed", "navigation", False, "gate_report", False),
-        ("failed", "protocol", False, "gate_report", False),
-        ("failed", "download", False, "gate_report", False),
         ("failed", "gate_effect_unknown", False, "gate_report", False),
         ("cancelled", "", True, "gate_report", False),
         ("cancelled", "", False, "gate_not_started", False),
@@ -93,7 +97,7 @@ def record(run, key, kind, group="", *, sent=False, message=""):
         ("not_started", "", False, "gate_not_started", False),
     ],
 )
-def test_free_first_buys_only_after_the_gate_certainly_has_no_file(tmp_path, event, group, sent, expected, bought):
+def test_free_first_buys_only_once_the_gate_is_over_with_nothing_sent(tmp_path, event, group, sent, expected, bought):
     rows = [row(1, store=True), row(2, gate=GATE), row(3, gate=GATE),
             row(4, store=True), row(5, gate=GATE, store=True), row(6)]
     status = lambda key: {"1": GOT, "2": SKIP}.get(key, NEW)  # noqa: E731
@@ -158,6 +162,85 @@ def test_an_overloaded_gate_has_not_refused(tmp_path):
     record(run, "2", "failed", "rejected", message="Hypeddit download returned HTTP 403")
     assert [d.kind for d in run.dispositions.values()] == ["gate_report", "refused"]
     assert replayable(run) == ("1",)
+
+
+def test_a_gate_stopped_by_a_passing_fault_gets_one_second_try(tmp_path):
+    names = {"1": "navigation", "2": "rejected", "3": "protocol", "4": "download", "5": "other", "6": "captcha"}
+    run = new_run([row(int(key), gate=f"https://hypeddit.com/track/{key}") for key in names], tmp_path)
+    run.download_items()
+    for key, group in names.items():
+        record(run, key, "failed", group, message="HTTP 503" if group == "rejected" else "", sent=key == "4")
+    run.seal_gates()
+    assert run.second_try()  # not a changed gate, a local fault, a CAPTCHA or one that may have got something
+    assert [track.key for track, _ in run.download_items()] == ["1", "2"]
+    for key in "12":
+        record(run, key, "failed", "navigation")
+    assert not run.second_try() and run.download_items() == []
+
+
+@pytest.mark.parametrize("group", ["protocol", "captcha"])
+def test_a_failed_gate_is_looked_for_in_the_stores(tmp_path, group):
+    gates = [f"https://hypeddit.com/track/{name}" for name in "abcd"]
+    rows = [row(n, gate=url) for n, url in enumerate(gates, 1)]
+    run = new_run(rows, tmp_path)
+    run.download_items()
+    for key in "1234":
+        record(run, key, "failed", group)
+    assert run.search_keys() == ("1", "2", "3", "4")
+    found = [row(1, gate=gates[0], store=True), *rows[1:]]
+    run.searched(found, {"1": "found", "2": "choose", "3": "none", "4": "unfinished"})
+    store = Store()
+    asyncio.run(run.run_cart(store, found, asyncio.Event(), status=lambda _: NEW))
+    assert run.unsold == {"3"} and run.search_keys() == (("4",) if group == "captcha" else ())
+    if group == "captcha":  # the person decides: the gate or the store
+        assert store.adds == [] and run.person_keys() == ("1", "2", "3", "4")
+        assert run.cart_keys(run.person_keys()) == ("1",) and run.choices == {"2"}
+    else:
+        assert store.adds == ["1"]
+        assert [d.kind for d in run.dispositions.values()] == ["in_cart", "choose", "gate_report", "search_not_started"]
+
+
+def test_the_artists_own_file_is_never_replaced_by_a_purchase(tmp_path):
+    rows = [row(1, store=True), row(2, gate=GATE, store=True)]
+    for item in rows:
+        item.track.downloadable = item.track.has_downloads_left = True
+    run = new_run(rows, tmp_path)
+    run.download_items()
+    for key in "12":
+        record(run, key, "failed", "download")
+    store = Store()
+    asyncio.run(run.run_cart(store, rows, asyncio.Event(), status=lambda _: NEW))
+    assert store.requests == [] and run.search_keys() == () and replayable(run) == ("1", "2")
+
+
+@pytest.mark.parametrize("prefer", ["free", "buy"])
+def test_a_dead_store_link_is_replaced_by_what_the_search_finds(tmp_path, prefer):
+    dead, live = "https://night.bandcamp.com/track/gone", "https://night.bandcamp.com/track/here"
+    rows = [link_row(1, dead), link_row(2, GATE, dead), link_row(3, dead)]
+    run = new_run(rows, tmp_path, prefer=prefer)
+
+    class Shop(Store):
+        async def run_batch(self, requests, cancel, *, approve, **options):
+            sells = [r for r in requests if r.links[0][1] == live]
+            gone = tuple(CartResult(r.track.key, r.track.label, "bandcamp", "skipped", code="unavailable", absent=True)
+                         for r in requests if r not in sells)
+            outcome = await super().run_batch(sells, cancel, approve=approve, **options)
+            return CartBatchOutcome(outcome.results + gone)
+
+    if prefer == "free":
+        run.download_items()
+        record(run, "2", "failed", "gone")
+    store = Shop()
+    asyncio.run(run.run_cart(store, rows, asyncio.Event(), status=lambda _: NEW))
+    assert store.adds == [] and run.search_keys() == ("1", "2", "3")
+    found = [link_row(1, dead), link_row(2, GATE, dead), link_row(3, dead)]
+    for hit, url in zip(found, (live, live, dead), strict=False):
+        hit.track.store_links = ((url, "certain"),)
+        hit.records = categorise(hit.track)
+    run.searched(found, {"1": "found", "2": "found", "3": "found"})
+    asyncio.run(run.run_cart(store, found, asyncio.Event(), status=lambda _: NEW))
+    assert store.adds == ["1", "2"] and run.dispositions["3"].kind == "store_report"
+    assert run.search_keys() == ()
 
 
 def test_the_route_of_the_click_limits_what_a_run_does(tmp_path):
@@ -274,12 +357,12 @@ def test_the_one_question_offers_gates_a_person_can_finish_and_the_store_instead
         record(run, key, "failed", group, sent=sent)
     run.seal_gates()
     waiting = run.person_keys()
-    assert waiting == ("1", "2")  # no driver opens wump.io; "4" may have been sent already
+    assert waiting == ("1", "2")  # no driver opens wump.io, so "3" goes on; "4" may have been sent already
     assert run.cart_keys(waiting) == ("1",)
     run.buy_instead(run.cart_keys(waiting))
     store = Store()
     asyncio.run(run.run_cart(store, rows, asyncio.Event(), status=lambda _: NEW))
-    assert store.adds == ["1"]
+    assert store.adds == ["1", "3"]
     run.open_gates(run.person_keys())
     assert [track.key for track, _ in run.download_items()] == ["2"]
 

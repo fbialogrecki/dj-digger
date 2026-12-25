@@ -1702,6 +1702,37 @@ def test_a_page_the_browser_could_not_load_is_a_browser_failure_not_a_gone_gate(
     assert _gate_failure_group(failure) == 'navigation'
 
 
+@pytest.mark.parametrize('fault, group', [
+    (OSError(28, 'No space left on device'), 'other'), (PermissionError(13, 'Permission denied'), 'other'),
+    (requests.ConnectionError('reset'), 'download'), (TimeoutError('timed out'), 'download')])
+def test_a_disk_fault_is_not_the_gates_failure(tmp_path, monkeypatch, fault, group):
+    """A gate that gave nothing sends the track to a store; this computer's own fault never may (§3.5)."""
+    from threading import Event
+
+    from dj_digger import files
+    from dj_digger.gates import browser as adapter
+    from dj_digger.models import Track
+    from dj_digger.services.downloads import _gate_failure_group
+    from dj_digger.soundcloud_errors import SoundCloudError
+
+    track = Track(id=1, title='1', permalink_url='https://soundcloud.com/a/1')
+
+    def broken(*args, **kwargs):
+        raise fault
+
+    # Over HTTP, wrapped twice on its way out of the transfer.
+    with pytest.raises(SoundCloudError) as caught:
+        files._save_stream(type('Response', (), {'iter_content': broken})(), track, tmp_path, '.mp3', None, None, None)
+    wrapped = gate_models.GateDownloadError(str(caught.value))
+    wrapped.__cause__ = caught.value
+    assert _gate_failure_group(wrapped) == group
+    # And in the browser.
+    monkeypatch.setattr(files, 'save_browser_download', broken)
+    watch = adapter._TabWatch({'1': (track, 'https://hypeddit.com/a/b')}, tmp_path, Event(), {})
+    watch.save('1', None)
+    assert _gate_failure_group(watch.failures['1']) == group
+
+
 def _name_gate_session(*, verification=None, unlocked=True, page=None):
     """The trimmed name gate, answering /verifyEmailAddress and the unlock the way Hypeddit does."""
 

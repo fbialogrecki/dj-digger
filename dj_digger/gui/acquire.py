@@ -281,6 +281,12 @@ class AcquireSteps:
         self.worker, self.acquired, self.run, self.handle = worker, acquired, acquired.run, handle
 
     async def gates(self, attended=False):
+        """Every gate in line, then once more those a passing fault stopped."""
+        await self.gate_batches(attended)
+        if self.run.second_try():
+            await self.gate_batches(attended)
+
+    async def gate_batches(self, attended):
         """Batches of gates, each settled and its holds freed before the next one is reserved."""
         worker, run, handle = self.worker, self.run, self.handle
         put, flushing = worker.progress_batch({'generation': self.acquired.generation})
@@ -389,6 +395,15 @@ def acquire_section(disposition):
 def acquire_reason(run, key):
     """Plain words for one track as [template, *values] for the bridge to translate; gate and store texts
     stay values, never templates."""
+    reason = _acquire_reason(run, key)
+    disposition = run.dispositions[key]
+    if (key in run.unsold and acquire_section(disposition) == 'failed'
+            and disposition.kind in {*NO_FILE, 'gate_report', 'store_report'}):
+        return ['{0}; not found in the stores', reason]
+    return reason
+
+
+def _acquire_reason(run, key):
     disposition = run.dispositions[key]
     kind, cart, event = disposition.kind, disposition.cart, disposition.download
     if disposition.unproven:
@@ -435,7 +450,7 @@ def acquire_report(acquired, retry):
         disposition = run.dispositions[key]
         name = acquire_section(disposition)
         rows[name].append(dict(key=key, label=run.rows[key].track.label, reason=acquire_reason(run, key),
-                               choose=disposition.kind == 'choose',
+                               choose=disposition.kind == 'choose' or key in run.choices and name == 'failed',
                                page=(name in {'failed', 'unconfirmed'} or disposition.kind == 'shared_gate')
                                and bool(acquire_page(run, key))))
     person = run.person_keys()

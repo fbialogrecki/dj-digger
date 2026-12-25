@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-23 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.7.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->5411<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->5427<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -53,68 +53,68 @@ text is never promoted into the map.
 | 2 | Product purpose and execution modes | 161–224 |
 | 2.1 | ↳ Problem and product boundary | 163–189 |
 | 2.2 | ↳ Execution modes | 190–224 |
-| 3 | User-visible capabilities | 225–2259 |
+| 3 | User-visible capabilities | 225–2275 |
 | 3.1 | ↳ Track collection | 227–259 |
 | 3.2 | ↳ Link classification and exports | 260–284 |
 | 3.3 | ↳ Track statuses | 285–326 |
 | 3.4 | ↳ Audio preview | 327–582 |
-| 3.5 | ↳ Downloads and local-file matching | 583–809 |
-| 3.6 | ↳ Store purchase assistance | 810–977 |
-| 3.7 | ↳ Local library, analysis and audio export | 978–1330 |
-| 3.8 | ↳ Qt Quick desktop | 1331–2259 |
-| 4 | System context and data flow | 2260–2312 |
-| 4.1 | ↳ Context diagram | 2262–2289 |
-| 4.2 | ↳ Collection-to-library flow | 2290–2312 |
-| 5 | Repository layout and component ownership | 2313–2419 |
-| 5.1 | ↳ Entry, orchestration, and models | 2315–2330 |
-| 5.2 | ↳ Network and external-system adapters | 2331–2369 |
-| 5.3 | ↳ Persistence, local media, and UI | 2370–2419 |
-| 6 | Runtime architecture and environments | 2420–2671 |
-| 6.1 | ↳ Runtime and dependencies | 2422–2450 |
-| 6.2 | ↳ Concurrency and lifecycle | 2451–2618 |
-| 6.3 | ↳ Local paths and environment variables | 2619–2671 |
-| 7 | Data model and persistence | 2672–2928 |
-| 7.1 | ↳ Domain objects and identity | 2674–2711 |
-| 7.2 | ↳ SQLite schema and invariants | 2712–2823 |
-| 7.3 | ↳ Crate persistence and deletion | 2824–2855 |
-| 7.4 | ↳ Configuration and credential stores | 2856–2928 |
-| 8 | Public interfaces and contracts | 2929–3108 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2931–2996 |
-| 8.2 | ↳ JSON and CSV summary input | 2997–3093 |
-| 8.3 | ↳ URL-opening contract | 3094–3108 |
-| 9 | Authentication and authorization | 3109–3214 |
-| 9.1 | ↳ SoundCloud authentication | 3111–3162 |
-| 9.2 | ↳ Gate action consent | 3163–3193 |
-| 9.3 | ↳ YouTube desktop authorization | 3194–3214 |
-| 10 | External integrations | 3215–4420 |
-| 10.1 | ↳ SoundCloud API and media | 3217–3284 |
-| 10.2 | ↳ Link hubs and download gates | 3285–3522 |
-| 10.2 · block | ↳ ↳ Hypeddit | 3299–3425 |
-| 10.2 · block | ↳ ↳ ToneDen | 3427–3491 |
-| 10.2 · block | ↳ ↳ Other resolvers | 3493–3502 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 3504–3522 |
-| 10.3 | ↳ Browsers and clipboard | 3523–4235 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 4236–4373 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 4374–4420 |
-| 11 | Security requirements and threat model | 4421–4731 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4423–4441 |
-| 11.2 | ↳ Secret and personal-data handling | 4442–4460 |
-| 11.3 | ↳ File and mutation safety | 4461–4506 |
-| 11.4 | ↳ Browser-extension trust boundary | 4507–4731 |
-| 12 | Privacy, lifecycle, and retention | 4732–4888 |
-| 12.1 | ↳ Data stored locally | 4734–4793 |
-| 12.2 | ↳ Data sent to third parties | 4794–4857 |
-| 12.3 | ↳ User-controlled deletion | 4858–4888 |
-| 13 | Failure behavior and current limitations | 4889–5092 |
-| 13.1 | ↳ Error isolation and reporting | 4891–4928 |
-| 13.2 | ↳ Confirmed limitations | 4929–5092 |
-| 14 | Verification, CI, and release | 5093–5359 |
-| 14.1 | ↳ Offline and live test suites | 5095–5189 |
-| 14.2 | ↳ Continuous integration and publishing | 5190–5342 |
-| 14.3 | ↳ Specification-map verification | 5343–5359 |
-| 15 | References | 5360–5411 |
-| 15.1 | ↳ Primary implementation evidence | 5362–5393 |
-| 15.2 | ↳ User and historical documentation | 5394–5411 |
+| 3.5 | ↳ Downloads and local-file matching | 583–821 |
+| 3.6 | ↳ Store purchase assistance | 822–993 |
+| 3.7 | ↳ Local library, analysis and audio export | 994–1346 |
+| 3.8 | ↳ Qt Quick desktop | 1347–2275 |
+| 4 | System context and data flow | 2276–2328 |
+| 4.1 | ↳ Context diagram | 2278–2305 |
+| 4.2 | ↳ Collection-to-library flow | 2306–2328 |
+| 5 | Repository layout and component ownership | 2329–2435 |
+| 5.1 | ↳ Entry, orchestration, and models | 2331–2346 |
+| 5.2 | ↳ Network and external-system adapters | 2347–2385 |
+| 5.3 | ↳ Persistence, local media, and UI | 2386–2435 |
+| 6 | Runtime architecture and environments | 2436–2687 |
+| 6.1 | ↳ Runtime and dependencies | 2438–2466 |
+| 6.2 | ↳ Concurrency and lifecycle | 2467–2634 |
+| 6.3 | ↳ Local paths and environment variables | 2635–2687 |
+| 7 | Data model and persistence | 2688–2944 |
+| 7.1 | ↳ Domain objects and identity | 2690–2727 |
+| 7.2 | ↳ SQLite schema and invariants | 2728–2839 |
+| 7.3 | ↳ Crate persistence and deletion | 2840–2871 |
+| 7.4 | ↳ Configuration and credential stores | 2872–2944 |
+| 8 | Public interfaces and contracts | 2945–3124 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2947–3012 |
+| 8.2 | ↳ JSON and CSV summary input | 3013–3109 |
+| 8.3 | ↳ URL-opening contract | 3110–3124 |
+| 9 | Authentication and authorization | 3125–3230 |
+| 9.1 | ↳ SoundCloud authentication | 3127–3178 |
+| 9.2 | ↳ Gate action consent | 3179–3209 |
+| 9.3 | ↳ YouTube desktop authorization | 3210–3230 |
+| 10 | External integrations | 3231–4436 |
+| 10.1 | ↳ SoundCloud API and media | 3233–3300 |
+| 10.2 | ↳ Link hubs and download gates | 3301–3538 |
+| 10.2 · block | ↳ ↳ Hypeddit | 3315–3441 |
+| 10.2 · block | ↳ ↳ ToneDen | 3443–3507 |
+| 10.2 · block | ↳ ↳ Other resolvers | 3509–3518 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 3520–3538 |
+| 10.3 | ↳ Browsers and clipboard | 3539–4251 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 4252–4389 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 4390–4436 |
+| 11 | Security requirements and threat model | 4437–4747 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4439–4457 |
+| 11.2 | ↳ Secret and personal-data handling | 4458–4476 |
+| 11.3 | ↳ File and mutation safety | 4477–4522 |
+| 11.4 | ↳ Browser-extension trust boundary | 4523–4747 |
+| 12 | Privacy, lifecycle, and retention | 4748–4904 |
+| 12.1 | ↳ Data stored locally | 4750–4809 |
+| 12.2 | ↳ Data sent to third parties | 4810–4873 |
+| 12.3 | ↳ User-controlled deletion | 4874–4904 |
+| 13 | Failure behavior and current limitations | 4905–5108 |
+| 13.1 | ↳ Error isolation and reporting | 4907–4944 |
+| 13.2 | ↳ Confirmed limitations | 4945–5108 |
+| 14 | Verification, CI, and release | 5109–5375 |
+| 14.1 | ↳ Offline and live test suites | 5111–5205 |
+| 14.2 | ↳ Continuous integration and publishing | 5206–5358 |
+| 14.3 | ↳ Specification-map verification | 5359–5375 |
+| 15 | References | 5376–5427 |
+| 15.1 | ↳ Primary implementation evidence | 5378–5409 |
+| 15.2 | ↳ User and historical documentation | 5410–5427 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -620,18 +620,30 @@ marked Skip gets no download, copy or cart call. `prefer` (Preferences → Carts
 | | Free first (`free`, default) | Buy first (`buy`) |
 | --- | --- | --- |
 | Order | gates and SoundCloud downloads, carts, store search | carts, store search, gates and SoundCloud downloads, then carts for store links found behind them |
-| Store pages were read and do not sell this exact track | reported | on to the free route |
+| No linked store page certainly sells this exact track (`absent`, §3.6): not sold there, page gone, no certain match, page out of shape | the store search, else reported | the store search, then the free route |
 | Gate is gone (404 or 410), offers no file, or says itself that it does not unlock (§10.2) | on to the store link, else the store search | reported |
-| Gate needs a person (sign-in, CAPTCHA, manual step) | the one question at the end | the one question at the end |
-| Network, browser, sign-in, timeout, rate limit, server or unexplained HTTP error, changed price or identity, uncertain result | reported | reported |
+| Gate gave nothing and nothing was sent: page changed or down, page or file did not load, overloaded server, a site no driver finishes | on to the store link, else the store search | reported |
+| Gate needs a person (sign-in, CAPTCHA, manual step) and the extension can open it | the store search, then the one question at the end | the one question at the end |
+| SoundCloud sign-in, missing name or email, lost browser link, a fault of this computer (full disk, no access) or an unknown one, changed price or identity, uncertain result | reported | reported |
+
+Once all gates had their turn, those stopped by a passing fault (page or file did not load,
+overloaded server) with nothing sent run a second time, once per run, before any store follows.
+A failed transfer counts as a fault of this computer when an operating system error other
+than a network one is behind it, however it was wrapped; such a track never goes to a store.
+SoundCloud's own file that the artist still offers is never replaced by a purchase.
 
 The store search (§10.4) runs for tracks without a link to a track or release in a requested
 store (an artist's or label's page is not one; without a search the cart looks at that page),
 unless `store_search` is `never` or the route is Download: with free first only for tracks that
-got no file, with buy first also for tracks that still have a gate. Already decided pairs
+got no file, with buy first also for tracks that still have a gate. It also runs for a track
+whose store links are `absent`; from then on the run ignores those links and uses what the
+search found. Already decided pairs
 are not looked up again and new answers are saved. A found track goes on to the cart, a
-certain "none" ends its store route, several candidates wait in the report under
-"Choose…", and an unfinished search is reported and never sends a track to its gate. Try
+certain "none" ends its store route and adds "not found in the stores" to a failed row, several
+candidates wait in the report under
+"Choose…", and an unfinished search is reported and never sends a track to its gate. A gate
+that waits for the one question keeps its row and its place there: a found link adds the
+Add to cart choice, several candidates add "Choose…", and nothing is bought by itself. Try
 again then repeats only the search of a track whose gate had already said no. A browser lost
 during the search stops it at once and leaves the rest "not started".
 
@@ -932,8 +944,12 @@ Add stays uncertain, for manual inspection; a failure to show a cart never disca
 verified additions. Mutation is serial within each store,
 cancellation after a click waits for one bounded verification, and repeated
 structural failures open a per-store circuit breaker without
-navigating the rest of the queue. A result marks `absent` only when every linked store
-page was read and none sells this exact track; that alone lets a run go on to the free route.
+navigating the rest of the queue. When a track has links in both stores, the second one is
+read once the first does not sell the track, has no certain match or is out of shape; a
+sign-in, a security check, a changed price or cart, a page that did not load and a
+cancellation end the track instead. A result marks `absent` only when no linked page
+certainly sells this exact track (a 404 or 410 included); that alone lets a run go on to the
+store search and the free route.
 Every track the cart did not take is in the report (§3.5) with its reason, as not
 found, ambiguous, unavailable or failed.
 "Show carts" opens fresh cart tabs of the last batch's stores. Beatport items that could not be put in the cart (not signed in, challenge, no

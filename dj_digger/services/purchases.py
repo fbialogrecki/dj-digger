@@ -359,7 +359,7 @@ class CartBrowserSession:
         if cancel.is_set():
             store = request.links[0][0] if request.links else ""
             return _request_failed(request, store, "cart operation was cancelled", "cancelled"), page
-        unavailable: list[str] = []
+        refused: CartResult | None = None  # the last link that does not certainly sell this track
         for store, url in request.links:
             if store == "beatport":
                 url = await asyncio.to_thread(beatport.expand_short_link, url)
@@ -367,11 +367,9 @@ class CartBrowserSession:
             if store in failures.signed_out and not automatic_store_link(request.track, url):
                 return _beatport_fallback(request, label, url, BEATPORT_SIGNED_OUT), page
             if store in failures.broken:
-                if store == "beatport":
-                    return _beatport_fallback(request, label, url), page
-                return _request_failed(
-                    request, store, "store automation stopped after repeated structural failures", "store_structure"
-                ), page
+                refused = _beatport_fallback(request, label, url) if store == "beatport" else _request_failed(
+                    request, store, "store automation stopped after repeated structural failures", "store_structure")
+                continue
             try:
                 try:
                     item = await bandcamp._resolve_cart_item_async(
@@ -388,9 +386,8 @@ class CartBrowserSession:
                 failures.signed_out.add(store)
                 return _beatport_fallback(request, label, url, BEATPORT_SIGNED_OUT), page
             except ProductUnavailable as exc:
-                if store == "beatport":
-                    return replace(_beatport_fallback(request, label, url), absent=True), page
-                unavailable.append(str(exc))
+                refused = _beatport_fallback(request, label, url) if store == "beatport" else CartResult(
+                    request.track.key, label, store, "skipped", str(exc), "unavailable")
                 continue
             except Exception as exc:
                 if not isinstance(exc, (UnsafeMatch, AutomationError)):
@@ -402,18 +399,17 @@ class CartBrowserSession:
                     )
                 elif isinstance(exc, StoreStructureError):
                     failures.record(store, str(exc), request.track.key)
-                return _preflight_failure(request, label, store, url, exc), page
+                refused = _preflight_failure(request, label, store, url, exc)
+                # Exact types: their conflict subclasses are about a cart or a price, not about this page.
+                if type(exc) not in (UnsafeMatch, StoreStructureError):
+                    return refused, page
+                continue
             failures.clear(store)
             return item, page
-        return CartResult(
-            request.track.key,
-            label,
-            request.links[-1][0] if request.links else "",
-            "skipped",
-            unavailable[-1] if unavailable else "no eligible Bandcamp or Beatport link",
-            "unavailable",
-            absent=bool(unavailable),
-        ), page
+        if refused is None:
+            return CartResult(request.track.key, label, "", "skipped",
+                              "no eligible Bandcamp or Beatport link", "unavailable"), page
+        return replace(refused, absent=True), page
 
     async def _preflight(
         self,

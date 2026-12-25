@@ -872,6 +872,7 @@ class _TabWatch:
             return
         except Exception as exc:
             self.failures[key] = GateDownloadError(str(exc))
+            self.failures[key].__cause__ = exc  # tells a full disk from a bad file (services/downloads.py)
         else:
             if self.progress:
                 self.progress(len(self.completed))

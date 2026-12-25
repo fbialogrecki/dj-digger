@@ -192,7 +192,8 @@ class CartResult:
     url: str = ""
     add_attempted: bool = False
     conflict: Literal["", "identity", "price"] = ""
-    # Every linked store page was read and does not sell this exact track.
+    # No linked store page certainly sells this exact track: read, gone, or out of shape. Never a sign-in,
+    # a changed price or a page that did not load.
     absent: bool = False
 
     @property

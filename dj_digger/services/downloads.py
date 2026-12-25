@@ -9,6 +9,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal
 
+import requests
+
 from .. import gate_models
 from .. import links as links_module
 from .. import soundcloud_errors as soundcloud
@@ -157,6 +159,11 @@ def downloadable(track: Track, gate_url: str | None) -> bool:
 
 
 def _gate_failure_group(error: Exception) -> str:
+    cause: BaseException | None = error
+    while cause is not None and not isinstance(cause, (requests.RequestException, ConnectionError, TimeoutError)):
+        if isinstance(cause, OSError):
+            return "other"  # this computer's disk, however the transfer wrapped it
+        cause = cause.__cause__
     return next((name for name, types in FAILURE_GROUPS if isinstance(error, types)), "other")
 
 

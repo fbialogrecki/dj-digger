@@ -13,15 +13,18 @@ from dj_digger.automation_errors import AutomationError
 from dj_digger.cart_models import CartBatchOutcome, CartItem, CartProgress, CartResult
 from dj_digger.gate_models import (
     GateBrowserLost,
+    GateBrowserPageFailed,
     GateCaptchaRequired,
     GateGone,
     GateProtocolChanged,
     GateRejected,
+    GateUnavailable,
 )
 from dj_digger.gui.backend import line_text
 from dj_digger.models import Cancelled, LinkRecord, Track
 from dj_digger.rows import Row
 from dj_digger.services.downloads import FileBatchResult
+from dj_digger.soundcloud_errors import SoundCloudError
 from dj_digger.webext import page
 from dj_digger.webext.link import ExtensionError, ExtensionMissing
 
@@ -243,6 +246,47 @@ def test_the_store_search_runs_last_or_before_the_gates(backend, tmp_path, monke
     reported(events)
     assert sorted(client.calls) == calls and cart.adds == adds
     assert searched == (['2', '3'] if prefer == 'free' else ['1', '2', '3'])
+
+
+@pytest.mark.parametrize('result', [None, 'none', 'choose'])
+def test_no_failed_gate_is_a_dead_end(backend, tmp_path, monkeypatch, result):
+    """Each track whose gate failed with nothing sent ends in the cart, a choice, or "not in the stores"."""
+    worker, events = backend
+    errors = {'1': GateGone('the gate page no longer exists'), '2': GateProtocolChanged('new form'),
+              '3': SoundCloudError('bit.ly gates cannot be finished automatically'),
+              '4': GateBrowserPageFailed('no answer'), '5': GateUnavailable('down'), '6': OSError(28, 'No space left')}
+    searched = []
+    found(monkeypatch, result, searched)
+    client, cart = Client(errors), Cart()
+    setup(worker, tmp_path, [track_row(n, gate=f'https://wump.io/{n}') for n in range(1, 7)], client, cart,
+          store_search='always')
+    click(worker, range(1, 7))
+    report, asked = reported(events)
+    assert asked == [] and sorted(searched) == ['1', '2', '3', '4', '5']  # the disk's fault stays with the disk
+    assert sorted(client.calls) == ['1', '2', '3', '3', '4', '4', '5', '6']  # a passing fault gets a second try
+    said = lines(report)
+    if result is None:
+        assert sorted(cart.adds) == ['1', '2', '3', '4', '5'] and len(said['failed']) == 1
+    else:
+        assert cart.adds == [] and len(said['failed']) == 6
+        rows = report['sections'][0]['rows']
+        assert [row['choose'] for row in rows] == [result == 'choose'] * 5 + [False]
+        if result == 'none':
+            assert [line.endswith('; not found in the stores') for line in said['failed']] == [True] * 5 + [False]
+    assert said['failed'][-1].startswith('Track 6: the download failed')
+
+
+def test_a_gate_for_a_person_is_looked_for_in_the_stores_before_the_question(backend, tmp_path, monkeypatch):
+    worker, events = backend
+    found(monkeypatch, seen=[])
+    cart = Cart()
+    setup(worker, tmp_path, [track_row(1, gate=True)], Client({'1': GateCaptchaRequired('solve it')}), cart,
+          store_search='always')
+    monkeypatch.setattr(worker.services.downloads, 'finish_gates', lambda items, *args, **kwargs: FileBatchResult(
+        failures=tuple((track.key, GateCaptchaRequired('solve it')) for track, _url in items)))
+    click(worker, [1])
+    report, asked = reported(events, (worker, {'next': 'cart'}))
+    assert asked == ['Some gates need you'] and cart.adds == ['1'] and names(report) == ['focus']
 
 
 @pytest.mark.parametrize('result, reason', [

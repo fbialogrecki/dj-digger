@@ -839,7 +839,8 @@ async def _resolve_cart_item_async(
         )
         require_own_track = chosen.release_member
     else:
-        await _navigate_async(page, source_url, store)
+        if await _navigate_async(page, source_url, store) in {404, 410}:
+            raise ProductUnavailable("linked Beatport page is no longer available")
         products = await _page_products_async(page, store, cancel)
         # A direct track link is exact by its id; otherwise the track is matched in the page code.
         direct = _direct_beatport_track_url(source_url) if store == "beatport" else None

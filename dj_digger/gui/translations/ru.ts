@@ -4551,6 +4551,10 @@
       <translation>нет бесплатной загрузки, и в магазинах не найдено</translation>
     </message>
     <message>
+      <source>{0}; not found in the stores</source>
+      <translation>{0}; в магазинах не найдено</translation>
+    </message>
+    <message>
       <source>several store tracks match; choose one</source>
       <translation>подходит несколько треков магазина. Выберите один</translation>
     </message>
